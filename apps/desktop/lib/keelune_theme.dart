@@ -106,10 +106,11 @@ abstract final class KeepluneTheme {
         minLeadingWidth: 20,
         horizontalTitleGap: 12,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        titleTextStyle: (colorway == KColorway.keelune
-                ? d.typography.workspaceNavigation
-                : d.typography.body)
-            .copyWith(color: d.text),
+        titleTextStyle:
+            (colorway == KColorway.keelune
+                    ? d.typography.workspaceNavigation
+                    : d.typography.body)
+                .copyWith(color: d.text),
         subtitleTextStyle: d.typography.caption.copyWith(color: d.secondary),
         iconColor: d.secondary,
         selectedColor: d.onSelection,
@@ -148,7 +149,11 @@ class KeepluneScrollBehavior extends MaterialScrollBehavior {
   const KeepluneScrollBehavior();
 
   @override
-  Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) {
+  Widget buildScrollbar(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
     if (axisDirectionToAxis(details.direction) != Axis.vertical ||
         KLayout.profileForWindow(context).touch) {
       return child;
@@ -158,7 +163,8 @@ class KeepluneScrollBehavior extends MaterialScrollBehavior {
       thickness: 4,
       radius: const Radius.circular(2),
       crossAxisMargin: 4,
-      thumbColor: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: .5),
+      thumbColor: Theme.of(context).colorScheme.onSurfaceVariant
+          .withValues(alpha: .5),
       child: child,
     );
   }

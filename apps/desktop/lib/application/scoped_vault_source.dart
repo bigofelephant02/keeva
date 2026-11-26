@@ -20,7 +20,9 @@ VaultEntryBinding bindScopedVaultEntry({
   opening: opening,
   busy: () => false,
   feedback: () => null,
-  unlock: (password) async { await unlock(password); },
+  unlock: (password) async {
+    await unlock(password);
+  },
   unlockQuick: null,
   quickUnlockContext: null,
   prepareCreation: () async {
@@ -64,11 +66,15 @@ PreparedUnlockSource bindScopedUnlockSource({
   readRecovery: services.recoveryReadAccess,
   cleanupRecovery: services.recoveryCleanupAccess,
   prepareQuickMetadata: null,
-  rejectUnlock: (receipt) =>
-      revokePlatformVaultUnlock(services.requireVaultUnlockAccess().presentation, receipt),
+  rejectUnlock: (receipt) => revokePlatformVaultUnlock(
+    services.requireVaultUnlockAccess().presentation,
+    receipt,
+  ),
   bindWriter: (receipt, _) {
     final makeWriteAccess = services.safeWriteAccess;
-    if (receipt.writer == null || !receipt.session.editable || makeWriteAccess == null) {
+    if (receipt.writer == null ||
+        !receipt.session.editable ||
+        makeWriteAccess == null) {
       return null;
     }
     return makeWriteAccess;

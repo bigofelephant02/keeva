@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+
 import 'capabilities.dart';
 
 /// System-owned transient content transport; no vault/session business rules.
@@ -13,12 +14,12 @@ abstract interface class SensitiveClipboard {
 }
 
 /// Clipboard authority that must survive a delayed field read.
-abstract interface class GuardedSensitiveClipboard implements SensitiveClipboard {
+abstract interface class GuardedSensitiveClipboard
+    implements SensitiveClipboard {
   Future<T?> withCopyAuthority<T extends Object>(
     Future<T> Function(bool Function() authorityIsCurrent) copy,
   );
 }
-
 
 void requireClipboardWithdrawal(Object? reply) {
   if (reply != true) {

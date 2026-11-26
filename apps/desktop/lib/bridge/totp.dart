@@ -40,12 +40,17 @@ void _current(bool Function() current) {
 }
 
 class TotpSetupInfo {
-  const TotpSetupInfo({required this.digits, required this.period, required this.algorithm});
+  const TotpSetupInfo({
+    required this.digits,
+    required this.period,
+    required this.algorithm,
+  });
   final int digits, period;
   final String algorithm;
 }
 
-Future<bool> validateTotpUri(String uri) async => await inspectTotpUri(uri) != null;
+Future<bool> validateTotpUri(String uri) async =>
+    await inspectTotpUri(uri) != null;
 
 Future<String?> prepareTotpSetup(String input) async {
   try {
@@ -140,19 +145,22 @@ Future<TotpCopyResult> copyEntryTotp(
       epoch: BigInt.from(session.epoch),
       entryId: id,
       expectedRevision: BigInt.from(revision),
-      now: () async => BigInt.from(totpUnixSeconds().clamp(0, 0x7fffffffffffffff)),
+      now: () async =>
+          BigInt.from(totpUnixSeconds().clamp(0, 0x7fffffffffffffff)),
       isCurrent: () async => isCurrent(),
       copy: (code) async {
         // The selection or clipboard context can change while Rust's callback
         // is in transit. Never submit it using the replacement context.
         if (!isCurrent()) return false;
         try {
-          return await copy(EntryTotp(
-            code: code.code,
-            validUntil: code.validUntil.toInt(),
-            sampledAt: code.sampledAt.toInt(),
-            period: code.period,
-          ));
+          return await copy(
+            EntryTotp(
+              code: code.code,
+              validUntil: code.validUntil.toInt(),
+              sampledAt: code.sampledAt.toInt(),
+              period: code.period,
+            ),
+          );
         } catch (error, trace) {
           transportError = error;
           transportTrace = trace;

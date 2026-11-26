@@ -20,7 +20,9 @@ class UnsupportedSecureInput implements SecureInputAccess {
   @override
   Widget concealedField(TextField field, {required String label}) {
     // TODO: Implement native secure input for each supported host.
-    throw UnimplementedError('SecureInputAccess is not implemented on $platform');
+    throw UnimplementedError(
+      'SecureInputAccess is not implemented on $platform',
+    );
   }
 
   @override

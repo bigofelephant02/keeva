@@ -7,5 +7,10 @@ Future<void> cleanupSavedRecovery({
   required RecoveryDirectoryAccess? access,
   required bool Function() isCurrent,
 }) async {
-  await scopedRecovery(frb.BridgeRecoveryDirectoryTask.cleanup, selection, access, isCurrent);
+  await scopedRecovery(
+    frb.BridgeRecoveryDirectoryTask.cleanup,
+    selection,
+    access,
+    isCurrent,
+  );
 }

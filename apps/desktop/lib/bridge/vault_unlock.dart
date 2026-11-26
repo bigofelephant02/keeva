@@ -176,7 +176,11 @@ Future<VaultUnlockReceipt> unlockDocumentVault({
               requestEditable: scope.requestEditable,
             )
           : await _unlockWithPassword(
-              host, source, scope.unlockAttempt!, password, scope.requestEditable,
+              host,
+              source,
+              scope.unlockAttempt!,
+              password,
+              scope.requestEditable,
             ),
       recovered: null,
     ),
@@ -352,7 +356,11 @@ Future<VaultUnlockReceipt> _unlockScopedVault({
     selection: selection,
     isCurrent: isCurrent,
     prepare: (ticket) async {
-      scope = await access.files.borrow(selection, ticket, requireWrite: requireWrite);
+      scope = await access.files.borrow(
+        selection,
+        ticket,
+        requireWrite: requireWrite,
+      );
       final ordinary = scope is OrdinaryUnlockScope
           ? scope as OrdinaryUnlockScope
           : null;
@@ -432,9 +440,8 @@ Future<VaultUnlockReceipt> _completeVaultUnlock({
   try {
     final result = await frb.runUnlockHandoff(
       selection: selection,
-      prepare: (ticket) => transport<frb.BridgeUnlockPreparation?>(
-        () => prepare(ticket), null,
-      ),
+      prepare: (ticket) =>
+          transport<frb.BridgeUnlockPreparation?>(() => prepare(ticket), null),
       cancelPreparation: (ticket) => transport(() async {
         await cancelPreparation(ticket);
         return true;
@@ -475,13 +482,15 @@ Future<VaultUnlockReceipt> _completeVaultUnlock({
         if (presentation == null) return true;
         await revokePlatformVaultUnlock(
           presentation.access,
-          VaultUnlockReceipt(BridgeUnlockState(
-            host: value.host.toInt(),
-            handle: value.sessionHandle.toInt(),
-            epoch: value.epoch.toInt(),
-            editable: value.editable,
-            selection: presentation.selection,
-          )),
+          VaultUnlockReceipt(
+            BridgeUnlockState(
+              host: value.host.toInt(),
+              handle: value.sessionHandle.toInt(),
+              epoch: value.epoch.toInt(),
+              editable: value.editable,
+              selection: presentation.selection,
+            ),
+          ),
         );
         return true;
       }, false),

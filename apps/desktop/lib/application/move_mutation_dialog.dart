@@ -6,23 +6,23 @@ import '../group_labels.dart';
 import '../src/rust/api.dart' as core;
 import 'mutation_save.dart';
 
-List<core.BridgeMoveGroup> _moveGroups(Iterable<Map<String, dynamic>> groups) => [
-  for (final group in groups)
-    core.BridgeMoveGroup(
-      id: group['id'] as String,
-      parent: group['parent'] as String?,
-      recycled: group['recycled'] == true,
-      recycleBin: group['recycle_bin'] == true,
-    ),
-];
+List<core.BridgeMoveGroup> _moveGroups(Iterable<Map<String, dynamic>> groups) =>
+    [
+      for (final group in groups)
+        core.BridgeMoveGroup(
+          id: group['id'] as String,
+          parent: group['parent'] as String?,
+          recycled: group['recycled'] == true,
+          recycleBin: group['recycle_bin'] == true,
+        ),
+    ];
 
 Set<String> eligibleEntryMoveTargets(
   String? currentGroup,
   Iterable<Map<String, dynamic>> groups,
-) => core.entryMoveTargets(
-  currentGroup: currentGroup,
-  groups: _moveGroups(groups),
-).toSet();
+) => core
+    .entryMoveTargets(currentGroup: currentGroup, groups: _moveGroups(groups))
+    .toSet();
 
 Set<String> eligibleGroupMoveTargets(
   String id,
@@ -109,9 +109,7 @@ Widget moveMutationDialog({
         ),
         actions: [
           KTextAction(
-            onPressed: saving
-                ? null
-                : () => Navigator.pop(dialog, false),
+            onPressed: saving ? null : () => Navigator.pop(dialog, false),
             child: Text(staged ? '保留并关闭' : '取消'),
           ),
           KPrimaryAction(
@@ -145,7 +143,8 @@ Widget moveMutationDialog({
                       if (core.classifyMutationFailure(
                             accepted: isStaged(),
                             code: failure.code,
-                          ) == core.BridgeMutationFailureKind.sourceConflict) {
+                          ) ==
+                          core.BridgeMutationFailureKind.sourceConflict) {
                         onConflict();
                         Navigator.pop(dialog, false);
                         return;

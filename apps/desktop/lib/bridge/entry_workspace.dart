@@ -50,7 +50,8 @@ Future<WorkspaceCommitReceipt?> commitEntryWorkspace(
       closeGrant: grant.close,
       current: isCurrent,
       open: () async {
-        if (!isCurrent()) return const frb.BridgeSaveScopeReply(failure: 'core_4');
+        if (!isCurrent())
+          return const frb.BridgeSaveScopeReply(failure: 'core_4');
         try {
           return frb.BridgeSaveScopeReply(
             request: (await (writer ??= access()).scope(session)).request,
@@ -84,7 +85,10 @@ Future<WorkspaceCommitReceipt?> commitEntryWorkspace(
   final accepted = result.receipt;
   final receipt = accepted == null
       ? null
-      : WorkspaceCommitReceipt(accepted.state.revision.toInt(), accepted.entryId);
+      : WorkspaceCommitReceipt(
+          accepted.state.revision.toInt(),
+          accepted.entryId,
+        );
   if (receipt != null) {
     onCommitted?.call(receipt);
   }

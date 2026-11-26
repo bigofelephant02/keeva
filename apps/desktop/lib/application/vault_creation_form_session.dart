@@ -53,9 +53,9 @@ class VaultCreationFlow<T extends VaultLocation> {
   }
 
   PlatformException _retirementFailure() => PlatformException(
-        code: creationRetirementUnconfirmedCode,
-        message: '无法确认创建操作已取消，请先检查保存位置。',
-      );
+    code: creationRetirementUnconfirmedCode,
+    message: '无法确认创建操作已取消，请先检查保存位置。',
+  );
 
   Future<void> _finish() async {
     try {
@@ -157,13 +157,19 @@ class VaultCreationFlow<T extends VaultLocation> {
           if (created == null) return 'missing_location';
           try {
             final adopted = await openFlow.adoptCreated(
-              created, originalSelection: originalSelection,
+              created,
+              originalSelection: originalSelection,
               isCurrent: () => selected?.call() == true,
               finishTransfer: _finish,
               afterAdoption: (retained) async {
-                final published = await session.submitPassword(() => unlock(password, retained));
+                final published = await session.submitPassword(
+                  () => unlock(password, retained),
+                );
                 final proof = published?.receipt.verifiedUnlock;
-                if (published == null || !published.isCurrent() || proof == null) return null;
+                if (published == null ||
+                    !published.isCurrent() ||
+                    proof == null)
+                  return null;
                 return core.BridgeCreatedAuthentication(
                   selection: published.receipt.session.selection,
                   unlock: proof,
@@ -193,19 +199,28 @@ class VaultCreationFlow<T extends VaultLocation> {
       if (outcome == null) return null;
       return (
         outcome: outcome,
-        error: message ?? (switch (outcome) {
-          VaultCreationOutcome.createdNeedsOpen => vaultCreatedNotOpened().message,
-          VaultCreationOutcome.checkDestination => '请先检查保存位置，再打开密码库。',
-          _ => null,
-        }),
+        error:
+            message ??
+            (switch (outcome) {
+              VaultCreationOutcome.createdNeedsOpen =>
+                vaultCreatedNotOpened().message,
+              VaultCreationOutcome.checkDestination => '请先检查保存位置，再打开密码库。',
+              _ => null,
+            }),
       );
     } on PlatformFailure catch (error) {
       return isCurrent()
-          ? (outcome: core.creationFlowOutcome(failure: error.code), error: error.message)
+          ? (
+              outcome: core.creationFlowOutcome(failure: error.code),
+              error: error.message,
+            )
           : null;
     } on core.BridgeReadError catch (error) {
       return isCurrent()
-          ? (outcome: core.creationFlowOutcome(failure: error.name), error: '无法准备新建密码库。')
+          ? (
+              outcome: core.creationFlowOutcome(failure: error.name),
+              error: '无法准备新建密码库。',
+            )
           : null;
     } on core.BridgeVaultCreationError catch (error) {
       if (!isCurrent()) return null;
@@ -246,11 +261,11 @@ VaultCreationFormSession bindVaultCreationForm({
   );
   return (
     submit: (title, password, formCurrent) => flow.submit(
-          title,
-          password,
-          canOpen: formCurrent,
-          isCurrent: () => !closed && isCurrent() && formCurrent(),
-        ),
+      title,
+      password,
+      canOpen: formCurrent,
+      isCurrent: () => !closed && isCurrent() && formCurrent(),
+    ),
     close: () async {
       closed = true;
       try {

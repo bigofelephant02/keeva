@@ -7,7 +7,9 @@ import '../src/rust/api.dart' as handoff;
 import 'action_registry.dart';
 import 'window_session.dart';
 
-({String? message, bool canReselect})? vaultFileFailureFeedback(Object failure) {
+({String? message, bool canReselect})? vaultFileFailureFeedback(
+  Object failure,
+) {
   final fields = switch (failure) {
     PlatformFailure() => (failure.code, failure.message, failure.details),
     PlatformException() => (failure.code, failure.message, failure.details),
@@ -22,7 +24,9 @@ import 'window_session.dart';
   );
 }
 
-typedef CommitVaultSelection = bool Function({void Function()? revokeCapabilities});
+typedef CommitVaultSelection = bool Function({
+  void Function()? revokeCapabilities,
+});
 typedef PublishVaultSelection = void Function(
   VaultLocation location, {
   required bool refreshing,
@@ -96,7 +100,8 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     sourceOwner: sourceOwner,
     advanceSelection: session.advanceKeepingWorkspace,
     currentSelection: () => isWindowActive() ? session.selectedSource : null,
-    retainedSelection: () => isWindowActive() ? session.retainedSelection : null,
+    retainedSelection: () =>
+        isWindowActive() ? session.retainedSelection : null,
     onReleased: (selection) {
       if (isWindowActive()) session.clearReleasedCandidate(selection);
     },
@@ -110,12 +115,14 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     Future<String?> Function(T)? selectedFormat,
     handoff.BridgeRecentSource? Function(T)? recentSource,
     required Future<T> Function(VaultLocation) resolveCreated,
-    required Future<bool> Function(bool Function() isCurrent) prepareReplacement,
+    required Future<bool> Function(bool Function() isCurrent)
+    prepareReplacement,
     FutureOr<void> Function(
       T,
       bool Function() isCurrent,
       CommitVaultSelection commit,
-    )? adopt,
+    )?
+    adopt,
     required PublishVaultSelection publishSelection,
     void Function()? revokeSelectionCapabilities,
     required int Function() windowOperation,
@@ -160,7 +167,8 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   final Future<String?> Function(T)? _selectedFormat;
   final Future<T> Function(VaultLocation) _resolveCreated;
   final Future<bool> Function(bool Function()) _prepareReplacement;
-  final FutureOr<void> Function(T, bool Function(), CommitVaultSelection)? _adopt;
+  final FutureOr<void> Function(T, bool Function(), CommitVaultSelection)?
+  _adopt;
   final PublishVaultSelection _publishSelection;
   final void Function()? _revokeSelectionCapabilities;
   final int Function() _windowOperation;
@@ -178,7 +186,9 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   final void Function(String)? _onReleaseFailure;
   final void Function(String) _onRememberFailure;
 
-  late final _retirements = _sourceOwner?.selectionRetirements() ?? handoff.BridgeSelectionRetirements();
+  late final _retirements =
+      _sourceOwner?.selectionRetirements() ??
+      handoff.BridgeSelectionRetirements();
   handoff.BridgeCreationForm creationForm() => _retirements.creationForm();
 
   @override
@@ -186,7 +196,8 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   @override
   List<RecentVaultLocation> recentVaults = const [];
   @override
-  Set<String> get unavailableRecentVaults => _recentOpenStatus.unavailable().toSet();
+  Set<String> get unavailableRecentVaults =>
+      _recentOpenStatus.unavailable().toSet();
   late final _recentOpenStatus = handoff.BridgeRecentOpenState();
 
   ({String selection, VaultFileReference file})? _currentRecent;
@@ -220,7 +231,9 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
         final ids = _retirements.publishRecentList(
           ticket: ticket,
           view: _recentOpenStatus,
-          references: values.map((file) => file.reference).toList(growable: false),
+          references: values
+              .map((file) => file.reference)
+              .toList(growable: false),
         );
         if (ids != null) _displayRecent(values, ids);
       }
@@ -233,7 +246,8 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     recentVaults = List.generate(files.length, (index) {
       final file = files[index];
       final current = _currentRecent;
-      final isCurrent = current != null &&
+      final isCurrent =
+          current != null &&
           current.selection == _retainedSelection() &&
           file.reference == current.file.reference;
       return (
@@ -253,17 +267,23 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   Future<void> removeRecent(String id) async {
     final history = _history;
     final reference = _recentOpenStatus.reference(id: id);
-    if (history == null || reference == null || opening || _windowOperation() < 0) return;
+    if (history == null ||
+        reference == null ||
+        opening ||
+        _windowOperation() < 0)
+      return;
     Object? failure;
     StackTrace? trace;
-    await _retirements.removeRecentListEntry(remove: () async {
-      try {
-        await history.remove(reference);
-      } catch (error, stack) {
-        failure = error;
-        trace = stack;
-      }
-    });
+    await _retirements.removeRecentListEntry(
+      remove: () async {
+        try {
+          await history.remove(reference);
+        } catch (error, stack) {
+          failure = error;
+          trace = stack;
+        }
+      },
+    );
     if (failure != null) Error.throwWithStackTrace(failure!, trace!);
     await refreshRecent();
   }
@@ -277,8 +297,9 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     return _requestOpen(
       recentId: id,
       startup: startup,
-      readLocation: (selection) =>
-          _readExisting(() => _files.reopen(reference, currentSelection: selection)),
+      readLocation: (selection) => _readExisting(
+        () => _files.reopen(reference, currentSelection: selection),
+      ),
     );
   }
 
@@ -301,10 +322,13 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   }) async {
     if (!isCurrent()) return null;
     final intent = _retirements.selectionIntent(
-      resume: retry || resume != null, previous: resume?.intent, startup: startup,
+      resume: retry || resume != null,
+      previous: resume?.intent,
+      startup: startup,
     );
     if (intent == null) return null;
-    bool current() => isCurrent() &&
+    bool current() =>
+        isCurrent() &&
         _retirements.selectionCurrent(intent: intent, startup: startup) &&
         (resume?.call() ?? true);
     (Object, StackTrace)? failure;
@@ -320,21 +344,31 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     final bool ready;
     try {
       bool retained(String id) => _retainedSelection() == id;
-      Future<bool> release(String id) => effect(() => _releaseSelection(id, _windowOperation()));
+      Future<bool> release(String id) =>
+          effect(() => _releaseSelection(id, _windowOperation()));
       Future<bool> prepare() => effect(() => _prepareReplacement(current));
       if (choose == null) {
         ready = await _retirements.prepareReplacement(
-          intent: intent, startup: startup, current: current, retained: retained,
-          release: release, prepare: prepare,
+          intent: intent,
+          startup: startup,
+          current: current,
+          retained: retained,
+          release: release,
+          prepare: prepare,
         );
       } else {
         T? candidate;
         ready = await _retirements.openReplacement(
-          intent: intent, startup: startup, current: current, retained: retained,
-          release: release, prepare: prepare,
+          intent: intent,
+          startup: startup,
+          current: current,
+          retained: retained,
+          release: release,
+          prepare: prepare,
           releaseCreation: (ticket) => effect(() async {
             final release = _releaseCreation;
-            if (release == null) throw UnimplementedError('Missing creation grant release');
+            if (release == null)
+              throw UnimplementedError('Missing creation grant release');
             return release(ticket);
           }),
           choose: () async {
@@ -364,11 +398,13 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       if (issue == handoff.BridgeReadError.retirementUnconfirmed) {
         throw PlatformFailure(issue.name, '无法完成旧文件授权的清理。');
       }
-      if (failure case (final error, final trace)) Error.throwWithStackTrace(error, trace);
+      if (failure case (final error, final trace))
+        Error.throwWithStackTrace(error, trace);
       rethrow;
     }
     if (!current()) return null;
-    if (failure case (final error, final trace)) Error.throwWithStackTrace(error, trace);
+    if (failure case (final error, final trace))
+      Error.throwWithStackTrace(error, trace);
     return ready ? VaultSelectionFence._(intent, current) : null;
   }
 
@@ -380,7 +416,9 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   }) async {
     try {
       final opened = await prepareSelectionChange(
-        isCurrent: isCurrent, startup: startup, onSelectionStarted: onSelectionStarted,
+        isCurrent: isCurrent,
+        startup: startup,
+        onSelectionStarted: onSelectionStarted,
         choose: () => readLocation == null
             ? _files.choose(currentSelection: currentSelection)
             : readLocation(currentSelection),
@@ -404,7 +442,8 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     // Capture the old grant at the ownership transfer, before notifying
     // listeners that may retire the newly published selection.
     bool commit({void Function()? revokeCapabilities}) {
-      if (committed) throw StateError('The vault selection has already been committed');
+      if (committed)
+        throw StateError('The vault selection has already been committed');
       if (!isCurrent()) return false;
       committed = true;
       replaced = _retainedSelection();
@@ -415,6 +454,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       );
       return true;
     }
+
     Object? failure;
     StackTrace? trace;
     Future<bool> transport(Future<void> Function() action) async {
@@ -427,6 +467,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
         return false;
       }
     }
+
     final adopted = await handoff.runSelectedSourceHandoff(
       retirements: _retirements,
       selection: id,
@@ -448,7 +489,10 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
             await adopt(selected, isCurrent, commit);
           }
         });
-        return handoff.BridgeSourceAdoption(committed: committed && failure == null, previous: replaced);
+        return handoff.BridgeSourceAdoption(
+          committed: committed && failure == null,
+          previous: replaced,
+        );
       },
       release: (selection) async {
         try {
@@ -459,7 +503,9 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
           return false;
         }
       },
-      remember: () => transport(() => _rememberAdoptedSelection(selected, isCurrent, startup: startup)),
+      remember: () => transport(
+        () => _rememberAdoptedSelection(selected, isCurrent, startup: startup),
+      ),
     );
     if (failure != null) Error.throwWithStackTrace(failure!, trace!);
     return adopted && _retainedSelection() == id;
@@ -471,12 +517,19 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     required String? originalSelection,
     required bool Function() isCurrent,
     required Future<void> Function() finishTransfer,
-    required Future<handoff.BridgeCreatedAuthentication?> Function(bool Function() isCurrent) afterAdoption,
+    required Future<handoff.BridgeCreatedAuthentication?> Function(
+      bool Function() isCurrent,
+    )
+    afterAdoption,
   }) async {
     final selection = location.selection;
-    bool current() => isCurrent() && handoff.createdSelectionCurrent(
-      original: originalSelection, observed: currentSelection, created: selection,
-    );
+    bool current() =>
+        isCurrent() &&
+        handoff.createdSelectionCurrent(
+          original: originalSelection,
+          observed: currentSelection,
+          created: selection,
+        );
     bool retained() => current() && _retainedSelection() == selection;
     Object? failure;
     StackTrace? trace;
@@ -489,14 +542,19 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
         return false;
       }
     }
+
     final adopted = await handoff.completeCreatedSourceHandoff(
       selection: selection,
       retained: () async => retained(),
       selected: () async => _retainedSelection() == selection,
-      adopt: () => transport(() => reloadAndAdopt(
-        selection, read: (_) => _resolveCreated(location),
-        isCurrent: current, ownsSelection: true,
-      )),
+      adopt: () => transport(
+        () => reloadAndAdopt(
+          selection,
+          read: (_) => _resolveCreated(location),
+          isCurrent: current,
+          ownsSelection: true,
+        ),
+      ),
       close: () => transport(() async {
         await finishTransfer();
         return true;
@@ -528,7 +586,11 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       if (history == null) return;
       final format = await _selectedFormat?.call(selected);
       if (!current()) return;
-      final file = await history.remember(selected, format: format, source: _recentSource?.call(selected));
+      final file = await history.remember(
+        selected,
+        format: format,
+        source: _recentSource?.call(selected),
+      );
       if (current()) {
         _currentRecent = (selection: id, file: file);
         await _refreshRecent(startup: startup);
@@ -556,6 +618,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       failure = error;
       trace = stack;
     }
+
     final outcome = await handoff.reloadSelectedSource(
       retirements: _retirements,
       selection: selection,
@@ -602,13 +665,9 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       handoff.BridgeSourceReloadOutcome.adopted => true,
       handoff.BridgeSourceReloadOutcome.notAdopted => false,
       handoff.BridgeSourceReloadOutcome.missingSelection =>
-        throw const PlatformFailure.reselectVault(
-          '文件位置已失效，请重新选择密码库。',
-        ),
+        throw const PlatformFailure.reselectVault('文件位置已失效，请重新选择密码库。'),
       handoff.BridgeSourceReloadOutcome.differentSelection =>
-        throw const PlatformFailure.reselectVault(
-          '返回的文件与所选密码库不一致，请重新选择。',
-        ),
+        throw const PlatformFailure.reselectVault('返回的文件与所选密码库不一致，请重新选择。'),
     };
   }
 
@@ -637,7 +696,8 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   Future<bool> _releaseSelection(String id, int operation) async {
     // Check again at the native boundary after the bridge's async dispatch.
     if (_retainedSelection() == id) return false;
-    bool current() => _windowOperation() == operation && _retainedSelection() != id;
+    bool current() =>
+        _windowOperation() == operation && _retainedSelection() != id;
     try {
       await _files.release(id);
     } on Exception {
@@ -740,10 +800,14 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     required bool Function() canReopen,
   }) async {
     final startup = _retirements.startRestore(window: _windowOperation());
-    bool startupIsCurrent() => active() && _retirements.restoreCurrent(ticket: startup);
+    bool startupIsCurrent() =>
+        active() && _retirements.restoreCurrent(ticket: startup);
     bool canRestore() => _retirements.canRestore(
-      ticket: startup, window: _windowOperation(), active: active(),
-      retained: _retainedSelection() != null, canReopen: canReopen(),
+      ticket: startup,
+      window: _windowOperation(),
+      active: active(),
+      retained: _retainedSelection() != null,
+      canReopen: canReopen(),
     );
     Object? transportError;
     StackTrace? transportTrace;
@@ -765,12 +829,15 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
         },
         history: () async {
           try {
-            final files = await _history?.read() ?? const <VaultFileReference>[];
+            final files =
+                await _history?.read() ?? const <VaultFileReference>[];
             if (!canRestore()) return null;
             final ids = _retirements.publishStartupRecentList(
               startup: startup,
               view: _recentOpenStatus,
-              references: files.map((file) => file.reference).toList(growable: false),
+              references: files
+                  .map((file) => file.reference)
+                  .toList(growable: false),
             );
             if (ids != null) _displayRecent(files, ids);
             return ids;

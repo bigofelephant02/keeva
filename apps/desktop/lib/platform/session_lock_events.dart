@@ -10,7 +10,8 @@ Stream<BridgeWindowLockEvent> receiveSessionLockEvents(MethodChannel channel) {
   var generation = 0;
   var pending = Future<void>.value();
   void deliverFailure(Object error, StackTrace stack) {
-    if (error is PlatformException && error.code == 'vault_revocation_unconfirmed') {
+    if (error is PlatformException &&
+        error.code == 'vault_revocation_unconfirmed') {
       events.add(BridgeWindowLockEvent.lockUnconfirmed);
     } else {
       events.addError(error, stack);
@@ -23,7 +24,9 @@ Stream<BridgeWindowLockEvent> receiveSessionLockEvents(MethodChannel channel) {
       bool current() => started == generation && !events.isClosed;
       pending = pending.then((_) async {
         if (!current()) return;
-        channel.binaryMessenger.setMessageHandler(channel.name, (message) async {
+        channel.binaryMessenger.setMessageHandler(channel.name, (
+          message,
+        ) async {
           if (!current()) return null;
           if (message == null) {
             unawaited(events.close());
@@ -43,12 +46,17 @@ Stream<BridgeWindowLockEvent> receiveSessionLockEvents(MethodChannel channel) {
         try {
           final reply = await channel.invokeMethod<Object>('listen');
           if (reply != null && current()) {
-            events.addError(PlatformException(code: 'invalid_system_lock_subscription'));
+            events.addError(
+              PlatformException(code: 'invalid_system_lock_subscription'),
+            );
           }
         } on MissingPluginException catch (_, stack) {
           if (current()) {
             // TODO: Register a system lock event source when bringing up a host.
-            events.addError(UnimplementedError('System lock event source is not registered'), stack);
+            events.addError(
+              UnimplementedError('System lock event source is not registered'),
+              stack,
+            );
           }
         } catch (error, stack) {
           if (current()) deliverFailure(error, stack);

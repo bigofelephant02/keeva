@@ -10,7 +10,8 @@ import 'safe_write_access.dart';
 import 'content_actions.dart';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show ExternalLibrary;
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show ExternalLibrary;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -130,11 +131,16 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
         legacy: const ChannelPreferenceReader(channel),
         clearClipboard: clipboard.clearOwned,
         clearLegacyNavigation: () async {
-          final accepted = await channel.invokeMethod<bool>('clearLegacyNavigation');
+          final accepted = await channel.invokeMethod<bool>(
+            'clearLegacyNavigation',
+          );
           if (accepted != true) throw PlatformException(code: 'preferences');
         },
         publish: (preferences) async {
-          final accepted = await channel.invokeMethod<bool>('applyPreferencesPresentation', preferences);
+          final accepted = await channel.invokeMethod<bool>(
+            'applyPreferencesPresentation',
+            preferences,
+          );
           if (accepted != true) throw PlatformException(code: 'preferences');
         },
       ),
@@ -144,12 +150,10 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
   return PlatformServices(secureInput: UnsupportedSecureInput(platform.name));
 }
 
-
 // The settings engine is launched by the native window host.
 ({SettingsWindowAccess access, Future<void> Function() initializeRuntime})
 createSettingsWindowServices() => (
   access: const ChannelSettingsWindowAccess(),
-  initializeRuntime: () => initializeRustRuntime(
-    ExternalLibrary.process(iKnowHowToUseIt: true),
-  ),
+  initializeRuntime: () =>
+      initializeRustRuntime(ExternalLibrary.process(iKnowHowToUseIt: true)),
 );

@@ -163,7 +163,8 @@ class EntryListHeader extends StatelessWidget {
                             : design.secondary,
                       ),
                       overlayColor: WidgetStateProperty.resolveWith(
-                        (states) => states.contains(WidgetState.hovered) &&
+                        (states) =>
+                            states.contains(WidgetState.hovered) &&
                                 !states.contains(WidgetState.pressed)
                             ? design.hoverOverlay(design.text)
                             : null,

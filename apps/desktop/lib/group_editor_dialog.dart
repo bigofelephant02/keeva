@@ -245,7 +245,10 @@ Widget groupEditorMutation({
                 } on PlatformException catch (failure) {
                   if (!current()) return;
                   if (isStaged() &&
-                      classifyMutationFailure(accepted: true, code: failure.code) ==
+                      classifyMutationFailure(
+                            accepted: true,
+                            code: failure.code,
+                          ) ==
                           BridgeMutationFailureKind.sourceConflict) {
                     onConflict();
                     Navigator.pop(dialog, false);

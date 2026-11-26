@@ -74,7 +74,9 @@ abstract final class PlatformErrorText {
   /// Text for a platform error; a platform message is never required.
   static String? of(PlatformException error) {
     final details = error.details;
-    final reason = details is Map ? (details['reason'] ?? details['fileReason']) : null;
+    final reason = details is Map
+        ? (details['reason'] ?? details['fileReason'])
+        : null;
     if (reason is String) {
       final text = _byReason[error.code]?[reason];
       if (text != null) return text;

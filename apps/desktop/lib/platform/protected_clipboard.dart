@@ -29,18 +29,13 @@ abstract interface class ClipboardContext {
 typedef ClipboardCopySource = ({String? entry, String field});
 typedef ClipboardNotice = ({int seconds, ClipboardCopySource? source});
 
-typedef _ClipboardWriteWindow = ({
-  int? notBefore,
-  int? notAfter,
-});
+typedef _ClipboardWriteWindow = ({int? notBefore, int? notAfter});
 
 class _ClipboardTransport {
   _ClipboardTransport(this.channel);
   final MethodChannel channel;
 
-
-  Future<Object?> context() =>
-      channel.invokeMethod<Object>('clipboardContext');
+  Future<Object?> context() => channel.invokeMethod<Object>('clipboardContext');
 
   Future<void> clearOwned() async {
     requireClipboardWithdrawal(
@@ -49,7 +44,11 @@ class _ClipboardTransport {
   }
 
   /// Returns the platform's opaque ownership token, or null if not written.
-  Future<String?> copy(String context, String text, _ClipboardWriteWindow window) async {
+  Future<String?> copy(
+    String context,
+    String text,
+    _ClipboardWriteWindow window,
+  ) async {
     final token = await channel.invokeMethod<Object>('copyText', {
       'context': context,
       'text': text,
@@ -62,11 +61,18 @@ class _ClipboardTransport {
 
 // Captures a Native platform generation at each synchronous copy gesture. No
 // vault projection, session authority or copied text is retained in this relay.
-class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, InputPrivacyContext {
+class ClipboardRelay
+    implements
+        GuardedSensitiveClipboard,
+        ClipboardContext,
+        InputPrivacyContext {
   ClipboardRelay(MethodChannel channel, {EffectExecutor? effects})
     : _transport = _ClipboardTransport(channel),
-      _effects = effects ?? EffectExecutor(const FrbEffectCore(), const MacosCapabilities());
+      _effects =
+          effects ??
+          EffectExecutor(const FrbEffectCore(), const MacosCapabilities());
   final _ClipboardTransport _transport;
+
   /// Generic executor: Rust decides what is due, the platform runs capabilities.
   final EffectExecutor _effects;
   final _notice = ValueNotifier<ClipboardNotice?>(null);
@@ -80,7 +86,8 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
     _notice.value = null;
   }
 
-  static BigInt _now() => BigInt.from(clock.now().millisecondsSinceEpoch ~/ 1000);
+  static BigInt _now() =>
+      BigInt.from(clock.now().millisecondsSinceEpoch ~/ 1000);
 
   /// Rust owns the deadline. The UI only wakes up, asks Rust what is due,
   /// and asks the platform to clear that exact token.
@@ -91,17 +98,25 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
       if (generation != _noticeGeneration) return;
       Object? remaining;
       try {
-        final step = await _effects.submit('clipboardExpiry', {'now': _now().toInt()});
+        final step = await _effects.submit('clipboardExpiry', {
+          'now': _now().toInt(),
+        });
         remaining = (step['value'] as Map?)?['remaining'];
       } on Exception {
         // Still due in Rust; the next tick retries the exact token.
       }
       if (generation != _noticeGeneration) return;
       final seconds = remaining is int ? remaining : null;
-      _notice.value = seconds == null ? null : (seconds: seconds, source: source);
+      _notice.value = seconds == null
+          ? null
+          : (seconds: seconds, source: source);
       if (seconds == null) return;
-      _noticeTimer = Timer(const Duration(milliseconds: 250), () => unawaited(tick()));
+      _noticeTimer = Timer(
+        const Duration(milliseconds: 250),
+        () => unawaited(tick()),
+      );
     }
+
     unawaited(tick());
   }
 
@@ -174,7 +189,9 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
   void _requireContextProvider() {
     if (_contextProviderMissing) {
       // TODO: Register a clipboard context provider on native clipboard hosts.
-      throw UnimplementedError('Protected clipboard context is not registered for this host');
+      throw UnimplementedError(
+        'Protected clipboard context is not registered for this host',
+      );
     }
   }
 
@@ -199,7 +216,9 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
       await _transport.clearOwned();
     } on MissingPluginException {
       // TODO: Register protected clipboard revocation on the host.
-      throw UnimplementedError('Protected clipboard revocation is not registered for this host');
+      throw UnimplementedError(
+        'Protected clipboard revocation is not registered for this host',
+      );
     }
   }
 
@@ -221,19 +240,27 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
         final window = prepareClipboardWindow(
           now: BigInt.from(clock.now().millisecondsSinceEpoch ~/ 1000),
           lifetime: lifetimeSeconds,
-          notBefore: notBeforeUnixSeconds == null ? null : BigInt.from(notBeforeUnixSeconds),
-          notAfter: notAfterUnixSeconds == null ? null : BigInt.from(notAfterUnixSeconds),
+          notBefore: notBeforeUnixSeconds == null
+              ? null
+              : BigInt.from(notBeforeUnixSeconds),
+          notAfter: notAfterUnixSeconds == null
+              ? null
+              : BigInt.from(notAfterUnixSeconds),
         );
         final token = await _transport.copy(context, text, (
           notBefore: window.notBefore.toInt(),
           notAfter: window.notAfter.toInt(),
         ));
-        copied = token != null && clipboardWritten(token: token, notAfter: window.notAfter);
+        copied =
+            token != null &&
+            clipboardWritten(token: token, notAfter: window.notAfter);
         if (revision != _revision) copied = false;
       }
     } on MissingPluginException {
       // TODO: Register protected clipboard writes when bringing up a new host.
-      throw UnimplementedError('Protected clipboard writes are not registered for this host');
+      throw UnimplementedError(
+        'Protected clipboard writes are not registered for this host',
+      );
     } on UnimplementedError {
       rethrow;
     } catch (_) {
@@ -252,20 +279,22 @@ class ProtectedClipboardBinding extends WidgetsFlutterBinding {
   final Future<int> Function() readLifetime;
 
   @override
-  BinaryMessenger createBinaryMessenger() => ClipboardPolicyMessenger(
-    super.createBinaryMessenger(),
-    (text) async {
-      final access = clipboard();
-      if (access == null) {
-        // TODO: Provide a protected clipboard adapter on remaining hosts.
-        throw UnimplementedError('Protected clipboard is not configured for this host');
-      }
-      return await access.withCopyAuthority((current) async {
-        final seconds = await readLifetime();
-        return current() && await access.copy(text, lifetimeSeconds: seconds);
-      }) == true;
-    },
-  );
+  BinaryMessenger createBinaryMessenger() =>
+      ClipboardPolicyMessenger(super.createBinaryMessenger(), (text) async {
+        final access = clipboard();
+        if (access == null) {
+          // TODO: Provide a protected clipboard adapter on remaining hosts.
+          throw UnimplementedError(
+            'Protected clipboard is not configured for this host',
+          );
+        }
+        return await access.withCopyAuthority((current) async {
+              final seconds = await readLifetime();
+              return current() &&
+                  await access.copy(text, lifetimeSeconds: seconds);
+            }) ==
+            true;
+      });
 }
 
 class ClipboardPolicyMessenger implements BinaryMessenger {

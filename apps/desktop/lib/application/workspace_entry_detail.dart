@@ -41,7 +41,8 @@ class WorkspaceEntrySelection {
   }
 
   void updateIcon(int selectionStamp, Uint8List? icon) {
-    if (selectionStamp != _stamp || id == null || identical(_icon, icon)) return;
+    if (selectionStamp != _stamp || id == null || identical(_icon, icon))
+      return;
     _evictIcon();
     _icon = icon;
   }
@@ -83,7 +84,11 @@ Future<WorkspaceEntryDetail?> _readWorkspaceEntryDetail({
     if (!current()) return null;
     values[field.name] = value;
   }
-  return (detail: detail, icon: decodeEntryIcon(detail.icon), publicValues: values);
+  return (
+    detail: detail,
+    icon: decodeEntryIcon(detail.icon),
+    publicValues: values,
+  );
 }
 
 /// Holds one inspector snapshot. Only the latest active read can publish it.
@@ -132,7 +137,8 @@ class WorkspaceEntryDetailState {
       if (current()) {
         update(() {
           loading = false;
-          error = (failure is PlatformException ? failure.message : null) ??
+          error =
+              (failure is PlatformException ? failure.message : null) ??
               '暂时无法加载条目详情，请重试。';
           onFailure?.call();
         });
@@ -153,7 +159,6 @@ class WorkspaceEntryFieldActions {
   final _reveal = EntryFieldReveal();
   final _copy = EntryFieldCopyAction();
   final _website = EntryWebsiteAction();
-
 
   void reset() {
     _reveal.reset();
@@ -187,36 +192,39 @@ class WorkspaceEntryFieldActions {
       revealedValue: _reveal.value(name),
       onToggle: canAct && !_reveal.isReading(name)
           ? () => _reveal.toggle(
-                name,
-                isCurrent: current,
-                read: (selected) => access.field(id, name, revision, isSelected: selected),
-                update: update,
-                onFailure: (failure) => onFailure(failure is PlatformException && failure.message != null
+              name,
+              isCurrent: current,
+              read: (selected) =>
+                  access.field(id, name, revision, isSelected: selected),
+              update: update,
+              onFailure: (failure) => onFailure(
+                failure is PlatformException && failure.message != null
                     ? failure
-                    : PlatformException(code: 'field', message: '无法读取字段，请重试。')),
-              )
+                    : PlatformException(code: 'field', message: '无法读取字段，请重试。'),
+              ),
+            )
           : null,
       onCopy: canAct && access.canCopy
           ? () => _copy.run(
-                context: context,
-                isCurrent: current,
-                access: access,
-                id: id,
-                field: name,
-                revision: revision,
-                onFailure: report,
-              )
+              context: context,
+              isCurrent: current,
+              access: access,
+              id: id,
+              field: name,
+              revision: revision,
+              onFailure: report,
+            )
           : null,
       showWebsite: showWebsite,
       onOpenWebsite: canAct && showWebsite && canOpenWebsite() && !_website.busy
           ? () => _website.open(
-                access: access,
-                id: id,
-                revision: revision,
-                isCurrent: () => current() && canOpenWebsite(),
-                onChanged: () => update(() {}),
-                onFailure: report,
-              )
+              access: access,
+              id: id,
+              revision: revision,
+              isCurrent: () => current() && canOpenWebsite(),
+              onChanged: () => update(() {}),
+              onFailure: report,
+            )
           : null,
     );
   }

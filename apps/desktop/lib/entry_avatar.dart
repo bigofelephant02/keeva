@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
@@ -44,7 +45,11 @@ class EntryAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fallback = KEntryIcon(size: size, glyph: _glyph, identity: entryId ?? title);
+    final fallback = KEntryIcon(
+      size: size,
+      glyph: _glyph,
+      identity: entryId ?? title,
+    );
     final image = bytes;
     if (image == null || image.isEmpty) return fallback;
     return Image.memory(

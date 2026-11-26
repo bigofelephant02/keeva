@@ -18,4 +18,3 @@ typedef VaultEntryBinding = ({
   void Function(VoidCallback)? listen,
   void Function(VoidCallback)? dispose,
 });
-

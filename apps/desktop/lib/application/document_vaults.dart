@@ -3,8 +3,11 @@ import '../bridge/editing_authorization.dart';
 import '../platform/editing_authorization_access.dart';
 import '../bridge/recovery_state.dart' show VaultUnlockRoute;
 import '../platform/vault_navigation_store.dart';
-import '../bridge/vault_unlock.dart' show unlockDocumentVault, unlockRecoveredDocument;
+import '../bridge/vault_unlock.dart'
+    show unlockDocumentVault, unlockRecoveredDocument;
+
 import 'package:flutter/services.dart';
+
 import '../platform/recovery_directory_access.dart';
 import '../platform/safe_write_access.dart';
 import '../bridge/safe_save.dart' show ReadSavePolicy;
@@ -42,16 +45,17 @@ final documentVaultFactoryProvider = Provider<DocumentVaultFactory?>((ref) {
   final files = services.vaultFiles;
   if (files is! DocumentFiles) return null;
   final preferences = ref.read(appPreferencesProvider.notifier);
-  return (window, resolveConflict, initializeWorkspace, prepareReplacement) => DocumentVaults.forWindow(
-    files: files,
-    services: services,
-    windowSession: window,
-    resolveConflict: resolveConflict,
-    initializeWorkspace: initializeWorkspace,
-    prepareReplacement: prepareReplacement,
-    clipboardSeconds: preferences.readClipboardLifetime,
-    readSavePolicy: preferences.readSavePolicy,
-  );
+  return (window, resolveConflict, initializeWorkspace, prepareReplacement) =>
+      DocumentVaults.forWindow(
+        files: files,
+        services: services,
+        windowSession: window,
+        resolveConflict: resolveConflict,
+        initializeWorkspace: initializeWorkspace,
+        prepareReplacement: prepareReplacement,
+        clipboardSeconds: preferences.readClipboardLifetime,
+        readSavePolicy: preferences.readSavePolicy,
+      );
 });
 
 /// Shared entry workflow. No OS branching and no provider overwrite operation.
@@ -75,15 +79,21 @@ VaultEntryBinding bindDocumentVaultEntry(VaultEntryUseCase entry) => (
   opening: entry.vaultOpenFlow,
   busy: () => entry.busy,
   feedback: () => (message: entry.error, canReselect: entry.canReselect),
-  unlock: (secret) async { await entry.unlock(secret); },
+  unlock: (secret) async {
+    await entry.unlock(secret);
+  },
   unlockQuick: entry is DocumentVaults && entry.quickUnlockContext != null
-      ? () async { await entry.unlockQuick(); }
+      ? () async {
+          await entry.unlockQuick();
+        }
       : null,
   quickUnlockContext: entry is DocumentVaults ? entry.quickUnlockContext : null,
   prepareCreation: () async => _bindDocumentVaultCreation(entry),
-  retireDocumentForClose: entry is DocumentVaults ? entry._retireForClose : () async {
-    return await entry.retire(retainSelection: false) == null;
-  },
+  retireDocumentForClose: entry is DocumentVaults
+      ? entry._retireForClose
+      : () async {
+          return await entry.retire(retainSelection: false) == null;
+        },
   retirement: (
     retire: entry.retire,
     confirmHost: null,
@@ -97,11 +107,12 @@ VaultEntryBinding bindDocumentVaultEntry(VaultEntryUseCase entry) => (
   },
 );
 
-VaultCreationFormSession _bindDocumentVaultCreation(VaultEntryUseCase entry) => (
-  submit: (title, password, formCurrent) =>
-      entry.create(title, password, formIsCurrent: formCurrent),
-  close: () async => entry.cancelCreation(),
-);
+VaultCreationFormSession _bindDocumentVaultCreation(VaultEntryUseCase entry) =>
+    (
+      submit: (title, password, formCurrent) =>
+          entry.create(title, password, formIsCurrent: formCurrent),
+      close: () async => entry.cancelCreation(),
+    );
 
 class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   DocumentVaults(
@@ -120,6 +131,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     required this.prepareReplacement,
     required WindowSessionController windowSession,
   }) : _windowSession = windowSession;
+
   /// Binds one window's vault workflow to the platform's file capabilities.
   factory DocumentVaults.forWindow({
     required DocumentFiles files,
@@ -128,7 +140,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     required FutureOr<int> Function() clipboardSeconds,
     required ReadSavePolicy readSavePolicy,
     required Future<void> Function(bool Function() isCurrent) resolveConflict,
-    required Future<void> Function(RustVaultWorkspaceAccess) initializeWorkspace,
+    required Future<void> Function(RustVaultWorkspaceAccess)
+    initializeWorkspace,
     required Future<bool> Function(bool Function()) prepareReplacement,
   }) {
     return DocumentVaults(
@@ -168,7 +181,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     final source = _sourceOwner.current();
     return source == null
         ? null
-        : (host: source.host, source: source.source, selection: source.selection);
+        : (
+            host: source.host,
+            source: source.source,
+            selection: source.selection,
+          );
   }
 
   VaultCreationFlow<SelectedDocument>? _creation;
@@ -192,47 +209,58 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final WindowSessionController _windowSession;
   int get _generation => _windowSession.value.operation;
   @override
-  late final VaultOpenFlow<SelectedDocument> vaultOpenFlow = VaultOpenFlow<SelectedDocument>.forWindow(
-    session: _windowSession,
-    isWindowActive: () => !_disposed,
-    files: files,
-    history: recentHistory,
-    recentSource: (selected) {
-      final binding = _adoptedSource;
-      if (binding == null || binding.selection != selected.selection) return null;
-      return core.BridgeRecentSource(host: binding.host, source: binding.source);
-    },
-    selectedFormat: (selected) async {
-      final binding = _adoptedSource;
-      if (binding == null || binding.selection != selected.selection) return null;
-      try {
-        return await core.vaultSourceFormat(hostHandle: binding.host, sourceHandle: binding.source);
-      } on core.BridgeReadError {
-        return null;
-      }
-    },
-    resolveCreated: (created) => files.refresh(created.selection),
-    prepareReplacement: prepareReplacement,
-    adopt: _adopt,
-    canOpen: () => !_disposed && !busy,
-    onOpeningChanged: () {
-      if (vaultOpenFlow.opening) _clearOperationFeedback();
-      notifyListeners();
-    },
-    onSelectionStarted: () { _creation = null; },
-    releaseCreation: _releaseCreation,
-    sourceOwner: _sourceOwner,
-    onOpenFailure: _reportOperationFailure,
-    onReleaseFailure: (message) {
-      if (_disposed) return;
-      error = message;
-      notifyListeners();
-    },
-    onRememberFailure: (message) {
-      error = message;
-      notifyListeners();
-    },
-  );
+  late final VaultOpenFlow<SelectedDocument> vaultOpenFlow =
+      VaultOpenFlow<SelectedDocument>.forWindow(
+        session: _windowSession,
+        isWindowActive: () => !_disposed,
+        files: files,
+        history: recentHistory,
+        recentSource: (selected) {
+          final binding = _adoptedSource;
+          if (binding == null || binding.selection != selected.selection)
+            return null;
+          return core.BridgeRecentSource(
+            host: binding.host,
+            source: binding.source,
+          );
+        },
+        selectedFormat: (selected) async {
+          final binding = _adoptedSource;
+          if (binding == null || binding.selection != selected.selection)
+            return null;
+          try {
+            return await core.vaultSourceFormat(
+              hostHandle: binding.host,
+              sourceHandle: binding.source,
+            );
+          } on core.BridgeReadError {
+            return null;
+          }
+        },
+        resolveCreated: (created) => files.refresh(created.selection),
+        prepareReplacement: prepareReplacement,
+        adopt: _adopt,
+        canOpen: () => !_disposed && !busy,
+        onOpeningChanged: () {
+          if (vaultOpenFlow.opening) _clearOperationFeedback();
+          notifyListeners();
+        },
+        onSelectionStarted: () {
+          _creation = null;
+        },
+        releaseCreation: _releaseCreation,
+        sourceOwner: _sourceOwner,
+        onOpenFailure: _reportOperationFailure,
+        onReleaseFailure: (message) {
+          if (_disposed) return;
+          error = message;
+          notifyListeners();
+        },
+        onRememberFailure: (message) {
+          error = message;
+          notifyListeners();
+        },
+      );
   bool get restoring => vaultOpenFlow.restoring;
   bool _disposed = false;
 
@@ -243,7 +271,8 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   bool canReselect = false;
   String? get selectedSource => _windowSession.selectedSource;
   @visibleForTesting
-  String? get name => _windowSession.vaultTitle ?? _windowSession.selectedFilename;
+  String? get name =>
+      _windowSession.vaultTitle ?? _windowSession.selectedFilename;
   bool get unlocked => _windowSession.workspace != null;
   @visibleForTesting
   VaultWorkspaceAccess? get workspace => _windowSession.workspace;
@@ -320,7 +349,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       StackTrace? presentationTrace;
       await _sourceOwner.adopt(
         path: selected.encryptedPath,
-        hasClipboard: content.clipboard != null, clear: _clearClipboard, release: _releaseRetired, releaseCreation: _releaseCreation,
+        hasClipboard: content.clipboard != null,
+        clear: _clearClipboard,
+        release: _releaseRetired,
+        releaseCreation: _releaseCreation,
         selection: selected.id,
         current: isCurrent,
         present: () {
@@ -333,12 +365,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           }
         },
       );
-      if (presentationError != null) Error.throwWithStackTrace(presentationError!, presentationTrace!);
+      if (presentationError != null)
+        Error.throwWithStackTrace(presentationError!, presentationTrace!);
     } on core.BridgeReadError catch (failure) {
       if (failure != core.BridgeReadError.notFound) rethrow;
-      throw const PlatformFailure.reselectVault(
-        '文件已无法访问，请重新选择密码库。',
-      );
+      throw const PlatformFailure.reselectVault('文件已无法访问，请重新选择密码库。');
     }
   }
 
@@ -352,7 +383,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     await _run((currentOperation) async {
       bool active() => currentOperation() && (formIsCurrent?.call() ?? true);
       try {
-        result = await flow.submit(title, password, isCurrent: active, canOpen: active);
+        result = await flow.submit(
+          title,
+          password,
+          isCurrent: active,
+          canOpen: active,
+        );
         final message = result?.error;
         if (active() && message != null) error = message;
       } finally {
@@ -371,7 +407,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         throw PlatformException(code: 'core_4');
       }
       final result = await transport.readQuickUnlockContext(
-        selection, adopted.host, adopted.source,
+        selection,
+        adopted.host,
+        adopted.source,
       );
       if (_adoptedSource != adopted) throw PlatformException(code: 'core_4');
       return result;
@@ -386,11 +424,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     if (!_windowSession.canAuthenticateSelection) return false;
     final completed = await _run((current) async {
       if (!_windowSession.canAuthenticateSelection) return;
-      await _unlock(
-        password,
-        current,
-        refreshSource: _refreshUnlockSource,
-      );
+      await _unlock(password, current, refreshSource: _refreshUnlockSource);
     }, advanceSession: true);
     return completed && unlocked;
   }
@@ -399,31 +433,34 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     String? password,
     bool Function() isCurrent, {
     Future<bool> Function(String selection, bool Function() isCurrent)?
-        refreshSource,
+    refreshSource,
   }) async {
     final recovery = files.requireRecoveryRead();
     final cleanup = files.recoveryCleanup;
     final recoveryWriter = files.recoveryWriter;
     final authorization = editingAuthorizationAccess;
-    final UnlockedWorkspaceFactory bindWorkspace = (receipt, sessionCurrent, writeAccess) {
-      return RustVaultWorkspaceAccess(
-        receipt.session,
-        sessionCurrent,
-        writeAccess: writeAccess,
-        readSavePolicy: readSavePolicy,
-        editingGrant: authorization,
-        authorizeWrite: authorization == null ? null : (revision, commandCurrent) => authorizeVaultEditing(
-          expectedRevision: revision,
-          access: authorization,
-          selection: receipt.session.selection,
-          session: receipt.session,
-          isCurrent: () => sessionCurrent() && commandCurrent(),
-        ),
-        content: content,
-        platformEntryMetadata: entryMetadataStore,
-        vaultNavigationStore: vaultNavigationStore,
-      );
-    };
+    final UnlockedWorkspaceFactory bindWorkspace =
+        (receipt, sessionCurrent, writeAccess) {
+          return RustVaultWorkspaceAccess(
+            receipt.session,
+            sessionCurrent,
+            writeAccess: writeAccess,
+            readSavePolicy: readSavePolicy,
+            editingGrant: authorization,
+            authorizeWrite: authorization == null
+                ? null
+                : (revision, commandCurrent) => authorizeVaultEditing(
+                    expectedRevision: revision,
+                    access: authorization,
+                    selection: receipt.session.selection,
+                    session: receipt.session,
+                    isCurrent: () => sessionCurrent() && commandCurrent(),
+                  ),
+            content: content,
+            platformEntryMetadata: entryMetadataStore,
+            vaultNavigationStore: vaultNavigationStore,
+          );
+        };
     final initialize = initializeWorkspace;
     return _windowSession.unlockWorkspace(
       usingPassword: password != null,
@@ -438,16 +475,22 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         }
         final owner = prepared.host, source = prepared.source;
         final readQuick = quickUnlockContext;
-        final directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
+        final directories = DocumentRecoveryDirectoryAccess(
+          recovery,
+          owner,
+          source,
+        );
         return (
           isCurrent: () => _adoptedSource == prepared,
           readRecovery: directories.borrowRead,
           cleanupRecovery: cleanup == null
               ? null
               : directories.borrowCleanup(cleanup),
-          prepareQuickMetadata: readQuick == null ? null : () async {
-            await readQuick(selection);
-          },
+          prepareQuickMetadata: readQuick == null
+              ? null
+              : () async {
+                  await readQuick(selection);
+                },
           bindWriter: (receipt, route) {
             final saveAccess = route == VaultUnlockRoute.resumeSubmittedSave
                 ? recoverySaveAccess
@@ -461,30 +504,35 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           rejectUnlock: null,
           authorizeRecovery: null,
           authenticateRecovery:
-              password == null || recoveryWriter == null || recoverySaveAccess == null
+              password == null ||
+                  recoveryWriter == null ||
+                  recoverySaveAccess == null
               ? null
               : (selection, current) => unlockRecoveredDocument(
+                  host: owner,
+                  source: source,
+                  selection: selection,
+                  password: password,
+                  access: recoveryWriter,
+                  isCurrent: current,
+                ),
+          authenticate: (selection, isCurrent, {required allowWriter}) =>
+              unlockDocumentVault(
                 host: owner,
                 source: source,
                 selection: selection,
                 password: password,
-                access: recoveryWriter,
-                isCurrent: current,
+                editingAccess: allowWriter && editingSaveAccess != null
+                    ? files.requireEditingWriter()
+                    : null,
+                isCurrent: isCurrent,
               ),
-          authenticate: (selection, isCurrent, {required allowWriter}) => unlockDocumentVault(
-            host: owner,
-            source: source,
-            selection: selection,
-            password: password,
-            editingAccess: allowWriter && editingSaveAccess != null
-                ? files.requireEditingWriter()
-                : null,
-            isCurrent: isCurrent,
-          ),
         );
       },
       onConflict: resolveConflict,
-      initialize: initialize == null ? null : (workspace, _) => initialize(workspace),
+      initialize: initialize == null
+          ? null
+          : (workspace, _) => initialize(workspace),
       onRecoveredSave: (resume) {
         if (resume.message case final message?) error = message;
       },
@@ -541,8 +589,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }) {
     _creation = null;
     return _sourceOwner.retire(
-      retain: retainSelection, selection: selectedSource, hasClipboard: content.clipboard != null,
-      clear: _clearClipboard, release: release ?? _releaseRetired, releaseCreation: _releaseCreation,
+      retain: retainSelection,
+      selection: selectedSource,
+      hasClipboard: content.clipboard != null,
+      clear: _clearClipboard,
+      release: release ?? _releaseRetired,
+      releaseCreation: _releaseCreation,
     );
   }
 
@@ -558,7 +610,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       try {
         await retirement.confirmation();
       } on core.BridgeReadError {
-        issue = PlatformException(code: 'vault_revocation_unconfirmed', message: '无法确认密码库已锁定，请重新打开密码库。');
+        issue = PlatformException(
+          code: 'vault_revocation_unconfirmed',
+          message: '无法确认密码库已锁定，请重新打开密码库。',
+        );
       }
     }
     return issue;
@@ -572,14 +627,17 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
 
   Future<bool> _retireForClose() async {
     try {
-      await _beginRetirement(false, release: (selection) async {
-        try {
-          await files.release(selection);
-          return true;
-        } catch (_) {
-          return false;
-        }
-      }).confirmation();
+      await _beginRetirement(
+        false,
+        release: (selection) async {
+          try {
+            await files.release(selection);
+            return true;
+          } catch (_) {
+            return false;
+          }
+        },
+      ).confirmation();
       return !_disposed;
     } on core.BridgeReadError {
       return false;

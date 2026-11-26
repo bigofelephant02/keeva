@@ -6,5 +6,8 @@ abstract interface class VaultNavigationStore {
     BridgeUnlockState session,
     Future<bool> Function(VaultNavigationLocation) prepare,
   );
-  Future<void> writeLocation(BridgeUnlockState session, VaultNavigationLocation location);
+  Future<void> writeLocation(
+    BridgeUnlockState session,
+    VaultNavigationLocation location,
+  );
 }

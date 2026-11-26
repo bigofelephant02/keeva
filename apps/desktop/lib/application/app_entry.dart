@@ -7,10 +7,7 @@ import 'vault_window_scope.dart';
 
 /// Initializes the Rust runtime before mounting the shared vault window.
 class AppEntry extends ConsumerWidget {
-  const AppEntry({
-    super.key,
-    required this.buildWindow,
-  });
+  const AppEntry({super.key, required this.buildWindow});
   final Widget Function() buildWindow;
 
   @override

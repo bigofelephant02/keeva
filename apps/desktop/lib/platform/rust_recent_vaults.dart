@@ -2,21 +2,31 @@ import '../src/rust/api.dart';
 import 'contracts.dart';
 
 BridgeRecentVault _encode(VaultFileReference item) => BridgeRecentVault(
-    reference: item.reference,
-    filename: item.filename,
-    directory: item.directory,
-    title: item.title,
-    format: item.format,
-    readOnly: item.readOnly,
-  );
+  reference: item.reference,
+  filename: item.filename,
+  directory: item.directory,
+  title: item.title,
+  format: item.format,
+  readOnly: item.readOnly,
+);
 
 Future<List<VaultFileReference>> importLegacyReferences(
-    BridgeLegacyReferenceFormat format, String? payload,
-    Future<VaultFileReference> Function(String) describe) async {
+  BridgeLegacyReferenceFormat format,
+  String? payload,
+  Future<VaultFileReference> Function(String) describe,
+) async {
   try {
-    final records = await importLegacyFileReferences(format: format, payload: payload, describe: (id) async {
-      try { return _encode(await describe(id)); } on Exception { return null; }
-    });
+    final records = await importLegacyFileReferences(
+      format: format,
+      payload: payload,
+      describe: (id) async {
+        try {
+          return _encode(await describe(id));
+        } on Exception {
+          return null;
+        }
+      },
+    );
     return records.map(_decode).toList(growable: false);
   } on BridgeReadError {
     throw const PlatformFailure('recent_history', '无法读取以前打开的密码库。');
@@ -24,8 +34,12 @@ Future<List<VaultFileReference>> importLegacyReferences(
 }
 
 VaultFileReference _decode(BridgeRecentVault entry) => (
-  reference: entry.reference, filename: entry.filename, directory: entry.directory,
-  readOnly: entry.readOnly, title: entry.title, format: entry.format,
+  reference: entry.reference,
+  filename: entry.filename,
+  directory: entry.directory,
+  readOnly: entry.readOnly,
+  title: entry.title,
+  format: entry.format,
 );
 
 /// Translates the platform file reference into Rust's durable record.
@@ -63,7 +77,8 @@ class RustRecentVaults implements VaultRecentHistory {
         release: _release,
       );
     } on BridgeReadError {
-      if (legacyFailure != null) Error.throwWithStackTrace(legacyFailure!, legacyTrace!);
+      if (legacyFailure != null)
+        Error.throwWithStackTrace(legacyFailure!, legacyTrace!);
       rethrow;
     }
   }
@@ -102,7 +117,11 @@ class RustRecentVaults implements VaultRecentHistory {
   }
 
   @override
-  Future<VaultFileReference> remember(VaultLocation selection, {String? format, BridgeRecentSource? source}) async {
+  Future<VaultFileReference> remember(
+    VaultLocation selection, {
+    String? format,
+    BridgeRecentSource? source,
+  }) async {
     Object? capabilityError;
     try {
       final path = await directory();
@@ -130,7 +149,9 @@ class RustRecentVaults implements VaultRecentHistory {
             final identify = identifyFileReference;
             if (identify == null) {
               // TODO: Bind an exact reference lookup on hosts with releasable grants.
-              throw UnimplementedError('File reference lookup is not configured');
+              throw UnimplementedError(
+                'File reference lookup is not configured',
+              );
             }
             return await identify(selection.selection);
           } catch (error) {
@@ -140,7 +161,12 @@ class RustRecentVaults implements VaultRecentHistory {
         },
         retain: (expected) async {
           try {
-            return _encode(await files.retainFileReference(selection.selection, expectedReference: expected));
+            return _encode(
+              await files.retainFileReference(
+                selection.selection,
+                expectedReference: expected,
+              ),
+            );
           } catch (error) {
             capabilityError = error;
             return null;

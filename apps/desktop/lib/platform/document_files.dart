@@ -1,4 +1,5 @@
-import 'contracts.dart' show QuickUnlockContext, VaultLocation, VaultSelectionAccess;
+import 'contracts.dart'
+    show QuickUnlockContext, VaultLocation, VaultSelectionAccess;
 
 /// File transport is injected; only encrypted staging locators enter this layer.
 abstract interface class DocumentFiles

@@ -7,16 +7,31 @@ import 'package:flutter_riverpod/legacy.dart';
 import '../bridge/editing_state.dart';
 import '../bridge/recovery_state.dart';
 import '../bridge/session_write_state.dart';
-import '../bridge/vault_unlock.dart' show VaultUnlockReceipt, abandonVaultUnlockReceipt;
+import '../bridge/vault_unlock.dart'
+    show VaultUnlockReceipt, abandonVaultUnlockReceipt;
 import '../platform/contracts.dart' show VaultLocation;
 import '../platform/recovery_directory_access.dart';
 import '../platform/safe_write_access.dart' show SafeWriteAccess;
-import '../src/rust/api.dart' show
-    BridgeDocumentSourceOwner, BridgeReadError, BridgeWindowSelection, BridgeSessionConnection, BridgeSessionWriteState, BridgeUnlockPreflight,
-    BridgeUnlockStep, BridgeWindowLockEvent, BridgeWindowLockOutcome, BridgeMutationFailureKind,
-    BridgeUnlockStepResult, BridgeUnlockWorkflowResult,
-    BridgeEditingSessionIdentity, classifyUnlockStepFailure, prepareWindowClose,
-    probeVaultSessionConnection, runSaveConflictExit, runUnlockWorkflow;
+import '../src/rust/api.dart'
+    show
+        BridgeDocumentSourceOwner,
+        BridgeReadError,
+        BridgeWindowSelection,
+        BridgeSessionConnection,
+        BridgeSessionWriteState,
+        BridgeUnlockPreflight,
+        BridgeUnlockStep,
+        BridgeWindowLockEvent,
+        BridgeWindowLockOutcome,
+        BridgeMutationFailureKind,
+        BridgeUnlockStepResult,
+        BridgeUnlockWorkflowResult,
+        BridgeEditingSessionIdentity,
+        classifyUnlockStepFailure,
+        prepareWindowClose,
+        probeVaultSessionConnection,
+        runSaveConflictExit,
+        runUnlockWorkflow;
 import 'vault_workspace_access.dart';
 import 'window_navigation.dart';
 
@@ -25,6 +40,7 @@ class WindowSession {
   WindowSession({required this.operation, this.session});
 
   final int operation;
+
   /// Stable identity across operations until a new Rust session is published.
   final BridgeUnlockState? session;
 
@@ -44,7 +60,8 @@ class WindowSession {
 
 final windowSessionProvider = ChangeNotifierProvider<WindowSessionController>(
   (ref) => WindowSessionController(
-    resetNavigation: () => ref.read(windowNavigationProvider.notifier).resetSession(),
+    resetNavigation: () =>
+        ref.read(windowNavigationProvider.notifier).resetSession(),
   ),
 );
 
@@ -58,7 +75,8 @@ class RecoveredSaveOutcome {
   bool get conflict {
     final issue = failure;
     return issue != null &&
-        submittedSaveFailureKind(issue) == BridgeMutationFailureKind.sourceConflict;
+        submittedSaveFailureKind(issue) ==
+            BridgeMutationFailureKind.sourceConflict;
   }
 
   String? get message {
@@ -67,7 +85,10 @@ class RecoveredSaveOutcome {
   }
 
   String? messageAfterInitialization(PlatformException? failure) =>
-      message ?? (failure == null ? null : submittedSaveFailureMessage(failure, saved: saved));
+      message ??
+      (failure == null
+          ? null
+          : submittedSaveFailureMessage(failure, saved: saved));
 }
 
 class RecoveredWorkspaceInitializationFailure extends PlatformException {
@@ -76,10 +97,10 @@ class RecoveredWorkspaceInitializationFailure extends PlatformException {
     required bool saved,
     required this.isCurrent,
   }) : super(
-    code: failure.code,
-    message: submittedSaveFailureMessage(failure, saved: saved),
-    details: failure.details,
-  );
+         code: failure.code,
+         message: submittedSaveFailureMessage(failure, saved: saved),
+         details: failure.details,
+       );
 
   final bool Function() isCurrent;
 }
@@ -120,17 +141,17 @@ typedef PreparedUnlockSource = ({
   RecoveryDirectoryAccess? cleanupRecovery,
   Future<void> Function()? prepareQuickMetadata,
   Future<void> Function(VaultUnlockReceipt)? rejectUnlock,
-  SafeWriteAccess Function()? Function(VaultUnlockReceipt, VaultUnlockRoute) bindWriter,
+  SafeWriteAccess Function()? Function(VaultUnlockReceipt, VaultUnlockRoute)
+  bindWriter,
   UnlockedWorkspaceFactory bindWorkspace,
   Future<VaultUnlockReceipt> Function(
     String selection,
     bool Function() isCurrent, {
     required bool allowWriter,
-  }) authenticate,
-  Future<bool> Function(
-    String selection,
-    bool Function() isCurrent,
-  )? authorizeRecovery,
+  })
+  authenticate,
+  Future<bool> Function(String selection, bool Function() isCurrent)?
+  authorizeRecovery,
   VaultAuthentication? authenticateRecovery,
 });
 
@@ -179,12 +200,15 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   String? get selectedFilename => _filename;
   String? get retainedSelection => _selection?.retained();
 
-  bool get connectionInterrupted => _selection?.connectionInterrupted() ?? false;
+  bool get connectionInterrupted =>
+      _selection?.connectionInterrupted() ?? false;
   bool get canAuthenticateSelection =>
       !_disposed && (_selection?.permitsAuthentication() ?? false);
 
   void requireReopeningAfterConnectionLoss() {
-    (_selection ??= BridgeWindowSelection()).recordLockReceipt(confirmed: false);
+    (_selection ??= BridgeWindowSelection()).recordLockReceipt(
+      confirmed: false,
+    );
   }
 
   Future<bool> finishLock({
@@ -200,7 +224,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     final ticket = owner.beginLockEvent(event: event);
     if (ticket == null) return false;
     var locked = value;
-    bool current() => !_disposed && isWindowActive() && identical(value, locked);
+    bool current() =>
+        !_disposed && isWindowActive() && identical(value, locked);
     PlatformException? failure;
     Object? capabilityError;
     StackTrace? capabilityTrace;
@@ -221,7 +246,9 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           return false;
         }
       },
-      inspect: () async { if (current()) await inspectRecovery?.call(); },
+      inspect: () async {
+        if (current()) await inspectRecovery?.call();
+      },
       revokeHost: () async {
         if (!current()) return false;
         if (revoke == null) return true;
@@ -246,8 +273,13 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         if (capabilityError is UnimplementedError) {
           Error.throwWithStackTrace(capabilityError!, capabilityTrace!);
         }
-        onFailure(failure ?? PlatformException(code: 'vault_revocation_unconfirmed',
-            message: '无法确认密码库已锁定，请重新打开密码库。'));
+        onFailure(
+          failure ??
+              PlatformException(
+                code: 'vault_revocation_unconfirmed',
+                message: '无法确认密码库已锁定，请重新打开密码库。',
+              ),
+        );
         return true;
       case BridgeWindowLockOutcome.locked:
         return true;
@@ -271,12 +303,14 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     WindowSession window,
     RustVaultWorkspaceAccess access,
     WorkspaceAccessFactory create,
-  })? _workspace;
+  })?
+  _workspace;
   RustVaultWorkspaceAccess? _initializedWorkspace;
 
   RustVaultWorkspaceAccess? get workspace {
     final bound = _workspace;
-    if (_disposed || bound == null || !identical(value, bound.window)) return null;
+    if (_disposed || bound == null || !identical(value, bound.window))
+      return null;
     return bound.access.active ? bound.access : null;
   }
 
@@ -285,15 +319,15 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     Future<void> Function(bool Function() isCurrent) initialize,
   ) async {
     final window = value;
-    bool current() => !_disposed &&
-        identical(value, window) &&
-        identical(workspace, access);
+    bool current() =>
+        !_disposed && identical(value, window) && identical(workspace, access);
     if (!current() || identical(_initializedWorkspace, access)) return;
     _initializedWorkspace = access;
     try {
       await initialize(current);
     } catch (_) {
-      if (identical(_initializedWorkspace, access)) _initializedWorkspace = null;
+      if (identical(_initializedWorkspace, access))
+        _initializedWorkspace = null;
       rethrow;
     }
   }
@@ -305,8 +339,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     WorkspaceAccessFactory? createWorkspace,
   }) {
     final previous = _workspace;
-    final retained = retainWorkspace && previous != null &&
-            identical(previous.window, value)
+    final retained =
+        retainWorkspace && previous != null && identical(previous.window, value)
         ? previous
         : null;
     final next = value.advance();
@@ -315,7 +349,10 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     if (session == null || create == null) {
       _workspace = null;
     } else {
-      final access = create(session, () => !_disposed && identical(value, next));
+      final access = create(
+        session,
+        () => !_disposed && identical(value, next),
+      );
       _workspace = (window: next, access: access, create: create);
     }
     value = next;
@@ -341,6 +378,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         return false;
       }
     }
+
     try {
       await runSaveConflictExit(
         window: _selection ??= BridgeWindowSelection(),
@@ -350,7 +388,9 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         hostConfirmsExit: retirement.confirmHost != null,
         supportsExit: exit != null,
         isCurrent: () async => current(),
-        confirm: () => platform(() => current() ? confirmExit(current) : Future.value(false)),
+        confirm: () => platform(
+          () => current() ? confirmExit(current) : Future.value(false),
+        ),
         retire: () => platform(() async {
           final error = await retirement.retire(retainSelection: false);
           if (error != null) throw error;
@@ -359,7 +399,9 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         exit: () => platform(() async {
           if (exit == null) {
             // TODO: Supply application termination when bringing up each host.
-            throw UnimplementedError('Application exit is not configured for this host');
+            throw UnimplementedError(
+              'Application exit is not configured for this host',
+            );
           }
           if (_disposed) return false;
           await exit();
@@ -376,7 +418,9 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       if (failure != null) throw failure!;
       if (error == BridgeReadError.storageUnavailable && exit == null) {
         // TODO: Supply application termination when bringing up each host.
-        throw UnimplementedError('Application exit is not configured for this host');
+        throw UnimplementedError(
+          'Application exit is not configured for this host',
+        );
       }
       throw PlatformException(code: 'core_4', message: '密码库状态已改变，请重新打开。');
     }
@@ -391,16 +435,19 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required Future<bool> Function() retireDocument,
   }) async {
     final closing = value;
-    bool current() => !_disposed && isWindowActive() && identical(value, closing);
+    bool current() =>
+        !_disposed && isWindowActive() && identical(value, closing);
     final session = closing.session;
     try {
       return await prepareWindowClose(
         window: _selection ??= BridgeWindowSelection(),
-        session: session == null ? null : BridgeEditingSessionIdentity(
-          host: BigInt.from(session.host),
-          session: BigInt.from(session.handle),
-          epoch: BigInt.from(session.epoch),
-        ),
+        session: session == null
+            ? null
+            : BridgeEditingSessionIdentity(
+                host: BigInt.from(session.host),
+                session: BigInt.from(session.handle),
+                epoch: BigInt.from(session.epoch),
+              ),
         conflictExit: conflictExit,
         settleInteractions: () => prepareClose(current),
         saveSubmitted: () => saveSubmitted(current),
@@ -428,12 +475,21 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     final access = workspace;
     bool current() => !_disposed && isCurrent() && identical(value, window);
     return finishSubmittedWindowSave(
-      session: window.session, workspaceAvailable: access != null,
-      current: current, expectedRevision: expectedRevision, observe: onObserved, conflict: onSaveConflict,
-      save: saveRevision ?? (revision) async {
-        await access!.saveWorkspace(expectedRevision: revision, isCommandCurrent: current);
-        return current();
-      },
+      session: window.session,
+      workspaceAvailable: access != null,
+      current: current,
+      expectedRevision: expectedRevision,
+      observe: onObserved,
+      conflict: onSaveConflict,
+      save:
+          saveRevision ??
+          (revision) async {
+            await access!.saveWorkspace(
+              expectedRevision: revision,
+              isCommandCurrent: current,
+            );
+            return current();
+          },
     );
   }
 
@@ -447,9 +503,10 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required FutureOr<PreparedUnlockSource?> Function(
       String selection,
       bool Function() isCurrent,
-    ) prepareSource,
+    )
+    prepareSource,
     Future<bool> Function(String selection, bool Function() isCurrent)?
-        refreshSource,
+    refreshSource,
     void Function(VaultRecoveryStatus)? onRecoveryStatus,
     VoidCallback? onRecoverySaveStarted,
   }) async {
@@ -461,9 +518,12 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     }
     final operation = value.operation;
     PreparedUnlockSource? preparedSource;
-    bool current() => !_disposed && isCurrent() &&
+    bool current() =>
+        !_disposed &&
+        isCurrent() &&
         owner.permitsAuthentication() &&
-        value.accepts(operation) && selectedSource == selection &&
+        value.accepts(operation) &&
+        selectedSource == selection &&
         (preparedSource?.isCurrent() ?? true);
     VaultUnlockReceipt? receipt;
     WindowSession? published;
@@ -471,9 +531,12 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     RecoveredSaveOutcome? recoveredSave;
     (Object, StackTrace)? failure;
     bool publishedCurrent() =>
-        current() && published != null && identical(value, published) &&
+        current() &&
+        published != null &&
+        identical(value, published) &&
         identical(value.session, receipt?.session) &&
-        access != null && identical(workspace, access);
+        access != null &&
+        identical(workspace, access);
 
     Future<BridgeUnlockStepResult> perform(BridgeUnlockStep step) async {
       final source = preparedSource!;
@@ -507,14 +570,17 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           case BridgeUnlockStep.publishOrdinary:
           case BridgeUnlockStep.publishRecovery:
             final route = step == BridgeUnlockStep.publishOrdinary
-                ? VaultUnlockRoute.ordinary : VaultUnlockRoute.resumeSubmittedSave;
+                ? VaultUnlockRoute.ordinary
+                : VaultUnlockRoute.resumeSubmittedSave;
             final authenticated = receipt!;
             published = await _publishAuthenticated(
               authenticated,
               operation: operation,
               isCurrent: current,
               createWorkspace: (result, active) => source.bindWorkspace(
-                result, active, source.bindWriter(result, route),
+                result,
+                active,
+                source.bindWriter(result, route),
               ),
               route: route,
             );
@@ -523,7 +589,9 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
             if (!publishedCurrent()) return cancelled;
           case BridgeUnlockStep.resumeSave:
             final outcome = await _resumePublishedSave(
-              access!, publishedCurrent, onRecoverySaveStarted,
+              access!,
+              publishedCurrent,
+              onRecoverySaveStarted,
             );
             if (outcome == null) return cancelled;
             recoveredSave = outcome;
@@ -541,11 +609,16 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
             } on PlatformException catch (issue) {
               if (recovery == null) rethrow;
               if (!publishedCurrent()) return cancelled;
-              final classified = classifyUnlockStepFailure(step: step, code: issue.code);
+              final classified = classifyUnlockStepFailure(
+                step: step,
+                code: issue.code,
+              );
               if (classified != BridgeUnlockStepResult.failed) rethrow;
               failure = (
                 RecoveredWorkspaceInitializationFailure(
-                  issue, saved: recovery.saved, isCurrent: publishedCurrent,
+                  issue,
+                  saved: recovery.saved,
+                  isCurrent: publishedCurrent,
                 ),
                 StackTrace.current,
               );
@@ -573,8 +646,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       usingPassword: usingPassword,
       refreshSource: () async {
         try {
-          final refreshed = refreshSource == null ||
-              await refreshSource(selection, current);
+          final refreshed =
+              refreshSource == null || await refreshSource(selection, current);
           return refreshed
               ? BridgeUnlockPreflight.ready
               : BridgeUnlockPreflight.cancelled;
@@ -599,7 +672,9 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       readRecovery: () async {
         try {
           final status = await readRecoveryState(
-            selection: selection, access: preparedSource!.readRecovery, isCurrent: current,
+            selection: selection,
+            access: preparedSource!.readRecovery,
+            isCurrent: current,
           );
           if (current()) onRecoveryStatus?.call(status);
           return status;
@@ -640,12 +715,14 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           message: '密码库已被其他应用修改。上次修改仍保留在恢复记录中。',
         );
       case BridgeUnlockWorkflowResult.published:
-        return publishedCurrent() ? (
-          receipt: receipt!,
-          workspace: access!,
-          recoveredSave: recoveredSave,
-          isCurrent: publishedCurrent,
-        ) : null;
+        return publishedCurrent()
+            ? (
+                receipt: receipt!,
+                workspace: access!,
+                recoveredSave: recoveredSave,
+                isCurrent: publishedCurrent,
+              )
+            : null;
     }
   }
 
@@ -654,8 +731,10 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required int operation,
     required bool Function() isCurrent,
     required RustVaultWorkspaceAccess Function(
-      VaultUnlockReceipt receipt, bool Function() isCurrent,
-    ) createWorkspace,
+      VaultUnlockReceipt receipt,
+      bool Function() isCurrent,
+    )
+    createWorkspace,
     required VaultUnlockRoute route,
   }) async {
     final session = receipt.session;
@@ -667,7 +746,10 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     if (!current()) return null;
     final next = value.publish(session, operation: operation);
     if (next == null) return null;
-    final access = createWorkspace(receipt, () => current() && identical(value, next));
+    final access = createWorkspace(
+      receipt,
+      () => current() && identical(value, next),
+    );
     if (!current()) return null;
     vaultTitle = receipt.vaultName;
     _workspace = (
@@ -724,7 +806,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     final window = value;
     final session = window.session;
     if (session == null || identical(_checkingConnection, window)) return;
-    bool current() => !_disposed && isWindowActive() && identical(value, window);
+    bool current() =>
+        !_disposed && isWindowActive() && identical(value, window);
     _checkingConnection = window;
     SessionConnectionLoss? loss;
     try {
@@ -736,7 +819,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       loss = switch (connection) {
         BridgeSessionConnection.active => null,
         BridgeSessionConnection.retired => SessionConnectionLoss.retired,
-        BridgeSessionConnection.interrupted => SessionConnectionLoss.interrupted,
+        BridgeSessionConnection.interrupted =>
+          SessionConnectionLoss.interrupted,
       };
     } on UnimplementedError {
       if (current()) rethrow;
@@ -757,9 +841,11 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     if (_disposed) return;
     final locked = value;
     final selection = selectedSource;
-    if (selection == null || locked.session != null || connectionInterrupted) return;
+    if (selection == null || locked.session != null || connectionInterrupted)
+      return;
     bool current() =>
-        !_disposed && isWindowActive() &&
+        !_disposed &&
+        isWindowActive() &&
         identical(locked, value) &&
         selectedSource == selection;
     if (!current()) return;
@@ -781,7 +867,10 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     bool refreshing = false,
     VoidCallback? revokeCapabilities,
   }) {
-    (_selection ??= BridgeWindowSelection()).publish(selection: location.selection, refresh: refreshing);
+    (_selection ??= BridgeWindowSelection()).publish(
+      selection: location.selection,
+      refresh: refreshing,
+    );
     final selection = (id: location.selection, filename: location.name);
     if (refreshing) {
       clearSession(
@@ -791,7 +880,10 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       );
       return;
     }
-    _clearSessionAndNavigation(selection: selection, revokeCapabilities: revokeCapabilities);
+    _clearSessionAndNavigation(
+      selection: selection,
+      revokeCapabilities: revokeCapabilities,
+    );
   }
 
   /// Returns true when the matching source and its pending operations retired.
@@ -816,7 +908,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }
 
   void clearReleasedCandidate(String selection) {
-    if (!_disposed && value.session == null &&
+    if (!_disposed &&
+        value.session == null &&
         _selection?.releaseObserved(selection: selection) == true) {
       clearSession(selection: (id: null, filename: null));
     }

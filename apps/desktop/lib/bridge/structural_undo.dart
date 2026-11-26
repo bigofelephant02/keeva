@@ -43,7 +43,9 @@ Future<frb.BridgeStructuralHistory> readStructuralHistory(
         } on PlatformException catch (error) {
           return frb.BridgeSaveScopeReply(failure: error.code);
         } catch (_) {
-          return const frb.BridgeSaveScopeReply(failure: 'save_scope_unavailable');
+          return const frb.BridgeSaveScopeReply(
+            failure: 'save_scope_unavailable',
+          );
         }
       },
       close: () async {
@@ -56,10 +58,12 @@ Future<frb.BridgeStructuralHistory> readStructuralHistory(
       },
     );
   } on frb.BridgeSaveError catch (error) {
-    if (error == frb.BridgeSaveError.storageUnavailable && unavailable != null) {
+    if (error == frb.BridgeSaveError.storageUnavailable &&
+        unavailable != null) {
       throw unavailable!;
     }
-    if (error == frb.BridgeSaveError.invalidArgument) throw invalidSafeWriteScope();
+    if (error == frb.BridgeSaveError.invalidArgument)
+      throw invalidSafeWriteScope();
     if (error == frb.BridgeSaveError.conflict)
       throw PlatformException(
         code: 'core_10',

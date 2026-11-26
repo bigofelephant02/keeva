@@ -11,12 +11,21 @@ Future<void> retireSavedRecoveryForUnlock({
   required RecoveryDirectoryAccess? access,
   required bool Function() isCurrent,
 }) async {
-  await scopedRecovery(frb.BridgeRecoveryDirectoryTask.retireForUnlock, selection, access, isCurrent);
+  await scopedRecovery(
+    frb.BridgeRecoveryDirectoryTask.retireForUnlock,
+    selection,
+    access,
+    isCurrent,
+  );
 }
 
 Future<VaultRecoveryStatus> readRecoveryState({
   required String? selection,
   required RecoveryDirectoryAccess? access,
   required bool Function() isCurrent,
-}) async =>
-    (await scopedRecovery(frb.BridgeRecoveryDirectoryTask.inspect, selection, access, isCurrent))!;
+}) async => (await scopedRecovery(
+  frb.BridgeRecoveryDirectoryTask.inspect,
+  selection,
+  access,
+  isCurrent,
+))!;

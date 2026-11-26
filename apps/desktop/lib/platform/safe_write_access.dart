@@ -79,7 +79,9 @@ abstract interface class SavedLocationRefresh {
 AttachmentWriteAccess requireAttachmentWriteAccess(SafeWriteAccess? access) {
   if (access is AttachmentWriteAccess) return access;
   // TODO: Supply attachment staging when enabling editing on a new host.
-  throw UnimplementedError('Attachment staging access is not configured for this host');
+  throw UnimplementedError(
+    'Attachment staging access is not configured for this host',
+  );
 }
 
 typedef DocumentSaveAccessFactory = SafeWriteAccess Function(int writer);
@@ -90,7 +92,8 @@ abstract interface class AttachmentWriteAccess implements SafeWriteAccess {
 
 typedef SessionSaveAccessFactory = SafeWriteAccess Function();
 
-class ChannelSafeWriteAccess implements AttachmentWriteAccess, SavedLocationRefresh {
+class ChannelSafeWriteAccess
+    implements AttachmentWriteAccess, SavedLocationRefresh {
   const ChannelSafeWriteAccess(this.channel, {this.expectedWriter});
 
   final int? expectedWriter;
@@ -108,14 +111,20 @@ class ChannelSafeWriteAccess implements AttachmentWriteAccess, SavedLocationRefr
       });
     } on MissingPluginException {
       // TODO: Register the save scope capability on writable hosts.
-      throw UnimplementedError('Save scope provider is not registered for this host');
+      throw UnimplementedError(
+        'Save scope provider is not registered for this host',
+      );
     }
     if (raw is! Map) throw invalidSafeWriteScope();
     final host = raw['host'], writer = raw['writer'];
     final handle = raw['handle'], epoch = raw['epoch'];
     final registration = raw['registration'];
-    if (host is! int || writer is! int || handle is! int || epoch is! int ||
-        registration is! int || (expectedWriter != null && writer != expectedWriter)) {
+    if (host is! int ||
+        writer is! int ||
+        handle is! int ||
+        epoch is! int ||
+        registration is! int ||
+        (expectedWriter != null && writer != expectedWriter)) {
       throw invalidSafeWriteScope();
     }
     return SafeWriteScope.fromPlatform(
@@ -153,11 +162,16 @@ class ChannelSafeWriteAccess implements AttachmentWriteAccess, SavedLocationRefr
       return reply;
     } on MissingPluginException {
       // TODO: Register bookmark refresh on hosts that persist scoped locators.
-      throw UnimplementedError('Saved location refresh is not registered for this host');
+      throw UnimplementedError(
+        'Saved location refresh is not registered for this host',
+      );
     }
   }
+
   @override
-  Future<AttachmentStagingAccess> attachmentStaging(BridgeUnlockState session) async =>
+  Future<AttachmentStagingAccess> attachmentStaging(
+    BridgeUnlockState session,
+  ) async =>
       ChannelAttachmentStagingAccess(channel, (await scope(session)).request);
 }
 

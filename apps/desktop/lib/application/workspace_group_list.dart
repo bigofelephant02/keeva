@@ -14,20 +14,20 @@ class WorkspaceGroupList {
   Map<String, Map<String, dynamic>>? _pickerIndex;
   List<Map<String, dynamic>>? _pickerGroups;
   Map<String, Map<String, dynamic>> get pickerIndex => _pickerIndex ??= {
-        for (final group in groups)
-          group.id: Map.unmodifiable({
-            'id': group.id,
-            'parent': group.parent,
-            'name': group.name,
-            'path': group.path,
-            'depth': group.depth,
-            'has_children': group.hasChildren,
-            'entries': group.entries.toInt(),
-            'recycle_bin': group.recycleBin,
-            'canReceiveEntries': group.canReceiveEntries,
-            'recycled': group.recycled,
-          }),
-      };
+    for (final group in groups)
+      group.id: Map.unmodifiable({
+        'id': group.id,
+        'parent': group.parent,
+        'name': group.name,
+        'path': group.path,
+        'depth': group.depth,
+        'has_children': group.hasChildren,
+        'entries': group.entries.toInt(),
+        'recycle_bin': group.recycleBin,
+        'canReceiveEntries': group.canReceiveEntries,
+        'recycled': group.recycled,
+      }),
+  };
 
   List<Map<String, dynamic>> get pickerGroups =>
       _pickerGroups ??= List.unmodifiable(pickerIndex.values);

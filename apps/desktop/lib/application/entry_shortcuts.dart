@@ -58,19 +58,25 @@ Map<ShortcutActivator, VoidCallback> workspaceShortcutBindings(
           meta: useMeta,
           control: !useMeta,
           enabled: () => commands.isEnabled(command),
-        ): () => unawaited(commands.invoke(command)),
+        ): () =>
+            unawaited(commands.invoke(command)),
     if (!lockOnly) ...{
-      for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.numpadEnter])
+      for (final key in [
+        LogicalKeyboardKey.enter,
+        LogicalKeyboardKey.numpadEnter,
+      ])
         EntrySelectionActivator(
           key,
           enabled: () => commands.isEnabled(AppCommand.entryEditSelection),
-        ): () => unawaited(commands.invoke(AppCommand.entryEditSelection)),
+        ): () =>
+            unawaited(commands.invoke(AppCommand.entryEditSelection)),
       EntrySelectionActivator(
         LogicalKeyboardKey.backspace,
         meta: useMeta,
         control: !useMeta,
         enabled: () => commands.isEnabled(AppCommand.recycleSelection),
-      ): () => unawaited(commands.invoke(AppCommand.recycleSelection)),
+      ): () =>
+          unawaited(commands.invoke(AppCommand.recycleSelection)),
     },
   };
 }
@@ -102,7 +108,11 @@ class VaultPageShortcuts extends StatelessWidget {
     final cancel = dismiss;
     return CallbackShortcuts(
       bindings: {
-        ...workspaceShortcutBindings(commands, useMeta: useMeta, lockOnly: lockOnly),
+        ...workspaceShortcutBindings(
+          commands,
+          useMeta: useMeta,
+          lockOnly: lockOnly,
+        ),
         if (!lockOnly && navigation != null)
           ...workspaceEntryNavigationBindings(
             enabled: navigation.enabled,
@@ -131,7 +141,8 @@ class VaultBackAction extends StatelessWidget {
     final back = onBack;
     return CallbackShortcuts(
       bindings: {
-        if (back != null) const SingleActivator(LogicalKeyboardKey.escape): back,
+        if (back != null)
+          const SingleActivator(LogicalKeyboardKey.escape): back,
       },
       child: PopScope(
         canPop: back == null,
@@ -159,10 +170,11 @@ bool workspaceEntrySelectionHasFocus({
 bool _workspaceFocusAllowsNavigation() {
   final focus = FocusManager.instance.primaryFocus?.context;
   try {
-    return focus == null || (focus.mounted &&
-        focus.widget is! EditableText &&
-        focus.findAncestorStateOfType<EditableTextState>() == null &&
-        !protectedInputHasFocus(focus));
+    return focus == null ||
+        (focus.mounted &&
+            focus.widget is! EditableText &&
+            focus.findAncestorStateOfType<EditableTextState>() == null &&
+            !protectedInputHasFocus(focus));
   } on FlutterError {
     return false;
   }

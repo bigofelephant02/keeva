@@ -2,6 +2,7 @@ import 'workspace_group_picker.dart';
 import 'vault_sidebar.dart';
 import 'vault_info_popup.dart';
 import 'entry_list_row.dart';
+
 import 'dart:async';
 
 import 'application/vault_session_surface.dart';
@@ -22,7 +23,6 @@ import 'platform/composition.dart';
 import 'platform/contracts.dart';
 
 import 'package:keeplune_ui/keeplune_ui.dart';
-
 
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, listEquals, kDebugMode, debugPrint;
@@ -56,7 +56,9 @@ import 'application/history_mutation.dart';
 import 'credentials_dialog.dart';
 import 'preferences_dialog.dart';
 import 'settings_window.dart';
-import 'bridge/vault_settings.dart' as vault_settings show planVaultSettingsChange;
+import 'bridge/vault_settings.dart'
+    as vault_settings
+    show planVaultSettingsChange;
 import 'vault_settings_dialog.dart';
 import 'bridge/vault_unlock.dart';
 import 'platform/protected_clipboard.dart';
@@ -93,7 +95,8 @@ void main() {
     () => services.clipboard,
     readLifetime: () async {
       final preferences = services.requirePreferenceReader();
-      return AppPreferences.decodeStored(await preferences.read()).clipboardSeconds;
+      return AppPreferences.decodeStored(await preferences.read())
+          .clipboardSeconds;
     },
   );
   services = createPlatformServices(defaultTargetPlatform);
@@ -110,10 +113,12 @@ void main() {
 void settingsMain() {
   WidgetsFlutterBinding.ensureInitialized();
   final settings = createSettingsWindowServices();
-  runApp(SettingsWindowApp(
-    access: settings.access,
-    initializeRuntime: settings.initializeRuntime,
-  ));
+  runApp(
+    SettingsWindowApp(
+      access: settings.access,
+      initializeRuntime: settings.initializeRuntime,
+    ),
+  );
 }
 
 class KeepluneApp extends StatelessWidget {
@@ -151,10 +156,7 @@ Widget buildVaultWindow() => const _PreferenceVaultWindow();
 
 class VaultWindow extends StatelessWidget {
   final String listDensity;
-  const VaultWindow({
-    super.key,
-    this.listDensity = 'standard',
-  });
+  const VaultWindow({super.key, this.listDensity = 'standard'});
   @override
   Widget build(BuildContext context) => ProviderScope(
     overrides: [
@@ -168,9 +170,7 @@ class VaultWindow extends StatelessWidget {
 }
 
 class _VaultWindowBody extends ConsumerStatefulWidget {
-  const _VaultWindowBody({
-    required this.listDensity,
-  });
+  const _VaultWindowBody({required this.listDensity});
   final String listDensity;
   @override
   ConsumerState<_VaultWindowBody> createState() => _VaultWindowState();
@@ -183,13 +183,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   final inspectorActionFocus = FocusNode();
   Timer? timer;
   Timer? recycleNoticeTimer;
-  ({BridgeUnlockState session, String message, VoidCallback? undo})? recycleNotice;
+  ({BridgeUnlockState session, String message, VoidCallback? undo})?
+  recycleNotice;
   String? error;
   final entrySelection = WorkspaceEntrySelection();
   String? get selected => entrySelection.id;
   String? get name => mounted ? sessionController.selectedFilename : null;
   String? get vaultTitle => mounted ? sessionController.vaultTitle : null;
-  String? get sourceSelection => mounted ? sessionController.selectedSource : null;
+  String? get sourceSelection =>
+      mounted ? sessionController.selectedSource : null;
   VaultRecoveryStatus recovery = VaultRecoveryStatus.none;
   int get groupTotal => groupList.total;
   String? get selectedGroup => sidebarLocation.group;
@@ -239,7 +241,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     files: vaultLocations,
     releaseCreation: (ticket) async {
       final access = ref.read(platformServicesProvider).vaultCreationAccess;
-      if (access == null) throw UnimplementedError('Missing creation grant release');
+      if (access == null)
+        throw UnimplementedError('Missing creation grant release');
       await access.close(ticket);
       return true;
     },
@@ -322,8 +325,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       ref.read(platformServicesProvider).readQuickUnlockContext;
 
   Future<void> refreshQuickUnlock() async {
-    if (!mounted || windowEntryBusy || editing || leaving || quickWorking ||
-        sessionController.connectionInterrupted) return;
+    if (!mounted ||
+        windowEntryBusy ||
+        editing ||
+        leaving ||
+        quickWorking ||
+        sessionController.connectionInterrupted)
+      return;
     final readContext = quickUnlockContext;
     if (readContext == null) return;
     final selection = sourceSelection,
@@ -352,7 +360,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         quickStatusSelection = selection;
         quickStatusSession = current;
         quickStatusError = null;
-
       });
     } on UnimplementedError {
       rethrow;
@@ -471,7 +478,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> unlockWithBiometrics() async {
-    if (!quickAuthenticationAvailable || windowEntryBusy || editing || leaving) return;
+    if (!quickAuthenticationAvailable || windowEntryBusy || editing || leaving)
+      return;
     try {
       final document = _vaultEntry.unlockQuick;
       if (document != null) {
@@ -525,10 +533,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   int? workspaceBaseRevision;
   String? workspaceAcceptedEntryId;
   bool mutationBlocked = false;
-  BridgeMutationObservation mutationView(BridgeUnlockState current, {int? revision, bool unconfirmed = false}) =>
-      observeSessionMutation(host: BigInt.from(current.host), session: BigInt.from(current.handle),
-          epoch: BigInt.from(current.epoch), acceptedRevision: revision == null ? null : BigInt.from(revision),
-          markUnconfirmed: unconfirmed);
+  BridgeMutationObservation mutationView(
+    BridgeUnlockState current, {
+    int? revision,
+    bool unconfirmed = false,
+  }) => observeSessionMutation(
+    host: BigInt.from(current.host),
+    session: BigInt.from(current.handle),
+    epoch: BigInt.from(current.epoch),
+    acceptedRevision: revision == null ? null : BigInt.from(revision),
+    markUnconfirmed: unconfirmed,
+  );
 
   MutationSaveCoordinator mutationCoordinator(
     BridgeUnlockState? current,
@@ -555,7 +570,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     BridgeUnlockState? current,
   ) {
     final revision = receipt.pendingRevision;
-    if (!mounted || current == null || !identical(current, token) || revision == null) {
+    if (!mounted ||
+        current == null ||
+        !identical(current, token) ||
+        revision == null) {
       return false;
     }
     try {
@@ -675,8 +693,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       !busy &&
       !editing &&
       !leaving;
-  bool get canEditEntry =>
-      !mutationBlocked && canActOnEntry && canWriteVault;
+  bool get canEditEntry => !mutationBlocked && canActOnEntry && canWriteVault;
   bool get canEditEntryRevision => canEditEntry && detailRevision != null;
   bool entrySelectionShortcutContext({bool activation = false}) {
     if (!mounted ||
@@ -713,7 +730,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       detailRevision != null &&
       !selectedRecycled;
 
-  VoidCallback? commandHandler(AppCommand command) => commands.callback(command);
+  VoidCallback? commandHandler(AppCommand command) =>
+      commands.callback(command);
 
   late final nativeCommands = WorkspaceNativeCommands(commands);
 
@@ -855,10 +873,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> dispatchUndoRedo(bool redo, {BridgeStructuralHistory? expected}) async {
+  Future<void> dispatchUndoRedo(
+    bool redo, {
+    BridgeStructuralHistory? expected,
+  }) async {
     if (expected != null &&
-        (textUndoFocus || secureUndoFocus || workspaceOpen ||
-          !identical(structuralHistorySession, token) || structuralHistory != expected)) return;
+        (textUndoFocus ||
+            secureUndoFocus ||
+            workspaceOpen ||
+            !identical(structuralHistorySession, token) ||
+            structuralHistory != expected))
+      return;
     if (!undoEnabled(redo)) return;
     if (textUndoFocus) {
       if (redo) {
@@ -918,13 +943,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 if (publishMutationReceipt(coordinator, current)) dirty = true;
               }),
             );
-            return BridgeConfirmedMutationAttempt(saved: saved, revoked: !saved);
+            return BridgeConfirmedMutationAttempt(
+              saved: saved,
+              revoked: !saved,
+            );
           } catch (issue, trace) {
             attemptFailure = (issue, trace);
             return BridgeConfirmedMutationAttempt(
               saved: false,
               revoked: false,
-              failure: issue is PlatformException ? issue.code : 'workspace_unconfirmed',
+              failure: issue is PlatformException
+                  ? issue.code
+                  : 'workspace_unconfirmed',
             );
           }
         },
@@ -953,10 +983,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       }
       if (outcome == BridgeConfirmedMutationOutcome.failed) {
         if (attemptFailure case (final issue, final trace)) {
-          if (issue is! PlatformException) Error.throwWithStackTrace(issue, trace);
-          if (issue.code != 'save_authorization') setState(() => failure(issue));
+          if (issue is! PlatformException)
+            Error.throwWithStackTrace(issue, trace);
+          if (issue.code != 'save_authorization')
+            setState(() => failure(issue));
         }
-        if (coordinator.pendingRevision == null) await refreshStructuralHistory();
+        if (coordinator.pendingRevision == null)
+          await refreshStructuralHistory();
         return;
       }
       try {
@@ -1004,7 +1037,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     return vaultEntryCommands(
       canChangeSelection: canChangeVaultFromWindow,
       open: open,
-      hasOpenFeedback: () => vaultAccessFeedback.message != null ||
+      hasOpenFeedback: () =>
+          vaultAccessFeedback.message != null ||
           openingFlow.candidateFileFailure != null,
       create: newVault,
       canLock: () => mounted && (token != null || windowEntryBusy),
@@ -1047,10 +1081,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ),
             AppCommand.recycleSelection: CommandBinding(
               enabled: () => canRecycleEntrySelection,
-              execute: () => changeRecycle(BridgeRecycleAction.trash, trashOnly: true),
+              execute: () =>
+                  changeRecycle(BridgeRecycleAction.trash, trashOnly: true),
             ),
             AppCommand.editEntry: CommandBinding(
-              enabled: () => canEditEntry && selectedDetail?.contentMutationAllowed == true,
+              enabled: () =>
+                  canEditEntry &&
+                  selectedDetail?.contentMutationAllowed == true,
               execute: openEntryWorkspace,
             ),
             AppCommand.favoriteEntry: CommandBinding(
@@ -1085,7 +1122,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             AppCommand.settings: CommandBinding(
               enabled: () {
                 if (!mounted) return false;
-                return ref.read(platformServicesProvider).settingsPresentation.openWindow != null ||
+                return ref
+                            .read(platformServicesProvider)
+                            .settingsPresentation
+                            .openWindow !=
+                        null ||
                     canOpenInlinePreferences();
               },
               execute: showPreferences,
@@ -1195,24 +1236,30 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 );
               }
               final group = groupIndex[request.id]!;
-              return changeRecycle(switch (request.operation) {
-                GroupOperation.trash => BridgeRecycleAction.trash,
-                GroupOperation.restore => BridgeRecycleAction.restore,
-                GroupOperation.delete => BridgeRecycleAction.delete,
-                GroupOperation.emptyRecycleBin => BridgeRecycleAction.empty,
-                GroupOperation.move => throw StateError('handled above'),
-              }, group: group, groupRevision: request.revision);
+              return changeRecycle(
+                switch (request.operation) {
+                  GroupOperation.trash => BridgeRecycleAction.trash,
+                  GroupOperation.restore => BridgeRecycleAction.restore,
+                  GroupOperation.delete => BridgeRecycleAction.delete,
+                  GroupOperation.emptyRecycleBin => BridgeRecycleAction.empty,
+                  GroupOperation.move => throw StateError('handled above'),
+                },
+                group: group,
+                groupRevision: request.revision,
+              );
             },
           ),
         );
 
-  late final ClipboardContext? clipboardContext =
-      switch (ref.read(platformServicesProvider).clipboard) {
-        ClipboardContext context => context,
-        _ => null,
-      };
-  late final WorkspaceWindow? workspaceWindow =
-      ref.read(platformServicesProvider).windowForPresentation;
+  late final ClipboardContext? clipboardContext = switch (ref
+      .read(platformServicesProvider)
+      .clipboard) {
+    ClipboardContext context => context,
+    _ => null,
+  };
+  late final WorkspaceWindow? workspaceWindow = ref
+      .read(platformServicesProvider)
+      .windowForPresentation;
   void Function()? _detachWindowEvents;
   void Function()? _detachSettingsRequests;
 
@@ -1220,7 +1267,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     RustVaultWorkspaceAccess access, {
     void Function(PlatformException)? onEditingReadFailure,
   }) async {
-    return sessionController.initializeWorkspaceOnce(access, (sessionIsCurrent) {
+    return sessionController.initializeWorkspaceOnce(access, (
+      sessionIsCurrent,
+    ) {
       final started = operation;
       bool current() => mounted && sessionIsCurrent();
       if (current()) password.clear();
@@ -1249,13 +1298,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   ProviderSubscription<int>? _sessionViewSubscription;
 
-  Future<void> initializeRetainedWorkspace(RustVaultWorkspaceAccess access) async {
+  Future<void> initializeRetainedWorkspace(
+    RustVaultWorkspaceAccess access,
+  ) async {
     final started = operation;
     void report(PlatformException issue) {
-      if (mounted && started == operation && identical(access, workspaceAccess)) {
+      if (mounted &&
+          started == operation &&
+          identical(access, workspaceAccess)) {
         setState(() => failure(issue));
       }
     }
+
     try {
       await initializePublishedWorkspace(access, onEditingReadFailure: report);
     } on PlatformException catch (issue) {
@@ -1270,12 +1324,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   @override
   void initState() {
     super.initState();
-    final entry = ref.read(documentVaultFactoryProvider)?.call(
-      sessionController,
-      runWindowSaveConflict,
-      initializePublishedWorkspace,
-      prepareVaultReplacement,
-    );
+    final entry = ref
+        .read(documentVaultFactoryProvider)
+        ?.call(
+          sessionController,
+          runWindowSaveConflict,
+          initializePublishedWorkspace,
+          prepareVaultReplacement,
+        );
     _vaultEntry = entry == null
         ? bindScopedVaultEntry(
             opening: vaultOpenFlow,
@@ -1316,38 +1372,42 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     unawaited(clipboardContext?.refresh());
     clipboardContext?.onFailure = () {
       if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const KToast(content: Text('未能复制内容。若使用了剪切，可撤销后重试。')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const KToast(content: Text('未能复制内容。若使用了剪切，可撤销后重试。')));
     };
-    _detachSettingsRequests = ref.read(platformServicesProvider)
-        .settingsWindowRequests?.handleRequests(
-      changeQuickUnlock: (enabled, presentation) {
-        if (!mounted || quickWorking) return false;
-        unawaited(changeQuickUnlock(enabled, presentation: presentation));
-        return quickWorking;
-      },
-      refreshQuickUnlock: () {
-        if (mounted) unawaited(refreshQuickUnlock());
-      },
-      savePreferences: (snapshot) async {
-        if (!mounted) throw PlatformException(code: 'preferences');
-        final next = AppPreferences.parseSnapshot(snapshot.preferences);
-        if (next == null) throw PlatformException(code: 'preferences');
-        final saved = await ref.read(appPreferencesProvider.notifier).save(
-          next,
-          settings: BridgePreferenceWriteIdentity(
-            presentation: snapshot.presentation,
-            operation: snapshot.operation,
-          ),
+    _detachSettingsRequests = ref
+        .read(platformServicesProvider)
+        .settingsWindowRequests
+        ?.handleRequests(
+          changeQuickUnlock: (enabled, presentation) {
+            if (!mounted || quickWorking) return false;
+            unawaited(changeQuickUnlock(enabled, presentation: presentation));
+            return quickWorking;
+          },
+          refreshQuickUnlock: () {
+            if (mounted) unawaited(refreshQuickUnlock());
+          },
+          savePreferences: (snapshot) async {
+            if (!mounted) throw PlatformException(code: 'preferences');
+            final next = AppPreferences.parseSnapshot(snapshot.preferences);
+            if (next == null) throw PlatformException(code: 'preferences');
+            final saved = await ref
+                .read(appPreferencesProvider.notifier)
+                .save(
+                  next,
+                  settings: BridgePreferenceWriteIdentity(
+                    presentation: snapshot.presentation,
+                    operation: snapshot.operation,
+                  ),
+                );
+            return saved.toMap();
+          },
         );
-        return saved.toMap();
-      },
-    );
     _detachWindowEvents = workspaceWindow?.handleEvents(
       onTextAction: (action, context) {
         if (!mounted || clipboardContext?.accepts(context) != true) return;
-        if (action == WindowTextAction.selectAll && entryListFocus.hasFocus) return;
+        if (action == WindowTextAction.selectAll && entryListFocus.hasFocus)
+          return;
         final focus = FocusManager.instance.primaryFocus?.context;
         if (focus == null) return;
         final intent = switch (action) {
@@ -1365,64 +1425,74 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         clipboardContext?.invalidate();
         if (mounted) setState(() => reportedInterfaceState = null);
         unawaited(clipboardContext?.refresh());
-    }, onCommand: (requested, context) async {
-      if (!mounted) return;
-      final command = nativeCommands.resolve(
-        requested,
-        context,
-        selection: sourceSelection,
-        session: sessionController.value.session,
-        entryStamp: selectionRequest,
-        textUndoFocused: textUndoFocus || secureUndoFocus,
-      );
-      if (command != null) await commands.invoke(command);
-    }, onSourceInvalidated: (retiredSelection, preserveTransfer) {
-      if (!mounted) return;
-      final retired = sessionController.invalidateSelection(
-        retiredSelection,
-        preserveTransfer: preserveTransfer,
-        revokeCapabilities: invalidateClipboardPresentation,
-      );
-      if (retired) clearAuthenticationForm();
-    }, onCloseRequested: requestWindowClose);
+      },
+      onCommand: (requested, context) async {
+        if (!mounted) return;
+        final command = nativeCommands.resolve(
+          requested,
+          context,
+          selection: sourceSelection,
+          session: sessionController.value.session,
+          entryStamp: selectionRequest,
+          textUndoFocused: textUndoFocus || secureUndoFocus,
+        );
+        if (command != null) await commands.invoke(command);
+      },
+      onSourceInvalidated: (retiredSelection, preserveTransfer) {
+        if (!mounted) return;
+        final retired = sessionController.invalidateSelection(
+          retiredSelection,
+          preserveTransfer: preserveTransfer,
+          revokeCapabilities: invalidateClipboardPresentation,
+        );
+        if (retired) clearAuthenticationForm();
+      },
+      onCloseRequested: requestWindowClose,
+    );
     final preferences = ref.read(appPreferencesProvider.notifier);
-    unawaited(openingFlow.restore(
-      readPreference: () => preferences.restoreRecentOnStartup(
-        onUnconfirmed: () {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) showFileAccessToast('应用设置已读取，部分更改尚未应用。');
-          });
-          WidgetsBinding.instance.ensureVisualUpdate();
-        },
+    unawaited(
+      openingFlow.restore(
+        readPreference: () => preferences.restoreRecentOnStartup(
+          onUnconfirmed: () {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) showFileAccessToast('应用设置已读取，部分更改尚未应用。');
+            });
+            WidgetsBinding.instance.ensureVisualUpdate();
+          },
+        ),
+        active: () => mounted,
+        changed: () => setState(() {}),
+        canReopen: canStartWindowEntryAction,
       ),
-      active: () => mounted,
-      changed: () => setState(() {}),
-      canReopen: canStartWindowEntryAction,
-    ));
+    );
   }
 
-  Future<bool> requestWindowClose(bool conflictExit, WindowCommandContext context) async {
+  Future<bool> requestWindowClose(
+    bool conflictExit,
+    WindowCommandContext context,
+  ) async {
     final session = sessionController.value.session;
     if (context.selection != sourceSelection ||
-        context.handle != session?.handle || context.epoch != session?.epoch) {
+        context.handle != session?.handle ||
+        context.epoch != session?.epoch) {
       return false;
     }
     return sessionController.approveWindowClose(
-        conflictExit: conflictExit,
-        isWindowActive: () => mounted,
-        prepareClose: (current) async {
-          final presentation = quickActionPresentation;
-          if (quickWorking && presentation != null) {
-            await cancelQuickUnlockSetting(presentation);
-            if (!current()) return false;
-          }
-          if (workspaceOpen) await closeEntryWorkspace();
-          return current() && !workspaceOpen;
-        },
-        saveSubmitted: (current) =>
-            mayLeave(selectionIsCurrent: current, reportFailure: true),
-        retireDocument: _vaultEntry.retireDocumentForClose,
-      );
+      conflictExit: conflictExit,
+      isWindowActive: () => mounted,
+      prepareClose: (current) async {
+        final presentation = quickActionPresentation;
+        if (quickWorking && presentation != null) {
+          await cancelQuickUnlockSetting(presentation);
+          if (!current()) return false;
+        }
+        if (workspaceOpen) await closeEntryWorkspace();
+        return current() && !workspaceOpen;
+      },
+      saveSubmitted: (current) =>
+          mayLeave(selectionIsCurrent: current, reportFailure: true),
+      retireDocument: _vaultEntry.retireDocumentForClose,
+    );
   }
 
   @override
@@ -1469,7 +1539,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   void dismissSettingsDialogs() {
     final editor = editorContext;
-    if (editor != null && editor.mounted &&
+    if (editor != null &&
+        editor.mounted &&
         settingsDialogs.owns(ModalRoute.of(editor))) {
       editorContext = null;
     }
@@ -1528,7 +1599,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     isWindowActive: () => mounted && !windowEntryBusy,
     onLoss: (loss) => dispatchWindowEvent(switch (loss) {
       SessionConnectionLoss.retired => BridgeWindowLockEvent.sessionRetired,
-      SessionConnectionLoss.interrupted => BridgeWindowLockEvent.connectionInterrupted,
+      SessionConnectionLoss.interrupted =>
+        BridgeWindowLockEvent.connectionInterrupted,
     }),
   );
 
@@ -1545,22 +1617,26 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   void showFileAccessToast(String message) {
     ScaffoldMessenger.maybeOf(context)
       ?..clearSnackBars()
-      ..showSnackBar(KToast(
-        behavior: SnackBarBehavior.floating,
-        width: MediaQuery.sizeOf(context).width >= 392 ? 360 : null,
-        content: Text(message),
-      ));
+      ..showSnackBar(
+        KToast(
+          behavior: SnackBarBehavior.floating,
+          width: MediaQuery.sizeOf(context).width >= 392 ? 360 : null,
+          content: Text(message),
+        ),
+      );
   }
 
   ({String? message, bool canReselect}) get vaultAccessFeedback {
     final feedback = _vaultEntry.feedback();
     if (feedback != null && feedback.message != null) return feedback;
-    return (message: error, canReselect: error != null && vaultReselectionAvailable);
+    return (
+      message: error,
+      canReselect: error != null && vaultReselectionAvailable,
+    );
   }
 
   bool get showPasswordError =>
-      token == null && name != null &&
-      error == invalidVaultPassword;
+      token == null && name != null && error == invalidVaultPassword;
 
   void failure(Object issue) {
     final feedback = vaultFileFailureFeedback(issue) ?? (throw issue);
@@ -1689,7 +1765,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<PublishedVaultUnlock?> _unlockScopedWithPassword(String password) {
-    late final access = ref.read(platformServicesProvider).requireVaultUnlockAccess();
+    late final access = ref
+        .read(platformServicesProvider)
+        .requireVaultUnlockAccess();
     return unlockScopedVault(
       usingPassword: true,
       authenticate: (selection, isCurrent) => unlockVaultWithPassword(
@@ -1732,18 +1810,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           prepareSource: (selected, _) => bindScopedUnlockSource(
             services: services,
             isCurrent: () => sourceSelection == selected,
-            bindWorkspace: (receipt, current, writeAccess) => createWorkspaceAccess(
-              receipt.session,
-              () => mounted && current(),
-              writeAccess: writeAccess,
-            ),
+            bindWorkspace: (receipt, current, writeAccess) =>
+                createWorkspaceAccess(
+                  receipt.session,
+                  () => mounted && current(),
+                  writeAccess: writeAccess,
+                ),
             authenticate: authenticate,
             authenticateRecovery: authenticateRecovery,
-            authorizeRecovery: (selection, isCurrent) => authorizeSelectedEditing(
-              selection: selection,
-              session: null,
-              isCommandCurrent: isCurrent,
-            ),
+            authorizeRecovery: (selection, isCurrent) =>
+                authorizeSelectedEditing(
+                  selection: selection,
+                  session: null,
+                  isCommandCurrent: isCurrent,
+                ),
           ),
           onConflict: (current) =>
               resolveSaveConflict(started, isCommandCurrent: current),
@@ -1771,8 +1851,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           ),
         );
         if (result == null) return null;
-        final message = result.recoveredSave
-            ?.messageAfterInitialization(recoveryEditingReadFailure);
+        final message = result.recoveredSave?.messageAfterInitialization(
+          recoveryEditingReadFailure,
+        );
         if (result.isCurrent() && message != null) {
           setState(() => error = message);
         }
@@ -1786,8 +1867,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       }
       return null;
     } finally {
-      if (mounted && started == operation)
-        setState(() => busy = false);
+      if (mounted && started == operation) setState(() => busy = false);
     }
   }
 
@@ -1858,6 +1938,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         setState(() => dirty = true);
       }
     }
+
     (Object, StackTrace)? failure;
     Future<bool> confirmRetry() async {
       final previousEditor = editorContext;
@@ -1923,7 +2004,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           return BridgeConfirmedMutationAttempt(
             saved: false,
             revoked: false,
-            failure: error is PlatformException ? error.code : 'save_unconfirmed',
+            failure: error is PlatformException
+                ? error.code
+                : 'save_unconfirmed',
           );
         }
       },
@@ -1952,9 +2035,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final current = token, id = selected, started = operation;
     final instance = workspaceInstance, access = workspaceAccess;
     final revision = workspaceBaseRevision;
-    if (current == null || access == null || revision == null ||
+    if (current == null ||
+        access == null ||
+        revision == null ||
         (!workspaceCreating && id == null) ||
-        workspaceSaving || workspaceStaged || selectingWorkspaceAttachment) return;
+        workspaceSaving ||
+        workspaceStaged ||
+        selectingWorkspaceAttachment)
+      return;
     bool currentDraft() =>
         mounted &&
         started == operation &&
@@ -1965,24 +2053,36 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     setState(() => selectingWorkspaceAttachment = true);
     try {
       final staging = await draftAttachmentsController.staging(
-        instance, access.session, access.writeAccess,
-        revision: revision, editingGrant: access.editingGrant, isCurrent: currentDraft,
+        instance,
+        access.session,
+        access.writeAccess,
+        revision: revision,
+        editingGrant: access.editingGrant,
+        isCurrent: currentDraft,
       );
       if (!currentDraft()) return;
       if (staging == null) {
-        throw PlatformException(code: 'attachment_unavailable', message: '无法添加附件');
+        throw PlatformException(
+          code: 'attachment_unavailable',
+          message: '无法添加附件',
+        );
       }
-      final added = await draftAttachmentsController.pick(instance, isCurrent: currentDraft);
+      final added = await draftAttachmentsController.pick(
+        instance,
+        isCurrent: currentDraft,
+      );
       if (added && currentDraft()) setState(() => workspaceError = null);
     } on PlatformException catch (e) {
-      if (currentDraft()) setState(() => workspaceError = e.message ?? '无法添加附件');
+      if (currentDraft())
+        setState(() => workspaceError = e.message ?? '无法添加附件');
     } finally {
       if (currentDraft()) setState(() => selectingWorkspaceAttachment = false);
     }
   }
 
   Future<void> removeWorkspaceAttachment(String attachmentToken) async {
-    if (workspaceSaving || workspaceStaged || selectingWorkspaceAttachment) return;
+    if (workspaceSaving || workspaceStaged || selectingWorkspaceAttachment)
+      return;
     final started = operation, instance = workspaceInstance;
     final current = token;
     if (current == null) return;
@@ -2014,8 +2114,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final started = operation;
     final locationRevision = navigationController.locationRevision;
     final trigger = anchorContext.findRenderObject()! as RenderBox;
-    final overlay = Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
-    final anchor = trigger.localToGlobal(Offset.zero, ancestor: overlay) & trigger.size;
+    final overlay =
+        Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+    final anchor =
+        trigger.localToGlobal(Offset.zero, ancestor: overlay) & trigger.size;
     final compact = overlay.size.width <= 620;
     final tag = await draftDialogs.show<String>(
       context,
@@ -2025,11 +2127,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         anchor: compact ? null : anchor,
       ),
       barrierDismissible: true,
-      barrierColor: compact ? KDesign.of(context).text.withValues(alpha: .20) : Colors.transparent,
+      barrierColor: compact
+          ? KDesign.of(context).text.withValues(alpha: .20)
+          : Colors.transparent,
     );
-    if (!mounted || !access.active || started != operation || tag == null ||
-        busy || editing || leaving ||
-        navigationController.locationRevision != locationRevision) return;
+    if (!mounted ||
+        !access.active ||
+        started != operation ||
+        tag == null ||
+        busy ||
+        editing ||
+        leaving ||
+        navigationController.locationRevision != locationRevision)
+      return;
     await navigationController.navigateToLocation(
       location: const VaultNavigationLocation(VaultNavigationSection.all),
       update: setState,
@@ -2052,7 +2162,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       publishFavorites(value);
       await refreshFavoriteCount(access);
     } on PlatformException catch (failure) {
-      if (isCurrent()) setState(() => error ??= failure.message ?? '无法读取收藏状态，请重试。');
+      if (isCurrent())
+        setState(() => error ??= failure.message ?? '无法读取收藏状态，请重试。');
     }
   }
 
@@ -2073,7 +2184,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (!access.canManageEntryMetadata) return;
     final version = favoriteVersion;
     final revision = entryList.documentRevision;
-    if (revision != null && _favoriteCountVersion == (revision, version)) return;
+    if (revision != null && _favoriteCountVersion == (revision, version))
+      return;
     final request = ++_favoriteCountRequest;
     int? count;
     int? countedRevision;
@@ -2084,9 +2196,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     } on PlatformException {
       // A failed projection has no authoritative count to display.
     }
-    if (mounted && identical(access, workspaceAccess) &&
-        request == _favoriteCountRequest && version == favoriteVersion) {
-      _favoriteCountVersion = countedRevision == null ? null : (countedRevision, version);
+    if (mounted &&
+        identical(access, workspaceAccess) &&
+        request == _favoriteCountRequest &&
+        version == favoriteVersion) {
+      _favoriteCountVersion = countedRevision == null
+          ? null
+          : (countedRevision, version);
       if (visibleFavoriteCount != count) {
         setState(() => visibleFavoriteCount = count);
       }
@@ -2134,7 +2250,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         savedContentReloadAvailable = false;
       },
     );
-    if (mounted && identical(access, workspaceAccess) && generation == operation) {
+    if (mounted &&
+        identical(access, workspaceAccess) &&
+        generation == operation) {
       unawaited(refreshFavoriteCount(access));
     }
   }
@@ -2170,8 +2288,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     await inspector.load(
       access: access,
       id: id,
-      isCurrent: () => mounted && generation == operation &&
-          request == selectionRequest && identical(token, current),
+      isCurrent: () =>
+          mounted &&
+          generation == operation &&
+          request == selectionRequest &&
+          identical(token, current),
       update: setState,
       onBegin: () {
         clearSelection();
@@ -2346,8 +2467,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         detail,
         isSelected: () => valid() && draftLifecycleController.accepts(instance),
       );
-      if (draft == null || !valid() || !draftLifecycleController.accepts(instance)) {
-        if (mounted && started == operation && draftLifecycleController.accepts(instance)) {
+      if (draft == null ||
+          !valid() ||
+          !draftLifecycleController.accepts(instance)) {
+        if (mounted &&
+            started == operation &&
+            draftLifecycleController.accepts(instance)) {
           setState(() {
             retireWorkspace();
             editing = false;
@@ -2416,7 +2541,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         read: (offset) => access.attachments(id, revision, offset),
         isCurrent: valid,
       );
-      if (items != null && valid()) draftAttachmentsController.load(instance, items);
+      if (items != null && valid())
+        draftAttachmentsController.load(instance, items);
     } on PlatformException catch (e) {
       if (valid()) setState(() => workspaceError = e.message ?? '无法读取更多附件，请重试');
     } finally {
@@ -2457,9 +2583,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         leaving) {
       return;
     }
-    bool currentEditor() => mounted && started == operation &&
-        identical(current, token) && !busy && !editing && !leaving;
-    if (current == null || !await prepareWorkspaceRevision(isCurrent: currentEditor)) {
+    bool currentEditor() =>
+        mounted &&
+        started == operation &&
+        identical(current, token) &&
+        !busy &&
+        !editing &&
+        !leaving;
+    if (current == null ||
+        !await prepareWorkspaceRevision(isCurrent: currentEditor)) {
       return;
     }
     final instance = draftLifecycleController.begin(creating: true);
@@ -2512,7 +2644,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       context: context,
       dialogs: draftDialogs,
       fields: fields,
-      isCurrent: () => mounted &&
+      isCurrent: () =>
+          mounted &&
           started == operation &&
           draftLifecycleController.accepts(instance) &&
           identical(workspaceFields, fields) &&
@@ -2528,9 +2661,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     // Controllers buffer platform input; publish immutable values before any
     // history or save operation consumes the current form.
     draftFormController.update(
-      fields: [
-        for (final field in workspaceFields) field.snapshot(),
-      ],
+      fields: [for (final field in workspaceFields) field.snapshot()],
     );
     return draftForm.snapshot;
   }
@@ -2584,7 +2715,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     return closeEntryDraft(
       context: context,
       dialogs: draftDialogs,
-      canClose: () => mounted &&
+      canClose: () =>
+          mounted &&
           started == operation &&
           draftLifecycleController.accepts(instance) &&
           !workspaceSaving,
@@ -2705,7 +2837,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           !draftLifecycleController.accepts(instance))
         return;
       if (kDebugMode) {
-        debugPrint('[save] stage=editor error=${e.code} staged=$workspaceStaged');
+        debugPrint(
+          '[save] stage=editor error=${e.code} staged=$workspaceStaged',
+        );
       }
       final kind = classifyDraftSaveFailure(e, accepted: workspaceStaged);
       if (kind == DraftSaveFailureKind.submissionUnconfirmed ||
@@ -2729,7 +2863,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         }
         if (!mounted || started != operation) return;
         await resolveSaveConflict(
-          started, isCommandCurrent: () => identical(token, current),
+          started,
+          isCommandCurrent: () => identical(token, current),
         );
       } else {
         setState(() {
@@ -2788,13 +2923,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<BridgeSaveState> submitVaultMutation(
     BridgeUnlockState current,
-    Future<BridgeSaveState> Function(RustVaultWorkspaceAccess, bool Function()) submit, {
+    Future<BridgeSaveState> Function(RustVaultWorkspaceAccess, bool Function())
+    submit, {
     bool Function()? isCommandCurrent,
   }) async {
     final workspace = workspaceAccess;
     bool stillCurrent() =>
         identical(current, token) && identical(workspaceAccess, workspace);
-    if (workspace == null || !stillCurrent() || isCommandCurrent?.call() == false) {
+    if (workspace == null ||
+        !stillCurrent() ||
+        isCommandCurrent?.call() == false) {
       throw PlatformException(code: 'core_4', message: '修改操作已失效');
     }
     return submit(workspace, stillCurrent);
@@ -2808,7 +2946,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }) async {
     final access = workspaceAccess;
     bool stillCurrent() =>
-        identical(current, token) && identical(workspaceAccess, access) &&
+        identical(current, token) &&
+        identical(workspaceAccess, access) &&
         (isCommandCurrent?.call() ?? true);
     if (access == null || !stillCurrent()) {
       throw PlatformException(code: 'core_4', message: '保存操作已失效');
@@ -2840,15 +2979,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   String? writeAccessExplanation(BridgeSessionWriteState state) {
     if (state.needsRecovery) return '上次保存尚待恢复，请重新打开密码库。';
     if (state.canSave) return null;
-    if (state.readOnlyReasons.any(const {
-      BridgeReadOnlyReason.formatNotFullyValidated,
-      BridgeReadOnlyReason.unmodeledData,
-      BridgeReadOnlyReason.ambiguousKeys,
-      BridgeReadOnlyReason.unresolvedReferences,
-    }.contains)) {
+    if (state.readOnlyReasons.any(
+      const {
+        BridgeReadOnlyReason.formatNotFullyValidated,
+        BridgeReadOnlyReason.unmodeledData,
+        BridgeReadOnlyReason.ambiguousKeys,
+        BridgeReadOnlyReason.unresolvedReferences,
+      }.contains,
+    )) {
       return '当前密码库包含暂不支持安全写入的内容。';
     }
-    if (state.readOnlyReasons.contains(BridgeReadOnlyReason.writePermissionRequired)) {
+    if (state.readOnlyReasons.contains(
+      BridgeReadOnlyReason.writePermissionRequired,
+    )) {
       return '当前会话没有将修改安全保存到原文件的权限。';
     }
     return '当前密码库无法安全保存到原文件。';
@@ -2873,7 +3016,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
   }
 
-  Future<void> resolveSaveConflict(int started, {bool Function()? isCommandCurrent}) async {
+  Future<void> resolveSaveConflict(
+    int started, {
+    bool Function()? isCommandCurrent,
+  }) async {
     bool current() =>
         mounted && started == operation && (isCommandCurrent?.call() ?? true);
     try {
@@ -2898,7 +3044,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool Function()? selectionIsCurrent,
     bool reportFailure = false,
   }) async {
-    if (busy || editing || leaving || selectionIsCurrent?.call() == false) return false;
+    if (busy || editing || leaving || selectionIsCurrent?.call() == false)
+      return false;
     final started = operation, selection = sourceSelection, current = token;
     bool isCurrent() =>
         mounted &&
@@ -2910,7 +3057,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     try {
       return await sessionController.finishSubmittedChanges(
         isCurrent: isCurrent,
-        onSaveConflict: (current) => resolveSaveConflict(started, isCommandCurrent: current),
+        onSaveConflict: (current) =>
+            resolveSaveConflict(started, isCommandCurrent: current),
         onObserved: observeWriteState,
         saveRevision: (revision) async {
           if (current == null || !isCurrent()) return false;
@@ -2969,7 +3117,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         selection == sourceSelection &&
         identical(window.session, session);
     if (!current()) return false;
-    final access = ref.read(platformServicesProvider).editingAuthorizationAccess;
+    final access = ref
+        .read(platformServicesProvider)
+        .editingAuthorizationAccess;
     if (access == null) {
       // TODO: Supply editing authorization when bringing up each host.
       throw UnimplementedError(
@@ -3015,8 +3165,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final access = workspaceAccess;
     if (access == null || standaloneGeneratorDialogs.isOpen) return;
     final started = operation;
-    bool current() => mounted && started == operation &&
-        identical(access, workspaceAccess) && standaloneGeneratorDialogs.isOpen;
+    bool current() =>
+        mounted &&
+        started == operation &&
+        identical(access, workspaceAccess) &&
+        standaloneGeneratorDialogs.isOpen;
     await standaloneGeneratorDialogs.show<void>(
       context,
       (dialog) => KDialog(
@@ -3026,7 +3179,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           showUseAction: false,
           generate: (options) async {
             if (!current()) return null;
-            final value = await password_tools.generateStandalonePassword(options);
+            final value = await password_tools.generateStandalonePassword(
+              options,
+            );
             return current() ? value : null;
           },
           onGenerated: (_) {},
@@ -3121,9 +3276,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       sessionIsCurrent: () => mounted && started == operation && access.active,
       update: setState,
       onFailure: (error) {
-        failure(error is PlatformException
-            ? error
-            : PlatformException(code: 'groups', message: '无法读取分组，请重试。'));
+        failure(
+          error is PlatformException
+              ? error
+              : PlatformException(code: 'groups', message: '无法读取分组，请重试。'),
+        );
         groupReadFailed = true;
       },
     );
@@ -3154,13 +3311,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   bool canPerformGroupOperation(GroupOperationRequest request) {
     if (mutationBlocked) return false;
-    if (!mounted || busy || editing || leaving || !canWriteVault)
-      return false;
+    if (!mounted || busy || editing || leaving || !canWriteVault) return false;
     final group = groupIndex[request.id];
     if (group == null || request.revision == null) return false;
     if (request.destination case final targetID?) {
       if (request.operation != GroupOperation.move) return false;
-      if (!eligibleGroupMoveTargets(request.id, groupIndex.values).contains(targetID)) {
+      if (!eligibleGroupMoveTargets(
+        request.id,
+        groupIndex.values,
+      ).contains(targetID)) {
         return false;
       }
     }
@@ -3176,12 +3335,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     String? parent,
     required int revision,
   }) async {
-    if (busy ||
-        editing ||
-        leaving ||
-        recycledGroup ||
-        !canWriteVault)
-      return;
+    if (busy || editing || leaving || recycledGroup || !canWriteVault) return;
     final started = operation, current = token;
     final parentID = parent ?? selectedGroup;
     editing = true;
@@ -3197,6 +3351,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         setState(() => dirty = true);
       }
     }
+
     late final DialogRoute<bool> route;
     final confirmation = groupEditorMutation(
       id: group?['id'] as String?,
@@ -3248,7 +3403,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     try {
       final accepted = await Navigator.of(context).push(route);
       await route.completed;
-      if ((accepted == true || staged || stale) && mounted && started == operation) {
+      if ((accepted == true || staged || stale) &&
+          mounted &&
+          started == operation) {
         await loadGroups();
         await page(0);
       }
@@ -3265,7 +3422,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
     if (conflict && mounted && started == operation) {
       await resolveSaveConflict(
-        started, isCommandCurrent: () => identical(token, current),
+        started,
+        isCommandCurrent: () => identical(token, current),
       );
     }
   }
@@ -3288,7 +3446,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         identical(token, current) &&
         (groupID != null ||
             (selected == id && selectionStamp == selectionRequest));
-    if (!await mayLeave() || !valid() || busy || editing || leaving || !canWriteVault) return;
+    if (!await mayLeave() ||
+        !valid() ||
+        busy ||
+        editing ||
+        leaving ||
+        !canWriteVault)
+      return;
     if (groupID != null && dropTarget != null) {
       setState(() => busy = true);
       try {
@@ -3357,9 +3521,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             setState(() => dirty = true);
           }
         }
+
         void onCommitted(BridgeSaveState result) {
           coordinator.recordAccepted(result, onStaged);
         }
+
         return coordinator.run(
           staged: staged,
           isCurrent: isCurrent,
@@ -3476,18 +3642,23 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         group != null ||
         intent == BridgeRecycleAction.empty ||
         selected == id;
-    if (!await mayLeave() || editing || busy || !valid() || !matchesSelection()) return;
+    if (!await mayLeave() || editing || busy || !valid() || !matchesSelection())
+      return;
     setState(() => editing = true);
     try {
       bool currentAction() => valid() && matchesSelection();
       final plan = await prepareRecyclePlan(
-        session: current, revision: revision, action: intent, id: id,
+        session: current,
+        revision: revision,
+        action: intent,
+        id: id,
         group: group != null,
         trashOnly: trashOnly,
         isCurrent: currentAction,
         choose: (revision) async {
           if (!groupList.isAtRevision(revision)) await loadGroups();
-          if (!currentAction() || !groupList.isAtRevision(revision)) return null;
+          if (!currentAction() || !groupList.isAtRevision(revision))
+            return null;
           var candidates = groups;
           final choice = await draftDialogs.show<WorkspaceGroupChoice>(
             context,
@@ -3498,16 +3669,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 return candidates;
               },
               isCurrent: currentAction,
-              hasMore: () => groupList.isAtRevision(revision) && groupList.hasMore,
+              hasMore: () =>
+                  groupList.isAtRevision(revision) && groupList.hasMore,
               loadMore: () => loadGroups(more: true),
               restoreItem: itemTitle,
             ),
           );
-          return choice == null ? null : BridgeRecycleRestoreChoice(group: choice.group);
+          return choice == null
+              ? null
+              : BridgeRecycleRestoreChoice(group: choice.group);
         },
       );
       if (plan == null || !currentAction()) return;
-      final permanent = plan.action == BridgeRecycleAction.delete || plan.action == BridgeRecycleAction.empty;
+      final permanent =
+          plan.action == BridgeRecycleAction.delete ||
+          plan.action == BridgeRecycleAction.empty;
       final restoring = plan.action == BridgeRecycleAction.restore;
       final restorePath = plan.restoreRoot ? '密码库根目录' : plan.restorePath;
       final label = intent == BridgeRecycleAction.empty
@@ -3530,16 +3706,24 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             setState(() => dirty = true);
           }
         }
+
         void onCommitted(BridgeSaveState result) {
           coordinator.recordAccepted(result, onStaged);
         }
+
         return coordinator.run(
           staged: staged,
           isCurrent: isCurrent,
-          submit: () => submitVaultMutation(current, (workspace, sessionCurrent) =>
-              workspace.applyRecyclePlan(
-                plan, isCurrent: sessionCurrent, isCommandCurrent: isCurrent, onCommitted: onCommitted,
-              ), isCommandCurrent: isCurrent),
+          submit: () => submitVaultMutation(
+            current,
+            (workspace, sessionCurrent) => workspace.applyRecyclePlan(
+              plan,
+              isCurrent: sessionCurrent,
+              isCommandCurrent: isCurrent,
+              onCommitted: onCommitted,
+            ),
+            isCommandCurrent: isCurrent,
+          ),
           save: (revision) async {
             await saveBoundSession(
               current,
@@ -3559,10 +3743,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           final result = await commit(currentAction);
           saved = result == MutationSaveResult.saved;
           if (result == MutationSaveResult.editUnconfirmed) {
-            throw PlatformException(code: 'mutation_unconfirmed', message: '无法确认修改结果，请重新打开密码库核对');
+            throw PlatformException(
+              code: 'mutation_unconfirmed',
+              message: '无法确认修改结果，请重新打开密码库核对',
+            );
           }
         } on PlatformException catch (issue) {
-          switch (recycleFailureAction(accepted: staged, blocked: coordinator.retryBlocked, code: issue.code)) {
+          switch (recycleFailureAction(
+            accepted: staged,
+            blocked: coordinator.retryBlocked,
+            code: issue.code,
+          )) {
             case BridgeRecycleFailureAction.resolveConflict:
               conflict = true;
             case BridgeRecycleFailureAction.retrySave:
@@ -3614,29 +3805,38 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         if (valid()) {
           final history = structuralHistory;
           final revision = savedRecycleRevision;
-          final undo = history != null && revision != null && recycleNoticeCanUndo(
-            history: history,
-            session: BridgeEditingSessionIdentity(
-              host: BigInt.from(current.host),
-              session: BigInt.from(current.handle),
-              epoch: BigInt.from(current.epoch),
-            ),
-            savedRevision: revision,
-          );
+          final undo =
+              history != null &&
+              revision != null &&
+              recycleNoticeCanUndo(
+                history: history,
+                session: BridgeEditingSessionIdentity(
+                  host: BigInt.from(current.host),
+                  session: BigInt.from(current.handle),
+                  epoch: BigInt.from(current.epoch),
+                ),
+                savedRevision: revision,
+              );
           recycleNoticeTimer?.cancel();
           setState(() {
             recycleNotice = (
               session: current,
-              message: intent == BridgeRecycleAction.empty ? '回收站已清空' :
-                  restoring ? (restorePath == null
-                      ? '已恢复「$itemTitle」'
-                      : '已将「$itemTitle」恢复到 $restorePath') :
-                  permanent ? '已永久删除「$itemTitle」' : '已将「$itemTitle」移入回收站',
-              undo: undo ? () {
-                if (!sameSession()) return;
-                setState(() => recycleNotice = null);
-                unawaited(dispatchUndoRedo(false, expected: history));
-              } : null,
+              message: intent == BridgeRecycleAction.empty
+                  ? '回收站已清空'
+                  : restoring
+                  ? (restorePath == null
+                        ? '已恢复「$itemTitle」'
+                        : '已将「$itemTitle」恢复到 $restorePath')
+                  : permanent
+                  ? '已永久删除「$itemTitle」'
+                  : '已将「$itemTitle」移入回收站',
+              undo: undo
+                  ? () {
+                      if (!sameSession()) return;
+                      setState(() => recycleNotice = null);
+                      unawaited(dispatchUndoRedo(false, expected: history));
+                    }
+                  : null,
             );
           });
           recycleNoticeTimer = Timer(Duration(seconds: undo ? 8 : 3), () {
@@ -3688,105 +3888,103 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       await refreshEditingState();
       if (!valid()) return;
       final snapshot = await access.settings();
-      if (!valid() || !snapshot.matches(session))
-        return;
+      if (!valid() || !snapshot.matches(session)) return;
       final form = inputs = VaultSettingsInputs(snapshot);
       structureControllers = form.controllers;
-      exit = await settingsDialogs.show<VaultSettingsExit>(
-        context,
-        (dialog) {
-          editorContext = dialog;
-          bool currentDialog() =>
-              valid() && dialog.mounted && ModalRoute.of(dialog)?.isActive == true;
-          return VaultSettingsDialog(
-            snapshot: snapshot,
-            inputs: form,
-            readOnly: !canWriteVault,
-            plan: (input) => vault_settings.planVaultSettingsChange(snapshot, input),
-            apply: (update) async {
-              if (mutationBlocked)
-                return const VaultSettingsSaveResult(
-                  saved: false,
-                  staged: false,
-                  retryBlocked: true,
-                  error: '无法确认修改结果，请关闭后重新打开密码库核对',
-                );
+      exit = await settingsDialogs.show<VaultSettingsExit>(context, (dialog) {
+        editorContext = dialog;
+        bool currentDialog() =>
+            valid() &&
+            dialog.mounted &&
+            ModalRoute.of(dialog)?.isActive == true;
+        return VaultSettingsDialog(
+          snapshot: snapshot,
+          inputs: form,
+          readOnly: !canWriteVault,
+          plan: (input) =>
+              vault_settings.planVaultSettingsChange(snapshot, input),
+          apply: (update) async {
+            if (mutationBlocked)
+              return const VaultSettingsSaveResult(
+                saved: false,
+                staged: false,
+                retryBlocked: true,
+                error: '无法确认修改结果，请关闭后重新打开密码库核对',
+              );
+            if (!currentDialog())
+              return VaultSettingsSaveResult(saved: false, staged: staged);
+            try {
+              final result = await access.saveVaultSettings(
+                snapshot: snapshot,
+                update: update,
+                coordinator: coordinator,
+                staged: staged,
+                isSessionCurrent: valid,
+                isCommandCurrent: currentDialog,
+                saveRevision: (revision) async {
+                  await saveBoundSession(
+                    current!,
+                    expectedRevision: revision,
+                    isCommandCurrent: currentDialog,
+                  );
+                },
+                onStaged: (_) {
+                  staged = true;
+                  if (!publishMutationReceipt(coordinator.receipt, current))
+                    return;
+                  setState(() {
+                    if (update.input.name != (snapshot.name ?? '')) {
+                      sessionController.updateVaultTitle(
+                        current!,
+                        update.input.name,
+                      );
+                    }
+                    dirty = true;
+                  });
+                },
+              );
               if (!currentDialog())
                 return VaultSettingsSaveResult(saved: false, staged: staged);
-              try {
-                final result = await access.saveVaultSettings(
-                  snapshot: snapshot,
-                  update: update,
-                  coordinator: coordinator,
-                  staged: staged,
-                  isSessionCurrent: valid,
-                  isCommandCurrent: currentDialog,
-                  saveRevision: (revision) async {
-                    await saveBoundSession(
-                      current!,
-                      expectedRevision: revision,
-                      isCommandCurrent: currentDialog,
-                    );
-                  },
-                  onStaged: (_) {
-                    staged = true;
-                    if (!publishMutationReceipt(coordinator.receipt, current)) return;
-                    setState(() {
-                      if (update.input.name != (snapshot.name ?? '')) {
-                        sessionController.updateVaultTitle(current!, update.input.name);
-                      }
-                      dirty = true;
-                    });
-                  },
-                );
-                if (!currentDialog())
-                  return VaultSettingsSaveResult(
-                    saved: false,
-                    staged: staged,
-                  );
-                if (result == MutationSaveResult.saved) {
-                  unawaited(openingFlow.refreshRecent());
-                  return const VaultSettingsSaveResult(
-                    saved: true,
-                    staged: true,
-                  );
-                }
-                return VaultSettingsSaveResult(
-                  saved: false,
-                  staged: staged,
-                  retryBlocked: coordinator.retryBlocked,
-                  error: staged && !coordinator.retryBlocked
-                      ? '修改已保留，尚未写入密码库，请重试保存'
-                      : '无法确认修改结果，请关闭后重新打开密码库核对',
-                );
-              } on PlatformException catch (e) {
-                if (currentDialog() &&
-                    classifyMutationFailure(accepted: staged, code: e.code) == BridgeMutationFailureKind.sourceConflict) {
-                  conflict = true;
-                  Navigator.pop(dialog);
-                }
-                return VaultSettingsSaveResult(
-                  saved: false,
-                  staged: staged,
-                  retryBlocked: coordinator.retryBlocked,
-                  error: e.code == 'save_authorization'
-                      ? '尚未授权保存，设置更改已保留'
-                      : e.message ?? '无法保存设置，请重试',
-                );
-              } on UnimplementedError {
-                rethrow;
-              } catch (_) {
-                return VaultSettingsSaveResult(
-                  saved: false,
-                  staged: staged,
-                  retryBlocked: coordinator.retryBlocked,
-                  error: '无法保存设置，请重新打开密码库后重试',
-                );
+              if (result == MutationSaveResult.saved) {
+                unawaited(openingFlow.refreshRecent());
+                return const VaultSettingsSaveResult(saved: true, staged: true);
               }
-            },
-          );
-        },
-      );
+              return VaultSettingsSaveResult(
+                saved: false,
+                staged: staged,
+                retryBlocked: coordinator.retryBlocked,
+                error: staged && !coordinator.retryBlocked
+                    ? '修改已保留，尚未写入密码库，请重试保存'
+                    : '无法确认修改结果，请关闭后重新打开密码库核对',
+              );
+            } on PlatformException catch (e) {
+              if (currentDialog() &&
+                  classifyMutationFailure(accepted: staged, code: e.code) ==
+                      BridgeMutationFailureKind.sourceConflict) {
+                conflict = true;
+                Navigator.pop(dialog);
+              }
+              return VaultSettingsSaveResult(
+                saved: false,
+                staged: staged,
+                retryBlocked: coordinator.retryBlocked,
+                error: e.code == 'save_authorization'
+                    ? '尚未授权保存，设置更改已保留'
+                    : e.message ?? '无法保存设置，请重试',
+              );
+            } on UnimplementedError {
+              rethrow;
+            } catch (_) {
+              return VaultSettingsSaveResult(
+                saved: false,
+                staged: staged,
+                retryBlocked: coordinator.retryBlocked,
+                error: '无法保存设置，请重新打开密码库后重试',
+              );
+            }
+          },
+        );
+      });
       if (valid() && staged) {
         await loadGroups();
         if (valid()) await page(offset);
@@ -3866,6 +4064,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 confirmation.clear();
                 if (published) setState(() => dirty = true);
               }
+
               CredentialsSaveResult unconfirmed() => CredentialsSaveResult(
                 saved: false,
                 staged: staged,
@@ -3879,8 +4078,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                     state,
                     proposed,
                     isSelected: () => valid() && dialog.mounted,
-                    onAccepted: (revision) =>
-                        coordinator.recordAccepted(revision, onAccepted: onAccepted),
+                    onAccepted: (revision) => coordinator.recordAccepted(
+                      revision,
+                      onAccepted: onAccepted,
+                    ),
                   ),
                   onAccepted: onAccepted,
                   save: (accepted) => saveBoundSession(
@@ -3904,7 +4105,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 );
               } on PlatformException catch (error) {
                 final retryBlocked =
-                    coordinator.retryBlocked || credentialRetryBlocked(code: error.code);
+                    coordinator.retryBlocked ||
+                    credentialRetryBlocked(code: error.code);
                 if (retryBlocked) {
                   proposed = '';
                   secret.clear();
@@ -3913,7 +4115,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
                 if (valid() &&
                     dialog.mounted &&
-                    classifyMutationFailure(accepted: staged, code: error.code) == BridgeMutationFailureKind.sourceConflict) {
+                    classifyMutationFailure(
+                          accepted: staged,
+                          code: error.code,
+                        ) ==
+                        BridgeMutationFailureKind.sourceConflict) {
                   conflict = true;
                   Navigator.pop(dialog, false);
                 }
@@ -3942,10 +4148,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       await Navigator.of(context).push(route);
       await route.completed;
     } on PlatformException catch (error) {
-      if (valid()) setState(() {
-        if (error.code == 'dirty') dirty = true;
-        this.error = credentialsErrorMessage(error);
-      });
+      if (valid())
+        setState(() {
+          if (error.code == 'dirty') dirty = true;
+          this.error = credentialsErrorMessage(error);
+        });
     } on UnimplementedError {
       rethrow;
     } catch (_) {
@@ -3988,9 +4195,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final workspace = workspaceAccess;
     if (workspace == null || !isCurrent()) return null;
     return workspace.addStagedEntryAttachment(
-      id, revision, isSelected: isCurrent,
-      onAccepted: (_) { if (isCurrent()) setState(() => dirty = true); },
-      save: (accepted) => saveBoundSession(current, expectedRevision: accepted, isCommandCurrent: isCurrent),
+      id,
+      revision,
+      isSelected: isCurrent,
+      onAccepted: (_) {
+        if (isCurrent()) setState(() => dirty = true);
+      },
+      save: (accepted) => saveBoundSession(
+        current,
+        expectedRevision: accepted,
+        isCommandCurrent: isCurrent,
+      ),
       confirmRetry: (notice) async {
         final uncertain = notice.unconfirmed, staged = notice.accepted;
         final previous = editorContext;
@@ -4055,15 +4270,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final access = workspaceAccess;
     if (access == null) return;
     final initialRevision = detailRevision!;
-    bool sameSession() => mounted && started == operation && identical(token, current);
-    bool valid() => sameSession() && selected == id && selectionRequest == selection;
+    bool sameSession() =>
+        mounted && started == operation && identical(token, current);
+    bool valid() =>
+        sameSession() && selected == id && selectionRequest == selection;
     var attachmentsOpen = true;
     BuildContext? attachmentsContext;
     bool currentDialog() {
       final dialog = attachmentsContext;
-      return attachmentsOpen && valid() && dialog != null && dialog.mounted &&
+      return attachmentsOpen &&
+          valid() &&
+          dialog != null &&
+          dialog.mounted &&
           ModalRoute.of(dialog)?.isActive == true;
     }
+
     bool changed = false;
     editing = true;
     Future<bool> mutateAttachment(
@@ -4071,10 +4292,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       Future<bool?> Function() submit,
     ) async {
       final applied = await access.runAttachmentChange(
-        id, revision, isCommandCurrent: currentDialog,
+        id,
+        revision,
+        isCommandCurrent: currentDialog,
         observe: observeWriteState,
         saveRevision: (accepted) => saveBoundSession(
-          current, expectedRevision: accepted, isCommandCurrent: currentDialog,
+          current,
+          expectedRevision: accepted,
+          isCommandCurrent: currentDialog,
         ),
         submit: submit,
       );
@@ -4111,7 +4336,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       ),
     );
 
-    final editable = canWriteVault && selectedDetail?.contentMutationAllowed == true;
+    final editable =
+        canWriteVault && selectedDetail?.contentMutationAllowed == true;
     final route = entryAttachmentsRoute(
       context,
       access: access,
@@ -4218,9 +4444,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           revision: initialRevision,
           controllers: controllers,
           isCurrent: currentHistory,
-          restore: editable ? (index, revision) => applyHistory(index, revision) : null,
+          restore: editable
+              ? (index, revision) => applyHistory(index, revision)
+              : null,
           remove: editable
-              ? (index, revision) => applyHistory(index, revision, deleting: true)
+              ? (index, revision) =>
+                    applyHistory(index, revision, deleting: true)
               : null,
         );
       },
@@ -4252,8 +4481,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       await resolveSaveConflict(started, isCommandCurrent: sameSession);
   }
 
-  Map<String, dynamic>? get selectedEntrySummary =>
-      entrySelection.summary;
+  Map<String, dynamic>? get selectedEntrySummary => entrySelection.summary;
 
   Widget entryIcon({double size = 40}) => EntryAvatar(
     title: selectedTitle ?? '',
@@ -4266,96 +4494,107 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   );
 
   Widget entryEditor() {
-    if (workspaceLoading) return const Center(child: CircularProgressIndicator());
+    if (workspaceLoading)
+      return const Center(child: CircularProgressIndicator());
     final instance = workspaceInstance;
     final access = workspaceAccess;
     final location = entryGroupLocation(workspaceGroup, groupLocationNode);
     return EntryWorkspace(
-          fields: workspaceFields,
-          leading: workspaceCreating
-              ? EntryAvatar(
-                  title: workspaceTemplate.label,
-                  entryType: workspaceTemplate.name,
-                  size: 56,
-                )
-              : entryIcon(size: 56),
-          creating: workspaceCreating,
-          saving: workspaceSaving,
-          staged: workspaceStaged,
-          submissionBlocked: workspaceSubmissionBlocked,
-          error: workspaceError,
-          hasEdits: () => hasWorkspaceEdits,
-          onSave: selectingWorkspaceAttachment
-              ? null
-              : () => unawaited(commands.invoke(AppCommand.save)),
-          onCancel: () => unawaited(closeEntryWorkspace()),
-          onAddField: (name, protected) {
-            setState(
-              () => workspaceFields.add(
-                EntryDraftField(name, protected, '', isNew: true),
-              ),
-            );
-            recordWorkspaceChange(immediate: true);
-          },
-          generatePassword: generatePassword,
-          copyGeneratedPassword: access != null && access.canCopy
-              ? (value, previewIsCurrent) => access.copyGenerated(
-                  value,
-                  isCurrent: () => mounted && workspaceOpen &&
-                      workspaceInstance == instance && previewIsCurrent(),
-                )
-              : null,
-          onGeneratingChanged: (value) {
-            if (mounted && workspaceOpen && workspaceInstance == instance) {
-              setState(() => workspaceGenerating = value);
-            }
-          },
-          groupName: workspaceGroupLabel,
-          locationSegments: location.segments,
-          onChooseGroup: () => unawaited(chooseWorkspaceGroup()),
-          canUndo: commands.isEnabled(AppCommand.undoDraft),
-          canRedo: commands.isEnabled(AppCommand.redoDraft),
-          onUndo: () => unawaited(commands.invoke(AppCommand.undoDraft)),
-          onRedo: () => unawaited(commands.invoke(AppCommand.redoDraft)),
-          onDraftChanged: recordWorkspaceChange,
-          onAddTotp: addWorkspaceTotp,
-          offerTotp: workspaceCreating
-              ? workspaceTemplate == EntryTemplate.login
-              : switch (selectedEntrySummary?['entryType']) {
-                  'login' => true,
-                  null => selectedEntrySummary?['iconIndex'] == 0 ||
-                      (selectedEntrySummary?['iconIndex'] == null &&
-                          workspaceFields.any((field) => field.name == 'Password')),
-                  _ => false,
-                },
-          attachments: workspaceAttachments,
-          attachmentTotal: workspaceAttachmentTotal,
-          loadingMoreAttachments: loadingMoreWorkspaceAttachments,
-          onLoadMoreAttachments: loadMoreWorkspaceAttachments,
-          addedAttachments: workspaceAddedAttachments,
-          onAddAttachment: !selectingWorkspaceAttachment &&
-                  access?.writeAccess != null
-              ? stageWorkspaceAttachment
-              : null,
-          onRemoveAddedAttachment: removeWorkspaceAttachment,
-          removedAttachments: workspaceRemovedAttachments,
-          onToggleAttachmentRemoval: (name) =>
-              draftAttachmentsController.toggleRemoval(workspaceInstance, name),
-          tags: workspaceTags,
-          loadTags: access?.tags,
-          dialogs: draftDialogs,
-          scrollIdentity: workspaceCreating ? null : ('entry-content', selected),
-          onTagsChanged: setWorkspaceTags,
+      fields: workspaceFields,
+      leading: workspaceCreating
+          ? EntryAvatar(
+              title: workspaceTemplate.label,
+              entryType: workspaceTemplate.name,
+              size: 56,
+            )
+          : entryIcon(size: 56),
+      creating: workspaceCreating,
+      saving: workspaceSaving,
+      staged: workspaceStaged,
+      submissionBlocked: workspaceSubmissionBlocked,
+      error: workspaceError,
+      hasEdits: () => hasWorkspaceEdits,
+      onSave: selectingWorkspaceAttachment
+          ? null
+          : () => unawaited(commands.invoke(AppCommand.save)),
+      onCancel: () => unawaited(closeEntryWorkspace()),
+      onAddField: (name, protected) {
+        setState(
+          () => workspaceFields.add(
+            EntryDraftField(name, protected, '', isNew: true),
+          ),
         );
+        recordWorkspaceChange(immediate: true);
+      },
+      generatePassword: generatePassword,
+      copyGeneratedPassword: access != null && access.canCopy
+          ? (value, previewIsCurrent) => access.copyGenerated(
+              value,
+              isCurrent: () =>
+                  mounted &&
+                  workspaceOpen &&
+                  workspaceInstance == instance &&
+                  previewIsCurrent(),
+            )
+          : null,
+      onGeneratingChanged: (value) {
+        if (mounted && workspaceOpen && workspaceInstance == instance) {
+          setState(() => workspaceGenerating = value);
+        }
+      },
+      groupName: workspaceGroupLabel,
+      locationSegments: location.segments,
+      onChooseGroup: () => unawaited(chooseWorkspaceGroup()),
+      canUndo: commands.isEnabled(AppCommand.undoDraft),
+      canRedo: commands.isEnabled(AppCommand.redoDraft),
+      onUndo: () => unawaited(commands.invoke(AppCommand.undoDraft)),
+      onRedo: () => unawaited(commands.invoke(AppCommand.redoDraft)),
+      onDraftChanged: recordWorkspaceChange,
+      onAddTotp: addWorkspaceTotp,
+      offerTotp: workspaceCreating
+          ? workspaceTemplate == EntryTemplate.login
+          : switch (selectedEntrySummary?['entryType']) {
+              'login' => true,
+              null =>
+                selectedEntrySummary?['iconIndex'] == 0 ||
+                    (selectedEntrySummary?['iconIndex'] == null &&
+                        workspaceFields.any(
+                          (field) => field.name == 'Password',
+                        )),
+              _ => false,
+            },
+      attachments: workspaceAttachments,
+      attachmentTotal: workspaceAttachmentTotal,
+      loadingMoreAttachments: loadingMoreWorkspaceAttachments,
+      onLoadMoreAttachments: loadMoreWorkspaceAttachments,
+      addedAttachments: workspaceAddedAttachments,
+      onAddAttachment:
+          !selectingWorkspaceAttachment && access?.writeAccess != null
+          ? stageWorkspaceAttachment
+          : null,
+      onRemoveAddedAttachment: removeWorkspaceAttachment,
+      removedAttachments: workspaceRemovedAttachments,
+      onToggleAttachmentRemoval: (name) =>
+          draftAttachmentsController.toggleRemoval(workspaceInstance, name),
+      tags: workspaceTags,
+      loadTags: access?.tags,
+      dialogs: draftDialogs,
+      scrollIdentity: workspaceCreating ? null : ('entry-content', selected),
+      onTagsChanged: setWorkspaceTags,
+    );
   }
 
   Widget selectedReadingPane() {
     final current = token, id = selected, detail = selectedDetail;
     final request = selectionRequest, started = operation;
     final access = workspaceAccess;
-    bool isCurrent() => mounted && started == operation &&
-        identical(token, current) && request == selectionRequest &&
-        selected == id && identical(selectedDetail, detail);
+    bool isCurrent() =>
+        mounted &&
+        started == operation &&
+        identical(token, current) &&
+        request == selectionRequest &&
+        selected == id &&
+        identical(selectedDetail, detail);
     return EntryDetailReadingPane.forSession(
       title: selectedTitle ?? '',
       groupLocationNode: groupLocationNode,
@@ -4364,9 +4603,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       favorite: favoriteIDs.contains(id),
       commands: commands,
       editable: canWriteVault,
-      editTooltip: canWriteVault
-          ? '编辑条目'
-          : readOnlyReason ?? '当前密码库为只读，无法编辑条目',
+      editTooltip: canWriteVault ? '编辑条目' : readOnlyReason ?? '当前密码库为只读，无法编辑条目',
       inspector: inspector,
       access: access,
       entryId: id,
@@ -4443,7 +4680,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         writable: writable,
         accessExplanation: writable ? null : readOnlyReason,
         filename: name,
-        location: openingFlow.recentVaults.where((item) => item.current).firstOrNull,
+        location: openingFlow.recentVaults
+            .where((item) => item.current)
+            .firstOrNull,
         compact: layout.sidebarCollapsed,
       ),
       onGenerate: showStandaloneGenerator,
@@ -4457,11 +4696,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               ),
               padding: EdgeInsets.zero,
               icon: const Icon(Icons.create_new_folder_outlined, size: 17),
-              onPressed: commands.isArgumentEnabled(
-                groupEditorCommand,
-                createGroup,
-              )
-                  ? () => unawaited(commands.invokeArgument(groupEditorCommand, createGroup))
+              onPressed:
+                  commands.isArgumentEnabled(groupEditorCommand, createGroup)
+                  ? () => unawaited(
+                      commands.invokeArgument(groupEditorCommand, createGroup),
+                    )
                   : null,
             )
           : null,
@@ -4476,7 +4715,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             const Text('有未保存的修改'),
         if (layout.sidebarCollapsed) ...[
           if (showAppActions)
-            VaultAppActions(commands: commands, inWorkspace: true, compact: true),
+            VaultAppActions(
+              commands: commands,
+              inWorkspace: true,
+              compact: true,
+            ),
           Center(child: lockButton),
         ] else if (!layout.narrow)
           Row(
@@ -4513,11 +4756,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final group = groupList.index[selectedGroup];
     final atRecycleRoot = group?.recycleBin == true;
     final inRecycleBin = atRecycleRoot || group?.recycled == true;
-    final hasGroupContents = group != null &&
-        (group.entries > BigInt.zero || group.hasChildren);
+    final hasGroupContents =
+        group != null && (group.entries > BigInt.zero || group.hasChildren);
     final emptyRequest = atRecycleRoot && hasGroupContents
         ? GroupOperationRequest(
-            group.id, GroupOperation.emptyRecycleBin, revision: groupList.revision,
+            group.id,
+            GroupOperation.emptyRecycleBin,
+            revision: groupList.revision,
           )
         : null;
     final groupTitle = group == null || atRecycleRoot
@@ -4527,13 +4772,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       inRecycleBin: inRecycleBin,
       recycleBinEmpty: atRecycleRoot && !hasGroupContents,
       groupName: groupTitle,
-      groupPath: groupTitle == null ? null : entryGroupLocation(
-        group?.id,
-        groupLocationNode,
-        recycled: inRecycleBin,
-      ).label,
-      onEmptyRecycle: emptyRequest != null && canPerformGroupOperation(emptyRequest)
-          ? () => unawaited(commands.invokeArgument(groupOperationCommand, emptyRequest))
+      groupPath: groupTitle == null
+          ? null
+          : entryGroupLocation(
+              group?.id,
+              groupLocationNode,
+              recycled: inRecycleBin,
+            ).label,
+      onEmptyRecycle:
+          emptyRequest != null && canPerformGroupOperation(emptyRequest)
+          ? () => unawaited(
+              commands.invokeArgument(groupOperationCommand, emptyRequest),
+            )
           : null,
       onGroups: onGroups,
       leading: layout.narrow
@@ -4562,12 +4812,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       onRetry: busy || editing || leaving ? null : () => unawaited(page(0)),
       entries: shown,
       favorites: favoriteIDs,
-      scrollIdentity: (sidebarLocation.section, sidebarLocation.group, tagFilter,
-        filter.text, entrySort.order, entrySort.descending, offset),
+      scrollIdentity: (
+        sidebarLocation.section,
+        sidebarLocation.group,
+        tagFilter,
+        filter.text,
+        entrySort.order,
+        entrySort.descending,
+        offset,
+      ),
       onAll: busy || editing || leaving ? null : () => chooseGroup(null),
       onFavorites: busy || editing || leaving
           ? null
-          : () => unawaited(selectSidebarSection(VaultNavigationSection.favorites)),
+          : () => unawaited(
+              selectSidebarSection(VaultNavigationSection.favorites),
+            ),
       selected: selected,
       iconAccess: workspaceAccess,
       compact: widget.listDensity == 'compact',
@@ -4577,7 +4836,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         onOpen: (position) => showEntryContextMenu(entry, position),
         child: row,
       ),
-      wrapContent: (content) => Focus(focusNode: entryListFocus, child: content),
+      wrapContent: (content) =>
+          Focus(focusNode: entryListFocus, child: content),
       total: total,
       previousOffset: entryList.previousOffset,
       nextOffset: entryList.nextOffset,
@@ -4600,17 +4860,26 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     title: title,
     commands: commands,
     notices: [
-      if (recycleNotice case (session: final session, message: final message, undo: final undo)
+      if (recycleNotice
+          case (
+            session: final session,
+            message: final message,
+            undo: final undo,
+          )
           when identical(session, token))
         VaultWorkspaceNotice(
           message,
           inlineAction: undo == null ? null : (label: '撤销', run: undo),
         ),
-      if (_vaultEntry.feedback()
-          case (message: final String message, canReselect: final canReselect))
+      if (_vaultEntry.feedback() case (
+        message: final String message,
+        canReselect: final canReselect,
+      ))
         VaultWorkspaceNotice(
           message,
-          key: Key(error == null || showPasswordError ? 'error' : 'vault-access-error'),
+          key: Key(
+            error == null || showPasswordError ? 'error' : 'vault-access-error',
+          ),
           error: true,
           actions: [
             if (canReselect)
@@ -4626,11 +4895,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             if (vaultReselectionAvailable)
               (label: '重新选择密码库', run: commandHandler(AppCommand.open)),
             if (groupReadFailed)
-              (label: '重试', run: busy || editing || leaving ? null : retryGroups),
+              (
+                label: '重试',
+                run: busy || editing || leaving ? null : retryGroups,
+              ),
             if (savedContentReloadAvailable)
               (
                 label: '重新加载',
-                run: busy || editing ? null : () => unawaited(reloadSavedContent()),
+                run: busy || editing
+                    ? null
+                    : () => unawaited(reloadSavedContent()),
               ),
             (
               label: '关闭',
@@ -4645,10 +4919,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         ),
     ],
     useMetaForShortcuts: services.useMetaForShortcuts,
-    moveEntries: (
-      enabled: () => canMoveEntrySelection,
-      move: moveSelectionBy,
-    ),
+    moveEntries: (enabled: () => canMoveEntrySelection, move: moveSelectionBy),
     dismiss: (
       enabled: () => workspaceOpen || editing,
       run: () {
@@ -4663,12 +4934,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     toolbarVaultInfo: VaultInfoButton(
       name: title,
       filename: name,
-      location: openingFlow.recentVaults.where((item) => item.current).firstOrNull,
+      location: openingFlow.recentVaults
+          .where((item) => item.current)
+          .firstOrNull,
     ),
     paneWidthStorage: services.paneWidthStorage,
     onEditorBack: () => unawaited(closeEntryWorkspace()),
     sidebar: (_, layout, onEntries) => sidebarPane(
-      layout, navigation.collapsedGroups, onEntries, title, !services.hasSystemAppMenu,
+      layout,
+      navigation.collapsedGroups,
+      onEntries,
+      title,
+      !services.hasSystemAppMenu,
     ),
     entries: (_, layout, onGroups) => entryListPane(layout, onGroups),
     inspectorFocus: inspectorActionFocus,
@@ -4702,10 +4979,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final session = sessionController.value.session;
       final WorkspaceWindowPresentation presentation = (
         selection: sourceSelection,
-        session: session == null ? null : (handle: session.handle, epoch: session.epoch),
+        session: session == null
+            ? null
+            : (handle: session.handle, epoch: session.epoch),
         blocked: windowEntryBusy || editing || leaving,
         documentEdited: session != null && (dirty || hasWorkspaceEdits),
-        vaultName: session == null ? null : (vaultTitle ?? vaultFileLabel(name ?? '密码库')),
+        vaultName: session == null
+            ? null
+            : (vaultTitle ?? vaultFileLabel(name ?? '密码库')),
         commandAvailability: nativeCommands.availability(),
         quickUnlock: quickPresentation,
         entryActionStamp: selectionRequest,
@@ -4723,12 +5004,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             presentationOperation == operation;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!current()) return;
-          unawaited(window.present(presentation).onError<PlatformException>((_, _) {
-            if (!current()) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              const KToast(content: Text('暂时无法更新窗口菜单，请切回应用后重试。')),
-            );
-          }));
+          unawaited(
+            window.present(presentation).onError<PlatformException>((_, _) {
+              if (!current()) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const KToast(content: Text('暂时无法更新窗口菜单，请切回应用后重试。')),
+              );
+            }),
+          );
         });
       }
     }
@@ -4737,14 +5020,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final selection = sourceSelection;
     if (_blockedAccessSelection != selection) _blockedAccessSelection = null;
     if (!unlocked && feedback.canReselect) _blockedAccessSelection = selection;
-    final notice = !unlocked && !creatingVault && !entryRestoring && feedback.canReselect
+    final notice =
+        !unlocked && !creatingVault && !entryRestoring && feedback.canReselect
         ? (selection: selection, message: feedback.message!)
         : null;
     if (notice != _lastAccessToast) {
       _lastAccessToast = notice;
       if (notice != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _lastAccessToast == notice) showFileAccessToast(notice.message);
+          if (mounted && _lastAccessToast == notice)
+            showFileAccessToast(notice.message);
         });
       }
     }
@@ -4755,19 +5040,20 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       restoring: entryRestoring,
       busy: windowEntryBusy,
       error: creatingVault ? null : feedback.message,
-      canReselect: !creatingVault && (feedback.canReselect ||
-          (selection != null && _blockedAccessSelection == selection)),
+      canReselect:
+          !creatingVault &&
+          (feedback.canReselect ||
+              (selection != null && _blockedAccessSelection == selection)),
       password: password,
       unlock: editing ? null : unlock,
       canSwitchSelection: !leaving,
       recent: openingFlow.recentVaults,
       onRemoveRecent: openingFlow.removeRecent,
       unavailableRecent: openingFlow.unavailableRecentVaults,
-      onRecent: (id) => unawaited(
-        openSelection(() => openingFlow.requestRecent(id)),
-      ),
-      quickUnlock: quickUnlockContext != null &&
-              services.vaultUnlockAccess != null
+      onRecent: (id) =>
+          unawaited(openSelection(() => openingFlow.requestRecent(id))),
+      quickUnlock:
+          quickUnlockContext != null && services.vaultUnlockAccess != null
           ? unlockWithBiometrics
           : null,
       showQuickUnlock: quickAuthenticationAvailable,
@@ -4805,12 +5091,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               handle: activitySession.handle,
               epoch: activitySession.epoch,
             ),
-      readIdleRemainingMs: ref.read(appPreferencesProvider.notifier).idleLockRemainingMs,
-      idlePolicyChanges: ref.read(appPreferencesProvider.notifier).policyChanges,
+      readIdleRemainingMs: ref
+          .read(appPreferencesProvider.notifier)
+          .idleLockRemainingMs,
+      idlePolicyChanges: ref
+          .read(appPreferencesProvider.notifier)
+          .policyChanges,
       onWindowEvent: dispatchWindowEvent,
       onResume: () {
         unawaited(synchronize());
-        if (workspaceWindow != null) setState(() => reportedInterfaceState = null);
+        if (workspaceWindow != null)
+          setState(() => reportedInterfaceState = null);
         unawaited(refreshQuickUnlock());
       },
       useMetaForShortcuts: services.useMetaForShortcuts,
@@ -4827,9 +5118,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         requireReopen: sessionController.connectionInterrupted,
       ),
     );
-    return PopScope(
-      canPop: !creatingVault && !windowEntryBusy,
-      child: surface,
-    );
+    return PopScope(canPop: !creatingVault && !windowEntryBusy, child: surface);
   }
 }

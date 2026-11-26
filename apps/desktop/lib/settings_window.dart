@@ -67,7 +67,9 @@ _SettingsSnapshot? _settingsSnapshot(Object? raw) {
 }
 
 core.BridgePreferenceSaveObservation? _preferenceObservation(
-  Object? presentation, Object? receipt, Object? preferences,
+  Object? presentation,
+  Object? receipt,
+  Object? preferences,
 ) {
   if (presentation is! String || preferences is! Map) return null;
   final fields = receipt is Map ? receipt : const {};
@@ -75,13 +77,17 @@ core.BridgePreferenceSaveObservation? _preferenceObservation(
   final receiptOperation = fields['operation'];
   return core.BridgePreferenceSaveObservation(
     presentation: presentation,
-    receiptPresentation: receiptPresentation is String ? receiptPresentation : null,
+    receiptPresentation: receiptPresentation is String
+        ? receiptPresentation
+        : null,
     receiptOperation: receiptOperation is String ? receiptOperation : null,
     preferences: jsonEncode(preferences),
   );
 }
 
-core.BridgeBackupLocationObservation? _locationObservation(_SettingsSnapshot? snapshot) {
+core.BridgeBackupLocationObservation? _locationObservation(
+  _SettingsSnapshot? snapshot,
+) {
   if (snapshot == null) return null;
   final raw = snapshot.backupLocationWrite;
   core.BridgeBackupLocationWrite? write;
@@ -92,7 +98,10 @@ core.BridgeBackupLocationObservation? _locationObservation(_SettingsSnapshot? sn
     'isDefault': final bool isDefault,
   }) {
     write = core.BridgeBackupLocationWrite(
-      presentation: presentation, operation: operation, path: path, isDefault: isDefault,
+      presentation: presentation,
+      operation: operation,
+      path: path,
+      isDefault: isDefault,
     );
   }
   return core.BridgeBackupLocationObservation(
@@ -177,10 +186,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
     );
   }
 
-  void accept(
-    _SettingsSnapshot snapshot, {
-    bool updatePreferences = true,
-  }) {
+  void accept(_SettingsSnapshot snapshot, {bool updatePreferences = true}) {
     final newPresentation = snapshot.presentation;
     final reopened = presentation != null && presentation != newPresentation;
     setState(() {
@@ -271,12 +277,15 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
       return core.BridgePreferenceSaveReply(
         direct: direct,
         pushed: _preferenceObservation(
-          pushed?.presentation, pushed?.preferenceWrite, pushed?.storedPreferences,
+          pushed?.presentation,
+          pushed?.preferenceWrite,
+          pushed?.storedPreferences,
         ),
         eventsAtRequest: events,
         eventsAtReply: snapshotEvents,
       );
     }
+
     await saveState.run(
       next,
       isCurrent: current,
@@ -299,15 +308,27 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
             presentation: origin,
             operation: operation,
           );
-          return report(_preferenceObservation(raw['presentation'], raw, raw['preferences']), events);
+          return report(
+            _preferenceObservation(
+              raw['presentation'],
+              raw,
+              raw['preferences'],
+            ),
+            events,
+          );
         },
         readBack: () async {
           final events = snapshotEvents;
           final raw = await widget.access.read();
           final direct = _settingsSnapshot(raw);
-          return report(_preferenceObservation(
-            direct?.presentation, direct?.preferenceWrite, direct?.storedPreferences,
-          ), events);
+          return report(
+            _preferenceObservation(
+              direct?.presentation,
+              direct?.preferenceWrite,
+              direct?.storedPreferences,
+            ),
+            events,
+          );
         },
       ),
     );
@@ -339,16 +360,19 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
         operation = 'backup-location-$locationRevision';
     bool current() =>
         mounted && started == locationRevision && presentation == origin;
-    core.BridgeBackupLocationReply describe(Object? raw, int events, {required bool readback}) =>
-        core.reconcileBackupLocationObservation(
-          presentation: origin,
-          operation: operation,
-          direct: _locationObservation(_settingsSnapshot(raw)),
-          pushed: _locationObservation(latestSnapshot),
-          eventsAtRequest: events,
-          eventsAtReply: snapshotEvents,
-          readback: readback,
-        );
+    core.BridgeBackupLocationReply describe(
+      Object? raw,
+      int events, {
+      required bool readback,
+    }) => core.reconcileBackupLocationObservation(
+      presentation: origin,
+      operation: operation,
+      direct: _locationObservation(_settingsSnapshot(raw)),
+      pushed: _locationObservation(latestSnapshot),
+      eventsAtRequest: events,
+      eventsAtReply: snapshotEvents,
+      readback: readback,
+    );
     await locationState.run(
       action: () async {
         final events = snapshotEvents;

@@ -75,21 +75,30 @@ final class CapabilityUnimplemented extends CapabilityOutcome {
 
 /// One method per atomic capability; args are the effect's JSON args.
 abstract interface class PlatformCapabilities {
-  Future<CapabilityOutcome> invoke(Capability capability, Map<String, Object?> args);
+  Future<CapabilityOutcome> invoke(
+    Capability capability,
+    Map<String, Object?> args,
+  );
 }
 
 /// macOS: one channel, method named after the capability. Unregistered
 /// methods are reported as unimplemented. TODO: register each capability on
 /// the host as phases 2–5 migrate their callers.
 class MacosCapabilities implements PlatformCapabilities {
-  const MacosCapabilities([this.channel = const MethodChannel('dev.keeplune/capabilities')]);
+  const MacosCapabilities([
+    this.channel = const MethodChannel('dev.keeplune/capabilities'),
+  ]);
   final MethodChannel channel;
 
   @override
-  Future<CapabilityOutcome> invoke(Capability capability, Map<String, Object?> args) async {
+  Future<CapabilityOutcome> invoke(
+    Capability capability,
+    Map<String, Object?> args,
+  ) async {
     try {
       final raw = await channel.invokeMethod<Object?>(capability.name, args);
-      if (raw is Map && raw['cancelled'] == true) return const CapabilityCancelled();
+      if (raw is Map && raw['cancelled'] == true)
+        return const CapabilityCancelled();
       return CapabilityOk(raw);
     } on PlatformException catch (e) {
       return CapabilityFailed(e.code);
@@ -113,7 +122,10 @@ class EffectExecutor {
   final EffectCore core;
   final PlatformCapabilities platform;
 
-  Future<Map<String, Object?>> submit(String flow, [Map<String, Object?> args = const {}]) async {
+  Future<Map<String, Object?>> submit(
+    String flow, [
+    Map<String, Object?> args = const {},
+  ]) async {
     return _drive(await core.submitIntent({'flow': flow, 'args': args}));
   }
 
@@ -125,7 +137,8 @@ class EffectExecutor {
       for (final current in pending) {
         last = current;
         if (current['kind'] != 'effects') continue;
-        final effects = (current['effects'] as List).cast<Map<Object?, Object?>>();
+        final effects = (current['effects'] as List)
+            .cast<Map<Object?, Object?>>();
         // Effects in one Step are independent: run them concurrently.
         final steps = await Future.wait(effects.map(_run));
         next.addAll(steps);

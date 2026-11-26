@@ -28,9 +28,12 @@ Future<bool> confirmSaveConflictExit(
       WidgetsBinding.instance.ensureVisualUpdate();
     }
   }
+
   sessionChanges?.addListener(dismissExpired);
   try {
-    return await navigator.push(route) == true && context.mounted && isCurrent();
+    return await navigator.push(route) == true &&
+        context.mounted &&
+        isCurrent();
   } finally {
     sessionChanges?.removeListener(dismissExpired);
   }

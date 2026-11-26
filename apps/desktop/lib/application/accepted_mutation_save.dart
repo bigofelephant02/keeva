@@ -123,16 +123,21 @@ class AcceptedMutationSaveCoordinator {
         adoptGrant: history.grant.adopt,
         closeGrant: history.grant.close,
         open: () async {
-          if (!isCurrent()) return const BridgeSaveScopeReply(failure: 'core_4');
+          if (!isCurrent())
+            return const BridgeSaveScopeReply(failure: 'core_4');
           try {
-            return BridgeSaveScopeReply(request: (await history.open()).request);
+            return BridgeSaveScopeReply(
+              request: (await history.open()).request,
+            );
           } on UnimplementedError catch (error) {
             unavailable = error;
             return const BridgeSaveScopeReply(failure: 'unavailable');
           } on PlatformException catch (error) {
             return BridgeSaveScopeReply(failure: error.code);
           } catch (_) {
-            return const BridgeSaveScopeReply(failure: 'save_scope_unavailable');
+            return const BridgeSaveScopeReply(
+              failure: 'save_scope_unavailable',
+            );
           }
         },
         policy: () async {
@@ -184,7 +189,8 @@ class AcceptedMutationSaveCoordinator {
       );
       if (!isCurrent()) return false;
       if (outcome.failure case final code?) {
-        if (unavailable != null && (code == 'unavailable' || code == 'preferences')) {
+        if (unavailable != null &&
+            (code == 'unavailable' || code == 'preferences')) {
           throw unavailable!;
         }
         if (effectFailure case (final PlatformException error, final trace)
@@ -201,8 +207,11 @@ class AcceptedMutationSaveCoordinator {
       return switch (outcome.result) {
         BridgeHistoryRunResult.saved => true,
         BridgeHistoryRunResult.incomplete => false,
-        BridgeHistoryRunResult.needsAuthorization => throw PlatformException(code: 'history_authorization'),
-        BridgeHistoryRunResult.acceptedNeedsAuthorization => throw PlatformException(code: 'history_save_authorization'),
+        BridgeHistoryRunResult.needsAuthorization => throw PlatformException(
+          code: 'history_authorization',
+        ),
+        BridgeHistoryRunResult.acceptedNeedsAuthorization =>
+          throw PlatformException(code: 'history_save_authorization'),
       };
     } on BridgeReadError catch (error) {
       if (!isCurrent()) return false;

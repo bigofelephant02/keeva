@@ -18,7 +18,6 @@ abstract interface class AttachmentExportAccess {
     BridgeUnlockState session,
     String suggestedName,
   );
-
 }
 
 class ChannelAttachmentExportAccess implements AttachmentExportAccess {
@@ -46,12 +45,15 @@ class ChannelAttachmentExportAccess implements AttachmentExportAccess {
       );
     } on MissingPluginException {
       // TODO: Register the attachment output provider on newly supported hosts.
-      throw UnimplementedError('Attachment export provider is not registered for this host');
+      throw UnimplementedError(
+        'Attachment export provider is not registered for this host',
+      );
     }
     if (scope == null) return null;
     if (scope is! Map) throw _invalidScope();
     final registration = scope['registration'];
-    if (registration is! int || registration <= 0 ||
+    if (registration is! int ||
+        registration <= 0 ||
         registration > 0x7fffffffffffffff) {
       throw _invalidScope();
     }
@@ -68,34 +70,33 @@ class ChannelAttachmentExportAccess implements AttachmentExportAccess {
 
   int _wireIdentifier(Object? value) => value is int && value > 0 ? value : 0;
 
-  PlatformException _invalidScope() => PlatformException(
-    code: 'core_1',
-    message: '无法确认导出文件授权，请重新选择位置',
-  );
+  PlatformException _invalidScope() =>
+      PlatformException(code: 'core_1', message: '无法确认导出文件授权，请重新选择位置');
 
   Future<void> _close(int host, int registration) async {
     try {
-      final closed = await channel.invokeMethod<Object>('closeAttachmentExportScope', {
-        'host': host,
-        'registration': registration,
-      });
+      final closed = await channel.invokeMethod<Object>(
+        'closeAttachmentExportScope',
+        {'host': host, 'registration': registration},
+      );
       // False is a valid acknowledgement for an already retired scope.
       if (closed is! bool) {
-        throw PlatformException(
-          code: 'file_access',
-          message: '无法确认附件导出授权已撤销',
-        );
+        throw PlatformException(code: 'file_access', message: '无法确认附件导出授权已撤销');
       }
     } on MissingPluginException {
       // TODO: Register attachment output scope withdrawal on newly supported hosts.
-      throw UnimplementedError('Attachment export scope withdrawal is not registered for this host');
+      throw UnimplementedError(
+        'Attachment export scope withdrawal is not registered for this host',
+      );
     }
   }
 }
 
 String _outputSuggestion(String name) {
   final suggested = boundedFilenameSuggestion(
-    name, maxBytes: 255, replacement: 0x5f,
+    name,
+    maxBytes: 255,
+    replacement: 0x5f,
   );
   return suggested.isEmpty || suggested == '.' || suggested == '..'
       ? '附件'

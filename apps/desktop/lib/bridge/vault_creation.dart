@@ -11,48 +11,45 @@ typedef VaultCreationOutcome = frb.BridgeCreationOutcome;
 VaultCreationOutcome nextVaultCreationOutcome(
   VaultCreationAttempt? attempt, {
   PlatformException? failure,
-}) =>
-    frb.creationFlowOutcome(flow: attempt?.flow, failure: failure?.code);
+}) => frb.creationFlowOutcome(flow: attempt?.flow, failure: failure?.code);
 
 const vaultCreationUnconfirmedMessage = '无法确认密码库是否已创建，请先检查保存位置。';
 PlatformException vaultCreatedNotOpened() => PlatformException(
-      code: vaultCreatedNotOpenedCode,
-      message: '密码库已创建，但未能打开。请使用“打开密码库”选择它。',
-    );
+  code: vaultCreatedNotOpenedCode,
+  message: '密码库已创建，但未能打开。请使用“打开密码库”选择它。',
+);
 PlatformException _stale() =>
     PlatformException(code: 'core_4', message: '创建操作已失效，请重新选择保存位置');
 PlatformException _uncertain() => PlatformException(
-      code: 'core_15',
-      message: vaultCreationUnconfirmedMessage,
-    );
+  code: 'core_15',
+  message: vaultCreationUnconfirmedMessage,
+);
 PlatformException vaultCreationFailure(frb.BridgeVaultCreationError error) =>
     switch (error) {
       frb.BridgeVaultCreationError.invalidHandle ||
-      frb.BridgeVaultCreationError.staleEpoch =>
-        _stale(),
+      frb.BridgeVaultCreationError.staleEpoch => _stale(),
       frb.BridgeVaultCreationError.conflict => PlatformException(
-          code: 'core_10',
-          message: '所选位置已有其他文件，请选择另一个保存位置。',
-        ),
+        code: 'core_10',
+        message: '所选位置已有其他文件，请选择另一个保存位置。',
+      ),
       frb.BridgeVaultCreationError.resourceLimit => PlatformException(
-          code: 'core_9',
-          message: '当前资源不足，无法创建密码库，请稍后重试',
-        ),
+        code: 'core_9',
+        message: '当前资源不足，无法创建密码库，请稍后重试',
+      ),
       frb.BridgeVaultCreationError.storageUnavailable => PlatformException(
-          code: 'core_13',
-          message: '无法访问保存位置，请检查磁盘和文件权限后重试',
-        ),
+        code: 'core_13',
+        message: '无法访问保存位置，请检查磁盘和文件权限后重试',
+      ),
       frb.BridgeVaultCreationError.recoveryRequired ||
-      frb.BridgeVaultCreationError.commitUncertain =>
-        _uncertain(),
+      frb.BridgeVaultCreationError.commitUncertain => _uncertain(),
       frb.BridgeVaultCreationError.invalidArgument => PlatformException(
-          code: 'core_1',
-          message: '无法创建密码库，请检查名称和主密码后重试',
-        ),
+        code: 'core_1',
+        message: '无法创建密码库，请检查名称和主密码后重试',
+      ),
       frb.BridgeVaultCreationError.notFound => PlatformException(
-          code: 'core_11',
-          message: '创建操作已结束，请重新选择保存位置',
-        ),
+        code: 'core_11',
+        message: '创建操作已结束，请重新选择保存位置',
+      ),
       _ => _uncertain(),
     };
 
@@ -73,11 +70,9 @@ class VaultCreationAttempt {
   final BigInt flow;
 
   Future<
-      ({
-        VaultLocation? location,
-        VaultCreationOutcome outcome,
-        String? message
-      })> submit({
+    ({VaultLocation? location, VaultCreationOutcome outcome, String? message})
+  >
+  submit({
     required String title,
     required String password,
     required bool Function() canOpen,
@@ -180,8 +175,8 @@ class VaultCreationAttempt {
         message: result.error == null || result.error == 'cancelled'
             ? null
             : platformFailure?.code == result.error
-                ? platformFailure?.message
-                : _message(result.error!),
+            ? platformFailure?.message
+            : _message(result.error!),
       );
     } on frb.BridgeVaultCreationError catch (error) {
       final failure = vaultCreationFailure(error);
@@ -204,13 +199,13 @@ class VaultCreationAttempt {
 }
 
 String _message(String code) => switch (code) {
-      'core_1' => '无法创建密码库，请检查名称和主密码后重试',
-      'core_4' => '创建操作已失效，请重新选择保存位置',
-      'core_9' => '当前资源不足，无法创建密码库，请稍后重试',
-      'core_10' => '所选位置已有其他文件，请选择另一个保存位置。',
-      'core_13' || 'file_access' => '无法访问保存位置，请检查磁盘和文件权限后重试',
-      'created_not_opened' => '密码库已创建，但未能打开。请使用“打开密码库”选择它。',
-      'creation_not_written' => '文件尚未创建，可以重试。现有文件不会被覆盖。',
-      'creation_retirement_unconfirmed' => '无法确认创建操作已取消，请先检查保存位置。',
-      _ => vaultCreationUnconfirmedMessage,
-    };
+  'core_1' => '无法创建密码库，请检查名称和主密码后重试',
+  'core_4' => '创建操作已失效，请重新选择保存位置',
+  'core_9' => '当前资源不足，无法创建密码库，请稍后重试',
+  'core_10' => '所选位置已有其他文件，请选择另一个保存位置。',
+  'core_13' || 'file_access' => '无法访问保存位置，请检查磁盘和文件权限后重试',
+  'created_not_opened' => '密码库已创建，但未能打开。请使用“打开密码库”选择它。',
+  'creation_not_written' => '文件尚未创建，可以重试。现有文件不会被覆盖。',
+  'creation_retirement_unconfirmed' => '无法确认创建操作已取消，请先检查保存位置。',
+  _ => vaultCreationUnconfirmedMessage,
+};

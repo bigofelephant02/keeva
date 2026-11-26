@@ -31,8 +31,6 @@ class RecoveryDirectoryLease {
   final String? selection;
   final BigInt host, source, registration;
   final Future<void> Function() release;
-
-
 }
 
 /// Binds document-provider directory grants to the exact Rust source.
@@ -43,7 +41,8 @@ class DocumentRecoveryDirectoryAccess {
   final BigInt host, source;
 
   // The document unlock workflow has just adopted the staged snapshot.
-  RecoveryDirectoryAccess get borrowRead => RecoveryDirectoryAccess.prepared(_read);
+  RecoveryDirectoryAccess get borrowRead =>
+      RecoveryDirectoryAccess.prepared(_read);
   Future<RecoveryDirectoryLease> _read(String selection) async {
     final registration = await access.openRecoveryRead(selection, host, source);
     return _lease(selection, registration, access.closeRecoveryRead);
@@ -51,15 +50,21 @@ class DocumentRecoveryDirectoryAccess {
 
   RecoveryDirectoryAccess borrowCleanup(DocumentRestoreScopeAccess cleanup) =>
       RecoveryDirectoryAccess.prepared((selection) async {
-    final registration = await cleanup.openRestoreScope(selection, host, source);
-    return _lease(selection, registration, cleanup.closeRestoreScope);
-  });
+        final registration = await cleanup.openRestoreScope(
+          selection,
+          host,
+          source,
+        );
+        return _lease(selection, registration, cleanup.closeRestoreScope);
+      });
 
   RecoveryDirectoryLease _lease(
-    String selection, int registration,
+    String selection,
+    int registration,
     Future<void> Function(BigInt, int) close,
   ) => RecoveryDirectoryLease(
-    selection: selection, host: host,
+    selection: selection,
+    host: host,
     source: source,
     registration: BigInt.from(registration),
     release: () => close(host, registration),
@@ -72,10 +77,17 @@ class ChannelRecoveryDirectoryAccess {
   final MethodChannel channel;
 
   RecoveryDirectoryAccess get borrowRead => RecoveryDirectoryAccess.scoped(
-    (selection) => _borrow(selection, 'prepareRecoveryReadScope', 'closeRecoveryReadScope'),
+    (selection) => _borrow(
+      selection,
+      'prepareRecoveryReadScope',
+      'closeRecoveryReadScope',
+    ),
     (selection) async {
       try {
-        final receipt = await channel.invokeMethod<Object>('refreshRecoverySource', {'selection': selection});
+        final receipt = await channel.invokeMethod<Object>(
+          'refreshRecoverySource',
+          {'selection': selection},
+        );
         if (receipt != true) throw PlatformException(code: 'core_4');
       } on MissingPluginException {
         throw UnimplementedError('Recovery source refresh is not registered');
@@ -84,7 +96,12 @@ class ChannelRecoveryDirectoryAccess {
   );
 
   RecoveryDirectoryAccess get borrowCleanup => RecoveryDirectoryAccess.prepared(
-    (selection) => _borrow(selection, 'prepareCleanupRecoveryScope', 'closeCleanupRecoveryScope', forCleanup: true),
+    (selection) => _borrow(
+      selection,
+      'prepareCleanupRecoveryScope',
+      'closeCleanupRecoveryScope',
+      forCleanup: true,
+    ),
   );
 
   Future<RecoveryDirectoryLease> _borrow(
@@ -95,13 +112,14 @@ class ChannelRecoveryDirectoryAccess {
   }) async {
     final Object? scope;
     try {
-      scope = await channel.invokeMethod<Object>(
-        prepareMethod,
-        {'selection': selection},
-      );
+      scope = await channel.invokeMethod<Object>(prepareMethod, {
+        'selection': selection,
+      });
     } on MissingPluginException {
       // TODO: Register recovery directory scopes when bringing up each host.
-      throw UnimplementedError('Recovery directory method $prepareMethod is not registered');
+      throw UnimplementedError(
+        'Recovery directory method $prepareMethod is not registered',
+      );
     }
     PlatformException invalidReply() => forCleanup
         ? _invalidScope()
@@ -119,19 +137,22 @@ class ChannelRecoveryDirectoryAccess {
         requireRecoveryWithdrawalReceipt(reply);
       } on MissingPluginException {
         // TODO: Register recovery directory release on the host.
-        throw UnimplementedError('Recovery directory method $closeMethod is not registered');
+        throw UnimplementedError(
+          'Recovery directory method $closeMethod is not registered',
+        );
       }
     }
 
     return RecoveryDirectoryLease(
-      selection: scope['selection'] is String ? scope['selection'] as String : null,
+      selection: scope['selection'] is String
+          ? scope['selection'] as String
+          : null,
       host: BigInt.from(host is int && host > 0 ? host : 0),
       source: BigInt.from(source is int && source > 0 ? source : 0),
       registration: BigInt.from(registration as int),
       release: release,
     );
   }
-
 }
 
 PlatformException _invalidScope() =>

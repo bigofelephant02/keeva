@@ -17,15 +17,16 @@ class MacosSecureInputAccess implements SecureInputAccess {
   final InputPrivacyContext privacyContext;
 
   @override
-  Widget concealedField(TextField field, {required String label}) => KeyedSubtree(
-    key: ValueKey((privacyContext, privacyContext.revision)),
-    child: _SecureInput(
-      key: field.key,
-      field: field,
-      label: label,
-      privacyContext: privacyContext,
-    ),
-  );
+  Widget concealedField(TextField field, {required String label}) =>
+      KeyedSubtree(
+        key: ValueKey((privacyContext, privacyContext.revision)),
+        child: _SecureInput(
+          key: field.key,
+          field: field,
+          label: label,
+          privacyContext: privacyContext,
+        ),
+      );
 
   @override
   bool hasFocus(BuildContext context) =>
@@ -89,7 +90,8 @@ class _SecureInputState extends State<_SecureInput> {
     try {
       final contextToken = await widget.privacyContext.contextForInput();
       if (!_current) return;
-      if (contextToken == null) throw PlatformException(code: 'secure_input_unavailable');
+      if (contextToken == null)
+        throw PlatformException(code: 'secure_input_unavailable');
       final id = platformViewsRegistry.getNextPlatformViewId();
       view = await PlatformViewsService.initAppKitView(
         id: id,
@@ -98,9 +100,7 @@ class _SecureInputState extends State<_SecureInput> {
         creationParams: {'context': contextToken, 'label': widget.label},
         creationParamsCodec: const StandardMessageCodec(),
       );
-      final channel = MethodChannel(
-        'dev.keeplune/secure-input/$id',
-      );
+      final channel = MethodChannel('dev.keeplune/secure-input/$id');
       if (!_current) {
         final retiredView = view;
         view = null;
@@ -131,9 +131,12 @@ class _SecureInputState extends State<_SecureInput> {
     if (!_current) return;
     setState(() => _problem = '密码输入暂时不可用，请重新打开窗口');
     if (error is MissingPluginException ||
-        (error is PlatformException && error.code == 'unregistered_view_type')) {
+        (error is PlatformException &&
+            error.code == 'unregistered_view_type')) {
       // TODO: Register the protected view and its commands in each Flutter engine.
-      throw UnimplementedError('Native secure input is not registered for this engine');
+      throw UnimplementedError(
+        'Native secure input is not registered for this engine',
+      );
     }
   }
 
@@ -267,13 +270,12 @@ class _SecureInputState extends State<_SecureInput> {
         'enabled':
             (widget.field.enabled ?? true) && _problem == null && !_revoked,
         'autofocus': autofocus,
-        'fontSize': MediaQuery.textScalerOf(context).scale(
-          entryDesign(context).typography.body.fontSize!,
-        ),
-          'lineHeight':
-              MediaQuery.textScalerOf(context)
-                  .scale(entryDesign(context).typography.body.fontSize!) *
-              entryDesign(context).typography.body.height!,
+        'fontSize': MediaQuery.textScalerOf(context)
+            .scale(entryDesign(context).typography.body.fontSize!),
+        'lineHeight':
+            MediaQuery.textScalerOf(context)
+                .scale(entryDesign(context).typography.body.fontSize!) *
+            entryDesign(context).typography.body.height!,
       });
     } catch (error, stack) {
       _reportFailure(error, stack);
@@ -330,7 +332,9 @@ class _SecureInputState extends State<_SecureInput> {
       await channel?.invokeMethod<void>('dispose');
     } on MissingPluginException {
       // TODO: Register secure input disposal in each engine that creates a view.
-      throw UnimplementedError('Native secure input disposal is not registered for this engine');
+      throw UnimplementedError(
+        'Native secure input disposal is not registered for this engine',
+      );
     } on PlatformException {
       // Native retirement may have already cleared the field.
     } finally {

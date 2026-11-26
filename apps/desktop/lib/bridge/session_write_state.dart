@@ -67,15 +67,20 @@ Future<frb.BridgeSessionWriteState> readCleanSessionWriteState(
     }
     if (error == frb.BridgeReadError.locked ||
         error == frb.BridgeReadError.staleEpoch ||
-        error == frb.BridgeReadError.invalidHandle) throw stale();
+        error == frb.BridgeReadError.invalidHandle)
+      throw stale();
     throw PlatformException(code: 'state', message: '无法读取密码库状态，请重试');
   }
 }
 
-frb.BridgeMutationFailureKind submittedSaveFailureKind(PlatformException issue) =>
-    frb.classifyMutationFailure(accepted: true, code: issue.code);
+frb.BridgeMutationFailureKind submittedSaveFailureKind(
+  PlatformException issue,
+) => frb.classifyMutationFailure(accepted: true, code: issue.code);
 
-String submittedSaveFailureMessage(PlatformException issue, {bool saved = false}) {
+String submittedSaveFailureMessage(
+  PlatformException issue, {
+  bool saved = false,
+}) {
   if (saved) {
     return '上次修改已保存，但暂时无法刷新界面。${issue.message ?? '请稍后重试。'}';
   }
@@ -88,19 +93,33 @@ String submittedSaveFailureMessage(PlatformException issue, {bool saved = false}
   };
 }
 
-PlatformException workspaceGrantException(frb.BridgeWorkspaceGrantError error, String conflictMessage) {
-    final (code, message) = switch (error) {
-      frb.BridgeWorkspaceGrantError.denied => ('save_authorization', '尚未获得保存权限，修改已保留。'),
-      frb.BridgeWorkspaceGrantError.revoked => ('core_4', '密码库状态已改变，请重新打开'),
-      frb.BridgeWorkspaceGrantError.conflict => ('core_10', conflictMessage),
-      frb.BridgeWorkspaceGrantError.externalModification => ('external_modification', '原文件已经改变，请重新打开核对。'),
-      frb.BridgeWorkspaceGrantError.recovery => ('core_14', '请重新打开密码库，核对上次保存结果。'),
-      frb.BridgeWorkspaceGrantError.unavailable => ('save_scope_unavailable', '暂时无法访问文件，请检查文件夹权限。'),
-      frb.BridgeWorkspaceGrantError.uncertain => ('save_grant_unconfirmed', '无法确认保存授权，请重新打开密码库后核对。'),
-    };
-    return PlatformException(code: code, message: message);
+PlatformException workspaceGrantException(
+  frb.BridgeWorkspaceGrantError error,
+  String conflictMessage,
+) {
+  final (code, message) = switch (error) {
+    frb.BridgeWorkspaceGrantError.denied => (
+      'save_authorization',
+      '尚未获得保存权限，修改已保留。',
+    ),
+    frb.BridgeWorkspaceGrantError.revoked => ('core_4', '密码库状态已改变，请重新打开'),
+    frb.BridgeWorkspaceGrantError.conflict => ('core_10', conflictMessage),
+    frb.BridgeWorkspaceGrantError.externalModification => (
+      'external_modification',
+      '原文件已经改变，请重新打开核对。',
+    ),
+    frb.BridgeWorkspaceGrantError.recovery => ('core_14', '请重新打开密码库，核对上次保存结果。'),
+    frb.BridgeWorkspaceGrantError.unavailable => (
+      'save_scope_unavailable',
+      '暂时无法访问文件，请检查文件夹权限。',
+    ),
+    frb.BridgeWorkspaceGrantError.uncertain => (
+      'save_grant_unconfirmed',
+      '无法确认保存授权，请重新打开密码库后核对。',
+    ),
+  };
+  return PlatformException(code: code, message: message);
 }
-
 
 /// Bind the window's displayed session and capability receipts to the shared
 /// Rust departure flow. Only already submitted changes can be saved here.
@@ -118,12 +137,19 @@ Future<bool> finishSubmittedWindowSave({
   StackTrace? trace;
   try {
     final result = await frb.finishSubmittedSave(
-      scope: session == null ? null : frb.BridgeEditingSessionIdentity(
-        host: BigInt.from(session.host), session: BigInt.from(session.handle), epoch: BigInt.from(session.epoch),
-      ),
-      workspaceAvailable: workspaceAvailable, isCurrent: current,
+      scope: session == null
+          ? null
+          : frb.BridgeEditingSessionIdentity(
+              host: BigInt.from(session.host),
+              session: BigInt.from(session.handle),
+              epoch: BigInt.from(session.epoch),
+            ),
+      workspaceAvailable: workspaceAvailable,
+      isCurrent: current,
       recoveryCanRenew: recoveryCanRenew,
-      expectedRevision: expectedRevision == null ? null : BigInt.from(expectedRevision),
+      expectedRevision: expectedRevision == null
+          ? null
+          : BigInt.from(expectedRevision),
       observe: (state) {
         if (!current()) return false;
         observe?.call(state);
@@ -132,13 +158,16 @@ Future<bool> finishSubmittedWindowSave({
       save: (revision) async {
         try {
           return await save!(revision.toInt())
-              ? frb.BridgeSubmittedSaveResult.complete : frb.BridgeSubmittedSaveResult.cancelled;
+              ? frb.BridgeSubmittedSaveResult.complete
+              : frb.BridgeSubmittedSaveResult.cancelled;
         } catch (error, stack) {
           failure = error;
           trace = stack;
           return error is PlatformException &&
-                  submittedSaveFailureKind(error) == frb.BridgeMutationFailureKind.sourceConflict
-              ? frb.BridgeSubmittedSaveResult.conflict : frb.BridgeSubmittedSaveResult.failed;
+                  submittedSaveFailureKind(error) ==
+                      frb.BridgeMutationFailureKind.sourceConflict
+              ? frb.BridgeSubmittedSaveResult.conflict
+              : frb.BridgeSubmittedSaveResult.failed;
         }
       },
       conflict: () async {
@@ -154,8 +183,10 @@ Future<bool> finishSubmittedWindowSave({
       },
     );
     switch (result) {
-      case frb.BridgeSubmittedSaveResult.complete: return current();
-      case frb.BridgeSubmittedSaveResult.cancelled: return false;
+      case frb.BridgeSubmittedSaveResult.complete:
+        return current();
+      case frb.BridgeSubmittedSaveResult.cancelled:
+        return false;
       case frb.BridgeSubmittedSaveResult.conflict:
         if (failure != null) Error.throwWithStackTrace(failure!, trace!);
         throw PlatformException(
@@ -168,14 +199,20 @@ Future<bool> finishSubmittedWindowSave({
     }
   } on frb.BridgeReadError catch (error) {
     throw switch (error) {
-      frb.BridgeReadError.conflict =>
-        PlatformException(code: 'core_10', message: '条目已改变，请刷新后重试'),
-      frb.BridgeReadError.recoveryRequired =>
-        PlatformException(code: 'core_14', message: recoveryCanRenew == null
-          ? '上次修改仍需恢复，请锁定后重新解锁密码库。'
-          : '恢复状态已改变，请重新打开密码库核对。'),
-      frb.BridgeReadError.commitUncertain =>
-        PlatformException(code: 'core_15', message: '无法确认修改已保存，请重新打开核对。'),
+      frb.BridgeReadError.conflict => PlatformException(
+        code: 'core_10',
+        message: '条目已改变，请刷新后重试',
+      ),
+      frb.BridgeReadError.recoveryRequired => PlatformException(
+        code: 'core_14',
+        message: recoveryCanRenew == null
+            ? '上次修改仍需恢复，请锁定后重新解锁密码库。'
+            : '恢复状态已改变，请重新打开密码库核对。',
+      ),
+      frb.BridgeReadError.commitUncertain => PlatformException(
+        code: 'core_15',
+        message: '无法确认修改已保存，请重新打开核对。',
+      ),
       _ => PlatformException(code: 'core_4', message: '密码库状态已改变，请重新打开。'),
     };
   }

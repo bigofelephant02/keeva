@@ -18,8 +18,9 @@ import 'recovery_directory_access.dart';
 /// native handles to widgets. Selection identifiers are opaque, not file paths.
 class PlatformFailure implements Exception {
   const PlatformFailure(this.code, this.message, {this.details});
-  const PlatformFailure.reselectVault([String message = vaultReselectionMessage])
-    : this('file_access', message, details: const {'canReselect': true});
+  const PlatformFailure.reselectVault([
+    String message = vaultReselectionMessage,
+  ]) : this('file_access', message, details: const {'canReselect': true});
   final String code;
   final String message;
   final Object? details;
@@ -33,24 +34,20 @@ bool vaultAccessCanReselect(String code, Object? details) =>
     code == 'file_access' && details is Map && details['canReselect'] == true;
 
 class VaultLocation {
-  const VaultLocation({
-    required this.selection,
-    required this.name,
-  });
+  const VaultLocation({required this.selection, required this.name});
   final String selection, name;
 
   static VaultLocation? parse(Object? raw) {
     if (raw is! Map) return null;
     final selection = raw['selection'];
     final name = raw['name'];
-    if (selection is! String || selection.isEmpty ||
-        name is! String || name.isEmpty) {
+    if (selection is! String ||
+        selection.isEmpty ||
+        name is! String ||
+        name.isEmpty) {
       return null;
     }
-    return VaultLocation(
-      selection: selection,
-      name: name,
-    );
+    return VaultLocation(selection: selection, name: name);
   }
 }
 
@@ -102,21 +99,30 @@ typedef VaultFileReference = ({
 /// Opaque access reference for an already accepted file. The host may retain a
 /// system grant here. List membership and ordering belong to the shared store.
 abstract interface class VaultFileReferenceAccess {
-  Future<VaultFileReference> retainFileReference(String selection, {String? expectedReference});
+  Future<VaultFileReference> retainFileReference(
+    String selection, {
+    String? expectedReference,
+  });
   Future<List<VaultFileReference>> legacyFileReferences();
 }
 
 abstract interface class VaultRecentHistory {
   Future<List<VaultFileReference>> read();
   Future<void> remove(String reference);
-  Future<VaultFileReference> remember(VaultLocation selection, {String? format, BridgeRecentSource? source});
+  Future<VaultFileReference> remember(
+    VaultLocation selection, {
+    String? format,
+    BridgeRecentSource? source,
+  });
 }
 
 VaultFileReference decodeVaultFileReference(Object? raw) {
-  if (raw case {
-    'reference': final String reference,
-    'filename': final String filename,
-  } when reference.isNotEmpty && filename.isNotEmpty) {
+  if (raw
+      case {
+        'reference': final String reference,
+        'filename': final String filename,
+      }
+      when reference.isNotEmpty && filename.isNotEmpty) {
     final map = raw as Map;
     final directory = map['directory'];
     if (directory != null && directory is! String) {
@@ -145,8 +151,15 @@ abstract interface class CoreRuntime {
   Future<void> initialize();
 }
 
-typedef QuickUnlockContext = ({int host, int source, String selection, bool available});
-typedef ReadQuickUnlockContext = Future<QuickUnlockContext> Function(String selection);
+typedef QuickUnlockContext = ({
+  int host,
+  int source,
+  String selection,
+  bool available,
+});
+typedef ReadQuickUnlockContext = Future<QuickUnlockContext> Function(
+  String selection,
+);
 
 typedef WorkspacePaneWidths = ({double sidebar, double entries});
 
@@ -190,19 +203,23 @@ abstract interface class WorkspaceWindow {
   Stream<WindowActivity> get inputActivity;
   Future<void> present(WorkspaceWindowPresentation state);
   Future<bool> retireSourceForClose();
+
   /// The returned callback detaches only this registration.
   void Function() handleEvents({
-    void Function(WindowTextAction action, String clipboardContext)? onTextAction,
+    void Function(WindowTextAction action, String clipboardContext)?
+    onTextAction,
     void Function()? onClipboardContextChanged,
     Future<void> Function(AppCommand, WindowCommandContext?)? onCommand,
     void Function(String selection, bool preserveTransfer)? onSourceInvalidated,
-    Future<bool> Function(bool conflictExit, WindowCommandContext context)? onCloseRequested,
+    Future<bool> Function(bool conflictExit, WindowCommandContext context)?
+    onCloseRequested,
   });
 }
 
 abstract interface class SettingsWindowRequests {
   void Function() handleRequests({
-    required Future<Map<String, dynamic>> Function(WindowPreferenceSave) savePreferences,
+    required Future<Map<String, dynamic>> Function(WindowPreferenceSave)
+    savePreferences,
     required bool Function(bool enabled, String presentation) changeQuickUnlock,
     required void Function() refreshQuickUnlock,
   });
@@ -282,7 +299,9 @@ class PlatformServices {
     final window = workspaceWindow;
     if (window == null && hasSystemAppMenu) {
       // TODO: Bind system menu commands and window events in the host adapter.
-      throw UnimplementedError('System menu window integration is not configured');
+      throw UnimplementedError(
+        'System menu window integration is not configured',
+      );
     }
     return window;
   }
@@ -291,14 +310,18 @@ class PlatformServices {
     final reader = preferences;
     if (reader != null) return reader;
     // TODO: Supply persistent preference reads when bringing up each host.
-    throw UnimplementedError('PreferenceReader is not configured for this host');
+    throw UnimplementedError(
+      'PreferenceReader is not configured for this host',
+    );
   }
 
   PreferenceStorage requirePreferenceStorage() {
     final storage = preferences;
     if (storage is! PreferenceStorage) {
       // TODO: Supply persistent preference storage when bringing up each host.
-      throw UnimplementedError('PreferenceStorage is not configured for this host');
+      throw UnimplementedError(
+        'PreferenceStorage is not configured for this host',
+      );
     }
     return storage;
   }
@@ -307,14 +330,18 @@ class PlatformServices {
     final read = readQuickUnlockContext;
     if (read != null) return read;
     // TODO: Supply biometric context when bringing up quick unlock on each host.
-    throw UnimplementedError('Quick unlock context is not configured for this host');
+    throw UnimplementedError(
+      'Quick unlock context is not configured for this host',
+    );
   }
 
   VaultUnlockAccess requireVaultUnlockAccess() {
     final access = vaultUnlockAccess;
     if (access == null) {
       // TODO: Supply scoped unlock access when bringing up each host.
-      throw UnimplementedError('VaultUnlockAccess is not configured for this host');
+      throw UnimplementedError(
+        'VaultUnlockAccess is not configured for this host',
+      );
     }
     return access;
   }
@@ -323,7 +350,9 @@ class PlatformServices {
     final access = vaultFiles;
     if (access == null) {
       // TODO: Supply scoped vault file selection when bringing up this host.
-      throw UnimplementedError('VaultSelectionAccess is not configured for this host');
+      throw UnimplementedError(
+        'VaultSelectionAccess is not configured for this host',
+      );
     }
     return access;
   }
@@ -332,7 +361,9 @@ class PlatformServices {
     final revoke = revokeVaultSessions;
     if (revoke == null) {
       // TODO: Register revocation for hosts that lend scoped vault files.
-      throw UnimplementedError('Scoped vault session revocation is not configured');
+      throw UnimplementedError(
+        'Scoped vault session revocation is not configured',
+      );
     }
     await revoke();
   }
@@ -341,7 +372,9 @@ class PlatformServices {
     final access = runtime;
     if (access == null) {
       // TODO: Register the Rust runtime when bringing up this host.
-      throw UnimplementedError('Keelune core runtime is not implemented for this host');
+      throw UnimplementedError(
+        'Keelune core runtime is not implemented for this host',
+      );
     }
     return access;
   }

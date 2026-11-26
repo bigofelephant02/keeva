@@ -90,7 +90,11 @@ class VaultSidebarPane extends StatelessWidget {
         decorate: dragScope == null
             ? null
             : (group, row) => _groupDragSurface(
-                group, row, commands, dragScope, groupRevision,
+                group,
+                row,
+                commands,
+                dragScope,
+                groupRevision,
               ),
       ),
     ],
@@ -166,7 +170,10 @@ class VaultSidebarPane extends StatelessWidget {
             else
               Padding(
                 padding: const EdgeInsetsDirectional.fromSTEB(
-                  6, KSpace.xs, 0, KSpace.xs,
+                  6,
+                  KSpace.xs,
+                  0,
+                  KSpace.xs,
                 ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 29),
@@ -177,10 +184,11 @@ class VaultSidebarPane extends StatelessWidget {
                           header: true,
                           child: Text(
                             '分组',
-                            style: design.typography.workspaceFieldLabel.copyWith(
-                              color: design.text,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: design.typography.workspaceFieldLabel
+                                .copyWith(
+                                  color: design.text,
+                                  fontWeight: FontWeight.w600,
+                                ),
                           ),
                         ),
                       ),
@@ -681,7 +689,9 @@ List<Widget> vaultSidebarGroupRows<T>({
   int? revision,
   Widget Function(T, Widget)? decorate,
 }) {
-  final rows = groups.map((group) => (source: group, row: describe(group))).toList();
+  final rows = groups
+      .map((group) => (source: group, row: describe(group)))
+      .toList();
   final visible = visibleSidebarGroups(
     rows,
     depthOf: (item) => item.row.depth,
@@ -1011,7 +1021,9 @@ class _VaultTagPickerState extends State<VaultTagPicker> {
         ],
       );
     }
-    final matches = tags.where((tag) => tag.toLowerCase().contains(_query)).toList();
+    final matches = tags
+        .where((tag) => tag.toLowerCase().contains(_query))
+        .toList();
     final canClear = widget.current != null;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1025,7 +1037,8 @@ class _VaultTagPickerState extends State<VaultTagPicker> {
               hintText: '搜索标签',
               prefixIcon: Icon(Icons.search, size: 18),
             ),
-            onChanged: (query) => setState(() => _query = query.trim().toLowerCase()),
+            onChanged: (query) =>
+                setState(() => _query = query.trim().toLowerCase()),
           ),
           const SizedBox(height: KSpace.xs),
         ],
@@ -1066,9 +1079,16 @@ class _VaultTagPickerState extends State<VaultTagPicker> {
       minLeadingWidth: 28,
       leading: CircleAvatar(
         radius: 14,
-        backgroundColor: palette[clear ? KColorRole.workspaceSky : KColorRole.workspaceMint],
-        foregroundColor: palette[clear ? KColorRole.onWorkspaceSky : KColorRole.onWorkspaceMint],
-        child: Icon(clear ? Icons.layers_outlined : Icons.label_outline, size: 16),
+        backgroundColor:
+            palette[clear ? KColorRole.workspaceSky : KColorRole.workspaceMint],
+        foregroundColor:
+            palette[clear
+                ? KColorRole.onWorkspaceSky
+                : KColorRole.onWorkspaceMint],
+        child: Icon(
+          clear ? Icons.layers_outlined : Icons.label_outline,
+          size: 16,
+        ),
       ),
       title: Text(clear ? '取消筛选' : tag),
       trailing: selected ? const Icon(Icons.check, size: 18) : null,
@@ -1089,12 +1109,19 @@ class _TagPickerPosition extends SingleChildLayoutDelegate {
 
   @override
   Offset getPositionForChild(Size size, Size childSize) => Offset(
-    (anchor.right + 8).clamp(margin, math.max(margin, size.width - childSize.width - margin)),
-    anchor.top.clamp(margin, math.max(margin, size.height - childSize.height - margin)),
+    (anchor.right + 8).clamp(
+      margin,
+      math.max(margin, size.width - childSize.width - margin),
+    ),
+    anchor.top.clamp(
+      margin,
+      math.max(margin, size.height - childSize.height - margin),
+    ),
   );
 
   @override
-  bool shouldRelayout(_TagPickerPosition oldDelegate) => anchor != oldDelegate.anchor;
+  bool shouldRelayout(_TagPickerPosition oldDelegate) =>
+      anchor != oldDelegate.anchor;
 }
 
 class VaultTagFilterItem extends StatelessWidget {
@@ -1151,10 +1178,7 @@ class _SidebarGlyph extends StatelessWidget {
     return Container(
       width: 28,
       height: 28,
-      decoration: BoxDecoration(
-        color: palette[fill],
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: palette[fill], shape: BoxShape.circle),
       child: Center(
         child: glyph == null
             ? Icon(icon, size: 18, color: ink)

@@ -108,8 +108,11 @@ class EntryDetailHeader extends StatelessWidget {
               ),
             ),
           if (editable && recycled)
-            KButton('恢复', kind: KButtonKind.secondary,
-              onPressed: commands.callback(AppCommand.restoreEntry)),
+            KButton(
+              '恢复',
+              kind: KButtonKind.secondary,
+              onPressed: commands.callback(AppCommand.restoreEntry),
+            ),
           // Favorites are local metadata, available independently of vault
           // write access. The command still owns busy/selection availability.
           if (showFavorite && !recycled)
@@ -208,9 +211,7 @@ class EntryDetailMoreMenu extends StatelessWidget {
           AppCommand.moveEntry: '移动到…',
         AppCommand.trashEntry: '移入回收站',
       },
-      if (editable && recycled) ...{
-        AppCommand.deleteEntry: '永久删除…',
-      },
+      if (editable && recycled) ...{AppCommand.deleteEntry: '永久删除…'},
     };
     KMenuItem<AppCommand> item(MapEntry<AppCommand, String> entry) =>
         KMenuItem<AppCommand>(

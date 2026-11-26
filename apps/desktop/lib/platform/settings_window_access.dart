@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+
 import '../application/platform_error_text.dart';
 import '../application/picker_prompts.dart';
 
@@ -25,17 +26,24 @@ abstract interface class SettingsWindowAccess {
   void stopListening();
 }
 
-const settingsWindowChannel = CopyingMethodChannel('dev.keeplune/settings-window');
+const settingsWindowChannel = CopyingMethodChannel(
+  'dev.keeplune/settings-window',
+);
 
 class ChannelSettingsWindowAccess implements SettingsWindowAccess {
   const ChannelSettingsWindowAccess();
 
-  Future<T?> _invoke<T>(String method, [Map<String, Object?>? arguments]) async {
+  Future<T?> _invoke<T>(
+    String method, [
+    Map<String, Object?>? arguments,
+  ]) async {
     try {
       return await settingsWindowChannel.invokeMethod<T>(method, arguments);
     } on MissingPluginException {
       // TODO: Register settings capabilities on hosts with a separate window.
-      throw UnimplementedError('Settings window method $method is not registered');
+      throw UnimplementedError(
+        'Settings window method $method is not registered',
+      );
     }
   }
 
@@ -70,14 +78,11 @@ class ChannelSettingsWindowAccess implements SettingsWindowAccess {
     Map<String, dynamic> preferences, {
     required String presentation,
     required String operation,
-  }) => _requiredSnapshot(
-    'savePreferences',
-    {
-      'preferences': preferences,
-      'presentation': presentation,
-      'operation': operation,
-    },
-  );
+  }) => _requiredSnapshot('savePreferences', {
+    'preferences': preferences,
+    'presentation': presentation,
+    'operation': operation,
+  });
 
   @override
   Future<Map<String, dynamic>?> chooseBackupLocation({
@@ -99,7 +104,10 @@ class ChannelSettingsWindowAccess implements SettingsWindowAccess {
   });
 
   @override
-  Future<bool> changeQuickUnlock(bool enabled, {required String presentation}) async {
+  Future<bool> changeQuickUnlock(
+    bool enabled, {
+    required String presentation,
+  }) async {
     final raw = await _invoke<Object>('quickUnlockAction', {
       'action': enabled ? 'enable' : 'disable',
       'presentation': presentation,
@@ -122,7 +130,9 @@ class ChannelSettingsWindowAccess implements SettingsWindowAccess {
           changed(call.arguments);
           return null;
         default:
-          throw MissingPluginException('Unknown settings window event ${call.method}');
+          throw MissingPluginException(
+            'Unknown settings window event ${call.method}',
+          );
       }
     });
   }

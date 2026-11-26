@@ -23,7 +23,11 @@ class EntryWebsiteAction {
     bool authorized() => identical(_current, isCurrent) && isCurrent();
     onChanged();
     try {
-      final opened = await access.openWebsite(id, revision, isSelected: authorized);
+      final opened = await access.openWebsite(
+        id,
+        revision,
+        isSelected: authorized,
+      );
       if (!opened) throw PlatformException(code: 'website');
     } on UnimplementedError {
       rethrow;
@@ -32,10 +36,7 @@ class EntryWebsiteAction {
         onFailure(
           error is PlatformException && error.message != null
               ? error
-              : PlatformException(
-                  code: 'website',
-                  message: '暂时无法打开网址，请重试',
-                ),
+              : PlatformException(code: 'website', message: '暂时无法打开网址，请重试'),
         );
       }
     } finally {

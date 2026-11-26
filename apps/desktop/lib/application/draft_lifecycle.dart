@@ -22,25 +22,24 @@ class DraftLifecycle {
 
   DraftLifecycle? _transition(Set<DraftPhase> from, DraftPhase next) =>
       from.contains(phase)
-          ? DraftLifecycle(instance: instance, phase: next, creating: creating)
-          : null;
+      ? DraftLifecycle(instance: instance, phase: next, creating: creating)
+      : null;
 
   DraftLifecycle? loaded() =>
       _transition({DraftPhase.loading}, DraftPhase.editing);
 
-  DraftLifecycle? beginSave() => _transition(
-    {DraftPhase.editing, DraftPhase.staged},
-    staged ? DraftPhase.stagedSaving : DraftPhase.saving,
-  );
+  DraftLifecycle? beginSave() => _transition({
+    DraftPhase.editing,
+    DraftPhase.staged,
+  }, staged ? DraftPhase.stagedSaving : DraftPhase.saving);
 
   DraftLifecycle? markStaged() =>
       _transition({DraftPhase.saving}, DraftPhase.stagedSaving);
 
-  DraftLifecycle? endSave() => _transition(
-    {DraftPhase.saving, DraftPhase.stagedSaving},
-    staged ? DraftPhase.staged : DraftPhase.editing,
-  );
-
+  DraftLifecycle? endSave() => _transition({
+    DraftPhase.saving,
+    DraftPhase.stagedSaving,
+  }, staged ? DraftPhase.staged : DraftPhase.editing);
 }
 
 final draftLifecycleProvider =

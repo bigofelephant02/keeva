@@ -9,7 +9,9 @@ import 'editing_state.dart';
 Uint8List? decodeEntryIcon(frb.BridgeEntryIcon? icon) {
   final encoded = icon?.base64;
   if (icon?.kind != frb.BridgeEntryIconKind.customPng ||
-      encoded == null || encoded.isEmpty || encoded.length > 176 * 1024) {
+      encoded == null ||
+      encoded.isEmpty ||
+      encoded.length > 176 * 1024) {
     return null;
   }
   try {

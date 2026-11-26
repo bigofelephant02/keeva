@@ -45,7 +45,8 @@ class RustWorkspaceMetadata
     } on PlatformFailure catch (error) {
       throw PlatformException(code: error.code, message: error.message);
     } on core.BridgeReadError catch (error) {
-      final stale = error == core.BridgeReadError.staleEpoch ||
+      final stale =
+          error == core.BridgeReadError.staleEpoch ||
           error == core.BridgeReadError.locked ||
           error == core.BridgeReadError.invalidHandle;
       throw PlatformException(
@@ -53,8 +54,8 @@ class RustWorkspaceMetadata
         message: stale
             ? '操作已失效，请重新解锁密码库。'
             : error == core.BridgeReadError.resourceLimit && feature == '收藏'
-                ? '收藏条目已达当前上限。'
-                : '暂时无法更新$feature，请重试。',
+            ? '收藏条目已达当前上限。'
+            : '暂时无法更新$feature，请重试。',
       );
     }
   }
@@ -84,20 +85,24 @@ class RustWorkspaceMetadata
     }
   }
 
-  Future<EntryMetadata> _favorites(BridgeUnlockState session,
-          [String? toggle]) =>
-      _call(
-          () => _withLegacy('entryMetadata', session, (readLegacy) async {
-                final result = await core.workspaceFavorites(
-                  directory: await directory(),
-                  scope: _scope(session),
-                  legacy: readLegacy,
-                  toggle: toggle,
-                );
-                return EntryMetadata(result.version.toInt(),
-                    List.unmodifiable(result.favorites));
-              }),
-          feature: '收藏');
+  Future<EntryMetadata> _favorites(
+    BridgeUnlockState session, [
+    String? toggle,
+  ]) => _call(
+    () => _withLegacy('entryMetadata', session, (readLegacy) async {
+      final result = await core.workspaceFavorites(
+        directory: await directory(),
+        scope: _scope(session),
+        legacy: readLegacy,
+        toggle: toggle,
+      );
+      return EntryMetadata(
+        result.version.toInt(),
+        List.unmodifiable(result.favorites),
+      );
+    }),
+    feature: '收藏',
+  );
 
   @override
   Future<EntryMetadata> read(BridgeUnlockState session) => _favorites(session);
@@ -113,19 +118,23 @@ class RustWorkspaceMetadata
     required String query,
     required EntryOrder order,
     required bool descending,
-  }) => readEntryProjection(session, offset, () => _withLegacy(
-    'entryMetadata',
+  }) => readEntryProjection(
     session,
-    (readLegacy) async => core.queryFavoriteEntryPage(
-      directory: await directory(),
-      scope: _scope(session),
-      legacy: readLegacy,
-      offset: BigInt.from(offset),
-      search: query,
-      order: entryOrderToCore(order),
-      descending: descending,
+    offset,
+    () => _withLegacy(
+      'entryMetadata',
+      session,
+      (readLegacy) async => core.queryFavoriteEntryPage(
+        directory: await directory(),
+        scope: _scope(session),
+        legacy: readLegacy,
+        offset: BigInt.from(offset),
+        search: query,
+        order: entryOrderToCore(order),
+        descending: descending,
+      ),
     ),
-  ));
+  );
 
   core.BridgeNavigationLocation _location(VaultNavigationLocation location) =>
       core.BridgeNavigationLocation(
@@ -143,51 +152,53 @@ class RustWorkspaceMetadata
   Future<VaultNavigationLocation?> restoreLocation(
     BridgeUnlockState session,
     Future<bool> Function(VaultNavigationLocation) prepare,
-  ) =>
-      _call(() => _withLegacy('navigationLocation', session, (readLegacy) async {
-        Object? prepareError;
-        StackTrace? prepareTrace;
-        try {
-          final value = await core.restoreWorkspaceNavigation(
-            directory: await directory(),
-            scope: _scope(session),
-            legacy: readLegacy,
-            prepare: (raw) async {
-              try {
-                return await prepare(_fromCore(raw));
-              } catch (error, trace) {
-                prepareError = error;
-                prepareTrace = trace;
-                return null;
-              }
-            },
-          );
-          return value == null ? null : _fromCore(value);
-        } on core.BridgeReadError catch (error) {
-          if (error == core.BridgeReadError.storageUnavailable && prepareError != null) {
-            Error.throwWithStackTrace(prepareError!, prepareTrace!);
-          }
-          rethrow;
+  ) => _call(
+    () => _withLegacy('navigationLocation', session, (readLegacy) async {
+      Object? prepareError;
+      StackTrace? prepareTrace;
+      try {
+        final value = await core.restoreWorkspaceNavigation(
+          directory: await directory(),
+          scope: _scope(session),
+          legacy: readLegacy,
+          prepare: (raw) async {
+            try {
+              return await prepare(_fromCore(raw));
+            } catch (error, trace) {
+              prepareError = error;
+              prepareTrace = trace;
+              return null;
+            }
+          },
+        );
+        return value == null ? null : _fromCore(value);
+      } on core.BridgeReadError catch (error) {
+        if (error == core.BridgeReadError.storageUnavailable &&
+            prepareError != null) {
+          Error.throwWithStackTrace(prepareError!, prepareTrace!);
         }
-      }), feature: '浏览位置');
+        rethrow;
+      }
+    }),
+    feature: '浏览位置',
+  );
 
   @override
   Future<void> writeLocation(
     BridgeUnlockState session,
     VaultNavigationLocation location,
-  ) =>
-      _call(() async {
-        final intent = core.prepareWorkspaceNavigation(
-          scope: _scope(session),
-          next: _location(location),
-        );
-        try {
-          await core.updateWorkspaceNavigation(
-            directory: await directory(),
-            intent: intent,
-          );
-        } finally {
-          intent.dispose();
-        }
-      }, feature: '浏览位置');
+  ) => _call(() async {
+    final intent = core.prepareWorkspaceNavigation(
+      scope: _scope(session),
+      next: _location(location),
+    );
+    try {
+      await core.updateWorkspaceNavigation(
+        directory: await directory(),
+        intent: intent,
+      );
+    } finally {
+      intent.dispose();
+    }
+  }, feature: '浏览位置');
 }

@@ -73,7 +73,10 @@ Future<frb.BridgeAttachmentPage> readEntryAttachments(
 }
 
 Future<String> previewEntryAttachmentText(
-  BridgeUnlockState session, String id, int revision, String name, {
+  BridgeUnlockState session,
+  String id,
+  int revision,
+  String name, {
   required bool Function() isCurrent,
 }) async {
   if (!isCurrent()) throw PlatformException(code: 'core_4');
@@ -92,6 +95,9 @@ Future<String> previewEntryAttachmentText(
       throw PlatformException(code: 'core_10', message: '条目已改变，请重新打开附件');
     return value.text;
   } on frb.BridgeReadError catch (_) {
-    throw PlatformException(code: 'attachment_preview', message: '无法预览此附件，请保存到文件后查看。');
+    throw PlatformException(
+      code: 'attachment_preview',
+      message: '无法预览此附件，请保存到文件后查看。',
+    );
   }
 }

@@ -190,8 +190,12 @@ class EntryListRow extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (favorite)
-                  Icon(Icons.star_rounded, size: 17, color: design.palette[KColorRole.favorite],
-                    semanticLabel: '已收藏'),
+                  Icon(
+                    Icons.star_rounded,
+                    size: 17,
+                    color: design.palette[KColorRole.favorite],
+                    semanticLabel: '已收藏',
+                  ),
                 if (design.profile.touch)
                   Icon(Icons.chevron_right, size: 18, color: design.secondary),
               ],
@@ -204,7 +208,12 @@ class EntryListRow extends StatelessWidget {
 
 /// Loads only the existing detail metadata for rows mounted by the lazy list.
 class _EntryRowIcon extends StatefulWidget {
-  const _EntryRowIcon({super.key, required this.access, required this.id, required this.avatar});
+  const _EntryRowIcon({
+    super.key,
+    required this.access,
+    required this.id,
+    required this.avatar,
+  });
 
   final VaultWorkspaceAccess? access;
   final String id;
@@ -293,17 +302,26 @@ class EntryListContent extends StatelessWidget {
           ? '没有搜索结果'
           : section == VaultNavigationSection.favorites
           ? '没有收藏条目'
-          : recycleBinEmpty ? '回收站为空' : '暂无条目';
+          : recycleBinEmpty
+          ? '回收站为空'
+          : '暂无条目';
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(KSpace.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(searching ? Icons.search_off : Icons.inbox_outlined,
-                  color: design.secondary, size: 28),
+              Icon(
+                searching ? Icons.search_off : Icons.inbox_outlined,
+                color: design.secondary,
+                size: 28,
+              ),
               const SizedBox(height: KSpace.sm),
-              Text(message, style: design.typography.section, textAlign: TextAlign.center),
+              Text(
+                message,
+                style: design.typography.section,
+                textAlign: TextAlign.center,
+              ),
             ],
           ),
         ),
@@ -318,8 +336,8 @@ class EntryListContent extends StatelessWidget {
       itemBuilder: (_, index) {
         final entry = entries[index];
         final startsGroup = index == 0 || groups[index] != groups[index - 1];
-        final continuesGroup = index + 1 < entries.length &&
-            groups[index] == groups[index + 1];
+        final continuesGroup =
+            index + 1 < entries.length && groups[index] == groups[index + 1];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -340,8 +358,12 @@ class EntryListContent extends StatelessWidget {
             ],
             buildRow(index, entry),
             if (continuesGroup)
-              Divider(height: 1, indent: KSpace.sm, endIndent: KSpace.sm,
-                color: design.separator.withValues(alpha: .45)),
+              Divider(
+                height: 1,
+                indent: KSpace.sm,
+                endIndent: KSpace.sm,
+                color: design.separator.withValues(alpha: .45),
+              ),
           ],
         );
       },
@@ -381,7 +403,10 @@ class EntryListFooter extends StatelessWidget {
         Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Text('$total 个条目', style: Theme.of(context).textTheme.bodySmall),
+            child: Text(
+              '$total 个条目',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ),
         ),
         if (paging)

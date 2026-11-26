@@ -52,7 +52,9 @@ class ChannelEditingAuthorizationAccess implements EditingAuthorizationAccess {
       return await channel.invokeMethod<T>(method, arguments);
     } on MissingPluginException {
       // TODO: Register editing authorization methods when bringing up each host.
-      throw UnimplementedError('Editing authorization platform method $method is not registered');
+      throw UnimplementedError(
+        'Editing authorization platform method $method is not registered',
+      );
     }
   }
 
@@ -61,21 +63,19 @@ class ChannelEditingAuthorizationAccess implements EditingAuthorizationAccess {
     String selection,
     BridgeUnlockState? session,
   ) async {
-    final raw = await _invoke<Object>(
-      'selectVaultWriteScope',
-      {
-        'selection': selection,
-        if (session != null) ...{
-          'host': session.host,
-          'handle': session.handle,
-          'epoch': session.epoch,
-        },
+    final raw = await _invoke<Object>('selectVaultWriteScope', {
+      'selection': selection,
+      if (session != null) ...{
+        'host': session.host,
+        'handle': session.handle,
+        'epoch': session.epoch,
       },
-    );
+    });
     if (raw == null) return null;
     if (raw is! Map) throw _invalidScope();
     if (session == null) {
-      if (raw['selection'] != selection || raw['grantOnly'] != true) throw _stale();
+      if (raw['selection'] != selection || raw['grantOnly'] != true)
+        throw _stale();
       return const EditingDirectoryGrant();
     }
     final registration = raw['registration'];
@@ -93,27 +93,33 @@ class ChannelEditingAuthorizationAccess implements EditingAuthorizationAccess {
       replyEpoch: _wireIdentifier(raw['epoch']),
       registration: registration as int,
       ticket: ticket is String ? ticket : '',
-      previousWriter: previousWriter == null ? null : _wireIdentifier(previousWriter),
-      previousAuthority: previousAuthority == null ? null : _wireIdentifier(previousAuthority),
+      previousWriter: previousWriter == null
+          ? null
+          : _wireIdentifier(previousWriter),
+      previousAuthority: previousAuthority == null
+          ? null
+          : _wireIdentifier(previousAuthority),
     );
   }
 
-  static int _wireIdentifier(Object? value) => _positive(value) ? value as int : 0;
+  static int _wireIdentifier(Object? value) =>
+      _positive(value) ? value as int : 0;
 
   static bool _positive(Object? value) =>
       value is int && value > 0 && value <= 0x7fffffffffffffff;
 
-  static PlatformException _invalidScope() => PlatformException(
-    code: 'core_1',
-    message: '无法确认文件授权，请重新打开密码库',
-  );
+  static PlatformException _invalidScope() =>
+      PlatformException(code: 'core_1', message: '无法确认文件授权，请重新打开密码库');
 
   static PlatformException _stale() => PlatformException(
     code: 'core_4',
     message: '本次授权已失效，请重新打开密码库核对；保留的修改不会被清空',
   );
 
-  Future<bool> _acknowledge(String method, Map<String, Object?> arguments) async {
+  Future<bool> _acknowledge(
+    String method,
+    Map<String, Object?> arguments,
+  ) async {
     final reply = await _invoke<Object>(method, arguments);
     if (reply is! bool) {
       throw PlatformException(
@@ -129,19 +135,18 @@ class ChannelEditingAuthorizationAccess implements EditingAuthorizationAccess {
     String selection,
     String ticket,
     BridgeEditingAuthorization receipt,
-  ) =>
-      _acknowledge('adoptEditingAuthorization', {
-        'selection': selection,
-        'ticket': ticket,
-        'registration': receipt.registration.toInt(),
-        'host': receipt.host.toInt(),
-        'source': receipt.source.toInt(),
-        'handle': receipt.sessionHandle.toInt(),
-        'epoch': receipt.epoch.toInt(),
-        'writer': receipt.writer.toInt(),
-        'authority': receipt.authority.toInt(),
-        'reusedWriter': receipt.reusedWriter,
-      });
+  ) => _acknowledge('adoptEditingAuthorization', {
+    'selection': selection,
+    'ticket': ticket,
+    'registration': receipt.registration.toInt(),
+    'host': receipt.host.toInt(),
+    'source': receipt.source.toInt(),
+    'handle': receipt.sessionHandle.toInt(),
+    'epoch': receipt.epoch.toInt(),
+    'writer': receipt.writer.toInt(),
+    'authority': receipt.authority.toInt(),
+    'reusedWriter': receipt.reusedWriter,
+  });
 
   @override
   Future<bool> close(int registration, {required bool complete}) =>

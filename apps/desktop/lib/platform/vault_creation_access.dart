@@ -24,7 +24,8 @@ VaultCreationScope? _decodeScope(Object? raw) {
   if (!_positive(host) ||
       !_positive(registration) ||
       (selection != null && selection is! String) ||
-      ticket is! String || ticket.isEmpty) {
+      ticket is! String ||
+      ticket.isEmpty) {
     throw _invalidScope();
   }
   return (
@@ -35,10 +36,8 @@ VaultCreationScope? _decodeScope(Object? raw) {
   );
 }
 
-PlatformException _invalidScope() => PlatformException(
-  code: 'core_1',
-  message: '无法确认新建密码库的文件授权，请重新选择位置',
-);
+PlatformException _invalidScope() =>
+    PlatformException(code: 'core_1', message: '无法确认新建密码库的文件授权，请重新选择位置');
 
 const vaultCreatedNotOpenedCode = 'created_not_opened';
 const creationRetirementUnconfirmedCode = 'creation_retirement_unconfirmed';
@@ -46,7 +45,9 @@ const creationRetirementUnconfirmedCode = 'creation_retirement_unconfirmed';
 VaultCreationAccess requireVaultCreationAccess(VaultCreationAccess? access) {
   if (access != null) return access;
   // TODO: Implement create-only destination grants on the remaining hosts.
-  throw UnimplementedError('VaultCreationAccess is not configured for this host');
+  throw UnimplementedError(
+    'VaultCreationAccess is not configured for this host',
+  );
 }
 
 /// Lends a destination to a Rust-owned create-only transaction.
@@ -86,7 +87,9 @@ class ChannelVaultCreationAccess implements VaultCreationAccess {
       return await channel.invokeMethod<Object>(method, args);
     } on MissingPluginException {
       // TODO: Register create-only destination methods when bringing up a host.
-      throw UnimplementedError('Vault creation platform method $method is not registered');
+      throw UnimplementedError(
+        'Vault creation platform method $method is not registered',
+      );
     }
   }
 
@@ -129,20 +132,25 @@ class ChannelVaultCreationAccess implements VaultCreationAccess {
     required int registration,
     required String attempt,
   }) async {
-    final location = VaultLocation.parse(await _invoke('activateCreatedVault', {
-      'host': host,
-      'request': request,
-      'registration': registration,
-      'attempt': attempt,
-    }));
-    if (location == null) throw PlatformException(code: vaultCreatedNotOpenedCode);
+    final location = VaultLocation.parse(
+      await _invoke('activateCreatedVault', {
+        'host': host,
+        'request': request,
+        'registration': registration,
+        'attempt': attempt,
+      }),
+    );
+    if (location == null)
+      throw PlatformException(code: vaultCreatedNotOpenedCode);
     return bindLocation?.call(location) ?? location;
   }
 
   @override
   Future<void> close(String attempt) async {
     try {
-      final reply = await channel.invokeMethod<Object>('endCreationScope', {'attempt': attempt});
+      final reply = await channel.invokeMethod<Object>('endCreationScope', {
+        'attempt': attempt,
+      });
       if (reply is! bool) {
         throw PlatformException(
           code: 'file_access',
@@ -151,7 +159,9 @@ class ChannelVaultCreationAccess implements VaultCreationAccess {
       }
     } on MissingPluginException {
       // TODO: Register withdrawal of create-only file grants on this host.
-      throw UnimplementedError('Vault creation scope release is not registered');
+      throw UnimplementedError(
+        'Vault creation scope release is not registered',
+      );
     }
   }
 }

@@ -7,6 +7,7 @@ import '../src/rust/api.dart' as rust;
 abstract interface class AttachmentStagingAccess {
   rust.BridgeSafeSaveRequest get request;
   Future<Map<Object?, Object?>?> select();
+
   /// Revokes the token against the original Rust grant.
   Future<void> discard(List<String> tokens);
 }
@@ -35,7 +36,9 @@ class ChannelAttachmentStagingAccess implements AttachmentStagingAccess {
       return _decodeAttachmentSelection(reply);
     } on MissingPluginException {
       // TODO: Register attachment selection on hosts with native attachment input.
-      throw UnimplementedError('Attachment staging picker is not registered for this host');
+      throw UnimplementedError(
+        'Attachment staging picker is not registered for this host',
+      );
     }
   }
 

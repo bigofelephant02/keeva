@@ -6,7 +6,8 @@ import '../platform/composition.dart';
 import '../platform/contracts.dart';
 import '../platform/preference_storage.dart';
 import '../preferences_dialog.dart';
-import '../src/rust/api.dart' show BridgePreferenceWriteIdentity, BridgeSafeSavePolicy;
+import '../src/rust/api.dart'
+    show BridgePreferenceWriteIdentity, BridgeSafeSavePolicy;
 
 final appPreferencesProvider =
     NotifierProvider<AppPreferencesController, AppPreferences>(

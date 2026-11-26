@@ -67,10 +67,12 @@ class WorkspaceEntryListState {
     bool current() => access.active && sessionIsCurrent();
     if (!current()) return Future.value();
     final selection = navigation.current;
-    unawaited(navigation.rememberLocation(
-      write: access.rememberNavigation,
-      isCurrent: current,
-    ));
+    unawaited(
+      navigation.rememberLocation(
+        write: access.rememberNavigation,
+        isCurrent: current,
+      ),
+    );
     return load(
       read: access.entries,
       location: selection.location,
@@ -229,7 +231,13 @@ Future<WorkspaceEntryPage?> readWorkspaceEntryPage({
     descending: descending,
   );
   return isCurrent()
-      ? (revision: page.revision, entries: page.entries, total: page.total, offset: page.offset,
-          previousOffset: page.previousOffset, nextOffset: page.nextOffset)
+      ? (
+          revision: page.revision,
+          entries: page.entries,
+          total: page.total,
+          offset: page.offset,
+          previousOffset: page.previousOffset,
+          nextOffset: page.nextOffset,
+        )
       : null;
 }

@@ -15,7 +15,8 @@ Future<bool> runClipboardCopy(
   Future<bool> Function(String) write,
   Future<core.BridgeClipboardCopyOutcome> Function(
     FutureOr<bool> Function(String),
-  ) run,
+  )
+  run,
 ) async {
   Object? transportError;
   StackTrace? transportTrace;

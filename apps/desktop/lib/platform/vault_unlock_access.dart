@@ -14,7 +14,10 @@ sealed class VaultUnlockScope {
 
 final class OrdinaryUnlockScope extends VaultUnlockScope {
   const OrdinaryUnlockScope(
-    super.host, super.source, super.selection, super.ticket, {
+    super.host,
+    super.source,
+    super.selection,
+    super.ticket, {
     this.existingGrantRegistration,
   });
 
@@ -25,7 +28,10 @@ final class OrdinaryUnlockScope extends VaultUnlockScope {
 
 final class RecoveryUnlockScope extends VaultUnlockScope {
   const RecoveryUnlockScope(
-    super.host, super.source, super.selection, super.ticket,
+    super.host,
+    super.source,
+    super.selection,
+    super.ticket,
     this.registration,
   );
 
@@ -36,7 +42,11 @@ final class RecoveryUnlockScope extends VaultUnlockScope {
 
 /// Borrows and releases native file resources for a Rust unlock attempt.
 abstract interface class UnlockFileAccess {
-  Future<VaultUnlockScope> borrow(String selection, String attempt, {required bool requireWrite});
+  Future<VaultUnlockScope> borrow(
+    String selection,
+    String attempt, {
+    required bool requireWrite,
+  });
   Future<bool> adoptWriter(
     BridgeEditingAuthorization receipt, {
     required OrdinaryUnlockScope scope,
@@ -63,14 +73,18 @@ typedef VaultUnlockAccess = ({
   UnlockPresentationAccess presentation,
 });
 
-class ChannelVaultUnlockAccess implements UnlockFileAccess, UnlockPresentationAccess {
+class ChannelVaultUnlockAccess
+    implements UnlockFileAccess, UnlockPresentationAccess {
   const ChannelVaultUnlockAccess(this.channel);
 
   VaultUnlockAccess get ports => (files: this, presentation: this);
 
   final MethodChannel channel;
 
-  Future<bool> _acknowledge(String method, Map<String, Object?> arguments) async {
+  Future<bool> _acknowledge(
+    String method,
+    Map<String, Object?> arguments,
+  ) async {
     try {
       final reply = await channel.invokeMethod<Object>(method, arguments);
       if (reply is! bool) {
@@ -82,7 +96,9 @@ class ChannelVaultUnlockAccess implements UnlockFileAccess, UnlockPresentationAc
       return reply;
     } on MissingPluginException {
       // TODO: Register vault unlock methods when bringing up each host.
-      throw UnimplementedError('Vault unlock platform method $method is not registered');
+      throw UnimplementedError(
+        'Vault unlock platform method $method is not registered',
+      );
     }
   }
 
@@ -94,13 +110,16 @@ class ChannelVaultUnlockAccess implements UnlockFileAccess, UnlockPresentationAc
   }) async {
     final Object? reply;
     try {
-      reply = await channel.invokeMethod<Object>(
-        'borrowUnlockFileScope',
-        {'selection': selection, 'attempt': attempt, 'requireWrite': requireWrite},
-      );
+      reply = await channel.invokeMethod<Object>('borrowUnlockFileScope', {
+        'selection': selection,
+        'attempt': attempt,
+        'requireWrite': requireWrite,
+      });
     } on MissingPluginException {
       // TODO: Register scoped unlock methods on new hosts.
-      throw UnimplementedError('Vault unlock scope provider is not registered for this host');
+      throw UnimplementedError(
+        'Vault unlock scope provider is not registered for this host',
+      );
     }
     if (reply is! Map) throw _invalidScope();
     final host = reply['host'], source = reply['source'];
@@ -121,10 +140,21 @@ class ChannelVaultUnlockAccess implements UnlockFileAccess, UnlockPresentationAc
       throw _invalidScope();
     }
     if (requireWrite) {
-      return RecoveryUnlockScope(host as int, source as int, selection, attempt, registration as int);
+      return RecoveryUnlockScope(
+        host as int,
+        source as int,
+        selection,
+        attempt,
+        registration as int,
+      );
     }
-    return OrdinaryUnlockScope(host as int, source as int, selection, attempt,
-      existingGrantRegistration: registration as int?);
+    return OrdinaryUnlockScope(
+      host as int,
+      source as int,
+      selection,
+      attempt,
+      existingGrantRegistration: registration as int?,
+    );
   }
 
   PlatformException _invalidScope() =>
@@ -137,19 +167,18 @@ class ChannelVaultUnlockAccess implements UnlockFileAccess, UnlockPresentationAc
   Future<bool> adoptWriter(
     BridgeEditingAuthorization receipt, {
     required OrdinaryUnlockScope scope,
-  }) =>
-      _acknowledge('adoptUnlockEditing', {
-        'selection': scope.selection,
-        'ticket': scope.ticket,
-        'host': receipt.host.toInt(),
-        'source': receipt.source.toInt(),
-        'registration': receipt.registration.toInt(),
-        'handle': receipt.sessionHandle.toInt(),
-        'epoch': receipt.epoch.toInt(),
-        'writer': receipt.writer.toInt(),
-        'authority': receipt.authority.toInt(),
-        'reusedWriter': receipt.reusedWriter,
-      });
+  }) => _acknowledge('adoptUnlockEditing', {
+    'selection': scope.selection,
+    'ticket': scope.ticket,
+    'host': receipt.host.toInt(),
+    'source': receipt.source.toInt(),
+    'registration': receipt.registration.toInt(),
+    'handle': receipt.sessionHandle.toInt(),
+    'epoch': receipt.epoch.toInt(),
+    'writer': receipt.writer.toInt(),
+    'authority': receipt.authority.toInt(),
+    'reusedWriter': receipt.reusedWriter,
+  });
 
   @override
   Future<bool> activate(
@@ -157,21 +186,22 @@ class ChannelVaultUnlockAccess implements UnlockFileAccess, UnlockPresentationAc
     required VaultUnlockScope scope,
     ({int writer, int authority})? writeGrant,
   }) {
-      final registration = switch (scope) {
-        OrdinaryUnlockScope() => writeGrant == null ? null : scope.existingGrantRegistration,
-        RecoveryUnlockScope() => scope.registration,
-      };
-      return _acknowledge('activateUnlocked', {
-        'selection': scope.selection,
-        'ticket': scope.ticket,
-        'host': receipt.host.toInt(),
-        'source': receipt.source.toInt(),
-        'handle': receipt.sessionHandle.toInt(),
-        'epoch': receipt.epoch.toInt(),
-        if (registration != null) 'registration': registration,
-        if (writeGrant != null) 'writer': writeGrant.writer,
-        if (writeGrant != null) 'authority': writeGrant.authority,
-      });
+    final registration = switch (scope) {
+      OrdinaryUnlockScope() =>
+        writeGrant == null ? null : scope.existingGrantRegistration,
+      RecoveryUnlockScope() => scope.registration,
+    };
+    return _acknowledge('activateUnlocked', {
+      'selection': scope.selection,
+      'ticket': scope.ticket,
+      'host': receipt.host.toInt(),
+      'source': receipt.source.toInt(),
+      'handle': receipt.sessionHandle.toInt(),
+      'epoch': receipt.epoch.toInt(),
+      if (registration != null) 'registration': registration,
+      if (writeGrant != null) 'writer': writeGrant.writer,
+      if (writeGrant != null) 'authority': writeGrant.authority,
+    });
   }
 
   @override
@@ -185,7 +215,8 @@ class ChannelVaultUnlockAccess implements UnlockFileAccess, UnlockPresentationAc
     'selection': scope.selection,
     'ticket': scope.ticket,
     'registration': switch (scope) {
-      OrdinaryUnlockScope(:final existingGrantRegistration) => existingGrantRegistration,
+      OrdinaryUnlockScope(:final existingGrantRegistration) =>
+        existingGrantRegistration,
       RecoveryUnlockScope(:final registration) => registration,
     },
   });

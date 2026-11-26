@@ -20,14 +20,23 @@ Future<core.BridgeRecycleActionPlan?> prepareRecyclePlan({
   Object? callbackError;
   try {
     final plan = await core.prepareRecycleAction(
-      hostHandle: BigInt.from(session.host), sessionHandle: BigInt.from(session.handle),
-      epoch: BigInt.from(session.epoch), expectedRevision: BigInt.from(revision),
-      action: action, id: id, group: group,
+      hostHandle: BigInt.from(session.host),
+      sessionHandle: BigInt.from(session.handle),
+      epoch: BigInt.from(session.epoch),
+      expectedRevision: BigInt.from(revision),
+      action: action,
+      id: id,
+      group: group,
       trashOnly: trashOnly,
       isCurrent: isCurrent,
       choose: (revision) async {
         if (!isCurrent()) return null;
-        try { return await choose(revision.toInt()); } catch (issue) { callbackError = issue; return null; }
+        try {
+          return await choose(revision.toInt());
+        } catch (issue) {
+          callbackError = issue;
+          return null;
+        }
       },
     );
     if (!isCurrent()) return null;
@@ -37,15 +46,30 @@ Future<core.BridgeRecycleActionPlan?> prepareRecyclePlan({
     const conflict = '密码库已改变，请重新选择条目或分组。';
     throw switch (error) {
       core.BridgeRecyclePlanError.disabled => PlatformException(
-        code: 'recycle_disabled', message: '回收站已关闭，无法移入回收站。请先在当前密码库设置中启用回收站。',
+        code: 'recycle_disabled',
+        message: '回收站已关闭，无法移入回收站。请先在当前密码库设置中启用回收站。',
       ),
-      core.BridgeRecyclePlanError.conflict => PlatformException(code: 'recycle_reselect', message: conflict),
-      core.BridgeRecyclePlanError.stale => PlatformException(code: 'core_4', message: '密码库已锁定或切换，请重新解锁。'),
+      core.BridgeRecyclePlanError.conflict => PlatformException(
+        code: 'recycle_reselect',
+        message: conflict,
+      ),
+      core.BridgeRecyclePlanError.stale => PlatformException(
+        code: 'core_4',
+        message: '密码库已锁定或切换，请重新解锁。',
+      ),
       core.BridgeRecyclePlanError.externalModification =>
-        workspaceGrantException(core.BridgeWorkspaceGrantError.externalModification, conflict),
-      core.BridgeRecyclePlanError.recoveryRequired =>
-        workspaceGrantException(core.BridgeWorkspaceGrantError.recovery, conflict),
-      core.BridgeRecyclePlanError.unavailable => PlatformException(code: 'recycle_unavailable', message: '无法确认回收站状态，请刷新后重试。'),
+        workspaceGrantException(
+          core.BridgeWorkspaceGrantError.externalModification,
+          conflict,
+        ),
+      core.BridgeRecyclePlanError.recoveryRequired => workspaceGrantException(
+        core.BridgeWorkspaceGrantError.recovery,
+        conflict,
+      ),
+      core.BridgeRecyclePlanError.unavailable => PlatformException(
+        code: 'recycle_unavailable',
+        message: '无法确认回收站状态，请刷新后重试。',
+      ),
     };
   }
 }
@@ -100,17 +124,13 @@ Widget recycleMutationDialog({
               Text(
                 emptyBin
                     ? recycledEntryCount == null
-                      ? '将永久删除回收站中的全部分组、条目、历史和附件，无法撤销。'
-                      : '将永久删除回收站中的 $recycledEntryCount 个条目及其历史、附件和所有分组，无法撤销。'
+                          ? '将永久删除回收站中的全部分组、条目、历史和附件，无法撤销。'
+                          : '将永久删除回收站中的 $recycledEntryCount 个条目及其历史、附件和所有分组，无法撤销。'
                     : permanent
-                    ? '将删除${!group
-                          ? '此条目及其历史和附件'
-                          : '此分组及其全部子分组、条目、历史和附件'}。此操作不能通过回收站撤销。'
+                    ? '将删除${!group ? '此条目及其历史和附件' : '此分组及其全部子分组、条目、历史和附件'}。此操作不能通过回收站撤销。'
                     : restoring
                     ? '恢复到已确定的位置。'
-                    : '可在回收站中恢复${!group
-                          ? '此条目'
-                          : '此分组及其内容'}。',
+                    : '可在回收站中恢复${!group ? '此条目' : '此分组及其内容'}。',
               ),
               const SizedBox(height: 12),
               Text(
@@ -139,9 +159,7 @@ Widget recycleMutationDialog({
         actions: [
           KTextAction(
             autofocus: permanent,
-            onPressed: saving
-                ? null
-                : () => Navigator.pop(dialog, false),
+            onPressed: saving ? null : () => Navigator.pop(dialog, false),
             child: Text(isStaged() ? '保留修改并关闭' : '取消'),
           ),
           KPrimaryAction(
@@ -173,7 +191,11 @@ Widget recycleMutationDialog({
                       }
                     } on PlatformException catch (error) {
                       if (!current()) return;
-                      switch (core.recycleFailureAction(accepted: isStaged(), blocked: retryBlocked(), code: error.code)) {
+                      switch (core.recycleFailureAction(
+                        accepted: isStaged(),
+                        blocked: retryBlocked(),
+                        code: error.code,
+                      )) {
                         case core.BridgeRecycleFailureAction.resolveConflict:
                           onConflict();
                           Navigator.pop(dialog, false);

@@ -162,14 +162,19 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
                   Size(0, design.profile.touch ? 44 : 36),
                 ),
                 padding: const WidgetStatePropertyAll(
-                  EdgeInsets.symmetric(horizontal: KSpace.sm, vertical: KSpace.xs),
+                  EdgeInsets.symmetric(
+                    horizontal: KSpace.sm,
+                    vertical: KSpace.xs,
+                  ),
                 ),
                 backgroundColor: open
                     ? WidgetStatePropertyAll(design.background)
                     : null,
                 foregroundColor: WidgetStatePropertyAll(design.secondary),
                 textStyle: WidgetStatePropertyAll(
-                  design.typography.control.copyWith(fontWeight: FontWeight.w500),
+                  design.typography.control.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
               child: Row(
@@ -417,7 +422,9 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
               tooltip: '从最近打开中移除$name',
               icon: const Icon(Icons.close, size: 18),
               style: kFieldIconStyle(context, destructive: true),
-              onPressed: widget.enabled && removing == null ? () => removeRecent(entry.id) : null,
+              onPressed: widget.enabled && removing == null
+                  ? () => removeRecent(entry.id)
+                  : null,
             ),
         ],
       ),

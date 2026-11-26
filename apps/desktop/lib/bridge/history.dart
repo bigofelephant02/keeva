@@ -149,8 +149,7 @@ Future<String> readHistoryField(
 }) async {
   _current(isCurrent);
   _checkRevision(revision);
-  if (index < 0)
-    throw historyReadError(frb.BridgeReadError.invalidArgument);
+  if (index < 0) throw historyReadError(frb.BridgeReadError.invalidArgument);
   return _read(() async {
     final field = await frb.queryHistoryField(
       hostHandle: BigInt.from(session.host),

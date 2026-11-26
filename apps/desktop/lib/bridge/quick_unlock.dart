@@ -1,7 +1,8 @@
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
-import '../platform/contracts.dart' show QuickUnlockContext, ReadQuickUnlockContext;
+import '../platform/contracts.dart'
+    show QuickUnlockContext, ReadQuickUnlockContext;
 import 'editing_state.dart';
 
 class QuickVaultStatus {
@@ -103,7 +104,10 @@ Future<frb.BridgeQuickUnlockState> configureQuickUnlock({
   }
 }
 
-Future<void> cancelQuickUnlock(QuickUnlockContext context, int operation) async {
+Future<void> cancelQuickUnlock(
+  QuickUnlockContext context,
+  int operation,
+) async {
   try {
     await frb.cancelVaultQuickUnlock(
       hostHandle: BigInt.from(context.host),

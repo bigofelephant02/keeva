@@ -1,4 +1,5 @@
 import '../bridge/editing_authorization.dart' show WorkspaceGrantPort;
+
 import 'dart:async';
 
 import '../platform/vault_navigation_store.dart';
@@ -13,7 +14,8 @@ import '../bridge/safe_save.dart';
 import '../bridge/mutations.dart';
 import '../bridge/structural_undo.dart';
 import '../bridge/master_password.dart' as credentials;
-import '../platform/attachment_staging_access.dart' show AttachmentStagingAccess;
+import '../platform/attachment_staging_access.dart'
+    show AttachmentStagingAccess;
 import '../platform/safe_write_access.dart';
 import '../platform/editing_authorization_access.dart';
 import '../platform/contracts.dart' show PlatformServices;
@@ -60,7 +62,9 @@ abstract interface class VaultWorkspaceAccess {
   Future<void> rememberNavigation(VaultNavigationLocation location);
   Future<EntryMetadata> entryMetadata({String? toggle});
   Future<bool> exportAttachment(
-    String id, int revision, String name, {
+    String id,
+    int revision,
+    String name, {
     required bool Function() isSelected,
   });
   Future<bool> openWebsite(
@@ -74,12 +78,19 @@ abstract interface class VaultWorkspaceAccess {
     int revision, {
     required bool Function() isSelected,
   });
-  Future<EntryTotp?> totp(String id, int revision, {bool Function()? isSelected});
+  Future<EntryTotp?> totp(
+    String id,
+    int revision, {
+    bool Function()? isSelected,
+  });
   Future<GeneratedPassword> generate(
     int revision,
     Map<String, dynamic> options,
   );
-  Future<bool> copyGenerated(String value, {required bool Function() isCurrent});
+  Future<bool> copyGenerated(
+    String value, {
+    required bool Function() isCurrent,
+  });
   Future<bool> copyHistoryField(
     String id,
     int revision,
@@ -139,12 +150,12 @@ class VaultWorkspaceContent {
     FutureOr<int> Function() clipboardSeconds, {
     String? Function(String)? clipboardEntryTitle,
   }) : this(
-        clipboard: services.clipboard,
-        clipboardSeconds: clipboardSeconds,
-        clipboardEntryTitle: clipboardEntryTitle,
-        websiteLauncher: services.websiteLauncher,
-        attachmentExportAccess: services.attachmentExportAccess,
-      );
+         clipboard: services.clipboard,
+         clipboardSeconds: clipboardSeconds,
+         clipboardEntryTitle: clipboardEntryTitle,
+         websiteLauncher: services.websiteLauncher,
+         attachmentExportAccess: services.attachmentExportAccess,
+       );
 
   final GuardedSensitiveClipboard? clipboard;
   final FutureOr<int> Function()? clipboardSeconds;
@@ -199,7 +210,10 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   Future<EntryMetadata> entryMetadata({String? toggle}) async {
     _current();
     final store = _metadata();
-    return _read(() => toggle == null ? store.read(session) : store.toggle(session, toggle));
+    return _read(
+      () =>
+          toggle == null ? store.read(session) : store.toggle(session, toggle),
+    );
   }
 
   final SafeWriteAccess Function()? _writeAccess;
@@ -210,15 +224,18 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     final authorize = _authorizeWrite;
     return authorize == null ? null : () => authorize(null, () => active);
   }
+
   final void Function(bool canSave)? onWriteAuthorizationChanged;
   SafeWriteAccess Function()? get writeAccess {
     if (!active) return null;
     try {
       return core.sessionSaveConflicted(
-        host: BigInt.from(session.host),
-        session: BigInt.from(session.handle),
-        epoch: BigInt.from(session.epoch),
-      ) ? null : _writeAccess;
+            host: BigInt.from(session.host),
+            session: BigInt.from(session.handle),
+            epoch: BigInt.from(session.epoch),
+          )
+          ? null
+          : _writeAccess;
     } on core.BridgeReadError {
       return null;
     }
@@ -330,8 +347,10 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
             ),
           ),
           isCurrent: current,
-          onCommitted: (state) =>
-              coordinator.recordAccepted(state.revision.toInt(), onAccepted: onAccepted),
+          onCommitted: (state) => coordinator.recordAccepted(
+            state.revision.toInt(),
+            onAccepted: onAccepted,
+          ),
         );
         return state.revision.toInt();
       },
@@ -367,10 +386,9 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     );
   }
 
-
-
   Future<bool> addStagedEntryAttachment(
-    String entry, int revision, {
+    String entry,
+    int revision, {
     required bool Function() isSelected,
     required Future<void> Function(int) save,
     required void Function(int) onAccepted,
@@ -382,31 +400,49 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     (Object, StackTrace)? presentationFailure;
     String code(Object error) {
       platformFailure = error;
-      return error is PlatformException ? error.code : error is UnimplementedError ? 'unavailable' : 'unknown';
+      return error is PlatformException
+          ? error.code
+          : error is UnimplementedError
+          ? 'unavailable'
+          : 'unknown';
     }
+
     final result = await core.addStagedEntryAttachment(
-      scope: attachmentRetirementScope(session), entry: entry, revision: BigInt.from(revision),
+      scope: attachmentRetirementScope(session),
+      entry: entry,
+      revision: BigInt.from(revision),
       current: () => active && isSelected(),
       open: () async {
         try {
           staging = await writer.attachmentStaging(session);
           return core.BridgeSaveScopeReply(request: staging!.request);
-        } catch (error) { return core.BridgeSaveScopeReply(failure: code(error)); }
+        } catch (error) {
+          return core.BridgeSaveScopeReply(failure: code(error));
+        }
       },
       select: () async {
         try {
           final raw = await staging!.select();
           if (raw == null) return const core.BridgeAttachmentPickReply();
           final name = raw['name'], bytes = raw['bytes'], token = raw['token'];
-          return core.BridgeAttachmentPickReply(item: core.BridgeStagedAttachment(
-            name: name is String ? name : null, token: token is String ? token : null,
-            bytes: bytes is int && bytes >= 0 ? BigInt.from(bytes) : null,
-          ));
-        } catch (error) { return core.BridgeAttachmentPickReply(failure: code(error)); }
+          return core.BridgeAttachmentPickReply(
+            item: core.BridgeStagedAttachment(
+              name: name is String ? name : null,
+              token: token is String ? token : null,
+              bytes: bytes is int && bytes >= 0 ? BigInt.from(bytes) : null,
+            ),
+          );
+        } catch (error) {
+          return core.BridgeAttachmentPickReply(failure: code(error));
+        }
       },
       close: () async {
-        try { await closeWriteAccess(session, writer); return true; }
-        catch (_) { return false; }
+        try {
+          await closeWriteAccess(session, writer);
+          return true;
+        } catch (_) {
+          return false;
+        }
       },
       accepted: (value) {
         try {
@@ -416,8 +452,12 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         }
       },
       save: (value) async {
-        try { await save(value.toInt()); return null; }
-        catch (error) { return code(error); }
+        try {
+          await save(value.toInt());
+          return null;
+        } catch (error) {
+          return code(error);
+        }
       },
       confirmRetry: (notice) async {
         try {
@@ -430,8 +470,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     );
     if (result.failure case final issue?) {
       final cause = platformFailure;
-      if (cause is PlatformException && cause.code == issue || cause is UnimplementedError && issue == 'unavailable') throw cause!;
-      throw PlatformException(code: issue, message: '暂时无法完成附件修改，请检查文件权限和密码库状态。');
+      if (cause is PlatformException && cause.code == issue ||
+          cause is UnimplementedError && issue == 'unavailable')
+        throw cause!;
+      throw PlatformException(
+        code: issue,
+        message: '暂时无法完成附件修改，请检查文件权限和密码库状态。',
+      );
     }
     // Rust has now completed retirement or reported its failure. A failed
     // view callback must never unwind across the Rust attachment owner.
@@ -459,8 +504,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     return mutation.apply(
       inputs: (
         target: core.BridgeHistoryMutationTarget(
-          host: BigInt.from(session.host), session: BigInt.from(session.handle), epoch: BigInt.from(session.epoch),
-          entryId: id, index: BigInt.from(index), revision: BigInt.from(revision), deleting: deleting,
+          host: BigInt.from(session.host),
+          session: BigInt.from(session.handle),
+          epoch: BigInt.from(session.epoch),
+          entryId: id,
+          index: BigInt.from(index),
+          revision: BigInt.from(revision),
+          deleting: deleting,
         ),
         observe: observe,
         selection: editingGrant == null ? null : session.selection,
@@ -523,12 +573,17 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     (Object, StackTrace)? failure;
     try {
       final outcome = await core.runAttachmentChange(
-        scope: core.BridgeEditingSessionIdentity(host: BigInt.from(session.host),
-            session: BigInt.from(session.handle), epoch: BigInt.from(session.epoch)),
+        scope: core.BridgeEditingSessionIdentity(
+          host: BigInt.from(session.host),
+          session: BigInt.from(session.handle),
+          epoch: BigInt.from(session.epoch),
+        ),
         entryId: id,
         revision: BigInt.from(revision),
         selection: editingGrant == null ? null : session.selection,
-        selectGrant: grants.select, adoptGrant: grants.adopt, closeGrant: grants.close,
+        selectGrant: grants.select,
+        adoptGrant: grants.adopt,
+        closeGrant: grants.close,
         isCurrent: current,
         observe: (state) {
           if (!current()) return false;
@@ -546,7 +601,8 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         },
         submit: () async {
           try {
-            return await submit() == true ? core.BridgeAttachmentChangeOutcome.changed
+            return await submit() == true
+                ? core.BridgeAttachmentChangeOutcome.changed
                 : core.BridgeAttachmentChangeOutcome.cancelled;
           } catch (error, trace) {
             failure = (error, trace);
@@ -555,15 +611,23 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         },
       );
       switch (outcome) {
-        case core.BridgeAttachmentChangeOutcome.changed: return true;
-        case core.BridgeAttachmentChangeOutcome.cancelled: return false;
+        case core.BridgeAttachmentChangeOutcome.changed:
+          return true;
+        case core.BridgeAttachmentChangeOutcome.cancelled:
+          return false;
         case core.BridgeAttachmentChangeOutcome.saveFailed:
         case core.BridgeAttachmentChangeOutcome.changeFailed:
-          if (failure case (final error, final trace)) Error.throwWithStackTrace(error, trace);
-          throw PlatformException(code: 'core_15', message: '无法确认附件操作结果，请重新打开密码库核对。');
+          if (failure case (final error, final trace))
+            Error.throwWithStackTrace(error, trace);
+          throw PlatformException(
+            code: 'core_15',
+            message: '无法确认附件操作结果，请重新打开密码库核对。',
+          );
       }
     } on core.BridgeWorkspaceGrantError catch (error) {
-      if (error == core.BridgeWorkspaceGrantError.unavailable && grants.unavailable != null) throw grants.unavailable!;
+      if (error == core.BridgeWorkspaceGrantError.unavailable &&
+          grants.unavailable != null)
+        throw grants.unavailable!;
       throw workspaceGrantException(error, '条目已改变，请刷新附件列表后重试。');
     }
   }
@@ -575,7 +639,9 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     final state = await readCleanSessionWriteState(
       session,
       isCurrent: () => active && isCommandCurrent(),
-      expectedRevision: observedRevision == null ? null : BigInt.from(observedRevision),
+      expectedRevision: observedRevision == null
+          ? null
+          : BigInt.from(observedRevision),
       conflictMessage: observedRevision == null
           ? '密码库状态已改变，请重试打开编辑器'
           : '条目已改变，请重新选择条目后编辑',
@@ -602,13 +668,22 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) async {
     bool current() => active && isCommandCurrent();
     return finishSubmittedWindowSave(
-      session: session, workspaceAvailable: true, current: current, expectedRevision: expectedRevision,
+      session: session,
+      workspaceAvailable: true,
+      current: current,
+      expectedRevision: expectedRevision,
       recoveryCanRenew: resumeRecovery ? editingGrant != null : null,
-      observe: onObserved, conflict: onSaveConflict,
-      save: saveRevision ?? (revision) async {
-        await saveWorkspace(expectedRevision: revision, isCommandCurrent: current);
-        return true;
-      },
+      observe: onObserved,
+      conflict: onSaveConflict,
+      save:
+          saveRevision ??
+          (revision) async {
+            await saveWorkspace(
+              expectedRevision: revision,
+              isCommandCurrent: current,
+            );
+            return true;
+          },
     );
   }
 
@@ -629,11 +704,14 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     return saved;
   }
 
-  Future<({
-    List<DraftFieldValue> fields,
-    List<DraftAttachment> attachments,
-    int attachmentTotal,
-  })?> readEntryDraft(
+  Future<
+    ({
+      List<DraftFieldValue> fields,
+      List<DraftAttachment> attachments,
+      int attachmentTotal,
+    })?
+  >
+  readEntryDraft(
     core.BridgeEntryDetail detail, {
     required bool Function() isSelected,
   }) async {
@@ -660,7 +738,10 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         ],
         attachments: [
           for (final item in page.attachments)
-            DraftAttachment(name: item.name, bytes: historyTransportInt(item.bytes)),
+            DraftAttachment(
+              name: item.name,
+              bytes: historyTransportInt(item.bytes),
+            ),
         ],
         attachmentTotal: historyTransportInt(page.total),
       );
@@ -724,10 +805,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
           isSelected: current,
           attachmentGrant: attachmentGrant,
           onCommitted: (committed) {
-            receipt.recordAccepted(committed.revision, onAccepted: (revision) {
-              onCommit(committed);
-              onAccepted(revision);
-            });
+            receipt.recordAccepted(
+              committed.revision,
+              onAccepted: (revision) {
+                onCommit(committed);
+                onAccepted(revision);
+              },
+            );
           },
         );
         return committed?.revision;
@@ -739,7 +823,8 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
 
   FutureOr<core.BridgeSafeSavePolicy> _readPolicy() {
     final policy = _readSavePolicy;
-    if (policy == null) throw StateError('Save preferences are not bound to this workspace');
+    if (policy == null)
+      throw StateError('Save preferences are not bound to this workspace');
     return policy();
   }
 
@@ -758,10 +843,10 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   PlatformException _documentWriteUnavailable() =>
       PlatformException(code: 'file_access', message: '当前密码库无法安全写入。');
 
-
   final VaultWorkspaceContent content;
   FutureOr<int> _clipboardLifetime() =>
-      content.clipboardSeconds?.call() ?? _missingPlatformCapability('Clipboard lifetime preference');
+      content.clipboardSeconds?.call() ??
+      _missingPlatformCapability('Clipboard lifetime preference');
   ClipboardCopySource _copySource(String id, String field) =>
       (entry: content.clipboardEntryTitle?.call(id), field: field);
 
@@ -804,7 +889,8 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isSelected,
   }) async {
     final transport = content.clipboard;
-    if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
+    if (transport == null)
+      _missingPlatformCapability('GuardedSensitiveClipboard');
     final source = _copySource(id, entryFieldLabel(name));
     Future<bool> copy(bool Function() authorityIsCurrent) async {
       final lifetime = await _clipboardLifetime();
@@ -817,6 +903,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         copy: (value) => _copyWithNotice(transport, value, lifetime, source),
       );
     }
+
     // The relay already reports a rejected write while its authority is live.
     return await transport.withCopyAuthority(copy) == true ? true : null;
   }
@@ -826,12 +913,14 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     String id,
     int revision, {
     bool Function()? isSelected,
-  }) => _read(() => readEntryTotp(
-    session,
-    id,
-    revision,
-    isCurrent: () => active && (isSelected?.call() ?? true),
-  ));
+  }) => _read(
+    () => readEntryTotp(
+      session,
+      id,
+      revision,
+      isCurrent: () => active && (isSelected?.call() ?? true),
+    ),
+  );
   @override
   Future<GeneratedPassword> generate(
     int revision,
@@ -846,27 +935,30 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isCurrent,
   }) async {
     final transport = content.clipboard;
-    if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
+    if (transport == null)
+      _missingPlatformCapability('GuardedSensitiveClipboard');
     return await transport.withCopyAuthority((authorityIsCurrent) async {
-      bool current() => authorityIsCurrent() && active && isCurrent();
-      final lifetime = await _clipboardLifetime();
-      try {
-        return await runClipboardCopy(
-          current,
-          (text) => _copyWithNotice(
-            transport, text, lifetime, (entry: null, field: '生成的密码'),
-          ),
-          (write) => core.copyGeneratedPassword(
-            session: clipboardSession(session),
-            value: value,
-            isCurrent: current,
-            copy: write,
-          ),
-        );
-      } on core.BridgeReadError {
-        return false;
-      }
-    }) == true;
+          bool current() => authorityIsCurrent() && active && isCurrent();
+          final lifetime = await _clipboardLifetime();
+          try {
+            return await runClipboardCopy(
+              current,
+              (text) => _copyWithNotice(transport, text, lifetime, (
+                entry: null,
+                field: '生成的密码',
+              )),
+              (write) => core.copyGeneratedPassword(
+                session: clipboardSession(session),
+                value: value,
+                isCurrent: current,
+                copy: write,
+              ),
+            );
+          } on core.BridgeReadError {
+            return false;
+          }
+        }) ==
+        true;
   }
 
   @override
@@ -878,7 +970,8 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isSelected,
   }) async {
     final transport = content.clipboard;
-    if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
+    if (transport == null)
+      _missingPlatformCapability('GuardedSensitiveClipboard');
     final source = _copySource(id, '${entryFieldLabel(name)}（历史版本）');
     Future<bool> copy(bool Function() authorityIsCurrent) async {
       final lifetime = await _clipboardLifetime();
@@ -892,6 +985,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         copy: (value) => _copyWithNotice(transport, value, lifetime, source),
       );
     }
+
     return await transport.withCopyAuthority(copy) == true;
   }
 
@@ -902,7 +996,8 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isSelected,
   }) async {
     final transport = content.clipboard;
-    if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
+    if (transport == null)
+      _missingPlatformCapability('GuardedSensitiveClipboard');
     final source = _copySource(id, '验证码');
     Future<TotpCopyResult> copy(bool Function() authorityIsCurrent) async {
       final lifetime = await _clipboardLifetime();
@@ -921,6 +1016,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         ),
       );
     }
+
     return await transport.withCopyAuthority(copy) ?? TotpCopyResult.revoked;
   }
 
@@ -938,7 +1034,9 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
 
   @override
   Future<bool> exportAttachment(
-    String id, int revision, String name, {
+    String id,
+    int revision,
+    String name, {
     required bool Function() isSelected,
   }) async {
     final access = content.attachmentExportAccess;
@@ -998,33 +1096,48 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     bool favoritesOnly = false,
     EntryOrder order = EntryOrder.title,
     bool descending = false,
-  }) => _read(() => favoritesOnly
-      ? _metadata().favoriteEntries(
-          session, offset, query: query, order: order, descending: descending,
-        )
-      : readEntryPage(
-          session, offset, query: query, group: group, tag: tag,
-          order: order, descending: descending,
-        ));
+  }) => _read(
+    () => favoritesOnly
+        ? _metadata().favoriteEntries(
+            session,
+            offset,
+            query: query,
+            order: order,
+            descending: descending,
+          )
+        : readEntryPage(
+            session,
+            offset,
+            query: query,
+            group: group,
+            tag: tag,
+            order: order,
+            descending: descending,
+          ),
+  );
 
-  Future<List<String>> tags() => _read(() => core.queryTagCatalog(
-    hostHandle: BigInt.from(session.host),
-    sessionHandle: BigInt.from(session.handle),
-    epoch: BigInt.from(session.epoch),
-  ));
+  Future<List<String>> tags() => _read(
+    () => core.queryTagCatalog(
+      hostHandle: BigInt.from(session.host),
+      sessionHandle: BigInt.from(session.handle),
+      epoch: BigInt.from(session.epoch),
+    ),
+  );
 
   Future<core.BridgeGroupSlice> workspaceGroups({
     required int count,
     List<String> previousIDs = const [],
     BigInt? previousRevision,
     int? previousTotal,
-  }) => _read(() => readWorkspaceGroups(
-    session,
-    count: count,
-    previousIDs: previousIDs,
-    previousRevision: previousRevision,
-    previousTotal: previousTotal,
-  ));
+  }) => _read(
+    () => readWorkspaceGroups(
+      session,
+      count: count,
+      previousIDs: previousIDs,
+      previousRevision: previousRevision,
+      previousTotal: previousTotal,
+    ),
+  );
   @override
   Future<core.BridgeEntryDetail> detail(String id) =>
       _read(() => readEntryDetail(session, id));
@@ -1034,13 +1147,15 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     String name,
     int revision, {
     bool Function()? isSelected,
-  }) => _read(() => readEntryField(
-    session,
-    id,
-    name,
-    revision,
-    isCurrent: () => active && (isSelected?.call() ?? true),
-  ));
+  }) => _read(
+    () => readEntryField(
+      session,
+      id,
+      name,
+      revision,
+      isCurrent: () => active && (isSelected?.call() ?? true),
+    ),
+  );
   @override
   Future<VaultSettingsSnapshot> settings() =>
       _read(() => readVaultSettings(session));
@@ -1075,5 +1190,6 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     String id,
     int revision,
     int offset,
-  ) => readEntryAttachments(session, id, revision, offset, isCurrent: isCurrent);
+  ) =>
+      readEntryAttachments(session, id, revision, offset, isCurrent: isCurrent);
 }

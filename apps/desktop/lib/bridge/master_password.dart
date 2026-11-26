@@ -25,7 +25,8 @@ Future<frb.BridgeSaveState?> prepareCredentialChange(
       adoptGrant: grant.adopt,
       closeGrant: grant.close,
       open: (ticket) async {
-        if (!isCurrent()) return const frb.BridgeSaveScopeReply(failure: 'core_4');
+        if (!isCurrent())
+          return const frb.BridgeSaveScopeReply(failure: 'core_4');
         try {
           final writer = scopes.putIfAbsent(ticket, access);
           return frb.BridgeSaveScopeReply(

@@ -40,7 +40,8 @@ class WindowNavigation {
     bool clearTagFilter = false,
   }) => WindowNavigation(
     sidebarVisible: sidebarVisible ?? this.sidebarVisible,
-    mediumSidebarRequested: mediumSidebarRequested ?? this.mediumSidebarRequested,
+    mediumSidebarRequested:
+        mediumSidebarRequested ?? this.mediumSidebarRequested,
     pane: pane ?? this.pane,
     location: location ?? this.location,
     collapsedGroups: collapsedGroups ?? this.collapsedGroups,
@@ -91,7 +92,8 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
   Future<void> restoreLocation({
     required Future<VaultNavigationLocation?> Function(
       Future<bool> Function(VaultNavigationLocation),
-    ) restore,
+    )
+    restore,
     required bool Function() isCurrent,
     required bool Function(String) hasGroup,
     Future<bool> Function()? loadMoreGroups,
@@ -100,19 +102,22 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
     bool current() => isCurrent() && revision == _locationRevision;
     if (!current()) return;
     try {
-      final location = await restore((candidate) => prepareVaultNavigation(
-        candidate,
-        isCurrent: current,
-        hasGroup: hasGroup,
-        loadMoreGroups: loadMoreGroups,
-      ));
+      final location = await restore(
+        (candidate) => prepareVaultNavigation(
+          candidate,
+          isCurrent: current,
+          hasGroup: hasGroup,
+          loadMoreGroups: loadMoreGroups,
+        ),
+      );
       if (location != null && current()) {
         setLocation(location);
       }
     } on UnimplementedError {
       rethrow;
     } on Exception {
-      if (current() && kDebugMode) debugPrint('[navigation] location read failed');
+      if (current() && kDebugMode)
+        debugPrint('[navigation] location read failed');
     }
   }
 
@@ -196,7 +201,9 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
             : NavigationPane.groups,
       );
     } else if (mode == WorkspacePaneMode.medium && hasSelection) {
-      state = state.copyWith(mediumSidebarRequested: !state.mediumSidebarRequested);
+      state = state.copyWith(
+        mediumSidebarRequested: !state.mediumSidebarRequested,
+      );
     } else {
       _sidebarManuallyHidden = state.sidebarVisible;
       state = state.copyWith(sidebarVisible: !state.sidebarVisible);

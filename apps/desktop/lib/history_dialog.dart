@@ -1,5 +1,7 @@
 import 'vault_detail_field.dart' show entryFieldRevealDuration;
+
 import 'package:keeplune_ui/keeplune_ui.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -98,7 +100,8 @@ class HistoryDialog extends StatefulWidget {
     int revision,
     String name,
     bool Function() isCurrent,
-  )? copyField;
+  )?
+  copyField;
   @override
   State<HistoryDialog> createState() => _HistoryDialogState();
 }
@@ -184,10 +187,11 @@ class _HistoryDialogState extends State<HistoryDialog> {
     } on UnimplementedError {
       rethrow;
     } catch (e) {
-      if (current(request)) setState(() {
-        readFailed = true;
-        error = message(e);
-      });
+      if (current(request))
+        setState(() {
+          readFailed = true;
+          error = message(e);
+        });
     } finally {
       if (current(request)) setState(() => loading = false);
     }
@@ -195,7 +199,10 @@ class _HistoryDialogState extends State<HistoryDialog> {
 
   bool sensitive(int position) {
     final field = fields[position];
-    return historyFieldRequiresReveal(name: field.name, protected: field.protected);
+    return historyFieldRequiresReveal(
+      name: field.name,
+      protected: field.protected,
+    );
   }
 
   Future<void> choose(int index) async {
@@ -223,7 +230,11 @@ class _HistoryDialogState extends State<HistoryDialog> {
         if (!current(request)) return;
         if (sensitive(position)) continue;
         try {
-          final value = await widget.field(index, revision, items[position].name);
+          final value = await widget.field(
+            index,
+            revision,
+            items[position].name,
+          );
           if (!current(request)) return;
           if (value != null) {
             widget.controllers[position].text = value;
@@ -239,10 +250,11 @@ class _HistoryDialogState extends State<HistoryDialog> {
     } on UnimplementedError {
       rethrow;
     } catch (e) {
-      if (current(request)) setState(() {
-        readFailed = true;
-        error = message(e);
-      });
+      if (current(request))
+        setState(() {
+          readFailed = true;
+          error = message(e);
+        });
     } finally {
       if (current(request)) setState(() => loading = false);
     }
@@ -280,23 +292,23 @@ class _HistoryDialogState extends State<HistoryDialog> {
 
   Future<void> copy(int position) async {
     final request = view, index = selected, copyField = widget.copyField;
-    if (index == null || copyField == null || restoring || staged || retryBlocked) {
+    if (index == null ||
+        copyField == null ||
+        restoring ||
+        staged ||
+        retryBlocked) {
       return;
     }
     final attempt = ++copyRequest;
-    bool isCurrent() => current(request) &&
+    bool isCurrent() =>
+        current(request) &&
         copyRequest == attempt &&
         selected == index &&
         !restoring &&
         !staged &&
         !retryBlocked;
     try {
-      await copyField(
-        index,
-        revision,
-        fields[position].name,
-        isCurrent,
-      );
+      await copyField(index, revision, fields[position].name, isCurrent);
     } on UnimplementedError {
       rethrow;
     } catch (e) {
@@ -377,294 +389,287 @@ class _HistoryDialogState extends State<HistoryDialog> {
   }
 
   Widget versionList() => loading && history.isEmpty
-                      ? const Center(child: CircularProgressIndicator())
-                      : readFailed && history.isEmpty
-                      ? const Center(child: Icon(Icons.error_outline))
-                      : history.isEmpty
-                      ? const Center(child: Text('此条目还没有历史记录'))
-                      : ListView(
-                          children: [
-                            for (final item in history)
-                              KItem(
-                                key: ValueKey('history-${item.index.toInt()}'),
-                                selected: selected == item.index.toInt(),
-                                title: Text(stamp(item.modified)),
-                                subtitle: Text(
-                                  '${item.fields} 个字段 · ${item.attachments} 个附件',
-                                ),
-                                onTap: restoring || staged || retryBlocked
-                                    ? null
-                                    : () => choose(item.index.toInt()),
-                              ),
-                          ],
-                        );
+      ? const Center(child: CircularProgressIndicator())
+      : readFailed && history.isEmpty
+      ? const Center(child: Icon(Icons.error_outline))
+      : history.isEmpty
+      ? const Center(child: Text('此条目还没有历史记录'))
+      : ListView(
+          children: [
+            for (final item in history)
+              KItem(
+                key: ValueKey('history-${item.index.toInt()}'),
+                selected: selected == item.index.toInt(),
+                title: Text(stamp(item.modified)),
+                subtitle: Text('${item.fields} 个字段 · ${item.attachments} 个附件'),
+                onTap: restoring || staged || retryBlocked
+                    ? null
+                    : () => choose(item.index.toInt()),
+              ),
+          ],
+        );
 
   Widget versionDetail({bool showBack = false}) => selected == null
-                      ? const Center(child: Text('选择版本查看详情'))
-                      : loading && !showBack
-                      ? const Center(child: CircularProgressIndicator())
-                      : ListView(
-                          children: [
-                            if (showBack)
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: KTextAction.icon(
-                                  onPressed: restoring || staged || retryBlocked
-                                      ? null
-                                      : showVersions,
-                                  icon: const Icon(Icons.arrow_back),
-                                  label: const Text('历史版本'),
-                                ),
-                              ),
-                            if (loading)
-                              const Center(child: CircularProgressIndicator()),
-                            for (var i = 0; !loading && i < fields.length; i++)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            const {
-                                                  'Title': '标题',
-                                                  'UserName': '用户名',
-                                                  'Password': '密码',
-                                                  'URL': '网址',
-                                                  'Notes': '备注',
-                                                }[fields[i].name] ??
-                                                fields[i].name,
-                                          ),
-                                        ),
-                                        KIconButton(
-                                          key: ValueKey(
-                                            'copy-history-field-$i',
-                                          ),
-                                          preventRepeat: true,
-                                          tooltip: '复制历史字段',
-                                          onPressed:
-                                              widget.copyField == null ||
-                                                  restoring ||
-                                                  staged ||
-                                                  retryBlocked
-                                              ? null
-                                              : () => copy(i),
-                                          icon: const Icon(
-                                            Icons.copy_outlined,
-                                            semanticLabel: '复制历史字段',
-                                          ),
-                                        ),
-                                        if (sensitive(i))
-                                          KIconButton(
-                                          key: ValueKey('history-field-$i'),
-                                          tooltip: shown.contains(i)
-                                              ? '隐藏历史字段'
-                                              : '查看历史字段',
-                                          onPressed:
-                                              restoring ||
-                                                  staged ||
-                                                  retryBlocked
-                                              ? null
-                                              : () => reveal(i),
-                                          icon: Icon(
-                                            shown.contains(i)
-                                                ? Icons.visibility_off_outlined
-                                                : Icons.visibility_outlined,
-                                            semanticLabel: shown.contains(i)
-                                                ? '隐藏历史字段'
-                                                : '查看历史字段',
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    if (shown.contains(i))
-                                      Semantics(
-                                        label: '历史字段内容',
-                                        child: KTextInput(
-                                          autofillHints: null,
-                                          enableIMEPersonalizedLearning: false,
-                                          enableSuggestions: false,
-                                          autocorrect: false,
-                                          smartDashesType:
-                                              SmartDashesType.disabled,
-                                          smartQuotesType:
-                                              SmartQuotesType.disabled,
-                                          spellCheckConfiguration:
-                                              const SpellCheckConfiguration.disabled(),
-                                          controller: widget.controllers[i],
-                                          readOnly: true,
-                                          canRequestFocus: true,
-                                          enableInteractiveSelection: true,
-                                          maxLines: 3,
-                                          minLines: 1,
-                                          decoration: const InputDecoration(
-                                            hintText: '（空）',
-                                            border: InputBorder.none,
-                                          ),
-                                        ),
-                                      )
-                                    else
-                                      Text(sensitive(i) ? '••••••••' : '暂时无法读取'),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        );
+      ? const Center(child: Text('选择版本查看详情'))
+      : loading && !showBack
+      ? const Center(child: CircularProgressIndicator())
+      : ListView(
+          children: [
+            if (showBack)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: KTextAction.icon(
+                  onPressed: restoring || staged || retryBlocked
+                      ? null
+                      : showVersions,
+                  icon: const Icon(Icons.arrow_back),
+                  label: const Text('历史版本'),
+                ),
+              ),
+            if (loading) const Center(child: CircularProgressIndicator()),
+            for (var i = 0; !loading && i < fields.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            const {
+                                  'Title': '标题',
+                                  'UserName': '用户名',
+                                  'Password': '密码',
+                                  'URL': '网址',
+                                  'Notes': '备注',
+                                }[fields[i].name] ??
+                                fields[i].name,
+                          ),
+                        ),
+                        KIconButton(
+                          key: ValueKey('copy-history-field-$i'),
+                          preventRepeat: true,
+                          tooltip: '复制历史字段',
+                          onPressed:
+                              widget.copyField == null ||
+                                  restoring ||
+                                  staged ||
+                                  retryBlocked
+                              ? null
+                              : () => copy(i),
+                          icon: const Icon(
+                            Icons.copy_outlined,
+                            semanticLabel: '复制历史字段',
+                          ),
+                        ),
+                        if (sensitive(i))
+                          KIconButton(
+                            key: ValueKey('history-field-$i'),
+                            tooltip: shown.contains(i) ? '隐藏历史字段' : '查看历史字段',
+                            onPressed: restoring || staged || retryBlocked
+                                ? null
+                                : () => reveal(i),
+                            icon: Icon(
+                              shown.contains(i)
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              semanticLabel: shown.contains(i)
+                                  ? '隐藏历史字段'
+                                  : '查看历史字段',
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (shown.contains(i))
+                      Semantics(
+                        label: '历史字段内容',
+                        child: KTextInput(
+                          autofillHints: null,
+                          enableIMEPersonalizedLearning: false,
+                          enableSuggestions: false,
+                          autocorrect: false,
+                          smartDashesType: SmartDashesType.disabled,
+                          smartQuotesType: SmartQuotesType.disabled,
+                          spellCheckConfiguration:
+                              const SpellCheckConfiguration.disabled(),
+                          controller: widget.controllers[i],
+                          readOnly: true,
+                          canRequestFocus: true,
+                          enableInteractiveSelection: true,
+                          maxLines: 3,
+                          minLines: 1,
+                          decoration: const InputDecoration(
+                            hintText: '（空）',
+                            border: InputBorder.none,
+                          ),
+                        ),
+                      )
+                    else
+                      Text(sensitive(i) ? '••••••••' : '暂时无法读取'),
+                  ],
+                ),
+              ),
+          ],
+        );
 
   @override
   Widget build(BuildContext context) {
     final previous = previousOffset;
     final next = nextOffset;
     return KAlertDialog(
-    title: const Text('历史记录'),
-    constraints: const BoxConstraints(maxWidth: 808),
-    content: SizedBox(
-      width: 760,
-      height: 400,
-      child: Column(
-        children: [
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-                if (constraints.maxWidth < 560 * textScale.clamp(1, 2)) {
-                  if (selected == null) return versionList();
-                  return versionDetail(showBack: true);
-                }
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(width: 220, child: versionList()),
-                    const VerticalDivider(),
-                    Expanded(child: versionDetail()),
-                  ],
-                );
-              },
-            ),
-          ),
-          if (error != null)
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+      title: const Text('历史记录'),
+      constraints: const BoxConstraints(maxWidth: 808),
+      content: SizedBox(
+        width: 760,
+        height: 400,
+        child: Column(
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final textScale =
+                      MediaQuery.textScalerOf(context).scale(14) / 14;
+                  if (constraints.maxWidth < 560 * textScale.clamp(1, 2)) {
+                    if (selected == null) return versionList();
+                    return versionDetail(showBack: true);
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(width: 220, child: versionList()),
+                      const VerticalDivider(),
+                      Expanded(child: versionDetail()),
+                    ],
+                  );
+                },
               ),
             ),
-          if (confirm || staged)
-            Padding(
-              padding: EdgeInsets.only(top: 12),
-              child: Text(
-                staged
-                    ? deleting
-                          ? '删除修改已保留。重试保存不会再次删除历史。'
-                          : '恢复修改已保留。重试保存不会再次恢复或增加历史。'
-                    : deleting
-                    ? '永久删除${selectedVersionLabel()}的历史版本？不影响当前条目或其他版本。'
-                    : '恢复${selectedVersionLabel()}的版本？当前内容会先保留为历史。',
+            if (error != null)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
               ),
-            ),
-          if (!loading && !readFailed && (previous != null || next != null))
-            Row(
-            children: [
-              KIconButton(
-                tooltip: '上一页历史',
-                onPressed:
-                    previous != null &&
-                        !loading &&
-                        !restoring &&
-                        !staged &&
-                        !retryBlocked
-                    ? () => load(previous)
-                    : null,
-                icon: const Icon(Icons.chevron_left, semanticLabel: '上一页历史'),
+            if (confirm || staged)
+              Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Text(
+                  staged
+                      ? deleting
+                            ? '删除修改已保留。重试保存不会再次删除历史。'
+                            : '恢复修改已保留。重试保存不会再次恢复或增加历史。'
+                      : deleting
+                      ? '永久删除${selectedVersionLabel()}的历史版本？不影响当前条目或其他版本。'
+                      : '恢复${selectedVersionLabel()}的版本？当前内容会先保留为历史。',
+                ),
               ),
-              Expanded(
-                child: Text('$total 个历史版本', textAlign: TextAlign.center),
+            if (!loading && !readFailed && (previous != null || next != null))
+              Row(
+                children: [
+                  KIconButton(
+                    tooltip: '上一页历史',
+                    onPressed:
+                        previous != null &&
+                            !loading &&
+                            !restoring &&
+                            !staged &&
+                            !retryBlocked
+                        ? () => load(previous)
+                        : null,
+                    icon: const Icon(
+                      Icons.chevron_left,
+                      semanticLabel: '上一页历史',
+                    ),
+                  ),
+                  Expanded(
+                    child: Text('$total 个历史版本', textAlign: TextAlign.center),
+                  ),
+                  KIconButton(
+                    tooltip: '下一页历史',
+                    onPressed:
+                        next != null &&
+                            !loading &&
+                            !restoring &&
+                            !staged &&
+                            !retryBlocked
+                        ? () => load(next)
+                        : null,
+                    icon: const Icon(
+                      Icons.chevron_right,
+                      semanticLabel: '下一页历史',
+                    ),
+                  ),
+                ],
               ),
-              KIconButton(
-                tooltip: '下一页历史',
-                onPressed:
-                    next != null &&
-                        !loading &&
-                        !restoring &&
-                        !staged &&
-                        !retryBlocked
-                    ? () => load(next)
-                    : null,
-                icon: const Icon(Icons.chevron_right, semanticLabel: '下一页历史'),
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-    actions: [
-      if (readFailed || (error != null && !staged && !retryBlocked))
-        KTextAction(
-          onPressed: loading || restoring || staged || retryBlocked
-              ? null
-              : () => load(0, refresh: true),
-          child: const Text('重试加载'),
-        ),
-      if (confirm && !staged)
-        KTextAction(
-          onPressed: restoring ? null : () => setState(() => confirm = false),
-          child: const Text('取消操作'),
-        ),
-      KTextAction(
-        onPressed: restoring
-            ? null
-            : () => Navigator.pop(context, false),
-        child: const Text('关闭'),
-      ),
-      if (widget.remove != null)
-        KTextAction(
-          key: const Key('delete-history'),
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(context).colorScheme.error,
+      actions: [
+        if (readFailed || (error != null && !staged && !retryBlocked))
+          KTextAction(
+            onPressed: loading || restoring || staged || retryBlocked
+                ? null
+                : () => load(0, refresh: true),
+            child: const Text('重试加载'),
           ),
-          onPressed:
-              selected == null ||
-                  retryBlocked ||
-                  loading ||
-                  restoring ||
-                  (staged && !deleting)
-              ? null
-              : () => apply(true),
-          child: Text(
-            restoring && deleting
-                ? '正在保存…'
-                : staged && deleting
-                ? '重试保存'
-                : confirm && deleting
-                ? '确认删除'
-                : '删除此版本…',
+        if (confirm && !staged)
+          KTextAction(
+            onPressed: restoring ? null : () => setState(() => confirm = false),
+            child: const Text('取消操作'),
           ),
+        KTextAction(
+          onPressed: restoring ? null : () => Navigator.pop(context, false),
+          child: const Text('关闭'),
         ),
-      if (widget.restore != null)
-        KPrimaryAction(
-          key: const Key('restore-history'),
-          onPressed:
-              selected == null ||
-                  retryBlocked ||
-                  loading ||
-                  restoring ||
-                  (staged && deleting)
-              ? null
-              : () => apply(false),
-          child: Text(
-            restoring && !deleting
-                ? '正在保存…'
-                : staged && !deleting
-                ? '重试保存'
-                : confirm && !deleting
-                ? '确认恢复'
-                : '恢复此版本…',
+        if (widget.remove != null)
+          KTextAction(
+            key: const Key('delete-history'),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed:
+                selected == null ||
+                    retryBlocked ||
+                    loading ||
+                    restoring ||
+                    (staged && !deleting)
+                ? null
+                : () => apply(true),
+            child: Text(
+              restoring && deleting
+                  ? '正在保存…'
+                  : staged && deleting
+                  ? '重试保存'
+                  : confirm && deleting
+                  ? '确认删除'
+                  : '删除此版本…',
+            ),
           ),
-        ),
-    ],
+        if (widget.restore != null)
+          KPrimaryAction(
+            key: const Key('restore-history'),
+            onPressed:
+                selected == null ||
+                    retryBlocked ||
+                    loading ||
+                    restoring ||
+                    (staged && deleting)
+                ? null
+                : () => apply(false),
+            child: Text(
+              restoring && !deleting
+                  ? '正在保存…'
+                  : staged && !deleting
+                  ? '重试保存'
+                  : confirm && !deleting
+                  ? '确认恢复'
+                  : '恢复此版本…',
+            ),
+          ),
+      ],
     );
   }
 }

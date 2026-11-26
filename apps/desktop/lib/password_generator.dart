@@ -6,7 +6,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'src/rust/api.dart' show passwordGeneratorLimits, validPasswordExclusions;
+import 'src/rust/api.dart'
+    show passwordGeneratorLimits, validPasswordExclusions;
 
 class GeneratedPassword {
   const GeneratedPassword(this.value, this.entropyBits);
@@ -179,7 +180,9 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
           (widget.inline || portal.isShowing)) {
         setState(
           () => error = failure.code == 'core_1'
-              ? (phraseMode ? '请选择 ${limits.minWords} 至 ${limits.maxWords} 个单词' : '排除字符后没有可用的字符，请调整选项')
+              ? (phraseMode
+                    ? '请选择 ${limits.minWords} 至 ${limits.maxWords} 个单词'
+                    : '排除字符后没有可用的字符，请调整选项')
               : '暂时无法生成密码，请重试',
         );
       }

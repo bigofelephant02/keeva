@@ -5,7 +5,11 @@ import '../src/rust/api.dart' as core;
 /// UI commands share dispatch and current availability across native and Flutter
 /// entry points. Business state and mutation validation remain in Rust.
 /// Commands that need no focused vault window (UI rule, sent to the host).
-const windowlessCommands = {AppCommand.settings, AppCommand.newVault, AppCommand.open};
+const windowlessCommands = {
+  AppCommand.settings,
+  AppCommand.newVault,
+  AppCommand.open,
+};
 
 enum AppCommand {
   undo,
@@ -143,7 +147,8 @@ class GroupOperationRequest {
       GroupOperation.trash => core.BridgeGroupOperation.trash,
       GroupOperation.restore => core.BridgeGroupOperation.restore,
       GroupOperation.delete => core.BridgeGroupOperation.delete,
-      GroupOperation.emptyRecycleBin => core.BridgeGroupOperation.emptyRecycleBin,
+      GroupOperation.emptyRecycleBin =>
+        core.BridgeGroupOperation.emptyRecycleBin,
     },
     root: root,
     recycleBin: recycleBin,

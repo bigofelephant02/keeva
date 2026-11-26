@@ -69,7 +69,8 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
   int _activityRevision = 0;
   bool _checkingIdle = false;
 
-  bool get _observesIdle => widget.readIdleRemainingMs != null && widget.workspace != null;
+  bool get _observesIdle =>
+      widget.readIdleRemainingMs != null && widget.workspace != null;
 
   void _subscribeToActivity() {
     _inputActivity = widget.inputActivity?.listen((activity) {
@@ -96,7 +97,9 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
     if (!_observesIdle) return;
     _checkingIdle = true;
     final activity = _activityRevision;
-    final elapsed = _idleElapsed.elapsedMilliseconds.clamp(0, 0xffffffff).toInt();
+    final elapsed = _idleElapsed.elapsedMilliseconds
+        .clamp(0, 0xffffffff)
+        .toInt();
     unawaited(() async {
       final int remaining;
       try {
@@ -112,7 +115,9 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
       } else {
         final lookupMs = _idleElapsed.elapsedMilliseconds - elapsed;
         _idleTimer = Timer(
-          Duration(milliseconds: (remaining - lookupMs).clamp(0, remaining).toInt()),
+          Duration(
+            milliseconds: (remaining - lookupMs).clamp(0, remaining).toInt(),
+          ),
           _scheduleIdleLock,
         );
       }
@@ -143,6 +148,7 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
       HardwareKeyboard.instance.removeHandler(_keyActivity);
     }
   }
+
   final _shortcutFocus = FocusNode(debugLabel: 'vault-window-shortcuts');
   FocusNode? _workspaceFocus;
   var _navigator = GlobalKey<NavigatorState>();
@@ -193,7 +199,8 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
         try {
           lostLockEvents();
         } finally {
-          if (error is UnimplementedError) Error.throwWithStackTrace(error, stack);
+          if (error is UnimplementedError)
+            Error.throwWithStackTrace(error, stack);
         }
       },
       onDone: lostLockEvents,
@@ -203,7 +210,8 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
   @override
   void didUpdateWidget(VaultSessionSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final observedIdle = oldWidget.readIdleRemainingMs != null && oldWidget.workspace != null;
+    final observedIdle =
+        oldWidget.readIdleRemainingMs != null && oldWidget.workspace != null;
     if (observedIdle != _observesIdle) _observeIdle(_observesIdle);
     if (observedIdle != _observesIdle ||
         oldWidget.workspaceSessionKey != widget.workspaceSessionKey) {
@@ -239,8 +247,10 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
         final previous = _workspaceFocus;
         _workspaceFocus = null;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && !widget.workspaceBusy &&
-              previous?.context?.mounted == true && previous!.canRequestFocus) {
+          if (mounted &&
+              !widget.workspaceBusy &&
+              previous?.context?.mounted == true &&
+              previous!.canRequestFocus) {
             previous.requestFocus();
           }
         });
@@ -294,37 +304,39 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
                   ].join(' · ');
                   return KStatusToast(
                     message: message,
-                    detail: notice.seconds > 0 ? '${notice.seconds} 秒后清除' : null,
+                    detail: notice.seconds > 0
+                        ? '${notice.seconds} 秒后清除'
+                        : null,
                   );
                 },
               ),
         child: content == null
             ? Builder(builder: widget.accessPage)
             : IgnorePointer(
-              ignoring: widget.workspaceBusy,
-              child: ExcludeFocus(
-                excluding: widget.workspaceBusy,
-                child: NavigatorPopHandler(
-                  enabled: !widget.workspaceBusy,
-                  onPopWithResult: (_) =>
-                      navigator.currentState?.maybePop(),
-                  child: Navigator(
-                    key: navigator,
-                    pages: [
-                      MaterialPage<void>(
-                        key: const ValueKey('vault-workspace'),
-                        child: content,
-                      ),
-                    ],
-                    onDidRemovePage: (_) {},
+                ignoring: widget.workspaceBusy,
+                child: ExcludeFocus(
+                  excluding: widget.workspaceBusy,
+                  child: NavigatorPopHandler(
+                    enabled: !widget.workspaceBusy,
+                    onPopWithResult: (_) => navigator.currentState?.maybePop(),
+                    child: Navigator(
+                      key: navigator,
+                      pages: [
+                        MaterialPage<void>(
+                          key: const ValueKey('vault-workspace'),
+                          child: content,
+                        ),
+                      ],
+                      onDidRemovePage: (_) {},
+                    ),
                   ),
                 ),
               ),
-            ),
       ),
     );
     return VaultPageShortcuts(
-      lockOnly: content != null && (widget.workspaceBusy || widget.appBar == null),
+      lockOnly:
+          content != null && (widget.workspaceBusy || widget.appBar == null),
       focusNode: _shortcutFocus,
       commands: widget.commands,
       useMeta: widget.useMetaForShortcuts,
@@ -358,7 +370,10 @@ class VaultWorkspaceNotice extends StatelessWidget {
         elevation: 3,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: KSpace.md, vertical: KSpace.sm),
+          padding: const EdgeInsets.symmetric(
+            horizontal: KSpace.md,
+            vertical: KSpace.sm,
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: inlineAction == null
@@ -391,7 +406,10 @@ class VaultWorkspaceNotice extends StatelessWidget {
                                 onPressed: action.run,
                               )
                             else
-                              KTextAction(onPressed: action.run, child: Text(action.label)),
+                              KTextAction(
+                                onPressed: action.run,
+                                child: Text(action.label),
+                              ),
                         ],
                       ),
                   ],

@@ -38,8 +38,7 @@ Future<String> readEntryField(
   }
 
   current();
-  if (expectedRevision < 0 ||
-      expectedRevision > 0x7fffffffffffffff)
+  if (expectedRevision < 0 || expectedRevision > 0x7fffffffffffffff)
     throw _error(frb.BridgeReadError.invalidArgument);
   try {
     final value = await frb.queryEntryField(
@@ -79,9 +78,8 @@ Future<bool> copyWorkspaceField(
   required bool Function() isCurrent,
   required Future<bool> Function(String) copy,
 }) async {
-  PlatformException error(frb.BridgeReadError code) => historyIndex == null
-      ? _error(code)
-      : historyReadError(code, field: true);
+  PlatformException error(frb.BridgeReadError code) =>
+      historyIndex == null ? _error(code) : historyReadError(code, field: true);
   if (revision < 0 || (historyIndex != null && historyIndex < 0)) {
     throw error(frb.BridgeReadError.invalidArgument);
   }

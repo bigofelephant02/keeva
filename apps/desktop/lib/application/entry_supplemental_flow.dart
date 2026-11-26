@@ -30,18 +30,22 @@ DialogRoute<void> entryAttachmentsRoute(
   barrierDismissible: false,
   builder: (dialog) {
     onOpen?.call(dialog);
-    bool current() => isCurrent() && dialog.mounted &&
+    bool current() =>
+        isCurrent() &&
+        dialog.mounted &&
         ModalRoute.of(dialog)?.isActive == true;
     Future<T> read<T>(Future<T> Function() action) =>
         _readWhileCurrent(current, action);
     return AttachmentsDialog(
       initialRevision: revision,
-      request: (offset, revision) => read(() => access.attachments(id, revision, offset)),
-      preview: (name, revision) => read(() => access.previewAttachment(id, revision, name)),
-      refreshRevision: () => read(() async => (await access.detail(id)).revision.toInt()),
-      export: (name, revision) => access.exportAttachment(
-        id, revision, name, isSelected: current,
-      ),
+      request: (offset, revision) =>
+          read(() => access.attachments(id, revision, offset)),
+      preview: (name, revision) =>
+          read(() => access.previewAttachment(id, revision, name)),
+      refreshRevision: () =>
+          read(() async => (await access.detail(id)).revision.toInt()),
+      export: (name, revision) =>
+          access.exportAttachment(id, revision, name, isSelected: current),
       add: add,
       remove: remove,
     );
@@ -63,21 +67,24 @@ HistoryDialog entryHistoryDialog({
   return HistoryDialog(
     controllers: controllers,
     initialRevision: revision,
-    page: (offset, revision) => read(() => access.history(id, revision, offset)),
-    detail: (index, revision) => read(() => access.historyDetail(id, revision, index)),
+    page: (offset, revision) =>
+        read(() => access.history(id, revision, offset)),
+    detail: (index, revision) =>
+        read(() => access.historyDetail(id, revision, index)),
     field: (index, revision, name) =>
         read(() => access.historyField(id, revision, index, name)),
-    refreshRevision: () => read(() async => (await access.detail(id)).revision.toInt()),
+    refreshRevision: () =>
+        read(() async => (await access.detail(id)).revision.toInt()),
     restore: restore,
     remove: remove,
     copyField: access.canCopy
         ? (index, revision, name, fieldIsCurrent) => access.copyHistoryField(
-              id,
-              revision,
-              index,
-              name,
-              isSelected: () => isCurrent() && fieldIsCurrent(),
-            )
+            id,
+            revision,
+            index,
+            name,
+            isSelected: () => isCurrent() && fieldIsCurrent(),
+          )
         : null,
   );
 }

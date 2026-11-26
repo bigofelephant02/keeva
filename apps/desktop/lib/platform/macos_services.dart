@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-import '../application/action_registry.dart' show AppCommand, windowlessCommands;
+import '../application/action_registry.dart'
+    show AppCommand, windowlessCommands;
 import 'contracts.dart';
 import '../src/rust/api.dart' as core;
 import '../application/picker_prompts.dart';
@@ -70,7 +71,10 @@ class MacosVaultLocations
   }
 
   @override
-  Future<VaultFileReference> retainFileReference(String selection, {String? expectedReference}) async {
+  Future<VaultFileReference> retainFileReference(
+    String selection, {
+    String? expectedReference,
+  }) async {
     final raw = await _call<Object>('retainFileReference', {
       'selection': selection,
       'reference': expectedReference,
@@ -98,16 +102,29 @@ class MacosVaultLocations
   }
 
   Future<core.BridgeRecentSource> identifyRecentSource(String selection) async {
-    final raw = await _call<Object>('identifyFileReference', {'selection': selection});
-    if (raw case {'reference': final String reference, 'host': final int host, 'source': final int source}
+    final raw = await _call<Object>('identifyFileReference', {
+      'selection': selection,
+    });
+    if (raw
+        case {
+          'reference': final String reference,
+          'host': final int host,
+          'source': final int source,
+        }
         when reference.isNotEmpty && host > 0 && source > 0) {
-      return core.BridgeRecentSource(host: BigInt.from(host), source: BigInt.from(source), reference: reference);
+      return core.BridgeRecentSource(
+        host: BigInt.from(host),
+        source: BigInt.from(source),
+        reference: reference,
+      );
     }
     throw const PlatformFailure.reselectVault();
   }
 
   Future<void> releaseFileReference(String reference) async =>
-      confirmSelectionRelease(await _call<Object>('releaseFileReference', {'reference': reference}));
+      confirmSelectionRelease(
+        await _call<Object>('releaseFileReference', {'reference': reference}),
+      );
 
   @override
   Future<List<VaultFileReference>> legacyFileReferences() async =>
@@ -247,7 +264,8 @@ Future<void> requestMacosApplicationExit(MethodChannel channel) async {
 /// Adapts the AppKit title bar, menus and pointer state to the Flutter window.
 typedef MacosWorkspaceWindow = ChannelWorkspaceWindow;
 
-class ChannelWorkspaceWindow implements WorkspaceWindow, SettingsWindowRequests {
+class ChannelWorkspaceWindow
+    implements WorkspaceWindow, SettingsWindowRequests {
   ChannelWorkspaceWindow(this.channel);
 
   final MethodChannel channel;
@@ -257,12 +275,14 @@ class ChannelWorkspaceWindow implements WorkspaceWindow, SettingsWindowRequests 
     Future<Map<String, dynamic>> Function(WindowPreferenceSave) savePreferences,
     bool Function(bool, String) changeQuickUnlock,
     void Function() refreshQuickUnlock,
-  })? _settingsRequests;
+  })?
+  _settingsRequests;
   Object? _settingsRegistration;
 
   @override
   void Function() handleRequests({
-    required Future<Map<String, dynamic>> Function(WindowPreferenceSave) savePreferences,
+    required Future<Map<String, dynamic>> Function(WindowPreferenceSave)
+    savePreferences,
     required bool Function(bool enabled, String presentation) changeQuickUnlock,
     required void Function() refreshQuickUnlock,
   }) {
@@ -279,7 +299,6 @@ class ChannelWorkspaceWindow implements WorkspaceWindow, SettingsWindowRequests 
       _settingsRequests = null;
     };
   }
-
 
   @override
   Stream<WindowActivity> get inputActivity => _inputActivity.stream;
@@ -374,7 +393,8 @@ class ChannelWorkspaceWindow implements WorkspaceWindow, SettingsWindowRequests 
     void Function()? onClipboardContextChanged,
     Future<void> Function(AppCommand, WindowCommandContext?)? onCommand,
     void Function(String selection, bool preserveTransfer)? onSourceInvalidated,
-    Future<bool> Function(bool conflictExit, WindowCommandContext context)? onCloseRequested,
+    Future<bool> Function(bool conflictExit, WindowCommandContext context)?
+    onCloseRequested,
   }) {
     final registration = Object();
     _eventRegistration = registration;
@@ -465,7 +485,10 @@ class ChannelWorkspaceWindow implements WorkspaceWindow, SettingsWindowRequests 
             !validPresentation ||
             (action != 'enable' && action != 'disable'))
           return false;
-        return _settingsRequests?.changeQuickUnlock(action == 'enable', presentation) ??
+        return _settingsRequests?.changeQuickUnlock(
+              action == 'enable',
+              presentation,
+            ) ??
             false;
       }
       final command = _commands[call.method];

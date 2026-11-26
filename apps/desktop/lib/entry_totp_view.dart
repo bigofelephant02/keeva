@@ -25,7 +25,8 @@ class EntryTotpView extends StatefulWidget {
     required bool Function() isCurrent,
     bool actionsEnabled = true,
   }) {
-    if (recycled || !fields.any((field) => field.name == 'otp' && !field.empty)) {
+    if (recycled ||
+        !fields.any((field) => field.name == 'otp' && !field.empty)) {
       return null;
     }
     return EntryTotpView(

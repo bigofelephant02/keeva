@@ -11,7 +11,11 @@ import 'window_navigation.dart';
 
 /// The desktop layout baseline, evaluated against the available content width.
 class VaultWorkspaceLayout {
-  const VaultWorkspaceLayout(this.width, {this.sidebarWidth = 220, this.sidebarCollapsed = false});
+  const VaultWorkspaceLayout(
+    this.width, {
+    this.sidebarWidth = 220,
+    this.sidebarCollapsed = false,
+  });
 
   static const sidebarRailWidth = 76.0;
   static const dividerWidth = 6.0;
@@ -25,8 +29,10 @@ class VaultWorkspaceLayout {
   final double width, sidebarWidth;
   final bool sidebarCollapsed;
 
-  double get threeColumnMinimum =>
-      math.max(KLayout.expanded, sidebarWidth + minimumListWidth + minimumDetailWidth + 2 * dividerWidth);
+  double get threeColumnMinimum => math.max(
+    KLayout.expanded,
+    sidebarWidth + minimumListWidth + minimumDetailWidth + 2 * dividerWidth,
+  );
 
   WorkspacePaneMode get mode => width >= threeColumnMinimum
       ? WorkspacePaneMode.wide
@@ -70,7 +76,11 @@ class VaultWorkspaceLayout {
     );
   }
 
-  double get sidebarPaneWidth => narrow ? width : sidebarCollapsed ? sidebarRailWidth : sidebarWidth;
+  double get sidebarPaneWidth => narrow
+      ? width
+      : sidebarCollapsed
+      ? sidebarRailWidth
+      : sidebarWidth;
 
   double maxListWidth({required bool sidebarVisible}) =>
       (width -
@@ -82,7 +92,8 @@ class VaultWorkspaceLayout {
 
   double listPaneWidth(double preferred, {required bool sidebarVisible}) {
     if (narrow) return width;
-    if (medium && sidebarVisible && !sidebarCollapsed) return width - sidebarWidth - dividerWidth;
+    if (medium && sidebarVisible && !sidebarCollapsed)
+      return width - sidebarWidth - dividerWidth;
     return preferred
         .clamp(minimumListWidth, maxListWidth(sidebarVisible: sidebarVisible))
         .toDouble();
@@ -286,10 +297,12 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
       final widths = await widget.paneWidthStorage?.readPaneWidths();
       if (!mounted || revision != _resizeRevision || widths == null) return;
       setState(() {
-        sidebarWidth = widths.sidebar.clamp(
-          VaultWorkspaceLayout.minimumSidebarWidth,
-          VaultWorkspaceLayout.maximumSidebarWidth,
-        ).toDouble();
+        sidebarWidth = widths.sidebar
+            .clamp(
+              VaultWorkspaceLayout.minimumSidebarWidth,
+              VaultWorkspaceLayout.maximumSidebarWidth,
+            )
+            .toDouble();
         listWidth = widths.entries
             .clamp(
               VaultWorkspaceLayout.minimumListWidth,
@@ -307,8 +320,13 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
   Future<void> _persistWidths() async {
     final revision = _resizeRevision;
     try {
-      await widget.paneWidthStorage?.writePaneWidths((sidebar: sidebarWidth, entries: listWidth));
-      if (mounted && revision == _resizeRevision && _widthStorageError != null) {
+      await widget.paneWidthStorage?.writePaneWidths((
+        sidebar: sidebarWidth,
+        entries: listWidth,
+      ));
+      if (mounted &&
+          revision == _resizeRevision &&
+          _widthStorageError != null) {
         setState(() => _widthStorageError = null);
       }
     } on Exception {
@@ -335,7 +353,10 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, bounds) {
-      final availableLayout = VaultWorkspaceLayout(bounds.maxWidth, sidebarWidth: sidebarWidth);
+      final availableLayout = VaultWorkspaceLayout(
+        bounds.maxWidth,
+        sidebarWidth: sidebarWidth,
+      );
       final visible = availableLayout.visiblePanes(
         widget.navigation,
         hasSelection: widget.hasSelection,
@@ -344,8 +365,10 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
       final layout = VaultWorkspaceLayout(
         bounds.maxWidth,
         sidebarWidth: sidebarWidth,
-        sidebarCollapsed: !visible.sidebar &&
-            (availableLayout.wide || (availableLayout.medium && !widget.editorOpen)),
+        sidebarCollapsed:
+            !visible.sidebar &&
+            (availableLayout.wide ||
+                (availableLayout.medium && !widget.editorOpen)),
       );
       final sidebarShown = visible.sidebar || layout.sidebarCollapsed;
       final maxListWidth = layout.maxListWidth(sidebarVisible: sidebarShown);
@@ -359,12 +382,16 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
             ? _navigationPane(widget.entries(context, layout))
             : null,
         detail: visible.detail ? widget.detail(context, layout) : null,
-        sidebarDivider: layout.sidebarCollapsed ? null : _divider('sidebar-divider', (delta) {
-          sidebarWidth = (sidebarWidth + delta).clamp(
-            VaultWorkspaceLayout.minimumSidebarWidth,
-            VaultWorkspaceLayout.maximumSidebarWidth,
-          ).toDouble();
-        }),
+        sidebarDivider: layout.sidebarCollapsed
+            ? null
+            : _divider('sidebar-divider', (delta) {
+                sidebarWidth = (sidebarWidth + delta)
+                    .clamp(
+                      VaultWorkspaceLayout.minimumSidebarWidth,
+                      VaultWorkspaceLayout.maximumSidebarWidth,
+                    )
+                    .toDouble();
+              }),
         detailDivider: _divider('entry-detail-divider', (delta) {
           const minimum = VaultWorkspaceLayout.minimumListWidth;
           final current = listWidth.clamp(minimum, maxListWidth);
@@ -378,10 +405,13 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
       final back = widget.onBack;
       final routeBack = widget.editorOpen
           ? widget.onEditorBack
-          : returnFrom == null ? null : back;
+          : returnFrom == null
+          ? null
+          : back;
       final commands = widget.toolbarCommands;
       final showPane = widget.onShowPane;
-      final compactNavigation = layout.narrow &&
+      final compactNavigation =
+          layout.narrow &&
           !widget.editorOpen &&
           widget.navigation.pane != NavigationPane.detail &&
           showPane != null &&
@@ -390,7 +420,9 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
         children: [
           if (commands != null && (layout.narrow || !sidebarShown))
             VaultWorkspaceToolbar(
-              vaultInfo: widget.editorOpen || returnFrom != null ? null : widget.toolbarVaultInfo,
+              vaultInfo: widget.editorOpen || returnFrom != null
+                  ? null
+                  : widget.toolbarVaultInfo,
               title: widget.toolbarTitle ?? '密码库',
               commands: commands,
               showAppActions: widget.showAppActions,
@@ -399,7 +431,9 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
               returnFrom: returnFrom,
               onBack: layout.narrow && widget.editorOpen
                   ? widget.onEditorBack
-                  : returnFrom == null ? null : back,
+                  : returnFrom == null
+                  ? null
+                  : back,
             ),
           Expanded(child: panes),
           if (compactNavigation && MediaQuery.viewInsetsOf(context).bottom == 0)
@@ -432,7 +466,8 @@ class VaultWorkspaceBodyState extends State<VaultWorkspaceBody> {
                           message,
                           kind: KNoticeKind.error,
                           action: KTextAction(
-                            onPressed: () => setState(() => _widthStorageError = null),
+                            onPressed: () =>
+                                setState(() => _widthStorageError = null),
                             child: const Text('关闭'),
                           ),
                         ),
@@ -474,7 +509,11 @@ class VaultWorkspacePanes extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     children: [
       if (sidebar case final pane?)
-        SizedBox(key: const ValueKey(NavigationPane.groups), width: layout.sidebarPaneWidth, child: pane),
+        SizedBox(
+          key: const ValueKey(NavigationPane.groups),
+          width: layout.sidebarPaneWidth,
+          child: pane,
+        ),
       if (sidebar != null && entries != null)
         sidebarDivider ??
             const VerticalDivider(width: VaultWorkspaceLayout.dividerWidth),
@@ -490,7 +529,8 @@ class VaultWorkspacePanes extends StatelessWidget {
       if (entries != null && detail != null)
         detailDivider ??
             const VerticalDivider(width: VaultWorkspaceLayout.dividerWidth),
-      if (detail case final pane?) Expanded(key: const ValueKey(NavigationPane.detail), child: pane),
+      if (detail case final pane?)
+        Expanded(key: const ValueKey(NavigationPane.detail), child: pane),
     ],
   );
 }
@@ -532,19 +572,23 @@ class VaultWorkspaceToolbar extends StatelessWidget
               child: Row(
                 children: [
                   if (compactNavigation && onBack == null)
-                    Image.asset('branding/keeplune-mark.png', width: 28, height: 28)
+                    Image.asset(
+                      'branding/keeplune-mark.png',
+                      width: 28,
+                      height: 28,
+                    )
                   else
-                  KIconButton(
-                    key: const Key('workspace-sidebar'),
-                    tooltip: onBack == null ? '显示或隐藏侧边栏' : '返回',
-                    icon: Icon(
-                      onBack == null
-                          ? Icons.view_sidebar_outlined
-                          : Icons.arrow_back,
+                    KIconButton(
+                      key: const Key('workspace-sidebar'),
+                      tooltip: onBack == null ? '显示或隐藏侧边栏' : '返回',
+                      icon: Icon(
+                        onBack == null
+                            ? Icons.view_sidebar_outlined
+                            : Icons.arrow_back,
+                      ),
+                      onPressed:
+                          onBack ?? commands.callback(AppCommand.toggleSidebar),
                     ),
-                    onPressed:
-                        onBack ?? commands.callback(AppCommand.toggleSidebar),
-                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -614,31 +658,46 @@ class _CompactWorkspaceNavigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
-    Widget destination(String label, IconData icon, VoidCallback? run, bool selected) =>
-        Expanded(
-          child: Semantics(
-            selected: selected,
-            child: KButton(
-              label,
-              icon: icon,
-              onPressed: run,
-              kind: selected ? KButtonKind.accentTonal : KButtonKind.quiet,
-            ),
-          ),
-        );
+    Widget destination(
+      String label,
+      IconData icon,
+      VoidCallback? run,
+      bool selected,
+    ) => Expanded(
+      child: Semantics(
+        selected: selected,
+        child: KButton(
+          label,
+          icon: icon,
+          onPressed: run,
+          kind: selected ? KButtonKind.accentTonal : KButtonKind.quiet,
+        ),
+      ),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: design.navigation,
         border: Border(top: BorderSide(color: design.separator)),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: KSpace.sm, vertical: KSpace.xs),
+        padding: const EdgeInsets.symmetric(
+          horizontal: KSpace.sm,
+          vertical: KSpace.xs,
+        ),
         child: Row(
           children: [
-            destination('密码库', Icons.lock_outline,
-                () => onShowPane(NavigationPane.entries), pane == NavigationPane.entries),
-            destination('分组', Icons.folder_outlined,
-                () => onShowPane(NavigationPane.groups), pane == NavigationPane.groups),
+            destination(
+              '密码库',
+              Icons.lock_outline,
+              () => onShowPane(NavigationPane.entries),
+              pane == NavigationPane.entries,
+            ),
+            destination(
+              '分组',
+              Icons.folder_outlined,
+              () => onShowPane(NavigationPane.groups),
+              pane == NavigationPane.groups,
+            ),
             if (showSettings)
               destination('设置', Icons.settings_outlined, settings, false),
           ],
@@ -678,7 +737,9 @@ class VaultAppActions extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (showSettings && !settingsInMenu && commands.bindings.containsKey(AppCommand.settings))
+        if (showSettings &&
+            !settingsInMenu &&
+            commands.bindings.containsKey(AppCommand.settings))
           KIconButton(
             tooltip: '设置',
             icon: const Icon(Icons.settings_outlined),
@@ -704,7 +765,6 @@ class VaultAppActions extends StatelessWidget {
     );
   }
 }
-
 
 class _PaneResizeHandle extends StatelessWidget {
   const _PaneResizeHandle({

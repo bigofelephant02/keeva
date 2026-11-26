@@ -6,7 +6,11 @@ import 'editing_state.dart';
 
 PlatformException _failure(String reason) {
   final base = PlatformException(code: 'website', details: {'reason': reason});
-  return PlatformException(code: 'website', message: PlatformErrorText.of(base), details: base.details);
+  return PlatformException(
+    code: 'website',
+    message: PlatformErrorText.of(base),
+    details: base.details,
+  );
 }
 
 /// Opens an entry's address through the openEntryWebsite effect flow. Rust
@@ -33,7 +37,9 @@ Future<void> openEntryWebsite(
   }
   if (failure == 'unimplemented') {
     // TODO: Register the openUrl capability when bringing up a new host.
-    throw UnimplementedError('openUrl capability is not registered for this host');
+    throw UnimplementedError(
+      'openUrl capability is not registered for this host',
+    );
   }
   if (failure != null) {
     throw _failure(failure);

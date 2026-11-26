@@ -34,7 +34,6 @@ String groupChoiceLabel(
   return names.join(' › ');
 }
 
-
 typedef GroupLocationNode = ({
   String? parent,
   String? name,
@@ -95,9 +94,12 @@ GroupLocation entryGroupLocation(
   }
   return (
     label: label,
-    segments: current == null ? names.reversed.toList(growable: false) : const [],
+    segments: current == null
+        ? names.reversed.toList(growable: false)
+        : const [],
   );
 }
+
 String recycleOriginLabel(BridgeRecycleOrigin origin) {
   final path = origin.path;
   if (path == null || path.isEmpty) return '不可用';

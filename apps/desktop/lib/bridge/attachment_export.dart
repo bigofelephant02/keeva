@@ -28,18 +28,21 @@ Future<bool> exportEntryAttachment({
       attachmentName: attachmentName,
       revision: expectedRevision,
       open: () async {
-        if (!isCurrent()) return const frb.BridgeAttachmentExportOpenReply(failed: false);
+        if (!isCurrent())
+          return const frb.BridgeAttachmentExportOpenReply(failed: false);
         try {
           scope = await access.open(session, attachmentName);
           final value = scope;
           return frb.BridgeAttachmentExportOpenReply(
             failed: false,
-            scope: value == null ? null : frb.BridgeAttachmentExportScope(
-                  host: BigInt.from(value.host),
-                  session: BigInt.from(value.handle),
-                  epoch: BigInt.from(value.epoch),
-                  registration: BigInt.from(value.registration),
-                ),
+            scope: value == null
+                ? null
+                : frb.BridgeAttachmentExportScope(
+                    host: BigInt.from(value.host),
+                    session: BigInt.from(value.handle),
+                    epoch: BigInt.from(value.epoch),
+                    registration: BigInt.from(value.registration),
+                  ),
           );
         } catch (error) {
           failure = error;
@@ -59,7 +62,8 @@ Future<bool> exportEntryAttachment({
     );
     return result;
   } on frb.BridgeAttachmentExportError catch (error) {
-    if (error == frb.BridgeAttachmentExportError.storageUnavailable && failure != null) {
+    if (error == frb.BridgeAttachmentExportError.storageUnavailable &&
+        failure != null) {
       throw failure!;
     }
     throw switch (error) {

@@ -19,18 +19,24 @@ Future<BridgeEntryPage> readEntryPage(
     kind: frb.BridgeEntryQueryKind.all,
     value: '',
     workspace: frb.BridgeWorkspaceEntryOptions(
-      search: query, group: group, tag: tag,
+      search: query,
+      group: group,
+      tag: tag,
       order: entryOrderToCore(order),
       descending: descending,
     ),
   );
-  return readEntryProjection(session, offset, () => frb.queryEntryPage(
+  return readEntryProjection(
+    session,
+    offset,
+    () => frb.queryEntryPage(
       hostHandle: BigInt.from(session.host),
       sessionHandle: BigInt.from(session.handle),
       epoch: BigInt.from(session.epoch),
       offset: BigInt.from(offset),
       query: request,
-  ));
+    ),
+  );
 }
 
 frb.BridgeEntryOrder entryOrderToCore(EntryOrder order) => switch (order) {
@@ -53,7 +59,8 @@ Future<BridgeEntryPage> readEntryProjection(
       );
     }
     final page = BridgeEntryPage.fromFrb(typed);
-    if (page == null || page.offset > offset) throw StateError('Invalid typed entry projection');
+    if (page == null || page.offset > offset)
+      throw StateError('Invalid typed entry projection');
     return page;
   } on frb.BridgeReadError catch (error) {
     throw PlatformException(

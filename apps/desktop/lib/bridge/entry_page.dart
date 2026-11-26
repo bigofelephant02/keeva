@@ -42,14 +42,16 @@ class BridgeEntryPage {
     final maxInt = BigInt.from(0x7fffffffffffffff);
     bool invalidOffset(BigInt? offset) =>
         offset != null && (offset < BigInt.zero || offset > maxInt);
-    if (invalidOffset(page.previousOffset) || invalidOffset(page.nextOffset) ||
+    if (invalidOffset(page.previousOffset) ||
+        invalidOffset(page.nextOffset) ||
         page.epoch < BigInt.zero ||
         page.epoch > maxInt ||
         page.offset < BigInt.zero ||
         page.offset > maxInt ||
         page.total < BigInt.zero ||
         page.total > maxInt ||
-        page.revision < BigInt.zero || page.revision > maxInt) {
+        page.revision < BigInt.zero ||
+        page.revision > maxInt) {
       return null;
     }
     return BridgeEntryPage(
@@ -61,7 +63,18 @@ class BridgeEntryPage {
       nextOffset: page.nextOffset?.toInt(),
       entries: [
         for (final entry in page.entries)
-          {'id': entry.id, 'title': entry.title, 'titleGroup': entry.titleGroup, 'username': entry.username, 'iconIndex': entry.iconIndex, 'entryType': entry.entryType, 'createdAt': entry.createdAt?.toInt(), 'modifiedAt': entry.modifiedAt?.toInt(), if (entry.recycleOrigin != null) 'recycleOrigin': entry.recycleOrigin},
+          {
+            'id': entry.id,
+            'title': entry.title,
+            'titleGroup': entry.titleGroup,
+            'username': entry.username,
+            'iconIndex': entry.iconIndex,
+            'entryType': entry.entryType,
+            'createdAt': entry.createdAt?.toInt(),
+            'modifiedAt': entry.modifiedAt?.toInt(),
+            if (entry.recycleOrigin != null)
+              'recycleOrigin': entry.recycleOrigin,
+          },
       ],
     );
   }

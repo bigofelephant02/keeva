@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 
-import '../src/rust/api.dart'
-    show BridgeSaveState, acceptedMutationRevision;
+import '../src/rust/api.dart' show BridgeSaveState, acceptedMutationRevision;
 import 'accepted_mutation_save.dart';
 
 enum MutationSaveResult { saved, revoked, editUnconfirmed }

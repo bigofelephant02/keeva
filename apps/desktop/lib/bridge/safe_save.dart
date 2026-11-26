@@ -116,12 +116,15 @@ Future<frb.BridgeSafeSaveRequest> openDraftAttachmentScope(
         } on PlatformException catch (error) {
           return frb.BridgeSaveScopeReply(failure: error.code);
         } catch (_) {
-          return const frb.BridgeSaveScopeReply(failure: 'save_scope_unavailable');
+          return const frb.BridgeSaveScopeReply(
+            failure: 'save_scope_unavailable',
+          );
         }
       },
     );
   } on frb.BridgeWorkspaceGrantError catch (error) {
-    if (error == frb.BridgeWorkspaceGrantError.unavailable && ports.unavailable != null) {
+    if (error == frb.BridgeWorkspaceGrantError.unavailable &&
+        ports.unavailable != null) {
       throw ports.unavailable!;
     }
     throw workspaceGrantException(error, '密码库已改变，请重新打开编辑器。');
@@ -211,7 +214,10 @@ Future<frb.BridgeSaveState> safeSaveVault(
     },
     isCurrent: isCurrent,
   );
-  if (const {'save_scope_unavailable', 'preferences'}.contains(result.failure)) {
+  if (const {
+    'save_scope_unavailable',
+    'preferences',
+  }.contains(result.failure)) {
     final missing = unavailable ?? grants.unavailable;
     if (missing != null) throw missing;
   }
@@ -222,7 +228,8 @@ Future<frb.BridgeSaveState> safeSaveVault(
     'core_10' => saveError(frb.BridgeSaveError.conflict),
     'core_14' => saveError(frb.BridgeSaveError.recoveryRequired),
     'save_grant_unconfirmed' => PlatformException(
-      code: result.failure!, message: '无法确认保存授权，请重新打开密码库后核对。',
+      code: result.failure!,
+      message: '无法确认保存授权，请重新打开密码库后核对。',
     ),
     'save_authorization' => PlatformException(
       code: 'save_authorization',
