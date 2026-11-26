@@ -139,7 +139,24 @@ fn open_unlock_browse_copy_lock() {
     let (events, _) = drive(&core, &mut p, core.lock(), 0);
     assert_eq!(events, vec![Event::Locked]);
     assert_eq!(p.clipboard_text(), None, "lock clears own clipboard copy");
-    assert!(core.list_groups().is_err());
+    assert!(core.list_groups().is_err(), "locked: list_groups rejected");
+    assert!(
+        core.list_entries(None).is_err(),
+        "locked: list_entries rejected"
+    );
+    assert!(
+        core.get_entry(&mail.id).is_err(),
+        "locked: get_entry rejected"
+    );
+    assert!(
+        core.reveal_field(&mail.id, fields::PASSWORD).is_err(),
+        "locked: reveal_field rejected"
+    );
+    assert!(
+        core.copy_field(&mail.id, fields::PASSWORD).is_err(),
+        "locked: copy_field rejected"
+    );
+    assert_eq!(p.clipboard_text(), None, "locked: clipboard untouched");
     assert!(p.released.is_empty(), "recent reference stays held");
 }
 
