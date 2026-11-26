@@ -441,6 +441,61 @@ void main() {
     expect(find.byKey(const Key('vault-info-version-unknown')), findsOneWidget);
   });
 
+  bool hasFocus(WidgetTester tester, Key key) {
+    final focus = FocusManager.instance.primaryFocus;
+    final el = find.byKey(key).evaluate().single;
+    var found = false;
+    void visit(Element e) {
+      if (found) return;
+      if (e is StatefulElement &&
+          e.widget is Focus &&
+          (e.state as dynamic).focusNode == focus) {
+        found = true;
+        return;
+      }
+      e.visitChildren(visit);
+    }
+
+    visit(el as Element);
+    return found;
+  }
+
+  testWidgets('最近菜单键盘：焦点落在当前库，方向键移动，Esc 关闭并还焦点', (tester) async {
+    await pump(tester, [_v('a'), _v('b'), _v('c')]);
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    expect(hasFocus(tester, const Key('recent-a')), isTrue, reason: '打开落在当前库');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(hasFocus(tester, const Key('recent-b')), isTrue, reason: '↓');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(hasFocus(tester, const Key('recent-a')), isTrue, reason: '↑');
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pump();
+    expect(hasFocus(tester, const Key('create-menu')), isTrue, reason: 'End');
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await tester.pump();
+    expect(hasFocus(tester, const Key('recent-a')), isTrue, reason: 'Home');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('recent-a')), findsNothing);
+    expect(
+      hasFocus(tester, const Key('vault-trigger')),
+      isTrue,
+      reason: 'Esc 还焦点',
+    );
+  });
+
+  testWidgets('最近菜单：点外部关闭', (tester) async {
+    await pump(tester, [_v('a'), _v('b')]);
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('recent-a')), findsNothing);
+  });
+
   testWidgets('最近列表头部显示个数', (tester) async {
     await pump(tester, [_v('a'), _v('b')]);
     await tester.tap(find.byKey(const Key('vault-trigger')));

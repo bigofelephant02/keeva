@@ -1,7 +1,8 @@
 // 页面：欢迎/最近列表、解锁、分组树、条目列表、条目详情。
 // UI 只维护导航、选择和未提交输入；业务状态来自 Rust 的事件与查询。
 
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart'
+    show KeyEvent, KeyUpEvent, LogicalKeyboardKey;
 
 import 'dart:async';
 
@@ -245,6 +246,64 @@ class _AppShellState extends State<AppShell> {
   OverlayEntry? _info;
   String? _infoRef;
   final Map<String, FocusNode> _infoFocus = {};
+
+  /// H5 history-menu：可聚焦项（各库、打开其他、新建）的焦点，按显示顺序。
+  final Map<String, FocusNode> _itemFocus = {};
+  FocusNode _itemNode(String key) =>
+      _itemFocus.putIfAbsent(key, () => FocusNode(debugLabel: key));
+  List<FocusNode> get _menuOrder => [
+    for (final v in _recent) _itemNode('recent-${v.reference}'),
+    _itemNode('open'),
+    _itemNode('create-menu'),
+  ];
+
+  /// ↑↓ 循环，Home/End 到首尾（H5 keydown）。Esc 交给 MenuAnchor。
+  KeyEventResult _menuKey(FocusNode _, KeyEvent e) {
+    if (e is KeyUpEvent) return KeyEventResult.ignored;
+    final k = e.logicalKey;
+    final keys = {
+      LogicalKeyboardKey.arrowDown,
+      LogicalKeyboardKey.arrowUp,
+      LogicalKeyboardKey.home,
+      LogicalKeyboardKey.end,
+    };
+    if (!keys.contains(k)) return KeyEventResult.ignored;
+    final order = _menuOrder.where((n) => n.canRequestFocus).toList();
+    if (order.isEmpty) return KeyEventResult.ignored;
+    final i = order.indexWhere((n) => n.hasFocus);
+    final next = k == LogicalKeyboardKey.home
+        ? 0
+        : k == LogicalKeyboardKey.end
+        ? order.length - 1
+        : (i + (k == LogicalKeyboardKey.arrowDown ? 1 : -1) + order.length) %
+              order.length;
+    order[next].requestFocus();
+    return KeyEventResult.handled;
+  }
+
+  /// 菜单触发按钮；关闭菜单后焦点回到这里（H5 closeMenu(true)）。
+  final _triggerFocus = FocusNode(debugLabel: 'vault-trigger');
+
+  void _menuClosed() {
+    _closeInfo();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // 选库后 _choose 会把焦点交给密码框，此时不抢。
+      if (mounted && !_passwordFocus.hasFocus && !_creating) {
+        _triggerFocus.requestFocus();
+      }
+    });
+  }
+
+  void _focusCurrentItem() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_menu.isOpen) return;
+      final ref = _selected;
+      final node = ref != null && _recent.any((v) => v.reference == ref)
+          ? _itemNode('recent-$ref')
+          : _menuOrder.first;
+      node.requestFocus();
+    });
+  }
 
   FocusNode _infoNode(String ref) =>
       _infoFocus.putIfAbsent(ref, () => FocusNode(debugLabel: 'info-$ref'));
@@ -546,97 +605,116 @@ class _AppShellState extends State<AppShell> {
     final theme = Theme.of(context);
     return MenuAnchor(
       controller: _menu,
-      onClose: _closeInfo,
+      onOpen: _focusCurrentItem,
+      onClose: _menuClosed,
       alignmentOffset: const Offset(0, 4),
       // H5 .popover 限高 350，放不下时在菜单内滚动，不上移遮挡标题。
       style: MenuStyle(
         maximumSize: WidgetStatePropertyAll(Size(double.infinity, _menuMax)),
       ),
       menuChildren: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          // H5 .history-heading：标题右侧显示个数。
-          child: SizedBox(
-            key: _menuHeading,
-            width: 320,
-            child: Row(
-              children: [
-                Text('最近打开', style: theme.textTheme.labelMedium),
-                const Spacer(),
-                Text(
-                  '${_recent.length} 个',
-                  key: const Key('recent-count'),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+        Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: _menuKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                // H5 .history-heading：标题右侧显示个数。
+                child: SizedBox(
+                  key: _menuHeading,
+                  width: 320,
+                  child: Row(
+                    children: [
+                      Text('最近打开', style: theme.textTheme.labelMedium),
+                      const Spacer(),
+                      Text(
+                        '${_recent.length} 个',
+                        key: const Key('recent-count'),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+              for (final v in _recent)
+                SizedBox(
+                  width: 344,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: MenuItemButton(
+                          key: Key('recent-${v.reference}'),
+                          focusNode: _itemNode('recent-${v.reference}'),
+                          onPressed: _busy ? null : () => _choose(v.reference),
+                          trailingIcon: v.reference == _selected
+                              ? const Icon(Icons.check, size: 18)
+                              : v.unavailable
+                              ? Text('不可用', style: theme.textTheme.labelSmall)
+                              // H5 access-view：可编辑不额外标状态，只读才显示。
+                              : v.readOnly
+                              ? Text('只读', style: theme.textTheme.labelSmall)
+                              : null,
+                          child: Tooltip(
+                            message: '${v.directory}/${v.fileName}',
+                            child: Text(
+                              name(v),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ),
+                      // 产品清单 §2.3：ⓘ 显示文件名、目录和已知的 KDBX 版本（H5 vaultInfo）。
+                      Builder(
+                        builder: (anchor) => IconButton(
+                          key: Key('info-${v.reference}'),
+                          focusNode: _infoNode(v.reference),
+                          tooltip: '${name(v)}的密码库信息',
+                          iconSize: 18,
+                          isSelected: _infoRef == v.reference,
+                          icon: const Icon(Icons.info_outline),
+                          onPressed: () => _toggleInfo(anchor, v),
+                        ),
+                      ),
+                      IconButton(
+                        key: Key('forget-${v.reference}'),
+                        tooltip: '从最近打开中移除',
+                        iconSize: 18,
+                        icon: const Icon(Icons.close),
+                        onPressed: () => _forget(v.reference),
+                      ),
+                    ],
+                  ),
+                ),
+              const Divider(height: 1),
+              MenuItemButton(
+                key: const Key('open'),
+                focusNode: _itemNode('open'),
+                leadingIcon: const Icon(Icons.folder_open_outlined),
+                onPressed: _busy ? null : _open,
+                child: const Text('打开其他密码库…'),
+              ),
+              MenuItemButton(
+                key: const Key('create-menu'),
+                focusNode: _itemNode('create-menu'),
+                leadingIcon: const Icon(Icons.add),
+                onPressed: _busy ? null : _startCreate,
+                child: const Text('新建密码库'),
+              ),
+            ],
           ),
-        ),
-        for (final v in _recent)
-          SizedBox(
-            width: 344,
-            child: Row(
-              children: [
-                Expanded(
-                  child: MenuItemButton(
-                    key: Key('recent-${v.reference}'),
-                    onPressed: _busy ? null : () => _choose(v.reference),
-                    trailingIcon: v.reference == _selected
-                        ? const Icon(Icons.check, size: 18)
-                        : v.unavailable
-                        ? Text('不可用', style: theme.textTheme.labelSmall)
-                        // H5 access-view：可编辑不额外标状态，只读才显示。
-                        : v.readOnly
-                        ? Text('只读', style: theme.textTheme.labelSmall)
-                        : null,
-                    child: Tooltip(
-                      message: '${v.directory}/${v.fileName}',
-                      child: Text(name(v), overflow: TextOverflow.ellipsis),
-                    ),
-                  ),
-                ),
-                // 产品清单 §2.3：ⓘ 显示文件名、目录和已知的 KDBX 版本（H5 vaultInfo）。
-                Builder(
-                  builder: (anchor) => IconButton(
-                    key: Key('info-${v.reference}'),
-                    focusNode: _infoNode(v.reference),
-                    tooltip: '${name(v)}的密码库信息',
-                    iconSize: 18,
-                    isSelected: _infoRef == v.reference,
-                    icon: const Icon(Icons.info_outline),
-                    onPressed: () => _toggleInfo(anchor, v),
-                  ),
-                ),
-                IconButton(
-                  key: Key('forget-${v.reference}'),
-                  tooltip: '从最近打开中移除',
-                  iconSize: 18,
-                  icon: const Icon(Icons.close),
-                  onPressed: () => _forget(v.reference),
-                ),
-              ],
-            ),
-          ),
-        const Divider(height: 1),
-        MenuItemButton(
-          key: const Key('open'),
-          leadingIcon: const Icon(Icons.folder_open_outlined),
-          onPressed: _busy ? null : _open,
-          child: const Text('打开其他密码库…'),
-        ),
-        MenuItemButton(
-          key: const Key('create-menu'),
-          leadingIcon: const Icon(Icons.add),
-          onPressed: _busy ? null : _startCreate,
-          child: const Text('新建密码库'),
         ),
       ],
       // 锚点占满表单宽度，菜单与 H5 一样从左缘展开、与表单同宽。
       builder: (context, controller, _) => Center(
         child: TextButton.icon(
           key: const Key('vault-trigger'),
+          focusNode: _triggerFocus,
           onPressed: _busy
               ? null
               : () {
@@ -667,6 +745,10 @@ class _AppShellState extends State<AppShell> {
     _password.dispose();
     _passwordFocus.dispose();
     _info?.remove();
+    _triggerFocus.dispose();
+    for (final f in _itemFocus.values) {
+      f.dispose();
+    }
     for (final f in _infoFocus.values) {
       f.dispose();
     }
