@@ -270,6 +270,15 @@ impl Core {
         self.recent.get().and_then(RecentVaults::startup_selection)
     }
 
+    /// 启动恢复（§2.3）：对预选的库真正读一次文件并检查格式头。
+    /// 没有预选（列表为空或已关闭恢复）时不做任何事。失败时记录保留并标为不可用。
+    pub fn restore_startup(&self) -> Reply {
+        match self.startup_selection() {
+            Some(reference) => self.retry_recent(&reference),
+            None => Reply::default(),
+        }
+    }
+
     pub fn restore_last(&self) -> bool {
         self.recent.get().is_none_or(RecentVaults::restore_last)
     }
@@ -795,6 +804,42 @@ pub(crate) mod tests {
 
     fn cheap_kdf() -> KdfConfig {
         KdfConfig::Aes { rounds: 10 }
+    }
+
+    #[test]
+    fn restore_startup_reads_preselected_file_and_reports() {
+        let dir = crate::recent::tests::temp_dir();
+        let core = Core::new();
+        core.init(dir.clone());
+        // 空列表：没有预选，不读文件。
+        assert!(core.restore_startup().effects.is_empty());
+        let token = read_token(&core.inspect_file("a", "/s/A.kdbx"));
+        core.report(
+            Outcome::FileRead {
+                token,
+                result: Ok(fixture()),
+            },
+            0,
+        );
+        // 有预选：真正读一次文件，失败时标不可用。
+        let token = read_token(&core.restore_startup());
+        let reply = core.report(
+            Outcome::FileRead {
+                token,
+                result: Err(FileError::NotFound),
+            },
+            0,
+        );
+        assert!(
+            reply
+                .events
+                .contains(&Event::InspectFailed(OpenError::NotFound))
+        );
+        assert!(core.recent_vaults()[0].unavailable);
+        // 关闭启动恢复：不读文件。
+        core.set_restore_last(false);
+        assert!(core.restore_startup().effects.is_empty());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

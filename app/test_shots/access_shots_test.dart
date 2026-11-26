@@ -29,6 +29,10 @@ class _FakeApi implements RustLibApi {
   OpenErrorView? unlockError;
   bool hang = false;
   bool noStartup = false;
+
+  @override
+  ReplyView crateApiVaultRestoreStartup() =>
+      const ReplyView(effects: [], events: []);
   bool quick = false;
 
   @override

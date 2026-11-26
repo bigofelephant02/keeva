@@ -187,6 +187,12 @@ pub fn startup_selection() -> Option<String> {
     core().startup_selection()
 }
 
+/// 启动恢复：对预选的库读文件检查。返回 ReadFile 效果；无预选时为空。
+#[flutter_rust_bridge::frb(sync)]
+pub fn restore_startup() -> ReplyView {
+    core().restore_startup().into()
+}
+
 #[flutter_rust_bridge::frb(sync)]
 pub fn restore_last() -> bool {
     core().restore_last()

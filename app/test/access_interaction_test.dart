@@ -24,6 +24,17 @@ class _FakeApi implements RustLibApi {
   /// 为 true 时解锁不交回结果，界面停在忙碌状态。
   bool hang = false;
   OpenErrorView unlockError = OpenErrorView.wrongPassword;
+  int restores = 0;
+
+  @override
+  ReplyView crateApiVaultRestoreStartup() {
+    restores++;
+    if (startup == null) return _empty;
+    return const ReplyView(
+      effects: [],
+      events: [EventView(kind: EventKind.inspected)],
+    );
+  }
 
   @override
   bool crateApiVaultQuickUnlockConfigured({required String reference}) => quick;
@@ -282,6 +293,38 @@ void main() {
     expect(find.byKey(const Key('open')), findsOneWidget);
     expect(find.byKey(const Key('unlock')), findsNothing);
     expect(find.byKey(const Key('vault-trigger')), findsNothing);
+  });
+
+  testWidgets('启动恢复：读文件期间显示加载，不给解锁', (tester) async {
+    api
+      ..recent = [_v('a')]
+      ..startup = 'a'
+      ..restores = 0;
+    tester.binding.defaultBinaryMessenger.setMockStreamHandler(
+      const EventChannel('keelune/platform/events'),
+      MockStreamHandler.inline(onListen: (_, _) {}),
+    );
+    const platform = PlatformChannel();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AppShell(host: EffectHost(platform), platform: platform),
+      ),
+    );
+    // 首帧：Rust 读文件的结果还没交回。
+    expect(find.byKey(const Key('restoring')), findsOneWidget);
+    expect(find.byKey(const Key('unlock')), findsNothing);
+    await tester.pumpAndSettle();
+    expect(api.restores, 1);
+    expect(find.byKey(const Key('restoring')), findsNothing);
+    api.startup = null;
+  });
+
+  testWidgets('启动恢复：读完进入解锁', (tester) async {
+    api.startup = 'a';
+    await pump(tester, [_v('a')]);
+    expect(find.byKey(const Key('restoring')), findsNothing);
+    expect(find.byKey(const Key('unlock')), findsOneWidget);
+    api.startup = null;
   });
 
   testWidgets('解锁中：显示进度，禁用密码框和库切换', (tester) async {

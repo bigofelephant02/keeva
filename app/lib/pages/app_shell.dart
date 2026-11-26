@@ -64,6 +64,9 @@ class _AppShellState extends State<AppShell> {
   String? _selected;
   bool _unlocked = false;
   bool _busy = false;
+
+  /// 启动恢复中：Rust 正在读预选库（§2.3，H5 loading）。
+  bool _restoring = false;
   String? _passwordError;
 
   /// 新建表单显示中；_createError 为 Rust 返回的失败。
@@ -76,6 +79,19 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     // 启动预选由 Rust 按「启动时恢复最近库」设置决定（§2.3），不跳过主密码。
     _selected = startupSelection();
+    if (_selected != null) {
+      _restoring = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await widget.host.run(restoreStartup());
+        // 无事件交回时（记录已不在）同样结束加载。
+        if (mounted && _restoring) {
+          setState(() {
+            _restoring = false;
+            _recent = recentVaults();
+          });
+        }
+      });
+    }
     _sub = widget.host.events.listen(_onEvent);
     if (widget.recentCorrupted) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -93,9 +109,14 @@ class _AppShellState extends State<AppShell> {
       switch (e.kind) {
         case EventKind.inspected:
           _busy = false;
+          if (_restoring) {
+            _restoring = false;
+            break;
+          }
           _selected = _recent.isEmpty ? _selected : _recent.first.reference;
         case EventKind.inspectFailed:
           _busy = false;
+          _restoring = false;
           _toast(errorText(e.error));
         case EventKind.unlocked:
           _busy = false;
@@ -266,6 +287,49 @@ class _AppShellState extends State<AppShell> {
       if (v.reference == _selected) current = v;
     }
     String name(RecentVaultView v) => v.displayName ?? v.fileName;
+    // H5 loading：只显示标志、标题和状态，不给切换与解锁。
+    if (_restoring) {
+      return Center(
+        child: Column(
+          key: const Key('restoring'),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.asset(
+                'assets/branding/keelune-mark.png',
+                width: 58,
+                height: 58,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Keelune',
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox.square(
+                  dimension: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '正在打开上次使用的密码库…',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 360),

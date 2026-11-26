@@ -375,3 +375,26 @@ fn unavailable_recent_can_be_retried_after_file_returns() {
     assert!(!core.recent_vaults()[0].unavailable);
     assert!(core.unlock(&reference, PASSWORD).is_ok());
 }
+
+#[test]
+fn startup_restore_reads_preselected_vault_then_unlocks() {
+    let dir = app_dir();
+    let (core, mut p) = {
+        let core = Core::new();
+        assert!(!core.init(dir.clone()));
+        let mut p = FakePlatform::default();
+        p.files.insert("/syn/a.kdbx".into(), synthetic_vault());
+        (core, p)
+    };
+    let (reference, _) = open(&core, &mut p, "/syn/a.kdbx");
+    // 重启：同一目录，新 Core。
+    let core = Core::new();
+    assert!(!core.init(dir));
+    assert_eq!(
+        core.startup_selection().as_deref(),
+        Some(reference.as_str())
+    );
+    let (events, _) = drive(&core, &mut p, core.restore_startup(), 0);
+    assert!(events.iter().any(|e| matches!(e, Event::Inspected(_))));
+    assert!(core.unlock(&reference, PASSWORD).is_ok());
+}

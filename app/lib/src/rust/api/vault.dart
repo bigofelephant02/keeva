@@ -63,6 +63,10 @@ ReplyView retryRecent({required String reference}) =>
 String? startupSelection() =>
     RustLib.instance.api.crateApiVaultStartupSelection();
 
+/// 启动恢复：对预选的库读文件检查。返回 ReadFile 效果；无预选时为空。
+ReplyView restoreStartup() =>
+    RustLib.instance.api.crateApiVaultRestoreStartup();
+
 bool restoreLast() => RustLib.instance.api.crateApiVaultRestoreLast();
 
 /// 设置启动时是否恢复最近一个库。
