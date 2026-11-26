@@ -21,6 +21,8 @@ zeroize = "1"
 quick-xml = "=0.42.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# 与 vendor/keepass 相同版本，只用于构造 KdfConfig::Argon2id 的版本参数。
+rust-argon2 = "3.0"
 
 [patch.crates-io]
 keepass = { path = "vendor/keepass" }

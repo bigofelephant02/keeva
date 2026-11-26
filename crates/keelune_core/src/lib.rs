@@ -6,7 +6,10 @@ mod recent;
 mod session;
 mod view;
 
-pub use kdbx::{MAX_DATABASE_BYTES, MAX_PASSWORD_BYTES, ReadError, inspect_header, read};
+pub use kdbx::{
+    CreateError, MAX_DATABASE_BYTES, MAX_PASSWORD_BYTES, ReadError, create, default_kdf,
+    inspect_header, read,
+};
 pub use recent::{MAX_RECENT_VAULTS, RecentVault, RecentVaults};
 pub use session::{
     Core, DEFAULT_CLIPBOARD_MS, DEFAULT_IDLE_MS, Effect, Event, FileError, OpenError, Outcome,

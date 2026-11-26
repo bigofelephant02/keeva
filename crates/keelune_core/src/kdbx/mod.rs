@@ -9,7 +9,7 @@ use std::sync::Mutex;
 
 use keepass::{
     Database, DatabaseKey,
-    config::DatabaseVersion,
+    config::{DatabaseVersion, KdfConfig},
     db::{DatabaseOpenError, Kdbx4ReadLimits},
 };
 
@@ -21,6 +21,54 @@ pub const MAX_PASSWORD_BYTES: usize = 4096;
 /// 单次解析（XML 模型 + 附件）的内存上限，与 legacy parse_budget::IMAGE_BYTES 相同。
 /// TODO：常驻模型预算与并发解析预算随编辑与多会话迁入。
 pub(crate) const MAX_PARSE_BYTES: usize = 768 * 1024 * 1024;
+
+/// 新建库默认 KDF：Argon2id 64 MiB、3 轮、2 线程（KeePassXC 默认量级）。
+/// 读取预检同样接受该参数，见 preflight.rs。
+pub fn default_kdf() -> KdfConfig {
+    KdfConfig::Argon2id {
+        iterations: 3,
+        memory: 64 * 1024 * 1024,
+        parallelism: 2,
+        version: argon2::Version::Version13,
+    }
+}
+
+/// 新建失败的分类。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CreateError {
+    EmptyPassword,
+    PasswordTooLong,
+    /// 序列化或加密失败。
+    Encode,
+}
+
+/// 新建空库（KDBX 4.1），返回加密字节。调用方负责写盘并读回校验（§2.1）。
+pub fn create(name: &str, password: &str) -> Result<Vec<u8>, CreateError> {
+    create_with(name, password, default_kdf())
+}
+
+pub(crate) fn create_with(
+    name: &str,
+    password: &str,
+    kdf: KdfConfig,
+) -> Result<Vec<u8>, CreateError> {
+    if password.is_empty() {
+        return Err(CreateError::EmptyPassword);
+    }
+    if password.len() > MAX_PASSWORD_BYTES {
+        return Err(CreateError::PasswordTooLong);
+    }
+    let mut database = Database::new();
+    database.config.version = DatabaseVersion::KDB4(1);
+    database.config.kdf_config = kdf;
+    let name = name.trim();
+    database.meta.database_name = (!name.is_empty()).then(|| name.to_owned());
+    let mut out = vec![];
+    database
+        .save(&mut out, DatabaseKey::new().with_password(password))
+        .map_err(|_| CreateError::Encode)?;
+    Ok(out)
+}
 
 /// 同一时间只解码一个文件，限制 KDF 与解析的峰值内存。
 static DECODE_GATE: Mutex<()> = Mutex::new(());
@@ -130,6 +178,27 @@ mod tests {
     use keepass::config::KdfConfig;
 
     const PASSWORD: &str = "synthetic-fixture-only";
+
+    #[test]
+    fn create_round_trips_with_name_and_rejects_empty_password() {
+        let cheap = KdfConfig::Aes { rounds: 10 };
+        let bytes = create_with("Synthetic", PASSWORD, cheap.clone()).unwrap();
+        assert_eq!(inspect_header(&bytes), Ok(1));
+        let db = read(&bytes, PASSWORD).unwrap();
+        assert_eq!(db.meta.database_name.as_deref(), Some("Synthetic"));
+        assert_eq!(read(&bytes, "other").err(), Some(ReadError::WrongPassword));
+        assert_eq!(
+            create_with("Synthetic", "", cheap).err(),
+            Some(CreateError::EmptyPassword)
+        );
+    }
+
+    /// 默认 KDF 必须通过自己的读取预检，否则新建的库打不开。
+    #[test]
+    fn default_kdf_passes_read_preflight() {
+        let bytes = create("Synthetic", PASSWORD).unwrap();
+        assert!(read(&bytes, PASSWORD).is_ok());
+    }
 
     /// 合成库：一个条目，低成本 KDF（AES 10 轮），只用于测试。
     fn fixture() -> Vec<u8> {
