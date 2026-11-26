@@ -75,10 +75,20 @@ impl RecentVaults {
     /// 写盘失败时内存列表仍已更新，下次写盘会补上。
     pub fn record(&self, entry: RecentVault) -> io::Result<Vec<String>> {
         let mut vaults = self.lock();
-        vaults.retain(|v| v.reference != entry.reference);
+        // 按文件来源去重：同一引用，或同一目录下的同名文件（每次选择都会签发新引用）。
+        // 被替换记录的旧引用与被挤出的一起返回，由调用方释放。
+        let mut evicted: Vec<String> = vec![];
+        vaults.retain(|v| {
+            let same_ref = v.reference == entry.reference;
+            let same_file = v.directory == entry.directory && v.file_name == entry.file_name;
+            if same_file && !same_ref {
+                evicted.push(v.reference.clone());
+            }
+            !(same_ref || same_file)
+        });
         vaults.insert(0, entry);
         let cut = MAX_RECENT_VAULTS.min(vaults.len());
-        let evicted = vaults.drain(cut..).map(|v| v.reference).collect();
+        evicted.extend(vaults.drain(cut..).map(|v| v.reference));
         self.save(&vaults)?;
         Ok(evicted)
     }
@@ -184,6 +194,18 @@ pub(crate) mod tests {
         assert!(recent.record(vault("a")).unwrap().is_empty());
         assert_eq!(references(&recent), ["a", "b"]);
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn record_deduplicates_same_file_with_new_reference_and_returns_old() {
+        let (r, _) = RecentVaults::load(temp_dir());
+        r.record(vault("a")).unwrap();
+        r.record(vault("b")).unwrap();
+        let mut again = vault("a");
+        again.reference = "a-new".into();
+        assert_eq!(r.record(again).unwrap(), vec!["a".to_owned()]);
+        let refs: Vec<_> = r.list().into_iter().map(|v| v.reference).collect();
+        assert_eq!(refs, ["a-new", "b"]);
     }
 
     #[test]

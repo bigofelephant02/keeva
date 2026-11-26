@@ -210,6 +210,18 @@ fn recent_list_caps_at_five_and_releases_evicted_and_forgotten() {
 }
 
 #[test]
+fn reopening_same_file_replaces_record_and_releases_old_reference() {
+    let (core, mut p) = setup();
+    let (first, _) = open(&core, &mut p, "/syn/a.kdbx");
+    let (second, _) = open(&core, &mut p, "/syn/a.kdbx");
+    assert_ne!(first, second);
+    let list = core.recent_vaults();
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].reference, second);
+    assert!(p.released.contains(&first));
+}
+
+#[test]
 fn missing_file_marks_recent_unavailable_and_lock_revokes_in_flight_unlock() {
     let (core, mut p) = setup();
     let (reference, _) = open(&core, &mut p, "/syn/a.kdbx");
