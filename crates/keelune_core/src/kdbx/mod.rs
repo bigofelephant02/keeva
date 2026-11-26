@@ -1,0 +1,215 @@
+//! KDBX 4.0/4.1 读取。安全边界：文件与密码长度上限、仅 4.0/4.1、
+//! 外层头与 KDF 参数预检（不运行 KDF）、解压载荷与附件总量上限、单文件串行解码。
+//! preflight.rs / payload.rs 自 legacy/crates/vault_kdbx 原样迁入（仅替换错误类型）。
+
+mod payload;
+mod preflight;
+
+use std::sync::Mutex;
+
+use keepass::{
+    Database, DatabaseKey,
+    config::DatabaseVersion,
+    db::{DatabaseOpenError, Kdbx4ReadLimits},
+};
+
+/// 加密文件大小上限，与 legacy 相同。
+pub const MAX_DATABASE_BYTES: usize = 32 * 1024 * 1024;
+/// 主密码 UTF-8 字节上限，与 legacy input_policy 相同。
+pub const MAX_PASSWORD_BYTES: usize = 4096;
+
+/// 单次解析（XML 模型 + 附件）的内存上限，与 legacy parse_budget::IMAGE_BYTES 相同。
+/// TODO：常驻模型预算与并发解析预算随编辑与多会话迁入。
+pub(crate) const MAX_PARSE_BYTES: usize = 768 * 1024 * 1024;
+
+/// 同一时间只解码一个文件，限制 KDF 与解析的峰值内存。
+static DECODE_GATE: Mutex<()> = Mutex::new(());
+
+/// 读取失败的分类。不携带文件内容、密码或内部细节。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadError {
+    /// 文件超过 [`MAX_DATABASE_BYTES`]。
+    TooLarge,
+    /// 密码超过 [`MAX_PASSWORD_BYTES`]。
+    PasswordTooLong,
+    /// 不是 KDBX 文件。
+    NotKdbx,
+    /// KDBX，但不是 4.0/4.1。
+    UnsupportedVersion,
+    /// KDF 参数、解压体积、附件或 XML 规模超过上限。
+    ResourceLimit,
+    /// 头部认证失败。KDBX 无法区分密码错误与文件被篡改，UI 文案须同时说明两者。
+    WrongPassword,
+    /// 结构损坏或被截断。
+    Corrupted,
+}
+
+/// 迁入模块使用的内部错误，对外映射为 [`ReadError`]。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CoreError {
+    InvalidDatabase,
+    ResourceLimit,
+    UnsupportedFormat,
+}
+
+impl From<CoreError> for ReadError {
+    fn from(error: CoreError) -> Self {
+        match error {
+            CoreError::InvalidDatabase => ReadError::Corrupted,
+            CoreError::ResourceLimit => ReadError::ResourceLimit,
+            CoreError::UnsupportedFormat => ReadError::UnsupportedVersion,
+        }
+    }
+}
+
+/// 用主密码解密并解析 KDBX 4.0/4.1。先做全部廉价检查，再运行 KDF。
+pub fn read(encrypted: &[u8], password: &str) -> Result<Database, ReadError> {
+    if encrypted.len() > MAX_DATABASE_BYTES {
+        return Err(ReadError::TooLarge);
+    }
+    if password.len() > MAX_PASSWORD_BYTES {
+        return Err(ReadError::PasswordTooLong);
+    }
+    check_version(encrypted)?;
+    preflight::check(encrypted)?;
+
+    // () 不含状态，中毒后继续使用是安全的。
+    let _permit = DECODE_GATE.lock().unwrap_or_else(|e| e.into_inner());
+    let validate = |data: &[u8]| {
+        let charge = payload::validation_charge(data).map_err(to_open_error)?;
+        if charge > MAX_PARSE_BYTES {
+            return Err(DatabaseOpenError::ResourceLimit);
+        }
+        Ok(())
+    };
+    let limits = Kdbx4ReadLimits {
+        payload_bytes: payload::MAX_PAYLOAD_BYTES,
+        binary_bytes: payload::MAX_BINARY_BYTES,
+        validate_payload: &validate,
+    };
+    let key = DatabaseKey::new().with_password(password);
+    Database::parse_kdbx4_limited(encrypted, key, &limits).map_err(from_open_error)
+}
+
+fn check_version(encrypted: &[u8]) -> Result<(), ReadError> {
+    if encrypted.len() < 12 {
+        return Err(ReadError::NotKdbx);
+    }
+    match Database::get_version(&mut &encrypted[..]).map_err(from_open_error)? {
+        DatabaseVersion::KDB4(0 | 1) => Ok(()),
+        _ => Err(ReadError::UnsupportedVersion),
+    }
+}
+
+fn to_open_error(error: CoreError) -> DatabaseOpenError {
+    match error {
+        CoreError::ResourceLimit => DatabaseOpenError::ResourceLimit,
+        CoreError::UnsupportedFormat => DatabaseOpenError::UnsupportedVersion,
+        CoreError::InvalidDatabase => DatabaseOpenError::Io(std::io::ErrorKind::InvalidData.into()),
+    }
+}
+
+fn from_open_error(error: DatabaseOpenError) -> ReadError {
+    match error {
+        DatabaseOpenError::ResourceLimit => ReadError::ResourceLimit,
+        DatabaseOpenError::Key(_) => ReadError::WrongPassword,
+        DatabaseOpenError::UnsupportedVersion => ReadError::UnsupportedVersion,
+        DatabaseOpenError::VersionParse(_) => ReadError::NotKdbx,
+        _ => ReadError::Corrupted,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use keepass::config::KdfConfig;
+
+    const PASSWORD: &str = "synthetic-fixture-only";
+
+    /// 合成库：一个条目，低成本 KDF（AES 10 轮），只用于测试。
+    fn fixture() -> Vec<u8> {
+        let mut database = Database::new();
+        database.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+        {
+            let mut root = database.root_mut();
+            let mut entry = root.add_entry();
+            entry.set_unprotected(keepass::db::fields::TITLE, "Synthetic mail");
+            entry.set_protected(keepass::db::fields::PASSWORD, "SYNTHETIC_SENTINEL");
+        }
+        let mut encrypted = vec![];
+        database
+            .save(&mut encrypted, DatabaseKey::new().with_password(PASSWORD))
+            .unwrap();
+        encrypted
+    }
+
+    /// 在外层头的 KDF 字典里找到 AES 轮数 `R`（UInt64），改成给定值。
+    fn with_aes_rounds(mut bytes: Vec<u8>, rounds: u64) -> Vec<u8> {
+        let marker = [0x05, 1, 0, 0, 0, b'R', 8, 0, 0, 0];
+        let at = bytes
+            .windows(marker.len())
+            .position(|w| w == marker)
+            .expect("AES rounds field")
+            + marker.len();
+        bytes[at..at + 8].copy_from_slice(&rounds.to_le_bytes());
+        bytes
+    }
+
+    #[test]
+    fn correct_password_reads_entries() {
+        let database = read(&fixture(), PASSWORD).unwrap();
+        assert_eq!(database.iter_all_entries().count(), 1);
+    }
+
+    #[test]
+    fn wrong_password_is_reported_as_wrong_password() {
+        assert_eq!(
+            read(&fixture(), "wrong-synthetic").err(),
+            Some(ReadError::WrongPassword)
+        );
+    }
+
+    #[test]
+    fn size_and_password_limits_are_checked_first() {
+        let huge = vec![0u8; MAX_DATABASE_BYTES + 1];
+        assert_eq!(read(&huge, PASSWORD).err(), Some(ReadError::TooLarge));
+        let long = "x".repeat(MAX_PASSWORD_BYTES + 1);
+        assert_eq!(
+            read(&fixture(), &long).err(),
+            Some(ReadError::PasswordTooLong)
+        );
+    }
+
+    #[test]
+    fn non_kdbx_input_is_not_kdbx() {
+        assert_eq!(read(b"short", PASSWORD).err(), Some(ReadError::NotKdbx));
+        assert_eq!(
+            read(b"this is plainly not a keepass file", PASSWORD).err(),
+            Some(ReadError::NotKdbx)
+        );
+    }
+
+    #[test]
+    fn kdbx_3_1_is_unsupported() {
+        let mut bytes = fixture();
+        // 字节 8..12：次版本号 u16 LE，主版本号 u16 LE。
+        bytes[8..12].copy_from_slice(&[1, 0, 3, 0]);
+        assert_eq!(
+            read(&bytes, PASSWORD).err(),
+            Some(ReadError::UnsupportedVersion)
+        );
+    }
+
+    #[test]
+    fn excessive_kdf_is_rejected_without_running_it() {
+        let bytes = with_aes_rounds(fixture(), u64::MAX);
+        assert_eq!(read(&bytes, PASSWORD).err(), Some(ReadError::ResourceLimit));
+    }
+
+    #[test]
+    fn truncated_file_is_corrupted() {
+        let bytes = fixture();
+        let cut = &bytes[..bytes.len() / 2];
+        assert_eq!(read(cut, PASSWORD).err(), Some(ReadError::Corrupted));
+    }
+}

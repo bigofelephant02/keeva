@@ -706,6 +706,7 @@ name = "keelune_core"
 version = "0.1.0"
 dependencies = [
  "keepass",
+ "quick-xml",
  "zeroize",
 ]
 

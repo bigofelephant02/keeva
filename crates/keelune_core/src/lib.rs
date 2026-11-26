@@ -1,6 +1,10 @@
 //! Keelune 业务核心：规则、会话、epoch/generation 撤销。
 //! 直接读写 keepass-rs 模型，未知字段原样保留；不依赖 UI 或平台类型。
 
+mod kdbx;
+
+pub use kdbx::{MAX_DATABASE_BYTES, MAX_PASSWORD_BYTES, ReadError, read};
+
 /// 核心 crate 版本，用于打通 UI → facade → core 调用链。
 pub fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
