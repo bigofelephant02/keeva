@@ -8,7 +8,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart'
-    show EventChannel, FontLoader, rootBundle;
+    show EventChannel, FontLoader, MethodChannel, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/app_shell.dart';
@@ -55,6 +55,18 @@ class _FakeApi implements RustLibApi {
           effects: const [],
           events: [EventView(kind: EventKind.unlockFailed, error: unlockError)],
         );
+
+  OpenErrorView inspectError = OpenErrorView.permissionDenied;
+
+  @override
+  ReplyView crateApiVaultInspectFile({
+    required String reference,
+    required String path,
+    required bool writable,
+  }) => ReplyView(
+    effects: const [],
+    events: [EventView(kind: EventKind.inspectFailed, error: inspectError)],
+  );
 
   @override
   ReplyView crateApiSessionReportActivity({required BigInt nowMs}) =>
@@ -122,8 +134,20 @@ void main() {
     required List<RecentVaultView> recent,
     Future<void> Function(WidgetTester)? act,
     bool quick = false,
+    bool settle = true,
   }) async {
     api.quick = quick;
+    // 模拟系统打开面板：返回一个合成文件。
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('keelune/platform'),
+      (call) async => call.method == 'pickOpenFile'
+          ? {
+              'reference': 'ref-picked',
+              'path': '/s/Private.kdbx',
+              'writable': true,
+            }
+          : null,
+    );
     await tester.runAsync(_loadFonts);
     // 无原生端：系统事件通道给一个不发事件的流。
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
@@ -152,7 +176,8 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      // settle=false：只截首帧（启动恢复期间的加载）。
+      settle ? await tester.pumpAndSettle() : await tester.pump();
       if (act != null) await act(tester);
       await tester.runAsync(() async {
         final boundary =
@@ -325,6 +350,78 @@ void main() {
         await t.tap(find.byKey(const Key('vault-trigger')));
         await t.pumpAndSettle();
         await t.tap(find.byKey(Key('info-${_vault.reference}')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+
+  testWidgets(
+    'startup-loading',
+    (t) => shot(t, 'startup-loading', recent: [_vault], settle: false),
+  );
+
+  testWidgets(
+    'open-rejected',
+    (t) => shot(
+      t,
+      'open-rejected',
+      recent: [_vault],
+      act: (t) async {
+        await t.tap(find.byKey(const Key('vault-trigger')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('open')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+
+  testWidgets('unlock-lost', (t) async {
+    api.unlockError = OpenErrorView.notFound;
+    await shot(
+      t,
+      'unlock-lost',
+      recent: [_vault],
+      act: (t) async {
+        await t.enterText(find.byKey(const Key('password')), 'x');
+        await t.tap(find.byKey(const Key('unlock')));
+        await t.pumpAndSettle();
+      },
+    );
+    api.unlockError = null;
+  });
+
+  testWidgets(
+    'unlock-menu-same-name',
+    (t) => shot(
+      t,
+      'unlock-menu-same-name',
+      recent: [
+        _vault,
+        const RecentVaultView(
+          reference: 'ref-same',
+          displayName: 'Synthetic',
+          fileName: 'synthetic-archive.kdbx',
+          directory: '/Volumes/Backup',
+          kdbxMinor: 0,
+          unavailable: false,
+          readOnly: true,
+        ),
+      ],
+      act: (t) async {
+        await t.tap(find.byKey(const Key('vault-trigger')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+
+  testWidgets(
+    'unlock-empty-password',
+    (t) => shot(
+      t,
+      'unlock-empty-password',
+      recent: [_vault],
+      act: (t) async {
+        await t.tap(find.byKey(const Key('unlock')));
         await t.pumpAndSettle();
       },
     ),

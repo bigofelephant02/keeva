@@ -371,6 +371,14 @@ void main() {
     api.unlockError = OpenErrorView.wrongPassword;
   });
 
+  testWidgets('空密码：不提交解锁，焦点留在密码框', (tester) async {
+    await pump(tester, [_v('a')]);
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pump();
+    expect(api.unlocked, isEmpty);
+    expect(focused(tester, const Key('password')), isTrue);
+  });
+
   testWidgets('密码错误：原位报错，并单独给出密钥文件不支持的提示', (tester) async {
     await pump(tester, [_v('a')]);
     expect(find.byKey(const Key('key-file-hint')), findsNothing);

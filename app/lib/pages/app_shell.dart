@@ -180,6 +180,12 @@ class _AppShellState extends State<AppShell> {
   Future<void> _unlock() async {
     final reference = _selected;
     if (reference == null || _busy) return;
+    // H5：空密码原位提示，不提交解锁。
+    if (_password.text.isEmpty) {
+      setState(() => _passwordError = errorText(OpenErrorView.emptyPassword));
+      _passwordFocus.requestFocus();
+      return;
+    }
     setState(() {
       _busy = true;
       _passwordError = null;
