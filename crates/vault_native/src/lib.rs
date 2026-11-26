@@ -20,8 +20,6 @@ mod acceptance_probe;
 mod api;
 mod app_preferences;
 mod backup_location;
-#[cfg(target_os = "macos")]
-mod chrome_autofill;
 mod clipboard_policy;
 #[cfg(all(target_os = "macos", feature = "local-product"))]
 mod creation_receipt;

@@ -8,8 +8,6 @@ import subprocess
 import time
 from macos_build_environment import macos_build_environment, verify_macos_deployment
 from macos_build_source_guard import MacosBuildSourceGuard
-from macos_chrome_autofill import enable as seal_chrome_autofill
-from macos_chrome_autofill import remove_registration_from_bundle
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / 'apps/desktop'
 
@@ -20,7 +18,6 @@ def seal(bundle):
     # Flutter incremental AOT builds can replace App.framework after its prior
     # signature was made. Seal this owned build's inner code first, then the app.
     # Local personal preview only: ad-hoc signing is not notarized distribution.
-    remove_registration_from_bundle(bundle)
     run(['codesign', '--force', '--sign', '-', '--timestamp=none',
          bundle / 'Contents/Frameworks/App.framework'])
     run(['codesign', '--force', '--sign', '-', '--timestamp=none',
@@ -32,17 +29,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build-only', action='store_true')
     parser.add_argument('--hot', action='store_true', help='Flutter debug hot reload; reuse existing Rust archive')
-    parser.add_argument('--chrome-identity', help='Apple signing identity for the Chrome integration')
-    parser.add_argument('--chrome-extension-id', help='Exact Chrome extension authorized by the signed bundle')
-    parser.add_argument('--chrome-verification', action='store_true',
-                        help='use an isolated app identity for synthetic Chrome verification')
     args = parser.parse_args()
-    if bool(args.chrome_identity) != bool(args.chrome_extension_id):
-        parser.error('--chrome-identity and --chrome-extension-id must be supplied together')
-    if args.chrome_verification and (not args.build_only or not args.chrome_identity):
-        parser.error('--chrome-verification requires a signed Chrome build and --build-only')
-    if args.hot and args.chrome_identity:
-        parser.error('Chrome integration requires a Release build')
     if args.hot and args.build_only:
         parser.error('--hot cannot be combined with --build-only')
     bundle = APP / 'build/macos/Build/Products/Release/Keelune.app'
@@ -64,10 +51,7 @@ def main():
         run(['fenv', 'exec', 'flutter', 'run', '-d', 'macos', '--debug'], APP)
         return
     with MacosBuildSourceGuard(ROOT) as guard:
-        dependencies = ['fenv', 'exec', 'flutter', '--no-version-check', 'pub', 'get']
-        if args.chrome_identity:
-            dependencies.append('--enforce-lockfile')
-        run(dependencies, APP)
+        run(['fenv', 'exec', 'flutter', '--no-version-check', 'pub', 'get'], APP)
         guard.capture()
         cargo = shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS', ''))
         run(['cargo', 'build', *cargo, '--locked', '-p', 'vault_native', '--features', 'local-product', '--release', '--target-dir', 'target/local-product'])
@@ -76,11 +60,7 @@ def main():
         run(['fenv', 'exec', 'flutter', '--no-version-check', 'build', 'macos', '--release', '--no-pub'], APP)
         guard.verify()
         verify_macos_deployment(bundle / 'Contents/MacOS/Keelune')
-        if args.chrome_identity:
-            seal_chrome_autofill(bundle, args.chrome_identity, args.chrome_extension_id,
-                                 verification=args.chrome_verification)
-        else:
-            seal(bundle)
+        seal(bundle)
         guard.finish()
     print(f'Built {bundle}')
     if not args.build_only:

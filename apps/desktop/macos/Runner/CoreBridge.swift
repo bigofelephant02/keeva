@@ -53,10 +53,7 @@ struct NativeQuickUnlockPresentation {
 // Platform transport only. Rust owns source, sessions, epochs and lifecycle state.
 // Main thread owns the channel/capability mapping; crypto and file IO run off it.
 class CoreBridge {
-    private let browserSessions: any NativeBrowserSessionRouting
-    private var host: UInt64 = 0 {
-        didSet { browserSessions.publish(host: host, token: activeSession) }
-    }
+    private var host: UInt64 = 0
     private let queue = DispatchQueue(label: "dev.keeplune.core", qos: .userInitiated)
     private var channel: FlutterMethodChannel?
     private let systemLockChannel: FlutterEventChannel
@@ -159,7 +156,6 @@ class CoreBridge {
     private var activeSession: KlSessionToken? {
         didSet {
             if activeSession == nil { _ = kl_window_session_clear(host) }
-            browserSessions.publish(host: host, token: activeSession)
         }
     }
     /// Rust decides whether a request names the exact session in this token.
@@ -456,11 +452,9 @@ class CoreBridge {
          applicationEvents: any NativeApplicationEvents,
          clipboard: any NativeSensitiveClipboard, websiteOpener: any NativeWebsiteOpening,
          workspaceStorage: any NativeWorkspaceStorageAccess,
-         browserSessions: any NativeBrowserSessionRouting,
          biometricCapabilities: any NativeBiometricCapabilityCalls,
          protectedKeychain: any NativeProtectedKeychainProviding,
          revokeInputs: @escaping () -> Void = {}) {
-        self.browserSessions = browserSessions
         self.applicationWindow = applicationWindow
         self.filePicker = filePicker
         self.directoryGrants = directoryGrants

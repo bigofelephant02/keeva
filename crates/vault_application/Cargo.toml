@@ -10,7 +10,6 @@ publish.workspace = true
 local-write = []
 # Synthetic fixture adapters for development tests only; never exposed by Native.
 dev-fixtures = []
-autofill = ["dep:url", "dep:psl"]
 
 [dependencies]
 zeroize = "1"
@@ -19,8 +18,6 @@ serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.11"
 pinyin = { version = "0.11", default-features = false, features = ["plain"] }
-url = { version = "2", optional = true }
-psl = { version = "2.1.261", optional = true }
 
 [dev-dependencies]
 sha2 = "0.11"

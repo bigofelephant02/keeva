@@ -28,9 +28,7 @@ enum Capability {
   secureFieldReplace,
   menuUpdate,
   quit,
-  openUrl,
-  localSocket,
-  verifyPeerSignature;
+  openUrl;
 
   static Capability? parse(String name) {
     for (final c in values) {

@@ -36,9 +36,6 @@ serde_json = { workspace = true, features = ["float_roundtrip"] }
 tempfile = "3"
 url = "2"
 
-[target.'cfg(target_os = "macos")'.dependencies]
-vault_application = { workspace = true, features = ["autofill"] }
-
 [lints]
 workspace = true
 

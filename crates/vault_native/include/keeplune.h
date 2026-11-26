@@ -38,24 +38,6 @@ enum {
 enum { KL_CREDENTIAL_PASSWORD = 1, KL_CREDENTIAL_KEY_FILE = 2 };
 
 typedef struct { uint64_t handle; uint64_t epoch; } KlSessionToken;
-#ifdef __APPLE__
-/* One opaque context per authenticated Chrome connection. Calls are serialized;
- * close consumes it after the last call. A zero token means no active session.
- * Request UTF-8 JSON <=16 KiB; borrowed reply UTF-8 JSON <=256 KiB. The reply
- * callback may run under the session lock. It must perform only a nonblocking
- * final handoff, cannot reenter Rust, and may not retain borrowed bytes. A false
- * return closes the connection. Rust clears its plaintext frame after return. */
-typedef bool (*KlChromeFillReply)(void *context, const uint8_t *reply, size_t length);
-void *kl_chrome_fill_connection(void);
-void kl_chrome_fill_close(void *connection);
-/* Prepare and consume include the browser observation revision and isolated
- * document witness alongside the origin and document. A change to either
- * observation invalidates the pending Rust offer. Finish acknowledges an
- * already delivered credential by request ID, once. Rust publishes the
- * receipt only if the original session and vault revision are still current. */
-uint32_t kl_chrome_fill_request(void *connection, uint64_t host, KlSessionToken token,
-    const uint8_t *request, size_t length, KlChromeFillReply reply, void *context);
-#endif
 typedef struct { uint64_t epoch; uint32_t unlocked; uint32_t reserved; } KlSessionStatus;
 /* Interactive field transport limits. Larger stored fields remain preserved;
  * UI adapters must reject new inputs beyond these bounds, never truncate them. */

@@ -163,7 +163,6 @@ class MainFlutterWindow: NSWindow {
       fileBookmarks: fileBookmarks, applicationEvents: AppKitApplicationEvents(),
       clipboard: NativeProtectedClipboard(), websiteOpener: AppKitWebsiteOpener(),
       workspaceStorage: MacosWorkspaceStorage(fileBookmarks: fileBookmarks, directoryGrants: directoryGrants),
-      browserSessions: MacosChromeAutofill(),
       biometricCapabilities: biometricCapabilities, protectedKeychain: MacosProtectedKeychainProvider(),
       revokeInputs: { [weak inputs] in
       inputs?.revokeAll()

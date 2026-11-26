@@ -12,8 +12,6 @@ pub use save::editing_authorization;
 
 mod admission;
 pub mod attachments;
-#[cfg(feature = "autofill")]
-pub mod autofill;
 pub mod backup;
 mod byte_budget;
 mod cache_budget;

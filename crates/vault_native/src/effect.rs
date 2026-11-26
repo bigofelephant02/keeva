@@ -43,14 +43,12 @@ pub enum Capability {
     MenuUpdate,
     Quit,
     OpenUrl,
-    LocalSocket,
-    VerifyPeerSignature,
 }
 
 impl Capability {
     // TODO: effect runtime not yet wired to the bridge; remove allow when connected.
     #[allow(dead_code)]
-    pub const ALL: [Capability; 25] = [
+    pub const ALL: [Capability; 23] = [
         Self::PickOpenFile,
         Self::PickSaveFile,
         Self::PickDirectory,
@@ -74,8 +72,6 @@ impl Capability {
         Self::MenuUpdate,
         Self::Quit,
         Self::OpenUrl,
-        Self::LocalSocket,
-        Self::VerifyPeerSignature,
     ];
 
     /// For a successful outcome that hands Rust a system handle, the

@@ -42,7 +42,6 @@
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		AD0000000000000000000000 /* CoreBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000000 /* CoreBridge.swift */; };
 		AF0000000000000000000099 /* PlatformCapabilities.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000099 /* PlatformCapabilities.swift */; };
-		AF2611190000000000000001 /* ChromeAutofill.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF2611190000000000000002 /* ChromeAutofill.swift */; };
 		AD0000000000000000000001 /* FileAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000001 /* FileAccess.swift */; };
 		AD0000000000000000000002 /* ReadSourceBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000002 /* ReadSourceBinding.swift */; };
 		AD0000000000000000000003 /* WriteDirectoryAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000003 /* WriteDirectoryAccess.swift */; };
@@ -111,7 +110,6 @@
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		AC0000000000000000000000 /* CoreBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CoreBridge.swift; path = "Runner/CoreBridge.swift"; sourceTree = SOURCE_ROOT; };
 		AE0000000000000000000099 /* PlatformCapabilities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PlatformCapabilities.swift; path = "Runner/PlatformCapabilities.swift"; sourceTree = SOURCE_ROOT; };
-		AF2611190000000000000002 /* ChromeAutofill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ChromeAutofill.swift; path = "Runner/ChromeAutofill.swift"; sourceTree = SOURCE_ROOT; };
 		AC0000000000000000000001 /* FileAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FileAccess.swift; path = "../../../native/apple/FileAccess.swift"; sourceTree = SOURCE_ROOT; };
 		AC0000000000000000000002 /* ReadSourceBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReadSourceBinding.swift; path = "../../../native/apple/ReadSourceBinding.swift"; sourceTree = SOURCE_ROOT; };
 		AC0000000000000000000003 /* WriteDirectoryAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WriteDirectoryAccess.swift; path = "../../../native/apple/WriteDirectoryAccess.swift"; sourceTree = SOURCE_ROOT; };
@@ -370,7 +368,6 @@
 				AD0000000000000000000001 /* FileAccess.swift in Sources */,
 				AD0000000000000000000000 /* CoreBridge.swift in Sources */,
 				AF0000000000000000000099 /* PlatformCapabilities.swift in Sources */,
-				AF2611190000000000000001 /* ChromeAutofill.swift in Sources */,
 				7F0A10C6250F47BAA2880020 /* SettingsWindowHost.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 			);

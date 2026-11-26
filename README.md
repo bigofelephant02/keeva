@@ -28,7 +28,6 @@ python3 scripts/run_macos.py
 | `native/apple` | macOS 文件授权、系统事件及安全能力适配 |
 | `packages/keeplune_ui` | 共享设计 Token 和语义组件 |
 | `docs/design/reference/keelune-review.html` | 唯一现行 H5 设计稿 |
-| `tools/chrome_autofill_probe` | Chrome 自动填充的内部验证脚本 |
 
 产品范围见 [产品清单](docs/dev/product.md)，分层和桥接约定见 [架构边界](docs/dev/architecture.md)。
 

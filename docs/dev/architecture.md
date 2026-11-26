@@ -56,7 +56,6 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | 窗口与菜单 | 上报菜单项 ID、快捷键、窗口关闭请求；按 Rust/UI 下发的状态刷新菜单项标题和可用性；quit |
 | 系统事件 | 上报锁屏、睡眠、唤醒、应用激活/失活 |
 | 外部打开 | openURL |
-| 进程间通信 | localSocket、verifyPeerSignature |
 
 新增能力要先更新本清单，再更新 `config/first-principle-platform-ports.toml`。
 
