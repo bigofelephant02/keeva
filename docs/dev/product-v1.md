@@ -2,7 +2,7 @@
 
 > 本文是当前 V1 产品范围与用户可见行为的现行依据。实现状态以源码为准，UI 细节见 UI 标准和统一 H5。
 
-本文维护 V1 功能范围和产品验收。架构职责以 [第一原则](architecture.md) 为准；视觉数值、控件形态及页面布局以 [UI 标准](ui.md) 与用户已确认的 [统一 H5](../design/reference/keelune-review.html) 为准；落实方式见 [变更门禁](index.md)。下文早期建议尺寸不覆盖后续已确认设计。独立 Flutter 设计工作台已废弃。
+本文维护 V1 功能范围和产品验收。架构职责以 [第一原则](architecture.md) 为准；视觉数值、控件形态及页面布局以 [UI 标准](ui.md) 与用户已确认的 [统一 H5](../design/reference/keelune-review.html) 为准；落实方式见 [规范索引](index.md)。下文早期建议尺寸不覆盖后续已确认设计。独立 Flutter 设计工作台已废弃。
 
 ---
 
