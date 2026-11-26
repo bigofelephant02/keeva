@@ -139,6 +139,34 @@ void main() {
     (t) => shot(t, 'recycle', entry: 10, section: DashboardSection.recycle),
   );
   testWidgets(
+    'favorite',
+    (t) => shot(
+      t,
+      'favorite',
+      entry: 1,
+      act: (t) async {
+        await t.tap(find.byKey(const Key('nav-favorite')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+  testWidgets(
+    'tag-filter',
+    (t) => shot(
+      t,
+      'tag-filter',
+      entry: 2,
+      act: (t) async {
+        await t.tap(find.byKey(const Key('nav-tags')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('filter-tag-工作')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('nav-tags')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+  testWidgets(
     'field-popover',
     (t) => shot(
       t,

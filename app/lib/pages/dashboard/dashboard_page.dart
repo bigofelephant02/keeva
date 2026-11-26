@@ -11,8 +11,8 @@ const kUnwired = '未接入';
 
 enum DashboardAccess { read, write }
 
-/// 列表范围。收藏、标签、分组未接入；回收站仅供评审与截图直接打开，侧栏入口禁用。
-enum DashboardSection { all, recycle }
+/// 列表范围。只在本地切换合成数据视图，不接 Rust。
+enum DashboardSection { all, favorite, tag, group, recycle }
 
 /// 按钮是否处于未接入的禁用状态（供测试判断）。
 bool isUnwired(Widget w) => switch (w) {
@@ -35,12 +35,20 @@ class DashboardPage extends StatefulWidget {
     this.initialEntry = 1,
     this.initialEditing = false,
     this.initialSection = DashboardSection.all,
+    this.initialTag,
+    this.initialGroup,
   });
   final SyntheticVault vault;
   final DashboardAccess access;
   final int? initialEntry;
   final bool initialEditing;
   final DashboardSection initialSection;
+
+  /// [DashboardSection.tag] 的初始标签。
+  final String? initialTag;
+
+  /// [DashboardSection.group] 的初始分组 id。
+  final String? initialGroup;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -57,12 +65,74 @@ class _DashboardPageState extends State<DashboardPage> {
   /// 窄屏（≤620）与中屏非图标栏时，详情与列表互斥（H5 .show-detail）。
   bool _showDetail = false;
 
-  bool get _recycle => widget.initialSection == DashboardSection.recycle;
+  /// 当前列表范围（本地视图状态）。
+  late DashboardSection _section = widget.initialSection;
+  late String? _tag = widget.initialTag;
+  late String? _group = widget.initialGroup;
+
+  bool get _recycle => _section == DashboardSection.recycle;
+
+  /// 当前范围内的合成条目（本地过滤）。
+  List<SyntheticEntry> get _items => switch (_section) {
+    DashboardSection.all => widget.vault.entries,
+    DashboardSection.favorite => [
+      for (final e in widget.vault.entries)
+        if (e.favorite) e,
+    ],
+    DashboardSection.tag => [
+      for (final e in widget.vault.entries)
+        if (e.tags.contains(_tag)) e,
+    ],
+    DashboardSection.group => [
+      for (final e in widget.vault.entries)
+        if (e.group == _group) e,
+    ],
+    DashboardSection.recycle => widget.vault.recycled,
+  };
+
+  String get _title => switch (_section) {
+    DashboardSection.all => '全部',
+    DashboardSection.favorite => '收藏',
+    DashboardSection.tag => '标签：${_tag ?? ''}',
+    DashboardSection.group => widget.vault.groupName(_group ?? ''),
+    DashboardSection.recycle => '回收站',
+  };
 
   SyntheticEntry? get _entry =>
-      (_recycle ? widget.vault.recycled : widget.vault.entries)
-          .where((e) => e.id == _active)
-          .firstOrNull;
+      _items.where((e) => e.id == _active).firstOrNull;
+
+  /// 切换列表范围：保留仍在范围内的选中条目，否则选第一项。
+  void _navigate(DashboardSection s, {String? tag, String? group}) =>
+      setState(() {
+        _section = s;
+        _tag = tag;
+        _group = group;
+        _editing = false;
+        _showDetail = false;
+        final items = _items;
+        if (!items.any((e) => e.id == _active)) {
+          _active = items.firstOrNull?.id;
+        }
+      });
+
+  Future<void> _chooseTag(BuildContext anchor) async {
+    final tags = {for (final e in widget.vault.entries) ...e.tags}.toList()
+      ..sort();
+    final current = _section == DashboardSection.tag ? _tag : null;
+    final box = anchor.findRenderObject() as RenderBox?;
+    final origin = box?.localToGlobal(Offset(box.size.width, 0));
+    final picked = await showDialog<_TagPick>(
+      context: context,
+      barrierColor: Colors.transparent,
+      builder: (_) =>
+          _TagFilterDialog(tags: tags, current: current, anchor: origin),
+    );
+    if (picked == null || !mounted) return;
+    final tag = picked.tag;
+    tag == null
+        ? _navigate(DashboardSection.all)
+        : _navigate(DashboardSection.tag, tag: tag);
+  }
 
   @override
   Widget build(BuildContext context) =>
@@ -132,7 +202,10 @@ class _DashboardPageState extends State<DashboardPage> {
                 access: widget.access,
                 compact: rail,
                 narrow: narrow,
-                recycle: _recycle,
+                section: _section,
+                group: _group,
+                onNavigate: _navigate,
+                onChooseTag: _chooseTag,
               ),
             ),
             VerticalDivider(width: 1, color: c.outline),
@@ -143,6 +216,8 @@ class _DashboardPageState extends State<DashboardPage> {
               width: listWidth,
               child: _EntryList(
                 vault: widget.vault,
+                items: _items,
+                title: _title,
                 active: _active,
                 rail: rail,
                 recycle: _recycle,
@@ -301,6 +376,7 @@ class _NavItem extends StatelessWidget {
     );
     return _navSemantics(
       label: label,
+      onTap: onTap,
       enabled: onTap != null,
       selected: selected,
       // 图标栏：悬停显示名称（H5 data-tip）；未接入时显示「未接入」。
@@ -317,10 +393,12 @@ Widget _navSemantics({
   required bool enabled,
   required bool selected,
   required Widget child,
+  VoidCallback? onTap,
 }) => Semantics(
   container: true,
   button: true,
   enabled: enabled,
+  onTap: onTap,
   selected: selected,
   label: label,
   tooltip: enabled ? null : kUnwired,
@@ -336,15 +414,26 @@ class _Sidebar extends StatelessWidget {
   const _Sidebar({
     required this.vault,
     required this.access,
+    required this.section,
+    required this.onNavigate,
+    required this.onChooseTag,
+    this.group,
     this.compact = false,
     this.narrow = false,
-    this.recycle = false,
   });
   final SyntheticVault vault;
   final DashboardAccess access;
 
-  /// 当前显示回收站：全部不选中，回收站入口显示选中（入口本身仍未接入）。
-  final bool recycle;
+  /// 当前列表范围；对应入口显示选中。
+  final DashboardSection section;
+
+  /// [DashboardSection.group] 时的当前分组 id。
+  final String? group;
+  final void Function(DashboardSection, {String? tag, String? group})
+  onNavigate;
+
+  /// 打开「按标签筛选」；参数为入口的 context，用于贴近入口定位。
+  final void Function(BuildContext anchor) onChooseTag;
 
   /// 窄屏（≤620）：内边距 12（H5 .sidebar padding:16px 12px）。
   final bool narrow;
@@ -449,19 +538,29 @@ class _Sidebar extends StatelessWidget {
               leading: _Dot(Glyph.vault, c.blue, c.onPrimary),
               label: '全部',
               count: vault.entries.length,
-              selected: !recycle,
+              selected: section == DashboardSection.all,
               compact: compact,
-              onTap: () {},
+              onTap: () => onNavigate(DashboardSection.all),
             ),
             const SizedBox(height: KSpace.sm),
-            _unwiredNav(
+            _nav(
               'nav-favorite',
               _Dot(Glyph.star, c.rose, c.onPrimary),
               '收藏',
               count: favorites,
+              selected: section == DashboardSection.favorite,
+              onTap: () => onNavigate(DashboardSection.favorite),
             ),
             const SizedBox(height: KSpace.sm),
-            _unwiredNav('nav-tags', _Dot(Glyph.tag, c.teal, c.onPrimary), '标签'),
+            Builder(
+              builder: (anchor) => _nav(
+                'nav-tags',
+                _Dot(Glyph.tag, c.teal, c.onPrimary),
+                '标签',
+                selected: section == DashboardSection.tag,
+                onTap: () => onChooseTag(anchor),
+              ),
+            ),
             const SizedBox(height: KSpace.sm),
             _unwired(
               TextButton(
@@ -505,7 +604,7 @@ class _Sidebar extends StatelessWidget {
                 shrinkWrap: true,
                 children: [
                   for (final g in vault.groups) ...[
-                    _unwiredNav(
+                    _nav(
                       'nav-group-${g.id}',
                       _Dot(
                         Glyph.folder,
@@ -513,6 +612,10 @@ class _Sidebar extends StatelessWidget {
                         _tone(c, g.tone).$2,
                       ),
                       g.name,
+                      selected:
+                          section == DashboardSection.group && group == g.id,
+                      onTap: () =>
+                          onNavigate(DashboardSection.group, group: g.id),
                     ),
                     const SizedBox(height: KSpace.sm),
                   ],
@@ -520,11 +623,12 @@ class _Sidebar extends StatelessWidget {
               ),
             ),
             const SizedBox(height: KSpace.xs),
-            _unwiredNav(
+            _nav(
               'nav-recycle',
               _Dot(Glyph.trash, c.roseC, c.onRoseC),
               '回收站',
-              selected: recycle,
+              selected: section == DashboardSection.recycle,
+              onTap: () => onNavigate(DashboardSection.recycle),
             ),
             const Spacer(),
             Align(
@@ -543,14 +647,16 @@ class _Sidebar extends StatelessWidget {
     );
   }
 
-  /// 筛选入口未接入：禁用，悬停显示「未接入」。
-  Widget _unwiredNav(
+  /// 侧栏筛选入口：只切换本地视图。
+  Widget _nav(
     String key,
     Widget leading,
     String label, {
+    required VoidCallback onTap,
     int? count,
     bool selected = false,
   }) => _NavItem(
+    onTap: onTap,
     key: Key(key),
     leading: leading,
     label: label,
@@ -565,6 +671,8 @@ class _Sidebar extends StatelessWidget {
 class _EntryList extends StatelessWidget {
   const _EntryList({
     required this.vault,
+    required this.items,
+    required this.title,
     required this.active,
     required this.onSelect,
     this.rail = false,
@@ -573,6 +681,10 @@ class _EntryList extends StatelessWidget {
     this.onToggleSidebar,
   });
   final SyntheticVault vault;
+
+  /// 当前范围内已本地过滤的条目。
+  final List<SyntheticEntry> items;
+  final String title;
   final int? active;
   final bool rail;
   final bool recycle;
@@ -585,7 +697,6 @@ class _EntryList extends StatelessWidget {
     final c = KeeluneTokens.of(context).colors;
     final text = Theme.of(context).textTheme;
     final sections = <String, List<SyntheticEntry>>{};
-    final items = recycle ? vault.recycled : vault.entries;
     for (final e in items) {
       (sections[e.sectionKey] ??= []).add(e);
     }
@@ -614,7 +725,9 @@ class _EntryList extends StatelessWidget {
                 const SizedBox(width: KSpace.sm),
                 Expanded(
                   child: Text(
-                    recycle ? '回收站' : '全部',
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: text.headlineSmall,
                   ),
                 ),
@@ -1714,6 +1827,206 @@ class _TagDialogState extends State<_TagDialog> {
           ),
         ),
       ),
+    );
+  }
+}
+
+// ---------- 按标签筛选（H5 chooseTag） ----------
+
+/// 对话框结果：tag 为 null 表示取消筛选。
+class _TagPick {
+  const _TagPick(this.tag);
+  final String? tag;
+}
+
+/// 按标签筛选：贴近侧栏入口的轻量列表，窄屏居中。点选立即筛选并关闭；
+/// 超过 8 项才显示搜索。只改本地显示状态。
+class _TagFilterDialog extends StatefulWidget {
+  const _TagFilterDialog({required this.tags, this.current, this.anchor});
+  final List<String> tags;
+  final String? current;
+  final Offset? anchor;
+
+  @override
+  State<_TagFilterDialog> createState() => _TagFilterDialogState();
+}
+
+class _TagFilterDialogState extends State<_TagFilterDialog> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KeeluneTokens.of(context).colors;
+    final text = Theme.of(context).textTheme;
+    final size = MediaQuery.sizeOf(context);
+    final narrow = size.width <= 620;
+    final searchable = widget.tags.length > 8;
+    final q = _query.trim().toLowerCase();
+    final matches = [
+      for (final t in widget.tags)
+        if (t.toLowerCase().contains(q)) t,
+    ];
+    final width = (size.width - 28).clamp(0.0, 320.0);
+
+    Widget row(String? tag, bool selected) => Semantics(
+      key: Key(tag == null ? 'filter-tag-clear' : 'filter-tag-$tag'),
+      container: true,
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? c.primaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(KRadius.small),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(KRadius.small),
+          onTap: () => Navigator.of(context).pop(_TagPick(tag)),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: narrow ? 44 : 42),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: KSpace.sm,
+                vertical: KSpace.xs,
+              ),
+              child: Row(
+                children: [
+                  tag == null
+                      ? _Dot(Glyph.vault, c.blueC, c.onBlueC)
+                      : _Dot(Glyph.tag, c.tealC, c.onTealC),
+                  const SizedBox(width: KSpace.md),
+                  Expanded(
+                    child: Text(
+                      tag ?? '取消筛选',
+                      style: text.bodyMedium?.copyWith(
+                        fontWeight: KType.medium,
+                        color: selected ? c.primary : null,
+                      ),
+                    ),
+                  ),
+                  if (selected)
+                    GlyphIcon(
+                      Glyph.check,
+                      size: KIcon.medium,
+                      color: c.primary,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final card = Material(
+      key: const Key('tag-filter-dialog'),
+      color: c.surface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(KRadius.large),
+        side: BorderSide(color: c.outline),
+      ),
+      child: SizedBox(
+        width: width,
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(KSpace.lg),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 32),
+                    child: Text(
+                      '按标签筛选',
+                      style: text.bodyMedium?.copyWith(
+                        fontWeight: KType.semibold,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: KSpace.sm),
+                  if (searchable) ...[
+                    TextField(
+                      key: const Key('filter-tag-query'),
+                      autofocus: true,
+                      onChanged: (v) => setState(() => _query = v),
+                      decoration: InputDecoration(
+                        prefixIcon: const GlyphIcon(Glyph.search),
+                        hintText: '搜索标签',
+                        fillColor: c.container,
+                      ),
+                    ),
+                    const SizedBox(height: KSpace.sm),
+                  ],
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.all(KSpace.xs),
+                      children: [
+                        if (widget.current != null) row(null, false),
+                        for (final t in matches) ...[
+                          if (t != matches.first || widget.current != null)
+                            const SizedBox(height: KSpace.xs),
+                          row(t, t == widget.current),
+                        ],
+                        if (matches.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.all(KSpace.sm),
+                            child: Text(
+                              widget.tags.isEmpty ? '当前密码库没有标签' : '没有匹配的标签',
+                              style: text.bodySmall,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              top: narrow ? 3 : 9,
+              right: narrow ? 6 : 9,
+              child: IconButton(
+                key: const Key('tag-filter-close'),
+                tooltip: '关闭标签筛选',
+                onPressed: () => Navigator.of(context).pop(),
+                style: IconButton.styleFrom(
+                  fixedSize: Size.square(narrow ? 44 : 32),
+                  minimumSize: Size.square(narrow ? 44 : 32),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(KRadius.small),
+                  ),
+                ),
+                icon: GlyphIcon(Glyph.close, color: c.onSurfaceVariant),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final anchor = widget.anchor;
+    if (narrow || anchor == null) {
+      return Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: size.height - 28),
+          child: card,
+        ),
+      );
+    }
+    final left = (anchor.dx + KSpace.sm).clamp(14.0, size.width - width - 14);
+    final top = anchor.dy.clamp(14.0, size.height - 120);
+    return Stack(
+      children: [
+        Positioned(
+          left: left,
+          top: top,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: size.height - top - 14),
+            child: card,
+          ),
+        ),
+      ],
     );
   }
 }

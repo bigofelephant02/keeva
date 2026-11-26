@@ -142,9 +142,18 @@ void main() {
     );
   });
 
-  testWidgets('侧栏未接入入口真正禁用：收藏、标签、分组、回收站', (t) async {
+  testWidgets('侧栏入口可点：收藏、标签、分组、回收站进入本地视图', (t) async {
     await _pump(t);
     final handle = t.ensureSemantics();
+    final list = find.byKey(const Key('dashboard-list'));
+    Set<String> shown() => {
+      for (final e in kSyntheticVault.everything)
+        if (find
+            .descendant(of: list, matching: find.text(e.title))
+            .evaluate()
+            .isNotEmpty)
+          e.title,
+    };
     final keys = [
       'nav-favorite',
       'nav-tags',
@@ -152,23 +161,83 @@ void main() {
       'nav-recycle',
     ];
     for (final k in keys) {
-      final f = find.byKey(Key(k));
-      expect(f, findsOneWidget, reason: k);
       expect(
-        t.getSemantics(f),
+        t.getSemantics(find.byKey(Key(k))),
         isSemantics(
           isButton: true,
           hasEnabledState: true,
-          isEnabled: false,
-          hasTapAction: false,
-          tooltip: kUnwired,
+          isEnabled: true,
+          hasTapAction: true,
         ),
         reason: k,
       );
-      await t.tap(f, warnIfMissed: false);
-      await t.pumpAndSettle();
-      expect(find.byKey(const Key('entry-detail')), findsOneWidget, reason: k);
     }
+
+    // 收藏：只显示已收藏的合成条目。
+    await t.tap(find.byKey(const Key('nav-favorite')));
+    await t.pumpAndSettle();
+    expect(shown(), {
+      for (final e in kSyntheticVault.entries)
+        if (e.favorite) e.title,
+    });
+    expect(
+      t.getSemantics(find.byKey(const Key('nav-favorite'))),
+      isSemantics(isSelected: true),
+    );
+
+    // 标签：打开「按标签筛选」，点选立即筛选并关闭。
+    await t.tap(find.byKey(const Key('nav-tags')));
+    await t.pumpAndSettle();
+    final dialog = find.byKey(const Key('tag-filter-dialog'));
+    expect(dialog, findsOneWidget);
+    expect(
+      find.descendant(of: dialog, matching: find.text('按标签筛选')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('filter-tag-clear')), findsNothing);
+    await t.tap(find.byKey(const Key('filter-tag-工作')));
+    await t.pumpAndSettle();
+    expect(dialog, findsNothing);
+    expect(shown(), {
+      for (final e in kSyntheticVault.entries)
+        if (e.tags.contains('工作')) e.title,
+    });
+    // 再次打开：当前项有标记，可取消筛选。
+    await t.tap(find.byKey(const Key('nav-tags')));
+    await t.pumpAndSettle();
+    expect(
+      t.getSemantics(find.byKey(const Key('filter-tag-工作'))),
+      isSemantics(isSelected: true),
+    );
+    await t.tap(find.byKey(const Key('filter-tag-clear')));
+    await t.pumpAndSettle();
+    expect(shown(), {for (final e in kSyntheticVault.entries) e.title});
+    // 关闭按钮不改变筛选。
+    await t.tap(find.byKey(const Key('nav-tags')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('tag-filter-close')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('tag-filter-dialog')), findsNothing);
+
+    // 分组：只显示该分组的合成条目。
+    for (final g in kSyntheticVault.groups) {
+      await t.tap(find.byKey(Key('nav-group-${g.id}')));
+      await t.pumpAndSettle();
+      expect(shown(), {
+        for (final e in kSyntheticVault.entries)
+          if (e.group == g.id) e.title,
+      }, reason: g.id);
+    }
+
+    // 回收站：进入已有的回收站视图。
+    await t.tap(find.byKey(const Key('nav-recycle')));
+    await t.pumpAndSettle();
+    expect(shown(), {for (final e in kSyntheticVault.recycled) e.title});
+
+    // 全部：回到完整列表。
+    await t.tap(find.byKey(const Key('nav-all')));
+    await t.pumpAndSettle();
+    expect(shown(), {for (final e in kSyntheticVault.entries) e.title});
     handle.dispose();
   });
 
@@ -213,7 +282,7 @@ void main() {
     expect(find.byKey(const Key('entry-detail')), findsNothing);
   });
 
-  testWidgets('回收站视图：标题、已删除条目、操作未接入，侧栏入口仍禁用', (t) async {
+  testWidgets('回收站视图：标题、已删除条目、操作未接入，侧栏入口选中', (t) async {
     await _pump(t, section: DashboardSection.recycle, entry: 10);
     final list = find.byKey(const Key('dashboard-list'));
     expect(
@@ -246,7 +315,7 @@ void main() {
     final handle = t.ensureSemantics();
     expect(
       t.getSemantics(find.byKey(const Key('nav-recycle'))),
-      isSemantics(isEnabled: false, isSelected: true),
+      isSemantics(isEnabled: true, isSelected: true),
     );
     handle.dispose();
   });
