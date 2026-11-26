@@ -1,21 +1,48 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show ExternalLibrary;
 
-import 'src/rust/api.dart';
-import 'theme/theme.dart';
+import 'host/effect_host.dart';
+import 'pages/app_shell.dart';
+import 'platform/platform_channel.dart';
+import 'src/rust/api/vault.dart' as vault;
 import 'src/rust/frb_generated.dart';
+import 'theme/theme.dart';
+
+/// 应用数据目录。沙箱内 HOME 指向应用容器。
+/// TODO：能力清单没有目录查询；接入第二个平台时改为平台能力。
+String appDataDir() =>
+    '${Platform.environment['HOME']}/Library/Application Support/keelune';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await RustLib.init(
     externalLibrary: ExternalLibrary.process(iKnowHowToUseIt: true),
   );
-  runApp(const KeeluneApp());
+  final recentCorrupted = vault.init(appDataDir: appDataDir());
+  const platform = PlatformChannel();
+  runApp(
+    KeeluneApp(
+      host: EffectHost(platform),
+      platform: platform,
+      recentCorrupted: recentCorrupted,
+    ),
+  );
 }
 
 class KeeluneApp extends StatelessWidget {
-  const KeeluneApp({super.key});
+  const KeeluneApp({
+    super.key,
+    required this.host,
+    required this.platform,
+    this.recentCorrupted = false,
+  });
+
+  final EffectHost host;
+  final PlatformChannel platform;
+  final bool recentCorrupted;
 
   @override
   Widget build(BuildContext context) {
@@ -30,9 +57,7 @@ class KeeluneApp extends StatelessWidget {
         brightness: Brightness.dark,
         highContrast: highContrast,
       ),
-      home: Scaffold(
-        body: Center(child: Text('Keelune core ${coreVersion()}')),
-      ),
+      home: AppShell(host: host, platform: platform),
     );
   }
 }
