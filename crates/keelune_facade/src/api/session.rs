@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 
 use keelune_core::{Core, Effect, Event, FileError, OpenError, Outcome, ReadError, Reply};
 
-fn core() -> &'static Core {
+pub(crate) fn core() -> &'static Core {
     static CORE: OnceLock<Core> = OnceLock::new();
     CORE.get_or_init(Core::new)
 }
@@ -26,6 +26,8 @@ pub enum OpenErrorView {
     Io,
     StaleSession,
     Busy,
+    /// id 不存在或在回收站中。
+    NoSuchItem,
 }
 
 impl From<OpenError> for OpenErrorView {
@@ -45,6 +47,7 @@ impl From<OpenError> for OpenErrorView {
             OpenError::Io => Self::Io,
             OpenError::StaleSession => Self::StaleSession,
             OpenError::Busy => Self::Busy,
+            OpenError::NoSuchItem => Self::NoSuchItem,
             #[allow(unreachable_patterns)]
             _ => Self::Io,
         }

@@ -5,6 +5,7 @@
 
 import 'api.dart';
 import 'api/session.dart';
+import 'api/vault.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -35,13 +36,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FileErrorView dco_decode_box_autoadd_file_error_view(dynamic raw);
 
   @protected
+  PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
+
+  @protected
   OpenErrorView dco_decode_box_autoadd_open_error_view(dynamic raw);
 
   @protected
   OutcomeView dco_decode_box_autoadd_outcome_view(dynamic raw);
 
   @protected
+  RecentVaultView dco_decode_box_autoadd_recent_vault_view(dynamic raw);
+
+  @protected
   SessionStatusView dco_decode_box_autoadd_session_status_view(dynamic raw);
+
+  @protected
+  int dco_decode_box_autoadd_u_16(dynamic raw);
 
   @protected
   BigInt dco_decode_box_autoadd_u_64(dynamic raw);
@@ -53,25 +63,58 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EffectView dco_decode_effect_view(dynamic raw);
 
   @protected
+  EntryDetailView dco_decode_entry_detail_view(dynamic raw);
+
+  @protected
+  EntrySummaryView dco_decode_entry_summary_view(dynamic raw);
+
+  @protected
   EventKind dco_decode_event_kind(dynamic raw);
 
   @protected
   EventView dco_decode_event_view(dynamic raw);
 
   @protected
+  FieldViewDto dco_decode_field_view_dto(dynamic raw);
+
+  @protected
   FileErrorView dco_decode_file_error_view(dynamic raw);
+
+  @protected
+  GroupNodeView dco_decode_group_node_view(dynamic raw);
 
   @protected
   int dco_decode_i_32(dynamic raw);
 
   @protected
+  PlatformInt64 dco_decode_i_64(dynamic raw);
+
+  @protected
+  List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
   List<EffectView> dco_decode_list_effect_view(dynamic raw);
+
+  @protected
+  List<EntrySummaryView> dco_decode_list_entry_summary_view(dynamic raw);
 
   @protected
   List<EventView> dco_decode_list_event_view(dynamic raw);
 
   @protected
+  List<FieldViewDto> dco_decode_list_field_view_dto(dynamic raw);
+
+  @protected
+  List<GroupNodeView> dco_decode_list_group_node_view(dynamic raw);
+
+  @protected
+  List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  List<RecentVaultView> dco_decode_list_recent_vault_view(dynamic raw);
 
   @protected
   OpenErrorView dco_decode_open_error_view(dynamic raw);
@@ -86,12 +129,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FileErrorView? dco_decode_opt_box_autoadd_file_error_view(dynamic raw);
 
   @protected
+  PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
+
+  @protected
   OpenErrorView? dco_decode_opt_box_autoadd_open_error_view(dynamic raw);
 
   @protected
   SessionStatusView? dco_decode_opt_box_autoadd_session_status_view(
     dynamic raw,
   );
+
+  @protected
+  int? dco_decode_opt_box_autoadd_u_16(dynamic raw);
 
   @protected
   BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
@@ -103,10 +152,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OutcomeView dco_decode_outcome_view(dynamic raw);
 
   @protected
+  RecentErrorView dco_decode_recent_error_view(dynamic raw);
+
+  @protected
+  RecentVaultView dco_decode_recent_vault_view(dynamic raw);
+
+  @protected
   ReplyView dco_decode_reply_view(dynamic raw);
 
   @protected
   SessionStatusView dco_decode_session_status_view(dynamic raw);
+
+  @protected
+  int dco_decode_u_16(dynamic raw);
+
+  @protected
+  int dco_decode_u_32(dynamic raw);
 
   @protected
   BigInt dco_decode_u_64(dynamic raw);
@@ -132,6 +193,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
   OpenErrorView sse_decode_box_autoadd_open_error_view(
     SseDeserializer deserializer,
   );
@@ -140,9 +204,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OutcomeView sse_decode_box_autoadd_outcome_view(SseDeserializer deserializer);
 
   @protected
+  RecentVaultView sse_decode_box_autoadd_recent_vault_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   SessionStatusView sse_decode_box_autoadd_session_status_view(
     SseDeserializer deserializer,
   );
+
+  @protected
+  int sse_decode_box_autoadd_u_16(SseDeserializer deserializer);
 
   @protected
   BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
@@ -154,25 +226,66 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EffectView sse_decode_effect_view(SseDeserializer deserializer);
 
   @protected
+  EntryDetailView sse_decode_entry_detail_view(SseDeserializer deserializer);
+
+  @protected
+  EntrySummaryView sse_decode_entry_summary_view(SseDeserializer deserializer);
+
+  @protected
   EventKind sse_decode_event_kind(SseDeserializer deserializer);
 
   @protected
   EventView sse_decode_event_view(SseDeserializer deserializer);
 
   @protected
+  FieldViewDto sse_decode_field_view_dto(SseDeserializer deserializer);
+
+  @protected
   FileErrorView sse_decode_file_error_view(SseDeserializer deserializer);
+
+  @protected
+  GroupNodeView sse_decode_group_node_view(SseDeserializer deserializer);
 
   @protected
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
+  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
+
+  @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
   List<EffectView> sse_decode_list_effect_view(SseDeserializer deserializer);
+
+  @protected
+  List<EntrySummaryView> sse_decode_list_entry_summary_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<EventView> sse_decode_list_event_view(SseDeserializer deserializer);
 
   @protected
+  List<FieldViewDto> sse_decode_list_field_view_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<GroupNodeView> sse_decode_list_group_node_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  List<RecentVaultView> sse_decode_list_recent_vault_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   OpenErrorView sse_decode_open_error_view(SseDeserializer deserializer);
@@ -191,6 +304,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
   OpenErrorView? sse_decode_opt_box_autoadd_open_error_view(
     SseDeserializer deserializer,
   );
@@ -199,6 +315,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SessionStatusView? sse_decode_opt_box_autoadd_session_status_view(
     SseDeserializer deserializer,
   );
+
+  @protected
+  int? sse_decode_opt_box_autoadd_u_16(SseDeserializer deserializer);
 
   @protected
   BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
@@ -210,12 +329,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OutcomeView sse_decode_outcome_view(SseDeserializer deserializer);
 
   @protected
+  RecentErrorView sse_decode_recent_error_view(SseDeserializer deserializer);
+
+  @protected
+  RecentVaultView sse_decode_recent_vault_view(SseDeserializer deserializer);
+
+  @protected
   ReplyView sse_decode_reply_view(SseDeserializer deserializer);
 
   @protected
   SessionStatusView sse_decode_session_status_view(
     SseDeserializer deserializer,
   );
+
+  @protected
+  int sse_decode_u_16(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_u_32(SseDeserializer deserializer);
 
   @protected
   BigInt sse_decode_u_64(SseDeserializer deserializer);
@@ -245,6 +376,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_i_64(
+    PlatformInt64 self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_open_error_view(
     OpenErrorView self,
     SseSerializer serializer,
@@ -257,10 +394,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_recent_vault_view(
+    RecentVaultView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_session_status_view(
     SessionStatusView self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_box_autoadd_u_16(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
@@ -272,20 +418,50 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_effect_view(EffectView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_entry_detail_view(
+    EntryDetailView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_entry_summary_view(
+    EntrySummaryView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_event_kind(EventKind self, SseSerializer serializer);
 
   @protected
   void sse_encode_event_view(EventView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_field_view_dto(FieldViewDto self, SseSerializer serializer);
+
+  @protected
   void sse_encode_file_error_view(FileErrorView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_group_node_view(GroupNodeView self, SseSerializer serializer);
 
   @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_effect_view(
     List<EffectView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_entry_summary_view(
+    List<EntrySummaryView> self,
     SseSerializer serializer,
   );
 
@@ -296,8 +472,29 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_field_view_dto(
+    List<FieldViewDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_group_node_view(
+    List<GroupNodeView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_recent_vault_view(
+    List<RecentVaultView> self,
     SseSerializer serializer,
   );
 
@@ -320,6 +517,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_i_64(
+    PlatformInt64? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_open_error_view(
     OpenErrorView? self,
     SseSerializer serializer,
@@ -332,6 +535,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_u_16(int? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
 
   @protected
@@ -341,6 +547,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_outcome_view(OutcomeView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_recent_error_view(
+    RecentErrorView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_recent_vault_view(
+    RecentVaultView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_reply_view(ReplyView self, SseSerializer serializer);
 
   @protected
@@ -348,6 +566,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     SessionStatusView self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_u_16(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_64(BigInt self, SseSerializer serializer);

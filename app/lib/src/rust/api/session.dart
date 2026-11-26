@@ -127,6 +127,9 @@ enum OpenErrorView {
   io,
   staleSession,
   busy,
+
+  /// id 不存在或在回收站中。
+  noSuchItem,
 }
 
 enum OutcomeKind { fileRead, fileFailed, clipboardWritten, woke }
