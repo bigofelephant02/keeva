@@ -59,7 +59,7 @@ body:has(#dashboard-view[data-theme=dark]:not([hidden])) .review-pages a[aria-cu
 .window{isolation:isolate;position:relative;min-height:min(690px,calc(100dvh - 115px));background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);display:grid;place-items:center;padding:48px 24px;overflow:clip}.auth{width:min(100%,360px);display:grid;justify-items:stretch;gap:0}.hero{text-align:center;margin:0 0 16px}.logo{width:58px;height:58px;border-radius:10px;display:block;margin:0 auto 20px}.hero h1{font-size:28px;line-height:1.25;letter-spacing:-.02em;margin:0;font-weight:600}.hero p{margin:8px 0 0;color:var(--muted);font-size:15px}.chooser{position:relative;min-width:0}.chooser-trigger{border:1px solid transparent;background:var(--canvas);padding:8px 12px;display:grid;grid-template-columns:32px minmax(0,1fr) 18px;gap:12px;align-items:center;text-align:left;width:100%;border-radius:10px;min-height:53px}.chooser-trigger:hover,.chooser-trigger[aria-expanded=true]{border-color:var(--line);background:var(--navigation)}.identity{min-width:0;display:grid;gap:2px}.identity strong{font-size:15px;font-weight:600;line-height:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.identity small{font-size:13px;color:var(--muted);line-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chooser-trigger>svg{color:var(--muted)}
 .badge{height:32px;width:32px;display:grid;place-items:center;flex:none;border-radius:6px;background:var(--mint);color:var(--on-mint)}.badge.rose{background:var(--rose);color:var(--on-rose)}.badge.apricot{background:var(--apricot);color:var(--on-apricot)}.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:var(--k-icon-stroke);stroke-linecap:round;stroke-linejoin:round}
 .popover{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:2;display:flex;flex-direction:column;padding:8px;border-radius:14px;border:1px solid var(--line);background:var(--surface);box-shadow:0 10px 30px #24365328;max-height:min(350px,var(--menu-space,60dvh));overflow:hidden}.popover[data-placement=above]{top:auto;bottom:calc(100% + 6px)}.recent-list{min-height:0;overflow:auto}.menu-label{font-size:13px;color:var(--muted);padding:8px 8px 4px}.vault-row,.menu-action{width:100%;border:0;background:transparent;text-align:left;border-radius:6px;display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 8px}.vault-row:hover,.menu-action:hover{background:var(--canvas)}.vault-row[aria-current=true]{background:var(--selection);color:var(--on-selection)}.row-status{color:var(--muted);font-size:11px;white-space:nowrap}.menu-actions{flex:none;border-top:1px solid var(--line);margin-top:4px;padding-top:4px}.menu-action{min-height:38px;grid-template-columns:21px 1fr;color:var(--text);font-size:13px}
-.form{margin-top:24px}.form label{display:block;font-size:13px;font-weight:600;margin-bottom:8px}.field{position:relative}.field input{width:100%;height:42px;background:var(--canvas);border:1px solid var(--line);border-radius:10px;padding:0 12px}.field input:disabled{background:var(--navigation)}.field input[aria-invalid=true]{border-color:var(--error)}.field-error{display:block;min-height:22px;margin-top:4px;color:var(--error);font-size:13px}.primary,.secondary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:40px;border:1px solid transparent;border-radius:10px;font-weight:600;font-size:15px;padding:8px 12px}.primary{background:var(--accent);color:var(--on-accent)}.primary:hover:not(:disabled){filter:brightness(1.08)}.primary:disabled{background:var(--navigation);color:var(--muted)}.secondary{background:transparent;color:var(--accent);margin-top:8px}.secondary:hover{background:var(--canvas)}.welcome-actions{margin-top:20px}.status-line{min-height:19px;font-size:13px;line-height:19px;color:var(--muted);text-align:center;margin:8px 0 0}.status-line[data-float]{height:0;min-height:0;margin:0}.toast{position:absolute;z-index:3;bottom:15px;left:50%;transform:translateX(-50%);max-width:calc(100% - 28px);width:max-content;display:flex;align-items:center;gap:8px;padding:12px 16px;background:var(--toast);color:var(--on-toast);border-radius:10px;font-size:13px;box-shadow:0 4px 15px #17233d18;pointer-events:none}.spinner{width:15px;height:15px;border:2px solid currentColor;border-right-color:transparent;border-radius:100%;animation:spin .75s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.form{margin-top:24px}.form label{display:block;font-size:13px;font-weight:600;margin-bottom:8px}.field{position:relative}.field input{width:100%;height:42px;background:var(--canvas);border:1px solid var(--line);border-radius:10px;padding:0 12px}.field input:disabled{background:var(--navigation)}.field input[aria-invalid=true]{border-color:var(--error)}.field-error{display:block;min-height:22px;margin-top:4px;color:var(--error);font-size:13px}.primary,.secondary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:40px;border:1px solid transparent;border-radius:10px;font-weight:600;font-size:15px;padding:8px 12px}.primary{background:var(--accent);color:var(--on-accent)}.primary:hover:not(:disabled){filter:brightness(1.08)}.primary:disabled{background:var(--navigation);color:var(--muted)}.secondary{background:transparent;color:var(--accent);margin-top:8px}.secondary:hover{background:var(--canvas)}.welcome-actions{margin-top:20px}.create-ack{display:flex!important;align-items:center;gap:8px;font-weight:400!important;margin:16px 0!important}.status-line{min-height:19px;font-size:13px;line-height:19px;color:var(--muted);text-align:center;margin:8px 0 0}.status-line[data-float]{height:0;min-height:0;margin:0}.toast{position:absolute;z-index:3;bottom:15px;left:50%;transform:translateX(-50%);max-width:calc(100% - 28px);width:max-content;display:flex;align-items:center;gap:8px;padding:12px 16px;background:var(--toast);color:var(--on-toast);border-radius:10px;font-size:13px;box-shadow:0 4px 15px #17233d18;pointer-events:none}.spinner{width:15px;height:15px;border:2px solid currentColor;border-right-color:transparent;border-radius:100%;animation:spin .75s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 dialog{max-width:calc(100% - 28px);width:390px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);box-shadow:var(--shadow)}dialog::backdrop{background:#15203350}dialog h2{font-size:17px;margin:0 0 8px}dialog p{font-size:13px;color:var(--muted);margin:0 0 12px}dialog .vault-row{margin-bottom:4px}dialog .secondary{margin-top:12px}
 .review-notes{display:flex;flex-wrap:wrap;gap:8px 24px;margin:12px 2px;color:var(--muted);font-size:13px;line-height:1.6}
 @media(max-width:560px){.review{padding:12px 8px}.review-bar{margin-inline:4px}.window{border-radius:14px;min-height:660px;padding:32px 16px}.hero h1{font-size:28px}.primary,.secondary,.menu-action{min-height:44px}.field input{height:44px}.vault-row{min-height:48px}}
@@ -887,6 +887,7 @@ const vaultInfo = (() => {
         <option value="many">解锁 · 5 个密码库</option>
         <option value="recent">解锁 · 同名历史库</option>
         <option value="first">首次打开</option>
+        <option value="create">新建密码库</option>
         <option value="historyOnly">无当前库 · 有历史</option>
         <option value="readonly">解锁 · 只读库</option>
         <option value="rejected">打开失败 · 无权限</option>
@@ -928,6 +929,17 @@ const vaultInfo = (() => {
         <button class="primary" type="button" data-action="open">打开密码库</button>
         <button class="secondary" type="button" data-action="create">新建密码库</button>
       </div>
+      <form class="form" id="create-form" hidden>
+        <label for="create-name">库名</label>
+        <div class="field"><input id="create-name" autocomplete="off"></div>
+        <label for="create-password" style="margin-top:16px">主密码</label>
+        <div class="field"><input type="password" id="create-password" autocomplete="off"></div>
+        <label for="create-confirm" style="margin-top:16px">确认主密码</label>
+        <div class="field"><input type="password" id="create-confirm" autocomplete="off"></div>
+        <label class="create-ack"><input type="checkbox" id="create-ack"> 我已了解主密码无法找回</label>
+        <button class="primary" type="submit">选择位置并创建</button>
+        <button class="secondary" type="button" data-action="cancel-create">取消</button>
+      </form>
       <div class="welcome-actions" id="opened" hidden>
         <button class="secondary" type="button" data-action="lock">锁定密码库</button>
       </div>
@@ -1095,9 +1107,11 @@ function render() {
   const welcome = phase === 'welcome';
   const locked = phase === 'lock' || phase === 'busy';
   const unlocked = phase === 'opened';
-  $('heading').textContent = unlocked ? current.name : locked ? '解锁密码库' : 'Keelune';
+  const creating = phase === 'create';
+  $('create-form').hidden = !creating;
+  $('heading').textContent = creating ? '新建密码库' : unlocked ? current.name : locked ? '解锁密码库' : 'Keelune';
   $('subtitle').hidden = !welcome;
-  $('chooser').hidden = unlocked || phase === 'loading' || (welcome && !recent.length);
+  $('chooser').hidden = creating || unlocked || phase === 'loading' || (welcome && !recent.length);
   $('form').hidden = !locked;
   $('welcome').hidden = !welcome;
   $('opened').hidden = !unlocked;
@@ -1163,7 +1177,7 @@ function reset(scenario) {
   $('toast').hidden = true;
   $('password').value = '';
   currentUnavailable = scenario === 'lost';
-  recent = scenario === 'first' ? [] : clone(base);
+  recent = ['first','create'].includes(scenario) ? [] : clone(base);
   if (scenario === 'many') {
     // 产品清单 §2.3：最近列表最多 5 条。
     const more = ['日常登录'];
@@ -1177,9 +1191,9 @@ function reset(scenario) {
     id:'other-personal', name:'个人密码库', file:'Personal.kdbx',
     path:'外置磁盘 / 跨设备同步资料 / 一个用于检查文件路径截断和完整提示的长目录', color:'rose'
   });
-  current = ['first','historyOnly','loading'].includes(scenario) ? null
+  current = ['first','create','historyOnly','loading'].includes(scenario) ? null
     : recent.find(entry => entry.id === (['readonly','opened'].includes(scenario) ? 'read' : 'personal'));
-  phase = ['first','historyOnly'].includes(scenario) ? 'welcome'
+  phase = scenario === 'create' ? 'create' : ['first','historyOnly'].includes(scenario) ? 'welcome'
     : scenario === 'opened' ? 'opened'
     : scenario === 'loading' ? 'loading' : scenario === 'busy' ? 'busy' : 'lock';
   closeMenu();
@@ -1221,7 +1235,8 @@ document.addEventListener('click', event => {
   if (action) {
     closeMenu();
     if (['open','reselect'].includes(action.dataset.action)) { pickerTrigger = action; $('picker').returnValue = ''; $('picker').showModal(); }
-    if (action.dataset.action === 'create') notice('新建密码库沿用现有流程。');
+    if (action.dataset.action === 'create') { phase = 'create'; render(); $('create-name').focus(); }
+    if (action.dataset.action === 'cancel-create') { phase = recent.length ? 'lock' : 'welcome'; render(); }
     if (action.dataset.action === 'lock') {phase = 'lock'; render(); $('password').focus();}
     return;
   }

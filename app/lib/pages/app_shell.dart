@@ -218,15 +218,19 @@ class _AppShellState extends State<AppShell> {
 
   Widget _access(BuildContext context) {
     if (_creating) {
+      // 窗口较矮时表单可滚动，不溢出。
       return Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: CreateVaultForm(
-            platform: widget.platform,
-            busy: _busy,
-            error: _createError,
-            onSubmit: _create,
-            onCancel: () => setState(() => _creating = false),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: CreateVaultForm(
+              platform: widget.platform,
+              busy: _busy,
+              error: _createError,
+              onSubmit: _create,
+              onCancel: () => setState(() => _creating = false),
+            ),
           ),
         ),
       );

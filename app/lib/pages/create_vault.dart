@@ -65,6 +65,17 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Center(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Image.asset(
+              'assets/branding/keelune-mark.png',
+              width: 58,
+              height: 58,
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
         Text(
           '新建密码库',
           textAlign: TextAlign.center,

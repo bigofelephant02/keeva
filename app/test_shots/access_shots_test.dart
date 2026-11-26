@@ -153,6 +153,19 @@ void main() {
   testWidgets('welcome-empty', (t) => shot(t, 'welcome-empty', recent: []));
 
   testWidgets(
+    'create',
+    (t) => shot(
+      t,
+      'create',
+      recent: [],
+      act: (t) async {
+        await t.tap(find.byKey(const Key('create')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+
+  testWidgets(
     'unlock',
     (t) => shot(
       t,
