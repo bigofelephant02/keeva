@@ -1,6 +1,8 @@
 // 页面：欢迎/最近列表、解锁、分组树、条目列表、条目详情。
 // UI 只维护导航、选择和未提交输入；业务状态来自 Rust 的事件与查询。
 
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -234,6 +236,51 @@ class _AppShellState extends State<AppShell> {
 
   /// 菜单最大高度：打开时按触发按钮下方剩余空间计算（H5 sizeMenu）。
   double _menuMax = 350;
+
+  /// 最近菜单；同时作为点击区域组 id，让库信息浮层不被当成点外部。
+  final _menu = MenuController();
+  final _menuHeading = GlobalKey();
+
+  /// H5 vaultInfo：当前打开的库信息浮层及其 ⓘ。
+  OverlayEntry? _info;
+  String? _infoRef;
+  final Map<String, FocusNode> _infoFocus = {};
+
+  FocusNode _infoNode(String ref) =>
+      _infoFocus.putIfAbsent(ref, () => FocusNode(debugLabel: 'info-$ref'));
+
+  void _closeInfo({bool restoreFocus = false}) {
+    final ref = _infoRef;
+    _info?.remove();
+    _info = null;
+    if (ref == null) return;
+    if (mounted) setState(() => _infoRef = null);
+    if (restoreFocus) _infoFocus[ref]?.requestFocus();
+  }
+
+  void _toggleInfo(BuildContext anchor, RecentVaultView v) {
+    if (_infoRef == v.reference) return _closeInfo(restoreFocus: true);
+    _closeInfo();
+    final box = anchor.findRenderObject()! as RenderBox;
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    final heading =
+        _menuHeading.currentContext?.findRenderObject() as RenderBox?;
+    // 菜单右缘：标题行右缘加菜单内边距 12。
+    final menuRight = heading == null
+        ? null
+        : heading.localToGlobal(Offset(heading.size.width, 0)).dx + 12;
+    _info = OverlayEntry(
+      builder: (context) => _VaultInfoPanel(
+        vault: v,
+        anchor: rect,
+        beside: menuRight,
+        groupId: _menu,
+        onClose: () => _closeInfo(restoreFocus: true),
+      ),
+    );
+    Overlay.of(context).insert(_info!);
+    setState(() => _infoRef = v.reference);
+  }
 
   void _choose(String reference) {
     setState(() {
@@ -498,6 +545,8 @@ class _AppShellState extends State<AppShell> {
   ) {
     final theme = Theme.of(context);
     return MenuAnchor(
+      controller: _menu,
+      onClose: _closeInfo,
       alignmentOffset: const Offset(0, 4),
       // H5 .popover 限高 350，放不下时在菜单内滚动，不上移遮挡标题。
       style: MenuStyle(
@@ -508,6 +557,7 @@ class _AppShellState extends State<AppShell> {
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
           // H5 .history-heading：标题右侧显示个数。
           child: SizedBox(
+            key: _menuHeading,
             width: 320,
             child: Row(
               children: [
@@ -547,18 +597,16 @@ class _AppShellState extends State<AppShell> {
                     ),
                   ),
                 ),
-                // 产品清单 §2.3：ⓘ 显示文件名、目录和已知的 KDBX 版本。
-                Tooltip(
-                  key: Key('info-${v.reference}'),
-                  triggerMode: TooltipTriggerMode.tap,
-                  message: [
-                    v.fileName,
-                    v.directory,
-                    if (v.kdbxMinor != null) 'KDBX 4.${v.kdbxMinor}',
-                  ].join('\n'),
-                  child: const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: Icon(Icons.info_outline, size: 18),
+                // 产品清单 §2.3：ⓘ 显示文件名、目录和已知的 KDBX 版本（H5 vaultInfo）。
+                Builder(
+                  builder: (anchor) => IconButton(
+                    key: Key('info-${v.reference}'),
+                    focusNode: _infoNode(v.reference),
+                    tooltip: '${name(v)}的密码库信息',
+                    iconSize: 18,
+                    isSelected: _infoRef == v.reference,
+                    icon: const Icon(Icons.info_outline),
+                    onPressed: () => _toggleInfo(anchor, v),
                   ),
                 ),
                 IconButton(
@@ -618,6 +666,10 @@ class _AppShellState extends State<AppShell> {
     _sub.cancel();
     _password.dispose();
     _passwordFocus.dispose();
+    _info?.remove();
+    for (final f in _infoFocus.values) {
+      f.dispose();
+    }
     super.dispose();
   }
 }
@@ -853,4 +905,238 @@ class _EntryDetailState extends State<EntryDetail> {
       ),
     );
   }
+}
+
+/// H5 vault-info-panel：库信息浮层。宽 320、内边距 16、圆角 14；
+/// 放得下时贴菜单右侧 8，否则在 ⓘ 下方或上方，距窗口边至少 12。
+class _VaultInfoPanel extends StatelessWidget {
+  const _VaultInfoPanel({
+    required this.vault,
+    required this.anchor,
+    required this.groupId,
+    required this.onClose,
+    this.beside,
+  });
+  final RecentVaultView vault;
+  final Rect anchor;
+  final double? beside;
+  final Object groupId;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final size = MediaQuery.sizeOf(context);
+    const inset = 12.0, gap = 8.0;
+    final width = (size.width - 24).clamp(0.0, 320.0);
+    final minor = vault.kdbxMinor;
+
+    Widget field(String label, Widget value) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 4),
+          value,
+        ],
+      ),
+    );
+
+    final version = minor == null
+        ? Text(
+            '未知',
+            key: const Key('vault-info-version-unknown'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          )
+        : Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: scheme.tertiaryContainer,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              'KDBX 4.$minor',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: scheme.onTertiaryContainer,
+              ),
+            ),
+          );
+
+    final card = Material(
+      key: const Key('vault-info-panel'),
+      color: scheme.surface,
+      elevation: 6,
+      shadowColor: const Color(0x40202840),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      child: SizedBox(
+        width: width,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.lock_outline,
+                      size: 18,
+                      color: scheme.onPrimaryContainer,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      vault.displayName ?? vault.fileName,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    key: const Key('vault-info-close'),
+                    autofocus: true,
+                    tooltip: '关闭密码库信息',
+                    iconSize: 18,
+                    style: IconButton.styleFrom(
+                      fixedSize: const Size.square(30),
+                      minimumSize: const Size.square(30),
+                      padding: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                    icon: Icon(Icons.close, color: scheme.onSurfaceVariant),
+                    onPressed: onClose,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    field('文件名', Text(vault.fileName)),
+                    Divider(height: 1, color: scheme.outlineVariant),
+                    field('所在目录', Text(vault.directory)),
+                    Divider(height: 1, color: scheme.outlineVariant),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '格式版本',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          version,
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    return CustomSingleChildLayout(
+      delegate: _InfoLayout(
+        anchor: anchor,
+        beside: beside,
+        inset: inset,
+        gap: gap,
+      ),
+      child: TapRegion(
+        groupId: groupId,
+        onTapOutside: (_) => onClose(),
+        child: Shortcuts(
+          shortcuts: const {
+            SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
+          },
+          child: Actions(
+            actions: {
+              DismissIntent: CallbackAction<DismissIntent>(
+                onInvoke: (_) {
+                  onClose();
+                  return null;
+                },
+              ),
+            },
+            child: FocusScope(autofocus: true, child: card),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoLayout extends SingleChildLayoutDelegate {
+  const _InfoLayout({
+    required this.anchor,
+    required this.beside,
+    required this.inset,
+    required this.gap,
+  });
+  final Rect anchor;
+  final double? beside;
+  final double inset, gap;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints c) =>
+      BoxConstraints.loose(c.biggest).deflate(EdgeInsets.all(inset));
+
+  @override
+  Offset getPositionForChild(Size size, Size child) {
+    final side = beside == null ? null : beside! + gap;
+    final fits = side != null && side + child.width <= size.width - inset;
+    final left = fits ? side : anchor.right - child.width;
+    final top = fits
+        ? anchor.top
+        : anchor.bottom + gap + child.height <= size.height - inset
+        ? anchor.bottom + gap
+        : anchor.top - child.height - gap;
+    double clamp(double v, double max) =>
+        v.clamp(inset, (max - inset).clamp(inset, double.infinity));
+    return Offset(
+      clamp(left, size.width - child.width),
+      clamp(top, size.height - child.height),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_InfoLayout old) =>
+      old.anchor != anchor || old.beside != beside;
 }

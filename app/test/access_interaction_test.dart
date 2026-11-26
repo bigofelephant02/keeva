@@ -1,7 +1,8 @@
 // Flutter 交互测试（docs/dev/testing.md §2）：欢迎页与解锁页。
 // 只测 Flutter 负责的部分：给出哪些操作、提交哪个意图、焦点。不断言文案与布局。
 
-import 'package:flutter/services.dart' show EventChannel, MethodChannel;
+import 'package:flutter/services.dart'
+    show EventChannel, LogicalKeyboardKey, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/app_shell.dart';
@@ -380,6 +381,64 @@ void main() {
     await tester.enterText(find.byKey(const Key('password')), 'y');
     await tester.pump();
     expect(find.byKey(const Key('key-file-hint')), findsNothing);
+  });
+
+  testWidgets('ⓘ 打开库信息浮层：文件、目录、版本，可关闭', (tester) async {
+    await pump(tester, [_v('a'), _v('b')]);
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Vault a的密码库信息'), findsOneWidget);
+    final panel = find.byKey(const Key('vault-info-panel'));
+    expect(panel, findsNothing);
+
+    await tester.tap(find.byKey(const Key('info-a')));
+    await tester.pumpAndSettle();
+    expect(panel, findsOneWidget);
+    for (final t in ['a.kdbx', '~/Documents', 'KDBX 4.1']) {
+      expect(
+        find.descendant(of: panel, matching: find.text(t)),
+        findsOneWidget,
+      );
+    }
+
+    // 关闭按钮。
+    await tester.tap(find.byKey(const Key('vault-info-close')));
+    await tester.pumpAndSettle();
+    expect(panel, findsNothing);
+
+    // 再点同一个 ⓘ 关闭。
+    await tester.tap(find.byKey(const Key('info-a')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('info-a')));
+    await tester.pumpAndSettle();
+    expect(panel, findsNothing);
+
+    // Esc 只关浮层，菜单仍开着。
+    await tester.tap(find.byKey(const Key('info-b')));
+    await tester.pumpAndSettle();
+    expect(panel, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(panel, findsNothing);
+    expect(find.byKey(const Key('recent-a')), findsOneWidget);
+  });
+
+  testWidgets('ⓘ 版本未知时标为未知', (tester) async {
+    await pump(tester, [
+      const RecentVaultView(
+        reference: 'u',
+        displayName: 'Vault u',
+        fileName: 'u.kdbx',
+        directory: '~/Documents',
+        unavailable: true,
+        readOnly: false,
+      ),
+    ]);
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('info-u')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('vault-info-version-unknown')), findsOneWidget);
   });
 
   testWidgets('最近列表头部显示个数', (tester) async {

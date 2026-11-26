@@ -306,6 +306,31 @@ void main() {
   );
 
   testWidgets(
+    'unlock-info-panel',
+    (t) => shot(
+      t,
+      'unlock-info-panel',
+      recent: [
+        _vault,
+        const RecentVaultView(
+          reference: 'ref-lost',
+          displayName: 'Travel',
+          fileName: 'travel.kdbx',
+          directory: '/Volumes/Backup',
+          unavailable: true,
+          readOnly: false,
+        ),
+      ],
+      act: (t) async {
+        await t.tap(find.byKey(const Key('vault-trigger')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(Key('info-${_vault.reference}')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+
+  testWidgets(
     'unlock-wrong-password',
     (t) => shot(
       t,
