@@ -9,8 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
 
-// These functions are ignored because they are not marked as `pub`: `recent`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`
 
 GroupNodeView listGroups() => RustLib.instance.api.crateApiVaultListGroups();
 
@@ -29,32 +28,26 @@ String revealField({required String id, required String key}) =>
 ReplyView copyField({required String id, required String key}) =>
     RustLib.instance.api.crateApiVaultCopyField(id: id, key: key);
 
-/// 从 `dir/recent.json` 加载。返回 true 表示文件损坏、已按空列表处理。
-/// 重复调用无效，返回 false。
-bool initRecent({required String dir}) =>
-    RustLib.instance.api.crateApiVaultInitRecent(dir: dir);
+/// 启动时调用一次。加载 `app_data_dir` 中的最近列表。
+/// 返回 true 表示最近列表文件损坏、已按空列表处理。
+bool init({required String appDataDir}) =>
+    RustLib.instance.api.crateApiVaultInit(appDataDir: appDataDir);
 
-List<RecentVaultView> listRecent() =>
-    RustLib.instance.api.crateApiVaultListRecent();
+/// 最近列表，最新在前。
+List<RecentVaultView> recentVaults() =>
+    RustLib.instance.api.crateApiVaultRecentVaults();
 
-/// 返回被挤出的 reference，宿主须释放对应的书签。
-List<String> recordRecent({required RecentVaultView entry}) =>
-    RustLib.instance.api.crateApiVaultRecordRecent(entry: entry);
+/// 检查刚选中的文件。返回 ReadFile 效果；结果经 report_effect 交回后
+/// 发出 Inspected 或 InspectFailed，通过的文件进入最近列表。
+ReplyView inspectFile({required String reference, required String path}) =>
+    RustLib.instance.api.crateApiVaultInspectFile(
+      reference: reference,
+      path: path,
+    );
 
-bool forgetRecent({required String reference}) =>
+/// 从最近列表删除。返回需要宿主执行的 ReleaseReference 效果。
+ReplyView forgetRecent({required String reference}) =>
     RustLib.instance.api.crateApiVaultForgetRecent(reference: reference);
-
-void markRecentUnavailable({
-  required String reference,
-  required bool unavailable,
-}) => RustLib.instance.api.crateApiVaultMarkRecentUnavailable(
-  reference: reference,
-  unavailable: unavailable,
-);
-
-/// 读取 KDBX 头部，返回 KDBX 4 次版本号；不解密。
-int inspectHeader({required List<int> bytes}) =>
-    RustLib.instance.api.crateApiVaultInspectHeader(bytes: bytes);
 
 class EntryDetailView {
   final String id;
@@ -170,14 +163,6 @@ class GroupNodeView {
           name == other.name &&
           children == other.children &&
           entryCount == other.entryCount;
-}
-
-enum RecentErrorView {
-  /// 尚未调用 init_recent。
-  notInitialized,
-
-  /// 写盘失败；内存列表已更新，下次写盘补上。
-  io,
 }
 
 class RecentVaultView {

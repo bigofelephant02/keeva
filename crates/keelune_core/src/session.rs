@@ -2,12 +2,22 @@
 //! 平台操作以效果指令返回；宿主执行后经 [`Core::report`] 原样交回结果与 token。
 //! 时间由调用方传入（毫秒），Rust 决定截止时间，平台不比较 token。
 
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 
 use keepass::Database;
 use zeroize::Zeroizing;
 
 use crate::kdbx::{self, ReadError};
+use crate::recent::{RecentVault, RecentVaults};
+
+fn file_error(e: FileError) -> OpenError {
+    match e {
+        FileError::NotFound => OpenError::NotFound,
+        FileError::PermissionDenied => OpenError::PermissionDenied,
+        FileError::Io => OpenError::Io,
+    }
+}
 
 /// 空闲自动锁定的默认时长。
 pub const DEFAULT_IDLE_MS: u64 = 5 * 60 * 1000;
@@ -31,6 +41,8 @@ pub enum Effect {
     ClipboardClearIfOwner { owner: String },
     /// 在该时刻调用 `report(Outcome::Woke)`。
     WakeAt { at_ms: u64 },
+    /// 释放平台签发的文件引用；无回执。
+    ReleaseReference { reference: String },
 }
 
 /// 宿主交回的平台结果。
@@ -77,6 +89,11 @@ pub enum Event {
     UnlockFailed(OpenError),
     Locked,
     ClipboardCleared,
+    /// 文件通过格式头检查，已进入最近列表。值为 KDBX 4 次版本号。
+    Inspected(u16),
+    InspectFailed(OpenError),
+    /// 最近列表写盘失败；内存列表已更新，下次写盘补上。
+    RecentSaveFailed,
 }
 
 /// 一次调用的结果：要执行的效果与发生的事件。
@@ -101,6 +118,12 @@ struct PendingUnlock {
     password: Zeroizing<String>,
 }
 
+struct PendingInspect {
+    token: Token,
+    reference: String,
+    path: String,
+}
+
 struct Clip {
     token: Token,
     owner: Option<String>,
@@ -118,6 +141,7 @@ struct State {
     next_token: Token,
     reference: Option<String>,
     pending: Option<PendingUnlock>,
+    inspect: Option<PendingInspect>,
     unlocked: Option<Unlocked>,
     clip: Option<Clip>,
     idle_ms: u64,
@@ -161,6 +185,7 @@ impl State {
 /// 单库会话主机。所有方法线程安全。
 pub struct Core {
     state: Mutex<State>,
+    recent: OnceLock<RecentVaults>,
 }
 
 impl Default for Core {
@@ -177,6 +202,130 @@ impl Core {
                 clipboard_ms: DEFAULT_CLIPBOARD_MS,
                 ..State::default()
             }),
+            recent: OnceLock::new(),
+        }
+    }
+
+    /// 加载应用数据目录中的最近列表。返回 true 表示文件损坏、已按空列表处理。
+    /// 只第一次调用生效。
+    pub fn init(&self, app_data_dir: PathBuf) -> bool {
+        if self.recent.get().is_some() {
+            return false;
+        }
+        let (recent, corrupted) = RecentVaults::load(app_data_dir);
+        self.recent.set(recent).is_ok() && corrupted
+    }
+
+    /// 最近列表，最新在前。未初始化时为空。
+    pub fn recent_vaults(&self) -> Vec<RecentVault> {
+        self.recent
+            .get()
+            .map(RecentVaults::list)
+            .unwrap_or_default()
+    }
+
+    /// 从最近列表删除，并释放其文件引用（当前会话使用中的除外）。
+    pub fn forget_recent(&self, reference: &str) -> Reply {
+        let mut reply = Reply::default();
+        let Some(recent) = self.recent.get() else {
+            return reply;
+        };
+        match recent.forget(reference) {
+            Ok(false) => return reply,
+            Ok(true) => {}
+            Err(_) => reply.events.push(Event::RecentSaveFailed),
+        }
+        self.release_unused(vec![reference.to_owned()], &mut reply);
+        reply
+    }
+
+    /// 检查刚选中的文件：请求读文件，结果经 report 交回后检查格式头。
+    /// 通过则进入最近列表；失败则释放引用。替换未完成的检查。
+    pub fn inspect_file(&self, reference: &str, path: &str) -> Reply {
+        let mut reply = Reply::default();
+        let old = self.with(|s| {
+            let token = s.token();
+            let old = s.inspect.replace(PendingInspect {
+                token,
+                reference: reference.to_owned(),
+                path: path.to_owned(),
+            });
+            reply.effects.push(Effect::ReadFile {
+                reference: reference.to_owned(),
+                token,
+            });
+            old
+        });
+        if let Some(old) = old
+            && old.reference != reference
+            && !self.is_recent(&old.reference)
+        {
+            self.release_unused(vec![old.reference], &mut reply);
+        }
+        reply
+    }
+
+    fn is_recent(&self, reference: &str) -> bool {
+        self.recent
+            .get()
+            .is_some_and(|r| r.list().iter().any(|v| v.reference == reference))
+    }
+
+    fn finish_inspect(&self, p: PendingInspect, result: Result<Vec<u8>, FileError>) -> Reply {
+        let mut reply = Reply::default();
+        let checked = result
+            .map_err(file_error)
+            .and_then(|bytes| kdbx::inspect_header(&bytes).map_err(OpenError::Read));
+        match checked {
+            Ok(minor) => {
+                reply.events.push(Event::Inspected(minor));
+                if let Some(recent) = self.recent.get() {
+                    let path = Path::new(&p.path);
+                    let entry = RecentVault {
+                        reference: p.reference,
+                        display_name: None,
+                        file_name: path
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default(),
+                        directory: path
+                            .parent()
+                            .map(|d| d.to_string_lossy().into_owned())
+                            .unwrap_or_default(),
+                        kdbx_minor: Some(minor),
+                        unavailable: false,
+                    };
+                    match recent.record(entry) {
+                        Ok(evicted) => self.release_unused(evicted, &mut reply),
+                        Err(_) => reply.events.push(Event::RecentSaveFailed),
+                    }
+                }
+            }
+            Err(e) => {
+                reply.events.push(Event::InspectFailed(e));
+                if !self.is_recent(&p.reference) {
+                    self.release_unused(vec![p.reference], &mut reply);
+                }
+            }
+        }
+        reply
+    }
+
+    /// 释放不再使用的引用；当前会话的引用保留。
+    fn release_unused(&self, references: Vec<String>, reply: &mut Reply) {
+        let current = self.with(|s| s.reference.clone());
+        for reference in references {
+            if current.as_deref() != Some(reference.as_str()) {
+                reply.effects.push(Effect::ReleaseReference { reference });
+            }
+        }
+    }
+
+    fn mark_recent(&self, reference: &str, unavailable: bool, reply: &mut Reply) {
+        if let Some(recent) = self.recent.get()
+            && recent.mark_unavailable(reference, unavailable).is_err()
+        {
+            reply.events.push(Event::RecentSaveFailed);
         }
     }
 
@@ -258,6 +407,13 @@ impl Core {
         let mut reply = Reply::default();
         match outcome {
             Outcome::FileRead { token, result } => {
+                let inspect = self.with(|s| match &s.inspect {
+                    Some(p) if p.token == token => s.inspect.take(),
+                    _ => None,
+                });
+                if let Some(p) = inspect {
+                    return self.finish_inspect(p, result);
+                }
                 let pending = self.with(|s| match &s.pending {
                     Some(p) if p.token == token && p.epoch == s.epoch => s.pending.take(),
                     _ => None,
@@ -266,18 +422,12 @@ impl Core {
                     return reply;
                 };
                 // KDF 在锁外计算，lock() 不被阻塞。
-                let decoded = result
-                    .map_err(|e| match e {
-                        FileError::NotFound => OpenError::NotFound,
-                        FileError::PermissionDenied => OpenError::PermissionDenied,
-                        FileError::Io => OpenError::Io,
-                    })
-                    .and_then(|bytes| {
-                        kdbx::read(&bytes, &pending.password).map_err(OpenError::Read)
-                    });
-                self.with(|s| {
+                let decoded = result.map_err(file_error).and_then(|bytes| {
+                    kdbx::read(&bytes, &pending.password).map_err(OpenError::Read)
+                });
+                let reference = self.with(|s| {
                     if s.epoch != pending.epoch {
-                        return; // 解码期间被锁定或切换。
+                        return None; // 解码期间被锁定或切换。
                     }
                     match decoded {
                         Ok(database) => {
@@ -291,7 +441,18 @@ impl Core {
                         Err(e) => reply.events.push(Event::UnlockFailed(e)),
                     }
                     reply.effects.extend(s.wake());
+                    s.reference.clone()
                 });
+                // 文件访问失效时标记不可用，保留记录供重试；成功读到则清除标记。
+                if let Some(reference) = reference {
+                    let unavailable = reply.events.iter().any(|e| {
+                        matches!(
+                            e,
+                            Event::UnlockFailed(OpenError::NotFound | OpenError::PermissionDenied)
+                        )
+                    });
+                    self.mark_recent(&reference, unavailable, &mut reply);
+                }
             }
             Outcome::ClipboardWritten { token, owner } => self.with(|s| {
                 let clipboard_ms = s.clipboard_ms;
@@ -554,5 +715,142 @@ pub(crate) mod tests {
             vec![Effect::ClipboardClearIfOwner { owner: "c3".into() }]
         );
         assert!(core.copy_text(Zeroizing::new("s".into())).is_err());
+    }
+
+    fn with_recent() -> Core {
+        let core = Core::new();
+        assert!(!core.init(crate::recent::tests::temp_dir()));
+        core
+    }
+
+    fn inspect(core: &Core, reference: &str, bytes: Result<Vec<u8>, FileError>) -> Reply {
+        let token =
+            read_token(&core.inspect_file(reference, &format!("/synthetic/{reference}.kdbx")));
+        core.report(
+            Outcome::FileRead {
+                token,
+                result: bytes,
+            },
+            0,
+        )
+    }
+
+    fn released(reply: &Reply) -> Vec<String> {
+        reply
+            .effects
+            .iter()
+            .filter_map(|e| match e {
+                Effect::ReleaseReference { reference } => Some(reference.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn inspected_file_enters_recent_list() {
+        let core = with_recent();
+        let r = inspect(&core, "a", Ok(fixture()));
+        assert_eq!(r.events, vec![Event::Inspected(1)]);
+        assert!(released(&r).is_empty());
+        let list = core.recent_vaults();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].file_name, "a.kdbx");
+        assert_eq!(list[0].directory, "/synthetic");
+        assert_eq!(list[0].kdbx_minor, Some(1));
+    }
+
+    #[test]
+    fn failed_inspection_releases_new_reference() {
+        let core = with_recent();
+        let r = inspect(&core, "bad", Ok(b"not a kdbx file at all".to_vec()));
+        assert_eq!(
+            r.events,
+            vec![Event::InspectFailed(OpenError::Read(ReadError::NotKdbx))]
+        );
+        assert_eq!(released(&r), vec!["bad".to_owned()]);
+        assert!(core.recent_vaults().is_empty());
+        let r = inspect(&core, "gone", Err(FileError::NotFound));
+        assert_eq!(r.events, vec![Event::InspectFailed(OpenError::NotFound)]);
+        assert_eq!(released(&r), vec!["gone".to_owned()]);
+    }
+
+    #[test]
+    fn sixth_vault_evicts_and_releases_oldest() {
+        let core = with_recent();
+        for name in ["v1", "v2", "v3", "v4", "v5"] {
+            assert!(released(&inspect(&core, name, Ok(fixture()))).is_empty());
+        }
+        let r = inspect(&core, "v6", Ok(fixture()));
+        assert_eq!(released(&r), vec!["v1".to_owned()]);
+        let refs: Vec<_> = core
+            .recent_vaults()
+            .into_iter()
+            .map(|v| v.reference)
+            .collect();
+        assert_eq!(refs, ["v6", "v5", "v4", "v3", "v2"]);
+    }
+
+    #[test]
+    fn forget_releases_unless_current_session_uses_it() {
+        let core = with_recent();
+        inspect(&core, "ref-1", Ok(fixture()));
+        inspect(&core, "other", Ok(fixture()));
+        let token = read_token(&core.unlock("ref-1", PASSWORD).unwrap());
+        core.report(
+            Outcome::FileRead {
+                token,
+                result: Ok(fixture()),
+            },
+            0,
+        );
+        assert!(released(&core.forget_recent("ref-1")).is_empty());
+        assert_eq!(
+            released(&core.forget_recent("other")),
+            vec!["other".to_owned()]
+        );
+        assert!(released(&core.forget_recent("missing")).is_empty());
+        assert!(core.recent_vaults().is_empty());
+    }
+
+    #[test]
+    fn unlock_marks_missing_file_unavailable_then_clears() {
+        let core = with_recent();
+        inspect(&core, "ref-1", Ok(fixture()));
+        let token = read_token(&core.unlock("ref-1", PASSWORD).unwrap());
+        core.report(
+            Outcome::FileRead {
+                token,
+                result: Err(FileError::NotFound),
+            },
+            0,
+        );
+        assert!(core.recent_vaults()[0].unavailable);
+        let token = read_token(&core.unlock("ref-1", PASSWORD).unwrap());
+        let r = core.report(
+            Outcome::FileRead {
+                token,
+                result: Ok(fixture()),
+            },
+            0,
+        );
+        assert!(r.events.contains(&Event::Unlocked));
+        assert!(!core.recent_vaults()[0].unavailable);
+    }
+
+    #[test]
+    fn lock_does_not_revoke_inspection_and_inspection_does_not_unlock() {
+        let core = with_recent();
+        let token = read_token(&core.inspect_file("a", "/synthetic/a.kdbx"));
+        core.lock();
+        let r = core.report(
+            Outcome::FileRead {
+                token,
+                result: Ok(fixture()),
+            },
+            0,
+        );
+        assert_eq!(r.events, vec![Event::Inspected(1)]);
+        assert!(core.status().is_none());
+        assert!(core.with_database(|_| ()).is_err());
     }
 }

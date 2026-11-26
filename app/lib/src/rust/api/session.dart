@@ -40,9 +40,15 @@ SessionStatusView? sessionStatus() =>
     RustLib.instance.api.crateApiSessionSessionStatus();
 
 /// 宿主要执行的单项平台操作。token 原样带回，不比较。
-enum EffectKind { readFile, clipboardWrite, clipboardClearIfOwner, wakeAt }
+enum EffectKind {
+  readFile,
+  clipboardWrite,
+  clipboardClearIfOwner,
+  wakeAt,
+  releaseReference,
+}
 
-/// 字段按 kind 取用：ReadFile 用 reference/token，ClipboardWrite 用 text/token，
+/// 字段按 kind 取用：ReadFile 用 reference/token，ReleaseReference 用 reference，ClipboardWrite 用 text/token，
 /// ClipboardClearIfOwner 用 owner，WakeAt 用 at_ms。
 class EffectView {
   final EffectKind? kind;
@@ -86,18 +92,29 @@ class EffectView {
           atMs == other.atMs;
 }
 
-enum EventKind { unlocked, unlockFailed, locked, clipboardCleared }
+enum EventKind {
+  unlocked,
+  unlockFailed,
+  locked,
+  clipboardCleared,
+  inspected,
+  inspectFailed,
+  recentSaveFailed,
+}
 
 class EventView {
   final EventKind kind;
 
-  /// 仅 UnlockFailed 有值。
+  /// 仅 UnlockFailed、InspectFailed 有值。
   final OpenErrorView? error;
 
-  const EventView({required this.kind, this.error});
+  /// 仅 Inspected 有值：KDBX 4 次版本号。
+  final int? kdbxMinor;
+
+  const EventView({required this.kind, this.error, this.kdbxMinor});
 
   @override
-  int get hashCode => kind.hashCode ^ error.hashCode;
+  int get hashCode => kind.hashCode ^ error.hashCode ^ kdbxMinor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -105,7 +122,8 @@ class EventView {
       other is EventView &&
           runtimeType == other.runtimeType &&
           kind == other.kind &&
-          error == other.error;
+          error == other.error &&
+          kdbxMinor == other.kdbxMinor;
 }
 
 /// 平台读文件的失败代码，与 platform_channel.dart 的 PlatformException.code 对应。

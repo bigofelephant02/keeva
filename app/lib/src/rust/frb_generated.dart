@@ -69,7 +69,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1669192573;
+  int get rustContentHash => -2056053536;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -92,28 +92,24 @@ abstract class RustLibApi extends BaseApi {
 
   Future<EffectView> crateApiSessionEffectViewDefault();
 
-  bool crateApiVaultForgetRecent({required String reference});
+  ReplyView crateApiVaultForgetRecent({required String reference});
 
   EntryDetailView crateApiVaultGetEntry({required String id});
 
-  bool crateApiVaultInitRecent({required String dir});
+  bool crateApiVaultInit({required String appDataDir});
 
-  int crateApiVaultInspectHeader({required List<int> bytes});
+  ReplyView crateApiVaultInspectFile({
+    required String reference,
+    required String path,
+  });
 
   List<EntrySummaryView> crateApiVaultListEntries({String? groupId});
 
   GroupNodeView crateApiVaultListGroups();
 
-  List<RecentVaultView> crateApiVaultListRecent();
-
   ReplyView crateApiSessionLock();
 
-  void crateApiVaultMarkRecentUnavailable({
-    required String reference,
-    required bool unavailable,
-  });
-
-  List<String> crateApiVaultRecordRecent({required RecentVaultView entry});
+  List<RecentVaultView> crateApiVaultRecentVaults();
 
   Future<ReplyView> crateApiSessionReplyViewDefault();
 
@@ -245,7 +241,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "effect_view_default", argNames: []);
 
   @override
-  bool crateApiVaultForgetRecent({required String reference}) {
+  ReplyView crateApiVaultForgetRecent({required String reference}) {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
@@ -254,8 +250,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 5)!;
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_bool,
-          decodeErrorData: sse_decode_recent_error_view,
+          decodeSuccessData: sse_decode_reply_view,
+          decodeErrorData: null,
         ),
         constMeta: kCrateApiVaultForgetRecentConstMeta,
         argValues: [reference],
@@ -291,50 +287,56 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "get_entry", argNames: ["id"]);
 
   @override
-  bool crateApiVaultInitRecent({required String dir}) {
+  bool crateApiVaultInit({required String appDataDir}) {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_String(dir, serializer);
+          sse_encode_String(appDataDir, serializer);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
           decodeErrorData: null,
         ),
-        constMeta: kCrateApiVaultInitRecentConstMeta,
-        argValues: [dir],
+        constMeta: kCrateApiVaultInitConstMeta,
+        argValues: [appDataDir],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiVaultInitRecentConstMeta =>
-      const TaskConstMeta(debugName: "init_recent", argNames: ["dir"]);
+  TaskConstMeta get kCrateApiVaultInitConstMeta =>
+      const TaskConstMeta(debugName: "init", argNames: ["appDataDir"]);
 
   @override
-  int crateApiVaultInspectHeader({required List<int> bytes}) {
+  ReplyView crateApiVaultInspectFile({
+    required String reference,
+    required String path,
+  }) {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_list_prim_u_8_loose(bytes, serializer);
+          sse_encode_String(reference, serializer);
+          sse_encode_String(path, serializer);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_u_16,
-          decodeErrorData: sse_decode_open_error_view,
+          decodeSuccessData: sse_decode_reply_view,
+          decodeErrorData: null,
         ),
-        constMeta: kCrateApiVaultInspectHeaderConstMeta,
-        argValues: [bytes],
+        constMeta: kCrateApiVaultInspectFileConstMeta,
+        argValues: [reference, path],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiVaultInspectHeaderConstMeta =>
-      const TaskConstMeta(debugName: "inspect_header", argNames: ["bytes"]);
+  TaskConstMeta get kCrateApiVaultInspectFileConstMeta => const TaskConstMeta(
+    debugName: "inspect_file",
+    argNames: ["reference", "path"],
+  );
 
   @override
   List<EntrySummaryView> crateApiVaultListEntries({String? groupId}) {
@@ -382,34 +384,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "list_groups", argNames: []);
 
   @override
-  List<RecentVaultView> crateApiVaultListRecent() {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11)!;
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_list_recent_vault_view,
-          decodeErrorData: sse_decode_recent_error_view,
-        ),
-        constMeta: kCrateApiVaultListRecentConstMeta,
-        argValues: [],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiVaultListRecentConstMeta =>
-      const TaskConstMeta(debugName: "list_recent", argNames: []);
-
-  @override
   ReplyView crateApiSessionLock() {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_reply_view,
@@ -426,57 +406,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "lock", argNames: []);
 
   @override
-  void crateApiVaultMarkRecentUnavailable({
-    required String reference,
-    required bool unavailable,
-  }) {
+  List<RecentVaultView> crateApiVaultRecentVaults() {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_String(reference, serializer);
-          sse_encode_bool(unavailable, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_unit,
-          decodeErrorData: sse_decode_recent_error_view,
+          decodeSuccessData: sse_decode_list_recent_vault_view,
+          decodeErrorData: null,
         ),
-        constMeta: kCrateApiVaultMarkRecentUnavailableConstMeta,
-        argValues: [reference, unavailable],
+        constMeta: kCrateApiVaultRecentVaultsConstMeta,
+        argValues: [],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiVaultMarkRecentUnavailableConstMeta =>
-      const TaskConstMeta(
-        debugName: "mark_recent_unavailable",
-        argNames: ["reference", "unavailable"],
-      );
-
-  @override
-  List<String> crateApiVaultRecordRecent({required RecentVaultView entry}) {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_box_autoadd_recent_vault_view(entry, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_list_String,
-          decodeErrorData: sse_decode_recent_error_view,
-        ),
-        constMeta: kCrateApiVaultRecordRecentConstMeta,
-        argValues: [entry],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiVaultRecordRecentConstMeta =>
-      const TaskConstMeta(debugName: "record_recent", argNames: ["entry"]);
+  TaskConstMeta get kCrateApiVaultRecentVaultsConstMeta =>
+      const TaskConstMeta(debugName: "recent_vaults", argNames: []);
 
   @override
   Future<ReplyView> crateApiSessionReplyViewDefault() {
@@ -487,7 +436,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 13,
             port: port_,
           );
         },
@@ -512,7 +461,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_u_64(nowMs, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_reply_view,
@@ -542,7 +491,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 17,
+            funcId: 15,
             port: port_,
           );
         },
@@ -571,7 +520,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(id, serializer);
           sse_encode_String(key, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -593,7 +542,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_session_status_view,
@@ -620,7 +569,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(reference, serializer);
           sse_encode_String(secret, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_reply_view,
@@ -678,12 +627,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   OutcomeView dco_decode_box_autoadd_outcome_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_outcome_view(raw);
-  }
-
-  @protected
-  RecentVaultView dco_decode_box_autoadd_recent_vault_view(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_recent_vault_view(raw);
   }
 
   @protected
@@ -766,11 +709,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   EventView dco_decode_event_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
     return EventView(
       kind: dco_decode_event_kind(arr[0]),
       error: dco_decode_opt_box_autoadd_open_error_view(arr[1]),
+      kdbxMinor: dco_decode_opt_box_autoadd_u_16(arr[2]),
     );
   }
 
@@ -853,12 +797,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<GroupNodeView> dco_decode_list_group_node_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_group_node_view).toList();
-  }
-
-  @protected
-  List<int> dco_decode_list_prim_u_8_loose(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw as List<int>;
   }
 
   @protected
@@ -948,12 +886,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       error: dco_decode_opt_box_autoadd_file_error_view(arr[3]),
       owner: dco_decode_opt_String(arr[4]),
     );
-  }
-
-  @protected
-  RecentErrorView dco_decode_recent_error_view(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return RecentErrorView.values[raw as int];
   }
 
   @protected
@@ -1078,14 +1010,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  RecentVaultView sse_decode_box_autoadd_recent_vault_view(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_recent_vault_view(deserializer));
-  }
-
-  @protected
   SessionStatusView sse_decode_box_autoadd_session_status_view(
     SseDeserializer deserializer,
   ) {
@@ -1177,7 +1101,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_kind = sse_decode_event_kind(deserializer);
     var var_error = sse_decode_opt_box_autoadd_open_error_view(deserializer);
-    return EventView(kind: var_kind, error: var_error);
+    var var_kdbxMinor = sse_decode_opt_box_autoadd_u_16(deserializer);
+    return EventView(
+      kind: var_kind,
+      error: var_error,
+      kdbxMinor: var_kdbxMinor,
+    );
   }
 
   @protected
@@ -1303,13 +1232,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       ans_.add(sse_decode_group_node_view(deserializer));
     }
     return ans_;
-  }
-
-  @protected
-  List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var len_ = sse_decode_i_32(deserializer);
-    return deserializer.buffer.getUint8List(len_);
   }
 
   @protected
@@ -1461,13 +1383,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  RecentErrorView sse_decode_recent_error_view(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var inner = sse_decode_i_32(deserializer);
-    return RecentErrorView.values[inner];
-  }
-
-  @protected
   RecentVaultView sse_decode_recent_vault_view(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_reference = sse_decode_String(deserializer);
@@ -1598,15 +1513,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_box_autoadd_recent_vault_view(
-    RecentVaultView self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_recent_vault_view(self, serializer);
-  }
-
-  @protected
   void sse_encode_box_autoadd_session_status_view(
     SessionStatusView self,
     SseSerializer serializer,
@@ -1681,6 +1587,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_event_kind(self.kind, serializer);
     sse_encode_opt_box_autoadd_open_error_view(self.error, serializer);
+    sse_encode_opt_box_autoadd_u_16(self.kdbxMinor, serializer);
   }
 
   @protected
@@ -1791,18 +1698,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     for (final item in self) {
       sse_encode_group_node_view(item, serializer);
     }
-  }
-
-  @protected
-  void sse_encode_list_prim_u_8_loose(
-    List<int> self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    serializer.buffer.putUint8List(
-      self is Uint8List ? self : Uint8List.fromList(self),
-    );
   }
 
   @protected
@@ -1945,15 +1840,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_prim_u_8_strict(self.bytes, serializer);
     sse_encode_opt_box_autoadd_file_error_view(self.error, serializer);
     sse_encode_opt_String(self.owner, serializer);
-  }
-
-  @protected
-  void sse_encode_recent_error_view(
-    RecentErrorView self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.index, serializer);
   }
 
   @protected

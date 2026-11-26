@@ -1,9 +1,8 @@
 //! 浏览接口与最近列表接口。只暴露 facade 自有的视图类型。
 
 use std::path::PathBuf;
-use std::sync::OnceLock;
 
-use keelune_core::{EntryDetail, EntrySummary, GroupNode, RecentVault, RecentVaults};
+use keelune_core::{EntryDetail, EntrySummary, GroupNode, RecentVault};
 
 use super::session::{OpenErrorView, ReplyView, core};
 
@@ -121,15 +120,7 @@ pub fn copy_field(id: String, key: String) -> Result<ReplyView, OpenErrorView> {
         .map_err(Into::into)
 }
 
-// ---- 最近列表 ----
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RecentErrorView {
-    /// 尚未调用 init_recent。
-    NotInitialized,
-    /// 写盘失败；内存列表已更新，下次写盘补上。
-    Io,
-}
+// ---- 启动与最近列表 ----
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecentVaultView {
@@ -154,68 +145,28 @@ impl From<RecentVault> for RecentVaultView {
     }
 }
 
-impl From<RecentVaultView> for RecentVault {
-    fn from(v: RecentVaultView) -> Self {
-        Self {
-            reference: v.reference,
-            display_name: v.display_name,
-            file_name: v.file_name,
-            directory: v.directory,
-            kdbx_minor: v.kdbx_minor,
-            unavailable: v.unavailable,
-        }
-    }
-}
-
-static RECENT: OnceLock<RecentVaults> = OnceLock::new();
-
-fn recent() -> Result<&'static RecentVaults, RecentErrorView> {
-    RECENT.get().ok_or(RecentErrorView::NotInitialized)
-}
-
-/// 从 `dir/recent.json` 加载。返回 true 表示文件损坏、已按空列表处理。
-/// 重复调用无效，返回 false。
+/// 启动时调用一次。加载 `app_data_dir` 中的最近列表。
+/// 返回 true 表示最近列表文件损坏、已按空列表处理。
 #[flutter_rust_bridge::frb(sync)]
-pub fn init_recent(dir: String) -> bool {
-    if RECENT.get().is_some() {
-        return false;
-    }
-    let (r, corrupted) = RecentVaults::load(PathBuf::from(dir));
-    RECENT.set(r).is_ok() && corrupted
+pub fn init(app_data_dir: String) -> bool {
+    core().init(PathBuf::from(app_data_dir))
 }
 
+/// 最近列表，最新在前。
 #[flutter_rust_bridge::frb(sync)]
-pub fn list_recent() -> Result<Vec<RecentVaultView>, RecentErrorView> {
-    Ok(recent()?.list().into_iter().map(Into::into).collect())
+pub fn recent_vaults() -> Vec<RecentVaultView> {
+    core().recent_vaults().into_iter().map(Into::into).collect()
 }
 
-/// 返回被挤出的 reference，宿主须释放对应的书签。
+/// 检查刚选中的文件。返回 ReadFile 效果；结果经 report_effect 交回后
+/// 发出 Inspected 或 InspectFailed，通过的文件进入最近列表。
 #[flutter_rust_bridge::frb(sync)]
-pub fn record_recent(entry: RecentVaultView) -> Result<Vec<String>, RecentErrorView> {
-    recent()?
-        .record(entry.into())
-        .map_err(|_| RecentErrorView::Io)
+pub fn inspect_file(reference: String, path: String) -> ReplyView {
+    core().inspect_file(&reference, &path).into()
 }
 
+/// 从最近列表删除。返回需要宿主执行的 ReleaseReference 效果。
 #[flutter_rust_bridge::frb(sync)]
-pub fn forget_recent(reference: String) -> Result<bool, RecentErrorView> {
-    recent()?
-        .forget(&reference)
-        .map_err(|_| RecentErrorView::Io)
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn mark_recent_unavailable(
-    reference: String,
-    unavailable: bool,
-) -> Result<(), RecentErrorView> {
-    recent()?
-        .mark_unavailable(&reference, unavailable)
-        .map_err(|_| RecentErrorView::Io)
-}
-
-/// 读取 KDBX 头部，返回 KDBX 4 次版本号；不解密。
-#[flutter_rust_bridge::frb(sync)]
-pub fn inspect_header(bytes: Vec<u8>) -> Result<u16, OpenErrorView> {
-    keelune_core::inspect_header(&bytes).map_err(|e| keelune_core::OpenError::Read(e).into())
+pub fn forget_recent(reference: String) -> ReplyView {
+    core().forget_recent(&reference).into()
 }

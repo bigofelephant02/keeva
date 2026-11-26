@@ -61,9 +61,10 @@ pub enum EffectKind {
     ClipboardWrite,
     ClipboardClearIfOwner,
     WakeAt,
+    ReleaseReference,
 }
 
-/// 字段按 kind 取用：ReadFile 用 reference/token，ClipboardWrite 用 text/token，
+/// 字段按 kind 取用：ReadFile 用 reference/token，ReleaseReference 用 reference，ClipboardWrite 用 text/token，
 /// ClipboardClearIfOwner 用 owner，WakeAt 用 at_ms。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EffectView {
@@ -81,13 +82,18 @@ pub enum EventKind {
     UnlockFailed,
     Locked,
     ClipboardCleared,
+    Inspected,
+    InspectFailed,
+    RecentSaveFailed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EventView {
     pub kind: EventKind,
-    /// 仅 UnlockFailed 有值。
+    /// 仅 UnlockFailed、InspectFailed 有值。
     pub error: Option<OpenErrorView>,
+    /// 仅 Inspected 有值：KDBX 4 次版本号。
+    pub kdbx_minor: Option<u16>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -126,19 +132,31 @@ impl From<Reply> for ReplyView {
                         at_ms,
                         ..Default::default()
                     },
+                    Effect::ReleaseReference { reference } => EffectView {
+                        kind: Some(EffectKind::ReleaseReference),
+                        reference,
+                        ..Default::default()
+                    },
                 })
                 .collect(),
             events: r
                 .events
                 .into_iter()
                 .map(|e| {
-                    let (kind, error) = match e {
-                        Event::Unlocked => (EventKind::Unlocked, None),
-                        Event::UnlockFailed(e) => (EventKind::UnlockFailed, Some(e.into())),
-                        Event::Locked => (EventKind::Locked, None),
-                        Event::ClipboardCleared => (EventKind::ClipboardCleared, None),
+                    let (kind, error, kdbx_minor) = match e {
+                        Event::Unlocked => (EventKind::Unlocked, None, None),
+                        Event::UnlockFailed(e) => (EventKind::UnlockFailed, Some(e.into()), None),
+                        Event::Locked => (EventKind::Locked, None, None),
+                        Event::ClipboardCleared => (EventKind::ClipboardCleared, None, None),
+                        Event::Inspected(m) => (EventKind::Inspected, None, Some(m)),
+                        Event::InspectFailed(e) => (EventKind::InspectFailed, Some(e.into()), None),
+                        Event::RecentSaveFailed => (EventKind::RecentSaveFailed, None, None),
                     };
-                    EventView { kind, error }
+                    EventView {
+                        kind,
+                        error,
+                        kdbx_minor,
+                    }
                 })
                 .collect(),
         }

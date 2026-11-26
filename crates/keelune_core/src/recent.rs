@@ -131,12 +131,12 @@ impl RecentVaults {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::{ReadError, inspect_header};
     use std::sync::atomic::{AtomicU32, Ordering};
 
-    fn temp_dir() -> PathBuf {
+    pub(crate) fn temp_dir() -> PathBuf {
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

@@ -45,9 +45,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OutcomeView dco_decode_box_autoadd_outcome_view(dynamic raw);
 
   @protected
-  RecentVaultView dco_decode_box_autoadd_recent_vault_view(dynamic raw);
-
-  @protected
   SessionStatusView dco_decode_box_autoadd_session_status_view(dynamic raw);
 
   @protected
@@ -108,9 +105,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<GroupNodeView> dco_decode_list_group_node_view(dynamic raw);
 
   @protected
-  List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
-
-  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
@@ -150,9 +144,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   OutcomeView dco_decode_outcome_view(dynamic raw);
-
-  @protected
-  RecentErrorView dco_decode_recent_error_view(dynamic raw);
 
   @protected
   RecentVaultView dco_decode_recent_vault_view(dynamic raw);
@@ -202,11 +193,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   OutcomeView sse_decode_box_autoadd_outcome_view(SseDeserializer deserializer);
-
-  @protected
-  RecentVaultView sse_decode_box_autoadd_recent_vault_view(
-    SseDeserializer deserializer,
-  );
 
   @protected
   SessionStatusView sse_decode_box_autoadd_session_status_view(
@@ -277,9 +263,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
-
-  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
@@ -327,9 +310,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   OutcomeView sse_decode_outcome_view(SseDeserializer deserializer);
-
-  @protected
-  RecentErrorView sse_decode_recent_error_view(SseDeserializer deserializer);
 
   @protected
   RecentVaultView sse_decode_recent_vault_view(SseDeserializer deserializer);
@@ -390,12 +370,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_outcome_view(
     OutcomeView self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_recent_vault_view(
-    RecentVaultView self,
     SseSerializer serializer,
   );
 
@@ -484,9 +458,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
-
-  @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
     SseSerializer serializer,
@@ -545,12 +516,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_outcome_view(OutcomeView self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_recent_error_view(
-    RecentErrorView self,
-    SseSerializer serializer,
-  );
 
   @protected
   void sse_encode_recent_vault_view(
