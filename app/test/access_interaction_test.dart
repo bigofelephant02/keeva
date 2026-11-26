@@ -35,6 +35,7 @@ class _FakeApi implements RustLibApi {
         fileName: 'New.kdbx',
         directory: '/s',
         unavailable: false,
+        readOnly: false,
       ),
       ...recent,
     ];
@@ -85,13 +86,18 @@ class _FakeApi implements RustLibApi {
       throw UnimplementedError('fake api: ${invocation.memberName}');
 }
 
-RecentVaultView _v(String ref, {bool unavailable = false}) => RecentVaultView(
+RecentVaultView _v(
+  String ref, {
+  bool unavailable = false,
+  bool readOnly = false,
+}) => RecentVaultView(
   reference: ref,
   displayName: 'Vault $ref',
   fileName: '$ref.kdbx',
   directory: '~/Documents',
   kdbxMinor: 1,
   unavailable: unavailable,
+  readOnly: readOnly,
 );
 
 void main() {
@@ -273,5 +279,26 @@ void main() {
       find.byKey(const Key('unlock')),
     );
     expect(unlock.onPressed, isNull);
+  });
+
+  testWidgets("只读库：最近列表标「只读」，仍可解锁", (tester) async {
+    await pump(tester, [_v("a"), _v("b", readOnly: true)]);
+    await tester.tap(find.byKey(const Key("vault-trigger")));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key("recent-b")),
+        matching: find.text("只读"),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key("recent-a")),
+        matching: find.text("只读"),
+      ),
+      findsNothing,
+      reason: "可编辑不额外标状态",
+    );
   });
 }

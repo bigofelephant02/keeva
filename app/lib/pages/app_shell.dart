@@ -127,7 +127,11 @@ class _AppShellState extends State<AppShell> {
     final picked = await widget.platform.pickOpenFile(['kdbx']);
     if (picked == null) return;
     await widget.host.run(
-      inspectFile(reference: picked.reference, path: picked.path),
+      inspectFile(
+        reference: picked.reference,
+        path: picked.path,
+        writable: picked.writable,
+      ),
     );
   }
 
@@ -373,6 +377,9 @@ class _AppShellState extends State<AppShell> {
                         ? const Icon(Icons.check, size: 18)
                         : v.unavailable
                         ? Text('不可用', style: theme.textTheme.labelSmall)
+                        // H5 access-view：可编辑不额外标状态，只读才显示。
+                        : v.readOnly
+                        ? Text('只读', style: theme.textTheme.labelSmall)
                         : null,
                     child: Tooltip(
                       message: '${v.directory}/${v.fileName}',

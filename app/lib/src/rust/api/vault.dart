@@ -39,11 +39,16 @@ List<RecentVaultView> recentVaults() =>
 
 /// 检查刚选中的文件。返回 ReadFile 效果；结果经 report_effect 交回后
 /// 发出 Inspected 或 InspectFailed，通过的文件进入最近列表。
-ReplyView inspectFile({required String reference, required String path}) =>
-    RustLib.instance.api.crateApiVaultInspectFile(
-      reference: reference,
-      path: path,
-    );
+/// `writable` 是系统选文件时报告的可写性；不可写的库标为只读，仍可解锁。
+ReplyView inspectFile({
+  required String reference,
+  required String path,
+  required bool writable,
+}) => RustLib.instance.api.crateApiVaultInspectFile(
+  reference: reference,
+  path: path,
+  writable: writable,
+);
 
 /// 启动时预选的库（§2.3）。关闭恢复或列表为空时为 null。不跳过主密码。
 String? startupSelection() =>
@@ -182,6 +187,7 @@ class RecentVaultView {
   final String directory;
   final int? kdbxMinor;
   final bool unavailable;
+  final bool readOnly;
 
   const RecentVaultView({
     required this.reference,
@@ -190,6 +196,7 @@ class RecentVaultView {
     required this.directory,
     this.kdbxMinor,
     required this.unavailable,
+    required this.readOnly,
   });
 
   @override
@@ -199,7 +206,8 @@ class RecentVaultView {
       fileName.hashCode ^
       directory.hashCode ^
       kdbxMinor.hashCode ^
-      unavailable.hashCode;
+      unavailable.hashCode ^
+      readOnly.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -211,5 +219,6 @@ class RecentVaultView {
           fileName == other.fileName &&
           directory == other.directory &&
           kdbxMinor == other.kdbxMinor &&
-          unavailable == other.unavailable;
+          unavailable == other.unavailable &&
+          readOnly == other.readOnly;
 }

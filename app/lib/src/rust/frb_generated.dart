@@ -108,6 +108,7 @@ abstract class RustLibApi extends BaseApi {
   ReplyView crateApiVaultInspectFile({
     required String reference,
     required String path,
+    required bool writable,
   });
 
   List<EntrySummaryView> crateApiVaultListEntries({String? groupId});
@@ -368,6 +369,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ReplyView crateApiVaultInspectFile({
     required String reference,
     required String path,
+    required bool writable,
   }) {
     return handler.executeSync(
       SyncTask(
@@ -375,6 +377,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(reference, serializer);
           sse_encode_String(path, serializer);
+          sse_encode_bool(writable, serializer);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
         },
         codec: SseCodec(
@@ -382,7 +385,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: null,
         ),
         constMeta: kCrateApiVaultInspectFileConstMeta,
-        argValues: [reference, path],
+        argValues: [reference, path, writable],
         apiImpl: this,
       ),
     );
@@ -390,7 +393,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiVaultInspectFileConstMeta => const TaskConstMeta(
     debugName: "inspect_file",
-    argNames: ["reference", "path"],
+    argNames: ["reference", "path", "writable"],
   );
 
   @override
@@ -1067,8 +1070,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   RecentVaultView dco_decode_recent_vault_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return RecentVaultView(
       reference: dco_decode_String(arr[0]),
       displayName: dco_decode_opt_String(arr[1]),
@@ -1076,6 +1079,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       directory: dco_decode_String(arr[3]),
       kdbxMinor: dco_decode_opt_box_autoadd_u_16(arr[4]),
       unavailable: dco_decode_bool(arr[5]),
+      readOnly: dco_decode_bool(arr[6]),
     );
   }
 
@@ -1574,6 +1578,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_directory = sse_decode_String(deserializer);
     var var_kdbxMinor = sse_decode_opt_box_autoadd_u_16(deserializer);
     var var_unavailable = sse_decode_bool(deserializer);
+    var var_readOnly = sse_decode_bool(deserializer);
     return RecentVaultView(
       reference: var_reference,
       displayName: var_displayName,
@@ -1581,6 +1586,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       directory: var_directory,
       kdbxMinor: var_kdbxMinor,
       unavailable: var_unavailable,
+      readOnly: var_readOnly,
     );
   }
 
@@ -2045,6 +2051,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.directory, serializer);
     sse_encode_opt_box_autoadd_u_16(self.kdbxMinor, serializer);
     sse_encode_bool(self.unavailable, serializer);
+    sse_encode_bool(self.readOnly, serializer);
   }
 
   @protected

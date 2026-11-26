@@ -339,3 +339,21 @@ fn create_write_failure_leaves_no_file_and_no_recent() {
     assert!(!p.files.contains_key("/synthetic/New.kdbx"));
     assert!(core.recent_vaults().is_empty());
 }
+
+#[test]
+fn read_only_file_is_marked_in_recent_and_still_unlocks() {
+    let (core, mut p) = setup();
+    p.read_only.insert("/syn/a.kdbx".into());
+    p.next_pick = Some("/syn/a.kdbx".into());
+    let picked = p.pick_open_file(&["kdbx"]).expect("picked");
+    assert!(!picked.writable);
+    drive(
+        &core,
+        &mut p,
+        core.inspect_file_with(&picked.reference, &picked.path, picked.writable),
+        0,
+    );
+    let recent = core.recent_vaults();
+    assert!(recent[0].read_only);
+    assert!(core.unlock(&picked.reference, PASSWORD).is_ok());
+}

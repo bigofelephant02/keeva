@@ -107,11 +107,13 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
     if !extensions.isEmpty { panel.allowedFileTypes = extensions }
     let finish: (NSApplication.ModalResponse) -> Void = { response in
       guard response == .OK, let url = panel.url else { return result(nil) }
+      // 不再只申请只读书签：可写的库以后要能保存；不可写的如实报告（§2.2）。
+      let writable = FileManager.default.isWritableFile(atPath: url.path)
       do {
         let data = try url.bookmarkData(
-          options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess],
+          options: writable ? [.withSecurityScope] : [.withSecurityScope, .securityScopeAllowOnlyReadAccess],
           includingResourceValuesForKeys: nil, relativeTo: nil)
-        result(["reference": data.base64EncodedString(), "path": url.path])
+        result(["reference": data.base64EncodedString(), "path": url.path, "writable": writable])
       } catch {
         result(FlutterError(code: "permissionDenied", message: nil, details: nil))
       }

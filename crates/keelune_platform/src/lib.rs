@@ -23,6 +23,8 @@ pub const CAPABILITIES: &[&str] = &[
 pub struct Picked {
     pub reference: String,
     pub path: String,
+    /// 选中时系统报告的文件可写性（§2.2 只读标记）。
+    pub writable: bool,
 }
 
 /// 平台原子能力。每个方法一次系统操作，如实返回。
@@ -96,6 +98,8 @@ pub struct FakePlatform {
     pub clipboard: Option<(String, String)>,
     /// 为 true 时 atomic_replace 返回 PermissionDenied，不写入。
     pub fail_writes: bool,
+    /// 系统报告为不可写的路径。
+    pub read_only: BTreeSet<String>,
     next_id: u64,
 }
 
@@ -121,7 +125,12 @@ impl Platform for FakePlatform {
         }
         let reference = self.id("ref");
         self.references.insert(reference.clone(), path.clone());
-        Some(Picked { reference, path })
+        let writable = !self.read_only.contains(&path);
+        Some(Picked {
+            reference,
+            path,
+            writable,
+        })
     }
 
     fn resolve_reference(&mut self, reference: &str) -> Result<(String, bool), FileError> {
@@ -146,7 +155,11 @@ impl Platform for FakePlatform {
         let path = self.next_pick.take()?;
         let reference = self.id("ref");
         self.references.insert(reference.clone(), path.clone());
-        Some(Picked { reference, path })
+        Some(Picked {
+            reference,
+            path,
+            writable: true,
+        })
     }
 
     fn atomic_replace(&mut self, reference: &str, bytes: &[u8]) -> Result<(), FileError> {

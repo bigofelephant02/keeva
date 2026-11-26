@@ -130,6 +130,7 @@ pub struct RecentVaultView {
     pub directory: String,
     pub kdbx_minor: Option<u16>,
     pub unavailable: bool,
+    pub read_only: bool,
 }
 
 impl From<RecentVault> for RecentVaultView {
@@ -141,6 +142,7 @@ impl From<RecentVault> for RecentVaultView {
             directory: v.directory,
             kdbx_minor: v.kdbx_minor,
             unavailable: v.unavailable,
+            read_only: v.read_only,
         }
     }
 }
@@ -161,8 +163,9 @@ pub fn recent_vaults() -> Vec<RecentVaultView> {
 /// 检查刚选中的文件。返回 ReadFile 效果；结果经 report_effect 交回后
 /// 发出 Inspected 或 InspectFailed，通过的文件进入最近列表。
 #[flutter_rust_bridge::frb(sync)]
-pub fn inspect_file(reference: String, path: String) -> ReplyView {
-    core().inspect_file(&reference, &path).into()
+/// `writable` 是系统选文件时报告的可写性；不可写的库标为只读，仍可解锁。
+pub fn inspect_file(reference: String, path: String, writable: bool) -> ReplyView {
+    core().inspect_file_with(&reference, &path, writable).into()
 }
 
 /// 启动时预选的库（§2.3）。关闭恢复或列表为空时为 null。不跳过主密码。

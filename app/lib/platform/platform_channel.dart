@@ -4,9 +4,12 @@
 import 'package:flutter/services.dart';
 
 class PickedFile {
-  const PickedFile(this.reference, this.path);
+  const PickedFile(this.reference, this.path, {this.writable = true});
   final String reference;
   final String path;
+
+  /// 选中时系统报告的可写性（§2.2 只读标记）。
+  final bool writable;
 }
 
 class ResolvedReference {
@@ -27,7 +30,11 @@ class PlatformChannel {
     });
     return r == null
         ? null
-        : PickedFile(r['reference']! as String, r['path']! as String);
+        : PickedFile(
+            r['reference']! as String,
+            r['path']! as String,
+            writable: r['writable'] as bool? ?? true,
+          );
   }
 
   Future<ResolvedReference> resolveReference(String reference) async {

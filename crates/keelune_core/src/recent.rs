@@ -28,6 +28,9 @@ pub struct RecentVault {
     pub kdbx_minor: Option<u16>,
     /// 文件失效时为 true；记录保留，允许重试。
     pub unavailable: bool,
+    /// 平台报告文件不可写（§2.2：只读文件可以正常解锁）。旧文件无该字段，按可写读取。
+    #[serde(default)]
+    pub read_only: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -211,6 +214,7 @@ pub(crate) mod tests {
             directory: "/synthetic".into(),
             kdbx_minor: Some(1),
             unavailable: false,
+            read_only: false,
         }
     }
 

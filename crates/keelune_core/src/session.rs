@@ -146,6 +146,7 @@ struct PendingInspect {
     token: Token,
     reference: String,
     path: String,
+    writable: bool,
 }
 
 /// 新建：写盘后读回校验，两步都成功才进入最近列表（§2.1）。
@@ -300,6 +301,11 @@ impl Core {
     /// 检查刚选中的文件：请求读文件，结果经 report 交回后检查格式头。
     /// 通过则进入最近列表；失败则释放引用。替换未完成的检查。
     pub fn inspect_file(&self, reference: &str, path: &str) -> Reply {
+        self.inspect_file_with(reference, path, true)
+    }
+
+    /// `writable` 是平台选文件时报告的事实；不可写的库标为只读，仍可解锁。
+    pub fn inspect_file_with(&self, reference: &str, path: &str, writable: bool) -> Reply {
         let mut reply = Reply::default();
         let old = self.with(|s| {
             let token = s.token();
@@ -307,6 +313,7 @@ impl Core {
                 token,
                 reference: reference.to_owned(),
                 path: path.to_owned(),
+                writable,
             });
             reply.effects.push(Effect::ReadFile {
                 reference: reference.to_owned(),
@@ -431,6 +438,7 @@ impl Core {
                             .unwrap_or_default(),
                         kdbx_minor: Some(minor),
                         unavailable: false,
+                        read_only: false,
                     };
                     match recent.record(entry) {
                         Ok(evicted) => self.release_unused(evicted, &mut reply),
@@ -466,6 +474,7 @@ impl Core {
                             .unwrap_or_default(),
                         kdbx_minor: Some(minor),
                         unavailable: false,
+                        read_only: !p.writable,
                     };
                     match recent.record(entry) {
                         Ok(evicted) => self.release_unused(evicted, &mut reply),
@@ -755,6 +764,34 @@ pub(crate) mod tests {
 
     fn cheap_kdf() -> KdfConfig {
         KdfConfig::Aes { rounds: 10 }
+    }
+
+    #[test]
+    fn inspect_records_read_only_from_platform_fact() {
+        let dir = crate::recent::tests::temp_dir();
+        let core = Core::new();
+        core.init(dir.clone());
+        let token = read_token(&core.inspect_file_with("ro", "/s/Ro.kdbx", false));
+        core.report(
+            Outcome::FileRead {
+                token,
+                result: Ok(fixture()),
+            },
+            0,
+        );
+        let token = read_token(&core.inspect_file_with("rw", "/s/Rw.kdbx", true));
+        core.report(
+            Outcome::FileRead {
+                token,
+                result: Ok(fixture()),
+            },
+            0,
+        );
+        let recent = core.recent_vaults();
+        assert_eq!(recent[0].reference, "rw");
+        assert!(!recent[0].read_only);
+        assert!(recent[1].read_only);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

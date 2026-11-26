@@ -326,10 +326,14 @@ fn wire__crate__api__vault__inspect_file_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_reference = <String>::sse_decode(&mut deserializer);
             let api_path = <String>::sse_decode(&mut deserializer);
+            let api_writable = <bool>::sse_decode(&mut deserializer);
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
-                let output_ok =
-                    Ok::<_, ()>(crate::api::vault::inspect_file(api_reference, api_path))?;
+                let output_ok = Ok::<_, ()>(crate::api::vault::inspect_file(
+                    api_reference,
+                    api_path,
+                    api_writable,
+                ))?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -1234,6 +1238,7 @@ impl SseDecode for crate::api::vault::RecentVaultView {
         let mut var_directory = <String>::sse_decode(deserializer);
         let mut var_kdbxMinor = <Option<u16>>::sse_decode(deserializer);
         let mut var_unavailable = <bool>::sse_decode(deserializer);
+        let mut var_readOnly = <bool>::sse_decode(deserializer);
         return crate::api::vault::RecentVaultView {
             reference: var_reference,
             display_name: var_displayName,
@@ -1241,6 +1246,7 @@ impl SseDecode for crate::api::vault::RecentVaultView {
             directory: var_directory,
             kdbx_minor: var_kdbxMinor,
             unavailable: var_unavailable,
+            read_only: var_readOnly,
         };
     }
 }
@@ -1680,6 +1686,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::vault::RecentVaultView {
             self.directory.into_into_dart().into_dart(),
             self.kdbx_minor.into_into_dart().into_dart(),
             self.unavailable.into_into_dart().into_dart(),
+            self.read_only.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -2143,6 +2150,7 @@ impl SseEncode for crate::api::vault::RecentVaultView {
         <String>::sse_encode(self.directory, serializer);
         <Option<u16>>::sse_encode(self.kdbx_minor, serializer);
         <bool>::sse_encode(self.unavailable, serializer);
+        <bool>::sse_encode(self.read_only, serializer);
     }
 }
 

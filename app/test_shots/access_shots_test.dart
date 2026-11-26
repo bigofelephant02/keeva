@@ -92,6 +92,7 @@ const _vault = RecentVaultView(
   directory: '~/Documents',
   kdbxMinor: 1,
   unavailable: false,
+  readOnly: false,
 );
 
 void main() {
@@ -177,6 +178,7 @@ void main() {
           fileName: 'team.kdbx',
           directory: '~/Shared',
           unavailable: false,
+          readOnly: false,
         ),
       ],
     ),
@@ -197,6 +199,7 @@ void main() {
             fileName: '${n.toLowerCase()}.kdbx',
             directory: '~/Documents',
             unavailable: false,
+            readOnly: false,
           ),
         const RecentVaultView(
           reference: 'ref-lost',
@@ -204,6 +207,7 @@ void main() {
           fileName: 'travel.kdbx',
           directory: '/Volumes/Backup',
           unavailable: true,
+          readOnly: false,
         ),
       ],
       act: (t) async {
@@ -240,6 +244,7 @@ void main() {
           fileName: 'synthetic.kdbx',
           directory: '~/Documents',
           unavailable: true,
+          readOnly: false,
         ),
       ],
     ),
