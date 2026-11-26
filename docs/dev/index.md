@@ -10,7 +10,7 @@
 | [UI 标准](ui.md) | 视觉、组件、布局与交互状态；设计稿为 [统一 H5](../design/reference/keelune-review.html) |
 | [测试规则](testing.md) | 允许的测试类型、准入条件、门禁 |
 
-包级约束：[desktop](pkg-desktop.md)、[keeplune_ui](pkg-keeplune_ui.md)、[vault_domain](pkg-vault_domain.md)、[vault_application](pkg-vault_application.md)、[vault_host](pkg-vault_host.md)、[vault_kdbx](pkg-vault_kdbx.md)、[vault_native](pkg-vault_native.md)、[vault_storage](pkg-vault_storage.md)、[vault_platform_contract](pkg-vault_platform_contract.md)（仅测试）。
+包级约束：[desktop](pkg-desktop.md)。新 crate（`keelune_core`、`keelune_facade`、`keelune_platform`）的包文档随实际代码补充；旧包文档在 `legacy/docs/`，仅供迁移对照。
 
 ## 按改动范围审查
 

@@ -23,10 +23,13 @@ python3 scripts/run_macos.py
 
 | 路径 | 职责 |
 | --- | --- |
-| `apps/desktop` | Flutter 应用、内容界面和平台宿主 |
-| `crates` | Rust 密码库状态、校验、保存、备份与恢复 |
-| `native/apple` | macOS 文件授权、系统事件及安全能力适配 |
-| `packages/keeplune_ui` | 共享设计 Token 和语义组件 |
+| `apps/desktop` | Flutter 应用（`lib/theme` 为由设计稿生成的主题）与 macOS 宿主 |
+| `crates/keelune_core` | 业务规则、会话与 epoch/generation 撤销，直接读写 keepass-rs 模型 |
+| `crates/keelune_facade` | UI 唯一入口：命令与视图类型，FRB 绑定 |
+| `crates/keelune_platform` | 平台原子能力清单 |
+| `vendor/keepass` | 带本地补丁的 keepass-rs |
+| `tools/gen_tokens.py` | 由 H5 设计稿生成 Flutter 颜色 token |
+| `legacy/` | 重写前的旧实现，只读参考，迁完后删除 |
 | `docs/design/reference/keelune-review.html` | 唯一现行 H5 设计稿 |
 
 产品范围见 [产品清单](docs/dev/product.md)，分层和桥接约定见 [架构边界](docs/dev/architecture.md)。

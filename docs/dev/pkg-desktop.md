@@ -1,8 +1,8 @@
 # desktop（Flutter 应用）
 
-范围：`apps/desktop/lib`。使用 `fenv exec flutter`。
+范围：`apps/desktop/lib`。使用 `fenv exec flutter`，UI 基于 `material_ui`。
 
 - 职责：页面、导航、焦点、未提交草稿等交互状态；收集用户意图交给 Rust，呈现 Rust 回执。
-- 目录：`application/` 页面级流程接线；`bridge/` FRB 调用的类型化包装；`platform/` 平台能力的薄代理（`contracts.dart`、`capabilities.dart`、`composition.dart` 装配）；`src/rust` 为生成代码。
-- 禁止：在 Dart 里决定业务步骤、授权、重试或失败收尾；`platform/` 中出现分支、重试、流程顺序或业务命名；新增 Dart 测试；直接使用原始 Material 交互控件（用 `keeplune_ui`）。
-- 入口：`main.dart`、`entry_workspace.dart`。界面以 [UI 标准](ui.md) 为准。
+- 目录：`theme/` 主题（`tokens.g.dart` 由 `make tokens` 从 H5 设计稿生成，不手改）；`src/rust` 为 FRB 生成代码（`make frb`）。页面迁入时再增加目录，并在此登记。
+- 禁止：在 Dart 里决定业务步骤、授权、重试或失败收尾；页面中写死色值、字号、间距或圆角（一律取主题与 `KSpace`/`KRadius`/`KIcon` 等刻度）。
+- 入口：`main.dart`。界面以 [UI 标准](ui.md) 为准。
