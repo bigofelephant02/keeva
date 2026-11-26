@@ -266,6 +266,39 @@ void main() {
     ),
   );
 
+  // H5 row-status：只读 apricot、不可用 rose 色块，失效库名 muted，同屏对照。
+  testWidgets(
+    'unlock-menu-status',
+    (t) => shot(
+      t,
+      'unlock-menu-status',
+      recent: [
+        _vault,
+        const RecentVaultView(
+          reference: 'ref-r',
+          displayName: '个人密码库',
+          fileName: 'Personal-Archive.kdbx',
+          directory: '/Volumes/Backup',
+          kdbxMinor: 0,
+          unavailable: false,
+          readOnly: true,
+        ),
+        const RecentVaultView(
+          reference: 'ref-lost',
+          displayName: 'Travel',
+          fileName: 'travel.kdbx',
+          directory: '/Volumes/Backup',
+          unavailable: true,
+          readOnly: false,
+        ),
+      ],
+      act: (t) async {
+        await t.tap(find.byKey(const Key('vault-trigger')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+
   // H5 row-status：当前库为只读时，状态与勾选同时显示。
   testWidgets(
     'unlock-menu-current-read-only',
