@@ -24,7 +24,7 @@ Identify the user task, affected states, approved reference, existing semantic c
 
 When design changes need review, update the unified HTML first. Once approved, align Flutter with it. An already approved design or an explicitly authorized repair does not require asking for approval again. Preview fixtures and demo controls stay outside the product.
 
-Use `fvm flutter`. Compare the implemented page and states with the approved reference, including long content, constrained windows, focus, and stable layout. Follow the change gates for evidence and the user's authorization for tests, builds, screenshots, and launching. A build proves compilation only. When runtime verification is deferred, record that limitation and keep visual acceptance open.
+Use `fvm flutter`. Compare the implemented page and states with the approved reference, including long content, constrained windows, focus, and stable layout. Follow the spec index (`docs/dev/index.md`) for evidence and the user's authorization for tests, builds, screenshots, and launching. A build proves compilation only. When runtime verification is deferred, record that limitation and keep visual acceptance open.
 
 ## Read references only as needed
 

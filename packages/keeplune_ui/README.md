@@ -16,4 +16,4 @@ Material仅作为Flutter实现原语，组件外观由本包显式样式决定�
 
 字体：Apple宿主使用系统字体；非Apple宿主使用随包提供的HarmonyOS Sans SC 3500字版（Regular/Medium）。TTF和原许可位于`assets/fonts/harmonyos_sans_sc_3500`，来源版本与校验值见`SOURCE.json`。使用应用启动时调用`registerKeepluneFontLicenses()`，关于/许可页保留字体使用声明。超出子集的字符交由系统回退。
 
-修改组件时核对受影响的调用处和相邻交互状态，按 [变更门禁](../../docs/dev/index.md) 陈述实际核对结果。
+修改组件时核对受影响的调用处和相邻交互状态，按 [规范索引](../../docs/dev/index.md) 陈述实际核对结果。

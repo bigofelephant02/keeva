@@ -1,6 +1,6 @@
 # Workflow and acceptance
 
-For Keelune, apply the [change gates](../../../../docs/dev/index.md) within the execution permissions in [AGENTS.md](../../../../AGENTS.md) and the user’s current request. The stages below describe available methods; they do not independently authorize tests, builds, application launches, or full acceptance campaigns.
+For Keelune, apply the [spec index](../../../../docs/dev/index.md) within the execution permissions in [AGENTS.md](../../../../AGENTS.md) and the user’s current request. The stages below describe available methods; they do not independently authorize tests, builds, application launches, or full acceptance campaigns.
 
 ## Keelune UI 对照
 
