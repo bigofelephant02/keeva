@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
 import '../platform/platform_channel.dart';
+import '../theme/theme.dart';
 import '../src/rust/api/session.dart';
 import '../src/rust/api/vault.dart';
 import 'create_vault.dart';
@@ -603,6 +604,26 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  // H5 .row-status span：只读 apricot、不可用 rose 色块，2×4 内边距、6 圆角。
+  Widget _statusChip(BuildContext context, RecentVaultView v) {
+    final c = KeeluneTokens.of(context).colors;
+    final (bg, fg) = v.unavailable
+        ? (c.roseC, c.onRoseC)
+        : (c.orangeC, c.onOrangeC);
+    return Container(
+      key: Key('status-${v.reference}'),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        v.unavailable ? '不可用' : '只读',
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: fg),
+      ),
+    );
+  }
+
   Widget _vaultMenu(
     BuildContext context,
     RecentVaultView? current,
@@ -667,10 +688,7 @@ class _AppShellState extends State<AppShell> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     if (v.unavailable || v.readOnly)
-                                      Text(
-                                        v.unavailable ? '不可用' : '只读',
-                                        style: theme.textTheme.labelSmall,
-                                      ),
+                                      _statusChip(context, v),
                                     if ((v.unavailable || v.readOnly) &&
                                         v.reference == _selected)
                                       const SizedBox(width: 6),
@@ -683,7 +701,14 @@ class _AppShellState extends State<AppShell> {
                             message: '${v.directory}/${v.fileName}',
                             child: Text(
                               name(v),
+                              key: const Key('recent-name'),
                               overflow: TextOverflow.ellipsis,
+                              // H5 .is-unavailable .identity strong：失效库名用 muted。
+                              style: v.unavailable
+                                  ? TextStyle(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    )
+                                  : null,
                             ),
                           ),
                         ),

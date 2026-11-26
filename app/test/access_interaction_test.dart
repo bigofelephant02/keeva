@@ -10,6 +10,7 @@ import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keelune/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _empty = ReplyView(effects: [], events: []);
@@ -142,6 +143,7 @@ void main() {
     const platform = PlatformChannel();
     await tester.pumpWidget(
       MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
         home: AppShell(host: EffectHost(platform), platform: platform),
       ),
     );
@@ -160,6 +162,7 @@ void main() {
     const platform = PlatformChannel();
     await tester.pumpWidget(
       MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
         home: AppShell(host: EffectHost(platform), platform: platform),
       ),
     );
@@ -308,6 +311,7 @@ void main() {
     const platform = PlatformChannel();
     await tester.pumpWidget(
       MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
         home: AppShell(host: EffectHost(platform), platform: platform),
       ),
     );
@@ -589,5 +593,30 @@ void main() {
       find.descendant(of: row, matching: find.byIcon(Icons.check)),
       findsOneWidget,
     );
+  });
+
+  testWidgets("最近列表状态为色块，失效库名置灰（H5 row-status）", (tester) async {
+    await pump(tester, [
+      _v("a"),
+      _v("b", readOnly: true),
+      _v("c", unavailable: true),
+    ]);
+    await tester.tap(find.byKey(const Key("vault-trigger")));
+    await tester.pumpAndSettle();
+    final ctx = tester.element(find.byKey(const Key("recent-a")));
+    final c = KeeluneTokens.of(ctx).colors;
+    Color? chip(String key) =>
+        (tester.widget<Container>(find.byKey(Key(key))).decoration
+                as BoxDecoration?)
+            ?.color;
+    expect(chip("status-b"), c.orangeC);
+    expect(chip("status-c"), c.roseC);
+    final lost = tester.widget<Text>(
+      find.descendant(
+        of: find.byKey(const Key("recent-c")),
+        matching: find.byKey(const Key("recent-name")),
+      ),
+    );
+    expect(lost.style?.color, Theme.of(ctx).colorScheme.onSurfaceVariant);
   });
 }
