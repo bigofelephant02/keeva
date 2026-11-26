@@ -1,0 +1,58 @@
+// 平台原子能力的带类型薄代理（docs/dev/architecture.md「能力清单」）。
+// 只编解码与转发：不含分支、重试、状态或流程顺序。
+
+import 'package:flutter/services.dart';
+
+class PickedFile {
+  const PickedFile(this.reference, this.path);
+  final String reference;
+  final String path;
+}
+
+class ResolvedReference {
+  const ResolvedReference(this.path, this.stale);
+  final String path;
+  final bool stale;
+}
+
+class PlatformChannel {
+  const PlatformChannel();
+
+  static const _methods = MethodChannel('keelune/platform');
+  static const _events = EventChannel('keelune/platform/events');
+
+  Future<PickedFile?> pickOpenFile(List<String> allowedExtensions) async {
+    final r = await _methods.invokeMapMethod<String, Object?>('pickOpenFile', {
+      'allowedExtensions': allowedExtensions,
+    });
+    return r == null
+        ? null
+        : PickedFile(r['reference']! as String, r['path']! as String);
+  }
+
+  Future<ResolvedReference> resolveReference(String reference) async {
+    final r = await _methods.invokeMapMethod<String, Object?>(
+      'resolveReference',
+      {'reference': reference},
+    );
+    return ResolvedReference(r!['path']! as String, r['stale']! as bool);
+  }
+
+  Future<void> releaseReference(String reference) =>
+      _methods.invokeMethod<void>('releaseReference', {'reference': reference});
+
+  /// 失败时抛出 [PlatformException]，code 为 notFound、permissionDenied、io、tooLarge。
+  Future<Uint8List> readFile(String reference) async => (await _methods
+      .invokeMethod<Uint8List>('readFile', {'reference': reference}))!;
+
+  /// 返回剪贴板所有权标识。
+  Future<String> clipboardWrite(String text) async =>
+      (await _methods.invokeMethod<String>('clipboardWrite', {'text': text}))!;
+
+  Future<bool> clipboardClearIfOwner(String owner) async => (await _methods
+      .invokeMethod<bool>('clipboardClearIfOwner', {'owner': owner}))!;
+
+  /// screenLocked、willSleep、appActivated、appDeactivated。
+  Stream<String> systemEvents() =>
+      _events.receiveBroadcastStream().map((e) => e as String);
+}
