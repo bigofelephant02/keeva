@@ -28,7 +28,7 @@
 - 能证明已经保存的冗余记录自动清理。自动接续不等于无条件覆盖，也不把不确定结果当作成功。
 - 只有真正外部修改、文件丢失或权限失效才呈现与用户任务相关的选择；真实外改提示“密码库已被其他应用修改”，外部修改冲突只提供退出应用。普通另存和恢复副本已退出产品范围；内部自动恢复继续按 Rust 的安全门禁处理。
 
-参考：[1Password for Mac官方使用流程](https://support.1password.com/getting-started-mac/)：选择条目、编辑，完成后Save/⌘S。此处借鉴任务与操作负担，不引入1Password账户/云端同步或改变Keeplune本地KDBX边界。上述自动异常接续是本项目用户的明确产品决策，不冒称1Password内部恢复实现。
+参考：[1Password for Mac官方使用流程](https://support.1password.com/getting-started-mac/)：选择条目、编辑，完成后Save/⌘S。此处借鉴任务与操作负担，不引入1Password账户/云端同步或改变Keelune本地KDBX边界。上述自动异常接续是本项目用户的明确产品决策，不冒称1Password内部恢复实现。
 
 ## 保存目标
 

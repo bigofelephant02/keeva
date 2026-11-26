@@ -252,7 +252,7 @@ Keelune 本地应用元数据，以**密码库稳定身份 + 条目 UUID**关联
 - 未知字段、附件和既有 KDBX 元数据应按产品兼容承诺保留。
 - 收藏属于 Keelune 本地状态，以密码库身份和条目 UUID 关联；不承诺跨客户端同步。
 
-## 18. 官方参考资料
+## 14. 官方参考资料
 
 - Apple HIG — Designing for macOS: https://developer.apple.com/design/human-interface-guidelines/designing-for-macos/
 - Apple HIG — Toolbars: https://developer.apple.com/design/human-interface-guidelines/toolbars
