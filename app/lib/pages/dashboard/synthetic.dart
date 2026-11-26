@@ -48,10 +48,17 @@ class SyntheticVault {
     required this.name,
     required this.groups,
     required this.entries,
+    this.recycled = const [],
   });
   final String name;
   final List<SyntheticGroup> groups;
   final List<SyntheticEntry> entries;
+
+  /// 回收站中的条目（H5 recycle：条目 10–12）。
+  final List<SyntheticEntry> recycled;
+
+  /// 所有条目（含回收站），按 id 查找用。
+  Iterable<SyntheticEntry> get everything => entries.followedBy(recycled);
 
   String groupName(String id) =>
       groups.where((g) => g.id == id).firstOrNull?.name ?? '密码库根目录';
@@ -150,6 +157,36 @@ const kSyntheticVault = SyntheticVault(
       tone: Tone.teal,
       tags: ['工作'],
       modified: '2026-08-04',
+    ),
+  ],
+  recycled: [
+    SyntheticEntry(
+      id: 10,
+      title: '旧项目账号',
+      sectionKey: 'J',
+      kind: EntryKind.key,
+      tone: Tone.teal,
+      group: 'old-project',
+      tags: ['工作'],
+      modified: '2026-08-01',
+    ),
+    SyntheticEntry(
+      id: 11,
+      title: '归档服务账号',
+      sectionKey: 'G',
+      kind: EntryKind.key,
+      tone: Tone.orange,
+      group: 'infra',
+      modified: '2026-07-22',
+    ),
+    SyntheticEntry(
+      id: 12,
+      title: '远程接入账号',
+      sectionKey: 'Y',
+      kind: EntryKind.key,
+      tone: Tone.teal,
+      group: 'infra',
+      modified: '2026-07-18',
     ),
   ],
 );

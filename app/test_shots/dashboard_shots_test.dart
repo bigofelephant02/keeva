@@ -45,11 +45,14 @@ void main() {
     WidgetTester tester,
     String name, {
     DashboardAccess access = DashboardAccess.write,
-    int entry = 1,
+    int? entry = 1,
     bool editing = false,
+    Size size = const Size(1320, 820),
+    DashboardSection section = DashboardSection.all,
+    Future<void> Function(WidgetTester)? act,
   }) async {
     await tester.runAsync(_loadFonts);
-    tester.view.physicalSize = const Size(2640, 1640);
+    tester.view.physicalSize = size * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     for (final (variant, b, hc) in const [
@@ -74,11 +77,13 @@ void main() {
               access: access,
               initialEntry: entry,
               initialEditing: editing,
+              initialSection: section,
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
+      if (act != null) await act(tester);
       await tester.runAsync(() async {
         final boundary =
             key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
@@ -95,5 +100,68 @@ void main() {
   testWidgets(
     'read-only',
     (t) => shot(t, 'read-only', access: DashboardAccess.read, entry: 2),
+  );
+  testWidgets(
+    'rail',
+    (t) => shot(
+      t,
+      'rail',
+      entry: 2,
+      act: (t) async {
+        await t.tap(find.byKey(const Key('toggle-sidebar')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+  testWidgets(
+    'medium',
+    (t) => shot(t, 'medium', entry: 2, size: const Size(900, 760)),
+  );
+  testWidgets(
+    'narrow-list',
+    (t) => shot(t, 'narrow-list', entry: 2, size: const Size(420, 760)),
+  );
+  testWidgets(
+    'narrow-detail',
+    (t) => shot(
+      t,
+      'narrow-detail',
+      entry: 2,
+      size: const Size(420, 760),
+      act: (t) async {
+        await t.tap(find.byKey(const Key('entry-row-2')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+  testWidgets(
+    'recycle',
+    (t) => shot(t, 'recycle', entry: 10, section: DashboardSection.recycle),
+  );
+  testWidgets(
+    'field-popover',
+    (t) => shot(
+      t,
+      'field-popover',
+      entry: 2,
+      editing: true,
+      act: (t) async {
+        await t.tap(find.byKey(const Key('add-field')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+  testWidgets(
+    'tag-dialog',
+    (t) => shot(
+      t,
+      'tag-dialog',
+      entry: 2,
+      editing: true,
+      act: (t) async {
+        await t.tap(find.byKey(const Key('editor-tags')));
+        await t.pumpAndSettle();
+      },
+    ),
   );
 }

@@ -1,5 +1,6 @@
 // Dashboard 布局（里程碑 2 B）：只用合成数据，不接 Rust。
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/dashboard/dashboard_page.dart';
 import 'package:keelune/pages/dashboard/synthetic.dart';
@@ -9,14 +10,22 @@ import 'package:material_ui/material_ui.dart';
 Future<void> _pump(
   WidgetTester t, {
   DashboardAccess access = DashboardAccess.write,
+  Size size = const Size(1600, 1000),
+  DashboardSection section = DashboardSection.all,
+  int? entry = 1,
 }) async {
-  t.view.physicalSize = const Size(1600, 1000);
+  t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
   await t.pumpWidget(
     MaterialApp(
       theme: keeluneTheme(brightness: Brightness.light),
-      home: DashboardPage(vault: kSyntheticVault, access: access),
+      home: DashboardPage(
+        vault: kSyntheticVault,
+        access: access,
+        initialSection: section,
+        initialEntry: entry,
+      ),
     ),
   );
   await t.pumpAndSettle();
@@ -115,7 +124,7 @@ void main() {
     }
     await t.tap(find.byKey(const Key('edit-entry')));
     await t.pumpAndSettle();
-    for (final k in ['add-field', 'editor-save']) {
+    for (final k in ['editor-save']) {
       expect(isUnwired(t.widget(find.byKey(Key(k)))), isTrue, reason: k);
     }
   });
@@ -131,5 +140,171 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('侧栏未接入入口真正禁用：收藏、标签、分组、回收站', (t) async {
+    await _pump(t);
+    final handle = t.ensureSemantics();
+    final keys = [
+      'nav-favorite',
+      'nav-tags',
+      for (final g in kSyntheticVault.groups) 'nav-group-${g.id}',
+      'nav-recycle',
+    ];
+    for (final k in keys) {
+      final f = find.byKey(Key(k));
+      expect(f, findsOneWidget, reason: k);
+      expect(
+        t.getSemantics(f),
+        isSemantics(
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: false,
+          hasTapAction: false,
+          tooltip: kUnwired,
+        ),
+        reason: k,
+      );
+      await t.tap(f, warnIfMissed: false);
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('entry-detail')), findsOneWidget, reason: k);
+    }
+    handle.dispose();
+  });
+
+  testWidgets('图标栏模式：收起侧栏后只显示图标，再点恢复', (t) async {
+    await _pump(t);
+    final sidebar = find.byKey(const Key('dashboard-sidebar'));
+    expect(t.getSize(sidebar).width, 240);
+    await t.tap(find.byKey(const Key('toggle-sidebar')));
+    await t.pumpAndSettle();
+    expect(t.getSize(sidebar).width, 76);
+    expect(
+      find.descendant(of: sidebar, matching: find.text('全部')),
+      findsNothing,
+    );
+    expect(find.byKey(const Key('nav-favorite')), findsOneWidget);
+    await t.tap(find.byKey(const Key('toggle-sidebar')));
+    await t.pumpAndSettle();
+    expect(t.getSize(sidebar).width, 240);
+  });
+
+  testWidgets('中屏断点（621–930）：侧栏自动为 76 图标栏，列表 310', (t) async {
+    await _pump(t, size: const Size(900, 800));
+    expect(t.getSize(find.byKey(const Key('dashboard-sidebar'))).width, 76);
+    expect(t.getSize(find.byKey(const Key('dashboard-list'))).width, 310);
+    expect(find.byKey(const Key('entry-detail')), findsOneWidget);
+  });
+
+  testWidgets('窄屏断点（≤620）：侧栏 64，列表与详情互斥，返回回到列表', (t) async {
+    await _pump(t, size: const Size(480, 800));
+    expect(t.getSize(find.byKey(const Key('dashboard-sidebar'))).width, 64);
+    expect(find.byKey(const Key('toggle-sidebar')), findsNothing);
+    expect(find.byKey(const Key('dashboard-list')), findsOneWidget);
+    expect(find.byKey(const Key('entry-detail')), findsNothing);
+    await t.tap(find.byKey(const Key('entry-row-3')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('dashboard-list')), findsNothing);
+    expect(find.byKey(const Key('dashboard-sidebar')), findsNothing);
+    expect(find.byKey(const Key('entry-detail')), findsOneWidget);
+    await t.tap(find.byKey(const Key('mobile-back')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('dashboard-list')), findsOneWidget);
+    expect(find.byKey(const Key('entry-detail')), findsNothing);
+  });
+
+  testWidgets('回收站视图：标题、已删除条目、操作未接入，侧栏入口仍禁用', (t) async {
+    await _pump(t, section: DashboardSection.recycle, entry: 10);
+    final list = find.byKey(const Key('dashboard-list'));
+    expect(
+      find.descendant(of: list, matching: find.text('回收站')),
+      findsOneWidget,
+    );
+    for (final e in kSyntheticVault.recycled) {
+      expect(
+        find.descendant(of: list, matching: find.text(e.title)),
+        findsOneWidget,
+        reason: e.title,
+      );
+    }
+    expect(
+      find.descendant(of: list, matching: find.text('Atlas 账号')),
+      findsNothing,
+    );
+    expect(find.byKey(const Key('new-entry')), findsNothing);
+    final detail = find.byKey(const Key('entry-detail'));
+    expect(
+      find.descendant(of: detail, matching: find.text('旧项目账号')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('edit-entry')), findsNothing);
+    for (final k in ['empty-recycle', 'restore-entry', 'delete-forever']) {
+      final f = find.byKey(Key(k));
+      expect(f, findsOneWidget, reason: k);
+      expect(isUnwired(t.widget(f)), isTrue, reason: k);
+    }
+    final handle = t.ensureSemantics();
+    expect(
+      t.getSemantics(find.byKey(const Key('nav-recycle'))),
+      isSemantics(isEnabled: false, isSelected: true),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('添加字段浮窗：打开后列出可添加项，选项未接入，Esc 关闭', (t) async {
+    await _pump(t);
+    await t.tap(find.byKey(const Key('edit-entry')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('field-popover')), findsNothing);
+    await t.tap(find.byKey(const Key('add-field')));
+    await t.pumpAndSettle();
+    final pop = find.byKey(const Key('field-popover'));
+    expect(pop, findsOneWidget);
+    expect(
+      find.descendant(of: pop, matching: find.text('自定义字段')),
+      findsOneWidget,
+    );
+    final option = find.byKey(const Key('add-field-custom'));
+    expect(isUnwired(t.widget(option)), isTrue);
+    expect(
+      find.ancestor(
+        of: option,
+        matching: find.byWidgetPredicate(
+          (w) => w is Tooltip && w.message == kUnwired,
+        ),
+      ),
+      findsOneWidget,
+    );
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('field-popover')), findsNothing);
+  });
+
+  testWidgets('标签对话框：编辑页打开选择标签，勾选为本地状态，完成未接入，关闭返回', (t) async {
+    await _pump(t);
+    await t.tap(find.byKey(const Key('edit-entry')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('editor-tags')));
+    await t.pumpAndSettle();
+    final dialog = find.byKey(const Key('tag-dialog'));
+    expect(dialog, findsOneWidget);
+    expect(
+      find.descendant(of: dialog, matching: find.text('选择标签')),
+      findsOneWidget,
+    );
+    final work = find.byKey(const Key('tag-option-工作'));
+    final personal = find.byKey(const Key('tag-option-个人'));
+    expect(work, findsOneWidget);
+    expect(personal, findsOneWidget);
+    expect(t.widget<CheckboxListTile>(personal).value, isTrue);
+    expect(t.widget<CheckboxListTile>(work).value, isFalse);
+    await t.tap(work);
+    await t.pumpAndSettle();
+    expect(t.widget<CheckboxListTile>(work).value, isTrue);
+    final apply = find.byKey(const Key('tag-dialog-apply'));
+    expect(isUnwired(t.widget(apply)), isTrue);
+    await t.tap(find.byKey(const Key('tag-dialog-close')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('tag-dialog')), findsNothing);
   });
 }

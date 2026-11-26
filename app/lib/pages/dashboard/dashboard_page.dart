@@ -4,11 +4,15 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/theme.dart';
+import 'glyphs.dart';
 import 'synthetic.dart';
 
 const kUnwired = '未接入';
 
 enum DashboardAccess { read, write }
+
+/// 列表范围。收藏、标签、分组未接入；回收站仅供评审与截图直接打开，侧栏入口禁用。
+enum DashboardSection { all, recycle }
 
 /// 按钮是否处于未接入的禁用状态（供测试判断）。
 bool isUnwired(Widget w) => switch (w) {
@@ -20,6 +24,9 @@ bool isUnwired(Widget w) => switch (w) {
 /// 禁用的入口，外层带 tooltip「未接入」。
 Widget _unwired(Widget button) => Tooltip(message: kUnwired, child: button);
 
+Widget _maybeUnwired(bool unwired, Widget button) =>
+    unwired ? _unwired(button) : button;
+
 class DashboardPage extends StatefulWidget {
   const DashboardPage({
     super.key,
@@ -27,11 +34,13 @@ class DashboardPage extends StatefulWidget {
     this.access = DashboardAccess.write,
     this.initialEntry = 1,
     this.initialEditing = false,
+    this.initialSection = DashboardSection.all,
   });
   final SyntheticVault vault;
   final DashboardAccess access;
   final int? initialEntry;
   final bool initialEditing;
+  final DashboardSection initialSection;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -42,58 +51,115 @@ class _DashboardPageState extends State<DashboardPage> {
   late bool _editing =
       widget.initialEditing && widget.access == DashboardAccess.write;
 
+  /// 图标栏模式（H5 .workspace.rail）：侧栏 76 dp，只显示图标。
+  bool _rail = false;
+
+  /// 窄屏（≤620）与中屏非图标栏时，详情与列表互斥（H5 .show-detail）。
+  bool _showDetail = false;
+
+  bool get _recycle => widget.initialSection == DashboardSection.recycle;
+
   SyntheticEntry? get _entry =>
-      widget.vault.entries.where((e) => e.id == _active).firstOrNull;
+      (_recycle ? widget.vault.recycled : widget.vault.entries)
+          .where((e) => e.id == _active)
+          .firstOrNull;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, box) => _layout(context, box.maxWidth));
+
+  Widget _layout(BuildContext context, double width) {
     final c = KeeluneTokens.of(context).colors;
     final entry = _entry;
+    // H5 断点：>1100 宽屏；931–1100 收窄；621–930 中屏默认图标栏；≤620 窄屏。
+    final narrow = width <= 620;
+    final medium = !narrow && width <= 930;
+    final rail = narrow || (medium ? !_rail : _rail);
+    final sidebarWidth = narrow
+        ? 64.0
+        : rail
+        ? 76.0
+        : width <= 1100
+        ? 220.0
+        : 240.0;
+    final listWidth = medium ? 310.0 : (width <= 1100 ? 330.0 : 360.0);
+    // 中屏展开侧栏时只放侧栏与列表；窄屏只放一栏。
+    final single = narrow || (medium && !rail);
+    final showDetail = !single || _showDetail;
+    final showList = !single || !_showDetail;
+    final back = single
+        ? () => setState(() {
+            _showDetail = false;
+            _editing = false;
+          })
+        : null;
+
+    final detail = entry == null
+        ? Center(
+            child: Text(
+              '选择条目查看详情',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          )
+        : _editing && !_recycle
+        ? _EntryEditor(
+            key: const Key('entry-editor'),
+            vault: widget.vault,
+            entry: entry,
+            onBack: back,
+            onCancel: () => setState(() => _editing = false),
+          )
+        : _EntryDetail(
+            key: const Key('entry-detail'),
+            vault: widget.vault,
+            entry: entry,
+            writable: widget.access == DashboardAccess.write && !_recycle,
+            recycled: _recycle,
+            onBack: back,
+            onEdit: () => setState(() => _editing = true),
+          );
+
     return Scaffold(
       backgroundColor: c.surface,
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            width: 240,
-            child: _Sidebar(vault: widget.vault, access: widget.access),
-          ),
-          VerticalDivider(width: 1, color: c.outline),
-          SizedBox(
-            width: 360,
-            child: _EntryList(
-              vault: widget.vault,
-              active: _active,
-              onSelect: (id) => setState(() {
-                _active = id;
-                _editing = false;
-              }),
+          if (!(narrow && _showDetail)) ...[
+            SizedBox(
+              width: sidebarWidth,
+              child: _Sidebar(
+                vault: widget.vault,
+                access: widget.access,
+                compact: rail,
+                narrow: narrow,
+                recycle: _recycle,
+              ),
             ),
-          ),
-          VerticalDivider(width: 1, color: c.outline),
-          Expanded(
-            child: entry == null
-                ? Center(
-                    child: Text(
-                      '选择条目查看详情',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  )
-                : _editing
-                ? _EntryEditor(
-                    key: const Key('entry-editor'),
-                    vault: widget.vault,
-                    entry: entry,
-                    onCancel: () => setState(() => _editing = false),
-                  )
-                : _EntryDetail(
-                    key: const Key('entry-detail'),
-                    vault: widget.vault,
-                    entry: entry,
-                    writable: widget.access == DashboardAccess.write,
-                    onEdit: () => setState(() => _editing = true),
-                  ),
-          ),
+            VerticalDivider(width: 1, color: c.outline),
+          ],
+          if (showList) ...[
+            _maybeExpanded(
+              expand: single,
+              width: listWidth,
+              child: _EntryList(
+                vault: widget.vault,
+                active: _active,
+                rail: rail,
+                recycle: _recycle,
+                writable: widget.access == DashboardAccess.write,
+                onToggleSidebar: narrow
+                    ? null
+                    : () => setState(() => _rail = !_rail),
+                onSelect: (id) => setState(() {
+                  _active = id;
+                  _editing = false;
+                  _showDetail = true;
+                }),
+              ),
+            ),
+            if (showDetail) VerticalDivider(width: 1, color: c.outline),
+          ],
+          if (showDetail) Expanded(child: detail),
         ],
       ),
     );
@@ -102,6 +168,20 @@ class _DashboardPageState extends State<DashboardPage> {
 
 // ---------- 共用小件 ----------
 
+Widget _maybeExpanded({
+  required bool expand,
+  required double width,
+  required Widget child,
+}) => expand ? Expanded(child: child) : SizedBox(width: width, child: child);
+
+/// 单栏时详情与编辑页的返回按钮（H5 .mobile-back）。
+Widget _backButton(VoidCallback onBack) => IconButton(
+  key: const Key('mobile-back'),
+  tooltip: '返回列表',
+  onPressed: onBack,
+  icon: const GlyphIcon(Glyph.back),
+);
+
 (Color, Color) _tone(KColors c, Tone t) => switch (t) {
   Tone.blue => (c.blueC, c.onBlueC),
   Tone.orange => (c.orangeC, c.onOrangeC),
@@ -109,12 +189,12 @@ class _DashboardPageState extends State<DashboardPage> {
   Tone.rose => (c.roseC, c.onRoseC),
 };
 
-IconData _kindIcon(EntryKind k) => switch (k) {
-  EntryKind.key => Icons.key_rounded,
-  EntryKind.card => Icons.credit_card_rounded,
-  EntryKind.note => Icons.description_rounded,
-  EntryKind.wifi => Icons.wifi_rounded,
-  EntryKind.terminal => Icons.terminal_rounded,
+EntryArt _kindArt(EntryKind k) => switch (k) {
+  EntryKind.key => EntryArt.key,
+  EntryKind.card => EntryArt.card,
+  EntryKind.note => EntryArt.note,
+  EntryKind.wifi => EntryArt.wifi,
+  EntryKind.terminal => EntryArt.terminal,
 };
 
 class _Badge extends StatelessWidget {
@@ -134,14 +214,20 @@ class _Badge extends StatelessWidget {
           size > KIcon.entrySlot ? KRadius.medium : KRadius.small,
         ),
       ),
-      child: Icon(_kindIcon(entry.kind), size: size * .6, color: fg),
+      alignment: Alignment.center,
+      child: EntryArtIcon(
+        _kindArt(entry.kind),
+        size: size * .62,
+        color: fg,
+        cutout: bg,
+      ),
     );
   }
 }
 
 class _Dot extends StatelessWidget {
   const _Dot(this.icon, this.bg, this.fg, {this.size = 28});
-  final IconData icon;
+  final Glyph icon;
   final Color bg;
   final Color fg;
   final double size;
@@ -151,18 +237,22 @@ class _Dot extends StatelessWidget {
     width: size,
     height: size,
     decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-    child: Icon(icon, size: KIcon.medium, color: fg),
+    alignment: Alignment.center,
+    child: GlyphIcon(icon, size: KIcon.medium, color: fg),
   );
 }
 
 class _NavItem extends StatelessWidget {
   const _NavItem({
+    super.key,
     required this.leading,
     required this.label,
     this.count,
     this.selected = false,
+    this.compact = false,
     this.onTap,
   });
+  final bool compact;
   final Widget leading;
   final String label;
   final int? count;
@@ -173,45 +263,94 @@ class _NavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = KeeluneTokens.of(context).colors;
     final text = Theme.of(context).textTheme;
-    return Material(
+    final item = Material(
       color: selected ? c.primaryContainer : Colors.transparent,
       borderRadius: BorderRadius.circular(KRadius.medium),
       child: InkWell(
         borderRadius: BorderRadius.circular(KRadius.medium),
         onTap: onTap,
         child: SizedBox(
-          height: 48,
+          height: 44,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
-            child: Row(
-              children: [
-                leading,
-                const SizedBox(width: KSpace.md),
-                Expanded(
-                  child: Text(
-                    label,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.bodyMedium?.copyWith(
-                      color: selected ? c.primary : c.onSurface,
-                    ),
+            child: compact
+                ? Center(child: leading)
+                : Row(
+                    children: [
+                      leading,
+                      const SizedBox(width: KSpace.md),
+                      Expanded(
+                        child: Text(
+                          label,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodyMedium?.copyWith(
+                            color: onTap == null && !selected
+                                ? c.onSurfaceVariant
+                                : selected
+                                ? c.primary
+                                : c.onSurface,
+                          ),
+                        ),
+                      ),
+                      if (count != null) Text('$count', style: text.bodySmall),
+                    ],
                   ),
-                ),
-                if (count != null) Text('$count', style: text.bodySmall),
-              ],
-            ),
           ),
         ),
       ),
     );
+    return _navSemantics(
+      label: label,
+      enabled: onTap != null,
+      selected: selected,
+      // 图标栏：悬停显示名称（H5 data-tip）；未接入时显示「未接入」。
+      child: compact && onTap != null
+          ? Tooltip(message: label, excludeFromSemantics: true, child: item)
+          : item,
+    );
   }
 }
+
+/// 导航入口语义：未接入时为禁用按钮并带 tooltip「未接入」。
+Widget _navSemantics({
+  required String label,
+  required bool enabled,
+  required bool selected,
+  required Widget child,
+}) => Semantics(
+  container: true,
+  button: true,
+  enabled: enabled,
+  selected: selected,
+  label: label,
+  tooltip: enabled ? null : kUnwired,
+  excludeSemantics: true,
+  child: enabled
+      ? child
+      : Tooltip(message: kUnwired, excludeFromSemantics: true, child: child),
+);
 
 // ---------- 侧栏 ----------
 
 class _Sidebar extends StatelessWidget {
-  const _Sidebar({required this.vault, required this.access});
+  const _Sidebar({
+    required this.vault,
+    required this.access,
+    this.compact = false,
+    this.narrow = false,
+    this.recycle = false,
+  });
   final SyntheticVault vault;
   final DashboardAccess access;
+
+  /// 当前显示回收站：全部不选中，回收站入口显示选中（入口本身仍未接入）。
+  final bool recycle;
+
+  /// 窄屏（≤620）：内边距 12（H5 .sidebar padding:16px 12px）。
+  final bool narrow;
+
+  /// 图标栏或窄屏：只显示图标，名称进 tooltip。
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -222,73 +361,107 @@ class _Sidebar extends StatelessWidget {
       key: const Key('dashboard-sidebar'),
       color: c.container,
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: KSpace.lg,
-          vertical: KSpace.xl,
+        padding: EdgeInsets.symmetric(
+          horizontal: narrow ? KSpace.md : KSpace.lg,
+          vertical: narrow ? KSpace.lg : KSpace.xl,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              height: 68,
-              child: Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: c.primaryContainer,
-                      borderRadius: BorderRadius.circular(KRadius.medium),
+            if (compact)
+              SizedBox(
+                height: 78,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Image.asset(
+                      'assets/branding/keelune-mark.png',
+                      key: const Key('vault-mark'),
+                      width: 32,
+                      height: 32,
+                      fit: BoxFit.contain,
                     ),
-                    child: Icon(
-                      Icons.shield_moon_outlined,
-                      color: c.onPrimaryContainer,
-                    ),
-                  ),
-                  const SizedBox(width: KSpace.md),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          vault.name,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.bodyMedium?.copyWith(
-                            fontWeight: KType.medium,
-                          ),
+                    _unwired(
+                      IconButton(
+                        key: const Key('vault-info'),
+                        onPressed: null,
+                        style: IconButton.styleFrom(
+                          fixedSize: const Size.square(36),
+                          minimumSize: const Size.square(36),
+                          padding: EdgeInsets.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
-                        if (access == DashboardAccess.read)
-                          Text('只读', style: text.bodySmall),
-                      ],
+                        icon: const GlyphIcon(Glyph.info),
+                      ),
                     ),
-                  ),
-                  _unwired(
-                    const IconButton(
-                      key: Key('vault-info'),
-                      onPressed: null,
-                      icon: Icon(Icons.info_outline_rounded),
+                  ],
+                ),
+              )
+            else
+              SizedBox(
+                height: 68,
+                child: Row(
+                  children: [
+                    Image.asset(
+                      'assets/branding/keelune-mark.png',
+                      key: const Key('vault-mark'),
+                      width: 36,
+                      height: 36,
+                      fit: BoxFit.contain,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: KSpace.md),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            vault.name,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodyMedium?.copyWith(
+                              fontWeight: KType.medium,
+                            ),
+                          ),
+                          if (access == DashboardAccess.read)
+                            Text('只读', style: text.bodySmall),
+                        ],
+                      ),
+                    ),
+                    _unwired(
+                      IconButton(
+                        key: const Key('vault-info'),
+                        onPressed: null,
+                        style: IconButton.styleFrom(
+                          fixedSize: const Size.square(36),
+                          minimumSize: const Size.square(36),
+                          padding: EdgeInsets.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: const GlyphIcon(Glyph.info),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
             const SizedBox(height: KSpace.lg),
             _NavItem(
-              leading: _Dot(Icons.inventory_2_outlined, c.blue, c.onPrimary),
+              key: const Key('nav-all'),
+              leading: _Dot(Glyph.vault, c.blue, c.onPrimary),
               label: '全部',
               count: vault.entries.length,
-              selected: true,
+              selected: !recycle,
+              compact: compact,
               onTap: () {},
             ),
             const SizedBox(height: KSpace.sm),
             _unwiredNav(
-              _Dot(Icons.star_outline_rounded, c.rose, c.onPrimary),
+              'nav-favorite',
+              _Dot(Glyph.star, c.rose, c.onPrimary),
               '收藏',
               count: favorites,
             ),
             const SizedBox(height: KSpace.sm),
-            _unwiredNav(_Dot(Icons.sell_outlined, c.teal, c.onPrimary), '标签'),
+            _unwiredNav('nav-tags', _Dot(Glyph.tag, c.teal, c.onPrimary), '标签'),
             const SizedBox(height: KSpace.sm),
             _unwired(
               TextButton(
@@ -299,37 +472,43 @@ class _Sidebar extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
                   alignment: Alignment.centerLeft,
                 ),
-                child: Row(
-                  children: [
-                    _Dot(Icons.password_rounded, c.tealC, c.onTealC),
-                    const SizedBox(width: KSpace.md),
-                    const Text('生成密码'),
-                  ],
-                ),
+                child: compact
+                    ? Center(
+                        child: _Dot(Glyph.passwordGenerate, c.tealC, c.onTealC),
+                      )
+                    : Row(
+                        children: [
+                          _Dot(Glyph.passwordGenerate, c.tealC, c.onTealC),
+                          const SizedBox(width: KSpace.md),
+                          const Text('生成密码'),
+                        ],
+                      ),
               ),
             ),
             const SizedBox(height: KSpace.sm),
             Divider(color: c.outline),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                KSpace.sm,
-                KSpace.sm,
-                0,
-                KSpace.sm,
+            if (!compact)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  KSpace.sm,
+                  KSpace.sm,
+                  0,
+                  KSpace.sm,
+                ),
+                child: Text(
+                  '分组',
+                  style: text.labelMedium?.copyWith(fontWeight: KType.semibold),
+                ),
               ),
-              child: Text(
-                '分组',
-                style: text.labelMedium?.copyWith(fontWeight: KType.semibold),
-              ),
-            ),
             Flexible(
               child: ListView(
                 shrinkWrap: true,
                 children: [
                   for (final g in vault.groups) ...[
                     _unwiredNav(
+                      'nav-group-${g.id}',
                       _Dot(
-                        Icons.folder_outlined,
+                        Glyph.folder,
                         _tone(c, g.tone).$1,
                         _tone(c, g.tone).$2,
                       ),
@@ -342,17 +521,19 @@ class _Sidebar extends StatelessWidget {
             ),
             const SizedBox(height: KSpace.xs),
             _unwiredNav(
-              _Dot(Icons.delete_outline_rounded, c.roseC, c.onRoseC),
+              'nav-recycle',
+              _Dot(Glyph.trash, c.roseC, c.onRoseC),
               '回收站',
+              selected: recycle,
             ),
             const Spacer(),
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: compact ? Alignment.center : Alignment.centerLeft,
               child: _unwired(
                 IconButton(
                   key: const Key('lock-vault'),
                   onPressed: null,
-                  icon: _Dot(Icons.lock_outline_rounded, c.blueC, c.onBlueC),
+                  icon: _Dot(Glyph.lock, c.blueC, c.onBlueC),
                 ),
               ),
             ),
@@ -363,9 +544,19 @@ class _Sidebar extends StatelessWidget {
   }
 
   /// 筛选入口未接入：禁用，悬停显示「未接入」。
-  Widget _unwiredNav(Widget leading, String label, {int? count}) => Tooltip(
-    message: kUnwired,
-    child: _NavItem(leading: leading, label: label, count: count),
+  Widget _unwiredNav(
+    String key,
+    Widget leading,
+    String label, {
+    int? count,
+    bool selected = false,
+  }) => _NavItem(
+    key: Key(key),
+    leading: leading,
+    label: label,
+    count: count,
+    selected: selected,
+    compact: compact,
   );
 }
 
@@ -376,9 +567,17 @@ class _EntryList extends StatelessWidget {
     required this.vault,
     required this.active,
     required this.onSelect,
+    this.rail = false,
+    this.recycle = false,
+    this.writable = true,
+    this.onToggleSidebar,
   });
   final SyntheticVault vault;
   final int? active;
+  final bool rail;
+  final bool recycle;
+  final bool writable;
+  final VoidCallback? onToggleSidebar;
   final ValueChanged<int> onSelect;
 
   @override
@@ -386,7 +585,8 @@ class _EntryList extends StatelessWidget {
     final c = KeeluneTokens.of(context).colors;
     final text = Theme.of(context).textTheme;
     final sections = <String, List<SyntheticEntry>>{};
-    for (final e in vault.entries) {
+    final items = recycle ? vault.recycled : vault.entries;
+    for (final e in items) {
       (sections[e.sectionKey] ??= []).add(e);
     }
     return Padding(
@@ -404,33 +604,47 @@ class _EntryList extends StatelessWidget {
             height: 36,
             child: Row(
               children: [
-                _unwired(
-                  const IconButton(
-                    key: Key('toggle-sidebar'),
-                    onPressed: null,
-                    icon: Icon(Icons.view_sidebar_outlined),
+                if (onToggleSidebar != null)
+                  IconButton(
+                    key: const Key('toggle-sidebar'),
+                    tooltip: rail ? '展开侧栏' : '收起侧栏',
+                    onPressed: onToggleSidebar,
+                    icon: const GlyphIcon(Glyph.sidebar),
+                  ),
+                const SizedBox(width: KSpace.sm),
+                Expanded(
+                  child: Text(
+                    recycle ? '回收站' : '全部',
+                    style: text.headlineSmall,
                   ),
                 ),
-                const SizedBox(width: KSpace.sm),
-                Expanded(child: Text('全部', style: text.headlineSmall)),
-                _unwired(
-                  FilledButton.tonalIcon(
-                    key: const Key('new-entry'),
-                    onPressed: null,
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('新建'),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 32),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: KSpace.sm,
-                      ),
-                      textStyle: text.bodySmall,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(KRadius.small),
+                if (recycle && writable)
+                  _unwired(
+                    TextButton(
+                      key: const Key('empty-recycle'),
+                      onPressed: null,
+                      child: const Text('清空回收站…'),
+                    ),
+                  ),
+                if (!recycle)
+                  _unwired(
+                    FilledButton.tonalIcon(
+                      key: const Key('new-entry'),
+                      onPressed: null,
+                      icon: const GlyphIcon(Glyph.plus),
+                      label: const Text('新建'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 32),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: KSpace.sm,
+                        ),
+                        textStyle: text.bodySmall,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(KRadius.small),
+                        ),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
@@ -444,7 +658,7 @@ class _EntryList extends StatelessWidget {
                     key: const Key('search'),
                     enabled: false,
                     decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search_rounded),
+                      prefixIcon: const GlyphIcon(Glyph.search),
                       hintText: '搜索条目',
                       fillColor: c.container,
                     ),
@@ -456,7 +670,7 @@ class _EntryList extends StatelessWidget {
                 const IconButton(
                   key: Key('sort'),
                   onPressed: null,
-                  icon: Icon(Icons.sort_rounded),
+                  icon: GlyphIcon(Glyph.sort),
                 ),
               ),
             ],
@@ -491,7 +705,7 @@ class _EntryList extends StatelessWidget {
               KSpace.sm,
               0,
             ),
-            child: Text('${vault.entries.length} 个条目', style: text.bodySmall),
+            child: Text('${items.length} 个条目', style: text.bodySmall),
           ),
         ],
       ),
@@ -539,10 +753,11 @@ class _EntryList extends StatelessWidget {
               if (e.favorite)
                 Padding(
                   padding: const EdgeInsets.only(left: KSpace.xs),
-                  child: Icon(
-                    Icons.star_rounded,
+                  child: GlyphIcon(
+                    Glyph.star,
                     size: KIcon.medium,
                     color: c.favorite,
+                    filled: true,
                   ),
                 ),
             ],
@@ -571,11 +786,11 @@ String _value(SyntheticEntry e, _Field f) => switch (f) {
   _Field.notes => e.notes,
 };
 
-(IconData, Tone) _fieldVisual(_Field f) => switch (f) {
-  _Field.username => (Icons.badge_outlined, Tone.blue),
-  _Field.password => (Icons.lock_outline_rounded, Tone.rose),
-  _Field.url => (Icons.language_rounded, Tone.teal),
-  _Field.notes => (Icons.description_outlined, Tone.orange),
+(Glyph, Tone) _fieldVisual(_Field f) => switch (f) {
+  _Field.username => (Glyph.identity, Tone.blue),
+  _Field.password => (Glyph.lock, Tone.rose),
+  _Field.url => (Glyph.globe, Tone.teal),
+  _Field.notes => (Glyph.note, Tone.orange),
 };
 
 /// 阅读与编辑共用 720 dp 上限与 20 dp 内边距。
@@ -613,7 +828,11 @@ class _Identity extends StatelessWidget {
     required this.entry,
     required this.title,
     required this.actions,
+    this.location,
   });
+
+  /// 位置文字；回收站条目显示「回收站」（H5 recycleLocationName）。
+  final String? location;
   final SyntheticVault vault;
   final SyntheticEntry entry;
   final Widget title;
@@ -636,9 +855,12 @@ class _Identity extends StatelessWidget {
                 const SizedBox(height: KSpace.sm),
                 Row(
                   children: [
-                    const Icon(Icons.folder_outlined, size: KIcon.small),
+                    const GlyphIcon(Glyph.folder, size: KIcon.small),
                     const SizedBox(width: KSpace.sm),
-                    Text(vault.groupName(entry.group), style: text.bodySmall),
+                    Text(
+                      location ?? vault.groupName(entry.group),
+                      style: text.bodySmall,
+                    ),
                   ],
                 ),
               ],
@@ -761,7 +983,7 @@ Widget _otpRow(BuildContext context, {Widget? action}) {
     ),
     child: Row(
       children: [
-        _Dot(Icons.timer_outlined, c.tealC, c.onTealC, size: 30),
+        _Dot(Glyph.timer, c.tealC, c.onTealC, size: 30),
         const SizedBox(width: KSpace.sm),
         Expanded(
           child: Column(
@@ -791,11 +1013,17 @@ class _EntryDetail extends StatefulWidget {
     required this.entry,
     required this.writable,
     required this.onEdit,
+    this.onBack,
+    this.recycled = false,
   });
   final SyntheticVault vault;
   final SyntheticEntry entry;
   final bool writable;
   final VoidCallback onEdit;
+
+  /// 回收站中的条目：只读，提供恢复与永久删除（未接入）。
+  final bool recycled;
+  final VoidCallback? onBack;
 
   @override
   State<_EntryDetail> createState() => _EntryDetailState();
@@ -822,8 +1050,26 @@ class _EntryDetailState extends State<_EntryDetail> {
           _Identity(
             vault: widget.vault,
             entry: e,
+            location: widget.recycled ? '回收站' : null,
             title: Text(e.title, style: text.headlineSmall),
             actions: [
+              if (widget.onBack case final back?) _backButton(back),
+              if (widget.recycled) ...[
+                _unwired(
+                  TextButton(
+                    key: const Key('restore-entry'),
+                    onPressed: null,
+                    child: const Text('恢复…'),
+                  ),
+                ),
+                _unwired(
+                  TextButton(
+                    key: const Key('delete-forever'),
+                    onPressed: null,
+                    child: const Text('永久删除…'),
+                  ),
+                ),
+              ],
               if (widget.writable)
                 TextButton(
                   key: const Key('edit-entry'),
@@ -838,23 +1084,23 @@ class _EntryDetailState extends State<_EntryDetail> {
                   ),
                   child: const Text('编辑'),
                 ),
-              _unwired(
-                IconButton(
-                  key: const Key('favorite'),
-                  onPressed: null,
-                  style: IconButton.styleFrom(
-                    disabledBackgroundColor: e.favorite
-                        ? c.favoriteContainer
-                        : c.containerHigh,
-                  ),
-                  icon: Icon(
-                    e.favorite
-                        ? Icons.star_rounded
-                        : Icons.star_outline_rounded,
-                    color: e.favorite ? c.favorite : null,
+              if (!widget.recycled)
+                _unwired(
+                  IconButton(
+                    key: const Key('favorite'),
+                    onPressed: null,
+                    style: IconButton.styleFrom(
+                      disabledBackgroundColor: e.favorite
+                          ? c.favoriteContainer
+                          : c.containerHigh,
+                    ),
+                    icon: GlyphIcon(
+                      Glyph.star,
+                      color: e.favorite ? c.favorite : null,
+                      filled: e.favorite,
+                    ),
                   ),
                 ),
-              ),
               if (widget.writable)
                 _unwired(
                   IconButton(
@@ -863,7 +1109,7 @@ class _EntryDetailState extends State<_EntryDetail> {
                     style: IconButton.styleFrom(
                       disabledBackgroundColor: c.containerHigh,
                     ),
-                    icon: const Icon(Icons.more_horiz_rounded),
+                    icon: const GlyphIcon(Glyph.more),
                   ),
                 ),
             ],
@@ -882,7 +1128,7 @@ class _EntryDetailState extends State<_EntryDetail> {
                       IconButton(
                         key: const Key('open-url'),
                         onPressed: null,
-                        icon: const Icon(Icons.open_in_new_rounded),
+                        icon: const GlyphIcon(Glyph.openWebsite),
                       ),
                     ),
                   if (f == _Field.password)
@@ -890,17 +1136,13 @@ class _EntryDetailState extends State<_EntryDetail> {
                       key: const Key('reveal-password'),
                       tooltip: _reveal ? '隐藏密码' : '显示密码',
                       onPressed: () => setState(() => _reveal = !_reveal),
-                      icon: Icon(
-                        _reveal
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                      ),
+                      icon: const GlyphIcon(Glyph.eye),
                     ),
                   _unwired(
                     IconButton(
                       key: Key('copy-field-${f.name}'),
                       onPressed: null,
-                      icon: const Icon(Icons.copy_rounded),
+                      icon: const GlyphIcon(Glyph.copy),
                     ),
                   ),
                 ],
@@ -915,7 +1157,7 @@ class _EntryDetailState extends State<_EntryDetail> {
               children: [
                 _meta(
                   context,
-                  '分组',
+                  widget.recycled ? '原位置' : '分组',
                   Text(
                     widget.vault.groupName(e.group),
                     style: text.bodySmall?.copyWith(color: c.onSurface),
@@ -998,10 +1240,12 @@ class _EntryEditor extends StatefulWidget {
     required this.vault,
     required this.entry,
     required this.onCancel,
+    this.onBack,
   });
   final SyntheticVault vault;
   final SyntheticEntry entry;
   final VoidCallback onCancel;
+  final VoidCallback? onBack;
 
   @override
   State<_EntryEditor> createState() => _EntryEditorState();
@@ -1097,6 +1341,7 @@ class _EntryEditorState extends State<_EntryEditor> {
               ),
             ),
             actions: [
+              if (widget.onBack case final back?) _backButton(back),
               Container(
                 padding: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
@@ -1110,14 +1355,14 @@ class _EntryEditorState extends State<_EntryEditor> {
                       const IconButton(
                         key: Key('editor-undo'),
                         onPressed: null,
-                        icon: Icon(Icons.undo_rounded),
+                        icon: GlyphIcon(Glyph.undo),
                       ),
                     ),
                     _unwired(
                       const IconButton(
                         key: Key('editor-redo'),
                         onPressed: null,
-                        icon: Icon(Icons.redo_rounded),
+                        icon: GlyphIcon(Glyph.redo),
                       ),
                     ),
                   ],
@@ -1130,15 +1375,7 @@ class _EntryEditorState extends State<_EntryEditor> {
             child: Row(
               children: [
                 Expanded(child: Text('字段', style: text.titleSmall)),
-                _unwired(
-                  FilledButton.tonalIcon(
-                    key: const Key('add-field'),
-                    onPressed: null,
-                    style: tinted,
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('添加字段'),
-                  ),
-                ),
+                _FieldPopover(style: tinted),
               ],
             ),
           ),
@@ -1171,7 +1408,7 @@ class _EntryEditorState extends State<_EntryEditor> {
                           const IconButton(
                             key: Key('editor-generate'),
                             onPressed: null,
-                            icon: Icon(Icons.auto_awesome_outlined),
+                            icon: GlyphIcon(Glyph.passwordGenerate),
                           ),
                         )
                       : null,
@@ -1187,7 +1424,7 @@ class _EntryEditorState extends State<_EntryEditor> {
                   child: _choice(
                     context,
                     '分组',
-                    Icons.folder_outlined,
+                    Glyph.folder,
                     widget.vault.groupName(e.group),
                     'editor-group',
                   ),
@@ -1196,9 +1433,18 @@ class _EntryEditorState extends State<_EntryEditor> {
                   child: _choice(
                     context,
                     '标签',
-                    Icons.sell_outlined,
+                    Glyph.tag,
                     e.tags.isEmpty ? '无标签' : e.tags.join('、'),
                     'editor-tags',
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => _TagDialog(
+                        tags: {
+                          for (final x in widget.vault.entries) ...x.tags,
+                        }.toList()..sort(),
+                        selected: e.tags.toSet(),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -1229,12 +1475,7 @@ class _EntryEditorState extends State<_EntryEditor> {
                   ),
                   child: Row(
                     children: [
-                      _Dot(
-                        Icons.attach_file_rounded,
-                        c.orangeC,
-                        c.onOrangeC,
-                        size: 30,
-                      ),
+                      _Dot(Glyph.paperclip, c.orangeC, c.onOrangeC, size: 30),
                       const SizedBox(width: KSpace.sm),
                       Expanded(
                         child: Text(
@@ -1249,7 +1490,7 @@ class _EntryEditorState extends State<_EntryEditor> {
                           key: const Key('editor-files'),
                           onPressed: null,
                           style: tinted,
-                          icon: const Icon(Icons.add_rounded),
+                          icon: const GlyphIcon(Glyph.plus),
                           label: const Text('添加附件'),
                         ),
                       ),
@@ -1267,10 +1508,11 @@ class _EntryEditorState extends State<_EntryEditor> {
   Widget _choice(
     BuildContext context,
     String label,
-    IconData icon,
+    Glyph icon,
     String value,
-    String key,
-  ) {
+    String key, {
+    VoidCallback? onPressed,
+  }) {
     final c = KeeluneTokens.of(context).colors;
     final text = Theme.of(context).textTheme;
     return Column(
@@ -1278,10 +1520,11 @@ class _EntryEditorState extends State<_EntryEditor> {
       children: [
         Text(label, style: text.bodySmall),
         const SizedBox(height: KSpace.xs),
-        _unwired(
+        _maybeUnwired(
+          onPressed == null,
           OutlinedButton(
             key: Key(key),
-            onPressed: null,
+            onPressed: onPressed,
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(42),
               padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
@@ -1294,7 +1537,7 @@ class _EntryEditorState extends State<_EntryEditor> {
             ),
             child: Row(
               children: [
-                Icon(icon, size: KIcon.medium),
+                GlyphIcon(icon, size: KIcon.medium),
                 const SizedBox(width: KSpace.sm),
                 Expanded(
                   child: Text(
@@ -1303,12 +1546,174 @@ class _EntryEditorState extends State<_EntryEditor> {
                     style: text.bodyMedium,
                   ),
                 ),
-                const Icon(Icons.expand_more_rounded, size: KIcon.medium),
+                const GlyphIcon(Glyph.chevron, size: KIcon.medium),
               ],
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 添加字段浮窗（H5 .field-popover）：列出条目尚未有的标准字段与「自定义字段」。
+/// 合成条目已有全部标准字段，因此只剩「自定义字段」；草稿模型未接入，选项禁用。
+class _FieldPopover extends StatelessWidget {
+  const _FieldPopover({required this.style});
+  final ButtonStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KeeluneTokens.of(context).colors;
+    final text = Theme.of(context).textTheme;
+    return MenuAnchor(
+      alignmentOffset: const Offset(0, KSpace.xs),
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(c.surface),
+        elevation: const WidgetStatePropertyAll(4),
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(KSpace.xs)),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            side: BorderSide(color: c.outline),
+            borderRadius: BorderRadius.circular(KRadius.small),
+          ),
+        ),
+      ),
+      menuChildren: [
+        SizedBox(
+          key: const Key('field-popover'),
+          width: 184 - KSpace.xs * 2,
+          child: _unwired(
+            TextButton.icon(
+              key: const Key('add-field-custom'),
+              onPressed: null,
+              style: TextButton.styleFrom(
+                minimumSize: const Size.fromHeight(34),
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
+                textStyle: text.bodySmall,
+                disabledForegroundColor: c.onSurfaceVariant,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(KRadius.small),
+                ),
+              ),
+              icon: const GlyphIcon(Glyph.plus, size: KIcon.medium),
+              label: const Text('自定义字段'),
+            ),
+          ),
+        ),
+      ],
+      builder: (context, menu, _) => FilledButton.tonalIcon(
+        key: const Key('add-field'),
+        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+        style: style,
+        icon: const GlyphIcon(Glyph.plus),
+        label: const Text('添加字段'),
+      ),
+    );
+  }
+}
+
+/// 选择标签对话框（H5 tagsPanel）：勾选只改对话框内临时状态；「完成」写回草稿未接入。
+class _TagDialog extends StatefulWidget {
+  const _TagDialog({required this.tags, required this.selected});
+  final List<String> tags;
+  final Set<String> selected;
+
+  @override
+  State<_TagDialog> createState() => _TagDialogState();
+}
+
+class _TagDialogState extends State<_TagDialog> {
+  late final _chosen = {...widget.selected};
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KeeluneTokens.of(context).colors;
+    final text = Theme.of(context).textTheme;
+    return Dialog(
+      key: const Key('tag-dialog'),
+      backgroundColor: c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(KRadius.large),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 408),
+        child: Padding(
+          padding: const EdgeInsets.all(KSpace.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('选择标签', style: text.titleMedium),
+              const SizedBox(height: KSpace.md),
+              Text('搜索或新建标签', style: text.bodySmall),
+              const SizedBox(height: KSpace.sm),
+              Tooltip(
+                message: kUnwired,
+                child: TextField(
+                  key: const Key('tag-dialog-query'),
+                  enabled: false,
+                  decoration: InputDecoration(
+                    hintText: '搜索标签',
+                    prefixIcon: const GlyphIcon(Glyph.search),
+                    fillColor: c.container,
+                  ),
+                ),
+              ),
+              if (_chosen.isNotEmpty) ...[
+                const SizedBox(height: KSpace.md),
+                Wrap(
+                  spacing: KSpace.xs,
+                  runSpacing: KSpace.xs,
+                  children: [
+                    for (final t in _chosen.toList()..sort()) _tag(context, t),
+                  ],
+                ),
+              ],
+              const SizedBox(height: KSpace.sm),
+              for (final t in widget.tags)
+                CheckboxListTile(
+                  key: Key('tag-option-$t'),
+                  value: _chosen.contains(t),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: Text(t, style: text.bodyMedium),
+                  onChanged: (v) => setState(
+                    () => v == true ? _chosen.add(t) : _chosen.remove(t),
+                  ),
+                ),
+              const SizedBox(height: KSpace.sm),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                spacing: KSpace.sm,
+                children: [
+                  TextButton(
+                    key: const Key('tag-dialog-close'),
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('关闭'),
+                  ),
+                  _unwired(
+                    FilledButton(
+                      key: const Key('tag-dialog-apply'),
+                      onPressed: null,
+                      style: FilledButton.styleFrom(
+                        disabledBackgroundColor: c.containerHigh,
+                        disabledForegroundColor: c.onSurfaceVariant,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(KRadius.small),
+                        ),
+                      ),
+                      child: const Text('完成'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
