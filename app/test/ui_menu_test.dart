@@ -161,4 +161,110 @@ void main() {
     await t.pumpAndSettle();
     expect(fill(), isNot(closed));
   });
+
+  Widget rowWith(List<Widget> actions, {Widget? status}) => KMenuAnchor(
+    controller: MenuController(),
+    menuChildren: [
+      KMenuRow(
+        key: const Key('row'),
+        label: '个人',
+        status: status,
+        onPressed: () {},
+        trailingActions: actions,
+      ),
+      KMenuRow(key: const Key('plain'), label: '团队', onPressed: () {}),
+    ],
+    builder: (context, c) => KSelectionTrigger(
+      key: const Key('trigger'),
+      label: '个人',
+      onPressed: c.open,
+    ),
+  );
+
+  for (final p in [TargetPlatform.macOS, TargetPlatform.iOS]) {
+    testWidgets('${p.name}：两个尾部操作并排、贴右缘、各自正方且等于行高', (t) async {
+      await t.pumpWidget(
+        _host(
+          rowWith([
+            KIconAction(
+              key: const Key('a1'),
+              icon: Icons.info_outline,
+              label: '信息',
+              onPressed: () {},
+            ),
+            KIconAction(
+              key: const Key('a2'),
+              icon: Icons.close,
+              label: '移除',
+              onPressed: () {},
+            ),
+          ]),
+          platform: p,
+        ),
+      );
+      await t.tap(find.byKey(const Key('trigger')));
+      await t.pumpAndSettle();
+      final row = t.getRect(find.byKey(const Key('row')));
+      final plain = t.getRect(find.byKey(const Key('plain')));
+      final a1 = t.getRect(find.byKey(const Key('a1')));
+      final a2 = t.getRect(find.byKey(const Key('a2')));
+      expect(row.height, plain.height, reason: '尾部操作不撑高行');
+      expect(a1.height, row.height);
+      expect(a1.width, a1.height);
+      expect(a2.size, a1.size);
+      expect(a1.right, moreOrLessEquals(a2.left, epsilon: .5));
+      expect(a2.right, moreOrLessEquals(row.right, epsilon: .5));
+    });
+  }
+
+  testWidgets('图标按钮接受外部 focusNode', (t) async {
+    final node = FocusNode();
+    addTearDown(node.dispose);
+    await t.pumpWidget(
+      _host(
+        KIconAction(
+          key: const Key('i'),
+          icon: Icons.info_outline,
+          label: '信息',
+          focusNode: node,
+          onPressed: () {},
+        ),
+      ),
+    );
+    node.requestFocus();
+    await t.pump();
+    expect(node.hasFocus, isTrue);
+  });
+
+  testWidgets('状态色块：在行内垂直居中，比行矮，用 chip 圆角', (t) async {
+    await t.pumpWidget(
+      _host(
+        rowWith(
+          const [],
+          status: const KStatusChip(
+            key: Key('chip'),
+            label: '只读',
+            tone: KStatusTone.warning,
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.byKey(const Key('trigger')));
+    await t.pumpAndSettle();
+    final row = t.getRect(find.byKey(const Key('row')));
+    final chip = t.getRect(find.byKey(const Key('chip')));
+    expect(chip.center.dy, moreOrLessEquals(row.center.dy, epsilon: .5));
+    expect(chip.height, lessThan(row.height));
+    final deco =
+        t
+                .widget<DecoratedBox>(
+                  find.descendant(
+                    of: find.byKey(const Key('chip')),
+                    matching: find.byType(DecoratedBox),
+                  ),
+                )
+                .decoration
+            as BoxDecoration;
+    expect(deco.borderRadius, BorderRadius.circular(KRadius.chip));
+  });
 }

@@ -313,8 +313,11 @@ class KIconAction extends StatelessWidget {
     this.onPressed,
     this.selected = false,
     this.preventRepeat = false,
+    this.focusNode,
   });
 
+  /// 外部焦点：关闭浮层后把焦点还给这个按钮。
+  final FocusNode? focusNode;
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
@@ -337,6 +340,7 @@ class KIconAction extends StatelessWidget {
       message: label,
       excludeFromSemantics: true,
       child: _KPressable(
+        focusNode: focusNode,
         onPressed: onPressed,
         preventRepeat: preventRepeat,
         semanticLabel: label,
