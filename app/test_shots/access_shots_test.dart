@@ -364,6 +364,33 @@ void main() {
     ),
   );
 
+  // 真实文件、库内无库名：facade 回退为去扩展名的文件名（与实机 keepass.kdbx 一致）。
+  const realFile = RecentVaultView(
+    reference: 'real',
+    displayName: 'keepass',
+    fileName: 'keepass.kdbx',
+    directory: '文稿',
+    kdbxMinor: 1,
+    unavailable: false,
+    readOnly: false,
+  );
+  testWidgets(
+    'unlock-real-file-no-name',
+    (t) => shot(t, 'unlock-real-file-no-name', recent: const [realFile]),
+  );
+  testWidgets(
+    'unlock-menu-real-file-no-name',
+    (t) => shot(
+      t,
+      'unlock-menu-real-file-no-name',
+      recent: const [realFile],
+      act: (t) async {
+        await t.tap(find.byKey(const Key('vault-trigger')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+
   // H5 row-status：只读 apricot、不可用 rose 色块，失效库名 muted，同屏对照。
   testWidgets(
     'unlock-menu-status',
