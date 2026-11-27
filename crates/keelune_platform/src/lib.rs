@@ -17,6 +17,10 @@ pub const CAPABILITIES: &[&str] = &[
     "pickSaveFile",
     "atomicReplace",
     "revealInFileManager",
+    "keychainPut",
+    "keychainGet",
+    "keychainDelete",
+    "keychainList",
 ];
 
 /// 选中文件：不透明引用与显示路径。

@@ -1,5 +1,98 @@
 import Cocoa
 import FlutterMacOS
+import LocalAuthentication
+import Security
+
+/// 本机 Keychain 通用条目（Data Protection Keychain，不同步）。写入附带生物识别访问策略：
+/// biometryCurrentSet——增删指纹后条目读作不存在；WhenPasscodeSetThisDeviceOnly——只留本机。
+/// 只做单项系统操作并如实返回 OSStatus 分类；条目内容与版本由 Rust 决定。
+enum SecureStore {
+  static let service = "tech.taicheng.keelune.secure-store"
+
+  enum Failure: Error {
+    case cancelled, notFound, unavailable, failed
+
+    var code: String {
+      switch self {
+      case .cancelled: return "cancelled"
+      case .notFound: return "notFound"
+      case .unavailable: return "unavailable"
+      case .failed: return "failed"
+      }
+    }
+
+    init(_ status: OSStatus) {
+      switch status {
+      case errSecUserCanceled: self = .cancelled
+      case errSecItemNotFound: self = .notFound
+      case errSecNotAvailable, errSecInteractionNotAllowed, errSecMissingEntitlement,
+        errSecUnimplemented, errSecNoAccessForItem:
+        self = .unavailable
+      default: self = .failed
+      }
+    }
+  }
+
+  private static func base(_ account: String? = nil) -> [String: Any] {
+    var q: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: service,
+      kSecAttrSynchronizable as String: false,
+      kSecUseDataProtectionKeychain as String: true,
+    ]
+    if let account { q[kSecAttrAccount as String] = account }
+    return q
+  }
+
+  /// 同 account 覆盖：先删再加（带访问策略的条目不能就地更新访问策略）。
+  static func put(_ account: String, _ bytes: Data) throws {
+    var error: Unmanaged<CFError>?
+    guard let control = SecAccessControlCreateWithFlags(
+      nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, .biometryCurrentSet, &error)
+    else { throw Failure.unavailable }
+    SecItemDelete(base(account) as CFDictionary)
+    var q = base(account)
+    q[kSecAttrAccessControl as String] = control
+    q[kSecValueData as String] = bytes
+    let status = SecItemAdd(q as CFDictionary, nil)
+    guard status == errSecSuccess else { throw Failure(status) }
+  }
+
+  /// 读取；系统按访问策略弹出生物识别。阻塞调用，须在后台队列执行。
+  static func get(_ account: String) throws -> Data {
+    let context = LAContext()
+    context.localizedReason = "读取钥匙串条目"
+    var q = base(account)
+    q[kSecReturnData as String] = true
+    q[kSecMatchLimit as String] = kSecMatchLimitOne
+    q[kSecUseAuthenticationContext as String] = context
+    var out: CFTypeRef?
+    let status = SecItemCopyMatching(q as CFDictionary, &out)
+    guard status == errSecSuccess else { throw Failure(status) }
+    guard let data = out as? Data else { throw Failure.failed }
+    return data
+  }
+
+  /// 删除；不存在也算成功。
+  static func delete(_ account: String) {
+    SecItemDelete(base(account) as CFDictionary)
+  }
+
+  /// 只列 account，不读内容、不弹验证。
+  static func list() -> [String] {
+    let context = LAContext()
+    context.interactionNotAllowed = true
+    var q = base()
+    q[kSecReturnAttributes as String] = true
+    q[kSecMatchLimit as String] = kSecMatchLimitAll
+    q[kSecUseAuthenticationContext as String] = context
+    var out: CFTypeRef?
+    guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess,
+      let items = out as? [[String: Any]]
+    else { return [] }
+    return items.compactMap { $0[kSecAttrAccount as String] as? String }
+  }
+}
 
 // macOS 原子能力（docs/dev/architecture.md「能力清单」）。只用系统名词，
 // 只持有系统句柄并如实返回结果；顺序、重试、截止时间都由 Rust 决定。
@@ -179,8 +272,42 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
       } else {
         result(false)
       }
+    case "keychainPut":
+      guard let account = args["account"] as? String,
+        let bytes = (args["bytes"] as? FlutterStandardTypedData)?.data
+      else { return result(invalid()) }
+      Self.background(result) {
+        try SecureStore.put(account, bytes)
+        return nil
+      }
+    case "keychainGet":
+      guard let account = args["account"] as? String else { return result(invalid()) }
+      Self.background(result) { FlutterStandardTypedData(bytes: try SecureStore.get(account)) }
+    case "keychainDelete":
+      guard let account = args["account"] as? String else { return result(invalid()) }
+      Self.background(result) {
+        SecureStore.delete(account)
+        return nil
+      }
+    case "keychainList":
+      Self.background(result) { SecureStore.list() }
     default:
       result(FlutterMethodNotImplemented)
+    }
+  }
+
+  /// Keychain 调用可能阻塞（生物识别对话框），在后台执行，回主线程交回结果。
+  private static func background(_ result: @escaping FlutterResult, _ work: @escaping () throws -> Any?) {
+    DispatchQueue.global(qos: .userInitiated).async {
+      let outcome: Any?
+      do {
+        outcome = try work()
+      } catch let failure as SecureStore.Failure {
+        outcome = FlutterError(code: failure.code, message: nil, details: nil)
+      } catch {
+        outcome = FlutterError(code: "failed", message: nil, details: nil)
+      }
+      DispatchQueue.main.async { result(outcome) }
     }
   }
 
