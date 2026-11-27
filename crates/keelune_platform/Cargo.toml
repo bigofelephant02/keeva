@@ -9,6 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+zeroize.workspace = true
 keelune_core.workspace = true
 
 [dev-dependencies]

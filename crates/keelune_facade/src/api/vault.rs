@@ -354,6 +354,7 @@ mod display_name_tests {
             kdbx_minor: Some(1),
             unavailable: false,
             read_only: false,
+            quick_unlock: None,
         }
     }
 

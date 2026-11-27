@@ -112,6 +112,22 @@ class PlatformChannel {
   Future<bool> clipboardClearIfOwner(String owner) async => (await _methods
       .invokeMethod<bool>('clipboardClearIfOwner', {'owner': owner}))!;
 
+  /// 写入本机 Keychain（生物识别访问策略），同 account 覆盖。
+  Future<void> keychainPut(String account, Uint8List bytes) => _methods
+      .invokeMethod<void>('keychainPut', {'account': account, 'bytes': bytes});
+
+  /// 读取 Keychain；系统按访问策略要求生物识别。
+  Future<Uint8List> keychainGet(String account) async => (await _methods
+      .invokeMethod<Uint8List>('keychainGet', {'account': account}))!;
+
+  /// 删除；不存在也算成功。
+  Future<void> keychainDelete(String account) =>
+      _methods.invokeMethod<void>('keychainDelete', {'account': account});
+
+  /// 列出本应用条目的 account，不读内容、不触发验证。
+  Future<List<String>> keychainList() async =>
+      (await _methods.invokeListMethod<String>('keychainList')) ?? const [];
+
   /// screenLocked、willSleep、appActivated、appDeactivated。
   Stream<String> systemEvents() =>
       _stream.where((e) => e is String).cast<String>();

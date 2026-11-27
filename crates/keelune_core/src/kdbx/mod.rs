@@ -118,6 +118,19 @@ pub fn read(encrypted: &[u8], password: &str) -> Result<Database, ReadError> {
     if password.len() > MAX_PASSWORD_BYTES {
         return Err(ReadError::PasswordTooLong);
     }
+    read_with_key(encrypted, DatabaseKey::new().with_password(password))
+}
+
+/// 用主密码的 SHA-256 摘要（快速解锁因子，§2.5）解密。与 [`read`] 做同样的检查。
+/// 摘要与主密码等价，调用方只能在解锁会话内持有并负责清零。
+pub fn read_with_digest(encrypted: &[u8], digest: [u8; 32]) -> Result<Database, ReadError> {
+    if encrypted.len() > MAX_DATABASE_BYTES {
+        return Err(ReadError::TooLarge);
+    }
+    read_with_key(encrypted, DatabaseKey::new().with_password_digest(digest))
+}
+
+fn read_with_key(encrypted: &[u8], key: DatabaseKey) -> Result<Database, ReadError> {
     check_version(encrypted)?;
     preflight::check(encrypted)?;
 
@@ -135,7 +148,6 @@ pub fn read(encrypted: &[u8], password: &str) -> Result<Database, ReadError> {
         binary_bytes: payload::MAX_BINARY_BYTES,
         validate_payload: &validate,
     };
-    let key = DatabaseKey::new().with_password(password);
     Database::parse_kdbx4_limited(encrypted, key, &limits).map_err(from_open_error)
 }
 

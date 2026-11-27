@@ -49,7 +49,7 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | 文件选择 | pickOpenFile、pickSaveFile、pickDirectory |
 | 文件引用与授权 | createReference（为系统拖入句柄签发引用）、resolveReference、releaseReference、beginAccess、endAccess |
 | 文件读写 | openFd(mode)、atomicReplace、fileIdentity |
-| 安全存储 | keychainPut、keychainGet、keychainDelete（可附带生物识别访问策略） |
+| 安全存储 | keychainPut、keychainGet、keychainDelete（可附带生物识别访问策略）、keychainList（只列出本应用条目的 account，不读内容、不触发验证） |
 | 身份验证 | authenticateUser（系统生物识别或设备密码） |
 | 剪贴板 | clipboardWrite（返回 token）、clipboardClearIfToken |
 | 安全输入 | secureField：focus、blur、replace、上报 changed/submitted/key 事件 |

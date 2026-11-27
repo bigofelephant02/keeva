@@ -181,6 +181,21 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
           _toast('剪贴板已清除。');
         case EventKind.recentSaveFailed:
           _toast('最近列表未能保存。');
+        // TODO(第 7 步界面)：设置开关、解锁页按钮与完整文案随界面接入。
+        case EventKind.quickUnlockEnabled:
+          _toast('已开启快速解锁。');
+        case EventKind.quickUnlockDisabled:
+          break;
+        case EventKind.quickUnlockEnableFailed:
+          _toast('未能开启快速解锁。');
+        case EventKind.quickUnlockFailed:
+          _busy = false;
+          _unlocking = false;
+          if (e.quickError == QuickUnlockErrorView.invalidated) {
+            _toast('快速解锁已失效，请用主密码解锁后重新开启。');
+          } else if (e.quickError != QuickUnlockErrorView.cancelled) {
+            _toast('快速解锁不可用，请使用主密码。');
+          }
         case EventKind.created:
           _busy = false;
           _creating = false;

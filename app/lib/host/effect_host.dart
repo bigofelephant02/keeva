@@ -59,12 +59,14 @@ class EffectHost {
             kind: OutcomeKind.fileRead,
             token: e.token,
             bytes: bytes,
+            accounts: const [],
           );
         } on PlatformException catch (x) {
           outcome = OutcomeView(
             kind: OutcomeKind.fileFailed,
             token: e.token,
             bytes: Uint8List(0),
+            accounts: const [],
             error: _fileError(x.code),
           );
         }
@@ -77,12 +79,14 @@ class EffectHost {
             kind: OutcomeKind.fileWritten,
             token: e.token,
             bytes: Uint8List(0),
+            accounts: const [],
           );
         } on PlatformException catch (x) {
           outcome = OutcomeView(
             kind: OutcomeKind.fileWriteFailed,
             token: e.token,
             bytes: Uint8List(0),
+            accounts: const [],
             error: _fileError(x.code),
           );
         }
@@ -100,6 +104,7 @@ class EffectHost {
               kind: OutcomeKind.clipboardWritten,
               token: e.token,
               bytes: Uint8List(0),
+              accounts: const [],
               owner: owner,
             ),
             nowMs: _now(),
@@ -135,15 +140,94 @@ class EffectHost {
                 kind: OutcomeKind.woke,
                 token: BigInt.zero,
                 bytes: Uint8List(0),
+                accounts: const [],
               ),
               nowMs: _now(),
             ),
           );
         });
+      case EffectKind.keychainPut:
+        OutcomeView outcome;
+        try {
+          await _platform.keychainPut(e.account, e.bytes);
+          outcome = OutcomeView(
+            kind: OutcomeKind.keychainStored,
+            token: e.token,
+            bytes: Uint8List(0),
+            accounts: const [],
+          );
+        } on PlatformException catch (x) {
+          outcome = _keychainFailed(OutcomeKind.keychainStoreFailed, e, x.code);
+        } on MissingPluginException {
+          // TODO(§2.5)：Swift keychain 能力未接入，如实报不可用。
+          outcome = _keychainFailed(OutcomeKind.keychainStoreFailed, e, '');
+        }
+        await run(await reportEffect(outcome: outcome, nowMs: _now()));
+      case EffectKind.keychainGet:
+        OutcomeView outcome;
+        try {
+          final bytes = await _platform.keychainGet(e.account);
+          outcome = OutcomeView(
+            kind: OutcomeKind.keychainRead,
+            token: e.token,
+            bytes: bytes,
+            accounts: const [],
+          );
+        } on PlatformException catch (x) {
+          outcome = _keychainFailed(OutcomeKind.keychainReadFailed, e, x.code);
+        } on MissingPluginException {
+          outcome = _keychainFailed(OutcomeKind.keychainReadFailed, e, '');
+        }
+        await run(await reportEffect(outcome: outcome, nowMs: _now()));
+      case EffectKind.keychainDelete:
+        try {
+          await _platform.keychainDelete(e.account);
+        } on PlatformException {
+          // 能力如实失败；孤立条目由启动清理处理。
+        } on MissingPluginException {
+          // 同上。
+        }
+      case EffectKind.keychainList:
+        List<String> accounts;
+        try {
+          accounts = await _platform.keychainList();
+        } on PlatformException {
+          accounts = const [];
+        } on MissingPluginException {
+          accounts = const [];
+        }
+        await run(
+          await reportEffect(
+            outcome: OutcomeView(
+              kind: OutcomeKind.keychainListed,
+              token: e.token,
+              bytes: Uint8List(0),
+              accounts: accounts,
+            ),
+            nowMs: _now(),
+          ),
+        );
       case null:
         break;
     }
   }
+
+  static OutcomeView _keychainFailed(
+    OutcomeKind kind,
+    EffectView e,
+    String code,
+  ) => OutcomeView(
+    kind: kind,
+    token: e.token,
+    bytes: Uint8List(0),
+    accounts: const [],
+    keychainError: switch (code) {
+      'cancelled' => KeychainErrorView.cancelled,
+      'notFound' => KeychainErrorView.notFound,
+      'failed' => KeychainErrorView.failed,
+      _ => KeychainErrorView.unavailable,
+    },
+  );
 
   static FileErrorView _fileError(String code) => switch (code) {
     'notFound' => FileErrorView.notFound,

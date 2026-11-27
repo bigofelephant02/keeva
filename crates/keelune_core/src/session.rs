@@ -9,13 +9,81 @@ use keepass::Database;
 use zeroize::Zeroizing;
 
 use crate::kdbx::{self, ReadError};
-use crate::recent::{RecentVault, RecentVaults};
+use crate::recent::{QuickUnlock, RecentVault, RecentVaults};
 
 fn file_error(e: FileError) -> OpenError {
     match e {
         FileError::NotFound => OpenError::NotFound,
         FileError::PermissionDenied => OpenError::PermissionDenied,
         FileError::Io => OpenError::Io,
+    }
+}
+
+/// 主密码的 SHA-256，即 KDBX 复合密钥中的密码元素（快速解锁因子，§2.5）。
+fn password_digest(password: &str) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(password.as_bytes()).into()
+}
+
+/// Keychain 条目格式：`KQ`、格式号、版本号（u32 LE）、32 字节摘要。
+const QUICK_MAGIC: &[u8; 2] = b"KQ";
+const QUICK_FORMAT: u8 = 1;
+const QUICK_LEN: usize = 2 + 1 + 4 + 32;
+
+fn encode_quick(version: u32, digest: &[u8; 32]) -> Zeroizing<Vec<u8>> {
+    let mut out = Zeroizing::new(Vec::with_capacity(QUICK_LEN));
+    out.extend_from_slice(QUICK_MAGIC);
+    out.push(QUICK_FORMAT);
+    out.extend_from_slice(&version.to_le_bytes());
+    out.extend_from_slice(digest);
+    out
+}
+
+/// 格式或版本不符时返回 None（登记失效）。
+fn decode_quick(bytes: &[u8], version: u32) -> Option<Zeroizing<[u8; 32]>> {
+    if bytes.len() != QUICK_LEN || &bytes[..2] != QUICK_MAGIC || bytes[2] != QUICK_FORMAT {
+        return None;
+    }
+    if u32::from_le_bytes(bytes[3..7].try_into().ok()?) != version {
+        return None;
+    }
+    let mut digest = Zeroizing::new([0u8; 32]);
+    digest.copy_from_slice(&bytes[7..]);
+    Some(digest)
+}
+
+/// 开启时生成的 Keychain account：只需唯一，不含秘密。
+fn new_account(reference: &str, now_ms: u64, token: Token) -> String {
+    use sha2::{Digest, Sha256};
+    let mut h = Sha256::new();
+    h.update(reference.as_bytes());
+    h.update(now_ms.to_le_bytes());
+    h.update(token.to_le_bytes());
+    h.finalize()[..16]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// 进行中的快速解锁操作（同一时间一个）。
+enum PendingQuick {
+    Enable {
+        token: Token,
+        reference: String,
+        quick: QuickUnlock,
+    },
+    Unlock {
+        token: Token,
+        reference: String,
+        quick: QuickUnlock,
+    },
+}
+
+impl PendingQuick {
+    fn token(&self) -> Token {
+        match self {
+            Self::Enable { token, .. } | Self::Unlock { token, .. } => *token,
+        }
     }
 }
 
@@ -60,6 +128,43 @@ pub enum Effect {
         bytes: Zeroizing<Vec<u8>>,
         token: Token,
     },
+    /// 写入 Keychain（本机、`biometryCurrentSet`，同 account 覆盖），§2.5。
+    KeychainPut {
+        account: String,
+        secret: Zeroizing<Vec<u8>>,
+        token: Token,
+    },
+    /// 读取 Keychain；系统据访问控制弹出 Touch ID，读取即验证。
+    KeychainGet { account: String, token: Token },
+    /// 删除 Keychain 条目；不存在也算成功，无回执。
+    KeychainDelete { account: String },
+    /// 列出本应用的全部 Keychain account（不读内容、不弹验证），用于清理孤立条目。
+    KeychainList { token: Token },
+}
+
+/// Keychain 操作的结构化失败。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeychainError {
+    /// 用户取消了 Touch ID。
+    Cancelled,
+    /// 条目不存在；增删指纹后 `biometryCurrentSet` 条目同样读作不存在。
+    NotFound,
+    /// 设备不具备能力（无 Touch ID、未设置密码、签名不允许）。
+    Unavailable,
+    /// 认证失败次数过多或其他系统错误。
+    Failed,
+}
+
+/// 快速解锁流程的失败，UI 据此选择文案。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QuickUnlockError {
+    Keychain(KeychainError),
+    /// 未解锁，或库不在最近列表。
+    NotAvailable,
+    /// 登记失效（版本不符、条目丢失、摘要不再匹配），已清除，需用主密码重新开启。
+    Invalidated,
+    /// 已有操作进行中。
+    Busy,
 }
 
 /// 宿主交回的平台结果。
@@ -78,6 +183,21 @@ pub enum Outcome {
         result: Result<(), FileError>,
     },
     Woke,
+    /// `KeychainPut` 的结果。
+    KeychainStored {
+        token: Token,
+        result: Result<(), KeychainError>,
+    },
+    /// `KeychainGet` 的结果；成功时为条目原始字节。
+    KeychainRead {
+        token: Token,
+        result: Result<Zeroizing<Vec<u8>>, KeychainError>,
+    },
+    /// `KeychainList` 的结果。
+    KeychainListed {
+        token: Token,
+        accounts: Vec<String>,
+    },
 }
 
 /// 平台上报的系统事件。是否锁定由 Rust 按设置判定。
@@ -140,6 +260,13 @@ pub enum Event {
     /// 新建的库已写盘并读回校验，已进入最近列表。
     Created,
     CreateFailed(OpenError),
+    /// 快速解锁已开启（Keychain 写入成功并已登记）。
+    QuickUnlockEnabled,
+    QuickUnlockEnableFailed(QuickUnlockError),
+    /// 快速解锁已关闭，或因失效被清除。
+    QuickUnlockDisabled,
+    /// 快速解锁失败；主密码入口不受影响。
+    QuickUnlockFailed(QuickUnlockError),
 }
 
 /// 一次调用的结果：要执行的效果与发生的事件。
@@ -162,6 +289,8 @@ struct PendingUnlock {
     token: Token,
     epoch: u64,
     password: Zeroizing<String>,
+    /// 快速解锁：Keychain 读到的主密码摘要；为 Some 时忽略 password。
+    digest: Option<Zeroizing<[u8; 32]>>,
 }
 
 struct PendingInspect {
@@ -192,6 +321,8 @@ struct Clip {
 struct Unlocked {
     database: Database,
     lock_at_ms: u64,
+    /// 主密码摘要，供开启快速解锁使用；锁定时随会话清零。
+    digest: Zeroizing<[u8; 32]>,
 }
 
 #[derive(Default)]
@@ -208,6 +339,9 @@ struct State {
     clipboard_ms: u64,
     /// 锁屏或睡眠时锁定（应用设置，默认开启）。
     lock_on_system: bool,
+    quick: Option<PendingQuick>,
+    /// 进行中的孤立条目清理（KeychainList 的 token）。
+    sweep: Option<Token>,
 }
 
 impl State {
@@ -232,6 +366,10 @@ impl State {
     fn lock(&mut self, reply: &mut Reply, reason: LockReason) {
         self.epoch += 1;
         self.pending = None;
+        // 在途的快速解锁读取作废；在途的开启不作废（写入已发出，完成后登记才一致）。
+        if matches!(self.quick, Some(PendingQuick::Unlock { .. })) {
+            self.quick = None;
+        }
         let was_unlocked = self.unlocked.take().is_some();
         if let Some(clip) = self.clip.take()
             && let Some(owner) = clip.owner
@@ -349,9 +487,292 @@ impl Core {
     }
 
     /// 该库是否已配置快速解锁（§2.5）。UI 只在为 true 时显示快速解锁按钮。
-    /// TODO(§2.5)：新代码尚无 Keychain/Touch ID 平台能力，也没有写入路径，始终为 false。
-    pub fn quick_unlock_configured(&self, _reference: &str) -> bool {
-        false
+    pub fn quick_unlock_configured(&self, reference: &str) -> bool {
+        self.recent
+            .get()
+            .is_some_and(|r| r.quick_unlock(reference).is_some())
+    }
+
+    /// 为当前已解锁的库开启快速解锁：把会话里的主密码摘要写入 Keychain。
+    /// 已开启时重新写入并把版本加 1（旧条目随之失效）。写入成功后才登记。
+    pub fn enable_quick_unlock(&self, now_ms: u64) -> Reply {
+        let mut reply = Reply::default();
+        let Some(recent) = self.recent.get() else {
+            reply.events.push(Event::QuickUnlockEnableFailed(
+                QuickUnlockError::NotAvailable,
+            ));
+            return reply;
+        };
+        self.with(|s| {
+            if s.quick.is_some() {
+                reply
+                    .events
+                    .push(Event::QuickUnlockEnableFailed(QuickUnlockError::Busy));
+                return;
+            }
+            let (Some(reference), Some(digest)) = (
+                s.reference.clone(),
+                s.unlocked.as_ref().map(|u| u.digest.clone()),
+            ) else {
+                reply.events.push(Event::QuickUnlockEnableFailed(
+                    QuickUnlockError::NotAvailable,
+                ));
+                return;
+            };
+            if !recent.list().iter().any(|v| v.reference == reference) {
+                reply.events.push(Event::QuickUnlockEnableFailed(
+                    QuickUnlockError::NotAvailable,
+                ));
+                return;
+            }
+            let previous = recent.quick_unlock(&reference);
+            let token = s.token();
+            let quick = QuickUnlock {
+                account: previous
+                    .as_ref()
+                    .map(|q| q.account.clone())
+                    .unwrap_or_else(|| new_account(&reference, now_ms, token)),
+                version: previous.map_or(1, |q| q.version.wrapping_add(1)),
+            };
+            let bytes = encode_quick(quick.version, &digest);
+            reply.effects.push(Effect::KeychainPut {
+                account: quick.account.clone(),
+                secret: bytes,
+                token,
+            });
+            s.quick = Some(PendingQuick::Enable {
+                token,
+                reference,
+                quick,
+            });
+        });
+        reply
+    }
+
+    /// 关闭快速解锁：清除登记并删除 Keychain 条目。不要求已解锁。
+    pub fn disable_quick_unlock(&self, reference: &str) -> Reply {
+        let mut reply = Reply::default();
+        let mut accounts: Vec<String> = vec![];
+        self.with(|s| {
+            let matches = match &s.quick {
+                Some(PendingQuick::Enable { reference: r, .. })
+                | Some(PendingQuick::Unlock { reference: r, .. }) => r == reference,
+                None => false,
+            };
+            if matches
+                && let Some(PendingQuick::Enable { quick, .. } | PendingQuick::Unlock { quick, .. }) =
+                    s.quick.take()
+            {
+                accounts.push(quick.account);
+            }
+        });
+        if let Some(recent) = self.recent.get()
+            && let Some(q) = recent.quick_unlock(reference)
+        {
+            if recent.set_quick_unlock(reference, None).is_err() {
+                reply.events.push(Event::RecentSaveFailed);
+            }
+            accounts.push(q.account);
+        }
+        if accounts.is_empty() {
+            return reply;
+        }
+        accounts.dedup();
+        for account in accounts {
+            reply.effects.push(Effect::KeychainDelete { account });
+        }
+        reply.events.push(Event::QuickUnlockDisabled);
+        reply
+    }
+
+    /// 快速解锁：读取 Keychain（系统弹出 Touch ID），读到摘要后按主密码解锁同样的流程打开库。
+    pub fn quick_unlock(&self, reference: &str) -> Reply {
+        let mut reply = Reply::default();
+        let Some(quick) = self.recent.get().and_then(|r| r.quick_unlock(reference)) else {
+            reply
+                .events
+                .push(Event::QuickUnlockFailed(QuickUnlockError::NotAvailable));
+            return reply;
+        };
+        self.with(|s| {
+            if s.quick.is_some() || s.pending.is_some() {
+                reply
+                    .events
+                    .push(Event::QuickUnlockFailed(QuickUnlockError::Busy));
+                return;
+            }
+            let token = s.token();
+            reply.effects.push(Effect::KeychainGet {
+                account: quick.account.clone(),
+                token,
+            });
+            s.quick = Some(PendingQuick::Unlock {
+                token,
+                reference: reference.to_owned(),
+                quick,
+            });
+        });
+        reply
+    }
+
+    /// 启动时清理孤立的 Keychain 条目（简化一致性，§2.5）。最近列表未加载时不做任何事。
+    pub fn sweep_quick_unlock(&self) -> Reply {
+        let mut reply = Reply::default();
+        if self.recent.get().is_none() {
+            return reply;
+        }
+        self.with(|s| {
+            let token = s.token();
+            s.sweep = Some(token);
+            reply.effects.push(Effect::KeychainList { token });
+        });
+        reply
+    }
+
+    fn finish_quick_store(&self, token: Token, result: Result<(), KeychainError>) -> Reply {
+        let mut reply = Reply::default();
+        let pending = self.with(|s| match &s.quick {
+            Some(q @ PendingQuick::Enable { .. }) if q.token() == token => s.quick.take(),
+            _ => None,
+        });
+        let Some(PendingQuick::Enable {
+            reference, quick, ..
+        }) = pending
+        else {
+            return reply;
+        };
+        match result {
+            Ok(()) => match self
+                .recent
+                .get()
+                .map(|r| r.set_quick_unlock(&reference, Some(quick.clone())))
+            {
+                Some(Ok(true)) => reply.events.push(Event::QuickUnlockEnabled),
+                // 内存登记已更新，下次写盘补上。
+                Some(Err(_)) => {
+                    reply.events.push(Event::RecentSaveFailed);
+                    reply.events.push(Event::QuickUnlockEnabled);
+                }
+                // 写入期间库已被移出最近列表：删掉刚写的条目。
+                _ => {
+                    reply.effects.push(Effect::KeychainDelete {
+                        account: quick.account,
+                    });
+                    reply.events.push(Event::QuickUnlockEnableFailed(
+                        QuickUnlockError::NotAvailable,
+                    ));
+                }
+            },
+            Err(e) => {
+                reply
+                    .events
+                    .push(Event::QuickUnlockEnableFailed(QuickUnlockError::Keychain(
+                        e,
+                    )))
+            }
+        }
+        reply
+    }
+
+    fn finish_quick_read(
+        &self,
+        token: Token,
+        result: Result<Zeroizing<Vec<u8>>, KeychainError>,
+    ) -> Reply {
+        let mut reply = Reply::default();
+        let pending = self.with(|s| match &s.quick {
+            Some(q @ PendingQuick::Unlock { .. }) if q.token() == token => s.quick.take(),
+            _ => None,
+        });
+        let Some(PendingQuick::Unlock {
+            reference, quick, ..
+        }) = pending
+        else {
+            return reply;
+        };
+        let digest = match result {
+            Ok(bytes) => decode_quick(&bytes, quick.version),
+            // 增删指纹后 biometryCurrentSet 条目读作不存在：登记失效。
+            Err(KeychainError::NotFound) => None,
+            // 取消、不可用等：只提示，登记保留，主密码入口不受影响。
+            Err(e) => {
+                reply
+                    .events
+                    .push(Event::QuickUnlockFailed(QuickUnlockError::Keychain(e)));
+                return reply;
+            }
+        };
+        let Some(digest) = digest else {
+            self.invalidate_quick(&reference, &quick, &mut reply);
+            return reply;
+        };
+        self.with(|s| {
+            if s.pending.is_some() {
+                reply
+                    .events
+                    .push(Event::QuickUnlockFailed(QuickUnlockError::Busy));
+                return;
+            }
+            s.lock(&mut reply, LockReason::Switched);
+            let token = s.token();
+            s.reference = Some(reference.clone());
+            s.pending = Some(PendingUnlock {
+                token,
+                epoch: s.epoch,
+                password: Zeroizing::new(String::new()),
+                digest: Some(digest),
+            });
+            reply.effects.push(Effect::ReadFile { reference, token });
+        });
+        reply
+    }
+
+    fn finish_sweep(&self, token: Token, accounts: Vec<String>) -> Reply {
+        let mut reply = Reply::default();
+        let Some(recent) = self.recent.get() else {
+            return reply;
+        };
+        let pending_account = self.with(|s| {
+            if s.sweep != Some(token) {
+                return Err(());
+            }
+            s.sweep = None;
+            Ok(match &s.quick {
+                Some(PendingQuick::Enable { quick, .. }) => Some(quick.account.clone()),
+                _ => None,
+            })
+        });
+        let Ok(pending_account) = pending_account else {
+            return reply;
+        };
+        let keep: std::collections::HashSet<String> = recent
+            .quick_unlock_accounts()
+            .into_iter()
+            .chain(pending_account)
+            .collect();
+        for account in accounts {
+            if !keep.contains(&account) {
+                reply.effects.push(Effect::KeychainDelete { account });
+            }
+        }
+        reply
+    }
+
+    /// 登记失效：仍是同一登记时清除，删除条目，提示需用主密码重新开启。
+    fn invalidate_quick(&self, reference: &str, quick: &QuickUnlock, reply: &mut Reply) {
+        if let Some(recent) = self.recent.get()
+            && recent.quick_unlock(reference).as_ref() == Some(quick)
+            && recent.set_quick_unlock(reference, None).is_err()
+        {
+            reply.events.push(Event::RecentSaveFailed);
+        }
+        reply.effects.push(Effect::KeychainDelete {
+            account: quick.account.clone(),
+        });
+        reply
+            .events
+            .push(Event::QuickUnlockFailed(QuickUnlockError::Invalidated));
+        reply.events.push(Event::QuickUnlockDisabled);
     }
 
     /// 重试最近列表中的条目（§2.3「允许重试」）：用记录的路径与只读事实重新检查。
@@ -518,6 +939,7 @@ impl Core {
                         unavailable_reason: None,
                         last_opened_ms: Some(now_ms),
                         read_only: false,
+                        quick_unlock: None,
                     };
                     match recent.record(entry) {
                         Ok(evicted) => self.release_unused(evicted, &mut reply),
@@ -563,6 +985,7 @@ impl Core {
                         unavailable_reason: None,
                         last_opened_ms: Some(now_ms),
                         read_only: !p.writable,
+                        quick_unlock: None,
                     };
                     match recent.record(entry) {
                         Ok(evicted) => self.release_unused(evicted, &mut reply),
@@ -656,6 +1079,7 @@ impl Core {
                 token,
                 epoch: s.epoch,
                 password: Zeroizing::new(password.to_owned()),
+                digest: None,
             });
             reply.effects.push(Effect::ReadFile {
                 reference: reference.to_owned(),
@@ -730,8 +1154,18 @@ impl Core {
                 };
                 // KDF 在锁外计算，lock() 不被阻塞。
                 let decoded = result.map_err(file_error).and_then(|bytes| {
-                    kdbx::read(&bytes, &pending.password).map_err(OpenError::Read)
+                    match &pending.digest {
+                        Some(d) => kdbx::read_with_digest(&bytes, **d),
+                        None => kdbx::read(&bytes, &pending.password),
+                    }
+                    .map_err(OpenError::Read)
                 });
+                // 快速解锁沿用 Keychain 摘要；主密码解锁在锁外计算 SHA-256（与 KDBX 密码密钥元素相同）。
+                let was_quick = pending.digest.is_some();
+                let digest = match &pending.digest {
+                    Some(d) => d.clone(),
+                    None => Zeroizing::new(password_digest(&pending.password)),
+                };
                 let reference = self.with(|s| {
                     if s.epoch != pending.epoch {
                         return None; // 解码期间被锁定或切换。
@@ -742,6 +1176,7 @@ impl Core {
                             s.unlocked = Some(Unlocked {
                                 database,
                                 lock_at_ms,
+                                digest,
                             });
                             reply.events.push(Event::Unlocked);
                         }
@@ -758,6 +1193,15 @@ impl Core {
                         ) => Some(unavailable_reason(*e)),
                         _ => None,
                     });
+                    // 摘要解锁报密码错误：主密码已改，登记失效。
+                    if was_quick
+                        && reply.events.contains(&Event::UnlockFailed(OpenError::Read(
+                            ReadError::WrongPassword,
+                        )))
+                        && let Some(q) = self.recent.get().and_then(|r| r.quick_unlock(&reference))
+                    {
+                        self.invalidate_quick(&reference, &q, &mut reply);
+                    }
                     self.mark_recent(&reference, reason, &mut reply);
                 }
             }
@@ -778,6 +1222,15 @@ impl Core {
                 }
                 reply.effects.extend(s.wake());
             }),
+            Outcome::KeychainStored { token, result } => {
+                return self.finish_quick_store(token, result);
+            }
+            Outcome::KeychainRead { token, result } => {
+                return self.finish_quick_read(token, result);
+            }
+            Outcome::KeychainListed { token, accounts } => {
+                return self.finish_sweep(token, accounts);
+            }
             Outcome::Woke => self.with(|s| {
                 if s.unlocked.as_ref().is_some_and(|u| now_ms >= u.lock_at_ms) {
                     s.lock(&mut reply, LockReason::Idle);

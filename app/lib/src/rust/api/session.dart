@@ -8,7 +8,7 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `core`, `file_error`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`
 
 /// 设置自动锁定与剪贴板清除时长（毫秒）。
 void configure({required BigInt idleMs, required BigInt clipboardMs}) => RustLib
@@ -47,6 +47,24 @@ Future<ReplyView> reportEffect({
   nowMs: nowMs,
 );
 
+/// 为当前已解锁的库开启快速解锁（§2.5）。返回 KeychainPut 效果。
+ReplyView enableQuickUnlock({required BigInt nowMs}) =>
+    RustLib.instance.api.crateApiSessionEnableQuickUnlock(nowMs: nowMs);
+
+/// 关闭快速解锁：清除登记并返回 KeychainDelete 效果。
+ReplyView disableQuickUnlock({required String reference}) => RustLib
+    .instance
+    .api
+    .crateApiSessionDisableQuickUnlock(reference: reference);
+
+/// 快速解锁：返回 KeychainGet 效果（系统弹出 Touch ID）；读到后按主密码解锁同样的流程继续。
+ReplyView quickUnlock({required String reference}) =>
+    RustLib.instance.api.crateApiSessionQuickUnlock(reference: reference);
+
+/// 启动时清理孤立的 Keychain 条目。返回 KeychainList 效果。
+ReplyView sweepQuickUnlock() =>
+    RustLib.instance.api.crateApiSessionSweepQuickUnlock();
+
 ReplyView reportActivity({required BigInt nowMs}) =>
     RustLib.instance.api.crateApiSessionReportActivity(nowMs: nowMs);
 
@@ -74,6 +92,18 @@ enum EffectKind {
 
   /// 在系统文件管理器中显示：用 reference。
   revealInFileManager,
+
+  /// 写入 Keychain：用 account/bytes/token。
+  keychainPut,
+
+  /// 读取 Keychain（系统弹出 Touch ID）：用 account/token。
+  keychainGet,
+
+  /// 删除 Keychain 条目：用 account，无回执。
+  keychainDelete,
+
+  /// 列出本应用 Keychain account：用 token。
+  keychainList,
 }
 
 /// 字段按 kind 取用：ReadFile 用 reference/token，ReleaseReference 用 reference，ClipboardWrite 用 text/token，
@@ -86,8 +116,11 @@ class EffectView {
   final BigInt token;
   final BigInt atMs;
 
-  /// 仅 WriteFile 有值。
+  /// 仅 WriteFile、KeychainPut 有值。
   final Uint8List bytes;
+
+  /// 仅 Keychain 效果有值。
+  final String account;
 
   const EffectView({
     this.kind,
@@ -97,6 +130,7 @@ class EffectView {
     required this.token,
     required this.atMs,
     required this.bytes,
+    required this.account,
   });
 
   static Future<EffectView> default_() =>
@@ -110,7 +144,8 @@ class EffectView {
       owner.hashCode ^
       token.hashCode ^
       atMs.hashCode ^
-      bytes.hashCode;
+      bytes.hashCode ^
+      account.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -123,7 +158,8 @@ class EffectView {
           owner == other.owner &&
           token == other.token &&
           atMs == other.atMs &&
-          bytes == other.bytes;
+          bytes == other.bytes &&
+          account == other.account;
 }
 
 enum EventKind {
@@ -136,6 +172,10 @@ enum EventKind {
   recentSaveFailed,
   created,
   createFailed,
+  quickUnlockEnabled,
+  quickUnlockEnableFailed,
+  quickUnlockDisabled,
+  quickUnlockFailed,
 }
 
 class EventView {
@@ -150,16 +190,24 @@ class EventView {
   /// 仅 Inspected 有值：KDBX 4 次版本号。
   final int? kdbxMinor;
 
+  /// 仅 QuickUnlockEnableFailed、QuickUnlockFailed 有值。
+  final QuickUnlockErrorView? quickError;
+
   const EventView({
     required this.kind,
     this.lockReason,
     this.error,
     this.kdbxMinor,
+    this.quickError,
   });
 
   @override
   int get hashCode =>
-      kind.hashCode ^ lockReason.hashCode ^ error.hashCode ^ kdbxMinor.hashCode;
+      kind.hashCode ^
+      lockReason.hashCode ^
+      error.hashCode ^
+      kdbxMinor.hashCode ^
+      quickError.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -169,11 +217,15 @@ class EventView {
           kind == other.kind &&
           lockReason == other.lockReason &&
           error == other.error &&
-          kdbxMinor == other.kdbxMinor;
+          kdbxMinor == other.kdbxMinor &&
+          quickError == other.quickError;
 }
 
 /// 平台读文件的失败代码，与 platform_channel.dart 的 PlatformException.code 对应。
 enum FileErrorView { notFound, permissionDenied, io, tooLarge }
+
+/// Keychain 操作的失败代码，与 platform_channel.dart 的 PlatformException.code 对应。
+enum KeychainErrorView { cancelled, notFound, unavailable, failed }
 
 /// 锁定原因。
 enum LockReasonView { manual, idle, screenLocked, sleep, switched }
@@ -209,6 +261,21 @@ enum OutcomeKind {
   woke,
   fileWritten,
   fileWriteFailed,
+
+  /// KeychainPut 成功：用 token。
+  keychainStored,
+
+  /// KeychainPut 失败：用 token/keychain_error。
+  keychainStoreFailed,
+
+  /// KeychainGet 成功：用 token/bytes。
+  keychainRead,
+
+  /// KeychainGet 失败（含用户取消）：用 token/keychain_error。
+  keychainReadFailed,
+
+  /// KeychainList 结果：用 token/accounts。
+  keychainListed,
 }
 
 /// 宿主交回的平台结果。字段按 kind 取用：FileRead 用 token/bytes，
@@ -219,6 +286,8 @@ class OutcomeView {
   final Uint8List bytes;
   final FileErrorView? error;
   final String? owner;
+  final KeychainErrorView? keychainError;
+  final List<String> accounts;
 
   const OutcomeView({
     required this.kind,
@@ -226,6 +295,8 @@ class OutcomeView {
     required this.bytes,
     this.error,
     this.owner,
+    this.keychainError,
+    required this.accounts,
   });
 
   @override
@@ -234,7 +305,9 @@ class OutcomeView {
       token.hashCode ^
       bytes.hashCode ^
       error.hashCode ^
-      owner.hashCode;
+      owner.hashCode ^
+      keychainError.hashCode ^
+      accounts.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -245,7 +318,25 @@ class OutcomeView {
           token == other.token &&
           bytes == other.bytes &&
           error == other.error &&
-          owner == other.owner;
+          owner == other.owner &&
+          keychainError == other.keychainError &&
+          accounts == other.accounts;
+}
+
+/// 快速解锁失败的分类，UI 按它选择文案（§2.5）。
+enum QuickUnlockErrorView {
+  cancelled,
+
+  /// 设备不具备能力，或 Keychain 条目不存在。
+  unavailable,
+  failed,
+
+  /// 未解锁或库不在最近列表。
+  notAvailable,
+
+  /// 登记已失效并清除，需用主密码重新开启。
+  invalidated,
+  busy,
 }
 
 class ReplyView {

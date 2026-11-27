@@ -12,10 +12,12 @@ pub use kdbx::{
     inspect_header, read,
 };
 pub use kdbx::{KdfKind, inspect_kdf};
-pub use recent::{MAX_RECENT_VAULTS, RecentVault, RecentVaults, RecoveryAction, UnavailableReason};
+pub use recent::{
+    MAX_RECENT_VAULTS, QuickUnlock, RecentVault, RecentVaults, RecoveryAction, UnavailableReason,
+};
 pub use session::{
-    Core, DEFAULT_CLIPBOARD_MS, DEFAULT_IDLE_MS, Effect, Event, FileError, LockReason, OpenError,
-    Outcome, Reply, SessionStatus, SystemEvent, Token,
+    Core, DEFAULT_CLIPBOARD_MS, DEFAULT_IDLE_MS, Effect, Event, FileError, KeychainError,
+    LockReason, OpenError, Outcome, QuickUnlockError, Reply, SessionStatus, SystemEvent, Token,
 };
 pub use strength::{Strength, password_strength};
 pub use view::{EntryDetail, EntrySummary, FieldView, GroupNode};

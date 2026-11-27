@@ -765,6 +765,7 @@ dependencies = [
  "rust-argon2",
  "serde",
  "serde_json",
+ "sha2",
  "zeroize",
  "zxcvbn",
 ]
@@ -784,6 +785,7 @@ version = "0.1.0"
 dependencies = [
  "keelune_core",
  "keepass",
+ "zeroize",
 ]
 
 [[package]]

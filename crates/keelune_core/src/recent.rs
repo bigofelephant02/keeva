@@ -72,6 +72,18 @@ pub struct RecentVault {
     /// 平台报告文件不可写（§2.2：只读文件可以正常解锁）。旧文件无该字段，按可写读取。
     #[serde(default)]
     pub read_only: bool,
+    /// 已开启快速解锁时的 Keychain 登记（§2.5）。旧文件无该字段，读作未开启。
+    /// 重新打开同一文件时由 [`RecentVaults::record`] 保留。
+    #[serde(default)]
+    pub quick_unlock: Option<QuickUnlock>,
+}
+
+/// 快速解锁的 Keychain 登记。`account` 在开启时生成，不随文件引用变化；
+/// `version` 每次开启加 1，Keychain 条目版本不一致即视为失效。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuickUnlock {
+    pub account: String,
+    pub version: u32,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -155,20 +167,28 @@ impl RecentVaults {
 
     /// 把条目放到最前。返回被挤出的 reference，调用方须释放这些文件引用。
     /// 写盘失败时内存列表仍已更新，下次写盘会补上。
-    pub fn record(&self, entry: RecentVault) -> io::Result<Vec<String>> {
+    pub fn record(&self, mut entry: RecentVault) -> io::Result<Vec<String>> {
         let mut state = self.lock();
         let vaults = &mut state.vaults;
         // 按文件来源去重：同一引用，或同一目录下的同名文件（每次选择都会签发新引用）。
         // 被替换记录的旧引用与被挤出的一起返回，由调用方释放。
+        // 被替换记录的快速解锁登记保留到新记录（§2.5）。
         let mut evicted: Vec<String> = vec![];
+        let mut kept_quick = None;
         vaults.retain(|v| {
             let same_ref = v.reference == entry.reference;
             let same_file = v.directory == entry.directory && v.file_name == entry.file_name;
             if same_file && !same_ref {
                 evicted.push(v.reference.clone());
             }
+            if (same_ref || same_file) && kept_quick.is_none() {
+                kept_quick = v.quick_unlock.clone();
+            }
             !(same_ref || same_file)
         });
+        if entry.quick_unlock.is_none() {
+            entry.quick_unlock = kept_quick;
+        }
         vaults.insert(0, entry);
         let cut = MAX_RECENT_VAULTS.min(vaults.len());
         evicted.extend(vaults.drain(cut..).map(|v| v.reference));
@@ -207,6 +227,42 @@ impl RecentVaults {
         vault.unavailable = unavailable;
         vault.unavailable_reason = reason;
         self.save(&state)
+    }
+
+    /// 该库的快速解锁登记；记录不存在或未开启时为 None。
+    pub fn quick_unlock(&self, reference: &str) -> Option<QuickUnlock> {
+        self.lock()
+            .vaults
+            .iter()
+            .find(|v| v.reference == reference)
+            .and_then(|v| v.quick_unlock.clone())
+    }
+
+    /// 设置或清除快速解锁登记。记录不存在时返回 Ok(false)，不写盘。
+    pub fn set_quick_unlock(
+        &self,
+        reference: &str,
+        quick: Option<QuickUnlock>,
+    ) -> io::Result<bool> {
+        let mut state = self.lock();
+        let Some(vault) = state.vaults.iter_mut().find(|v| v.reference == reference) else {
+            return Ok(false);
+        };
+        if vault.quick_unlock == quick {
+            return Ok(true);
+        }
+        vault.quick_unlock = quick;
+        self.save(&state)?;
+        Ok(true)
+    }
+
+    /// 所有登记的 Keychain account，启动时据此清理孤立条目。
+    pub fn quick_unlock_accounts(&self) -> Vec<String> {
+        self.lock()
+            .vaults
+            .iter()
+            .filter_map(|v| v.quick_unlock.as_ref().map(|q| q.account.clone()))
+            .collect()
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
@@ -265,6 +321,7 @@ pub(crate) mod tests {
             unavailable_reason: None,
             last_opened_ms: Some(1_700_000_000_000),
             read_only: false,
+            quick_unlock: None,
         }
     }
 

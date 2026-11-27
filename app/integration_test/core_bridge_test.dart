@@ -74,6 +74,23 @@ class TestPlatform implements PlatformChannel {
   Future<void> atomicReplace(String reference, Uint8List bytes) async =>
       written.add(reference);
 
+  /// 验收项不覆盖快速解锁；Keychain 只做内存存取。
+  final keychain = <String, Uint8List>{};
+
+  @override
+  Future<void> keychainPut(String account, Uint8List bytes) async =>
+      keychain[account] = bytes;
+
+  @override
+  Future<Uint8List> keychainGet(String account) async =>
+      keychain[account] ?? Uint8List(0);
+
+  @override
+  Future<void> keychainDelete(String account) async => keychain.remove(account);
+
+  @override
+  Future<List<String>> keychainList() async => keychain.keys.toList();
+
   @override
   Stream<String> systemEvents() => const Stream.empty();
 }

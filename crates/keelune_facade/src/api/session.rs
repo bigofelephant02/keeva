@@ -4,8 +4,58 @@
 use std::sync::OnceLock;
 
 use keelune_core::{
-    Core, Effect, Event, FileError, OpenError, Outcome, ReadError, Reply, Zeroizing,
+    Core, Effect, Event, FileError, KeychainError, OpenError, Outcome, QuickUnlockError, ReadError,
+    Reply, Zeroizing,
 };
+
+/// Keychain 操作的失败代码，与 platform_channel.dart 的 PlatformException.code 对应。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeychainErrorView {
+    Cancelled,
+    NotFound,
+    Unavailable,
+    Failed,
+}
+
+impl From<KeychainErrorView> for KeychainError {
+    fn from(e: KeychainErrorView) -> Self {
+        match e {
+            KeychainErrorView::Cancelled => Self::Cancelled,
+            KeychainErrorView::NotFound => Self::NotFound,
+            KeychainErrorView::Unavailable => Self::Unavailable,
+            KeychainErrorView::Failed => Self::Failed,
+        }
+    }
+}
+
+/// 快速解锁失败的分类，UI 按它选择文案（§2.5）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QuickUnlockErrorView {
+    Cancelled,
+    /// 设备不具备能力，或 Keychain 条目不存在。
+    Unavailable,
+    Failed,
+    /// 未解锁或库不在最近列表。
+    NotAvailable,
+    /// 登记已失效并清除，需用主密码重新开启。
+    Invalidated,
+    Busy,
+}
+
+impl From<QuickUnlockError> for QuickUnlockErrorView {
+    fn from(e: QuickUnlockError) -> Self {
+        match e {
+            QuickUnlockError::Keychain(KeychainError::Cancelled) => Self::Cancelled,
+            QuickUnlockError::Keychain(KeychainError::NotFound | KeychainError::Unavailable) => {
+                Self::Unavailable
+            }
+            QuickUnlockError::Keychain(KeychainError::Failed) => Self::Failed,
+            QuickUnlockError::NotAvailable => Self::NotAvailable,
+            QuickUnlockError::Invalidated => Self::Invalidated,
+            QuickUnlockError::Busy => Self::Busy,
+        }
+    }
+}
 
 pub(crate) fn core() -> &'static Core {
     static CORE: OnceLock<Core> = OnceLock::new();
@@ -71,6 +121,14 @@ pub enum EffectKind {
     WriteFile,
     /// 在系统文件管理器中显示：用 reference。
     RevealInFileManager,
+    /// 写入 Keychain：用 account/bytes/token。
+    KeychainPut,
+    /// 读取 Keychain（系统弹出 Touch ID）：用 account/token。
+    KeychainGet,
+    /// 删除 Keychain 条目：用 account，无回执。
+    KeychainDelete,
+    /// 列出本应用 Keychain account：用 token。
+    KeychainList,
 }
 
 /// 字段按 kind 取用：ReadFile 用 reference/token，ReleaseReference 用 reference，ClipboardWrite 用 text/token，
@@ -83,8 +141,10 @@ pub struct EffectView {
     pub owner: String,
     pub token: u64,
     pub at_ms: u64,
-    /// 仅 WriteFile 有值。
+    /// 仅 WriteFile、KeychainPut 有值。
     pub bytes: Vec<u8>,
+    /// 仅 Keychain 效果有值。
+    pub account: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,6 +158,10 @@ pub enum EventKind {
     RecentSaveFailed,
     Created,
     CreateFailed,
+    QuickUnlockEnabled,
+    QuickUnlockEnableFailed,
+    QuickUnlockDisabled,
+    QuickUnlockFailed,
 }
 
 /// 锁定原因。
@@ -132,6 +196,8 @@ pub struct EventView {
     pub error: Option<OpenErrorView>,
     /// 仅 Inspected 有值：KDBX 4 次版本号。
     pub kdbx_minor: Option<u16>,
+    /// 仅 QuickUnlockEnableFailed、QuickUnlockFailed 有值。
+    pub quick_error: Option<QuickUnlockErrorView>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -192,6 +258,34 @@ impl From<Reply> for ReplyView {
                         bytes: bytes.to_vec(),
                         ..Default::default()
                     },
+                    // 快速解锁因子（与主密码等价），跨 FFI 后由宿主写入 Keychain。
+                    Effect::KeychainPut {
+                        account,
+                        secret: bytes,
+                        token,
+                    } => EffectView {
+                        kind: Some(EffectKind::KeychainPut),
+                        account,
+                        token,
+                        bytes: bytes.to_vec(),
+                        ..Default::default()
+                    },
+                    Effect::KeychainGet { account, token } => EffectView {
+                        kind: Some(EffectKind::KeychainGet),
+                        account,
+                        token,
+                        ..Default::default()
+                    },
+                    Effect::KeychainDelete { account } => EffectView {
+                        kind: Some(EffectKind::KeychainDelete),
+                        account,
+                        ..Default::default()
+                    },
+                    Effect::KeychainList { token } => EffectView {
+                        kind: Some(EffectKind::KeychainList),
+                        token,
+                        ..Default::default()
+                    },
                 })
                 .collect(),
             events: r
@@ -202,7 +296,19 @@ impl From<Reply> for ReplyView {
                         Event::Locked(r) => Some(r.into()),
                         _ => None,
                     };
+                    let quick_error = match e {
+                        Event::QuickUnlockEnableFailed(q) | Event::QuickUnlockFailed(q) => {
+                            Some(q.into())
+                        }
+                        _ => None,
+                    };
                     let (kind, error, kdbx_minor) = match e {
+                        Event::QuickUnlockEnabled => (EventKind::QuickUnlockEnabled, None, None),
+                        Event::QuickUnlockEnableFailed(_) => {
+                            (EventKind::QuickUnlockEnableFailed, None, None)
+                        }
+                        Event::QuickUnlockDisabled => (EventKind::QuickUnlockDisabled, None, None),
+                        Event::QuickUnlockFailed(_) => (EventKind::QuickUnlockFailed, None, None),
                         Event::Unlocked => (EventKind::Unlocked, None, None),
                         Event::UnlockFailed(e) => (EventKind::UnlockFailed, Some(e.into()), None),
                         Event::Locked(_) => (EventKind::Locked, None, None),
@@ -218,6 +324,7 @@ impl From<Reply> for ReplyView {
                         lock_reason,
                         error,
                         kdbx_minor,
+                        quick_error,
                     }
                 })
                 .collect(),
@@ -242,6 +349,16 @@ pub enum OutcomeKind {
     Woke,
     FileWritten,
     FileWriteFailed,
+    /// KeychainPut 成功：用 token。
+    KeychainStored,
+    /// KeychainPut 失败：用 token/keychain_error。
+    KeychainStoreFailed,
+    /// KeychainGet 成功：用 token/bytes。
+    KeychainRead,
+    /// KeychainGet 失败（含用户取消）：用 token/keychain_error。
+    KeychainReadFailed,
+    /// KeychainList 结果：用 token/accounts。
+    KeychainListed,
 }
 
 /// 宿主交回的平台结果。字段按 kind 取用：FileRead 用 token/bytes，
@@ -252,6 +369,8 @@ pub struct OutcomeView {
     pub bytes: Vec<u8>,
     pub error: Option<FileErrorView>,
     pub owner: Option<String>,
+    pub keychain_error: Option<KeychainErrorView>,
+    pub accounts: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -309,7 +428,10 @@ pub fn report_effect(outcome: OutcomeView, now_ms: u64) -> ReplyView {
         bytes,
         error,
         owner,
+        keychain_error,
+        accounts,
     } = outcome;
+    let keychain = || keychain_error.unwrap_or(KeychainErrorView::Failed).into();
     let outcome = match kind {
         OutcomeKind::FileRead => Outcome::FileRead {
             token,
@@ -329,8 +451,49 @@ pub fn report_effect(outcome: OutcomeView, now_ms: u64) -> ReplyView {
             result: Err(file_error(error)),
         },
         OutcomeKind::Woke => Outcome::Woke,
+        OutcomeKind::KeychainStored => Outcome::KeychainStored {
+            token,
+            result: Ok(()),
+        },
+        OutcomeKind::KeychainStoreFailed => Outcome::KeychainStored {
+            token,
+            result: Err(keychain()),
+        },
+        OutcomeKind::KeychainRead => Outcome::KeychainRead {
+            token,
+            result: Ok(Zeroizing::new(bytes)),
+        },
+        OutcomeKind::KeychainReadFailed => Outcome::KeychainRead {
+            token,
+            result: Err(keychain()),
+        },
+        OutcomeKind::KeychainListed => Outcome::KeychainListed { token, accounts },
     };
     core().report(outcome, now_ms).into()
+}
+
+/// 为当前已解锁的库开启快速解锁（§2.5）。返回 KeychainPut 效果。
+#[flutter_rust_bridge::frb(sync)]
+pub fn enable_quick_unlock(now_ms: u64) -> ReplyView {
+    core().enable_quick_unlock(now_ms).into()
+}
+
+/// 关闭快速解锁：清除登记并返回 KeychainDelete 效果。
+#[flutter_rust_bridge::frb(sync)]
+pub fn disable_quick_unlock(reference: String) -> ReplyView {
+    core().disable_quick_unlock(&reference).into()
+}
+
+/// 快速解锁：返回 KeychainGet 效果（系统弹出 Touch ID）；读到后按主密码解锁同样的流程继续。
+#[flutter_rust_bridge::frb(sync)]
+pub fn quick_unlock(reference: String) -> ReplyView {
+    core().quick_unlock(&reference).into()
+}
+
+/// 启动时清理孤立的 Keychain 条目。返回 KeychainList 效果。
+#[flutter_rust_bridge::frb(sync)]
+pub fn sweep_quick_unlock() -> ReplyView {
+    core().sweep_quick_unlock().into()
 }
 
 #[flutter_rust_bridge::frb(sync)]

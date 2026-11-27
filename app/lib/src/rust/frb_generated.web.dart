@@ -44,6 +44,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   KdfKindView dco_decode_box_autoadd_kdf_kind_view(dynamic raw);
 
   @protected
+  KeychainErrorView dco_decode_box_autoadd_keychain_error_view(dynamic raw);
+
+  @protected
   LockReasonView dco_decode_box_autoadd_lock_reason_view(dynamic raw);
 
   @protected
@@ -51,6 +54,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   OutcomeView dco_decode_box_autoadd_outcome_view(dynamic raw);
+
+  @protected
+  QuickUnlockErrorView dco_decode_box_autoadd_quick_unlock_error_view(
+    dynamic raw,
+  );
 
   @protected
   SessionStatusView dco_decode_box_autoadd_session_status_view(dynamic raw);
@@ -106,6 +114,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   KdfKindView dco_decode_kdf_kind_view(dynamic raw);
 
   @protected
+  KeychainErrorView dco_decode_keychain_error_view(dynamic raw);
+
+  @protected
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
@@ -154,10 +165,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   KdfKindView? dco_decode_opt_box_autoadd_kdf_kind_view(dynamic raw);
 
   @protected
+  KeychainErrorView? dco_decode_opt_box_autoadd_keychain_error_view(
+    dynamic raw,
+  );
+
+  @protected
   LockReasonView? dco_decode_opt_box_autoadd_lock_reason_view(dynamic raw);
 
   @protected
   OpenErrorView? dco_decode_opt_box_autoadd_open_error_view(dynamic raw);
+
+  @protected
+  QuickUnlockErrorView? dco_decode_opt_box_autoadd_quick_unlock_error_view(
+    dynamic raw,
+  );
 
   @protected
   SessionStatusView? dco_decode_opt_box_autoadd_session_status_view(
@@ -180,6 +201,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   OutcomeView dco_decode_outcome_view(dynamic raw);
+
+  @protected
+  QuickUnlockErrorView dco_decode_quick_unlock_error_view(dynamic raw);
 
   @protected
   RecentVaultView dco_decode_recent_vault_view(dynamic raw);
@@ -240,6 +264,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  KeychainErrorView sse_decode_box_autoadd_keychain_error_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   LockReasonView sse_decode_box_autoadd_lock_reason_view(
     SseDeserializer deserializer,
   );
@@ -251,6 +280,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   OutcomeView sse_decode_box_autoadd_outcome_view(SseDeserializer deserializer);
+
+  @protected
+  QuickUnlockErrorView sse_decode_box_autoadd_quick_unlock_error_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   SessionStatusView sse_decode_box_autoadd_session_status_view(
@@ -306,6 +340,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   KdfKindView sse_decode_kdf_kind_view(SseDeserializer deserializer);
+
+  @protected
+  KeychainErrorView sse_decode_keychain_error_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
@@ -372,12 +411,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  KeychainErrorView? sse_decode_opt_box_autoadd_keychain_error_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   LockReasonView? sse_decode_opt_box_autoadd_lock_reason_view(
     SseDeserializer deserializer,
   );
 
   @protected
   OpenErrorView? sse_decode_opt_box_autoadd_open_error_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  QuickUnlockErrorView? sse_decode_opt_box_autoadd_quick_unlock_error_view(
     SseDeserializer deserializer,
   );
 
@@ -402,6 +451,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   OutcomeView sse_decode_outcome_view(SseDeserializer deserializer);
+
+  @protected
+  QuickUnlockErrorView sse_decode_quick_unlock_error_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   RecentVaultView sse_decode_recent_vault_view(SseDeserializer deserializer);
@@ -476,6 +530,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_keychain_error_view(
+    KeychainErrorView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_lock_reason_view(
     LockReasonView self,
     SseSerializer serializer,
@@ -490,6 +550,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_outcome_view(
     OutcomeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_quick_unlock_error_view(
+    QuickUnlockErrorView self,
     SseSerializer serializer,
   );
 
@@ -555,6 +621,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_kdf_kind_view(KdfKindView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_keychain_error_view(
+    KeychainErrorView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
@@ -644,6 +716,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_keychain_error_view(
+    KeychainErrorView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_lock_reason_view(
     LockReasonView? self,
     SseSerializer serializer,
@@ -652,6 +730,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_open_error_view(
     OpenErrorView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_quick_unlock_error_view(
+    QuickUnlockErrorView? self,
     SseSerializer serializer,
   );
 
@@ -678,6 +762,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_outcome_view(OutcomeView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_quick_unlock_error_view(
+    QuickUnlockErrorView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_recent_vault_view(
