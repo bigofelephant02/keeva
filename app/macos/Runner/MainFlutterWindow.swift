@@ -169,6 +169,48 @@ class MainFlutterWindow: NSWindow {
   }
 }
 
+/// 由 Dart 入口函数驱动的附加窗口：每个窗口一个 FlutterEngine，同一 id 只开一个。
+/// 同进程，静态链接的 Rust 只有一份。窗口关闭即释放引擎。
+enum ChildWindows {
+  private static var open: [String: NSWindow] = [:]
+  private static var channels: [String: PlatformChannel] = [:]
+  private static var observers: [String: NSObjectProtocol] = [:]
+
+  static func open(main: String, id: String) {
+    if let w = open[id] {
+      w.makeKeyAndOrderFront(nil)
+      NSApp.activate(ignoringOtherApps: true)
+      return
+    }
+    let project = FlutterDartProject()
+    let controller = FlutterViewController(project: project)
+    controller.engine.run(withEntrypoint: main)
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 480, height: 360),
+      styleMask: [.titled, .closable, .miniaturizable],
+      backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentViewController = controller
+    window.setContentSize(NSSize(width: 480, height: 360))
+    window.collectionBehavior = [.fullScreenNone]
+    window.title = "设置"
+    if !window.setFrameUsingName("Keelune-\(id)") { window.center() }
+    window.setFrameAutosaveName("Keelune-\(id)")
+    RegisterGeneratedPlugins(registry: controller)
+    channels[id] = PlatformChannel(messenger: controller.engine.binaryMessenger, window: window)
+    observers[id] = NotificationCenter.default.addObserver(
+      forName: NSWindow.willCloseNotification, object: window, queue: .main
+    ) { _ in
+      if let o = observers.removeValue(forKey: id) { NotificationCenter.default.removeObserver(o) }
+      channels.removeValue(forKey: id)
+      open.removeValue(forKey: id)
+      controller.engine.shutDownEngine()
+    }
+    open[id] = window
+    window.makeKeyAndOrderFront(nil)
+  }
+}
+
 final class PlatformChannel: NSObject, FlutterStreamHandler {
   static let maxFileBytes = 32 * 1024 * 1024
   static let maxReferenceBytes = 1024 * 1024
@@ -272,6 +314,12 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
       } else {
         result(false)
       }
+    case "openWindow":
+      guard let main = args["main"] as? String, let id = args["id"] as? String else {
+        return result(invalid())
+      }
+      ChildWindows.open(main: main, id: id)
+      result(nil)
     case "keychainPut":
       guard let account = args["account"] as? String,
         let bytes = (args["bytes"] as? FlutterStandardTypedData)?.data

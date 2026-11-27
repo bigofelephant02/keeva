@@ -75,6 +75,10 @@ fn capability_list_matches_trait_and_swift_channel() {
         );
         assert!(dart.contains(&format!("'{name}'")), "Dart lacks {name}");
     }
+    // 豁免（architecture.md「例外只能登记…并写明原因」）：系统 API 名，不是产品概念。
+    // - withEntrypoint：FlutterEngine.run(withEntrypoint:)，附加窗口启动 Dart 入口所必需。
+    //   退出计划：无，属 Flutter macOS 嵌入 API。
+    let swift = swift.replace("withEntrypoint", "");
     for banned in ["vault", "unlock", "entry", "epoch", "generation", "session"] {
         assert!(
             !swift.to_lowercase().contains(banned),
