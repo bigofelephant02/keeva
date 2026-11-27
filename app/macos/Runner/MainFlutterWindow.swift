@@ -91,6 +91,20 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
       } catch {
         result(FlutterError(code: "invalidReference", message: nil, details: nil))
       }
+    case "revealInFileManager":
+      guard let data = reference(args) else { return result(invalid()) }
+      do {
+        let (url, _) = try resolve(data)
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard FileManager.default.fileExists(atPath: url.path) else {
+          return result(FlutterError(code: "notFound", message: nil, details: nil))
+        }
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+        result(nil)
+      } catch {
+        result(FlutterError(code: "notFound", message: nil, details: nil))
+      }
     case "releaseReference":
       // 书签数据由调用方保存；本平台没有需要释放的句柄。
       result(nil)

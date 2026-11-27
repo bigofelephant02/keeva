@@ -45,6 +45,10 @@ class PlatformChannel {
     return ResolvedReference(r!['path']! as String, r['stale']! as bool);
   }
 
+  /// 在系统文件管理器中显示并选中文件。
+  Future<void> revealInFileManager(String reference) => _methods
+      .invokeMethod<void>('revealInFileManager', {'reference': reference});
+
   Future<void> releaseReference(String reference) =>
       _methods.invokeMethod<void>('releaseReference', {'reference': reference});
 

@@ -111,6 +111,12 @@ class EffectHost {
         } on PlatformException {
           // 能力如实失败；Rust 不依赖回执。
         }
+      case EffectKind.revealInFileManager:
+        try {
+          await _platform.revealInFileManager(e.reference);
+        } on PlatformException {
+          // 能力如实失败；Rust 不依赖回执。
+        }
       case EffectKind.releaseReference:
         try {
           await _platform.releaseReference(e.reference);

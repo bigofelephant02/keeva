@@ -39,6 +39,9 @@ class TwoVaultPlatform implements PlatformChannel {
       ResolvedReference(paths[reference] ?? '/synthetic/missing.kdbx', false);
 
   @override
+  Future<void> revealInFileManager(String reference) async {}
+
+  @override
   Future<void> releaseReference(String reference) async {}
 
   @override

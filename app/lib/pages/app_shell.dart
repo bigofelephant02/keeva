@@ -501,6 +501,11 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
         beside: menuRight,
         groupId: _menu,
         onClose: () => _closeInfo(restoreFocus: true),
+        // 意图交给 Rust；Rust 发出 RevealInFileManager 效果，宿主执行。
+        onReveal: () {
+          _closeInfo();
+          widget.host.run(revealRecent(reference: v.reference));
+        },
       ),
     );
     Overlay.of(context).insert(_info!);
@@ -912,6 +917,7 @@ class _VaultInfoPanel extends StatelessWidget {
     required this.anchor,
     required this.groupId,
     required this.onClose,
+    required this.onReveal,
     this.beside,
   });
   final RecentVaultView vault;
@@ -919,6 +925,7 @@ class _VaultInfoPanel extends StatelessWidget {
   final double? beside;
   final Object groupId;
   final VoidCallback onClose;
+  final VoidCallback onReveal;
 
   @override
   Widget build(BuildContext context) {
@@ -1036,6 +1043,21 @@ class _VaultInfoPanel extends StatelessWidget {
                     field('文件名', Text(vault.fileName)),
                     Divider(height: 1, color: scheme.outlineVariant),
                     field('所在目录', Text(vault.directory)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: KSpace.md,
+                      ),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: KButton(
+                          '在 Finder 中显示',
+                          key: const Key('vault-info-reveal'),
+                          kind: KButtonKind.quiet,
+                          icon: Icons.folder_open_outlined,
+                          onPressed: vault.unavailable ? null : onReveal,
+                        ),
+                      ),
+                    ),
                     Divider(height: 1, color: scheme.outlineVariant),
                     Padding(
                       padding: const EdgeInsets.symmetric(

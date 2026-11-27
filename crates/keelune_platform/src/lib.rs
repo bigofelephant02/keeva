@@ -16,6 +16,7 @@ pub const CAPABILITIES: &[&str] = &[
     "clipboardClearIfOwner",
     "pickSaveFile",
     "atomicReplace",
+    "revealInFileManager",
 ];
 
 /// 选中文件：不透明引用与显示路径。
@@ -41,6 +42,8 @@ pub trait Platform {
     /// 返回系统剪贴板所有权标识；失败为 None。
     fn clipboard_write(&mut self, text: &str) -> Option<String>;
     fn clipboard_clear_if_owner(&mut self, owner: &str) -> bool;
+    /// 在系统文件管理器中显示并选中文件。
+    fn reveal_in_file_manager(&mut self, reference: &str) -> Result<(), FileError>;
 }
 
 /// 通用宿主执行器：执行效果，把结果与原 token 交回 Core，直到没有新效果。
@@ -70,6 +73,10 @@ pub fn drive(
                     platform.clipboard_clear_if_owner(&owner);
                 }
                 Effect::ReleaseReference { reference } => platform.release_reference(&reference),
+                Effect::RevealInFileManager { reference } => {
+                    // 无回执：失败如实被忽略，Rust 不依赖结果。
+                    let _ = platform.reveal_in_file_manager(&reference);
+                }
                 Effect::WriteFile {
                     reference,
                     bytes,
@@ -100,6 +107,8 @@ pub struct FakePlatform {
     pub fail_writes: bool,
     /// 系统报告为不可写的路径。
     pub read_only: BTreeSet<String>,
+    /// 已在文件管理器中显示的路径，按调用顺序。
+    pub revealed: Vec<String>,
     next_id: u64,
 }
 
@@ -187,5 +196,11 @@ impl Platform for FakePlatform {
             return true;
         }
         false
+    }
+
+    fn reveal_in_file_manager(&mut self, reference: &str) -> Result<(), FileError> {
+        let path = self.references.get(reference).ok_or(FileError::NotFound)?;
+        self.revealed.push(path.clone());
+        Ok(())
     }
 }

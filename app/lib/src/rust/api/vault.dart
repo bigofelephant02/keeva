@@ -86,6 +86,10 @@ bool restoreLast() => RustLib.instance.api.crateApiVaultRestoreLast();
 ReplyView setRestoreLast({required bool on_}) =>
     RustLib.instance.api.crateApiVaultSetRestoreLast(on_: on_);
 
+/// 在 Finder 中显示最近列表中的库文件。返回 RevealInFileManager 效果。
+ReplyView revealRecent({required String reference}) =>
+    RustLib.instance.api.crateApiVaultRevealRecent(reference: reference);
+
 /// 从最近列表删除。返回需要宿主执行的 ReleaseReference 效果。
 ReplyView forgetRecent({required String reference}) =>
     RustLib.instance.api.crateApiVaultForgetRecent(reference: reference);

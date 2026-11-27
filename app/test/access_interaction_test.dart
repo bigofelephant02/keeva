@@ -113,6 +113,14 @@ class _FakeApi implements RustLibApi {
     );
   }
 
+  final List<String> revealed = [];
+
+  @override
+  ReplyView crateApiVaultRevealRecent({required String reference}) {
+    revealed.add(reference);
+    return const ReplyView(effects: [], events: []);
+  }
+
   @override
   ReplyView crateApiVaultForgetRecent({required String reference}) {
     forgotten.add(reference);
@@ -160,6 +168,7 @@ void main() {
       ..startup = recent.isEmpty ? null : recent.first.reference
       ..unlocked.clear()
       ..forgotten.clear()
+      ..revealed.clear()
       ..retried.clear()
       ..created.clear();
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
@@ -632,6 +641,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(panel, findsNothing);
     expect(find.byKey(const Key('recent-a')), findsOneWidget);
+  });
+
+  testWidgets('ⓘ 在 Finder 中显示：意图交给 Rust，浮层关闭', (tester) async {
+    await pump(tester, [_v('a'), _v('b')]);
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('info-b')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('vault-info-reveal')));
+    await tester.pumpAndSettle();
+    expect(api.revealed, ['b']);
+    expect(find.byKey(const Key('vault-info-panel')), findsNothing);
   });
 
   testWidgets('ⓘ 版本未知时标为未知', (tester) async {

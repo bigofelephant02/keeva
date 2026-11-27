@@ -326,6 +326,12 @@ pub fn set_restore_last(on: bool) -> ReplyView {
     core().set_restore_last(on).into()
 }
 
+/// 在 Finder 中显示最近列表中的库文件。返回 RevealInFileManager 效果。
+#[flutter_rust_bridge::frb(sync)]
+pub fn reveal_recent(reference: String) -> ReplyView {
+    core().reveal_recent(&reference).into()
+}
+
 /// 从最近列表删除。返回需要宿主执行的 ReleaseReference 效果。
 #[flutter_rust_bridge::frb(sync)]
 pub fn forget_recent(reference: String) -> ReplyView {

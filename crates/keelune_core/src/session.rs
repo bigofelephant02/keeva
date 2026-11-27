@@ -50,6 +50,8 @@ pub enum Effect {
     ClipboardClearIfOwner { owner: String },
     /// 在该时刻调用 `report(Outcome::Woke)`。
     WakeAt { at_ms: u64 },
+    /// 在系统文件管理器中显示并选中文件；无回执。
+    RevealInFileManager { reference: String },
     /// 释放平台签发的文件引用；无回执。
     ReleaseReference { reference: String },
     /// 原子替换写入文件引用（平台 atomicReplace）。
@@ -315,6 +317,17 @@ impl Core {
     }
 
     /// 从最近列表删除，并释放其文件引用（当前会话使用中的除外）。
+    /// 在系统文件管理器中显示最近列表中的库文件。不在列表中时不做任何事。
+    pub fn reveal_recent(&self, reference: &str) -> Reply {
+        let mut reply = Reply::default();
+        if self.is_recent(reference) {
+            reply.effects.push(Effect::RevealInFileManager {
+                reference: reference.to_owned(),
+            });
+        }
+        reply
+    }
+
     pub fn forget_recent(&self, reference: &str) -> Reply {
         let mut reply = Reply::default();
         let Some(recent) = self.recent.get() else {

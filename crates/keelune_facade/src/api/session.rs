@@ -69,6 +69,8 @@ pub enum EffectKind {
     ReleaseReference,
     /// 原子替换写入：用 reference/bytes/token。
     WriteFile,
+    /// 在系统文件管理器中显示：用 reference。
+    RevealInFileManager,
 }
 
 /// 字段按 kind 取用：ReadFile 用 reference/token，ReleaseReference 用 reference，ClipboardWrite 用 text/token，
@@ -166,6 +168,11 @@ impl From<Reply> for ReplyView {
                     Effect::WakeAt { at_ms } => EffectView {
                         kind: Some(EffectKind::WakeAt),
                         at_ms,
+                        ..Default::default()
+                    },
+                    Effect::RevealInFileManager { reference } => EffectView {
+                        kind: Some(EffectKind::RevealInFileManager),
+                        reference,
                         ..Default::default()
                     },
                     Effect::ReleaseReference { reference } => EffectView {

@@ -227,6 +227,17 @@ fn recent_list_caps_at_five_and_releases_evicted_and_forgotten() {
 }
 
 #[test]
+fn reveal_recent_shows_listed_file_only() {
+    let (core, mut p) = setup();
+    p.files.insert("/syn/a.kdbx".into(), synthetic_vault());
+    let (reference, _) = open(&core, &mut p, "/syn/a.kdbx");
+    drive(&core, &mut p, core.reveal_recent(&reference), 0);
+    assert_eq!(p.revealed, vec!["/syn/a.kdbx".to_owned()]);
+    drive(&core, &mut p, core.reveal_recent("not-listed"), 0);
+    assert_eq!(p.revealed.len(), 1);
+}
+
+#[test]
 fn screen_lock_and_sleep_lock_by_setting_and_clear_clipboard() {
     use keelune_core::SystemEvent;
     let (core, mut p) = setup();

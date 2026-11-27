@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -438072905;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1835866420;
 
 // Section: executor
 
@@ -793,6 +793,36 @@ fn wire__crate__api__vault__reveal_field_impl(
         },
     )
 }
+fn wire__crate__api__vault__reveal_recent_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "reveal_recent",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_reference = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::vault::reveal_recent(api_reference))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__session__session_status_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -1003,6 +1033,7 @@ impl SseDecode for crate::api::session::EffectKind {
             3 => crate::api::session::EffectKind::WakeAt,
             4 => crate::api::session::EffectKind::ReleaseReference,
             5 => crate::api::session::EffectKind::WriteFile,
+            6 => crate::api::session::EffectKind::RevealInFileManager,
             _ => unreachable!("Invalid variant for EffectKind: {}", inner),
         };
     }
@@ -1683,12 +1714,13 @@ fn pde_ffi_dispatcher_sync_impl(
         22 => wire__crate__api__vault__restore_startup_impl(ptr, rust_vec_len, data_len),
         23 => wire__crate__api__vault__retry_recent_impl(ptr, rust_vec_len, data_len),
         24 => wire__crate__api__vault__reveal_field_impl(ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__session__session_status_impl(ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__session__set_lock_on_system_impl(ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__vault__set_restore_last_impl(ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__vault__startup_selection_impl(ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__session__unlock_impl(ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__vault__vault_kdf_impl(ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__vault__reveal_recent_impl(ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__session__session_status_impl(ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__session__set_lock_on_system_impl(ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__vault__set_restore_last_impl(ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__vault__startup_selection_impl(ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__session__unlock_impl(ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__vault__vault_kdf_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1705,6 +1737,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::EffectKind {
             Self::WakeAt => 3.into_dart(),
             Self::ReleaseReference => 4.into_dart(),
             Self::WriteFile => 5.into_dart(),
+            Self::RevealInFileManager => 6.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -2227,6 +2260,7 @@ impl SseEncode for crate::api::session::EffectKind {
                 crate::api::session::EffectKind::WakeAt => 3,
                 crate::api::session::EffectKind::ReleaseReference => 4,
                 crate::api::session::EffectKind::WriteFile => 5,
+                crate::api::session::EffectKind::RevealInFileManager => 6,
                 _ => {
                     unimplemented!("");
                 }

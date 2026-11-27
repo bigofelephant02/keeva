@@ -36,6 +36,9 @@ class TestPlatform implements PlatformChannel {
       const ResolvedReference(vaultPath, false);
 
   @override
+  Future<void> revealInFileManager(String reference) async {}
+
+  @override
   Future<void> releaseReference(String reference) async =>
       released.add(reference);
 
