@@ -123,6 +123,7 @@ fn uint32(entries: &Dictionary<'_>, key: &str) -> Result<u32, CoreError> {
 #[cfg_attr(not(test), allow(dead_code))]
 #[derive(Clone, Copy)]
 pub(super) struct KdfWork {
+    pub(super) kind: super::KdfKind,
     pub(super) memory: usize,
     pub(super) lanes: u32,
 }
@@ -144,6 +145,7 @@ fn kdf_work(data: &[u8]) -> Result<KdfWork, CoreError> {
             return Err(CoreError::ResourceLimit);
         }
         work = KdfWork {
+            kind: super::KdfKind::AesKdf,
             memory: 0,
             lanes: 0,
         };
@@ -173,6 +175,11 @@ fn kdf_work(data: &[u8]) -> Result<KdfWork, CoreError> {
             return Err(CoreError::UnsupportedFormat);
         }
         work = KdfWork {
+            kind: if uuid == ARGON2D {
+                super::KdfKind::Argon2d
+            } else {
+                super::KdfKind::Argon2id
+            },
             memory: usize::try_from(memory).map_err(|_| CoreError::ResourceLimit)?,
             lanes,
         };
@@ -244,6 +251,16 @@ mod tests {
         out.extend_from_slice(key.as_bytes());
         out.extend_from_slice(&(value.len() as u32).to_le_bytes());
         out.extend_from_slice(value);
+    }
+
+    #[test]
+    fn inspect_work_reports_kdf_kind() {
+        use super::super::KdfKind;
+        let kind = |uuid, m, i, p| inspect_work(&header(&kdf(uuid, m, i, p))).unwrap().kind;
+        assert_eq!(kind(AES3, 0, 10, 0), KdfKind::AesKdf);
+        assert_eq!(kind(AES4, 0, 10, 0), KdfKind::AesKdf);
+        assert_eq!(kind(ARGON2D, MAX_ARGON_MEMORY, 4, 8), KdfKind::Argon2d);
+        assert_eq!(kind(ARGON2ID, MAX_ARGON_MEMORY, 4, 8), KdfKind::Argon2id);
     }
 
     fn kdf(uuid: &[u8], memory: u64, iterations: u64, lanes: u32) -> Vec<u8> {

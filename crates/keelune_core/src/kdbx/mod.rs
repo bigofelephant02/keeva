@@ -140,6 +140,22 @@ pub fn read(encrypted: &[u8], password: &str) -> Result<Database, ReadError> {
 }
 
 /// 只检查格式头（不解密），返回 KDBX 4 的次版本号（0 或 1）。
+/// 密钥派生函数类型（解锁中提示「正在计算密钥（Argon2id）」）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KdfKind {
+    AesKdf,
+    Argon2d,
+    Argon2id,
+}
+
+/// 从外层头读取 KDF 类型，不解密。
+pub fn inspect_kdf(bytes: &[u8]) -> Result<KdfKind, ReadError> {
+    preflight::inspect_work(bytes)
+        .map(|w| w.kind)
+        .map_err(Into::into)
+}
+
 pub fn inspect_header(bytes: &[u8]) -> Result<u16, ReadError> {
     if bytes.len() < 12 {
         return Err(ReadError::NotKdbx);

@@ -481,10 +481,10 @@ impl Core {
         let checked = result.map_err(file_error).and_then(|bytes| {
             let minor = kdbx::inspect_header(&bytes).map_err(OpenError::Read)?;
             kdbx::read(&bytes, &p.password).map_err(OpenError::Read)?;
-            Ok(minor)
+            Ok((minor, kdbx::inspect_kdf(&bytes).ok()))
         });
         match checked {
-            Ok(minor) => {
+            Ok((minor, kdf)) => {
                 reply.events.push(Event::Created);
                 if let Some(recent) = self.recent.get() {
                     let path = Path::new(&p.path);
@@ -500,6 +500,7 @@ impl Core {
                             .map(|d| d.to_string_lossy().into_owned())
                             .unwrap_or_default(),
                         kdbx_minor: Some(minor),
+                        kdf,
                         unavailable: false,
                         unavailable_reason: None,
                         last_opened_ms: Some(now_ms),
@@ -523,11 +524,12 @@ impl Core {
         now_ms: u64,
     ) -> Reply {
         let mut reply = Reply::default();
-        let checked = result
-            .map_err(file_error)
-            .and_then(|bytes| kdbx::inspect_header(&bytes).map_err(OpenError::Read));
+        let checked = result.map_err(file_error).and_then(|bytes| {
+            let minor = kdbx::inspect_header(&bytes).map_err(OpenError::Read)?;
+            Ok((minor, kdbx::inspect_kdf(&bytes).ok()))
+        });
         match checked {
-            Ok(minor) => {
+            Ok((minor, kdf)) => {
                 reply.events.push(Event::Inspected(minor));
                 if let Some(recent) = self.recent.get() {
                     let path = Path::new(&p.path);
@@ -543,6 +545,7 @@ impl Core {
                             .map(|d| d.to_string_lossy().into_owned())
                             .unwrap_or_default(),
                         kdbx_minor: Some(minor),
+                        kdf,
                         unavailable: false,
                         unavailable_reason: None,
                         last_opened_ms: Some(now_ms),

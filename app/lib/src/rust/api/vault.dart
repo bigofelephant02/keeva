@@ -10,7 +10,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'session.dart';
 
 // These functions are ignored because they are not marked as `pub`: `actions_for`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
 
 GroupNodeView listGroups() => RustLib.instance.api.crateApiVaultListGroups();
 
@@ -28,6 +28,10 @@ String revealField({required String id, required String key}) =>
 /// 返回 ClipboardWrite 效果，由宿主执行。
 ReplyView copyField({required String id, required String key}) =>
     RustLib.instance.api.crateApiVaultCopyField(id: id, key: key);
+
+/// 最近列表中某个库已知的 KDF 类型（解锁中提示用）。未知或不在列表中为 None。
+KdfKindView? vaultKdf({required String reference}) =>
+    RustLib.instance.api.crateApiVaultVaultKdf(reference: reference);
 
 /// 最近列表中某个库的恢复操作（解锁页报错卡片的按钮）。
 List<RecoveryActionView> recoveryActions({required String reference}) =>
@@ -197,6 +201,9 @@ class GroupNodeView {
           children == other.children &&
           entryCount == other.entryCount;
 }
+
+/// 密钥派生函数类型。
+enum KdfKindView { aesKdf, argon2D, argon2Id }
 
 class RecentVaultView {
   final String reference;

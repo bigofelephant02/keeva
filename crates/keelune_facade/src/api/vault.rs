@@ -191,6 +191,30 @@ fn actions_for(v: &RecentVault) -> Vec<RecoveryActionView> {
         .collect()
 }
 
+/// 密钥派生函数类型。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KdfKindView {
+    AesKdf,
+    Argon2d,
+    Argon2id,
+}
+
+/// 最近列表中某个库已知的 KDF 类型（解锁中提示用）。未知或不在列表中为 None。
+#[flutter_rust_bridge::frb(sync)]
+pub fn vault_kdf(reference: String) -> Option<KdfKindView> {
+    use keelune_core::KdfKind as K;
+    core()
+        .recent_vaults()
+        .iter()
+        .find(|v| v.reference == reference)
+        .and_then(|v| v.kdf)
+        .map(|k| match k {
+            K::AesKdf => KdfKindView::AesKdf,
+            K::Argon2d => KdfKindView::Argon2d,
+            K::Argon2id => KdfKindView::Argon2id,
+        })
+}
+
 /// 最近列表中某个库的恢复操作（解锁页报错卡片的按钮）。
 #[flutter_rust_bridge::frb(sync)]
 pub fn recovery_actions(reference: String) -> Vec<RecoveryActionView> {
@@ -300,6 +324,7 @@ mod display_name_tests {
         RecentVault {
             unavailable_reason: None,
             last_opened_ms: None,
+            kdf: None,
             reference: "r".into(),
             display_name: display_name.map(Into::into),
             file_name: file_name.into(),

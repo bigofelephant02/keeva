@@ -58,6 +58,9 @@ pub struct RecentVault {
     pub directory: String,
     /// 已知的 KDBX 4 次版本号。
     pub kdbx_minor: Option<u16>,
+    /// 已知的 KDF 类型。旧文件无该字段，读作 None。
+    #[serde(default)]
+    pub kdf: Option<crate::KdfKind>,
     /// 文件失效时为 true；记录保留，允许重试。
     pub unavailable: bool,
     /// 不可用的原因。`unavailable` 为 false 时总是 None；旧文件无该字段，读作 None。
@@ -257,6 +260,7 @@ pub(crate) mod tests {
             file_name: format!("{reference}.kdbx"),
             directory: "/synthetic".into(),
             kdbx_minor: Some(1),
+            kdf: None,
             unavailable: false,
             unavailable_reason: None,
             last_opened_ms: Some(1_700_000_000_000),
