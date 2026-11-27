@@ -9,6 +9,11 @@ use keepass::{
 
 const PASSWORD: &str = "123456";
 
+/// 条目：标题、用户名、密码、网址。
+type Entry<'a> = (&'a str, &'a str, &'a str, &'a str);
+/// 分组：组名与其条目。
+type Group<'a> = (&'a str, &'a [Entry<'a>]);
+
 fn main() {
     let path = std::env::args()
         .nth(1)
@@ -24,7 +29,7 @@ fn main() {
     };
     db.meta.database_name = None;
 
-    let groups: [(&str, &[(&str, &str, &str, &str)]); 3] = [
+    let groups: [Group; 3] = [
         (
             "工作",
             &[
