@@ -19,7 +19,7 @@ PAIRS = {
     "first": "access-welcome-empty",
     "create": "access-create",
     "historyOnly": "access-welcome-history-only",
-    "readonly": "access-unlock-menu-current-read-only",
+    "readonly": "access-unlock-current-read-only",
     "rejected": "access-open-rejected",
     "lost": "access-unlock-lost",
     "wrong": "access-unlock-wrong-password",

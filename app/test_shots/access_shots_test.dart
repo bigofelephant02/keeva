@@ -487,6 +487,27 @@ void main() {
     ),
   );
 
+  // H5 scenario readonly：当前库为只读，菜单收起的解锁页。
+  testWidgets(
+    'unlock-current-read-only',
+    (t) => shot(
+      t,
+      'unlock-current-read-only',
+      recent: [
+        const RecentVaultView(
+          reference: 'ref-r',
+          displayName: '个人密码库',
+          fileName: 'Personal-Archive.kdbx',
+          directory: '/Volumes/Backup',
+          kdbxMinor: 0,
+          unavailable: false,
+          readOnly: true,
+        ),
+        _vault,
+      ],
+    ),
+  );
+
   testWidgets(
     'create',
     (t) => shot(
