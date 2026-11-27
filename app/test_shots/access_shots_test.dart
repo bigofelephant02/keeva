@@ -312,6 +312,56 @@ void main() {
     ),
   );
 
+  // H5 scenario recent：base 四个库（个人、同名只读、Team、失效旅行），当前为个人。
+  testWidgets(
+    'unlock-menu-recent',
+    (t) => shot(
+      t,
+      'unlock-menu-recent',
+      recent: const [
+        RecentVaultView(
+          reference: 'personal',
+          displayName: '个人密码库',
+          fileName: 'Personal.kdbx',
+          directory: '文稿 / 密码库',
+          kdbxMinor: 1,
+          unavailable: false,
+          readOnly: false,
+        ),
+        RecentVaultView(
+          reference: 'read',
+          displayName: '个人密码库',
+          fileName: 'Personal-Archive.kdbx',
+          directory: '外置磁盘 / 备份',
+          kdbxMinor: 0,
+          unavailable: false,
+          readOnly: true,
+        ),
+        RecentVaultView(
+          reference: 'team',
+          displayName: 'Team',
+          fileName: 'Team.kdbx',
+          directory: '文稿 / 工作',
+          kdbxMinor: 1,
+          unavailable: false,
+          readOnly: false,
+        ),
+        RecentVaultView(
+          reference: 'missing',
+          displayName: '旅行密码库',
+          fileName: 'Travel.kdbx',
+          directory: '外置磁盘',
+          unavailable: true,
+          readOnly: false,
+        ),
+      ],
+      act: (t) async {
+        await t.tap(find.byKey(const Key('vault-trigger')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+
   // H5 row-status：只读 apricot、不可用 rose 色块，失效库名 muted，同屏对照。
   testWidgets(
     'unlock-menu-status',
