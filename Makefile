@@ -6,15 +6,18 @@ DART ?= fenv exec dart
 DESKTOP := app
 MACOS_TARGET ?= 12.0
 
-.PHONY: quick check check-rust check-desktop check-tokens test test-rust test-desktop build-rust build-macos test-ui shots tokens frb
+.PHONY: quick check check-rust check-desktop check-tokens check-ui test test-rust test-desktop build-rust build-macos test-ui shots tokens frb
 
 # 迭代：与 check 相同，范围很小，全量检查即可。
 quick: check
 
-check: check-tokens check-rust check-desktop
+check: check-tokens check-ui check-rust check-desktop
 
 check-tokens:
 	fenv exec python3 tools/gen_tokens.py --check
+
+check-ui:
+	fenv exec python3 tools/check_ui.py
 
 check-rust:
 	cargo fmt --all -- --check
