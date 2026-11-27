@@ -8,7 +8,7 @@
 PRODUCT_NAME = Keelune Next
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = dev.keeplune.desktop.next
+PRODUCT_BUNDLE_IDENTIFIER = tech.taicheng.keelune
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 dev.keeplune. All rights reserved.
@@ -17,4 +17,8 @@ PRODUCT_COPYRIGHT = Copyright © 2026 dev.keeplune. All rights reserved.
 OTHER_LDFLAGS = $(inherited) -Wl,-force_load,"$(SRCROOT)/../../target/release/libkeelune_facade.a"
 ARCHS = arm64
 EXCLUDED_ARCHS = x86_64
-CODE_SIGN_IDENTITY = -
+CODE_SIGN_IDENTITY = Apple Development
+
+// 本地签名团队（Apple Development 证书 OU）。Data Protection Keychain 需要团队签名。
+DEVELOPMENT_TEAM = A4KKS99F42
+CODE_SIGN_STYLE = Automatic
