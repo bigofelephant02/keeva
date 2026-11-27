@@ -44,6 +44,22 @@ class _FakeApi implements RustLibApi {
   @override
   bool crateApiVaultQuickUnlockConfigured({required String reference}) => quick;
 
+  KdfKindView? kdf;
+
+  @override
+  KdfKindView? crateApiVaultVaultKdf({required String reference}) => kdf;
+
+  /// 与 Rust 一致的恢复操作顺序；各用例按失效原因设置。
+  List<RecoveryActionView> actions = const [
+    RecoveryActionView.retry,
+    RecoveryActionView.chooseOther,
+  ];
+
+  @override
+  List<RecoveryActionView> crateApiVaultRecoveryActions({
+    required String reference,
+  }) => actions;
+
   @override
   List<RecentVaultView> crateApiVaultRecentVaults() => recent;
 
@@ -261,6 +277,52 @@ void main() {
       },
     );
     api.hang = false;
+  });
+
+  testWidgets('unlocking-kdf', (t) async {
+    api
+      ..hang = true
+      ..kdf = KdfKindView.argon2Id;
+    await shot(
+      t,
+      'unlocking-kdf',
+      recent: [_vault],
+      act: (t) async {
+        await t.enterText(find.byKey(const Key('password')), 'x');
+        await t.tap(find.byKey(const Key('unlock')));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 300));
+      },
+    );
+    api
+      ..hang = false
+      ..kdf = null;
+  });
+
+  testWidgets('unlock-unavailable-permission', (t) async {
+    api.actions = const [
+      RecoveryActionView.reauthorize,
+      RecoveryActionView.chooseOther,
+    ];
+    await shot(
+      t,
+      'unlock-unavailable-permission',
+      recent: const [
+        RecentVaultView(
+          reference: 'ref-a',
+          displayName: 'Synthetic',
+          fileName: 'synthetic.kdbx',
+          directory: '~/Documents',
+          unavailable: true,
+          unavailableReason: UnavailableReasonView.permissionDenied,
+          readOnly: false,
+        ),
+      ],
+    );
+    api.actions = const [
+      RecoveryActionView.retry,
+      RecoveryActionView.chooseOther,
+    ];
   });
 
   testWidgets('welcome-history-only', (t) async {

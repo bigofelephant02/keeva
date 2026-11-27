@@ -33,7 +33,6 @@ pub enum RecoveryAction {
     /// 重新用系统面板选中同一个文件，签发新的访问授权。
     Reauthorize,
     ChooseOther,
-    Forget,
 }
 
 impl UnavailableReason {
@@ -41,8 +40,9 @@ impl UnavailableReason {
     pub fn actions(self) -> &'static [RecoveryAction] {
         use RecoveryAction::*;
         match self {
-            Self::NotFound | Self::Unreadable => &[Retry, ChooseOther, Forget],
-            Self::PermissionDenied => &[Reauthorize, ChooseOther, Forget],
+            // 移除由最近列表每行的移除按钮提供（ui.md「欢迎与解锁」），这里不重复。
+            Self::NotFound | Self::Unreadable => &[Retry, ChooseOther],
+            Self::PermissionDenied => &[Reauthorize, ChooseOther],
         }
     }
 }
@@ -381,17 +381,14 @@ pub(crate) mod tests {
     #[test]
     fn recovery_actions_follow_reason() {
         use RecoveryAction::*;
-        assert_eq!(
-            UnavailableReason::NotFound.actions(),
-            [Retry, ChooseOther, Forget]
-        );
+        assert_eq!(UnavailableReason::NotFound.actions(), [Retry, ChooseOther]);
         assert_eq!(
             UnavailableReason::PermissionDenied.actions(),
-            [Reauthorize, ChooseOther, Forget]
+            [Reauthorize, ChooseOther]
         );
         assert_eq!(
             UnavailableReason::Unreadable.actions(),
-            [Retry, ChooseOther, Forget]
+            [Retry, ChooseOther]
         );
     }
 

@@ -265,7 +265,7 @@ class RecentVaultView {
 }
 
 /// 条目不可用时的恢复操作，第一个为主操作。
-enum RecoveryActionView { retry, reauthorize, chooseOther, forget }
+enum RecoveryActionView { retry, reauthorize, chooseOther }
 
 /// 主密码强度：score 0（极弱）到 4（很强）。
 class StrengthView {

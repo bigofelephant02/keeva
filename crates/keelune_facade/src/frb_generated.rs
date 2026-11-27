@@ -1533,7 +1533,6 @@ impl SseDecode for crate::api::vault::RecoveryActionView {
             0 => crate::api::vault::RecoveryActionView::Retry,
             1 => crate::api::vault::RecoveryActionView::Reauthorize,
             2 => crate::api::vault::RecoveryActionView::ChooseOther,
-            3 => crate::api::vault::RecoveryActionView::Forget,
             _ => unreachable!("Invalid variant for RecoveryActionView: {}", inner),
         };
     }
@@ -2077,7 +2076,6 @@ impl flutter_rust_bridge::IntoDart for crate::api::vault::RecoveryActionView {
             Self::Retry => 0.into_dart(),
             Self::Reauthorize => 1.into_dart(),
             Self::ChooseOther => 2.into_dart(),
-            Self::Forget => 3.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -2685,7 +2683,6 @@ impl SseEncode for crate::api::vault::RecoveryActionView {
                 crate::api::vault::RecoveryActionView::Retry => 0,
                 crate::api::vault::RecoveryActionView::Reauthorize => 1,
                 crate::api::vault::RecoveryActionView::ChooseOther => 2,
-                crate::api::vault::RecoveryActionView::Forget => 3,
                 _ => {
                     unimplemented!("");
                 }

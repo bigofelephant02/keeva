@@ -148,7 +148,6 @@ pub enum RecoveryActionView {
     Retry,
     Reauthorize,
     ChooseOther,
-    Forget,
 }
 
 impl From<RecoveryAction> for RecoveryActionView {
@@ -157,7 +156,6 @@ impl From<RecoveryAction> for RecoveryActionView {
             RecoveryAction::Retry => Self::Retry,
             RecoveryAction::Reauthorize => Self::Reauthorize,
             RecoveryAction::ChooseOther => Self::ChooseOther,
-            RecoveryAction::Forget => Self::Forget,
         }
     }
 }

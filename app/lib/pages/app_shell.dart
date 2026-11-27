@@ -45,6 +45,29 @@ String errorText(OpenErrorView? e) => switch (e) {
   OpenErrorView.io || null => '读取失败。',
 };
 
+/// 锁定原因的浮动提示；null 表示不提示。
+String? lockReasonText(LockReasonView? r) => switch (r) {
+  LockReasonView.idle => '闲置后已自动锁定。',
+  LockReasonView.screenLocked => '锁屏后已自动锁定。',
+  LockReasonView.sleep => '睡眠后已自动锁定。',
+  LockReasonView.manual || LockReasonView.switched || null => null,
+};
+
+/// 解锁中按钮下方的说明：KDF 类型来自 Rust，未知时只说正在计算。
+String kdfText(KdfKindView? k) => switch (k) {
+  KdfKindView.argon2Id => '正在计算密钥（Argon2id）',
+  KdfKindView.argon2D => '正在计算密钥（Argon2d）',
+  KdfKindView.aesKdf => '正在计算密钥（AES-KDF）',
+  null => '正在计算密钥…',
+};
+
+/// 当前库失效的说明；原因来自 Rust 的最近记录。
+String unavailableText(UnavailableReasonView? r) => switch (r) {
+  UnavailableReasonView.notFound => '找不到这个文件。',
+  UnavailableReasonView.permissionDenied => '没有访问这个文件的权限。',
+  UnavailableReasonView.unreadable || null => '当前文件无法读取。',
+};
+
 class AppShell extends StatefulWidget {
   const AppShell({
     super.key,
@@ -69,6 +92,9 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   String? _selected;
   bool _unlocked = false;
   bool _busy = false;
+
+  /// 忙碌来自解锁提交（而非重试或新建）；只在这时显示 KDF 说明。
+  bool _unlocking = false;
 
   /// 启动恢复中：Rust 正在读预选库（§2.3，H5 loading）。
   bool _restoring = false;
@@ -130,10 +156,12 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
           _toast(errorText(e.error));
         case EventKind.unlocked:
           _busy = false;
+          _unlocking = false;
           _unlocked = true;
           _password.clear();
         case EventKind.unlockFailed:
           _busy = false;
+          _unlocking = false;
           // H5 lost：文件访问失效走浮动提示，Rust 已标不可用；其余错误原位提示。
           if (e.error == OpenErrorView.notFound ||
               e.error == OpenErrorView.permissionDenied) {
@@ -144,6 +172,9 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
           }
         case EventKind.locked:
           _unlocked = false;
+          // 自动锁定说明原因；手动锁定与切库不提示（原因由 Rust 给出）。
+          final reason = lockReasonText(e.lockReason);
+          if (reason != null) _toast(reason);
         case EventKind.clipboardCleared:
           _toast('剪贴板已清除。');
         case EventKind.recentSaveFailed:
@@ -186,6 +217,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     }
     setState(() {
       _busy = true;
+      _unlocking = true;
       _passwordError = null;
     });
     final secret = _password.text;
@@ -196,6 +228,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     } on OpenErrorView catch (e) {
       setState(() {
         _busy = false;
+        _unlocking = false;
         _passwordError = errorText(e);
       });
     }
@@ -604,25 +637,16 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
                 Flexible(child: _vaultMenu(context, current, name)),
                 if (current.unavailable) ...[
                   const SizedBox(width: KSpace.xs),
-                  KButton(
-                    '重试',
-                    key: const Key('retry'),
-                    kind: KButtonKind.quiet,
-                    onPressed: _busy ? null : () => _retry(_selected!),
-                  ),
-                  // 重新选择走普通打开流程；同一文件由 Rust 去重并释放旧引用。
-                  KButton(
-                    '重新选择…',
-                    key: const Key('reselect'),
-                    kind: KButtonKind.quiet,
-                    onPressed: _busy ? null : _open,
-                  ),
+                  // 按钮及顺序由 Rust 按失效原因给出，Flutter 只做映射。
+                  for (final a in recoveryActions(reference: current.reference))
+                    _recoveryButton(a, current.reference),
                 ],
               ],
             ),
             if (current.unavailable)
               Text(
-                '当前文件无法访问，可从列表切换。',
+                unavailableText(current.unavailableReason),
+                key: const Key('unavailable-reason'),
                 textAlign: TextAlign.center,
                 style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
               ),
@@ -657,6 +681,15 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
               busy: _busy,
               onPressed: current.unavailable ? null : _unlock,
             ),
+            if (_busy && _unlocking) ...[
+              const SizedBox(height: KSpace.sm),
+              Text(
+                kdfText(vaultKdf(reference: current.reference)),
+                key: const Key('unlock-kdf'),
+                textAlign: TextAlign.center,
+                style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
+              ),
+            ],
             // §2.5：已配置时显示，主密码入口始终保留。
             if (quickUnlockConfigured(reference: current.reference)) ...[
               const SizedBox(height: KSpace.md),
@@ -673,6 +706,23 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
           ],
         ],
       ),
+    );
+  }
+
+  /// Rust 给出的恢复操作 → quiet 按钮。
+  Widget _recoveryButton(RecoveryActionView a, String reference) {
+    final (label, key, VoidCallback action) = switch (a) {
+      RecoveryActionView.retry => ('重试', 'retry', () => _retry(reference)),
+      // TODO(第 6 步)：平台 createReference 接入后改为针对同一文件重新授权
+      RecoveryActionView.reauthorize => ('重新授权…', 'reauthorize', _open),
+      // 走普通打开流程；同一文件由 Rust 去重并释放旧引用。
+      RecoveryActionView.chooseOther => ('重新选择…', 'reselect', _open),
+    };
+    return KButton(
+      label,
+      key: Key(key),
+      kind: KButtonKind.quiet,
+      onPressed: _busy ? null : action,
     );
   }
 
