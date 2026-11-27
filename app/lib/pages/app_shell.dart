@@ -21,7 +21,14 @@ void showToast(BuildContext context, String text) =>
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(text),
+          // H5 notice：信息图标 + 文本。
+          content: Row(
+            children: [
+              const Icon(Icons.info_outline, size: 18),
+              const SizedBox(width: 8),
+              Expanded(child: Text(text)),
+            ],
+          ),
           behavior: SnackBarBehavior.floating,
           width: 360,
         ),
@@ -192,6 +199,8 @@ class _AppShellState extends State<AppShell> {
       _passwordError = null;
     });
     final secret = _password.text;
+    // H5 submit：提交即清空密码框，失败后重新输入。
+    _password.clear();
     try {
       await widget.host.run(unlock(reference: reference, secret: secret));
     } on OpenErrorView catch (e) {

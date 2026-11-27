@@ -416,6 +416,30 @@ void main() {
     expect(find.byKey(const Key('key-file-hint')), findsNothing);
   });
 
+  testWidgets('浮动提示前带信息图标（H5 notice icon(info)）', (tester) async {
+    await pump(tester, [_v('a')]);
+    final context = tester.element(find.byKey(const Key('unlock')));
+    showToast(context, '当前密码库已无法访问。');
+    await tester.pump();
+    final bar = find.byType(SnackBar);
+    expect(
+      find.descendant(of: bar, matching: find.byIcon(Icons.info_outline)),
+      findsOneWidget,
+    );
+    expect(find.descendant(of: bar, matching: find.text('当前密码库已无法访问。')), findsOneWidget);
+  });
+
+  testWidgets('提交解锁即清空密码框（H5 submit 清空 value），错误提示保留', (tester) async {
+    await pump(tester, [_v('a')]);
+    await tester.enterText(find.byKey(const Key('password')), 'secret');
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pump();
+    final field = tester.widget<TextField>(find.byKey(const Key('password')));
+    expect(field.controller!.text, isEmpty);
+    expect(field.decoration?.errorText, '主密码不正确，请重试。');
+    expect(find.byKey(const Key('key-file-hint')), findsOneWidget);
+  });
+
   testWidgets('ⓘ 打开库信息浮层：文件、目录、版本，可关闭', (tester) async {
     await pump(tester, [_v('a'), _v('b')]);
     await tester.tap(find.byKey(const Key('vault-trigger')));
