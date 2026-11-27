@@ -453,11 +453,10 @@ class _AppShellState extends State<AppShell> {
               ),
             ),
             const SizedBox(height: 16),
+            // H5 .status-line：纯文字，无转圈。
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _spinner(context),
-                const SizedBox(width: 8),
                 Text(
                   '正在打开上次使用的密码库…',
                   style: theme.textTheme.bodyMedium?.copyWith(

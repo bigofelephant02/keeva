@@ -848,7 +848,9 @@ void main() {
     );
   });
 
-  testWidgets("减少动态效果：加载转圈静止（H5 prefers-reduced-motion）", (tester) async {
+  testWidgets("启动加载无转圈；减少动态效果：解锁转圈静止（H5 prefers-reduced-motion）", (
+    tester,
+  ) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
@@ -862,11 +864,23 @@ void main() {
         home: AppShell(host: EffectHost(platform), platform: platform),
       ),
     );
+    // H5 启动加载 .status-line 为纯文字，无 .spinner。
+    expect(find.text('正在打开上次使用的密码库…'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.pumpAndSettle();
+    // 转圈只在解锁按钮内（H5 1126 行），减少动态时静止。
+    api.hang = true;
+    addTearDown(() => api.hang = false);
+    await tester.enterText(find.byKey(const Key('password')), 'x');
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pump();
     final spinner = tester.widget<CircularProgressIndicator>(
-      find.byType(CircularProgressIndicator),
+      find.descendant(
+        of: find.byKey(const Key('unlock')),
+        matching: find.byType(CircularProgressIndicator),
+      ),
     );
     expect(spinner.value, isNotNull, reason: "静止，不无限旋转");
-    await tester.pumpAndSettle();
   });
 
   testWidgets("最近列表状态为色块，失效库名置灰（H5 row-status）", (tester) async {
