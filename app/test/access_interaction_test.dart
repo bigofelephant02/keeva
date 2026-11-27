@@ -3,7 +3,12 @@
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart'
-    show EventChannel, LogicalKeyboardKey, MethodChannel;
+    show
+        EventChannel,
+        LogicalKeyboardKey,
+        MethodChannel,
+        MethodCall,
+        StandardMethodCodec;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/main.dart' show KeeluneApp;
@@ -114,6 +119,17 @@ class _FakeApi implements RustLibApi {
   }
 
   final List<String> revealed = [];
+  final List<String> inspected = [];
+
+  @override
+  ReplyView crateApiVaultInspectFile({
+    required String reference,
+    required String path,
+    required bool writable,
+  }) {
+    inspected.add('$reference|$path|$writable');
+    return _empty;
+  }
 
   @override
   ReplyView crateApiVaultRevealRecent({required String reference}) {
@@ -169,6 +185,7 @@ void main() {
       ..unlocked.clear()
       ..forgotten.clear()
       ..revealed.clear()
+      ..inspected.clear()
       ..retried.clear()
       ..created.clear();
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
@@ -653,6 +670,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.revealed, ['b']);
     expect(find.byKey(const Key('vault-info-panel')), findsNothing);
+  });
+
+  testWidgets('拖入文件：签发引用后把检查意图交给 Rust', (tester) async {
+    await pump(tester, [_v('a')]);
+    final calls = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('keelune/platform'),
+      (call) async {
+        calls.add(call);
+        if (call.method == 'createReference') {
+          return {
+            'reference': 'ref-drop',
+            'path': '/syn/drop.kdbx',
+            'writable': false,
+          };
+        }
+        return null;
+      },
+    );
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      'keelune/platform/events',
+      const StandardMethodCodec().encodeSuccessEnvelope({
+        'event': 'fileDropped',
+        'handle': 'h1',
+        'path': '/syn/drop.kdbx',
+      }),
+      (_) {},
+    );
+    await tester.pumpAndSettle();
+    expect(calls.single.method, 'createReference');
+    expect(calls.single.arguments, {'handle': 'h1'});
+    expect(api.inspected, ['ref-drop|/syn/drop.kdbx|false']);
   });
 
   testWidgets('ⓘ 版本未知时标为未知', (tester) async {

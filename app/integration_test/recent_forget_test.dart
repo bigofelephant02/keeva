@@ -39,6 +39,12 @@ class TwoVaultPlatform implements PlatformChannel {
       ResolvedReference(paths[reference] ?? '/synthetic/missing.kdbx', false);
 
   @override
+  Stream<DroppedFile> fileDrops() => const Stream.empty();
+
+  @override
+  Future<PickedFile?> createReference(String handle) async => null;
+
+  @override
   Future<void> revealInFileManager(String reference) async {}
 
   @override

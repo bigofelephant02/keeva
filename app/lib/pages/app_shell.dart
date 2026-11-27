@@ -2,7 +2,7 @@
 // UI 只维护导航、选择和未提交输入；业务状态来自 Rust 的事件与查询。
 
 import 'package:flutter/services.dart'
-    show KeyEvent, KeyUpEvent, LogicalKeyboardKey;
+    show KeyEvent, KeyUpEvent, LogicalKeyboardKey, PlatformException;
 
 import 'dart:async';
 
@@ -88,6 +88,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   late final StreamSubscription<EventView> _sub;
+  late final StreamSubscription<DroppedFile> _drops;
   List<RecentVaultView> _recent = recentVaults();
   String? _selected;
   bool _unlocked = false;
@@ -129,6 +130,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
       });
     }
     _sub = widget.host.events.listen(_onEvent);
+    _drops = widget.platform.fileDrops().listen(_onDrop);
     if (widget.recentCorrupted) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _toast('最近列表已损坏，已重置为空。');
@@ -192,6 +194,26 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
           _createError = errorText(e.error);
       }
     });
+  }
+
+  /// 拖入文件：签发引用后走与「打开」相同的检查；是否是 KDBX 由 Rust 判定。
+  Future<void> _onDrop(DroppedFile d) async {
+    if (_busy || _unlocked) return;
+    final PickedFile? picked;
+    try {
+      picked = await widget.platform.createReference(d.handle);
+    } on PlatformException {
+      _toast('无法读取拖入的文件。');
+      return;
+    }
+    if (picked == null) return;
+    await widget.host.run(
+      inspectFile(
+        reference: picked.reference,
+        path: picked.path,
+        writable: picked.writable,
+      ),
+    );
   }
 
   Future<void> _open() async {
@@ -891,6 +913,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _drops.cancel();
     _hold.dispose();
     _intro.dispose();
     _recentScroll.dispose();

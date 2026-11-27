@@ -47,14 +47,14 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | 能力组 | 原子操作 |
 | --- | --- |
 | 文件选择 | pickOpenFile、pickSaveFile、pickDirectory |
-| 文件引用与授权 | createReference、resolveReference、releaseReference、beginAccess、endAccess |
+| 文件引用与授权 | createReference（为系统拖入句柄签发引用）、resolveReference、releaseReference、beginAccess、endAccess |
 | 文件读写 | openFd(mode)、atomicReplace、fileIdentity |
 | 安全存储 | keychainPut、keychainGet、keychainDelete（可附带生物识别访问策略） |
 | 身份验证 | authenticateUser（系统生物识别或设备密码） |
 | 剪贴板 | clipboardWrite（返回 token）、clipboardClearIfToken |
 | 安全输入 | secureField：focus、blur、replace、上报 changed/submitted/key 事件 |
 | 窗口与菜单 | 上报菜单项 ID、快捷键、窗口关闭请求；按 Rust/UI 下发的状态刷新菜单项标题和可用性；quit |
-| 系统事件 | 上报锁屏、睡眠、唤醒、应用激活/失活 |
+| 系统事件 | 上报锁屏、睡眠、唤醒、应用激活/失活；文件拖入（fileDropped：不透明句柄与路径，只保留最近一次） |
 | 外部打开 | openURL、revealInFileManager（在系统文件管理器中显示并选中文件） |
 
 新增能力要先更新本清单，再写代码。TODO：端口配置与一致性测试随第一个能力迁入 `keelune_platform`（旧版 `legacy/config/first-principle-platform-ports.toml`）。

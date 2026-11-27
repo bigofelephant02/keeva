@@ -36,6 +36,12 @@ class TestPlatform implements PlatformChannel {
       const ResolvedReference(vaultPath, false);
 
   @override
+  Stream<DroppedFile> fileDrops() => const Stream.empty();
+
+  @override
+  Future<PickedFile?> createReference(String handle) async => null;
+
+  @override
   Future<void> revealInFileManager(String reference) async {}
 
   @override

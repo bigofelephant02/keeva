@@ -52,8 +52,27 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     platform = PlatformChannel(messenger: flutterViewController.engine.binaryMessenger, window: self)
+    registerForDraggedTypes([.fileURL])
 
     super.awakeFromNib()
+  }
+
+  // MARK: 文件拖入：只取第一个文件 URL，原样交给平台通道。
+
+  @objc func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+    droppedURL(sender) == nil ? [] : .copy
+  }
+
+  @objc func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+    guard let url = droppedURL(sender) else { return false }
+    platform?.fileDropped(url)
+    return true
+  }
+
+  private func droppedURL(_ sender: NSDraggingInfo) -> URL? {
+    let urls = sender.draggingPasteboard.readObjects(
+      forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
+    return urls?.first
   }
 }
 
@@ -66,6 +85,8 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
   private weak var window: NSWindow?
   private var sink: FlutterEventSink?
   private var observers: [(NotificationCenter, NSObjectProtocol)] = []
+  /// 拖入时系统授予的文件 URL，按不透明句柄保存；只保留最近一次。
+  private var drops: [String: URL] = [:]
 
   init(messenger: FlutterBinaryMessenger, window: NSWindow) {
     methods = FlutterMethodChannel(name: "keelune/platform", binaryMessenger: messenger)
@@ -90,6 +111,19 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
         result(["path": url.path, "stale": stale])
       } catch {
         result(FlutterError(code: "invalidReference", message: nil, details: nil))
+      }
+    case "createReference":
+      guard let handle = args["handle"] as? String, let url = drops.removeValue(forKey: handle) else {
+        return result(FlutterError(code: "notFound", message: nil, details: nil))
+      }
+      let writable = FileManager.default.isWritableFile(atPath: url.path)
+      do {
+        let data = try url.bookmarkData(
+          options: writable ? [.withSecurityScope] : [.withSecurityScope, .securityScopeAllowOnlyReadAccess],
+          includingResourceValuesForKeys: nil, relativeTo: nil)
+        result(["reference": data.base64EncodedString(), "path": url.path, "writable": writable])
+      } catch {
+        result(FlutterError(code: "permissionDenied", message: nil, details: nil))
       }
     case "revealInFileManager":
       guard let data = reference(args) else { return result(invalid()) }
@@ -261,6 +295,13 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
 
   private func invalid() -> FlutterError {
     FlutterError(code: "invalidArgument", message: nil, details: nil)
+  }
+
+  /// 上报文件拖入：保存系统授予的 URL，只把句柄与路径交出去。
+  func fileDropped(_ url: URL) {
+    let handle = UUID().uuidString
+    drops = [handle: url]
+    sink?(["event": "fileDropped", "handle": handle, "path": url.path])
   }
 
   // MARK: 系统事件

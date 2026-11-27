@@ -18,11 +18,43 @@ class ResolvedReference {
   final bool stale;
 }
 
+/// 系统拖入的文件：不透明句柄与显示路径。
+class DroppedFile {
+  const DroppedFile(this.handle, this.path);
+  final String handle;
+  final String path;
+}
+
 class PlatformChannel {
   const PlatformChannel();
 
   static const _methods = MethodChannel('keelune/platform');
   static const _events = EventChannel('keelune/platform/events');
+
+  /// 全应用共用一个原生订阅；系统事件与拖入按类型分流。
+  static final Stream<Object?> _stream = _events.receiveBroadcastStream();
+
+  /// 为拖入句柄签发文件引用。句柄失效时抛 notFound。
+  Future<PickedFile?> createReference(String handle) async {
+    final r = await _methods.invokeMapMethod<String, Object?>(
+      'createReference',
+      {'handle': handle},
+    );
+    return r == null
+        ? null
+        : PickedFile(
+            r['reference']! as String,
+            r['path']! as String,
+            writable: r['writable'] as bool? ?? true,
+          );
+  }
+
+  /// 文件拖入事件。
+  Stream<DroppedFile> fileDrops() =>
+      _stream.where((e) => e is Map && e['event'] == 'fileDropped').map((e) {
+        final m = e! as Map;
+        return DroppedFile(m['handle']! as String, m['path']! as String);
+      });
 
   Future<PickedFile?> pickOpenFile(List<String> allowedExtensions) async {
     final r = await _methods.invokeMapMethod<String, Object?>('pickOpenFile', {
@@ -82,5 +114,5 @@ class PlatformChannel {
 
   /// screenLocked、willSleep、appActivated、appDeactivated。
   Stream<String> systemEvents() =>
-      _events.receiveBroadcastStream().map((e) => e as String);
+      _stream.where((e) => e is String).cast<String>();
 }
