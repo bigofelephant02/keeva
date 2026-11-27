@@ -135,8 +135,8 @@ void main() {
     Future<void> Function(WidgetTester)? act,
     bool quick = false,
     bool settle = true,
-    // 逻辑尺寸 ×2 为物理像素；窄屏对照 H5 @media(max-width:560px)。
-    Size size = const Size(800, 500),
+    // 逻辑尺寸 ×2 为物理像素；桌面对齐 H5 .window（约 1036×690），窄屏对照 H5 @media(max-width:560px)。
+    Size size = const Size(1036, 690),
   }) async {
     api.quick = quick;
     // 模拟系统打开面板：返回一个合成文件。
@@ -181,6 +181,13 @@ void main() {
       // settle=false：只截首帧（启动恢复期间的加载）。
       settle ? await tester.pumpAndSettle() : await tester.pump();
       if (act != null) await act(tester);
+      // 先解码标志图再截图，否则首帧图片未就绪（欢迎页曾缺 H5 .logo）。
+      await tester.runAsync(() async {
+        for (final el in find.byType(Image).evaluate()) {
+          await precacheImage((el.widget as Image).image, el);
+        }
+      });
+      await tester.pump();
       await tester.runAsync(() async {
         final boundary =
             key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
