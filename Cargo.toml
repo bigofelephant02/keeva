@@ -23,6 +23,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # 与 vendor/keepass 相同版本，只用于构造 KdfConfig::Argon2id 的版本参数。
 rust-argon2 = "3.0"
+# 主密码强度评估（product.md §2.1 新建库强度条）。关掉 builder 特性，不引入 derive_builder。
+zxcvbn = { version = "3.1", default-features = false }
 
 [patch.crates-io]
 keepass = { path = "vendor/keepass" }

@@ -4,6 +4,7 @@
 mod kdbx;
 mod recent;
 mod session;
+mod strength;
 mod view;
 
 pub use kdbx::{
@@ -16,6 +17,7 @@ pub use session::{
     Core, DEFAULT_CLIPBOARD_MS, DEFAULT_IDLE_MS, Effect, Event, FileError, LockReason, OpenError,
     Outcome, Reply, SessionStatus, SystemEvent, Token,
 };
+pub use strength::{Strength, password_strength};
 pub use view::{EntryDetail, EntrySummary, FieldView, GroupNode};
 pub use zeroize::Zeroizing;
 

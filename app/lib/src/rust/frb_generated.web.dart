@@ -85,6 +85,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EventView dco_decode_event_view(dynamic raw);
 
   @protected
+  double dco_decode_f_64(dynamic raw);
+
+  @protected
   FieldViewDto dco_decode_field_view_dto(dynamic raw);
 
   @protected
@@ -191,6 +194,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SessionStatusView dco_decode_session_status_view(dynamic raw);
 
   @protected
+  StrengthView dco_decode_strength_view(dynamic raw);
+
+  @protected
   SystemEventView dco_decode_system_event_view(dynamic raw);
 
   @protected
@@ -279,6 +285,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   EventView sse_decode_event_view(SseDeserializer deserializer);
+
+  @protected
+  double sse_decode_f_64(SseDeserializer deserializer);
 
   @protected
   FieldViewDto sse_decode_field_view_dto(SseDeserializer deserializer);
@@ -411,6 +420,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  StrengthView sse_decode_strength_view(SseDeserializer deserializer);
+
+  @protected
   SystemEventView sse_decode_system_event_view(SseDeserializer deserializer);
 
   @protected
@@ -522,6 +534,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_event_view(EventView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
   void sse_encode_field_view_dto(FieldViewDto self, SseSerializer serializer);
@@ -684,6 +699,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     SessionStatusView self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_strength_view(StrengthView self, SseSerializer serializer);
 
   @protected
   void sse_encode_system_event_view(

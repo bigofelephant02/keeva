@@ -10,7 +10,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'session.dart';
 
 // These functions are ignored because they are not marked as `pub`: `actions_for`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
 
 GroupNodeView listGroups() => RustLib.instance.api.crateApiVaultListGroups();
 
@@ -28,6 +28,10 @@ String revealField({required String id, required String key}) =>
 /// 返回 ClipboardWrite 效果，由宿主执行。
 ReplyView copyField({required String id, required String key}) =>
     RustLib.instance.api.crateApiVaultCopyField(id: id, key: key);
+
+/// 评估新主密码强度（新建库强度条）。不保存密码。
+StrengthView passwordStrength({required String password}) =>
+    RustLib.instance.api.crateApiVaultPasswordStrength(password: password);
 
 /// 最近列表中某个库已知的 KDF 类型（解锁中提示用）。未知或不在列表中为 None。
 KdfKindView? vaultKdf({required String reference}) =>
@@ -262,6 +266,25 @@ class RecentVaultView {
 
 /// 条目不可用时的恢复操作，第一个为主操作。
 enum RecoveryActionView { retry, reauthorize, chooseOther, forget }
+
+/// 主密码强度：score 0（极弱）到 4（很强）。
+class StrengthView {
+  final int score;
+  final double guessesLog10;
+
+  const StrengthView({required this.score, required this.guessesLog10});
+
+  @override
+  int get hashCode => score.hashCode ^ guessesLog10.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is StrengthView &&
+          runtimeType == other.runtimeType &&
+          score == other.score &&
+          guessesLog10 == other.guessesLog10;
+}
 
 /// 最近条目不可用的原因。
 enum UnavailableReasonView { notFound, permissionDenied, unreadable }

@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -2070869158;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -438072905;
 
 // Section: executor
 
@@ -422,6 +422,36 @@ fn wire__crate__api__session__lock_impl(
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::session::lock())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__vault__password_strength_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "password_strength",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_password = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::vault::password_strength(api_password))?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -1072,6 +1102,13 @@ impl SseDecode for crate::api::session::EventView {
     }
 }
 
+impl SseDecode for f64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_f64::<NativeEndian>().unwrap()
+    }
+}
+
 impl SseDecode for crate::api::vault::FieldViewDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1530,6 +1567,18 @@ impl SseDecode for crate::api::session::SessionStatusView {
     }
 }
 
+impl SseDecode for crate::api::vault::StrengthView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_score = <u8>::sse_decode(deserializer);
+        let mut var_guessesLog10 = <f64>::sse_decode(deserializer);
+        return crate::api::vault::StrengthView {
+            score: var_score,
+            guesses_log10: var_guessesLog10,
+        };
+    }
+}
+
 impl SseDecode for crate::api::session::SystemEventView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1601,8 +1650,8 @@ fn pde_ffi_dispatcher_primary_impl(
     match func_id {
         4 => wire__crate__api__session__create_vault_impl(port, ptr, rust_vec_len, data_len),
         5 => wire__crate__api__session__effect_view_default_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__session__reply_view_default_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__session__report_effect_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__session__reply_view_default_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__session__report_effect_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1625,21 +1674,22 @@ fn pde_ffi_dispatcher_sync_impl(
         10 => wire__crate__api__vault__list_entries_impl(ptr, rust_vec_len, data_len),
         11 => wire__crate__api__vault__list_groups_impl(ptr, rust_vec_len, data_len),
         12 => wire__crate__api__session__lock_impl(ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__vault__quick_unlock_configured_impl(ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__vault__recent_vaults_impl(ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__vault__recovery_actions_impl(ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__session__report_activity_impl(ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__session__report_system_event_impl(ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__vault__restore_last_impl(ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__vault__restore_startup_impl(ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__vault__retry_recent_impl(ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__vault__reveal_field_impl(ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__session__session_status_impl(ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__session__set_lock_on_system_impl(ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__vault__set_restore_last_impl(ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__vault__startup_selection_impl(ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__session__unlock_impl(ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__vault__vault_kdf_impl(ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__vault__password_strength_impl(ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__vault__quick_unlock_configured_impl(ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__vault__recent_vaults_impl(ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__vault__recovery_actions_impl(ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__session__report_activity_impl(ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__session__report_system_event_impl(ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__vault__restore_last_impl(ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__vault__restore_startup_impl(ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__vault__retry_recent_impl(ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__vault__reveal_field_impl(ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__session__session_status_impl(ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__session__set_lock_on_system_impl(ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__vault__set_restore_last_impl(ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__vault__startup_selection_impl(ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__session__unlock_impl(ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__vault__vault_kdf_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2088,6 +2138,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::session::SessionStatusView>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::vault::StrengthView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.score.into_into_dart().into_dart(),
+            self.guesses_log10.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::vault::StrengthView
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::vault::StrengthView>
+    for crate::api::vault::StrengthView
+{
+    fn into_into_dart(self) -> crate::api::vault::StrengthView {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::session::SystemEventView {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
@@ -2232,6 +2303,13 @@ impl SseEncode for crate::api::session::EventView {
         <Option<crate::api::session::LockReasonView>>::sse_encode(self.lock_reason, serializer);
         <Option<crate::api::session::OpenErrorView>>::sse_encode(self.error, serializer);
         <Option<u16>>::sse_encode(self.kdbx_minor, serializer);
+    }
+}
+
+impl SseEncode for f64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_f64::<NativeEndian>(self).unwrap();
     }
 }
 
@@ -2632,6 +2710,14 @@ impl SseEncode for crate::api::session::SessionStatusView {
         <bool>::sse_encode(self.unlocked, serializer);
         <bool>::sse_encode(self.unlocking, serializer);
         <Option<u64>>::sse_encode(self.lock_at_ms, serializer);
+    }
+}
+
+impl SseEncode for crate::api::vault::StrengthView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u8>::sse_encode(self.score, serializer);
+        <f64>::sse_encode(self.guesses_log10, serializer);
     }
 }
 

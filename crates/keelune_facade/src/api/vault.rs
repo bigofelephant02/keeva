@@ -191,6 +191,24 @@ fn actions_for(v: &RecentVault) -> Vec<RecoveryActionView> {
         .collect()
 }
 
+/// 主密码强度：score 0（极弱）到 4（很强）。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StrengthView {
+    pub score: u8,
+    pub guesses_log10: f64,
+}
+
+/// 评估新主密码强度（新建库强度条）。不保存密码。
+#[flutter_rust_bridge::frb(sync)]
+pub fn password_strength(password: String) -> StrengthView {
+    let password = keelune_core::Zeroizing::new(password);
+    let s = keelune_core::password_strength(&password);
+    StrengthView {
+        score: s.score,
+        guesses_log10: s.guesses_log10,
+    }
+}
+
 /// 密钥派生函数类型。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KdfKindView {
