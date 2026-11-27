@@ -3,7 +3,7 @@
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use keelune_core::{Core, Event, OpenError, ReadError};
+use keelune_core::{Core, Event, LockReason, OpenError, ReadError};
 use keelune_platform::{CAPABILITIES, FakePlatform, Platform, drive};
 use keepass::db::fields;
 use keepass::{Database, DatabaseKey, config::KdfConfig};
@@ -137,7 +137,7 @@ fn open_unlock_browse_copy_lock() {
     assert_eq!(p.clipboard_text(), Some(SENTINEL));
 
     let (events, _) = drive(&core, &mut p, core.lock(), 0);
-    assert_eq!(events, vec![Event::Locked]);
+    assert_eq!(events, vec![Event::Locked(LockReason::Manual)]);
     assert_eq!(p.clipboard_text(), None, "lock clears own clipboard copy");
     assert!(core.list_groups().is_err(), "locked: list_groups rejected");
     assert!(
@@ -193,7 +193,7 @@ fn clipboard_and_idle_deadlines_follow_rust() {
         core.report(keelune_core::Outcome::Woke, 10_000_000),
         10_000_000,
     );
-    assert!(events.contains(&Event::Locked));
+    assert!(events.contains(&Event::Locked(LockReason::Idle)));
     assert_eq!(p.clipboard_text(), Some("user text"));
 }
 
@@ -255,12 +255,12 @@ fn screen_lock_and_sleep_lock_by_setting_and_clear_clipboard() {
         core.system_event(SystemEvent::ScreenLocked),
         0,
     );
-    assert_eq!(events, vec![Event::Locked]);
+    assert_eq!(events, vec![Event::Locked(LockReason::ScreenLocked)]);
     assert_eq!(p.clipboard_text(), None);
 
     unlock(&core, &mut p);
     let (events, _) = drive(&core, &mut p, core.system_event(SystemEvent::WillSleep), 0);
-    assert_eq!(events, vec![Event::Locked]);
+    assert_eq!(events, vec![Event::Locked(LockReason::Sleep)]);
 
     core.set_lock_on_system(false);
     unlock(&core, &mut p);

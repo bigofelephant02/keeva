@@ -98,9 +98,34 @@ pub enum EventKind {
     CreateFailed,
 }
 
+/// 锁定原因。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LockReasonView {
+    Manual,
+    Idle,
+    ScreenLocked,
+    Sleep,
+    Switched,
+}
+
+impl From<keelune_core::LockReason> for LockReasonView {
+    fn from(r: keelune_core::LockReason) -> Self {
+        use keelune_core::LockReason as R;
+        match r {
+            R::Manual => Self::Manual,
+            R::Idle => Self::Idle,
+            R::ScreenLocked => Self::ScreenLocked,
+            R::Sleep => Self::Sleep,
+            R::Switched => Self::Switched,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EventView {
     pub kind: EventKind,
+    /// 仅 Locked 有值。
+    pub lock_reason: Option<LockReasonView>,
     /// 仅 UnlockFailed、InspectFailed 有值。
     pub error: Option<OpenErrorView>,
     /// 仅 Inspected 有值：KDBX 4 次版本号。
@@ -166,10 +191,14 @@ impl From<Reply> for ReplyView {
                 .events
                 .into_iter()
                 .map(|e| {
+                    let lock_reason = match e {
+                        Event::Locked(r) => Some(r.into()),
+                        _ => None,
+                    };
                     let (kind, error, kdbx_minor) = match e {
                         Event::Unlocked => (EventKind::Unlocked, None, None),
                         Event::UnlockFailed(e) => (EventKind::UnlockFailed, Some(e.into()), None),
-                        Event::Locked => (EventKind::Locked, None, None),
+                        Event::Locked(_) => (EventKind::Locked, None, None),
                         Event::ClipboardCleared => (EventKind::ClipboardCleared, None, None),
                         Event::Inspected(m) => (EventKind::Inspected, None, Some(m)),
                         Event::InspectFailed(e) => (EventKind::InspectFailed, Some(e.into()), None),
@@ -179,6 +208,7 @@ impl From<Reply> for ReplyView {
                     };
                     EventView {
                         kind,
+                        lock_reason,
                         error,
                         kdbx_minor,
                     }

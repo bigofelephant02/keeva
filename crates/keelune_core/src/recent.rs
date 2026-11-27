@@ -25,6 +25,28 @@ pub enum UnavailableReason {
     Unreadable,
 }
 
+/// 条目不可用时用户可做的恢复操作（解锁页报错卡片的按钮）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecoveryAction {
+    /// 用记录的路径重新检查。
+    Retry,
+    /// 重新用系统面板选中同一个文件，签发新的访问授权。
+    Reauthorize,
+    ChooseOther,
+    Forget,
+}
+
+impl UnavailableReason {
+    /// 该原因下可用的恢复操作，按界面显示顺序（第一个为主操作）。
+    pub fn actions(self) -> &'static [RecoveryAction] {
+        use RecoveryAction::*;
+        match self {
+            Self::NotFound | Self::Unreadable => &[Retry, ChooseOther, Forget],
+            Self::PermissionDenied => &[Reauthorize, ChooseOther, Forget],
+        }
+    }
+}
+
 /// 最近列表中的一条记录。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RecentVault {
@@ -350,6 +372,23 @@ pub(crate) mod tests {
         assert!(!reloaded.list()[0].unavailable);
         assert_eq!(reloaded.list()[0].unavailable_reason, None);
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn recovery_actions_follow_reason() {
+        use RecoveryAction::*;
+        assert_eq!(
+            UnavailableReason::NotFound.actions(),
+            [Retry, ChooseOther, Forget]
+        );
+        assert_eq!(
+            UnavailableReason::PermissionDenied.actions(),
+            [Reauthorize, ChooseOther, Forget]
+        );
+        assert_eq!(
+            UnavailableReason::Unreadable.actions(),
+            [Retry, ChooseOther, Forget]
+        );
     }
 
     #[test]

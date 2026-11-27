@@ -9,7 +9,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `actions_for`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
 
 GroupNodeView listGroups() => RustLib.instance.api.crateApiVaultListGroups();
 
@@ -27,6 +28,10 @@ String revealField({required String id, required String key}) =>
 /// 返回 ClipboardWrite 效果，由宿主执行。
 ReplyView copyField({required String id, required String key}) =>
     RustLib.instance.api.crateApiVaultCopyField(id: id, key: key);
+
+/// 最近列表中某个库的恢复操作（解锁页报错卡片的按钮）。
+List<RecoveryActionView> recoveryActions({required String reference}) =>
+    RustLib.instance.api.crateApiVaultRecoveryActions(reference: reference);
 
 /// 启动时调用一次。加载 `app_data_dir` 中的最近列表。
 /// 返回 true 表示最近列表文件损坏、已按空列表处理。
@@ -247,6 +252,9 @@ class RecentVaultView {
           lastOpenedMs == other.lastOpenedMs &&
           readOnly == other.readOnly;
 }
+
+/// 条目不可用时的恢复操作，第一个为主操作。
+enum RecoveryActionView { retry, reauthorize, chooseOther, forget }
 
 /// 最近条目不可用的原因。
 enum UnavailableReasonView { notFound, permissionDenied, unreadable }

@@ -2,7 +2,9 @@
 
 use std::path::PathBuf;
 
-use keelune_core::{EntryDetail, EntrySummary, GroupNode, RecentVault, UnavailableReason};
+use keelune_core::{
+    EntryDetail, EntrySummary, GroupNode, RecentVault, RecoveryAction, UnavailableReason,
+};
 
 use super::session::{OpenErrorView, ReplyView, core};
 
@@ -140,6 +142,26 @@ impl From<UnavailableReason> for UnavailableReasonView {
     }
 }
 
+/// 条目不可用时的恢复操作，第一个为主操作。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecoveryActionView {
+    Retry,
+    Reauthorize,
+    ChooseOther,
+    Forget,
+}
+
+impl From<RecoveryAction> for RecoveryActionView {
+    fn from(a: RecoveryAction) -> Self {
+        match a {
+            RecoveryAction::Retry => Self::Retry,
+            RecoveryAction::Reauthorize => Self::Reauthorize,
+            RecoveryAction::ChooseOther => Self::ChooseOther,
+            RecoveryAction::Forget => Self::Forget,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecentVaultView {
     pub reference: String,
@@ -153,6 +175,31 @@ pub struct RecentVaultView {
     /// 写入列表时的时间（Unix 毫秒）；旧记录为 None。
     pub last_opened_ms: Option<u64>,
     pub read_only: bool,
+}
+
+/// 条目可用的恢复操作，第一个为主操作。可用或不在列表中时为空；
+/// 不可用但原因未知（旧记录）时按「无法读取」处理。
+fn actions_for(v: &RecentVault) -> Vec<RecoveryActionView> {
+    if !v.unavailable {
+        return vec![];
+    }
+    v.unavailable_reason
+        .unwrap_or(UnavailableReason::Unreadable)
+        .actions()
+        .iter()
+        .map(|&a| a.into())
+        .collect()
+}
+
+/// 最近列表中某个库的恢复操作（解锁页报错卡片的按钮）。
+#[flutter_rust_bridge::frb(sync)]
+pub fn recovery_actions(reference: String) -> Vec<RecoveryActionView> {
+    core()
+        .recent_vaults()
+        .iter()
+        .find(|v| v.reference == reference)
+        .map(actions_for)
+        .unwrap_or_default()
 }
 
 impl From<RecentVault> for RecentVaultView {

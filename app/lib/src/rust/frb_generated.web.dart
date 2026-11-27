@@ -41,6 +41,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
 
   @protected
+  LockReasonView dco_decode_box_autoadd_lock_reason_view(dynamic raw);
+
+  @protected
   OpenErrorView dco_decode_box_autoadd_open_error_view(dynamic raw);
 
   @protected
@@ -118,6 +121,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<RecentVaultView> dco_decode_list_recent_vault_view(dynamic raw);
 
   @protected
+  List<RecoveryActionView> dco_decode_list_recovery_action_view(dynamic raw);
+
+  @protected
+  LockReasonView dco_decode_lock_reason_view(dynamic raw);
+
+  @protected
   OpenErrorView dco_decode_open_error_view(dynamic raw);
 
   @protected
@@ -131,6 +140,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
+
+  @protected
+  LockReasonView? dco_decode_opt_box_autoadd_lock_reason_view(dynamic raw);
 
   @protected
   OpenErrorView? dco_decode_opt_box_autoadd_open_error_view(dynamic raw);
@@ -159,6 +171,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RecentVaultView dco_decode_recent_vault_view(dynamic raw);
+
+  @protected
+  RecoveryActionView dco_decode_recovery_action_view(dynamic raw);
 
   @protected
   ReplyView dco_decode_reply_view(dynamic raw);
@@ -203,6 +218,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
+  LockReasonView sse_decode_box_autoadd_lock_reason_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   OpenErrorView sse_decode_box_autoadd_open_error_view(
@@ -294,6 +314,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<RecoveryActionView> sse_decode_list_recovery_action_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  LockReasonView sse_decode_lock_reason_view(SseDeserializer deserializer);
+
+  @protected
   OpenErrorView sse_decode_open_error_view(SseDeserializer deserializer);
 
   @protected
@@ -311,6 +339,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
+  LockReasonView? sse_decode_opt_box_autoadd_lock_reason_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   OpenErrorView? sse_decode_opt_box_autoadd_open_error_view(
@@ -341,6 +374,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RecentVaultView sse_decode_recent_vault_view(SseDeserializer deserializer);
+
+  @protected
+  RecoveryActionView sse_decode_recovery_action_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ReplyView sse_decode_reply_view(SseDeserializer deserializer);
@@ -394,6 +432,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_i_64(
     PlatformInt64 self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_lock_reason_view(
+    LockReasonView self,
     SseSerializer serializer,
   );
 
@@ -512,6 +556,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_recovery_action_view(
+    List<RecoveryActionView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_lock_reason_view(
+    LockReasonView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_open_error_view(OpenErrorView self, SseSerializer serializer);
 
   @protected
@@ -532,6 +588,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_i_64(
     PlatformInt64? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_lock_reason_view(
+    LockReasonView? self,
     SseSerializer serializer,
   );
 
@@ -568,6 +630,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_recent_vault_view(
     RecentVaultView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_recovery_action_view(
+    RecoveryActionView self,
     SseSerializer serializer,
   );
 

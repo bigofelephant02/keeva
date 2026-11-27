@@ -8,7 +8,7 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `core`, `file_error`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`
 
 /// 设置自动锁定与剪贴板清除时长（毫秒）。
 void configure({required BigInt idleMs, required BigInt clipboardMs}) => RustLib
@@ -138,16 +138,25 @@ enum EventKind {
 class EventView {
   final EventKind kind;
 
+  /// 仅 Locked 有值。
+  final LockReasonView? lockReason;
+
   /// 仅 UnlockFailed、InspectFailed 有值。
   final OpenErrorView? error;
 
   /// 仅 Inspected 有值：KDBX 4 次版本号。
   final int? kdbxMinor;
 
-  const EventView({required this.kind, this.error, this.kdbxMinor});
+  const EventView({
+    required this.kind,
+    this.lockReason,
+    this.error,
+    this.kdbxMinor,
+  });
 
   @override
-  int get hashCode => kind.hashCode ^ error.hashCode ^ kdbxMinor.hashCode;
+  int get hashCode =>
+      kind.hashCode ^ lockReason.hashCode ^ error.hashCode ^ kdbxMinor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -155,12 +164,16 @@ class EventView {
       other is EventView &&
           runtimeType == other.runtimeType &&
           kind == other.kind &&
+          lockReason == other.lockReason &&
           error == other.error &&
           kdbxMinor == other.kdbxMinor;
 }
 
 /// 平台读文件的失败代码，与 platform_channel.dart 的 PlatformException.code 对应。
 enum FileErrorView { notFound, permissionDenied, io, tooLarge }
+
+/// 锁定原因。
+enum LockReasonView { manual, idle, screenLocked, sleep, switched }
 
 /// 打开或解锁失败的分类。UI 按它选择文案。
 enum OpenErrorView {

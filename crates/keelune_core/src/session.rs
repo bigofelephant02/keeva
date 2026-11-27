@@ -112,12 +112,23 @@ pub enum OpenError {
     EmptyPassword,
 }
 
+/// 锁定的原因（解锁页据此显示提示，如「闲置后已自动锁定」）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LockReason {
+    Manual,
+    Idle,
+    ScreenLocked,
+    Sleep,
+    /// 解锁另一个库前先锁定当前库。
+    Switched,
+}
+
 /// 状态变化通知，UI 据此刷新。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Event {
     Unlocked,
     UnlockFailed(OpenError),
-    Locked,
+    Locked(LockReason),
     ClipboardCleared,
     /// 文件通过格式头检查，已进入最近列表。值为 KDBX 4 次版本号。
     Inspected(u16),
@@ -216,7 +227,7 @@ impl State {
             .map(|at_ms| Effect::WakeAt { at_ms })
     }
 
-    fn lock(&mut self, reply: &mut Reply) {
+    fn lock(&mut self, reply: &mut Reply, reason: LockReason) {
         self.epoch += 1;
         self.pending = None;
         let was_unlocked = self.unlocked.take().is_some();
@@ -226,7 +237,7 @@ impl State {
             reply.effects.push(Effect::ClipboardClearIfOwner { owner });
         }
         if was_unlocked {
-            reply.events.push(Event::Locked);
+            reply.events.push(Event::Locked(reason));
         }
     }
 }
@@ -595,7 +606,11 @@ impl Core {
             let mut reply = Reply::default();
             let locks = matches!(event, SystemEvent::ScreenLocked | SystemEvent::WillSleep);
             if locks && s.lock_on_system {
-                s.lock(&mut reply);
+                let reason = match event {
+                    SystemEvent::WillSleep => LockReason::Sleep,
+                    _ => LockReason::ScreenLocked,
+                };
+                s.lock(&mut reply, reason);
             }
             reply
         })
@@ -618,7 +633,7 @@ impl Core {
                 return Err(OpenError::Busy);
             }
             let mut reply = Reply::default();
-            s.lock(&mut reply);
+            s.lock(&mut reply, LockReason::Switched);
             let token = s.token();
             s.reference = Some(reference.to_owned());
             s.pending = Some(PendingUnlock {
@@ -638,7 +653,7 @@ impl Core {
     pub fn lock(&self) -> Reply {
         self.with(|s| {
             let mut reply = Reply::default();
-            s.lock(&mut reply);
+            s.lock(&mut reply, LockReason::Manual);
             reply
         })
     }
@@ -749,7 +764,7 @@ impl Core {
             }),
             Outcome::Woke => self.with(|s| {
                 if s.unlocked.as_ref().is_some_and(|u| now_ms >= u.lock_at_ms) {
-                    s.lock(&mut reply);
+                    s.lock(&mut reply, LockReason::Idle);
                 }
                 if s.clip
                     .as_ref()
@@ -1155,7 +1170,7 @@ pub(crate) mod tests {
         let r = core.report(Outcome::Woke, DEFAULT_IDLE_MS);
         assert!(r.events.is_empty());
         let r = core.report(Outcome::Woke, 1000 + DEFAULT_IDLE_MS);
-        assert_eq!(r.events, vec![Event::Locked]);
+        assert_eq!(r.events, vec![Event::Locked(LockReason::Idle)]);
         assert_eq!(
             core.with_database(|_| ()).err(),
             Some(OpenError::StaleSession)
