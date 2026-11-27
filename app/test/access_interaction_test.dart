@@ -426,7 +426,10 @@ void main() {
       find.descendant(of: bar, matching: find.byIcon(Icons.info_outline)),
       findsOneWidget,
     );
-    expect(find.descendant(of: bar, matching: find.text('当前密码库已无法访问。')), findsOneWidget);
+    expect(
+      find.descendant(of: bar, matching: find.text('当前密码库已无法访问。')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('提交解锁即清空密码框（H5 submit 清空 value），错误提示保留', (tester) async {
