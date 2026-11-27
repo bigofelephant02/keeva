@@ -661,6 +661,35 @@ void main() {
     ),
   );
 
+  // 键盘焦点停在未选中行（Travel）：焦点描边单独可见，不与选中底色重叠。
+  testWidgets(
+    'unlock-menu-keyboard-unselected',
+    (t) => shot(
+      t,
+      'unlock-menu-keyboard-unselected',
+      recent: [
+        _vault,
+        const RecentVaultView(
+          reference: 'ref-lost',
+          displayName: 'Travel',
+          fileName: 'travel.kdbx',
+          directory: '/Volumes/Backup',
+          unavailable: true,
+          readOnly: false,
+        ),
+      ],
+      act: (t) async {
+        final trigger = find.byKey(const Key('vault-trigger'));
+        t.widget<KSelectionTrigger>(trigger).focusNode!.requestFocus();
+        await t.pump();
+        await t.sendKeyEvent(LogicalKeyboardKey.enter);
+        await t.pumpAndSettle();
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+
   testWidgets(
     'unlock-info-panel',
     (t) => shot(

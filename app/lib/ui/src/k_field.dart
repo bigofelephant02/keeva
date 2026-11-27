@@ -113,10 +113,19 @@ class _KInputSurfaceState extends State<KInputSurface> {
                 autocorrect: false,
                 enableSuggestions: !widget.obscure,
                 enableIMEPersonalizedLearning: false,
-                decoration: InputDecoration.collapsed(
-                  hintText: widget.hint,
-                  hintStyle: body.copyWith(color: c.onSurfaceVariant),
-                ),
+                // collapsed 只清掉 border；其余状态边框为 null 时会用主题的
+                // focusedBorder 补上，在外框里再画一圈内框。这里全部显式关掉。
+                decoration:
+                    InputDecoration.collapsed(
+                      hintText: widget.hint,
+                      hintStyle: body.copyWith(color: c.onSurfaceVariant),
+                    ).copyWith(
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
+                    ),
               ),
             ),
           ),

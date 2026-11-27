@@ -536,25 +536,17 @@ void main() {
     await tester.enterText(find.byKey(const Key('password')), 'x');
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pump();
-    final theme = Theme.of(tester.element(find.byKey(const Key('password'))));
-    final deco = tester
-        .widget<InputDecorator>(
-          find.descendant(
-            of: find.byKey(const Key('password')),
-            matching: find.byType(InputDecorator),
-          ),
-        )
-        .decoration;
-    expect(deco.enabled, isFalse);
-    final fill = deco.fillColor ?? theme.inputDecorationTheme.fillColor!;
-    expect(
-      WidgetStateProperty.resolveAs<Color>(fill, {WidgetState.disabled}),
-      theme.colorScheme.surfaceContainerHighest,
+    final c = KUi.of(tester.element(find.byKey(const Key('password')))).colors;
+    final surface = find.descendant(
+      of: find.byKey(const Key('password')),
+      matching: find.byKey(const Key('k-input-surface')),
     );
-    expect(
-      (deco.disabledBorder ?? theme.inputDecorationTheme.disabledBorder),
-      theme.inputDecorationTheme.enabledBorder,
-    );
+    final box = tester.widget<Container>(surface).decoration! as BoxDecoration;
+    // 禁用：底色 containerHigh（H5 navigation），描边保持常态 1px，无焦点描边。
+    expect(box.color, c.containerHigh);
+    final border = box.border! as Border;
+    expect(border.top.color, c.outline);
+    expect(border.top.width, KStroke.border);
   });
 
   testWidgets('提交解锁即清空密码框（H5 submit 清空 value），错误提示保留', (tester) async {
