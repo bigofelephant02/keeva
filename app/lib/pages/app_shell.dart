@@ -422,11 +422,17 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   /// 菜单触发按钮；关闭菜单后焦点回到这里（H5 closeMenu(true)）。
   final _triggerFocus = FocusNode(debugLabel: 'vault-trigger');
 
+  /// 选库后菜单关闭：焦点交给密码框，不还给触发按钮。
+  bool _focusPasswordOnClose = false;
+
   void _menuClosed() {
     _closeInfo();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // 选库后 _choose 会把焦点交给密码框，此时不抢。
-      if (mounted && !_passwordFocus.hasFocus && !_creating) {
+      if (!mounted) return;
+      if (_focusPasswordOnClose) {
+        _focusPasswordOnClose = false;
+        _passwordFocus.requestFocus();
+      } else if (!_passwordFocus.hasFocus && !_creating) {
         _triggerFocus.requestFocus();
       }
     });
@@ -485,10 +491,14 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
       _passwordError = null;
       _password.clear();
     });
-    // 菜单关闭时会把焦点还给触发按钮，下一帧再交给密码框。
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _passwordFocus.requestFocus();
-    });
+    if (_menu.isOpen) {
+      // 菜单关闭回调统一处理焦点，避免两个下一帧回调争抢。
+      _focusPasswordOnClose = true;
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _passwordFocus.requestFocus();
+      });
+    }
   }
 
   void _startCreate() => setState(() {
@@ -677,47 +687,15 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     );
   }
 
-  // H5 historyItem：按 id 散列取 rose / mint / apricot，与 surface 按 65% 混合；
-  // 当前库 .is-current 用选中色。H5 按码点（codePointAt）遍历，这里按 UTF-16 码元：
-  // 31≡1 (mod 3) 使散列等于字符值之和 mod 3，而代理对码点 ≡ hi+lo (mod 3)，两者结果恒同。
-  // H5 .history-item:hover：88% 混合；.is-current 写在其后，悬停仍为选中色。
-  String? _hoverRow;
-
+  // H5 historyItem：按 id 散列取 rose / mint / apricot，与 surface 按 65% 混合。
+  // 当前库的选中色、悬停与按下反馈由 KMenuRow 统一处理。
   Color _rowFill(BuildContext context, RecentVaultView v) {
-    final scheme = Theme.of(context).colorScheme;
-    // 选中行悬停也要有反馈：在选中色上叠 8% 主色。
-    if (v.reference == _selected) {
-      return v.reference == _hoverRow
-          ? Color.lerp(scheme.primaryContainer, scheme.primary, 0.08)!
-          : scheme.primaryContainer;
-    }
-    final t = v.reference == _hoverRow ? 0.88 : 0.65;
     final c = KeeluneTokens.of(context).colors;
     var h = 0;
     for (final u in v.reference.codeUnits) {
       h = (h * 31 + u) % 3;
     }
-    return Color.lerp(scheme.surface, [c.roseC, c.tealC, c.orangeC][h], t)!;
-  }
-
-  // H5 .row-status span：只读 apricot、不可用 rose 色块，2×4 内边距、6 圆角。
-  Widget _statusChip(BuildContext context, RecentVaultView v) {
-    final c = KeeluneTokens.of(context).colors;
-    final (bg, fg) = v.unavailable
-        ? (c.roseC, c.onRoseC)
-        : (c.orangeC, c.onOrangeC);
-    return Container(
-      key: Key('status-${v.reference}'),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        v.unavailable ? '不可用' : '只读',
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: fg),
-      ),
-    );
+    return Color.lerp(c.surface, [c.roseC, c.tealC, c.orangeC][h], .65)!;
   }
 
   Widget _vaultMenu(
@@ -725,27 +703,12 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     RecentVaultView? current,
     String Function(RecentVaultView) name,
   ) {
-    final theme = Theme.of(context);
-    // H5 实测 .vault-row 高 39；≤560 触控高 44（H5 @media 560）。
-    final rowH = MediaQuery.sizeOf(context).width <= 560 ? 44.0 : 39.0;
-    return MenuAnchor(
+    return KMenuAnchor(
       controller: _menu,
       onOpen: _focusCurrentItem,
       onClose: _menuClosed,
-      alignmentOffset: const Offset(0, 4),
-      // H5 .popover 限高 350，放不下时在菜单内滚动，不上移遮挡标题。
-      // H5 .popover：1px --line、14 圆角、--surface 底、8 内边距。
-      style: MenuStyle(
-        maximumSize: WidgetStatePropertyAll(Size(double.infinity, _menuMax)),
-        backgroundColor: WidgetStatePropertyAll(theme.colorScheme.surface),
-        side: WidgetStatePropertyAll(
-          BorderSide(color: theme.colorScheme.outlineVariant),
-        ),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        ),
-        padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
-      ),
+      width: KPopover.menuWidth,
+      maxHeight: _menuMax,
       menuChildren: [
         Focus(
           canRequestFocus: false,
@@ -758,42 +721,20 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
             label: '最近打开的密码库',
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  // H5 .history-heading：padding 4px 8px 8px，13px/600，标题右侧显示个数。
-                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-                  child: SizedBox(
-                    key: _menuHeading,
-                    width: 320,
-                    child: Row(
-                      children: [
-                        Text(
-                          '最近打开',
-                          // H5 13px 文字在 Inter 下行高约 19，Flutter 默认 17，标题区会矮 2px。
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            height: 19 / 13,
-                          ),
-                        ),
-                        const Spacer(),
-                        Text(
-                          '${_recent.length} 个',
-                          key: const Key('recent-count'),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                KMenuHeader(
+                  key: _menuHeading,
+                  title: '最近打开',
+                  trailing: '${_recent.length} 个',
+                  trailingKey: const Key('recent-count'),
                 ),
-                // H5 .recent-list：只有列表滚动，标题与 .menu-actions 固定。
+                // H5 .recent-list：只有列表滚动，标题与底部操作固定。
                 ConstrainedBox(
                   constraints: BoxConstraints(
                     maxHeight: (_menuMax - _menuChrome(context)).clamp(
-                      48.0,
-                      407.0,
+                      KPopover.listMin,
+                      KPopover.menuMax,
                     ),
                   ),
                   child: SingleChildScrollView(
@@ -802,218 +743,104 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
                     controller: _recentScroll,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         for (final v in _recent)
-                          MouseRegion(
-                            onEnter: (_) =>
-                                setState(() => _hoverRow = v.reference),
-                            onExit: (_) => setState(() {
-                              if (_hoverRow == v.reference) _hoverRow = null;
-                            }),
-                            child: ListenableBuilder(
-                              listenable: _itemNode('recent-${v.reference}'),
-                              builder: (context, child) => Container(
-                                key: Key('row-${v.reference}'),
-                                width: 344,
-                                // H5 实测 .vault-row 高 39。
-                                height: rowH,
-                                // H5 .history-item+.history-item{margin-top:4px}
-                                margin: EdgeInsets.only(
-                                  top: v == _recent.first ? 0 : 4,
+                          Padding(
+                            padding: EdgeInsets.only(
+                              top: v == _recent.first ? 0 : KSpace.xs,
+                            ),
+                            child: KMenuRow(
+                              key: Key('recent-${v.reference}'),
+                              label: name(v),
+                              muted: v.unavailable,
+                              selected: v.reference == _selected,
+                              fill: _rowFill(context, v),
+                              focusNode: _itemNode('recent-${v.reference}'),
+                              onPressed: _busy
+                                  ? null
+                                  : () => _choose(v.reference),
+                              // H5 row-status：不可用/只读标色块，可编辑不标。
+                              status: v.unavailable || v.readOnly
+                                  ? KStatusChip(
+                                      key: Key('status-${v.reference}'),
+                                      label: v.unavailable ? '不可用' : '只读',
+                                      tone: v.unavailable
+                                          ? KStatusTone.error
+                                          : KStatusTone.warning,
+                                    )
+                                  : null,
+                              trailingActions: [
+                                // 产品清单 §2.3：ⓘ 显示文件名、目录和 KDBX 版本。
+                                Builder(
+                                  builder: (anchor) => KIconAction(
+                                    key: Key('info-${v.reference}'),
+                                    focusNode: _infoNode(v.reference),
+                                    label: '${name(v)}的密码库信息',
+                                    icon: Icons.info_outline,
+                                    selected: _infoRef == v.reference,
+                                    onPressed: () => _toggleInfo(anchor, v),
+                                  ),
                                 ),
-                                // H5 .vault-row:focus-visible：只在键盘导航时给整行 2px 内描边；
-                                // 鼠标打开菜单时焦点也会落到当前行，但不显示。
-                                foregroundDecoration:
-                                    KFocusVisibility.keyboardOf(context) &&
-                                        _itemNode('recent-${v.reference}')
-                                            .hasFocus
-                                    ? BoxDecoration(
-                                        border: Border.all(
-                                          color: theme.focusColor,
-                                          width: 2,
-                                        ),
-                                        borderRadius: BorderRadius.circular(6),
-                                      )
-                                    : null,
-                                decoration: BoxDecoration(
-                                  color: _rowFill(context, v),
-                                  borderRadius: BorderRadius.circular(6),
+                                KIconAction(
+                                  key: Key('forget-${v.reference}'),
+                                  label: '从最近打开中移除',
+                                  icon: Icons.close,
+                                  onPressed: () => _forget(v.reference),
                                 ),
-                                child: child,
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: MenuItemButton(
-                                      key: Key('recent-${v.reference}'),
-                                      focusNode: _itemNode(
-                                        'recent-${v.reference}',
-                                      ),
-                                      style: ButtonStyle(
-                                        minimumSize: WidgetStatePropertyAll(
-                                          Size(0, rowH),
-                                        ),
-                                        // 行底色由外层 history-item 负责；按钮自身不再叠一块直角的深色高亮。
-                                        backgroundColor:
-                                            const WidgetStatePropertyAll(
-                                              Colors.transparent,
-                                            ),
-                                        overlayColor:
-                                            const WidgetStatePropertyAll(
-                                              Colors.transparent,
-                                            ),
-                                        shape: WidgetStatePropertyAll(
-                                          RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              6,
-                                            ),
-                                          ),
-                                        ),
-                                        side: const WidgetStatePropertyAll(
-                                          BorderSide.none,
-                                        ),
-                                      ),
-                                      onPressed: _busy
-                                          ? null
-                                          : () => _choose(v.reference),
-                                      // H5 row-status：先状态（不可用/只读，可编辑不标），当前库再追加勾选。
-                                      trailingIcon:
-                                          (v.unavailable ||
-                                              v.readOnly ||
-                                              v.reference == _selected)
-                                          ? Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                if (v.unavailable || v.readOnly)
-                                                  _statusChip(context, v),
-                                                if ((v.unavailable ||
-                                                        v.readOnly) &&
-                                                    v.reference == _selected)
-                                                  const SizedBox(width: 6),
-                                                if (v.reference == _selected)
-                                                  const Icon(
-                                                    Icons.check,
-                                                    size: 18,
-                                                  ),
-                                              ],
-                                            )
-                                          : null,
-                                      child: KeyedSubtree(
-                                        child: Text(
-                                          name(v),
-                                          key: const Key('recent-name'),
-                                          overflow: TextOverflow.ellipsis,
-                                          // H5 .is-unavailable .identity strong：失效库名用 muted。
-                                          style: v.unavailable
-                                              ? TextStyle(
-                                                  color: theme
-                                                      .colorScheme
-                                                      .onSurfaceVariant,
-                                                )
-                                              : null,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  // 产品清单 §2.3：ⓘ 显示文件名、目录和已知的 KDBX 版本（H5 vaultInfo）。
-                                  Builder(
-                                    builder: (anchor) => IconButton(
-                                      key: Key('info-${v.reference}'),
-                                      focusNode: _infoNode(v.reference),
-                                      tooltip: '${name(v)}的密码库信息',
-                                      padding: EdgeInsets.zero,
-                                      constraints: BoxConstraints.tightFor(
-                                        width: rowH - 7,
-                                        height: rowH,
-                                      ),
-                                      iconSize: 18,
-                                      isSelected: _infoRef == v.reference,
-                                      icon: const Icon(Icons.info_outline),
-                                      onPressed: () => _toggleInfo(anchor, v),
-                                    ),
-                                  ),
-                                  IconButton(
-                                    key: Key('forget-${v.reference}'),
-                                    tooltip: '从最近打开中移除',
-                                    padding: EdgeInsets.zero,
-                                    constraints: BoxConstraints.tightFor(
-                                      width: rowH - 7,
-                                      height: rowH,
-                                    ),
-                                    iconSize: 18,
-                                    icon: const Icon(Icons.close),
-                                    onPressed: () => _forget(v.reference),
-                                  ),
-                                ],
-                              ),
+                              ],
                             ),
                           ),
                       ],
                     ),
                   ),
                 ),
-                // H5 .menu-actions：flex:none，上边线，margin-top/padding-top 各 4。
-                const SizedBox(height: 4),
-                const Divider(height: 1),
-                const SizedBox(height: 4),
-                MenuItemButton(
+                // H5 .menu-actions：固定在底部，上方分隔线。
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: KSpace.xs),
+                  child: Divider(height: KStroke.border),
+                ),
+                KMenuRow(
                   key: const Key('open'),
                   focusNode: _itemNode('open'),
-                  // H5 .menu-action min-height 38，与「新建密码库」一致。
-                  style: const ButtonStyle(
-                    minimumSize: WidgetStatePropertyAll(Size(0, 38)),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  leadingIcon: const Icon(Icons.folder_open_outlined),
+                  leading: const Icon(Icons.folder_open_outlined),
+                  label: '打开其他密码库…',
                   onPressed: _busy ? null : _open,
-                  child: const Text('打开其他密码库…'),
                 ),
-                MenuItemButton(
+                KMenuRow(
                   key: const Key('create-menu'),
-                  // H5 .menu-action min-height 38。
-                  style: const ButtonStyle(
-                    minimumSize: WidgetStatePropertyAll(Size(0, 38)),
-                    visualDensity: VisualDensity.compact,
-                  ),
                   focusNode: _itemNode('create-menu'),
-                  leadingIcon: const Icon(Icons.add),
+                  leading: const Icon(Icons.add),
+                  label: '新建密码库',
                   onPressed: _busy ? null : _startCreate,
-                  child: const Text('新建密码库'),
                 ),
               ],
             ),
           ),
         ),
       ],
-      // 锚点占满表单宽度，菜单与 H5 一样从左缘展开、与表单同宽。
-      builder: (context, controller, _) => Center(
-        child: TextButton.icon(
-          key: const Key('vault-trigger'),
-          focusNode: _triggerFocus,
-          // H5 .current-vault .chooser-trigger：文字与箭头用 --secondary。
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-          onPressed: _busy
-              ? null
-              : () {
-                  if (controller.isOpen) return controller.close();
-                  final box = context.findRenderObject()! as RenderBox;
-                  final bottom = box
-                      .localToGlobal(Offset(0, box.size.height))
-                      .dy;
-                  final space = MediaQuery.sizeOf(context).height - bottom - 16;
-                  setState(() => _menuMax = space.clamp(120.0, 407.0));
-                  controller.open();
-                },
-          iconAlignment: IconAlignment.end,
-          icon: const Icon(Icons.expand_more),
-          label: Text(
-            current == null ? '选择密码库' : name(current),
-            key: const Key('selected-vault'),
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
+      builder: (context, controller) => KSelectionTrigger(
+        key: const Key('vault-trigger'),
+        labelKey: const Key('selected-vault'),
+        focusNode: _triggerFocus,
+        open: controller.isOpen,
+        label: current == null ? '选择密码库' : name(current),
+        onPressed: _busy
+            ? null
+            : () {
+                if (controller.isOpen) return controller.close();
+                final box = context.findRenderObject()! as RenderBox;
+                final bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
+                final space =
+                    MediaQuery.sizeOf(context).height - bottom - KSpace.lg;
+                setState(
+                  () => _menuMax = space.clamp(
+                    KPopover.menuMin,
+                    KPopover.menuMax,
+                  ),
+                );
+                controller.open();
+              },
       ),
     );
   }

@@ -65,7 +65,15 @@ class KMenuAnchor extends StatelessWidget {
 
 /// 菜单分组标题，右侧可带计数等说明。
 class KMenuHeader extends StatelessWidget {
-  const KMenuHeader({super.key, required this.title, this.trailing});
+  const KMenuHeader({
+    super.key,
+    required this.title,
+    this.trailing,
+    this.trailingKey,
+  });
+
+  /// 右侧说明文字的 key，供页面测试定位。
+  final Key? trailingKey;
 
   final String title;
   final String? trailing;
@@ -93,6 +101,7 @@ class KMenuHeader extends StatelessWidget {
           if (trailing != null)
             Text(
               trailing!,
+              key: trailingKey,
               style: ui.style(
                 ui.type.caption,
                 color: ui.colors.onSurfaceVariant,
@@ -248,11 +257,19 @@ class KSelectionTrigger extends StatelessWidget {
     this.onPressed,
     this.open = false,
     this.muted = false,
+    this.focusNode,
+    this.labelKey,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool open, muted;
+
+  /// 关闭菜单后焦点回到触发器。
+  final FocusNode? focusNode;
+
+  /// 标签文字的 key，供页面测试定位当前值。
+  final Key? labelKey;
 
   @override
   Widget build(BuildContext context) {
@@ -265,6 +282,7 @@ class KSelectionTrigger extends StatelessWidget {
           maxWidth: KLayout.selectionTriggerMax,
         ),
         child: _KPressable(
+          focusNode: focusNode,
           onPressed: onPressed,
           builder: (context, hovered, pressed, ring) => _surface(
             ui: ui,
@@ -285,6 +303,7 @@ class KSelectionTrigger extends StatelessWidget {
                     Flexible(
                       child: Text(
                         label,
+                        key: labelKey,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: ui.style(ui.type.control, color: ink),

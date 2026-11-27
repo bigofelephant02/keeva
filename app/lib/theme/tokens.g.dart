@@ -311,6 +311,10 @@ abstract final class KPopover {
   static const double shadowY = 8.0;
   static const double shadowBlur = 26.0;
   static const double headerIcon = 34.0;
+  static const double menuWidth = 344.0;
+  static const double menuMax = 407.0;
+  static const double menuMin = 120.0;
+  static const double listMin = 48.0;
 }
 
 /// 动效与时间窗口。

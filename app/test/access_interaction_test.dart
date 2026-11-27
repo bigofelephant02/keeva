@@ -221,7 +221,7 @@ void main() {
   testWidgets('从菜单选库后，勾选移到所选库，原库不再勾选', (tester) async {
     await pump(tester, [_v('a'), _v('b')]);
     Finder check(String ref) => find.descendant(
-      of: find.byKey(Key('row-$ref')),
+      of: find.byKey(Key('recent-$ref')),
       matching: find.byIcon(Icons.check),
     );
     await tester.tap(find.byKey(const Key('vault-trigger')));
@@ -342,17 +342,16 @@ void main() {
     expect(scaffold.backgroundColor, Theme.of(ctx).colorScheme.surface);
   });
 
-  testWidgets('最近菜单外框为 1px outlineVariant、14 圆角（H5 .popover）', (tester) async {
+  testWidgets('最近菜单外框用共享菜单：outline 描边、popover 圆角、surface 底', (tester) async {
     await pump(tester, [_v('a'), _v('b')]);
     final anchor = tester.widget<MenuAnchor>(find.byType(MenuAnchor).first);
     final ctx = tester.element(find.byType(MenuAnchor).first);
-    final scheme = Theme.of(ctx).colorScheme;
+    final c = KeeluneTokens.of(ctx).colors;
     final style = anchor.style!;
     final shape = style.shape!.resolve({})! as RoundedRectangleBorder;
-    expect(shape.borderRadius, BorderRadius.circular(14));
-    expect(style.side!.resolve({}), BorderSide(color: scheme.outlineVariant));
-    expect(style.backgroundColor!.resolve({}), scheme.surface);
-    expect(style.padding!.resolve({}), const EdgeInsets.all(8));
+    expect(shape.borderRadius, BorderRadius.circular(KRadius.popover));
+    expect(style.side!.resolve({}), BorderSide(color: c.outline));
+    expect(style.backgroundColor!.resolve({}), c.surface);
   });
 
   testWidgets('启动恢复：读文件期间显示加载，不给解锁', (tester) async {
@@ -415,7 +414,7 @@ void main() {
     );
     expect(
       tester
-          .widget<ButtonStyleButton>(find.byKey(const Key('vault-trigger')))
+          .widget<KSelectionTrigger>(find.byKey(const Key('vault-trigger')))
           .onPressed,
       isNull,
     );
@@ -478,10 +477,11 @@ void main() {
   ) async {
     await pump(tester, [_v('a')]);
     final context = tester.element(find.byKey(const Key('vault-trigger')));
-    final color = DefaultTextStyle.of(
-      tester.element(find.byKey(const Key('selected-vault'))),
-    ).style.color;
-    expect(color, Theme.of(context).colorScheme.onSurfaceVariant);
+    final color = tester
+        .widget<Text>(find.byKey(const Key('selected-vault')))
+        .style
+        ?.color;
+    expect(color, KeeluneTokens.of(context).colors.onSurfaceVariant);
   });
 
   testWidgets('库多时菜单只滚动列表，底部操作始终可见（H5 .recent-list / .menu-actions）', (
@@ -518,11 +518,11 @@ void main() {
     await tester.pumpAndSettle();
     final list = tester.getRect(find.byKey(const Key('recent-list')));
     for (var i = 0; i < 4; i++) {
-      final r = tester.getRect(find.byKey(Key('row-v$i')));
+      final r = tester.getRect(find.byKey(Key('recent-v$i')));
       expect(
         r.top >= list.top - 0.5 && r.bottom <= list.bottom + 0.5,
         isTrue,
-        reason: 'row-v$i $r 不在 $list 内',
+        reason: 'recent-v$i $r 不在 $list 内',
       );
     }
   });
@@ -577,7 +577,12 @@ void main() {
     await pump(tester, [_v('a'), _v('b')]);
     await tester.tap(find.byKey(const Key('vault-trigger')));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Vault a的密码库信息'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is KTooltip && w.message == 'Vault a的密码库信息',
+      ),
+      findsOneWidget,
+    );
     final panel = find.byKey(const Key('vault-info-panel'));
     expect(panel, findsNothing);
 
@@ -680,12 +685,15 @@ void main() {
   testWidgets('最近菜单焦点框：键盘焦点显示 2px 内描边，指针操作不显示（H5 :focus-visible）', (
     tester,
   ) async {
-    // 焦点框画在整行（row-*）上，按钮自身不描边。
+    // 焦点框画在整行（recent-*）上，按钮自身不描边。
     BorderSide side(Key key) {
-      final ref = (key as ValueKey<String>).value.substring('recent-'.length);
-      final c = tester.widget<Container>(find.byKey(Key('row-$ref')));
-      final d = c.foregroundDecoration as BoxDecoration?;
-      return (d?.border as Border?)?.top ?? BorderSide.none;
+      final ring = find.descendant(
+        of: find.byKey(key),
+        matching: find.byKey(const Key('k-focus-ring')),
+      );
+      if (ring.evaluate().isEmpty) return BorderSide.none;
+      final d = tester.widget<DecoratedBox>(ring.first).decoration;
+      return ((d as BoxDecoration).border! as Border).top;
     }
 
     addTearDown(
@@ -839,7 +847,6 @@ void main() {
     await tester.pumpAndSettle();
     final ctx = tester.element(find.byKey(const Key("recent-a")));
     final c = KeeluneTokens.of(ctx).colors;
-    final scheme = Theme.of(ctx).colorScheme;
     // H5：h = (h*31 + 码元) % 3 → rose / mint / apricot，与 surface 按 65% 混合。
     Color tone(String id) {
       var h = 0;
@@ -847,14 +854,23 @@ void main() {
         h = (h * 31 + u) % 3;
       }
       final fill = [c.roseC, c.tealC, c.orangeC][h];
-      return Color.lerp(scheme.surface, fill, 0.65)!;
+      return Color.lerp(c.surface, fill, 0.65)!;
     }
 
     Color? bg(String id) =>
-        (tester.widget<Container>(find.byKey(Key("row-$id"))).decoration
-                as BoxDecoration?)
-            ?.color;
-    expect(bg("a"), scheme.primaryContainer, reason: "当前库用选中色");
+        (tester
+                    .widget<DecoratedBox>(
+                      find
+                          .descendant(
+                            of: find.byKey(Key("recent-$id")),
+                            matching: find.byKey(const Key("k-action-surface")),
+                          )
+                          .first,
+                    )
+                    .decoration
+                as BoxDecoration)
+            .color;
+    expect(bg("a"), c.primaryContainer, reason: "当前库用选中色");
     for (final id in ["b", "c"]) {
       expect(bg(id), tone(id), reason: "$id 按 id 散列着色");
     }
@@ -878,23 +894,31 @@ void main() {
     }
 
     Color? bg(String id) =>
-        (tester.widget<Container>(find.byKey(Key("row-$id"))).decoration
-                as BoxDecoration?)
-            ?.color;
+        (tester
+                    .widget<DecoratedBox>(
+                      find
+                          .descendant(
+                            of: find.byKey(Key("recent-$id")),
+                            matching: find.byKey(const Key("k-action-surface")),
+                          )
+                          .first,
+                    )
+                    .decoration
+                as BoxDecoration)
+            .color;
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
     await mouse.addPointer(location: Offset.zero);
-    await mouse.moveTo(tester.getCenter(find.byKey(const Key("row-b"))));
+    await mouse.moveTo(tester.getCenter(find.byKey(const Key("recent-b"))));
     await tester.pumpAndSettle();
-    expect(bg("b"), tone("b", 0.88), reason: "悬停 88%");
-    await mouse.moveTo(tester.getCenter(find.byKey(const Key("row-a"))));
+    expect(bg("b"), isNot(tone("b", 0.65)), reason: "悬停有反馈（统一叠加前景色）");
+    await mouse.moveTo(tester.getCenter(find.byKey(const Key("recent-a"))));
     await tester.pumpAndSettle();
     expect(bg("b"), tone("b", 0.65), reason: "移开恢复 65%");
-    expect(
-      bg("a"),
-      Color.lerp(scheme.primaryContainer, scheme.primary, 0.08),
-      reason: "当前库悬停也加深，给出反馈",
-    );
+    final selected = bg("a");
+    await mouse.moveTo(tester.getCenter(find.byKey(const Key("recent-b"))));
+    await tester.pumpAndSettle();
+    expect(selected, isNot(bg("a")), reason: "当前库悬停也有反馈");
   });
 
   testWidgets("最近菜单有无障碍标签「最近打开的密码库」（H5 aria-label）", (tester) async {
@@ -998,17 +1022,26 @@ void main() {
     final ctx = tester.element(find.byKey(const Key("recent-a")));
     final c = KeeluneTokens.of(ctx).colors;
     Color? chip(String key) =>
-        (tester.widget<Container>(find.byKey(Key(key))).decoration
-                as BoxDecoration?)
-            ?.color;
+        (tester
+                    .widget<DecoratedBox>(
+                      find
+                          .descendant(
+                            of: find.byKey(Key(key)),
+                            matching: find.byType(DecoratedBox),
+                          )
+                          .first,
+                    )
+                    .decoration
+                as BoxDecoration)
+            .color;
     expect(chip("status-b"), c.orangeC);
     expect(chip("status-c"), c.roseC);
     final lost = tester.widget<Text>(
       find.descendant(
         of: find.byKey(const Key("recent-c")),
-        matching: find.byKey(const Key("recent-name")),
+        matching: find.text("Vault c"),
       ),
     );
-    expect(lost.style?.color, Theme.of(ctx).colorScheme.onSurfaceVariant);
+    expect(lost.style?.color, c.onSurfaceVariant);
   });
 }
