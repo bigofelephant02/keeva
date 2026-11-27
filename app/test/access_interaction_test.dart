@@ -620,6 +620,35 @@ void main() {
     expect(340 - r.right, greaterThanOrEqualTo(16));
   });
 
+  testWidgets("最近行按 id 散列着色，当前库用选中色（H5 history-item --row-fill）", (
+    tester,
+  ) async {
+    await pump(tester, [_v("a"), _v("b"), _v("c")]);
+    await tester.tap(find.byKey(const Key("vault-trigger")));
+    await tester.pumpAndSettle();
+    final ctx = tester.element(find.byKey(const Key("recent-a")));
+    final c = KeeluneTokens.of(ctx).colors;
+    final scheme = Theme.of(ctx).colorScheme;
+    // H5：h = (h*31 + 码元) % 3 → rose / mint / apricot，与 surface 按 65% 混合。
+    Color tone(String id) {
+      var h = 0;
+      for (final u in id.codeUnits) {
+        h = (h * 31 + u) % 3;
+      }
+      final fill = [c.roseC, c.tealC, c.orangeC][h];
+      return Color.lerp(scheme.surface, fill, 0.65)!;
+    }
+
+    Color? bg(String id) =>
+        (tester.widget<Container>(find.byKey(Key("row-$id"))).decoration
+                as BoxDecoration?)
+            ?.color;
+    expect(bg("a"), scheme.primaryContainer, reason: "当前库用选中色");
+    for (final id in ["b", "c"]) {
+      expect(bg(id), tone(id), reason: "$id 按 id 散列着色");
+    }
+  });
+
   testWidgets("最近菜单有无障碍标签「最近打开的密码库」（H5 aria-label）", (tester) async {
     final handle = tester.ensureSemantics();
     await pump(tester, [_v("a"), _v("b")]);

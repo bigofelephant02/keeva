@@ -41,6 +41,8 @@
 | row-status：只读 apricot 色块、不可用 rose 色块；可编辑不标 | T「最近列表状态为色块」「只读库：最近列表标「只读」」；S `unlock-menu-status`、`unlock-menu-read-only` | ✅ |
 | 当前库：状态在前、勾选在后，同时显示 | T「当前库只读：状态与勾选同时显示」「当前库失效：…同时标」；S `unlock-menu-current-read-only` | ✅ |
 | 失效库名 muted | T「最近列表状态为色块，失效库名置灰」 | ✅ |
+| 行底色 `--row-fill`：按 id 散列取 rose / mint / apricot，与 surface 65% 混合；当前库 `--selection`；行间距 4 | T「最近行按 id 散列着色，当前库用选中色」 | ✅ |
+| 行悬停底色 88% 混合 | 未实现 | 待补 |
 | 长路径截断 | S `unlock-menu-long-path` | ✅ |
 | 移除（×），不改变当前库，焦点落到相邻行 | T「菜单里移除库」 | ✅ |
 | 「打开其他密码库…」「新建密码库」 | T「首次打开没有库」等；S `unlock-menu` | ✅ |
@@ -73,7 +75,7 @@
 |---|---|---|
 | light | H5 `:scope` | ✅ 每个 S 均出 light |
 | dark | H5 `[data-theme=dark]` | ✅ 每个 S 均出 dark |
-| hc-light | H5 **未定义**高对比主题；按 [ui.md](../dev/ui.md) 色彩角色表的 WCAG AA（≥4.5:1）核对 | ≠ 状态色块对比度：只读 6.59、不可用 6.65（与 light 同值）；每个 S 均出 hc-light |
+| hc-light | H5 的 `data-contrast=high` 只在 `@scope (#dashboard-view)` 内（约 106–134、666–667 行），开关仅 `#dashboard-contrast`；access-view 只有浅/深切换（约 1209 行），**无高对比**。按 [ui.md](../dev/ui.md) 色彩角色表的 WCAG AA（≥4.5:1）核对 | ≠ 状态色块对比度：只读 6.59、不可用 6.65（与 light 同值）；每个 S 均出 hc-light |
 
 ## 7. 平台能力
 

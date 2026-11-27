@@ -623,6 +623,20 @@ class _AppShellState extends State<AppShell> {
     ),
   );
 
+  // H5 historyItem：按 id 散列取 rose / mint / apricot，与 surface 按 65% 混合；
+  // 当前库 .is-current 用选中色。H5 按码点（codePointAt）遍历，这里按 UTF-16 码元：
+  // 31≡1 (mod 3) 使散列等于字符值之和 mod 3，而代理对码点 ≡ hi+lo (mod 3)，两者结果恒同。
+  Color _rowFill(BuildContext context, RecentVaultView v) {
+    final scheme = Theme.of(context).colorScheme;
+    if (v.reference == _selected) return scheme.primaryContainer;
+    final c = KeeluneTokens.of(context).colors;
+    var h = 0;
+    for (final u in v.reference.codeUnits) {
+      h = (h * 31 + u) % 3;
+    }
+    return Color.lerp(scheme.surface, [c.roseC, c.tealC, c.orangeC][h], 0.65)!;
+  }
+
   // H5 .row-status span：只读 apricot、不可用 rose 色块，2×4 内边距、6 圆角。
   Widget _statusChip(BuildContext context, RecentVaultView v) {
     final c = KeeluneTokens.of(context).colors;
@@ -694,8 +708,15 @@ class _AppShellState extends State<AppShell> {
                   ),
                 ),
                 for (final v in _recent)
-                  SizedBox(
+                  Container(
+                    key: Key('row-${v.reference}'),
                     width: 344,
+                    // H5 .history-item+.history-item{margin-top:4px}
+                    margin: EdgeInsets.only(top: v == _recent.first ? 0 : 4),
+                    decoration: BoxDecoration(
+                      color: _rowFill(context, v),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
                     child: Row(
                       children: [
                         Expanded(
