@@ -114,6 +114,10 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     super.initState();
     // late 字段按需初始化：这里显式启动闪屏计时。
     _hold;
+    // §2.5 简化一致性：启动时清理不在登记中的 Keychain 条目，不读内容、不弹验证。
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => widget.host.run(sweepQuickUnlock()),
+    );
     // 启动预选由 Rust 按「启动时恢复最近库」设置决定（§2.3），不跳过主密码。
     _selected = startupSelection();
     if (_selected != null) {
@@ -139,6 +143,16 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   }
 
   void _toast(String text) => showToast(context, text);
+
+  /// §2.5：Rust 发出 KeychainGet（系统弹出 Touch ID），读到后按主密码解锁同样的流程继续。
+  Future<void> _quickUnlock(String reference) async {
+    setState(() {
+      _busy = true;
+      _unlocking = true;
+      _passwordError = null;
+    });
+    await widget.host.run(quickUnlock(reference: reference));
+  }
 
   void _onEvent(EventView e) {
     if (!mounted) return;
@@ -736,13 +750,13 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
             if (quickUnlockConfigured(reference: current.reference)) ...[
               const SizedBox(height: KSpace.md),
               KButton(
-                '快速解锁（未接入）',
+                '使用 Touch ID 解锁',
                 key: const Key('quick-unlock'),
                 icon: Icons.fingerprint,
-                // TODO(§2.5)：Keychain/Touch ID 平台能力未接入，明确告知，不伪造成功。
                 onPressed: _busy || current.unavailable
                     ? null
-                    : () => _toast('快速解锁未接入。请用主密码解锁。'),
+                    // 外层已判空；闭包内不能提升类型。
+                    : () => _quickUnlock(current!.reference),
               ),
             ],
           ],

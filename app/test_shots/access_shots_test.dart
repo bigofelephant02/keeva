@@ -110,6 +110,23 @@ class _FakeApi implements RustLibApi {
   );
 
   @override
+  @override
+  ReplyView crateApiSessionQuickUnlock({required String reference}) =>
+      const ReplyView(effects: [], events: []);
+
+  @override
+  ReplyView crateApiSessionSweepQuickUnlock() =>
+      const ReplyView(effects: [], events: []);
+
+  @override
+  ReplyView crateApiSessionEnableQuickUnlock({required BigInt nowMs}) =>
+      const ReplyView(effects: [], events: []);
+
+  @override
+  ReplyView crateApiSessionDisableQuickUnlock({required String reference}) =>
+      const ReplyView(effects: [], events: []);
+
+  @override
   ReplyView crateApiSessionReportActivity({required BigInt nowMs}) =>
       const ReplyView(effects: [], events: []);
 

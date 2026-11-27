@@ -150,6 +150,25 @@ class _FakeApi implements RustLibApi {
   @override
   ReplyView crateApiSessionReportActivity({required BigInt nowMs}) => _empty;
 
+  /// 快速解锁请求（§2.5），按调用顺序。
+  final quickUnlocked = <String>[];
+
+  @override
+  ReplyView crateApiSessionQuickUnlock({required String reference}) {
+    quickUnlocked.add(reference);
+    return _empty;
+  }
+
+  @override
+  ReplyView crateApiSessionSweepQuickUnlock() => _empty;
+
+  @override
+  ReplyView crateApiSessionEnableQuickUnlock({required BigInt nowMs}) => _empty;
+
+  @override
+  ReplyView crateApiSessionDisableQuickUnlock({required String reference}) =>
+      _empty;
+
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('fake api: ${invocation.memberName}');
@@ -827,15 +846,26 @@ void main() {
     expect(find.byKey(const Key('quick-unlock')), findsNothing);
   });
 
-  testWidgets('快速解锁：已配置显示按钮，主密码入口保留，未接入不解锁', (tester) async {
+  testWidgets('快速解锁：已配置显示按钮，主密码入口保留，点击提交快速解锁意图', (tester) async {
     api.quick = true;
+    addTearDown(() {
+      api.quick = false;
+      api.quickUnlocked.clear();
+    });
     await pump(tester, [_v('a')]);
     expect(find.byKey(const Key('quick-unlock')), findsOneWidget);
     expect(find.byKey(const Key('password')), findsOneWidget);
     await tester.tap(find.byKey(const Key('quick-unlock')));
-    await tester.pumpAndSettle();
+    // 解锁中转圈持续到 Rust 交回事件；假 API 不交回，只推进一帧。
+    await tester.pump();
+    // 不走主密码解锁；读 Keychain 与解锁由 Rust 决定。
+    expect(api.quickUnlocked, ['a']);
     expect(api.unlocked, isEmpty);
-    api.quick = false;
+    // 进行中不能重复提交。
+    final button = tester.widget<KButton>(
+      find.byKey(const Key('quick-unlock')),
+    );
+    expect(button.onPressed, isNull);
   });
 
   testWidgets('当前库失效：Rust 给出重试时可重试，提交重试意图', (tester) async {
