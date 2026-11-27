@@ -28,7 +28,7 @@ PAIRS = {
     "long": "access-unlock-menu-long-path",
 }
 # H5 的 many 场景会自动展开最近菜单，窄屏同样应对照菜单展开态。
-NARROW = {"many": "access-unlock-menu-narrow"}
+NARROW = {"many": "access-unlock-menu-narrow-full"}
 
 
 def pair(h5: pathlib.Path, fl: pathlib.Path, out: pathlib.Path) -> None:

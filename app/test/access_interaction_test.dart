@@ -823,6 +823,26 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets("窄屏矮窗口：最近菜单按 44 高操作行限高，列表内滚动，操作不被裁掉（H5 .menu-action 44）", (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 560);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pump(tester, [for (final k in "abcde".split("")) _v(k)]);
+    await tester.tap(find.byKey(const Key("vault-trigger")));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final create = tester.getRect(find.text("新建密码库"));
+    expect(create.bottom, lessThanOrEqualTo(560));
+    expect(find.text("新建密码库").hitTestable(), findsOneWidget);
+    final list = tester.getRect(find.byKey(const Key("recent-list")));
+    final trigger = tester.getRect(find.byKey(const Key("vault-trigger")));
+    final space = (560 - trigger.bottom - 16).clamp(120.0, 407.0);
+    // 列表高度 + 窄屏固定部分（内边距 16、标题 40、分隔 9、两个 44 高操作）不超过限高。
+    expect(list.height + 16 + 40 + 9 + 88, lessThanOrEqualTo(space + 0.5));
+  });
+
   testWidgets("矮窗口：内容可滚动，不溢出", (tester) async {
     tester.view.physicalSize = const Size(390, 320);
     tester.view.devicePixelRatio = 1;

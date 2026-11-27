@@ -428,6 +428,40 @@ void main() {
     ),
   );
 
+  // H5 many 窄屏：5 条最近库，菜单限高后在菜单内滚动。
+  testWidgets(
+    'unlock-menu-narrow-full',
+    (t) => shot(
+      t,
+      'unlock-menu-narrow-full',
+      recent: [
+        _vault,
+        for (final (i, n) in const ['Team', 'Family', 'Work'].indexed)
+          RecentVaultView(
+            reference: 'ref-$i',
+            displayName: n,
+            fileName: '${n.toLowerCase()}.kdbx',
+            directory: '~/Documents',
+            unavailable: false,
+            readOnly: false,
+          ),
+        const RecentVaultView(
+          reference: 'ref-lost',
+          displayName: 'Travel',
+          fileName: 'travel.kdbx',
+          directory: '/Volumes/Backup',
+          unavailable: true,
+          readOnly: false,
+        ),
+      ],
+      size: const Size(390, 844),
+      act: (t) async {
+        await t.tap(find.byKey(const Key('vault-trigger')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+
   // H5 row-status：当前库为只读时，状态与勾选同时显示。
   testWidgets(
     'unlock-menu-current-read-only',

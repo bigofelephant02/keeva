@@ -262,8 +262,9 @@ class _AppShellState extends State<AppShell> {
   // 菜单内固定部分高度：上下内边距 16、标题 40、分隔与间距 9、两个操作各 48。
   final _recentScroll = ScrollController();
 
-  // H5 实测：popover 内边距 16 + 标题 40 + 分隔 9 + 两个 38 高操作。
-  static const double _menuChrome = 16 + 40 + 9 + 76;
+  // H5 实测：popover 内边距 16 + 标题 40 + 分隔 9 + 两个操作（宽屏 38，≤560 为 44）。
+  double _menuChrome(BuildContext context) =>
+      16 + 40 + 9 + (MediaQuery.sizeOf(context).width <= 560 ? 88 : 76);
 
   /// 最近菜单；同时作为点击区域组 id，让库信息浮层不被当成点外部。
   final _menu = MenuController();
@@ -749,7 +750,10 @@ class _AppShellState extends State<AppShell> {
                 // H5 .recent-list：只有列表滚动，标题与 .menu-actions 固定。
                 ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxHeight: (_menuMax - _menuChrome).clamp(48.0, 407.0),
+                    maxHeight: (_menuMax - _menuChrome(context)).clamp(
+                      48.0,
+                      407.0,
+                    ),
                   ),
                   child: SingleChildScrollView(
                     key: const Key('recent-list'),
