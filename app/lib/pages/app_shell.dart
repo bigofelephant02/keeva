@@ -230,6 +230,10 @@ class _AppShellState extends State<AppShell> {
     return Listener(
       onPointerDown: (_) => widget.host.activity(),
       child: Scaffold(
+        // H5 access .window 底色为 --surface；Dashboard 沿用全局 canvas。
+        backgroundColor: _unlocked
+            ? null
+            : Theme.of(context).colorScheme.surface,
         body: _unlocked
             ? Workspace(
                 host: widget.host,
@@ -673,8 +677,17 @@ class _AppShellState extends State<AppShell> {
       onClose: _menuClosed,
       alignmentOffset: const Offset(0, 4),
       // H5 .popover 限高 350，放不下时在菜单内滚动，不上移遮挡标题。
+      // H5 .popover：1px --line、14 圆角、--surface 底、8 内边距。
       style: MenuStyle(
         maximumSize: WidgetStatePropertyAll(Size(double.infinity, _menuMax)),
+        backgroundColor: WidgetStatePropertyAll(theme.colorScheme.surface),
+        side: WidgetStatePropertyAll(
+          BorderSide(color: theme.colorScheme.outlineVariant),
+        ),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
       ),
       menuChildren: [
         Focus(

@@ -300,6 +300,26 @@ void main() {
     expect(find.byKey(const Key('vault-trigger')), findsNothing);
   });
 
+  testWidgets('欢迎/解锁页底色为 surface（H5 .window --surface）', (tester) async {
+    await pump(tester, const []);
+    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+    final ctx = tester.element(find.byType(Scaffold).first);
+    expect(scaffold.backgroundColor, Theme.of(ctx).colorScheme.surface);
+  });
+
+  testWidgets('最近菜单外框为 1px outlineVariant、14 圆角（H5 .popover）', (tester) async {
+    await pump(tester, [_v('a'), _v('b')]);
+    final anchor = tester.widget<MenuAnchor>(find.byType(MenuAnchor).first);
+    final ctx = tester.element(find.byType(MenuAnchor).first);
+    final scheme = Theme.of(ctx).colorScheme;
+    final style = anchor.style!;
+    final shape = style.shape!.resolve({})! as RoundedRectangleBorder;
+    expect(shape.borderRadius, BorderRadius.circular(14));
+    expect(style.side!.resolve({}), BorderSide(color: scheme.outlineVariant));
+    expect(style.backgroundColor!.resolve({}), scheme.surface);
+    expect(style.padding!.resolve({}), const EdgeInsets.all(8));
+  });
+
   testWidgets('启动恢复：读文件期间显示加载，不给解锁', (tester) async {
     api
       ..recent = [_v('a')]
