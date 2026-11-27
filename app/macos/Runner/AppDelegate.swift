@@ -12,8 +12,8 @@ class AppDelegate: FlutterAppDelegate {
   }
 
   /// MainMenu.xib「Preferences…」（⌘,）的动作。
-  /// TODO(设置第 3 步)：改为上报 menuSelected(appSettings)，由 Flutter 调 openWindow。
   @objc func openAppSettings(_ sender: Any?) {
-    ChildWindows.open(main: "settingsMain", id: "appSettings")
+    let main = NSApp.windows.compactMap { $0 as? MainFlutterWindow }.first
+    main?.platform?.menuSelected("appSettings")
   }
 }

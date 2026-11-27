@@ -49,6 +49,15 @@ class PlatformChannel {
           );
   }
 
+  /// 菜单项被选中（如 appSettings）。
+  Stream<String> menuSelections() => _stream
+      .where((e) => e is Map && e['event'] == 'menuSelected')
+      .map((e) => (e! as Map)['item']! as String);
+
+  /// 打开或聚焦由 Dart 入口 [main] 驱动的窗口；同一 [id] 只开一个。桌面可选能力。
+  Future<void> openWindow(String main, String id) =>
+      _methods.invokeMethod<void>('openWindow', {'main': main, 'id': id});
+
   /// 文件拖入事件。
   Stream<DroppedFile> fileDrops() =>
       _stream.where((e) => e is Map && e['event'] == 'fileDropped').map((e) {

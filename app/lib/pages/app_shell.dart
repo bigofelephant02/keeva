@@ -89,6 +89,7 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   late final StreamSubscription<EventView> _sub;
   late final StreamSubscription<DroppedFile> _drops;
+  late final StreamSubscription<String> _menus;
   List<RecentVaultView> _recent = recentVaults();
   String? _selected;
   bool _unlocked = false;
@@ -135,6 +136,12 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     }
     _sub = widget.host.events.listen(_onEvent);
     _drops = widget.platform.fileDrops().listen(_onDrop);
+    // product.md §11：⌘, 打开应用设置窗口（macOS 独立窗口）。
+    _menus = widget.platform.menuSelections().listen((item) {
+      if (item == 'appSettings') {
+        widget.platform.openWindow('settingsMain', 'appSettings');
+      }
+    });
     if (widget.recentCorrupted) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _toast('最近列表已损坏，已重置为空。');
@@ -195,13 +202,11 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
           _toast('剪贴板已清除。');
         case EventKind.recentSaveFailed:
           _toast('最近列表未能保存。');
-        // TODO(第 7 步界面)：设置开关、解锁页按钮与完整文案随界面接入。
-        case EventKind.quickUnlockEnabled:
-          _toast('已开启快速解锁。');
-        case EventKind.quickUnlockDisabled:
+        // 开启、关闭的结果由设置页呈现（各窗口只收自己发起的事件）。
+        case EventKind.quickUnlockEnabled ||
+            EventKind.quickUnlockDisabled ||
+            EventKind.quickUnlockEnableFailed:
           break;
-        case EventKind.quickUnlockEnableFailed:
-          _toast('未能开启快速解锁。');
         case EventKind.quickUnlockFailed:
           _busy = false;
           _unlocking = false;
@@ -943,6 +948,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   @override
   void dispose() {
     _drops.cancel();
+    _menus.cancel();
     _hold.dispose();
     _intro.dispose();
     _recentScroll.dispose();

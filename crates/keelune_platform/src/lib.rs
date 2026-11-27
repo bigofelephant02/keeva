@@ -21,6 +21,7 @@ pub const CAPABILITIES: &[&str] = &[
     "keychainGet",
     "keychainDelete",
     "keychainList",
+    "openWindow",
 ];
 
 /// 选中文件：不透明引用与显示路径。

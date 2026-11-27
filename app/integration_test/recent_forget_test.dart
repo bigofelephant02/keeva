@@ -83,6 +83,12 @@ class TwoVaultPlatform implements PlatformChannel {
   Future<List<String>> keychainList() async => keychain.keys.toList();
 
   @override
+  Stream<String> menuSelections() => const Stream.empty();
+
+  @override
+  Future<void> openWindow(String main, String id) async {}
+
+  @override
   Stream<String> systemEvents() => const Stream.empty();
 }
 

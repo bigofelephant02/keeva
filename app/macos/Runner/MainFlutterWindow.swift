@@ -98,7 +98,7 @@ enum SecureStore {
 // 只持有系统句柄并如实返回结果；顺序、重试、截止时间都由 Rust 决定。
 
 class MainFlutterWindow: NSWindow {
-  private var platform: PlatformChannel?
+  private(set) var platform: PlatformChannel?
 
   /// 产品名 Keelune Next 仅用于与老版分开安装；运行时会按 CFBundleName 改写标题，
   /// 这里固定为 Keelune，与老版、H5 一致。
@@ -470,6 +470,11 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
 
   private func invalid() -> FlutterError {
     FlutterError(code: "invalidArgument", message: nil, details: nil)
+  }
+
+  /// 上报菜单项被选中；打开什么由 Flutter 决定。
+  func menuSelected(_ item: String) {
+    sink?(["event": "menuSelected", "item": item])
   }
 
   /// 上报文件拖入：保存系统授予的 URL，只把句柄与路径交出去。
