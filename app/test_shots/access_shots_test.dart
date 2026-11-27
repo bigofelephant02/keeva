@@ -22,7 +22,7 @@ import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart' show KFocusVisibility;
+import 'package:keelune/ui/ui.dart' show KFocusVisibility, KSelectionTrigger;
 import 'package:material_ui/material_ui.dart';
 
 const _shotsDir = String.fromEnvironment('SHOTS_DIR');
@@ -653,7 +653,7 @@ void main() {
       act: (t) async {
         final trigger = find.byKey(const Key('vault-trigger'));
         // Focus.of 向上查找会越过按钮自身的 FocusNode（落到外层 scope → 密码框），直接取按钮的节点。
-        t.widget<TextButton>(trigger).focusNode!.requestFocus();
+        t.widget<KSelectionTrigger>(trigger).focusNode!.requestFocus();
         await t.pump();
         await t.sendKeyEvent(LogicalKeyboardKey.enter);
         await t.pumpAndSettle();
