@@ -15,7 +15,37 @@ class MainFlutterWindow: NSWindow {
   }
 
   override func awakeFromNib() {
+    // 与老版一致：内容区默认 1120×760、最小 700×600，记住上次位置。
+    let standardContentSize = NSSize(width: 1120, height: 760)
+    let standardMinimumSize = NSSize(width: 700, height: 600)
+    contentMinSize = standardMinimumSize
+    let restored = setFrameUsingName("KeeluneMainWindow")
+    if !restored || contentLayoutRect.width < standardMinimumSize.width
+      || contentLayoutRect.height < standardMinimumSize.height {
+      setContentSize(standardContentSize)
+      if !restored { center() }
+    }
+    setFrameAutosaveName("KeeluneMainWindow")
+    // 恢复的位置可能落在已断开的屏幕上，移回当前屏幕可见区域。
+    if let visible = screen?.visibleFrame ?? NSScreen.main?.visibleFrame,
+      !visible.contains(frame) {
+      var f = frame
+      f.size.width = min(f.width, visible.width)
+      f.size.height = min(f.height, visible.height)
+      f.origin.x = min(max(f.minX, visible.minX), visible.maxX - f.width)
+      f.origin.y = min(max(f.minY, visible.minY), visible.maxY - f.height)
+      setFrame(f, display: false)
+    }
+
     let flutterViewController = FlutterViewController()
+    // 首帧前的窗口底色与 Flutter surface 一致（浅 #FFFFFF / 深 #1E1E1E），避免冷启动闪一块异色。
+    let surface = NSColor(name: nil) { appearance in
+      appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        ? NSColor(srgbRed: 0x1E / 255, green: 0x1E / 255, blue: 0x1E / 255, alpha: 1)
+        : .white
+    }
+    self.backgroundColor = surface
+    flutterViewController.backgroundColor = surface
     let windowFrame = self.frame
     self.contentViewController = flutterViewController
     self.setFrame(windowFrame, display: true)

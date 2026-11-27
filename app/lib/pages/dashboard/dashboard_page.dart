@@ -1683,7 +1683,7 @@ class _FieldPopover extends StatelessWidget {
       alignmentOffset: const Offset(0, KSpace.xs),
       style: MenuStyle(
         backgroundColor: WidgetStatePropertyAll(c.surface),
-        elevation: const WidgetStatePropertyAll(4),
+        elevation: const WidgetStatePropertyAll(0),
         padding: const WidgetStatePropertyAll(EdgeInsets.all(KSpace.xs)),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(

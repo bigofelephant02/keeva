@@ -8,7 +8,12 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart'
-    show EventChannel, FontLoader, MethodChannel, rootBundle;
+    show
+        EventChannel,
+        FontLoader,
+        LogicalKeyboardKey,
+        MethodChannel,
+        rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/app_shell.dart';
@@ -571,18 +576,68 @@ void main() {
     (t) => shot(
       t,
       'unlock-menu',
-      // 产品清单 §2.3：最近列表最多 5 条。
+      // 产品清单 §2.3：最近列表最多 5 条。与 H5 many 场景同 id，散列取色逐行一致。
+      recent: const [
+        RecentVaultView(
+          reference: 'personal',
+          displayName: '个人密码库',
+          fileName: 'Personal.kdbx',
+          directory: '文稿 / 私人',
+          kdbxMinor: 1,
+          unavailable: false,
+          readOnly: false,
+        ),
+        RecentVaultView(
+          reference: 'read',
+          displayName: '个人密码库',
+          fileName: 'Personal-Archive.kdbx',
+          directory: '外置磁盘 / 备份',
+          kdbxMinor: 0,
+          unavailable: false,
+          readOnly: true,
+        ),
+        RecentVaultView(
+          reference: 'recent-0',
+          displayName: '日常登录',
+          fileName: 'Vault-1.kdbx',
+          directory: '/Users/demo/Documents/密码库',
+          kdbxMinor: 0,
+          unavailable: false,
+          readOnly: false,
+        ),
+        RecentVaultView(
+          reference: 'team',
+          displayName: 'Team',
+          fileName: 'Team.kdbx',
+          directory: '文稿 / 工作',
+          kdbxMinor: 1,
+          unavailable: false,
+          readOnly: false,
+        ),
+        RecentVaultView(
+          reference: 'missing',
+          displayName: '旅行密码库',
+          fileName: 'Travel.kdbx',
+          directory: '外置磁盘',
+          unavailable: true,
+          readOnly: false,
+        ),
+      ],
+      act: (t) async {
+        await t.tap(find.byKey(const Key('vault-trigger')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+
+  // 键盘打开菜单：当前行显示 H5 .vault-row:focus-visible 的 2px --focus 内描边。
+  testWidgets(
+    'unlock-menu-keyboard',
+    (t) => shot(
+      t,
+      'unlock-menu-keyboard',
       recent: [
         _vault,
-        for (final (i, n) in const ['Team', 'Family', 'Work'].indexed)
-          RecentVaultView(
-            reference: 'ref-$i',
-            displayName: n,
-            fileName: '${n.toLowerCase()}.kdbx',
-            directory: '~/Documents',
-            unavailable: false,
-            readOnly: false,
-          ),
         const RecentVaultView(
           reference: 'ref-lost',
           displayName: 'Travel',
@@ -593,7 +648,11 @@ void main() {
         ),
       ],
       act: (t) async {
-        await t.tap(find.byKey(const Key('vault-trigger')));
+        final trigger = find.byKey(const Key('vault-trigger'));
+        // Focus.of 向上查找会越过按钮自身的 FocusNode（落到外层 scope → 密码框），直接取按钮的节点。
+        t.widget<TextButton>(trigger).focusNode!.requestFocus();
+        await t.pump();
+        await t.sendKeyEvent(LogicalKeyboardKey.enter);
         await t.pumpAndSettle();
       },
     ),

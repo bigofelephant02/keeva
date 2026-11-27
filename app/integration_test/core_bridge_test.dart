@@ -113,7 +113,7 @@ void main() {
     await typePassword(t, 'wrong');
     await t.tap(find.byKey(const Key('unlock')));
     await settle(t);
-    expect(find.text('密码错误，或文件已损坏。'), findsOneWidget);
+    expect(find.text('主密码不正确，请重试。'), findsOneWidget);
 
     await typePassword(t, 'synthetic-fixture-only');
     await t.tap(find.byKey(const Key('unlock')));
@@ -143,8 +143,10 @@ void main() {
     expect(find.byKey(const Key('unlock')), findsOneWidget);
     expect(find.text('SYNTHETIC_SENTINEL'), findsNothing);
 
-    // 二次打开同一文件：最近列表不重复。
-    await t.tap(find.byKey(const Key('open')));
+    // 二次打开同一文件：最近列表不重复。已有库时「打开」在最近菜单里。
+    await t.tap(find.byKey(const Key('vault-trigger')));
+    await settle(t);
+    await t.tap(find.byKey(const Key('open')).last);
     await settle(t);
     expect(vault.recentVaults().length, 1);
     await typePassword(t, 'synthetic-fixture-only');

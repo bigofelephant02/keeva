@@ -222,13 +222,9 @@ ThemeData keeluneTheme({
       style: MenuStyle(
         backgroundColor: WidgetStatePropertyAll(c.surface),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        elevation: const WidgetStatePropertyAll(6),
-        shadowColor: WidgetStatePropertyAll(
-          // H5 --shadow：浅色 #26385412（alpha 0x12≈0.07），深色 #0004（黑，alpha 0x44≈0.27）。
-          brightness == Brightness.dark
-              ? const Color(0xFF000000).withValues(alpha: 0.27)
-              : const Color(0xFF243653).withValues(alpha: 0.07),
-        ),
+        // Material elevation 的投影边缘紧、发硬，和 H5 的大模糊软阴影不像；菜单只保留 1px 描边。
+        elevation: const WidgetStatePropertyAll(0),
+        shadowColor: const WidgetStatePropertyAll(Colors.transparent),
         side: WidgetStatePropertyAll(BorderSide(color: c.outline)),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
@@ -236,6 +232,24 @@ ThemeData keeluneTheme({
           ),
         ),
         padding: const WidgetStatePropertyAll(EdgeInsets.all(KSpace.sm)),
+      ),
+    ),
+    // 对应 H5 .rail [data-tip]：--surface 底、1px --line、6 圆角、很浅的软阴影，不用 Material 深灰提示框。
+    tooltipTheme: TooltipThemeData(
+      waitDuration: const Duration(milliseconds: 500),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      textStyle: t(KType.secondary, KType.regular, c.onSurface),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: c.outline),
+        boxShadow: const [
+          BoxShadow(
+            offset: Offset(0, 4),
+            blurRadius: 14,
+            color: Color(0x1020283D),
+          ),
+        ],
       ),
     ),
     snackBarTheme: SnackBarThemeData(

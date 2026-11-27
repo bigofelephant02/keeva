@@ -2,7 +2,7 @@
 // UI 只维护导航、选择和未提交输入；业务状态来自 Rust 的事件与查询。
 
 import 'package:flutter/services.dart'
-    show KeyEvent, KeyUpEvent, LogicalKeyboardKey;
+    show HardwareKeyboard, KeyEvent, KeyUpEvent, LogicalKeyboardKey;
 
 import 'dart:async';
 
@@ -75,7 +75,7 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   late final StreamSubscription<EventView> _sub;
   List<RecentVaultView> _recent = recentVaults();
   String? _selected;
@@ -97,6 +97,9 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
+    // late 字段按需初始化：这里显式启动闪屏计时。
+    _hold;
+    HardwareKeyboard.instance.addHandler(_onKey);
     // 启动预选由 Rust 按「启动时恢复最近库」设置决定（§2.3），不跳过主密码。
     _selected = startupSelection();
     if (_selected != null) {
@@ -237,7 +240,10 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     return Listener(
-      onPointerDown: (_) => widget.host.activity(),
+      onPointerDown: (_) {
+        _pointerInput = true;
+        widget.host.activity();
+      },
       child: Scaffold(
         // H5 access .window 底色为 --surface；Dashboard 沿用全局 canvas。
         backgroundColor: _unlocked
@@ -248,7 +254,111 @@ class _AppShellState extends State<AppShell> {
                 host: widget.host,
                 onLock: () => widget.host.run(lock()),
               )
-            : _access(context),
+            : _animatedAccess(context),
+      ),
+    );
+  }
+
+  /// 冷启动淡入，加载/欢迎/解锁/新建之间交叉淡入，避免一闪而过的硬切。
+  /// 减少动态效果时不做动画。
+  // 闪屏最短停留，避免 Rust 读得快时一闪而过。
+  static const _splashMin = Duration(milliseconds: 600);
+  // 用动画控制器计时（而非 Timer），停留期间持续出帧，pumpAndSettle 也能等到它结束。
+  late final AnimationController _hold =
+      AnimationController(vsync: this, duration: _splashMin)
+        ..forward().whenCompleteOrCancel(() {
+          if (mounted) setState(() => _splashHold = false);
+        });
+  bool _splashHold = true;
+
+  /// 开场：闪屏标志（96）缩小并飞到表单标志位置（58），表单随后淡入上浮。
+  late final AnimationController _intro = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+  );
+  bool _introStarted = false;
+  final _formLogo = GlobalKey();
+
+  bool _introDone(BuildContext context) =>
+      MediaQuery.disableAnimationsOf(context) || _intro.isCompleted;
+
+  /// 冷启动闪屏 → 标志移位进入解锁/新建页。之后各状态间不做整页动画。
+  Widget _animatedAccess(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    if (still) _splashHold = false;
+    final splash = _restoring || _splashHold;
+    if (!splash && !still && !_introStarted) {
+      _introStarted = true;
+      // 先让表单布局一帧，量到目标位置再起飞。
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _intro.forward();
+      });
+    }
+    return LayoutBuilder(
+      builder: (context, box) => AnimatedBuilder(
+        animation: _intro,
+        builder: (context, _) {
+          final done = !splash && _introDone(context);
+          final t = splash ? 0.0 : (still ? 1.0 : _intro.value);
+          final fly = Curves.easeInOutCubic.transform(t);
+          final formT = Curves.easeOut.transform(
+            ((t - 0.4) / 0.6).clamp(0.0, 1.0),
+          );
+          final start = Rect.fromCenter(
+            center: box.biggest.center(Offset.zero),
+            width: 96,
+            height: 96,
+          );
+          // 目标取上一帧表单标志的位置（表单居中，不随开场移动）。
+          var target = start;
+          final logo =
+              _formLogo.currentContext?.findRenderObject() as RenderBox?;
+          final stack = context.findRenderObject() as RenderBox?;
+          if (logo != null && logo.hasSize && stack != null && stack.hasSize) {
+            target =
+                logo.localToGlobal(Offset.zero, ancestor: stack) & logo.size;
+          }
+          final rect = Rect.lerp(start, target, fly)!;
+          return Stack(
+            children: [
+              if (!splash)
+                Positioned.fill(
+                  child: Opacity(
+                    opacity: formT,
+                    child: Transform.translate(
+                      offset: Offset(0, 8 * (1 - formT)),
+                      child: _access(context),
+                    ),
+                  ),
+                ),
+              if (!done)
+                Positioned.fromRect(
+                  rect: rect,
+                  child: TweenAnimationBuilder<double>(
+                    key: const Key('splash'),
+                    // 闪屏出现：轻微放大淡入。
+                    tween: Tween(begin: 0, end: 1),
+                    duration: Duration(milliseconds: still ? 0 : 400),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, a, child) => Opacity(
+                      opacity: a,
+                      child: Transform.scale(
+                        scale: 0.92 + 0.08 * a,
+                        child: child,
+                      ),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(18 - 8 * fly),
+                      child: Image.asset(
+                        'assets/branding/keelune-mark.png',
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -286,6 +396,17 @@ class _AppShellState extends State<AppShell> {
   ];
 
   /// ↑↓ 循环，Home/End 到首尾（H5 keydown）。Esc 交给 MenuAnchor。
+  /// 菜单内用过方向键才显示行焦点框；每次打开菜单重置。
+  /// 桌面端 FocusHighlightMode 默认即 traditional，不能用它区分鼠标与键盘。
+  bool _keyNav = false;
+
+  /// 最近一次输入来自指针还是键盘：键盘（Enter/空格）打开菜单时直接显示焦点框。
+  bool _pointerInput = false;
+  bool _onKey(KeyEvent e) {
+    if (e is! KeyUpEvent) _pointerInput = false;
+    return false;
+  }
+
   KeyEventResult _menuKey(FocusNode _, KeyEvent e) {
     if (e is KeyUpEvent) return KeyEventResult.ignored;
     final k = e.logicalKey;
@@ -296,6 +417,7 @@ class _AppShellState extends State<AppShell> {
       LogicalKeyboardKey.end,
     };
     if (!keys.contains(k)) return KeyEventResult.ignored;
+    if (!_keyNav) setState(() => _keyNav = true);
     final order = _menuOrder.where((n) => n.canRequestFocus).toList();
     if (order.isEmpty) return KeyEventResult.ignored;
     final i = order.indexWhere((n) => n.hasFocus);
@@ -323,6 +445,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _focusCurrentItem() {
+    _keyNav = !_pointerInput;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_menu.isOpen) return;
       final ref = _selected;
@@ -431,74 +554,41 @@ class _AppShellState extends State<AppShell> {
       if (v.reference == _selected) current = v;
     }
     String name(RecentVaultView v) => v.displayName ?? v.fileName;
-    // H5 loading：只显示标志、标题和状态，不给切换与解锁。
-    if (_restoring) {
-      return Center(
-        child: Column(
-          key: const Key('restoring'),
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Image.asset(
-                'assets/branding/keelune-mark.png',
-                width: 58,
-                height: 58,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Keelune',
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 16),
-            // H5 .status-line：纯文字，无转圈。
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '正在打开上次使用的密码库…',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-    }
+    // 启动恢复期间由 _animatedAccess 显示闪屏，这里不会走到。
     final narrow = MediaQuery.sizeOf(context).width <= 560;
     return Center(
-      // H5 .window padding：桌面 48px 24px，≤560 为 32px 16px；窗口较矮时可滚动。
+      // 老版 pageInset：桌面四周 24，窄屏 20；窗口较矮时可滚动。
       child: SingleChildScrollView(
-        padding: narrow
-            ? const EdgeInsets.symmetric(vertical: 32, horizontal: 16)
-            : const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
+        padding: EdgeInsets.all(narrow ? 20 : 24),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // 开场时闪屏标志飞到这里，落定前隐藏这一份。
               Center(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Image.asset(
-                    'assets/branding/keelune-mark.png',
-                    width: 58,
-                    height: 58,
+                child: Opacity(
+                  opacity: _introDone(context) ? 1 : 0,
+                  child: ClipRRect(
+                    key: _formLogo,
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.asset(
+                      'assets/branding/keelune-mark.png',
+                      width: 58,
+                      height: 58,
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: KSpace.x2l),
               Text(
                 current == null ? 'Keelune' : '解锁密码库',
                 textAlign: TextAlign.center,
-                style: theme.textTheme.headlineSmall?.copyWith(
+                // 老版 pageTitle：28/34 w600。
+                style: theme.textTheme.displaySmall?.copyWith(
                   fontWeight: FontWeight.w600,
+                  height: 34 / 28,
                 ),
               ),
               if (current == null) ...[
@@ -533,7 +623,7 @@ class _AppShellState extends State<AppShell> {
                   child: const Text('新建密码库'),
                 ),
               ] else ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: KSpace.sm),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -562,7 +652,7 @@ class _AppShellState extends State<AppShell> {
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                const SizedBox(height: 16),
+                const SizedBox(height: KSpace.x2l),
                 Text('主密码', style: theme.textTheme.labelLarge),
                 const SizedBox(height: 6),
                 TextField(
@@ -581,13 +671,15 @@ class _AppShellState extends State<AppShell> {
                       });
                     }
                   },
-                  // H5 .field input：桌面 42，≤560 触控 44。
+                  // 老版 fieldHeight：桌面 40，窄屏触控 44；helperText 预留错误行，出错时不跳动。
                   decoration: InputDecoration(
+                    helperText: ' ',
                     errorText: _passwordError,
+                    errorMaxLines: 2,
                     constraints: BoxConstraints(
                       minHeight: MediaQuery.sizeOf(context).width <= 560
                           ? KControl.touch
-                          : 42,
+                          : 40,
                     ),
                   ),
                 ),
@@ -601,7 +693,7 @@ class _AppShellState extends State<AppShell> {
                     ),
                   ),
                 ],
-                const SizedBox(height: 16),
+                const SizedBox(height: KSpace.md),
                 FilledButton(
                   key: const Key('unlock'),
                   onPressed: _busy || current.unavailable ? null : _unlock,
@@ -656,7 +748,12 @@ class _AppShellState extends State<AppShell> {
 
   Color _rowFill(BuildContext context, RecentVaultView v) {
     final scheme = Theme.of(context).colorScheme;
-    if (v.reference == _selected) return scheme.primaryContainer;
+    // 选中行悬停也要有反馈：在选中色上叠 8% 主色。
+    if (v.reference == _selected) {
+      return v.reference == _hoverRow
+          ? Color.lerp(scheme.primaryContainer, scheme.primary, 0.08)!
+          : scheme.primaryContainer;
+    }
     final t = v.reference == _hoverRow ? 0.88 : 0.65;
     final c = KeeluneTokens.of(context).colors;
     var h = 0;
@@ -727,14 +824,21 @@ class _AppShellState extends State<AppShell> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                  // H5 .history-heading：标题右侧显示个数。
+                  // H5 .history-heading：padding 4px 8px 8px，13px/600，标题右侧显示个数。
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
                   child: SizedBox(
                     key: _menuHeading,
                     width: 320,
                     child: Row(
                       children: [
-                        Text('最近打开', style: theme.textTheme.labelMedium),
+                        Text(
+                          '最近打开',
+                          // H5 13px 文字在 Inter 下行高约 19，Flutter 默认 17，标题区会矮 2px。
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            height: 19 / 13,
+                          ),
+                        ),
                         const Spacer(),
                         Text(
                           '${_recent.length} 个',
@@ -769,18 +873,36 @@ class _AppShellState extends State<AppShell> {
                             onExit: (_) => setState(() {
                               if (_hoverRow == v.reference) _hoverRow = null;
                             }),
-                            child: Container(
-                              key: Key('row-${v.reference}'),
-                              width: 344,
-                              // H5 实测 .vault-row 高 39。
-                              height: rowH,
-                              // H5 .history-item+.history-item{margin-top:4px}
-                              margin: EdgeInsets.only(
-                                top: v == _recent.first ? 0 : 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: _rowFill(context, v),
-                                borderRadius: BorderRadius.circular(6),
+                            child: ListenableBuilder(
+                              listenable: _itemNode('recent-${v.reference}'),
+                              builder: (context, child) => Container(
+                                key: Key('row-${v.reference}'),
+                                width: 344,
+                                // H5 实测 .vault-row 高 39。
+                                height: rowH,
+                                // H5 .history-item+.history-item{margin-top:4px}
+                                margin: EdgeInsets.only(
+                                  top: v == _recent.first ? 0 : 4,
+                                ),
+                                // H5 .vault-row:focus-visible：只在键盘导航时给整行 2px 内描边；
+                                // 鼠标打开菜单时焦点也会落到当前行，但不显示。
+                                foregroundDecoration:
+                                    _keyNav &&
+                                        _itemNode('recent-${v.reference}')
+                                            .hasFocus
+                                    ? BoxDecoration(
+                                        border: Border.all(
+                                          color: theme.focusColor,
+                                          width: 2,
+                                        ),
+                                        borderRadius: BorderRadius.circular(6),
+                                      )
+                                    : null,
+                                decoration: BoxDecoration(
+                                  color: _rowFill(context, v),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: child,
                               ),
                               child: Row(
                                 children: [
@@ -793,6 +915,25 @@ class _AppShellState extends State<AppShell> {
                                       style: ButtonStyle(
                                         minimumSize: WidgetStatePropertyAll(
                                           Size(0, rowH),
+                                        ),
+                                        // 行底色由外层 history-item 负责；按钮自身不再叠一块直角的深色高亮。
+                                        backgroundColor:
+                                            const WidgetStatePropertyAll(
+                                              Colors.transparent,
+                                            ),
+                                        overlayColor:
+                                            const WidgetStatePropertyAll(
+                                              Colors.transparent,
+                                            ),
+                                        shape: WidgetStatePropertyAll(
+                                          RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              6,
+                                            ),
+                                          ),
+                                        ),
+                                        side: const WidgetStatePropertyAll(
+                                          BorderSide.none,
                                         ),
                                       ),
                                       onPressed: _busy
@@ -820,8 +961,7 @@ class _AppShellState extends State<AppShell> {
                                               ],
                                             )
                                           : null,
-                                      child: Tooltip(
-                                        message: '${v.directory}/${v.fileName}',
+                                      child: KeyedSubtree(
                                         child: Text(
                                           name(v),
                                           key: const Key('recent-name'),
@@ -882,6 +1022,11 @@ class _AppShellState extends State<AppShell> {
                 MenuItemButton(
                   key: const Key('open'),
                   focusNode: _itemNode('open'),
+                  // H5 .menu-action min-height 38，与「新建密码库」一致。
+                  style: const ButtonStyle(
+                    minimumSize: WidgetStatePropertyAll(Size(0, 38)),
+                    visualDensity: VisualDensity.compact,
+                  ),
                   leadingIcon: const Icon(Icons.folder_open_outlined),
                   onPressed: _busy ? null : _open,
                   child: const Text('打开其他密码库…'),
@@ -938,6 +1083,9 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    _hold.dispose();
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    _intro.dispose();
     _recentScroll.dispose();
     _sub.cancel();
     _password.dispose();
@@ -1255,8 +1403,7 @@ class _VaultInfoPanel extends StatelessWidget {
     final card = Material(
       key: const Key('vault-info-panel'),
       color: scheme.surface,
-      elevation: 6,
-      shadowColor: const Color(0x40202840),
+      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(color: scheme.outlineVariant),
@@ -1375,7 +1522,23 @@ class _VaultInfoPanel extends StatelessWidget {
                 },
               ),
             },
-            child: FocusScope(autofocus: true, child: card),
+            // H5 .vault-info-panel：box-shadow 0 8px 26px #20283d25，大模糊、低不透明度。
+            child: FocusScope(
+              autofocus: true,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: const [
+                    BoxShadow(
+                      offset: Offset(0, 8),
+                      blurRadius: 26,
+                      color: Color(0x2520283D),
+                    ),
+                  ],
+                ),
+                child: card,
+              ),
+            ),
           ),
         ),
       ),

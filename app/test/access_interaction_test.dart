@@ -215,6 +215,24 @@ void main() {
     expect(api.unlocked, ['a']);
   });
 
+  testWidgets('从菜单选库后，勾选移到所选库，原库不再勾选', (tester) async {
+    await pump(tester, [_v('a'), _v('b')]);
+    Finder check(String ref) => find.descendant(
+      of: find.byKey(Key('row-$ref')),
+      matching: find.byIcon(Icons.check),
+    );
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    expect(check('a'), findsOneWidget, reason: '启动预选 a');
+    expect(check('b'), findsNothing);
+    await tester.tap(find.byKey(const Key('recent-b')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    expect(check('b'), findsOneWidget);
+    expect(check('a'), findsNothing);
+  });
+
   testWidgets('菜单每项给出 ⓘ 信息入口', (tester) async {
     await pump(tester, [_v('a'), _v('b')]);
     await tester.tap(find.byKey(const Key('vault-trigger')));
@@ -351,11 +369,11 @@ void main() {
       ),
     );
     // 首帧：Rust 读文件的结果还没交回。
-    expect(find.byKey(const Key('restoring')), findsOneWidget);
+    expect(find.byKey(const Key('splash')), findsOneWidget);
     expect(find.byKey(const Key('unlock')), findsNothing);
     await tester.pumpAndSettle();
     expect(api.restores, 1);
-    expect(find.byKey(const Key('restoring')), findsNothing);
+    expect(find.byKey(const Key('splash')), findsNothing);
     api.startup = null;
   });
 
@@ -645,6 +663,41 @@ void main() {
     );
   });
 
+  testWidgets('最近菜单焦点框：键盘焦点显示 2px 内描边，指针操作不显示（H5 :focus-visible）', (
+    tester,
+  ) async {
+    // 焦点框画在整行（row-*）上，按钮自身不描边。
+    BorderSide side(Key key) {
+      final ref = (key as ValueKey<String>).value.substring('recent-'.length);
+      final c = tester.widget<Container>(find.byKey(Key('row-$ref')));
+      final d = c.foregroundDecoration as BoxDecoration?;
+      return (d?.border as Border?)?.top ?? BorderSide.none;
+    }
+
+    addTearDown(
+      () => FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.automatic,
+    );
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTouch;
+    await pump(tester, [_v('a'), _v('b')]);
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    expect(hasFocus(tester, const Key('recent-a')), isTrue);
+    expect(side(const Key('recent-a')), BorderSide.none, reason: '指针不显示');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTraditional;
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    await tester.pump();
+    expect(hasFocus(tester, const Key('recent-a')), isTrue);
+    expect(side(const Key('recent-a')).width, 2, reason: '键盘焦点 2px');
+    expect(side(const Key('recent-b')), BorderSide.none, reason: '未聚焦行无框');
+  });
+
   testWidgets('最近菜单：点外部关闭', (tester) async {
     await pump(tester, [_v('a'), _v('b')]);
     await tester.tap(find.byKey(const Key('vault-trigger')));
@@ -825,7 +878,11 @@ void main() {
     await mouse.moveTo(tester.getCenter(find.byKey(const Key("row-a"))));
     await tester.pumpAndSettle();
     expect(bg("b"), tone("b", 0.65), reason: "移开恢复 65%");
-    expect(bg("a"), scheme.primaryContainer, reason: "当前库悬停仍为选中色");
+    expect(
+      bg("a"),
+      Color.lerp(scheme.primaryContainer, scheme.primary, 0.08),
+      reason: "当前库悬停也加深，给出反馈",
+    );
   });
 
   testWidgets("最近菜单有无障碍标签「最近打开的密码库」（H5 aria-label）", (tester) async {
@@ -871,15 +928,16 @@ void main() {
     expect(find.byKey(const Key("unlock")).hitTestable(), findsOneWidget);
   });
 
-  testWidgets("宽屏：密码框为 H5 桌面高度 42", (tester) async {
+  testWidgets("宽屏：密码框为老版桌面高度 40", (tester) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await pump(tester, [_v("a"), _v("b")]);
-    expect(
-      tester.getSize(find.byKey(const Key("password"))).height,
-      greaterThanOrEqualTo(42),
+    final box = find.descendant(
+      of: find.byKey(const Key("password")),
+      matching: find.byType(InputDecorator),
     );
+    expect(tester.getSize(box).height, greaterThanOrEqualTo(40));
   });
 
   testWidgets("启动加载无转圈；减少动态效果：解锁转圈静止（H5 prefers-reduced-motion）", (
@@ -898,8 +956,8 @@ void main() {
         home: AppShell(host: EffectHost(platform), platform: platform),
       ),
     );
-    // H5 启动加载 .status-line 为纯文字，无 .spinner。
-    expect(find.text('正在打开上次使用的密码库…'), findsOneWidget);
+    // 闪屏只有标志，无转圈。
+    expect(find.byKey(const Key('splash')), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     await tester.pumpAndSettle();
     // 转圈只在解锁按钮内（H5 1126 行），减少动态时静止。
