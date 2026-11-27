@@ -147,6 +147,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: keeluneTheme(brightness: Brightness.light),
+        builder: (context, child) => KFocusVisibility(child: child!),
         home: AppShell(host: EffectHost(platform), platform: platform),
       ),
     );
@@ -166,6 +167,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: keeluneTheme(brightness: Brightness.light),
+        builder: (context, child) => KFocusVisibility(child: child!),
         home: AppShell(host: EffectHost(platform), platform: platform),
       ),
     );
@@ -366,6 +368,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: keeluneTheme(brightness: Brightness.light),
+        builder: (context, child) => KFocusVisibility(child: child!),
         home: AppShell(host: EffectHost(platform), platform: platform),
       ),
     );
@@ -961,6 +964,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: keeluneTheme(brightness: Brightness.light),
+        builder: (context, child) => KFocusVisibility(child: child!),
         home: AppShell(host: EffectHost(platform), platform: platform),
       ),
     );

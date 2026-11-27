@@ -12,6 +12,7 @@ import 'platform/platform_channel.dart';
 import 'src/rust/api/vault.dart' as vault;
 import 'src/rust/frb_generated.dart';
 import 'theme/theme.dart';
+import 'ui/ui.dart';
 
 /// 应用数据目录。沙箱内 HOME 指向应用容器。
 /// TODO：能力清单没有目录查询；接入第二个平台时改为平台能力。
@@ -65,6 +66,8 @@ class KeeluneApp extends StatelessWidget {
         highContrast: highContrast,
         fontFamily: fontFamily,
       ),
+      // 焦点描边只在键盘操作后显示；包在 Navigator 外，浮层也在它下面。
+      builder: (context, child) => KFocusVisibility(child: child!),
       home: AppShell(
         host: host,
         platform: platform,

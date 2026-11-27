@@ -2,7 +2,7 @@
 // UI 只维护导航、选择和未提交输入；业务状态来自 Rust 的事件与查询。
 
 import 'package:flutter/services.dart'
-    show HardwareKeyboard, KeyEvent, KeyUpEvent, LogicalKeyboardKey;
+    show KeyEvent, KeyUpEvent, LogicalKeyboardKey;
 
 import 'dart:async';
 
@@ -102,7 +102,6 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     super.initState();
     // late 字段按需初始化：这里显式启动闪屏计时。
     _hold;
-    HardwareKeyboard.instance.addHandler(_onKey);
     // 启动预选由 Rust 按「启动时恢复最近库」设置决定（§2.3），不跳过主密码。
     _selected = startupSelection();
     if (_selected != null) {
@@ -243,10 +242,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     return Listener(
-      onPointerDown: (_) {
-        _pointerInput = true;
-        widget.host.activity();
-      },
+      onPointerDown: (_) => widget.host.activity(),
       child: Scaffold(
         // H5 access .window 底色为 --surface；Dashboard 沿用全局 canvas。
         backgroundColor: _unlocked
@@ -399,17 +395,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   ];
 
   /// ↑↓ 循环，Home/End 到首尾（H5 keydown）。Esc 交给 MenuAnchor。
-  /// 菜单内用过方向键才显示行焦点框；每次打开菜单重置。
-  /// 桌面端 FocusHighlightMode 默认即 traditional，不能用它区分鼠标与键盘。
-  bool _keyNav = false;
-
-  /// 最近一次输入来自指针还是键盘：键盘（Enter/空格）打开菜单时直接显示焦点框。
-  bool _pointerInput = false;
-  bool _onKey(KeyEvent e) {
-    if (e is! KeyUpEvent) _pointerInput = false;
-    return false;
-  }
-
+  /// 行焦点框是否显示由全局 KFocusVisibility 决定（键盘输入后显示）。
   KeyEventResult _menuKey(FocusNode _, KeyEvent e) {
     if (e is KeyUpEvent) return KeyEventResult.ignored;
     final k = e.logicalKey;
@@ -420,7 +406,6 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
       LogicalKeyboardKey.end,
     };
     if (!keys.contains(k)) return KeyEventResult.ignored;
-    if (!_keyNav) setState(() => _keyNav = true);
     final order = _menuOrder.where((n) => n.canRequestFocus).toList();
     if (order.isEmpty) return KeyEventResult.ignored;
     final i = order.indexWhere((n) => n.hasFocus);
@@ -448,7 +433,6 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   }
 
   void _focusCurrentItem() {
-    _keyNav = !_pointerInput;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_menu.isOpen) return;
       final ref = _selected;
@@ -840,7 +824,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
                                 // H5 .vault-row:focus-visible：只在键盘导航时给整行 2px 内描边；
                                 // 鼠标打开菜单时焦点也会落到当前行，但不显示。
                                 foregroundDecoration:
-                                    _keyNav &&
+                                    KFocusVisibility.keyboardOf(context) &&
                                         _itemNode('recent-${v.reference}')
                                             .hasFocus
                                     ? BoxDecoration(
@@ -1037,7 +1021,6 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   @override
   void dispose() {
     _hold.dispose();
-    HardwareKeyboard.instance.removeHandler(_onKey);
     _intro.dispose();
     _recentScroll.dispose();
     _sub.cancel();

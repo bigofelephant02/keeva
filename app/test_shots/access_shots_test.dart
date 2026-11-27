@@ -22,6 +22,7 @@ import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
+import 'package:keelune/ui/ui.dart' show KFocusVisibility;
 import 'package:material_ui/material_ui.dart';
 
 const _shotsDir = String.fromEnvironment('SHOTS_DIR');
@@ -198,6 +199,7 @@ void main() {
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
             theme: _theme(b, hc, harmony: harmony),
+            builder: (context, child) => KFocusVisibility(child: child!),
             home: AppShell(host: EffectHost(platform), platform: platform),
           ),
         ),
@@ -225,6 +227,7 @@ void main() {
             child: MaterialApp(
               debugShowCheckedModeBanner: false,
               theme: _theme(b, hc, harmony: harmony),
+              builder: (context, child) => KFocusVisibility(child: child!),
               home: AppShell(host: EffectHost(platform), platform: platform),
             ),
           ),
