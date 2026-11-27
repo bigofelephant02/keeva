@@ -626,15 +626,19 @@ class _AppShellState extends State<AppShell> {
   // H5 historyItem：按 id 散列取 rose / mint / apricot，与 surface 按 65% 混合；
   // 当前库 .is-current 用选中色。H5 按码点（codePointAt）遍历，这里按 UTF-16 码元：
   // 31≡1 (mod 3) 使散列等于字符值之和 mod 3，而代理对码点 ≡ hi+lo (mod 3)，两者结果恒同。
+  // H5 .history-item:hover：88% 混合；.is-current 写在其后，悬停仍为选中色。
+  String? _hoverRow;
+
   Color _rowFill(BuildContext context, RecentVaultView v) {
     final scheme = Theme.of(context).colorScheme;
     if (v.reference == _selected) return scheme.primaryContainer;
+    final t = v.reference == _hoverRow ? 0.88 : 0.65;
     final c = KeeluneTokens.of(context).colors;
     var h = 0;
     for (final u in v.reference.codeUnits) {
       h = (h * 31 + u) % 3;
     }
-    return Color.lerp(scheme.surface, [c.roseC, c.tealC, c.orangeC][h], 0.65)!;
+    return Color.lerp(scheme.surface, [c.roseC, c.tealC, c.orangeC][h], t)!;
   }
 
   // H5 .row-status span：只读 apricot、不可用 rose 色块，2×4 内边距、6 圆角。
@@ -708,79 +712,86 @@ class _AppShellState extends State<AppShell> {
                   ),
                 ),
                 for (final v in _recent)
-                  Container(
-                    key: Key('row-${v.reference}'),
-                    width: 344,
-                    // H5 .history-item+.history-item{margin-top:4px}
-                    margin: EdgeInsets.only(top: v == _recent.first ? 0 : 4),
-                    decoration: BoxDecoration(
-                      color: _rowFill(context, v),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: MenuItemButton(
-                            key: Key('recent-${v.reference}'),
-                            focusNode: _itemNode('recent-${v.reference}'),
-                            onPressed: _busy
-                                ? null
-                                : () => _choose(v.reference),
-                            // H5 row-status：先状态（不可用/只读，可编辑不标），当前库再追加勾选。
-                            trailingIcon:
-                                (v.unavailable ||
-                                    v.readOnly ||
-                                    v.reference == _selected)
-                                ? Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (v.unavailable || v.readOnly)
-                                        _statusChip(context, v),
-                                      if ((v.unavailable || v.readOnly) &&
-                                          v.reference == _selected)
-                                        const SizedBox(width: 6),
-                                      if (v.reference == _selected)
-                                        const Icon(Icons.check, size: 18),
-                                    ],
-                                  )
-                                : null,
-                            child: Tooltip(
-                              message: '${v.directory}/${v.fileName}',
-                              child: Text(
-                                name(v),
-                                key: const Key('recent-name'),
-                                overflow: TextOverflow.ellipsis,
-                                // H5 .is-unavailable .identity strong：失效库名用 muted。
-                                style: v.unavailable
-                                    ? TextStyle(
-                                        color:
-                                            theme.colorScheme.onSurfaceVariant,
-                                      )
-                                    : null,
+                  MouseRegion(
+                    onEnter: (_) => setState(() => _hoverRow = v.reference),
+                    onExit: (_) => setState(() {
+                      if (_hoverRow == v.reference) _hoverRow = null;
+                    }),
+                    child: Container(
+                      key: Key('row-${v.reference}'),
+                      width: 344,
+                      // H5 .history-item+.history-item{margin-top:4px}
+                      margin: EdgeInsets.only(top: v == _recent.first ? 0 : 4),
+                      decoration: BoxDecoration(
+                        color: _rowFill(context, v),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: MenuItemButton(
+                              key: Key('recent-${v.reference}'),
+                              focusNode: _itemNode('recent-${v.reference}'),
+                              onPressed: _busy
+                                  ? null
+                                  : () => _choose(v.reference),
+                              // H5 row-status：先状态（不可用/只读，可编辑不标），当前库再追加勾选。
+                              trailingIcon:
+                                  (v.unavailable ||
+                                      v.readOnly ||
+                                      v.reference == _selected)
+                                  ? Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (v.unavailable || v.readOnly)
+                                          _statusChip(context, v),
+                                        if ((v.unavailable || v.readOnly) &&
+                                            v.reference == _selected)
+                                          const SizedBox(width: 6),
+                                        if (v.reference == _selected)
+                                          const Icon(Icons.check, size: 18),
+                                      ],
+                                    )
+                                  : null,
+                              child: Tooltip(
+                                message: '${v.directory}/${v.fileName}',
+                                child: Text(
+                                  name(v),
+                                  key: const Key('recent-name'),
+                                  overflow: TextOverflow.ellipsis,
+                                  // H5 .is-unavailable .identity strong：失效库名用 muted。
+                                  style: v.unavailable
+                                      ? TextStyle(
+                                          color: theme
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        )
+                                      : null,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        // 产品清单 §2.3：ⓘ 显示文件名、目录和已知的 KDBX 版本（H5 vaultInfo）。
-                        Builder(
-                          builder: (anchor) => IconButton(
-                            key: Key('info-${v.reference}'),
-                            focusNode: _infoNode(v.reference),
-                            tooltip: '${name(v)}的密码库信息',
-                            iconSize: 18,
-                            isSelected: _infoRef == v.reference,
-                            icon: const Icon(Icons.info_outline),
-                            onPressed: () => _toggleInfo(anchor, v),
+                          // 产品清单 §2.3：ⓘ 显示文件名、目录和已知的 KDBX 版本（H5 vaultInfo）。
+                          Builder(
+                            builder: (anchor) => IconButton(
+                              key: Key('info-${v.reference}'),
+                              focusNode: _infoNode(v.reference),
+                              tooltip: '${name(v)}的密码库信息',
+                              iconSize: 18,
+                              isSelected: _infoRef == v.reference,
+                              icon: const Icon(Icons.info_outline),
+                              onPressed: () => _toggleInfo(anchor, v),
+                            ),
                           ),
-                        ),
-                        IconButton(
-                          key: Key('forget-${v.reference}'),
-                          tooltip: '从最近打开中移除',
-                          iconSize: 18,
-                          icon: const Icon(Icons.close),
-                          onPressed: () => _forget(v.reference),
-                        ),
-                      ],
+                          IconButton(
+                            key: Key('forget-${v.reference}'),
+                            tooltip: '从最近打开中移除',
+                            iconSize: 18,
+                            icon: const Icon(Icons.close),
+                            onPressed: () => _forget(v.reference),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 const Divider(height: 1),

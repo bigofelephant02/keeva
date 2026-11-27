@@ -1,6 +1,7 @@
 // Flutter 交互测试（docs/dev/testing.md §2）：欢迎页与解锁页。
 // 只测 Flutter 负责的部分：给出哪些操作、提交哪个意图、焦点。不断言文案与布局。
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart'
     show EventChannel, LogicalKeyboardKey, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
@@ -647,6 +648,39 @@ void main() {
     for (final id in ["b", "c"]) {
       expect(bg(id), tone(id), reason: "$id 按 id 散列着色");
     }
+  });
+
+  testWidgets("最近行悬停加深为 88% 混合，当前库保持选中色（H5 history-item:hover）", (
+    tester,
+  ) async {
+    await pump(tester, [_v("a"), _v("b")]);
+    await tester.tap(find.byKey(const Key("vault-trigger")));
+    await tester.pumpAndSettle();
+    final ctx = tester.element(find.byKey(const Key("recent-b")));
+    final c = KeeluneTokens.of(ctx).colors;
+    final scheme = Theme.of(ctx).colorScheme;
+    Color tone(String id, double t) {
+      var h = 0;
+      for (final u in id.codeUnits) {
+        h = (h * 31 + u) % 3;
+      }
+      return Color.lerp(scheme.surface, [c.roseC, c.tealC, c.orangeC][h], t)!;
+    }
+
+    Color? bg(String id) =>
+        (tester.widget<Container>(find.byKey(Key("row-$id"))).decoration
+                as BoxDecoration?)
+            ?.color;
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.byKey(const Key("row-b"))));
+    await tester.pumpAndSettle();
+    expect(bg("b"), tone("b", 0.88), reason: "悬停 88%");
+    await mouse.moveTo(tester.getCenter(find.byKey(const Key("row-a"))));
+    await tester.pumpAndSettle();
+    expect(bg("b"), tone("b", 0.65), reason: "移开恢复 65%");
+    expect(bg("a"), scheme.primaryContainer, reason: "当前库悬停仍为选中色");
   });
 
   testWidgets("最近菜单有无障碍标签「最近打开的密码库」（H5 aria-label）", (tester) async {
