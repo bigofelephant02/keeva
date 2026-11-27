@@ -1,0 +1,263 @@
+part of 'k_action.dart';
+
+/// 下拉菜单浮层：底色、描边、圆角、内边距来自 token；超过 maxHeight 时在菜单内滚动。
+/// 只用 MenuAnchor 做定位与开关，外观全部由这里决定。
+class KMenuAnchor extends StatelessWidget {
+  const KMenuAnchor({
+    super.key,
+    required this.menuChildren,
+    required this.builder,
+    this.controller,
+    this.width,
+    this.maxHeight,
+    this.onOpen,
+    this.onClose,
+  });
+
+  final List<Widget> menuChildren;
+  final Widget Function(BuildContext, MenuController) builder;
+  final MenuController? controller;
+  final double? width, maxHeight;
+  final VoidCallback? onOpen, onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final c = ui.colors;
+    return MenuAnchor(
+      controller: controller,
+      onOpen: onOpen,
+      onClose: onClose,
+      alignmentOffset: const Offset(0, KSpace.xs),
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(c.surface),
+        surfaceTintColor: const WidgetStatePropertyAll(Color(0x00000000)),
+        elevation: const WidgetStatePropertyAll(0),
+        shadowColor: const WidgetStatePropertyAll(Color(0x00000000)),
+        side: WidgetStatePropertyAll(BorderSide(color: c.outline)),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(KRadius.popover),
+          ),
+        ),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.all(KControlShared.menuInset),
+        ),
+        visualDensity: VisualDensity.standard,
+        maximumSize: maxHeight == null
+            ? null
+            : WidgetStatePropertyAll(Size(double.infinity, maxHeight!)),
+      ),
+      menuChildren: [
+        SizedBox(
+          width: width ?? ui.metrics.menuWidth,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: menuChildren,
+          ),
+        ),
+      ],
+      builder: (context, controller, _) => builder(context, controller),
+    );
+  }
+}
+
+/// 菜单分组标题，右侧可带计数等说明。
+class KMenuHeader extends StatelessWidget {
+  const KMenuHeader({super.key, required this.title, this.trailing});
+
+  final String title;
+  final String? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        KControlShared.menuPadH,
+        KSpace.xs,
+        KControlShared.menuPadH,
+        KSpace.sm,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: ui
+                  .style(ui.type.fieldLabel)
+                  .copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+          if (trailing != null)
+            Text(
+              trailing!,
+              style: ui.style(
+                ui.type.caption,
+                color: ui.colors.onSurfaceVariant,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 菜单行。点行执行 onPressed 并关闭菜单；尾部操作独立响应，不触发整行。
+class KMenuRow extends StatelessWidget {
+  const KMenuRow({
+    super.key,
+    required this.label,
+    this.onPressed,
+    this.selected = false,
+    this.muted = false,
+    this.leading,
+    this.status,
+    this.trailingAction,
+    this.focusNode,
+    this.closeOnPressed = true,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool selected, muted, closeOnPressed;
+  final Widget? leading, status, trailingAction;
+  final FocusNode? focusNode;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final c = ui.colors;
+    final ink = onPressed == null || muted ? c.onSurfaceVariant : c.onSurface;
+    final fill = selected ? c.primaryContainer : c.surface.withValues(alpha: 0);
+    final menu = MenuController.maybeOf(context);
+    return _KPressable(
+      focusNode: focusNode,
+      onPressed: onPressed == null
+          ? null
+          : () {
+              if (closeOnPressed) menu?.close();
+              onPressed!();
+            },
+      builder: (context, hovered, pressed, ring) => _surface(
+        ui: ui,
+        fill: fill,
+        foreground: ink,
+        hovered: hovered,
+        pressed: pressed,
+        focusRing: ring,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: ui.metrics.menuRow),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: KControlShared.menuPadH,
+            ),
+            child: Row(
+              children: [
+                if (leading != null) ...[
+                  leading!,
+                  const SizedBox(width: KControlShared.menuIconGap),
+                ],
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ui.style(ui.type.control, color: ink),
+                  ),
+                ),
+                if (status != null) ...[
+                  const SizedBox(width: KSpace.sm),
+                  status!,
+                ],
+                if (selected) ...[
+                  const SizedBox(width: KSpace.sm),
+                  Icon(
+                    Icons.check,
+                    size: ui.metrics.buttonIcon,
+                    color: c.onPrimaryContainer,
+                  ),
+                ],
+                if (trailingAction != null)
+                  _KCompactExtent(
+                    extent: ui.metrics.menuRow,
+                    child: trailingAction!,
+                  )
+                else
+                  const SizedBox(width: KControlShared.menuPadH),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 居中的下拉触发器：默认次级文字和箭头，悬停或展开时出现浅色底。
+class KSelectionTrigger extends StatelessWidget {
+  const KSelectionTrigger({
+    super.key,
+    required this.label,
+    this.onPressed,
+    this.open = false,
+    this.muted = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool open, muted;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final c = ui.colors;
+    final ink = muted ? ui.disabled : c.onSurfaceVariant;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: KLayout.selectionTriggerMax,
+        ),
+        child: _KPressable(
+          onPressed: onPressed,
+          builder: (context, hovered, pressed, ring) => _surface(
+            ui: ui,
+            fill: open ? c.containerHigh : c.surface.withValues(alpha: 0),
+            foreground: ink,
+            hovered: hovered,
+            pressed: pressed,
+            focusRing: ring,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: ui.actionExtent),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: ui.metrics.buttonPadH,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ui.style(ui.type.control, color: ink),
+                      ),
+                    ),
+                    const SizedBox(width: KSpace.xs),
+                    Icon(
+                      open ? Icons.expand_less : Icons.expand_more,
+                      size: ui.metrics.buttonIcon,
+                      color: ink,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

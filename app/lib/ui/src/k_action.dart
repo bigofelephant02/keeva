@@ -7,6 +7,8 @@ import 'k_context.dart';
 import 'k_focus.dart';
 import 'k_tooltip.dart';
 
+part 'k_menu.dart';
+
 /// 按钮种类。用枚举而不是字符串，打错会编译失败。
 enum KButtonKind { primary, secondary, quiet, danger }
 
@@ -19,9 +21,11 @@ class _KPressable extends StatefulWidget {
     this.autofocus = false,
     this.preventRepeat = false,
     this.semanticLabel,
+    this.focusNode,
   });
 
   final VoidCallback? onPressed;
+  final FocusNode? focusNode;
   final bool autofocus, preventRepeat;
   final String? semanticLabel;
 
@@ -33,7 +37,8 @@ class _KPressable extends StatefulWidget {
 }
 
 class _KPressableState extends State<_KPressable> {
-  final _focus = FocusNode();
+  FocusNode? _own;
+  FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
   bool _hovered = false, _pressed = false, _focused = false;
   Timer? _repeatWindow;
 
@@ -65,7 +70,7 @@ class _KPressableState extends State<_KPressable> {
   @override
   void dispose() {
     _repeatWindow?.cancel();
-    _focus.dispose();
+    _own?.dispose();
     super.dispose();
   }
 
@@ -281,7 +286,21 @@ class KButton extends StatelessWidget {
   }
 }
 
+/// 行内紧凑尺寸：菜单行用它告诉里面的图标按钮按行高取命中区，不把行撑高。
+class _KCompactExtent extends InheritedWidget {
+  const _KCompactExtent({required this.extent, required super.child});
+
+  final double extent;
+
+  static double? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_KCompactExtent>()?.extent;
+
+  @override
+  bool updateShouldNotify(_KCompactExtent old) => extent != old.extent;
+}
+
 /// 图标按钮：命中区为输入方式的 target，提示文字同时作为读屏标签。
+/// 在菜单行内时命中区等于菜单行高。
 class KIconAction extends StatelessWidget {
   const KIconAction({
     super.key,
@@ -325,7 +344,7 @@ class KIconAction extends StatelessWidget {
           pressed: pressed,
           focusRing: ring,
           child: SizedBox.square(
-            dimension: ui.metrics.target,
+            dimension: _KCompactExtent.of(context) ?? ui.metrics.target,
             child: Icon(icon, size: ui.metrics.icon, color: ink),
           ),
         ),
