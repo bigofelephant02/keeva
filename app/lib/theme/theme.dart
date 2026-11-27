@@ -224,9 +224,10 @@ ThemeData keeluneTheme({
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         elevation: const WidgetStatePropertyAll(6),
         shadowColor: WidgetStatePropertyAll(
-          const Color(0xFF243653)
-          // 浅色取 H5 --shadow 的 #26385412（alpha 0x12≈0.07）。
-          .withValues(alpha: brightness == Brightness.dark ? 0.5 : 0.07),
+          // H5 --shadow：浅色 #26385412（alpha 0x12≈0.07），深色 #0004（黑，alpha 0x44≈0.27）。
+          brightness == Brightness.dark
+              ? const Color(0xFF000000).withValues(alpha: 0.27)
+              : const Color(0xFF243653).withValues(alpha: 0.07),
         ),
         side: WidgetStatePropertyAll(BorderSide(color: c.outline)),
         shape: WidgetStatePropertyAll(
