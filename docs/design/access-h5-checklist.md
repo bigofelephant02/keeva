@@ -13,6 +13,8 @@
 | 欢迎（有最近库、未预选） | 同 | T「启动预选来自 Rust：关闭恢复时不预选」；S `welcome-history-only` | ✅ |
 | 启动恢复 loading「正在打开上次使用的密码库…」（纯文字，无转圈） | 同 | T「启动恢复：读文件期间显示加载」「读完进入解锁」「启动加载无转圈」；S `startup-loading` | ✅ |
 | 解锁（lock） | 同 | T「从菜单选库后，解锁提交所选库」；S `unlock` | ✅ |
+| 解锁（readonly）：当前库只读，菜单收起 | 同 | S `unlock-current-read-only`（对照 H5 `readonly`） | ✅ |
+| 选库/锁定/空提交后聚焦主密码框 | 同；Flutter 进入解锁页即聚焦，H5 截图场景经 `reset` 直接进入故无焦点环 | S `unlock-wrong-password`、`open-rejected` 等出现焦点环 | ≠ 仅截图入口差异 |
 | 解锁中（busy）：按钮内转圈「正在解锁」，禁用输入与切换 | 同 | T「解锁中：显示进度，禁用密码框和库切换」；S `unlock-busy` | ✅ |
 | 已解锁（opened）：H5 仅示意「锁定密码库」按钮 | 进入 Dashboard，锁定在侧栏底部 | Dashboard 测试 | ≠ H5 预览只演示状态切换 |
 | 新建（create）：库名、主密码、确认、「我已了解主密码无法找回」、选择位置并创建、取消 | 同 | T「新建：…」三项；S `create` | ✅ |
