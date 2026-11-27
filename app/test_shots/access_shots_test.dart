@@ -49,12 +49,31 @@ class _FakeApi implements RustLibApi {
   ReplyView crateApiSessionUnlock({
     required String reference,
     required String secret,
-  }) => hang
-      ? const ReplyView(effects: [], events: [])
-      : ReplyView(
-          effects: const [],
-          events: [EventView(kind: EventKind.unlockFailed, error: unlockError)],
-        );
+  }) {
+    if (hang) return const ReplyView(effects: [], events: []);
+    // 与 Rust 一致：文件失效时把该最近项标为不可用。
+    if (unlockError == OpenErrorView.notFound ||
+        unlockError == OpenErrorView.permissionDenied) {
+      recent = [
+        for (final r in recent)
+          r.reference == reference
+              ? RecentVaultView(
+                  reference: r.reference,
+                  displayName: r.displayName,
+                  fileName: r.fileName,
+                  directory: r.directory,
+                  kdbxMinor: r.kdbxMinor,
+                  unavailable: true,
+                  readOnly: r.readOnly,
+                )
+              : r,
+      ];
+    }
+    return ReplyView(
+      effects: const [],
+      events: [EventView(kind: EventKind.unlockFailed, error: unlockError)],
+    );
+  }
 
   OpenErrorView inspectError = OpenErrorView.permissionDenied;
 
