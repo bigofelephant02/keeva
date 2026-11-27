@@ -314,7 +314,11 @@ class KIconAction extends StatelessWidget {
     this.selected = false,
     this.preventRepeat = false,
     this.focusNode,
+    this.autofocus = false,
   });
+
+  /// 浮层打开时把焦点放在这个按钮上（如关闭按钮）。
+  final bool autofocus;
 
   /// 外部焦点：关闭浮层后把焦点还给这个按钮。
   final FocusNode? focusNode;
@@ -341,6 +345,7 @@ class KIconAction extends StatelessWidget {
       excludeFromSemantics: true,
       child: _KPressable(
         focusNode: focusNode,
+        autofocus: autofocus,
         onPressed: onPressed,
         preventRepeat: preventRepeat,
         semanticLabel: label,

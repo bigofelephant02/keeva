@@ -27,13 +27,13 @@ void showToast(BuildContext context, String text) =>
           // H5 notice：信息图标 + 文本。
           content: Row(
             children: [
-              const Icon(Icons.info_outline, size: 18),
-              const SizedBox(width: 8),
+              const Icon(Icons.info_outline, size: KIconSize.md),
+              const SizedBox(width: KSpace.sm),
               Expanded(child: Text(text)),
             ],
           ),
           behavior: SnackBarBehavior.floating,
-          width: 360,
+          width: KLayout.authMax,
         ),
       );
 
@@ -305,8 +305,8 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
           );
           final start = Rect.fromCenter(
             center: box.biggest.center(Offset.zero),
-            width: 96,
-            height: 96,
+            width: KBrand.markSplash,
+            height: KBrand.markSplash,
           );
           // 目标取上一帧表单标志的位置（表单居中，不随开场移动）。
           var target = start;
@@ -325,7 +325,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
                   child: Opacity(
                     opacity: formT,
                     child: Transform.translate(
-                      offset: Offset(0, 8 * (1 - formT)),
+                      offset: Offset(0, KBrand.introRise * (1 - formT)),
                       child: _access(context),
                     ),
                   ),
@@ -347,7 +347,11 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
                       ),
                     ),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(18 - 8 * fly),
+                      borderRadius: BorderRadius.circular(
+                        KBrand.markRadiusSplash -
+                            (KBrand.markRadiusSplash - KBrand.markRadiusForm) *
+                                fly,
+                      ),
                       child: Image.asset(
                         'assets/branding/keelune-mark.png',
                         fit: BoxFit.cover,
@@ -886,12 +890,15 @@ class _VaultInfoPanel extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final size = MediaQuery.sizeOf(context);
-    const inset = 12.0, gap = 8.0;
-    final width = (size.width - 24).clamp(0.0, 320.0);
+    const inset = KPopover.edgeInset, gap = KPopover.anchorGap;
+    final width = (size.width - inset * 2).clamp(0.0, KPopover.infoWidth);
     final minor = vault.kdbxMinor;
 
     Widget field(String label, Widget value) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: KSpace.md,
+        vertical: KSpace.sm,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -901,7 +908,7 @@ class _VaultInfoPanel extends StatelessWidget {
               color: scheme.onSurfaceVariant,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: KSpace.xs),
           value,
         ],
       ),
@@ -916,10 +923,13 @@ class _VaultInfoPanel extends StatelessWidget {
             ),
           )
         : Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            padding: const EdgeInsets.symmetric(
+              horizontal: KControlShared.chipPadH,
+              vertical: KControlShared.chipPadV,
+            ),
             decoration: BoxDecoration(
               color: scheme.tertiaryContainer,
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(KRadius.chip),
             ),
             child: Text(
               'KDBX 4.$minor',
@@ -935,13 +945,13 @@ class _VaultInfoPanel extends StatelessWidget {
       color: scheme.surface,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(KRadius.popover),
         side: BorderSide(color: scheme.outlineVariant),
       ),
       child: SizedBox(
         width: width,
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(KPopover.infoPad),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -949,19 +959,19 @@ class _VaultInfoPanel extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    width: 34,
-                    height: 34,
+                    width: KPopover.headerIcon,
+                    height: KPopover.headerIcon,
                     decoration: BoxDecoration(
                       color: scheme.primaryContainer,
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       Icons.lock_outline,
-                      size: 18,
+                      size: KIconSize.md,
                       color: scheme.onPrimaryContainer,
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: KSpace.sm),
                   Expanded(
                     child: Text(
                       vault.displayName ?? vault.fileName,
@@ -970,29 +980,20 @@ class _VaultInfoPanel extends StatelessWidget {
                       ),
                     ),
                   ),
-                  IconButton(
+                  KIconAction(
                     key: const Key('vault-info-close'),
                     autofocus: true,
-                    tooltip: '关闭密码库信息',
-                    iconSize: 18,
-                    style: IconButton.styleFrom(
-                      fixedSize: const Size.square(30),
-                      minimumSize: const Size.square(30),
-                      padding: EdgeInsets.zero,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ),
-                    icon: Icon(Icons.close, color: scheme.onSurfaceVariant),
+                    label: '关闭密码库信息',
+                    icon: Icons.close,
                     onPressed: onClose,
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: KSpace.md),
               DecoratedBox(
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(KRadius.control),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1003,8 +1004,8 @@ class _VaultInfoPanel extends StatelessWidget {
                     Divider(height: 1, color: scheme.outlineVariant),
                     Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
+                        horizontal: KSpace.md,
+                        vertical: KSpace.sm,
                       ),
                       child: Row(
                         children: [
@@ -1057,11 +1058,11 @@ class _VaultInfoPanel extends StatelessWidget {
               autofocus: true,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(KRadius.popover),
                   boxShadow: const [
                     BoxShadow(
-                      offset: Offset(0, 8),
-                      blurRadius: 26,
+                      offset: Offset(0, KPopover.shadowY),
+                      blurRadius: KPopover.shadowBlur,
                       color: Color(0x2520283D),
                     ),
                   ],

@@ -267,4 +267,20 @@ void main() {
             as BoxDecoration;
     expect(deco.borderRadius, BorderRadius.circular(KRadius.chip));
   });
+
+  testWidgets('图标按钮 autofocus：出现即获得焦点', (t) async {
+    await t.pumpWidget(
+      _host(
+        KIconAction(
+          key: const Key('i'),
+          icon: Icons.close,
+          label: '关闭',
+          autofocus: true,
+          onPressed: () {},
+        ),
+      ),
+    );
+    await t.pump();
+    expect(Focus.of(t.element(find.byType(Icon))).hasFocus, isTrue);
+  });
 }
