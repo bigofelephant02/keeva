@@ -5,10 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'tokens.g.dart';
 
-export 'tokens.g.dart' show KColors;
+export 'tokens.g.dart';
 
-/// 尺寸刻度（docs/dev/ui.md「2026-11-26 设计 token 统一」）。
-abstract final class KSpace {
+/// 待迁移：H5 时期的手写尺寸。已迁移页面改用 tokens.g.dart（design/tokens.json），全部迁移后删除。
+abstract final class KH5Space {
   static const double xs = 4,
       sm = 8,
       md = 12,
@@ -19,25 +19,25 @@ abstract final class KSpace {
       x4l = 48;
 }
 
-abstract final class KRadius {
+abstract final class KH5Radius {
   static const double small = 6, medium = 10, large = 14;
 }
 
-abstract final class KIcon {
+abstract final class KH5Icon {
   static const double small = 14, medium = 18, large = 28, stroke = 1.75;
   static const double entrySlot = 32, entrySlotDetail = 40;
 }
 
-abstract final class KControl {
+abstract final class KH5Control {
   static const double desktop = 36, touch = 44;
 }
 
-abstract final class KBreakpoint {
+abstract final class KH5Breakpoint {
   static const double compact = 620, medium = 930, expanded = 1100;
 }
 
 /// 字号 6 级、字重 3 种。
-abstract final class KType {
+abstract final class KH5Type {
   static const double caption = 11,
       secondary = 13,
       body = 15,
@@ -145,27 +145,27 @@ ThemeData keeluneTheme({
   );
 
   final text = TextTheme(
-    displaySmall: t(KType.display, KType.semibold, c.onSurface),
-    headlineSmall: t(KType.title, KType.semibold, c.onSurface),
-    titleMedium: t(KType.subtitle, KType.semibold, c.onSurface),
-    titleSmall: t(KType.body, KType.semibold, c.onSurface),
-    bodyLarge: t(KType.body, KType.regular, c.onSurface),
-    bodyMedium: t(KType.body, KType.regular, c.onSurface),
-    bodySmall: t(KType.secondary, KType.regular, c.onSurfaceVariant),
-    labelLarge: t(KType.body, KType.semibold, c.onSurface),
-    labelMedium: t(KType.secondary, KType.medium, c.onSurface),
-    labelSmall: t(KType.caption, KType.medium, c.onSurfaceVariant),
+    displaySmall: t(KH5Type.display, KH5Type.semibold, c.onSurface),
+    headlineSmall: t(KH5Type.title, KH5Type.semibold, c.onSurface),
+    titleMedium: t(KH5Type.subtitle, KH5Type.semibold, c.onSurface),
+    titleSmall: t(KH5Type.body, KH5Type.semibold, c.onSurface),
+    bodyLarge: t(KH5Type.body, KH5Type.regular, c.onSurface),
+    bodyMedium: t(KH5Type.body, KH5Type.regular, c.onSurface),
+    bodySmall: t(KH5Type.secondary, KH5Type.regular, c.onSurfaceVariant),
+    labelLarge: t(KH5Type.body, KH5Type.semibold, c.onSurface),
+    labelMedium: t(KH5Type.secondary, KH5Type.medium, c.onSurface),
+    labelSmall: t(KH5Type.caption, KH5Type.medium, c.onSurfaceVariant),
   );
 
   OutlineInputBorder border(Color color, [double width = 1]) =>
       OutlineInputBorder(
-        borderRadius: BorderRadius.circular(KRadius.medium),
+        borderRadius: BorderRadius.circular(KH5Radius.medium),
         borderSide: BorderSide(color: color, width: width),
       );
   final controlShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(KRadius.medium),
+    borderRadius: BorderRadius.circular(KH5Radius.medium),
   );
-  const controlSize = Size(0, KControl.desktop);
+  const controlSize = Size(0, KH5Control.desktop);
 
   return ThemeData(
     useMaterial3: true,
@@ -175,7 +175,7 @@ ThemeData keeluneTheme({
     scaffoldBackgroundColor: c.container,
     canvasColor: c.surface,
     dividerTheme: DividerThemeData(color: c.outline, thickness: 1, space: 1),
-    iconTheme: IconThemeData(size: KIcon.medium, color: c.onSurfaceVariant),
+    iconTheme: IconThemeData(size: KH5Icon.medium, color: c.onSurfaceVariant),
     focusColor: c.primary,
     hoverColor: c.hover,
     splashFactory: NoSplash.splashFactory,
@@ -201,8 +201,8 @@ ThemeData keeluneTheme({
       ),
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(
-        horizontal: KSpace.md,
-        vertical: KSpace.sm,
+        horizontal: KH5Space.md,
+        vertical: KH5Space.sm,
       ),
       border: border(c.outline),
       enabledBorder: border(c.outline),
@@ -214,7 +214,7 @@ ThemeData keeluneTheme({
     dialogTheme: DialogThemeData(
       backgroundColor: c.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(KRadius.large),
+        borderRadius: BorderRadius.circular(KH5Radius.large),
       ),
     ),
     // 对应 H5 .popover：1px 描边、大圆角、浅阴影，不用 Material 的深色投影。
@@ -228,17 +228,17 @@ ThemeData keeluneTheme({
         side: WidgetStatePropertyAll(BorderSide(color: c.outline)),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(KRadius.large),
+            borderRadius: BorderRadius.circular(KH5Radius.large),
           ),
         ),
-        padding: const WidgetStatePropertyAll(EdgeInsets.all(KSpace.sm)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(KH5Space.sm)),
       ),
     ),
     // 对应 H5 .rail [data-tip]：--surface 底、1px --line、6 圆角、很浅的软阴影，不用 Material 深灰提示框。
     tooltipTheme: TooltipThemeData(
       waitDuration: const Duration(milliseconds: 500),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      textStyle: t(KType.secondary, KType.regular, c.onSurface),
+      textStyle: t(KH5Type.secondary, KH5Type.regular, c.onSurface),
       decoration: BoxDecoration(
         color: c.surface,
         borderRadius: BorderRadius.circular(6),
@@ -254,10 +254,10 @@ ThemeData keeluneTheme({
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: c.inverse,
-      contentTextStyle: t(KType.secondary, KType.regular, c.onInverse),
+      contentTextStyle: t(KH5Type.secondary, KH5Type.regular, c.onInverse),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(KRadius.medium),
+        borderRadius: BorderRadius.circular(KH5Radius.medium),
       ),
     ),
     extensions: [KeeluneTokens(c)],

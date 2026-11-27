@@ -286,7 +286,7 @@ class _Badge extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(
-          size > KIcon.entrySlot ? KRadius.medium : KRadius.small,
+          size > KH5Icon.entrySlot ? KH5Radius.medium : KH5Radius.small,
         ),
       ),
       alignment: Alignment.center,
@@ -313,7 +313,7 @@ class _Dot extends StatelessWidget {
     height: size,
     decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
     alignment: Alignment.center,
-    child: GlyphIcon(icon, size: KIcon.medium, color: fg),
+    child: GlyphIcon(icon, size: KH5Icon.medium, color: fg),
   );
 }
 
@@ -340,20 +340,20 @@ class _NavItem extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final item = Material(
       color: selected ? c.primaryContainer : Colors.transparent,
-      borderRadius: BorderRadius.circular(KRadius.medium),
+      borderRadius: BorderRadius.circular(KH5Radius.medium),
       child: InkWell(
-        borderRadius: BorderRadius.circular(KRadius.medium),
+        borderRadius: BorderRadius.circular(KH5Radius.medium),
         onTap: onTap,
         child: SizedBox(
           height: 44,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
+            padding: const EdgeInsets.symmetric(horizontal: KH5Space.sm),
             child: compact
                 ? Center(child: leading)
                 : Row(
                     children: [
                       leading,
-                      const SizedBox(width: KSpace.md),
+                      const SizedBox(width: KH5Space.md),
                       Expanded(
                         child: Text(
                           label,
@@ -451,8 +451,8 @@ class _Sidebar extends StatelessWidget {
       color: c.container,
       child: Padding(
         padding: EdgeInsets.symmetric(
-          horizontal: narrow ? KSpace.md : KSpace.lg,
-          vertical: narrow ? KSpace.lg : KSpace.xl,
+          horizontal: narrow ? KH5Space.md : KH5Space.lg,
+          vertical: narrow ? KH5Space.lg : KH5Space.xl,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -498,7 +498,7 @@ class _Sidebar extends StatelessWidget {
                       height: 36,
                       fit: BoxFit.contain,
                     ),
-                    const SizedBox(width: KSpace.md),
+                    const SizedBox(width: KH5Space.md),
                     Expanded(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -508,7 +508,7 @@ class _Sidebar extends StatelessWidget {
                             vault.name,
                             overflow: TextOverflow.ellipsis,
                             style: text.bodyMedium?.copyWith(
-                              fontWeight: KType.medium,
+                              fontWeight: KH5Type.medium,
                             ),
                           ),
                           if (access == DashboardAccess.read)
@@ -532,7 +532,7 @@ class _Sidebar extends StatelessWidget {
                   ],
                 ),
               ),
-            const SizedBox(height: KSpace.lg),
+            const SizedBox(height: KH5Space.lg),
             _NavItem(
               key: const Key('nav-all'),
               leading: _Dot(Glyph.vault, c.blue, c.onPrimary),
@@ -542,7 +542,7 @@ class _Sidebar extends StatelessWidget {
               compact: compact,
               onTap: () => onNavigate(DashboardSection.all),
             ),
-            const SizedBox(height: KSpace.sm),
+            const SizedBox(height: KH5Space.sm),
             _nav(
               'nav-favorite',
               _Dot(Glyph.star, c.rose, c.onPrimary),
@@ -551,7 +551,7 @@ class _Sidebar extends StatelessWidget {
               selected: section == DashboardSection.favorite,
               onTap: () => onNavigate(DashboardSection.favorite),
             ),
-            const SizedBox(height: KSpace.sm),
+            const SizedBox(height: KH5Space.sm),
             Builder(
               builder: (anchor) => _nav(
                 'nav-tags',
@@ -561,14 +561,14 @@ class _Sidebar extends StatelessWidget {
                 onTap: () => onChooseTag(anchor),
               ),
             ),
-            const SizedBox(height: KSpace.sm),
+            const SizedBox(height: KH5Space.sm),
             _unwired(
               TextButton(
                 key: const Key('vault-generator'),
                 onPressed: null,
                 style: TextButton.styleFrom(
                   minimumSize: const Size.fromHeight(44),
-                  padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
+                  padding: const EdgeInsets.symmetric(horizontal: KH5Space.sm),
                   alignment: Alignment.centerLeft,
                 ),
                 child: compact
@@ -578,25 +578,27 @@ class _Sidebar extends StatelessWidget {
                     : Row(
                         children: [
                           _Dot(Glyph.passwordGenerate, c.tealC, c.onTealC),
-                          const SizedBox(width: KSpace.md),
+                          const SizedBox(width: KH5Space.md),
                           const Text('生成密码'),
                         ],
                       ),
               ),
             ),
-            const SizedBox(height: KSpace.sm),
+            const SizedBox(height: KH5Space.sm),
             Divider(color: c.outline),
             if (!compact)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  KSpace.sm,
-                  KSpace.sm,
+                  KH5Space.sm,
+                  KH5Space.sm,
                   0,
-                  KSpace.sm,
+                  KH5Space.sm,
                 ),
                 child: Text(
                   '分组',
-                  style: text.labelMedium?.copyWith(fontWeight: KType.semibold),
+                  style: text.labelMedium?.copyWith(
+                    fontWeight: KH5Type.semibold,
+                  ),
                 ),
               ),
             Flexible(
@@ -617,12 +619,12 @@ class _Sidebar extends StatelessWidget {
                       onTap: () =>
                           onNavigate(DashboardSection.group, group: g.id),
                     ),
-                    const SizedBox(height: KSpace.sm),
+                    const SizedBox(height: KH5Space.sm),
                   ],
                 ],
               ),
             ),
-            const SizedBox(height: KSpace.xs),
+            const SizedBox(height: KH5Space.xs),
             _nav(
               'nav-recycle',
               _Dot(Glyph.trash, c.roseC, c.onRoseC),
@@ -703,10 +705,10 @@ class _EntryList extends StatelessWidget {
     return Padding(
       key: const Key('dashboard-list'),
       padding: const EdgeInsets.fromLTRB(
-        KSpace.lg,
-        KSpace.xl,
-        KSpace.lg,
-        KSpace.md,
+        KH5Space.lg,
+        KH5Space.xl,
+        KH5Space.lg,
+        KH5Space.md,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -722,7 +724,7 @@ class _EntryList extends StatelessWidget {
                     onPressed: onToggleSidebar,
                     icon: const GlyphIcon(Glyph.sidebar),
                   ),
-                const SizedBox(width: KSpace.sm),
+                const SizedBox(width: KH5Space.sm),
                 Expanded(
                   child: Text(
                     title,
@@ -749,11 +751,11 @@ class _EntryList extends StatelessWidget {
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 32),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: KSpace.sm,
+                          horizontal: KH5Space.sm,
                         ),
                         textStyle: text.bodySmall,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(KRadius.small),
+                          borderRadius: BorderRadius.circular(KH5Radius.small),
                         ),
                       ),
                     ),
@@ -761,7 +763,7 @@ class _EntryList extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: KSpace.lg),
+          const SizedBox(height: KH5Space.lg),
           Row(
             children: [
               Expanded(
@@ -778,7 +780,7 @@ class _EntryList extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: KSpace.sm),
+              const SizedBox(width: KH5Space.sm),
               _unwired(
                 const IconButton(
                   key: Key('sort'),
@@ -788,34 +790,36 @@ class _EntryList extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: KSpace.sm),
+          const SizedBox(height: KH5Space.sm),
           Expanded(
             child: ListView(
               children: [
                 for (final MapEntry(:key, :value) in sections.entries) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
-                      KSpace.sm,
-                      KSpace.sm,
-                      KSpace.sm,
-                      KSpace.xs,
+                      KH5Space.sm,
+                      KH5Space.sm,
+                      KH5Space.sm,
+                      KH5Space.xs,
                     ),
                     child: Text(
                       key,
-                      style: text.bodySmall?.copyWith(fontWeight: KType.medium),
+                      style: text.bodySmall?.copyWith(
+                        fontWeight: KH5Type.medium,
+                      ),
                     ),
                   ),
                   for (final e in value) _row(context, e),
-                  const SizedBox(height: KSpace.md),
+                  const SizedBox(height: KH5Space.md),
                 ],
               ],
             ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              KSpace.sm,
-              KSpace.sm,
-              KSpace.sm,
+              KH5Space.sm,
+              KH5Space.sm,
+              KH5Space.sm,
               0,
             ),
             child: Text('${items.length} 个条目', style: text.bodySmall),
@@ -831,17 +835,17 @@ class _EntryList extends StatelessWidget {
     final selected = e.id == active;
     return Material(
       color: selected ? c.primaryContainer : Colors.transparent,
-      borderRadius: BorderRadius.circular(KRadius.medium),
+      borderRadius: BorderRadius.circular(KH5Radius.medium),
       child: InkWell(
         key: Key('entry-row-${e.id}'),
-        borderRadius: BorderRadius.circular(KRadius.medium),
+        borderRadius: BorderRadius.circular(KH5Radius.medium),
         onTap: () => onSelect(e.id),
         child: Padding(
-          padding: const EdgeInsets.all(KSpace.sm),
+          padding: const EdgeInsets.all(KH5Space.sm),
           child: Row(
             children: [
-              _Badge(e, size: KIcon.entrySlot + 7),
-              const SizedBox(width: KSpace.md),
+              _Badge(e, size: KH5Icon.entrySlot + 7),
+              const SizedBox(width: KH5Space.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -865,10 +869,10 @@ class _EntryList extends StatelessWidget {
               ),
               if (e.favorite)
                 Padding(
-                  padding: const EdgeInsets.only(left: KSpace.xs),
+                  padding: const EdgeInsets.only(left: KH5Space.xs),
                   child: GlyphIcon(
                     Glyph.star,
-                    size: KIcon.medium,
+                    size: KH5Icon.medium,
                     color: c.favorite,
                     filled: true,
                   ),
@@ -914,7 +918,12 @@ class _Shell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(KSpace.xl, KSpace.xl, KSpace.xl, 0),
+    padding: const EdgeInsets.fromLTRB(
+      KH5Space.xl,
+      KH5Space.xl,
+      KH5Space.xl,
+      0,
+    ),
     child: Align(
       alignment: Alignment.topLeft,
       child: ConstrainedBox(
@@ -923,7 +932,7 @@ class _Shell extends StatelessWidget {
           children: [
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.only(bottom: KSpace.x2l),
+                padding: const EdgeInsets.only(bottom: KH5Space.x2l),
                 child: child,
               ),
             ),
@@ -955,21 +964,21 @@ class _Identity extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.only(bottom: KSpace.x2l),
+      padding: const EdgeInsets.only(bottom: KH5Space.x2l),
       child: Row(
         children: [
           _Badge(entry, size: 56),
-          const SizedBox(width: KSpace.md),
+          const SizedBox(width: KH5Space.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 title,
-                const SizedBox(height: KSpace.sm),
+                const SizedBox(height: KH5Space.sm),
                 Row(
                   children: [
-                    const GlyphIcon(Glyph.folder, size: KIcon.small),
-                    const SizedBox(width: KSpace.sm),
+                    const GlyphIcon(Glyph.folder, size: KH5Icon.small),
+                    const SizedBox(width: KH5Space.sm),
                     Text(
                       location ?? vault.groupName(entry.group),
                       style: text.bodySmall,
@@ -979,10 +988,10 @@ class _Identity extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: KSpace.md),
+          const SizedBox(width: KH5Space.md),
           Row(
             mainAxisSize: MainAxisSize.min,
-            spacing: KSpace.sm,
+            spacing: KH5Space.sm,
             children: actions,
           ),
         ],
@@ -1001,7 +1010,7 @@ class _FieldRow extends StatelessWidget {
     final c = KeeluneTokens.of(context).colors;
     final (icon, tone) = _fieldVisual(field);
     return Padding(
-      padding: const EdgeInsets.only(bottom: KSpace.sm),
+      padding: const EdgeInsets.only(bottom: KH5Space.sm),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1009,7 +1018,7 @@ class _FieldRow extends StatelessWidget {
             padding: const EdgeInsets.only(top: 26),
             child: _Dot(icon, _tone(c, tone).$1, _tone(c, tone).$2),
           ),
-          const SizedBox(width: KSpace.md),
+          const SizedBox(width: KH5Space.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1018,7 +1027,7 @@ class _FieldRow extends StatelessWidget {
                   _label(field),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
-                const SizedBox(height: KSpace.xs),
+                const SizedBox(height: KH5Space.xs),
                 child,
               ],
             ),
@@ -1037,8 +1046,8 @@ Widget _section(
 }) {
   final c = KeeluneTokens.of(context).colors;
   return Container(
-    margin: const EdgeInsets.only(top: KSpace.lg),
-    padding: const EdgeInsets.only(top: KSpace.lg),
+    margin: const EdgeInsets.only(top: KH5Space.lg),
+    padding: const EdgeInsets.only(top: KH5Space.lg),
     decoration: BoxDecoration(
       border: Border(top: BorderSide(color: c.outline)),
     ),
@@ -1060,7 +1069,7 @@ Widget _section(
               ],
             ),
           ),
-        if (title != null) const SizedBox(height: KSpace.sm),
+        if (title != null) const SizedBox(height: KH5Space.sm),
         child,
       ],
     ),
@@ -1071,12 +1080,12 @@ Widget _tag(BuildContext context, String tag) {
   final c = KeeluneTokens.of(context).colors;
   return Container(
     padding: const EdgeInsets.symmetric(
-      horizontal: KSpace.sm,
-      vertical: KSpace.xs,
+      horizontal: KH5Space.sm,
+      vertical: KH5Space.xs,
     ),
     decoration: BoxDecoration(
       color: c.tealC,
-      borderRadius: BorderRadius.circular(KRadius.small),
+      borderRadius: BorderRadius.circular(KH5Radius.small),
     ),
     child: Text(
       tag,
@@ -1088,16 +1097,16 @@ Widget _tag(BuildContext context, String tag) {
 Widget _otpRow(BuildContext context, {Widget? action}) {
   final c = KeeluneTokens.of(context).colors;
   return Container(
-    margin: const EdgeInsets.only(top: KSpace.lg),
-    padding: const EdgeInsets.all(KSpace.sm),
+    margin: const EdgeInsets.only(top: KH5Space.lg),
+    padding: const EdgeInsets.all(KH5Space.sm),
     decoration: BoxDecoration(
       border: Border.all(color: c.outline),
-      borderRadius: BorderRadius.circular(KRadius.medium),
+      borderRadius: BorderRadius.circular(KH5Radius.medium),
     ),
     child: Row(
       children: [
         _Dot(Glyph.timer, c.tealC, c.onTealC, size: 30),
-        const SizedBox(width: KSpace.sm),
+        const SizedBox(width: KH5Space.sm),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1105,7 +1114,7 @@ Widget _otpRow(BuildContext context, {Widget? action}) {
               Text(
                 '一次性验证码',
                 style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(fontWeight: KType.medium),
+                    ?.copyWith(fontWeight: KH5Type.medium),
               ),
               Text('已设置', style: Theme.of(context).textTheme.bodySmall),
             ],
@@ -1190,9 +1199,11 @@ class _EntryDetailState extends State<_EntryDetail> {
                   style: TextButton.styleFrom(
                     backgroundColor: c.containerHigh,
                     foregroundColor: c.onSurface,
-                    padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: KH5Space.md,
+                    ),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(KRadius.small),
+                      borderRadius: BorderRadius.circular(KH5Radius.small),
                     ),
                   ),
                   child: const Text('编辑'),
@@ -1264,8 +1275,8 @@ class _EntryDetailState extends State<_EntryDetail> {
           _section(
             context,
             child: Wrap(
-              spacing: KSpace.xl,
-              runSpacing: KSpace.sm,
+              spacing: KH5Space.xl,
+              runSpacing: KH5Space.sm,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 _meta(
@@ -1281,7 +1292,7 @@ class _EntryDetailState extends State<_EntryDetail> {
                     context,
                     '标签',
                     Wrap(
-                      spacing: KSpace.sm,
+                      spacing: KH5Space.sm,
                       children: [for (final t in e.tags) _tag(context, t)],
                     ),
                   ),
@@ -1290,7 +1301,7 @@ class _EntryDetailState extends State<_EntryDetail> {
           ),
           if (e.otp) _otpRow(context),
           Padding(
-            padding: const EdgeInsets.only(top: KSpace.lg),
+            padding: const EdgeInsets.only(top: KH5Space.lg),
             child: Text('修改于 ${e.modified}', style: text.bodySmall),
           ),
         ],
@@ -1302,7 +1313,7 @@ class _EntryDetailState extends State<_EntryDetail> {
     mainAxisSize: MainAxisSize.min,
     children: [
       Text(label, style: Theme.of(context).textTheme.bodySmall),
-      const SizedBox(width: KSpace.sm),
+      const SizedBox(width: KH5Space.sm),
       value,
     ],
   );
@@ -1323,11 +1334,11 @@ class _ReadValue extends StatelessWidget {
     final c = KeeluneTokens.of(context).colors;
     return Container(
       constraints: const BoxConstraints(minHeight: 42),
-      padding: const EdgeInsets.only(left: KSpace.md, right: KSpace.xs),
+      padding: const EdgeInsets.only(left: KH5Space.md, right: KH5Space.xs),
       decoration: BoxDecoration(
         color: c.container,
         border: Border.all(color: c.outline),
-        borderRadius: BorderRadius.circular(KRadius.small),
+        borderRadius: BorderRadius.circular(KH5Radius.small),
       ),
       child: Row(
         children: [
@@ -1387,21 +1398,21 @@ class _EntryEditorState extends State<_EntryEditor> {
     final e = widget.entry;
     final tinted = FilledButton.styleFrom(
       minimumSize: const Size(0, 34),
-      padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
-      textStyle: text.bodySmall?.copyWith(fontWeight: KType.semibold),
+      padding: const EdgeInsets.symmetric(horizontal: KH5Space.md),
+      textStyle: text.bodySmall?.copyWith(fontWeight: KH5Type.semibold),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(KRadius.small),
+        borderRadius: BorderRadius.circular(KH5Radius.small),
       ),
     );
     return _Shell(
       footer: Container(
-        padding: const EdgeInsets.symmetric(vertical: KSpace.md),
+        padding: const EdgeInsets.symmetric(vertical: KH5Space.md),
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: c.outline)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.end,
-          spacing: KSpace.sm,
+          spacing: KH5Space.sm,
           children: [
             TextButton(
               key: const Key('editor-cancel'),
@@ -1412,7 +1423,7 @@ class _EntryEditorState extends State<_EntryEditor> {
                 foregroundColor: c.onPrimaryContainer,
                 side: BorderSide(color: c.outline),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(KRadius.small),
+                  borderRadius: BorderRadius.circular(KH5Radius.small),
                 ),
               ),
               child: const Text('取消'),
@@ -1426,7 +1437,7 @@ class _EntryEditorState extends State<_EntryEditor> {
                   disabledBackgroundColor: c.containerHigh,
                   disabledForegroundColor: c.onSurfaceVariant,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(KRadius.small),
+                    borderRadius: BorderRadius.circular(KH5Radius.small),
                   ),
                 ),
                 child: const Text('保存'),
@@ -1459,7 +1470,7 @@ class _EntryEditorState extends State<_EntryEditor> {
                 padding: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
                   color: c.containerHigh,
-                  borderRadius: BorderRadius.circular(KRadius.small),
+                  borderRadius: BorderRadius.circular(KH5Radius.small),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -1492,7 +1503,7 @@ class _EntryEditorState extends State<_EntryEditor> {
               ],
             ),
           ),
-          const SizedBox(height: KSpace.sm),
+          const SizedBox(height: KH5Space.sm),
           for (final f in _Field.values)
             _FieldRow(
               field: f,
@@ -1505,15 +1516,15 @@ class _EntryEditorState extends State<_EntryEditor> {
                 decoration: InputDecoration(
                   fillColor: c.container,
                   contentPadding: const EdgeInsets.symmetric(
-                    horizontal: KSpace.md,
-                    vertical: KSpace.md,
+                    horizontal: KH5Space.md,
+                    vertical: KH5Space.md,
                   ),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(KRadius.small),
+                    borderRadius: BorderRadius.circular(KH5Radius.small),
                     borderSide: BorderSide(color: c.outline),
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(KRadius.small),
+                    borderRadius: BorderRadius.circular(KH5Radius.small),
                     borderSide: BorderSide(color: c.outline),
                   ),
                   suffixIcon: f == _Field.password
@@ -1531,7 +1542,7 @@ class _EntryEditorState extends State<_EntryEditor> {
           _section(
             context,
             child: Row(
-              spacing: KSpace.md,
+              spacing: KH5Space.md,
               children: [
                 Expanded(
                   child: _choice(
@@ -1580,21 +1591,21 @@ class _EntryEditorState extends State<_EntryEditor> {
                     ),
                   ),
                 Container(
-                  margin: EdgeInsets.only(top: e.otp ? KSpace.sm : 0),
-                  padding: const EdgeInsets.all(KSpace.sm),
+                  margin: EdgeInsets.only(top: e.otp ? KH5Space.sm : 0),
+                  padding: const EdgeInsets.all(KH5Space.sm),
                   decoration: BoxDecoration(
                     border: Border.all(color: c.outline),
-                    borderRadius: BorderRadius.circular(KRadius.medium),
+                    borderRadius: BorderRadius.circular(KH5Radius.medium),
                   ),
                   child: Row(
                     children: [
                       _Dot(Glyph.paperclip, c.orangeC, c.onOrangeC, size: 30),
-                      const SizedBox(width: KSpace.sm),
+                      const SizedBox(width: KH5Space.sm),
                       Expanded(
                         child: Text(
                           '附件',
                           style: text.bodyMedium?.copyWith(
-                            fontWeight: KType.medium,
+                            fontWeight: KH5Type.medium,
                           ),
                         ),
                       ),
@@ -1632,7 +1643,7 @@ class _EntryEditorState extends State<_EntryEditor> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: text.bodySmall),
-        const SizedBox(height: KSpace.xs),
+        const SizedBox(height: KH5Space.xs),
         _maybeUnwired(
           onPressed == null,
           OutlinedButton(
@@ -1640,18 +1651,18 @@ class _EntryEditorState extends State<_EntryEditor> {
             onPressed: onPressed,
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(42),
-              padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
+              padding: const EdgeInsets.symmetric(horizontal: KH5Space.sm),
               backgroundColor: c.container,
               disabledForegroundColor: c.onSurface,
               side: BorderSide(color: c.outline),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(KRadius.small),
+                borderRadius: BorderRadius.circular(KH5Radius.small),
               ),
             ),
             child: Row(
               children: [
-                GlyphIcon(icon, size: KIcon.medium),
-                const SizedBox(width: KSpace.sm),
+                GlyphIcon(icon, size: KH5Icon.medium),
+                const SizedBox(width: KH5Space.sm),
                 Expanded(
                   child: Text(
                     value,
@@ -1659,7 +1670,7 @@ class _EntryEditorState extends State<_EntryEditor> {
                     style: text.bodyMedium,
                   ),
                 ),
-                const GlyphIcon(Glyph.chevron, size: KIcon.medium),
+                const GlyphIcon(Glyph.chevron, size: KH5Icon.medium),
               ],
             ),
           ),
@@ -1680,22 +1691,22 @@ class _FieldPopover extends StatelessWidget {
     final c = KeeluneTokens.of(context).colors;
     final text = Theme.of(context).textTheme;
     return MenuAnchor(
-      alignmentOffset: const Offset(0, KSpace.xs),
+      alignmentOffset: const Offset(0, KH5Space.xs),
       style: MenuStyle(
         backgroundColor: WidgetStatePropertyAll(c.surface),
         elevation: const WidgetStatePropertyAll(0),
-        padding: const WidgetStatePropertyAll(EdgeInsets.all(KSpace.xs)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(KH5Space.xs)),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
             side: BorderSide(color: c.outline),
-            borderRadius: BorderRadius.circular(KRadius.small),
+            borderRadius: BorderRadius.circular(KH5Radius.small),
           ),
         ),
       ),
       menuChildren: [
         SizedBox(
           key: const Key('field-popover'),
-          width: 184 - KSpace.xs * 2,
+          width: 184 - KH5Space.xs * 2,
           child: _unwired(
             TextButton.icon(
               key: const Key('add-field-custom'),
@@ -1703,14 +1714,14 @@ class _FieldPopover extends StatelessWidget {
               style: TextButton.styleFrom(
                 minimumSize: const Size.fromHeight(34),
                 alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
+                padding: const EdgeInsets.symmetric(horizontal: KH5Space.sm),
                 textStyle: text.bodySmall,
                 disabledForegroundColor: c.onSurfaceVariant,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(KRadius.small),
+                  borderRadius: BorderRadius.circular(KH5Radius.small),
                 ),
               ),
-              icon: const GlyphIcon(Glyph.plus, size: KIcon.medium),
+              icon: const GlyphIcon(Glyph.plus, size: KH5Icon.medium),
               label: const Text('自定义字段'),
             ),
           ),
@@ -1748,20 +1759,20 @@ class _TagDialogState extends State<_TagDialog> {
       key: const Key('tag-dialog'),
       backgroundColor: c.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(KRadius.large),
+        borderRadius: BorderRadius.circular(KH5Radius.large),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 408),
         child: Padding(
-          padding: const EdgeInsets.all(KSpace.xl),
+          padding: const EdgeInsets.all(KH5Space.xl),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text('选择标签', style: text.titleMedium),
-              const SizedBox(height: KSpace.md),
+              const SizedBox(height: KH5Space.md),
               Text('搜索或新建标签', style: text.bodySmall),
-              const SizedBox(height: KSpace.sm),
+              const SizedBox(height: KH5Space.sm),
               Tooltip(
                 message: kUnwired,
                 child: TextField(
@@ -1775,16 +1786,16 @@ class _TagDialogState extends State<_TagDialog> {
                 ),
               ),
               if (_chosen.isNotEmpty) ...[
-                const SizedBox(height: KSpace.md),
+                const SizedBox(height: KH5Space.md),
                 Wrap(
-                  spacing: KSpace.xs,
-                  runSpacing: KSpace.xs,
+                  spacing: KH5Space.xs,
+                  runSpacing: KH5Space.xs,
                   children: [
                     for (final t in _chosen.toList()..sort()) _tag(context, t),
                   ],
                 ),
               ],
-              const SizedBox(height: KSpace.sm),
+              const SizedBox(height: KH5Space.sm),
               for (final t in widget.tags)
                 CheckboxListTile(
                   key: Key('tag-option-$t'),
@@ -1797,10 +1808,10 @@ class _TagDialogState extends State<_TagDialog> {
                     () => v == true ? _chosen.add(t) : _chosen.remove(t),
                   ),
                 ),
-              const SizedBox(height: KSpace.sm),
+              const SizedBox(height: KH5Space.sm),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
-                spacing: KSpace.sm,
+                spacing: KH5Space.sm,
                 children: [
                   TextButton(
                     key: const Key('tag-dialog-close'),
@@ -1815,7 +1826,7 @@ class _TagDialogState extends State<_TagDialog> {
                         disabledBackgroundColor: c.containerHigh,
                         disabledForegroundColor: c.onSurfaceVariant,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(KRadius.small),
+                          borderRadius: BorderRadius.circular(KH5Radius.small),
                         ),
                       ),
                       child: const Text('完成'),
@@ -1875,28 +1886,28 @@ class _TagFilterDialogState extends State<_TagFilterDialog> {
       selected: selected,
       child: Material(
         color: selected ? c.primaryContainer : Colors.transparent,
-        borderRadius: BorderRadius.circular(KRadius.small),
+        borderRadius: BorderRadius.circular(KH5Radius.small),
         child: InkWell(
-          borderRadius: BorderRadius.circular(KRadius.small),
+          borderRadius: BorderRadius.circular(KH5Radius.small),
           onTap: () => Navigator.of(context).pop(_TagPick(tag)),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: narrow ? 44 : 42),
             child: Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: KSpace.sm,
-                vertical: KSpace.xs,
+                horizontal: KH5Space.sm,
+                vertical: KH5Space.xs,
               ),
               child: Row(
                 children: [
                   tag == null
                       ? _Dot(Glyph.vault, c.blueC, c.onBlueC)
                       : _Dot(Glyph.tag, c.tealC, c.onTealC),
-                  const SizedBox(width: KSpace.md),
+                  const SizedBox(width: KH5Space.md),
                   Expanded(
                     child: Text(
                       tag ?? '取消筛选',
                       style: text.bodyMedium?.copyWith(
-                        fontWeight: KType.medium,
+                        fontWeight: KH5Type.medium,
                         color: selected ? c.primary : null,
                       ),
                     ),
@@ -1904,7 +1915,7 @@ class _TagFilterDialogState extends State<_TagFilterDialog> {
                   if (selected)
                     GlyphIcon(
                       Glyph.check,
-                      size: KIcon.medium,
+                      size: KH5Icon.medium,
                       color: c.primary,
                     ),
                 ],
@@ -1920,7 +1931,7 @@ class _TagFilterDialogState extends State<_TagFilterDialog> {
       color: c.surface,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(KRadius.large),
+        borderRadius: BorderRadius.circular(KH5Radius.large),
         side: BorderSide(color: c.outline),
       ),
       child: SizedBox(
@@ -1928,7 +1939,7 @@ class _TagFilterDialogState extends State<_TagFilterDialog> {
         child: Stack(
           children: [
             Padding(
-              padding: const EdgeInsets.all(KSpace.lg),
+              padding: const EdgeInsets.all(KH5Space.lg),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1938,11 +1949,11 @@ class _TagFilterDialogState extends State<_TagFilterDialog> {
                     child: Text(
                       '按标签筛选',
                       style: text.bodyMedium?.copyWith(
-                        fontWeight: KType.semibold,
+                        fontWeight: KH5Type.semibold,
                       ),
                     ),
                   ),
-                  const SizedBox(height: KSpace.sm),
+                  const SizedBox(height: KH5Space.sm),
                   if (searchable) ...[
                     TextField(
                       key: const Key('filter-tag-query'),
@@ -1954,22 +1965,22 @@ class _TagFilterDialogState extends State<_TagFilterDialog> {
                         fillColor: c.container,
                       ),
                     ),
-                    const SizedBox(height: KSpace.sm),
+                    const SizedBox(height: KH5Space.sm),
                   ],
                   Flexible(
                     child: ListView(
                       shrinkWrap: true,
-                      padding: const EdgeInsets.all(KSpace.xs),
+                      padding: const EdgeInsets.all(KH5Space.xs),
                       children: [
                         if (widget.current != null) row(null, false),
                         for (final t in matches) ...[
                           if (t != matches.first || widget.current != null)
-                            const SizedBox(height: KSpace.xs),
+                            const SizedBox(height: KH5Space.xs),
                           row(t, t == widget.current),
                         ],
                         if (matches.isEmpty)
                           Padding(
-                            padding: const EdgeInsets.all(KSpace.sm),
+                            padding: const EdgeInsets.all(KH5Space.sm),
                             child: Text(
                               widget.tags.isEmpty ? '当前密码库没有标签' : '没有匹配的标签',
                               style: text.bodySmall,
@@ -1994,7 +2005,7 @@ class _TagFilterDialogState extends State<_TagFilterDialog> {
                   padding: EdgeInsets.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(KRadius.small),
+                    borderRadius: BorderRadius.circular(KH5Radius.small),
                   ),
                 ),
                 icon: GlyphIcon(Glyph.close, color: c.onSurfaceVariant),
@@ -2014,7 +2025,7 @@ class _TagFilterDialogState extends State<_TagFilterDialog> {
         ),
       );
     }
-    final left = (anchor.dx + KSpace.sm).clamp(14.0, size.width - width - 14);
+    final left = (anchor.dx + KH5Space.sm).clamp(14.0, size.width - width - 14);
     final top = anchor.dy.clamp(14.0, size.height - 120);
     return Stack(
       children: [

@@ -581,7 +581,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
                   ),
                 ),
               ),
-              const SizedBox(height: KSpace.x2l),
+              const SizedBox(height: KH5Space.x2l),
               Text(
                 current == null ? 'Keelune' : '解锁密码库',
                 textAlign: TextAlign.center,
@@ -623,7 +623,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
                   child: const Text('新建密码库'),
                 ),
               ] else ...[
-                const SizedBox(height: KSpace.sm),
+                const SizedBox(height: KH5Space.sm),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -652,7 +652,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                const SizedBox(height: KSpace.x2l),
+                const SizedBox(height: KH5Space.x2l),
                 Text('主密码', style: theme.textTheme.labelLarge),
                 const SizedBox(height: 6),
                 TextField(
@@ -678,7 +678,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
                     errorMaxLines: 2,
                     constraints: BoxConstraints(
                       minHeight: MediaQuery.sizeOf(context).width <= 560
-                          ? KControl.touch
+                          ? KH5Control.touch
                           : 40,
                     ),
                   ),
@@ -693,7 +693,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
                     ),
                   ),
                 ],
-                const SizedBox(height: KSpace.md),
+                const SizedBox(height: KH5Space.md),
                 FilledButton(
                   key: const Key('unlock'),
                   onPressed: _busy || current.unavailable ? null : _unlock,

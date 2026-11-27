@@ -85,14 +85,14 @@ void main() {
   test('字号、字重、圆角只用刻度值', () {
     final theme = keeluneTheme(brightness: Brightness.light);
     final sizes = {
-      KType.caption,
-      KType.secondary,
-      KType.body,
-      KType.subtitle,
-      KType.title,
-      KType.display,
+      KH5Type.caption,
+      KH5Type.secondary,
+      KH5Type.body,
+      KH5Type.subtitle,
+      KH5Type.title,
+      KH5Type.display,
     };
-    final weights = {KType.regular, KType.medium, KType.semibold};
+    final weights = {KH5Type.regular, KH5Type.medium, KH5Type.semibold};
     final t = theme.textTheme;
     for (final style in [
       t.displaySmall,
