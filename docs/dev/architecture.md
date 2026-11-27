@@ -53,7 +53,7 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | 身份验证 | authenticateUser（系统生物识别或设备密码） |
 | 剪贴板 | clipboardWrite（返回 token）、clipboardClearIfToken |
 | 安全输入 | secureField：focus、blur、replace、上报 changed/submitted/key 事件 |
-| 窗口与菜单 | 上报菜单项 ID、快捷键、窗口关闭请求；按 Rust/UI 下发的状态刷新菜单项标题和可用性；quit |
+| 窗口与菜单 | openWindow（按 Dart 入口打开或聚焦窗口，同一 id 只开一个；桌面可选能力）；上报菜单项 ID（menuSelected）、快捷键、窗口关闭请求；按 Rust/UI 下发的状态刷新菜单项标题和可用性；quit |
 | 系统事件 | 上报锁屏、睡眠、唤醒、应用激活/失活；文件拖入（fileDropped：不透明句柄与路径，只保留最近一次） |
 | 外部打开 | openURL、revealInFileManager（在系统文件管理器中显示并选中文件） |
 

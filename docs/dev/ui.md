@@ -229,7 +229,8 @@ Dashboard 侧栏在收起时保留导航配色与选中底色。条目行使用 
 | KNotice | components | 5 | 页面内说明与警告 | 待迁（解锁页失效说明） |
 | KDisclosure | controls/content | 1 | 展开/收起区域 | 待迁（密钥文件） |
 | KItem、KTag | components、controls/content | 10 | 列表项、标签 | 待迁（条目页） |
-| KChoice、KSwitchRow、KCheckRow | controls/selection | 14 | 设置项 | 待迁（设置） |
+| KSwitchRow | ui/src/k_switch.dart | — | 设置项 | 已迁（应用设置） |
+| KChoice、KCheckRow | controls/selection | 14 | 设置项 | 待迁（设置） |
 | KSlider、KSegmentedChoice | controls/selection | 2 | 密码生成器 | 待迁（生成器） |
 | KCheckedMenuItem、KMenuDivider、KContextMenuTarget | controls/overlays | 3 | 右键菜单 | 待迁（条目页） |
 | KDialog、KAlertDialog | controls/overlays | 19 | 弹窗、确认 | 待迁（第一个弹窗） |
