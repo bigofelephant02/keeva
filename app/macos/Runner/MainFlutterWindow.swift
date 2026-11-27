@@ -7,6 +7,13 @@ import FlutterMacOS
 class MainFlutterWindow: NSWindow {
   private var platform: PlatformChannel?
 
+  /// 产品名 Keelune Next 仅用于与老版分开安装；运行时会按 CFBundleName 改写标题，
+  /// 这里固定为 Keelune，与老版、H5 一致。
+  override var title: String {
+    get { super.title }
+    set { super.title = "Keelune" }
+  }
+
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     let windowFrame = self.frame
@@ -17,8 +24,6 @@ class MainFlutterWindow: NSWindow {
     platform = PlatformChannel(messenger: flutterViewController.engine.binaryMessenger, window: self)
 
     super.awakeFromNib()
-    // 产品名 Keelune Next 仅用于与老版分开安装；窗口标题与老版、H5 一致。
-    self.title = "Keelune"
   }
 }
 
