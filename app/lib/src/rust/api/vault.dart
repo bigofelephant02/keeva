@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`
 
 GroupNodeView listGroups() => RustLib.instance.api.crateApiVaultListGroups();
 
@@ -200,6 +200,12 @@ class RecentVaultView {
   final String directory;
   final int? kdbxMinor;
   final bool unavailable;
+
+  /// `unavailable` 为 true 时的原因；旧记录可能为 None。
+  final UnavailableReasonView? unavailableReason;
+
+  /// 写入列表时的时间（Unix 毫秒）；旧记录为 None。
+  final BigInt? lastOpenedMs;
   final bool readOnly;
 
   const RecentVaultView({
@@ -209,6 +215,8 @@ class RecentVaultView {
     required this.directory,
     this.kdbxMinor,
     required this.unavailable,
+    this.unavailableReason,
+    this.lastOpenedMs,
     required this.readOnly,
   });
 
@@ -220,6 +228,8 @@ class RecentVaultView {
       directory.hashCode ^
       kdbxMinor.hashCode ^
       unavailable.hashCode ^
+      unavailableReason.hashCode ^
+      lastOpenedMs.hashCode ^
       readOnly.hashCode;
 
   @override
@@ -233,5 +243,10 @@ class RecentVaultView {
           directory == other.directory &&
           kdbxMinor == other.kdbxMinor &&
           unavailable == other.unavailable &&
+          unavailableReason == other.unavailableReason &&
+          lastOpenedMs == other.lastOpenedMs &&
           readOnly == other.readOnly;
 }
+
+/// 最近条目不可用的原因。
+enum UnavailableReasonView { notFound, permissionDenied, unreadable }

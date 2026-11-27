@@ -54,6 +54,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BigInt dco_decode_box_autoadd_u_64(dynamic raw);
 
   @protected
+  UnavailableReasonView dco_decode_box_autoadd_unavailable_reason_view(
+    dynamic raw,
+  );
+
+  @protected
   EffectKind dco_decode_effect_kind(dynamic raw);
 
   @protected
@@ -140,6 +145,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
 
   @protected
+  UnavailableReasonView? dco_decode_opt_box_autoadd_unavailable_reason_view(
+    dynamic raw,
+  );
+
+  @protected
   OutcomeKind dco_decode_outcome_kind(dynamic raw);
 
   @protected
@@ -168,6 +178,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int dco_decode_u_8(dynamic raw);
+
+  @protected
+  UnavailableReasonView dco_decode_unavailable_reason_view(dynamic raw);
 
   @protected
   void dco_decode_unit(dynamic raw);
@@ -207,6 +220,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
+
+  @protected
+  UnavailableReasonView sse_decode_box_autoadd_unavailable_reason_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   EffectKind sse_decode_effect_kind(SseDeserializer deserializer);
@@ -309,6 +327,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
 
   @protected
+  UnavailableReasonView? sse_decode_opt_box_autoadd_unavailable_reason_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   OutcomeKind sse_decode_outcome_kind(SseDeserializer deserializer);
 
   @protected
@@ -339,6 +362,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int sse_decode_u_8(SseDeserializer deserializer);
+
+  @protected
+  UnavailableReasonView sse_decode_unavailable_reason_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   void sse_decode_unit(SseDeserializer deserializer);
@@ -390,6 +418,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_unavailable_reason_view(
+    UnavailableReasonView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_effect_kind(EffectKind self, SseSerializer serializer);
@@ -518,6 +552,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_unavailable_reason_view(
+    UnavailableReasonView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_outcome_kind(OutcomeKind self, SseSerializer serializer);
 
   @protected
@@ -555,6 +595,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_u_8(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_unavailable_reason_view(
+    UnavailableReasonView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);

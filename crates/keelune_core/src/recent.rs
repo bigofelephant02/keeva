@@ -15,6 +15,16 @@ pub const MAX_RECENT_VAULTS: usize = 5;
 const FILE_NAME: &str = "recent.json";
 const TEMP_NAME: &str = "recent.json.tmp";
 
+/// 最近列表条目不可用的原因（解锁页报错卡片据此选文案和可用操作）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UnavailableReason {
+    NotFound,
+    PermissionDenied,
+    /// 读到了文件，但发生 IO 错误或无法作为 KDBX 4 读取。
+    Unreadable,
+}
+
 /// 最近列表中的一条记录。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RecentVault {
@@ -28,6 +38,12 @@ pub struct RecentVault {
     pub kdbx_minor: Option<u16>,
     /// 文件失效时为 true；记录保留，允许重试。
     pub unavailable: bool,
+    /// 不可用的原因。`unavailable` 为 false 时总是 None；旧文件无该字段，读作 None。
+    #[serde(default)]
+    pub unavailable_reason: Option<UnavailableReason>,
+    /// 写入列表时的时间（Unix 毫秒）。旧文件无该字段，读作 None。
+    #[serde(default)]
+    pub last_opened_ms: Option<u64>,
     /// 平台报告文件不可写（§2.2：只读文件可以正常解锁）。旧文件无该字段，按可写读取。
     #[serde(default)]
     pub read_only: bool,
@@ -148,17 +164,23 @@ impl RecentVaults {
         Ok(true)
     }
 
-    /// 设置不可用标记。记录不存在时不做任何事。
-    pub fn mark_unavailable(&self, reference: &str, unavailable: bool) -> io::Result<()> {
+    /// 设置不可用原因；None 表示可用。记录不存在或没有变化时不写盘。
+    pub fn mark_unavailable(
+        &self,
+        reference: &str,
+        reason: Option<UnavailableReason>,
+    ) -> io::Result<()> {
         let mut state = self.lock();
         let vaults = &mut state.vaults;
         let Some(vault) = vaults.iter_mut().find(|v| v.reference == reference) else {
             return Ok(());
         };
-        if vault.unavailable == unavailable {
+        let unavailable = reason.is_some();
+        if vault.unavailable == unavailable && vault.unavailable_reason == reason {
             return Ok(());
         }
         vault.unavailable = unavailable;
+        vault.unavailable_reason = reason;
         self.save(&state)
     }
 
@@ -214,6 +236,8 @@ pub(crate) mod tests {
             directory: "/synthetic".into(),
             kdbx_minor: Some(1),
             unavailable: false,
+            unavailable_reason: None,
+            last_opened_ms: Some(1_700_000_000_000),
             read_only: false,
         }
     }
@@ -306,11 +330,40 @@ pub(crate) mod tests {
         let dir = temp_dir();
         let (recent, _) = RecentVaults::load(dir.clone());
         recent.record(vault("a")).unwrap();
-        recent.mark_unavailable("a", true).unwrap();
+        recent
+            .mark_unavailable("a", Some(UnavailableReason::PermissionDenied))
+            .unwrap();
         let (reloaded, _) = RecentVaults::load(dir.clone());
         assert!(reloaded.list()[0].unavailable);
-        reloaded.mark_unavailable("a", false).unwrap();
+        assert_eq!(
+            reloaded.list()[0].unavailable_reason,
+            Some(UnavailableReason::PermissionDenied)
+        );
+        reloaded
+            .mark_unavailable("a", Some(UnavailableReason::NotFound))
+            .unwrap();
+        assert_eq!(
+            RecentVaults::load(dir.clone()).0.list()[0].unavailable_reason,
+            Some(UnavailableReason::NotFound)
+        );
+        reloaded.mark_unavailable("a", None).unwrap();
         assert!(!reloaded.list()[0].unavailable);
+        assert_eq!(reloaded.list()[0].unavailable_reason, None);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn old_records_without_reason_or_time_still_load() {
+        let dir = temp_dir();
+        let old = br#"{"vaults":[{"reference":"a","display_name":null,"file_name":"a.kdbx","directory":"/synthetic","kdbx_minor":1,"unavailable":true}],"restore_last":true}"#;
+        fs::write(dir.join(FILE_NAME), old).unwrap();
+        let (recent, corrupted) = RecentVaults::load(dir.clone());
+        assert!(!corrupted);
+        let v = &recent.list()[0];
+        assert!(v.unavailable);
+        assert_eq!(v.unavailable_reason, None);
+        assert_eq!(v.last_opened_ms, None);
+        assert!(!v.read_only);
         fs::remove_dir_all(dir).unwrap();
     }
 

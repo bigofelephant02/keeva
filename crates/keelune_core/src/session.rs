@@ -19,6 +19,15 @@ fn file_error(e: FileError) -> OpenError {
     }
 }
 
+/// 重试最近条目失败时记录的原因。文件访问类错误各自保留，其余归为无法读取。
+fn unavailable_reason(e: OpenError) -> crate::UnavailableReason {
+    match e {
+        OpenError::NotFound => crate::UnavailableReason::NotFound,
+        OpenError::PermissionDenied => crate::UnavailableReason::PermissionDenied,
+        _ => crate::UnavailableReason::Unreadable,
+    }
+}
+
 /// 空闲自动锁定的默认时长。
 pub const DEFAULT_IDLE_MS: u64 = 5 * 60 * 1000;
 /// 剪贴板清除的默认时长。
@@ -451,7 +460,12 @@ impl Core {
         reply
     }
 
-    fn finish_create(&self, p: PendingCreate, result: Result<Vec<u8>, FileError>) -> Reply {
+    fn finish_create(
+        &self,
+        p: PendingCreate,
+        result: Result<Vec<u8>, FileError>,
+        now_ms: u64,
+    ) -> Reply {
         let mut reply = Reply::default();
         let checked = result.map_err(file_error).and_then(|bytes| {
             let minor = kdbx::inspect_header(&bytes).map_err(OpenError::Read)?;
@@ -476,6 +490,8 @@ impl Core {
                             .unwrap_or_default(),
                         kdbx_minor: Some(minor),
                         unavailable: false,
+                        unavailable_reason: None,
+                        last_opened_ms: Some(now_ms),
                         read_only: false,
                     };
                     match recent.record(entry) {
@@ -489,7 +505,12 @@ impl Core {
         reply
     }
 
-    fn finish_inspect(&self, p: PendingInspect, result: Result<Vec<u8>, FileError>) -> Reply {
+    fn finish_inspect(
+        &self,
+        p: PendingInspect,
+        result: Result<Vec<u8>, FileError>,
+        now_ms: u64,
+    ) -> Reply {
         let mut reply = Reply::default();
         let checked = result
             .map_err(file_error)
@@ -512,6 +533,8 @@ impl Core {
                             .unwrap_or_default(),
                         kdbx_minor: Some(minor),
                         unavailable: false,
+                        unavailable_reason: None,
+                        last_opened_ms: Some(now_ms),
                         read_only: !p.writable,
                     };
                     match recent.record(entry) {
@@ -523,7 +546,7 @@ impl Core {
             Err(e) => {
                 reply.events.push(Event::InspectFailed(e));
                 if p.retry {
-                    self.mark_recent(&p.reference, true, &mut reply);
+                    self.mark_recent(&p.reference, Some(unavailable_reason(e)), &mut reply);
                 } else if !self.is_recent(&p.reference) {
                     self.release_unused(vec![p.reference], &mut reply);
                 }
@@ -542,9 +565,14 @@ impl Core {
         }
     }
 
-    fn mark_recent(&self, reference: &str, unavailable: bool, reply: &mut Reply) {
+    fn mark_recent(
+        &self,
+        reference: &str,
+        reason: Option<crate::UnavailableReason>,
+        reply: &mut Reply,
+    ) {
         if let Some(recent) = self.recent.get()
-            && recent.mark_unavailable(reference, unavailable).is_err()
+            && recent.mark_unavailable(reference, reason).is_err()
         {
             reply.events.push(Event::RecentSaveFailed);
         }
@@ -653,14 +681,14 @@ impl Core {
                     _ => None,
                 });
                 if let Some(p) = create {
-                    return self.finish_create(p, result);
+                    return self.finish_create(p, result, now_ms);
                 }
                 let inspect = self.with(|s| match &s.inspect {
                     Some(p) if p.token == token => s.inspect.take(),
                     _ => None,
                 });
                 if let Some(p) = inspect {
-                    return self.finish_inspect(p, result);
+                    return self.finish_inspect(p, result, now_ms);
                 }
                 let pending = self.with(|s| match &s.pending {
                     Some(p) if p.token == token && p.epoch == s.epoch => s.pending.take(),
@@ -693,13 +721,13 @@ impl Core {
                 });
                 // 文件访问失效时标记不可用，保留记录供重试；成功读到则清除标记。
                 if let Some(reference) = reference {
-                    let unavailable = reply.events.iter().any(|e| {
-                        matches!(
-                            e,
-                            Event::UnlockFailed(OpenError::NotFound | OpenError::PermissionDenied)
-                        )
+                    let reason = reply.events.iter().find_map(|e| match e {
+                        Event::UnlockFailed(
+                            e @ (OpenError::NotFound | OpenError::PermissionDenied),
+                        ) => Some(unavailable_reason(*e)),
+                        _ => None,
                     });
-                    self.mark_recent(&reference, unavailable, &mut reply);
+                    self.mark_recent(&reference, reason, &mut reply);
                 }
             }
             Outcome::ClipboardWritten { token, owner } => self.with(|s| {

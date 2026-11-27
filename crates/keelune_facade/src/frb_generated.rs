@@ -1285,6 +1285,19 @@ impl SseDecode for Option<u64> {
     }
 }
 
+impl SseDecode for Option<crate::api::vault::UnavailableReasonView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::vault::UnavailableReasonView>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for crate::api::session::OutcomeKind {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1328,6 +1341,9 @@ impl SseDecode for crate::api::vault::RecentVaultView {
         let mut var_directory = <String>::sse_decode(deserializer);
         let mut var_kdbxMinor = <Option<u16>>::sse_decode(deserializer);
         let mut var_unavailable = <bool>::sse_decode(deserializer);
+        let mut var_unavailableReason =
+            <Option<crate::api::vault::UnavailableReasonView>>::sse_decode(deserializer);
+        let mut var_lastOpenedMs = <Option<u64>>::sse_decode(deserializer);
         let mut var_readOnly = <bool>::sse_decode(deserializer);
         return crate::api::vault::RecentVaultView {
             reference: var_reference,
@@ -1336,6 +1352,8 @@ impl SseDecode for crate::api::vault::RecentVaultView {
             directory: var_directory,
             kdbx_minor: var_kdbxMinor,
             unavailable: var_unavailable,
+            unavailable_reason: var_unavailableReason,
+            last_opened_ms: var_lastOpenedMs,
             read_only: var_readOnly,
         };
     }
@@ -1408,6 +1426,19 @@ impl SseDecode for u8 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_u8().unwrap()
+    }
+}
+
+impl SseDecode for crate::api::vault::UnavailableReasonView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::vault::UnavailableReasonView::NotFound,
+            1 => crate::api::vault::UnavailableReasonView::PermissionDenied,
+            2 => crate::api::vault::UnavailableReasonView::Unreadable,
+            _ => unreachable!("Invalid variant for UnavailableReasonView: {}", inner),
+        };
     }
 }
 
@@ -1779,6 +1810,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::vault::RecentVaultView {
             self.directory.into_into_dart().into_dart(),
             self.kdbx_minor.into_into_dart().into_dart(),
             self.unavailable.into_into_dart().into_dart(),
+            self.unavailable_reason.into_into_dart().into_dart(),
+            self.last_opened_ms.into_into_dart().into_dart(),
             self.read_only.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -1859,6 +1892,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::session::SystemEventView>
     for crate::api::session::SystemEventView
 {
     fn into_into_dart(self) -> crate::api::session::SystemEventView {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::vault::UnavailableReasonView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::NotFound => 0.into_dart(),
+            Self::PermissionDenied => 1.into_dart(),
+            Self::Unreadable => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::vault::UnavailableReasonView
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::vault::UnavailableReasonView>
+    for crate::api::vault::UnavailableReasonView
+{
+    fn into_into_dart(self) -> crate::api::vault::UnavailableReasonView {
         self
     }
 }
@@ -2203,6 +2258,16 @@ impl SseEncode for Option<u64> {
     }
 }
 
+impl SseEncode for Option<crate::api::vault::UnavailableReasonView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::vault::UnavailableReasonView>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for crate::api::session::OutcomeKind {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2243,6 +2308,11 @@ impl SseEncode for crate::api::vault::RecentVaultView {
         <String>::sse_encode(self.directory, serializer);
         <Option<u16>>::sse_encode(self.kdbx_minor, serializer);
         <bool>::sse_encode(self.unavailable, serializer);
+        <Option<crate::api::vault::UnavailableReasonView>>::sse_encode(
+            self.unavailable_reason,
+            serializer,
+        );
+        <Option<u64>>::sse_encode(self.last_opened_ms, serializer);
         <bool>::sse_encode(self.read_only, serializer);
     }
 }
@@ -2308,6 +2378,23 @@ impl SseEncode for u8 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_u8(self).unwrap();
+    }
+}
+
+impl SseEncode for crate::api::vault::UnavailableReasonView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::vault::UnavailableReasonView::NotFound => 0,
+                crate::api::vault::UnavailableReasonView::PermissionDenied => 1,
+                crate::api::vault::UnavailableReasonView::Unreadable => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 

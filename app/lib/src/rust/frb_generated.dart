@@ -902,6 +902,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  UnavailableReasonView dco_decode_box_autoadd_unavailable_reason_view(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_unavailable_reason_view(raw);
+  }
+
+  @protected
   EffectKind dco_decode_effect_kind(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return EffectKind.values[raw as int];
@@ -1123,6 +1131,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  UnavailableReasonView? dco_decode_opt_box_autoadd_unavailable_reason_view(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_unavailable_reason_view(raw);
+  }
+
+  @protected
   OutcomeKind dco_decode_outcome_kind(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return OutcomeKind.values[raw as int];
@@ -1147,8 +1165,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   RecentVaultView dco_decode_recent_vault_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return RecentVaultView(
       reference: dco_decode_String(arr[0]),
       displayName: dco_decode_opt_String(arr[1]),
@@ -1156,7 +1174,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       directory: dco_decode_String(arr[3]),
       kdbxMinor: dco_decode_opt_box_autoadd_u_16(arr[4]),
       unavailable: dco_decode_bool(arr[5]),
-      readOnly: dco_decode_bool(arr[6]),
+      unavailableReason: dco_decode_opt_box_autoadd_unavailable_reason_view(
+        arr[6],
+      ),
+      lastOpenedMs: dco_decode_opt_box_autoadd_u_64(arr[7]),
+      readOnly: dco_decode_bool(arr[8]),
     );
   }
 
@@ -1214,6 +1236,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int dco_decode_u_8(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
+  }
+
+  @protected
+  UnavailableReasonView dco_decode_unavailable_reason_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return UnavailableReasonView.values[raw as int];
   }
 
   @protected
@@ -1289,6 +1317,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_u_64(deserializer));
+  }
+
+  @protected
+  UnavailableReasonView sse_decode_box_autoadd_unavailable_reason_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_unavailable_reason_view(deserializer));
   }
 
   @protected
@@ -1623,6 +1659,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  UnavailableReasonView? sse_decode_opt_box_autoadd_unavailable_reason_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_unavailable_reason_view(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   OutcomeKind sse_decode_outcome_kind(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
@@ -1655,6 +1704,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_directory = sse_decode_String(deserializer);
     var var_kdbxMinor = sse_decode_opt_box_autoadd_u_16(deserializer);
     var var_unavailable = sse_decode_bool(deserializer);
+    var var_unavailableReason =
+        sse_decode_opt_box_autoadd_unavailable_reason_view(deserializer);
+    var var_lastOpenedMs = sse_decode_opt_box_autoadd_u_64(deserializer);
     var var_readOnly = sse_decode_bool(deserializer);
     return RecentVaultView(
       reference: var_reference,
@@ -1663,6 +1715,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       directory: var_directory,
       kdbxMinor: var_kdbxMinor,
       unavailable: var_unavailable,
+      unavailableReason: var_unavailableReason,
+      lastOpenedMs: var_lastOpenedMs,
       readOnly: var_readOnly,
     );
   }
@@ -1721,6 +1775,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int sse_decode_u_8(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint8();
+  }
+
+  @protected
+  UnavailableReasonView sse_decode_unavailable_reason_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return UnavailableReasonView.values[inner];
   }
 
   @protected
@@ -1804,6 +1867,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_64(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_unavailable_reason_view(
+    UnavailableReasonView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_unavailable_reason_view(self, serializer);
   }
 
   @protected
@@ -2101,6 +2173,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_unavailable_reason_view(
+    UnavailableReasonView? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_unavailable_reason_view(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_outcome_kind(OutcomeKind self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
@@ -2128,6 +2213,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.directory, serializer);
     sse_encode_opt_box_autoadd_u_16(self.kdbxMinor, serializer);
     sse_encode_bool(self.unavailable, serializer);
+    sse_encode_opt_box_autoadd_unavailable_reason_view(
+      self.unavailableReason,
+      serializer,
+    );
+    sse_encode_opt_box_autoadd_u_64(self.lastOpenedMs, serializer);
     sse_encode_bool(self.readOnly, serializer);
   }
 
@@ -2181,6 +2271,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_u_8(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint8(self);
+  }
+
+  @protected
+  void sse_encode_unavailable_reason_view(
+    UnavailableReasonView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected

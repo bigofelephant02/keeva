@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use keelune_core::{EntryDetail, EntrySummary, GroupNode, RecentVault};
+use keelune_core::{EntryDetail, EntrySummary, GroupNode, RecentVault, UnavailableReason};
 
 use super::session::{OpenErrorView, ReplyView, core};
 
@@ -122,6 +122,24 @@ pub fn copy_field(id: String, key: String) -> Result<ReplyView, OpenErrorView> {
 
 // ---- 启动与最近列表 ----
 
+/// 最近条目不可用的原因。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnavailableReasonView {
+    NotFound,
+    PermissionDenied,
+    Unreadable,
+}
+
+impl From<UnavailableReason> for UnavailableReasonView {
+    fn from(r: UnavailableReason) -> Self {
+        match r {
+            UnavailableReason::NotFound => Self::NotFound,
+            UnavailableReason::PermissionDenied => Self::PermissionDenied,
+            UnavailableReason::Unreadable => Self::Unreadable,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecentVaultView {
     pub reference: String,
@@ -130,6 +148,10 @@ pub struct RecentVaultView {
     pub directory: String,
     pub kdbx_minor: Option<u16>,
     pub unavailable: bool,
+    /// `unavailable` 为 true 时的原因；旧记录可能为 None。
+    pub unavailable_reason: Option<UnavailableReasonView>,
+    /// 写入列表时的时间（Unix 毫秒）；旧记录为 None。
+    pub last_opened_ms: Option<u64>,
     pub read_only: bool,
 }
 
@@ -153,6 +175,8 @@ impl From<RecentVault> for RecentVaultView {
             directory: v.directory,
             kdbx_minor: v.kdbx_minor,
             unavailable: v.unavailable,
+            unavailable_reason: v.unavailable_reason.map(Into::into),
+            last_opened_ms: v.last_opened_ms,
             read_only: v.read_only,
         }
     }
@@ -227,6 +251,8 @@ mod display_name_tests {
 
     fn vault(display_name: Option<&str>, file_name: &str) -> RecentVault {
         RecentVault {
+            unavailable_reason: None,
+            last_opened_ms: None,
             reference: "r".into(),
             display_name: display_name.map(Into::into),
             file_name: file_name.into(),
