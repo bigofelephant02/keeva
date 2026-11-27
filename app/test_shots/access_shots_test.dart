@@ -248,6 +248,8 @@ void main() {
         await t.enterText(find.byKey(const Key('password')), 'x');
         await t.tap(find.byKey(const Key('unlock')));
         await t.pump();
+        // 输入框边框焦点→禁用有过渡动画；转圈让 pumpAndSettle 不收敛，显式推进到动画结束。
+        await t.pump(const Duration(milliseconds: 300));
       },
     );
     api.hang = false;

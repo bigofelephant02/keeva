@@ -486,6 +486,36 @@ void main() {
     }
   });
 
+  testWidgets('解锁中密码框呈禁用样式：无焦点描边，底色 navigation（H5 .field input:disabled）', (
+    tester,
+  ) async {
+    api.hang = true;
+    addTearDown(() => api.hang = false);
+    await pump(tester, [_v('a')]);
+    await tester.enterText(find.byKey(const Key('password')), 'x');
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pump();
+    final theme = Theme.of(tester.element(find.byKey(const Key('password'))));
+    final deco = tester
+        .widget<InputDecorator>(
+          find.descendant(
+            of: find.byKey(const Key('password')),
+            matching: find.byType(InputDecorator),
+          ),
+        )
+        .decoration;
+    expect(deco.enabled, isFalse);
+    final fill = deco.fillColor ?? theme.inputDecorationTheme.fillColor!;
+    expect(
+      WidgetStateProperty.resolveAs<Color>(fill, {WidgetState.disabled}),
+      theme.colorScheme.surfaceContainerHighest,
+    );
+    expect(
+      (deco.disabledBorder ?? theme.inputDecorationTheme.disabledBorder),
+      theme.inputDecorationTheme.enabledBorder,
+    );
+  });
+
   testWidgets('提交解锁即清空密码框（H5 submit 清空 value），错误提示保留', (tester) async {
     await pump(tester, [_v('a')]);
     await tester.enterText(find.byKey(const Key('password')), 'secret');

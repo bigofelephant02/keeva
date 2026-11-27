@@ -195,7 +195,10 @@ ThemeData keeluneTheme({
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: c.container,
+      // H5 .field input:disabled{background:var(--navigation)}。
+      fillColor: WidgetStateColor.resolveWith(
+        (s) => s.contains(WidgetState.disabled) ? c.containerHigh : c.container,
+      ),
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: KSpace.md,
@@ -204,6 +207,8 @@ ThemeData keeluneTheme({
       border: border(c.outline),
       enabledBorder: border(c.outline),
       focusedBorder: border(c.primary, 2),
+      // 禁用时保留 --line 描边，不显示焦点色。
+      disabledBorder: border(c.outline),
       errorBorder: border(c.error),
     ),
     dialogTheme: DialogThemeData(
