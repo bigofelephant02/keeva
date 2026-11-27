@@ -137,7 +137,18 @@ impl From<RecentVault> for RecentVaultView {
     fn from(v: RecentVault) -> Self {
         Self {
             reference: v.reference,
-            display_name: v.display_name,
+            // 打开已有文件时库名在加密内层，解锁前不可得；回退为去扩展名的文件名（H5 行只显示库名）。
+            display_name: Some(
+                v.display_name
+                    .filter(|n| !n.trim().is_empty())
+                    .unwrap_or_else(|| {
+                        std::path::Path::new(&v.file_name)
+                            .file_stem()
+                            .map(|s| s.to_string_lossy().into_owned())
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or_else(|| v.file_name.clone())
+                    }),
+            ),
             file_name: v.file_name,
             directory: v.directory,
             kdbx_minor: v.kdbx_minor,
@@ -208,4 +219,40 @@ pub fn set_restore_last(on: bool) -> ReplyView {
 #[flutter_rust_bridge::frb(sync)]
 pub fn forget_recent(reference: String) -> ReplyView {
     core().forget_recent(&reference).into()
+}
+
+#[cfg(test)]
+mod display_name_tests {
+    use super::*;
+
+    fn vault(display_name: Option<&str>, file_name: &str) -> RecentVault {
+        RecentVault {
+            reference: "r".into(),
+            display_name: display_name.map(Into::into),
+            file_name: file_name.into(),
+            directory: "/d".into(),
+            kdbx_minor: Some(1),
+            unavailable: false,
+            read_only: false,
+        }
+    }
+
+    #[test]
+    fn missing_name_falls_back_to_file_stem() {
+        let v: RecentVaultView = vault(None, "keepass.kdbx").into();
+        assert_eq!(v.display_name.as_deref(), Some("keepass"));
+        assert_eq!(v.file_name, "keepass.kdbx");
+    }
+
+    #[test]
+    fn dotfile_keeps_file_name() {
+        let v: RecentVaultView = vault(None, ".kdbx").into();
+        assert_eq!(v.display_name.as_deref(), Some(".kdbx"));
+    }
+
+    #[test]
+    fn stored_name_wins() {
+        let v: RecentVaultView = vault(Some("密码"), "keepass.kdbx").into();
+        assert_eq!(v.display_name.as_deref(), Some("密码"));
+    }
 }
