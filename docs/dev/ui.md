@@ -201,3 +201,39 @@ Dashboard 侧栏在收起时保留导航配色与选中底色。条目行使用 
 - 认证类表单在窗口中水平、垂直居中；页面内边距是最小留白，不用来推动内容位置。
 - 输入框下方预留一行，用来显示校验信息，出现错误时下面的控件不跳动。
 - 窗口缩到最小尺寸、文字放大 1.3 倍时，主要操作不被裁切，内容不溢出。
+
+## 组件清单（2026-11-27 用户确认）
+
+页面只用本清单里的组件。新组件先登记，再实现。来源统一指 `legacy/packages/keeplune_ui/lib/src/`；用量是老应用 `legacy/apps/desktop/lib` 中的引用次数。
+
+规则：
+
+- 按页面迁移：迁一个页面时，同时迁它用到的组件，状态改为「已迁」。
+- 老版用量为 0 的组件不迁；以后需要时按「新增」处理。
+- 老版没有的组件标「新增」：先出 H5 草图评审，数值写进 `design/tokens.json`，再实现。
+- 新组件不继承 Material 组件，尺寸只来自 token。
+
+| 新版组件 | 老版来源 | 老版用量 | 用于 | 状态 |
+| --- | --- | --- | --- | --- |
+| KButton | components / KPrimaryAction | 18 | 表单主操作、次操作 | 已迁 |
+| KIconAction | components / KIconButton | 40 | 行内图标按钮、工具栏 | 已迁 |
+| KSelectionTrigger | controls/actions | — | 库切换下拉触发器 | 已迁 |
+| KField、KInputSurface | components | — | 带标签的输入框 | 已迁 |
+| KMenuAnchor、KMenuRow、KMenuHeader | controls/overlays KMenu、KMenuItem | 12 | 最近库菜单 | 已迁 |
+| KTooltip | controls/overlays | — | 图标说明 | 已迁 |
+| KStatusToast | controls/overlays KStatusToast、KToast | 3 | 浮动提示 | 已迁 |
+| KStatusChip | 新版拆出 | — | 「不可用」「只读」色块 | 已迁 |
+| KFocusVisibility | product_controls | — | 键盘焦点描边 | 已迁 |
+| KTextAction | controls/actions | 65 | 行内文字操作 | 待迁（条目页） |
+| KTextInput、KSearchDebounce | controls/input | 19 | 搜索框 | 待迁（搜索） |
+| KNotice | components | 5 | 页面内说明与警告 | 待迁（解锁页失效说明） |
+| KDisclosure | controls/content | 1 | 展开/收起区域 | 待迁（密钥文件） |
+| KItem、KTag | components、controls/content | 10 | 列表项、标签 | 待迁（条目页） |
+| KChoice、KSwitchRow、KCheckRow | controls/selection | 14 | 设置项 | 待迁（设置） |
+| KSlider、KSegmentedChoice | controls/selection | 2 | 密码生成器 | 待迁（生成器） |
+| KCheckedMenuItem、KMenuDivider、KContextMenuTarget | controls/overlays | 3 | 右键菜单 | 待迁（条目页） |
+| KDialog、KAlertDialog | controls/overlays | 19 | 弹窗、确认 | 待迁（第一个弹窗） |
+| KEntryIcon、KEntryListItem | components | 3 | 条目列表 | 待迁（条目页） |
+| KDetailPane、KDetailField | entry_detail | 8 | 条目详情 | 待迁（条目页） |
+| KStrengthMeter | 无（老版只在生成器显示熵位数文字） | — | 新建库强度条 | 新增，待 H5 评审 |
+| KSecondaryAction、KCheckbox、KConfirmDialog、KListRow、KContentState、KCategoryIcon、KNameAvatar、KEditorField | 各文件 | 0 | — | 不迁 |
