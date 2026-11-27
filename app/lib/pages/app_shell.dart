@@ -841,6 +841,10 @@ class _AppShellState extends State<AppShell> {
         child: TextButton.icon(
           key: const Key('vault-trigger'),
           focusNode: _triggerFocus,
+          // H5 .current-vault .chooser-trigger：文字与箭头用 --secondary。
+          style: TextButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
           onPressed: _busy
               ? null
               : () {

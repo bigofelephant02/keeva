@@ -432,6 +432,17 @@ void main() {
     );
   });
 
+  testWidgets('库切换按钮文字为次要色（H5 .current-vault .chooser-trigger --secondary）', (
+    tester,
+  ) async {
+    await pump(tester, [_v('a')]);
+    final context = tester.element(find.byKey(const Key('vault-trigger')));
+    final color = DefaultTextStyle.of(
+      tester.element(find.byKey(const Key('selected-vault'))),
+    ).style.color;
+    expect(color, Theme.of(context).colorScheme.onSurfaceVariant);
+  });
+
   testWidgets('提交解锁即清空密码框（H5 submit 清空 value），错误提示保留', (tester) async {
     await pump(tester, [_v('a')]);
     await tester.enterText(find.byKey(const Key('password')), 'secret');
