@@ -45,6 +45,8 @@ def dart(t):
     o += consts('KBreakpoint', '布局宽度档下限（Material 3 窗口尺寸分级）。', t['breakpoint'])
     o += consts('KLayout', '布局宽度。', t['layout'])
     o += consts('KWindow', '原生窗口内容区尺寸。', t['window'])
+    o += consts('KBrand', '品牌标志尺寸与开场动画。', t['brand'])
+    o += consts('KPopover', '信息浮层几何。', t['popover'])
     o += [f'/// 动效与时间窗口。', 'abstract final class KDurations { ' + ' '.join(
         f'static const {k} = Duration(milliseconds: {v});' for k, v in t['motionMs'].items()) + ' }']
     c = t['control']; p, h = c['pointer'], c['touch']; keys = list(p); assert keys == list(h)

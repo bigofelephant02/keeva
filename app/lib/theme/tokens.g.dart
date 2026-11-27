@@ -239,6 +239,7 @@ abstract final class KRadius {
   static const double tooltip = 6.0;
   static const double tag = 8.0;
   static const double check = 4.0;
+  static const double chip = 6.0;
 }
 
 /// 描边宽度。
@@ -292,6 +293,26 @@ abstract final class KWindow {
   static const double minHeight = 600.0;
 }
 
+/// 品牌标志尺寸与开场动画。
+abstract final class KBrand {
+  static const double markForm = 58.0;
+  static const double markSplash = 96.0;
+  static const double markRadiusForm = 10.0;
+  static const double markRadiusSplash = 18.0;
+  static const double introRise = 8.0;
+}
+
+/// 信息浮层几何。
+abstract final class KPopover {
+  static const double infoWidth = 320.0;
+  static const double infoPad = 16.0;
+  static const double edgeInset = 12.0;
+  static const double anchorGap = 8.0;
+  static const double shadowY = 8.0;
+  static const double shadowBlur = 26.0;
+  static const double headerIcon = 34.0;
+}
+
 /// 动效与时间窗口。
 abstract final class KDurations {
   static const feedback = Duration(milliseconds: 120);
@@ -314,6 +335,8 @@ abstract final class KControlShared {
   static const double toastPadV = 10.0;
   static const double toastGap = 14.0;
   static const double segmentInset = 4.0;
+  static const double chipPadH = 8.0;
+  static const double chipPadV = 2.0;
 }
 
 /// 随输入方式变化的控件几何（指针 / 触屏）。

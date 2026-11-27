@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../host/effect_host.dart';
 import '../platform/platform_channel.dart';
 import '../theme/theme.dart';
+import '../ui/ui.dart';
 import '../src/rust/api/session.dart';
 import '../src/rust/api/vault.dart';
 import 'create_vault.dart';
@@ -532,215 +533,165 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   }
 
   Widget _access(BuildContext context) {
+    final ui = KUi.of(context);
+    final c = ui.colors;
+    // 页面内边距是最小留白，表单本身居中（docs/dev/ui.md「布局关系」）。
+    Widget page(Widget child) => Center(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.all(ui.metrics.pageInset),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: KLayout.authMax),
+          child: child,
+        ),
+      ),
+    );
     if (_creating) {
-      // 窗口较矮时表单可滚动，不溢出。
-      return Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(vertical: 24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360),
-            child: CreateVaultForm(
-              platform: widget.platform,
-              busy: _busy,
-              error: _createError,
-              onSubmit: _create,
-              onCancel: () => setState(() => _creating = false),
-            ),
-          ),
+      return page(
+        CreateVaultForm(
+          platform: widget.platform,
+          busy: _busy,
+          error: _createError,
+          onSubmit: _create,
+          onCancel: () => setState(() => _creating = false),
         ),
       );
     }
-    final theme = Theme.of(context);
     RecentVaultView? current;
     for (final v in _recent) {
       if (v.reference == _selected) current = v;
     }
     String name(RecentVaultView v) => v.displayName ?? v.fileName;
-    // 启动恢复期间由 _animatedAccess 显示闪屏，这里不会走到。
-    final narrow = MediaQuery.sizeOf(context).width <= 560;
-    return Center(
-      // 老版 pageInset：桌面四周 24，窄屏 20；窗口较矮时可滚动。
-      child: SingleChildScrollView(
-        padding: EdgeInsets.all(narrow ? 20 : 24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 开场时闪屏标志飞到这里，落定前隐藏这一份。
-              Center(
-                child: Opacity(
-                  opacity: _introDone(context) ? 1 : 0,
-                  child: ClipRRect(
-                    key: _formLogo,
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.asset(
-                      'assets/branding/keelune-mark.png',
-                      width: 58,
-                      height: 58,
-                    ),
-                  ),
+    final secondary = ui.style(ui.type.body, color: c.onSurfaceVariant);
+    return page(
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 开场时闪屏标志飞到这里，落定前隐藏这一份。
+          Center(
+            child: Opacity(
+              opacity: _introDone(context) ? 1 : 0,
+              child: ClipRRect(
+                key: _formLogo,
+                borderRadius: BorderRadius.circular(KBrand.markRadiusForm),
+                child: Image.asset(
+                  'assets/branding/keelune-mark.png',
+                  width: KBrand.markForm,
+                  height: KBrand.markForm,
                 ),
               ),
-              const SizedBox(height: KH5Space.x2l),
-              Text(
-                current == null ? 'Keelune' : '解锁密码库',
-                textAlign: TextAlign.center,
-                // 老版 pageTitle：28/34 w600。
-                style: theme.textTheme.displaySmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  height: 34 / 28,
-                ),
-              ),
-              if (current == null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  '管理本地密码库',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: KSpace.xl),
+          Text(
+            current == null ? 'Keelune' : '解锁密码库',
+            textAlign: TextAlign.center,
+            style: ui.style(KTypeTokens.pageTitle),
+          ),
+          if (current == null) ...[
+            const SizedBox(height: KSpace.sm),
+            Text('管理本地密码库', textAlign: TextAlign.center, style: secondary),
+            // 有历史时显示库选择器（docs/dev/ui.md「欢迎与解锁」）。
+            if (_recent.isNotEmpty) ...[
+              const SizedBox(height: KSpace.lg),
+              _vaultMenu(context, null, name),
+            ],
+            const SizedBox(height: KSpace.xl),
+            KButton(
+              '打开密码库',
+              key: const Key('open'),
+              kind: KButtonKind.primary,
+              icon: Icons.folder_open_outlined,
+              form: true,
+              onPressed: _open,
+            ),
+            const SizedBox(height: KSpace.md),
+            KButton(
+              '新建密码库',
+              key: const Key('create'),
+              kind: KButtonKind.quiet,
+              icon: Icons.add,
+              onPressed: _startCreate,
+            ),
+          ] else ...[
+            const SizedBox(height: KSpace.sm),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(child: _vaultMenu(context, current, name)),
+                if (current.unavailable) ...[
+                  const SizedBox(width: KSpace.xs),
+                  KButton(
+                    '重试',
+                    key: const Key('retry'),
+                    kind: KButtonKind.quiet,
+                    onPressed: _busy ? null : () => _retry(_selected!),
                   ),
-                ),
-                const SizedBox(height: 24),
-                // H5 historyOnly：无当前库但有历史时，给库切换菜单。
-                if (_recent.isNotEmpty) ...[
-                  _vaultMenu(context, null, name),
-                  const SizedBox(height: 12),
-                ],
-                FilledButton(
-                  key: const Key('open'),
-                  // H5 .menu-action min-height 38。
-                  style: const ButtonStyle(
-                    minimumSize: WidgetStatePropertyAll(Size(0, 38)),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  onPressed: _open,
-                  child: const Text('打开密码库'),
-                ),
-                const SizedBox(height: 8),
-                TextButton(
-                  key: const Key('create'),
-                  onPressed: _startCreate,
-                  child: const Text('新建密码库'),
-                ),
-              ] else ...[
-                const SizedBox(height: KH5Space.sm),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Expanded(child: _vaultMenu(context, current, name)),
-                    if (current.unavailable) ...[
-                      const SizedBox(width: 4),
-                      TextButton(
-                        key: const Key('retry'),
-                        onPressed: _busy ? null : () => _retry(_selected!),
-                        child: const Text('重试'),
-                      ),
-                      // 重新选择走普通打开流程；同一文件由 Rust 去重并释放旧引用。
-                      TextButton(
-                        key: const Key('reselect'),
-                        onPressed: _busy ? null : _open,
-                        child: const Text('重新选择…'),
-                      ),
-                    ],
-                  ],
-                ),
-                if (current.unavailable)
-                  Text(
-                    '当前文件无法访问，可从列表切换。',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                const SizedBox(height: KH5Space.x2l),
-                Text('主密码', style: theme.textTheme.labelLarge),
-                const SizedBox(height: 6),
-                TextField(
-                  key: const Key('password'),
-                  controller: _password,
-                  focusNode: _passwordFocus,
-                  obscureText: true,
-                  autofocus: true,
-                  enabled: !_busy && !current.unavailable,
-                  onSubmitted: (_) => _unlock(),
-                  onChanged: (_) {
-                    if (_passwordError != null || _keyFileHint) {
-                      setState(() {
-                        _passwordError = null;
-                        _keyFileHint = false;
-                      });
-                    }
-                  },
-                  // 老版 fieldHeight：桌面 40，窄屏触控 44；helperText 预留错误行，出错时不跳动。
-                  decoration: InputDecoration(
-                    helperText: ' ',
-                    errorText: _passwordError,
-                    errorMaxLines: 2,
-                    constraints: BoxConstraints(
-                      minHeight: MediaQuery.sizeOf(context).width <= 560
-                          ? KH5Control.touch
-                          : 40,
-                    ),
-                  ),
-                ),
-                if (_keyFileHint) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    kKeyFileHint,
-                    key: const Key('key-file-hint'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: KH5Space.md),
-                FilledButton(
-                  key: const Key('unlock'),
-                  onPressed: _busy || current.unavailable ? null : _unlock,
-                  // H5 busy：按钮内转圈加「正在解锁」。
-                  child: _busy
-                      ? Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _spinner(context),
-                            const SizedBox(width: 8),
-                            const Text('正在解锁'),
-                          ],
-                        )
-                      : const Text('解锁'),
-                ),
-                // §2.5：已配置时显示，主密码入口始终保留。
-                if (quickUnlockConfigured(reference: current.reference)) ...[
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    key: const Key('quick-unlock'),
-                    // TODO(§2.5)：Keychain/Touch ID 平台能力未接入，明确告知，不伪造成功。
-                    onPressed: _busy || current.unavailable
-                        ? null
-                        : () => _toast('快速解锁未接入。请用主密码解锁。'),
-                    icon: const Icon(Icons.fingerprint, size: 18),
-                    label: const Text('快速解锁（未接入）'),
+                  // 重新选择走普通打开流程；同一文件由 Rust 去重并释放旧引用。
+                  KButton(
+                    '重新选择…',
+                    key: const Key('reselect'),
+                    kind: KButtonKind.quiet,
+                    onPressed: _busy ? null : _open,
                   ),
                 ],
               ],
+            ),
+            if (current.unavailable)
+              Text(
+                '当前文件无法访问，可从列表切换。',
+                textAlign: TextAlign.center,
+                style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
+              ),
+            const SizedBox(height: KSpace.xl),
+            KField(
+              label: '主密码',
+              fieldKey: const Key('password'),
+              controller: _password,
+              focusNode: _passwordFocus,
+              obscure: true,
+              autofocus: true,
+              enabled: !_busy && !current.unavailable,
+              error: _passwordError,
+              help: _keyFileHint ? kKeyFileHint : null,
+              helpKey: const Key('key-file-hint'),
+              onSubmitted: (_) => _unlock(),
+              onChanged: (_) {
+                if (_passwordError != null || _keyFileHint) {
+                  setState(() {
+                    _passwordError = null;
+                    _keyFileHint = false;
+                  });
+                }
+              },
+            ),
+            const SizedBox(height: KSpace.md),
+            KButton(
+              _busy ? '正在解锁' : '解锁',
+              key: const Key('unlock'),
+              kind: KButtonKind.primary,
+              form: true,
+              busy: _busy,
+              onPressed: current.unavailable ? null : _unlock,
+            ),
+            // §2.5：已配置时显示，主密码入口始终保留。
+            if (quickUnlockConfigured(reference: current.reference)) ...[
+              const SizedBox(height: KSpace.md),
+              KButton(
+                '快速解锁（未接入）',
+                key: const Key('quick-unlock'),
+                icon: Icons.fingerprint,
+                // TODO(§2.5)：Keychain/Touch ID 平台能力未接入，明确告知，不伪造成功。
+                onPressed: _busy || current.unavailable
+                    ? null
+                    : () => _toast('快速解锁未接入。请用主密码解锁。'),
+              ),
             ],
-          ),
-        ),
+          ],
+        ],
       ),
     );
   }
-
-  // H5 .spinner：14px 转圈；prefers-reduced-motion 时 animation:none，
-  // 静止为 3/4 圆环（border-right 透明）。
-  Widget _spinner(BuildContext context) => SizedBox.square(
-    dimension: 14,
-    child: CircularProgressIndicator(
-      strokeWidth: 2,
-      value: MediaQuery.disableAnimationsOf(context) ? 0.75 : null,
-    ),
-  );
 
   // H5 historyItem：按 id 散列取 rose / mint / apricot，与 surface 按 65% 混合；
   // 当前库 .is-current 用选中色。H5 按码点（codePointAt）遍历，这里按 UTF-16 码元：

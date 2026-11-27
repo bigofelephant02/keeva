@@ -272,6 +272,10 @@ class KButton extends StatelessWidget {
                         dimension: m.buttonIcon,
                         child: CircularProgressIndicator(
                           strokeWidth: KStroke.progress,
+                          // 减少动态效果时静止为 3/4 圆环。
+                          value: MediaQuery.disableAnimationsOf(context)
+                              ? .75
+                              : null,
                           color: ink,
                         ),
                       ),

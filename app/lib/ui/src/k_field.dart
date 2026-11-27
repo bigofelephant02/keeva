@@ -144,6 +144,7 @@ class KField extends StatelessWidget {
     this.onChanged,
     this.onSubmitted,
     this.fieldKey,
+    this.helpKey,
   });
 
   final String label;
@@ -157,12 +158,14 @@ class KField extends StatelessWidget {
   /// 给内部输入框的 key（测试和集成测试按它找到输入框）。
   final Key? fieldKey;
 
+  /// 给说明文字的 key（错误时不使用）。
+  final Key? helpKey;
+
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
     final caption = ui.type.caption;
-    final message = error ?? help;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -186,20 +189,30 @@ class KField extends StatelessWidget {
           semanticLabel: label,
         ),
         const SizedBox(height: KSpace.labelField),
-        // 预留一行（最多两行时向下增长，但单行错误不改变位置）。
+        // 校验行固定占一行，错误和说明可同时出现（错误在上）。
         ConstrainedBox(
           constraints: BoxConstraints(minHeight: ui.line(caption)),
-          child: message == null
-              ? const SizedBox.shrink()
-              : Text(
-                  message,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (error != null)
+                Text(
+                  error!,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: ui.style(
-                    caption,
-                    color: error == null ? c.onSurfaceVariant : c.error,
-                  ),
+                  style: ui.style(caption, color: c.error),
                 ),
+              if (help != null)
+                Text(
+                  help!,
+                  key: helpKey,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: ui.style(caption, color: c.onSurfaceVariant),
+                ),
+            ],
+          ),
         ),
       ],
     );

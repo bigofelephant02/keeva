@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/main.dart' show KeeluneApp;
 import 'package:keelune/pages/app_shell.dart';
+import 'package:keelune/ui/ui.dart';
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/vault.dart';
@@ -399,7 +400,14 @@ void main() {
       findsOneWidget,
     );
     expect(
-      tester.widget<TextField>(find.byKey(const Key('password'))).enabled,
+      tester
+          .widget<TextField>(
+            find.descendant(
+              of: find.byKey(const Key('password')),
+              matching: find.byType(TextField),
+            ),
+          )
+          .enabled,
       isFalse,
     );
     expect(
@@ -419,11 +427,9 @@ void main() {
     await tester.pump();
     expect(find.byType(SnackBar), findsOneWidget);
     expect(
-      tester
-          .widget<TextField>(find.byKey(const Key('password')))
-          .decoration
-          ?.errorText,
-      isNull,
+      find.text(errorText(OpenErrorView.wrongPassword)),
+      findsNothing,
+      reason: '文件失效不报成密码错误',
     );
     api.unlockError = OpenErrorView.wrongPassword;
   });
@@ -553,9 +559,14 @@ void main() {
     await tester.enterText(find.byKey(const Key('password')), 'secret');
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pump();
-    final field = tester.widget<TextField>(find.byKey(const Key('password')));
+    final field = tester.widget<TextField>(
+      find.descendant(
+        of: find.byKey(const Key('password')),
+        matching: find.byType(TextField),
+      ),
+    );
     expect(field.controller!.text, isEmpty);
-    expect(field.decoration?.errorText, '主密码不正确，请重试。');
+    expect(find.text('主密码不正确，请重试。'), findsOneWidget);
     expect(find.byKey(const Key('key-file-hint')), findsOneWidget);
   });
 
@@ -740,9 +751,7 @@ void main() {
   testWidgets('当前库失效：给出重新选择，解锁不可用', (tester) async {
     await pump(tester, [_v('a', unavailable: true)]);
     expect(find.byKey(const Key('reselect')), findsOneWidget);
-    final unlock = tester.widget<ButtonStyleButton>(
-      find.byKey(const Key('unlock')),
-    );
+    final unlock = tester.widget<KButton>(find.byKey(const Key('unlock')));
     expect(unlock.onPressed, isNull);
   });
 
@@ -933,11 +942,10 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await pump(tester, [_v("a"), _v("b")]);
-    final box = find.descendant(
-      of: find.byKey(const Key("password")),
-      matching: find.byType(InputDecorator),
+    expect(
+      tester.getSize(find.byKey(const Key("password"))).height,
+      greaterThanOrEqualTo(40),
     );
-    expect(tester.getSize(box).height, greaterThanOrEqualTo(40));
   });
 
   testWidgets("启动加载无转圈；减少动态效果：解锁转圈静止（H5 prefers-reduced-motion）", (
