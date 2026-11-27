@@ -1,0 +1,335 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../theme/theme.dart';
+import 'k_context.dart';
+import 'k_focus.dart';
+import 'k_tooltip.dart';
+
+/// 按钮种类。用枚举而不是字符串，打错会编译失败。
+enum KButtonKind { primary, secondary, quiet, danger }
+
+/// 可按压表面：悬停、按下、键盘焦点与激活都在这里统一处理。
+/// 不用 Material 按钮，MD3 的密度、点击区放大、水波纹都进不来。
+class _KPressable extends StatefulWidget {
+  const _KPressable({
+    required this.onPressed,
+    required this.builder,
+    this.autofocus = false,
+    this.preventRepeat = false,
+    this.semanticLabel,
+  });
+
+  final VoidCallback? onPressed;
+  final bool autofocus, preventRepeat;
+  final String? semanticLabel;
+
+  /// (hovered, pressed, keyboardFocused)
+  final Widget Function(BuildContext, bool, bool, bool) builder;
+
+  @override
+  State<_KPressable> createState() => _KPressableState();
+}
+
+class _KPressableState extends State<_KPressable> {
+  final _focus = FocusNode();
+  bool _hovered = false, _pressed = false, _focused = false;
+  Timer? _repeatWindow;
+
+  bool get _enabled => widget.onPressed != null;
+
+  void _activate() {
+    final action = widget.onPressed;
+    if (action == null) return;
+    if (widget.preventRepeat) {
+      if (_repeatWindow != null) return;
+      _repeatWindow = Timer(KDurations.repeatGuard, () => _repeatWindow = null);
+    }
+    action();
+  }
+
+  void _setPressed(bool v) {
+    if (_pressed != v) setState(() => _pressed = v);
+  }
+
+  @override
+  void didUpdateWidget(_KPressable old) {
+    super.didUpdateWidget(old);
+    if (!_enabled) {
+      _hovered = false;
+      _pressed = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _repeatWindow?.cancel();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboard = KFocusVisibility.keyboardOf(context);
+    return Semantics(
+      button: true,
+      enabled: _enabled,
+      label: widget.semanticLabel,
+      child: FocusableActionDetector(
+        focusNode: _focus,
+        enabled: _enabled,
+        autofocus: widget.autofocus,
+        mouseCursor: _enabled
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
+        onFocusChange: (v) => setState(() => _focused = v),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              _activate();
+              return null;
+            },
+          ),
+        },
+        // 悬停与焦点高亮模式无关：直接看鼠标是否在控件上。
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _hovered = _enabled),
+          onExit: (_) => setState(() => _hovered = false),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: _enabled
+                ? (_) {
+                    _focus.requestFocus();
+                    _setPressed(true);
+                  }
+                : null,
+            onTapUp: _enabled ? (_) => _setPressed(false) : null,
+            onTapCancel: _enabled ? () => _setPressed(false) : null,
+            onTap: _enabled ? _activate : null,
+            child: widget.builder(
+              context,
+              _hovered && _enabled,
+              _pressed && _enabled,
+              _focused && keyboard && _enabled,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 表面与焦点描边。焦点用独立描边，不和选中色共用。
+Widget _surface({
+  required KUi ui,
+  required Color fill,
+  required Color foreground,
+  required bool hovered,
+  required bool pressed,
+  required bool focusRing,
+  BorderSide side = BorderSide.none,
+  required Widget child,
+}) {
+  final radius = BorderRadius.circular(KRadius.control);
+  Widget box = DecoratedBox(
+    key: const Key('k-action-surface'),
+    decoration: BoxDecoration(
+      color: ui.overlay(fill, foreground, hovered: hovered, pressed: pressed),
+      borderRadius: radius,
+      border: side == BorderSide.none ? null : Border.fromBorderSide(side),
+    ),
+    child: child,
+  );
+  if (focusRing) {
+    box = DecoratedBox(
+      key: const Key('k-focus-ring'),
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        border: Border.all(color: ui.colors.primary, width: KStroke.focus),
+      ),
+      child: box,
+    );
+  }
+  return box;
+}
+
+/// 文字按钮。`form: true` 用于与输入框纵向同列的主操作，高度与字段一致。
+class KButton extends StatelessWidget {
+  const KButton(
+    this.label, {
+    super.key,
+    this.onPressed,
+    this.kind = KButtonKind.secondary,
+    this.icon,
+    this.busy = false,
+    this.form = false,
+    this.autofocus = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final KButtonKind kind;
+  final IconData? icon;
+  final bool busy, form, autofocus;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final c = ui.colors;
+    final m = ui.metrics;
+    final enabled = onPressed != null && !busy;
+    final disabled = onPressed == null && !busy;
+    final (Color fill, Color ink, BorderSide side) = switch (kind) {
+      KButtonKind.primary => (
+        disabled ? c.containerHigh : c.primary,
+        disabled ? ui.disabled : c.onPrimary,
+        BorderSide.none,
+      ),
+      KButtonKind.secondary => (
+        disabled ? c.containerHigh : c.surface,
+        disabled ? ui.disabled : c.onSurface,
+        BorderSide(color: c.outline),
+      ),
+      KButtonKind.quiet => (
+        c.surface.withValues(alpha: 0),
+        disabled ? ui.disabled : c.primary,
+        BorderSide.none,
+      ),
+      KButtonKind.danger => (
+        c.surface.withValues(alpha: 0),
+        disabled ? ui.disabled : c.error,
+        BorderSide.none,
+      ),
+    };
+    final textStyle = ui
+        .style(ui.type.control, color: ink)
+        .copyWith(
+          fontWeight: kind == KButtonKind.primary ? FontWeight.w500 : null,
+        );
+    final line = ui.line(ui.type.control);
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (icon != null) ...[
+          SizedBox(
+            width: m.buttonIcon,
+            height: line,
+            child: Center(
+              child: Icon(icon, size: m.buttonIcon, color: ink),
+            ),
+          ),
+          const SizedBox(width: KSpace.iconLabel),
+        ],
+        Flexible(
+          child: Text(label, style: textStyle, textAlign: TextAlign.center),
+        ),
+      ],
+    );
+    return _KPressable(
+      onPressed: enabled ? onPressed : null,
+      autofocus: autofocus,
+      semanticLabel: busy ? '$label，正在处理' : null,
+      builder: (context, hovered, pressed, ring) => _surface(
+        ui: ui,
+        fill: fill,
+        foreground: ink,
+        hovered: hovered,
+        pressed: pressed,
+        focusRing: ring,
+        side: side,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: KControlShared.buttonMinWidth,
+            minHeight: form ? ui.fieldExtent : ui.actionExtent,
+          ),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: m.buttonPadH),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // 忙碌时保留原文字的尺寸，按钮不变形。
+                  Visibility(
+                    visible: !busy,
+                    maintainSize: true,
+                    maintainAnimation: true,
+                    maintainState: true,
+                    child: content,
+                  ),
+                  if (busy)
+                    ExcludeSemantics(
+                      child: SizedBox.square(
+                        dimension: m.buttonIcon,
+                        child: CircularProgressIndicator(
+                          strokeWidth: KStroke.progress,
+                          color: ink,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 图标按钮：命中区为输入方式的 target，提示文字同时作为读屏标签。
+class KIconAction extends StatelessWidget {
+  const KIconAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.onPressed,
+    this.selected = false,
+    this.preventRepeat = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final bool selected;
+
+  /// 复制、打开网址这类一次性操作：250ms 内只执行一次。
+  final bool preventRepeat;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final c = ui.colors;
+    final ink = onPressed == null
+        ? ui.disabled
+        : selected
+        ? c.onPrimaryContainer
+        : c.onSurfaceVariant;
+    final fill = selected ? c.primaryContainer : c.surface.withValues(alpha: 0);
+    return KTooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: _KPressable(
+        onPressed: onPressed,
+        preventRepeat: preventRepeat,
+        semanticLabel: label,
+        builder: (context, hovered, pressed, ring) => _surface(
+          ui: ui,
+          fill: fill,
+          foreground: ink,
+          hovered: hovered,
+          pressed: pressed,
+          focusRing: ring,
+          child: SizedBox.square(
+            dimension: ui.metrics.target,
+            child: Icon(icon, size: ui.metrics.icon, color: ink),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,207 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../theme/theme.dart';
+import 'k_context.dart';
+
+/// 输入框外框：底色、描边、高度与内边距都由这里决定。
+/// 里面的文字编辑用无装饰的 TextField，MD3 的标签、提示行和内边距不参与布局。
+class KInputSurface extends StatefulWidget {
+  const KInputSurface({
+    super.key,
+    required this.controller,
+    this.focusNode,
+    this.obscure = false,
+    this.enabled = true,
+    this.autofocus = false,
+    this.error = false,
+    this.hint,
+    this.trailing,
+    this.onChanged,
+    this.onSubmitted,
+    this.semanticLabel,
+  });
+
+  final TextEditingController controller;
+  final FocusNode? focusNode;
+  final bool obscure, enabled, autofocus, error;
+  final String? hint, semanticLabel;
+  final Widget? trailing;
+  final ValueChanged<String>? onChanged, onSubmitted;
+
+  @override
+  State<KInputSurface> createState() => _KInputSurfaceState();
+}
+
+class _KInputSurfaceState extends State<KInputSurface> {
+  FocusNode? _own;
+  FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(KInputSurface old) {
+    super.didUpdateWidget(old);
+    if (old.focusNode != widget.focusNode) {
+      (old.focusNode ?? _own)?.removeListener(_changed);
+      _focus.addListener(_changed);
+    }
+  }
+
+  void _changed() => setState(() {});
+
+  @override
+  void dispose() {
+    _focus.removeListener(_changed);
+    _own?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final c = ui.colors;
+    final m = ui.metrics;
+    final focused = _focus.hasFocus && widget.enabled;
+    final hc = MediaQuery.highContrastOf(context);
+    final color = widget.error
+        ? c.error
+        : focused
+        ? c.primary
+        : widget.enabled
+        ? (hc ? c.outlineStrong : c.outline)
+        : c.outline;
+    final width = focused || widget.error || (hc && widget.enabled)
+        ? KStroke.focus
+        : KStroke.border;
+    final body = ui.style(
+      ui.type.body,
+      color: widget.enabled ? c.onSurface : ui.disabled,
+    );
+    return Container(
+      key: const Key('k-input-surface'),
+      height: ui.fieldExtent,
+      decoration: BoxDecoration(
+        color: widget.enabled ? c.container : c.containerHigh,
+        borderRadius: BorderRadius.circular(KRadius.control),
+        border: Border.all(color: color, width: width),
+      ),
+      // 描边加粗时内边距减掉多出的宽度，文字位置不跳。
+      padding: EdgeInsets.symmetric(
+        horizontal: m.fieldPadH - (width - KStroke.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              label: widget.semanticLabel,
+              textField: true,
+              child: TextField(
+                controller: widget.controller,
+                focusNode: _focus,
+                obscureText: widget.obscure,
+                enabled: widget.enabled,
+                autofocus: widget.autofocus,
+                onChanged: widget.onChanged,
+                onSubmitted: widget.onSubmitted,
+                style: body,
+                cursorColor: c.primary,
+                textAlignVertical: TextAlignVertical.center,
+                autocorrect: false,
+                enableSuggestions: !widget.obscure,
+                enableIMEPersonalizedLearning: false,
+                decoration: InputDecoration.collapsed(
+                  hintText: widget.hint,
+                  hintStyle: body.copyWith(color: c.onSurfaceVariant),
+                ),
+              ),
+            ),
+          ),
+          ?widget.trailing,
+        ],
+      ),
+    );
+  }
+}
+
+/// 带标签和校验行的字段。校验行始终占位，出现错误时下面的控件不跳动。
+class KField extends StatelessWidget {
+  const KField({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.focusNode,
+    this.error,
+    this.help,
+    this.hint,
+    this.obscure = false,
+    this.enabled = true,
+    this.autofocus = false,
+    this.trailing,
+    this.onChanged,
+    this.onSubmitted,
+    this.fieldKey,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final FocusNode? focusNode;
+  final String? error, help, hint;
+  final bool obscure, enabled, autofocus;
+  final Widget? trailing;
+  final ValueChanged<String>? onChanged, onSubmitted;
+
+  /// 给内部输入框的 key（测试和集成测试按它找到输入框）。
+  final Key? fieldKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final c = ui.colors;
+    final caption = ui.type.caption;
+    final message = error ?? help;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (label.isNotEmpty) ...[
+          Text(label, style: ui.style(ui.type.fieldLabel)),
+          const SizedBox(height: KSpace.labelField),
+        ],
+        KInputSurface(
+          key: fieldKey,
+          controller: controller,
+          focusNode: focusNode,
+          obscure: obscure,
+          enabled: enabled,
+          autofocus: autofocus,
+          error: error != null,
+          hint: hint,
+          trailing: trailing,
+          onChanged: onChanged,
+          onSubmitted: onSubmitted,
+          semanticLabel: label,
+        ),
+        const SizedBox(height: KSpace.labelField),
+        // 预留一行（最多两行时向下增长，但单行错误不改变位置）。
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: ui.line(caption)),
+          child: message == null
+              ? const SizedBox.shrink()
+              : Text(
+                  message,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: ui.style(
+                    caption,
+                    color: error == null ? c.onSurfaceVariant : c.error,
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
