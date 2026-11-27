@@ -11,7 +11,7 @@ ALLOWED = {'0', '1', '2', '0.0', '1.0', '2.0'}
 MATERIAL = ['FilledButton', 'TextButton', 'OutlinedButton', 'ElevatedButton', 'IconButton',
             'TextField', 'TextFormField', 'MenuAnchor', 'MenuItemButton', 'PopupMenuButton',
             'DropdownButton', 'DropdownMenu', 'ListTile', 'InkWell', 'AlertDialog', 'SimpleDialog',
-            'Dialog', 'Switch', 'Checkbox', 'Radio', 'Chip', 'SegmentedButton', 'Slider']
+            'Dialog', 'SnackBar', 'Switch', 'Checkbox', 'Radio', 'Chip', 'SegmentedButton', 'Slider']
 WIDGET = re.compile(r'\b(' + '|'.join(MATERIAL) + r')\b(\.[a-zA-Z]+)?\s*\(')
 SIZE_CALL = re.compile(r'\b(SizedBox(?:\.square|\.fromSize)?|EdgeInsets(?:Directional)?\.[a-zA-Z]+|BoxConstraints(?:\.[a-zA-Z]+)?|Size(?:\.square)?|BorderRadius\.circular|Radius\.circular|Offset)\s*\(')
 SIZE_ARG = re.compile(r'\b(width|height|minWidth|maxWidth|minHeight|maxHeight|fontSize|size|dimension|spacing|runSpacing|padding|margin|radius|blurRadius|strokeWidth|iconSize|elevation)\s*:\s*(-?\d+(?:\.\d+)?)\b')

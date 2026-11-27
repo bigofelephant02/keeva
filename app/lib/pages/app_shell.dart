@@ -20,22 +20,7 @@ part 'workspace_view.dart';
 
 /// 共享浮动 Toast：限宽悬浮、替换上一条，不遮挡侧栏底部的锁定。
 void showToast(BuildContext context, String text) =>
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          // H5 notice：信息图标 + 文本。
-          content: Row(
-            children: [
-              const Icon(Icons.info_outline, size: KIconSize.md),
-              const SizedBox(width: KSpace.sm),
-              Expanded(child: Text(text)),
-            ],
-          ),
-          behavior: SnackBarBehavior.floating,
-          width: KLayout.authMax,
-        ),
-      );
+    KStatusToast.show(context, text);
 
 /// H5 lost：解锁时当前库文件失效的浮动提示。
 const kLostText = '当前密码库已无法访问。';

@@ -427,7 +427,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('password')), 'x');
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pump();
-    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.byType(KStatusToast), findsOneWidget);
     expect(
       find.text(errorText(OpenErrorView.wrongPassword)),
       findsNothing,
@@ -461,7 +461,7 @@ void main() {
     final context = tester.element(find.byKey(const Key('unlock')));
     showToast(context, '当前密码库已无法访问。');
     await tester.pump();
-    final bar = find.byType(SnackBar);
+    final bar = find.byType(KStatusToast);
     expect(
       find.descendant(of: bar, matching: find.byIcon(Icons.info_outline)),
       findsOneWidget,
