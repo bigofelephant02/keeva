@@ -197,16 +197,34 @@ void main() {
           ),
         ),
       );
-      // settle=false：只截首帧（启动恢复期间的加载）。
-      settle ? await tester.pumpAndSettle() : await tester.pump();
-      if (act != null) await act(tester);
-      // 先解码标志图再截图，否则首帧图片未就绪（欢迎页曾缺 H5 .logo）。
-      await tester.runAsync(() async {
+      Future<void> precache() => tester.runAsync(() async {
         for (final el in find.byType(Image).evaluate()) {
           await precacheImage((el.widget as Image).image, el);
         }
       });
-      await tester.pump();
+      if (settle) {
+        await tester.pumpAndSettle();
+        if (act != null) await act(tester);
+        // 先解码标志图再截图，否则首帧图片未就绪（欢迎页曾缺 H5 .logo）。
+        await precache();
+        await tester.pump();
+      } else {
+        // 只截首帧（启动恢复期间的加载）：多 pump 一帧会跑完恢复回调，
+        // 所以先在首帧缓存图片，再换一棵新树截它的首帧。
+        await tester.pump();
+        await precache();
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: key,
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: _theme(b, hc, harmony: harmony),
+              home: AppShell(host: EffectHost(platform), platform: platform),
+            ),
+          ),
+        );
+      }
       await tester.runAsync(() async {
         final boundary =
             key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
