@@ -201,4 +201,65 @@ void main() {
     expect(find.bySemanticsLabel('复制'), findsOneWidget);
     await t.pump(const Duration(milliseconds: 300));
   });
+
+  testWidgets('输入框：聚焦加粗描边时文字位置不跳；放大文字时输入框变高', (t) async {
+    final text = TextEditingController();
+    addTearDown(text.dispose);
+    Future<(Rect, Rect)> measure(double scale) async {
+      await t.pumpWidget(
+        MaterialApp(
+          theme: keeluneTheme(brightness: Brightness.light),
+          home: MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: Scaffold(
+              body: KFocusVisibility(
+                child: Center(
+                  child: SizedBox(
+                    width: 300,
+                    child: KInputSurface(controller: text, hint: '主密码'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return (
+        t.getRect(find.byKey(const Key('k-input-surface'))),
+        t.getRect(find.byType(EditableText)),
+      );
+    }
+
+    final (box, before) = await measure(1);
+    await t.tap(find.byType(EditableText));
+    await t.pump();
+    final after = t.getRect(find.byType(EditableText));
+    expect(after.left, moreOrLessEquals(before.left, epsilon: .5));
+    final (big, _) = await measure(2);
+    expect(big.height, greaterThan(box.height));
+  });
+
+  testWidgets('提示：反色底、tooltip 圆角，读屏不重复读', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
+        home: const Scaffold(
+          body: Center(
+            child: KTooltip(
+              message: '信息',
+              excludeFromSemantics: true,
+              child: SizedBox.square(dimension: 40),
+            ),
+          ),
+        ),
+      ),
+    );
+    final tip = t.widget<Tooltip>(find.byType(Tooltip));
+    final ctx = t.element(find.byType(Tooltip));
+    final deco = tip.decoration! as BoxDecoration;
+    expect(deco.color, KeeluneTokens.of(ctx).colors.inverse);
+    expect(deco.borderRadius, BorderRadius.circular(KRadius.tooltip));
+    expect(tip.excludeFromSemantics, isTrue);
+    expect(tip.waitDuration, KDurations.tooltip);
+  });
 }
