@@ -225,7 +225,8 @@ ThemeData keeluneTheme({
         elevation: const WidgetStatePropertyAll(6),
         shadowColor: WidgetStatePropertyAll(
           const Color(0xFF243653)
-              .withValues(alpha: brightness == Brightness.dark ? 0.5 : 0.16),
+              // 浅色取 H5 --shadow 的 #26385412（alpha 0x12≈0.07）。
+              .withValues(alpha: brightness == Brightness.dark ? 0.5 : 0.07),
         ),
         side: WidgetStatePropertyAll(BorderSide(color: c.outline)),
         shape: WidgetStatePropertyAll(
