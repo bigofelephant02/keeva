@@ -27,7 +27,7 @@
 不允许：
 
 - 一次性探针或固定证据脚本（`verify_*_gui`、按 `phase` 分步的 harness 等）。
-- 只断言某个控件存在、某段文案、某个像素布局的 UI 测试。
+- 只断言某个控件存在、某段文案、某个像素布局的 UI 测试。布局关系测试不在此列，见第 6 节。
 - 为了让测试能跑而进入产品的开关、ABI 或 feature。
 - 读取真实密码库或真实凭据的测试。
 - 用 computer use（模拟鼠标键盘、识别屏幕截图）驱动的测试。真实窗口验收由 `integration_test` 在代码里驱动。
@@ -55,7 +55,7 @@
 | 时机 | 入口 | 内容 |
 | --- | --- | --- |
 | 迭代、提交前（AI 每次改完） | `make quick` | 同 `make check` |
-| 功能完成 | `make check`、`make test` | token 未过期；Rust fmt + clippy `-D warnings`；dart format、`flutter analyze --fatal-infos`；`cargo test --workspace` 与 `flutter test` |
+| 功能完成 | `make check`、`make test` | token 未过期；页面无尺寸数字（[UI 标准](ui.md)「页面不写尺寸数字」）；Rust fmt + clippy `-D warnings`；dart format、`flutter analyze --fatal-infos`；`cargo test --workspace` 与 `flutter test` |
 | 改了 Swift/Xcode 工程或要交付构建 | `make build-macos` | 先重编 `libkeelune_facade.a` 再 macOS Debug 构建 |
 | 改了页面或 H5 评审时 | `make shots` | 无窗口渲染评审截图，输出到 git 忽略的目录 |
 | 用户要求时 | `make test-ui`、交付说明 | 真实窗口验收、Release 构建、KDBX 互操作、专项审计 |
@@ -76,6 +76,12 @@
 - 提交说明：不强制“Rust 决定点 / 失败场景”格式，写清行为变化和实际跑过的检查即可。
 - CI（2026-11-26）：暂不使用 GitHub Actions，门禁只在本机跑（`make quick`、`make check`、`make test`，提交前手动运行）。需要时再恢复。
 - 测试并行（2026-11-26）：去掉 `RUST_TEST_THREADS=1`。并行全量连续两次 794/794 通过，耗时 79s→41s；确需串行的测试在测试内部加锁，不再全局串行。
+
+- 设计规范检查（2026-11-27 用户确认）：防的是「同一个尺寸在页面里另写一份，与 token 来源分叉」，属于第 1 节之外、经用户确认的例外。两项内容：
+  - 静态检查：页面代码不写尺寸数字，只允许 0、1、2，放进 `make check`。
+  - 静态检查：`app/lib/pages/` 不直接使用 Material 交互组件（按钮、输入、菜单、下拉、列表行、对话框等），只用 `app/lib/ui/` 的共享组件，放进 `make check`。
+  - 开启方式（2026-11-27 用户确认）：两项静态检查只检查 `config/ui-migrated-pages.txt` 里列出的页面。每迁移完一个页面就加进清单，顺序为解锁页、新建库、Dashboard。清单只能加不能删。全部迁移完以后删掉清单，改成检查整个 `app/lib/pages/`。
+  - 布局关系测试：放在 Flutter 交互测试中，只断言控件之间的关系，例如等宽、对齐、居中，以及最小窗口和 1.3 倍字号下不裁切、不溢出。不断言具体数值，调整 token 不需要改测试。
 
 ## 7. 本地 Release 与用户测试
 
