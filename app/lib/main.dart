@@ -53,6 +53,8 @@ class KeeluneApp extends StatelessWidget {
     final fontFamily = platformFontFamily(defaultTargetPlatform);
     return MaterialApp(
       title: 'Keelune',
+      // 老版与 H5 均无 DEBUG 角标；调试构建也不显示，避免走查时误判。
+      debugShowCheckedModeBanner: false,
       theme: keeluneTheme(
         brightness: Brightness.light,
         highContrast: highContrast,

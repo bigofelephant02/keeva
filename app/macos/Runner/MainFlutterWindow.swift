@@ -17,6 +17,8 @@ class MainFlutterWindow: NSWindow {
     platform = PlatformChannel(messenger: flutterViewController.engine.binaryMessenger, window: self)
 
     super.awakeFromNib()
+    // 产品名 Keelune Next 仅用于与老版分开安装；窗口标题与老版、H5 一致。
+    self.title = "Keelune"
   }
 }
 

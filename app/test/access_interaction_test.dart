@@ -6,6 +6,7 @@ import 'package:flutter/services.dart'
     show EventChannel, LogicalKeyboardKey, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
+import 'package:keelune/main.dart' show KeeluneApp;
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/session.dart';
@@ -298,6 +299,19 @@ void main() {
     expect(find.byKey(const Key('open')), findsOneWidget);
     expect(find.byKey(const Key('unlock')), findsNothing);
     expect(find.byKey(const Key('vault-trigger')), findsNothing);
+  });
+
+  testWidgets('应用不显示 DEBUG 角标，标题为 Keelune（老版与 H5 均无角标）', (tester) async {
+    await pump(tester, [_v('a')]);
+    await tester.pumpWidget(const SizedBox());
+    const platform = PlatformChannel();
+    await tester.pumpWidget(
+      KeeluneApp(host: EffectHost(platform), platform: platform),
+    );
+    await tester.pumpAndSettle();
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.debugShowCheckedModeBanner, isFalse);
+    expect(app.title, 'Keelune');
   });
 
   testWidgets('欢迎/解锁页底色为 surface（H5 .window --surface）', (tester) async {
