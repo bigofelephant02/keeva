@@ -55,7 +55,7 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | 安全输入 | secureField：focus、blur、replace、上报 changed/submitted/key 事件 |
 | 窗口与菜单 | 上报菜单项 ID、快捷键、窗口关闭请求；按 Rust/UI 下发的状态刷新菜单项标题和可用性；quit |
 | 系统事件 | 上报锁屏、睡眠、唤醒、应用激活/失活 |
-| 外部打开 | openURL |
+| 外部打开 | openURL、revealInFileManager（在系统文件管理器中显示并选中文件） |
 
 新增能力要先更新本清单，再写代码。TODO：端口配置与一致性测试随第一个能力迁入 `keelune_platform`（旧版 `legacy/config/first-principle-platform-ports.toml`）。
 
