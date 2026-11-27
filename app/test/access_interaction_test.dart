@@ -443,6 +443,29 @@ void main() {
     expect(color, Theme.of(context).colorScheme.onSurfaceVariant);
   });
 
+  testWidgets('库多时菜单只滚动列表，底部操作始终可见（H5 .recent-list / .menu-actions）', (
+    tester,
+  ) async {
+    await pump(tester, [for (var i = 0; i < 12; i++) _v('v$i')]);
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    final view = tester.view.physicalSize / tester.view.devicePixelRatio;
+    for (final k in ['open', 'create-menu', 'recent-count']) {
+      final r = tester.getRect(find.byKey(Key(k)));
+      expect(r.bottom <= view.height && r.top >= 0, isTrue, reason: k);
+      expect(find.byKey(Key(k)).hitTestable(), findsOneWidget, reason: k);
+    }
+    // 滚动列表后，底部操作位置不变。
+    final before = tester.getRect(find.byKey(const Key('open')));
+    await tester.drag(
+      find.byKey(const Key('recent-list')),
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byKey(const Key('open'))), before);
+    expect(find.byKey(const Key('open')).hitTestable(), findsOneWidget);
+  });
+
   testWidgets('提交解锁即清空密码框（H5 submit 清空 value），错误提示保留', (tester) async {
     await pump(tester, [_v('a')]);
     await tester.enterText(find.byKey(const Key('password')), 'secret');

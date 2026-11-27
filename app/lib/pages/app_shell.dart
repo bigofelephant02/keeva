@@ -256,7 +256,13 @@ class _AppShellState extends State<AppShell> {
   final _passwordFocus = FocusNode();
 
   /// 菜单最大高度：打开时按触发按钮下方剩余空间计算（H5 sizeMenu）。
-  double _menuMax = 350;
+  // H5 .popover max-height: min(407px, --menu-space)。
+  double _menuMax = 407;
+
+  // 菜单内固定部分高度：上下内边距 16、标题 40、分隔与间距 9、两个操作各 48。
+  final _recentScroll = ScrollController();
+
+  static const double _menuChrome = 16 + 40 + 9 + 96;
 
   /// 最近菜单；同时作为点击区域组 id，让库信息浮层不被当成点外部。
   final _menu = MenuController();
@@ -733,90 +739,118 @@ class _AppShellState extends State<AppShell> {
                     ),
                   ),
                 ),
-                for (final v in _recent)
-                  MouseRegion(
-                    onEnter: (_) => setState(() => _hoverRow = v.reference),
-                    onExit: (_) => setState(() {
-                      if (_hoverRow == v.reference) _hoverRow = null;
-                    }),
-                    child: Container(
-                      key: Key('row-${v.reference}'),
-                      width: 344,
-                      // H5 .history-item+.history-item{margin-top:4px}
-                      margin: EdgeInsets.only(top: v == _recent.first ? 0 : 4),
-                      decoration: BoxDecoration(
-                        color: _rowFill(context, v),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: MenuItemButton(
-                              key: Key('recent-${v.reference}'),
-                              focusNode: _itemNode('recent-${v.reference}'),
-                              onPressed: _busy
-                                  ? null
-                                  : () => _choose(v.reference),
-                              // H5 row-status：先状态（不可用/只读，可编辑不标），当前库再追加勾选。
-                              trailingIcon:
-                                  (v.unavailable ||
-                                      v.readOnly ||
-                                      v.reference == _selected)
-                                  ? Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        if (v.unavailable || v.readOnly)
-                                          _statusChip(context, v),
-                                        if ((v.unavailable || v.readOnly) &&
-                                            v.reference == _selected)
-                                          const SizedBox(width: 6),
-                                        if (v.reference == _selected)
-                                          const Icon(Icons.check, size: 18),
-                                      ],
-                                    )
-                                  : null,
-                              child: Tooltip(
-                                message: '${v.directory}/${v.fileName}',
-                                child: Text(
-                                  name(v),
-                                  key: const Key('recent-name'),
-                                  overflow: TextOverflow.ellipsis,
-                                  // H5 .is-unavailable .identity strong：失效库名用 muted。
-                                  style: v.unavailable
-                                      ? TextStyle(
-                                          color: theme
-                                              .colorScheme
-                                              .onSurfaceVariant,
-                                        )
-                                      : null,
-                                ),
+                // H5 .recent-list：只有列表滚动，标题与 .menu-actions 固定。
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: (_menuMax - _menuChrome).clamp(48.0, 407.0),
+                  ),
+                  child: SingleChildScrollView(
+                    key: const Key('recent-list'),
+                    primary: false,
+                    controller: _recentScroll,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final v in _recent)
+                          MouseRegion(
+                            onEnter: (_) =>
+                                setState(() => _hoverRow = v.reference),
+                            onExit: (_) => setState(() {
+                              if (_hoverRow == v.reference) _hoverRow = null;
+                            }),
+                            child: Container(
+                              key: Key('row-${v.reference}'),
+                              width: 344,
+                              // H5 .history-item+.history-item{margin-top:4px}
+                              margin: EdgeInsets.only(
+                                top: v == _recent.first ? 0 : 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _rowFill(context, v),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: MenuItemButton(
+                                      key: Key('recent-${v.reference}'),
+                                      focusNode: _itemNode(
+                                        'recent-${v.reference}',
+                                      ),
+                                      onPressed: _busy
+                                          ? null
+                                          : () => _choose(v.reference),
+                                      // H5 row-status：先状态（不可用/只读，可编辑不标），当前库再追加勾选。
+                                      trailingIcon:
+                                          (v.unavailable ||
+                                              v.readOnly ||
+                                              v.reference == _selected)
+                                          ? Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                if (v.unavailable || v.readOnly)
+                                                  _statusChip(context, v),
+                                                if ((v.unavailable ||
+                                                        v.readOnly) &&
+                                                    v.reference == _selected)
+                                                  const SizedBox(width: 6),
+                                                if (v.reference == _selected)
+                                                  const Icon(
+                                                    Icons.check,
+                                                    size: 18,
+                                                  ),
+                                              ],
+                                            )
+                                          : null,
+                                      child: Tooltip(
+                                        message: '${v.directory}/${v.fileName}',
+                                        child: Text(
+                                          name(v),
+                                          key: const Key('recent-name'),
+                                          overflow: TextOverflow.ellipsis,
+                                          // H5 .is-unavailable .identity strong：失效库名用 muted。
+                                          style: v.unavailable
+                                              ? TextStyle(
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                                )
+                                              : null,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  // 产品清单 §2.3：ⓘ 显示文件名、目录和已知的 KDBX 版本（H5 vaultInfo）。
+                                  Builder(
+                                    builder: (anchor) => IconButton(
+                                      key: Key('info-${v.reference}'),
+                                      focusNode: _infoNode(v.reference),
+                                      tooltip: '${name(v)}的密码库信息',
+                                      iconSize: 18,
+                                      isSelected: _infoRef == v.reference,
+                                      icon: const Icon(Icons.info_outline),
+                                      onPressed: () => _toggleInfo(anchor, v),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    key: Key('forget-${v.reference}'),
+                                    tooltip: '从最近打开中移除',
+                                    iconSize: 18,
+                                    icon: const Icon(Icons.close),
+                                    onPressed: () => _forget(v.reference),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
-                          // 产品清单 §2.3：ⓘ 显示文件名、目录和已知的 KDBX 版本（H5 vaultInfo）。
-                          Builder(
-                            builder: (anchor) => IconButton(
-                              key: Key('info-${v.reference}'),
-                              focusNode: _infoNode(v.reference),
-                              tooltip: '${name(v)}的密码库信息',
-                              iconSize: 18,
-                              isSelected: _infoRef == v.reference,
-                              icon: const Icon(Icons.info_outline),
-                              onPressed: () => _toggleInfo(anchor, v),
-                            ),
-                          ),
-                          IconButton(
-                            key: Key('forget-${v.reference}'),
-                            tooltip: '从最近打开中移除',
-                            iconSize: 18,
-                            icon: const Icon(Icons.close),
-                            onPressed: () => _forget(v.reference),
-                          ),
-                        ],
-                      ),
+                      ],
                     ),
                   ),
+                ),
+                // H5 .menu-actions：flex:none，上边线，margin-top/padding-top 各 4。
+                const SizedBox(height: 4),
                 const Divider(height: 1),
+                const SizedBox(height: 4),
                 MenuItemButton(
                   key: const Key('open'),
                   focusNode: _itemNode('open'),
@@ -854,7 +888,7 @@ class _AppShellState extends State<AppShell> {
                       .localToGlobal(Offset(0, box.size.height))
                       .dy;
                   final space = MediaQuery.sizeOf(context).height - bottom - 16;
-                  setState(() => _menuMax = space.clamp(120.0, 350.0));
+                  setState(() => _menuMax = space.clamp(120.0, 407.0));
                   controller.open();
                 },
           iconAlignment: IconAlignment.end,
@@ -871,6 +905,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    _recentScroll.dispose();
     _sub.cancel();
     _password.dispose();
     _passwordFocus.dispose();
