@@ -262,7 +262,8 @@ class _AppShellState extends State<AppShell> {
   // 菜单内固定部分高度：上下内边距 16、标题 40、分隔与间距 9、两个操作各 48。
   final _recentScroll = ScrollController();
 
-  static const double _menuChrome = 16 + 40 + 9 + 96;
+  // H5 实测：popover 内边距 16 + 标题 40 + 分隔 9 + 两个 38 高操作。
+  static const double _menuChrome = 16 + 40 + 9 + 76;
 
   /// 最近菜单；同时作为点击区域组 id，让库信息浮层不被当成点外部。
   final _menu = MenuController();
@@ -517,6 +518,11 @@ class _AppShellState extends State<AppShell> {
                 ],
                 FilledButton(
                   key: const Key('open'),
+                  // H5 .menu-action min-height 38。
+                  style: const ButtonStyle(
+                    minimumSize: WidgetStatePropertyAll(Size(0, 38)),
+                    visualDensity: VisualDensity.compact,
+                  ),
                   onPressed: _open,
                   child: const Text('打开密码库'),
                 ),
@@ -686,6 +692,8 @@ class _AppShellState extends State<AppShell> {
     String Function(RecentVaultView) name,
   ) {
     final theme = Theme.of(context);
+    // H5 实测 .vault-row 高 39；≤560 触控高 44（H5 @media 560）。
+    final rowH = MediaQuery.sizeOf(context).width <= 560 ? 44.0 : 39.0;
     return MenuAnchor(
       controller: _menu,
       onOpen: _focusCurrentItem,
@@ -761,6 +769,8 @@ class _AppShellState extends State<AppShell> {
                             child: Container(
                               key: Key('row-${v.reference}'),
                               width: 344,
+                              // H5 实测 .vault-row 高 39。
+                              height: rowH,
                               // H5 .history-item+.history-item{margin-top:4px}
                               margin: EdgeInsets.only(
                                 top: v == _recent.first ? 0 : 4,
@@ -776,6 +786,11 @@ class _AppShellState extends State<AppShell> {
                                       key: Key('recent-${v.reference}'),
                                       focusNode: _itemNode(
                                         'recent-${v.reference}',
+                                      ),
+                                      style: ButtonStyle(
+                                        minimumSize: WidgetStatePropertyAll(
+                                          Size(0, rowH),
+                                        ),
                                       ),
                                       onPressed: _busy
                                           ? null
@@ -826,6 +841,11 @@ class _AppShellState extends State<AppShell> {
                                       key: Key('info-${v.reference}'),
                                       focusNode: _infoNode(v.reference),
                                       tooltip: '${name(v)}的密码库信息',
+                                      padding: EdgeInsets.zero,
+                                      constraints: BoxConstraints.tightFor(
+                                        width: rowH - 7,
+                                        height: rowH,
+                                      ),
                                       iconSize: 18,
                                       isSelected: _infoRef == v.reference,
                                       icon: const Icon(Icons.info_outline),
@@ -835,6 +855,11 @@ class _AppShellState extends State<AppShell> {
                                   IconButton(
                                     key: Key('forget-${v.reference}'),
                                     tooltip: '从最近打开中移除',
+                                    padding: EdgeInsets.zero,
+                                    constraints: BoxConstraints.tightFor(
+                                      width: rowH - 7,
+                                      height: rowH,
+                                    ),
                                     iconSize: 18,
                                     icon: const Icon(Icons.close),
                                     onPressed: () => _forget(v.reference),
@@ -860,6 +885,11 @@ class _AppShellState extends State<AppShell> {
                 ),
                 MenuItemButton(
                   key: const Key('create-menu'),
+                  // H5 .menu-action min-height 38。
+                  style: const ButtonStyle(
+                    minimumSize: WidgetStatePropertyAll(Size(0, 38)),
+                    visualDensity: VisualDensity.compact,
+                  ),
                   focusNode: _itemNode('create-menu'),
                   leadingIcon: const Icon(Icons.add),
                   onPressed: _busy ? null : _startCreate,

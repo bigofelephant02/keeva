@@ -466,6 +466,26 @@ void main() {
     expect(find.byKey(const Key('open')).hitTestable(), findsOneWidget);
   });
 
+  testWidgets('1036×690 窗口四个库时每行都完整落在列表可视区内（H5 .window recent）', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1036, 690);
+    addTearDown(tester.view.reset);
+    await pump(tester, [for (var i = 0; i < 4; i++) _v('v$i')]);
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    final list = tester.getRect(find.byKey(const Key('recent-list')));
+    for (var i = 0; i < 4; i++) {
+      final r = tester.getRect(find.byKey(Key('row-v$i')));
+      expect(
+        r.top >= list.top - 0.5 && r.bottom <= list.bottom + 0.5,
+        isTrue,
+        reason: 'row-v$i $r 不在 $list 内',
+      );
+    }
+  });
+
   testWidgets('提交解锁即清空密码框（H5 submit 清空 value），错误提示保留', (tester) async {
     await pump(tester, [_v('a')]);
     await tester.enterText(find.byKey(const Key('password')), 'secret');
