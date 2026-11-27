@@ -9,4 +9,5 @@ export 'src/k_focus.dart';
 export 'src/k_action.dart';
 export 'src/k_field.dart';
 export 'src/k_tooltip.dart';
+export 'src/k_switch.dart';
 export 'src/k_toast.dart';

@@ -7,9 +7,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show ExternalLibrary;
 
 import 'host/effect_host.dart';
+import 'pages/app_settings.dart';
 import 'pages/app_shell.dart';
 import 'platform/platform_channel.dart';
-import 'src/rust/api/session.dart' show sessionStatus;
 import 'src/rust/api/vault.dart' as vault;
 import 'src/rust/frb_generated.dart';
 import 'theme/theme.dart';
@@ -39,7 +39,6 @@ Future<void> main() async {
 
 /// 应用设置窗口的 Dart 入口（macOS 第二个引擎，product.md §11）。
 /// 与主窗口同进程，共用同一份静态链接的 Rust（同一个 Core 与会话）。
-/// TODO(设置第 2 步)：替换为 AppSettingsPage；当前只显示会话事实，用于验证共享。
 @pragma('vm:entry-point')
 Future<void> settingsMain() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -62,44 +61,8 @@ Future<void> settingsMain() async {
         highContrast: false,
         fontFamily: fontFamily,
       ),
-      home: const _SharedCoreProbe(),
-    ),
-  );
-}
-
-class _SharedCoreProbe extends StatefulWidget {
-  const _SharedCoreProbe();
-
-  @override
-  State<_SharedCoreProbe> createState() => _SharedCoreProbeState();
-}
-
-class _SharedCoreProbeState extends State<_SharedCoreProbe> {
-  String _text = '';
-
-  void _refresh() {
-    final s = sessionStatus();
-    setState(() {
-      _text = s == null
-          ? '无会话'
-          : '库 ${s.reference.length} 字节引用 · 已解锁 ${s.unlocked} · '
-                '快速解锁 ${vault.quickUnlockConfigured(reference: s.reference)}';
-    });
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _refresh();
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Center(
-      child: GestureDetector(
-        onTap: _refresh,
-        child: Text(_text, key: const Key('shared-core-probe')),
-      ),
+      builder: (context, child) => KFocusVisibility(child: child!),
+      home: AppSettingsPage(host: EffectHost(const PlatformChannel())),
     ),
   );
 }
