@@ -1253,7 +1253,7 @@ $('password').addEventListener('input', () => error());
 $('quick-unlock').onclick = () => {
   if (current.quickOutcome === 'quick-failed') {
     current.requiresPassword = true;
-    notice('请用主密码解锁。');
+    notice('身份验证已通过，但未能打开密码库。请用主密码解锁。');
   } else if (current.quickOutcome !== 'quick-cancel') {
     phase = 'opened';
   }
