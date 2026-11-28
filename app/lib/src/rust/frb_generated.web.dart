@@ -29,6 +29,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  AppSettingsView dco_decode_app_settings_view(dynamic raw);
+
+  @protected
+  AppearanceModeView dco_decode_appearance_mode_view(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
 
   @protected
@@ -75,6 +81,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ClipboardTimeoutView dco_decode_clipboard_timeout_view(dynamic raw);
+
+  @protected
   ColorStyleView dco_decode_color_style_view(dynamic raw);
 
   @protected
@@ -112,6 +121,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64 dco_decode_i_64(dynamic raw);
+
+  @protected
+  IdleTimeoutView dco_decode_idle_timeout_view(dynamic raw);
 
   @protected
   KdfKindView dco_decode_kdf_kind_view(dynamic raw);
@@ -248,6 +260,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  AppSettingsView sse_decode_app_settings_view(SseDeserializer deserializer);
+
+  @protected
+  AppearanceModeView sse_decode_appearance_mode_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
@@ -306,6 +326,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ClipboardTimeoutView sse_decode_clipboard_timeout_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ColorStyleView sse_decode_color_style_view(SseDeserializer deserializer);
 
   @protected
@@ -343,6 +368,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
+
+  @protected
+  IdleTimeoutView sse_decode_idle_timeout_view(SseDeserializer deserializer);
 
   @protected
   KdfKindView sse_decode_kdf_kind_view(SseDeserializer deserializer);
@@ -509,6 +537,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
+  void sse_encode_app_settings_view(
+    AppSettingsView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_appearance_mode_view(
+    AppearanceModeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
@@ -584,6 +624,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_clipboard_timeout_view(
+    ClipboardTimeoutView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_color_style_view(
     ColorStyleView self,
     SseSerializer serializer,
@@ -630,6 +676,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_idle_timeout_view(
+    IdleTimeoutView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_kdf_kind_view(KdfKindView self, SseSerializer serializer);

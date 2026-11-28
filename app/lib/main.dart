@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/services.dart'
+    show MissingPluginException, PlatformException;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
@@ -50,10 +52,20 @@ Future<void> settingsMain() async {
   runApp(const _SettingsApp());
 }
 
-KColorStyle _style() => switch (vault.colorStyle()) {
-  vault.ColorStyleView.standard => KColorStyle.standard,
-  vault.ColorStyleView.vibrant => KColorStyle.vibrant,
-};
+({KColorStyle style, ThemeMode mode}) _readAppearance() {
+  final settings = vault.appSettings();
+  return (
+    style: switch (settings.colorStyle) {
+      vault.ColorStyleView.standard => KColorStyle.standard,
+      vault.ColorStyleView.vibrant => KColorStyle.vibrant,
+    },
+    mode: switch (settings.appearanceMode) {
+      vault.AppearanceModeView.system => ThemeMode.system,
+      vault.AppearanceModeView.light => ThemeMode.light,
+      vault.AppearanceModeView.dark => ThemeMode.dark,
+    },
+  );
+}
 
 class _SettingsApp extends StatefulWidget {
   const _SettingsApp();
@@ -63,29 +75,88 @@ class _SettingsApp extends StatefulWidget {
 }
 
 class _SettingsAppState extends State<_SettingsApp> {
-  final _host = EffectHost(const PlatformChannel());
+  static const _platform = PlatformChannel();
+  // 系统锁定事件由主窗口宿主提交一次，由该宿主呈现 Rust 结果。
+  final _host = EffectHost(_platform, observeSystemEvents: false);
+  late final AppLifecycleListener _lifecycle;
+  var _appearance = _readAppearance();
+  BiometricCapability? _biometrics;
+  bool _checkingBiometrics = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: _refreshBiometrics,
+      onShow: _refreshBiometrics,
+    );
+    unawaited(_refreshBiometrics());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _host.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refreshBiometrics() async {
+    if (_checkingBiometrics) return;
+    _checkingBiometrics = true;
+    BiometricCapability capability;
+    try {
+      capability = await _platform.biometricCapability();
+    } on MissingPluginException {
+      // TODO：新平台接入时实现生物识别能力查询。
+      capability = BiometricCapability.unavailable;
+    } on PlatformException {
+      capability = BiometricCapability.unavailable;
+    } finally {
+      _checkingBiometrics = false;
+    }
+    if (mounted && capability != _biometrics) {
+      setState(() => _biometrics = capability);
+    }
+  }
+
+  void _settingsChanged() {
+    final next = _readAppearance();
+    if (next != _appearance) setState(() => _appearance = next);
+    unawaited(_platform.notifySettingsChanged());
+  }
 
   @override
   Widget build(BuildContext context) {
     final fontFamily = platformFontFamily(defaultTargetPlatform);
-    final style = _style();
+    final highContrast = MediaQuery.highContrastOf(context);
     return MaterialApp(
       title: '设置',
       debugShowCheckedModeBanner: false,
+      themeMode: _appearance.mode,
       theme: keeluneTheme(
         brightness: Brightness.light,
-        highContrast: false,
-        style: style,
+        highContrast: highContrast,
+        style: _appearance.style,
         fontFamily: fontFamily,
       ),
       darkTheme: keeluneTheme(
         brightness: Brightness.dark,
-        highContrast: false,
-        style: style,
+        highContrast: highContrast,
+        style: _appearance.style,
         fontFamily: fontFamily,
       ),
       builder: (context, child) => KFocusVisibility(child: child!),
-      home: AppSettingsPage(host: _host, onStyleChanged: () => setState(() {})),
+      home: AppSettingsPage(
+        host: _host,
+        quickUnlockMethod: switch (_biometrics) {
+          BiometricCapability.touchId => 'Touch ID',
+          BiometricCapability.faceId => 'Face ID',
+          BiometricCapability.other => '生物识别',
+          BiometricCapability.unavailable || null => null,
+        },
+        quickUnlockCapabilityLoading: _biometrics == null,
+        onSettingsChanged: _settingsChanged,
+      ),
     );
   }
 }
@@ -107,14 +178,16 @@ class KeeluneApp extends StatefulWidget {
 }
 
 class _KeeluneAppState extends State<KeeluneApp> {
-  // 设置窗口是另一个引擎：主窗口回到前台时向 Rust 重读配色风格。
+  // 设置窗口是另一个引擎。主窗口重读 Rust 状态，并接收新的唤醒时刻。
   late final _lifecycle = AppLifecycleListener(onResume: _sync, onShow: _sync);
   late final StreamSubscription<void> _settings;
-  KColorStyle _colorStyle = _style();
+  var _appearance = _readAppearance();
 
   void _sync() {
-    final next = _style();
-    if (mounted && next != _colorStyle) setState(() => _colorStyle = next);
+    if (!mounted) return;
+    final next = _readAppearance();
+    setState(() => _appearance = next);
+    unawaited(widget.host.run(vault.rescheduleSettingsTimers()));
   }
 
   @override
@@ -139,16 +212,17 @@ class _KeeluneAppState extends State<KeeluneApp> {
       title: 'Keelune',
       // 老版与 H5 均无 DEBUG 角标；调试构建也不显示，避免走查时误判。
       debugShowCheckedModeBanner: false,
+      themeMode: _appearance.mode,
       theme: keeluneTheme(
         brightness: Brightness.light,
         highContrast: highContrast,
-        style: _colorStyle,
+        style: _appearance.style,
         fontFamily: fontFamily,
       ),
       darkTheme: keeluneTheme(
         brightness: Brightness.dark,
         highContrast: highContrast,
-        style: _colorStyle,
+        style: _appearance.style,
         fontFamily: fontFamily,
       ),
       // 焦点描边只在键盘操作后显示；包在 Navigator 外，浮层也在它下面。

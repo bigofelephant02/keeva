@@ -97,9 +97,9 @@ fn unavailable_reason(e: OpenError) -> crate::UnavailableReason {
 }
 
 /// 空闲自动锁定的默认时长。
-pub const DEFAULT_IDLE_MS: u64 = 5 * 60 * 1000;
+pub const DEFAULT_IDLE_MS: u64 = crate::IdleTimeout::FiveMinutes.as_ms();
 /// 剪贴板清除的默认时长。
-pub const DEFAULT_CLIPBOARD_MS: u64 = 30 * 1000;
+pub const DEFAULT_CLIPBOARD_MS: u64 = crate::ClipboardTimeout::ThirtySeconds.as_ms();
 
 /// 不透明 token。平台与 UI 只原样带回。
 pub type Token = u64;
@@ -315,11 +315,13 @@ struct PendingCreate {
 struct Clip {
     token: Token,
     owner: Option<String>,
+    written_at_ms: u64,
     clear_at_ms: u64,
 }
 
 struct Unlocked {
     database: Database,
+    last_activity_ms: u64,
     lock_at_ms: u64,
     /// 主密码摘要，供开启快速解锁使用；锁定时随会话清零。
     digest: Zeroizing<[u8; 32]>,
@@ -363,6 +365,22 @@ impl State {
             .map(|at_ms| Effect::WakeAt { at_ms })
     }
 
+    fn change_idle_timeout(&mut self, timeout: crate::IdleTimeout) {
+        self.idle_ms = timeout.as_ms();
+        if let Some(u) = self.unlocked.as_mut() {
+            let deadline = u.last_activity_ms.saturating_add(self.idle_ms);
+            u.lock_at_ms = u.lock_at_ms.min(deadline);
+        }
+    }
+
+    fn change_clipboard_timeout(&mut self, timeout: crate::ClipboardTimeout) {
+        self.clipboard_ms = timeout.as_ms();
+        if let Some(c) = self.clip.as_mut().filter(|c| c.owner.is_some()) {
+            let deadline = c.written_at_ms.saturating_add(self.clipboard_ms);
+            c.clear_at_ms = c.clear_at_ms.min(deadline);
+        }
+    }
+
     fn lock(&mut self, reply: &mut Reply, reason: LockReason) {
         self.epoch += 1;
         self.pending = None;
@@ -382,11 +400,15 @@ impl State {
     }
 }
 
+struct LocalData {
+    recent: RecentVaults,
+    settings: crate::AppSettings,
+}
+
 /// 单库会话主机。所有方法线程安全。
 pub struct Core {
     state: Mutex<State>,
-    recent: OnceLock<RecentVaults>,
-    settings: OnceLock<crate::AppSettings>,
+    local_data: OnceLock<LocalData>,
 }
 
 impl Default for Core {
@@ -404,50 +426,102 @@ impl Core {
                 lock_on_system: true,
                 ..State::default()
             }),
-            recent: OnceLock::new(),
-            settings: OnceLock::new(),
+            local_data: OnceLock::new(),
         }
     }
 
-    /// 加载应用数据目录中的最近列表。返回 true 表示文件损坏、已按空列表处理。
+    /// 加载应用设置与最近列表。返回 true 表示最近列表损坏、已按空列表处理。
     /// 只第一次调用生效。
     pub fn init(&self, app_data_dir: PathBuf) -> bool {
-        if self.recent.get().is_some() {
-            return false;
-        }
-        let _ = self
-            .settings
-            .set(crate::AppSettings::load(app_data_dir.clone()));
-        let (recent, corrupted) = RecentVaults::load(app_data_dir);
-        self.recent.set(recent).is_ok() && corrupted
+        let mut recent_corrupted = false;
+        self.local_data.get_or_init(|| {
+            let settings = crate::AppSettings::load(app_data_dir.clone());
+            let (recent, corrupted) = RecentVaults::load(app_data_dir);
+            recent_corrupted = corrupted;
+            let stored = settings.snapshot();
+            self.with(|s| {
+                s.change_idle_timeout(stored.idle_timeout);
+                s.change_clipboard_timeout(stored.clipboard_timeout);
+                s.lock_on_system = stored.lock_on_screen_sleep;
+            });
+            LocalData { recent, settings }
+        });
+        recent_corrupted
+    }
+
+    fn recent(&self) -> Option<&RecentVaults> {
+        self.local_data.get().map(|local| &local.recent)
+    }
+
+    fn stored_settings(&self) -> Option<&crate::AppSettings> {
+        self.local_data.get().map(|local| &local.settings)
     }
 
     /// 配色风格。未初始化时为默认。
     pub fn color_style(&self) -> crate::ColorStyle {
-        self.settings
-            .get()
-            .map(crate::AppSettings::color_style)
+        self.settings().color_style
+    }
+
+    pub fn settings(&self) -> crate::SettingsSnapshot {
+        self.stored_settings()
+            .map(crate::AppSettings::snapshot)
             .unwrap_or_default()
     }
 
     /// 修改配色风格并保存；未初始化或保存失败时返回 false。
     pub fn set_color_style(&self, style: crate::ColorStyle) -> bool {
-        self.settings
-            .get()
+        self.stored_settings()
             .is_some_and(|s| s.set_color_style(style).is_ok())
+    }
+
+    pub fn set_appearance_mode(&self, mode: crate::AppearanceMode) -> bool {
+        self.update_settings(|s| s.appearance_mode = mode)
+    }
+
+    pub fn set_idle_timeout(&self, timeout: crate::IdleTimeout) -> bool {
+        self.update_settings(|s| {
+            s.idle_timeout = timeout;
+            self.with(|state| state.change_idle_timeout(timeout));
+        })
+    }
+
+    pub fn set_lock_on_screen_sleep(&self, enabled: bool) -> bool {
+        self.update_settings(|s| {
+            s.lock_on_screen_sleep = enabled;
+            self.set_lock_on_system(enabled);
+        })
+    }
+
+    pub fn set_clipboard_timeout(&self, timeout: crate::ClipboardTimeout) -> bool {
+        self.update_settings(|s| {
+            s.clipboard_timeout = timeout;
+            self.with(|state| state.change_clipboard_timeout(timeout));
+        })
+    }
+
+    // 运行设置变更先获取设置锁，再获取会话锁。保存时已释放会话锁。
+    fn update_settings(&self, change: impl FnOnce(&mut crate::SettingsSnapshot)) -> bool {
+        self.stored_settings()
+            .is_some_and(|s| s.update(change).is_ok())
+    }
+
+    /// 运行设置变更后，向会话宿主发布重算后的最早唤醒时间。
+    /// 延长时长只影响下一次活动或复制，已有期限不能向后推迟。
+    pub fn reschedule_settings_timers(&self) -> Reply {
+        self.with(|s| Reply {
+            effects: s.wake().into_iter().collect(),
+            events: vec![],
+        })
     }
 
     /// 最近列表，最新在前。未初始化时为空。
     pub fn recent_vaults(&self) -> Vec<RecentVault> {
-        self.recent
-            .get()
-            .map(RecentVaults::list)
-            .unwrap_or_default()
+        self.recent().map(RecentVaults::list).unwrap_or_default()
     }
 
     /// 启动时预选的库引用；关闭恢复或列表为空时为 None。
     pub fn startup_selection(&self) -> Option<String> {
-        self.recent.get().and_then(RecentVaults::startup_selection)
+        self.recent().and_then(RecentVaults::startup_selection)
     }
 
     /// 启动恢复（§2.3）：对预选的库真正读一次文件并检查格式头。
@@ -460,18 +534,21 @@ impl Core {
     }
 
     pub fn restore_last(&self) -> bool {
-        self.recent.get().is_none_or(RecentVaults::restore_last)
+        self.recent().is_none_or(RecentVaults::restore_last)
     }
 
     /// 设置启动恢复。写盘失败时发出 RecentSaveFailed。
     pub fn set_restore_last(&self, on: bool) -> Reply {
         let mut reply = Reply::default();
-        if let Some(recent) = self.recent.get()
-            && recent.set_restore_last(on).is_err()
-        {
+        if self.recent().is_some() && !self.set_restore_on_startup(on) {
             reply.events.push(Event::RecentSaveFailed);
         }
         reply
+    }
+
+    pub fn set_restore_on_startup(&self, on: bool) -> bool {
+        self.recent()
+            .is_some_and(|recent| recent.set_restore_last(on).is_ok())
     }
 
     /// 从最近列表删除，并释放其文件引用（当前会话使用中的除外）。
@@ -488,7 +565,7 @@ impl Core {
 
     pub fn forget_recent(&self, reference: &str) -> Reply {
         let mut reply = Reply::default();
-        let Some(recent) = self.recent.get() else {
+        let Some(recent) = self.recent() else {
             return reply;
         };
         match recent.forget(reference) {
@@ -508,8 +585,7 @@ impl Core {
 
     /// 该库是否已配置快速解锁（§2.5）。UI 只在为 true 时显示快速解锁按钮。
     pub fn quick_unlock_configured(&self, reference: &str) -> bool {
-        self.recent
-            .get()
+        self.recent()
             .is_some_and(|r| r.quick_unlock(reference).is_some())
     }
 
@@ -517,7 +593,7 @@ impl Core {
     /// 已开启时重新写入并把版本加 1（旧条目随之失效）。写入成功后才登记。
     pub fn enable_quick_unlock(&self, now_ms: u64) -> Reply {
         let mut reply = Reply::default();
-        let Some(recent) = self.recent.get() else {
+        let Some(recent) = self.recent() else {
             reply.events.push(Event::QuickUnlockEnableFailed(
                 QuickUnlockError::NotAvailable,
             ));
@@ -586,7 +662,7 @@ impl Core {
                 accounts.push(quick.account);
             }
         });
-        if let Some(recent) = self.recent.get()
+        if let Some(recent) = self.recent()
             && let Some(q) = recent.quick_unlock(reference)
         {
             if recent.set_quick_unlock(reference, None).is_err() {
@@ -608,7 +684,7 @@ impl Core {
     /// 快速解锁：读取 Keychain（系统弹出 Touch ID），读到摘要后按主密码解锁同样的流程打开库。
     pub fn quick_unlock(&self, reference: &str) -> Reply {
         let mut reply = Reply::default();
-        let Some(quick) = self.recent.get().and_then(|r| r.quick_unlock(reference)) else {
+        let Some(quick) = self.recent().and_then(|r| r.quick_unlock(reference)) else {
             reply
                 .events
                 .push(Event::QuickUnlockFailed(QuickUnlockError::NotAvailable));
@@ -638,7 +714,7 @@ impl Core {
     /// 启动时清理孤立的 Keychain 条目（简化一致性，§2.5）。最近列表未加载时不做任何事。
     pub fn sweep_quick_unlock(&self) -> Reply {
         let mut reply = Reply::default();
-        if self.recent.get().is_none() {
+        if self.recent().is_none() {
             return reply;
         }
         self.with(|s| {
@@ -663,8 +739,7 @@ impl Core {
         };
         match result {
             Ok(()) => match self
-                .recent
-                .get()
+                .recent()
                 .map(|r| r.set_quick_unlock(&reference, Some(quick.clone())))
             {
                 Some(Ok(true)) => reply.events.push(Event::QuickUnlockEnabled),
@@ -749,7 +824,7 @@ impl Core {
 
     fn finish_sweep(&self, token: Token, accounts: Vec<String>) -> Reply {
         let mut reply = Reply::default();
-        let Some(recent) = self.recent.get() else {
+        let Some(recent) = self.recent() else {
             return reply;
         };
         let pending_account = self.with(|s| {
@@ -780,7 +855,7 @@ impl Core {
 
     /// 登记失效：仍是同一登记时清除，删除条目，提示需用主密码重新开启。
     fn invalidate_quick(&self, reference: &str, quick: &QuickUnlock, reply: &mut Reply) {
-        if let Some(recent) = self.recent.get()
+        if let Some(recent) = self.recent()
             && recent.quick_unlock(reference).as_ref() == Some(quick)
             && recent.set_quick_unlock(reference, None).is_err()
         {
@@ -843,8 +918,7 @@ impl Core {
     }
 
     fn is_recent(&self, reference: &str) -> bool {
-        self.recent
-            .get()
+        self.recent()
             .is_some_and(|r| r.list().iter().any(|v| v.reference == reference))
     }
 
@@ -940,7 +1014,7 @@ impl Core {
         match checked {
             Ok((minor, kdf)) => {
                 reply.events.push(Event::Created);
-                if let Some(recent) = self.recent.get() {
+                if let Some(recent) = self.recent() {
                     let path = Path::new(&p.path);
                     let entry = RecentVault {
                         reference: p.reference,
@@ -986,7 +1060,7 @@ impl Core {
         match checked {
             Ok((minor, kdf)) => {
                 reply.events.push(Event::Inspected(minor));
-                if let Some(recent) = self.recent.get() {
+                if let Some(recent) = self.recent() {
                     let path = Path::new(&p.path);
                     let entry = RecentVault {
                         reference: p.reference,
@@ -1041,7 +1115,7 @@ impl Core {
         reason: Option<crate::UnavailableReason>,
         reply: &mut Reply,
     ) {
-        if let Some(recent) = self.recent.get()
+        if let Some(recent) = self.recent()
             && recent.mark_unavailable(reference, reason).is_err()
         {
             reply.events.push(Event::RecentSaveFailed);
@@ -1123,6 +1197,7 @@ impl Core {
         self.with(|s| {
             let idle = s.idle_ms;
             if let Some(u) = s.unlocked.as_mut() {
+                u.last_activity_ms = now_ms;
                 u.lock_at_ms = now_ms.saturating_add(idle);
             }
             Reply {
@@ -1195,6 +1270,7 @@ impl Core {
                             let lock_at_ms = now_ms.saturating_add(s.idle_ms);
                             s.unlocked = Some(Unlocked {
                                 database,
+                                last_activity_ms: now_ms,
                                 lock_at_ms,
                                 digest,
                             });
@@ -1218,7 +1294,7 @@ impl Core {
                         && reply.events.contains(&Event::UnlockFailed(OpenError::Read(
                             ReadError::WrongPassword,
                         )))
-                        && let Some(q) = self.recent.get().and_then(|r| r.quick_unlock(&reference))
+                        && let Some(q) = self.recent().and_then(|r| r.quick_unlock(&reference))
                     {
                         self.invalidate_quick(&reference, &q, &mut reply);
                     }
@@ -1231,6 +1307,7 @@ impl Core {
                 match s.clip.as_mut() {
                     Some(c) if c.token == token && unlocked => {
                         c.owner = owner;
+                        c.written_at_ms = now_ms;
                         c.clear_at_ms = now_ms.saturating_add(clipboard_ms);
                     }
                     // 锁定或被新复制替换后才回来的写入：立即清除。
@@ -1293,6 +1370,7 @@ impl Core {
             s.clip = Some(Clip {
                 token,
                 owner: None,
+                written_at_ms: 0,
                 clear_at_ms: u64::MAX,
             });
             effects.push(Effect::ClipboardWrite { text, token });
@@ -1370,7 +1448,12 @@ pub(crate) mod tests {
         assert!(core.recent_vaults()[0].unavailable);
         // 关闭启动恢复：不读文件。
         core.set_restore_last(false);
-        assert!(core.restore_startup().effects.is_empty());
+        let reloaded = Core::new();
+        reloaded.init(dir.clone());
+        assert!(!reloaded.restore_last());
+        assert!(reloaded.restore_startup().effects.is_empty());
+        assert!(reloaded.set_restore_on_startup(true));
+        assert!(reloaded.startup_selection().is_some());
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -1664,6 +1747,92 @@ pub(crate) mod tests {
             core.with_database(|_| ()).err(),
             Some(OpenError::StaleSession)
         );
+    }
+
+    #[test]
+    fn stored_policies_apply_to_new_sessions() {
+        let dir = crate::recent::tests::temp_dir();
+        let core = Core::new();
+        core.init(dir.clone());
+        assert!(core.set_idle_timeout(crate::IdleTimeout::OneMinute));
+        assert!(core.set_clipboard_timeout(crate::ClipboardTimeout::FifteenSeconds));
+        assert!(core.set_lock_on_screen_sleep(false));
+
+        let reloaded = Core::new();
+        reloaded.init(dir.clone());
+        let token = read_token(&reloaded.unlock("ref-1", PASSWORD).unwrap());
+        reloaded.report(
+            Outcome::FileRead {
+                token,
+                result: Ok(fixture()),
+            },
+            1000,
+        );
+        assert_eq!(reloaded.status().unwrap().lock_at_ms, Some(61_000));
+        assert!(
+            reloaded
+                .system_event(SystemEvent::ScreenLocked)
+                .events
+                .is_empty()
+        );
+        assert!(reloaded.status().unwrap().unlocked);
+
+        let token = write_token(reloaded.copy_text(Zeroizing::new("s".into())).unwrap());
+        let reply = reloaded.report(
+            Outcome::ClipboardWritten {
+                token,
+                owner: Some("copy".into()),
+            },
+            4000,
+        );
+        assert_eq!(reply.effects, vec![Effect::WakeAt { at_ms: 19_000 }]);
+        assert!(reloaded.set_lock_on_screen_sleep(true));
+        assert_eq!(
+            reloaded.system_event(SystemEvent::WillSleep).events,
+            vec![Event::Locked(LockReason::Sleep)]
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn settings_shorten_existing_deadlines_without_resetting_their_anchors() {
+        let dir = crate::recent::tests::temp_dir();
+        let core = unlocked(0);
+        core.init(dir.clone());
+        let token = write_token(core.copy_text(Zeroizing::new("s".into())).unwrap());
+        core.report(
+            Outcome::ClipboardWritten {
+                token,
+                owner: Some("copy".into()),
+            },
+            1000,
+        );
+        core.activity(9000);
+        assert!(core.set_idle_timeout(crate::IdleTimeout::OneMinute));
+        assert!(core.set_clipboard_timeout(crate::ClipboardTimeout::FifteenSeconds));
+        assert!(core.set_idle_timeout(crate::IdleTimeout::ThirtyMinutes));
+        assert!(core.set_clipboard_timeout(crate::ClipboardTimeout::OneMinute));
+        assert_eq!(core.status().unwrap().lock_at_ms, Some(69_000));
+        assert_eq!(
+            core.reschedule_settings_timers().effects,
+            vec![Effect::WakeAt { at_ms: 16_000 }]
+        );
+        let reply = core.report(Outcome::Woke, 16_000);
+        assert_eq!(reply.events, vec![Event::ClipboardCleared]);
+        assert_eq!(
+            reply.effects,
+            vec![
+                Effect::ClipboardClearIfOwner {
+                    owner: "copy".into()
+                },
+                Effect::WakeAt { at_ms: 69_000 },
+            ]
+        );
+        assert_eq!(
+            core.activity(17_000).effects,
+            vec![Effect::WakeAt { at_ms: 1_817_000 }]
+        );
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

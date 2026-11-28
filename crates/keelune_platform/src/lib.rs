@@ -21,6 +21,7 @@ pub const CAPABILITIES: &[&str] = &[
     "keychainGet",
     "keychainDelete",
     "keychainList",
+    "biometricCapability",
     "openWindow",
 ];
 

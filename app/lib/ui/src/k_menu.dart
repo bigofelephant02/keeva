@@ -8,6 +8,7 @@ class KMenuAnchor extends StatelessWidget {
     required this.menuChildren,
     required this.builder,
     this.controller,
+    this.childFocusNode,
     this.width,
     this.maxHeight,
     this.onOpen,
@@ -17,6 +18,7 @@ class KMenuAnchor extends StatelessWidget {
   final List<Widget> menuChildren;
   final Widget Function(BuildContext, MenuController) builder;
   final MenuController? controller;
+  final FocusNode? childFocusNode;
   final double? width, maxHeight;
   final VoidCallback? onOpen, onClose;
 
@@ -26,6 +28,7 @@ class KMenuAnchor extends StatelessWidget {
     final c = ui.colors;
     return MenuAnchor(
       controller: controller,
+      childFocusNode: childFocusNode,
       onOpen: onOpen,
       onClose: onClose,
       alignmentOffset: const Offset(0, KSpace.xs),
@@ -257,13 +260,16 @@ class KSelectionTrigger extends StatelessWidget {
     this.onPressed,
     this.open = false,
     this.muted = false,
+    this.field = false,
+    this.semanticLabel,
     this.focusNode,
     this.labelKey,
   });
 
   final String label;
+  final String? semanticLabel;
   final VoidCallback? onPressed;
-  final bool open, muted;
+  final bool open, muted, field;
 
   /// 关闭菜单后焦点回到触发器。
   final FocusNode? focusNode;
@@ -275,24 +281,37 @@ class KSelectionTrigger extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    final ink = muted ? ui.disabled : c.onSurfaceVariant;
+    final ink = muted
+        ? ui.disabled
+        : field
+        ? c.onSurface
+        : c.onSurfaceVariant;
     return Center(
+      widthFactor: field ? 1 : null,
       child: ConstrainedBox(
         constraints: const BoxConstraints(
           maxWidth: KLayout.selectionTriggerMax,
         ),
         child: _KPressable(
           focusNode: focusNode,
+          semanticLabel: semanticLabel,
           onPressed: onPressed,
           builder: (context, hovered, pressed, ring) => _surface(
             ui: ui,
-            fill: open ? c.containerHigh : c.surface.withValues(alpha: 0),
+            fill: open
+                ? c.containerHigh
+                : field
+                ? c.surface
+                : c.surface.withValues(alpha: 0),
             foreground: ink,
             hovered: hovered,
             pressed: pressed,
             focusRing: ring,
+            side: field ? BorderSide(color: c.outlineStrong) : BorderSide.none,
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: ui.actionExtent),
+              constraints: BoxConstraints(
+                minHeight: field ? ui.fieldExtent : ui.actionExtent,
+              ),
               child: Padding(
                 padding: EdgeInsets.symmetric(
                   horizontal: ui.metrics.buttonPadH,
@@ -301,12 +320,15 @@ class KSelectionTrigger extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Flexible(
-                      child: Text(
-                        label,
-                        key: labelKey,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: ui.style(ui.type.control, color: ink),
+                      child: ExcludeSemantics(
+                        excluding: semanticLabel != null,
+                        child: Text(
+                          label,
+                          key: labelKey,
+                          maxLines: field ? null : 1,
+                          overflow: field ? null : TextOverflow.ellipsis,
+                          style: ui.style(ui.type.control, color: ink),
+                        ),
                       ),
                     ),
                     const SizedBox(width: KSpace.xs),

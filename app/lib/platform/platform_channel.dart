@@ -25,6 +25,8 @@ class DroppedFile {
   final String path;
 }
 
+enum BiometricCapability { touchId, faceId, other, unavailable }
+
 class PlatformChannel {
   const PlatformChannel();
 
@@ -144,6 +146,16 @@ class PlatformChannel {
   /// 列出本应用条目的 account，不读内容、不触发验证。
   Future<List<String>> keychainList() async =>
       (await _methods.invokeListMethod<String>('keychainList')) ?? const [];
+
+  /// 查询可用的生物识别方式，不发起验证。
+  Future<BiometricCapability> biometricCapability() async =>
+      switch (await _methods.invokeMethod<String>('biometricCapability')) {
+        'touchId' => BiometricCapability.touchId,
+        'faceId' => BiometricCapability.faceId,
+        'other' => BiometricCapability.other,
+        'unavailable' => BiometricCapability.unavailable,
+        _ => throw PlatformException(code: 'invalidBiometricCapability'),
+      };
 
   /// screenLocked、willSleep、appActivated、appDeactivated。
   Stream<String> systemEvents() =>

@@ -174,6 +174,8 @@ let launchSurface = NSColor(name: nil) { appearance in
 /// 由 Dart 入口函数驱动的附加窗口：每个窗口一个 FlutterEngine，同一 id 只开一个。
 /// 同进程，静态链接的 Rust 只有一份。窗口关闭即释放引擎。
 enum ChildWindows {
+  private static let defaultContentSize = NSSize(width: 560, height: 400)
+  private static let minimumContentSize = NSSize(width: 360, height: 320)
   private static var open: [String: NSWindow] = [:]
   private static var channels: [String: PlatformChannel] = [:]
   private static var observers: [String: NSObjectProtocol] = [:]
@@ -190,24 +192,30 @@ enum ChildWindows {
     controller.backgroundColor = launchSurface
     controller.engine.run(withEntrypoint: main)
     let window = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 560, height: 400),
-      styleMask: [.titled, .closable, .miniaturizable],
+      contentRect: NSRect(origin: .zero, size: defaultContentSize),
+      styleMask: [.titled, .closable, .miniaturizable, .resizable],
       backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
     window.contentViewController = controller
     window.backgroundColor = launchSurface
-    window.setContentSize(NSSize(width: 560, height: 400))
+    window.contentMinSize = minimumContentSize
+    window.setContentSize(defaultContentSize)
     window.collectionBehavior = [.fullScreenNone]
     window.title = "设置"
-    if window.setFrameUsingName("Keelune-\(id)") {
-      // 只恢复位置：尺寸由这里决定，保持左上角不动。
-      let top = window.frame.maxY
-      window.setContentSize(NSSize(width: 560, height: 400))
-      window.setFrameTopLeftPoint(NSPoint(x: window.frame.minX, y: top))
-    } else {
+    let frameName = "Keelune-\(id)"
+    if !window.setFrameUsingName(frameName) {
       window.center()
     }
-    window.setFrameAutosaveName("Keelune-\(id)")
+    if let visible = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame {
+      let minimum = window.frameRect(forContentRect: NSRect(origin: .zero, size: minimumContentSize))
+      var frame = window.frame
+      frame.size.width = min(max(frame.width, minimum.width), visible.width)
+      frame.size.height = min(max(frame.height, minimum.height), visible.height)
+      frame.origin.x = min(max(frame.minX, visible.minX), visible.maxX - frame.width)
+      frame.origin.y = min(max(frame.minY, visible.minY), visible.maxY - frame.height)
+      if frame != window.frame { window.setFrame(frame, display: false) }
+    }
+    window.setFrameAutosaveName(frameName)
     RegisterGeneratedPlugins(registry: controller)
     channels[id] = PlatformChannel(messenger: controller.engine.binaryMessenger, window: window)
     observers[id] = NotificationCenter.default.addObserver(
@@ -356,6 +364,14 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
       }
     case "keychainList":
       Self.background(result) { SecureStore.list() }
+    case "biometricCapability":
+      Self.background(result) {
+        let context = LAContext()
+        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) else {
+          return "unavailable"
+        }
+        return context.biometryType == .touchID ? "touchId" : "other"
+      }
     default:
       result(FlutterMethodNotImplemented)
     }

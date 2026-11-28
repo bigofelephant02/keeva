@@ -12,14 +12,16 @@ import '../src/rust/api/session.dart';
 BigInt _now() => BigInt.from(DateTime.now().millisecondsSinceEpoch);
 
 class EffectHost {
-  EffectHost(this._platform) {
-    _system = _platform.systemEvents().listen(_onSystemEvent);
+  EffectHost(this._platform, {bool observeSystemEvents = true}) {
+    if (observeSystemEvents) {
+      _system = _platform.systemEvents().listen(_onSystemEvent);
+    }
   }
 
   final PlatformChannel _platform;
   final _events = StreamController<EventView>.broadcast();
   Timer? _wake;
-  late final StreamSubscription<String> _system;
+  StreamSubscription<String>? _system;
 
   /// 系统事件按名称原样转交 Rust；是否锁定由 Rust 判定。
   void _onSystemEvent(String name) {
@@ -237,7 +239,7 @@ class EffectHost {
   };
 
   void dispose() {
-    _system.cancel();
+    _system?.cancel();
     _wake?.cancel();
     _events.close();
   }

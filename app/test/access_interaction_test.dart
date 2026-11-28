@@ -1,6 +1,8 @@
 // Flutter 交互测试（docs/dev/testing.md §2）：欢迎页与解锁页。
 // 只测 Flutter 负责的部分：给出哪些操作、提交哪个意图、焦点。不断言文案与布局。
 
+import 'dart:async';
+
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart'
     show
@@ -51,6 +53,33 @@ class _FakeApi implements RustLibApi {
 
   @override
   ColorStyleView crateApiVaultColorStyle() => ColorStyleView.standard;
+
+  ColorStyleView settingsStyle = ColorStyleView.standard;
+  AppearanceModeView settingsMode = AppearanceModeView.system;
+  int reschedules = 0;
+  final systemReports = <SystemEventView>[];
+
+  @override
+  ReplyView crateApiSessionReportSystemEvent({required SystemEventView event}) {
+    systemReports.add(event);
+    return _empty;
+  }
+
+  @override
+  AppSettingsView crateApiVaultAppSettings() => AppSettingsView(
+    colorStyle: settingsStyle,
+    appearanceMode: settingsMode,
+    restoreOnStartup: true,
+    idleTimeout: IdleTimeoutView.fiveMinutes,
+    lockOnScreenSleep: true,
+    clipboardTimeout: ClipboardTimeoutView.thirtySeconds,
+  );
+
+  @override
+  ReplyView crateApiVaultRescheduleSettingsTimers() {
+    reschedules++;
+    return _empty;
+  }
 
   /// 解锁中说明用的 KDF 类型；null 为未知。
   KdfKindView? kdf;
@@ -175,6 +204,15 @@ class _FakeApi implements RustLibApi {
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('fake api: ${invocation.memberName}');
+}
+
+class _SystemEventPlatform extends PlatformChannel {
+  const _SystemEventPlatform(this.events);
+
+  final Stream<String> events;
+
+  @override
+  Stream<String> systemEvents() => events;
 }
 
 RecentVaultView _v(
@@ -405,6 +443,65 @@ void main() {
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.debugShowCheckedModeBanner, isFalse);
     expect(app.title, 'Keelune');
+  });
+
+  testWidgets('设置窗口通知后，主窗口重读外观及唤醒时刻', (tester) async {
+    api.quick = false;
+    await pump(tester, [_v('a')]);
+    await tester.pumpWidget(const SizedBox());
+    const platform = PlatformChannel();
+    final appHost = EffectHost(platform);
+    addTearDown(appHost.dispose);
+    addTearDown(() {
+      api.settingsStyle = ColorStyleView.standard;
+      api.settingsMode = AppearanceModeView.system;
+      api.quick = false;
+    });
+    await tester.pumpWidget(KeeluneApp(host: appHost, platform: platform));
+    await tester.pumpAndSettle();
+    final before = api.reschedules;
+
+    Future<void> notify() async {
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'keelune/platform/events',
+        const StandardMethodCodec().encodeSuccessEnvelope({
+          'event': 'settingsChanged',
+        }),
+        (_) {},
+      );
+      await tester.pumpAndSettle();
+    }
+
+    api.settingsStyle = ColorStyleView.vibrant;
+    api.settingsMode = AppearanceModeView.dark;
+    await notify();
+
+    final context = tester.element(find.byType(Scaffold).first);
+    expect(Theme.of(context).brightness, Brightness.dark);
+    expect(KeeluneTokens.of(context).colors, same(KColors.vibrantDark));
+    expect(api.reschedules, before + 1);
+    expect(find.byKey(const Key('quick-unlock')), findsNothing);
+
+    api.quick = true;
+    await notify();
+    expect(find.byKey(const Key('quick-unlock')), findsOneWidget);
+  });
+
+  testWidgets('独立设置宿主不重复提交系统锁屏事件', (tester) async {
+    api.systemReports.clear();
+    final events = StreamController<String>.broadcast();
+    final platform = _SystemEventPlatform(events.stream);
+    final primary = EffectHost(platform);
+    final settings = EffectHost(platform, observeSystemEvents: false);
+    addTearDown(() async {
+      settings.dispose();
+      primary.dispose();
+      await events.close();
+    });
+
+    events.add('screenLocked');
+    await tester.pump();
+    expect(api.systemReports, [SystemEventView.screenLocked]);
   });
 
   testWidgets('欢迎/解锁页底色为 surface（H5 .window --surface）', (tester) async {

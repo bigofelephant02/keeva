@@ -16,6 +16,7 @@ import 'package:flutter/services.dart'
         rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
+import 'package:keelune/pages/app_settings.dart';
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/session.dart';
@@ -35,6 +36,21 @@ class _FakeApi implements RustLibApi {
   OpenErrorView? unlockError;
   bool hang = false;
   bool noStartup = false;
+  SessionStatusView? settingsStatus;
+  ColorStyleView settingsStyle = ColorStyleView.standard;
+
+  @override
+  SessionStatusView? crateApiSessionSessionStatus() => settingsStatus;
+
+  @override
+  AppSettingsView crateApiVaultAppSettings() => AppSettingsView(
+    colorStyle: settingsStyle,
+    appearanceMode: AppearanceModeView.system,
+    restoreOnStartup: true,
+    idleTimeout: IdleTimeoutView.fiveMinutes,
+    lockOnScreenSleep: true,
+    clipboardTimeout: ClipboardTimeoutView.thirtySeconds,
+  );
 
   @override
   ReplyView crateApiVaultRestoreStartup() =>
@@ -162,6 +178,15 @@ Future<void> _loadFonts() async {
       .load();
 }
 
+Future<void> _capture(WidgetTester tester, GlobalKey key, String name) =>
+    tester.runAsync(() async {
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final image = await boundary.toImage(pixelRatio: 2);
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      File('$_shotsDir/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
+    });
+
 /// apple：系统字体（SF + PingFang）；harmony：非 Apple 平台的鸿蒙字体。
 ThemeData _theme(
   Brightness b,
@@ -277,16 +302,103 @@ void main() {
           ),
         );
       }
-      await tester.runAsync(() async {
-        final boundary =
-            key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-        final image = await boundary.toImage(pixelRatio: 2);
-        final png = await image.toByteData(format: ui.ImageByteFormat.png);
-        File('$_shotsDir/access-$name-$variant.png')
-            .writeAsBytesSync(png!.buffer.asUint8List());
-      });
+      await _capture(tester, key, 'access-$name-$variant');
     }
   }
+
+  testWidgets('settings layouts and palettes', (tester) async {
+    await tester.runAsync(_loadFonts);
+    tester.binding.defaultBinaryMessenger.setMockStreamHandler(
+      const EventChannel('keelune/platform/events'),
+      MockStreamHandler.inline(onListen: (_, _) {}),
+    );
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final host = EffectHost(const PlatformChannel());
+    addTearDown(host.dispose);
+    api.recent = [_vault];
+    api.settingsStatus = SessionStatusView(
+      reference: _vault.reference,
+      unlocked: true,
+      unlocking: false,
+    );
+
+    Future<void> settingsShot(
+      String name,
+      Size size, {
+      String? category,
+      Brightness brightness = Brightness.light,
+      KColorStyle style = KColorStyle.standard,
+      bool highContrast = false,
+      TargetPlatform platform = TargetPlatform.macOS,
+    }) async {
+      tester.view.physicalSize = size * 2;
+      api.settingsStyle = switch (style) {
+        KColorStyle.standard => ColorStyleView.standard,
+        KColorStyle.vibrant => ColorStyleView.vibrant,
+      };
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: key,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: keeluneTheme(
+              brightness: brightness,
+              highContrast: highContrast,
+              style: style,
+              fontFamily: 'ShotLatin',
+              fontFamilyFallback: const ['ShotHan', kHarmonyFontFamily],
+            ).copyWith(platform: platform),
+            builder: (context, child) => KFocusVisibility(child: child!),
+            home: AppSettingsPage(
+              host: host,
+              quickUnlockMethod: platform == TargetPlatform.iOS
+                  ? 'Face ID'
+                  : 'Touch ID',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      if (category != null) {
+        await tester.tap(find.byKey(Key('settings-category-$category')));
+        await tester.pumpAndSettle();
+      }
+      await _capture(tester, key, 'settings-$name');
+    }
+
+    await settingsShot(
+      'phone',
+      const Size(390, 740),
+      platform: TargetPlatform.iOS,
+    );
+    await settingsShot('compact', const Size(560, 400), category: 'appearance');
+    await settingsShot(
+      'rail',
+      const Size(768, 540),
+      category: 'security',
+      brightness: Brightness.dark,
+      style: KColorStyle.vibrant,
+      platform: TargetPlatform.iOS,
+    );
+    for (final (name, brightness, style, highContrast) in const [
+      ('standard-light', Brightness.light, KColorStyle.standard, false),
+      ('standard-dark', Brightness.dark, KColorStyle.standard, false),
+      ('vibrant-light', Brightness.light, KColorStyle.vibrant, false),
+      ('vibrant-dark', Brightness.dark, KColorStyle.vibrant, false),
+      ('hc-light', Brightness.light, KColorStyle.standard, true),
+      ('hc-dark', Brightness.dark, KColorStyle.standard, true),
+    ]) {
+      await settingsShot(
+        'wide-$name',
+        const Size(1120, 560),
+        brightness: brightness,
+        style: style,
+        highContrast: highContrast,
+      );
+    }
+  });
 
   testWidgets('welcome-empty', (t) => shot(t, 'welcome-empty', recent: []));
 

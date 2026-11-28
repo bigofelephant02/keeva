@@ -10,7 +10,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'session.dart';
 
 // These functions are ignored because they are not marked as `pub`: `actions_for`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 GroupNodeView listGroups() => RustLib.instance.api.crateApiVaultListGroups();
 
@@ -94,12 +94,78 @@ ReplyView revealRecent({required String reference}) =>
 ReplyView forgetRecent({required String reference}) =>
     RustLib.instance.api.crateApiVaultForgetRecent(reference: reference);
 
+AppSettingsView appSettings() =>
+    RustLib.instance.api.crateApiVaultAppSettings();
+
 /// 当前配色风格。主窗口与设置窗口共用同一个 Core，各自读取。
 ColorStyleView colorStyle() => RustLib.instance.api.crateApiVaultColorStyle();
 
 /// 修改配色风格并保存；保存失败返回 false（本次运行仍生效）。
 bool setColorStyle({required ColorStyleView style}) =>
     RustLib.instance.api.crateApiVaultSetColorStyle(style: style);
+
+/// 保存亮度偏好；保存失败时本次运行仍生效。
+bool setAppearanceMode({required AppearanceModeView mode}) =>
+    RustLib.instance.api.crateApiVaultSetAppearanceMode(mode: mode);
+
+bool setRestoreOnStartup({required bool enabled}) =>
+    RustLib.instance.api.crateApiVaultSetRestoreOnStartup(enabled: enabled);
+
+bool setIdleTimeout({required IdleTimeoutView timeout}) =>
+    RustLib.instance.api.crateApiVaultSetIdleTimeout(timeout: timeout);
+
+bool setLockOnScreenSleep({required bool enabled}) =>
+    RustLib.instance.api.crateApiVaultSetLockOnScreenSleep(enabled: enabled);
+
+bool setClipboardTimeout({required ClipboardTimeoutView timeout}) =>
+    RustLib.instance.api.crateApiVaultSetClipboardTimeout(timeout: timeout);
+
+/// 返回超时设置变更后的最早唤醒效果，由活动会话的宿主执行。
+ReplyView rescheduleSettingsTimers() =>
+    RustLib.instance.api.crateApiVaultRescheduleSettingsTimers();
+
+class AppSettingsView {
+  final ColorStyleView colorStyle;
+  final AppearanceModeView appearanceMode;
+  final bool restoreOnStartup;
+  final IdleTimeoutView idleTimeout;
+  final bool lockOnScreenSleep;
+  final ClipboardTimeoutView clipboardTimeout;
+
+  const AppSettingsView({
+    required this.colorStyle,
+    required this.appearanceMode,
+    required this.restoreOnStartup,
+    required this.idleTimeout,
+    required this.lockOnScreenSleep,
+    required this.clipboardTimeout,
+  });
+
+  @override
+  int get hashCode =>
+      colorStyle.hashCode ^
+      appearanceMode.hashCode ^
+      restoreOnStartup.hashCode ^
+      idleTimeout.hashCode ^
+      lockOnScreenSleep.hashCode ^
+      clipboardTimeout.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AppSettingsView &&
+          runtimeType == other.runtimeType &&
+          colorStyle == other.colorStyle &&
+          appearanceMode == other.appearanceMode &&
+          restoreOnStartup == other.restoreOnStartup &&
+          idleTimeout == other.idleTimeout &&
+          lockOnScreenSleep == other.lockOnScreenSleep &&
+          clipboardTimeout == other.clipboardTimeout;
+}
+
+enum AppearanceModeView { system, light, dark }
+
+enum ClipboardTimeoutView { fifteenSeconds, thirtySeconds, oneMinute }
 
 /// 配色风格（product.md §11 外观）。
 enum ColorStyleView { standard, vibrant }
@@ -219,6 +285,8 @@ class GroupNodeView {
           children == other.children &&
           entryCount == other.entryCount;
 }
+
+enum IdleTimeoutView { oneMinute, fiveMinutes, fifteenMinutes, thirtyMinutes }
 
 /// 密钥派生函数类型。
 enum KdfKindView { aesKdf, argon2D, argon2Id }

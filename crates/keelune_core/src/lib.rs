@@ -20,7 +20,9 @@ pub use session::{
     Core, DEFAULT_CLIPBOARD_MS, DEFAULT_IDLE_MS, Effect, Event, FileError, KeychainError,
     LockReason, OpenError, Outcome, QuickUnlockError, Reply, SessionStatus, SystemEvent, Token,
 };
-pub use settings::{AppSettings, ColorStyle};
+pub use settings::{
+    AppSettings, AppearanceMode, ClipboardTimeout, ColorStyle, IdleTimeout, SettingsSnapshot,
+};
 pub use strength::{Strength, password_strength};
 pub use view::{EntryDetail, EntrySummary, FieldView, GroupNode};
 pub use zeroize::Zeroizing;

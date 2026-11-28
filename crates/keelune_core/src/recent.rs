@@ -149,9 +149,6 @@ impl RecentVaults {
 
     pub fn set_restore_last(&self, on: bool) -> io::Result<()> {
         let mut state = self.lock();
-        if state.restore_last == on {
-            return Ok(());
-        }
         state.restore_last = on;
         self.save(&state)
     }
@@ -405,6 +402,23 @@ pub(crate) mod tests {
         assert_eq!(references(&recent), ["b"]);
         let (reloaded, _) = RecentVaults::load(dir.clone());
         assert_eq!(references(&reloaded), ["b"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn retrying_the_same_restore_preference_persists_after_save_failure() {
+        let dir = temp_dir();
+        let (recent, _) = RecentVaults::load(dir.clone());
+        let blocked_path = dir.join(FILE_NAME);
+        fs::create_dir_all(&blocked_path).unwrap();
+        assert!(recent.set_restore_last(false).is_err());
+        assert!(!recent.restore_last());
+
+        fs::remove_dir(blocked_path).unwrap();
+        recent.set_restore_last(false).unwrap();
+        let (reloaded, corrupted) = RecentVaults::load(dir.clone());
+        assert!(!corrupted);
+        assert!(!reloaded.restore_last());
         fs::remove_dir_all(dir).unwrap();
     }
 

@@ -24,6 +24,10 @@ const vaultPath = '/synthetic/synthetic.kdbx';
 
 class TestPlatform implements PlatformChannel {
   @override
+  Future<BiometricCapability> biometricCapability() async =>
+      BiometricCapability.unavailable;
+
+  @override
   Stream<void> settingsChanges() => const Stream.empty();
 
   @override

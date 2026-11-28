@@ -3,7 +3,8 @@
 use std::path::PathBuf;
 
 use keelune_core::{
-    EntryDetail, EntrySummary, GroupNode, RecentVault, RecoveryAction, UnavailableReason,
+    AppearanceMode, ClipboardTimeout, ColorStyle, EntryDetail, EntrySummary, GroupNode,
+    IdleTimeout, RecentVault, RecoveryAction, UnavailableReason,
 };
 
 use super::session::{OpenErrorView, ReplyView, core};
@@ -385,11 +386,83 @@ pub enum ColorStyleView {
 }
 
 impl From<keelune_core::ColorStyle> for ColorStyleView {
-    fn from(s: keelune_core::ColorStyle) -> Self {
+    fn from(s: ColorStyle) -> Self {
         match s {
-            keelune_core::ColorStyle::Standard => Self::Standard,
-            keelune_core::ColorStyle::Vibrant => Self::Vibrant,
+            ColorStyle::Standard => Self::Standard,
+            ColorStyle::Vibrant => Self::Vibrant,
         }
+    }
+}
+
+pub enum AppearanceModeView {
+    System,
+    Light,
+    Dark,
+}
+
+impl From<AppearanceMode> for AppearanceModeView {
+    fn from(mode: AppearanceMode) -> Self {
+        match mode {
+            AppearanceMode::System => Self::System,
+            AppearanceMode::Light => Self::Light,
+            AppearanceMode::Dark => Self::Dark,
+        }
+    }
+}
+
+pub enum IdleTimeoutView {
+    OneMinute,
+    FiveMinutes,
+    FifteenMinutes,
+    ThirtyMinutes,
+}
+
+impl From<IdleTimeout> for IdleTimeoutView {
+    fn from(timeout: IdleTimeout) -> Self {
+        match timeout {
+            IdleTimeout::OneMinute => Self::OneMinute,
+            IdleTimeout::FiveMinutes => Self::FiveMinutes,
+            IdleTimeout::FifteenMinutes => Self::FifteenMinutes,
+            IdleTimeout::ThirtyMinutes => Self::ThirtyMinutes,
+        }
+    }
+}
+
+pub enum ClipboardTimeoutView {
+    FifteenSeconds,
+    ThirtySeconds,
+    OneMinute,
+}
+
+impl From<ClipboardTimeout> for ClipboardTimeoutView {
+    fn from(timeout: ClipboardTimeout) -> Self {
+        match timeout {
+            ClipboardTimeout::FifteenSeconds => Self::FifteenSeconds,
+            ClipboardTimeout::ThirtySeconds => Self::ThirtySeconds,
+            ClipboardTimeout::OneMinute => Self::OneMinute,
+        }
+    }
+}
+
+pub struct AppSettingsView {
+    pub color_style: ColorStyleView,
+    pub appearance_mode: AppearanceModeView,
+    pub restore_on_startup: bool,
+    pub idle_timeout: IdleTimeoutView,
+    pub lock_on_screen_sleep: bool,
+    pub clipboard_timeout: ClipboardTimeoutView,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn app_settings() -> AppSettingsView {
+    let settings = core().settings();
+    AppSettingsView {
+        color_style: settings.color_style.into(),
+        appearance_mode: settings.appearance_mode.into(),
+        restore_on_startup: core().restore_last(),
+        idle_timeout: settings.idle_timeout.into(),
+        lock_on_screen_sleep: settings.lock_on_screen_sleep,
+        clipboard_timeout: settings.clipboard_timeout.into(),
     }
 }
 
@@ -403,7 +476,52 @@ pub fn color_style() -> ColorStyleView {
 #[flutter_rust_bridge::frb(sync)]
 pub fn set_color_style(style: ColorStyleView) -> bool {
     core().set_color_style(match style {
-        ColorStyleView::Standard => keelune_core::ColorStyle::Standard,
-        ColorStyleView::Vibrant => keelune_core::ColorStyle::Vibrant,
+        ColorStyleView::Standard => ColorStyle::Standard,
+        ColorStyleView::Vibrant => ColorStyle::Vibrant,
     })
+}
+
+/// 保存亮度偏好；保存失败时本次运行仍生效。
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_appearance_mode(mode: AppearanceModeView) -> bool {
+    core().set_appearance_mode(match mode {
+        AppearanceModeView::System => AppearanceMode::System,
+        AppearanceModeView::Light => AppearanceMode::Light,
+        AppearanceModeView::Dark => AppearanceMode::Dark,
+    })
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_restore_on_startup(enabled: bool) -> bool {
+    core().set_restore_on_startup(enabled)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_idle_timeout(timeout: IdleTimeoutView) -> bool {
+    core().set_idle_timeout(match timeout {
+        IdleTimeoutView::OneMinute => IdleTimeout::OneMinute,
+        IdleTimeoutView::FiveMinutes => IdleTimeout::FiveMinutes,
+        IdleTimeoutView::FifteenMinutes => IdleTimeout::FifteenMinutes,
+        IdleTimeoutView::ThirtyMinutes => IdleTimeout::ThirtyMinutes,
+    })
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_lock_on_screen_sleep(enabled: bool) -> bool {
+    core().set_lock_on_screen_sleep(enabled)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_clipboard_timeout(timeout: ClipboardTimeoutView) -> bool {
+    core().set_clipboard_timeout(match timeout {
+        ClipboardTimeoutView::FifteenSeconds => ClipboardTimeout::FifteenSeconds,
+        ClipboardTimeoutView::ThirtySeconds => ClipboardTimeout::ThirtySeconds,
+        ClipboardTimeoutView::OneMinute => ClipboardTimeout::OneMinute,
+    })
+}
+
+/// 返回超时设置变更后的最早唤醒效果，由活动会话的宿主执行。
+#[flutter_rust_bridge::frb(sync)]
+pub fn reschedule_settings_timers() -> ReplyView {
+    core().reschedule_settings_timers().into()
 }

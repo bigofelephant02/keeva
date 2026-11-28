@@ -8,6 +8,7 @@ import 'k_focus.dart';
 import 'k_tooltip.dart';
 
 part 'k_menu.dart';
+part 'k_choice.dart';
 
 /// 按钮种类。用枚举而不是字符串，打错会编译失败。
 enum KButtonKind { primary, secondary, quiet, danger }
@@ -171,12 +172,14 @@ class KButton extends StatelessWidget {
     this.busy = false,
     this.form = false,
     this.autofocus = false,
+    this.focusNode,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final KButtonKind kind;
   final IconData? icon;
+  final FocusNode? focusNode;
   final bool busy, form, autofocus;
 
   @override
@@ -236,6 +239,7 @@ class KButton extends StatelessWidget {
     return _KPressable(
       onPressed: enabled ? onPressed : null,
       autofocus: autofocus,
+      focusNode: focusNode,
       semanticLabel: busy ? '$label，正在处理' : null,
       builder: (context, hovered, pressed, ring) => _surface(
         ui: ui,
