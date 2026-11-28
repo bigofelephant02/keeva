@@ -81,6 +81,10 @@ dialog{max-width:calc(100% - 28px);width:390px;padding:16px;border:1px solid var
 .current-vault .chooser-trigger[aria-expanded=true]{background:var(--canvas)}
 .field-error:empty{min-height:0;margin-top:0}
 .form .primary{margin-top:12px}
+.quick-feedback{margin:0 0 12px;color:var(--text);font-size:14px;line-height:1.5}
+.keyfile-choice{margin-top:8px;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--secondary)}
+.keyfile-choice output{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.keyfile-choice button{margin-inline-start:auto;border:0;background:transparent;color:var(--accent);padding:6px 0}
 @media(max-width:560px){.current-vault .chooser-trigger{min-height:44px}}
 .history-control{flex:none;display:grid;place-items:center;border:0;background:transparent;border-radius:6px;width:32px;height:36px;padding:0;color:var(--muted)}
 .history-control:hover,.history-control[aria-expanded=true]{background:var(--selection);color:var(--on-selection)}
@@ -873,6 +877,10 @@ const vaultInfo = (() => {
         <option value="rejected">打开失败 · 无权限</option>
         <option value="lost">当前库 · 访问失效</option>
         <option value="wrong">解锁 · 密码错误</option>
+        <option value="quick-ready">Touch ID · 待解锁</option>
+        <option value="quick-cancel">Touch ID · 取消后</option>
+        <option value="quick-failed">Touch ID · 快速解锁失败</option>
+        <option value="quick-keyfile">Touch ID · 失败且已选密钥文件</option>
         <option value="loading">启动 · 正在恢复</option>
         <option value="busy">解锁 · 处理中</option>
         <option value="long">同名同文件名 · 长路径</option>
@@ -898,12 +906,18 @@ const vaultInfo = (() => {
       </div>
       <p class="status-line" id="selection-status" hidden></p>
       <form class="form" id="form">
+        <p class="quick-feedback" id="quick-feedback" role="status" hidden></p>
         <label for="password">主密码</label>
         <div class="field">
           <input type="password" id="password" autocomplete="off" aria-describedby="field-error">
         </div>
         <span class="field-error" id="field-error" aria-live="polite"></span>
+        <div class="keyfile-choice" id="keyfile-choice" hidden>
+          <span>密钥文件</span><output id="chosen-keyfile"></output>
+          <button type="button" id="change-keyfile">重新选择…</button>
+        </div>
         <button class="primary" type="submit" id="unlock">解锁</button>
+        <button class="secondary" type="button" id="quick-unlock" hidden>使用 Touch ID 解锁</button>
       </form>
       <div class="welcome-actions" id="welcome" hidden>
         <button class="primary" type="button" data-action="open">打开密码库</button>
@@ -935,6 +949,10 @@ const vaultInfo = (() => {
   <h2 id="picker-title">模拟系统选文件</h2>
   <p>选择一种返回结果</p>
   <div id="file-options"></div>
+  <div id="keyfile-options" hidden>
+    <button type="button" class="secondary" value="个人.keyx">个人.keyx</button>
+    <button type="button" class="secondary" value="备份.keyx">备份.keyx</button>
+  </div>
   <button class="secondary" id="cancel-picker" type="button">取消</button>
 </dialog>
 <script>
@@ -955,6 +973,8 @@ const files = [
   {id:'large', name:'超限文件', file:'Large.kdbx', path:'下载', color:'rose', error:'所选密码库超过可处理的大小。'},
 ];
 let recent = [], current, phase, currentUnavailable = false, toastTimer, pending, pickerTrigger;
+let quickMessage = '';
+const quickFailure = '快速解锁失败，请用主密码解锁。';
 const clone = list => list.map(entry => ({version:entry.readonly ? '4.0' : entry.unavailable ? undefined : '4.1',...entry}));
 function identity(entry) {
   const node = document.createElement('span');
@@ -1102,6 +1122,13 @@ function render() {
     : unlocked && current?.readonly ? '只读' : '';
   const disabled = phase === 'busy' || currentUnavailable;
   $('password').disabled = $('unlock').disabled = disabled;
+  $('quick-unlock').hidden = !locked || !current?.quickEnabled;
+  $('quick-unlock').disabled = disabled || Boolean(current?.keyChanged);
+  $('quick-feedback').hidden = !quickMessage;
+  $('quick-feedback').textContent = quickMessage;
+  $('keyfile-choice').hidden = !current?.keyfile;
+  $('chosen-keyfile').textContent = current?.keyfile || '';
+  $('change-keyfile').disabled = disabled;
   $('reselect').hidden = !(currentUnavailable && phase === 'lock');
   $('unlock').innerHTML = phase === 'busy' ? '<span class="spinner" aria-hidden="true"></span>正在解锁' : '解锁';
   $('trigger').disabled = phase === 'busy';
@@ -1143,6 +1170,7 @@ function choose(entry) {
   }
   recent = [{...entry},...recent.filter(item => item.id !== entry.id)];
   current = recent[0];
+  quickMessage = '';
   currentUnavailable = false;
   phase = 'lock';
   $('password').value = '';
@@ -1152,6 +1180,7 @@ function choose(entry) {
   $('password').focus();
 }
 function reset(scenario) {
+  quickMessage = '';
   clearTimeout(pending);
   clearTimeout(toastTimer);
   $('toast').hidden = true;
@@ -1173,12 +1202,18 @@ function reset(scenario) {
   });
   current = ['first','create','historyOnly','loading'].includes(scenario) ? null
     : recent.find(entry => entry.id === (['readonly','opened'].includes(scenario) ? 'read' : 'personal'));
+  if (scenario.startsWith('quick-')) {
+    current.quickEnabled = true;
+    if (scenario === 'quick-keyfile') current.keyfile = '个人.keyx';
+    if (['quick-failed','quick-keyfile'].includes(scenario)) quickMessage = quickFailure;
+  }
   phase = scenario === 'create' ? 'create' : ['first','historyOnly'].includes(scenario) ? 'welcome'
     : scenario === 'opened' ? 'opened'
     : scenario === 'loading' ? 'loading' : scenario === 'busy' ? 'busy' : 'lock';
   closeMenu();
   error(scenario === 'wrong' ? '主密码不正确，请重试。' : '');
   render();
+  if (scenario.startsWith('quick-')) $('password').focus({preventScroll:true});
   if (['many','recent','long'].includes(scenario)) toggleMenu(true,false);
   if (scenario === 'rejected') notice('没有权限读取所选密码库。');
   if (scenario === 'lost') notice('当前密码库已无法访问。');
@@ -1192,22 +1227,53 @@ $('theme').addEventListener('click', () => {
   $('theme').setAttribute('aria-pressed',String(dark));
 });
 $('file-options').append(...files.map(entry => row(entry,true)));
+$('change-keyfile').onclick = () => {
+  pickerTrigger = $('change-keyfile');
+  $('picker-title').textContent = '模拟选择密钥文件';
+  $('keyfile-options').hidden = false;
+  $('file-options').hidden = true;
+  $('picker').returnValue = '';
+  $('picker').showModal();
+};
+$('keyfile-options').onclick = event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (current.keyfile !== button.value) current.keyChanged = true;
+  current.keyfile = button.value;
+  quickMessage = '';
+  render();
+  $('picker').close('chosen');
+};
 $('cancel-picker').addEventListener('click', () => $('picker').close());
 $('picker').addEventListener('close', () => {
+  const pickedKeyfile = !$('keyfile-options').hidden;
+  $('keyfile-options').hidden = true;
+  $('file-options').hidden = false;
+  $('picker-title').textContent = '模拟系统选文件';
   if ($('picker').returnValue === 'chosen' && phase === 'lock') $('password').focus();
+  else if (pickedKeyfile) $('change-keyfile').focus();
   else if (!$('chooser').hidden) $('trigger').focus();
   else pickerTrigger?.focus();
 });
 window.addEventListener('resize', () => { vaultInfo.close(); if (!$('history-menu').hidden) sizeMenu(); });
 $('password').addEventListener('input', () => error());
+$('quick-unlock').onclick = () => {
+  const scenario = $('scenario').value;
+  if (scenario === 'quick-ready') phase = 'opened';
+  quickMessage = ['quick-failed','quick-keyfile'].includes(scenario) ? quickFailure : '';
+  error();
+  render();
+  if (phase === 'lock') $('password').focus();
+};
 $('form').addEventListener('submit', event => {
   event.preventDefault();
   if ($('password').disabled) return;
   if (!$('password').value.length) { error('请输入主密码。'); $('password').focus(); return; }
   $('password').value = '';
   error();
+  quickMessage = '';
   phase = 'busy'; render();
-  pending = setTimeout(() => {phase = 'opened'; render();}, 520);
+  pending = setTimeout(() => {phase = 'opened'; current.keyChanged = false; render();}, 520);
 });
 document.addEventListener('click', event => {
   if (document.getElementById('access-view').hidden) return;
