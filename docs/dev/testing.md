@@ -13,12 +13,14 @@
 
 ## 2. 允许的测试类型
 
-只允许以下六类。新增其他类型要先改本文件。
+允许下表列出的测试和验收方式。新增类型先说明它验证的风险。
 
 | 类型 | 放在哪 | 测什么 | 怎么跑 |
 | --- | --- | --- | --- |
 | Rust 单测 | 各 crate 内 `#[cfg(test)]` | 业务规则、效果状态机、epoch/generation 撤销、KDBX 编解码保真 | `make test` |
-| 原子能力合约测试 | 与平台无关的一份合约，各平台实现共用 | 单项原子能力的输入、输出和失败行为 | `make test` |
+| Dart / Flutter 单测 | `app/test/` 中的 `test(...)` | 宿主转发、回执映射、展示数据和主题。直接调用正式代码，不构造页面 | `make test-desktop` |
+| Swift 单测 | macOS 原生测试 target | 正式适配器的系统错误映射、句柄归还及临时文件身份；纯逻辑无需应用窗口 | 原生用例接入时提供 `make test-swift` |
+| 原子能力合约测试 | 与平台无关的一份合约，各平台实现共用 | 单项原子能力的输入、输出和失败行为 | Rust 假平台走 `make test-rust`，原生适配器走对应平台测试入口 |
 | 假平台流程测试 | 只实现能力清单的假平台 | 每条产品流程从意图到完成/失败收尾走通 | `make test` |
 | Flutter 交互测试 | `app/test/`，用 `RustLib.initMock` 注入假 `RustLibApi` | Flutter 自己负责的部分：收到某个 Rust 状态后给出哪些可用操作；用户操作后提交哪个意图；焦点、导航、忙碌状态、未提交输入。不断言文案、像素或控件树结构 | `make test` |
 | 评审截图 | `app/test_shots/`（不在 `app/test/` 下，`make test` 不会运行），无窗口渲染 PNG | 生成各页面、各状态、浅色/深色/高对比的截图，供对照 H5 人工评审。不做像素断言，不作为基准，PNG 不提交 | `make shots`（仅 macOS，加载系统字体） |
@@ -37,7 +39,7 @@
 全部满足才加：
 
 1. 说得出它防的是第 1 节哪个问题，以及具体哪种失败。
-2. 属于第 2 节四类之一。
+2. 属于第 2 节列出的一类。
 3. 只用合成数据库和合成凭据；低成本 KDF 只出现在测试 fixture 里。
 4. 能放进第 4 节的某个 Makefile target 稳定运行，或明确登记为人工验收项。
 5. 失败时能看出是哪条规则坏了，而不是只报“结果不一致”。
@@ -57,6 +59,7 @@
 | 迭代、提交前（AI 每次改完） | `make quick` | 同 `make check` |
 | 功能完成 | `make check`、`make test` | token 未过期；页面无尺寸数字（[UI 标准](ui.md)「页面不写尺寸数字」）；Rust fmt + clippy `-D warnings`；dart format、`flutter analyze --fatal-infos`；`cargo test --workspace` 与 `flutter test` |
 | 改了 Swift/Xcode 工程或要交付构建 | `make build-macos` | 先重编 `libkeelune_facade.a` 再 macOS Debug 构建 |
+| 解锁改版的 macOS 验收 | `make test-swift`（计划接入），交付原生测试结果 | 运行实际 Swift 用例，记录发现、通过、失败和跳过数以及 `.xcresult`；零用例标为缺项 |
 | 改了页面或 H5 评审时 | `make shots` | 无窗口渲染评审截图，输出到 git 忽略的目录 |
 | 用户要求时 | `make test-ui`、交付说明 | 真实窗口验收、Release 构建、KDBX 互操作、专项审计 |
 
@@ -72,7 +75,7 @@
 
 - 第一原则静态检查：暂不重建，由代码审查把关。增加第二个平台或实际发现越界时再评估。
 - 原子能力合约测试、假平台与平台清单一致性：放在 Rust 的 `crates/keelune_platform`。TODO：随第一个平台能力迁入；旧版在 `legacy/crates/vault_platform_contract`。旧说明：包含 `Platform` trait、通用执行器 `drive`、只实现能力清单的 `FakePlatform`；清单一致性测试（2026-11-26）比对 Swift 通道方法 ↔ `config/first-principle-platform-ports.toml`、`keeplune.h` ↔ C 导出，`kl_acceptance_probe_*` 仅测试 feature 导出，按前缀豁免。
-- Dart 测试（2026-11-26 修订）：业务流程测试不放在 Dart，全部由 Rust 假平台承担。Dart 允许三类：主题与 token 映射（`app/test/theme_test.dart`，含 AA 对比度）；Flutter 交互测试（假 `RustLibApi`，只测 Flutter 负责的部分）；评审截图（`make shots`，不进 `make test`）。之前 Dart 测试效率低，原因是整个应用运行起来后用 computer use 操作，不是单元测试本身慢。集成测试 `app/integration_test/` 登记为人工验收项，当前只有 `core_bridge_test.dart` 验证 UI 经 facade 调到 Rust；旧版 `app_smoke_test.dart` 在 legacy，记录的验收项（真实窗口打开合成库、错误密码、解锁、锁定、二次打开），用户要求时用 `make test-ui` 执行，不进 `make test`。
+- Rust 假平台验证完整业务流程。Dart 单测验证自身转发和展示逻辑；Widget 测试验证页面交互。报告分别统计 `test` 与 `testWidgets`。截图通过 `make shots` 单独运行。现有 `make test-ui` 在 macOS Runner 内运行打开/解锁和移除最近记录两条真桥集成用例。两条均注入测试平台。原生文件面板和 Touch ID 需单独验收。
 - 提交说明：不强制“Rust 决定点 / 失败场景”格式，写清行为变化和实际跑过的检查即可。
 - CI（2026-11-26）：暂不使用 GitHub Actions，门禁只在本机跑（`make quick`、`make check`、`make test`，提交前手动运行）。需要时再恢复。
 - 测试并行（2026-11-26）：去掉 `RUST_TEST_THREADS=1`。并行全量连续两次 794/794 通过，耗时 79s→41s；确需串行的测试在测试内部加锁，不再全局串行。
