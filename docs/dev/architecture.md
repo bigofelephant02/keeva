@@ -50,7 +50,7 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | 文件引用与授权 | createReference（为系统拖入句柄签发引用）、resolveReference、releaseReference、beginAccess、endAccess |
 | 文件读写 | openFd(mode)、atomicReplace、fileIdentity |
 | 安全存储 | keychainPut、keychainGet、keychainDelete（可附带生物识别访问策略）、keychainList（只列出本应用条目的 account，不读内容、不触发验证） |
-| 身份验证 | authenticateUser（系统生物识别或设备密码） |
+| 身份验证 | authenticateUser（系统生物识别或设备密码）、biometricCapability（查询当前可用的生物识别方式，不发起验证） |
 | 剪贴板 | clipboardWrite（返回 token）、clipboardClearIfToken |
 | 安全输入 | secureField：focus、blur、replace、上报 changed/submitted/key 事件 |
 | 窗口与菜单 | openWindow（按 Dart 入口打开或聚焦窗口，同一 id 只开一个；桌面可选能力）；上报菜单项 ID（menuSelected）、快捷键、窗口关闭请求；按 Rust/UI 下发的状态刷新菜单项标题和可用性；quit |

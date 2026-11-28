@@ -31,6 +31,7 @@ body { margin:0; background:#f6f7fb; color:#20283d; font:15px/1.45 -apple-system
 .review-pages a { padding:8px 12px; border-radius:6px; color:inherit; text-decoration:none; }
 .review-pages a[aria-current=page] { color:#215779; background:#e2f3ff; font-weight:600; }
 .review-pages a:focus-visible { outline:2px solid #4d5ed2; outline-offset:2px; }
+#settings-view iframe { display:block; inline-size:100%; block-size:calc(100dvh - 52px); border:0; }
 body:has(#dashboard-view[data-theme=dark]:not([hidden])) { background:var(--k-container); color:var(--k-on-surface); }
 body:has(#dashboard-view[data-theme=dark]:not([hidden])) .review-pages { background:var(--k-surface); border-color:var(--k-outline); }
 body:has(#dashboard-view[data-theme=dark]:not([hidden])) .review-pages a[aria-current=page] { background:var(--k-primary-container); color:var(--k-on-primary-container); }
@@ -716,7 +717,11 @@ body{background:var(--k-container);color:var(--k-on-surface)}
   <a href="#standards" data-review-page="standards">设计标准</a>
   <a href="#access" data-review-page="access">打开与解锁</a>
   <a href="#dashboard" data-review-page="dashboard">Dashboard 与条目编辑</a>
+  <a href="#settings" data-review-page="settings">应用设置</a>
 </nav>
+<section id="settings-view" hidden aria-label="应用设置设计稿">
+  <iframe src="../settings-mockup.html" title="响应式应用设置设计稿" loading="lazy"></iframe>
+</section>
 <main id="standards-view" hidden aria-labelledby="standards-title">
   <p class="standard-kicker">Keelune · 统一 H5 设计稿</p>
   <h1 id="standards-title">一套设计语言，同一份页面基准</h1>
@@ -2727,7 +2732,7 @@ if (new URLSearchParams(location.search).has('edit')) editSelectedEntry();
 </script>
 <script>
 (() => {
-  const views = {standards:document.getElementById('standards-view'),access:document.getElementById('access-view'),dashboard:document.getElementById('dashboard-view')};
+  const views = {standards:document.getElementById('standards-view'),access:document.getElementById('access-view'),dashboard:document.getElementById('dashboard-view'),settings:document.getElementById('settings-view')};
   const links = document.querySelectorAll('[data-review-page]');
   const generator = document.getElementById('generator');
   function showPage() {
@@ -2740,7 +2745,7 @@ if (new URLSearchParams(location.search).has('edit')) editSelectedEntry();
       if (link.dataset.reviewPage === page) link.setAttribute('aria-current','page');
       else link.removeAttribute('aria-current');
     }
-    if (page !== 'standards') views[page].append(generator);
+    if (page === 'access' || page === 'dashboard') views[page].append(generator);
     window.dispatchEvent(new Event('resize'));
   }
   window.addEventListener('hashchange', showPage);
