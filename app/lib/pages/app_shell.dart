@@ -764,18 +764,28 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
               ),
             ],
             // §2.5：已配置时显示，主密码入口始终保留。
-            if (quickUnlockConfigured(reference: current.reference)) ...[
-              const SizedBox(height: KSpace.md),
-              KButton(
+            // 未配置时只隐藏、仍占位：表单整体居中，按钮有无不能让上方布局上下跳动。
+            const SizedBox(height: KSpace.md),
+            Visibility(
+              visible: quickUnlockConfigured(reference: current.reference),
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: KButton(
                 '使用 Touch ID 解锁',
-                key: const Key('quick-unlock'),
+                key: quickUnlockConfigured(reference: current.reference)
+                    ? const Key('quick-unlock')
+                    : null,
                 icon: Icons.fingerprint,
-                onPressed: _busy || current.unavailable
+                onPressed:
+                    !quickUnlockConfigured(reference: current.reference) ||
+                        _busy ||
+                        current.unavailable
                     ? null
                     // 外层已判空；闭包内不能提升类型。
                     : () => _quickUnlock(current!.reference),
               ),
-            ],
+            ),
           ],
         ],
       ),
