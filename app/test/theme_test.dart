@@ -40,16 +40,52 @@ void main() {
   });
 
   const variants = {
-    'light': (Brightness.light, false, KColors.light),
-    'dark': (Brightness.dark, false, KColors.dark),
-    'hc-light': (Brightness.light, true, KColors.highContrastLight),
-    'hc-dark': (Brightness.dark, true, KColors.highContrastDark),
+    'standard-light': (
+      Brightness.light,
+      KColorStyle.standard,
+      false,
+      KColors.light,
+    ),
+    'standard-dark': (
+      Brightness.dark,
+      KColorStyle.standard,
+      false,
+      KColors.dark,
+    ),
+    'vibrant-light': (
+      Brightness.light,
+      KColorStyle.vibrant,
+      false,
+      KColors.vibrantLight,
+    ),
+    'vibrant-dark': (
+      Brightness.dark,
+      KColorStyle.vibrant,
+      false,
+      KColors.vibrantDark,
+    ),
+    'hc-light': (
+      Brightness.light,
+      KColorStyle.standard,
+      true,
+      KColors.highContrastLight,
+    ),
+    'hc-dark': (
+      Brightness.dark,
+      KColorStyle.standard,
+      true,
+      KColors.highContrastDark,
+    ),
   };
 
-  for (final MapEntry(key: name, value: (brightness, hc, colors))
+  for (final MapEntry(key: name, value: (brightness, style, hc, colors))
       in variants.entries) {
     group(name, () {
-      final theme = keeluneTheme(brightness: brightness, highContrast: hc);
+      final theme = keeluneTheme(
+        brightness: brightness,
+        highContrast: hc,
+        style: style,
+      );
 
       test('颜色角色取自生成的 token', () {
         expect(theme.colorScheme.primary, colors.primary);
@@ -64,23 +100,74 @@ void main() {
         final c = colors;
         final pairs = {
           'onSurface/surface': (c.onSurface, c.surface),
+          'onSurfaceVariant/surface': (c.onSurfaceVariant, c.surface),
           'onSurfaceVariant/container': (c.onSurfaceVariant, c.container),
+          'onSurfaceVariant/containerHigh': (
+            c.onSurfaceVariant,
+            c.containerHigh,
+          ),
           'onPrimary/primary': (c.onPrimary, c.primary),
+          'onPrimary/pressed primary': (
+            c.onPrimary,
+            Color.alphaBlend(
+              c.onPrimary.withValues(alpha: KStateOpacity.pressed),
+              c.primary,
+            ),
+          ),
           'onPrimaryContainer/primaryContainer': (
             c.onPrimaryContainer,
             c.primaryContainer,
           ),
+          'primary/container': (c.primary, c.container),
+          'primary/containerHigh': (c.primary, c.containerHigh),
           'error/surface': (c.error, c.surface),
+          'onError/error': (theme.colorScheme.onError, theme.colorScheme.error),
+          'onErrorContainer/errorContainer': (
+            c.onErrorContainer,
+            c.errorContainer,
+          ),
+          'onInverse/inverse': (c.onInverse, c.inverse),
+          'onBlueC/blueC': (c.onBlueC, c.blueC),
           'onTealC/tealC': (c.onTealC, c.tealC),
           'onRoseC/roseC': (c.onRoseC, c.roseC),
           'onOrangeC/orangeC': (c.onOrangeC, c.orangeC),
+          'onNeutralC/neutralC': (c.onNeutralC, c.neutralC),
         };
         for (final MapEntry(key: label, value: (fg, bg)) in pairs.entries) {
           expect(_contrast(fg, bg), greaterThanOrEqualTo(4.5), reason: label);
         }
       });
+
+      test('收藏图标和控件边界的对比度至少为 3:1', () {
+        final c = colors;
+        final pairs = {
+          'favorite/surface': (c.favorite, c.surface),
+          'favorite/primaryContainer': (c.favorite, c.primaryContainer),
+          'favorite/favoriteContainer': (c.favorite, c.favoriteContainer),
+          'outlineStrong/surface': (c.outlineStrong, c.surface),
+          'outlineStrong/container': (c.outlineStrong, c.container),
+        };
+        for (final MapEntry(key: label, value: (fg, bg)) in pairs.entries) {
+          expect(_contrast(fg, bg), greaterThanOrEqualTo(3), reason: label);
+        }
+      });
     });
   }
+
+  test('系统增强对比配色与当前配色风格独立', () {
+    for (final brightness in Brightness.values) {
+      final colors = keeluneColors(brightness: brightness, highContrast: true);
+      expect(
+        keeluneColors(
+          brightness: brightness,
+          highContrast: true,
+          style: KColorStyle.vibrant,
+        ),
+        same(colors),
+      );
+      expect(colors.outlineStrong, colors.outline);
+    }
+  });
 
   test('字号、字重、圆角只用刻度值', () {
     final theme = keeluneTheme(brightness: Brightness.light);

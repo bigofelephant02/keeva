@@ -362,12 +362,18 @@ class _NavItem extends StatelessWidget {
                             color: onTap == null && !selected
                                 ? c.onSurfaceVariant
                                 : selected
-                                ? c.primary
+                                ? c.onPrimaryContainer
                                 : c.onSurface,
                           ),
                         ),
                       ),
-                      if (count != null) Text('$count', style: text.bodySmall),
+                      if (count != null)
+                        Text(
+                          '$count',
+                          style: text.bodySmall?.copyWith(
+                            color: selected ? c.onPrimaryContainer : null,
+                          ),
+                        ),
                     ],
                   ),
           ),
@@ -855,14 +861,16 @@ class _EntryList extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: text.bodyMedium?.copyWith(
-                        color: selected ? c.primary : null,
+                        color: selected ? c.onPrimaryContainer : null,
                       ),
                     ),
                     Text(
                       e.username,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall,
+                      style: text.bodySmall?.copyWith(
+                        color: selected ? c.onPrimaryContainer : null,
+                      ),
                     ),
                   ],
                 ),
@@ -1908,7 +1916,7 @@ class _TagFilterDialogState extends State<_TagFilterDialog> {
                       tag ?? '取消筛选',
                       style: text.bodyMedium?.copyWith(
                         fontWeight: KH5Type.medium,
-                        color: selected ? c.primary : null,
+                        color: selected ? c.onPrimaryContainer : null,
                       ),
                     ),
                   ),
@@ -1916,7 +1924,7 @@ class _TagFilterDialogState extends State<_TagFilterDialog> {
                     GlyphIcon(
                       Glyph.check,
                       size: KH5Icon.medium,
-                      color: c.primary,
+                      color: c.onPrimaryContainer,
                     ),
                 ],
               ),

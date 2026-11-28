@@ -26,9 +26,8 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
 <!-- Responsive review prototype. All settings use temporary state and a synthetic vault. -->
 <style>
 #keelune-settings-preview {
-  --preview-canvas: var(--muted, #f8fafc);
-  --preview-text: var(--foreground, #242424);
-  --preview-line: var(--border, #e2e8f0);
+  --preview-canvas: var(--muted, Canvas);
+  --preview-text: var(--foreground, CanvasText);
   color: var(--preview-text);
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
@@ -40,23 +39,23 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
 #keelune-settings-preview .preview-size { padding-inline: 2px; font-variant-numeric: tabular-nums; }
 #keelune-settings-preview .preview-stage { background: var(--preview-canvas); display: grid; justify-items: center; }
 #keelune-settings-preview .settings-shell {
-  --surface: var(--s-surface, var(--card, #fff));
-  --canvas: var(--s-container, var(--muted, #f8fafc));
-  --ink: var(--s-on-surface, var(--foreground, #242424));
-  --quiet: var(--s-on-surface-variant, var(--muted-foreground, #666));
-  --line: var(--s-outline, var(--border, #e2e8f0));
-  --highlight: var(--s-primary, var(--primary, #4f46e5));
-  --selected: var(--s-primary-container, var(--accent, #e0e7ff));
-  --selected-ink: var(--s-on-primary-container, var(--foreground, #312e81));
-  --target: var(--s-target-pointer, 36px);
-  --field: var(--s-field-pointer, 40px);
-  --nav-row: var(--s-row-pointer, 60px);
-  --page-pad: var(--s-space-xl, 24px);
-  --nav-icon: var(--s-icon-pointer, 18px);
-  --control-radius: var(--s-radius-control, 10px);
-  --row-radius: var(--s-radius-row, 12px);
-  --nav-width: var(--s-sidebar, 220px);
-  --pane-width: var(--s-editor, 720px);
+  --surface: var(--s-surface);
+  --canvas: var(--s-container);
+  --ink: var(--s-on-surface);
+  --quiet: var(--s-on-surface-variant);
+  --line: var(--s-outline);
+  --highlight: var(--s-primary);
+  --selected: var(--s-primary-container);
+  --selected-ink: var(--s-on-primary-container);
+  --target: var(--s-target-pointer);
+  --field: var(--s-field-pointer);
+  --nav-row: var(--s-row-pointer);
+  --page-pad: var(--s-space-xl);
+  --nav-icon: var(--s-icon-pointer);
+  --control-radius: var(--s-radius-control);
+  --row-radius: var(--s-radius-row);
+  --nav-width: var(--s-sidebar);
+  --pane-width: var(--s-editor);
   width: min(100%, var(--sample-width, 100%));
   display: grid;
   grid-template-columns: var(--nav-width) minmax(0, 1fr);
@@ -69,14 +68,14 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   line-height: 1.45;
 }
 #keelune-settings-preview .settings-shell[data-input="touch"] {
-  --target: var(--s-target-touch, 44px);
-  --field: var(--s-field-touch, 48px);
-  --nav-row: var(--s-row-touch, 64px);
-  --nav-icon: var(--s-icon-touch, 22px);
+  --target: var(--s-target-touch);
+  --field: var(--s-field-touch);
+  --nav-row: var(--s-row-touch);
+  --nav-icon: var(--s-icon-touch);
 }
-#keelune-settings-preview .settings-shell[data-layout="rail"] { --nav-width: var(--s-rail, 80px); }
+#keelune-settings-preview .settings-shell[data-layout="rail"] { --nav-width: var(--s-rail); }
 #keelune-settings-preview .settings-shell[data-layout="single"] {
-  --page-pad: var(--s-compact-inset, 20px);
+  --page-pad: var(--s-compact-inset);
   grid-template-columns: minmax(0, 1fr);
 }
 #keelune-settings-preview .settings-shell button,
@@ -88,7 +87,7 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
 }
 #keelune-settings-preview .settings-nav {
   min-inline-size: 0;
-  padding: var(--s-space-xl, 24px) var(--s-space-md, 12px);
+  padding: var(--s-space-xl) var(--s-space-md);
   background: var(--canvas);
   border-inline-end: 1px solid var(--line);
 }
@@ -102,13 +101,13 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
 #keelune-settings-preview .settings-nav h1 { margin: 0 8px 24px; font-size: 1.25rem; font-weight: 600; }
 #keelune-settings-preview .settings-shell[data-layout="rail"] .settings-nav h1 { margin-inline: 0; text-align: center; font-size: .875rem; }
 #keelune-settings-preview .settings-shell[data-layout="single"] .settings-nav h1 { margin-inline: 0; font-size: 1.75rem; }
-#keelune-settings-preview .settings-nav nav { display: grid; gap: var(--s-space-xs, 4px); }
+#keelune-settings-preview .settings-nav nav { display: grid; gap: var(--s-space-xs); }
 #keelune-settings-preview .settings-shell[data-layout="single"] .settings-nav nav { gap: 0; }
 #keelune-settings-preview .nav-item {
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--s-space-md, 12px);
+  gap: var(--s-space-md);
   min-inline-size: 0;
   min-block-size: var(--target);
   text-align: start;
@@ -129,10 +128,10 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   color: var(--mark-ink);
 }
 #keelune-settings-preview .nav-mark > :is(svg,i) { inline-size: var(--nav-icon); block-size: var(--nav-icon); }
-#keelune-settings-preview [data-category="appearance"] { --mark-fill: var(--s-blue-c, var(--selected)); --mark-ink: var(--s-on-blue-c, var(--selected-ink)); }
-#keelune-settings-preview [data-category="security"] { --mark-fill: var(--s-teal-c, var(--selected)); --mark-ink: var(--s-on-teal-c, var(--selected-ink)); }
-#keelune-settings-preview [data-category="clipboard"] { --mark-fill: var(--s-rose-c, var(--selected)); --mark-ink: var(--s-on-rose-c, var(--selected-ink)); }
-#keelune-settings-preview [data-category="general"] { --mark-fill: var(--s-orange-c, var(--selected)); --mark-ink: var(--s-on-orange-c, var(--selected-ink)); }
+#keelune-settings-preview [data-category="appearance"] { --mark-fill: var(--s-blue-c); --mark-ink: var(--s-on-blue-c); }
+#keelune-settings-preview [data-category="security"] { --mark-fill: var(--s-teal-c); --mark-ink: var(--s-on-teal-c); }
+#keelune-settings-preview [data-category="clipboard"] { --mark-fill: var(--s-rose-c); --mark-ink: var(--s-on-rose-c); }
+#keelune-settings-preview [data-category="general"] { --mark-fill: var(--s-orange-c); --mark-ink: var(--s-on-orange-c); }
 #keelune-settings-preview .nav-label { min-inline-size: 0; font-weight: 600; overflow-wrap: anywhere; }
 #keelune-settings-preview .nav-note, #keelune-settings-preview .nav-arrow { display: none; }
 #keelune-settings-preview .nav-arrow { margin-inline-start: auto; flex: none; color: var(--quiet); width: 16px; }
@@ -160,7 +159,7 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
 }
 #keelune-settings-preview .settings-shell[data-layout="rail"][data-input="touch"] .nav-joiner { display: none; }
 #keelune-settings-preview .settings-shell[data-layout="single"] .nav-item {
-  padding: var(--s-space-md, 12px);
+  padding: var(--s-space-md);
   background: var(--canvas);
   border-radius: 0;
   min-block-size: var(--nav-row);
@@ -178,7 +177,7 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   font-size: 1.5rem;
   font-weight: 600;
   line-height: 1.25;
-  margin-block-end: var(--s-space-xl, 24px);
+  margin-block-end: var(--s-space-xl);
   overflow-wrap: anywhere;
 }
 #keelune-settings-preview .back-button {
@@ -194,8 +193,8 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   color: var(--highlight);
 }
 #keelune-settings-preview .back-button svg { inline-size: 18px; block-size: 18px; }
-#keelune-settings-preview .settings-group { display: grid; gap: var(--s-space-sm, 8px); }
-#keelune-settings-preview .settings-group + .settings-group { margin-block-start: var(--s-space-xxl, 32px); }
+#keelune-settings-preview .settings-group { display: grid; gap: var(--s-space-sm); }
+#keelune-settings-preview .settings-group + .settings-group { margin-block-start: var(--s-space-xxl); }
 #keelune-settings-preview .settings-group h3 { font-size: 1rem; font-weight: 600; }
 #keelune-settings-preview .settings-rows {
   background: var(--canvas);
@@ -206,9 +205,9 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: var(--s-space-sm, 8px) var(--s-space-lg, 16px);
+  gap: var(--s-space-sm) var(--s-space-lg);
   min-block-size: var(--nav-row);
-  padding: var(--s-space-md, 12px) var(--s-space-lg, 16px);
+  padding: var(--s-space-md) var(--s-space-lg);
 }
 #keelune-settings-preview .settings-row + .settings-row { border-block-start: 1px solid var(--line); }
 #keelune-settings-preview .row-copy { flex: 1 1 10rem; min-inline-size: 0; display: grid; gap: 4px; }
@@ -233,25 +232,25 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
 #keelune-settings-preview .switch-mark {
   inline-size: 34px; block-size: 20px;
   border-radius: 999px;
-  border: 1px solid var(--s-outline-strong, var(--quiet));
+  border: 1px solid var(--s-outline-strong);
   background: var(--surface);
   display: flex; align-items: center;
   padding: 2px;
 }
 #keelune-settings-preview .switch-mark::before { content: ""; inline-size: 12px; block-size: 12px; border-radius: 50%; background: var(--quiet); }
 #keelune-settings-preview .toggle-hit input:checked + .switch-mark { justify-content: end; background: var(--highlight); border-color: var(--highlight); }
-#keelune-settings-preview .toggle-hit input:checked + .switch-mark::before { background: var(--s-on-primary, var(--surface)); }
+#keelune-settings-preview .toggle-hit input:checked + .switch-mark::before { background: var(--s-on-primary); }
 #keelune-settings-preview .toggle-hit input:disabled + .switch-mark { opacity: .45; }
-#keelune-settings-preview .palette-options, #keelune-settings-preview .theme-options { display: grid; gap: var(--s-space-sm, 8px); }
-#keelune-settings-preview .palette-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); }
+#keelune-settings-preview .palette-options, #keelune-settings-preview .theme-options { display: grid; gap: var(--s-space-sm); }
+#keelune-settings-preview .palette-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc((var(--s-appearance-narrow) - var(--s-space-sm)) / 2)), 1fr)); }
 #keelune-settings-preview .palette-option {
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  gap: var(--s-space-md, 12px);
+  gap: var(--s-space-md);
   border: 1px solid var(--line);
   border-radius: var(--row-radius);
-  padding: var(--s-space-md, 12px);
+  padding: var(--s-space-md);
   background: var(--surface);
 }
 #keelune-settings-preview .palette-option:has(input:checked) { border-color: var(--highlight); box-shadow: inset 0 0 0 1px var(--highlight); }
@@ -262,7 +261,7 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
 #keelune-settings-preview .palette-note { margin-block-start: -8px; margin-inline-start: 22px; }
 #keelune-settings-preview .mini-window {
   display: grid; grid-template-columns: 24% minmax(0, 1fr);
-  min-block-size: 80px;
+  min-block-size: var(--s-palette-preview-height);
   overflow: hidden;
   background: var(--sample-surface, var(--canvas));
   border: 1px solid var(--sample-line, var(--line));
@@ -290,22 +289,19 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
 }
 #keelune-settings-preview .theme-option:has(input:checked) { border-color: var(--highlight); background: var(--selected); color: var(--selected-ink); }
 #keelune-settings-preview .palette-option, #keelune-settings-preview .theme-option { overflow-wrap: anywhere; }
-/* Keelune preview tokens from design/tokens.json. */
-#keelune-settings-preview { --s-space-xs: 4px; --s-space-sm: 8px; --s-space-md: 12px; --s-space-lg: 16px; --s-space-xl: 24px; --s-space-xxl: 32px; --s-radius-control: 10px; --s-radius-row: 12px; --s-target-pointer: 36px; --s-field-pointer: 40px; --s-row-pointer: 60px; --s-icon-pointer: 18px; --s-target-touch: 44px; --s-field-touch: 48px; --s-row-touch: 64px; --s-icon-touch: 22px; --s-sidebar: 220px; --s-rail: 80px; --s-editor: 720px; --s-compact-inset: 20px; }
-#keelune-settings-preview .settings-shell[data-theme="light"][data-palette="standard"] { --s-surface: #ffffff; --s-container: #f8fafc; --s-on-surface: #242424; --s-on-surface-variant: #666666; --s-outline: #e2e8f0; --s-outline-strong: #858585; --s-primary: #4f46e5; --s-on-primary: #ffffff; --s-primary-container: #e0e7ff; --s-on-primary-container: #312e81; --s-blue-c: #e0f2fe; --s-on-blue-c: #0c4a6e; --s-teal-c: #d1fae5; --s-on-teal-c: #064e3b; --s-rose-c: #ffe4e6; --s-on-rose-c: #881337; --s-orange-c: #fef3c7; --s-on-orange-c: #78350f; }
-#keelune-settings-preview .settings-shell[data-theme="light"][data-palette="standard"] { color-scheme: light; }
+/* ===== Keelune settings tokens (GENERATED from design/tokens.json) ===== */
+#keelune-settings-preview { --s-space-xs: 4px; --s-space-sm: 8px; --s-space-md: 12px; --s-space-lg: 16px; --s-space-xl: 24px; --s-space-xxl: 32px; --s-radius-control: 10px; --s-radius-row: 12px; --s-target-pointer: 36px; --s-field-pointer: 40px; --s-row-pointer: 60px; --s-icon-pointer: 18px; --s-target-touch: 44px; --s-field-touch: 48px; --s-row-touch: 64px; --s-icon-touch: 22px; --s-sidebar: 220px; --s-rail: 80px; --s-editor: 720px; --s-compact-inset: 20px; --s-palette-preview-height: 80px; --s-breakpoint-medium: 600px; --s-breakpoint-expanded: 840px; --s-appearance-narrow: 20rem; }
+#keelune-settings-preview .settings-shell[data-theme="light"][data-palette="standard"] { --s-surface: #ffffff; --s-container: #f8fafc; --s-on-surface: #242424; --s-on-surface-variant: #666666; --s-outline: #e2e8f0; --s-outline-strong: #858585; --s-primary: #4f46e5; --s-on-primary: #ffffff; --s-primary-container: #e0e7ff; --s-on-primary-container: #312e81; --s-blue-c: #e0f2fe; --s-on-blue-c: #0c4a6e; --s-teal-c: #d1fae5; --s-on-teal-c: #064e3b; --s-rose-c: #ffe4e6; --s-on-rose-c: #881337; --s-orange-c: #fef3c7; --s-on-orange-c: #78350f; color-scheme: light; }
 #keelune-settings-preview .settings-shell[data-theme="light"] [data-sample="standard"] { --sample-surface: #ffffff; --sample-container: #f8fafc; --sample-line: #e2e8f0; --sample-primary: #4f46e5; --sample-blue: #e0f2fe; --sample-teal: #d1fae5; --sample-rose: #ffe4e6; --sample-orange: #fef3c7; }
-#keelune-settings-preview .settings-shell[data-theme="light"][data-palette="vibrant"] { --s-surface: #fbf8ff; --s-container: #f5f2fa; --s-on-surface: #242424; --s-on-surface-variant: #666666; --s-outline: #c6c5d0; --s-outline-strong: #858585; --s-primary: #3d5afe; --s-on-primary: #ffffff; --s-primary-container: #dee0ff; --s-on-primary-container: #00105c; --s-blue-c: #d6e3ff; --s-on-blue-c: #001b3e; --s-teal-c: #94f7b5; --s-on-teal-c: #00210e; --s-rose-c: #ffd9e4; --s-on-rose-c: #3e0021; --s-orange-c: #ffdcbe; --s-on-orange-c: #2c1600; }
-#keelune-settings-preview .settings-shell[data-theme="light"][data-palette="vibrant"] { color-scheme: light; }
-#keelune-settings-preview .settings-shell[data-theme="light"] [data-sample="vibrant"] { --sample-surface: #fbf8ff; --sample-container: #f5f2fa; --sample-line: #c6c5d0; --sample-primary: #3d5afe; --sample-blue: #d6e3ff; --sample-teal: #94f7b5; --sample-rose: #ffd9e4; --sample-orange: #ffdcbe; }
-#keelune-settings-preview .settings-shell[data-theme="light"][data-palette][data-contrast="more"] { --s-on-surface: #141414; --s-on-surface-variant: #4a4a4a; --s-outline: #565656; --s-primary: #1b4a99; --s-on-primary-container: #0e2f66; }
-#keelune-settings-preview .settings-shell[data-theme="dark"][data-palette="standard"] { --s-surface: #0f172a; --s-container: #1e293b; --s-on-surface: #e7e7e7; --s-on-surface-variant: #b0b0b0; --s-outline: #334155; --s-outline-strong: #858585; --s-primary: #a5b4fc; --s-on-primary: #1e1b4b; --s-primary-container: #312e81; --s-on-primary-container: #e0e7ff; --s-blue-c: #0c4a6e; --s-on-blue-c: #e0f2fe; --s-teal-c: #064e3b; --s-on-teal-c: #d1fae5; --s-rose-c: #881337; --s-on-rose-c: #ffe4e6; --s-orange-c: #78350f; --s-on-orange-c: #fef3c7; }
-#keelune-settings-preview .settings-shell[data-theme="dark"][data-palette="standard"] { color-scheme: dark; }
+#keelune-settings-preview .settings-shell[data-theme="light"][data-palette="vibrant"] { --s-surface: #fbf8ff; --s-container: #f5f2fa; --s-on-surface: #242424; --s-on-surface-variant: #666666; --s-outline: #c6c5d0; --s-outline-strong: #858585; --s-primary: #3751f5; --s-on-primary: #ffffff; --s-primary-container: #dee0ff; --s-on-primary-container: #00105c; --s-blue-c: #d6e3ff; --s-on-blue-c: #001b3e; --s-teal-c: #94f7b5; --s-on-teal-c: #00210e; --s-rose-c: #ffd9e4; --s-on-rose-c: #3e0021; --s-orange-c: #ffdcbe; --s-on-orange-c: #2c1600; color-scheme: light; }
+#keelune-settings-preview .settings-shell[data-theme="light"] [data-sample="vibrant"] { --sample-surface: #fbf8ff; --sample-container: #f5f2fa; --sample-line: #c6c5d0; --sample-primary: #3751f5; --sample-blue: #d6e3ff; --sample-teal: #94f7b5; --sample-rose: #ffd9e4; --sample-orange: #ffdcbe; }
+#keelune-settings-preview .settings-shell[data-theme="light"][data-palette][data-contrast="more"] { --s-surface: #ffffff; --s-container: #f8fafc; --s-on-surface: #141414; --s-on-surface-variant: #4a4a4a; --s-outline: #565656; --s-outline-strong: #565656; --s-primary: #1b4a99; --s-on-primary: #ffffff; --s-primary-container: #e0e7ff; --s-on-primary-container: #0e2f66; --s-blue-c: #e0f2fe; --s-on-blue-c: #0c4a6e; --s-teal-c: #d1fae5; --s-on-teal-c: #064e3b; --s-rose-c: #ffe4e6; --s-on-rose-c: #881337; --s-orange-c: #fef3c7; --s-on-orange-c: #78350f; }
+#keelune-settings-preview .settings-shell[data-theme="dark"][data-palette="standard"] { --s-surface: #0f172a; --s-container: #1e293b; --s-on-surface: #e7e7e7; --s-on-surface-variant: #b0b0b0; --s-outline: #334155; --s-outline-strong: #858585; --s-primary: #a5b4fc; --s-on-primary: #1e1b4b; --s-primary-container: #312e81; --s-on-primary-container: #e0e7ff; --s-blue-c: #0c4a6e; --s-on-blue-c: #e0f2fe; --s-teal-c: #064e3b; --s-on-teal-c: #d1fae5; --s-rose-c: #881337; --s-on-rose-c: #ffe4e6; --s-orange-c: #78350f; --s-on-orange-c: #fef3c7; color-scheme: dark; }
 #keelune-settings-preview .settings-shell[data-theme="dark"] [data-sample="standard"] { --sample-surface: #0f172a; --sample-container: #1e293b; --sample-line: #334155; --sample-primary: #a5b4fc; --sample-blue: #0c4a6e; --sample-teal: #064e3b; --sample-rose: #881337; --sample-orange: #78350f; }
-#keelune-settings-preview .settings-shell[data-theme="dark"][data-palette="vibrant"] { --s-surface: #131318; --s-container: #1f1f25; --s-on-surface: #e7e7e7; --s-on-surface-variant: #b0b0b0; --s-outline: #46464f; --s-outline-strong: #858585; --s-primary: #bac3ff; --s-on-primary: #00208f; --s-primary-container: #2f45d6; --s-on-primary-container: #dee0ff; --s-blue-c: #00468c; --s-on-blue-c: #d6e3ff; --s-teal-c: #00522b; --s-on-teal-c: #94f7b5; --s-rose-c: #8e0053; --s-on-rose-c: #ffd9e4; --s-orange-c: #6a3c00; --s-on-orange-c: #ffdcbe; }
-#keelune-settings-preview .settings-shell[data-theme="dark"][data-palette="vibrant"] { color-scheme: dark; }
+#keelune-settings-preview .settings-shell[data-theme="dark"][data-palette="vibrant"] { --s-surface: #131318; --s-container: #1f1f25; --s-on-surface: #e7e7e7; --s-on-surface-variant: #b0b0b0; --s-outline: #46464f; --s-outline-strong: #858585; --s-primary: #bac3ff; --s-on-primary: #00208f; --s-primary-container: #2f45d6; --s-on-primary-container: #dee0ff; --s-blue-c: #00468c; --s-on-blue-c: #d6e3ff; --s-teal-c: #00522b; --s-on-teal-c: #94f7b5; --s-rose-c: #8e0053; --s-on-rose-c: #ffd9e4; --s-orange-c: #6a3c00; --s-on-orange-c: #ffdcbe; color-scheme: dark; }
 #keelune-settings-preview .settings-shell[data-theme="dark"] [data-sample="vibrant"] { --sample-surface: #131318; --sample-container: #1f1f25; --sample-line: #46464f; --sample-primary: #bac3ff; --sample-blue: #00468c; --sample-teal: #00522b; --sample-rose: #8e0053; --sample-orange: #6a3c00; }
-#keelune-settings-preview .settings-shell[data-theme="dark"][data-palette][data-contrast="more"] { --s-on-surface: #ffffff; --s-on-surface-variant: #cccccc; --s-outline: #b0b0b0; --s-primary: #cfe0ff; --s-on-primary: #0a2350; --s-on-primary-container: #ffffff; }
+#keelune-settings-preview .settings-shell[data-theme="dark"][data-palette][data-contrast="more"] { --s-surface: #0f172a; --s-container: #1e293b; --s-on-surface: #ffffff; --s-on-surface-variant: #cccccc; --s-outline: #b0b0b0; --s-outline-strong: #b0b0b0; --s-primary: #cfe0ff; --s-on-primary: #0a2350; --s-primary-container: #312e81; --s-on-primary-container: #ffffff; --s-blue-c: #0c4a6e; --s-on-blue-c: #e0f2fe; --s-teal-c: #064e3b; --s-on-teal-c: #d1fae5; --s-rose-c: #881337; --s-on-rose-c: #ffe4e6; --s-orange-c: #78350f; --s-on-orange-c: #fef3c7; }
+/* ===== End Keelune settings tokens ===== */
 </style>
 
 <div id="keelune-settings-preview">
@@ -347,7 +343,7 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   </div>
 
   <div class="preview-stage">
-    <div class="settings-shell" data-layout="single" data-input="pointer" aria-label="Keelune 应用设置设计稿">
+    <div class="settings-shell" data-layout="single" data-input="pointer" data-theme="light" data-palette="standard" aria-label="Keelune 应用设置设计稿">
       <aside class="settings-nav">
         <div class="nav-inner">
           <h1>设置</h1>
@@ -463,7 +459,7 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
             <h3>自动备份</h3>
             <div class="settings-rows">
               <div class="settings-row"><label class="row-label" for="settings-backup-count">保留最近的备份</label>
-                <select id="settings-backup-count"><option>3 份</option><option selected>5 份</option><option>10 份</option></select>
+                <select id="settings-backup-count"><option>6 份</option><option selected>12 份</option><option>24 份</option></select>
               </div>
               <div class="settings-row"><label class="row-label" for="settings-backup-location">备份位置</label>
                 <select id="settings-backup-location"><option>密码库所在目录</option><option>演示备份文件夹</option></select>
@@ -489,8 +485,9 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   const narrowPointer = matchMedia('(pointer: coarse)');
   const systemDark = matchMedia('(prefers-color-scheme: dark)');
   const systemContrast = matchMedia('(prefers-contrast: more)');
-  const compactLimit = 600;
-  const railLimit = 840;
+  const tokens = getComputedStyle(root);
+  const compactLimit = Number.parseFloat(tokens.getPropertyValue('--s-breakpoint-medium'));
+  const railLimit = Number.parseFloat(tokens.getPropertyValue('--s-breakpoint-expanded'));
   let selected = 'appearance';
   let inCategory = false;
   let layout;

@@ -2,7 +2,7 @@
 
 import 'dart:ui' show Color, FontWeight;
 
-/// 配对颜色角色（浅色、深色、高对比各一份）。
+/// 配对颜色角色（两种配色各分浅色和深色，共用两套增强对比配色）。
 class KColors {
   const KColors({
     required this.blue,
@@ -168,7 +168,7 @@ class KColors {
     orange: Color(0xFFB45309),
     orangeC: Color(0xFFFEF3C7),
     outline: Color(0xFF565656),
-    outlineStrong: Color(0xFF858585),
+    outlineStrong: Color(0xFF565656),
     primary: Color(0xFF1B4A99),
     primaryContainer: Color(0xFFE0E7FF),
     rose: Color(0xFFBE123C),
@@ -203,7 +203,7 @@ class KColors {
     orange: Color(0xFFFCD34D),
     orangeC: Color(0xFF78350F),
     outline: Color(0xFFB0B0B0),
-    outlineStrong: Color(0xFF858585),
+    outlineStrong: Color(0xFFB0B0B0),
     primary: Color(0xFFCFE0FF),
     primaryContainer: Color(0xFF312E81),
     rose: Color(0xFFFDA4AF),
@@ -219,7 +219,7 @@ class KColors {
     containerHigh: Color(0xFFE9E7EF),
     error: Color(0xFFB02A3C),
     errorContainer: Color(0xFFFDE7EA),
-    favorite: Color(0xFFB07800),
+    favorite: Color(0xFFAA7100),
     favoriteContainer: Color(0xFFFFDCBE),
     hover: Color(0xFFEFEDF4),
     inverse: Color(0xFF242424),
@@ -239,7 +239,7 @@ class KColors {
     orangeC: Color(0xFFFFDCBE),
     outline: Color(0xFFC6C5D0),
     outlineStrong: Color(0xFF858585),
-    primary: Color(0xFF3D5AFE),
+    primary: Color(0xFF3751F5),
     primaryContainer: Color(0xFFDEE0FF),
     rose: Color(0xFFB4136D),
     roseC: Color(0xFFFFD9E4),
@@ -353,6 +353,8 @@ abstract final class KLayout {
   static const double sidebar = 220.0;
   static const double rail = 80.0;
   static const double entryList = 312.0;
+  static const double settingsPalettePreviewHeight = 80.0;
+  static const double settingsAppearanceNarrow = 320.0;
 }
 
 /// 原生窗口内容区尺寸。
