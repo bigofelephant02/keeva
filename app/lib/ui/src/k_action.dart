@@ -11,7 +11,7 @@ part 'k_menu.dart';
 part 'k_choice.dart';
 
 /// 按钮种类。用枚举而不是字符串，打错会编译失败。
-enum KButtonKind { primary, secondary, quiet, danger }
+enum KButtonKind { primary, secondary, tonal, quiet, danger }
 
 /// 可按压表面：悬停、按下、键盘焦点与激活都在这里统一处理。
 /// 不用 Material 按钮，MD3 的密度、点击区放大、水波纹都进不来。
@@ -135,9 +135,10 @@ Widget _surface({
   required bool pressed,
   required bool focusRing,
   BorderSide side = BorderSide.none,
+  double cornerRadius = KRadius.control,
   required Widget child,
 }) {
-  final radius = BorderRadius.circular(KRadius.control);
+  final radius = BorderRadius.circular(cornerRadius);
   Widget box = DecoratedBox(
     key: const Key('k-action-surface'),
     decoration: BoxDecoration(
@@ -189,6 +190,7 @@ class KButton extends StatelessWidget {
     final m = ui.metrics;
     final enabled = onPressed != null && !busy;
     final disabled = onPressed == null && !busy;
+    final tonal = kind == KButtonKind.tonal;
     final (Color fill, Color ink, BorderSide side) = switch (kind) {
       KButtonKind.primary => (
         disabled ? c.containerHigh : c.primary,
@@ -199,6 +201,17 @@ class KButton extends StatelessWidget {
         disabled ? c.containerHigh : c.surface,
         disabled ? ui.disabled : c.onSurface,
         BorderSide(color: c.outline),
+      ),
+      KButtonKind.tonal => (
+        disabled
+            ? c.containerHigh
+            : Color.lerp(
+                c.surface,
+                c.primaryContainer,
+                KStateOpacity.tonalFill,
+              )!,
+        disabled ? ui.disabled : c.primary,
+        BorderSide.none,
       ),
       KButtonKind.quiet => (
         c.surface.withValues(alpha: 0),
@@ -211,13 +224,16 @@ class KButton extends StatelessWidget {
         BorderSide.none,
       ),
     };
+    final role = tonal ? ui.type.caption : ui.type.control;
     final textStyle = ui
-        .style(ui.type.control, color: ink)
+        .style(role, color: ink)
         .copyWith(
-          fontWeight: kind == KButtonKind.primary ? FontWeight.w500 : null,
+          fontWeight: kind == KButtonKind.primary || tonal
+              ? FontWeight.w500
+              : null,
         );
-    final line = ui.line(ui.type.control);
-    final content = Row(
+    final line = ui.line(role);
+    Widget content(Color foreground) => Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -226,13 +242,17 @@ class KButton extends StatelessWidget {
             width: m.buttonIcon,
             height: line,
             child: Center(
-              child: Icon(icon, size: m.buttonIcon, color: ink),
+              child: Icon(icon, size: m.buttonIcon, color: foreground),
             ),
           ),
           const SizedBox(width: KSpace.iconLabel),
         ],
         Flexible(
-          child: Text(label, style: textStyle, textAlign: TextAlign.center),
+          child: Text(
+            label,
+            style: textStyle.copyWith(color: foreground),
+            textAlign: TextAlign.center,
+          ),
         ),
       ],
     );
@@ -241,55 +261,64 @@ class KButton extends StatelessWidget {
       autofocus: autofocus,
       focusNode: focusNode,
       semanticLabel: busy ? '$label，正在处理' : null,
-      builder: (context, hovered, pressed, ring) => _surface(
-        ui: ui,
-        fill: fill,
-        foreground: ink,
-        hovered: hovered,
-        pressed: pressed,
-        focusRing: ring,
-        side: side,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minWidth: KControlShared.buttonMinWidth,
-            minHeight: form ? ui.fieldExtent : ui.actionExtent,
-          ),
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: m.buttonPadH),
-            child: Center(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // 忙碌时保留原文字的尺寸，按钮不变形。
-                  Visibility(
-                    visible: !busy,
-                    maintainSize: true,
-                    maintainAnimation: true,
-                    maintainState: true,
-                    child: content,
-                  ),
-                  if (busy)
-                    ExcludeSemantics(
-                      child: SizedBox.square(
-                        dimension: m.buttonIcon,
-                        child: CircularProgressIndicator(
-                          strokeWidth: KStroke.progress,
-                          // 减少动态效果时静止为 3/4 圆环。
-                          value: MediaQuery.disableAnimationsOf(context)
-                              ? .75
-                              : null,
-                          color: ink,
+      builder: (context, hovered, pressed, ring) {
+        final tonalHover = tonal && hovered;
+        final foreground = tonalHover ? c.onPrimaryContainer : ink;
+        return _surface(
+          ui: ui,
+          fill: tonalHover ? c.primaryContainer : fill,
+          foreground: foreground,
+          hovered: hovered && !tonalHover,
+          pressed: pressed,
+          focusRing: ring,
+          side: side,
+          cornerRadius: tonal ? KRadius.chip : KRadius.control,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: KControlShared.buttonMinWidth,
+              minHeight: form
+                  ? ui.fieldExtent
+                  : tonal
+                  ? m.fieldIconAction
+                  : ui.actionExtent,
+            ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: m.buttonPadH),
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // 忙碌时保留原文字的尺寸，按钮不变形。
+                    Visibility(
+                      visible: !busy,
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: content(foreground),
+                    ),
+                    if (busy)
+                      ExcludeSemantics(
+                        child: SizedBox.square(
+                          dimension: m.buttonIcon,
+                          child: CircularProgressIndicator(
+                            strokeWidth: KStroke.progress,
+                            // 减少动态效果时静止为 3/4 圆环。
+                            value: MediaQuery.disableAnimationsOf(context)
+                                ? .75
+                                : null,
+                            color: ink,
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/unlock_page.dart';
 import 'package:keelune/src/rust/api/access.dart';
@@ -241,13 +243,24 @@ void main() {
   }
 
   testWidgets('同名库重新授权带原目标；普通打开不指定目标', (t) async {
+    const filename = 'synthetic-file-number-one-with-a-long-recovery-name.kdbx';
     const row = VaultSummary(
       id: 'a',
-      fileName: 'A.kdbx',
+      displayName: '库内名称',
+      fileName: filename,
       directory: '/old',
       readOnly: false,
       unavailableReason: UnavailableReasonView.permissionDenied,
     );
+    const sameName = VaultSummary(
+      id: 'b',
+      fileName: filename,
+      directory: '/different',
+      readOnly: false,
+    );
+    t.view.physicalSize = const Size(320, 640);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
     final intents = <AccessIntent>[];
     await t.pumpWidget(
       MaterialApp(
@@ -257,7 +270,7 @@ void main() {
             view: const AccessView(
               phase: AccessPhase.locked,
               target: row,
-              recent: [other, row],
+              recent: [sameName, row],
               actions: [
                 AccessAction(
                   kind: AccessIntentKind.reauthorize,
@@ -274,13 +287,122 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('reauthorize')));
-    await t.tap(find.byKey(const Key('reselect')));
+    final label = find.text(filename);
+    final paragraph = t.renderObject<RenderParagraph>(label);
+    // 长文件名在窄窗口可换行，最后的扩展名也必须可见。
+    expect(
+      paragraph.getBoxesForSelection(
+        TextSelection(
+          baseOffset: filename.length - 5,
+          extentOffset: filename.length,
+        ),
+      ),
+      isNotEmpty,
+    );
+    await t.tap(find.text('选择原文件…'));
+    await t.tap(find.byKey(const Key('vault-trigger')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('open')));
     expect(intents.map((i) => (i.kind, i.id)), [
       (AccessIntentKind.reauthorize, 'a'),
       (AccessIntentKind.openFile, null),
     ]);
   });
+
+  for (final (platform, size) in [
+    (TargetPlatform.macOS, const Size(800, 640)),
+    (TargetPlatform.iOS, const Size(320, 640)),
+  ]) {
+    testWidgets('密钥文件选择、更换和移除保留输入与控件位置（${platform.name}）', (t) async {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      t.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      final intents = <AccessIntent>[];
+
+      Future<void> showFile(String? name) async {
+        final row = VaultSummary(
+          id: target.id,
+          fileName: target.fileName,
+          directory: target.directory,
+          readOnly: false,
+          keyFileName: name,
+        );
+        await t.pumpWidget(
+          MaterialApp(
+            theme: keeluneTheme(brightness: Brightness.light)
+                .copyWith(platform: platform),
+            home: Scaffold(
+              body: UnlockPage(
+                view: AccessView(
+                  phase: AccessPhase.locked,
+                  target: row,
+                  recent: [row],
+                  biometric: BiometricMethod.touchId,
+                  actions: [
+                    password,
+                    name == null ? quick : paused,
+                    const AccessAction(
+                      kind: AccessIntentKind.chooseKeyFile,
+                      id: 'a',
+                      enabled: true,
+                    ),
+                    if (name != null)
+                      const AccessAction(
+                        kind: AccessIntentKind.clearKeyFile,
+                        id: 'a',
+                        enabled: true,
+                      ),
+                  ],
+                ),
+                onIntent: intents.add,
+                onCreate: () {},
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+      }
+
+      await showFile(null);
+      final field = find.byKey(const Key('password'));
+      await t.enterText(field, 'synthetic');
+      final anchors = ['password', 'choose-key-file', 'unlock', 'quick-unlock'];
+      List<Rect> positions() => [
+        for (final key in anchors) t.getRect(find.byKey(Key(key))),
+      ];
+      final initial = positions();
+      expect(find.text('密钥文件'), findsOneWidget);
+      expect(find.byKey(const Key('clear-key-file')), findsNothing);
+      await t.tap(find.text('选择'));
+      const filename = 'synthetic-long-key-file-for-a-narrow-window.keyx';
+      await showFile(filename);
+      expect(positions(), initial);
+      expect(find.text(filename), findsOneWidget);
+      await t.tap(find.text('更换'));
+      await showFile('another.keyx');
+      expect(positions(), initial);
+      await t.tap(find.byKey(const Key('clear-key-file')));
+      await showFile(null);
+      expect(positions(), initial);
+      expect(find.text('选择'), findsOneWidget);
+      // 移除以后，回车直接打开文件选择器。
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pump();
+      // 移除密钥文件后，用户仍能用刚才输入的主密码提交。
+      await t.tap(find.byKey(const Key('unlock')));
+      expect(intents.map((i) => (i.kind, i.id)), [
+        (AccessIntentKind.chooseKeyFile, 'a'),
+        (AccessIntentKind.chooseKeyFile, 'a'),
+        (AccessIntentKind.clearKeyFile, 'a'),
+        (AccessIntentKind.chooseKeyFile, 'a'),
+        (AccessIntentKind.unlockWithPassword, 'a'),
+      ]);
+      expect(intents.last.secret?.isNotEmpty, isTrue);
+      expect(t.takeException(), isNull);
+    });
+  }
 
   testWidgets('密钥文件错误指向文件，重新选择和清除都针对当前库', (t) async {
     const row = VaultSummary(
@@ -335,7 +457,7 @@ void main() {
     );
     expect(find.text('密钥文件格式无效，请重新选择。'), findsOneWidget);
     await t.enterText(field, 'local draft');
-    await t.tap(find.byKey(const Key('choose-key-file')));
+    await t.tap(find.text('更换'));
     await t.tap(find.byKey(const Key('clear-key-file')));
     expect(intents.map((i) => (i.kind, i.id, i.secret == null)), [
       (AccessIntentKind.chooseKeyFile, 'a', true),

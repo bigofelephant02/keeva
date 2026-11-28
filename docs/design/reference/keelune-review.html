@@ -82,10 +82,18 @@ dialog{max-width:calc(100% - 28px);width:390px;padding:16px;border:1px solid var
 .field-error:empty{min-height:0;margin-top:0}
 .form .primary{margin-top:12px}
 .form .secondary:disabled{color:var(--muted);background:transparent}
-.keyfile-choice{margin-top:8px;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--secondary)}
-.keyfile-choice output{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.keyfile-choice output:not(:empty){margin-inline-end:auto}
-.keyfile-choice button{border:0;background:transparent;color:var(--accent);padding:6px 0}
+/* Keep both action slots when the file label changes or the remove action is hidden. */
+.keyfile-choice{--file-target:var(--k-control-fieldIconAction);margin-top:var(--k-space-sm);display:grid;grid-template-columns:var(--k-icon-md) minmax(0,1fr) var(--file-target) max-content;align-items:center;gap:var(--k-space-sm);min-height:var(--file-target);color:var(--k-on-surface-variant)}
+.keyfile-choice .file-icon{display:grid;place-items:center;color:var(--k-primary)}
+.keyfile-choice .file-icon .ico{fill:color-mix(in srgb,var(--k-primary) var(--k-opacity-iconTint),transparent)}
+.keyfile-choice .file-label{min-width:0;font-size:13px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.keyfile-choice button{display:inline-grid;place-items:center;min-height:var(--file-target);padding:0 var(--k-space-md);border:0;border-radius:var(--k-radius-chip);background:var(--k-container);color:var(--k-on-surface-variant);font-size:13px;font-weight:500}
+.keyfile-choice button:hover:not(:disabled){background:var(--k-container-high);color:var(--k-on-surface)}
+.keyfile-choice button:disabled{opacity:.55}
+#change-keyfile{grid-column:4;grid-row:1;min-width:5em;background:color-mix(in srgb,var(--k-primary-container) var(--k-opacity-tonalFill),var(--k-surface));color:var(--k-primary)}
+#change-keyfile:hover:not(:disabled){background:var(--k-primary-container);color:var(--k-on-primary-container)}
+#clear-keyfile{grid-column:3;grid-row:1;padding:0;background:transparent}
+@media(pointer:coarse){.keyfile-choice{--file-target:44px}}
 @media(max-width:560px){.current-vault .chooser-trigger{min-height:44px}}
 .history-control{flex:none;display:grid;place-items:center;border:0;background:transparent;border-radius:6px;width:32px;height:36px;padding:0;color:var(--muted)}
 .history-control:hover,.history-control[aria-expanded=true]{background:var(--selection);color:var(--on-selection)}
@@ -647,7 +655,7 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
   #dashboard-view .clipboard-toast { bottom:auto; top:calc(env(safe-area-inset-top) + 16px); }
 }
 /* ===== Keelune unified tokens (GENERATED from design/tokens.json by tools/gen_tokens.py; do not edit) ===== */
-:root{ --k-surface:#ffffff; --k-container:#f8fafc; --k-container-high:#f1f5f9; --k-hover:#f1f5f9; --k-on-surface:#242424; --k-on-surface-variant:#666666; --k-outline:#e2e8f0; --k-outline-strong:#858585; --k-primary:#4f46e5; --k-on-primary:#ffffff; --k-primary-container:#e0e7ff; --k-on-primary-container:#312e81; --k-error:#b02a3c; --k-error-container:#fde7ea; --k-on-error-container:#8a1c2c; --k-inverse:#242424; --k-on-inverse:#ffffff; --k-favorite:#b07800; --k-favorite-container:#fef3c7; --k-teal:#047857; --k-teal-c:#d1fae5; --k-on-teal-c:#064e3b; --k-rose:#be123c; --k-rose-c:#ffe4e6; --k-on-rose-c:#881337; --k-orange:#b45309; --k-orange-c:#fef3c7; --k-on-orange-c:#78350f; --k-blue:#0369a1; --k-blue-c:#e0f2fe; --k-on-blue-c:#0c4a6e; --k-neutral-c:#eeeeee; --k-on-neutral-c:#4a4a4a; --k-toast-duration-ms:3600; --k-space-xs:4px; --k-space-sm:8px; --k-space-md:12px; --k-space-lg:16px; --k-space-xl:24px; --k-space-xxl:32px; --k-space-iconLabel:6px; --k-space-labelField:6px; --k-space-related:8px; --k-space-fieldGap:16px; --k-space-sectionGap:32px; --k-radius-control:10px; --k-radius-row:12px; --k-radius-notice:12px; --k-radius-popover:12px; --k-radius-dialog:16px; --k-radius-tooltip:6px; --k-radius-tag:8px; --k-radius-check:4px; --k-radius-chip:6px; --k-icon-sm:14px; --k-icon-md:18px; --k-icon-lg:28px; --k-icon-stroke:1.75; --k-icon-entrySlot:32px; --k-icon-entrySlotDetail:40px; --k-control-target:36px; --k-control-field:40px; --k-control-row:60px; --k-control-settingsRow:48px; --k-control-switchWidth:34px; --k-control-icon:18px; --k-control-buttonIcon:16px; --k-control-fieldIconAction:32px; --k-control-menuRow:34px; --k-control-menuWidth:208px; --k-control-pageInset:24px; --k-control-buttonPadH:12px; --k-control-buttonPadV:8px; --k-control-fieldPadH:12px; --k-control-fieldPadV:8px; --k-shadow:0 12px 32px #24242414; }
+:root{ --k-surface:#ffffff; --k-container:#f8fafc; --k-container-high:#f1f5f9; --k-hover:#f1f5f9; --k-on-surface:#242424; --k-on-surface-variant:#666666; --k-outline:#e2e8f0; --k-outline-strong:#858585; --k-primary:#4f46e5; --k-on-primary:#ffffff; --k-primary-container:#e0e7ff; --k-on-primary-container:#312e81; --k-error:#b02a3c; --k-error-container:#fde7ea; --k-on-error-container:#8a1c2c; --k-inverse:#242424; --k-on-inverse:#ffffff; --k-favorite:#b07800; --k-favorite-container:#fef3c7; --k-teal:#047857; --k-teal-c:#d1fae5; --k-on-teal-c:#064e3b; --k-rose:#be123c; --k-rose-c:#ffe4e6; --k-on-rose-c:#881337; --k-orange:#b45309; --k-orange-c:#fef3c7; --k-on-orange-c:#78350f; --k-blue:#0369a1; --k-blue-c:#e0f2fe; --k-on-blue-c:#0c4a6e; --k-neutral-c:#eeeeee; --k-on-neutral-c:#4a4a4a; --k-toast-duration-ms:3600; --k-opacity-tonalFill:72%; --k-opacity-iconTint:18%; --k-space-xs:4px; --k-space-sm:8px; --k-space-md:12px; --k-space-lg:16px; --k-space-xl:24px; --k-space-xxl:32px; --k-space-iconLabel:6px; --k-space-labelField:6px; --k-space-related:8px; --k-space-fieldGap:16px; --k-space-sectionGap:32px; --k-radius-control:10px; --k-radius-row:12px; --k-radius-notice:12px; --k-radius-popover:12px; --k-radius-dialog:16px; --k-radius-tooltip:6px; --k-radius-tag:8px; --k-radius-check:4px; --k-radius-chip:6px; --k-icon-sm:14px; --k-icon-md:18px; --k-icon-lg:28px; --k-icon-stroke:1.75; --k-icon-entrySlot:32px; --k-icon-entrySlotDetail:40px; --k-control-target:36px; --k-control-field:40px; --k-control-row:60px; --k-control-settingsRow:48px; --k-control-switchWidth:34px; --k-control-icon:18px; --k-control-buttonIcon:16px; --k-control-fieldIconAction:32px; --k-control-menuRow:34px; --k-control-menuWidth:208px; --k-control-pageInset:24px; --k-control-buttonPadH:12px; --k-control-buttonPadV:8px; --k-control-fieldPadH:12px; --k-control-fieldPadV:8px; --k-shadow:0 12px 32px #24242414; }
 :root:has([data-theme=dark]:not([hidden])), [data-theme=dark]{ --k-surface:#0f172a; --k-container:#1e293b; --k-container-high:#334155; --k-hover:#1e293b; --k-on-surface:#e7e7e7; --k-on-surface-variant:#b0b0b0; --k-outline:#334155; --k-outline-strong:#858585; --k-primary:#a5b4fc; --k-on-primary:#1e1b4b; --k-primary-container:#312e81; --k-on-primary-container:#e0e7ff; --k-error:#ffb3bd; --k-error-container:#5a2834; --k-on-error-container:#ffd9de; --k-inverse:#e7e7e7; --k-on-inverse:#242424; --k-favorite:#ffcf68; --k-favorite-container:#78350f; --k-teal:#6ee7b7; --k-teal-c:#064e3b; --k-on-teal-c:#d1fae5; --k-rose:#fda4af; --k-rose-c:#881337; --k-on-rose-c:#ffe4e6; --k-orange:#fcd34d; --k-orange-c:#78350f; --k-on-orange-c:#fef3c7; --k-blue:#7dd3fc; --k-blue-c:#0c4a6e; --k-on-blue-c:#e0f2fe; --k-neutral-c:#333333; --k-on-neutral-c:#d6d6d6; --k-shadow:0 12px 32px #0006; }
 [data-contrast=high]{ --k-on-surface:#141414; --k-on-surface-variant:#4a4a4a; --k-outline:#565656; --k-outline-strong:#565656; --k-primary:#1b4a99; --k-on-primary-container:#0e2f66; --k-favorite:#7a5200; }
 [data-theme=dark][data-contrast=high]{ --k-on-surface:#ffffff; --k-on-surface-variant:#cccccc; --k-outline:#b0b0b0; --k-outline-strong:#b0b0b0; --k-primary:#cfe0ff; --k-on-primary:#0a2350; --k-on-primary-container:#ffffff; --k-favorite:#ffe1a0; }
@@ -720,6 +728,16 @@ body{background:var(--k-container);color:var(--k-on-surface)}
  .entry-shell .editor-icon[data-action="generate"]:is(:hover,[aria-expanded=true]){background:var(--k-primary-container)}
 }
 /* ===== end unified tokens ===== */
+</style>
+<style>
+/* Recover access to the current vault. */
+#access-view .recovery-action { margin-top:24px }
+#access-view .recovery-action .primary { width:100% }
+#access-view .auth:has(.recovery-action:not([hidden])) .chooser-trigger {max-width:100%}
+#access-view .auth:has(.recovery-action:not([hidden])) .chooser-trigger strong {white-space:normal;overflow-wrap:anywhere;text-align:center}
+body.recovery-presentation .review-pages,body.recovery-presentation #access-view :is(.review-bar,.review-notes){display:none}
+body.recovery-presentation #access-view .review {max-width:none;padding:0}
+body.recovery-presentation #access-view .window {border:0;border-radius:0;box-shadow:none;min-height:100dvh}
 </style>
 </head>
 <body>
@@ -796,6 +814,7 @@ body{background:var(--k-container);color:var(--k-on-surface)}
 <svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
 <symbol id="icon-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
 <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="icon-keyfile-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h4"/></symbol>
 <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
 <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
@@ -882,6 +901,7 @@ const vaultInfo = (() => {
         <option value="historyOnly">无当前库 · 有历史</option>
         <option value="readonly">解锁 · 只读库</option>
         <option value="rejected">打开失败 · 无权限</option>
+        <option value="permission-denied">当前库 · 缺少访问权限</option>
         <option value="lost">当前库 · 访问失效</option>
         <option value="wrong">解锁 · 密码错误</option>
         <option value="quick-ready">Touch ID · 待解锁</option>
@@ -911,6 +931,9 @@ const vaultInfo = (() => {
         <div class="popover" id="history-menu" aria-label="最近打开的密码库" hidden></div>
 
       </div>
+      <div class="recovery-action" id="permission-denied" hidden>
+        <button class="primary" type="button" id="recover-original">选择原文件…</button>
+      </div>
       <p class="status-line" id="selection-status" hidden></p>
       <form class="form" id="form">
         <label for="password">主密码</label>
@@ -919,9 +942,12 @@ const vaultInfo = (() => {
         </div>
         <span class="field-error" id="field-error" aria-live="polite"></span>
         <div class="keyfile-choice" id="keyfile-choice" hidden>
-          <output id="chosen-keyfile"></output>
-          <button type="button" id="change-keyfile">密钥文件…</button>
-          <button type="button" id="clear-keyfile" aria-label="清除密钥文件" hidden>×</button>
+          <span class="file-icon" aria-hidden="true"><svg class="ico"><use href="#icon-keyfile-doc"/></svg></span>
+          <span class="file-label" id="chosen-keyfile">密钥文件</span>
+          <button type="button" id="clear-keyfile" title="移除密钥文件" aria-label="移除密钥文件" hidden>
+            <svg class="ico" aria-hidden="true"><use href="#icon-close"/></svg>
+          </button>
+          <button type="button" id="change-keyfile" aria-haspopup="dialog">选择</button>
         </div>
         <button class="primary" type="submit" id="unlock">解锁</button>
         <button class="secondary" type="button" id="quick-unlock" hidden>使用 Touch ID 解锁</button>
@@ -956,6 +982,10 @@ const vaultInfo = (() => {
   <h2 id="picker-title">模拟系统选文件</h2>
   <p>选择一种返回结果</p>
   <div id="file-options"></div>
+  <div id="recovery-options" hidden>
+    <button type="button" class="secondary" id="design-original">文稿 / 密码库 / Keelune-acceptance.kdbx</button>
+    <button type="button" class="secondary" id="design-other">备份 / Keelune-acceptance.kdbx</button>
+  </div>
   <div id="keyfile-options" hidden>
     <button type="button" class="secondary" value="个人.keyx">个人.keyx</button>
     <button type="button" class="secondary" value="备份.keyx">备份.keyx</button>
@@ -1110,19 +1140,21 @@ function error(message = '') {
   $('password').setAttribute('aria-invalid', String(Boolean(message)));
 }
 function render() {
+  const needsFileAccess = $('scenario').value === 'permission-denied' && currentUnavailable;
+  $('permission-denied').hidden = !needsFileAccess;
   const welcome = phase === 'welcome';
   const locked = phase === 'lock' || phase === 'busy';
   const unlocked = phase === 'opened';
   const creating = phase === 'create';
   $('create-form').hidden = !creating;
-  $('heading').textContent = creating ? '新建密码库' : unlocked ? current.name : locked ? '解锁密码库' : 'Keelune';
+  $('heading').textContent = creating ? '新建密码库' : unlocked ? current.name : locked ? (needsFileAccess ? '需要文件访问权限' : '解锁密码库') : 'Keelune';
   $('subtitle').hidden = !welcome;
   $('chooser').hidden = creating || unlocked || phase === 'loading' || (welcome && !recent.length);
-  $('form').hidden = !locked;
+  $('form').hidden = !locked || needsFileAccess;
   $('welcome').hidden = !welcome;
   $('opened').hidden = !unlocked;
   $('selection-status').toggleAttribute('data-float', locked);
-  $('selection-status').hidden = phase !== 'loading' && !currentUnavailable && !(unlocked && current?.readonly);
+  $('selection-status').hidden = needsFileAccess || (phase !== 'loading' && !currentUnavailable && !(unlocked && current?.readonly));
   $('selection-status').textContent = phase === 'loading' ? '正在打开上次使用的密码库…'
     : currentUnavailable ? '当前文件无法访问，可从列表切换。'
     : unlocked && current?.readonly ? '只读' : '';
@@ -1131,16 +1163,21 @@ function render() {
   $('quick-unlock').hidden = !locked || !current?.quickEnabled;
   $('quick-unlock').disabled = disabled || Boolean(current?.requiresPassword);
   $('keyfile-choice').hidden = !locked || !current;
-  $('change-keyfile').textContent = current?.keyfile ? '重新选择…' : '密钥文件…';
+  const keyFile = current?.keyfile;
+  const keyFileAction = keyFile ? '更换密钥文件 · ' + keyFile : '选择密钥文件';
+  $('change-keyfile').setAttribute('aria-label',keyFileAction);
+  $('change-keyfile').title = keyFileAction;
+  $('change-keyfile').textContent = keyFile ? '更换' : '选择';
+  $('chosen-keyfile').title = keyFile || '';
   $('clear-keyfile').hidden = !current?.keyfile;
   $('clear-keyfile').disabled = disabled;
-  $('chosen-keyfile').textContent = current?.keyfile || '';
+  $('chosen-keyfile').textContent = keyFile || '密钥文件';
   $('change-keyfile').disabled = disabled;
-  $('reselect').hidden = !(currentUnavailable && phase === 'lock');
+  $('reselect').hidden = needsFileAccess || !(currentUnavailable && phase === 'lock');
   $('unlock').innerHTML = phase === 'busy' ? '<span class="spinner" aria-hidden="true"></span>正在解锁' : '解锁';
   $('trigger').disabled = phase === 'busy';
   $('trigger').replaceChildren();
-  const chosen = current || {name:'选择密码库'};
+  const chosen = needsFileAccess ? {...current,name:current.file} : current || {name:'选择密码库'};
   $('trigger').append(identity(chosen));
   $('trigger').insertAdjacentHTML('beforeend',icon('chevron'));
   const menu = $('history-menu');
@@ -1191,7 +1228,7 @@ function reset(scenario) {
   clearTimeout(toastTimer);
   $('toast').hidden = true;
   $('password').value = '';
-  currentUnavailable = scenario === 'lost';
+  currentUnavailable = ['lost','permission-denied'].includes(scenario);
   recent = ['first','create'].includes(scenario) ? [] : clone(base);
   if (scenario === 'many') {
     // 产品清单 §2.3：最近列表最多 5 条。
@@ -1208,6 +1245,10 @@ function reset(scenario) {
   });
   current = ['first','create','historyOnly','loading'].includes(scenario) ? null
     : recent.find(entry => entry.id === (['readonly','opened'].includes(scenario) ? 'read' : 'personal'));
+  if (scenario === 'permission-denied') {
+    current = {...current,name:'Keelune-acceptance',file:'Keelune-acceptance.kdbx',path:'文稿 / 密码库'};
+    recent[recent.findIndex(entry => entry.id === current.id)] = current;
+  }
   if (scenario.startsWith('quick-')) {
     current.quickEnabled = true;
     if (scenario === 'quick-keyfile') current.keyfile = '个人.keyx';
@@ -1232,12 +1273,25 @@ $('theme').addEventListener('click', () => {
   $('theme').textContent = dark ? '浅色' : '深色';
   $('theme').setAttribute('aria-pressed',String(dark));
 });
+$('recover-original').onclick = () => {
+  pickerTrigger = $('recover-original');
+  $('file-options').hidden = true;
+  $('recovery-options').hidden = false;
+  $('picker-title').textContent = '选择原密码库文件';
+  $('picker').returnValue = '';
+  $('picker').showModal();
+};
+$('design-original').onclick = () => choose(current);
+$('design-other').onclick = () => {
+  $('picker').close('different');
+  notice('所选文件与原密码库不一致。');
+};
 $('file-options').append(...files.map(entry => row(entry,true)));
 $('clear-keyfile').onclick = () => {
   current.keyfile = null;
   current.requiresPassword = true;
   render();
-  $('change-keyfile').focus();
+  $('change-keyfile').focus({preventScroll:true});
 };
 $('change-keyfile').onclick = () => {
   pickerTrigger = $('change-keyfile');
@@ -1257,12 +1311,14 @@ $('keyfile-options').onclick = event => {
 };
 $('cancel-picker').addEventListener('click', () => $('picker').close());
 $('picker').addEventListener('close', () => {
+  $('recovery-options').hidden = true;
   const pickedKeyfile = !$('keyfile-options').hidden;
   $('keyfile-options').hidden = true;
   $('file-options').hidden = false;
   $('picker-title').textContent = '模拟系统选文件';
-  if ($('picker').returnValue === 'chosen' && phase === 'lock') $('password').focus();
-  else if (pickedKeyfile) $('change-keyfile').focus();
+  if (pickedKeyfile) $('change-keyfile').focus({preventScroll:true});
+  else if ($('picker').returnValue === 'chosen' && phase === 'lock') $('password').focus();
+  else if (!$('permission-denied').hidden) pickerTrigger?.focus();
   else if (!$('chooser').hidden) $('trigger').focus();
   else pickerTrigger?.focus();
 });
@@ -1320,7 +1376,15 @@ document.addEventListener('keydown', event => {
     : (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
   buttons[next]?.focus({preventScroll:true});
 });
-reset('many');
+const preview = new URLSearchParams(location.search).get('preview');
+if (['file-access','key-file'].includes(preview)) {
+  document.body.classList.add('recovery-presentation');
+  $('scenario').value = preview === 'file-access' ? 'permission-denied' : 'quick-ready';
+  if (new URLSearchParams(location.search).get('theme') !== 'light') $('theme').click();
+  reset($('scenario').value);
+} else {
+  reset('many');
+}
 
 })();
 </script>

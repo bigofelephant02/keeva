@@ -62,7 +62,7 @@ def dart(t, variants):
     o += consts('KRadius', '圆角。', t['radius'])
     o += consts('KStroke', '描边宽度。', t['stroke'])
     o += consts('KIconSize', '图标尺寸与线宽。', t['icon'])
-    o += consts('KStateOpacity', '悬停与按下的前景叠加透明度。', t['stateOpacity'])
+    o += consts('KStateOpacity', '控件底色、图标与交互状态的叠加比例。', t['stateOpacity'])
     o += consts('KBreakpoint', '布局宽度档下限（Material 3 窗口尺寸分级）。', t['breakpoint'])
     o += consts('KLayout', '布局宽度。', t['layout'])
     o += consts('KWindow', '原生窗口内容区尺寸。', t['window'])
@@ -109,6 +109,7 @@ def css(t):
     col = t['colors']
     def decl(d): return ' '.join(f'--k-{k}:{v};' for k, v in d.items())
     size = {'toast-duration-ms': t['motionMs']['toast'],
+            **{f'opacity-{key}': f"{t['stateOpacity'][key]:.0%}" for key in ('tonalFill', 'iconTint')},
             **{f'space-{k}': f'{v}px' for k, v in t['space'].items()},
             **{f'radius-{k}': f'{v}px' for k, v in t['radius'].items()},
             **{f'icon-{k}': (str(v) if k == 'stroke' else f'{v}px') for k, v in t['icon'].items()},

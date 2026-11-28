@@ -200,31 +200,66 @@ void main() {
   testWidgets('05/07/08/11 重新授权、密钥文件及快速解锁的正式页面', (t) async {
     await t.runAsync(_loadFonts);
     addTearDown(t.view.reset);
-    const target = VaultSummary(
-      id: 'target',
-      fileName: 'Personal.kdbx',
-      displayName: '个人密码库',
-      keyFileName: '个人.keyx',
-      directory: '/synthetic',
-      readOnly: false,
-    );
-    const options = [
-      AccessAction(
-        kind: AccessIntentKind.unlockWithPassword,
+    AccessView state({
+      String? keyFile = '个人.keyx',
+      bool quick = true,
+      AccessIssue? issue,
+    }) {
+      final target = VaultSummary(
         id: 'target',
-        enabled: true,
-      ),
-      AccessAction(
-        kind: AccessIntentKind.chooseKeyFile,
+        fileName: 'Keelune-acceptance.kdbx',
+        displayName: '个人密码库',
+        keyFileName: keyFile,
+        directory: '/synthetic',
+        readOnly: false,
+      );
+      return AccessView(
+        phase: AccessPhase.locked,
+        biometric: BiometricMethod.touchId,
+        target: target,
+        recent: [target],
+        issue: issue,
+        actions: [
+          for (final kind in [
+            AccessIntentKind.unlockWithPassword,
+            AccessIntentKind.chooseKeyFile,
+            if (keyFile != null) AccessIntentKind.clearKeyFile,
+          ])
+            AccessAction(kind: kind, id: target.id, enabled: true),
+          AccessAction(
+            kind: AccessIntentKind.quickUnlock,
+            id: target.id,
+            enabled: quick,
+          ),
+        ],
+      );
+    }
+
+    AccessView recovery({AccessIssue? issue}) {
+      const target = VaultSummary(
         id: 'target',
-        enabled: true,
-      ),
-      AccessAction(
-        kind: AccessIntentKind.clearKeyFile,
-        id: 'target',
-        enabled: true,
-      ),
-    ];
+        displayName: '个人密码库',
+        fileName: 'Keelune-acceptance.kdbx',
+        directory: '/synthetic',
+        readOnly: false,
+        unavailableReason: UnavailableReasonView.permissionDenied,
+      );
+      return AccessView(
+        phase: AccessPhase.locked,
+        target: target,
+        recent: const [target],
+        issue: issue,
+        actions: const [
+          AccessAction(
+            kind: AccessIntentKind.reauthorize,
+            id: 'target',
+            enabled: true,
+          ),
+          AccessAction(kind: AccessIntentKind.openFile, enabled: true),
+        ],
+      );
+    }
+
     for (final (name, brightness, style, mobile) in [
       ('standard-light', Brightness.light, KColorStyle.standard, false),
       ('standard-dark', Brightness.dark, KColorStyle.standard, false),
@@ -238,51 +273,25 @@ void main() {
       t.view.padding = FakeViewPadding(top: mobile ? 44 : 0);
       t.view.viewInsets = FakeViewPadding(bottom: mobile ? 300 : 0);
       final key = GlobalKey();
-      final model = ValueNotifier(
-        const AccessView(
-          phase: AccessPhase.locked,
-          biometric: BiometricMethod.touchId,
-          target: target,
-          recent: [target],
-          actions: [
-            ...options,
-            AccessAction(
-              kind: AccessIntentKind.quickUnlock,
-              id: 'target',
-              enabled: true,
-            ),
-          ],
-        ),
-      );
-      AccessView state(AccessIssue issue, {bool quick = true}) => AccessView(
-        phase: AccessPhase.locked,
-        biometric: BiometricMethod.touchId,
-        target: target,
-        recent: const [target],
-        issue: issue,
-        actions: [
-          ...options,
-          AccessAction(
-            kind: AccessIntentKind.quickUnlock,
-            id: 'target',
-            enabled: quick,
-          ),
-        ],
-      );
+      final model = ValueNotifier(state(keyFile: null));
+      final theme = _theme(
+        brightness,
+        false,
+        style: style,
+      ).copyWith(platform: mobile ? TargetPlatform.iOS : TargetPlatform.macOS);
       await t.pumpWidget(
         RepaintBoundary(
           key: key,
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: _theme(brightness, false, style: style).copyWith(
-              platform: mobile ? TargetPlatform.iOS : TargetPlatform.macOS,
-            ),
+            theme: theme,
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context)
                   .copyWith(textScaler: TextScaler.linear(mobile ? 1.3 : 1)),
               child: child!,
             ),
             home: Scaffold(
+              backgroundColor: theme.colorScheme.surface,
               body: SafeArea(
                 child: ValueListenableBuilder(
                   valueListenable: model,
@@ -311,9 +320,16 @@ void main() {
         t.getRect(toggle),
         t.getRect(find.byKey(const Key('unlock'))),
       ];
+      expect(find.text('选择'), findsOneWidget);
+      await _capture(t, key, 'unlock-keyfile-empty-$name');
+      model.value = state(quick: false);
+      await t.pumpAndSettle();
+      expect(find.text('个人.keyx'), findsOneWidget);
+      expect(find.text('更换'), findsOneWidget);
+      await _capture(t, key, 'unlock-keyfile-selected-$name');
       if (name == 'standard-light') {
         model.value = state(
-          AccessIssue(
+          issue: AccessIssue(
             serial: BigInt.one,
             id: 'target',
             kind: AccessIssueKind.quick,
@@ -325,7 +341,7 @@ void main() {
         await _capture(t, key, 'contract-08-quick-cancel-$name');
       }
       model.value = state(
-        AccessIssue(
+        issue: AccessIssue(
           serial: BigInt.two,
           id: 'target',
           kind: AccessIssueKind.requiresPassword,
@@ -354,26 +370,14 @@ void main() {
       ]);
       if (name == 'standard-light') {
         await _capture(t, key, 'contract-08-toast-expired-$name');
-        const original = VaultSummary(
-          id: 'target',
-          displayName: '个人密码库',
-          fileName: 'Personal.kdbx',
-          directory: '/synthetic/original',
-          readOnly: false,
-          unavailableReason: UnavailableReasonView.permissionDenied,
-        );
-        model.value = AccessView(
-          phase: AccessPhase.locked,
-          target: original,
-          recent: const [original],
-          actions: const [
-            AccessAction(
-              kind: AccessIntentKind.reauthorize,
-              id: 'target',
-              enabled: true,
-            ),
-            AccessAction(kind: AccessIntentKind.openFile, enabled: true),
-          ],
+      }
+      model.value = recovery();
+      await t.pumpAndSettle();
+      expect(find.text('选择原文件…'), findsOneWidget);
+      expect(field, findsNothing);
+      await _capture(t, key, 'unlock-permission-denied-$name');
+      if (name == 'standard-light') {
+        model.value = recovery(
           issue: AccessIssue(
             serial: BigInt.from(3),
             id: 'target',
@@ -384,7 +388,7 @@ void main() {
         await _capture(t, key, 'contract-05-reauthorize-other-$name');
         await t.pump(const Duration(seconds: 5));
         model.value = state(
-          AccessIssue(
+          issue: AccessIssue(
             serial: BigInt.from(4),
             id: 'target',
             kind: AccessIssueKind.keyFile,

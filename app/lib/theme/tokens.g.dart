@@ -329,8 +329,10 @@ abstract final class KIconSize {
   static const double entrySlotDetail = 40.0;
 }
 
-/// 悬停与按下的前景叠加透明度。
+/// 控件底色、图标与交互状态的叠加比例。
 abstract final class KStateOpacity {
+  static const double tonalFill = 0.72;
+  static const double iconTint = 0.18;
   static const double hover = 0.025;
   static const double pressed = 0.12;
   static const double pressedForeground = 0.65;

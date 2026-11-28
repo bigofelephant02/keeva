@@ -856,20 +856,29 @@ void main() {
     return shown;
   }
 
-  testWidgets('无权限：显示重新授权，不显示重试，顺序与 Rust 一致', (tester) async {
+  testWidgets('权限恢复页允许切换库，随后恢复主密码输入', (tester) async {
     api.recovery = const [AccessIntentKind.reauthorize];
     addTearDown(() => api.recovery = const [AccessIntentKind.retry]);
+    api.quick = true;
+    addTearDown(() => api.quick = false);
     await pump(tester, [
-      _v(
-        'a',
-        unavailable: true,
-        reason: UnavailableReasonView.permissionDenied,
-      ),
+      _v('a', reason: UnavailableReasonView.permissionDenied),
+      _v('b'),
     ]);
-    expect(find.byKey(const Key('reauthorize')), findsOneWidget);
-    expect(find.byKey(const Key('retry')), findsNothing);
-    expect(recoveryOrder(tester), ['reauthorize', 'reselect']);
-    expect(find.text('没有访问这个文件的权限。'), findsOneWidget);
+    expect(find.text('需要文件访问权限'), findsOneWidget);
+    expect(find.text('a.kdbx'), findsOneWidget);
+    expect(find.byKey(const Key('password')), findsNothing);
+    expect(find.byKey(const Key('unlock')), findsNothing);
+    expect(find.byKey(const Key('choose-key-file')), findsNothing);
+    expect(find.byKey(const Key('quick-unlock')), findsNothing);
+    expect(recoveryOrder(tester), ['reauthorize']);
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('recent-b')));
+    await tester.pumpAndSettle();
+    expect(api.submitted(AccessIntentKind.selectRecent), ['b']);
+    expect(focused(tester, const Key('password')), isTrue);
+    expect(find.byKey(const Key('quick-unlock')).hitTestable(), findsOneWidget);
   });
 
   testWidgets('找不到文件：显示重试，顺序与 Rust 一致', (tester) async {

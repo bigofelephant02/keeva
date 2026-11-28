@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart' show OpenErrorView;
+import '../src/rust/api/vault.dart' show UnavailableReasonView;
 import '../theme/theme.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
@@ -12,6 +13,8 @@ part 'vault_info_panel.dart';
 
 extension on VaultSummary {
   bool get unavailable => unavailableReason != null;
+  bool get needsFileAccess =>
+      unavailableReason == UnavailableReasonView.permissionDenied;
 }
 
 class UnlockPage extends StatefulWidget {
@@ -73,7 +76,10 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     final finished =
         oldWidget.view.phase == AccessPhase.unlocking &&
         widget.view.phase == AccessPhase.locked;
-    if (!changedTarget && !nextIssue && !finished) return;
+    final changedAccess =
+        oldWidget.view.target?.needsFileAccess !=
+        widget.view.target?.needsFileAccess;
+    if (!changedTarget && !nextIssue && !finished && !changedAccess) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (nextIssue && widget.view.issue?.serial == issue.serial) {
@@ -85,12 +91,13 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
       }
       if (_selected != null &&
           (changedTarget ||
+              changedAccess ||
               finished ||
               (nextIssue &&
                   (issue.kind == AccessIssueKind.requiresPassword ||
                       issue.kind == AccessIssueKind.quick ||
                       issue.kind == AccessIssueKind.password)))) {
-        _passwordFocus.requestFocus();
+        _focusCurrentTarget();
       }
     });
   }
@@ -234,6 +241,14 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   }
 
   final _passwordFocus = FocusNode();
+  final _keyFileFocus = FocusNode();
+
+  void _focusCurrentTarget() {
+    final node = widget.view.target?.needsFileAccess == true
+        ? _triggerFocus
+        : _passwordFocus;
+    node.requestFocus();
+  }
 
   /// 菜单最大高度：打开时按触发按钮下方剩余空间计算（H5 sizeMenu）。
   // H5 .popover max-height: min(407px, --menu-space)。
@@ -303,7 +318,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
       if (!mounted) return;
       if (_focusPasswordOnClose) {
         _focusPasswordOnClose = false;
-        _passwordFocus.requestFocus();
+        _focusCurrentTarget();
       } else if (!_passwordFocus.hasFocus) {
         _triggerFocus.requestFocus();
       }
@@ -394,7 +409,11 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     final canUnlock =
         _action(AccessIntentKind.unlockWithPassword, current?.id)?.enabled ??
         false;
-    String name(VaultSummary v) => v.label;
+    final title = switch (current) {
+      null => 'Keelune',
+      VaultSummary(needsFileAccess: true) => '需要文件访问权限',
+      _ => '解锁密码库',
+    };
     final secondary = ui.style(ui.type.body, color: c.onSurfaceVariant);
     return page(
       Column(
@@ -418,7 +437,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
           ),
           const SizedBox(height: KSpace.xl),
           Text(
-            current == null ? 'Keelune' : '解锁密码库',
+            title,
             textAlign: TextAlign.center,
             style: ui.style(KTypeTokens.pageTitle),
           ),
@@ -428,7 +447,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             // 有历史时显示库选择器（docs/dev/ui.md「欢迎与解锁」）。
             if (_recent.isNotEmpty) ...[
               const SizedBox(height: KSpace.lg),
-              _vaultMenu(context, null, name),
+              _vaultMenu(context, null),
             ],
             const SizedBox(height: KSpace.xl),
             KButton(
@@ -447,6 +466,19 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               icon: Icons.add,
               onPressed: _startCreate,
             ),
+          ] else if (current.needsFileAccess) ...[
+            const SizedBox(height: KSpace.sm),
+            _vaultMenu(context, current),
+            const SizedBox(height: KSpace.xl),
+            KButton(
+              '选择原文件…',
+              key: const Key('reauthorize'),
+              kind: KButtonKind.primary,
+              form: true,
+              onPressed: _enabled(AccessIntentKind.reauthorize, current.id)
+                  ? () => _send(AccessIntentKind.reauthorize, id: current.id)
+                  : null,
+            ),
           ] else ...[
             const SizedBox(height: KSpace.sm),
             // 菜单宽度取整行表单宽度：Flexible 插槽只有触发器那么宽，在里面量会把菜单压窄。
@@ -458,29 +490,19 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                     child: _vaultMenu(
                       context,
                       current,
-                      name,
                       width: form.maxWidth.isFinite ? form.maxWidth : null,
                     ),
                   ),
                   if (current.unavailable) ...[
                     const SizedBox(width: KSpace.xs),
-                    // 按钮及顺序由 Rust 按失效原因给出，Flutter 只做映射。
-                    for (final a in widget.view.actions.where(
-                      (a) =>
-                          a.id == current.id &&
-                          (a.kind == AccessIntentKind.retry ||
-                              a.kind == AccessIntentKind.reauthorize),
-                    ))
+                    if (_action(AccessIntentKind.retry, current.id)
+                        case final retry?)
                       KButton(
-                        a.kind == AccessIntentKind.retry ? '重试' : '重新授权…',
-                        key: Key(
-                          a.kind == AccessIntentKind.retry
-                              ? 'retry'
-                              : 'reauthorize',
-                        ),
+                        '重试',
+                        key: const Key('retry'),
                         kind: KButtonKind.quiet,
-                        onPressed: a.enabled
-                            ? () => _send(a.kind, id: current.id)
+                        onPressed: retry.enabled
+                            ? () => _send(retry.kind, id: current.id)
                             : null,
                       ),
                     KButton(
@@ -560,39 +582,74 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     AccessIssue? issue,
   ) {
     final ui = KUi.of(context);
+    final c = ui.colors;
     final name = target.keyFileName;
     final clear = _action(AccessIntentKind.clearKeyFile, target.id);
+    final label = Text(
+      name ?? '密钥文件',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            if (name != null)
-              Expanded(
-                child: Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: ui.style(ui.type.caption),
+            Stack(
+              children: [
+                Icon(
+                  Icons.insert_drive_file,
+                  size: KIconSize.md,
+                  color: c.primary.withValues(alpha: KStateOpacity.iconTint),
                 ),
-              ),
-            KButton(
-              name == null ? '密钥文件…' : '重新选择…',
-              key: const Key('choose-key-file'),
-              kind: KButtonKind.quiet,
-              onPressed: choose.enabled
-                  ? () => _send(choose.kind, id: target.id)
+                Icon(
+                  Icons.insert_drive_file_outlined,
+                  size: KIconSize.md,
+                  color: c.primary,
+                ),
+              ],
+            ),
+            const SizedBox(width: KSpace.sm),
+            Expanded(
+              child: name == null
+                  ? label
+                  : KTooltip(
+                      message: name,
+                      excludeFromSemantics: true,
+                      child: label,
+                    ),
+            ),
+            const SizedBox(width: KSpace.sm),
+            SizedBox.square(
+              dimension: ui.metrics.fieldIconAction,
+              child: name != null && clear != null
+                  ? KIconAction(
+                      key: const Key('clear-key-file'),
+                      label: '移除密钥文件',
+                      icon: Icons.close,
+                      onPressed: clear.enabled
+                          ? () {
+                              _keyFileFocus.requestFocus();
+                              _send(clear.kind, id: target.id);
+                            }
+                          : null,
+                    )
                   : null,
             ),
-            if (name != null && clear != null)
-              KIconAction(
-                key: const Key('clear-key-file'),
-                label: '清除密钥文件',
-                icon: Icons.close,
-                onPressed: clear.enabled
-                    ? () => _send(clear.kind, id: target.id)
+            const SizedBox(width: KSpace.sm),
+            KTooltip(
+              message: name == null ? '选择密钥文件' : '更换密钥文件',
+              child: KButton(
+                name == null ? '选择' : '更换',
+                key: const Key('choose-key-file'),
+                kind: KButtonKind.tonal,
+                focusNode: _keyFileFocus,
+                onPressed: choose.enabled
+                    ? () => _send(choose.kind, id: target.id)
                     : null,
               ),
+            ),
           ],
         ),
         if (issue?.kind == AccessIssueKind.keyFile)
@@ -621,17 +678,15 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
 
   Widget _vaultMenu(
     BuildContext context,
-    VaultSummary? current,
-    String Function(VaultSummary) name, {
+    VaultSummary? current, {
     double? width,
   }) {
     // H5 .popover left:0;right:0：菜单与表单同宽，否则下方「解锁」按钮会从右缘露出。
-    if (width != null) return _vaultMenuAnchor(context, current, name, width);
+    if (width != null) return _vaultMenuAnchor(context, current, width);
     return LayoutBuilder(
       builder: (context, box) => _vaultMenuAnchor(
         context,
         current,
-        name,
         box.maxWidth.isFinite ? box.maxWidth : KLayout.authMax,
       ),
     );
@@ -640,7 +695,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   Widget _vaultMenuAnchor(
     BuildContext context,
     VaultSummary? current,
-    String Function(VaultSummary) name,
     double width,
   ) {
     return KMenuAnchor(
@@ -696,7 +750,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                             ),
                             child: KMenuRow(
                               key: Key('recent-${v.id}'),
-                              label: name(v),
+                              label: v.label,
                               muted: v.unavailable,
                               selected: v.id == _selected,
                               fill: _rowFill(context, v),
@@ -721,7 +775,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                                   builder: (anchor) => KIconAction(
                                     key: Key('info-${v.id}'),
                                     focusNode: _infoNode(v.id),
-                                    label: '${name(v)}的密码库信息',
+                                    label: '${v.label}的密码库信息',
                                     icon: Icons.info_outline,
                                     selected: _infoRef == v.id,
                                     onPressed: () => _toggleInfo(anchor, v),
@@ -775,7 +829,10 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         labelKey: const Key('selected-vault'),
         focusNode: _triggerFocus,
         open: controller.isOpen,
-        label: current == null ? '选择密码库' : name(current),
+        label: current?.needsFileAccess == true
+            ? current!.fileName
+            : current?.label ?? '选择密码库',
+        wrapLabel: current?.needsFileAccess == true,
         onPressed: _busy
             ? null
             : () {
@@ -804,6 +861,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
 
     _password.dispose();
     _passwordFocus.dispose();
+    _keyFileFocus.dispose();
     _info?.remove();
     _triggerFocus.dispose();
     for (final f in _itemFocus.values) {

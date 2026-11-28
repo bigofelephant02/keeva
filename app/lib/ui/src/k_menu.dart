@@ -261,6 +261,7 @@ class KSelectionTrigger extends StatelessWidget {
     this.open = false,
     this.muted = false,
     this.field = false,
+    this.wrapLabel = false,
     this.semanticLabel,
     this.focusNode,
     this.labelKey,
@@ -269,7 +270,7 @@ class KSelectionTrigger extends StatelessWidget {
   final String label;
   final String? semanticLabel;
   final VoidCallback? onPressed;
-  final bool open, muted, field;
+  final bool open, muted, field, wrapLabel;
 
   /// 关闭菜单后焦点回到触发器。
   final FocusNode? focusNode;
@@ -289,8 +290,8 @@ class KSelectionTrigger extends StatelessWidget {
     return Center(
       widthFactor: field ? 1 : null,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: KLayout.selectionTriggerMax,
+        constraints: BoxConstraints(
+          maxWidth: wrapLabel ? double.infinity : KLayout.selectionTriggerMax,
         ),
         child: _KPressable(
           focusNode: focusNode,
@@ -325,8 +326,11 @@ class KSelectionTrigger extends StatelessWidget {
                         child: Text(
                           label,
                           key: labelKey,
-                          maxLines: field ? null : 1,
-                          overflow: field ? null : TextOverflow.ellipsis,
+                          maxLines: field || wrapLabel ? null : 1,
+                          overflow: field || wrapLabel
+                              ? null
+                              : TextOverflow.ellipsis,
+                          textAlign: wrapLabel ? TextAlign.center : null,
                           style: ui.style(ui.type.control, color: ink),
                         ),
                       ),
