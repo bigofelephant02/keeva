@@ -98,9 +98,7 @@ class KChoice extends StatelessWidget {
   }
 }
 
-/// 分类入口支持普通行、图标栏、带短标签的触屏图标栏。
-enum KNavigationItemLayout { row, icon, labeledIcon }
-
+/// 分类入口：单栏点击后进入详情，双栏原地切换详情。
 class KNavigationItem extends StatelessWidget {
   const KNavigationItem({
     super.key,
@@ -111,7 +109,6 @@ class KNavigationItem extends StatelessWidget {
     required this.onPressed,
     this.selected = false,
     this.drillIn = false,
-    this.layout = KNavigationItemLayout.row,
     this.focusNode,
   });
 
@@ -120,7 +117,6 @@ class KNavigationItem extends StatelessWidget {
   final Color iconFill, iconInk;
   final VoidCallback onPressed;
   final bool selected, drillIn;
-  final KNavigationItemLayout layout;
   final FocusNode? focusNode;
 
   @override
@@ -135,46 +131,29 @@ class KNavigationItem extends StatelessWidget {
         child: Icon(icon, size: ui.metrics.icon, color: iconInk),
       ),
     );
-    final text = Text(
-      label,
-      textAlign: layout == KNavigationItemLayout.row ? null : TextAlign.center,
-      style: ui
-          .style(
-            layout == KNavigationItemLayout.labeledIcon
-                ? ui.type.caption
-                : ui.type.navigation,
-            color: ink,
-          )
-          .copyWith(fontWeight: FontWeight.w600),
+    final content = Row(
+      children: [
+        mark,
+        const SizedBox(width: KSpace.md),
+        Expanded(
+          child: Text(
+            label,
+            style: ui
+                .style(ui.type.navigation, color: ink)
+                .copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
+        if (drillIn) ...[
+          const SizedBox(width: KSpace.sm),
+          Icon(
+            Icons.chevron_right,
+            size: ui.metrics.buttonIcon,
+            color: c.onSurfaceVariant,
+          ),
+        ],
+      ],
     );
-    final content = switch (layout) {
-      KNavigationItemLayout.row => Row(
-        children: [
-          mark,
-          const SizedBox(width: KSpace.md),
-          Expanded(child: text),
-          if (drillIn) ...[
-            const SizedBox(width: KSpace.sm),
-            Icon(
-              Icons.chevron_right,
-              size: ui.metrics.buttonIcon,
-              color: c.onSurfaceVariant,
-            ),
-          ],
-        ],
-      ),
-      KNavigationItemLayout.icon => Center(child: mark),
-      KNavigationItemLayout.labeledIcon => Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          mark,
-          const SizedBox(height: KSpace.xs),
-          text,
-        ],
-      ),
-    };
-    final tile = Semantics(
+    return Semantics(
       selected: selected,
       child: _KPressable(
         onPressed: onPressed,
@@ -192,15 +171,9 @@ class KNavigationItem extends StatelessWidget {
               minHeight: drillIn ? ui.metrics.settingsRow : ui.actionExtent,
             ),
             child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: switch (layout) {
-                  KNavigationItemLayout.row => KSpace.sm,
-                  KNavigationItemLayout.icon => KSpace.xs,
-                  KNavigationItemLayout.labeledIcon => 0,
-                },
-                vertical: layout == KNavigationItemLayout.labeledIcon
-                    ? KSpace.iconLabel
-                    : KSpace.xs,
+              padding: const EdgeInsets.symmetric(
+                horizontal: KSpace.sm,
+                vertical: KSpace.xs,
               ),
               child: Center(child: ExcludeSemantics(child: content)),
             ),
@@ -208,9 +181,6 @@ class KNavigationItem extends StatelessWidget {
         ),
       ),
     );
-    return layout == KNavigationItemLayout.icon
-        ? KTooltip(message: label, excludeFromSemantics: true, child: tile)
-        : tile;
   }
 }
 

@@ -375,16 +375,19 @@ void main() {
       await _capture(tester, key, 'settings-$name');
     }
 
+    const phone = Size(390, 740);
+    await settingsShot('phone', phone, platform: TargetPlatform.iOS);
     await settingsShot(
-      'phone',
-      const Size(390, 740),
+      'phone-security',
+      phone,
+      category: 'security',
       platform: TargetPlatform.iOS,
     );
     const initial = Size(KWindow.settingsWidth, KWindow.settingsHeight);
     const narrow = Size(360, 320);
     await settingsShot('compact', narrow, category: 'appearance');
-    await settingsShot('initial-appearance', initial);
-    await settingsShot('initial-security', initial, category: 'security');
+    await settingsShot('desktop-appearance', initial);
+    await settingsShot('desktop-security', initial, category: 'security');
     await settingsShot(
       'narrow-large-text',
       narrow,
@@ -392,8 +395,8 @@ void main() {
       textScale: 2,
     );
     await settingsShot(
-      'rail',
-      const Size(768, 540),
+      'tablet-sidebar',
+      const Size(768, 1024),
       category: 'security',
       brightness: Brightness.dark,
       style: KColorStyle.vibrant,

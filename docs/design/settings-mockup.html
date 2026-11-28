@@ -60,7 +60,7 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   --row-radius: var(--s-radius-row);
   --nav-width: var(--s-sidebar);
   --pane-width: var(--s-editor);
-  width: min(100%, var(--sample-width, 100%));
+  width: min(100%, var(--sample-width, var(--s-settings-width)));
   display: grid;
   grid-template-columns: var(--nav-width) minmax(0, 1fr);
   block-size: var(--sample-height, var(--s-settings-height));
@@ -78,14 +78,12 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   --target: var(--s-target-touch);
   --field: var(--s-field-touch);
   --nav-row: var(--s-settingsRow-touch);
-  --nav-width: var(--s-sidebar);
   --switch-width: var(--s-switchWidth-touch);
   --group-gap: var(--s-space-xxl);
   --row-pad: var(--s-space-sm);
   --row-inset: var(--s-space-lg);
   --nav-icon: var(--s-icon-touch);
 }
-#keelune-settings-preview .settings-shell[data-layout="rail"] { --nav-width: var(--s-rail); }
 #keelune-settings-preview .settings-shell[data-layout="single"] {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -145,22 +143,7 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
 #keelune-settings-preview [data-category="clipboard"] { --mark-fill: var(--s-rose-c); --mark-ink: var(--s-on-rose-c); }
 #keelune-settings-preview [data-category="general"] { --mark-fill: var(--s-orange-c); --mark-ink: var(--s-on-orange-c); }
 #keelune-settings-preview .nav-label { min-inline-size: 0; font-weight: 600; overflow-wrap: anywhere; }
-#keelune-settings-preview .nav-arrow { display: none; }
-#keelune-settings-preview .nav-arrow { margin-inline-start: auto; flex: none; color: var(--quiet); width: 16px; }
-#keelune-settings-preview .settings-shell[data-layout="rail"] .nav-item {
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px 2px;
-}
-#keelune-settings-preview .settings-shell[data-layout="rail"] .nav-label {
-  position: static;
-  inline-size: auto;
-  block-size: auto;
-  overflow: visible;
-  clip-path: none;
-  text-align: center;
-  font-size: .75rem;
-}
+#keelune-settings-preview .nav-arrow { display: none; margin-inline-start: auto; flex: none; color: var(--quiet); width: 16px; }
 #keelune-settings-preview .settings-shell[data-layout="single"] .nav-item {
   padding: var(--row-pad) var(--row-inset);
   background: var(--canvas);
@@ -294,7 +277,7 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
 #keelune-settings-preview .theme-option:has(input:checked) { border-color: var(--highlight); background: var(--selected); color: var(--selected-ink); }
 #keelune-settings-preview .palette-option, #keelune-settings-preview .theme-option { overflow-wrap: anywhere; }
 /* ===== Keelune settings tokens (GENERATED from design/tokens.json) ===== */
-#keelune-settings-preview { --s-space-xs: 4px; --s-space-sm: 8px; --s-space-md: 12px; --s-space-lg: 16px; --s-space-xl: 24px; --s-space-xxl: 32px; --s-radius-control: 10px; --s-radius-row: 12px; --s-target-pointer: 36px; --s-field-pointer: 40px; --s-row-pointer: 60px; --s-settingsRow-pointer: 48px; --s-switchWidth-pointer: 34px; --s-icon-pointer: 18px; --s-target-touch: 44px; --s-field-touch: 48px; --s-row-touch: 64px; --s-settingsRow-touch: 64px; --s-switchWidth-touch: 52px; --s-icon-touch: 22px; --s-settings-width: 640px; --s-settings-height: 320px; --s-sidebar: 220px; --s-rail: 80px; --s-editor: 720px; --s-compact-inset: 20px; --s-palette-preview-height: 56px; --s-breakpoint-medium: 600px; --s-breakpoint-expanded: 840px; --s-appearance-narrow: 20rem; }
+#keelune-settings-preview { --s-space-xs: 4px; --s-space-sm: 8px; --s-space-md: 12px; --s-space-lg: 16px; --s-space-xl: 24px; --s-space-xxl: 32px; --s-radius-control: 10px; --s-radius-row: 12px; --s-target-pointer: 36px; --s-field-pointer: 40px; --s-row-pointer: 60px; --s-settingsRow-pointer: 48px; --s-switchWidth-pointer: 34px; --s-icon-pointer: 18px; --s-target-touch: 44px; --s-field-touch: 48px; --s-row-touch: 64px; --s-settingsRow-touch: 64px; --s-switchWidth-touch: 52px; --s-icon-touch: 22px; --s-settings-width: 640px; --s-settings-height: 320px; --s-sidebar: 220px; --s-editor: 720px; --s-compact-inset: 20px; --s-palette-preview-height: 56px; --s-breakpoint-medium: 600px; --s-appearance-narrow: 20rem; }
 #keelune-settings-preview .settings-shell[data-theme="light"][data-palette="standard"] { --s-surface: #ffffff; --s-container: #f8fafc; --s-on-surface: #242424; --s-on-surface-variant: #666666; --s-outline: #e2e8f0; --s-outline-strong: #858585; --s-primary: #4f46e5; --s-on-primary: #ffffff; --s-primary-container: #e0e7ff; --s-on-primary-container: #312e81; --s-blue-c: #e0f2fe; --s-on-blue-c: #0c4a6e; --s-teal-c: #d1fae5; --s-on-teal-c: #064e3b; --s-rose-c: #ffe4e6; --s-on-rose-c: #881337; --s-orange-c: #fef3c7; --s-on-orange-c: #78350f; color-scheme: light; }
 #keelune-settings-preview .settings-shell[data-theme="light"] [data-sample="standard"] { --sample-surface: #ffffff; --sample-container: #f8fafc; --sample-line: #e2e8f0; --sample-primary: #4f46e5; --sample-blue: #e0f2fe; --sample-teal: #d1fae5; --sample-rose: #ffe4e6; --sample-orange: #fef3c7; }
 #keelune-settings-preview .settings-shell[data-theme="light"][data-palette="vibrant"] { --s-surface: #fbf8ff; --s-container: #f5f2fa; --s-on-surface: #242424; --s-on-surface-variant: #666666; --s-outline: #c6c5d0; --s-outline-strong: #858585; --s-primary: #3751f5; --s-on-primary: #ffffff; --s-primary-container: #dee0ff; --s-on-primary-container: #00105c; --s-blue-c: #d6e3ff; --s-on-blue-c: #001b3e; --s-teal-c: #94f7b5; --s-on-teal-c: #00210e; --s-rose-c: #ffd9e4; --s-on-rose-c: #3e0021; --s-orange-c: #ffdcbe; --s-on-orange-c: #2c1600; color-scheme: light; }
@@ -311,20 +294,14 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
 <div id="keelune-settings-preview">
   <div class="preview-tools" role="group" aria-label="原型预览">
     <strong class="text-small">原型预览</strong>
-    <label class="form-label">宽度
-      <select class="form-select" data-preview="width">
-        <option value="auto">随窗口</option>
-        <option value="390">手机 · 390</option>
-        <option value="initial" selected>默认窗口</option>
-        <option value="768">平板 · 768</option>
-        <option value="1120">宽窗口 · 1120</option>
-      </select>
-    </label>
-    <label class="form-label">输入
-      <select class="form-select" data-preview="input">
-        <option value="auto">自动</option>
-        <option value="pointer">指针</option>
-        <option value="touch">触屏</option>
+    <label class="form-label">预览设备
+      <select class="form-select" data-preview="viewport">
+        <option value="desktop" selected>桌面设置窗口</option>
+        <option value="phone">手机竖屏</option>
+        <option value="phone-landscape">手机横屏</option>
+        <option value="tablet">平板</option>
+        <option value="tablet-split">平板分屏</option>
+        <option value="auto">当前视口</option>
       </select>
     </label>
     <label class="form-label">快速解锁
@@ -470,12 +447,11 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   const buttons = [...navigation.querySelectorAll('[data-category]')];
   const panes = [...content.querySelectorAll('[data-pane]')];
   const controls = Object.fromEntries([...root.querySelectorAll('[data-preview]')].map(control => [control.dataset.preview, control]));
-  const narrowPointer = matchMedia('(pointer: coarse)');
+  const touchPointer = matchMedia('(pointer: coarse)');
   const systemDark = matchMedia('(prefers-color-scheme: dark)');
   const systemContrast = matchMedia('(prefers-contrast: more)');
   const tokens = getComputedStyle(root);
   const compactLimit = Number.parseFloat(tokens.getPropertyValue('--s-breakpoint-medium'));
-  const railLimit = Number.parseFloat(tokens.getPropertyValue('--s-breakpoint-expanded'));
   let selected = 'appearance';
   let inCategory = false;
   let layout;
@@ -488,8 +464,6 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
     for (const button of buttons) {
       if (!single && button.dataset.category === selected) button.setAttribute('aria-current', 'true');
       else button.removeAttribute('aria-current');
-      if (layout === 'rail') button.title = button.getAttribute('aria-label');
-      else button.removeAttribute('title');
     }
     for (const pane of panes) pane.hidden = pane.dataset.pane !== selected;
     heading.textContent = buttons.find(button => button.dataset.category === selected).getAttribute('aria-label');
@@ -497,18 +471,22 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
     if (focus === 'category') buttons.find(button => button.dataset.category === selected).focus();
   }
 
-  function fit(width) {
-    const nextLayout = width < compactLimit ? 'single' : width < railLimit ? 'rail' : 'sidebar';
+  function fit(previewChanged = false) {
+    const {width, height} = shell.getBoundingClientRect();
+    const phone = shell.dataset.input === 'touch' && Math.min(width, height) < compactLimit;
+    const nextLayout = width < compactLimit || phone ? 'single' : 'sidebar';
     if (nextLayout !== layout) {
       const focusWasInNav = navigation.contains(document.activeElement);
       const focusWasOnBack = document.activeElement === back;
-      if (nextLayout === 'single' && layout) inCategory = true;
+      if (nextLayout === 'single' && layout && !previewChanged) inCategory = true;
       layout = nextLayout;
       shell.dataset.layout = layout;
-      showPage(focusWasInNav && navigation.hidden ? 'detail' : focusWasOnBack && layout !== 'single' ? 'category' : undefined);
+      if (layout === 'single' && inCategory && focusWasInNav) showPage('detail');
+      else if (layout === 'sidebar' && focusWasOnBack) showPage('category');
+      else showPage();
     }
-    const labels = {single:'单栏', rail:'双栏', sidebar:'侧栏'};
-    root.querySelector('[data-preview-size]').textContent = `${Math.round(width)} px · ${labels[layout]}`;
+    const label = layout === 'single' ? '单栏' : '双栏';
+    root.querySelector('[data-preview-size]').textContent = `${Math.round(width)} × ${Math.round(height)} px · ${label}`;
   }
 
   for (const button of buttons) button.addEventListener('click', () => {
@@ -520,23 +498,30 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
     inCategory = false;
     showPage('category');
   });
-  function setWidth() {
-    const width = controls.width.value;
-    const widths = {auto: '100%', initial: 'var(--s-settings-width)'};
-    shell.style.setProperty('--sample-width', widths[width] ?? `${width}px`);
-    const heights = {initial: 'var(--s-settings-height)', '390': '740px'};
-    shell.style.setProperty('--sample-height', heights[width] ?? '480px');
-    fit(shell.getBoundingClientRect().width);
+  shell.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && layout === 'single' && inCategory) {
+      event.preventDefault();
+      back.click();
+    }
+  });
+  const samples = {
+    desktop: ['var(--s-settings-width)', 'var(--s-settings-height)', 'pointer'],
+    phone: ['390px', '844px', 'touch'],
+    'phone-landscape': ['844px', '390px', 'touch'],
+    tablet: ['768px', '1024px', 'touch'],
+    'tablet-split': ['512px', '768px', 'touch'],
+  };
+  function setViewport() {
+    const sample = samples[controls.viewport.value] ?? ['100%', '100dvh', touchPointer.matches ? 'touch' : 'pointer'];
+    const [width, height, input] = sample;
+    shell.style.setProperty('--sample-width', width);
+    shell.style.setProperty('--sample-height', height);
+    shell.dataset.input = input;
+    fit(true);
   }
-  controls.width.addEventListener('change', setWidth);
-  new ResizeObserver(() => fit(shell.getBoundingClientRect().width)).observe(shell);
-
-  function setInput() {
-    const choice = controls.input.value;
-    shell.dataset.input = choice === 'auto' ? (narrowPointer.matches ? 'touch' : 'pointer') : choice;
-  }
-  controls.input.addEventListener('change', setInput);
-  narrowPointer.addEventListener('change', setInput);
+  controls.viewport.addEventListener('change', setViewport);
+  touchPointer.addEventListener('change', setViewport);
+  new ResizeObserver(() => fit()).observe(shell);
 
   function setAppearance() {
     const theme = root.querySelector('[name=keelune-theme]:checked').value;
@@ -574,8 +559,7 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   controls.device.addEventListener('change', setQuickUnlock);
   controls.vault.addEventListener('change', setQuickUnlock);
 
-  setWidth();
-  setInput();
+  setViewport();
   setAppearance();
   setQuickUnlock();
 })();

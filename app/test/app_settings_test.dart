@@ -131,8 +131,21 @@ void main() {
 
   Finder keyed(String key) => find.byKey(Key(key));
 
+  void expectHorizontalCategory(
+    WidgetTester tester,
+    String category,
+    String label,
+    IconData icon,
+  ) {
+    final item = keyed('settings-category-$category');
+    final mark = find.descendant(of: item, matching: find.byIcon(icon));
+    final name = find.descendant(of: item, matching: find.text(label));
+    expect(tester.getTopRight(mark).dx, lessThan(tester.getTopLeft(name).dx));
+    expect(tester.getCenter(mark).dy, tester.getCenter(name).dy);
+  }
+
   Future<void> resize(WidgetTester tester, double width, double height) async {
-    await tester.binding.setSurfaceSize(Size(width, height));
+    tester.view.physicalSize = Size(width, height);
     await tester.pumpAndSettle();
   }
 
@@ -150,8 +163,9 @@ void main() {
     TargetPlatform platform = TargetPlatform.macOS,
     double textScale = 1,
   }) async {
-    await tester.binding.setSurfaceSize(size);
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
       const EventChannel('keelune/platform/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
@@ -245,7 +259,7 @@ void main() {
     );
 
     await resize(tester, 600, 600);
-    expect(keyed('settings-category-rail'), findsOneWidget);
+    expect(keyed('settings-category-sidebar'), findsOneWidget);
     expect(keyed('settings-detail-security'), findsOneWidget);
     final category = keyed('settings-category-security');
     final focus = tester.widget<KNavigationItem>(category).focusNode!;
@@ -311,10 +325,13 @@ void main() {
     const size = Size(KWindow.settingsWidth, KWindow.settingsHeight);
     await pump(tester, size: size);
     expect(keyed('settings-detail-appearance'), findsOneWidget);
-    final category = tester.widget<KNavigationItem>(
-      keyed('settings-category-appearance'),
+    expect(keyed('settings-category-sidebar'), findsOneWidget);
+    expectHorizontalCategory(
+      tester,
+      'appearance',
+      '外观',
+      Icons.palette_outlined,
     );
-    expect(category.layout, KNavigationItemLayout.labeledIcon);
     expect(
       tester.getBottomRight(keyed('settings-category-startup')).dy,
       lessThanOrEqualTo(size.height),
@@ -326,41 +343,48 @@ void main() {
     );
   });
 
-  testWidgets('触屏图标栏保留分类标签，放大文字时可用', (tester) async {
+  testWidgets('手机横屏仍逐级返回，旋转保留分类', (tester) async {
     await pump(
       tester,
-      size: const Size(768, 300),
+      size: const Size(768, 390),
       platform: TargetPlatform.android,
       textScale: 2,
     );
-    final appearance = keyed('settings-category-appearance');
-    expect(
-      tester.widget<KNavigationItem>(appearance).layout,
-      KNavigationItemLayout.labeledIcon,
-    );
-    await resize(tester, 320, 300);
-    expect(keyed('settings-detail-appearance'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await tester.tap(keyed('settings-back'));
+    expect(keyed('settings-category-list'), findsOneWidget);
+    expect(keyed('settings-detail-appearance'), findsNothing);
+    await select(tester, 'security');
+    await resize(tester, 390, 768);
+    expect(keyed('settings-detail-security'), findsOneWidget);
+    expect(keyed('settings-category-security'), findsNothing);
+    await resize(tester, 768, 390);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(keyed('settings-category-list'), findsOneWidget);
+    expect(
+      FocusManager.instance.primaryFocus?.debugLabel,
+      'settings-category-security',
+    );
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('触屏图标栏在默认字号显示单行分类', (tester) async {
+  testWidgets('平板在 600 宽展开横向分类，放大文字仍可切换', (tester) async {
     await pump(
       tester,
-      size: const Size(768, 500),
-      platform: TargetPlatform.android,
+      size: const Size(600, 768),
+      platform: TargetPlatform.iOS,
+      textScale: 2,
     );
-    final first = find.descendant(
-      of: keyed('settings-category-appearance'),
-      matching: find.text('外观'),
+    expect(keyed('settings-category-sidebar'), findsOneWidget);
+    expectHorizontalCategory(
+      tester,
+      'appearance',
+      '外观',
+      Icons.palette_outlined,
     );
-    expect(
-      tester.getSize(find.text('启动')).height,
-      tester.getSize(first).height,
-    );
+    await select(tester, 'clipboard');
+    expect(keyed('settings-detail-clipboard'), findsOneWidget);
+    expect(keyed('settings-category-clipboard'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('锁定、剪贴板和启动设置提交实际意图', (tester) async {

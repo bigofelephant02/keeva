@@ -53,8 +53,6 @@ enum _Category {
   };
 }
 
-enum _SettingsLayout { compact, rail, sidebar }
-
 const _idleOptions = {
   IdleTimeoutView.oneMinute: '1 分钟',
   IdleTimeoutView.fiveMinutes: '5 分钟',
@@ -83,7 +81,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
   bool _busy = false;
 
   _Category _selected = _Category.appearance;
-  _SettingsLayout? _layout;
+  bool? _wasCompact;
   bool _compactDetail = false;
   final _navScope = FocusScopeNode(debugLabel: 'settings-navigation');
   final _navFocus = {
@@ -198,7 +196,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
       _selected = category;
       _compactDetail = true;
     });
-    if (_layout == _SettingsLayout.compact) _focusAfterLayout(_detailHeading);
+    if (_wasCompact == true) _focusAfterLayout(_detailHeading);
   }
 
   void _returnToCategories() {
@@ -206,24 +204,16 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     _focusAfterLayout(_navFocus[_selected]!);
   }
 
-  _SettingsLayout _resolveLayout(double width) {
-    final next = switch (width) {
-      < KBreakpoint.medium => _SettingsLayout.compact,
-      < KBreakpoint.expanded => _SettingsLayout.rail,
-      _ => _SettingsLayout.sidebar,
-    };
-    final previous = _layout;
-    if (next != previous) {
-      // 拖窄窗口时保留正在查看的分类。
-      if (next == _SettingsLayout.compact && previous != null) {
-        _compactDetail = true;
-        if (_navScope.hasFocus) _focusAfterLayout(_detailHeading);
-      } else if (_backFocus.hasFocus) {
-        _focusAfterLayout(_navFocus[_selected]!);
-      }
-      _layout = next;
+  void _syncLayout(bool compact) {
+    if (compact == _wasCompact) return;
+    if (compact && _wasCompact != null) {
+      // 收起侧栏后，保留当前详情并移出已隐藏的导航焦点。
+      _compactDetail = true;
+      if (_navScope.hasFocus) _focusAfterLayout(_detailHeading);
+    } else if (!compact && _backFocus.hasFocus) {
+      _focusAfterLayout(_navFocus[_selected]!);
     }
-    return next;
+    _wasCompact = compact;
   }
 
   @override
@@ -234,15 +224,14 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, box) {
-            final layout = _resolveLayout(box.maxWidth);
-            final compact = layout == _SettingsLayout.compact;
+            final phone =
+                ui.touch &&
+                MediaQuery.sizeOf(context).shortestSide < KBreakpoint.medium;
+            final compact = phone || box.maxWidth < KBreakpoint.medium;
+            _syncLayout(compact);
             final detailOnly = compact && _compactDetail;
             final showDetail = !compact || detailOnly;
-            final navWidth = switch (layout) {
-              _SettingsLayout.compact => box.maxWidth,
-              _SettingsLayout.rail => KLayout.rail,
-              _SettingsLayout.sidebar => KLayout.sidebar,
-            };
+            final navWidth = compact ? box.maxWidth : KLayout.sidebar;
             return PopScope<Object?>(
               canPop: !detailOnly,
               onPopInvokedWithResult: (popped, _) {
@@ -269,7 +258,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                           excluding: detailOnly,
                           child: FocusScope(
                             node: _navScope,
-                            child: _categories(ui, layout),
+                            child: _categories(ui, compact),
                           ),
                         ),
                       ),
@@ -297,18 +286,8 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     );
   }
 
-  Widget _categories(KUi ui, _SettingsLayout layout) {
+  Widget _categories(KUi ui, bool compact) {
     final c = ui.colors;
-    final compact = layout == _SettingsLayout.compact;
-    final rail = layout == _SettingsLayout.rail;
-    final itemLayout = rail
-        ? KNavigationItemLayout.labeledIcon
-        : KNavigationItemLayout.row;
-    final key = switch (layout) {
-      _SettingsLayout.compact => 'settings-category-list',
-      _SettingsLayout.rail => 'settings-category-rail',
-      _SettingsLayout.sidebar => 'settings-category-sidebar',
-    };
     return DecoratedBox(
       decoration: BoxDecoration(
         color: compact ? c.surface : c.container,
@@ -320,11 +299,9 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
         key: const PageStorageKey('settings-category-scroll'),
         primary: false,
         padding: EdgeInsets.symmetric(
-          horizontal: switch ((compact, rail)) {
-            (true, _) => ui.touch ? ui.metrics.pageInset : KSpace.lg,
-            (_, true) => KSpace.sm,
-            _ => KSpace.md,
-          },
+          horizontal: compact
+              ? (ui.touch ? ui.metrics.pageInset : KSpace.lg)
+              : KSpace.md,
           vertical: ui.touch ? KSpace.xl : KSpace.lg,
         ),
         children: [
@@ -341,7 +318,9 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
             SizedBox(height: ui.touch ? KSpace.xl : KSpace.md),
           ],
           DecoratedBox(
-            key: Key(key),
+            key: Key(
+              compact ? 'settings-category-list' : 'settings-category-sidebar',
+            ),
             decoration: BoxDecoration(
               color: compact ? c.container : Colors.transparent,
               borderRadius: BorderRadius.circular(KRadius.row),
@@ -357,7 +336,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                       compact
                           ? Divider(height: KStroke.border, color: c.outline)
                           : const SizedBox(height: KSpace.xs),
-                    _categoryItem(ui, category, itemLayout, compact),
+                    _categoryItem(ui, category, compact),
                   ],
                 ],
               ),
@@ -368,12 +347,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     );
   }
 
-  Widget _categoryItem(
-    KUi ui,
-    _Category category,
-    KNavigationItemLayout itemLayout,
-    bool compact,
-  ) {
+  Widget _categoryItem(KUi ui, _Category category, bool compact) {
     final (fill, ink) = category.mark(ui.colors);
     return KNavigationItem(
       key: Key('settings-category-${category.name}'),
@@ -382,7 +356,6 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
       icon: category.icon,
       iconFill: fill,
       iconInk: ink,
-      layout: itemLayout,
       selected: !compact && category == _selected,
       focusNode: _navFocus[category],
       onPressed: () => _openCategory(category),

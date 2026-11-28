@@ -139,12 +139,10 @@ def settings_h5_text(t, variants):
         'settings-width': t['window']['settingsWidth'],
         'settings-height': t['window']['settingsHeight'],
         'sidebar': t['layout']['sidebar'],
-        'rail': t['layout']['rail'],
         'editor': t['layout']['editorMax'],
         'compact-inset': t['control']['touch']['pageInset'],
         'palette-preview-height': t['layout']['settingsPalettePreviewHeight'],
         'breakpoint-medium': t['breakpoint']['medium'],
-        'breakpoint-expanded': t['breakpoint']['expanded'],
     })
     geometry = {key: f'{value}px' for key, value in measures.items()}
     geometry['appearance-narrow'] = f"{t['layout']['settingsAppearanceNarrow'] / 16:g}rem"
