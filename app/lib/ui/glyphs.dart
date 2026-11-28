@@ -255,7 +255,7 @@ class _GlyphPainter extends CustomPainter {
 
 // ---------- 条目实心图形（32 视窗） ----------
 
-enum EntryArt { key, card, note, identity, wifi, terminal }
+enum EntryArt { key, keyFile, card, note, identity, wifi, terminal }
 
 typedef _ArtDef = ({
   Matrix4? transform,
@@ -281,6 +281,13 @@ final Map<EntryArt, _ArtDef> _art = {
       _C(10, 11, 8.3),
     ],
     cutout: const [_C(10, 11, 3.35)],
+  ),
+  EntryArt.keyFile: (
+    transform: null,
+    solid: const [
+      _P('M8 2h11l9 9v15a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4z'),
+    ],
+    cutout: const [_C(16, 15, 4), _R(14, 16, 4, 7, 1.4)],
   ),
   EntryArt.card: (
     transform: null,

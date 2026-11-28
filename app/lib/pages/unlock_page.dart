@@ -6,6 +6,7 @@ import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart' show OpenErrorView;
 import '../src/rust/api/vault.dart' show UnavailableReasonView;
 import '../theme/theme.dart';
+import '../ui/glyphs.dart' show EntryArt, EntryArtIcon;
 import '../ui/ui.dart';
 import 'access_feedback.dart';
 
@@ -596,19 +597,11 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
       children: [
         Row(
           children: [
-            Stack(
-              children: [
-                Icon(
-                  Icons.insert_drive_file,
-                  size: KIconSize.md,
-                  color: c.primary.withValues(alpha: KStateOpacity.iconTint),
-                ),
-                Icon(
-                  Icons.insert_drive_file_outlined,
-                  size: KIconSize.md,
-                  color: c.primary,
-                ),
-              ],
+            EntryArtIcon(
+              EntryArt.keyFile,
+              size: KIconSize.md,
+              color: c.primary,
+              cutout: c.surface,
             ),
             const SizedBox(width: KSpace.sm),
             Expanded(

@@ -4,7 +4,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/theme.dart';
-import 'glyphs.dart';
+import '../../ui/glyphs.dart';
 import 'synthetic.dart';
 
 const kUnwired = '未接入';
