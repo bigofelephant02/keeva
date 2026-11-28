@@ -963,44 +963,6 @@ void main() {
     expect(find.text('当前文件无法读取。'), findsOneWidget);
   });
 
-  for (final (kdf, text) in const [
-    (KdfKindView.argon2Id, '正在计算密钥（Argon2id）'),
-    (KdfKindView.argon2D, '正在计算密钥（Argon2d）'),
-    (KdfKindView.aesKdf, '正在计算密钥（AES-KDF）'),
-    (null, '正在计算密钥…'),
-  ]) {
-    testWidgets('解锁中显示 KDF 说明：$text', (tester) async {
-      api
-        ..hang = true
-        ..kdf = kdf;
-      addTearDown(() {
-        api
-          ..hang = false
-          ..kdf = null;
-      });
-      await pump(tester, [_v('a')]);
-      expect(
-        find.byKey(const Key('unlock-kdf')),
-        findsNothing,
-        reason: '未解锁不显示',
-      );
-      await tester.enterText(find.byKey(const Key('password')), 'x');
-      await tester.tap(find.byKey(const Key('unlock')));
-      await tester.pump();
-      expect(find.text(text), findsOneWidget);
-    });
-  }
-
-  testWidgets('解锁失败后 KDF 说明消失', (tester) async {
-    api.kdf = KdfKindView.argon2Id;
-    addTearDown(() => api.kdf = null);
-    await pump(tester, [_v('a')]);
-    await tester.enterText(find.byKey(const Key('password')), 'x');
-    await tester.tap(find.byKey(const Key('unlock')));
-    await tester.pump();
-    expect(find.byKey(const Key('unlock-kdf')), findsNothing);
-  });
-
   for (final (reason, text) in const [
     (LockReasonView.idle, '闲置后已自动锁定。'),
     (LockReasonView.screenLocked, '锁屏后已自动锁定。'),

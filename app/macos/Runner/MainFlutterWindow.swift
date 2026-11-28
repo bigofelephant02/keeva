@@ -131,12 +131,7 @@ class MainFlutterWindow: NSWindow {
     }
 
     let flutterViewController = FlutterViewController()
-    // 首帧前的窗口底色与 Flutter surface 一致（浅 #FFFFFF / 深 #1E1E1E），避免冷启动闪一块异色。
-    let surface = NSColor(name: nil) { appearance in
-      appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        ? NSColor(srgbRed: 0x1E / 255, green: 0x1E / 255, blue: 0x1E / 255, alpha: 1)
-        : .white
-    }
+    let surface = launchSurface
     self.backgroundColor = surface
     flutterViewController.backgroundColor = surface
     let windowFrame = self.frame
@@ -169,6 +164,13 @@ class MainFlutterWindow: NSWindow {
   }
 }
 
+/// 首帧前的窗口底色与 Flutter surface 一致（浅 #FFFFFF / 深 #1E1E1E），避免冷启动闪一块异色。
+let launchSurface = NSColor(name: nil) { appearance in
+  appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    ? NSColor(srgbRed: 0x1E / 255, green: 0x1E / 255, blue: 0x1E / 255, alpha: 1)
+    : .white
+}
+
 /// 由 Dart 入口函数驱动的附加窗口：每个窗口一个 FlutterEngine，同一 id 只开一个。
 /// 同进程，静态链接的 Rust 只有一份。窗口关闭即释放引擎。
 enum ChildWindows {
@@ -184,17 +186,27 @@ enum ChildWindows {
     }
     let project = FlutterDartProject()
     let controller = FlutterViewController(project: project)
+    // 与主窗口相同：首帧前先铺底色，否则打开时先黑一下。
+    controller.backgroundColor = launchSurface
     controller.engine.run(withEntrypoint: main)
     let window = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 480, height: 360),
+      contentRect: NSRect(x: 0, y: 0, width: 560, height: 400),
       styleMask: [.titled, .closable, .miniaturizable],
       backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
     window.contentViewController = controller
-    window.setContentSize(NSSize(width: 480, height: 360))
+    window.backgroundColor = launchSurface
+    window.setContentSize(NSSize(width: 560, height: 400))
     window.collectionBehavior = [.fullScreenNone]
     window.title = "设置"
-    if !window.setFrameUsingName("Keelune-\(id)") { window.center() }
+    if window.setFrameUsingName("Keelune-\(id)") {
+      // 只恢复位置：尺寸由这里决定，保持左上角不动。
+      let top = window.frame.maxY
+      window.setContentSize(NSSize(width: 560, height: 400))
+      window.setFrameTopLeftPoint(NSPoint(x: window.frame.minX, y: top))
+    } else {
+      window.center()
+    }
     window.setFrameAutosaveName("Keelune-\(id)")
     RegisterGeneratedPlugins(registry: controller)
     channels[id] = PlatformChannel(messenger: controller.engine.binaryMessenger, window: window)

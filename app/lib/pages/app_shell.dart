@@ -54,12 +54,6 @@ String? lockReasonText(LockReasonView? r) => switch (r) {
 };
 
 /// 解锁中按钮下方的说明：KDF 类型来自 Rust，未知时只说正在计算。
-String kdfText(KdfKindView? k) => switch (k) {
-  KdfKindView.argon2Id => '正在计算密钥（Argon2id）',
-  KdfKindView.argon2D => '正在计算密钥（Argon2d）',
-  KdfKindView.aesKdf => '正在计算密钥（AES-KDF）',
-  null => '正在计算密钥…',
-};
 
 /// 当前库失效的说明；原因来自 Rust 的最近记录。
 String unavailableText(UnavailableReasonView? r) => switch (r) {
@@ -94,9 +88,6 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   String? _selected;
   bool _unlocked = false;
   bool _busy = false;
-
-  /// 忙碌来自解锁提交（而非重试或新建）；只在这时显示 KDF 说明。
-  bool _unlocking = false;
 
   /// 启动恢复中：Rust 正在读预选库（§2.3，H5 loading）。
   bool _restoring = false;
@@ -155,7 +146,6 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   Future<void> _quickUnlock(String reference) async {
     setState(() {
       _busy = true;
-      _unlocking = true;
       _passwordError = null;
     });
     await widget.host.run(quickUnlock(reference: reference));
@@ -179,12 +169,10 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
           _toast(errorText(e.error));
         case EventKind.unlocked:
           _busy = false;
-          _unlocking = false;
           _unlocked = true;
           _password.clear();
         case EventKind.unlockFailed:
           _busy = false;
-          _unlocking = false;
           // H5 lost：文件访问失效走浮动提示，Rust 已标不可用；其余错误原位提示。
           if (e.error == OpenErrorView.notFound ||
               e.error == OpenErrorView.permissionDenied) {
@@ -209,7 +197,6 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
           break;
         case EventKind.quickUnlockFailed:
           _busy = false;
-          _unlocking = false;
           if (e.quickError == QuickUnlockErrorView.invalidated) {
             _toast('快速解锁已失效，请用主密码解锁后重新开启。');
           } else if (e.quickError != QuickUnlockErrorView.cancelled) {
@@ -273,7 +260,6 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     }
     setState(() {
       _busy = true;
-      _unlocking = true;
       _passwordError = null;
     });
     final secret = _password.text;
@@ -284,7 +270,6 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     } on OpenErrorView catch (e) {
       setState(() {
         _busy = false;
-        _unlocking = false;
         _passwordError = errorText(e);
       });
     }
@@ -754,15 +739,6 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
               busy: _busy,
               onPressed: current.unavailable ? null : _unlock,
             ),
-            if (_busy && _unlocking) ...[
-              const SizedBox(height: KSpace.sm),
-              Text(
-                kdfText(vaultKdf(reference: current.reference)),
-                key: const Key('unlock-kdf'),
-                textAlign: TextAlign.center,
-                style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
-              ),
-            ],
             // §2.5：已配置时显示，主密码入口始终保留。
             // 未配置时只隐藏、仍占位：表单整体居中，按钮有无不能让上方布局上下跳动。
             const SizedBox(height: KSpace.md),
