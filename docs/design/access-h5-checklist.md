@@ -83,7 +83,7 @@
 
 | 能力 | 界面 | product.md |
 |---|---|---|
-| 快速解锁（Keychain / Touch ID） | 仅「已配置」时显示「使用 Touch ID 解锁」，点击由 Rust 读 Keychain（系统弹出 Touch ID）后解锁；主密码入口保留；开启/关闭在应用设置窗口（⌘,） | §2.5「已接入，待本机验收」 |
+| 快速解锁（Keychain / Touch ID） | 仅「已配置」时显示「使用 Touch ID 解锁」，点击由 Rust 读 Keychain（系统弹出 Touch ID）后解锁；主密码入口保留；开启/关闭在应用设置窗口（⌘,） | §2.5「已接入，本机 Touch ID 已验收（2026-11-28）」 |
 
 ## 8. 待办
 
