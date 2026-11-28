@@ -70,9 +70,10 @@ pub enum OpenErrorView {
     NotKdbx,
     UnsupportedVersion,
     ResourceLimit,
-    /// 密码错误，或文件已损坏。KDBX 无法区分两者。
+    /// KDBX 认证失败。原因可能是主密码、密钥文件或文件内容变化。
     WrongPassword,
     Corrupted,
+    InvalidKeyFile,
     NotFound,
     PermissionDenied,
     Io,
@@ -95,6 +96,7 @@ impl From<OpenError> for OpenErrorView {
                 ReadError::ResourceLimit => Self::ResourceLimit,
                 ReadError::WrongPassword => Self::WrongPassword,
                 ReadError::Corrupted => Self::Corrupted,
+                ReadError::InvalidKeyFile => Self::InvalidKeyFile,
             },
             OpenError::NotFound => Self::NotFound,
             OpenError::PermissionDenied => Self::PermissionDenied,
@@ -112,7 +114,13 @@ impl From<OpenError> for OpenErrorView {
 /// 宿主要执行的单项平台操作。token 原样带回，不比较。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EffectKind {
-    ReadFile,
+    BiometricCapability,
+    PickOpenFile,
+    CreateReference,
+    BeginAccess,
+    OpenFile,
+    EndAccess,
+    ReleaseDrop,
     ClipboardWrite,
     ClipboardClearIfOwner,
     WakeAt,
@@ -131,10 +139,11 @@ pub enum EffectKind {
     KeychainList,
 }
 
-/// 字段按 kind 取用：ReadFile 用 reference/token，ReleaseReference 用 reference，ClipboardWrite 用 text/token，
+/// 字段按 kind 取用：ReleaseReference 用 reference，ClipboardWrite 用 text/token，
 /// ClipboardClearIfOwner 用 owner，WakeAt 用 at_ms。
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct EffectView {
+    pub extensions: Option<Vec<String>>,
     pub kind: Option<EffectKind>,
     pub reference: String,
     pub text: String,
@@ -150,11 +159,8 @@ pub struct EffectView {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EventKind {
     Unlocked,
-    UnlockFailed,
     Locked,
     ClipboardCleared,
-    Inspected,
-    InspectFailed,
     RecentSaveFailed,
     Created,
     CreateFailed,
@@ -192,16 +198,15 @@ pub struct EventView {
     pub kind: EventKind,
     /// 仅 Locked 有值。
     pub lock_reason: Option<LockReasonView>,
-    /// 仅 UnlockFailed、InspectFailed 有值。
+    /// 仅 CreateFailed 有值。
     pub error: Option<OpenErrorView>,
-    /// 仅 Inspected 有值：KDBX 4 次版本号。
-    pub kdbx_minor: Option<u16>,
     /// 仅 QuickUnlockEnableFailed、QuickUnlockFailed 有值。
     pub quick_error: Option<QuickUnlockErrorView>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct ReplyView {
+    pub changed: bool,
     pub effects: Vec<EffectView>,
     pub events: Vec<EventView>,
 }
@@ -209,14 +214,46 @@ pub struct ReplyView {
 impl From<Reply> for ReplyView {
     fn from(r: Reply) -> Self {
         Self {
+            changed: r.changed(),
             effects: r
                 .effects
                 .into_iter()
                 .map(|e| match e {
-                    Effect::ReadFile { reference, token } => EffectView {
-                        kind: Some(EffectKind::ReadFile),
-                        reference,
+                    Effect::Access { token, request } => {
+                        use keelune_core::FileRequest;
+                        let (kind, reference, extensions) = match request {
+                            FileRequest::PickOpenFile { extensions } => {
+                                (EffectKind::PickOpenFile, String::new(), Some(extensions))
+                            }
+                            FileRequest::CreateReference { handle } => {
+                                (EffectKind::CreateReference, handle, None)
+                            }
+                            FileRequest::BeginAccess { reference } => {
+                                (EffectKind::BeginAccess, reference, None)
+                            }
+                            FileRequest::OpenFile { lease } => (EffectKind::OpenFile, lease, None),
+                        };
+                        EffectView {
+                            kind: Some(kind),
+                            token,
+                            reference,
+                            extensions,
+                            ..Default::default()
+                        }
+                    }
+                    Effect::BiometricCapability { token } => EffectView {
+                        kind: Some(EffectKind::BiometricCapability),
                         token,
+                        ..Default::default()
+                    },
+                    Effect::EndAccess { lease } => EffectView {
+                        kind: Some(EffectKind::EndAccess),
+                        reference: lease,
+                        ..Default::default()
+                    },
+                    Effect::ReleaseDrop { handle } => EffectView {
+                        kind: Some(EffectKind::ReleaseDrop),
+                        reference: handle,
                         ..Default::default()
                     },
                     // 文本跨 FFI 后由宿主写入剪贴板；Rust 侧副本随 Zeroizing 释放清零。
@@ -291,7 +328,7 @@ impl From<Reply> for ReplyView {
             events: r
                 .events
                 .into_iter()
-                .map(|e| {
+                .filter_map(|e| {
                     let lock_reason = match e {
                         Event::Locked(r) => Some(r.into()),
                         _ => None,
@@ -302,30 +339,30 @@ impl From<Reply> for ReplyView {
                         }
                         _ => None,
                     };
-                    let (kind, error, kdbx_minor) = match e {
-                        Event::QuickUnlockEnabled => (EventKind::QuickUnlockEnabled, None, None),
-                        Event::QuickUnlockEnableFailed(_) => {
-                            (EventKind::QuickUnlockEnableFailed, None, None)
-                        }
-                        Event::QuickUnlockDisabled => (EventKind::QuickUnlockDisabled, None, None),
-                        Event::QuickUnlockFailed(_) => (EventKind::QuickUnlockFailed, None, None),
-                        Event::Unlocked => (EventKind::Unlocked, None, None),
-                        Event::UnlockFailed(e) => (EventKind::UnlockFailed, Some(e.into()), None),
-                        Event::Locked(_) => (EventKind::Locked, None, None),
-                        Event::ClipboardCleared => (EventKind::ClipboardCleared, None, None),
-                        Event::Inspected(m) => (EventKind::Inspected, None, Some(m)),
-                        Event::InspectFailed(e) => (EventKind::InspectFailed, Some(e.into()), None),
-                        Event::RecentSaveFailed => (EventKind::RecentSaveFailed, None, None),
-                        Event::Created => (EventKind::Created, None, None),
-                        Event::CreateFailed(e) => (EventKind::CreateFailed, Some(e.into()), None),
+                    let kind = match e {
+                        Event::AccessChanged => return None,
+                        Event::Unlocked => EventKind::Unlocked,
+                        Event::Locked(_) => EventKind::Locked,
+                        Event::ClipboardCleared => EventKind::ClipboardCleared,
+                        Event::RecentSaveFailed => EventKind::RecentSaveFailed,
+                        Event::Created => EventKind::Created,
+                        Event::CreateFailed(_) => EventKind::CreateFailed,
+                        Event::QuickUnlockEnabled => EventKind::QuickUnlockEnabled,
+                        Event::QuickUnlockEnableFailed(_) => EventKind::QuickUnlockEnableFailed,
+                        Event::QuickUnlockDisabled => EventKind::QuickUnlockDisabled,
+                        Event::QuickUnlockFailed(_) => EventKind::QuickUnlockFailed,
                     };
-                    EventView {
+                    let error = if let Event::CreateFailed(error) = e {
+                        Some(error.into())
+                    } else {
+                        None
+                    };
+                    Some(EventView {
                         kind,
                         lock_reason,
                         error,
-                        kdbx_minor,
                         quick_error,
-                    }
+                    })
                 })
                 .collect(),
         }
@@ -343,8 +380,12 @@ pub enum FileErrorView {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OutcomeKind {
-    FileRead,
-    FileFailed,
+    BiometricCapability,
+    FileSelected,
+    AccessLease,
+    FileOpened,
+    AccessFailed,
+    KeychainListFailed,
     ClipboardWritten,
     Woke,
     FileWritten,
@@ -361,9 +402,22 @@ pub enum OutcomeKind {
     KeychainListed,
 }
 
-/// 宿主交回的平台结果。字段按 kind 取用：FileRead 用 token/bytes，
-/// FileFailed 用 token/error，ClipboardWritten 用 token/owner。
+/// 系统选择器返回的候选文件。引用只在宿主和 Rust 间传递。
+pub struct FileSelectionView {
+    pub reference: String,
+    pub file_name: String,
+    pub directory: Option<String>,
+    pub writable: Option<bool>,
+}
+
+/// 每次回执使用发起请求的操作号。FileOpened 转交同一打开文件的所有权与身份。
 pub struct OutcomeView {
+    pub biometric: Option<super::access::BiometricMethod>,
+    pub selection: Option<FileSelectionView>,
+    pub lease: Option<String>,
+    pub fd: Option<i32>,
+    pub identity_scope: Option<String>,
+    pub identity_value: Option<String>,
     pub kind: OutcomeKind,
     pub token: u64,
     pub bytes: Vec<u8>,
@@ -371,30 +425,6 @@ pub struct OutcomeView {
     pub owner: Option<String>,
     pub keychain_error: Option<KeychainErrorView>,
     pub accounts: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SessionStatusView {
-    pub reference: String,
-    pub unlocked: bool,
-    pub unlocking: bool,
-    pub lock_at_ms: Option<u64>,
-}
-
-/// 设置自动锁定与剪贴板清除时长（毫秒）。
-#[flutter_rust_bridge::frb(sync)]
-pub fn configure(idle_ms: u64, clipboard_ms: u64) {
-    core().configure(idle_ms, clipboard_ms);
-}
-
-/// 开始解锁。返回 ReadFile 效果；结果经 report_effect 交回。
-#[flutter_rust_bridge::frb(sync)]
-pub fn unlock(reference: String, secret: String) -> Result<ReplyView, OpenErrorView> {
-    let secret = zeroize::Zeroizing::new(secret);
-    core()
-        .unlock(&reference, &secret)
-        .map(Into::into)
-        .map_err(Into::into)
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -420,6 +450,34 @@ pub fn create_vault(reference: String, path: String, name: String, master: Strin
         .into()
 }
 
+/// A successful native open transfers its exclusively owned descriptor to this callback once.
+/// From this point File closes the descriptor on every return path, including a stale receipt.
+#[cfg(unix)]
+fn adopt_open_file(
+    fd: Option<i32>,
+    identity: Option<keelune_core::FileIdentity>,
+) -> keelune_core::FileResult {
+    use std::os::fd::FromRawFd;
+    match fd {
+        Some(fd) if fd >= 0 => keelune_core::FileResult::Opened {
+            // SAFETY: the in-process native openFd transfers an open, owned descriptor.
+            // Dart borrows it for identity before calling report_effect and cannot reuse it.
+            file: unsafe { std::fs::File::from_raw_fd(fd) },
+            identity,
+        },
+        _ => keelune_core::FileResult::Failed(FileError::Io),
+    }
+}
+
+#[cfg(not(unix))]
+fn adopt_open_file(
+    _: Option<i32>,
+    _: Option<keelune_core::FileIdentity>,
+) -> keelune_core::FileResult {
+    // TODO: add owned native handle transfer with the Windows host.
+    keelune_core::FileResult::Failed(FileError::Io)
+}
+
 /// 宿主把平台结果原样交回。KDF 在这里计算，所以不是 sync。
 pub fn report_effect(outcome: OutcomeView, now_ms: u64) -> ReplyView {
     let OutcomeView {
@@ -430,16 +488,53 @@ pub fn report_effect(outcome: OutcomeView, now_ms: u64) -> ReplyView {
         owner,
         keychain_error,
         accounts,
+        selection,
+        lease,
+        fd,
+        identity_scope,
+        identity_value,
+        biometric,
     } = outcome;
     let keychain = || keychain_error.unwrap_or(KeychainErrorView::Failed).into();
     let outcome = match kind {
-        OutcomeKind::FileRead => Outcome::FileRead {
+        OutcomeKind::BiometricCapability => Outcome::BiometricCapability {
             token,
-            result: Ok(bytes),
+            method: biometric.map(Into::into),
         },
-        OutcomeKind::FileFailed => Outcome::FileRead {
+        OutcomeKind::FileSelected => Outcome::Access {
             token,
-            result: Err(file_error(error)),
+            result: keelune_core::FileResult::Selected(selection.map(|s| {
+                keelune_core::FileSelection {
+                    reference: s.reference,
+                    file_name: s.file_name,
+                    directory: s.directory,
+                    writable: s.writable,
+                }
+            })),
+        },
+        OutcomeKind::AccessLease => Outcome::Access {
+            token,
+            result: lease.map_or(
+                keelune_core::FileResult::Failed(FileError::Io),
+                keelune_core::FileResult::Lease,
+            ),
+        },
+        OutcomeKind::FileOpened => Outcome::Access {
+            token,
+            result: adopt_open_file(
+                fd,
+                identity_scope
+                    .zip(identity_value)
+                    .map(|(scope, value)| keelune_core::FileIdentity { scope, value }),
+            ),
+        },
+        OutcomeKind::AccessFailed => Outcome::Access {
+            token,
+            result: keelune_core::FileResult::Failed(file_error(error)),
+        },
+        OutcomeKind::KeychainListFailed => Outcome::KeychainListFailed {
+            token,
+            error: keychain(),
         },
         OutcomeKind::ClipboardWritten => Outcome::ClipboardWritten { token, owner },
         OutcomeKind::FileWritten => Outcome::FileWritten {
@@ -472,43 +567,9 @@ pub fn report_effect(outcome: OutcomeView, now_ms: u64) -> ReplyView {
     core().report(outcome, now_ms).into()
 }
 
-/// 为当前已解锁的库开启快速解锁（§2.5）。返回 KeychainPut 效果。
-#[flutter_rust_bridge::frb(sync)]
-pub fn enable_quick_unlock(now_ms: u64) -> ReplyView {
-    core().enable_quick_unlock(now_ms).into()
-}
-
-/// 关闭快速解锁：清除登记并返回 KeychainDelete 效果。
-#[flutter_rust_bridge::frb(sync)]
-pub fn disable_quick_unlock(reference: String) -> ReplyView {
-    core().disable_quick_unlock(&reference).into()
-}
-
-/// 快速解锁：返回 KeychainGet 效果（系统弹出 Touch ID）；读到后按主密码解锁同样的流程继续。
-#[flutter_rust_bridge::frb(sync)]
-pub fn quick_unlock(reference: String) -> ReplyView {
-    core().quick_unlock(&reference).into()
-}
-
-/// 启动时清理孤立的 Keychain 条目。返回 KeychainList 效果。
-#[flutter_rust_bridge::frb(sync)]
-pub fn sweep_quick_unlock() -> ReplyView {
-    core().sweep_quick_unlock().into()
-}
-
 #[flutter_rust_bridge::frb(sync)]
 pub fn report_activity(now_ms: u64) -> ReplyView {
     core().activity(now_ms).into()
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn session_status() -> Option<SessionStatusView> {
-    core().status().map(|s| SessionStatusView {
-        reference: s.reference,
-        unlocked: s.unlocked,
-        unlocking: s.unlocking,
-        lock_at_ms: s.lock_at_ms,
-    })
 }
 
 /// 平台上报的系统事件，与 platform_channel.dart 的事件名对应。
@@ -532,10 +593,4 @@ pub fn report_system_event(event: SystemEventView) -> ReplyView {
             SystemEventView::AppDeactivated => E::AppDeactivated,
         })
         .into()
-}
-
-/// 设置锁屏、睡眠时是否锁定。
-#[flutter_rust_bridge::frb(sync)]
-pub fn set_lock_on_system(enabled: bool) {
-    core().set_lock_on_system(enabled);
 }

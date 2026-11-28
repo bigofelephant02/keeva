@@ -1,0 +1,817 @@
+import 'package:flutter/services.dart'
+    show KeyEvent, KeyUpEvent, LogicalKeyboardKey;
+import 'package:material_ui/material_ui.dart';
+
+import '../src/rust/api/access.dart';
+import '../src/rust/api/session.dart' show OpenErrorView;
+import '../theme/theme.dart';
+import '../ui/ui.dart';
+import 'access_feedback.dart';
+
+part 'vault_info_panel.dart';
+
+extension on VaultSummary {
+  bool get unavailable => unavailableReason != null;
+}
+
+class UnlockPage extends StatefulWidget {
+  const UnlockPage({
+    super.key,
+    required this.view,
+    required this.onIntent,
+    required this.onCreate,
+  });
+
+  final AccessView view;
+  final ValueChanged<AccessIntent> onIntent;
+  final VoidCallback onCreate;
+
+  @override
+  State<UnlockPage> createState() => _UnlockPageState();
+}
+
+class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
+  final _password = TextEditingController();
+  BigInt? _editedSinceIssue;
+
+  String? get _selected => widget.view.target?.id;
+  List<VaultSummary> get _recent => widget.view.recent;
+  bool get _restoring => widget.view.phase == AccessPhase.restoring;
+  bool get _busy =>
+      widget.view.phase == AccessPhase.unlocking ||
+      widget.view.phase == AccessPhase.checking;
+  void _send(AccessIntentKind kind, {String? id, String? secret}) =>
+      widget.onIntent(AccessIntent(kind: kind, id: id, secret: secret));
+
+  AccessAction? _action(AccessIntentKind kind, String? id) {
+    for (final action in widget.view.actions) {
+      if (action.kind == kind && action.id == id) return action;
+    }
+    return null;
+  }
+
+  bool _enabled(AccessIntentKind kind, [String? id]) =>
+      _action(kind, id)?.enabled ?? false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hold;
+  }
+
+  @override
+  void didUpdateWidget(UnlockPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final changedTarget = oldWidget.view.target?.id != _selected;
+    final issue = widget.view.issue;
+    if (changedTarget) {
+      _password.clear();
+      _editedSinceIssue = null;
+    }
+    final nextIssue =
+        issue != null && oldWidget.view.issue?.serial != issue.serial;
+    final finished =
+        oldWidget.view.phase == AccessPhase.unlocking &&
+        widget.view.phase == AccessPhase.locked;
+    if (!changedTarget && !nextIssue && !finished) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (nextIssue && widget.view.issue?.serial == issue.serial) {
+        final message = accessToastText(
+          issue,
+          biometricName(widget.view.biometric),
+        );
+        if (message != null) KStatusToast.show(context, message);
+      }
+      if (_selected != null &&
+          (changedTarget ||
+              finished ||
+              (nextIssue &&
+                  (issue.kind == AccessIssueKind.requiresPassword ||
+                      issue.kind == AccessIssueKind.quick ||
+                      issue.kind == AccessIssueKind.password)))) {
+        _passwordFocus.requestFocus();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope<Object?>(
+    canPop: !_menu.isOpen && _info == null,
+    onPopInvokedWithResult: (popped, _) {
+      if (popped) return;
+      if (_info != null) {
+        _closeInfo(restoreFocus: true);
+      } else if (_menu.isOpen) {
+        _menu.close();
+      }
+    },
+    child: _animatedAccess(context),
+  );
+
+  void _open() => _send(AccessIntentKind.openFile);
+  void _forget(String id) => _send(AccessIntentKind.forgetRecent, id: id);
+  void _unlock() {
+    if (_action(AccessIntentKind.unlockWithPassword, _selected)?.enabled !=
+        true) {
+      return;
+    }
+    final text = _password.text;
+    _password.clear();
+    _send(AccessIntentKind.unlockWithPassword, id: _selected, secret: text);
+  }
+
+  /// 冷启动淡入，加载/欢迎/解锁/新建之间交叉淡入，避免一闪而过的硬切。
+  /// 减少动态效果时不做动画。
+  // 闪屏最短停留，避免 Rust 读得快时一闪而过。
+  static const _splashMin = Duration(milliseconds: 600);
+  // 用动画控制器计时（而非 Timer），停留期间持续出帧，pumpAndSettle 也能等到它结束。
+  late final AnimationController _hold =
+      AnimationController(vsync: this, duration: _splashMin)
+        ..forward().whenCompleteOrCancel(() {
+          if (mounted) setState(() => _splashHold = false);
+        });
+  bool _splashHold = true;
+
+  /// 开场：闪屏标志（96）缩小并飞到表单标志位置（58），表单随后淡入上浮。
+  late final AnimationController _intro = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+  );
+  bool _introStarted = false;
+  final _formLogo = GlobalKey();
+
+  bool _introDone(BuildContext context) =>
+      MediaQuery.disableAnimationsOf(context) || _intro.isCompleted;
+
+  /// 冷启动闪屏 → 标志移位进入解锁/新建页。之后各状态间不做整页动画。
+  Widget _animatedAccess(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    if (still) _splashHold = false;
+    final splash = _restoring || _splashHold;
+    if (!splash && !still && !_introStarted) {
+      _introStarted = true;
+      // 先让表单布局一帧，量到目标位置再起飞。
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _intro.forward();
+      });
+    }
+    return LayoutBuilder(
+      builder: (context, box) => AnimatedBuilder(
+        animation: _intro,
+        builder: (context, _) {
+          final done = !splash && _introDone(context);
+          final t = splash ? 0.0 : (still ? 1.0 : _intro.value);
+          final fly = Curves.easeInOutCubic.transform(t);
+          final formT = Curves.easeOut.transform(
+            ((t - 0.4) / 0.6).clamp(0.0, 1.0),
+          );
+          final start = Rect.fromCenter(
+            center: box.biggest.center(Offset.zero),
+            width: KBrand.markSplash,
+            height: KBrand.markSplash,
+          );
+          // 目标取上一帧表单标志的位置（表单居中，不随开场移动）。
+          var target = start;
+          final logo =
+              _formLogo.currentContext?.findRenderObject() as RenderBox?;
+          final stack = context.findRenderObject() as RenderBox?;
+          if (logo != null && logo.hasSize && stack != null && stack.hasSize) {
+            target =
+                logo.localToGlobal(Offset.zero, ancestor: stack) & logo.size;
+          }
+          final rect = Rect.lerp(start, target, fly)!;
+          return Stack(
+            children: [
+              if (!splash)
+                Positioned.fill(
+                  child: Opacity(
+                    opacity: formT,
+                    child: Transform.translate(
+                      offset: Offset(0, KBrand.introRise * (1 - formT)),
+                      child: _access(context),
+                    ),
+                  ),
+                ),
+              if (!done)
+                Positioned.fromRect(
+                  rect: rect,
+                  child: IgnorePointer(
+                    child: TweenAnimationBuilder<double>(
+                      key: const Key('splash'),
+                      // 闪屏出现：轻微放大淡入。
+                      tween: Tween(begin: 0, end: 1),
+                      duration: Duration(milliseconds: still ? 0 : 400),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, a, child) => Opacity(
+                        opacity: a,
+                        child: Transform.scale(
+                          scale: 0.92 + 0.08 * a,
+                          child: child,
+                        ),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(
+                          KBrand.markRadiusSplash -
+                              (KBrand.markRadiusSplash -
+                                      KBrand.markRadiusForm) *
+                                  fly,
+                        ),
+                        child: Image.asset(
+                          'assets/branding/keelune-mark.png',
+                          fit: BoxFit.cover,
+                          excludeFromSemantics: true,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  final _passwordFocus = FocusNode();
+
+  /// 菜单最大高度：打开时按触发按钮下方剩余空间计算（H5 sizeMenu）。
+  // H5 .popover max-height: min(407px, --menu-space)。
+  double _menuMax = KPopover.menuMax;
+
+  // 菜单内固定部分高度：上下内边距 16、标题 40、分隔与间距 9、两个操作各 48。
+  final _recentScroll = ScrollController();
+
+  // H5 实测：popover 内边距 16 + 标题 40 + 分隔 9 + 两个操作（宽屏 38，≤560 为 44）。
+  double _menuChrome(BuildContext context) =>
+      16 + 40 + 9 + (MediaQuery.sizeOf(context).width <= 560 ? 88 : 76);
+
+  /// 最近菜单；同时作为点击区域组 id，让库信息浮层不被当成点外部。
+  final _menu = MenuController();
+  final _menuHeading = GlobalKey();
+
+  /// H5 vaultInfo：当前打开的库信息浮层及其 ⓘ。
+  OverlayEntry? _info;
+  String? _infoRef;
+  final Map<String, FocusNode> _infoFocus = {};
+
+  /// H5 history-menu：可聚焦项（各库、打开其他、新建）的焦点，按显示顺序。
+  final Map<String, FocusNode> _itemFocus = {};
+  FocusNode _itemNode(String key) =>
+      _itemFocus.putIfAbsent(key, () => FocusNode(debugLabel: key));
+  List<FocusNode> get _menuOrder => [
+    for (final v in _recent) _itemNode('recent-${v.id}'),
+    _itemNode('open'),
+    _itemNode('create-menu'),
+  ];
+
+  /// ↑↓ 循环，Home/End 到首尾（H5 keydown）。Esc 交给 MenuAnchor。
+  /// 行焦点框是否显示由全局 KFocusVisibility 决定（键盘输入后显示）。
+  KeyEventResult _menuKey(FocusNode _, KeyEvent e) {
+    if (e is KeyUpEvent) return KeyEventResult.ignored;
+    final k = e.logicalKey;
+    final keys = {
+      LogicalKeyboardKey.arrowDown,
+      LogicalKeyboardKey.arrowUp,
+      LogicalKeyboardKey.home,
+      LogicalKeyboardKey.end,
+    };
+    if (!keys.contains(k)) return KeyEventResult.ignored;
+    final order = _menuOrder.where((n) => n.canRequestFocus).toList();
+    if (order.isEmpty) return KeyEventResult.ignored;
+    final i = order.indexWhere((n) => n.hasFocus);
+    final next = k == LogicalKeyboardKey.home
+        ? 0
+        : k == LogicalKeyboardKey.end
+        ? order.length - 1
+        : (i + (k == LogicalKeyboardKey.arrowDown ? 1 : -1) + order.length) %
+              order.length;
+    order[next].requestFocus();
+    return KeyEventResult.handled;
+  }
+
+  /// 菜单触发按钮；关闭菜单后焦点回到这里（H5 closeMenu(true)）。
+  final _triggerFocus = FocusNode(debugLabel: 'vault-trigger');
+
+  /// 选库后菜单关闭：焦点交给密码框，不还给触发按钮。
+  bool _focusPasswordOnClose = false;
+
+  void _menuClosed() {
+    setState(() {});
+    _closeInfo();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_focusPasswordOnClose) {
+        _focusPasswordOnClose = false;
+        _passwordFocus.requestFocus();
+      } else if (!_passwordFocus.hasFocus) {
+        _triggerFocus.requestFocus();
+      }
+    });
+  }
+
+  void _focusCurrentItem() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_menu.isOpen) return;
+      final ref = _selected;
+      final node = ref != null && _recent.any((v) => v.id == ref)
+          ? _itemNode('recent-$ref')
+          : _menuOrder.first;
+      node.requestFocus();
+    });
+  }
+
+  FocusNode _infoNode(String ref) =>
+      _infoFocus.putIfAbsent(ref, () => FocusNode(debugLabel: 'info-$ref'));
+
+  void _closeInfo({bool restoreFocus = false}) {
+    final ref = _infoRef;
+    _info?.remove();
+    _info = null;
+    if (ref == null) return;
+    if (mounted) setState(() => _infoRef = null);
+    if (restoreFocus) _infoFocus[ref]?.requestFocus();
+  }
+
+  void _toggleInfo(BuildContext anchor, VaultSummary v) {
+    if (_infoRef == v.id) return _closeInfo(restoreFocus: true);
+    _closeInfo();
+    final box = anchor.findRenderObject()! as RenderBox;
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    final heading =
+        _menuHeading.currentContext?.findRenderObject() as RenderBox?;
+    // 菜单右缘：标题行右缘加菜单内边距 12。
+    final menuRight = heading == null
+        ? null
+        : heading.localToGlobal(Offset(heading.size.width, 0)).dx + 12;
+    _info = OverlayEntry(
+      builder: (context) => _VaultInfoPanel(
+        vault: v,
+        anchor: rect,
+        beside: menuRight,
+        groupId: _menu,
+        onClose: () => _closeInfo(restoreFocus: true),
+        // 意图交给 Rust；Rust 发出 RevealInFileManager 效果，宿主执行。
+        onReveal: _enabled(AccessIntentKind.revealRecent, v.id)
+            ? () {
+                _closeInfo();
+                _send(AccessIntentKind.revealRecent, id: v.id);
+              }
+            : null,
+      ),
+    );
+    Overlay.of(context).insert(_info!);
+    setState(() => _infoRef = v.id);
+  }
+
+  void _choose(String id) {
+    _focusPasswordOnClose = true;
+    _send(AccessIntentKind.selectRecent, id: id);
+  }
+
+  void _startCreate() => widget.onCreate();
+  Widget _access(BuildContext context) {
+    final ui = KUi.of(context);
+    final c = ui.colors;
+    // 页面内边距是最小留白，表单本身居中（docs/dev/ui.md「布局关系」）。
+    Widget page(Widget child) => Center(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.all(ui.metrics.pageInset),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: KLayout.authMax),
+          child: child,
+        ),
+      ),
+    );
+    final current = widget.view.target;
+    final issue = widget.view.issue;
+    final passwordError =
+        issue?.kind == AccessIssueKind.password &&
+            issue!.serial != _editedSinceIssue
+        ? errorText(issue.openError)
+        : null;
+    final quick = _action(AccessIntentKind.quickUnlock, current?.id);
+    final canUnlock =
+        _action(AccessIntentKind.unlockWithPassword, current?.id)?.enabled ??
+        false;
+    String name(VaultSummary v) => v.label;
+    final secondary = ui.style(ui.type.body, color: c.onSurfaceVariant);
+    return page(
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 开场时闪屏标志飞到这里，落定前隐藏这一份。
+          Center(
+            child: Opacity(
+              opacity: _introDone(context) ? 1 : 0,
+              child: ClipRRect(
+                key: _formLogo,
+                borderRadius: BorderRadius.circular(KBrand.markRadiusForm),
+                child: Image.asset(
+                  'assets/branding/keelune-mark.png',
+                  width: KBrand.markForm,
+                  height: KBrand.markForm,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: KSpace.xl),
+          Text(
+            current == null ? 'Keelune' : '解锁密码库',
+            textAlign: TextAlign.center,
+            style: ui.style(KTypeTokens.pageTitle),
+          ),
+          if (current == null) ...[
+            const SizedBox(height: KSpace.sm),
+            Text('管理本地密码库', textAlign: TextAlign.center, style: secondary),
+            // 有历史时显示库选择器（docs/dev/ui.md「欢迎与解锁」）。
+            if (_recent.isNotEmpty) ...[
+              const SizedBox(height: KSpace.lg),
+              _vaultMenu(context, null, name),
+            ],
+            const SizedBox(height: KSpace.xl),
+            KButton(
+              '打开密码库',
+              key: const Key('open'),
+              kind: KButtonKind.primary,
+              icon: Icons.folder_open_outlined,
+              form: true,
+              onPressed: _enabled(AccessIntentKind.openFile) ? _open : null,
+            ),
+            const SizedBox(height: KSpace.md),
+            KButton(
+              '新建密码库',
+              key: const Key('create'),
+              kind: KButtonKind.quiet,
+              icon: Icons.add,
+              onPressed: _startCreate,
+            ),
+          ] else ...[
+            const SizedBox(height: KSpace.sm),
+            // 菜单宽度取整行表单宽度：Flexible 插槽只有触发器那么宽，在里面量会把菜单压窄。
+            LayoutBuilder(
+              builder: (context, form) => Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: _vaultMenu(
+                      context,
+                      current,
+                      name,
+                      width: form.maxWidth.isFinite ? form.maxWidth : null,
+                    ),
+                  ),
+                  if (current.unavailable) ...[
+                    const SizedBox(width: KSpace.xs),
+                    // 按钮及顺序由 Rust 按失效原因给出，Flutter 只做映射。
+                    for (final a in widget.view.actions.where(
+                      (a) =>
+                          a.id == current.id &&
+                          (a.kind == AccessIntentKind.retry ||
+                              a.kind == AccessIntentKind.reauthorize),
+                    ))
+                      KButton(
+                        a.kind == AccessIntentKind.retry ? '重试' : '重新授权…',
+                        key: Key(
+                          a.kind == AccessIntentKind.retry
+                              ? 'retry'
+                              : 'reauthorize',
+                        ),
+                        kind: KButtonKind.quiet,
+                        onPressed: a.enabled
+                            ? () => _send(a.kind, id: current.id)
+                            : null,
+                      ),
+                    KButton(
+                      '重新选择…',
+                      key: const Key('reselect'),
+                      kind: KButtonKind.quiet,
+                      onPressed: _enabled(AccessIntentKind.openFile)
+                          ? _open
+                          : null,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (current.unavailable)
+              Text(
+                unavailableText(current.unavailableReason),
+                key: const Key('unavailable-reason'),
+                textAlign: TextAlign.center,
+                style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
+              ),
+            const SizedBox(height: KSpace.xl),
+            KField(
+              label: '主密码',
+              fieldKey: const Key('password'),
+              controller: _password,
+              focusNode: _passwordFocus,
+              obscure: true,
+              autofocus: true,
+              enabled: canUnlock && !_busy,
+              error: passwordError,
+              onSubmitted: (_) => _unlock(),
+              onChanged: (_) {
+                if (passwordError != null) {
+                  setState(() => _editedSinceIssue = issue?.serial);
+                }
+              },
+            ),
+            if (_action(AccessIntentKind.chooseKeyFile, current.id)
+                case final action?)
+              _keyFile(current, action, issue),
+            const SizedBox(height: KSpace.md),
+            KButton(
+              _busy ? '正在解锁' : '解锁',
+              key: const Key('unlock'),
+              kind: KButtonKind.primary,
+              form: true,
+              busy: _busy,
+              onPressed: canUnlock ? _unlock : null,
+            ),
+            // §2.5：已配置时显示，主密码入口始终保留。
+            // 未配置时只隐藏、仍占位：表单整体居中，按钮有无不能让上方布局上下跳动。
+            const SizedBox(height: KSpace.md),
+            Visibility(
+              visible: quick != null,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: KButton(
+                '使用 ${biometricName(widget.view.biometric) ?? '设备验证'} 解锁',
+                key: quick == null ? null : const Key('quick-unlock'),
+                icon: Icons.fingerprint,
+                onPressed: quick?.enabled == true && !_busy
+                    ? () => _send(AccessIntentKind.quickUnlock, id: current.id)
+                    : null,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _keyFile(
+    VaultSummary target,
+    AccessAction choose,
+    AccessIssue? issue,
+  ) {
+    final ui = KUi.of(context);
+    final name = target.keyFileName;
+    final clear = _action(AccessIntentKind.clearKeyFile, target.id);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            if (name != null)
+              Expanded(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ui.style(ui.type.caption),
+                ),
+              ),
+            KButton(
+              name == null ? '密钥文件…' : '重新选择…',
+              key: const Key('choose-key-file'),
+              kind: KButtonKind.quiet,
+              onPressed: choose.enabled
+                  ? () => _send(choose.kind, id: target.id)
+                  : null,
+            ),
+            if (name != null && clear != null)
+              KIconAction(
+                key: const Key('clear-key-file'),
+                label: '清除密钥文件',
+                icon: Icons.close,
+                onPressed: clear.enabled
+                    ? () => _send(clear.kind, id: target.id)
+                    : null,
+              ),
+          ],
+        ),
+        if (issue?.kind == AccessIssueKind.keyFile)
+          Text(
+            issue?.openError == OpenErrorView.invalidKeyFile
+                ? errorText(issue?.openError)
+                : '无法读取密钥文件，请重新选择。',
+            key: const Key('key-file-error'),
+            style: ui.style(ui.type.caption, color: ui.colors.error),
+          ),
+      ],
+    );
+  }
+
+  // H5 historyItem：按 id 散列取 rose / mint / apricot。H5 与 surface 按 65% 混合；
+  // 2026-11-28 换 Tailwind 配色后直接用浅底色（用户确认），不再冲淡。
+  // 当前库的选中色、悬停与按下反馈由 KMenuRow 统一处理。
+  Color _rowFill(BuildContext context, VaultSummary v) {
+    final c = KeeluneTokens.of(context).colors;
+    var h = 0;
+    for (final u in v.id.codeUnits) {
+      h = (h * 31 + u) % 3;
+    }
+    return [c.roseC, c.tealC, c.orangeC][h];
+  }
+
+  Widget _vaultMenu(
+    BuildContext context,
+    VaultSummary? current,
+    String Function(VaultSummary) name, {
+    double? width,
+  }) {
+    // H5 .popover left:0;right:0：菜单与表单同宽，否则下方「解锁」按钮会从右缘露出。
+    if (width != null) return _vaultMenuAnchor(context, current, name, width);
+    return LayoutBuilder(
+      builder: (context, box) => _vaultMenuAnchor(
+        context,
+        current,
+        name,
+        box.maxWidth.isFinite ? box.maxWidth : KLayout.authMax,
+      ),
+    );
+  }
+
+  Widget _vaultMenuAnchor(
+    BuildContext context,
+    VaultSummary? current,
+    String Function(VaultSummary) name,
+    double width,
+  ) {
+    return KMenuAnchor(
+      controller: _menu,
+      onOpen: () {
+        setState(() {});
+        _focusCurrentItem();
+      },
+      onClose: _menuClosed,
+      // 浮层自带 menuInset 内边距（描边画在内边距里，不另占宽度），扣掉后与表单外缘对齐。
+      width: width - 2 * KControlShared.menuInset,
+      maxHeight: _menuMax,
+      menuChildren: [
+        Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: _menuKey,
+          // H5 #history-menu aria-label。
+          child: Semantics(
+            container: true,
+            explicitChildNodes: true,
+            label: '最近打开的密码库',
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                KMenuHeader(
+                  key: _menuHeading,
+                  title: '最近打开',
+                  trailing: '${_recent.length} 个',
+                  trailingKey: const Key('recent-count'),
+                ),
+                // H5 .recent-list：只有列表滚动，标题与底部操作固定。
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: (_menuMax - _menuChrome(context)).clamp(
+                      KPopover.listMin,
+                      KPopover.menuMax,
+                    ),
+                  ),
+                  child: SingleChildScrollView(
+                    key: const Key('recent-list'),
+                    primary: false,
+                    controller: _recentScroll,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final v in _recent)
+                          Padding(
+                            padding: EdgeInsets.only(
+                              top: v == _recent.first ? 0 : KSpace.xs,
+                            ),
+                            child: KMenuRow(
+                              key: Key('recent-${v.id}'),
+                              label: name(v),
+                              muted: v.unavailable,
+                              selected: v.id == _selected,
+                              fill: _rowFill(context, v),
+                              focusNode: _itemNode('recent-${v.id}'),
+                              onPressed:
+                                  _enabled(AccessIntentKind.selectRecent, v.id)
+                                  ? () => _choose(v.id)
+                                  : null,
+                              // H5 row-status：不可用/只读标色块，可编辑不标。
+                              status: v.unavailable || v.readOnly
+                                  ? KStatusChip(
+                                      key: Key('status-${v.id}'),
+                                      label: v.unavailable ? '不可用' : '只读',
+                                      tone: v.unavailable
+                                          ? KStatusTone.error
+                                          : KStatusTone.warning,
+                                    )
+                                  : null,
+                              trailingActions: [
+                                // 产品清单 §2.3：ⓘ 显示文件名、目录和 KDBX 版本。
+                                Builder(
+                                  builder: (anchor) => KIconAction(
+                                    key: Key('info-${v.id}'),
+                                    focusNode: _infoNode(v.id),
+                                    label: '${name(v)}的密码库信息',
+                                    icon: Icons.info_outline,
+                                    selected: _infoRef == v.id,
+                                    onPressed: () => _toggleInfo(anchor, v),
+                                  ),
+                                ),
+                                KIconAction(
+                                  key: Key('forget-${v.id}'),
+                                  label: '从最近打开中移除',
+                                  icon: Icons.close,
+                                  onPressed:
+                                      _enabled(
+                                        AccessIntentKind.forgetRecent,
+                                        v.id,
+                                      )
+                                      ? () => _forget(v.id)
+                                      : null,
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                // H5 .menu-actions：固定在底部，上方分隔线。
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: KSpace.xs),
+                  child: Divider(height: KStroke.border),
+                ),
+                KMenuRow(
+                  key: const Key('open'),
+                  focusNode: _itemNode('open'),
+                  leading: const Icon(Icons.folder_open_outlined),
+                  label: '打开其他密码库…',
+                  onPressed: _enabled(AccessIntentKind.openFile) ? _open : null,
+                ),
+                KMenuRow(
+                  key: const Key('create-menu'),
+                  focusNode: _itemNode('create-menu'),
+                  leading: const Icon(Icons.add),
+                  label: '新建密码库',
+                  onPressed: _busy ? null : _startCreate,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+      builder: (context, controller) => KSelectionTrigger(
+        key: const Key('vault-trigger'),
+        labelKey: const Key('selected-vault'),
+        focusNode: _triggerFocus,
+        open: controller.isOpen,
+        label: current == null ? '选择密码库' : name(current),
+        onPressed: _busy
+            ? null
+            : () {
+                if (controller.isOpen) return controller.close();
+                final box = context.findRenderObject()! as RenderBox;
+                final bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
+                final space =
+                    MediaQuery.sizeOf(context).height - bottom - KSpace.lg;
+                setState(
+                  () => _menuMax = space.clamp(
+                    KPopover.menuMin,
+                    KPopover.menuMax,
+                  ),
+                );
+                controller.open();
+              },
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _hold.dispose();
+    _intro.dispose();
+    _recentScroll.dispose();
+
+    _password.dispose();
+    _passwordFocus.dispose();
+    _info?.remove();
+    _triggerFocus.dispose();
+    for (final f in _itemFocus.values) {
+      f.dispose();
+    }
+    for (final f in _infoFocus.values) {
+      f.dispose();
+    }
+    super.dispose();
+  }
+}

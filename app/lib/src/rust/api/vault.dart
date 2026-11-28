@@ -9,8 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
 
-// These functions are ignored because they are not marked as `pub`: `actions_for`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 GroupNodeView listGroups() => RustLib.instance.api.crateApiVaultListGroups();
 
@@ -32,67 +31,6 @@ ReplyView copyField({required String id, required String key}) =>
 /// 评估新主密码强度（新建库强度条）。不保存密码。
 StrengthView passwordStrength({required String password}) =>
     RustLib.instance.api.crateApiVaultPasswordStrength(password: password);
-
-/// 最近列表中某个库已知的 KDF 类型（解锁中提示用）。未知或不在列表中为 None。
-KdfKindView? vaultKdf({required String reference}) =>
-    RustLib.instance.api.crateApiVaultVaultKdf(reference: reference);
-
-/// 最近列表中某个库的恢复操作（解锁页报错卡片的按钮）。
-List<RecoveryActionView> recoveryActions({required String reference}) =>
-    RustLib.instance.api.crateApiVaultRecoveryActions(reference: reference);
-
-/// 启动时调用一次。加载 `app_data_dir` 中的最近列表。
-/// 返回 true 表示最近列表文件损坏、已按空列表处理。
-bool init({required String appDataDir}) =>
-    RustLib.instance.api.crateApiVaultInit(appDataDir: appDataDir);
-
-/// 最近列表，最新在前。
-List<RecentVaultView> recentVaults() =>
-    RustLib.instance.api.crateApiVaultRecentVaults();
-
-/// 检查刚选中的文件。返回 ReadFile 效果；结果经 report_effect 交回后
-/// 发出 Inspected 或 InspectFailed，通过的文件进入最近列表。
-/// `writable` 是系统选文件时报告的可写性；不可写的库标为只读，仍可解锁。
-ReplyView inspectFile({
-  required String reference,
-  required String path,
-  required bool writable,
-}) => RustLib.instance.api.crateApiVaultInspectFile(
-  reference: reference,
-  path: path,
-  writable: writable,
-);
-
-/// 该库是否已配置快速解锁（§2.5）。未接入 Keychain 前始终为 false。
-bool quickUnlockConfigured({required String reference}) => RustLib.instance.api
-    .crateApiVaultQuickUnlockConfigured(reference: reference);
-
-/// 重试最近列表中的条目（§2.3）。结果经 report_effect 交回后发出 Inspected 或
-/// InspectFailed；失败时记录保留并标为不可用。
-ReplyView retryRecent({required String reference}) =>
-    RustLib.instance.api.crateApiVaultRetryRecent(reference: reference);
-
-/// 启动时预选的库（§2.3）。关闭恢复或列表为空时为 null。不跳过主密码。
-String? startupSelection() =>
-    RustLib.instance.api.crateApiVaultStartupSelection();
-
-/// 启动恢复：对预选的库读文件检查。返回 ReadFile 效果；无预选时为空。
-ReplyView restoreStartup() =>
-    RustLib.instance.api.crateApiVaultRestoreStartup();
-
-bool restoreLast() => RustLib.instance.api.crateApiVaultRestoreLast();
-
-/// 设置启动时是否恢复最近一个库。
-ReplyView setRestoreLast({required bool on_}) =>
-    RustLib.instance.api.crateApiVaultSetRestoreLast(on_: on_);
-
-/// 在 Finder 中显示最近列表中的库文件。返回 RevealInFileManager 效果。
-ReplyView revealRecent({required String reference}) =>
-    RustLib.instance.api.crateApiVaultRevealRecent(reference: reference);
-
-/// 从最近列表删除。返回需要宿主执行的 ReleaseReference 效果。
-ReplyView forgetRecent({required String reference}) =>
-    RustLib.instance.api.crateApiVaultForgetRecent(reference: reference);
 
 AppSettingsView appSettings() =>
     RustLib.instance.api.crateApiVaultAppSettings();
@@ -290,64 +228,6 @@ enum IdleTimeoutView { oneMinute, fiveMinutes, fifteenMinutes, thirtyMinutes }
 
 /// 密钥派生函数类型。
 enum KdfKindView { aesKdf, argon2D, argon2Id }
-
-class RecentVaultView {
-  final String reference;
-  final String? displayName;
-  final String fileName;
-  final String directory;
-  final int? kdbxMinor;
-  final bool unavailable;
-
-  /// `unavailable` 为 true 时的原因；旧记录可能为 None。
-  final UnavailableReasonView? unavailableReason;
-
-  /// 写入列表时的时间（Unix 毫秒）；旧记录为 None。
-  final BigInt? lastOpenedMs;
-  final bool readOnly;
-
-  const RecentVaultView({
-    required this.reference,
-    this.displayName,
-    required this.fileName,
-    required this.directory,
-    this.kdbxMinor,
-    required this.unavailable,
-    this.unavailableReason,
-    this.lastOpenedMs,
-    required this.readOnly,
-  });
-
-  @override
-  int get hashCode =>
-      reference.hashCode ^
-      displayName.hashCode ^
-      fileName.hashCode ^
-      directory.hashCode ^
-      kdbxMinor.hashCode ^
-      unavailable.hashCode ^
-      unavailableReason.hashCode ^
-      lastOpenedMs.hashCode ^
-      readOnly.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is RecentVaultView &&
-          runtimeType == other.runtimeType &&
-          reference == other.reference &&
-          displayName == other.displayName &&
-          fileName == other.fileName &&
-          directory == other.directory &&
-          kdbxMinor == other.kdbxMinor &&
-          unavailable == other.unavailable &&
-          unavailableReason == other.unavailableReason &&
-          lastOpenedMs == other.lastOpenedMs &&
-          readOnly == other.readOnly;
-}
-
-/// 条目不可用时的恢复操作，第一个为主操作。
-enum RecoveryActionView { retry, reauthorize, chooseOther }
 
 /// 主密码强度：score 0（极弱）到 4（很强）。
 class StrengthView {

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 // Flutter 交互测试（docs/dev/testing.md §2）：欢迎页与解锁页。
 // 只测 Flutter 负责的部分：给出哪些操作、提交哪个意图、焦点。不断言文案与布局。
 
@@ -18,193 +20,15 @@ import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/access.dart';
+
+import '../test/support/access_fixture.dart';
+import '../test/support/mobile_settings_flow.dart';
+
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
-
-const _empty = ReplyView(effects: [], events: []);
-
-class _FakeApi implements RustLibApi {
-  List<RecentVaultView> recent = const [];
-  String? startup;
-  final List<String> unlocked = [];
-  final List<String> forgotten = [];
-  final List<String> retried = [];
-  bool quick = false;
-
-  /// 为 true 时解锁不交回结果，界面停在忙碌状态。
-  bool hang = false;
-  OpenErrorView unlockError = OpenErrorView.wrongPassword;
-  int restores = 0;
-
-  @override
-  ReplyView crateApiVaultRestoreStartup() {
-    restores++;
-    if (startup == null) return _empty;
-    return const ReplyView(
-      effects: [],
-      events: [EventView(kind: EventKind.inspected)],
-    );
-  }
-
-  @override
-  bool crateApiVaultQuickUnlockConfigured({required String reference}) => quick;
-
-  @override
-  ColorStyleView crateApiVaultColorStyle() => ColorStyleView.standard;
-
-  ColorStyleView settingsStyle = ColorStyleView.standard;
-  AppearanceModeView settingsMode = AppearanceModeView.system;
-  int reschedules = 0;
-  final systemReports = <SystemEventView>[];
-
-  @override
-  ReplyView crateApiSessionReportSystemEvent({required SystemEventView event}) {
-    systemReports.add(event);
-    return _empty;
-  }
-
-  @override
-  AppSettingsView crateApiVaultAppSettings() => AppSettingsView(
-    colorStyle: settingsStyle,
-    appearanceMode: settingsMode,
-    restoreOnStartup: true,
-    idleTimeout: IdleTimeoutView.fiveMinutes,
-    lockOnScreenSleep: true,
-    clipboardTimeout: ClipboardTimeoutView.thirtySeconds,
-  );
-
-  @override
-  ReplyView crateApiVaultRescheduleSettingsTimers() {
-    reschedules++;
-    return _empty;
-  }
-
-  /// 解锁中说明用的 KDF 类型；null 为未知。
-  KdfKindView? kdf;
-
-  @override
-  KdfKindView? crateApiVaultVaultKdf({required String reference}) => kdf;
-
-  /// Rust 给出的恢复操作，按此顺序渲染。
-  List<RecoveryActionView> actions = const [
-    RecoveryActionView.retry,
-    RecoveryActionView.chooseOther,
-  ];
-
-  @override
-  List<RecoveryActionView> crateApiVaultRecoveryActions({
-    required String reference,
-  }) => actions;
-
-  @override
-  ReplyView crateApiVaultRetryRecent({required String reference}) {
-    retried.add(reference);
-    return _empty;
-  }
-
-  final List<(String, String, String, String)> created = [];
-
-  @override
-  Future<ReplyView> crateApiSessionCreateVault({
-    required String reference,
-    required String path,
-    required String name,
-    required String master,
-  }) async {
-    created.add((reference, path, name, master));
-    recent = [
-      RecentVaultView(
-        reference: reference,
-        displayName: name,
-        fileName: 'New.kdbx',
-        directory: '/s',
-        unavailable: false,
-        readOnly: false,
-      ),
-      ...recent,
-    ];
-    return const ReplyView(
-      effects: [],
-      events: [EventView(kind: EventKind.created)],
-    );
-  }
-
-  @override
-  String? crateApiVaultStartupSelection() => startup;
-
-  @override
-  List<RecentVaultView> crateApiVaultRecentVaults() => recent;
-
-  @override
-  ReplyView crateApiSessionUnlock({
-    required String reference,
-    required String secret,
-  }) {
-    unlocked.add(reference);
-    if (hang) return _empty;
-    return ReplyView(
-      effects: [],
-      events: [EventView(kind: EventKind.unlockFailed, error: unlockError)],
-    );
-  }
-
-  final List<String> revealed = [];
-  final List<String> inspected = [];
-
-  @override
-  ReplyView crateApiVaultInspectFile({
-    required String reference,
-    required String path,
-    required bool writable,
-  }) {
-    inspected.add('$reference|$path|$writable');
-    return _empty;
-  }
-
-  @override
-  ReplyView crateApiVaultRevealRecent({required String reference}) {
-    revealed.add(reference);
-    return const ReplyView(effects: [], events: []);
-  }
-
-  @override
-  ReplyView crateApiVaultForgetRecent({required String reference}) {
-    forgotten.add(reference);
-    recent = [
-      for (final v in recent)
-        if (v.reference != reference) v,
-    ];
-    return _empty;
-  }
-
-  @override
-  ReplyView crateApiSessionReportActivity({required BigInt nowMs}) => _empty;
-
-  /// 快速解锁请求（§2.5），按调用顺序。
-  final quickUnlocked = <String>[];
-
-  @override
-  ReplyView crateApiSessionQuickUnlock({required String reference}) {
-    quickUnlocked.add(reference);
-    return _empty;
-  }
-
-  @override
-  ReplyView crateApiSessionSweepQuickUnlock() => _empty;
-
-  @override
-  ReplyView crateApiSessionEnableQuickUnlock({required BigInt nowMs}) => _empty;
-
-  @override
-  ReplyView crateApiSessionDisableQuickUnlock({required String reference}) =>
-      _empty;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('fake api: ${invocation.memberName}');
-}
 
 class _SystemEventPlatform extends PlatformChannel {
   const _SystemEventPlatform(this.events);
@@ -215,38 +39,49 @@ class _SystemEventPlatform extends PlatformChannel {
   Stream<String> systemEvents() => events;
 }
 
-RecentVaultView _v(
+VaultSummary _v(
   String ref, {
   bool unavailable = false,
   bool readOnly = false,
   UnavailableReasonView? reason,
-}) => RecentVaultView(
-  reference: ref,
+}) => VaultSummary(
+  id: ref,
   displayName: 'Vault $ref',
   fileName: '$ref.kdbx',
   directory: '~/Documents',
   kdbxMinor: 1,
-  unavailable: unavailable,
-  unavailableReason: reason,
+  unavailableReason:
+      reason ?? (unavailable ? UnavailableReasonView.unreadable : null),
   readOnly: readOnly,
 );
 
 void main() {
-  final api = _FakeApi();
+  final api = AccessFixture();
   RustLib.initMock(api: api);
+
+  testWidgets('手机从设置返回，保留有效任务；期间锁定后回到当前库的解锁页', (t) async {
+    await checkMobileSettingsReturn(
+      t,
+      api,
+      keeluneTheme(brightness: Brightness.light),
+    );
+  });
 
   /// 最近一次 pump 用的宿主；测试经它投递 Rust 事件（如 locked）。
   late EffectHost host;
 
-  Future<void> pump(WidgetTester tester, List<RecentVaultView> recent) async {
+  EffectHost testHost(PlatformChannel platform) {
+    final host = EffectHost(platform);
+    addTearDown(host.dispose);
+    return host;
+  }
+
+  Future<void> pump(WidgetTester tester, List<VaultSummary> recent) async {
     api
       ..recent = recent
-      ..startup = recent.isEmpty ? null : recent.first.reference
-      ..unlocked.clear()
-      ..forgotten.clear()
-      ..revealed.clear()
-      ..inspected.clear()
-      ..retried.clear()
+      ..startup = recent.isEmpty ? null : recent.first.id
+      ..intents.clear()
+      ..drops.clear()
       ..created.clear();
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
       const EventChannel('keelune/platform/events'),
@@ -254,6 +89,7 @@ void main() {
     );
     const platform = PlatformChannel();
     host = EffectHost(platform);
+    addTearDown(host.dispose);
     await tester.pumpWidget(
       MaterialApp(
         theme: keeluneTheme(brightness: Brightness.light),
@@ -266,7 +102,7 @@ void main() {
 
   Future<void> pumpWith(
     WidgetTester tester,
-    List<RecentVaultView> recent, {
+    List<VaultSummary> recent, {
     required String? startup,
   }) async {
     await pump(tester, recent);
@@ -278,7 +114,7 @@ void main() {
       MaterialApp(
         theme: keeluneTheme(brightness: Brightness.light),
         builder: (context, child) => KFocusVisibility(child: child!),
-        home: AppShell(host: EffectHost(platform), platform: platform),
+        home: AppShell(host: testHost(platform), platform: platform),
       ),
     );
     await tester.pumpAndSettle();
@@ -310,7 +146,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('password')), 'x');
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pumpAndSettle();
-    expect(api.unlocked, ['b']);
+    expect(api.submitted(AccessIntentKind.unlockWithPassword), ['b']);
   });
 
   testWidgets('菜单里移除库，提交移除意图且不改变当前库', (tester) async {
@@ -319,13 +155,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('forget-b')));
     await tester.pumpAndSettle();
-    expect(api.forgotten, ['b']);
+    expect(api.submitted(AccessIntentKind.forgetRecent), ['b']);
     await tester.tapAt(Offset.zero);
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('password')), 'x');
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pumpAndSettle();
-    expect(api.unlocked, ['a']);
+    expect(api.submitted(AccessIntentKind.unlockWithPassword), ['a']);
   });
 
   testWidgets('从菜单选库后，勾选移到所选库，原库不再勾选', (tester) async {
@@ -366,7 +202,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('password')), 'x');
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pumpAndSettle();
-    expect(api.unlocked, ['b']);
+    expect(api.submitted(AccessIntentKind.unlockWithPassword), ['b']);
   });
 
   void stubSavePanel(WidgetTester tester, String? path) {
@@ -417,12 +253,12 @@ void main() {
     await pump(tester, const []);
     stubSavePanel(tester, '/s/New.kdbx');
     await fillCreate(tester);
-    expect(api.created, [('ref-new', '/s/New.kdbx', 'New', 'pw')]);
+    expect(api.created, [('ref-new', '/s/New.kdbx', 'New')]);
     expect(find.byKey(const Key('create-submit')), findsNothing);
     await tester.enterText(find.byKey(const Key('password')), 'pw');
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pumpAndSettle();
-    expect(api.unlocked, ['ref-new']);
+    expect(api.submitted(AccessIntentKind.unlockWithPassword), ['created']);
   });
 
   testWidgets('首次打开没有库：只给打开入口，不给解锁和选库', (tester) async {
@@ -437,7 +273,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     const platform = PlatformChannel();
     await tester.pumpWidget(
-      KeeluneApp(host: EffectHost(platform), platform: platform),
+      KeeluneApp(host: testHost(platform), platform: platform),
     );
     await tester.pumpAndSettle();
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
@@ -446,10 +282,16 @@ void main() {
   });
 
   testWidgets('设置窗口通知后，主窗口重读外观及唤醒时刻', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     api.quick = false;
     await pump(tester, [_v('a')]);
     await tester.pumpWidget(const SizedBox());
     const platform = PlatformChannel();
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('keelune/platform'),
+      (_) async => null,
+    );
     final appHost = EffectHost(platform);
     addTearDown(appHost.dispose);
     addTearDown(() {
@@ -465,7 +307,7 @@ void main() {
       await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
         'keelune/platform/events',
         const StandardMethodCodec().encodeSuccessEnvelope({
-          'event': 'settingsChanged',
+          'event': 'stateChanged',
         }),
         (_) {},
       );
@@ -479,12 +321,25 @@ void main() {
     final context = tester.element(find.byType(Scaffold).first);
     expect(Theme.of(context).brightness, Brightness.dark);
     expect(KeeluneTokens.of(context).colors, same(KColors.vibrantDark));
-    expect(api.reschedules, before + 1);
+    expect(api.reschedules, before);
     expect(find.byKey(const Key('quick-unlock')), findsNothing);
 
     api.quick = true;
     await notify();
     expect(find.byKey(const Key('quick-unlock')), findsOneWidget);
+    api
+      ..paused = true
+      ..fail(AccessIssueKind.requiresPassword);
+    await notify();
+    expect(find.byType(KStatusToast), findsOneWidget);
+    await tester.pump(KDurations.toast);
+    await tester.pumpAndSettle();
+    await notify();
+    expect(find.byType(KStatusToast), findsNothing);
+    expect(
+      tester.widget<KButton>(find.byKey(const Key('quick-unlock'))).onPressed,
+      isNull,
+    );
   });
 
   testWidgets('独立设置宿主不重复提交系统锁屏事件', (tester) async {
@@ -527,7 +382,7 @@ void main() {
     api
       ..recent = [_v('a')]
       ..startup = 'a'
-      ..restores = 0;
+      ..phase = AccessPhase.restoring;
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
       const EventChannel('keelune/platform/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
@@ -537,14 +392,15 @@ void main() {
       MaterialApp(
         theme: keeluneTheme(brightness: Brightness.light),
         builder: (context, child) => KFocusVisibility(child: child!),
-        home: AppShell(host: EffectHost(platform), platform: platform),
+        home: AppShell(host: testHost(platform), platform: platform),
       ),
     );
     // 首帧：Rust 读文件的结果还没交回。
     expect(find.byKey(const Key('splash')), findsOneWidget);
     expect(find.byKey(const Key('unlock')), findsNothing);
-    await tester.pumpAndSettle();
-    expect(api.restores, 1);
+    api.phase = AccessPhase.locked;
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, [_v('a')]);
     expect(find.byKey(const Key('splash')), findsNothing);
     api.startup = null;
   });
@@ -595,7 +451,7 @@ void main() {
     await pump(tester, [_v('a')]);
     await tester.enterText(find.byKey(const Key('password')), 'x');
     await tester.tap(find.byKey(const Key('unlock')));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.byType(KStatusToast), findsOneWidget);
     expect(
       find.text(errorText(OpenErrorView.wrongPassword)),
@@ -605,24 +461,24 @@ void main() {
     api.unlockError = OpenErrorView.wrongPassword;
   });
 
-  testWidgets('空密码：不提交解锁，焦点留在密码框', (tester) async {
+  testWidgets('空密码：Rust 返回字段错误，焦点留在密码框', (tester) async {
     await pump(tester, [_v('a')]);
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pump();
-    expect(api.unlocked, isEmpty);
+    expect(api.submitted(AccessIntentKind.unlockWithPassword), ['a']);
     expect(focused(tester, const Key('password')), isTrue);
   });
 
-  testWidgets('密码错误：原位报错，并单独给出密钥文件不支持的提示', (tester) async {
+  testWidgets('凭据不匹配：原位报错，重新输入后清除', (tester) async {
     await pump(tester, [_v('a')]);
-    expect(find.byKey(const Key('key-file-hint')), findsNothing);
+    expect(find.text(errorText(OpenErrorView.wrongPassword)), findsNothing);
     await tester.enterText(find.byKey(const Key('password')), 'x');
     await tester.tap(find.byKey(const Key('unlock')));
-    await tester.pump();
-    expect(find.byKey(const Key('key-file-hint')), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text(errorText(OpenErrorView.wrongPassword)), findsOneWidget);
     await tester.enterText(find.byKey(const Key('password')), 'y');
-    await tester.pump();
-    expect(find.byKey(const Key('key-file-hint')), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.text(errorText(OpenErrorView.wrongPassword)), findsNothing);
   });
 
   testWidgets('浮动提示前带信息图标（H5 notice icon(info)）', (tester) async {
@@ -722,7 +578,7 @@ void main() {
     await pump(tester, [_v('a')]);
     await tester.enterText(find.byKey(const Key('password')), 'secret');
     await tester.tap(find.byKey(const Key('unlock')));
-    await tester.pump();
+    await tester.pumpAndSettle();
     final field = tester.widget<TextField>(
       find.descendant(
         of: find.byKey(const Key('password')),
@@ -730,8 +586,8 @@ void main() {
       ),
     );
     expect(field.controller!.text, isEmpty);
-    expect(find.text('主密码不正确，请重试。'), findsOneWidget);
-    expect(find.byKey(const Key('key-file-hint')), findsOneWidget);
+    expect(find.text(errorText(OpenErrorView.wrongPassword)), findsOneWidget);
+    expect(find.text(errorText(OpenErrorView.wrongPassword)), findsOneWidget);
   });
 
   testWidgets('ⓘ 打开库信息浮层：文件、目录、版本，可关闭', (tester) async {
@@ -787,7 +643,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('vault-info-reveal')));
     await tester.pumpAndSettle();
-    expect(api.revealed, ['b']);
+    expect(api.submitted(AccessIntentKind.revealRecent), ['b']);
     expect(find.byKey(const Key('vault-info-panel')), findsNothing);
   });
 
@@ -818,19 +674,18 @@ void main() {
       (_) {},
     );
     await tester.pumpAndSettle();
-    expect(calls.single.method, 'createReference');
-    expect(calls.single.arguments, {'handle': 'h1'});
-    expect(api.inspected, ['ref-drop|/syn/drop.kdbx|false']);
+    expect(calls.where((c) => c.method == 'createReference'), isEmpty);
+    expect(api.drops, ['h1']);
   });
 
   testWidgets('ⓘ 版本未知时标为未知', (tester) async {
     await pump(tester, [
-      const RecentVaultView(
-        reference: 'u',
+      const VaultSummary(
+        id: 'u',
         displayName: 'Vault u',
         fileName: 'u.kdbx',
         directory: '~/Documents',
-        unavailable: true,
+        unavailableReason: UnavailableReasonView.unreadable,
         readOnly: false,
       ),
     ]);
@@ -950,7 +805,6 @@ void main() {
     api.quick = true;
     addTearDown(() {
       api.quick = false;
-      api.quickUnlocked.clear();
     });
     await pump(tester, [_v('a')]);
     expect(find.byKey(const Key('quick-unlock')), findsOneWidget);
@@ -959,8 +813,8 @@ void main() {
     // 解锁中转圈持续到 Rust 交回事件；假 API 不交回，只推进一帧。
     await tester.pump();
     // 不走主密码解锁；读 Keychain 与解锁由 Rust 决定。
-    expect(api.quickUnlocked, ['a']);
-    expect(api.unlocked, isEmpty);
+    expect(api.submitted(AccessIntentKind.quickUnlock), ['a']);
+    expect(api.submitted(AccessIntentKind.unlockWithPassword), isEmpty);
     // 进行中不能重复提交。
     final button = tester.widget<KButton>(
       find.byKey(const Key('quick-unlock')),
@@ -969,27 +823,17 @@ void main() {
   });
 
   testWidgets('当前库失效：Rust 给出重试时可重试，提交重试意图', (tester) async {
-    api.actions = const [RecoveryActionView.retry];
-    addTearDown(
-      () => api.actions = const [
-        RecoveryActionView.retry,
-        RecoveryActionView.chooseOther,
-      ],
-    );
+    api.recovery = const [AccessIntentKind.retry];
+    addTearDown(() => api.recovery = const [AccessIntentKind.retry]);
     await pump(tester, [_v('a', unavailable: true)]);
     await tester.tap(find.byKey(const Key('retry')));
     await tester.pumpAndSettle();
-    expect(api.retried, ['a']);
+    expect(api.submitted(AccessIntentKind.retry), ['a']);
   });
 
   testWidgets('当前库失效：Rust 给出重新选择时显示，解锁不可用', (tester) async {
-    api.actions = const [RecoveryActionView.chooseOther];
-    addTearDown(
-      () => api.actions = const [
-        RecoveryActionView.retry,
-        RecoveryActionView.chooseOther,
-      ],
-    );
+    api.recovery = const [];
+    addTearDown(() => api.recovery = const [AccessIntentKind.retry]);
     await pump(tester, [_v('a', unavailable: true)]);
     expect(find.byKey(const Key('reselect')), findsOneWidget);
     final unlock = tester.widget<KButton>(find.byKey(const Key('unlock')));
@@ -1013,16 +857,8 @@ void main() {
   }
 
   testWidgets('无权限：显示重新授权，不显示重试，顺序与 Rust 一致', (tester) async {
-    api.actions = const [
-      RecoveryActionView.reauthorize,
-      RecoveryActionView.chooseOther,
-    ];
-    addTearDown(
-      () => api.actions = const [
-        RecoveryActionView.retry,
-        RecoveryActionView.chooseOther,
-      ],
-    );
+    api.recovery = const [AccessIntentKind.reauthorize];
+    addTearDown(() => api.recovery = const [AccessIntentKind.retry]);
     await pump(tester, [
       _v(
         'a',
@@ -1037,16 +873,8 @@ void main() {
   });
 
   testWidgets('找不到文件：显示重试，顺序与 Rust 一致', (tester) async {
-    api.actions = const [
-      RecoveryActionView.retry,
-      RecoveryActionView.chooseOther,
-    ];
-    addTearDown(
-      () => api.actions = const [
-        RecoveryActionView.retry,
-        RecoveryActionView.chooseOther,
-      ],
-    );
+    api.recovery = const [AccessIntentKind.retry];
+    addTearDown(() => api.recovery = const [AccessIntentKind.retry]);
     await pump(tester, [
       _v('a', unavailable: true, reason: UnavailableReasonView.notFound),
     ]);
@@ -1060,6 +888,43 @@ void main() {
     expect(find.text('当前文件无法读取。'), findsOneWidget);
   });
 
+  for (final inSettings in [false, true]) {
+    testWidgets('已锁定时收到系统锁屏，销毁未提交的密码草稿（设置开启 $inSettings）', (tester) async {
+      await pump(tester, [_v('a')]);
+      final field = find.byKey(const Key('password'));
+      await tester.enterText(field, 'local draft');
+      if (inSettings) {
+        await tester.tap(find.byKey(const Key('app-settings')));
+        await tester.pumpAndSettle();
+      }
+      await host.run(
+        const ReplyView(
+          changed: false,
+          effects: [],
+          events: [
+            EventView(
+              kind: EventKind.locked,
+              lockReason: LockReasonView.screenLocked,
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      if (inSettings) {
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
+      final editable = tester.widget<EditableText>(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+      );
+      expect(editable.controller.text.isEmpty, isTrue);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('selected-vault'))).data,
+        'Vault a',
+      );
+    });
+  }
+
   for (final (reason, text) in const [
     (LockReasonView.idle, '闲置后已自动锁定。'),
     (LockReasonView.screenLocked, '锁屏后已自动锁定。'),
@@ -1069,6 +934,7 @@ void main() {
       await pump(tester, [_v('a')]);
       await host.run(
         ReplyView(
+          changed: true,
           effects: const [],
           events: [EventView(kind: EventKind.locked, lockReason: reason)],
         ),
@@ -1089,6 +955,7 @@ void main() {
       await pump(tester, [_v('a')]);
       await host.run(
         ReplyView(
+          changed: true,
           effects: const [],
           events: [EventView(kind: EventKind.locked, lockReason: reason)],
         ),
@@ -1315,20 +1182,24 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     api
       ..recent = [_v("a")]
-      ..startup = "a";
+      ..startup = "a"
+      ..phase = AccessPhase.restoring;
     const platform = PlatformChannel();
     await tester.pumpWidget(
       MaterialApp(
         theme: keeluneTheme(brightness: Brightness.light),
         builder: (context, child) => KFocusVisibility(child: child!),
-        home: AppShell(host: EffectHost(platform), platform: platform),
+        home: AppShell(host: testHost(platform), platform: platform),
       ),
     );
     // 闪屏只有标志，无转圈。
     expect(find.byKey(const Key('splash')), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     await tester.pumpAndSettle();
-    // 转圈只在解锁按钮内（H5 1126 行），减少动态时静止。
+    api.phase = AccessPhase.locked;
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, [_v('a')]);
+    // 减少动态时，忙碌指示保持静止。
     api.hang = true;
     addTearDown(() => api.hang = false);
     await tester.enterText(find.byKey(const Key('password')), 'x');

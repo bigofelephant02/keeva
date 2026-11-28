@@ -1,0 +1,1013 @@
+use keelune_core::{AccessIntent, AccessPhase, Core, Effect, FileRequest};
+
+#[test]
+fn opening_from_welcome_requests_one_picker_and_never_selects_a_target_in_advance() {
+    let core = Core::new();
+    assert_eq!(core.access_view().phase, AccessPhase::Welcome);
+    let reply = core.submit_access(AccessIntent::OpenFile);
+    assert!(matches!(
+        reply.effects.as_slice(),
+        [Effect::Access {
+            request: FileRequest::PickOpenFile { .. },
+            ..
+        }]
+    ));
+    assert_eq!(core.access_view().phase, AccessPhase::Checking);
+    assert!(core.access_view().target.is_none());
+    assert!(
+        core.submit_access(AccessIntent::OpenFile)
+            .effects
+            .is_empty()
+    );
+}
+
+use keelune_core::{
+    AccessActionKind, AccessIssueKind, FileIdentity, FileResult, FileSelection, Outcome, Reply,
+    Zeroizing,
+};
+use keepass::{Database, DatabaseKey, config::KdfConfig};
+use std::{fs, path::PathBuf};
+
+const PASSWORD: &str = "Synthetic input only";
+struct Fixture {
+    dir: PathBuf,
+}
+impl Fixture {
+    fn new() -> Self {
+        let dir =
+            std::env::temp_dir().join(format!("keelune-access-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        Self { dir }
+    }
+    fn vault(&self, name: &str, password: &str) {
+        let mut db = Database::new();
+        db.config.kdf_config = KdfConfig::Aes { rounds: 8 };
+        db.save(
+            &mut fs::File::create(self.dir.join(name)).unwrap(),
+            DatabaseKey::new().with_password(password),
+        )
+        .unwrap();
+    }
+    fn start(&self) -> Core {
+        let c = Core::new();
+        answer_capability(&c, &c.start(self.dir.join("state")));
+        c
+    }
+    fn selected(&self, c: &Core, reply: Reply, reference: &str) -> Reply {
+        let token = access_token(&reply);
+        c.report(
+            Outcome::Access {
+                token,
+                result: FileResult::Selected(Some(FileSelection {
+                    reference: reference.into(),
+                    file_name: "Vault.kdbx".into(),
+                    directory: None,
+                    writable: None,
+                })),
+            },
+            10,
+        )
+    }
+    fn read(&self, c: &Core, reply: Reply, name: &str, identity: &str) -> Reply {
+        let token = access_token(&reply);
+        let next = c.report(
+            Outcome::Access {
+                token,
+                result: FileResult::Lease("scope".into()),
+            },
+            11,
+        );
+        let token = access_token(&next);
+        c.report(
+            Outcome::Access {
+                token,
+                result: FileResult::Opened {
+                    file: fs::File::open(self.dir.join(name)).unwrap(),
+                    identity: Some(FileIdentity {
+                        scope: "test".into(),
+                        value: identity.into(),
+                    }),
+                },
+            },
+            12,
+        )
+    }
+    fn open(&self, c: &Core, file: &str, reference: &str, identity: &str) -> String {
+        let r = self.selected(c, c.submit_access(AccessIntent::OpenFile), reference);
+        self.read(c, r, file, identity);
+        c.access_view().target.unwrap().id
+    }
+    fn enable_and_lock(&self, c: &Core, id: &str) -> Zeroizing<Vec<u8>> {
+        let put = c.set_quick_unlock(id, true, 20);
+        let (material, token) = put
+            .effects
+            .into_iter()
+            .find_map(|e| match e {
+                Effect::KeychainPut { secret, token, .. } => Some((secret, token)),
+                _ => None,
+            })
+            .unwrap();
+        c.report(
+            Outcome::KeychainStored {
+                token,
+                result: Ok(()),
+            },
+            21,
+        );
+        c.lock();
+        material
+    }
+
+    fn authenticate(&self, c: &Core, id: &str, material: Zeroizing<Vec<u8>>) -> Reply {
+        let r = c.submit_access(AccessIntent::QuickUnlock(id.to_owned()));
+        let token = r
+            .effects
+            .into_iter()
+            .find_map(|e| match e {
+                Effect::KeychainGet { token, .. } => Some(token),
+                _ => None,
+            })
+            .unwrap();
+        c.report(
+            Outcome::KeychainRead {
+                token,
+                result: Ok(material),
+            },
+            22,
+        )
+    }
+
+    fn unlock(&self, c: &Core, id: &str, pw: &str) -> Reply {
+        c.submit_access(AccessIntent::UnlockWithPassword {
+            id: id.into(),
+            secret: Zeroizing::new(pw.into()),
+        })
+    }
+}
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.dir);
+    }
+}
+fn answer_capability(c: &Core, r: &Reply) {
+    for effect in &r.effects {
+        if let Effect::BiometricCapability { token } = effect {
+            c.report(
+                Outcome::BiometricCapability {
+                    token: *token,
+                    method: Some(keelune_core::BiometricMethod::TouchId),
+                },
+                1,
+            );
+        }
+    }
+}
+fn access_token(r: &Reply) -> u64 {
+    r.effects
+        .iter()
+        .find_map(|e| match e {
+            Effect::Access { token, .. } => Some(*token),
+            _ => None,
+        })
+        .expect("missing file operation")
+}
+#[test]
+fn removed_history_does_not_take_the_active_target_or_its_grant() {
+    let f = Fixture::new();
+    f.vault("a", PASSWORD);
+    let c = f.start();
+    let a = f.open(&c, "a", "grant-a", "identity-a");
+    let reply = c.submit_access(AccessIntent::ForgetRecent(a.clone()));
+    assert!(reply.changed());
+    assert!(c.access_view().recent.is_empty());
+    assert!(reply.effects.is_empty());
+    f.read(&c, f.unlock(&c, &a, PASSWORD), "a", "identity-a");
+    assert_eq!(c.access_view().phase, AccessPhase::Unlocked);
+    assert_eq!(f.start().access_view().phase, AccessPhase::Welcome);
+}
+#[test]
+fn reauthorization_keeps_the_original_binding_until_identity_and_disk_commit_succeed() {
+    let f = Fixture::new();
+    f.vault("a", PASSWORD);
+    let c = f.start();
+    let a = f.open(&c, "a", "old", "same");
+    let r = f.unlock(&c, &a, PASSWORD);
+    c.report(
+        Outcome::Access {
+            token: access_token(&r),
+            result: FileResult::Failed(keelune_core::FileError::PermissionDenied),
+        },
+        13,
+    );
+    let r = f.selected(
+        &c,
+        c.submit_access(AccessIntent::Reauthorize(a.clone())),
+        "other",
+    );
+    let result = f.read(&c, r, "a", "different");
+    assert_eq!(
+        c.access_view().issue.unwrap().kind,
+        AccessIssueKind::DifferentFile
+    );
+    assert!(result.effects.contains(&Effect::ReleaseReference {
+        reference: "other".into()
+    }));
+    let r = f.selected(
+        &c,
+        c.submit_access(AccessIntent::Reauthorize(a.clone())),
+        "new",
+    );
+    let result = f.read(&c, r, "a", "same");
+    assert_eq!(c.access_view().target.unwrap().id, a);
+    assert!(result.effects.contains(&Effect::ReleaseReference {
+        reference: "old".into()
+    }));
+    assert!(c.access_view().target.unwrap().unavailable_reason.is_none());
+}
+#[test]
+fn quick_failure_is_per_vault_durable_and_repaired_only_after_valid_material_is_stored() {
+    let f = Fixture::new();
+    f.vault("a", PASSWORD);
+    let c = f.start();
+    let a = f.open(&c, "a", "r", "same");
+    f.read(&c, f.unlock(&c, &a, PASSWORD), "a", "same");
+    let material = f.enable_and_lock(&c, &a);
+    f.vault("a", "changed synthetic");
+    let r = f.authenticate(&c, &a, material);
+    f.read(&c, r, "a", "same");
+    assert_eq!(
+        c.access_view().issue.unwrap().kind,
+        AccessIssueKind::RequiresPassword
+    );
+    let restarted = Core::new();
+    let r = restarted.start(f.dir.join("state"));
+    answer_capability(&restarted, &r);
+    f.read(&restarted, r, "a", "same");
+    let paused = |c: &Core| {
+        c.access_view()
+            .actions
+            .iter()
+            .any(|a| a.kind == AccessActionKind::QuickUnlock && !a.enabled)
+    };
+    assert!(paused(&restarted));
+    f.read(&restarted, f.unlock(&restarted, &a, PASSWORD), "a", "same");
+    assert!(paused(&restarted));
+    let r = f.read(
+        &restarted,
+        f.unlock(&restarted, &a, "changed synthetic"),
+        "a",
+        "same",
+    );
+    let token = r
+        .effects
+        .into_iter()
+        .find_map(|e| match e {
+            Effect::KeychainPut { token, .. } => Some(token),
+            _ => None,
+        })
+        .unwrap();
+    restarted.report(
+        Outcome::KeychainStored {
+            token,
+            result: Ok(()),
+        },
+        23,
+    );
+    restarted.lock();
+    assert!(
+        restarted
+            .access_view()
+            .actions
+            .iter()
+            .any(|a| a.kind == AccessActionKind::QuickUnlock && a.enabled)
+    );
+}
+#[test]
+fn lock_during_a_file_operation_discards_late_data_and_releases_owned_grants() {
+    let f = Fixture::new();
+    f.vault("a", PASSWORD);
+    let c = f.start();
+    let r = f.selected(&c, c.submit_access(AccessIntent::OpenFile), "stale");
+    let r = c.report(
+        Outcome::Access {
+            token: access_token(&r),
+            result: FileResult::Lease("lease".into()),
+        },
+        0,
+    );
+    c.lock();
+    let r = c.report(
+        Outcome::Access {
+            token: access_token(&r),
+            result: FileResult::Opened {
+                file: fs::File::open(f.dir.join("a")).unwrap(),
+                identity: None,
+            },
+        },
+        1,
+    );
+    assert!(matches!(
+        &r.effects[..],
+        [Effect::EndAccess { .. }, Effect::ReleaseReference { .. }]
+    ));
+    assert!(c.access_view().target.is_none());
+}
+#[test]
+fn losing_the_directory_during_reauthorization_retains_the_old_target_and_grant() {
+    let f = Fixture::new();
+    f.vault("a", PASSWORD);
+    let c = f.start();
+    let a = f.open(&c, "a", "old", "same");
+    let r = f.unlock(&c, &a, PASSWORD);
+    c.report(
+        Outcome::Access {
+            token: access_token(&r),
+            result: FileResult::Failed(keelune_core::FileError::PermissionDenied),
+        },
+        11,
+    );
+    let r = f.selected(
+        &c,
+        c.submit_access(AccessIntent::Reauthorize(a.clone())),
+        "candidate",
+    );
+    fs::rename(f.dir.join("state"), f.dir.join("saved")).unwrap();
+    fs::write(f.dir.join("state"), b"synthetic").unwrap();
+    let reply = f.read(&c, r, "a", "same");
+    assert_eq!(
+        c.access_view().issue.unwrap().kind,
+        AccessIssueKind::SaveFailed
+    );
+    assert!(reply.effects.contains(&Effect::ReleaseReference {
+        reference: "candidate".into()
+    }));
+    assert_eq!(c.access_view().target.unwrap().id, a);
+    assert!(!reply.effects.contains(&Effect::ReleaseReference {
+        reference: "old".into()
+    }));
+    fs::remove_file(f.dir.join("state")).unwrap();
+    fs::rename(f.dir.join("saved"), f.dir.join("state")).unwrap();
+    let restarted = Core::new();
+    let restore = restarted.start(f.dir.join("state"));
+    assert!(restore.effects.iter().any(|effect|matches!(effect,Effect::Access{request:FileRequest::BeginAccess{reference},..} if reference=="old")));
+}
+
+#[test]
+fn create_selects_exactly_the_new_verified_file_and_returns_to_locked() {
+    let f = Fixture::new();
+    f.vault("a", PASSWORD);
+    let c = f.start();
+    let original = f.open(&c, "a", "old-ref", "a");
+    let r = c.create_vault("created-ref", "/synthetic/New.kdbx", "Created", PASSWORD);
+    assert!(r.changed(), "other windows must see the new checking phase");
+    let (token, bytes) = r
+        .effects
+        .into_iter()
+        .find_map(|e| match e {
+            Effect::WriteFile { token, bytes, .. } => Some((token, bytes)),
+            _ => None,
+        })
+        .unwrap();
+    fs::write(f.dir.join("new"), bytes.as_slice()).unwrap();
+    let r = c.report(
+        Outcome::FileWritten {
+            token,
+            result: Ok(()),
+        },
+        11,
+    );
+    let result = f.read(&c, r, "new", "new-identity");
+    assert!(result.events.contains(&keelune_core::Event::Created));
+    let view = c.access_view();
+    assert_eq!(view.phase, AccessPhase::Locked);
+    let target = view.target.unwrap();
+    assert_ne!(target.id, original);
+    assert_eq!(target.display_name.as_deref(), Some("Created"));
+    assert_eq!(target.file_name, "New.kdbx");
+}
+
+#[test]
+fn enrollment_write_finishing_after_lock_only_releases_the_orphan() {
+    let f = Fixture::new();
+    f.vault("a", PASSWORD);
+    let c = f.start();
+    let a = f.open(&c, "a", "a", "identity-a");
+    f.read(&c, f.unlock(&c, &a, PASSWORD), "a", "identity-a");
+    let put = c.set_quick_unlock(&a, true, 9);
+    let (token, account) = put
+        .effects
+        .into_iter()
+        .find_map(|e| match e {
+            Effect::KeychainPut { token, account, .. } => Some((token, account)),
+            _ => None,
+        })
+        .unwrap();
+    c.lock();
+    let reply = c.report(
+        Outcome::KeychainStored {
+            token,
+            result: Ok(()),
+        },
+        10,
+    );
+    assert_eq!(reply.effects, vec![Effect::KeychainDelete { account }]);
+    assert!(
+        !c.access_view()
+            .actions
+            .iter()
+            .any(|a| a.kind == AccessActionKind::QuickUnlock)
+    );
+}
+
+#[test]
+fn compound_credentials_remember_only_the_last_successful_key_file() {
+    let f = Fixture::new();
+    let key = b"Synthetic 32 byte key component!";
+    assert_eq!(key.len(), 32);
+    fs::write(f.dir.join("key"), key).unwrap();
+    let mut db = Database::new();
+    db.config.kdf_config = KdfConfig::Aes { rounds: 8 };
+    let credential = DatabaseKey::new()
+        .with_password(PASSWORD)
+        .with_keyfile(&mut &key[..])
+        .unwrap();
+    db.save(&mut fs::File::create(f.dir.join("a")).unwrap(), credential)
+        .unwrap();
+    let c = f.start();
+    let a = f.open(&c, "a", "a", "a");
+    let choose = c.submit_access(AccessIntent::ChooseKeyFile(a.clone()));
+    c.report(
+        Outcome::Access {
+            token: access_token(&choose),
+            result: FileResult::Selected(Some(FileSelection {
+                reference: "key".into(),
+                file_name: "Synthetic.keyx".into(),
+                directory: None,
+                writable: Some(false),
+            })),
+        },
+        0,
+    );
+    let pending = f.read(&c, f.unlock(&c, &a, PASSWORD), "a", "a");
+    f.read(&c, pending, "key", "key");
+    assert_eq!(c.access_view().phase, AccessPhase::Unlocked);
+    let c = Core::new();
+    let restore = c.start(f.dir.join("state"));
+    f.read(&c, restore, "a", "a");
+    assert_eq!(
+        c.access_view().target.unwrap().key_file_name.as_deref(),
+        Some("Synthetic.keyx")
+    );
+    let pending = f.read(&c, f.unlock(&c, &a, PASSWORD), "a", "a");
+    c.report(
+        Outcome::Access {
+            token: access_token(&pending),
+            result: FileResult::Failed(keelune_core::FileError::NotFound),
+        },
+        0,
+    );
+    assert_eq!(
+        c.access_view().issue.unwrap().kind,
+        AccessIssueKind::KeyFile
+    );
+    let cancel = c.submit_access(AccessIntent::ChooseKeyFile(a.clone()));
+    c.report(
+        Outcome::Access {
+            token: access_token(&cancel),
+            result: FileResult::Selected(None),
+        },
+        0,
+    );
+    assert_eq!(
+        c.access_view().target.unwrap().key_file_name.as_deref(),
+        Some("Synthetic.keyx")
+    );
+    let r = c.submit_access(AccessIntent::ClearKeyFile(a));
+    assert!(r.effects.contains(&Effect::ReleaseReference {
+        reference: "key".into()
+    }));
+    let c = Core::new();
+    let restore = c.start(f.dir.join("state"));
+    f.read(&c, restore, "a", "a");
+    assert!(c.access_view().target.unwrap().key_file_name.is_none());
+}
+
+#[test]
+fn different_file_reusing_a_reference_never_inherits_the_old_identity_or_registration() {
+    let f = Fixture::new();
+    f.vault("a", PASSWORD);
+    let c = f.start();
+    let a = f.open(&c, "a", "same-grant", "inode-a");
+    f.read(&c, f.unlock(&c, &a, PASSWORD), "a", "inode-a");
+    let put = c.set_quick_unlock(&a, true, 2);
+    let token = put
+        .effects
+        .into_iter()
+        .find_map(|e| match e {
+            Effect::KeychainPut { token, .. } => Some(token),
+            _ => None,
+        })
+        .unwrap();
+    c.report(
+        Outcome::KeychainStored {
+            token,
+            result: Ok(()),
+        },
+        3,
+    );
+    c.lock();
+    let b = f.open(&c, "a", "same-grant", "inode-b");
+    assert_ne!(a, b);
+    assert_eq!(c.access_view().recent[0].id, b);
+    assert!(
+        !c.access_view()
+            .actions
+            .iter()
+            .any(|a| a.kind == AccessActionKind::QuickUnlock)
+    );
+    c.submit_access(AccessIntent::ForgetRecent(a));
+    assert_eq!(c.access_view().recent.len(), 1);
+    assert_eq!(c.access_view().recent[0].id, b);
+}
+
+#[test]
+fn corrupt_registry_or_failed_enumeration_never_deletes_secure_storage() {
+    let f = Fixture::new();
+    let state = f.dir.join("state");
+    fs::create_dir_all(&state).unwrap();
+    fs::write(state.join("access-v2.json"), b"broken fixture").unwrap();
+    let c = Core::new();
+    let reply = c.start(state.clone());
+    assert!(!reply.effects.iter().any(|e| matches!(
+        e,
+        Effect::KeychainList { .. } | Effect::KeychainDelete { .. }
+    )));
+    fs::remove_file(state.join("access-v2.json")).unwrap();
+    let c = Core::new();
+    let reply = c.start(state);
+    let token = reply
+        .effects
+        .into_iter()
+        .find_map(|e| match e {
+            Effect::KeychainList { token } => Some(token),
+            _ => None,
+        })
+        .unwrap();
+    let r = c.report(
+        Outcome::KeychainListFailed {
+            token,
+            error: keelune_core::KeychainError::Failed,
+        },
+        0,
+    );
+    assert!(r.effects.is_empty());
+    assert!(
+        c.report(
+            Outcome::KeychainListed {
+                token,
+                accounts: vec!["unverified".into()]
+            },
+            0
+        )
+        .effects
+        .is_empty()
+    );
+}
+
+#[test]
+fn failed_sixth_open_and_failed_forget_preserve_every_durable_reference() {
+    let f = Fixture::new();
+    f.vault("v", PASSWORD);
+    let c = f.start();
+    for i in 0..5 {
+        let id = format!("r{i}");
+        f.open(&c, "v", &id, &id);
+    }
+    let before = c.access_view();
+    fs::rename(f.dir.join("state"), f.dir.join("saved")).unwrap();
+    fs::write(f.dir.join("state"), b"blocked").unwrap();
+    let r = c.submit_access(AccessIntent::OpenFile);
+    let r = f.selected(&c, r, "sixth");
+    let r = f.read(&c, r, "v", "sixth");
+    assert!(r.effects.contains(&Effect::ReleaseReference {
+        reference: "sixth".into()
+    }));
+    assert!(!r.effects.contains(&Effect::ReleaseReference {
+        reference: "r0".into()
+    }));
+    assert_eq!(before.recent, c.access_view().recent);
+    let r = c.submit_access(AccessIntent::ForgetRecent(before.recent[4].id.clone()));
+    assert!(r.effects.is_empty());
+    assert_eq!(before.recent, c.access_view().recent);
+    assert_eq!(before.target, c.access_view().target);
+}
+
+#[test]
+fn candidate_error_and_cancel_keep_the_old_target_and_same_names_remain_distinct() {
+    let f = Fixture::new();
+    f.vault("v", PASSWORD);
+    let c = f.start();
+    let a = f.open(&c, "v", "a", "a");
+    let picked = f.selected(&c, c.submit_access(AccessIntent::OpenFile), "bad");
+    fs::write(f.dir.join("bad"), b"invalid").unwrap();
+    f.read(&c, picked, "bad", "bad");
+    assert_eq!(c.access_view().target.unwrap().id, a);
+    assert_eq!(c.access_view().recent.len(), 1);
+    let r = c.submit_access(AccessIntent::OpenFile);
+    c.report(
+        Outcome::Access {
+            token: access_token(&r),
+            result: FileResult::Selected(None),
+        },
+        1,
+    );
+    assert_eq!(c.access_view().target.unwrap().id, a);
+    let b = f.open(&c, "v", "b", "b");
+    assert_ne!(a, b);
+    c.submit_access(AccessIntent::SelectRecent(a.clone()));
+    assert_eq!(c.access_view().target.unwrap().id, a);
+    assert_eq!(c.access_view().recent[0].id, b);
+}
+
+#[test]
+fn shutdown_during_picker_releases_the_returned_candidate_and_never_restarts() {
+    let f = Fixture::new();
+    let c = f.start();
+    let r = c.submit_access(AccessIntent::OpenFile);
+    c.shutdown();
+    let late = f.selected(&c, r, "dropped");
+    assert!(matches!(
+        late.effects.as_slice(),
+        [Effect::ReleaseReference { .. }]
+    ));
+    assert!(c.access_view().target.is_none());
+    assert!(c.start(f.dir.join("state")).effects.is_empty());
+    assert!(c.submit_access(AccessIntent::OpenFile).effects.is_empty());
+}
+
+#[test]
+fn damaged_kdf_header_is_not_admitted_to_history() {
+    let f = Fixture::new();
+    f.vault("original", PASSWORD);
+    let bytes = fs::read(f.dir.join("original")).unwrap();
+    fs::write(f.dir.join("truncated"), &bytes[..12]).unwrap();
+    let c = f.start();
+    let a = f.open(&c, "original", "a", "a");
+    let choose = f.selected(&c, c.submit_access(AccessIntent::OpenFile), "bad");
+    f.read(&c, choose, "truncated", "bad");
+    assert_eq!(c.access_view().target.unwrap().id, a);
+    assert_eq!(c.access_view().recent.len(), 1);
+    assert_eq!(
+        c.access_view().issue.unwrap().kind,
+        AccessIssueKind::Open(keelune_core::OpenError::Read(
+            keelune_core::ReadError::Corrupted
+        ))
+    );
+}
+
+#[test]
+fn startup_refuses_replaced_file_and_retry_remains_bound_to_the_original_grant() {
+    let f = Fixture::new();
+    f.vault("v", PASSWORD);
+    let c = f.start();
+    let id = f.open(&c, "v", "original", "inode-a");
+    let restarted = Core::new();
+    let restoring = restarted.start(f.dir.join("state"));
+    f.read(&restarted, restoring, "v", "inode-b");
+    let target = restarted.access_view().target.unwrap();
+    assert_eq!(target.id, id);
+    assert!(target.unavailable_reason.is_some());
+    assert!(f.unlock(&restarted, &id, PASSWORD).effects.is_empty());
+    let retry = restarted.submit_access(AccessIntent::Retry(id.clone()));
+    assert!(retry.effects.iter().any(|e| matches!(e, Effect::Access {request: FileRequest::BeginAccess{reference}, ..} if reference=="original")));
+    f.read(&restarted, retry, "v", "inode-a");
+    assert!(
+        restarted
+            .access_view()
+            .target
+            .unwrap()
+            .unavailable_reason
+            .is_none()
+    );
+}
+
+#[test]
+fn reauthorization_rejects_missing_identity_and_other_identity_namespaces() {
+    let f = Fixture::new();
+    f.vault("v", PASSWORD);
+    let c = f.start();
+    let id = f.open(&c, "v", "original", "a");
+    let r = f.unlock(&c, &id, PASSWORD);
+    c.report(
+        Outcome::Access {
+            token: access_token(&r),
+            result: FileResult::Failed(keelune_core::FileError::PermissionDenied),
+        },
+        0,
+    );
+    for identity in [
+        None,
+        Some(FileIdentity {
+            scope: "another platform".into(),
+            value: "a".into(),
+        }),
+    ] {
+        let chosen = f.selected(
+            &c,
+            c.submit_access(AccessIntent::Reauthorize(id.clone())),
+            "candidate",
+        );
+        let open = c.report(
+            Outcome::Access {
+                token: access_token(&chosen),
+                result: FileResult::Lease("owned".into()),
+            },
+            0,
+        );
+        let reply = c.report(
+            Outcome::Access {
+                token: access_token(&open),
+                result: FileResult::Opened {
+                    file: fs::File::open(f.dir.join("v")).unwrap(),
+                    identity,
+                },
+            },
+            0,
+        );
+        assert_eq!(
+            reply.effects,
+            vec![
+                Effect::EndAccess {
+                    lease: "owned".into()
+                },
+                Effect::ReleaseReference {
+                    reference: "candidate".into()
+                }
+            ]
+        );
+        assert_eq!(
+            c.access_view().issue.unwrap().kind,
+            AccessIssueKind::DifferentFile
+        );
+        assert_eq!(c.access_view().target.unwrap().id, id);
+    }
+}
+
+#[test]
+fn same_target_selection_does_not_interrupt_its_pending_password_request() {
+    let f = Fixture::new();
+    f.vault("v", PASSWORD);
+    let c = f.start();
+    let id = f.open(&c, "v", "v", "a");
+    let pending = f.unlock(&c, &id, PASSWORD);
+    let same = c.submit_access(AccessIntent::SelectRecent(id));
+    assert!(same.effects.is_empty());
+    assert_eq!(c.access_view().phase, AccessPhase::Unlocking);
+    f.read(&c, pending, "v", "a");
+    assert_eq!(c.access_view().phase, AccessPhase::Unlocked);
+}
+
+#[test]
+fn history_written_after_registry_damage_cannot_authorize_cleanup_after_restart() {
+    let f = Fixture::new();
+    let dir = f.dir.join("state");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("access-v2.json"), b"{").unwrap();
+    f.vault("v", PASSWORD);
+    let c = f.start();
+    f.open(&c, "v", "v", "v");
+    let restarted = Core::new();
+    let r = restarted.start(dir);
+    assert!(
+        !r.effects
+            .iter()
+            .any(|e| matches!(e, Effect::KeychainList { .. }))
+    );
+    assert_eq!(restarted.access_view().recent.len(), 1);
+}
+
+#[test]
+fn actual_screen_lock_notifies_the_locked_form_but_deactivation_keeps_its_draft() {
+    let f = Fixture::new();
+    f.vault("v", PASSWORD);
+    let c = f.start();
+    f.open(&c, "v", "v", "v");
+    assert!(
+        !c.system_event(keelune_core::SystemEvent::AppDeactivated)
+            .changed()
+    );
+    let r = c.system_event(keelune_core::SystemEvent::ScreenLocked);
+    assert!(r.events.contains(&keelune_core::Event::Locked(
+        keelune_core::LockReason::ScreenLocked
+    )));
+    assert_eq!(c.access_view().phase, AccessPhase::Locked);
+}
+
+#[cfg(unix)]
+#[test]
+fn late_read_finishes_without_broadcasting_another_windows_lock() {
+    use std::io::Write;
+    use std::os::{fd::OwnedFd, unix::net::UnixStream};
+    use std::sync::Arc;
+    let f = Fixture::new();
+    f.vault("v", PASSWORD);
+    let c = Arc::new(f.start());
+    let id = f.open(&c, "v", "v", "v");
+    let r = f.unlock(&c, &id, PASSWORD);
+    let open = c.report(
+        Outcome::Access {
+            token: access_token(&r),
+            result: FileResult::Lease("lease".into()),
+        },
+        0,
+    );
+    let token = access_token(&open);
+    let (mut writer, reader) = UnixStream::pair().unwrap();
+    writer
+        .set_write_timeout(Some(std::time::Duration::from_secs(5)))
+        .unwrap();
+    let worker = Arc::clone(&c);
+    let blocked = std::thread::spawn(move || {
+        worker.report(
+            Outcome::Access {
+                token,
+                result: FileResult::Opened {
+                    file: fs::File::from(OwnedFd::from(reader)),
+                    identity: Some(FileIdentity {
+                        scope: "test".into(),
+                        value: "v".into(),
+                    }),
+                },
+            },
+            1,
+        )
+    });
+    // Exceed the socket buffer so the worker must already be reading outside the session lock.
+    writer.write_all(&vec![0; 4 * 1024 * 1024]).unwrap();
+    assert!(c.lock().changed());
+    drop(writer);
+    let late = blocked.join().unwrap();
+    assert_eq!(
+        late.effects,
+        vec![Effect::EndAccess {
+            lease: "lease".into()
+        }]
+    );
+    assert!(!late.changed());
+    assert_eq!(c.access_view().phase, AccessPhase::Locked);
+}
+
+#[test]
+fn disabling_quick_unlock_while_the_authenticated_file_is_opening_revokes_it() {
+    let f = Fixture::new();
+    f.vault("v", PASSWORD);
+    let c = f.start();
+    let id = f.open(&c, "v", "v", "v");
+    f.read(&c, f.unlock(&c, &id, PASSWORD), "v", "v");
+    let secret = f.enable_and_lock(&c, &id);
+    let file = f.authenticate(&c, &id, secret);
+    let open = c.report(
+        Outcome::Access {
+            token: access_token(&file),
+            result: FileResult::Lease("owned".into()),
+        },
+        0,
+    );
+    c.set_quick_unlock(&id, false, 1);
+    let late = c.report(
+        Outcome::Access {
+            token: access_token(&open),
+            result: FileResult::Opened {
+                file: fs::File::open(f.dir.join("v")).unwrap(),
+                identity: Some(FileIdentity {
+                    scope: "test".into(),
+                    value: "v".into(),
+                }),
+            },
+        },
+        2,
+    );
+    assert_eq!(c.access_view().phase, AccessPhase::Locked);
+    assert!(!late.changed());
+    assert_eq!(
+        late.effects,
+        vec![Effect::EndAccess {
+            lease: "owned".into()
+        }]
+    );
+}
+
+#[test]
+fn valid_drop_selects_the_checked_file_and_a_busy_drop_returns_only_its_handle() {
+    let f = Fixture::new();
+    f.vault("v", PASSWORD);
+    let c = f.start();
+
+    let drop = c.file_dropped("first".into());
+    assert!(matches!(drop.effects.as_slice(), [Effect::Access {
+        request: FileRequest::CreateReference {handle}, ..
+    }] if handle == "first"));
+    assert!(c.access_view().target.is_none());
+    let extra = c.file_dropped("second".into());
+    assert_eq!(
+        extra.effects,
+        vec![Effect::ReleaseDrop {
+            handle: "second".into()
+        }]
+    );
+    assert!(!extra.changed());
+
+    let read = f.selected(&c, drop, "dropped-file");
+    assert!(c.access_view().recent.is_empty());
+    f.read(&c, read, "v", "object");
+    let view = c.access_view();
+    let id = view.target.unwrap().id;
+    assert_eq!(view.phase, AccessPhase::Locked);
+    assert_eq!(view.recent.len(), 1);
+    assert_eq!(view.recent[0].id, id);
+    f.read(&c, f.unlock(&c, &id, PASSWORD), "v", "object");
+    let extra = c.file_dropped("workspace".into());
+    assert_eq!(
+        extra.effects,
+        vec![Effect::ReleaseDrop {
+            handle: "workspace".into()
+        }]
+    );
+    assert_eq!(c.access_view().phase, AccessPhase::Unlocked);
+}
+
+#[test]
+fn protected_storage_update_failure_preserves_the_unlocked_session_and_durable_pause() {
+    use keelune_core::{Event, KeychainError, QuickUnlockError};
+    let f = Fixture::new();
+    f.vault("v", PASSWORD);
+    let c = f.start();
+    let id = f.open(&c, "v", "v", "v");
+    f.read(&c, f.unlock(&c, &id, PASSWORD), "v", "v");
+    let material = f.enable_and_lock(&c, &id);
+
+    f.vault("v", "Synthetic replacement");
+    let get = f.authenticate(&c, &id, material);
+    f.read(&c, get, "v", "v");
+    assert_eq!(
+        c.access_view().issue.unwrap().kind,
+        AccessIssueKind::RequiresPassword
+    );
+    let refresh = f.read(&c, f.unlock(&c, &id, "Synthetic replacement"), "v", "v");
+    assert_eq!(c.access_view().phase, AccessPhase::Unlocked);
+    let token = refresh
+        .effects
+        .into_iter()
+        .find_map(|e| match e {
+            Effect::KeychainPut { token, .. } => Some(token),
+            _ => None,
+        })
+        .unwrap();
+    let failed = c.report(
+        Outcome::KeychainStored {
+            token,
+            result: Err(KeychainError::Failed),
+        },
+        23,
+    );
+    assert!(
+        failed
+            .events
+            .contains(&Event::QuickUnlockEnableFailed(QuickUnlockError::Keychain(
+                KeychainError::Failed
+            )))
+    );
+    assert!(
+        !failed
+            .effects
+            .iter()
+            .any(|e| matches!(e, Effect::KeychainDelete { .. }))
+    );
+    assert_eq!(c.access_view().phase, AccessPhase::Unlocked);
+    c.lock();
+    assert!(
+        c.submit_access(AccessIntent::QuickUnlock(id.clone()))
+            .effects
+            .is_empty()
+    );
+
+    let restarted = Core::new();
+    let restore = restarted.start(f.dir.join("state"));
+    answer_capability(&restarted, &restore);
+    f.read(&restarted, restore, "v", "v");
+    assert!(
+        restarted
+            .access_view()
+            .actions
+            .iter()
+            .any(|a| a.kind == AccessActionKind::QuickUnlock
+                && a.id.as_ref() == Some(&id)
+                && !a.enabled)
+    );
+    assert!(
+        restarted
+            .submit_access(AccessIntent::QuickUnlock(id))
+            .effects
+            .is_empty()
+    );
+}

@@ -52,6 +52,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
     final name = _name.text.trim();
     final picked = await widget.platform.pickSaveFile(
       '${name.isEmpty ? '密码库' : name}.kdbx',
+      const ['kdbx'],
     );
     if (picked == null || !mounted) return;
     await widget.onSubmit(picked.reference, picked.path, name, _master.text);

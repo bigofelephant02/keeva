@@ -2,3 +2,5 @@
 # 只能追加，不能删除。全部页面迁移后删除本文件，检查改为覆盖 app/lib/pages/。
 app/lib/pages/app_shell.dart
 app/lib/pages/app_settings.dart
+app/lib/pages/unlock_page.dart
+app/lib/pages/vault_info_panel.dart

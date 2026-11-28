@@ -3,15 +3,27 @@
 //! 只用系统名词；实现只持有系统句柄并如实返回结果。仅供测试与新平台对照。
 
 use std::collections::{BTreeSet, HashMap};
+use std::fs::File;
+use std::io::{Seek, Write};
 
-use keelune_core::{Core, Effect, Event, FileError, KeychainError, Outcome, Reply};
+use keelune_core::{
+    Core, Effect, Event, FileError, FileIdentity, FileRequest, FileResult, FileSelection,
+    KeychainError, Outcome, Reply,
+};
 
-/// 阶段 1 已接入的原子操作，与 Swift 通道方法名一致。
+/// 当前接入的原子操作，与 Swift 通道方法名一致。
 pub const CAPABILITIES: &[&str] = &[
     "pickOpenFile",
+    "createReference",
+    "beginAccess",
+    "endAccess",
+    "openFd",
+    "fileIdentity",
+    "closeFd",
+    "discardHandle",
     "resolveReference",
     "releaseReference",
-    "readFile",
+    "applicationSupportDirectory",
     "clipboardWrite",
     "clipboardClearIfOwner",
     "pickSaveFile",
@@ -23,6 +35,7 @@ pub const CAPABILITIES: &[&str] = &[
     "keychainList",
     "biometricCapability",
     "openWindow",
+    "stateChanged",
 ];
 
 /// 选中文件：不透明引用与显示路径。
@@ -34,13 +47,34 @@ pub struct Picked {
     pub writable: bool,
 }
 
+impl From<Picked> for FileSelection {
+    fn from(pick: Picked) -> Self {
+        let path = std::path::Path::new(&pick.path);
+        Self {
+            file_name: path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            directory: path.parent().map(|p| p.to_string_lossy().into_owned()),
+            reference: pick.reference,
+            writable: Some(pick.writable),
+        }
+    }
+}
+
 /// 平台原子能力。每个方法一次系统操作，如实返回。
 pub trait Platform {
+    type OpenFile: Into<File>;
     fn pick_open_file(&mut self, allowed_extensions: &[&str]) -> Option<Picked>;
+    fn create_reference(&mut self, handle: &str) -> Result<Picked, FileError>;
+    fn discard_handle(&mut self, handle: &str);
+    fn begin_access(&mut self, reference: &str) -> Result<String, FileError>;
+    fn end_access(&mut self, lease: &str);
+    fn open_fd(&mut self, lease: &str) -> Result<Self::OpenFile, FileError>;
+    fn file_identity(&self, opened: &Self::OpenFile) -> Result<Option<FileIdentity>, FileError>;
     /// 返回当前路径与是否过期。
     fn resolve_reference(&mut self, reference: &str) -> Result<(String, bool), FileError>;
     fn release_reference(&mut self, reference: &str);
-    fn read_file(&mut self, reference: &str) -> Result<Vec<u8>, FileError>;
     /// 系统保存面板；返回新签发的可写引用。取消为 None。
     fn pick_save_file(&mut self, suggested_name: &str) -> Option<Picked>;
     /// 先写同目录临时文件并 sync，再原子替换目标。
@@ -57,7 +91,8 @@ pub trait Platform {
     /// 删除；不存在也算成功。
     fn keychain_delete(&mut self, account: &str);
     /// 列出本应用条目的 account，不读内容、不触发验证。
-    fn keychain_list(&mut self) -> Vec<String>;
+    fn keychain_list(&mut self) -> Result<Vec<String>, KeychainError>;
+    fn biometric_capability(&self) -> Option<keelune_core::BiometricMethod>;
 }
 
 /// 通用宿主执行器：执行效果，把结果与原 token 交回 Core，直到没有新效果。
@@ -75,10 +110,48 @@ pub fn drive(
         events.extend(reply.events);
         for effect in reply.effects {
             match effect {
-                Effect::ReadFile { reference, token } => {
-                    let result = platform.read_file(&reference);
-                    queue.push(core.report(Outcome::FileRead { token, result }, now_ms));
+                Effect::Access { token, request } => {
+                    let result = match request {
+                        FileRequest::PickOpenFile { extensions } => {
+                            let filters = extensions.iter().map(String::as_str).collect::<Vec<_>>();
+                            FileResult::Selected(platform.pick_open_file(&filters).map(Into::into))
+                        }
+                        FileRequest::CreateReference { handle } => {
+                            match platform.create_reference(&handle) {
+                                Ok(file) => FileResult::Selected(Some(file.into())),
+                                Err(error) => FileResult::Failed(error),
+                            }
+                        }
+                        FileRequest::BeginAccess { reference } => {
+                            match platform.begin_access(&reference) {
+                                Ok(lease) => FileResult::Lease(lease),
+                                Err(error) => FileResult::Failed(error),
+                            }
+                        }
+                        FileRequest::OpenFile { lease } => {
+                            match platform.open_fd(&lease).and_then(|opened| {
+                                let identity = platform.file_identity(&opened)?;
+                                Ok(FileResult::Opened {
+                                    file: opened.into(),
+                                    identity,
+                                })
+                            }) {
+                                Ok(result) => result,
+                                Err(error) => FileResult::Failed(error),
+                            }
+                        }
+                    };
+                    queue.push(core.report(Outcome::Access { token, result }, now_ms));
                 }
+                Effect::BiometricCapability { token } => queue.push(core.report(
+                    Outcome::BiometricCapability {
+                        token,
+                        method: platform.biometric_capability(),
+                    },
+                    now_ms,
+                )),
+                Effect::EndAccess { lease } => platform.end_access(&lease),
+                Effect::ReleaseDrop { handle } => platform.discard_handle(&handle),
                 Effect::ClipboardWrite { text, token } => {
                     let owner = platform.clipboard_write(text.as_str());
                     queue.push(core.report(Outcome::ClipboardWritten { token, owner }, now_ms));
@@ -114,8 +187,11 @@ pub fn drive(
                 }
                 Effect::KeychainDelete { account } => platform.keychain_delete(&account),
                 Effect::KeychainList { token } => {
-                    let accounts = platform.keychain_list();
-                    queue.push(core.report(Outcome::KeychainListed { token, accounts }, now_ms));
+                    let outcome = match platform.keychain_list() {
+                        Ok(accounts) => Outcome::KeychainListed { token, accounts },
+                        Err(error) => Outcome::KeychainListFailed { token, error },
+                    };
+                    queue.push(core.report(outcome, now_ms));
                 }
             }
         }
@@ -126,6 +202,10 @@ pub fn drive(
 /// 只实现能力清单的内存平台。
 #[derive(Default)]
 pub struct FakePlatform {
+    pub dropped_files: HashMap<String, String>,
+    pub leases: HashMap<String, String>,
+    pub identities: HashMap<String, FileIdentity>,
+    pub list_error: Option<KeychainError>,
     /// 路径 → 文件字节。
     pub files: HashMap<String, Vec<u8>>,
     /// 下一次 pick_open_file 返回的路径。
@@ -165,12 +245,25 @@ impl FakePlatform {
     }
 }
 
+pub struct FakeOpenFile {
+    file: File,
+    identity: FileIdentity,
+}
+
+impl From<FakeOpenFile> for File {
+    fn from(opened: FakeOpenFile) -> Self {
+        opened.file
+    }
+}
+
 impl Platform for FakePlatform {
+    type OpenFile = FakeOpenFile;
     fn pick_open_file(&mut self, allowed_extensions: &[&str]) -> Option<Picked> {
         let path = self.next_pick.take()?;
-        if !allowed_extensions
-            .iter()
-            .any(|e| path.ends_with(&format!(".{e}")))
+        if !allowed_extensions.is_empty()
+            && !allowed_extensions
+                .iter()
+                .any(|e| path.ends_with(&format!(".{e}")))
         {
             return None;
         }
@@ -184,6 +277,65 @@ impl Platform for FakePlatform {
         })
     }
 
+    fn create_reference(&mut self, handle: &str) -> Result<Picked, FileError> {
+        let path = self
+            .dropped_files
+            .remove(handle)
+            .ok_or(FileError::NotFound)?;
+        let reference = self.id("ref");
+        self.references.insert(reference.clone(), path.clone());
+        Ok(Picked {
+            reference,
+            writable: !self.read_only.contains(&path),
+            path,
+        })
+    }
+    fn discard_handle(&mut self, handle: &str) {
+        self.dropped_files.remove(handle);
+    }
+    fn begin_access(&mut self, reference: &str) -> Result<String, FileError> {
+        let path = self
+            .references
+            .get(reference)
+            .cloned()
+            .ok_or(FileError::NotFound)?;
+        let lease = self.id("lease");
+        self.leases.insert(lease.clone(), path);
+        Ok(lease)
+    }
+    fn end_access(&mut self, lease: &str) {
+        assert!(
+            self.leases.remove(lease).is_some(),
+            "unknown or already released lease"
+        );
+    }
+    fn open_fd(&mut self, lease: &str) -> Result<Self::OpenFile, FileError> {
+        let path = self.leases.get(lease).ok_or(FileError::NotFound)?.clone();
+        let bytes = self.files.get(&path).ok_or(FileError::NotFound)?;
+        let mut file = tempfile::tempfile().map_err(|_| FileError::Io)?;
+        file.write_all(bytes)
+            .and_then(|()| file.rewind())
+            .map_err(|_| FileError::Io)?;
+        if !self.identities.contains_key(&path) {
+            let value = self.id("object");
+            self.identities.insert(
+                path.clone(),
+                FileIdentity {
+                    scope: "fixture".into(),
+                    value,
+                },
+            );
+        }
+        Ok(FakeOpenFile {
+            file,
+            identity: self.identities[&path].clone(),
+        })
+    }
+
+    fn file_identity(&self, opened: &Self::OpenFile) -> Result<Option<FileIdentity>, FileError> {
+        Ok(Some(opened.identity.clone()))
+    }
+
     fn resolve_reference(&mut self, reference: &str) -> Result<(String, bool), FileError> {
         let path = self.references.get(reference).ok_or(FileError::NotFound)?;
         Ok((path.clone(), false))
@@ -192,14 +344,6 @@ impl Platform for FakePlatform {
     fn release_reference(&mut self, reference: &str) {
         self.references.remove(reference);
         self.released.insert(reference.to_owned());
-    }
-
-    fn read_file(&mut self, reference: &str) -> Result<Vec<u8>, FileError> {
-        let path = self
-            .references
-            .get(reference)
-            .ok_or(FileError::PermissionDenied)?;
-        self.files.get(path).cloned().ok_or(FileError::NotFound)
     }
 
     fn pick_save_file(&mut self, _suggested_name: &str) -> Option<Picked> {
@@ -268,7 +412,13 @@ impl Platform for FakePlatform {
         self.keychain.remove(account);
     }
 
-    fn keychain_list(&mut self) -> Vec<String> {
-        self.keychain.keys().cloned().collect()
+    fn biometric_capability(&self) -> Option<keelune_core::BiometricMethod> {
+        (!self.keychain_unavailable).then_some(keelune_core::BiometricMethod::TouchId)
+    }
+    fn keychain_list(&mut self) -> Result<Vec<String>, KeychainError> {
+        if let Some(error) = self.list_error {
+            return Err(error);
+        }
+        Ok(self.keychain.keys().cloned().collect())
     }
 }

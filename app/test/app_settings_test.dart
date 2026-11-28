@@ -1,3 +1,4 @@
+import 'dart:async';
 // 应用设置页交互测试（product.md §11、§2.5）。
 // 验证布局变化与焦点，以及 Rust 设置状态在界面中的呈现。
 
@@ -6,14 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/app_settings.dart';
 import 'package:keelune/platform/platform_channel.dart';
+import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
-
-const _empty = ReplyView(effects: [], events: []);
 
 class _FakeApi implements RustLibApi {
   ColorStyleView style = ColorStyleView.standard;
@@ -73,45 +73,58 @@ class _FakeApi implements RustLibApi {
     return writeSucceeds;
   }
 
-  SessionStatusView? status;
+  bool? unlocked;
+  BiometricMethod? biometric;
   bool configured = false;
   final enabled = <BigInt>[];
   final disabled = <String>[];
-
-  /// enable 交回的事件；null 表示不交回（停在进行中）。
   EventView? enableEvent;
 
   @override
-  SessionStatusView? crateApiSessionSessionStatus() => status;
-
-  @override
-  bool crateApiVaultQuickUnlockConfigured({required String reference}) =>
-      configured;
-
-  @override
-  List<RecentVaultView> crateApiVaultRecentVaults() => const [
-    RecentVaultView(
-      reference: 'a',
+  AccessView crateApiAccessAccessView() {
+    const vault = VaultSummary(
+      id: 'a',
       displayName: 'Keelune-acceptance',
-      fileName: 'Keelune-acceptance.kdbx',
-      directory: '/synthetic',
-      unavailable: false,
+      fileName: 'synthetic.kdbx',
+      directory: '',
       readOnly: false,
-    ),
-  ];
-
-  @override
-  ReplyView crateApiSessionEnableQuickUnlock({required BigInt nowMs}) {
-    enabled.add(nowMs);
-    final e = enableEvent;
-    return e == null ? _empty : ReplyView(effects: const [], events: [e]);
+    );
+    return AccessView(
+      phase: switch (unlocked) {
+        true => AccessPhase.unlocked,
+        false => AccessPhase.locked,
+        null => AccessPhase.welcome,
+      },
+      target: unlocked == null ? null : vault,
+      recent: const [],
+      biometric: biometric,
+      actions: [
+        if (configured)
+          const AccessAction(
+            kind: AccessIntentKind.quickUnlock,
+            id: 'a',
+            enabled: false,
+          ),
+      ],
+    );
   }
 
   @override
-  ReplyView crateApiSessionDisableQuickUnlock({required String reference}) {
-    disabled.add(reference);
+  Future<ReplyView> crateApiAccessSetQuickUnlock({
+    required String id,
+    required bool enabled,
+    required BigInt nowMs,
+  }) async {
+    if (enabled) {
+      this.enabled.add(nowMs);
+      final event = enableEvent;
+      if (event == null) return Completer<ReplyView>().future;
+      return ReplyView(changed: true, effects: const [], events: [event]);
+    }
+    disabled.add(id);
     configured = false;
     return const ReplyView(
+      changed: true,
       effects: [],
       events: [EventView(kind: EventKind.quickUnlockDisabled)],
     );
@@ -121,9 +134,6 @@ class _FakeApi implements RustLibApi {
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('fake api: ${invocation.memberName}');
 }
-
-SessionStatusView _status({required bool unlocked}) =>
-    SessionStatusView(reference: 'a', unlocked: unlocked, unlocking: false);
 
 void main() {
   final api = _FakeApi();
@@ -163,6 +173,12 @@ void main() {
     TargetPlatform platform = TargetPlatform.macOS,
     double textScale = 1,
   }) async {
+    api.biometric = switch (quickUnlockMethod) {
+      'Touch ID' => BiometricMethod.touchId,
+      'Face ID' => BiometricMethod.faceId,
+      null => null,
+      _ => BiometricMethod.device,
+    };
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
@@ -170,6 +186,11 @@ void main() {
       const EventChannel('keelune/platform/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
+    final host = EffectHost(const PlatformChannel());
+    addTearDown(host.dispose);
+    if (onSettingsChanged != null) {
+      host.changes.listen((_) => onSettingsChanged());
+    }
     await tester.pumpWidget(
       MaterialApp(
         theme: keeluneTheme(brightness: Brightness.light)
@@ -181,11 +202,7 @@ void main() {
             child: child!,
           ),
         ),
-        home: AppSettingsPage(
-          host: EffectHost(const PlatformChannel()),
-          onSettingsChanged: onSettingsChanged,
-          quickUnlockMethod: quickUnlockMethod,
-        ),
+        home: AppSettingsPage(host: host),
       ),
     );
     await tester.pumpAndSettle();
@@ -194,7 +211,7 @@ void main() {
 
   setUp(() {
     api
-      ..status = null
+      ..unlocked = null
       ..configured = false
       ..enableEvent = null
       ..enabled.clear()
@@ -298,7 +315,7 @@ void main() {
   });
 
   testWidgets('缩小窗口并放大文字后，滚动详情仍可辨认分类并返回', (tester) async {
-    api.status = _status(unlocked: true);
+    api.unlocked = true;
     await pump(tester, size: const Size(560, 400), textScale: 2);
     await select(tester, 'security');
     await resize(tester, 360, 320);
@@ -321,7 +338,7 @@ void main() {
   });
 
   testWidgets('默认桌面窗口可完整显示分类和已解锁的安全选项', (tester) async {
-    api.status = _status(unlocked: true);
+    api.unlocked = true;
     const size = Size(KWindow.settingsWidth, KWindow.settingsHeight);
     await pump(tester, size: size);
     expect(keyed('settings-detail-appearance'), findsOneWidget);
@@ -414,7 +431,7 @@ void main() {
   });
 
   testWidgets('设备不可用时隐藏开关，仍可移除已有登记', (tester) async {
-    api.status = _status(unlocked: true);
+    api.unlocked = true;
     await pump(tester, openSecurity: true, quickUnlockMethod: null);
     expect(keyed('quick-unlock-unavailable'), findsOneWidget);
     expect(keyed('quick-unlock-switch'), findsNothing);
@@ -452,7 +469,7 @@ void main() {
   });
 
   testWidgets('已锁定且未开启：开关关闭且不可用', (tester) async {
-    api.status = _status(unlocked: false);
+    api.unlocked = false;
     await pump(tester, openSecurity: true);
     expect(row(tester).value, isFalse);
     expect(row(tester).onChanged, isNull);
@@ -460,7 +477,7 @@ void main() {
 
   testWidgets('已锁定且已开启：可以关闭，提交关闭意图', (tester) async {
     api
-      ..status = _status(unlocked: false)
+      ..unlocked = false
       ..configured = true;
     await pump(tester, openSecurity: true);
     expect(row(tester).value, isTrue);
@@ -472,7 +489,7 @@ void main() {
   });
 
   testWidgets('已解锁：打开开关提交开启意图，进行中不可再点', (tester) async {
-    api.status = _status(unlocked: true);
+    api.unlocked = true;
     await pump(tester, openSecurity: true);
     expect(row(tester).onChanged, isNotNull);
     await tester.tap(find.byKey(const Key('quick-unlock-switch')));
@@ -483,7 +500,7 @@ void main() {
 
   testWidgets('开启成功：开关随 Rust 状态变为开', (tester) async {
     api
-      ..status = _status(unlocked: true)
+      ..unlocked = true
       ..enableEvent = const EventView(kind: EventKind.quickUnlockEnabled);
     var notified = 0;
     await pump(tester, openSecurity: true, onSettingsChanged: () => notified++);
@@ -497,7 +514,7 @@ void main() {
 
   testWidgets('开启失败：开关回到关，可以重试', (tester) async {
     api
-      ..status = _status(unlocked: true)
+      ..unlocked = true
       ..enableEvent = const EventView(
         kind: EventKind.quickUnlockEnableFailed,
         quickError: QuickUnlockErrorView.unavailable,

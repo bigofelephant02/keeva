@@ -1,68 +1,14 @@
 //! 假平台跑通阶段 1 全部产品流程：选库、检查、最近列表、解锁、浏览、
 //! 显示与复制、剪贴板清除、空闲锁定、手动锁定。只用合成库与合成凭据。
 
-use std::sync::atomic::{AtomicU32, Ordering};
-
-use keelune_core::{Core, Event, LockReason, OpenError, ReadError};
-use keelune_platform::{CAPABILITIES, FakePlatform, Platform, drive};
+mod support;
+use keelune_core::{
+    AccessIntent, AccessIssueKind, AccessPhase, ClipboardTimeout, Event, IdleTimeout, LockReason,
+    OpenError, ReadError, SystemEvent, Zeroizing,
+};
+use keelune_platform::{CAPABILITIES, Platform, drive};
 use keepass::db::fields;
-use keepass::{Database, DatabaseKey, config::KdfConfig};
-
-const PASSWORD: &str = "synthetic-fixture-only";
-const SENTINEL: &str = "SYNTHETIC_SENTINEL";
-
-fn synthetic_vault() -> Vec<u8> {
-    let mut db = Database::new();
-    db.config.kdf_config = KdfConfig::Aes { rounds: 10 };
-    {
-        let mut root = db.root_mut();
-        let mut e = root.add_entry();
-        e.set_unprotected(fields::TITLE, "Synthetic mail");
-        e.set_unprotected(fields::USERNAME, "synthetic-user");
-        e.set_protected(fields::PASSWORD, SENTINEL);
-        let mut g = root.add_group();
-        g.name = "Work".into();
-        g.add_entry()
-            .set_unprotected(fields::TITLE, "Synthetic VPN");
-    }
-    let mut out = vec![];
-    db.save(&mut out, DatabaseKey::new().with_password(PASSWORD))
-        .unwrap();
-    out
-}
-
-fn app_dir() -> std::path::PathBuf {
-    static N: AtomicU32 = AtomicU32::new(0);
-    let d = std::env::temp_dir().join(format!(
-        "keelune-flow-{}-{}",
-        std::process::id(),
-        N.fetch_add(1, Ordering::Relaxed)
-    ));
-    let _ = std::fs::remove_dir_all(&d);
-    d
-}
-
-fn open(core: &Core, p: &mut FakePlatform, path: &str) -> (String, Vec<Event>) {
-    p.next_pick = Some(path.to_owned());
-    let picked = p.pick_open_file(&["kdbx"]).expect("picked");
-    let (events, _) = drive(
-        core,
-        p,
-        core.inspect_file(&picked.reference, &picked.path),
-        0,
-    );
-    (picked.reference, events)
-}
-
-fn setup() -> (Core, FakePlatform) {
-    let core = Core::new();
-    assert!(!core.init(app_dir()));
-    let mut p = FakePlatform::default();
-    p.files.insert("/syn/a.kdbx".into(), synthetic_vault());
-    p.files
-        .insert("/syn/not.kdbx".into(), b"plain text, not kdbx".to_vec());
-    (core, p)
-}
+use support::{Fixture, PASSWORD, SENTINEL, synthetic_vault};
 
 #[test]
 fn capability_list_matches_trait_and_swift_channel() {
@@ -89,21 +35,19 @@ fn capability_list_matches_trait_and_swift_channel() {
 
 #[test]
 fn open_unlock_browse_copy_lock() {
-    let (core, mut p) = setup();
-    let (reference, events) = open(&core, &mut p, "/syn/a.kdbx");
-    assert_eq!(events, vec![Event::Inspected(1)]);
-    assert_eq!(core.recent_vaults()[0].file_name, "a.kdbx");
-
-    let (events, _) = drive(&core, &mut p, core.unlock(&reference, "wrong").unwrap(), 0);
+    let mut f = Fixture::new();
+    let id = f.open("/syn/a.kdbx");
+    assert_eq!(f.core.access_view().recent[0].file_name, "a.kdbx");
+    f.unlock(&id, "incorrect");
     assert_eq!(
-        events,
-        vec![Event::UnlockFailed(OpenError::Read(
-            ReadError::WrongPassword
-        ))]
+        f.core.access_view().issue.unwrap().kind,
+        AccessIssueKind::Password(OpenError::Read(ReadError::WrongPassword))
     );
-    let (events, wake) = drive(&core, &mut p, core.unlock(&reference, PASSWORD).unwrap(), 0);
-    assert_eq!(events, vec![Event::Unlocked]);
+    let (_, wake) = f.unlock(&id, PASSWORD);
+    assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
     assert!(wake.is_some());
+    let core = &f.core;
+    let mut p = f.platform;
 
     let root = core.list_groups().unwrap();
     assert_eq!(root.children.len(), 1);
@@ -133,14 +77,14 @@ fn open_unlock_browse_copy_lock() {
     );
 
     drive(
-        &core,
+        core,
         &mut p,
         core.copy_field(&mail.id, fields::PASSWORD).unwrap(),
         0,
     );
     assert_eq!(p.clipboard_text(), Some(SENTINEL));
 
-    let (events, _) = drive(&core, &mut p, core.lock(), 0);
+    let (events, _) = drive(core, &mut p, core.lock(), 0);
     assert_eq!(events, vec![Event::Locked(LockReason::Manual)]);
     assert_eq!(p.clipboard_text(), None, "lock clears own clipboard copy");
     assert!(core.list_groups().is_err(), "locked: list_groups rejected");
@@ -166,25 +110,30 @@ fn open_unlock_browse_copy_lock() {
 
 #[test]
 fn clipboard_and_idle_deadlines_follow_rust() {
-    let (core, mut p) = setup();
-    let (reference, _) = open(&core, &mut p, "/syn/a.kdbx");
-    drive(&core, &mut p, core.unlock(&reference, PASSWORD).unwrap(), 0);
-    core.configure(60_000, 1_000);
+    let mut f = Fixture::new();
+    let id = f.open("/syn/a.kdbx");
+    f.unlock(&id, PASSWORD);
+    f.core.set_idle_timeout(IdleTimeout::OneMinute);
+    f.core
+        .set_clipboard_timeout(ClipboardTimeout::FifteenSeconds);
+    f.run(f.core.reschedule_settings_timers());
+    let core = &f.core;
+    let mut p = f.platform;
     let id = core.list_entries(None).unwrap()[0].id.clone();
     let (_, wake) = drive(
-        &core,
+        core,
         &mut p,
         core.copy_field(&id, fields::TITLE).unwrap(),
         0,
     );
-    assert_eq!(wake, Some(1_000));
+    assert_eq!(wake, Some(15_000));
     assert!(p.clipboard_text().is_some());
     // 宿主被唤醒：剪贴板到期清除，库仍解锁。
     let (events, _) = drive(
-        &core,
+        core,
         &mut p,
-        core.report(keelune_core::Outcome::Woke, 1_000),
-        1_000,
+        core.report(keelune_core::Outcome::Woke, 15_000),
+        15_000,
     );
     assert!(events.contains(&Event::ClipboardCleared));
     assert_eq!(p.clipboard_text(), None);
@@ -192,7 +141,7 @@ fn clipboard_and_idle_deadlines_follow_rust() {
     // 用户复制别的内容后，Rust 不清除别人的剪贴板。
     p.clipboard_write("user text");
     let (events, _) = drive(
-        &core,
+        core,
         &mut p,
         core.report(keelune_core::Outcome::Woke, 10_000_000),
         10_000_000,
@@ -203,213 +152,156 @@ fn clipboard_and_idle_deadlines_follow_rust() {
 
 #[test]
 fn rejected_file_is_released_and_never_listed() {
-    let (core, mut p) = setup();
-    let (reference, events) = open(&core, &mut p, "/syn/not.kdbx");
+    let mut f = Fixture::new();
+    f.select("/syn/not.kdbx");
     assert_eq!(
-        events,
-        vec![Event::InspectFailed(OpenError::Read(ReadError::NotKdbx))]
+        f.core.access_view().issue.unwrap().kind,
+        AccessIssueKind::Open(OpenError::Read(ReadError::NotKdbx))
     );
-    assert!(p.released.contains(&reference));
-    assert!(core.recent_vaults().is_empty());
+    assert_eq!(f.platform.released.len(), 1);
+    assert!(f.platform.references.is_empty());
+    assert!(f.core.access_view().recent.is_empty());
 }
 
 #[test]
 fn recent_list_caps_at_five_and_releases_evicted_and_forgotten() {
-    let (core, mut p) = setup();
-    let mut refs = vec![];
-    for i in 0..6 {
-        let path = format!("/syn/v{i}.kdbx");
-        p.files.insert(path.clone(), synthetic_vault());
-        refs.push(open(&core, &mut p, &path).0);
+    let mut f = Fixture::new();
+    let mut ids = Vec::new();
+    for n in 0..6 {
+        let path = format!("/syn/v{n}.kdbx");
+        f.platform.files.insert(path.clone(), synthetic_vault());
+        ids.push(f.open(&path));
     }
-    assert_eq!(core.recent_vaults().len(), 5);
-    assert!(p.released.contains(&refs[0]));
-    assert!(!p.references.contains_key(&refs[0]));
-    drive(&core, &mut p, core.forget_recent(&refs[3]), 0);
-    assert!(p.released.contains(&refs[3]));
-    assert_eq!(core.recent_vaults().len(), 4);
+    assert_eq!(f.core.access_view().recent.len(), 5);
+    assert!(f.platform.references.values().all(|p| p != "/syn/v0.kdbx"));
+    f.run(
+        f.core
+            .submit_access(AccessIntent::ForgetRecent(ids[3].clone())),
+    );
+    assert_eq!(f.platform.references.len(), 4);
+    assert!(f.platform.references.values().all(|p| p != "/syn/v3.kdbx"));
+    assert_eq!(f.core.access_view().recent.len(), 4);
 }
 
 #[test]
 fn reveal_recent_shows_listed_file_only() {
-    let (core, mut p) = setup();
-    p.files.insert("/syn/a.kdbx".into(), synthetic_vault());
-    let (reference, _) = open(&core, &mut p, "/syn/a.kdbx");
-    drive(&core, &mut p, core.reveal_recent(&reference), 0);
-    assert_eq!(p.revealed, vec!["/syn/a.kdbx".to_owned()]);
-    drive(&core, &mut p, core.reveal_recent("not-listed"), 0);
-    assert_eq!(p.revealed.len(), 1);
+    let mut f = Fixture::new();
+    let id = f.open("/syn/a.kdbx");
+    for id in [id, "not-listed".into()] {
+        f.run(f.core.submit_access(AccessIntent::RevealRecent(id)));
+    }
+    assert_eq!(f.platform.revealed, vec!["/syn/a.kdbx"]);
 }
 
 #[test]
 fn screen_lock_and_sleep_lock_by_setting_and_clear_clipboard() {
-    use keelune_core::SystemEvent;
-    let (core, mut p) = setup();
-    let (reference, _) = open(&core, &mut p, "/syn/a.kdbx");
-    let unlock = |core: &Core, p: &mut FakePlatform| {
-        drive(core, p, core.unlock(&reference, PASSWORD).unwrap(), 0);
-    };
-    unlock(&core, &mut p);
-    let id = core.list_entries(None).unwrap()[0].id.clone();
-    drive(
-        &core,
-        &mut p,
-        core.copy_field(&id, fields::TITLE).unwrap(),
-        0,
-    );
-    let (events, _) = drive(
-        &core,
-        &mut p,
-        core.system_event(SystemEvent::AppDeactivated),
-        0,
-    );
-    assert!(events.is_empty());
-    let (events, _) = drive(
-        &core,
-        &mut p,
-        core.system_event(SystemEvent::ScreenLocked),
-        0,
-    );
-    assert_eq!(events, vec![Event::Locked(LockReason::ScreenLocked)]);
-    assert_eq!(p.clipboard_text(), None);
-
-    unlock(&core, &mut p);
-    let (events, _) = drive(&core, &mut p, core.system_event(SystemEvent::WillSleep), 0);
-    assert_eq!(events, vec![Event::Locked(LockReason::Sleep)]);
-
-    core.set_lock_on_system(false);
-    unlock(&core, &mut p);
-    let (events, _) = drive(
-        &core,
-        &mut p,
-        core.system_event(SystemEvent::ScreenLocked),
-        0,
-    );
-    assert!(events.is_empty());
-    assert!(core.list_groups().is_ok());
+    let mut f = Fixture::new();
+    let id = f.open("/syn/a.kdbx");
+    for (event, reason) in [
+        (SystemEvent::ScreenLocked, LockReason::ScreenLocked),
+        (SystemEvent::WillSleep, LockReason::Sleep),
+    ] {
+        f.unlock(&id, PASSWORD);
+        let entry = f.core.list_entries(None).unwrap()[0].id.clone();
+        f.run(f.core.copy_field(&entry, fields::TITLE).unwrap());
+        f.run(f.core.system_event(SystemEvent::AppDeactivated));
+        assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
+        let (events, _) = f.run(f.core.system_event(event));
+        assert!(events.contains(&Event::Locked(reason)));
+        assert!(f.platform.clipboard_text().is_none());
+    }
+    f.core.set_lock_on_screen_sleep(false);
+    f.unlock(&id, PASSWORD);
+    f.run(f.core.system_event(SystemEvent::ScreenLocked));
+    assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
 }
 
 #[test]
-fn reopening_same_file_replaces_record_and_releases_old_reference() {
-    let (core, mut p) = setup();
-    let (first, _) = open(&core, &mut p, "/syn/a.kdbx");
-    let (second, _) = open(&core, &mut p, "/syn/a.kdbx");
-    assert_ne!(first, second);
-    let list = core.recent_vaults();
-    assert_eq!(list.len(), 1);
-    assert_eq!(list[0].reference, second);
-    assert!(p.released.contains(&first));
+fn reopening_same_file_retains_id_and_releases_first_reference() {
+    let mut f = Fixture::new();
+    let first = f.open("/syn/a.kdbx");
+    let binding = f.platform.references.keys().next().unwrap().clone();
+    assert_eq!(first, f.open("/syn/a.kdbx"));
+    assert_eq!(f.core.access_view().recent.len(), 1);
+    assert!(f.platform.released.contains(&binding));
 }
 
 #[test]
 fn missing_file_marks_recent_unavailable_and_lock_revokes_in_flight_unlock() {
-    let (core, mut p) = setup();
-    let (reference, _) = open(&core, &mut p, "/syn/a.kdbx");
-    let bytes = p.files.remove("/syn/a.kdbx").unwrap();
-    let (events, _) = drive(&core, &mut p, core.unlock(&reference, PASSWORD).unwrap(), 0);
-    assert_eq!(events, vec![Event::UnlockFailed(OpenError::NotFound)]);
-    assert!(core.recent_vaults()[0].unavailable);
-    p.files.insert("/syn/a.kdbx".into(), bytes);
-
-    // 在途解锁被 lock 撤销：迟到的读结果不解锁。
-    let pending = core.unlock(&reference, PASSWORD).unwrap();
-    core.lock();
-    let (events, _) = drive(&core, &mut p, pending, 0);
-    assert!(events.is_empty());
-    assert!(core.list_groups().is_err());
-
-    let (events, _) = drive(&core, &mut p, core.unlock(&reference, PASSWORD).unwrap(), 0);
-    assert_eq!(events, vec![Event::Unlocked]);
-    assert!(!core.recent_vaults()[0].unavailable);
+    let mut f = Fixture::new();
+    let id = f.open("/syn/a.kdbx");
+    let bytes = f.platform.files.remove("/syn/a.kdbx").unwrap();
+    f.unlock(&id, PASSWORD);
+    assert!(
+        f.core
+            .access_view()
+            .target
+            .unwrap()
+            .unavailable_reason
+            .is_some()
+    );
+    f.platform.files.insert("/syn/a.kdbx".into(), bytes);
+    f.run(f.core.submit_access(AccessIntent::Retry(id.clone())));
+    let pending = f.core.submit_access(AccessIntent::UnlockWithPassword {
+        id: id.clone(),
+        secret: Zeroizing::new(PASSWORD.into()),
+    });
+    f.run(f.core.lock());
+    f.run(pending);
+    assert!(f.core.list_groups().is_err());
+    f.unlock(&id, PASSWORD);
+    assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
 }
 
 #[test]
 fn create_writes_file_lists_it_and_unlocks_with_same_password() {
-    let (core, mut p) = setup();
-    p.next_pick = Some("/synthetic/New.kdbx".into());
-    let picked = p.pick_save_file("New.kdbx").unwrap();
-    let reply = core.create_vault(&picked.reference, &picked.path, "New", PASSWORD);
-    let (events, _) = drive(&core, &mut p, reply, 0);
-    assert_eq!(events, vec![Event::Created]);
-    assert!(p.files.contains_key("/synthetic/New.kdbx"));
-    let recent = core.recent_vaults();
-    assert_eq!(recent[0].display_name.as_deref(), Some("New"));
-    let reply = core.unlock(&picked.reference, PASSWORD).unwrap();
-    let (events, _) = drive(&core, &mut p, reply, 0);
-    assert_eq!(events, vec![Event::Unlocked]);
+    let mut f = Fixture::new();
+    f.platform.next_pick = Some("/synthetic/New.kdbx".into());
+    let pick = f.platform.pick_save_file("New.kdbx").unwrap();
+    let (events, _) = f.run(
+        f.core
+            .create_vault(&pick.reference, &pick.path, "New", PASSWORD),
+    );
+    assert!(events.contains(&Event::Created));
+    assert!(f.platform.files.contains_key("/synthetic/New.kdbx"));
+    let target = f.core.access_view().target.unwrap();
+    assert_eq!(target.display_name.as_deref(), Some("New"));
+    f.unlock(&target.id, PASSWORD);
+    assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
 }
 
 #[test]
 fn create_write_failure_leaves_no_file_and_no_recent() {
-    let (core, mut p) = setup();
-    p.next_pick = Some("/synthetic/New.kdbx".into());
-    let picked = p.pick_save_file("New.kdbx").unwrap();
-    p.fail_writes = true;
-    let reply = core.create_vault(&picked.reference, &picked.path, "New", PASSWORD);
-    let (events, _) = drive(&core, &mut p, reply, 0);
-    assert_eq!(
-        events,
-        vec![Event::CreateFailed(OpenError::PermissionDenied)]
+    let mut f = Fixture::new();
+    f.platform.next_pick = Some("/synthetic/New.kdbx".into());
+    let pick = f.platform.pick_save_file("New.kdbx").unwrap();
+    f.platform.fail_writes = true;
+    let (events, _) = f.run(
+        f.core
+            .create_vault(&pick.reference, &pick.path, "New", PASSWORD),
     );
-    assert!(!p.files.contains_key("/synthetic/New.kdbx"));
-    assert!(core.recent_vaults().is_empty());
+    assert!(events.contains(&Event::CreateFailed(OpenError::PermissionDenied)));
+    assert!(!f.platform.files.contains_key("/synthetic/New.kdbx"));
+    assert!(f.core.access_view().recent.is_empty());
 }
 
 #[test]
 fn read_only_file_is_marked_in_recent_and_still_unlocks() {
-    let (core, mut p) = setup();
-    p.read_only.insert("/syn/a.kdbx".into());
-    p.next_pick = Some("/syn/a.kdbx".into());
-    let picked = p.pick_open_file(&["kdbx"]).expect("picked");
-    assert!(!picked.writable);
-    drive(
-        &core,
-        &mut p,
-        core.inspect_file_with(&picked.reference, &picked.path, picked.writable),
-        0,
-    );
-    let recent = core.recent_vaults();
-    assert!(recent[0].read_only);
-    assert!(core.unlock(&picked.reference, PASSWORD).is_ok());
-}
-
-#[test]
-fn unavailable_recent_can_be_retried_after_file_returns() {
-    let (core, mut p) = setup();
-    let (reference, _) = open(&core, &mut p, "/syn/a.kdbx");
-    let bytes = p.files.remove("/syn/a.kdbx").unwrap();
-    let (events, _) = drive(&core, &mut p, core.retry_recent(&reference), 0);
-    assert!(
-        events
-            .iter()
-            .any(|e| matches!(e, Event::InspectFailed(OpenError::NotFound)))
-    );
-    assert!(core.recent_vaults()[0].unavailable);
-    p.files.insert("/syn/a.kdbx".into(), bytes);
-    drive(&core, &mut p, core.retry_recent(&reference), 0);
-    assert!(!core.recent_vaults()[0].unavailable);
-    assert!(core.unlock(&reference, PASSWORD).is_ok());
+    let mut f = Fixture::new();
+    f.platform.read_only.insert("/syn/a.kdbx".into());
+    let id = f.open("/syn/a.kdbx");
+    assert!(f.core.access_view().target.unwrap().read_only);
+    f.unlock(&id, PASSWORD);
+    assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
 }
 
 #[test]
 fn startup_restore_reads_preselected_vault_then_unlocks() {
-    let dir = app_dir();
-    let (core, mut p) = {
-        let core = Core::new();
-        assert!(!core.init(dir.clone()));
-        let mut p = FakePlatform::default();
-        p.files.insert("/syn/a.kdbx".into(), synthetic_vault());
-        (core, p)
-    };
-    let (reference, _) = open(&core, &mut p, "/syn/a.kdbx");
-    // 重启：同一目录，新 Core。
-    let core = Core::new();
-    assert!(!core.init(dir));
-    assert_eq!(
-        core.startup_selection().as_deref(),
-        Some(reference.as_str())
-    );
-    let (events, _) = drive(&core, &mut p, core.restore_startup(), 0);
-    assert!(events.iter().any(|e| matches!(e, Event::Inspected(_))));
-    assert!(core.unlock(&reference, PASSWORD).is_ok());
+    let mut f = Fixture::new();
+    let id = f.open("/syn/a.kdbx");
+    f.restart();
+    assert_eq!(f.core.access_view().phase, AccessPhase::Locked);
+    assert_eq!(f.core.access_view().target.unwrap().id, id);
+    f.unlock(&id, PASSWORD);
+    assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
 }

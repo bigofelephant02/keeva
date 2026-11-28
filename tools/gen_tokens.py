@@ -108,7 +108,8 @@ enum SettingsWindowTokens {{
 def css(t):
     col = t['colors']
     def decl(d): return ' '.join(f'--k-{k}:{v};' for k, v in d.items())
-    size = {**{f'space-{k}': f'{v}px' for k, v in t['space'].items()},
+    size = {'toast-duration-ms': t['motionMs']['toast'],
+            **{f'space-{k}': f'{v}px' for k, v in t['space'].items()},
             **{f'radius-{k}': f'{v}px' for k, v in t['radius'].items()},
             **{f'icon-{k}': (str(v) if k == 'stroke' else f'{v}px') for k, v in t['icon'].items()},
             **{f'control-{k}': f'{v}px' for k, v in t['control']['pointer'].items()}}

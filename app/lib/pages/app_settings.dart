@@ -6,29 +6,17 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
+import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart';
 import '../src/rust/api/vault.dart';
 import '../theme/theme.dart';
 import '../ui/ui.dart';
-import 'app_shell.dart' show showToast;
+import 'access_feedback.dart';
 
 class AppSettingsPage extends StatefulWidget {
-  const AppSettingsPage({
-    super.key,
-    required this.host,
-    this.onSettingsChanged,
-    this.quickUnlockMethod,
-    this.quickUnlockCapabilityLoading = false,
-  });
+  const AppSettingsPage({super.key, required this.host});
 
   final EffectHost host;
-
-  /// 偏好生效后通知宿主刷新窗口和应用设置。
-  final VoidCallback? onSettingsChanged;
-
-  /// 由宿主提供可用设备验证方式的名称。
-  final String? quickUnlockMethod;
-  final bool quickUnlockCapabilityLoading;
 
   @override
   State<AppSettingsPage> createState() => _AppSettingsPageState();
@@ -76,8 +64,11 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
   late final StreamSubscription<EventView> _events;
   late final AppLifecycleListener _lifecycle;
   late AppSettingsView _settings;
-  SessionStatusView? _status;
-  bool _configured = false;
+  late AccessView _access;
+  late final StreamSubscription<void> _updates;
+  bool get _configured => _access.actions.any(
+    (a) => a.kind == AccessIntentKind.quickUnlock && a.id == _access.target?.id,
+  );
   bool _busy = false;
 
   _Category _selected = _Category.appearance;
@@ -98,6 +89,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
   void initState() {
     super.initState();
     _events = widget.host.events.listen(_onEvent);
+    _updates = widget.host.changes.listen((_) => _refresh());
     _lifecycle = AppLifecycleListener(onResume: _refresh, onShow: _refresh);
     _readSettings();
   }
@@ -105,6 +97,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
   @override
   void dispose() {
     _events.cancel();
+    _updates.cancel();
     _lifecycle.dispose();
     _navScope.dispose();
     for (final node in _navFocus.values) {
@@ -116,11 +109,8 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
   }
 
   void _readSettings() {
-    final status = sessionStatus();
     _settings = appSettings();
-    _status = status;
-    _configured =
-        status != null && quickUnlockConfigured(reference: status.reference);
+    _access = accessView();
   }
 
   void _refresh() {
@@ -128,12 +118,11 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
   }
 
   void _onEvent(EventView e) {
-    final method = widget.quickUnlockMethod;
+    final method = biometricName(_access.biometric);
     switch (e.kind) {
       case EventKind.quickUnlockEnabled:
         _busy = false;
         _toast(method == null ? '已开启快速解锁。' : '已开启 $method 解锁。');
-        widget.onSettingsChanged?.call();
       case EventKind.quickUnlockEnableFailed:
         _busy = false;
         _toast(switch (e.quickError) {
@@ -144,7 +133,6 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
         });
       case EventKind.quickUnlockDisabled:
         _busy = false;
-        widget.onSettingsChanged?.call();
       case EventKind.unlocked || EventKind.locked || EventKind.created:
         break;
       default:
@@ -160,27 +148,24 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
   void _saved(bool persisted) {
     _refresh();
     if (!persisted) _toast('未能保存设置，本次运行仍然生效。');
-    widget.onSettingsChanged?.call();
+    widget.host.notifyChanged();
   }
 
   Future<void> _toggleQuickUnlock(bool on) async {
-    final status = _status;
-    if (status == null) return;
+    final target = _access.target;
+    if (target == null || _busy) return;
     setState(() => _busy = true);
-    await widget.host.run(
-      on
-          ? enableQuickUnlock(
-              nowMs: BigInt.from(DateTime.now().millisecondsSinceEpoch),
-            )
-          : disableQuickUnlock(reference: status.reference),
-    );
-  }
-
-  String _vaultName(String reference) {
-    for (final v in recentVaults()) {
-      if (v.reference == reference) return v.displayName ?? v.fileName;
+    try {
+      await widget.host.run(
+        setQuickUnlock(
+          id: target.id,
+          enabled: on,
+          nowMs: BigInt.from(DateTime.now().millisecondsSinceEpoch),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
-    return '当前库';
   }
 
   void _focusAfterLayout(FocusNode target) {
@@ -306,6 +291,16 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
         ),
         children: [
           if (compact) ...[
+            if (Navigator.canPop(context))
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: KIconAction(
+                  key: const Key('settings-return'),
+                  label: '返回',
+                  icon: Icons.arrow_back,
+                  onPressed: () => Navigator.maybePop(context),
+                ),
+              ),
             Semantics(
               header: true,
               child: Text(
@@ -524,10 +519,11 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
   );
 
   Widget _quickUnlock() {
-    final status = _status;
-    final method = widget.quickUnlockMethod;
-    final loading = widget.quickUnlockCapabilityLoading;
-    if (status == null) {
+    final target = _access.target;
+    final unlocked = _access.phase == AccessPhase.unlocked;
+    final method = biometricName(_access.biometric);
+    final loading = _access.phase == AccessPhase.restoring;
+    if (target == null) {
       final note = loading
           ? '正在检查快速解锁。'
           : method == null
@@ -542,11 +538,9 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
       );
     }
     // Rust 判定开启条件。已登记的库可以关闭快速解锁。
-    final canToggle = !_busy && (_configured || status.unlocked);
-    final name = _vaultName(status.reference);
-    final subtitle = !_configured && !status.unlocked
-        ? '请先用主密码解锁「$name」。'
-        : name;
+    final canToggle = !_busy && (_configured || unlocked);
+    final name = target.label;
+    final subtitle = !_configured && !unlocked ? '请先用主密码解锁「$name」。' : name;
     return KSwitchRow(
       key: const Key('quick-unlock-switch'),
       title: method == null ? '快速解锁' : '使用 $method',

@@ -6,7 +6,7 @@ DART ?= fenv exec dart
 DESKTOP := app
 MACOS_TARGET ?= 12.0
 
-.PHONY: quick check check-rust check-desktop check-tokens check-ui test test-rust test-desktop build-rust build-macos test-ui shots tokens frb
+.PHONY: quick check check-rust check-desktop check-tokens check-ui test test-rust test-desktop test-swift build-rust build-macos test-ui shots tokens frb
 
 # 迭代：与 check 相同，范围很小，全量检查即可。
 quick: check
@@ -33,7 +33,19 @@ test-rust:
 	cargo test $(CARGO_ARGS) --workspace --locked
 
 test-desktop:
-	cd $(DESKTOP) && $(FLUTTER) test
+	cd $(DESKTOP) && $(FLUTTER) test $(FLUTTER_TEST_ARGS)
+
+SWIFT_TEST_DIR ?= $(CURDIR)/target/native-tests
+SWIFT_TEST_RESULT ?= $(SWIFT_TEST_DIR)/$(shell uuidgen).xcresult
+
+test-swift: result_path := $(SWIFT_TEST_RESULT)
+test-swift:
+	@mkdir -p "$(SWIFT_TEST_DIR)"
+	xcodebuild test -project app/macos/Runner.xcodeproj -scheme PlatformContracts \
+		-destination 'platform=macOS,arch=arm64' -parallel-testing-enabled NO \
+		-derivedDataPath "$(SWIFT_TEST_DIR)/build" -resultBundlePath "$(result_path)"
+	@xcrun xcresulttool get test-results summary --path "$(result_path)" | \
+		python3 -c 'import json, sys; result = json.load(sys.stdin); print("Swift tests:", result["passedTests"], "passed,", result["skippedTests"], "skipped"); sys.exit(result["passedTests"] == 0)'
 
 # 由设计稿重新生成 Flutter 颜色 token。
 tokens:
@@ -67,7 +79,9 @@ shots:
 # 真实窗口验收（会弹出窗口并抢焦点）。
 SYNTHETIC_VAULT ?= $(CURDIR)/target/test-ui/synthetic.kdbx
 
+COMPOUND_FIXTURE ?= $(dir $(SYNTHETIC_VAULT))with-key.kdbx
+
 test-ui: build-rust
 	mkdir -p $(dir $(SYNTHETIC_VAULT))
-	cargo run $(CARGO_ARGS) --locked -q -p keelune_platform --example synthetic_vault -- $(SYNTHETIC_VAULT)
-	cd $(DESKTOP) && $(FLUTTER) test integration_test -d macos --dart-define=SYNTHETIC_VAULT_B64=$$(base64 -i $(SYNTHETIC_VAULT) | tr -d "\n")
+	cargo run $(CARGO_ARGS) --locked -q -p keelune_platform --example synthetic_vault -- "$(SYNTHETIC_VAULT)" "$(COMPOUND_FIXTURE)"
+	cd $(DESKTOP) && $(FLUTTER) test integration_test -d macos --dart-define=SYNTHETIC_VAULT_B64=$$(base64 -i "$(SYNTHETIC_VAULT)" | tr -d "\n") --dart-define=COMPOUND_FIXTURE_B64=$$(base64 -i "$(COMPOUND_FIXTURE)" | tr -d "\n")

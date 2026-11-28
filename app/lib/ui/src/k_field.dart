@@ -217,12 +217,7 @@ class KField extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (error != null)
-                Text(
-                  error!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: ui.style(caption, color: c.error),
-                ),
+                Text(error!, style: ui.style(caption, color: c.error)),
               if (help != null)
                 Text(
                   help!,

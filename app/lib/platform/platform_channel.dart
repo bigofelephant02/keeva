@@ -4,12 +4,24 @@
 import 'package:flutter/services.dart';
 
 class PickedFile {
-  const PickedFile(this.reference, this.path, {this.writable = true});
+  const PickedFile(
+    this.reference,
+    this.path, {
+    this.writable,
+    this.displayName,
+  });
+  factory PickedFile.fromMap(Map<String, Object?> value) => PickedFile(
+    value['reference']! as String,
+    value['path'] as String? ?? '',
+    writable: value['writable'] as bool?,
+    displayName: value['displayName'] as String?,
+  );
   final String reference;
   final String path;
 
   /// 选中时系统报告的可写性（§2.2 只读标记）。
-  final bool writable;
+  final bool? writable;
+  final String? displayName;
 }
 
 class ResolvedReference {
@@ -18,14 +30,20 @@ class ResolvedReference {
   final bool stale;
 }
 
-/// 系统拖入的文件：不透明句柄与显示路径。
+/// 系统拖入的文件只携带不透明句柄。
 class DroppedFile {
-  const DroppedFile(this.handle, this.path);
+  const DroppedFile(this.handle);
   final String handle;
-  final String path;
 }
 
-enum BiometricCapability { touchId, faceId, other, unavailable }
+enum BiometricCapability {
+  touchId,
+  faceId,
+  fingerprint,
+  windowsHello,
+  other,
+  unavailable,
+}
 
 class PlatformChannel {
   const PlatformChannel();
@@ -36,19 +54,16 @@ class PlatformChannel {
   /// 全应用共用一个原生订阅；系统事件与拖入按类型分流。
   static final Stream<Object?> _stream = _events.receiveBroadcastStream();
 
+  Future<String> applicationSupportDirectory() async =>
+      (await _methods.invokeMethod<String>('applicationSupportDirectory'))!;
+
   /// 为拖入句柄签发文件引用。句柄失效时抛 notFound。
   Future<PickedFile?> createReference(String handle) async {
     final r = await _methods.invokeMapMethod<String, Object?>(
       'createReference',
       {'handle': handle},
     );
-    return r == null
-        ? null
-        : PickedFile(
-            r['reference']! as String,
-            r['path']! as String,
-            writable: r['writable'] as bool? ?? true,
-          );
+    return r == null ? null : PickedFile.fromMap(r);
   }
 
   /// 菜单项被选中（如 appSettings）。
@@ -56,36 +71,39 @@ class PlatformChannel {
       .where((e) => e is Map && e['event'] == 'menuSelected')
       .map((e) => (e! as Map)['item']! as String);
 
-  /// 应用设置已在某个窗口里修改；所有窗口（含发出者）都会收到，各自向 Rust 重读。
-  Stream<void> settingsChanges() =>
-      _stream.where((e) => e is Map && e['event'] == 'settingsChanged');
+  Stream<void> stateChanges() =>
+      _stream.where((e) => e is Map && e['event'] == 'stateChanged');
 
-  /// 通知所有窗口应用设置已修改。
-  Future<void> notifySettingsChanged() =>
-      _methods.invokeMethod<void>('settingsChanged');
+  Future<void> notifyStateChanged() =>
+      _methods.invokeMethod<void>('stateChanged');
+
+  void setCloseHandler(String method, Future<void> Function() handler) {
+    _methods.setMethodCallHandler((call) async {
+      if (call.method != method) throw MissingPluginException(call.method);
+      await handler();
+    });
+  }
 
   /// 打开或聚焦由 Dart 入口 [main] 驱动的窗口；同一 [id] 只开一个。桌面可选能力。
-  Future<void> openWindow(String main, String id) =>
-      _methods.invokeMethod<void>('openWindow', {'main': main, 'id': id});
+  Future<void> openWindow(String main, String id, {required String title}) =>
+      _methods.invokeMethod<void>('openWindow', {
+        'main': main,
+        'id': id,
+        'title': title,
+      });
 
   /// 文件拖入事件。
   Stream<DroppedFile> fileDrops() =>
       _stream.where((e) => e is Map && e['event'] == 'fileDropped').map((e) {
         final m = e! as Map;
-        return DroppedFile(m['handle']! as String, m['path']! as String);
+        return DroppedFile(m['handle']! as String);
       });
 
   Future<PickedFile?> pickOpenFile(List<String> allowedExtensions) async {
     final r = await _methods.invokeMapMethod<String, Object?>('pickOpenFile', {
       'allowedExtensions': allowedExtensions,
     });
-    return r == null
-        ? null
-        : PickedFile(
-            r['reference']! as String,
-            r['path']! as String,
-            writable: r['writable'] as bool? ?? true,
-          );
+    return r == null ? null : PickedFile.fromMap(r);
   }
 
   Future<ResolvedReference> resolveReference(String reference) async {
@@ -96,6 +114,27 @@ class PlatformChannel {
     return ResolvedReference(r!['path']! as String, r['stale']! as bool);
   }
 
+  Future<String> beginAccess(String reference) async => (await _methods
+      .invokeMethod<String>('beginAccess', {'reference': reference}))!;
+
+  Future<void> endAccess(String lease) =>
+      _methods.invokeMethod<void>('endAccess', {'lease': lease});
+
+  Future<int> openFd(String lease, String mode) async => (await _methods
+      .invokeMethod<int>('openFd', {'lease': lease, 'mode': mode}))!;
+
+  Future<({String scope, String value})?> fileIdentity(int fd) async {
+    final r = await _methods.invokeMapMethod<String, String>('fileIdentity', {
+      'fd': fd,
+    });
+    return r == null ? null : (scope: r['scope']!, value: r['value']!);
+  }
+
+  Future<void> closeFd(int fd) =>
+      _methods.invokeMethod<void>('closeFd', {'fd': fd});
+  Future<void> discardHandle(String handle) =>
+      _methods.invokeMethod<void>('discardHandle', {'handle': handle});
+
   /// 在系统文件管理器中显示并选中文件。
   Future<void> revealInFileManager(String reference) => _methods
       .invokeMethod<void>('revealInFileManager', {'reference': reference});
@@ -103,21 +142,21 @@ class PlatformChannel {
   Future<void> releaseReference(String reference) =>
       _methods.invokeMethod<void>('releaseReference', {'reference': reference});
 
-  /// 失败时抛出 [PlatformException]，code 为 notFound、permissionDenied、io、tooLarge。
-  Future<Uint8List> readFile(String reference) async => (await _methods
-      .invokeMethod<Uint8List>('readFile', {'reference': reference}))!;
-
   /// 系统保存面板；返回可读写引用。取消为 null。
-  Future<PickedFile?> pickSaveFile(String suggestedName) async {
+  Future<PickedFile?> pickSaveFile(
+    String suggestedName,
+    List<String> allowedExtensions,
+  ) async {
     final r = await _methods.invokeMapMethod<String, Object?>('pickSaveFile', {
       'suggestedName': suggestedName,
+      'allowedExtensions': allowedExtensions,
     });
     return r == null
         ? null
         : PickedFile(r['reference']! as String, r['path']! as String);
   }
 
-  /// 原子替换写入。失败时抛出 [PlatformException]，code 同 [readFile]。
+  /// 原子替换写入。失败时返回文件系统错误。
   Future<void> atomicReplace(String reference, Uint8List bytes) =>
       _methods.invokeMethod<void>('atomicReplace', {
         'reference': reference,
@@ -139,13 +178,13 @@ class PlatformChannel {
   Future<Uint8List> keychainGet(String account) async => (await _methods
       .invokeMethod<Uint8List>('keychainGet', {'account': account}))!;
 
-  /// 删除；不存在也算成功。
+  /// 删除受保护项；系统以 notFound 区分不存在。
   Future<void> keychainDelete(String account) =>
       _methods.invokeMethod<void>('keychainDelete', {'account': account});
 
   /// 列出本应用条目的 account，不读内容、不触发验证。
   Future<List<String>> keychainList() async =>
-      (await _methods.invokeListMethod<String>('keychainList')) ?? const [];
+      (await _methods.invokeListMethod<String>('keychainList'))!;
 
   /// 查询可用的生物识别方式，不发起验证。
   Future<BiometricCapability> biometricCapability() async =>
@@ -153,6 +192,8 @@ class PlatformChannel {
         'touchId' => BiometricCapability.touchId,
         'faceId' => BiometricCapability.faceId,
         'other' => BiometricCapability.other,
+        'windowsHello' => BiometricCapability.windowsHello,
+        'fingerprint' => BiometricCapability.fingerprint,
         'unavailable' => BiometricCapability.unavailable,
         _ => throw PlatformException(code: 'invalidBiometricCapability'),
       };

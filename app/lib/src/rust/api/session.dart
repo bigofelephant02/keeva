@@ -4,23 +4,12 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'access.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `core`, `file_error`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`
-
-/// 设置自动锁定与剪贴板清除时长（毫秒）。
-void configure({required BigInt idleMs, required BigInt clipboardMs}) => RustLib
-    .instance
-    .api
-    .crateApiSessionConfigure(idleMs: idleMs, clipboardMs: clipboardMs);
-
-/// 开始解锁。返回 ReadFile 效果；结果经 report_effect 交回。
-ReplyView unlock({required String reference, required String secret}) => RustLib
-    .instance
-    .api
-    .crateApiSessionUnlock(reference: reference, secret: secret);
+// These functions are ignored because they are not marked as `pub`: `adopt_open_file`, `core`, `file_error`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`
 
 ReplyView lock() => RustLib.instance.api.crateApiSessionLock();
 
@@ -47,41 +36,22 @@ Future<ReplyView> reportEffect({
   nowMs: nowMs,
 );
 
-/// 为当前已解锁的库开启快速解锁（§2.5）。返回 KeychainPut 效果。
-ReplyView enableQuickUnlock({required BigInt nowMs}) =>
-    RustLib.instance.api.crateApiSessionEnableQuickUnlock(nowMs: nowMs);
-
-/// 关闭快速解锁：清除登记并返回 KeychainDelete 效果。
-ReplyView disableQuickUnlock({required String reference}) => RustLib
-    .instance
-    .api
-    .crateApiSessionDisableQuickUnlock(reference: reference);
-
-/// 快速解锁：返回 KeychainGet 效果（系统弹出 Touch ID）；读到后按主密码解锁同样的流程继续。
-ReplyView quickUnlock({required String reference}) =>
-    RustLib.instance.api.crateApiSessionQuickUnlock(reference: reference);
-
-/// 启动时清理孤立的 Keychain 条目。返回 KeychainList 效果。
-ReplyView sweepQuickUnlock() =>
-    RustLib.instance.api.crateApiSessionSweepQuickUnlock();
-
 ReplyView reportActivity({required BigInt nowMs}) =>
     RustLib.instance.api.crateApiSessionReportActivity(nowMs: nowMs);
-
-SessionStatusView? sessionStatus() =>
-    RustLib.instance.api.crateApiSessionSessionStatus();
 
 /// 宿主原样转交系统事件；是否锁定由 Rust 判定。
 ReplyView reportSystemEvent({required SystemEventView event}) =>
     RustLib.instance.api.crateApiSessionReportSystemEvent(event: event);
 
-/// 设置锁屏、睡眠时是否锁定。
-void setLockOnSystem({required bool enabled}) =>
-    RustLib.instance.api.crateApiSessionSetLockOnSystem(enabled: enabled);
-
 /// 宿主要执行的单项平台操作。token 原样带回，不比较。
 enum EffectKind {
-  readFile,
+  biometricCapability,
+  pickOpenFile,
+  createReference,
+  beginAccess,
+  openFile,
+  endAccess,
+  releaseDrop,
   clipboardWrite,
   clipboardClearIfOwner,
   wakeAt,
@@ -106,9 +76,10 @@ enum EffectKind {
   keychainList,
 }
 
-/// 字段按 kind 取用：ReadFile 用 reference/token，ReleaseReference 用 reference，ClipboardWrite 用 text/token，
+/// 字段按 kind 取用：ReleaseReference 用 reference，ClipboardWrite 用 text/token，
 /// ClipboardClearIfOwner 用 owner，WakeAt 用 at_ms。
 class EffectView {
+  final List<String>? extensions;
   final EffectKind? kind;
   final String reference;
   final String text;
@@ -123,6 +94,7 @@ class EffectView {
   final String account;
 
   const EffectView({
+    this.extensions,
     this.kind,
     required this.reference,
     required this.text,
@@ -138,6 +110,7 @@ class EffectView {
 
   @override
   int get hashCode =>
+      extensions.hashCode ^
       kind.hashCode ^
       reference.hashCode ^
       text.hashCode ^
@@ -152,6 +125,7 @@ class EffectView {
       identical(this, other) ||
       other is EffectView &&
           runtimeType == other.runtimeType &&
+          extensions == other.extensions &&
           kind == other.kind &&
           reference == other.reference &&
           text == other.text &&
@@ -164,11 +138,8 @@ class EffectView {
 
 enum EventKind {
   unlocked,
-  unlockFailed,
   locked,
   clipboardCleared,
-  inspected,
-  inspectFailed,
   recentSaveFailed,
   created,
   createFailed,
@@ -184,11 +155,8 @@ class EventView {
   /// 仅 Locked 有值。
   final LockReasonView? lockReason;
 
-  /// 仅 UnlockFailed、InspectFailed 有值。
+  /// 仅 CreateFailed 有值。
   final OpenErrorView? error;
-
-  /// 仅 Inspected 有值：KDBX 4 次版本号。
-  final int? kdbxMinor;
 
   /// 仅 QuickUnlockEnableFailed、QuickUnlockFailed 有值。
   final QuickUnlockErrorView? quickError;
@@ -197,7 +165,6 @@ class EventView {
     required this.kind,
     this.lockReason,
     this.error,
-    this.kdbxMinor,
     this.quickError,
   });
 
@@ -206,7 +173,6 @@ class EventView {
       kind.hashCode ^
       lockReason.hashCode ^
       error.hashCode ^
-      kdbxMinor.hashCode ^
       quickError.hashCode;
 
   @override
@@ -217,12 +183,43 @@ class EventView {
           kind == other.kind &&
           lockReason == other.lockReason &&
           error == other.error &&
-          kdbxMinor == other.kdbxMinor &&
           quickError == other.quickError;
 }
 
 /// 平台读文件的失败代码，与 platform_channel.dart 的 PlatformException.code 对应。
 enum FileErrorView { notFound, permissionDenied, io, tooLarge }
+
+/// 系统选择器返回的候选文件。引用只在宿主和 Rust 间传递。
+class FileSelectionView {
+  final String reference;
+  final String fileName;
+  final String? directory;
+  final bool? writable;
+
+  const FileSelectionView({
+    required this.reference,
+    required this.fileName,
+    this.directory,
+    this.writable,
+  });
+
+  @override
+  int get hashCode =>
+      reference.hashCode ^
+      fileName.hashCode ^
+      directory.hashCode ^
+      writable.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FileSelectionView &&
+          runtimeType == other.runtimeType &&
+          reference == other.reference &&
+          fileName == other.fileName &&
+          directory == other.directory &&
+          writable == other.writable;
+}
 
 /// Keychain 操作的失败代码，与 platform_channel.dart 的 PlatformException.code 对应。
 enum KeychainErrorView { cancelled, notFound, unavailable, failed }
@@ -238,9 +235,10 @@ enum OpenErrorView {
   unsupportedVersion,
   resourceLimit,
 
-  /// 密码错误，或文件已损坏。KDBX 无法区分两者。
+  /// KDBX 认证失败。原因可能是主密码、密钥文件或文件内容变化。
   wrongPassword,
   corrupted,
+  invalidKeyFile,
   notFound,
   permissionDenied,
   io,
@@ -255,8 +253,12 @@ enum OpenErrorView {
 }
 
 enum OutcomeKind {
-  fileRead,
-  fileFailed,
+  biometricCapability,
+  fileSelected,
+  accessLease,
+  fileOpened,
+  accessFailed,
+  keychainListFailed,
   clipboardWritten,
   woke,
   fileWritten,
@@ -278,9 +280,14 @@ enum OutcomeKind {
   keychainListed,
 }
 
-/// 宿主交回的平台结果。字段按 kind 取用：FileRead 用 token/bytes，
-/// FileFailed 用 token/error，ClipboardWritten 用 token/owner。
+/// 每次回执使用发起请求的操作号。FileOpened 转交同一打开文件的所有权与身份。
 class OutcomeView {
+  final BiometricMethod? biometric;
+  final FileSelectionView? selection;
+  final String? lease;
+  final int? fd;
+  final String? identityScope;
+  final String? identityValue;
   final OutcomeKind kind;
   final BigInt token;
   final Uint8List bytes;
@@ -290,6 +297,12 @@ class OutcomeView {
   final List<String> accounts;
 
   const OutcomeView({
+    this.biometric,
+    this.selection,
+    this.lease,
+    this.fd,
+    this.identityScope,
+    this.identityValue,
     required this.kind,
     required this.token,
     required this.bytes,
@@ -301,6 +314,12 @@ class OutcomeView {
 
   @override
   int get hashCode =>
+      biometric.hashCode ^
+      selection.hashCode ^
+      lease.hashCode ^
+      fd.hashCode ^
+      identityScope.hashCode ^
+      identityValue.hashCode ^
       kind.hashCode ^
       token.hashCode ^
       bytes.hashCode ^
@@ -314,6 +333,12 @@ class OutcomeView {
       identical(this, other) ||
       other is OutcomeView &&
           runtimeType == other.runtimeType &&
+          biometric == other.biometric &&
+          selection == other.selection &&
+          lease == other.lease &&
+          fd == other.fd &&
+          identityScope == other.identityScope &&
+          identityValue == other.identityValue &&
           kind == other.kind &&
           token == other.token &&
           bytes == other.bytes &&
@@ -340,55 +365,30 @@ enum QuickUnlockErrorView {
 }
 
 class ReplyView {
+  final bool changed;
   final List<EffectView> effects;
   final List<EventView> events;
 
-  const ReplyView({required this.effects, required this.events});
+  const ReplyView({
+    required this.changed,
+    required this.effects,
+    required this.events,
+  });
 
   static Future<ReplyView> default_() =>
       RustLib.instance.api.crateApiSessionReplyViewDefault();
 
   @override
-  int get hashCode => effects.hashCode ^ events.hashCode;
+  int get hashCode => changed.hashCode ^ effects.hashCode ^ events.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is ReplyView &&
           runtimeType == other.runtimeType &&
+          changed == other.changed &&
           effects == other.effects &&
           events == other.events;
-}
-
-class SessionStatusView {
-  final String reference;
-  final bool unlocked;
-  final bool unlocking;
-  final BigInt? lockAtMs;
-
-  const SessionStatusView({
-    required this.reference,
-    required this.unlocked,
-    required this.unlocking,
-    this.lockAtMs,
-  });
-
-  @override
-  int get hashCode =>
-      reference.hashCode ^
-      unlocked.hashCode ^
-      unlocking.hashCode ^
-      lockAtMs.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is SessionStatusView &&
-          runtimeType == other.runtimeType &&
-          reference == other.reference &&
-          unlocked == other.unlocked &&
-          unlocking == other.unlocking &&
-          lockAtMs == other.lockAtMs;
 }
 
 /// 平台上报的系统事件，与 platform_channel.dart 的事件名对应。

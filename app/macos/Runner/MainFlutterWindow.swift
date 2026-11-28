@@ -1,98 +1,7 @@
 import Cocoa
 import FlutterMacOS
 import LocalAuthentication
-import Security
-
-/// 本机 Keychain 通用条目（Data Protection Keychain，不同步）。写入附带生物识别访问策略：
-/// biometryCurrentSet——增删指纹后条目读作不存在；WhenPasscodeSetThisDeviceOnly——只留本机。
-/// 只做单项系统操作并如实返回 OSStatus 分类；条目内容与版本由 Rust 决定。
-enum SecureStore {
-  static let service = "tech.taicheng.keelune.secure-store"
-
-  enum Failure: Error {
-    case cancelled, notFound, unavailable, failed
-
-    var code: String {
-      switch self {
-      case .cancelled: return "cancelled"
-      case .notFound: return "notFound"
-      case .unavailable: return "unavailable"
-      case .failed: return "failed"
-      }
-    }
-
-    init(_ status: OSStatus) {
-      switch status {
-      case errSecUserCanceled: self = .cancelled
-      case errSecItemNotFound: self = .notFound
-      case errSecNotAvailable, errSecInteractionNotAllowed, errSecMissingEntitlement,
-        errSecUnimplemented, errSecNoAccessForItem:
-        self = .unavailable
-      default: self = .failed
-      }
-    }
-  }
-
-  private static func base(_ account: String? = nil) -> [String: Any] {
-    var q: [String: Any] = [
-      kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: service,
-      kSecAttrSynchronizable as String: false,
-      kSecUseDataProtectionKeychain as String: true,
-    ]
-    if let account { q[kSecAttrAccount as String] = account }
-    return q
-  }
-
-  /// 同 account 覆盖：先删再加（带访问策略的条目不能就地更新访问策略）。
-  static func put(_ account: String, _ bytes: Data) throws {
-    var error: Unmanaged<CFError>?
-    guard let control = SecAccessControlCreateWithFlags(
-      nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, .biometryCurrentSet, &error)
-    else { throw Failure.unavailable }
-    SecItemDelete(base(account) as CFDictionary)
-    var q = base(account)
-    q[kSecAttrAccessControl as String] = control
-    q[kSecValueData as String] = bytes
-    let status = SecItemAdd(q as CFDictionary, nil)
-    guard status == errSecSuccess else { throw Failure(status) }
-  }
-
-  /// 读取；系统按访问策略弹出生物识别。阻塞调用，须在后台队列执行。
-  static func get(_ account: String) throws -> Data {
-    let context = LAContext()
-    context.localizedReason = "读取钥匙串条目"
-    var q = base(account)
-    q[kSecReturnData as String] = true
-    q[kSecMatchLimit as String] = kSecMatchLimitOne
-    q[kSecUseAuthenticationContext as String] = context
-    var out: CFTypeRef?
-    let status = SecItemCopyMatching(q as CFDictionary, &out)
-    guard status == errSecSuccess else { throw Failure(status) }
-    guard let data = out as? Data else { throw Failure.failed }
-    return data
-  }
-
-  /// 删除；不存在也算成功。
-  static func delete(_ account: String) {
-    SecItemDelete(base(account) as CFDictionary)
-  }
-
-  /// 只列 account，不读内容、不弹验证。
-  static func list() -> [String] {
-    let context = LAContext()
-    context.interactionNotAllowed = true
-    var q = base()
-    q[kSecReturnAttributes as String] = true
-    q[kSecMatchLimit as String] = kSecMatchLimitAll
-    q[kSecUseAuthenticationContext as String] = context
-    var out: CFTypeRef?
-    guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess,
-      let items = out as? [[String: Any]]
-    else { return [] }
-    return items.compactMap { $0[kSecAttrAccount as String] as? String }
-  }
-}
+import UniformTypeIdentifiers
 
 // macOS 原子能力（docs/dev/architecture.md「能力清单」）。只用系统名词，
 // 只持有系统句柄并如实返回结果；顺序、重试、截止时间都由 Rust 决定。
@@ -153,8 +62,7 @@ class MainFlutterWindow: NSWindow {
 
   @objc func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
     guard let url = droppedURL(sender) else { return false }
-    platform?.fileDropped(url)
-    return true
+    return platform?.fileDropped(url) ?? false
   }
 
   private func droppedURL(_ sender: NSDraggingInfo) -> URL? {
@@ -203,13 +111,14 @@ private final class SettingsWindow: NSWindow {
 }
 
 /// 由 Dart 入口函数驱动的附加窗口：每个窗口一个 FlutterEngine，同一 id 只开一个。
-/// 同进程，静态链接的 Rust 只有一份。窗口关闭即释放引擎。
+/// 同进程，静态链接的 Rust 只有一份。窗口关闭后等待引擎归还在途回执。
 enum ChildWindows {
   private static var open: [String: NSWindow] = [:]
-  private static var channels: [String: PlatformChannel] = [:]
   private static var observers: [String: NSObjectProtocol] = [:]
 
-  static func open(main: String, id: String) {
+  private static let closing = DispatchGroup()
+
+  static func open(main: String, id: String, title: String) {
     if let w = open[id] {
       w.makeKeyAndOrderFront(nil)
       NSApp.activate(ignoringOtherApps: true)
@@ -230,25 +139,36 @@ enum ChildWindows {
     window.setContentSize(SettingsWindowTokens.initial)
     window.standardWindowButton(.zoomButton)?.isEnabled = false
     window.collectionBehavior = [.fullScreenNone]
-    window.title = "设置"
+    window.title = title
     window.restorePosition(using: "Keelune-\(id)")
     RegisterGeneratedPlugins(registry: controller)
-    channels[id] = PlatformChannel(messenger: controller.engine.binaryMessenger, window: window)
+    let channel = PlatformChannel(messenger: controller.engine.binaryMessenger, window: window)
     observers[id] = NotificationCenter.default.addObserver(
       forName: NSWindow.willCloseNotification, object: window, queue: .main
     ) { _ in
       if let o = observers.removeValue(forKey: id) { NotificationCenter.default.removeObserver(o) }
-      channels.removeValue(forKey: id)
       open.removeValue(forKey: id)
-      controller.engine.shutDownEngine()
+      closing.enter()
+      channel.prepareToClose(windowOnly: true) {
+        controller.engine.shutDownEngine()
+        closing.leave()
+      }
     }
     open[id] = window
     window.makeKeyAndOrderFront(nil)
   }
+
+  static func closeAll(completion: @escaping () -> Void) {
+    for window in Array(open.values) { window.close() }
+    closing.notify(queue: .main, execute: completion)
+  }
 }
 
 final class PlatformChannel: NSObject, FlutterStreamHandler {
-  static let settingsChanged = Notification.Name("KeeluneSettingsChanged")
+  private let secureStore: SecureStore
+  private static let files = ScopedFiles()
+  private static let fileQueue = DispatchQueue(label: "tech.taicheng.keelune.file-access", qos: .userInitiated)
+  private static let stateChanged = Notification.Name("KeeluneStateChanged")
   static let maxFileBytes = 32 * 1024 * 1024
   static let maxReferenceBytes = 1024 * 1024
 
@@ -256,11 +176,16 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
   private let events: FlutterEventChannel
   private weak var window: NSWindow?
   private var sink: FlutterEventSink?
+  private var panels: [ObjectIdentifier: NSSavePanel] = [:]
   private var observers: [(NotificationCenter, NSObjectProtocol)] = []
   /// 拖入时系统授予的文件 URL，按不透明句柄保存；只保留最近一次。
-  private var drops: [String: URL] = [:]
+  private static var drops = DroppedFileHandles()
 
   init(messenger: FlutterBinaryMessenger, window: NSWindow) {
+    guard let bundleID = Bundle.main.bundleIdentifier else {
+      preconditionFailure("Missing CFBundleIdentifier")
+    }
+    secureStore = SecureStore(service: bundleID + ".secure-store")
     methods = FlutterMethodChannel(name: "keelune/platform", binaryMessenger: messenger)
     events = FlutterEventChannel(name: "keelune/platform/events", binaryMessenger: messenger)
     self.window = window
@@ -274,54 +199,68 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
   private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
     let args = call.arguments as? [String: Any] ?? [:]
     switch call.method {
+    case "applicationSupportDirectory":
+      Self.fileOperation(result) {
+        try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                    appropriateFor: nil, create: true).path
+      }
     case "pickOpenFile":
       pickOpenFile(extensions: args["allowedExtensions"] as? [String] ?? [], result)
     case "resolveReference":
       guard let data = reference(args) else { return result(invalid()) }
-      do {
-        let (url, stale) = try resolve(data)
-        result(["path": url.path, "stale": stale])
-      } catch {
-        result(FlutterError(code: "invalidReference", message: nil, details: nil))
+      Self.fileOperation(result) {
+        let resolved = try Self.files.resolve(data)
+        return ["path": resolved.url.path, "stale": resolved.stale]
       }
     case "createReference":
-      guard let handle = args["handle"] as? String, let url = drops.removeValue(forKey: handle) else {
-        return result(FlutterError(code: "notFound", message: nil, details: nil))
+      guard let handle = args["handle"] as? String else { return result(invalid()) }
+      guard let url = try? Self.drops.take(handle) else { return result(Self.missing()) }
+      Self.fileOperation(result) { try Self.describeReference(to: url) }
+    case "discardHandle":
+      guard let handle = args["handle"] as? String else { return result(invalid()) }
+      Self.drops.discard(handle)
+      result(nil)
+    case "beginAccess":
+      guard let data = reference(args) else { return result(invalid()) }
+      Self.fileOperation(result) { try Self.files.beginAccess(data) }
+    case "endAccess":
+      guard let lease = args["lease"] as? String else { return result(invalid()) }
+      Self.fileOperation(result) { try Self.files.endAccess(lease); return nil }
+    case "openFd":
+      guard let lease = args["lease"] as? String, let raw = args["mode"] as? String,
+        let mode = OpenFileMode(rawValue: raw) else { return result(invalid()) }
+      Self.fileOperation(result) { try Self.files.openFd(lease: lease, mode: mode) }
+    case "fileIdentity":
+      guard let fd = args["fd"] as? Int32, fd >= 0 else { return result(invalid()) }
+      Self.fileOperation(result) {
+        try ScopedFiles.identity(of: fd).map { ["scope": $0.scope, "value": $0.value] }
       }
-      let writable = FileManager.default.isWritableFile(atPath: url.path)
-      do {
-        let data = try url.bookmarkData(
-          options: writable ? [.withSecurityScope] : [.withSecurityScope, .securityScopeAllowOnlyReadAccess],
-          includingResourceValuesForKeys: nil, relativeTo: nil)
-        result(["reference": data.base64EncodedString(), "path": url.path, "writable": writable])
-      } catch {
-        result(FlutterError(code: "permissionDenied", message: nil, details: nil))
+    case "closeFd":
+      guard let fd = args["fd"] as? Int32, fd >= 0 else { return result(invalid()) }
+      Self.fileOperation(result) {
+        guard Darwin.close(fd) == 0 else { throw FileOperationError(posix: errno) }
+        return nil
       }
     case "revealInFileManager":
       guard let data = reference(args) else { return result(invalid()) }
       do {
-        let (url, _) = try resolve(data)
+        let (url, _) = try Self.files.resolve(data)
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        guard FileManager.default.fileExists(atPath: url.path) else {
-          return result(FlutterError(code: "notFound", message: nil, details: nil))
-        }
+        guard try url.checkResourceIsReachable() else { return result(Self.missing()) }
         NSWorkspace.shared.activateFileViewerSelecting([url])
         result(nil)
       } catch {
-        result(FlutterError(code: "notFound", message: nil, details: nil))
+        let failure = (error as? FileOperationError) ?? FileOperationError(error)
+        result(FlutterError(code: failure.rawValue, message: nil, details: nil))
       }
     case "releaseReference":
+      guard reference(args) != nil else { return result(invalid()) }
       // 书签数据由调用方保存；本平台没有需要释放的句柄。
       result(nil)
-    case "readFile":
-      guard let data = reference(args) else { return result(invalid()) }
-      DispatchQueue.global(qos: .userInitiated).async {
-        let outcome = Self.readFile(data)
-        DispatchQueue.main.async { result(outcome) }
-      }
     case "pickSaveFile":
-      pickSaveFile(name: args["suggestedName"] as? String ?? "", result)
+      pickSaveFile(name: args["suggestedName"] as? String ?? "",
+                   extensions: args["allowedExtensions"] as? [String] ?? [], result)
     case "atomicReplace":
       guard let data = reference(args),
             let bytes = (args["bytes"] as? FlutterStandardTypedData)?.data,
@@ -351,35 +290,35 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
       } else {
         result(false)
       }
-    case "settingsChanged":
-      // 同进程广播：每个窗口的通道都转给自己的 Flutter 引擎。
-      NotificationCenter.default.post(name: PlatformChannel.settingsChanged, object: nil)
+    case "stateChanged":
+      // 发起窗口已经刷新。其他窗口只接收无负载的变化通知。
+      NotificationCenter.default.post(name: PlatformChannel.stateChanged, object: self)
       result(nil)
     case "openWindow":
       guard let main = args["main"] as? String, let id = args["id"] as? String else {
         return result(invalid())
       }
-      ChildWindows.open(main: main, id: id)
+      ChildWindows.open(main: main, id: id, title: args["title"] as? String ?? "")
       result(nil)
     case "keychainPut":
       guard let account = args["account"] as? String,
         let bytes = (args["bytes"] as? FlutterStandardTypedData)?.data
       else { return result(invalid()) }
       Self.background(result) {
-        try SecureStore.put(account, bytes)
+        try self.secureStore.put(account, bytes)
         return nil
       }
     case "keychainGet":
       guard let account = args["account"] as? String else { return result(invalid()) }
-      Self.background(result) { FlutterStandardTypedData(bytes: try SecureStore.get(account)) }
+      Self.background(result) { FlutterStandardTypedData(bytes: try self.secureStore.get(account)) }
     case "keychainDelete":
       guard let account = args["account"] as? String else { return result(invalid()) }
       Self.background(result) {
-        SecureStore.delete(account)
+        try self.secureStore.delete(account)
         return nil
       }
     case "keychainList":
-      Self.background(result) { SecureStore.list() }
+      Self.background(result) { try self.secureStore.list() }
     case "biometricCapability":
       Self.background(result) {
         let context = LAContext()
@@ -400,7 +339,7 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
       do {
         outcome = try work()
       } catch let failure as SecureStore.Failure {
-        outcome = FlutterError(code: failure.code, message: nil, details: nil)
+        outcome = FlutterError(code: failure.rawValue, message: nil, details: nil)
       } catch {
         outcome = FlutterError(code: "failed", message: nil, details: nil)
       }
@@ -408,37 +347,50 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
     }
   }
 
+  private static func describeReference(to url: URL) throws -> [String: Any] {
+    let file = try files.createReference(to: url)
+    var fields: [String: Any] = ["reference": file.data.base64EncodedString(),
+                                 "path": url.path, "displayName": url.lastPathComponent]
+    if let writable = file.writable { fields["writable"] = writable }
+    return fields
+  }
+
+  private static func fileOperation(_ result: @escaping FlutterResult,
+                                    _ work: @escaping () throws -> Any?) {
+    fileQueue.async {
+      let outcome: Any?
+      do {
+        outcome = try work()
+      } catch {
+        let failure = (error as? FileOperationError) ?? FileOperationError(error)
+        outcome = FlutterError(code: failure.rawValue, message: nil, details: nil)
+      }
+      DispatchQueue.main.async { result(outcome) }
+    }
+  }
+
+  private static func missing() -> FlutterError {
+    FlutterError(code: "notFound", message: nil, details: nil)
+  }
+
   private func pickOpenFile(extensions: [String], _ result: @escaping FlutterResult) {
     let panel = NSOpenPanel()
     panel.canChooseFiles = true
     panel.canChooseDirectories = false
     panel.allowsMultipleSelection = false
-    if !extensions.isEmpty { panel.allowedFileTypes = extensions }
+    if !extensions.isEmpty { panel.allowedContentTypes = extensions.compactMap { UTType(filenameExtension: $0) } }
     let finish: (NSApplication.ModalResponse) -> Void = { response in
       guard response == .OK, let url = panel.url else { return result(nil) }
-      // 不再只申请只读书签：可写的库以后要能保存；不可写的如实报告（§2.2）。
-      let writable = FileManager.default.isWritableFile(atPath: url.path)
-      do {
-        let data = try url.bookmarkData(
-          options: writable ? [.withSecurityScope] : [.withSecurityScope, .securityScopeAllowOnlyReadAccess],
-          includingResourceValuesForKeys: nil, relativeTo: nil)
-        result(["reference": data.base64EncodedString(), "path": url.path, "writable": writable])
-      } catch {
-        result(FlutterError(code: "permissionDenied", message: nil, details: nil))
-      }
+      Self.fileOperation(result) { try Self.describeReference(to: url) }
     }
-    if let window = window {
-      panel.beginSheetModal(for: window, completionHandler: finish)
-    } else {
-      finish(panel.runModal())
-    }
+    present(panel, completion: finish)
   }
 
   /// 系统保存面板。目标须存在才能签发安全书签，先创建空文件（不覆盖已有内容），
   /// 真正内容由 atomicReplace 写入。返回可读写引用。
-  private func pickSaveFile(name: String, _ result: @escaping FlutterResult) {
+  private func pickSaveFile(name: String, extensions: [String], _ result: @escaping FlutterResult) {
     let panel = NSSavePanel()
-    panel.allowedFileTypes = ["kdbx"]
+    if !extensions.isEmpty { panel.allowedContentTypes = extensions.compactMap { UTType(filenameExtension: $0) } }
     panel.nameFieldStringValue = name
     panel.canCreateDirectories = true
     let finish: (NSApplication.ModalResponse) -> Void = { response in
@@ -456,11 +408,32 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
         result(FlutterError(code: "permissionDenied", message: nil, details: nil))
       }
     }
-    if let window = window {
+    present(panel, completion: finish)
+  }
+
+  private func present(_ panel: NSSavePanel, completion: @escaping (NSApplication.ModalResponse) -> Void) {
+    let id = ObjectIdentifier(panel)
+    panels[id] = panel
+    let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+      self?.panels.removeValue(forKey: id)
+      completion(response)
+    }
+    if let window {
       panel.beginSheetModal(for: window, completionHandler: finish)
     } else {
-      finish(panel.runModal())
+      panel.begin(completionHandler: finish)
     }
+  }
+
+  func prepareToClose(windowOnly: Bool, completion: @escaping () -> Void) {
+    // Keep the channel alive while Dart completes outstanding native effects.
+    methods.invokeMethod(windowOnly ? "windowWillClose" : "applicationWillTerminate",
+                         arguments: nil) { [self] _ in
+      _ = self.onCancel(withArguments: nil)
+      completion()
+    }
+    secureStore.cancelAuthentication()
+    for panel in Array(panels.values) { panel.cancel(nil) }
   }
 
   /// 同目录临时文件写入并 sync 后 rename 覆盖（Foundation .atomic）。
@@ -487,36 +460,6 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
     return Data(base64Encoded: text)
   }
 
-  private func resolve(_ data: Data) throws -> (URL, Bool) {
-    var stale = false
-    let url = try URL(resolvingBookmarkData: data, options: [.withSecurityScope, .withoutUI],
-                      relativeTo: nil, bookmarkDataIsStale: &stale)
-    return (url, stale)
-  }
-
-  private static func readFile(_ data: Data) -> Any {
-    var stale = false
-    guard let url = try? URL(resolvingBookmarkData: data, options: [.withSecurityScope, .withoutUI],
-                             relativeTo: nil, bookmarkDataIsStale: &stale) else {
-      return FlutterError(code: "notFound", message: nil, details: nil)
-    }
-    let scoped = url.startAccessingSecurityScopedResource()
-    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-    guard let handle = try? FileHandle(forReadingFrom: url) else {
-      let exists = FileManager.default.fileExists(atPath: url.path)
-      return FlutterError(code: exists ? "permissionDenied" : "notFound", message: nil, details: nil)
-    }
-    defer { try? handle.close() }
-    // 多读 1 字节用于判断超限，不信任事先取得的文件大小。
-    guard let bytes = try? handle.read(upToCount: maxFileBytes + 1) else {
-      return FlutterError(code: "io", message: nil, details: nil)
-    }
-    if bytes.count > maxFileBytes {
-      return FlutterError(code: "tooLarge", message: nil, details: nil)
-    }
-    return FlutterStandardTypedData(bytes: bytes)
-  }
-
   private func invalid() -> FlutterError {
     FlutterError(code: "invalidArgument", message: nil, details: nil)
   }
@@ -526,27 +469,31 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
     sink?(["event": "menuSelected", "item": item])
   }
 
-  /// 上报文件拖入：保存系统授予的 URL，只把句柄与路径交出去。
-  func fileDropped(_ url: URL) {
-    let handle = UUID().uuidString
-    drops = [handle: url]
-    sink?(["event": "fileDropped", "handle": handle, "path": url.path])
+  /// 上报文件拖入：保存系统授予的 URL，只交付不透明句柄。
+  func fileDropped(_ url: URL) -> Bool {
+    guard let sink else { return false }
+    let handle = Self.drops.receive(url)
+    sink(["event": "fileDropped", "handle": handle])
+    return true
   }
 
   // MARK: 系统事件
 
   func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
     sink = events
-    let distributed = DistributedNotificationCenter.default()
-    let workspace = NSWorkspace.shared.notificationCenter
     let local = NotificationCenter.default
-    observe(distributed, Notification.Name("com.apple.screenIsLocked"), "screenLocked")
-    observe(workspace, NSWorkspace.willSleepNotification, "willSleep")
-    observe(local, NSApplication.didBecomeActiveNotification, "appActivated")
-    observe(local, NSApplication.didResignActiveNotification, "appDeactivated")
+    if window is MainFlutterWindow {
+      observe(DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsLocked"), "screenLocked")
+      observe(NSWorkspace.shared.notificationCenter, NSWorkspace.willSleepNotification, "willSleep")
+      observe(local, NSApplication.didBecomeActiveNotification, "appActivated")
+      observe(local, NSApplication.didResignActiveNotification, "appDeactivated")
+    }
     observers.append((local, local.addObserver(
-      forName: Self.settingsChanged, object: nil, queue: .main
-    ) { [weak self] _ in self?.sink?(["event": "settingsChanged"]) }))
+      forName: Self.stateChanged, object: nil, queue: .main
+    ) { [weak self] notice in
+      guard let self, notice.object as? PlatformChannel !== self else { return }
+      self.sink?(["event": "stateChanged"])
+    }))
     return nil
   }
 

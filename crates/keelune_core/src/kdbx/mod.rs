@@ -2,6 +2,8 @@
 //! 外层头与 KDF 参数预检（不运行 KDF）、解压载荷与附件总量上限、单文件串行解码。
 //! preflight.rs / payload.rs 自 legacy/crates/vault_kdbx 原样迁入（仅替换错误类型）。
 
+mod keyfile;
+pub(crate) use keyfile::MAX_KEYFILE_BYTES;
 mod payload;
 mod preflight;
 
@@ -88,6 +90,8 @@ pub enum ReadError {
     ResourceLimit,
     /// 头部认证失败。KDBX 无法区分密码错误与文件被篡改，UI 文案须同时说明两者。
     WrongPassword,
+    /// 密钥文件结构无效或校验值不匹配。
+    InvalidKeyFile,
     /// 结构损坏或被截断。
     Corrupted,
 }
@@ -121,13 +125,22 @@ pub fn read(encrypted: &[u8], password: &str) -> Result<Database, ReadError> {
     read_with_key(encrypted, DatabaseKey::new().with_password(password))
 }
 
-/// 用主密码的 SHA-256 摘要（快速解锁因子，§2.5）解密。与 [`read`] 做同样的检查。
-/// 摘要与主密码等价，调用方只能在解锁会话内持有并负责清零。
-pub fn read_with_digest(encrypted: &[u8], digest: [u8; 32]) -> Result<Database, ReadError> {
+pub(crate) fn read_with_factors(
+    encrypted: &[u8],
+    digest: &[u8; 32],
+    keyfile: Option<&[u8]>,
+) -> Result<Database, ReadError> {
     if encrypted.len() > MAX_DATABASE_BYTES {
         return Err(ReadError::TooLarge);
     }
-    read_with_key(encrypted, DatabaseKey::new().with_password_digest(digest))
+    let mut key = DatabaseKey::new().with_password_digest(*digest);
+    if let Some(contents) = keyfile {
+        let canonical = keyfile::canonical(contents).map_err(|_| ReadError::InvalidKeyFile)?;
+        key = key
+            .with_keyfile(&mut canonical.as_bytes())
+            .map_err(|_| ReadError::InvalidKeyFile)?;
+    }
+    read_with_key(encrypted, key)
 }
 
 fn read_with_key(encrypted: &[u8], key: DatabaseKey) -> Result<Database, ReadError> {
@@ -255,6 +268,67 @@ mod tests {
             + marker.len();
         bytes[at..at + 8].copy_from_slice(&rounds.to_le_bytes());
         bytes
+    }
+
+    #[test]
+    fn all_five_key_file_forms_unlock_the_same_compound_database() {
+        use base64::{Engine, engine::general_purpose::STANDARD};
+        use sha2::{Digest, Sha256};
+
+        let arbitrary = b"synthetic binary key material for the format fixture";
+        let raw = Sha256::digest(arbitrary);
+        let encoded = hex::encode(raw);
+        let checksum = hex::encode(&Sha256::digest(raw)[..4]);
+        let xml = |version, data, attr| {
+            format!(
+                "<KeyFile><Meta><Version>{version}</Version></Meta><Key><Data{attr}>{data}</Data></Key></KeyFile>"
+            )
+        };
+        let files = [
+            arbitrary.to_vec(),
+            raw.to_vec(),
+            encoded.as_bytes().to_vec(),
+            xml("1.0", STANDARD.encode(raw), String::new()).into_bytes(),
+            xml("2.0", encoded, format!(" Hash=\"{checksum}\"")).into_bytes(),
+        ];
+        let mut database = Database::new();
+        database.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+        let key = DatabaseKey::new()
+            .with_password(PASSWORD)
+            .with_keyfile(&mut arbitrary.as_slice())
+            .unwrap();
+        let mut encrypted = Vec::new();
+        database.save(&mut encrypted, key).unwrap();
+        let password_digest = Sha256::digest(PASSWORD.as_bytes()).into();
+        for file in files {
+            assert!(read_with_factors(&encrypted, &password_digest, Some(&file)).is_ok());
+        }
+        assert_eq!(
+            read_with_factors(&encrypted, &password_digest, None).err(),
+            Some(ReadError::WrongPassword)
+        );
+    }
+
+    #[test]
+    fn oversized_keyfile_xml_is_attributed_to_the_keyfile() {
+        let bytes = format!("<KeyFile>{}</KeyFile>", " ".repeat(70_000));
+        assert_eq!(
+            read_with_factors(&fixture(), &[0; 32], Some(bytes.as_bytes())).err(),
+            Some(ReadError::InvalidKeyFile)
+        );
+    }
+
+    #[test]
+    fn corrupted_keyfile_checksum_is_reported_before_unlock() {
+        use sha2::{Digest, Sha256};
+
+        let keyfile = format!(
+            "<KeyFile><Meta><Version>2.0</Version></Meta><Key><Data Hash=\"00000000\">{}</Data></Key></KeyFile>",
+            "ab".repeat(32),
+        );
+        let digest = Sha256::digest(PASSWORD.as_bytes()).into();
+        let result = read_with_factors(&fixture(), &digest, Some(keyfile.as_bytes()));
+        assert_eq!(result.err(), Some(ReadError::InvalidKeyFile));
     }
 
     #[test]

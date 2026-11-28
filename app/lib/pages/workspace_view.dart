@@ -1,6 +1,6 @@
 part of 'app_shell.dart';
 
-// 解锁后的简易工作区与条目详情。从 app_shell.dart 拆出，只搬代码；Dashboard 迁移时一并处理。
+// 工作区和条目详情读取当前会话。手机每次展示一层。
 
 class Workspace extends StatefulWidget {
   const Workspace({super.key, required this.host, required this.onLock});
@@ -17,6 +17,7 @@ class _WorkspaceState extends State<Workspace> {
   String? _group;
   List<EntrySummaryView> _entries = const [];
   String? _entry;
+  bool _showEntries = false;
 
   @override
   void initState() {
@@ -36,6 +37,7 @@ class _WorkspaceState extends State<Workspace> {
 
   void _selectGroup(String? id) => setState(() {
     _group = id;
+    _showEntries = true;
     _entry = null;
     _reload();
   });
@@ -43,66 +45,96 @@ class _WorkspaceState extends State<Workspace> {
   @override
   Widget build(BuildContext context) {
     final root = _root;
+    final groups = Column(
+      children: [
+        Expanded(
+          child: ListView(
+            children: [
+              ListTile(
+                key: const Key('group-all'),
+                selected: _group == null,
+                leading: const Icon(Icons.apps),
+                title: const Text('全部'),
+                onTap: () => _selectGroup(null),
+              ),
+              if (root != null)
+                for (final group in root.children) ..._groupTiles(group, 0),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(KSpace.md),
+          child: FilledButton.tonalIcon(
+            key: const Key('lock'),
+            onPressed: widget.onLock,
+            icon: const Icon(Icons.lock),
+            label: const Text('锁定'),
+          ),
+        ),
+      ],
+    );
+    final entries = ListView(
+      children: [
+        for (final entry in _entries)
+          ListTile(
+            key: Key('entry-${entry.id}'),
+            selected: entry.id == _entry,
+            title: Text(entry.title ?? '（无标题）'),
+            subtitle: entry.username == null ? null : Text(entry.username!),
+            onTap: () => setState(() => _entry = entry.id),
+          ),
+      ],
+    );
+    final detail = _entry == null
+        ? const SizedBox.shrink()
+        : EntryDetail(key: ValueKey(_entry), id: _entry!, host: widget.host);
+    if (MediaQuery.sizeOf(context).width < KBreakpoint.medium) {
+      void back() => setState(() {
+        if (_entry != null) {
+          _entry = null;
+        } else {
+          _showEntries = false;
+        }
+      });
+      return PopScope<Object?>(
+        canPop: !_showEntries,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped && _showEntries) back();
+        },
+        child: Column(
+          children: [
+            SizedBox(
+              height: KUi.of(context).metrics.target,
+              child: _showEntries
+                  ? Align(
+                      alignment: Alignment.centerLeft,
+                      child: KIconAction(
+                        label: '返回',
+                        icon: Icons.arrow_back,
+                        onPressed: back,
+                      ),
+                    )
+                  : null,
+            ),
+            Expanded(
+              child: !_showEntries
+                  ? groups
+                  : _entry == null
+                  ? entries
+                  : detail,
+            ),
+          ],
+        ),
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          width: 220,
-          child: Column(
-            children: [
-              Expanded(
-                child: ListView(
-                  children: [
-                    ListTile(
-                      key: const Key('group-all'),
-                      selected: _group == null,
-                      leading: const Icon(Icons.apps),
-                      title: const Text('全部'),
-                      onTap: () => _selectGroup(null),
-                    ),
-                    if (root != null)
-                      for (final g in root.children) ..._groupTiles(g, 0),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: FilledButton.tonalIcon(
-                  key: const Key('lock'),
-                  onPressed: widget.onLock,
-                  icon: const Icon(Icons.lock),
-                  label: const Text('锁定'),
-                ),
-              ),
-            ],
-          ),
-        ),
+        SizedBox(width: 220, child: groups),
         const VerticalDivider(width: 1),
-        SizedBox(
-          width: 300,
-          child: ListView(
-            children: [
-              for (final e in _entries)
-                ListTile(
-                  key: Key('entry-${e.id}'),
-                  selected: e.id == _entry,
-                  title: Text(e.title ?? '（无标题）'),
-                  subtitle: e.username == null ? null : Text(e.username!),
-                  onTap: () => setState(() => _entry = e.id),
-                ),
-            ],
-          ),
-        ),
+        SizedBox(width: 300, child: entries),
         const VerticalDivider(width: 1),
-        Expanded(
-          child: _entry == null
-              ? const SizedBox.shrink()
-              : EntryDetail(
-                  key: ValueKey(_entry),
-                  id: _entry!,
-                  host: widget.host,
-                ),
-        ),
+        Expanded(child: detail),
       ],
     );
   }

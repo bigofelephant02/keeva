@@ -1,0 +1,158 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugDefaultTargetPlatformOverride;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/host/effect_host.dart';
+import 'package:keelune/platform/platform_channel.dart';
+import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/frb_generated.dart';
+
+class _Reports implements RustLibApi {
+  final outcomes = <OutcomeView>[];
+  @override
+  Future<ReplyView> crateApiSessionReportEffect({
+    required OutcomeView outcome,
+    required BigInt nowMs,
+  }) async {
+    outcomes.add(outcome);
+    return const ReplyView(changed: false, effects: [], events: []);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Platform extends PlatformChannel {
+  _Platform({this.peer = const Stream.empty(), this.send});
+  final Stream<void> peer;
+  final VoidCallback? send;
+  final picked = Completer<PickedFile?>();
+  final closed = <int>[];
+  final queries = <String>[];
+  @override
+  Stream<void> stateChanges() => peer;
+  @override
+  Future<void> notifyStateChanged() async {
+    queries.add('stateChanged');
+    send?.call();
+  }
+
+  @override
+  Future<PickedFile?> pickOpenFile(List<String> extensions) {
+    queries.add(extensions.join(','));
+    return picked.future;
+  }
+
+  @override
+  Future<int> openFd(String lease, String mode) async => 37;
+  @override
+  Future<({String scope, String value})?> fileIdentity(int fd) async =>
+      throw PlatformException(code: 'permissionDenied');
+  @override
+  Future<void> closeFd(int fd) async {
+    closed.add(fd);
+  }
+
+  @override
+  Future<List<String>> keychainList() async =>
+      throw PlatformException(code: 'failed');
+}
+
+void main() {
+  final reports = _Reports();
+  RustLib.initMock(api: reports);
+  final token = BigInt.from(93);
+  ReplyView request(EffectKind kind) => ReplyView(
+    changed: false,
+    events: const [],
+    effects: [
+      EffectView(
+        kind: kind,
+        reference: 'lease',
+        text: '',
+        owner: '',
+        token: token,
+        atMs: BigInt.zero,
+        bytes: Uint8List(0),
+        account: '',
+        extensions: const ['kdbx'],
+      ),
+    ],
+  );
+  setUp(reports.outcomes.clear);
+  test('两台引擎均重读，文件面板和回执仅由发起引擎执行', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final mainChanges = StreamController<void>.broadcast();
+    final settingsChanges = StreamController<void>.broadcast();
+    final mainPlatform = _Platform(
+      peer: mainChanges.stream,
+      send: () => settingsChanges.add(null),
+    );
+    final settingsPlatform = _Platform(
+      peer: settingsChanges.stream,
+      send: () => mainChanges.add(null),
+    );
+    final main = EffectHost(mainPlatform, observeSystemEvents: false);
+    final settings = EffectHost(settingsPlatform, observeSystemEvents: false);
+    var mainReads = 0, settingsReads = 0;
+    main.changes.listen((_) => mainReads++);
+    settings.changes.listen((_) => settingsReads++);
+    await main.run(const ReplyView(changed: true, events: [], effects: []));
+    await Future<void>.delayed(Duration.zero);
+    expect((mainReads, settingsReads), (1, 1));
+    final pending = settings.run(
+      ReplyView(
+        changed: true,
+        events: const [],
+        effects: request(EffectKind.pickOpenFile).effects,
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect((mainReads, settingsReads), (2, 2));
+    expect(mainPlatform.queries, ['stateChanged']);
+    expect(settingsPlatform.queries, ['stateChanged', 'kdbx']);
+    final closing = settings.drain();
+    settingsPlatform.picked.complete(null);
+    await Future.wait([pending, closing]);
+    expect(reports.outcomes.length, 1);
+    main.dispose();
+    settings.dispose();
+    await mainChanges.close();
+    await settingsChanges.close();
+  });
+  test('窗口关闭时仍等面板取消回执，保留原操作号', () async {
+    final platform = _Platform();
+    final host = EffectHost(platform, observeSystemEvents: false);
+    final accepted = host.run(request(EffectKind.pickOpenFile));
+    var drained = false;
+    final closing = host.drain().then((_) => drained = true);
+    await Future<void>.delayed(Duration.zero);
+    expect(drained, isFalse);
+    expect(platform.queries, ['kdbx']);
+    platform.picked.complete(null);
+    await accepted;
+    await closing;
+    expect(reports.outcomes.single.token, token);
+    expect(reports.outcomes.single.kind, OutcomeKind.fileSelected);
+    expect(reports.outcomes.single.selection, isNull);
+    host.dispose();
+  });
+  test('已打开对象查询身份失败时归还 FD 并回报原错误', () async {
+    final platform = _Platform();
+    final host = EffectHost(platform, observeSystemEvents: false);
+    await host.run(request(EffectKind.openFile));
+    expect(platform.closed, [37]);
+    expect(reports.outcomes.single.token, token);
+    expect(reports.outcomes.single.error, FileErrorView.permissionDenied);
+    host.dispose();
+  });
+  test('钥匙串枚举错误有单独的失败回执', () async {
+    final host = EffectHost(_Platform(), observeSystemEvents: false);
+    await host.run(request(EffectKind.keychainList));
+    expect(reports.outcomes.single.kind, OutcomeKind.keychainListFailed);
+    host.dispose();
+  });
+}

@@ -18,141 +18,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/app_settings.dart';
 import 'package:keelune/pages/app_shell.dart';
+import 'package:keelune/pages/unlock_page.dart';
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/access.dart';
+
+import '../test/support/access_fixture.dart';
+import '../test/support/mobile_settings_flow.dart';
+
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart' show KFocusVisibility, KSelectionTrigger;
+import 'package:keelune/ui/ui.dart'
+    show KFocusVisibility, KSelectionTrigger, KStatusToast;
 import 'package:material_ui/material_ui.dart';
 
 const _shotsDir = String.fromEnvironment('SHOTS_DIR');
 const _latin = String.fromEnvironment('FONT_LATIN');
 const _han = String.fromEnvironment('FONT_HAN');
-
-/// 只实现欢迎页与解锁页用到的调用；其余调用直接失败，便于发现遗漏。
-class _FakeApi implements RustLibApi {
-  List<RecentVaultView> recent = const [];
-  OpenErrorView? unlockError;
-  bool hang = false;
-  bool noStartup = false;
-  SessionStatusView? settingsStatus;
-  ColorStyleView settingsStyle = ColorStyleView.standard;
-
-  @override
-  SessionStatusView? crateApiSessionSessionStatus() => settingsStatus;
-
-  @override
-  AppSettingsView crateApiVaultAppSettings() => AppSettingsView(
-    colorStyle: settingsStyle,
-    appearanceMode: AppearanceModeView.system,
-    restoreOnStartup: true,
-    idleTimeout: IdleTimeoutView.fiveMinutes,
-    lockOnScreenSleep: true,
-    clipboardTimeout: ClipboardTimeoutView.thirtySeconds,
-  );
-
-  @override
-  ReplyView crateApiVaultRestoreStartup() =>
-      const ReplyView(effects: [], events: []);
-  bool quick = false;
-
-  @override
-  bool crateApiVaultQuickUnlockConfigured({required String reference}) => quick;
-
-  @override
-  ColorStyleView crateApiVaultColorStyle() => ColorStyleView.standard;
-
-  KdfKindView? kdf;
-
-  @override
-  KdfKindView? crateApiVaultVaultKdf({required String reference}) => kdf;
-
-  /// 与 Rust 一致的恢复操作顺序；各用例按失效原因设置。
-  List<RecoveryActionView> actions = const [
-    RecoveryActionView.retry,
-    RecoveryActionView.chooseOther,
-  ];
-
-  @override
-  List<RecoveryActionView> crateApiVaultRecoveryActions({
-    required String reference,
-  }) => actions;
-
-  @override
-  List<RecentVaultView> crateApiVaultRecentVaults() => recent;
-
-  @override
-  String? crateApiVaultStartupSelection() =>
-      noStartup || recent.isEmpty ? null : recent.first.reference;
-
-  @override
-  ReplyView crateApiSessionUnlock({
-    required String reference,
-    required String secret,
-  }) {
-    if (hang) return const ReplyView(effects: [], events: []);
-    // 与 Rust 一致：文件失效时把该最近项标为不可用。
-    if (unlockError == OpenErrorView.notFound ||
-        unlockError == OpenErrorView.permissionDenied) {
-      recent = [
-        for (final r in recent)
-          r.reference == reference
-              ? RecentVaultView(
-                  reference: r.reference,
-                  displayName: r.displayName,
-                  fileName: r.fileName,
-                  directory: r.directory,
-                  kdbxMinor: r.kdbxMinor,
-                  unavailable: true,
-                  readOnly: r.readOnly,
-                )
-              : r,
-      ];
-    }
-    return ReplyView(
-      effects: const [],
-      events: [EventView(kind: EventKind.unlockFailed, error: unlockError)],
-    );
-  }
-
-  OpenErrorView inspectError = OpenErrorView.permissionDenied;
-
-  @override
-  ReplyView crateApiVaultInspectFile({
-    required String reference,
-    required String path,
-    required bool writable,
-  }) => ReplyView(
-    effects: const [],
-    events: [EventView(kind: EventKind.inspectFailed, error: inspectError)],
-  );
-
-  @override
-  @override
-  ReplyView crateApiSessionQuickUnlock({required String reference}) =>
-      const ReplyView(effects: [], events: []);
-
-  @override
-  ReplyView crateApiSessionSweepQuickUnlock() =>
-      const ReplyView(effects: [], events: []);
-
-  @override
-  ReplyView crateApiSessionEnableQuickUnlock({required BigInt nowMs}) =>
-      const ReplyView(effects: [], events: []);
-
-  @override
-  ReplyView crateApiSessionDisableQuickUnlock({required String reference}) =>
-      const ReplyView(effects: [], events: []);
-
-  @override
-  ReplyView crateApiSessionReportActivity({required BigInt nowMs}) =>
-      const ReplyView(effects: [], events: []);
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('fake api: ${invocation.memberName}');
-}
 
 Future<void> _loadFile(String family, String path) async {
   final bytes = Uint8List.fromList(File(path).readAsBytesSync());
@@ -178,6 +61,15 @@ Future<void> _loadFonts() async {
       .load();
 }
 
+Future<void> _cacheVisibleImages(WidgetTester tester) async {
+  await tester.runAsync(() async {
+    for (final element in find.byType(Image).evaluate()) {
+      await precacheImage((element.widget as Image).image, element);
+    }
+  });
+  await tester.pump();
+}
+
 Future<void> _capture(WidgetTester tester, GlobalKey key, String name) =>
     tester.runAsync(() async {
       final boundary =
@@ -201,19 +93,32 @@ ThemeData _theme(
   fontFamilyFallback: harmony ? null : const ['ShotHan'],
 );
 
-const _vault = RecentVaultView(
-  reference: 'ref-a',
+const _vault = VaultSummary(
+  id: 'ref-a',
   displayName: 'Synthetic',
   fileName: 'synthetic.kdbx',
   directory: '~/Documents',
   kdbxMinor: 1,
-  unavailable: false,
+
   readOnly: false,
 );
 
 void main() {
-  final api = _FakeApi();
+  final api = AccessFixture();
   RustLib.initMock(api: api);
+
+  testWidgets('10 手机从设置返回有效任务及锁定的原库', (t) async {
+    await t.runAsync(_loadFonts);
+    await checkMobileSettingsReturn(
+      t,
+      api,
+      _theme(Brightness.light, false),
+      capture: (boundary, name) async {
+        await _cacheVisibleImages(t);
+        await _capture(t, boundary, name);
+      },
+    );
+  });
 
   setUpAll(() async {
     if (_shotsDir.isEmpty) throw StateError('SHOTS_DIR 未设置；请用 make shots 运行。');
@@ -223,10 +128,10 @@ void main() {
   Future<void> shot(
     WidgetTester tester,
     String name, {
-    required List<RecentVaultView> recent,
+    required List<VaultSummary> recent,
     Future<void> Function(WidgetTester)? act,
     bool quick = false,
-    bool settle = true,
+    bool restoring = false,
     // 逻辑尺寸 ×2 为物理像素；桌面对齐 H5 .window（约 1036×690），窄屏对照 H5 @media(max-width:560px)。
     Size size = const Size(1036, 690),
   }) async {
@@ -260,51 +165,238 @@ void main() {
       ('vibrant-dark', Brightness.dark, false, false, KColorStyle.vibrant),
     ]) {
       api.recent = recent;
+      api.startup = api.noStartup || recent.isEmpty ? null : recent.first.id;
+      if (restoring) api.phase = AccessPhase.restoring;
       final key = GlobalKey();
       const platform = PlatformChannel();
+      final host = EffectHost(platform);
+      addTearDown(host.dispose);
       await tester.pumpWidget(
         RepaintBoundary(
           key: key,
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: _theme(b, hc, harmony: harmony, style: style),
+            theme: _theme(b, hc, harmony: harmony, style: style).copyWith(
+              platform: size.width < KBreakpoint.medium
+                  ? (harmony ? TargetPlatform.android : TargetPlatform.iOS)
+                  : (harmony ? TargetPlatform.windows : TargetPlatform.macOS),
+            ),
             builder: (context, child) => KFocusVisibility(child: child!),
-            home: AppShell(host: EffectHost(platform), platform: platform),
+            home: AppShell(host: host, platform: platform),
           ),
         ),
       );
-      Future<void> precache() => tester.runAsync(() async {
-        for (final el in find.byType(Image).evaluate()) {
-          await precacheImage((el.widget as Image).image, el);
-        }
-      });
-      if (settle) {
-        await tester.pumpAndSettle();
-        if (act != null) await act(tester);
-        // 先解码标志图再截图，否则首帧图片未就绪（欢迎页曾缺 H5 .logo）。
-        await precache();
-        await tester.pump();
-      } else {
-        // 只截首帧（启动恢复期间的加载）：多 pump 一帧会跑完恢复回调，
-        // 所以先在首帧缓存图片，再换一棵新树截它的首帧。
-        await tester.pump();
-        await precache();
-        await tester.pumpWidget(const SizedBox());
-        await tester.pumpWidget(
-          RepaintBoundary(
-            key: key,
-            child: MaterialApp(
-              debugShowCheckedModeBanner: false,
-              theme: _theme(b, hc, harmony: harmony, style: style),
-              builder: (context, child) => KFocusVisibility(child: child!),
-              home: AppShell(host: EffectHost(platform), platform: platform),
-            ),
-          ),
-        );
+      await tester.pumpAndSettle();
+      if (act != null) await act(tester);
+      await _cacheVisibleImages(tester);
+      if (restoring) {
+        expect(find.byKey(const Key('splash')), findsOneWidget);
+        expect(find.byKey(const Key('password')), findsNothing);
       }
       await _capture(tester, key, 'access-$name-$variant');
     }
   }
+
+  testWidgets('05/07/08/11 重新授权、密钥文件及快速解锁的正式页面', (t) async {
+    await t.runAsync(_loadFonts);
+    addTearDown(t.view.reset);
+    const target = VaultSummary(
+      id: 'target',
+      fileName: 'Personal.kdbx',
+      displayName: '个人密码库',
+      keyFileName: '个人.keyx',
+      directory: '/synthetic',
+      readOnly: false,
+    );
+    const options = [
+      AccessAction(
+        kind: AccessIntentKind.unlockWithPassword,
+        id: 'target',
+        enabled: true,
+      ),
+      AccessAction(
+        kind: AccessIntentKind.chooseKeyFile,
+        id: 'target',
+        enabled: true,
+      ),
+      AccessAction(
+        kind: AccessIntentKind.clearKeyFile,
+        id: 'target',
+        enabled: true,
+      ),
+    ];
+    for (final (name, brightness, style, mobile) in [
+      ('standard-light', Brightness.light, KColorStyle.standard, false),
+      ('standard-dark', Brightness.dark, KColorStyle.standard, false),
+      ('vibrant-light', Brightness.light, KColorStyle.vibrant, false),
+      ('vibrant-dark', Brightness.dark, KColorStyle.vibrant, false),
+      ('phone-keyboard-130', Brightness.light, KColorStyle.standard, true),
+    ]) {
+      final size = mobile ? const Size(390, 844) : const Size(700, 600);
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = size;
+      t.view.padding = FakeViewPadding(top: mobile ? 44 : 0);
+      t.view.viewInsets = FakeViewPadding(bottom: mobile ? 300 : 0);
+      final key = GlobalKey();
+      final model = ValueNotifier(
+        const AccessView(
+          phase: AccessPhase.locked,
+          biometric: BiometricMethod.touchId,
+          target: target,
+          recent: [target],
+          actions: [
+            ...options,
+            AccessAction(
+              kind: AccessIntentKind.quickUnlock,
+              id: 'target',
+              enabled: true,
+            ),
+          ],
+        ),
+      );
+      AccessView state(AccessIssue issue, {bool quick = true}) => AccessView(
+        phase: AccessPhase.locked,
+        biometric: BiometricMethod.touchId,
+        target: target,
+        recent: const [target],
+        issue: issue,
+        actions: [
+          ...options,
+          AccessAction(
+            kind: AccessIntentKind.quickUnlock,
+            id: 'target',
+            enabled: quick,
+          ),
+        ],
+      );
+      await t.pumpWidget(
+        RepaintBoundary(
+          key: key,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: _theme(brightness, false, style: style).copyWith(
+              platform: mobile ? TargetPlatform.iOS : TargetPlatform.macOS,
+            ),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(mobile ? 1.3 : 1)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: SafeArea(
+                child: ValueListenableBuilder(
+                  valueListenable: model,
+                  builder: (context, view, _) =>
+                      UnlockPage(view: view, onIntent: (_) {}, onCreate: () {}),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      await _cacheVisibleImages(t);
+      final field = find.byKey(const Key('password'));
+      final toggle = find.byKey(const Key('quick-unlock'));
+      if (mobile) {
+        await t.ensureVisible(toggle);
+        await t.pumpAndSettle();
+        expect(
+          t.getBottomLeft(toggle).dy,
+          lessThanOrEqualTo(size.height - 300),
+        );
+      }
+      final before = [
+        t.getRect(field),
+        t.getRect(toggle),
+        t.getRect(find.byKey(const Key('unlock'))),
+      ];
+      if (name == 'standard-light') {
+        model.value = state(
+          AccessIssue(
+            serial: BigInt.one,
+            id: 'target',
+            kind: AccessIssueKind.quick,
+            quickError: QuickUnlockErrorView.cancelled,
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(find.byType(KStatusToast), findsNothing);
+        await _capture(t, key, 'contract-08-quick-cancel-$name');
+      }
+      model.value = state(
+        AccessIssue(
+          serial: BigInt.two,
+          id: 'target',
+          kind: AccessIssueKind.requiresPassword,
+        ),
+        quick: false,
+      );
+      await t.pumpAndSettle();
+      final rect = t.getRect(find.byType(KStatusToast));
+      expect(rect.overlaps(t.getRect(field)), isFalse);
+      expect(
+        rect.overlaps(t.getRect(find.byKey(const Key('unlock')))),
+        isFalse,
+      );
+      expect(before, [
+        t.getRect(field),
+        t.getRect(toggle),
+        t.getRect(find.byKey(const Key('unlock'))),
+      ]);
+      await _capture(t, key, 'contract-08-quick-failure-$name');
+      await t.pump(const Duration(seconds: 5));
+      await t.pumpAndSettle();
+      expect(before, [
+        t.getRect(field),
+        t.getRect(toggle),
+        t.getRect(find.byKey(const Key('unlock'))),
+      ]);
+      if (name == 'standard-light') {
+        await _capture(t, key, 'contract-08-toast-expired-$name');
+        const original = VaultSummary(
+          id: 'target',
+          displayName: '个人密码库',
+          fileName: 'Personal.kdbx',
+          directory: '/synthetic/original',
+          readOnly: false,
+          unavailableReason: UnavailableReasonView.permissionDenied,
+        );
+        model.value = AccessView(
+          phase: AccessPhase.locked,
+          target: original,
+          recent: const [original],
+          actions: const [
+            AccessAction(
+              kind: AccessIntentKind.reauthorize,
+              id: 'target',
+              enabled: true,
+            ),
+            AccessAction(kind: AccessIntentKind.openFile, enabled: true),
+          ],
+          issue: AccessIssue(
+            serial: BigInt.from(3),
+            id: 'target',
+            kind: AccessIssueKind.differentFile,
+          ),
+        );
+        await t.pumpAndSettle();
+        await _capture(t, key, 'contract-05-reauthorize-other-$name');
+        await t.pump(const Duration(seconds: 5));
+        model.value = state(
+          AccessIssue(
+            serial: BigInt.from(4),
+            id: 'target',
+            kind: AccessIssueKind.keyFile,
+          ),
+        );
+        await t.pumpAndSettle();
+        await _capture(t, key, 'contract-07-keyfile-error-$name');
+      }
+      await t.pumpWidget(const SizedBox());
+      model.dispose();
+    }
+  });
 
   testWidgets('settings layouts and palettes', (tester) async {
     await tester.runAsync(_loadFonts);
@@ -319,11 +411,8 @@ void main() {
     api.quick = true;
     addTearDown(() => api.quick = false);
     api.recent = [_vault];
-    api.settingsStatus = SessionStatusView(
-      reference: _vault.reference,
-      unlocked: true,
-      unlocking: false,
-    );
+    api.startup = _vault.id;
+    api.phase = AccessPhase.unlocked;
 
     Future<void> settingsShot(
       String name,
@@ -336,6 +425,9 @@ void main() {
       TargetPlatform platform = TargetPlatform.macOS,
     }) async {
       tester.view.physicalSize = size * 2;
+      api.biometric = platform == TargetPlatform.iOS
+          ? BiometricMethod.faceId
+          : BiometricMethod.touchId;
       api.settingsStyle = switch (style) {
         KColorStyle.standard => ColorStyleView.standard,
         KColorStyle.vibrant => ColorStyleView.vibrant,
@@ -358,12 +450,7 @@ void main() {
                   .copyWith(textScaler: TextScaler.linear(textScale)),
               child: KFocusVisibility(child: child!),
             ),
-            home: AppSettingsPage(
-              host: host,
-              quickUnlockMethod: platform == TargetPlatform.iOS
-                  ? 'Face ID'
-                  : 'Touch ID',
-            ),
+            home: AppSettingsPage(host: host),
           ),
         ),
       );
@@ -440,9 +527,7 @@ void main() {
   });
 
   testWidgets('unlocking-kdf', (t) async {
-    api
-      ..hang = true
-      ..kdf = KdfKindView.argon2Id;
+    api.hang = true;
     await shot(
       t,
       'unlocking-kdf',
@@ -454,35 +539,26 @@ void main() {
         await t.pump(const Duration(milliseconds: 300));
       },
     );
-    api
-      ..hang = false
-      ..kdf = null;
+    api.hang = false;
   });
 
   testWidgets('unlock-unavailable-permission', (t) async {
-    api.actions = const [
-      RecoveryActionView.reauthorize,
-      RecoveryActionView.chooseOther,
-    ];
+    api.recovery = const [AccessIntentKind.reauthorize];
     await shot(
       t,
       'unlock-unavailable-permission',
       recent: const [
-        RecentVaultView(
-          reference: 'ref-a',
+        VaultSummary(
+          id: 'ref-a',
           displayName: 'Synthetic',
           fileName: 'synthetic.kdbx',
           directory: '~/Documents',
-          unavailable: true,
           unavailableReason: UnavailableReasonView.permissionDenied,
           readOnly: false,
         ),
       ],
     );
-    api.actions = const [
-      RecoveryActionView.retry,
-      RecoveryActionView.chooseOther,
-    ];
+    api.recovery = const [AccessIntentKind.retry];
   });
 
   testWidgets('welcome-history-only', (t) async {
@@ -498,13 +574,13 @@ void main() {
       'unlock-menu-long-path',
       recent: [
         _vault,
-        const RecentVaultView(
-          reference: 'ref-l',
+        const VaultSummary(
+          id: 'ref-l',
           displayName: '个人密码库',
           fileName: 'Personal.kdbx',
           directory: '外置磁盘 / 跨设备同步资料 / 一个用于检查文件路径截断和完整提示的长目录',
           kdbxMinor: 1,
-          unavailable: false,
+
           readOnly: false,
         ),
       ],
@@ -527,13 +603,13 @@ void main() {
       'unlock-menu-read-only',
       recent: [
         _vault,
-        const RecentVaultView(
-          reference: 'ref-r',
+        const VaultSummary(
+          id: 'ref-r',
           displayName: '个人密码库',
           fileName: 'Personal-Archive.kdbx',
           directory: '/Volumes/Backup',
           kdbxMinor: 0,
-          unavailable: false,
+
           readOnly: true,
         ),
       ],
@@ -551,39 +627,39 @@ void main() {
       t,
       'unlock-menu-recent',
       recent: const [
-        RecentVaultView(
-          reference: 'personal',
+        VaultSummary(
+          id: 'personal',
           displayName: '个人密码库',
           fileName: 'Personal.kdbx',
           directory: '文稿 / 密码库',
           kdbxMinor: 1,
-          unavailable: false,
+
           readOnly: false,
         ),
-        RecentVaultView(
-          reference: 'read',
+        VaultSummary(
+          id: 'read',
           displayName: '个人密码库',
           fileName: 'Personal-Archive.kdbx',
           directory: '外置磁盘 / 备份',
           kdbxMinor: 0,
-          unavailable: false,
+
           readOnly: true,
         ),
-        RecentVaultView(
-          reference: 'team',
+        VaultSummary(
+          id: 'team',
           displayName: 'Team',
           fileName: 'Team.kdbx',
           directory: '文稿 / 工作',
           kdbxMinor: 1,
-          unavailable: false,
+
           readOnly: false,
         ),
-        RecentVaultView(
-          reference: 'missing',
+        VaultSummary(
+          id: 'missing',
           displayName: '旅行密码库',
           fileName: 'Travel.kdbx',
           directory: '外置磁盘',
-          unavailable: true,
+          unavailableReason: UnavailableReasonView.unreadable,
           readOnly: false,
         ),
       ],
@@ -595,13 +671,13 @@ void main() {
   );
 
   // 真实文件、库内无库名：facade 回退为去扩展名的文件名（与实机 keepass.kdbx 一致）。
-  const realFile = RecentVaultView(
-    reference: 'real',
+  const realFile = VaultSummary(
+    id: 'real',
     displayName: 'keepass',
     fileName: 'keepass.kdbx',
     directory: '文稿',
     kdbxMinor: 1,
-    unavailable: false,
+
     readOnly: false,
   );
   testWidgets(
@@ -629,21 +705,21 @@ void main() {
       'unlock-menu-status',
       recent: [
         _vault,
-        const RecentVaultView(
-          reference: 'ref-r',
+        const VaultSummary(
+          id: 'ref-r',
           displayName: '个人密码库',
           fileName: 'Personal-Archive.kdbx',
           directory: '/Volumes/Backup',
           kdbxMinor: 0,
-          unavailable: false,
+
           readOnly: true,
         ),
-        const RecentVaultView(
-          reference: 'ref-lost',
+        const VaultSummary(
+          id: 'ref-lost',
           displayName: 'Travel',
           fileName: 'travel.kdbx',
           directory: '/Volumes/Backup',
-          unavailable: true,
+          unavailableReason: UnavailableReasonView.unreadable,
           readOnly: false,
         ),
       ],
@@ -668,12 +744,12 @@ void main() {
       'unlock-menu-narrow',
       recent: [
         _vault,
-        const RecentVaultView(
-          reference: 'ref-lost',
+        const VaultSummary(
+          id: 'ref-lost',
           displayName: 'Travel',
           fileName: 'travel.kdbx',
           directory: '/Volumes/Backup',
-          unavailable: true,
+          unavailableReason: UnavailableReasonView.unreadable,
           readOnly: false,
         ),
       ],
@@ -694,20 +770,20 @@ void main() {
       recent: [
         _vault,
         for (final (i, n) in const ['Team', 'Family', 'Work'].indexed)
-          RecentVaultView(
-            reference: 'ref-$i',
+          VaultSummary(
+            id: 'ref-$i',
             displayName: n,
             fileName: '${n.toLowerCase()}.kdbx',
             directory: '~/Documents',
-            unavailable: false,
+
             readOnly: false,
           ),
-        const RecentVaultView(
-          reference: 'ref-lost',
+        const VaultSummary(
+          id: 'ref-lost',
           displayName: 'Travel',
           fileName: 'travel.kdbx',
           directory: '/Volumes/Backup',
-          unavailable: true,
+          unavailableReason: UnavailableReasonView.unreadable,
           readOnly: false,
         ),
       ],
@@ -726,13 +802,13 @@ void main() {
       t,
       'unlock-menu-current-read-only',
       recent: [
-        const RecentVaultView(
-          reference: 'ref-r',
+        const VaultSummary(
+          id: 'ref-r',
           displayName: '个人密码库',
           fileName: 'Personal-Archive.kdbx',
           directory: '/Volumes/Backup',
           kdbxMinor: 0,
-          unavailable: false,
+
           readOnly: true,
         ),
         _vault,
@@ -751,13 +827,13 @@ void main() {
       t,
       'unlock-current-read-only',
       recent: [
-        const RecentVaultView(
-          reference: 'ref-r',
+        const VaultSummary(
+          id: 'ref-r',
           displayName: '个人密码库',
           fileName: 'Personal-Archive.kdbx',
           directory: '/Volumes/Backup',
           kdbxMinor: 0,
-          unavailable: false,
+
           readOnly: true,
         ),
         _vault,
@@ -785,11 +861,11 @@ void main() {
       'unlock',
       recent: const [
         _vault,
-        RecentVaultView(
-          reference: 'ref-b',
+        VaultSummary(
+          id: 'ref-b',
           fileName: 'team.kdbx',
           directory: '~/Shared',
-          unavailable: false,
+
           readOnly: false,
         ),
       ],
@@ -803,48 +879,48 @@ void main() {
       'unlock-menu',
       // 产品清单 §2.3：最近列表最多 5 条。与 H5 many 场景同 id，散列取色逐行一致。
       recent: const [
-        RecentVaultView(
-          reference: 'personal',
+        VaultSummary(
+          id: 'personal',
           displayName: '个人密码库',
           fileName: 'Personal.kdbx',
           directory: '文稿 / 私人',
           kdbxMinor: 1,
-          unavailable: false,
+
           readOnly: false,
         ),
-        RecentVaultView(
-          reference: 'read',
+        VaultSummary(
+          id: 'read',
           displayName: '个人密码库',
           fileName: 'Personal-Archive.kdbx',
           directory: '外置磁盘 / 备份',
           kdbxMinor: 0,
-          unavailable: false,
+
           readOnly: true,
         ),
-        RecentVaultView(
-          reference: 'recent-0',
+        VaultSummary(
+          id: 'recent-0',
           displayName: '日常登录',
           fileName: 'Vault-1.kdbx',
           directory: '/Users/demo/Documents/密码库',
           kdbxMinor: 0,
-          unavailable: false,
+
           readOnly: false,
         ),
-        RecentVaultView(
-          reference: 'team',
+        VaultSummary(
+          id: 'team',
           displayName: 'Team',
           fileName: 'Team.kdbx',
           directory: '文稿 / 工作',
           kdbxMinor: 1,
-          unavailable: false,
+
           readOnly: false,
         ),
-        RecentVaultView(
-          reference: 'missing',
+        VaultSummary(
+          id: 'missing',
           displayName: '旅行密码库',
           fileName: 'Travel.kdbx',
           directory: '外置磁盘',
-          unavailable: true,
+          unavailableReason: UnavailableReasonView.unreadable,
           readOnly: false,
         ),
       ],
@@ -863,12 +939,12 @@ void main() {
       'unlock-menu-keyboard',
       recent: [
         _vault,
-        const RecentVaultView(
-          reference: 'ref-lost',
+        const VaultSummary(
+          id: 'ref-lost',
           displayName: 'Travel',
           fileName: 'travel.kdbx',
           directory: '/Volumes/Backup',
-          unavailable: true,
+          unavailableReason: UnavailableReasonView.unreadable,
           readOnly: false,
         ),
       ],
@@ -891,12 +967,12 @@ void main() {
       'unlock-menu-keyboard-unselected',
       recent: [
         _vault,
-        const RecentVaultView(
-          reference: 'ref-lost',
+        const VaultSummary(
+          id: 'ref-lost',
           displayName: 'Travel',
           fileName: 'travel.kdbx',
           directory: '/Volumes/Backup',
-          unavailable: true,
+          unavailableReason: UnavailableReasonView.unreadable,
           readOnly: false,
         ),
       ],
@@ -919,19 +995,19 @@ void main() {
       'unlock-info-panel',
       recent: [
         _vault,
-        const RecentVaultView(
-          reference: 'ref-lost',
+        const VaultSummary(
+          id: 'ref-lost',
           displayName: 'Travel',
           fileName: 'travel.kdbx',
           directory: '/Volumes/Backup',
-          unavailable: true,
+          unavailableReason: UnavailableReasonView.unreadable,
           readOnly: false,
         ),
       ],
       act: (t) async {
         await t.tap(find.byKey(const Key('vault-trigger')));
         await t.pumpAndSettle();
-        await t.tap(find.byKey(Key('info-${_vault.reference}')));
+        await t.tap(find.byKey(Key('info-${_vault.id}')));
         await t.pumpAndSettle();
       },
     ),
@@ -939,7 +1015,7 @@ void main() {
 
   testWidgets(
     'startup-loading',
-    (t) => shot(t, 'startup-loading', recent: [_vault], settle: false),
+    (t) => shot(t, 'startup-loading', recent: [_vault], restoring: true),
   );
 
   testWidgets(
@@ -979,13 +1055,13 @@ void main() {
       'unlock-menu-same-name',
       recent: [
         _vault,
-        const RecentVaultView(
-          reference: 'ref-same',
+        const VaultSummary(
+          id: 'ref-same',
           displayName: 'Synthetic',
           fileName: 'synthetic-archive.kdbx',
           directory: '/Volumes/Backup',
           kdbxMinor: 0,
-          unavailable: false,
+
           readOnly: true,
         ),
       ],
@@ -1030,12 +1106,12 @@ void main() {
       t,
       'unlock-unavailable',
       recent: const [
-        RecentVaultView(
-          reference: 'ref-a',
+        VaultSummary(
+          id: 'ref-a',
           displayName: 'Synthetic',
           fileName: 'synthetic.kdbx',
           directory: '~/Documents',
-          unavailable: true,
+          unavailableReason: UnavailableReasonView.unreadable,
           readOnly: false,
         ),
       ],

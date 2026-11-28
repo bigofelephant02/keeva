@@ -13,12 +13,15 @@ pub use kdbx::{
     inspect_header, read,
 };
 pub use kdbx::{KdfKind, inspect_kdf};
-pub use recent::{
-    MAX_RECENT_VAULTS, QuickUnlock, RecentVault, RecentVaults, RecoveryAction, UnavailableReason,
+pub use recent::{MAX_RECENT_VAULTS, UnavailableReason};
+pub use session::access::{
+    AccessAction, AccessActionKind, AccessIntent, AccessIssue, AccessIssueKind, AccessPhase,
+    AccessView, BiometricMethod, FileIdentity, FileRequest, FileResult, FileSelection,
+    VaultSummary,
 };
 pub use session::{
     Core, DEFAULT_CLIPBOARD_MS, DEFAULT_IDLE_MS, Effect, Event, FileError, KeychainError,
-    LockReason, OpenError, Outcome, QuickUnlockError, Reply, SessionStatus, SystemEvent, Token,
+    LockReason, OpenError, Outcome, QuickUnlockError, Reply, SystemEvent, Token,
 };
 pub use settings::{
     AppSettings, AppearanceMode, ClipboardTimeout, ColorStyle, IdleTimeout, SettingsSnapshot,

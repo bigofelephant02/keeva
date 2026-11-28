@@ -15,3 +15,7 @@ workspace = true
 keelune_core.workspace = true
 zeroize.workspace = true
 flutter_rust_bridge = "=2.13.0"
+
+[dev-dependencies]
+tempfile = "3"
+keepass = { workspace = true, features = ["save_kdbx4"] }

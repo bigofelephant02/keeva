@@ -7,6 +7,19 @@ class AppDelegate: FlutterAppDelegate {
     return true
   }
 
+  override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    guard let channel = (mainFlutterWindow as? MainFlutterWindow)?.platform else { return .terminateNow }
+    // Start Rust shutdown before draining windows. Request completion
+    // asynchronously so the method channel can still deliver callbacks.
+    let draining = DispatchGroup()
+    draining.enter()
+    channel.prepareToClose(windowOnly: false) { draining.leave() }
+    draining.enter()
+    ChildWindows.closeAll { draining.leave() }
+    draining.notify(queue: .main) { sender.reply(toApplicationShouldTerminate: true) }
+    return .terminateLater
+  }
+
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
     return true
   }

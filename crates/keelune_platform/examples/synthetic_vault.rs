@@ -5,7 +5,8 @@ use keepass::db::fields;
 use keepass::{Database, DatabaseKey, config::KdfConfig};
 
 fn main() {
-    let out = std::env::args().nth(1).expect("output path");
+    let mut paths = std::env::args_os().skip(1);
+    let out = paths.next().expect("output path");
     let mut db = Database::new();
     db.config.kdf_config = KdfConfig::Aes { rounds: 10 };
     {
@@ -19,11 +20,17 @@ fn main() {
         g.add_entry()
             .set_unprotected(fields::TITLE, "Synthetic VPN");
     }
-    let mut bytes = vec![];
-    db.save(
-        &mut bytes,
-        DatabaseKey::new().with_password("synthetic-fixture-only"),
-    )
-    .expect("save");
-    std::fs::write(&out, bytes).expect("write");
+    let credentials = DatabaseKey::new().with_password("synthetic-fixture-only");
+    let mut bytes = Vec::new();
+    db.save(&mut bytes, credentials.clone()).expect("save");
+    std::fs::write(out, &bytes).expect("write");
+    if let Some(compound_path) = paths.next() {
+        // The first synthetic file also serves as an arbitrary-byte key file.
+        let combined = credentials
+            .with_keyfile(&mut bytes.as_slice())
+            .expect("key file");
+        let mut output = std::fs::File::create(compound_path).expect("compound fixture");
+        db.save(&mut output, combined)
+            .expect("save compound fixture");
+    }
 }

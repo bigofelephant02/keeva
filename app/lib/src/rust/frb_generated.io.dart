@@ -4,6 +4,7 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api.dart';
+import 'api/access.dart';
 import 'api/session.dart';
 import 'api/vault.dart';
 
@@ -27,19 +28,61 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  AccessAction dco_decode_access_action(dynamic raw);
+
+  @protected
+  AccessIntent dco_decode_access_intent(dynamic raw);
+
+  @protected
+  AccessIntentKind dco_decode_access_intent_kind(dynamic raw);
+
+  @protected
+  AccessIssue dco_decode_access_issue(dynamic raw);
+
+  @protected
+  AccessIssueKind dco_decode_access_issue_kind(dynamic raw);
+
+  @protected
+  AccessPhase dco_decode_access_phase(dynamic raw);
+
+  @protected
+  AccessView dco_decode_access_view(dynamic raw);
+
+  @protected
   AppSettingsView dco_decode_app_settings_view(dynamic raw);
 
   @protected
   AppearanceModeView dco_decode_appearance_mode_view(dynamic raw);
 
   @protected
+  BiometricMethod dco_decode_biometric_method(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
+
+  @protected
+  AccessIntent dco_decode_box_autoadd_access_intent(dynamic raw);
+
+  @protected
+  AccessIssue dco_decode_box_autoadd_access_issue(dynamic raw);
+
+  @protected
+  BiometricMethod dco_decode_box_autoadd_biometric_method(dynamic raw);
+
+  @protected
+  bool dco_decode_box_autoadd_bool(dynamic raw);
 
   @protected
   EffectKind dco_decode_box_autoadd_effect_kind(dynamic raw);
 
   @protected
   FileErrorView dco_decode_box_autoadd_file_error_view(dynamic raw);
+
+  @protected
+  FileSelectionView dco_decode_box_autoadd_file_selection_view(dynamic raw);
+
+  @protected
+  int dco_decode_box_autoadd_i_32(dynamic raw);
 
   @protected
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
@@ -65,9 +108,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  SessionStatusView dco_decode_box_autoadd_session_status_view(dynamic raw);
-
-  @protected
   int dco_decode_box_autoadd_u_16(dynamic raw);
 
   @protected
@@ -77,6 +117,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UnavailableReasonView dco_decode_box_autoadd_unavailable_reason_view(
     dynamic raw,
   );
+
+  @protected
+  VaultSummary dco_decode_box_autoadd_vault_summary(dynamic raw);
 
   @protected
   ClipboardTimeoutView dco_decode_clipboard_timeout_view(dynamic raw);
@@ -112,6 +155,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FileErrorView dco_decode_file_error_view(dynamic raw);
 
   @protected
+  FileSelectionView dco_decode_file_selection_view(dynamic raw);
+
+  @protected
   GroupNodeView dco_decode_group_node_view(dynamic raw);
 
   @protected
@@ -133,6 +179,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
+  List<AccessAction> dco_decode_list_access_action(dynamic raw);
+
+  @protected
   List<EffectView> dco_decode_list_effect_view(dynamic raw);
 
   @protected
@@ -151,10 +200,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
-  List<RecentVaultView> dco_decode_list_recent_vault_view(dynamic raw);
-
-  @protected
-  List<RecoveryActionView> dco_decode_list_recovery_action_view(dynamic raw);
+  List<VaultSummary> dco_decode_list_vault_summary(dynamic raw);
 
   @protected
   LockReasonView dco_decode_lock_reason_view(dynamic raw);
@@ -166,10 +212,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
+  AccessIssue? dco_decode_opt_box_autoadd_access_issue(dynamic raw);
+
+  @protected
+  BiometricMethod? dco_decode_opt_box_autoadd_biometric_method(dynamic raw);
+
+  @protected
+  bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
+
+  @protected
   EffectKind? dco_decode_opt_box_autoadd_effect_kind(dynamic raw);
 
   @protected
   FileErrorView? dco_decode_opt_box_autoadd_file_error_view(dynamic raw);
+
+  @protected
+  FileSelectionView? dco_decode_opt_box_autoadd_file_selection_view(
+    dynamic raw,
+  );
+
+  @protected
+  int? dco_decode_opt_box_autoadd_i_32(dynamic raw);
 
   @protected
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
@@ -194,11 +257,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  SessionStatusView? dco_decode_opt_box_autoadd_session_status_view(
-    dynamic raw,
-  );
-
-  @protected
   int? dco_decode_opt_box_autoadd_u_16(dynamic raw);
 
   @protected
@@ -210,6 +268,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  VaultSummary? dco_decode_opt_box_autoadd_vault_summary(dynamic raw);
+
+  @protected
+  List<String>? dco_decode_opt_list_String(dynamic raw);
+
+  @protected
   OutcomeKind dco_decode_outcome_kind(dynamic raw);
 
   @protected
@@ -219,16 +283,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   QuickUnlockErrorView dco_decode_quick_unlock_error_view(dynamic raw);
 
   @protected
-  RecentVaultView dco_decode_recent_vault_view(dynamic raw);
-
-  @protected
-  RecoveryActionView dco_decode_recovery_action_view(dynamic raw);
-
-  @protected
   ReplyView dco_decode_reply_view(dynamic raw);
-
-  @protected
-  SessionStatusView dco_decode_session_status_view(dynamic raw);
 
   @protected
   StrengthView dco_decode_strength_view(dynamic raw);
@@ -255,7 +310,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void dco_decode_unit(dynamic raw);
 
   @protected
+  VaultSummary dco_decode_vault_summary(dynamic raw);
+
+  @protected
   String sse_decode_String(SseDeserializer deserializer);
+
+  @protected
+  AccessAction sse_decode_access_action(SseDeserializer deserializer);
+
+  @protected
+  AccessIntent sse_decode_access_intent(SseDeserializer deserializer);
+
+  @protected
+  AccessIntentKind sse_decode_access_intent_kind(SseDeserializer deserializer);
+
+  @protected
+  AccessIssue sse_decode_access_issue(SseDeserializer deserializer);
+
+  @protected
+  AccessIssueKind sse_decode_access_issue_kind(SseDeserializer deserializer);
+
+  @protected
+  AccessPhase sse_decode_access_phase(SseDeserializer deserializer);
+
+  @protected
+  AccessView sse_decode_access_view(SseDeserializer deserializer);
 
   @protected
   AppSettingsView sse_decode_app_settings_view(SseDeserializer deserializer);
@@ -266,7 +345,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BiometricMethod sse_decode_biometric_method(SseDeserializer deserializer);
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  AccessIntent sse_decode_box_autoadd_access_intent(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AccessIssue sse_decode_box_autoadd_access_issue(SseDeserializer deserializer);
+
+  @protected
+  BiometricMethod sse_decode_box_autoadd_biometric_method(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  bool sse_decode_box_autoadd_bool(SseDeserializer deserializer);
 
   @protected
   EffectKind sse_decode_box_autoadd_effect_kind(SseDeserializer deserializer);
@@ -275,6 +373,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FileErrorView sse_decode_box_autoadd_file_error_view(
     SseDeserializer deserializer,
   );
+
+  @protected
+  FileSelectionView sse_decode_box_autoadd_file_selection_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  int sse_decode_box_autoadd_i_32(SseDeserializer deserializer);
 
   @protected
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
@@ -308,11 +414,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  SessionStatusView sse_decode_box_autoadd_session_status_view(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   int sse_decode_box_autoadd_u_16(SseDeserializer deserializer);
 
   @protected
@@ -320,6 +421,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UnavailableReasonView sse_decode_box_autoadd_unavailable_reason_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  VaultSummary sse_decode_box_autoadd_vault_summary(
     SseDeserializer deserializer,
   );
 
@@ -359,6 +465,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FileErrorView sse_decode_file_error_view(SseDeserializer deserializer);
 
   @protected
+  FileSelectionView sse_decode_file_selection_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   GroupNodeView sse_decode_group_node_view(SseDeserializer deserializer);
 
   @protected
@@ -380,6 +491,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<AccessAction> sse_decode_list_access_action(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<EffectView> sse_decode_list_effect_view(SseDeserializer deserializer);
@@ -406,12 +522,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
-  List<RecentVaultView> sse_decode_list_recent_vault_view(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  List<RecoveryActionView> sse_decode_list_recovery_action_view(
+  List<VaultSummary> sse_decode_list_vault_summary(
     SseDeserializer deserializer,
   );
 
@@ -425,6 +536,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
+  AccessIssue? sse_decode_opt_box_autoadd_access_issue(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BiometricMethod? sse_decode_opt_box_autoadd_biometric_method(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
+
+  @protected
   EffectKind? sse_decode_opt_box_autoadd_effect_kind(
     SseDeserializer deserializer,
   );
@@ -433,6 +557,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FileErrorView? sse_decode_opt_box_autoadd_file_error_view(
     SseDeserializer deserializer,
   );
+
+  @protected
+  FileSelectionView? sse_decode_opt_box_autoadd_file_selection_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  int? sse_decode_opt_box_autoadd_i_32(SseDeserializer deserializer);
 
   @protected
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
@@ -463,11 +595,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  SessionStatusView? sse_decode_opt_box_autoadd_session_status_view(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   int? sse_decode_opt_box_autoadd_u_16(SseDeserializer deserializer);
 
   @protected
@@ -477,6 +604,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UnavailableReasonView? sse_decode_opt_box_autoadd_unavailable_reason_view(
     SseDeserializer deserializer,
   );
+
+  @protected
+  VaultSummary? sse_decode_opt_box_autoadd_vault_summary(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<String>? sse_decode_opt_list_String(SseDeserializer deserializer);
 
   @protected
   OutcomeKind sse_decode_outcome_kind(SseDeserializer deserializer);
@@ -490,20 +625,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  RecentVaultView sse_decode_recent_vault_view(SseDeserializer deserializer);
-
-  @protected
-  RecoveryActionView sse_decode_recovery_action_view(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   ReplyView sse_decode_reply_view(SseDeserializer deserializer);
-
-  @protected
-  SessionStatusView sse_decode_session_status_view(
-    SseDeserializer deserializer,
-  );
 
   @protected
   StrengthView sse_decode_strength_view(SseDeserializer deserializer);
@@ -532,7 +654,37 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_decode_unit(SseDeserializer deserializer);
 
   @protected
+  VaultSummary sse_decode_vault_summary(SseDeserializer deserializer);
+
+  @protected
   void sse_encode_String(String self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_access_action(AccessAction self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_access_intent(AccessIntent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_access_intent_kind(
+    AccessIntentKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_access_issue(AccessIssue self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_access_issue_kind(
+    AccessIssueKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_access_phase(AccessPhase self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_access_view(AccessView self, SseSerializer serializer);
 
   @protected
   void sse_encode_app_settings_view(
@@ -547,7 +699,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_biometric_method(
+    BiometricMethod self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_access_intent(
+    AccessIntent self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_access_issue(
+    AccessIssue self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_biometric_method(
+    BiometricMethod self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_effect_kind(
@@ -560,6 +739,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     FileErrorView self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_box_autoadd_file_selection_view(
+    FileSelectionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_i_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_i_64(
@@ -604,12 +792,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_box_autoadd_session_status_view(
-    SessionStatusView self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_box_autoadd_u_16(int self, SseSerializer serializer);
 
   @protected
@@ -618,6 +800,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_unavailable_reason_view(
     UnavailableReasonView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_vault_summary(
+    VaultSummary self,
     SseSerializer serializer,
   );
 
@@ -667,6 +855,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_file_error_view(FileErrorView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_file_selection_view(
+    FileSelectionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_group_node_view(GroupNodeView self, SseSerializer serializer);
 
   @protected
@@ -692,6 +886,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_access_action(
+    List<AccessAction> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_effect_view(
@@ -730,14 +930,8 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_list_recent_vault_view(
-    List<RecentVaultView> self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_list_recovery_action_view(
-    List<RecoveryActionView> self,
+  void sse_encode_list_vault_summary(
+    List<VaultSummary> self,
     SseSerializer serializer,
   );
 
@@ -754,6 +948,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_access_issue(
+    AccessIssue? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_biometric_method(
+    BiometricMethod? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_effect_kind(
     EffectKind? self,
     SseSerializer serializer,
@@ -764,6 +973,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     FileErrorView? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_opt_box_autoadd_file_selection_view(
+    FileSelectionView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_i_32(int? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_i_64(
@@ -802,12 +1020,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_opt_box_autoadd_session_status_view(
-    SessionStatusView? self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_opt_box_autoadd_u_16(int? self, SseSerializer serializer);
 
   @protected
@@ -818,6 +1030,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     UnavailableReasonView? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_opt_box_autoadd_vault_summary(
+    VaultSummary? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_list_String(List<String>? self, SseSerializer serializer);
 
   @protected
   void sse_encode_outcome_kind(OutcomeKind self, SseSerializer serializer);
@@ -832,25 +1053,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_recent_vault_view(
-    RecentVaultView self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_recovery_action_view(
-    RecoveryActionView self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_reply_view(ReplyView self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_session_status_view(
-    SessionStatusView self,
-    SseSerializer serializer,
-  );
 
   @protected
   void sse_encode_strength_view(StrengthView self, SseSerializer serializer);
@@ -881,6 +1084,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_vault_summary(VaultSummary self, SseSerializer serializer);
 }
 
 // Section: wire_class

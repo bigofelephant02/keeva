@@ -1,12 +1,13 @@
-// 通用宿主执行器（docs/dev/architecture.md「调用方向：效果指令」）。
-// 按效果 kind 调用平台能力，把结果与原 token 经 reportEffect 交回 Rust。
-// 不比较 token、不重试、不决定业务步骤；事件原样转给 UI。
-
+// 系统请求只由发起意图的宿主执行。其他窗口收到通知后重读 Rust 视图。
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/services.dart';
 
 import '../platform/platform_channel.dart';
+import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart';
 
 BigInt _now() => BigInt.from(DateTime.now().millisecondsSinceEpoch);
@@ -15,15 +16,29 @@ class EffectHost {
   EffectHost(this._platform, {bool observeSystemEvents = true}) {
     if (observeSystemEvents) {
       _system = _platform.systemEvents().listen(_onSystemEvent);
+      _drops = _platform.fileDrops().listen(
+        (file) => run(fileDropped(handle: file.handle)),
+      );
+    }
+    if (_multiWindow) {
+      _peer = _platform.stateChanges().listen((_) => _changes.add(null));
     }
   }
 
   final PlatformChannel _platform;
   final _events = StreamController<EventView>.broadcast();
+  final _changes = StreamController<void>.broadcast();
+  final _accepted = <Future<void>>{};
   Timer? _wake;
   StreamSubscription<String>? _system;
+  StreamSubscription<DroppedFile>? _drops;
+  StreamSubscription<void>? _peer;
+  bool _disposed = false;
 
-  /// 系统事件按名称原样转交 Rust；是否锁定由 Rust 判定。
+  static bool get _multiWindow => defaultTargetPlatform == TargetPlatform.macOS;
+  Stream<EventView> get events => _events.stream;
+  Stream<void> get changes => _changes.stream;
+
   void _onSystemEvent(String name) {
     final event = switch (name) {
       'screenLocked' => SystemEventView.screenLocked,
@@ -35,212 +50,228 @@ class EffectHost {
     if (event != null) run(reportSystemEvent(event: event));
   }
 
-  /// Rust 发出的事件，按到达顺序。
-  Stream<EventView> get events => _events.stream;
+  Future<void> notifyChanged() async {
+    if (_disposed) return;
+    _changes.add(null);
+    if (_multiWindow) await _platform.notifyStateChanged();
+  }
 
-  /// 执行一次调用的结果：先转发事件，再逐项执行效果。
-  Future<void> run(ReplyView reply) async {
-    for (final e in reply.events) {
-      _events.add(e);
+  Future<void> run(FutureOr<ReplyView> response) {
+    final task = _drive(response);
+    _accepted.add(task);
+    return task.whenComplete(() => _accepted.remove(task));
+  }
+
+  Future<void> _drive(FutureOr<ReplyView> response) async {
+    final reply = await response;
+    if (reply.changed) await notifyChanged();
+    for (final event in reply.events) {
+      if (!_disposed) _events.add(event);
     }
     for (final effect in reply.effects) {
-      await _execute(effect);
+      final result = await _execute(effect);
+      if (result != null) {
+        await _drive(reportEffect(outcome: result, nowMs: _now()));
+      }
     }
   }
 
-  /// 记录用户活动，交给 Rust 延后空闲截止时间。
   Future<void> activity() => run(reportActivity(nowMs: _now()));
 
-  Future<void> _execute(EffectView e) async {
-    switch (e.kind) {
-      case EffectKind.readFile:
-        OutcomeView outcome;
-        try {
-          final bytes = await _platform.readFile(e.reference);
-          outcome = OutcomeView(
-            kind: OutcomeKind.fileRead,
-            token: e.token,
-            bytes: bytes,
-            accounts: const [],
+  Future<OutcomeView?> _execute(EffectView e) async {
+    OutcomeView result(
+      OutcomeKind kind, {
+      BiometricMethod? biometric,
+      FileSelectionView? selection,
+      String? lease,
+      int? fd,
+      String? scope,
+      String? identity,
+      String? owner,
+      Uint8List? bytes,
+      FileErrorView? error,
+      KeychainErrorView? keychainError,
+      List<String> accounts = const [],
+    }) => OutcomeView(
+      kind: kind,
+      token: e.token,
+      bytes: bytes ?? Uint8List(0),
+      accounts: accounts,
+      biometric: biometric,
+      selection: selection,
+      lease: lease,
+      fd: fd,
+      identityScope: scope,
+      identityValue: identity,
+      owner: owner,
+      error: error,
+      keychainError: keychainError,
+    );
+    try {
+      switch (e.kind) {
+        case EffectKind.pickOpenFile || EffectKind.createReference:
+          final file = e.kind == EffectKind.pickOpenFile
+              ? await _platform.pickOpenFile(e.extensions ?? const [])
+              : await _platform.createReference(e.reference);
+          // macOS 提供路径；其他平台可只提供显示名。
+          final path = file?.path ?? '';
+          final name =
+              file?.displayName ??
+              (path.isEmpty ? '' : File(path).uri.pathSegments.last);
+          return result(
+            OutcomeKind.fileSelected,
+            selection: file == null
+                ? null
+                : FileSelectionView(
+                    reference: file.reference,
+                    fileName: name,
+                    directory: path.isEmpty ? null : File(path).parent.path,
+                    writable: file.writable,
+                  ),
           );
-        } on PlatformException catch (x) {
-          outcome = OutcomeView(
-            kind: OutcomeKind.fileFailed,
-            token: e.token,
-            bytes: Uint8List(0),
-            accounts: const [],
-            error: _fileError(x.code),
+        case EffectKind.beginAccess:
+          return result(
+            OutcomeKind.accessLease,
+            lease: await _platform.beginAccess(e.reference),
           );
-        }
-        await run(await reportEffect(outcome: outcome, nowMs: _now()));
-      case EffectKind.writeFile:
-        OutcomeView outcome;
-        try {
+        case EffectKind.openFile:
+          final fd = await _platform.openFd(e.reference, 'read');
+          try {
+            final identity = await _platform.fileIdentity(fd);
+            return result(
+              OutcomeKind.fileOpened,
+              fd: fd,
+              scope: identity?.scope,
+              identity: identity?.value,
+            );
+          } catch (_) {
+            await _platform.closeFd(fd);
+            rethrow;
+          }
+        case EffectKind.endAccess:
+          await _platform.endAccess(e.reference);
+        case EffectKind.releaseDrop:
+          await _platform.discardHandle(e.reference);
+        case EffectKind.writeFile:
           await _platform.atomicReplace(e.reference, e.bytes);
-          outcome = OutcomeView(
-            kind: OutcomeKind.fileWritten,
-            token: e.token,
-            bytes: Uint8List(0),
-            accounts: const [],
+          return result(OutcomeKind.fileWritten);
+        case EffectKind.clipboardWrite:
+          return result(
+            OutcomeKind.clipboardWritten,
+            owner: await _platform.clipboardWrite(e.text),
           );
-        } on PlatformException catch (x) {
-          outcome = OutcomeView(
-            kind: OutcomeKind.fileWriteFailed,
-            token: e.token,
-            bytes: Uint8List(0),
-            accounts: const [],
-            error: _fileError(x.code),
-          );
-        }
-        await run(await reportEffect(outcome: outcome, nowMs: _now()));
-      case EffectKind.clipboardWrite:
-        String? owner;
-        try {
-          owner = await _platform.clipboardWrite(e.text);
-        } on PlatformException {
-          owner = null;
-        }
-        await run(
-          await reportEffect(
-            outcome: OutcomeView(
-              kind: OutcomeKind.clipboardWritten,
-              token: e.token,
-              bytes: Uint8List(0),
-              accounts: const [],
-              owner: owner,
-            ),
-            nowMs: _now(),
-          ),
-        );
-      case EffectKind.clipboardClearIfOwner:
-        try {
+        case EffectKind.clipboardClearIfOwner:
           await _platform.clipboardClearIfOwner(e.owner);
-        } on PlatformException {
-          // 能力如实失败；Rust 不依赖回执。
-        }
-      case EffectKind.revealInFileManager:
-        try {
+        case EffectKind.revealInFileManager:
           await _platform.revealInFileManager(e.reference);
-        } on PlatformException {
-          // 能力如实失败；Rust 不依赖回执。
-        }
-      case EffectKind.releaseReference:
-        try {
+        case EffectKind.releaseReference:
           await _platform.releaseReference(e.reference);
-        } on PlatformException {
-          // 同上。
-        }
-      case EffectKind.wakeAt:
-        _wake?.cancel();
-        final delay = Duration(
-          milliseconds: (e.atMs - _now()).toInt().clamp(0, 1 << 31),
-        );
-        _wake = Timer(delay, () async {
-          await run(
-            await reportEffect(
-              outcome: OutcomeView(
-                kind: OutcomeKind.woke,
-                token: BigInt.zero,
-                bytes: Uint8List(0),
-                accounts: const [],
-              ),
-              nowMs: _now(),
+        case EffectKind.wakeAt:
+          _wake?.cancel();
+          final delta = e.atMs - _now();
+          _wake = Timer(
+            Duration(milliseconds: delta.isNegative ? 0 : delta.toInt()),
+            () => run(
+              reportEffect(outcome: result(OutcomeKind.woke), nowMs: _now()),
             ),
           );
-        });
-      case EffectKind.keychainPut:
-        OutcomeView outcome;
-        try {
+        case EffectKind.biometricCapability:
+          final method = switch (await _platform.biometricCapability()) {
+            BiometricCapability.touchId => BiometricMethod.touchId,
+            BiometricCapability.faceId => BiometricMethod.faceId,
+            BiometricCapability.fingerprint => BiometricMethod.fingerprint,
+            BiometricCapability.windowsHello => BiometricMethod.windowsHello,
+            BiometricCapability.other => BiometricMethod.device,
+            BiometricCapability.unavailable => null,
+          };
+          return result(OutcomeKind.biometricCapability, biometric: method);
+        case EffectKind.keychainPut:
           await _platform.keychainPut(e.account, e.bytes);
-          outcome = OutcomeView(
-            kind: OutcomeKind.keychainStored,
-            token: e.token,
-            bytes: Uint8List(0),
-            accounts: const [],
+          return result(OutcomeKind.keychainStored);
+        case EffectKind.keychainGet:
+          return result(
+            OutcomeKind.keychainRead,
+            bytes: await _platform.keychainGet(e.account),
           );
-        } on PlatformException catch (x) {
-          outcome = _keychainFailed(OutcomeKind.keychainStoreFailed, e, x.code);
-        } on MissingPluginException {
-          // TODO(§2.5)：Swift keychain 能力未接入，如实报不可用。
-          outcome = _keychainFailed(OutcomeKind.keychainStoreFailed, e, '');
-        }
-        await run(await reportEffect(outcome: outcome, nowMs: _now()));
-      case EffectKind.keychainGet:
-        OutcomeView outcome;
-        try {
-          final bytes = await _platform.keychainGet(e.account);
-          outcome = OutcomeView(
-            kind: OutcomeKind.keychainRead,
-            token: e.token,
-            bytes: bytes,
-            accounts: const [],
-          );
-        } on PlatformException catch (x) {
-          outcome = _keychainFailed(OutcomeKind.keychainReadFailed, e, x.code);
-        } on MissingPluginException {
-          outcome = _keychainFailed(OutcomeKind.keychainReadFailed, e, '');
-        }
-        await run(await reportEffect(outcome: outcome, nowMs: _now()));
-      case EffectKind.keychainDelete:
-        try {
+        case EffectKind.keychainDelete:
           await _platform.keychainDelete(e.account);
-        } on PlatformException {
-          // 能力如实失败；孤立条目由启动清理处理。
-        } on MissingPluginException {
-          // 同上。
-        }
-      case EffectKind.keychainList:
-        List<String> accounts;
-        try {
-          accounts = await _platform.keychainList();
-        } on PlatformException {
-          accounts = const [];
-        } on MissingPluginException {
-          accounts = const [];
-        }
-        await run(
-          await reportEffect(
-            outcome: OutcomeView(
-              kind: OutcomeKind.keychainListed,
-              token: e.token,
-              bytes: Uint8List(0),
-              accounts: accounts,
-            ),
-            nowMs: _now(),
-          ),
-        );
-      case null:
-        break;
+        case EffectKind.keychainList:
+          return result(
+            OutcomeKind.keychainListed,
+            accounts: await _platform.keychainList(),
+          );
+        case null:
+          throw StateError('Missing platform operation');
+      }
+    } on Exception catch (exception) {
+      if (exception is! PlatformException &&
+          exception is! MissingPluginException) {
+        rethrow;
+      }
+      final code = exception is PlatformException
+          ? exception.code
+          : 'unavailable';
+      final keychain = switch (code) {
+        'cancelled' => KeychainErrorView.cancelled,
+        'notFound' => KeychainErrorView.notFound,
+        'unavailable' => KeychainErrorView.unavailable,
+        _ => KeychainErrorView.failed,
+      };
+      final fileError = switch (code) {
+        'notFound' => FileErrorView.notFound,
+        'permissionDenied' => FileErrorView.permissionDenied,
+        'tooLarge' => FileErrorView.tooLarge,
+        _ => FileErrorView.io,
+      };
+      return switch (e.kind) {
+        EffectKind.biometricCapability => result(
+          OutcomeKind.biometricCapability,
+        ),
+        EffectKind.pickOpenFile ||
+        EffectKind.createReference ||
+        EffectKind.beginAccess ||
+        EffectKind.openFile => result(
+          OutcomeKind.accessFailed,
+          error: fileError,
+        ),
+        EffectKind.writeFile => result(
+          OutcomeKind.fileWriteFailed,
+          error: fileError,
+        ),
+        EffectKind.keychainGet => result(
+          OutcomeKind.keychainReadFailed,
+          keychainError: keychain,
+        ),
+        EffectKind.keychainPut => result(
+          OutcomeKind.keychainStoreFailed,
+          keychainError: keychain,
+        ),
+        EffectKind.keychainList => result(
+          OutcomeKind.keychainListFailed,
+          keychainError: keychain,
+        ),
+        EffectKind.clipboardWrite => result(OutcomeKind.clipboardWritten),
+        // 无回执的资源收尾和文件显示请求不阻塞后续请求。
+        _ => null,
+      };
+    }
+    return null;
+  }
+
+  /// 等待已受理的整条请求链，包括关闭页面后返回的系统面板回执。
+  Future<void> drain() async {
+    while (_accepted.isNotEmpty) {
+      await Future.wait(_accepted.toList());
     }
   }
 
-  static OutcomeView _keychainFailed(
-    OutcomeKind kind,
-    EffectView e,
-    String code,
-  ) => OutcomeView(
-    kind: kind,
-    token: e.token,
-    bytes: Uint8List(0),
-    accounts: const [],
-    keychainError: switch (code) {
-      'cancelled' => KeychainErrorView.cancelled,
-      'notFound' => KeychainErrorView.notFound,
-      'failed' => KeychainErrorView.failed,
-      _ => KeychainErrorView.unavailable,
-    },
-  );
-
-  static FileErrorView _fileError(String code) => switch (code) {
-    'notFound' => FileErrorView.notFound,
-    'permissionDenied' => FileErrorView.permissionDenied,
-    'tooLarge' => FileErrorView.tooLarge,
-    _ => FileErrorView.io,
-  };
-
   void dispose() {
+    _disposed = true;
     _system?.cancel();
+    _drops?.cancel();
+    _peer?.cancel();
     _wake?.cancel();
     _events.close();
+    _changes.close();
   }
 }

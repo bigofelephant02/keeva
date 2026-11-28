@@ -6,5 +6,6 @@ pub fn core_version() -> String {
     crate::core_version()
 }
 
+pub mod access;
 pub mod session;
 pub mod vault;

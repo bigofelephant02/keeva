@@ -1,5 +1,5 @@
 //! 最近列表（product.md §2.3）。只存文件引用与显示元数据，
-//! 不存密码、字段内容或库内容。按 reference 去重，最多 5 条，最新在前。
+//! 文件身份与历史分开。历史最多五条；有效的快速解锁登记可以独立保留。
 
 use std::collections::HashSet;
 use std::fs;
@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 /// 最近列表的条目上限。
 pub const MAX_RECENT_VAULTS: usize = 5;
 
-const FILE_NAME: &str = "recent.json";
-const TEMP_NAME: &str = "recent.json.tmp";
+const FILE_NAME: &str = "access-v2.json";
+const TEMP_NAME: &str = "access-v2.json.tmp";
 
 /// 最近列表条目不可用的原因（解锁页报错卡片据此选文案和可用操作）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,6 +50,12 @@ impl UnavailableReason {
 /// 最近列表中的一条记录。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RecentVault {
+    /// Rust 签发的稳定库标识。
+    pub id: String,
+    #[serde(default)]
+    pub identity: Option<crate::FileIdentity>,
+    #[serde(default)]
+    pub key_file: Option<crate::FileSelection>,
     /// 平台给出的不透明文件引用。Rust 只比较相等，不解析。
     pub reference: String,
     /// 库名；缺少时 UI 显示 `file_name`。
@@ -61,9 +67,7 @@ pub struct RecentVault {
     /// 已知的 KDF 类型。旧文件无该字段，读作 None。
     #[serde(default)]
     pub kdf: Option<crate::KdfKind>,
-    /// 文件失效时为 true；记录保留，允许重试。
-    pub unavailable: bool,
-    /// 不可用的原因。`unavailable` 为 false 时总是 None；旧文件无该字段，读作 None。
+    /// 文件不可用的原因。可用时为 None。
     #[serde(default)]
     pub unavailable_reason: Option<UnavailableReason>,
     /// 写入列表时的时间（Unix 毫秒）。旧文件无该字段，读作 None。
@@ -73,7 +77,6 @@ pub struct RecentVault {
     #[serde(default)]
     pub read_only: bool,
     /// 已开启快速解锁时的 Keychain 登记（§2.5）。旧文件无该字段，读作未开启。
-    /// 重新打开同一文件时由 [`RecentVaults::record`] 保留。
     #[serde(default)]
     pub quick_unlock: Option<QuickUnlock>,
 }
@@ -82,13 +85,20 @@ pub struct RecentVault {
 /// `version` 每次开启加 1，Keychain 条目版本不一致即视为失效。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QuickUnlock {
+    pub requires_password: bool,
     pub account: String,
     pub version: u32,
 }
 
-#[derive(Serialize, Deserialize)]
+pub(crate) fn new_vault_id() -> String {
+    uuid::Uuid::new_v4().to_string()
+}
+
+#[derive(Clone, Serialize, Deserialize)]
 struct Stored {
+    registrations_complete: bool,
     vaults: Vec<RecentVault>,
+    registrations: Vec<RecentVault>,
     /// 启动时恢复最近一个库（§2.3）。旧文件没有该字段，按开启读取。
     #[serde(default = "on")]
     restore_last: bool,
@@ -98,43 +108,59 @@ fn on() -> bool {
     true
 }
 
-struct State {
-    vaults: Vec<RecentVault>,
-    restore_last: bool,
+impl Stored {
+    fn valid(&self) -> bool {
+        let mut ids = HashSet::new();
+        let mut accounts = HashSet::new();
+        self.vaults.len() <= MAX_RECENT_VAULTS
+            && self.registrations.iter().all(|v| v.quick_unlock.is_some())
+            && self.vaults.iter().chain(&self.registrations).all(|v| {
+                !v.id.is_empty()
+                    && ids.insert(&v.id)
+                    && v.quick_unlock
+                        .as_ref()
+                        .is_none_or(|q| !q.account.is_empty() && accounts.insert(&q.account))
+            })
+    }
 }
+type State = Stored;
 
-/// 线程安全的最近列表，持久化到 `dir/recent.json`。
+/// 线程安全的最近列表和设备登记。
 pub struct RecentVaults {
     dir: PathBuf,
     state: Mutex<State>,
 }
 
 impl RecentVaults {
-    /// 读取 `dir/recent.json`。文件不存在时返回空列表；
+    /// 加载当前格式。文件不存在时返回空列表；
     /// 文件损坏时返回空列表，并让第二个值为 true。
     pub fn load(dir: PathBuf) -> (Self, bool) {
-        let (vaults, restore_last, corrupted) = match fs::read(dir.join(FILE_NAME)) {
+        let empty = |complete| Stored {
+            vaults: Vec::new(),
+            registrations: Vec::new(),
+            registrations_complete: complete,
+            restore_last: true,
+        };
+        let (state, corrupted) = match fs::read(dir.join(FILE_NAME)) {
             Ok(bytes) => match serde_json::from_slice::<Stored>(&bytes) {
-                Ok(stored) => {
-                    let mut vaults = stored.vaults;
-                    let mut seen = HashSet::new();
-                    vaults.retain(|v| seen.insert(v.reference.clone()));
-                    vaults.truncate(MAX_RECENT_VAULTS);
-                    (vaults, stored.restore_last, false)
-                }
-                Err(_) => (Vec::new(), true, true),
+                Ok(stored) if stored.valid() => (stored, false),
+                _ => (empty(false), true),
             },
-            Err(e) if e.kind() == io::ErrorKind::NotFound => (Vec::new(), true, false),
-            Err(_) => (Vec::new(), true, true),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => (empty(true), false),
+            Err(_) => (empty(false), true),
         };
-        let recent = Self {
-            dir,
-            state: Mutex::new(State {
-                vaults,
-                restore_last,
-            }),
-        };
-        (recent, corrupted)
+        (
+            Self {
+                dir,
+                state: Mutex::new(state),
+            },
+            corrupted,
+        )
+    }
+
+    /// A newly populated history cannot reconstruct registrations lost to catalog damage.
+    pub(crate) fn registrations_complete(&self) -> bool {
+        self.lock().registrations_complete
     }
 
     /// 当前列表，最新在前。
@@ -148,117 +174,136 @@ impl RecentVaults {
     }
 
     pub fn set_restore_last(&self, on: bool) -> io::Result<()> {
-        let mut state = self.lock();
-        state.restore_last = on;
-        self.save(&state)
+        self.update(|state| state.restore_last = on)
     }
 
     /// 启动时预选的库：开启恢复时为最近一个，否则不预选。不跳过主密码。
-    pub fn startup_selection(&self) -> Option<String> {
+    pub fn startup_selection(&self) -> Option<RecentVault> {
         let state = self.lock();
         state
             .restore_last
-            .then(|| state.vaults.first().map(|v| v.reference.clone()))
+            .then(|| state.vaults.first().cloned())
             .flatten()
     }
 
-    /// 把条目放到最前。返回被挤出的 reference，调用方须释放这些文件引用。
-    /// 写盘失败时内存列表仍已更新，下次写盘会补上。
-    pub fn record(&self, mut entry: RecentVault) -> io::Result<Vec<String>> {
+    /// Commit to disk before publishing a change or returning any superseded grants.
+    fn update<T>(&self, change: impl FnOnce(&mut Stored) -> T) -> io::Result<T> {
         let mut state = self.lock();
-        let vaults = &mut state.vaults;
-        // 按文件来源去重：同一引用，或同一目录下的同名文件（每次选择都会签发新引用）。
-        // 被替换记录的旧引用与被挤出的一起返回，由调用方释放。
-        // 被替换记录的快速解锁登记保留到新记录（§2.5）。
-        let mut evicted: Vec<String> = vec![];
-        let mut kept_quick = None;
-        vaults.retain(|v| {
-            let same_ref = v.reference == entry.reference;
-            let same_file = v.directory == entry.directory && v.file_name == entry.file_name;
-            if same_file && !same_ref {
-                evicted.push(v.reference.clone());
-            }
-            if (same_ref || same_file) && kept_quick.is_none() {
-                kept_quick = v.quick_unlock.clone();
-            }
-            !(same_ref || same_file)
-        });
-        if entry.quick_unlock.is_none() {
-            entry.quick_unlock = kept_quick;
-        }
-        vaults.insert(0, entry);
-        let cut = MAX_RECENT_VAULTS.min(vaults.len());
-        evicted.extend(vaults.drain(cut..).map(|v| v.reference));
-        self.save(&state)?;
-        Ok(evicted)
+        let mut next = state.clone();
+        let result = change(&mut next);
+        self.save(&next)?;
+        *state = next;
+        Ok(result)
     }
 
-    /// 删除一条记录。记录存在时返回 true。
-    pub fn forget(&self, reference: &str) -> io::Result<bool> {
-        let mut state = self.lock();
-        let vaults = &mut state.vaults;
-        let before = vaults.len();
-        vaults.retain(|v| v.reference != reference);
-        if vaults.len() == before {
-            return Ok(false);
-        }
-        self.save(&state)?;
-        Ok(true)
+    pub(crate) fn store_entry(&self, entry: RecentVault, promote: bool) -> io::Result<Vec<String>> {
+        self.update(|state| {
+            let mut released = Vec::new();
+            if let Some(index) = state.vaults.iter().position(|v| v.id == entry.id) {
+                let old = state.vaults.remove(index);
+                if old.reference != entry.reference {
+                    released.push(old.reference);
+                }
+                if promote {
+                    state.vaults.insert(0, entry);
+                } else {
+                    state.vaults.insert(index, entry);
+                }
+            } else if promote {
+                state.registrations.retain(|v| v.id != entry.id);
+                state.vaults.insert(0, entry);
+            } else if let Some(old) = state.registrations.iter_mut().find(|v| v.id == entry.id) {
+                *old = entry;
+            }
+            while state.vaults.len() > MAX_RECENT_VAULTS {
+                let old = state.vaults.pop().expect("nonempty");
+                released.push(old.reference.clone());
+                if old.quick_unlock.is_some() {
+                    state.registrations.push(old);
+                } else if let Some(key) = old.key_file {
+                    released.push(key.reference);
+                }
+            }
+            released
+        })
     }
 
-    /// 设置不可用原因；None 表示可用。记录不存在或没有变化时不写盘。
-    pub fn mark_unavailable(
+    pub(crate) fn all_entries(&self) -> Vec<RecentVault> {
+        let state = self.lock();
+        state
+            .vaults
+            .iter()
+            .chain(&state.registrations)
+            .cloned()
+            .collect()
+    }
+
+    pub(crate) fn forget_id(&self, id: &str) -> io::Result<bool> {
+        self.update(|state| {
+            let Some(i) = state.vaults.iter().position(|v| v.id == id) else {
+                return false;
+            };
+            let old = state.vaults.remove(i);
+            if old.quick_unlock.is_some() {
+                state.registrations.push(old);
+            }
+            true
+        })
+    }
+
+    pub(crate) fn mark_unavailable(
         &self,
-        reference: &str,
+        id: &str,
         reason: Option<UnavailableReason>,
     ) -> io::Result<()> {
-        let mut state = self.lock();
-        let vaults = &mut state.vaults;
-        let Some(vault) = vaults.iter_mut().find(|v| v.reference == reference) else {
-            return Ok(());
-        };
-        let unavailable = reason.is_some();
-        if vault.unavailable == unavailable && vault.unavailable_reason == reason {
-            return Ok(());
-        }
-        vault.unavailable = unavailable;
-        vault.unavailable_reason = reason;
-        self.save(&state)
+        self.update(|state| {
+            if let Some(v) = state
+                .vaults
+                .iter_mut()
+                .chain(&mut state.registrations)
+                .find(|v| v.id == id)
+            {
+                v.unavailable_reason = reason;
+            }
+        })
     }
 
     /// 该库的快速解锁登记；记录不存在或未开启时为 None。
-    pub fn quick_unlock(&self, reference: &str) -> Option<QuickUnlock> {
-        self.lock()
-            .vaults
+    pub(crate) fn registration(&self, id: &str) -> Option<QuickUnlock> {
+        let s = self.lock();
+        s.vaults
             .iter()
-            .find(|v| v.reference == reference)
+            .chain(&s.registrations)
+            .find(|v| v.id == id)
             .and_then(|v| v.quick_unlock.clone())
     }
 
-    /// 设置或清除快速解锁登记。记录不存在时返回 Ok(false)，不写盘。
-    pub fn set_quick_unlock(
+    pub(crate) fn register(
         &self,
-        reference: &str,
+        vault: &RecentVault,
         quick: Option<QuickUnlock>,
-    ) -> io::Result<bool> {
-        let mut state = self.lock();
-        let Some(vault) = state.vaults.iter_mut().find(|v| v.reference == reference) else {
-            return Ok(false);
-        };
-        if vault.quick_unlock == quick {
-            return Ok(true);
-        }
-        vault.quick_unlock = quick;
-        self.save(&state)?;
-        Ok(true)
+    ) -> io::Result<()> {
+        self.update(|s| {
+            if let Some(v) = s
+                .vaults
+                .iter_mut()
+                .chain(&mut s.registrations)
+                .find(|v| v.id == vault.id)
+            {
+                v.quick_unlock = quick;
+            } else if quick.is_some() {
+                let mut v = vault.clone();
+                v.quick_unlock = quick;
+                s.registrations.push(v);
+            }
+            s.registrations.retain(|v| v.quick_unlock.is_some());
+        })
     }
 
-    /// 所有登记的 Keychain account，启动时据此清理孤立条目。
     pub fn quick_unlock_accounts(&self) -> Vec<String> {
-        self.lock()
-            .vaults
-            .iter()
-            .filter_map(|v| v.quick_unlock.as_ref().map(|q| q.account.clone()))
+        self.all_entries()
+            .into_iter()
+            .filter_map(|v| v.quick_unlock.map(|q| q.account))
             .collect()
     }
 
@@ -270,11 +315,7 @@ impl RecentVaults {
     /// 先写临时文件并 sync，再 rename 覆盖。
     fn save(&self, state: &State) -> io::Result<()> {
         fs::create_dir_all(&self.dir)?;
-        let stored = Stored {
-            vaults: state.vaults.clone(),
-            restore_last: state.restore_last,
-        };
-        let bytes = serde_json::to_vec_pretty(&stored).map_err(io::Error::other)?;
+        let bytes = serde_json::to_vec_pretty(state).map_err(io::Error::other)?;
         let temp = self.dir.join(TEMP_NAME);
         {
             let mut file = fs::File::create(&temp)?;
@@ -308,13 +349,15 @@ pub(crate) mod tests {
 
     fn vault(reference: &str) -> RecentVault {
         RecentVault {
+            id: reference.to_owned(),
+            identity: None,
+            key_file: None,
             reference: reference.into(),
             display_name: Some(format!("Synthetic {reference}")),
             file_name: format!("{reference}.kdbx"),
             directory: "/synthetic".into(),
             kdbx_minor: Some(1),
             kdf: None,
-            unavailable: false,
             unavailable_reason: None,
             last_opened_ms: Some(1_700_000_000_000),
             read_only: false,
@@ -327,23 +370,22 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn restore_last_defaults_on_persists_and_reads_old_files() {
+    fn restore_last_persists_and_incomplete_catalog_fails_closed() {
         let dir = temp_dir();
         let (recent, _) = RecentVaults::load(dir.clone());
         assert!(recent.restore_last());
         assert_eq!(recent.startup_selection(), None);
-        recent.record(vault("a")).unwrap();
-        assert_eq!(recent.startup_selection().as_deref(), Some("a"));
+        recent.store_entry(vault("a"), true).unwrap();
+        assert_eq!(recent.startup_selection().unwrap().id, "a");
         recent.set_restore_last(false).unwrap();
         let (reloaded, corrupted) = RecentVaults::load(dir.clone());
         assert!(!corrupted);
         assert!(!reloaded.restore_last());
         assert_eq!(reloaded.startup_selection(), None);
-        // 旧格式没有该字段，按默认开启读取。
+        // A missing registration table must not authorize a secure-storage sweep.
         fs::write(dir.join(FILE_NAME), br#"{"vaults":[]}"#).unwrap();
-        let (old, corrupted) = RecentVaults::load(dir.clone());
-        assert!(!corrupted);
-        assert!(old.restore_last());
+        let (_, corrupted) = RecentVaults::load(dir.clone());
+        assert!(corrupted);
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -357,26 +399,27 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn record_deduplicates_by_reference_and_moves_to_front() {
+    fn record_deduplicates_by_id_and_moves_to_front() {
         let dir = temp_dir();
         let (recent, _) = RecentVaults::load(dir.clone());
-        recent.record(vault("a")).unwrap();
-        recent.record(vault("b")).unwrap();
-        assert!(recent.record(vault("a")).unwrap().is_empty());
+        recent.store_entry(vault("a"), true).unwrap();
+        recent.store_entry(vault("b"), true).unwrap();
+        assert!(recent.store_entry(vault("a"), true).unwrap().is_empty());
         assert_eq!(references(&recent), ["a", "b"]);
         fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
-    fn record_deduplicates_same_file_with_new_reference_and_returns_old() {
+    fn unrelated_grants_at_the_same_path_do_not_share_identity() {
         let (r, _) = RecentVaults::load(temp_dir());
-        r.record(vault("a")).unwrap();
-        r.record(vault("b")).unwrap();
+        r.store_entry(vault("a"), true).unwrap();
+        r.store_entry(vault("b"), true).unwrap();
         let mut again = vault("a");
+        again.id = "new-object".into();
         again.reference = "a-new".into();
-        assert_eq!(r.record(again).unwrap(), vec!["a".to_owned()]);
+        assert!(r.store_entry(again, true).unwrap().is_empty());
         let refs: Vec<_> = r.list().into_iter().map(|v| v.reference).collect();
-        assert_eq!(refs, ["a-new", "b"]);
+        assert_eq!(refs, ["a-new", "b", "a"]);
     }
 
     #[test]
@@ -384,9 +427,9 @@ pub(crate) mod tests {
         let dir = temp_dir();
         let (recent, _) = RecentVaults::load(dir.clone());
         for r in ["1", "2", "3", "4", "5"] {
-            assert!(recent.record(vault(r)).unwrap().is_empty());
+            assert!(recent.store_entry(vault(r), true).unwrap().is_empty());
         }
-        assert_eq!(recent.record(vault("6")).unwrap(), ["1"]);
+        assert_eq!(recent.store_entry(vault("6"), true).unwrap(), ["1"]);
         assert_eq!(references(&recent), ["6", "5", "4", "3", "2"]);
         fs::remove_dir_all(dir).unwrap();
     }
@@ -395,10 +438,10 @@ pub(crate) mod tests {
     fn forget_removes_entry_and_persists() {
         let dir = temp_dir();
         let (recent, _) = RecentVaults::load(dir.clone());
-        recent.record(vault("a")).unwrap();
-        recent.record(vault("b")).unwrap();
-        assert!(recent.forget("a").unwrap());
-        assert!(!recent.forget("a").unwrap());
+        recent.store_entry(vault("a"), true).unwrap();
+        recent.store_entry(vault("b"), true).unwrap();
+        assert!(recent.forget_id("a").unwrap());
+        assert!(!recent.forget_id("a").unwrap());
         assert_eq!(references(&recent), ["b"]);
         let (reloaded, _) = RecentVaults::load(dir.clone());
         assert_eq!(references(&reloaded), ["b"]);
@@ -412,7 +455,7 @@ pub(crate) mod tests {
         let blocked_path = dir.join(FILE_NAME);
         fs::create_dir_all(&blocked_path).unwrap();
         assert!(recent.set_restore_last(false).is_err());
-        assert!(!recent.restore_last());
+        assert!(recent.restore_last());
 
         fs::remove_dir(blocked_path).unwrap();
         recent.set_restore_last(false).unwrap();
@@ -426,12 +469,11 @@ pub(crate) mod tests {
     fn mark_unavailable_persists_and_keeps_record() {
         let dir = temp_dir();
         let (recent, _) = RecentVaults::load(dir.clone());
-        recent.record(vault("a")).unwrap();
+        recent.store_entry(vault("a"), true).unwrap();
         recent
             .mark_unavailable("a", Some(UnavailableReason::PermissionDenied))
             .unwrap();
         let (reloaded, _) = RecentVaults::load(dir.clone());
-        assert!(reloaded.list()[0].unavailable);
         assert_eq!(
             reloaded.list()[0].unavailable_reason,
             Some(UnavailableReason::PermissionDenied)
@@ -444,7 +486,6 @@ pub(crate) mod tests {
             Some(UnavailableReason::NotFound)
         );
         reloaded.mark_unavailable("a", None).unwrap();
-        assert!(!reloaded.list()[0].unavailable);
         assert_eq!(reloaded.list()[0].unavailable_reason, None);
         fs::remove_dir_all(dir).unwrap();
     }
@@ -464,17 +505,13 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn old_records_without_reason_or_time_still_load() {
+    fn records_missing_a_stable_id_cannot_authorize_registry_cleanup() {
         let dir = temp_dir();
-        let old = br#"{"vaults":[{"reference":"a","display_name":null,"file_name":"a.kdbx","directory":"/synthetic","kdbx_minor":1,"unavailable":true}],"restore_last":true}"#;
+        let old = br#"{"vaults":[{"reference":"a","display_name":null,"file_name":"a.kdbx","directory":"/synthetic","kdbx_minor":1,"unavailable":true}],"registrations":[],"restore_last":true}"#;
         fs::write(dir.join(FILE_NAME), old).unwrap();
         let (recent, corrupted) = RecentVaults::load(dir.clone());
-        assert!(!corrupted);
-        let v = &recent.list()[0];
-        assert!(v.unavailable);
-        assert_eq!(v.unavailable_reason, None);
-        assert_eq!(v.last_opened_ms, None);
-        assert!(!v.read_only);
+        assert!(corrupted);
+        assert!(recent.list().is_empty());
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -493,7 +530,7 @@ pub(crate) mod tests {
         let dir = temp_dir();
         let (recent, _) = RecentVaults::load(dir.clone());
         for r in ["a", "b", "c"] {
-            recent.record(vault(r)).unwrap();
+            recent.store_entry(vault(r), true).unwrap();
         }
         let (reloaded, corrupted) = RecentVaults::load(dir.clone());
         assert!(!corrupted);
@@ -511,7 +548,7 @@ pub(crate) mod tests {
         let handles: Vec<_> = (0..8)
             .map(|i| {
                 let recent = recent.clone();
-                std::thread::spawn(move || recent.record(vault(&i.to_string())).unwrap())
+                std::thread::spawn(move || recent.store_entry(vault(&i.to_string()), true).unwrap())
             })
             .collect();
         let evicted: usize = handles.into_iter().map(|h| h.join().unwrap().len()).sum();

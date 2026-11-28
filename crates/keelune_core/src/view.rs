@@ -196,7 +196,7 @@ impl Core {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::session::{Effect, Event, Outcome};
+    use crate::session::{Effect, Event};
     use keepass::{DatabaseKey, config::KdfConfig, db::fields};
 
     const MASTER: &str = "synthetic-view-only";
@@ -264,19 +264,11 @@ mod tests {
     fn unlocked() -> (Core, Ids) {
         let (bytes, ids) = fixture();
         let core = Core::new();
-        let reply = core.unlock("ref-view", MASTER).unwrap();
-        let token = match reply.effects.last() {
-            Some(Effect::ReadFile { token, .. }) => *token,
-            other => panic!("expected ReadFile, got {other:?}"),
-        };
-        let r = core.report(
-            Outcome::FileRead {
-                token,
-                result: Ok(bytes),
-            },
-            0,
-        );
-        assert_eq!(r.events, vec![Event::Unlocked]);
+        let dir = crate::recent::tests::temp_dir();
+        core.start(dir.clone());
+        let reply = crate::session::tests::unlock_fixture(&core, &dir, &bytes, MASTER, 0);
+        assert!(reply.events.contains(&Event::Unlocked));
+        std::fs::remove_dir_all(dir).unwrap();
         (core, ids)
     }
 
