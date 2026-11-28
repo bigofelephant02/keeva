@@ -305,12 +305,12 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
         let bytes = (args["bytes"] as? FlutterStandardTypedData)?.data
       else { return result(invalid()) }
       Self.background(result) {
-        try self.secureStore.put(account, bytes)
+        try await self.secureStore.put(account, bytes)
         return nil
       }
     case "keychainGet":
       guard let account = args["account"] as? String else { return result(invalid()) }
-      Self.background(result) { FlutterStandardTypedData(bytes: try self.secureStore.get(account)) }
+      Self.background(result) { FlutterStandardTypedData(bytes: try await self.secureStore.get(account)) }
     case "keychainDelete":
       guard let account = args["account"] as? String else { return result(invalid()) }
       Self.background(result) {
@@ -333,11 +333,11 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
   }
 
   /// Keychain 调用可能阻塞（生物识别对话框），在后台执行，回主线程交回结果。
-  private static func background(_ result: @escaping FlutterResult, _ work: @escaping () throws -> Any?) {
-    DispatchQueue.global(qos: .userInitiated).async {
+  private static func background(_ result: @escaping FlutterResult, _ work: @escaping () async throws -> Any?) {
+    Task.detached(priority: .userInitiated) {
       let outcome: Any?
       do {
-        outcome = try work()
+        outcome = try await work()
       } catch let failure as SecureStore.Failure {
         outcome = FlutterError(code: failure.rawValue, message: nil, details: nil)
       } catch {

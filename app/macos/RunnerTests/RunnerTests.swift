@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import LocalAuthentication
 import Security
 import XCTest
 
@@ -60,15 +61,53 @@ final class RunnerTests: XCTestCase {
     XCTAssertThrowsError(try drops.take(last))
   }
 
-  func testClosingChannelCancelsProtectedReadsAndStillAllowsCleanup() throws {
+  func testClosingChannelCancelsProtectedReadsAndStillAllowsCleanup() async throws {
     let store = SecureStore(service: "tech.taicheng.keelune.contracts." + UUID().uuidString)
     store.cancelAuthentication()
-    XCTAssertThrowsError(try store.get("absent")) {
-      XCTAssertEqual($0 as? SecureStore.Failure, .cancelled)
+    do {
+      _ = try await store.get("absent")
+      XCTFail("A closing store must reject new protected reads")
+    } catch {
+      XCTAssertEqual(error as? SecureStore.Failure, .cancelled)
     }
     XCTAssertThrowsError(try store.delete("absent")) {
       XCTAssertEqual($0 as? SecureStore.Failure, .notFound)
     }
+  }
+
+  func testClosingStoreCompletesAPendingProtectedReadWithoutBiometricInput() async throws {
+    guard LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) else {
+      throw XCTSkip("This contract requires a Mac with enrolled biometrics")
+    }
+    let store = SecureStore(service: "tech.taicheng.keelune.contracts." + UUID().uuidString)
+    let account = "pending-read"
+    try await store.put(account, Data([7]))
+    addTeardownBlock {
+      try store.delete(account)
+      XCTAssertEqual(try store.list(), [], "The synthetic item must be removed after closing")
+    }
+
+    let started = expectation(description: "The protected read started")
+    let returnedBeforeClose = XCTestExpectation(description: "The read returned before closing")
+    let finished = expectation(description: "Closing must complete the pending read")
+    Task.detached {
+      started.fulfill()
+      defer {
+        returnedBeforeClose.fulfill()
+        finished.fulfill()
+      }
+      do {
+        _ = try await store.get(account)
+        XCTFail("A protected read must not succeed without biometric input")
+      } catch {
+        XCTAssertEqual(error as? SecureStore.Failure, .cancelled)
+      }
+    }
+    await fulfillment(of: [started], timeout: 3)
+    let before = await XCTWaiter.fulfillment(of: [returnedBeforeClose], timeout: 1)
+    XCTAssertEqual(before, .timedOut, "The protected read must be pending at shutdown")
+    store.cancelAuthentication()
+    await fulfillment(of: [finished], timeout: 3)
   }
 
   func testListingAndDeletingAnAccountAreScopedToItsService() throws {
@@ -91,11 +130,14 @@ final class RunnerTests: XCTestCase {
     XCTAssertEqual(try store.list(), [])
   }
 
-  func testKeychainListAndDeleteDistinguishMissingFromSystemErrors() throws {
+  func testKeychainListAndDeleteDistinguishMissingFromSystemErrors() async throws {
     let store = SecureStore(service: "tech.taicheng.keelune.contracts." + UUID().uuidString)
     XCTAssertEqual(try store.list(), [])
-    XCTAssertThrowsError(try store.get("absent")) {
-      XCTAssertEqual($0 as? SecureStore.Failure, .notFound)
+    do {
+      _ = try await store.get("absent")
+      XCTFail("A missing account must not return protected data")
+    } catch {
+      XCTAssertEqual(error as? SecureStore.Failure, .notFound)
     }
     XCTAssertThrowsError(try store.delete("absent")) {
       XCTAssertEqual($0 as? SecureStore.Failure, .notFound)

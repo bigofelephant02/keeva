@@ -19,19 +19,41 @@ final class SecureStore {
     for context in pending { context.invalidate() }
   }
 
-  private func authenticated<T>(_ operation: (LAContext) throws -> T) throws -> T {
+  private func withContext<T>(_ operation: (LAContext) async throws -> T) async throws -> T {
     let context = LAContext()
     let id = ObjectIdentifier(context)
-    lock.lock()
-    guard !closing else { lock.unlock(); throw Failure.cancelled }
-    contexts[id] = context
-    lock.unlock()
-    defer {
-      lock.lock()
-      contexts.removeValue(forKey: id)
-      lock.unlock()
+    try lock.withLock {
+      guard !closing else { throw Failure.cancelled }
+      contexts[id] = context
     }
-    return try operation(context)
+    defer { _ = lock.withLock { contexts.removeValue(forKey: id) } }
+    context.interactionNotAllowed = true
+    return try await operation(context)
+  }
+
+  /// Security may present its own dialog if allowed to interact. Keep the prompt
+  /// in LocalAuthentication so invalidate() can finish it during window shutdown.
+  private func perform(_ reason: String, using context: LAContext,
+                       operation: () -> OSStatus) async throws {
+    var status = operation()
+    if status == errSecInteractionNotAllowed {
+      context.interactionNotAllowed = false
+      do {
+        guard try await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics,
+                                               localizedReason: reason) else { throw Failure.failed }
+      } catch let error as LAError {
+        if lock.withLock({ closing }) { throw Failure.cancelled }
+        switch error.code {
+        case .userCancel, .appCancel, .systemCancel, .userFallback: throw Failure.cancelled
+        case .biometryNotAvailable, .biometryNotEnrolled, .biometryLockout,
+             .passcodeNotSet, .notInteractive: throw Failure.unavailable
+        default: throw Failure.failed
+        }
+      }
+      context.interactionNotAllowed = true
+      status = operation()
+    }
+    guard status == errSecSuccess else { throw Failure(status) }
   }
 
   enum Failure: String, Error {
@@ -59,8 +81,8 @@ final class SecureStore {
     return query
   }
 
-  func put(_ account: String, _ bytes: Data) throws {
-    try authenticated { context in
+  func put(_ account: String, _ bytes: Data) async throws {
+    try await withContext { context in
       var error: Unmanaged<CFError>?
       guard let control = SecAccessControlCreateWithFlags(
         nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, .biometryCurrentSet, &error)
@@ -71,27 +93,31 @@ final class SecureStore {
       var item = query(account)
       item[kSecAttrAccessControl as String] = control
       item[kSecValueData as String] = bytes
-      var status = SecItemAdd(item as CFDictionary, nil)
+      item[kSecUseAuthenticationContext as String] = context
+      let status = SecItemAdd(item as CFDictionary, nil)
       if status == errSecDuplicateItem {
         // Keep the original ACL and value when a replacement fails.
         var existing = query(account)
         existing[kSecUseAuthenticationContext as String] = context
-        status = SecItemUpdate(existing as CFDictionary, [kSecValueData: bytes] as CFDictionary)
+        try await perform("更新钥匙串条目", using: context) {
+          SecItemUpdate(existing as CFDictionary, [kSecValueData: bytes] as CFDictionary)
+        }
+        return
       }
       guard status == errSecSuccess else { throw Failure(status) }
     }
   }
 
-  func get(_ account: String) throws -> Data {
-    try authenticated { context in
-      context.localizedReason = "读取钥匙串条目"
+  func get(_ account: String) async throws -> Data {
+    try await withContext { context in
       var item = query(account)
       item[kSecReturnData as String] = true
       item[kSecMatchLimit as String] = kSecMatchLimitOne
       item[kSecUseAuthenticationContext as String] = context
       var out: CFTypeRef?
-      let status = SecItemCopyMatching(item as CFDictionary, &out)
-      guard status == errSecSuccess else { throw Failure(status) }
+      try await perform("读取钥匙串条目", using: context) {
+        SecItemCopyMatching(item as CFDictionary, &out)
+      }
       guard let bytes = out as? Data else { throw Failure.failed }
       return bytes
     }
