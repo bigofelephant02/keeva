@@ -81,7 +81,7 @@ dialog{max-width:calc(100% - 28px);width:390px;padding:16px;border:1px solid var
 .current-vault .chooser-trigger[aria-expanded=true]{background:var(--canvas)}
 .field-error:empty{min-height:0;margin-top:0}
 .form .primary{margin-top:12px}
-.quick-feedback{margin:0 0 12px;color:var(--text);font-size:14px;line-height:1.5}
+.form .secondary:disabled{color:var(--muted);background:transparent}
 .keyfile-choice{margin-top:8px;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--secondary)}
 .keyfile-choice output{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .keyfile-choice button{margin-inline-start:auto;border:0;background:transparent;color:var(--accent);padding:6px 0}
@@ -879,8 +879,8 @@ const vaultInfo = (() => {
         <option value="wrong">解锁 · 密码错误</option>
         <option value="quick-ready">Touch ID · 待解锁</option>
         <option value="quick-cancel">Touch ID · 取消后</option>
-        <option value="quick-failed">Touch ID · 快速解锁失败</option>
-        <option value="quick-keyfile">Touch ID · 失败且已选密钥文件</option>
+        <option value="quick-failed">Touch ID · 点击模拟解密失败</option>
+        <option value="quick-keyfile">Touch ID · 点击模拟解密失败（已选密钥文件）</option>
         <option value="loading">启动 · 正在恢复</option>
         <option value="busy">解锁 · 处理中</option>
         <option value="long">同名同文件名 · 长路径</option>
@@ -906,7 +906,6 @@ const vaultInfo = (() => {
       </div>
       <p class="status-line" id="selection-status" hidden></p>
       <form class="form" id="form">
-        <p class="quick-feedback" id="quick-feedback" role="status" hidden></p>
         <label for="password">主密码</label>
         <div class="field">
           <input type="password" id="password" autocomplete="off" aria-describedby="field-error">
@@ -973,8 +972,6 @@ const files = [
   {id:'large', name:'超限文件', file:'Large.kdbx', path:'下载', color:'rose', error:'所选密码库超过可处理的大小。'},
 ];
 let recent = [], current, phase, currentUnavailable = false, toastTimer, pending, pickerTrigger;
-let quickMessage = '';
-const quickFailure = '快速解锁失败，请用主密码解锁。';
 const clone = list => list.map(entry => ({version:entry.readonly ? '4.0' : entry.unavailable ? undefined : '4.1',...entry}));
 function identity(entry) {
   const node = document.createElement('span');
@@ -1123,9 +1120,7 @@ function render() {
   const disabled = phase === 'busy' || currentUnavailable;
   $('password').disabled = $('unlock').disabled = disabled;
   $('quick-unlock').hidden = !locked || !current?.quickEnabled;
-  $('quick-unlock').disabled = disabled || Boolean(current?.keyChanged);
-  $('quick-feedback').hidden = !quickMessage;
-  $('quick-feedback').textContent = quickMessage;
+  $('quick-unlock').disabled = disabled || Boolean(current?.requiresPassword);
   $('keyfile-choice').hidden = !current?.keyfile;
   $('chosen-keyfile').textContent = current?.keyfile || '';
   $('change-keyfile').disabled = disabled;
@@ -1170,7 +1165,7 @@ function choose(entry) {
   }
   recent = [{...entry},...recent.filter(item => item.id !== entry.id)];
   current = recent[0];
-  quickMessage = '';
+  $('toast').hidden = true;
   currentUnavailable = false;
   phase = 'lock';
   $('password').value = '';
@@ -1180,7 +1175,6 @@ function choose(entry) {
   $('password').focus();
 }
 function reset(scenario) {
-  quickMessage = '';
   clearTimeout(pending);
   clearTimeout(toastTimer);
   $('toast').hidden = true;
@@ -1205,7 +1199,7 @@ function reset(scenario) {
   if (scenario.startsWith('quick-')) {
     current.quickEnabled = true;
     if (scenario === 'quick-keyfile') current.keyfile = '个人.keyx';
-    if (['quick-failed','quick-keyfile'].includes(scenario)) quickMessage = quickFailure;
+    current.quickOutcome = scenario === 'quick-keyfile' ? 'quick-failed' : scenario;
   }
   phase = scenario === 'create' ? 'create' : ['first','historyOnly'].includes(scenario) ? 'welcome'
     : scenario === 'opened' ? 'opened'
@@ -1238,9 +1232,8 @@ $('change-keyfile').onclick = () => {
 $('keyfile-options').onclick = event => {
   const button = event.target.closest('button');
   if (!button) return;
-  if (current.keyfile !== button.value) current.keyChanged = true;
+  if (current.keyfile !== button.value) current.requiresPassword = true;
   current.keyfile = button.value;
-  quickMessage = '';
   render();
   $('picker').close('chosen');
 };
@@ -1258,9 +1251,12 @@ $('picker').addEventListener('close', () => {
 window.addEventListener('resize', () => { vaultInfo.close(); if (!$('history-menu').hidden) sizeMenu(); });
 $('password').addEventListener('input', () => error());
 $('quick-unlock').onclick = () => {
-  const scenario = $('scenario').value;
-  if (scenario === 'quick-ready') phase = 'opened';
-  quickMessage = ['quick-failed','quick-keyfile'].includes(scenario) ? quickFailure : '';
+  if (current.quickOutcome === 'quick-failed') {
+    current.requiresPassword = true;
+    notice('请用主密码解锁。');
+  } else if (current.quickOutcome !== 'quick-cancel') {
+    phase = 'opened';
+  }
   error();
   render();
   if (phase === 'lock') $('password').focus();
@@ -1271,9 +1267,14 @@ $('form').addEventListener('submit', event => {
   if (!$('password').value.length) { error('请输入主密码。'); $('password').focus(); return; }
   $('password').value = '';
   error();
-  quickMessage = '';
+  $('toast').hidden = true;
   phase = 'busy'; render();
-  pending = setTimeout(() => {phase = 'opened'; current.keyChanged = false; render();}, 520);
+  pending = setTimeout(() => {
+    phase = 'opened';
+    current.requiresPassword = false;
+    current.quickOutcome = 'quick-ready';
+    render();
+  }, 520);
 });
 document.addEventListener('click', event => {
   if (document.getElementById('access-view').hidden) return;
