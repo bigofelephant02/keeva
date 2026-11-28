@@ -838,8 +838,8 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
       controller: _menu,
       onOpen: _focusCurrentItem,
       onClose: _menuClosed,
-      // 浮层自带 menuInset 内边距与描边，内容宽度要扣掉它们才和表单外缘对齐。
-      width: width - 2 * (KControlShared.menuInset + KStroke.border),
+      // 浮层自带 menuInset 内边距（描边画在内边距里，不另占宽度），扣掉后与表单外缘对齐。
+      width: width - 2 * KControlShared.menuInset,
       maxHeight: _menuMax,
       menuChildren: [
         Focus(
