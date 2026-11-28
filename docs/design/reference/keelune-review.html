@@ -82,17 +82,19 @@ dialog{max-width:calc(100% - 28px);width:390px;padding:16px;border:1px solid var
 .field-error:empty{min-height:0;margin-top:0}
 .form .primary{margin-top:12px}
 .form .secondary:disabled{color:var(--muted);background:transparent}
-/* Keep both action slots when the file label changes or the remove action is hidden. */
-.keyfile-choice{--file-target:var(--k-control-fieldIconAction);margin-top:var(--k-space-sm);display:grid;grid-template-columns:var(--k-icon-md) minmax(0,1fr) var(--file-target) max-content;align-items:center;gap:var(--k-space-sm);min-height:var(--file-target);color:var(--k-on-surface-variant)}
-.keyfile-choice .file-icon{display:grid;place-items:center;color:var(--k-primary)}
-.keyfile-choice .file-icon .ico{stroke:none;--icon-container:var(--k-surface)}
-.keyfile-choice .file-label{min-width:0;font-size:13px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.keyfile-choice button{display:inline-grid;place-items:center;min-height:var(--file-target);padding:0 var(--k-space-md);border:0;border-radius:var(--k-radius-chip);background:var(--k-container);color:var(--k-on-surface-variant);font-size:13px;font-weight:500}
-.keyfile-choice button:hover:not(:disabled){background:var(--k-container-high);color:var(--k-on-surface)}
+/* One file picker, with an independent remove action once a file is selected. */
+#form{min-width:0}
+.keyfile-choice{--file-target:var(--k-control-fieldIconAction);display:flex;align-items:center;gap:var(--k-space-xs);min-height:var(--file-target);margin-top:var(--k-space-sm)}
+.keyfile-choice button{border:0;border-radius:var(--k-radius-chip);min-height:var(--file-target);font-size:13px;font-weight:500}
+#change-keyfile{--file-fill:color-mix(in srgb,var(--k-primary-container) var(--k-opacity-tonalFill),var(--k-surface));display:inline-flex;align-items:center;gap:var(--k-space-iconLabel);min-width:0;padding:0 var(--k-space-sm);background:var(--file-fill);color:var(--k-primary)}
+#change-keyfile:hover:not(:disabled){--file-fill:var(--k-primary-container);color:var(--k-on-primary-container)}
+#change-keyfile .ico{flex:none;stroke:none;--icon-container:var(--file-fill)}
+.file-prefix,.file-ending{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.file-ending{flex:none}
+#chosen-keyfile{display:flex;align-items:baseline;min-width:0}
+#clear-keyfile{display:grid;place-items:center;flex:0 0 var(--file-target);padding:0;background:transparent;color:var(--k-on-surface-variant)}
+#clear-keyfile:hover:not(:disabled){background:var(--k-container-high);color:var(--k-on-surface)}
 .keyfile-choice button:disabled{opacity:.55}
-#change-keyfile{grid-column:4;grid-row:1;min-width:5em;background:color-mix(in srgb,var(--k-primary-container) var(--k-opacity-tonalFill),var(--k-surface));color:var(--k-primary)}
-#change-keyfile:hover:not(:disabled){background:var(--k-primary-container);color:var(--k-on-primary-container)}
-#clear-keyfile{grid-column:3;grid-row:1;padding:0;background:transparent}
 @media(pointer:coarse){.keyfile-choice{--file-target:44px}}
 @media(max-width:560px){.current-vault .chooser-trigger{min-height:44px}}
 .history-control{flex:none;display:grid;place-items:center;border:0;background:transparent;border-radius:6px;width:32px;height:36px;padding:0;color:var(--muted)}
@@ -945,12 +947,13 @@ const vaultInfo = (() => {
         </div>
         <span class="field-error" id="field-error" aria-live="polite"></span>
         <div class="keyfile-choice" id="keyfile-choice" hidden>
-          <span class="file-icon" aria-hidden="true"><svg class="ico"><use href="#icon-key-file"/></svg></span>
-          <span class="file-label" id="chosen-keyfile">密钥文件</span>
+          <button type="button" id="change-keyfile" aria-haspopup="dialog">
+            <svg class="ico" id="keyfile-icon" aria-hidden="true"><use href="#icon-key-file"/></svg>
+            <span id="chosen-keyfile" dir="auto"><span class="file-prefix" id="keyfile-stem">密钥文件</span><span class="file-ending" id="keyfile-suffix"></span></span>
+          </button>
           <button type="button" id="clear-keyfile" title="移除密钥文件" aria-label="移除密钥文件" hidden>
             <svg class="ico" aria-hidden="true"><use href="#icon-close"/></svg>
           </button>
-          <button type="button" id="change-keyfile" aria-haspopup="dialog">选择</button>
         </div>
         <button class="primary" type="submit" id="unlock">解锁</button>
         <button class="secondary" type="button" id="quick-unlock" hidden>使用 Touch ID 解锁</button>
@@ -991,7 +994,7 @@ const vaultInfo = (() => {
   </div>
   <div id="keyfile-options" hidden>
     <button type="button" class="secondary" value="个人.keyx">个人.keyx</button>
-    <button type="button" class="secondary" value="备份.keyx">备份.keyx</button>
+    <button type="button" class="secondary" value="跨平台设计项目组共享密码库年度归档与离线恢复专用密钥文件-内部备份-2026-11.keyx">跨平台设计项目组共享密码库年度归档与离线恢复专用密钥文件-内部备份-2026-11.keyx</button>
   </div>
   <button class="secondary" id="cancel-picker" type="button">取消</button>
 </dialog>
@@ -1170,11 +1173,15 @@ function render() {
   const keyFileAction = keyFile ? '更换密钥文件 · ' + keyFile : '选择密钥文件';
   $('change-keyfile').setAttribute('aria-label',keyFileAction);
   $('change-keyfile').title = keyFileAction;
-  $('change-keyfile').textContent = keyFile ? '更换' : '选择';
-  $('chosen-keyfile').title = keyFile || '';
+  const extAt = keyFile?.lastIndexOf('.') ?? -1;
+  const extension = extAt > 0 && keyFile.length - extAt <= 12 ? keyFile.slice(extAt) : '';
+  const stem = extension ? keyFile.slice(0,extAt) : keyFile;
+  const clusters = Array.from(new Intl.Segmenter().segment(stem || ''), part => part.segment);
+  const tail = clusters.length > 8 ? clusters.splice(-7).join('') : '';
+  $('keyfile-stem').textContent = keyFile ? clusters.join('') : '密钥文件';
+  $('keyfile-suffix').textContent = tail + extension;
   $('clear-keyfile').hidden = !current?.keyfile;
   $('clear-keyfile').disabled = disabled;
-  $('chosen-keyfile').textContent = keyFile || '密钥文件';
   $('change-keyfile').disabled = disabled;
   $('reselect').hidden = needsFileAccess || !(currentUnavailable && phase === 'lock');
   $('unlock').innerHTML = phase === 'busy' ? '<span class="spinner" aria-hidden="true"></span>正在解锁' : '解锁';

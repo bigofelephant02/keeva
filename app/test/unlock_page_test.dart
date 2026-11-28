@@ -6,6 +6,7 @@ import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/theme/theme.dart';
+import 'package:keelune/ui/glyphs.dart' show EntryArtIcon;
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -368,31 +369,81 @@ void main() {
       await showFile(null);
       final field = find.byKey(const Key('password'));
       await t.enterText(field, 'synthetic');
-      final anchors = ['password', 'choose-key-file', 'unlock', 'quick-unlock'];
+      final pick = find.byKey(const Key('choose-key-file'));
+      final clear = find.byKey(const Key('clear-key-file'));
+      final anchors = ['password', 'unlock', 'quick-unlock'];
       List<Rect> positions() => [
         for (final key in anchors) t.getRect(find.byKey(Key(key))),
       ];
       final initial = positions();
-      expect(find.text('密钥文件'), findsOneWidget);
-      expect(find.byKey(const Key('clear-key-file')), findsNothing);
-      await t.tap(find.text('选择'));
-      const filename = 'synthetic-long-key-file-for-a-narrow-window.keyx';
-      await showFile(filename);
-      expect(positions(), initial);
-      expect(find.text(filename), findsOneWidget);
-      await t.tap(find.text('更换'));
-      await showFile('another.keyx');
-      expect(positions(), initial);
-      await t.tap(find.byKey(const Key('clear-key-file')));
+      final icon = find.descendant(
+        of: pick,
+        matching: find.byType(EntryArtIcon),
+      );
+      expect(icon.hitTestable(), findsOneWidget, reason: '图标应在文件选择入口内');
+      final iconRect = t.getRect(icon);
+      final pickOrigin = t.getTopLeft(pick);
+      final textOrigin = t.getTopLeft(find.text('密钥文件'));
+      // 点文字本身即可选择。用户取消后，同一处仍能操作。
+      expect(clear, findsNothing);
+      await t.tap(find.text('密钥文件'));
+      expect(intents.single.kind, AccessIntentKind.chooseKeyFile);
       await showFile(null);
       expect(positions(), initial);
-      expect(find.text('选择'), findsOneWidget);
+      expect(t.getTopLeft(pick), pickOrigin);
+      await t.tap(icon);
+      const filename =
+          'synthetic-annual-backup-for-projects-and-archived-design-files-2026-11.keyx';
+      await showFile(filename);
+      expect(positions(), initial);
+      expect(t.getRect(icon), iconRect);
+      expect(t.getTopLeft(pick), pickOrigin);
+      expect(
+        find.bySemanticsLabel(RegExp(RegExp.escape(filename))),
+        findsOneWidget,
+      );
+
+      final shortened = find.descendant(
+        of: pick,
+        matching: find.textContaining('…'),
+      );
+      final paragraph = t.renderObject<RenderParagraph>(shortened);
+      final visibleName = paragraph.text.toPlainText();
+      expect(visibleName, startsWith('s'));
+      final suffix = platform == TargetPlatform.macOS
+          ? '2026-11.keyx'
+          : '11.keyx';
+      expect(visibleName, endsWith(suffix));
+      expect(t.getTopLeft(shortened).dx, textOrigin.dx);
+      // 点末尾字符时也应打开面板，扩展名不能落在按钮外。
+      final suffixBox = paragraph
+          .getBoxesForSelection(
+            TextSelection(
+              baseOffset: visibleName.length - suffix.length,
+              extentOffset: visibleName.length,
+            ),
+          )
+          .single
+          .toRect()
+          .shift(paragraph.localToGlobal(Offset.zero));
+      expect(suffixBox.right, lessThanOrEqualTo(t.getRect(pick).right));
+      await t.tapAt(suffixBox.center);
+      await showFile('another.keyx');
+      expect(positions(), initial);
+      expect(t.getRect(icon), iconRect);
+      expect(t.getTopLeft(pick), pickOrigin);
+      await t.tap(clear);
+      await showFile(null);
+      expect(positions(), initial);
+      expect(t.getRect(icon), iconRect);
+      expect(t.getTopLeft(find.text('密钥文件')), textOrigin);
       // 移除以后，回车直接打开文件选择器。
       await t.sendKeyEvent(LogicalKeyboardKey.enter);
       await t.pump();
       // 移除密钥文件后，用户仍能用刚才输入的主密码提交。
       await t.tap(find.byKey(const Key('unlock')));
       expect(intents.map((i) => (i.kind, i.id)), [
+        (AccessIntentKind.chooseKeyFile, 'a'),
         (AccessIntentKind.chooseKeyFile, 'a'),
         (AccessIntentKind.chooseKeyFile, 'a'),
         (AccessIntentKind.clearKeyFile, 'a'),
@@ -450,14 +501,14 @@ void main() {
     );
     await t.pumpAndSettle();
     final field = find.byKey(const Key('password'));
-    expect(find.text('personal.keyx'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'personal\.keyx')), findsOneWidget);
     expect(
       t.getTopLeft(find.byKey(const Key('key-file-error'))).dy,
       greaterThan(t.getBottomLeft(field).dy),
     );
     expect(find.text('密钥文件格式无效，请重新选择。'), findsOneWidget);
     await t.enterText(field, 'local draft');
-    await t.tap(find.text('更换'));
+    await t.tap(find.byKey(const Key('choose-key-file')));
     await t.tap(find.byKey(const Key('clear-key-file')));
     expect(intents.map((i) => (i.kind, i.id, i.secret == null)), [
       (AccessIntentKind.chooseKeyFile, 'a', true),

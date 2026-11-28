@@ -320,13 +320,28 @@ void main() {
         t.getRect(toggle),
         t.getRect(find.byKey(const Key('unlock'))),
       ];
-      expect(find.text('选择'), findsOneWidget);
+      final choose = find.byKey(const Key('choose-key-file'));
+      final clear = find.byKey(const Key('clear-key-file'));
+      expect(choose.hitTestable(), findsOneWidget);
+      expect(clear, findsNothing);
       await _capture(t, key, 'unlock-keyfile-empty-$name');
       model.value = state(quick: false);
       await t.pumpAndSettle();
-      expect(find.text('个人.keyx'), findsOneWidget);
-      expect(find.text('更换'), findsOneWidget);
+      expect(clear.hitTestable(), findsOneWidget);
       await _capture(t, key, 'unlock-keyfile-selected-$name');
+      model.value = state(
+        keyFile: '跨平台设计项目组共享密码库年度归档与离线恢复专用密钥文件-内部备份-2026-11.keyx',
+        quick: false,
+      );
+      await t.pumpAndSettle();
+      expect(choose.hitTestable(), findsOneWidget);
+      expect(clear.hitTestable(), findsOneWidget);
+      expect(before, [
+        t.getRect(field),
+        t.getRect(toggle),
+        t.getRect(find.byKey(const Key('unlock'))),
+      ]);
+      await _capture(t, key, 'unlock-keyfile-long-$name');
       if (name == 'standard-light') {
         model.value = state(
           issue: AccessIssue(

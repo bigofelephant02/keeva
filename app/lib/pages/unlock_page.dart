@@ -6,7 +6,7 @@ import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart' show OpenErrorView;
 import '../src/rust/api/vault.dart' show UnavailableReasonView;
 import '../theme/theme.dart';
-import '../ui/glyphs.dart' show EntryArt, EntryArtIcon;
+import '../ui/glyphs.dart' show EntryArt;
 import '../ui/ui.dart';
 import 'access_feedback.dart';
 
@@ -583,66 +583,42 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     AccessIssue? issue,
   ) {
     final ui = KUi.of(context);
-    final c = ui.colors;
     final name = target.keyFileName;
     final clear = _action(AccessIntentKind.clearKeyFile, target.id);
-    final label = Text(
-      name ?? '密钥文件',
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            EntryArtIcon(
-              EntryArt.keyFile,
-              size: KIconSize.md,
-              color: c.primary,
-              cutout: c.surface,
-            ),
-            const SizedBox(width: KSpace.sm),
-            Expanded(
-              child: name == null
-                  ? label
-                  : KTooltip(
-                      message: name,
-                      excludeFromSemantics: true,
-                      child: label,
-                    ),
-            ),
-            const SizedBox(width: KSpace.sm),
-            SizedBox.square(
-              dimension: ui.metrics.fieldIconAction,
-              child: name != null && clear != null
-                  ? KIconAction(
-                      key: const Key('clear-key-file'),
-                      label: '移除密钥文件',
-                      icon: Icons.close,
-                      onPressed: clear.enabled
-                          ? () {
-                              _keyFileFocus.requestFocus();
-                              _send(clear.kind, id: target.id);
-                            }
-                          : null,
-                    )
-                  : null,
-            ),
-            const SizedBox(width: KSpace.sm),
-            KTooltip(
-              message: name == null ? '选择密钥文件' : '更换密钥文件',
-              child: KButton(
-                name == null ? '选择' : '更换',
+            Flexible(
+              child: KFileButton(
                 key: const Key('choose-key-file'),
-                kind: KButtonKind.tonal,
+                label: name ?? '密钥文件',
+                actionLabel: name == null ? '选择密钥文件' : '更换密钥文件 · $name',
+                art: EntryArt.keyFile,
                 focusNode: _keyFileFocus,
                 onPressed: choose.enabled
                     ? () => _send(choose.kind, id: target.id)
                     : null,
               ),
             ),
+            if (name != null && clear != null) ...[
+              const SizedBox(width: KSpace.xs),
+              SizedBox.square(
+                dimension: ui.metrics.fieldIconAction,
+                child: KIconAction(
+                  key: const Key('clear-key-file'),
+                  label: '移除密钥文件',
+                  icon: Icons.close,
+                  onPressed: clear.enabled
+                      ? () {
+                          _keyFileFocus.requestFocus();
+                          _send(clear.kind, id: target.id);
+                        }
+                      : null,
+                ),
+              ),
+            ],
           ],
         ),
         if (issue?.kind == AccessIssueKind.keyFile)
