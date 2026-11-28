@@ -169,8 +169,8 @@ void main() {
     expect(vault.recentVaults().map((v) => v.reference), [fixture.reference]);
 
     // 界面：Dropbox 行消失，fixture 行保留。
-    expect(find.byKey(Key('row-${dropbox.reference}')), findsNothing);
-    expect(find.byKey(Key('row-${fixture.reference}')), findsOneWidget);
+    expect(find.byKey(Key('recent-${dropbox.reference}')), findsNothing);
+    expect(find.byKey(Key('recent-${fixture.reference}')), findsOneWidget);
 
     // 磁盘：记录里不再有 Dropbox，仍有 fixture。
     final disk = await persisted(dir);

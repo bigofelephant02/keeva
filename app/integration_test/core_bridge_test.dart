@@ -123,12 +123,15 @@ Future<void> settle(WidgetTester t) async {
 
 /// 先点输入框取得焦点再输入；禁用后重新启用的输入框会失去焦点。
 Future<void> typePassword(WidgetTester t, String text) async {
-  final field = find.byKey(const Key('password'));
+  final field = find.descendant(
+    of: find.byKey(const Key('password')),
+    matching: find.byType(EditableText),
+  );
   await t.tap(field);
   await t.pump();
   await t.enterText(field, text);
   await t.pump();
-  final controller = t.widget<TextField>(field).controller!;
+  final controller = t.widget<EditableText>(field).controller;
   expect(controller.text.length, text.length, reason: '输入未写入');
 }
 
