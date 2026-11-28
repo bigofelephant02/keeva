@@ -4,6 +4,7 @@
 mod kdbx;
 mod recent;
 mod session;
+mod settings;
 mod strength;
 mod view;
 
@@ -19,6 +20,7 @@ pub use session::{
     Core, DEFAULT_CLIPBOARD_MS, DEFAULT_IDLE_MS, Effect, Event, FileError, KeychainError,
     LockReason, OpenError, Outcome, QuickUnlockError, Reply, SessionStatus, SystemEvent, Token,
 };
+pub use settings::{AppSettings, ColorStyle};
 pub use strength::{Strength, password_strength};
 pub use view::{EntryDetail, EntrySummary, FieldView, GroupNode};
 pub use zeroize::Zeroizing;

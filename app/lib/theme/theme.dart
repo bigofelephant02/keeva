@@ -68,14 +68,26 @@ class KeeluneTokens extends ThemeExtension<KeeluneTokens> {
       t < .5 ? this : (other ?? this);
 }
 
+/// 配色风格（design/tokens.json styles）。高对比时不区分风格。
+enum KColorStyle {
+  /// 默认：Tailwind 色板，白底，色相拉开。
+  standard,
+
+  /// MD3 Vibrant：表面带主色调。
+  vibrant,
+}
+
 KColors keeluneColors({
   required Brightness brightness,
   required bool highContrast,
-}) => switch ((brightness, highContrast)) {
-  (Brightness.light, false) => KColors.light,
-  (Brightness.dark, false) => KColors.dark,
-  (Brightness.light, true) => KColors.highContrastLight,
-  (Brightness.dark, true) => KColors.highContrastDark,
+  KColorStyle style = KColorStyle.standard,
+}) => switch ((brightness, highContrast, style)) {
+  (Brightness.light, true, _) => KColors.highContrastLight,
+  (Brightness.dark, true, _) => KColors.highContrastDark,
+  (Brightness.light, false, KColorStyle.standard) => KColors.light,
+  (Brightness.dark, false, KColorStyle.standard) => KColors.dark,
+  (Brightness.light, false, KColorStyle.vibrant) => KColors.vibrantLight,
+  (Brightness.dark, false, KColorStyle.vibrant) => KColors.vibrantDark,
 };
 
 /// 非 Apple 平台随包的 HarmonyOS Sans SC 3500 字版（400/500/700）。
@@ -101,11 +113,16 @@ void registerFontLicenses() => LicenseRegistry.addLicense(() async* {
 ThemeData keeluneTheme({
   required Brightness brightness,
   bool highContrast = false,
+  KColorStyle style = KColorStyle.standard,
   // 字体族：null 用平台默认（Apple 系统字体）。按平台选择由调用方决定。
   String? fontFamily,
   List<String>? fontFamilyFallback,
 }) {
-  final c = keeluneColors(brightness: brightness, highContrast: highContrast);
+  final c = keeluneColors(
+    brightness: brightness,
+    highContrast: highContrast,
+    style: style,
+  );
   final scheme = ColorScheme(
     brightness: brightness,
     primary: c.primary,

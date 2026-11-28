@@ -49,6 +49,9 @@ class _FakeApi implements RustLibApi {
   @override
   bool crateApiVaultQuickUnlockConfigured({required String reference}) => quick;
 
+  @override
+  ColorStyleView crateApiVaultColorStyle() => ColorStyleView.standard;
+
   /// 解锁中说明用的 KDF 类型；null 为未知。
   KdfKindView? kdf;
 

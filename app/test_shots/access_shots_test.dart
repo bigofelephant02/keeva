@@ -44,6 +44,9 @@ class _FakeApi implements RustLibApi {
   @override
   bool crateApiVaultQuickUnlockConfigured({required String reference}) => quick;
 
+  @override
+  ColorStyleView crateApiVaultColorStyle() => ColorStyleView.standard;
+
   KdfKindView? kdf;
 
   @override
@@ -160,9 +163,15 @@ Future<void> _loadFonts() async {
 }
 
 /// apple：系统字体（SF + PingFang）；harmony：非 Apple 平台的鸿蒙字体。
-ThemeData _theme(Brightness b, bool hc, {bool harmony = false}) => keeluneTheme(
+ThemeData _theme(
+  Brightness b,
+  bool hc, {
+  bool harmony = false,
+  KColorStyle style = KColorStyle.standard,
+}) => keeluneTheme(
   brightness: b,
   highContrast: hc,
+  style: style,
   fontFamily: harmony ? kHarmonyFontFamily : 'ShotLatin',
   fontFamilyFallback: harmony ? null : const ['ShotHan'],
 );
@@ -217,11 +226,13 @@ void main() {
     tester.view.physicalSize = size * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    for (final (variant, b, hc, harmony) in const [
-      ('light', Brightness.light, false, false),
-      ('dark', Brightness.dark, false, false),
-      ('hc-light', Brightness.light, true, false),
-      ('harmony-light', Brightness.light, false, true),
+    for (final (variant, b, hc, harmony, style) in const [
+      ('light', Brightness.light, false, false, KColorStyle.standard),
+      ('dark', Brightness.dark, false, false, KColorStyle.standard),
+      ('hc-light', Brightness.light, true, false, KColorStyle.standard),
+      ('harmony-light', Brightness.light, false, true, KColorStyle.standard),
+      ('vibrant-light', Brightness.light, false, false, KColorStyle.vibrant),
+      ('vibrant-dark', Brightness.dark, false, false, KColorStyle.vibrant),
     ]) {
       api.recent = recent;
       final key = GlobalKey();
@@ -231,7 +242,7 @@ void main() {
           key: key,
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: _theme(b, hc, harmony: harmony),
+            theme: _theme(b, hc, harmony: harmony, style: style),
             builder: (context, child) => KFocusVisibility(child: child!),
             home: AppShell(host: EffectHost(platform), platform: platform),
           ),
@@ -259,7 +270,7 @@ void main() {
             key: key,
             child: MaterialApp(
               debugShowCheckedModeBanner: false,
-              theme: _theme(b, hc, harmony: harmony),
+              theme: _theme(b, hc, harmony: harmony, style: style),
               builder: (context, child) => KFocusVisibility(child: child!),
               home: AppShell(host: EffectHost(platform), platform: platform),
             ),

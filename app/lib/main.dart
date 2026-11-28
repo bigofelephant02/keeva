@@ -46,28 +46,50 @@ Future<void> settingsMain() async {
   await RustLib.init(
     externalLibrary: ExternalLibrary.process(iKnowHowToUseIt: true),
   );
-  final fontFamily = platformFontFamily(defaultTargetPlatform);
-  runApp(
-    MaterialApp(
+  runApp(const _SettingsApp());
+}
+
+KColorStyle _style() => switch (vault.colorStyle()) {
+  vault.ColorStyleView.standard => KColorStyle.standard,
+  vault.ColorStyleView.vibrant => KColorStyle.vibrant,
+};
+
+class _SettingsApp extends StatefulWidget {
+  const _SettingsApp();
+
+  @override
+  State<_SettingsApp> createState() => _SettingsAppState();
+}
+
+class _SettingsAppState extends State<_SettingsApp> {
+  final _host = EffectHost(const PlatformChannel());
+
+  @override
+  Widget build(BuildContext context) {
+    final fontFamily = platformFontFamily(defaultTargetPlatform);
+    final style = _style();
+    return MaterialApp(
       title: '设置',
       debugShowCheckedModeBanner: false,
       theme: keeluneTheme(
         brightness: Brightness.light,
         highContrast: false,
+        style: style,
         fontFamily: fontFamily,
       ),
       darkTheme: keeluneTheme(
         brightness: Brightness.dark,
         highContrast: false,
+        style: style,
         fontFamily: fontFamily,
       ),
       builder: (context, child) => KFocusVisibility(child: child!),
-      home: AppSettingsPage(host: EffectHost(const PlatformChannel())),
-    ),
-  );
+      home: AppSettingsPage(host: _host, onStyleChanged: () => setState(() {})),
+    );
+  }
 }
 
-class KeeluneApp extends StatelessWidget {
+class KeeluneApp extends StatefulWidget {
   const KeeluneApp({
     super.key,
     required this.host,
@@ -80,6 +102,32 @@ class KeeluneApp extends StatelessWidget {
   final bool recentCorrupted;
 
   @override
+  State<KeeluneApp> createState() => _KeeluneAppState();
+}
+
+class _KeeluneAppState extends State<KeeluneApp> {
+  // 设置窗口是另一个引擎：主窗口回到前台时向 Rust 重读配色风格。
+  late final _lifecycle = AppLifecycleListener(onResume: _sync, onShow: _sync);
+  KColorStyle _colorStyle = _style();
+
+  void _sync() {
+    final next = _style();
+    if (mounted && next != _colorStyle) setState(() => _colorStyle = next);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final highContrast = MediaQuery.highContrastOf(context);
     final fontFamily = platformFontFamily(defaultTargetPlatform);
@@ -90,19 +138,21 @@ class KeeluneApp extends StatelessWidget {
       theme: keeluneTheme(
         brightness: Brightness.light,
         highContrast: highContrast,
+        style: _colorStyle,
         fontFamily: fontFamily,
       ),
       darkTheme: keeluneTheme(
         brightness: Brightness.dark,
         highContrast: highContrast,
+        style: _colorStyle,
         fontFamily: fontFamily,
       ),
       // 焦点描边只在键盘操作后显示；包在 Navigator 外，浮层也在它下面。
       builder: (context, child) => KFocusVisibility(child: child!),
       home: AppShell(
-        host: host,
-        platform: platform,
-        recentCorrupted: recentCorrupted,
+        host: widget.host,
+        platform: widget.platform,
+        recentCorrupted: widget.recentCorrupted,
       ),
     );
   }

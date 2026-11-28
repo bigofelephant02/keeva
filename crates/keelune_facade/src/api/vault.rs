@@ -377,3 +377,33 @@ mod display_name_tests {
         assert_eq!(v.display_name.as_deref(), Some("密码"));
     }
 }
+
+/// 配色风格（product.md §11 外观）。
+pub enum ColorStyleView {
+    Standard,
+    Vibrant,
+}
+
+impl From<keelune_core::ColorStyle> for ColorStyleView {
+    fn from(s: keelune_core::ColorStyle) -> Self {
+        match s {
+            keelune_core::ColorStyle::Standard => Self::Standard,
+            keelune_core::ColorStyle::Vibrant => Self::Vibrant,
+        }
+    }
+}
+
+/// 当前配色风格。主窗口与设置窗口共用同一个 Core，各自读取。
+#[flutter_rust_bridge::frb(sync)]
+pub fn color_style() -> ColorStyleView {
+    core().color_style().into()
+}
+
+/// 修改配色风格并保存；保存失败返回 false（本次运行仍生效）。
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_color_style(style: ColorStyleView) -> bool {
+    core().set_color_style(match style {
+        ColorStyleView::Standard => keelune_core::ColorStyle::Standard,
+        ColorStyleView::Vibrant => keelune_core::ColorStyle::Vibrant,
+    })
+}

@@ -34,7 +34,12 @@ def dart(t):
          '/// 配对颜色角色（浅色、深色、高对比各一份）。', 'class KColors {',
          '  const KColors({' + ' '.join(f'required this.{camel(n)},' for n in names) + '});']
     o += [f'  final Color {camel(n)};' for n in names]
-    for label, d in [('light', light), ('dark', dark), ('highContrastLight', hcl), ('highContrastDark', hcd)]:
+    variants = [('light', light), ('dark', dark), ('highContrastLight', hcl), ('highContrastDark', hcd)]
+    for sn, sv in t.get('styles', {}).items():
+        if sn.startswith('_'): continue
+        for k in ('light', 'dark'): assert set(sv[k]) <= set(light), set(sv[k]) - set(light)
+        variants += [(f'{sn}Light', {**light, **sv['light']}), (f'{sn}Dark', {**dark, **sv['dark']})]
+    for label, d in variants:
         o.append(f'  static const {label} = KColors(' + ' '.join(f'{camel(n)}: Color({argb(d[n])}),' for n in names) + ');')
     o.append('}')
     o += consts('KSpace', '间距刻度与语义间距。', t['space'])

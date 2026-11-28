@@ -55,10 +55,12 @@ void main() {
     tester.view.physicalSize = size * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    for (final (variant, b, hc) in const [
-      ('light', Brightness.light, false),
-      ('dark', Brightness.dark, false),
-      ('hc-light', Brightness.light, true),
+    for (final (variant, b, hc, style) in const [
+      ('light', Brightness.light, false, KColorStyle.standard),
+      ('dark', Brightness.dark, false, KColorStyle.standard),
+      ('hc-light', Brightness.light, true, KColorStyle.standard),
+      ('vibrant-light', Brightness.light, false, KColorStyle.vibrant),
+      ('vibrant-dark', Brightness.dark, false, KColorStyle.vibrant),
     ]) {
       final key = GlobalKey();
       await tester.pumpWidget(
@@ -69,6 +71,7 @@ void main() {
             theme: keeluneTheme(
               brightness: b,
               highContrast: hc,
+              style: style,
               fontFamily: 'ShotLatin',
               fontFamilyFallback: const ['ShotHan'],
             ),

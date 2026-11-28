@@ -386,6 +386,7 @@ impl State {
 pub struct Core {
     state: Mutex<State>,
     recent: OnceLock<RecentVaults>,
+    settings: OnceLock<crate::AppSettings>,
 }
 
 impl Default for Core {
@@ -404,6 +405,7 @@ impl Core {
                 ..State::default()
             }),
             recent: OnceLock::new(),
+            settings: OnceLock::new(),
         }
     }
 
@@ -413,8 +415,26 @@ impl Core {
         if self.recent.get().is_some() {
             return false;
         }
+        let _ = self
+            .settings
+            .set(crate::AppSettings::load(app_data_dir.clone()));
         let (recent, corrupted) = RecentVaults::load(app_data_dir);
         self.recent.set(recent).is_ok() && corrupted
+    }
+
+    /// 配色风格。未初始化时为默认。
+    pub fn color_style(&self) -> crate::ColorStyle {
+        self.settings
+            .get()
+            .map(crate::AppSettings::color_style)
+            .unwrap_or_default()
+    }
+
+    /// 修改配色风格并保存；未初始化或保存失败时返回 false。
+    pub fn set_color_style(&self, style: crate::ColorStyle) -> bool {
+        self.settings
+            .get()
+            .is_some_and(|s| s.set_color_style(style).is_ok())
     }
 
     /// 最近列表，最新在前。未初始化时为空。

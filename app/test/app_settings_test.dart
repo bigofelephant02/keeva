@@ -16,6 +16,19 @@ import 'package:material_ui/material_ui.dart';
 const _empty = ReplyView(effects: [], events: []);
 
 class _FakeApi implements RustLibApi {
+  ColorStyleView style = ColorStyleView.standard;
+  final saved = <ColorStyleView>[];
+
+  @override
+  ColorStyleView crateApiVaultColorStyle() => style;
+
+  @override
+  bool crateApiVaultSetColorStyle({required ColorStyleView style}) {
+    saved.add(style);
+    this.style = style;
+    return true;
+  }
+
   SessionStatusView? status;
   bool configured = false;
   final enabled = <BigInt>[];
@@ -63,7 +76,7 @@ void main() {
   final api = _FakeApi();
   RustLib.initMock(api: api);
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {VoidCallback? onStyleChanged}) async {
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
       const EventChannel('keelune/platform/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
@@ -72,7 +85,10 @@ void main() {
       MaterialApp(
         theme: keeluneTheme(brightness: Brightness.light),
         builder: (context, child) => KFocusVisibility(child: child!),
-        home: AppSettingsPage(host: EffectHost(const PlatformChannel())),
+        home: AppSettingsPage(
+          host: EffectHost(const PlatformChannel()),
+          onStyleChanged: onStyleChanged,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -89,6 +105,25 @@ void main() {
 
   KSwitchRow row(WidgetTester t) =>
       t.widget<KSwitchRow>(find.byKey(const Key('quick-unlock-switch')));
+
+  setUp(
+    () => api
+      ..style = ColorStyleView.standard
+      ..saved.clear(),
+  );
+
+  testWidgets('鲜艳配色开关：反映 Rust 当前风格，切换后保存并通知窗口', (tester) async {
+    api.style = ColorStyleView.vibrant;
+    var notified = 0;
+    await pump(tester, onStyleChanged: () => notified++);
+    final sw = find.byKey(const Key('vibrant-switch'));
+    expect(tester.widget<KSwitchRow>(sw).value, isTrue);
+    await tester.tap(sw);
+    await tester.pump();
+    expect(api.saved, [ColorStyleView.standard]);
+    expect(tester.widget<KSwitchRow>(sw).value, isFalse);
+    expect(notified, 1);
+  });
 
   testWidgets('没有会话：不给开关，只给说明', (tester) async {
     await pump(tester);

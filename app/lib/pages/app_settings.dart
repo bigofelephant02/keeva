@@ -13,9 +13,12 @@ import '../ui/ui.dart';
 import 'app_shell.dart' show showToast;
 
 class AppSettingsPage extends StatefulWidget {
-  const AppSettingsPage({super.key, required this.host});
+  const AppSettingsPage({super.key, required this.host, this.onStyleChanged});
 
   final EffectHost host;
+
+  /// 配色风格改动后通知所在窗口重建主题。
+  final VoidCallback? onStyleChanged;
 
   @override
   State<AppSettingsPage> createState() => _AppSettingsPageState();
@@ -27,6 +30,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
   SessionStatusView? _status;
   bool _configured = false;
   bool _busy = false;
+  ColorStyleView _style = ColorStyleView.standard;
 
   @override
   void initState() {
@@ -48,6 +52,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     if (!mounted) return;
     final status = sessionStatus();
     setState(() {
+      _style = colorStyle();
       _status = status;
       _configured =
           status != null && quickUnlockConfigured(reference: status.reference);
@@ -132,6 +137,23 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
         child: ListView(
           padding: EdgeInsets.all(ui.metrics.pageInset),
           children: [
+            Text('外观', style: ui.style(ui.type.section, color: c.onSurface)),
+            const SizedBox(height: KSpace.related),
+            KSwitchRow(
+              key: const Key('vibrant-switch'),
+              title: '鲜艳配色',
+              subtitle: '界面底色带主色调，颜色更饱和（Material 3 Vibrant）。关闭为默认的白底配色。',
+              value: _style == ColorStyleView.vibrant,
+              onChanged: (on) {
+                final next = on
+                    ? ColorStyleView.vibrant
+                    : ColorStyleView.standard;
+                if (!setColorStyle(style: next)) _toast('未能保存外观设置，本次运行仍然生效。');
+                setState(() => _style = next);
+                widget.onStyleChanged?.call();
+              },
+            ),
+            const SizedBox(height: KSpace.sectionGap),
             Text('安全', style: ui.style(ui.type.section, color: c.onSurface)),
             const SizedBox(height: KSpace.related),
             quick,

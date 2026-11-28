@@ -10,7 +10,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'session.dart';
 
 // These functions are ignored because they are not marked as `pub`: `actions_for`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 GroupNodeView listGroups() => RustLib.instance.api.crateApiVaultListGroups();
 
@@ -93,6 +93,16 @@ ReplyView revealRecent({required String reference}) =>
 /// 从最近列表删除。返回需要宿主执行的 ReleaseReference 效果。
 ReplyView forgetRecent({required String reference}) =>
     RustLib.instance.api.crateApiVaultForgetRecent(reference: reference);
+
+/// 当前配色风格。主窗口与设置窗口共用同一个 Core，各自读取。
+ColorStyleView colorStyle() => RustLib.instance.api.crateApiVaultColorStyle();
+
+/// 修改配色风格并保存；保存失败返回 false（本次运行仍生效）。
+bool setColorStyle({required ColorStyleView style}) =>
+    RustLib.instance.api.crateApiVaultSetColorStyle(style: style);
+
+/// 配色风格（product.md §11 外观）。
+enum ColorStyleView { standard, vibrant }
 
 class EntryDetailView {
   final String id;

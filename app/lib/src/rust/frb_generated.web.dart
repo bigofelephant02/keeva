@@ -75,6 +75,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ColorStyleView dco_decode_color_style_view(dynamic raw);
+
+  @protected
   EffectKind dco_decode_effect_kind(dynamic raw);
 
   @protected
@@ -301,6 +304,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UnavailableReasonView sse_decode_box_autoadd_unavailable_reason_view(
     SseDeserializer deserializer,
   );
+
+  @protected
+  ColorStyleView sse_decode_color_style_view(SseDeserializer deserializer);
 
   @protected
   EffectKind sse_decode_effect_kind(SseDeserializer deserializer);
@@ -574,6 +580,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_unavailable_reason_view(
     UnavailableReasonView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_color_style_view(
+    ColorStyleView self,
     SseSerializer serializer,
   );
 
