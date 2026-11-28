@@ -692,17 +692,29 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
             ),
           ] else ...[
             const SizedBox(height: KSpace.sm),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Flexible(child: _vaultMenu(context, current, name)),
-                if (current.unavailable) ...[
-                  const SizedBox(width: KSpace.xs),
-                  // 按钮及顺序由 Rust 按失效原因给出，Flutter 只做映射。
-                  for (final a in recoveryActions(reference: current.reference))
-                    _recoveryButton(a, current.reference),
+            // 菜单宽度取整行表单宽度：Flexible 插槽只有触发器那么宽，在里面量会把菜单压窄。
+            LayoutBuilder(
+              builder: (context, form) => Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: _vaultMenu(
+                      context,
+                      current,
+                      name,
+                      width: form.maxWidth.isFinite ? form.maxWidth : null,
+                    ),
+                  ),
+                  if (current!.unavailable) ...[
+                    const SizedBox(width: KSpace.xs),
+                    // 按钮及顺序由 Rust 按失效原因给出，Flutter 只做映射。
+                    for (final a in recoveryActions(
+                      reference: current.reference,
+                    ))
+                      _recoveryButton(a, current.reference),
+                  ],
                 ],
-              ],
+              ),
             ),
             if (current.unavailable)
               Text(
@@ -801,13 +813,33 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
   Widget _vaultMenu(
     BuildContext context,
     RecentVaultView? current,
+    String Function(RecentVaultView) name, {
+    double? width,
+  }) {
+    // H5 .popover left:0;right:0：菜单与表单同宽，否则下方「解锁」按钮会从右缘露出。
+    if (width != null) return _vaultMenuAnchor(context, current, name, width);
+    return LayoutBuilder(
+      builder: (context, box) => _vaultMenuAnchor(
+        context,
+        current,
+        name,
+        box.maxWidth.isFinite ? box.maxWidth : KLayout.authMax,
+      ),
+    );
+  }
+
+  Widget _vaultMenuAnchor(
+    BuildContext context,
+    RecentVaultView? current,
     String Function(RecentVaultView) name,
+    double width,
   ) {
     return KMenuAnchor(
       controller: _menu,
       onOpen: _focusCurrentItem,
       onClose: _menuClosed,
-      width: KPopover.menuWidth,
+      // 浮层自带 menuInset 内边距与描边，内容宽度要扣掉它们才和表单外缘对齐。
+      width: width - 2 * (KControlShared.menuInset + KStroke.border),
       maxHeight: _menuMax,
       menuChildren: [
         Focus(
