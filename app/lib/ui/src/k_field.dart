@@ -96,37 +96,48 @@ class _KInputSurfaceState extends State<KInputSurface> {
       child: Row(
         children: [
           Expanded(
-            child: Semantics(
-              label: widget.semanticLabel,
-              textField: true,
-              child: TextField(
-                controller: widget.controller,
-                focusNode: _focus,
-                obscureText: widget.obscure,
-                enabled: widget.enabled,
-                autofocus: widget.autofocus,
-                onChanged: widget.onChanged,
-                onSubmitted: widget.onSubmitted,
-                style: body,
-                cursorColor: c.primary,
-                textAlignVertical: TextAlignVertical.center,
-                autocorrect: false,
-                enableSuggestions: !widget.obscure,
-                enableIMEPersonalizedLearning: false,
-                // collapsed 只清掉 border；其余状态边框为 null 时会用主题的
-                // focusedBorder 补上，在外框里再画一圈内框。这里全部显式关掉。
-                decoration:
-                    InputDecoration.collapsed(
-                      hintText: widget.hint,
-                      hintStyle: body.copyWith(color: c.onSurfaceVariant),
-                    ).copyWith(
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      disabledBorder: InputBorder.none,
-                      errorBorder: InputBorder.none,
-                      focusedErrorBorder: InputBorder.none,
-                    ),
-              ),
+            child: Stack(
+              alignment: AlignmentDirectional.centerStart,
+              children: [
+                if (widget.hint != null)
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: widget.controller,
+                    builder: (context, v, _) => v.text.isEmpty
+                        ? ExcludeSemantics(
+                            child: Text(
+                              widget.hint!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: body.copyWith(color: c.onSurfaceVariant),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                Semantics(
+                  label: widget.semanticLabel,
+                  hint: widget.hint,
+                  textField: true,
+                  child: TextField(
+                    controller: widget.controller,
+                    focusNode: _focus,
+                    obscureText: widget.obscure,
+                    enabled: widget.enabled,
+                    autofocus: widget.autofocus,
+                    onChanged: widget.onChanged,
+                    onSubmitted: widget.onSubmitted,
+                    style: body,
+                    cursorColor: c.primary,
+                    textAlignVertical: TextAlignVertical.center,
+                    autocorrect: false,
+                    enableSuggestions: !widget.obscure,
+                    enableIMEPersonalizedLearning: false,
+                    // collapsed 只清掉 border；其余状态边框为 null 时会用主题的
+                    // focusedBorder 补上，在外框里再画一圈内框。这里全部显式关掉。
+                    // 不用 InputDecorator：它在 macOS 系统字体下按基线把文字区下推约 4，光标偏下。
+                    decoration: null,
+                  ),
+                ),
+              ],
             ),
           ),
           ?widget.trailing,
