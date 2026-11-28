@@ -37,12 +37,9 @@ class KSwitchRow extends StatelessWidget {
           onTap: enabled ? () => onChanged!(!value) : null,
           hoverColor: c.hover,
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: ui.metrics.row),
+            constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: KSpace.lg,
-                vertical: KSpace.md,
-              ),
+              padding: ui.settingsRowPadding,
               child: Row(
                 children: [
                   Expanded(
@@ -70,16 +67,22 @@ class KSwitchRow extends StatelessWidget {
                   const SizedBox(width: KSpace.md),
                   ExcludeSemantics(
                     child: ExcludeFocus(
-                      child: Switch(
-                        value: value,
-                        onChanged: onChanged,
-                        activeTrackColor: c.primary,
-                        activeThumbColor: c.onPrimary,
-                        inactiveTrackColor: c.containerHigh,
-                        trackOutlineColor: WidgetStateProperty.resolveWith(
-                          (s) => s.contains(WidgetState.selected)
-                              ? null
-                              : c.outline,
+                      child: SizedBox(
+                        width: ui.metrics.switchWidth,
+                        child: FittedBox(
+                          child: Switch(
+                            padding: EdgeInsets.zero,
+                            value: value,
+                            onChanged: onChanged,
+                            activeTrackColor: c.primary,
+                            activeThumbColor: c.onPrimary,
+                            inactiveTrackColor: c.containerHigh,
+                            trackOutlineColor: WidgetStateProperty.resolveWith(
+                              (s) => s.contains(WidgetState.selected)
+                                  ? null
+                                  : c.outlineStrong,
+                            ),
+                          ),
                         ),
                       ),
                     ),

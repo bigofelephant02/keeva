@@ -171,11 +171,40 @@ let launchSurface = NSColor(name: nil) { appearance in
     : .white
 }
 
+private final class SettingsWindow: NSWindow {
+  func restorePosition(using name: NSWindow.FrameAutosaveName) {
+    // 旧版保存了可调整窗口的完整 frame。只沿用左上角。
+    if !setFrameUsingName(name, force: true) { center() }
+    setFrameAutosaveName(name)
+    fitToScreen(keepVisible: true)
+
+    let notifications = NotificationCenter.default
+    notifications.addObserver(self, selector: #selector(changedScreen(_:)),
+      name: NSWindow.didChangeScreenNotification, object: self)
+    notifications.addObserver(self, selector: #selector(changedScreen(_:)),
+      name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
+  }
+
+  @objc private func changedScreen(_ notification: Notification) {
+    fitToScreen(keepVisible: notification.name == NSApplication.didChangeScreenParametersNotification)
+  }
+
+  private func fitToScreen(keepVisible: Bool) {
+    guard let visible = (screen ?? NSScreen.main)?.visibleFrame else { return }
+    let ideal = frameRect(forContentRect: NSRect(origin: .zero, size: SettingsWindowTokens.initial))
+    let size = NSSize(width: min(ideal.width, visible.width), height: min(ideal.height, visible.height))
+    guard keepVisible || frame.size != size else { return }
+    let origin = NSPoint(
+      x: min(max(frame.minX, visible.minX), visible.maxX - size.width),
+      y: min(max(frame.maxY - size.height, visible.minY), visible.maxY - size.height))
+    let target = NSRect(origin: origin, size: size)
+    if target != frame { setFrame(target, display: isVisible) }
+  }
+}
+
 /// 由 Dart 入口函数驱动的附加窗口：每个窗口一个 FlutterEngine，同一 id 只开一个。
 /// 同进程，静态链接的 Rust 只有一份。窗口关闭即释放引擎。
 enum ChildWindows {
-  private static let defaultContentSize = NSSize(width: 560, height: 400)
-  private static let minimumContentSize = NSSize(width: 360, height: 320)
   private static var open: [String: NSWindow] = [:]
   private static var channels: [String: PlatformChannel] = [:]
   private static var observers: [String: NSObjectProtocol] = [:]
@@ -191,31 +220,18 @@ enum ChildWindows {
     // 与主窗口相同：首帧前先铺底色，否则打开时先黑一下。
     controller.backgroundColor = launchSurface
     controller.engine.run(withEntrypoint: main)
-    let window = NSWindow(
-      contentRect: NSRect(origin: .zero, size: defaultContentSize),
-      styleMask: [.titled, .closable, .miniaturizable, .resizable],
+    let window = SettingsWindow(
+      contentRect: NSRect(origin: .zero, size: SettingsWindowTokens.initial),
+      styleMask: [.titled, .closable, .miniaturizable],
       backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
     window.contentViewController = controller
     window.backgroundColor = launchSurface
-    window.contentMinSize = minimumContentSize
-    window.setContentSize(defaultContentSize)
+    window.setContentSize(SettingsWindowTokens.initial)
+    window.standardWindowButton(.zoomButton)?.isEnabled = false
     window.collectionBehavior = [.fullScreenNone]
     window.title = "设置"
-    let frameName = "Keelune-\(id)"
-    if !window.setFrameUsingName(frameName) {
-      window.center()
-    }
-    if let visible = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame {
-      let minimum = window.frameRect(forContentRect: NSRect(origin: .zero, size: minimumContentSize))
-      var frame = window.frame
-      frame.size.width = min(max(frame.width, minimum.width), visible.width)
-      frame.size.height = min(max(frame.height, minimum.height), visible.height)
-      frame.origin.x = min(max(frame.minX, visible.minX), visible.maxX - frame.width)
-      frame.origin.y = min(max(frame.minY, visible.minY), visible.maxY - frame.height)
-      if frame != window.frame { window.setFrame(frame, display: false) }
-    }
-    window.setFrameAutosaveName(frameName)
+    window.restorePosition(using: "Keelune-\(id)")
     RegisterGeneratedPlugins(registry: controller)
     channels[id] = PlatformChannel(messenger: controller.engine.binaryMessenger, window: window)
     observers[id] = NotificationCenter.default.addObserver(

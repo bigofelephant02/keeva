@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'design/tokens.json'
 OUT = ROOT / 'app/lib/theme/tokens.g.dart'
+SETTINGS_SWIFT = ROOT / 'app/macos/Runner/SettingsWindowTokens.g.swift'
 H5 = ROOT / 'docs/design/reference/keelune-review.html'
 H5_START, H5_END = '/* ===== Keelune unified tokens', '/* map legacy names'
 SETTINGS_H5 = ROOT / 'docs/design/settings-mockup.html'
@@ -94,6 +95,16 @@ def dart(t, variants):
     return subprocess.run(['dart', 'format', '--output=show'], input=raw, capture_output=True, text=True,
                           check=True, cwd=OUT.parent).stdout, len(names)
 
+def settings_window_swift(t):
+    window = t['window']
+    return f"""// Generated from design/tokens.json. Run make tokens to update.
+import Foundation
+
+enum SettingsWindowTokens {{
+  static let initial = NSSize(width: {window['settingsWidth']}, height: {window['settingsHeight']})
+}}
+"""
+
 def css(t):
     col = t['colors']
     def decl(d): return ' '.join(f'--k-{k}:{v};' for k, v in d.items())
@@ -123,8 +134,10 @@ def settings_h5_text(t, variants):
     measures = {f'space-{key}': t['space'][key] for key in ('xs', 'sm', 'md', 'lg', 'xl', 'xxl')}
     measures.update({f'radius-{key}': t['radius'][key] for key in ('control', 'row')})
     measures.update({f'{key}-{mode}': t['control'][mode][key]
-                     for mode in ('pointer', 'touch') for key in ('target', 'field', 'row', 'icon')})
+                     for mode in ('pointer', 'touch') for key in ('target', 'field', 'row', 'settingsRow', 'switchWidth', 'icon')})
     measures.update({
+        'settings-width': t['window']['settingsWidth'],
+        'settings-height': t['window']['settingsHeight'],
         'sidebar': t['layout']['sidebar'],
         'rail': t['layout']['rail'],
         'editor': t['layout']['editorMax'],
@@ -160,7 +173,8 @@ def settings_h5_text(t, variants):
 t = json.loads(SRC.read_text(encoding='utf-8'))
 variants = color_variants(t)
 text, n = dart(t, variants)
-outputs = ((OUT, text), (H5, h5_text(t)), (SETTINGS_H5, settings_h5_text(t, variants)))
+outputs = ((OUT, text), (SETTINGS_SWIFT, settings_window_swift(t)), (H5, h5_text(t)),
+           (SETTINGS_H5, settings_h5_text(t, variants)))
 if '--check' in sys.argv:
     stale = [str(p.relative_to(ROOT)) for p, v in outputs if not p.exists() or p.read_text(encoding='utf-8') != v]
     if stale: sys.exit('stale: ' + ', '.join(stale) + '; run make tokens')
@@ -168,4 +182,4 @@ if '--check' in sys.argv:
 else:
     for path, value in outputs:
         path.write_text(value, encoding='utf-8')
-    print(f'wrote {OUT.relative_to(ROOT)} ({n} color roles x {len(variants)} + size tokens) and H5 token blocks')
+    print(f'wrote {OUT.relative_to(ROOT)} ({n} color roles x {len(variants)} + size tokens), settings window sizes and H5 token blocks')

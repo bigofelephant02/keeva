@@ -89,7 +89,16 @@ class _FakeApi implements RustLibApi {
       configured;
 
   @override
-  List<RecentVaultView> crateApiVaultRecentVaults() => const [];
+  List<RecentVaultView> crateApiVaultRecentVaults() => const [
+    RecentVaultView(
+      reference: 'a',
+      displayName: 'Keelune-acceptance',
+      fileName: 'Keelune-acceptance.kdbx',
+      directory: '/synthetic',
+      unavailable: false,
+      readOnly: false,
+    ),
+  ];
 
   @override
   ReplyView crateApiSessionEnableQuickUnlock({required BigInt nowMs}) {
@@ -274,6 +283,49 @@ void main() {
     expect(keyed('settings-detail-clipboard'), findsNothing);
   });
 
+  testWidgets('缩小窗口并放大文字后，滚动详情仍可辨认分类并返回', (tester) async {
+    api.status = _status(unlocked: true);
+    await pump(tester, size: const Size(560, 400), textScale: 2);
+    await select(tester, 'security');
+    await resize(tester, 360, 320);
+    final heading = keyed('settings-detail-security');
+    final back = keyed('settings-back');
+    final headingBefore = tester.getRect(heading);
+    final lastRow = keyed('settings-lock-on-screen-sleep');
+    final rowBefore = tester.getTopLeft(lastRow);
+    await tester.ensureVisible(lastRow);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(lastRow).dy, lessThan(rowBefore.dy));
+    expect(tester.getRect(heading), headingBefore);
+    expect(headingBefore.center.dy, tester.getCenter(back).dy);
+    await tester.tap(lastRow);
+    await tester.pumpAndSettle();
+    expect(api.screenLock, isFalse);
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+    expect(keyed('settings-category-list'), findsOneWidget);
+  });
+
+  testWidgets('默认桌面窗口可完整显示分类和已解锁的安全选项', (tester) async {
+    api.status = _status(unlocked: true);
+    const size = Size(KWindow.settingsWidth, KWindow.settingsHeight);
+    await pump(tester, size: size);
+    expect(keyed('settings-detail-appearance'), findsOneWidget);
+    final category = tester.widget<KNavigationItem>(
+      keyed('settings-category-appearance'),
+    );
+    expect(category.layout, KNavigationItemLayout.labeledIcon);
+    expect(
+      tester.getBottomRight(keyed('settings-category-startup')).dy,
+      lessThanOrEqualTo(size.height),
+    );
+    await select(tester, 'security');
+    expect(
+      tester.getBottomRight(keyed('settings-lock-on-screen-sleep')).dy,
+      lessThanOrEqualTo(size.height),
+    );
+  });
+
   testWidgets('触屏图标栏保留分类标签，放大文字时可用', (tester) async {
     await pump(
       tester,
@@ -306,7 +358,7 @@ void main() {
       matching: find.text('外观'),
     );
     expect(
-      tester.getSize(find.text('启动备份')).height,
+      tester.getSize(find.text('启动')).height,
       tester.getSize(first).height,
     );
   });
@@ -331,7 +383,6 @@ void main() {
     expect(api.clipboard, ClipboardTimeoutView.fifteenSeconds);
 
     await select(tester, 'startup');
-    expect(find.text('此版本尚未提供自动备份。'), findsOneWidget);
     await tester.tap(keyed('settings-restore-startup'));
     await tester.pumpAndSettle();
     expect(api.restore, isFalse);

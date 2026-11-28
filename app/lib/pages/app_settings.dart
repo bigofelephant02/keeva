@@ -35,16 +35,15 @@ class AppSettingsPage extends StatefulWidget {
 }
 
 enum _Category {
-  appearance('外观', '配色、深浅色', Icons.palette_outlined),
-  security('安全', '快速解锁、自动锁定', Icons.lock_outline),
-  clipboard('剪贴板', '敏感内容的清除时间', Icons.content_paste_outlined),
-  startup('启动与备份', '恢复上次的库、自动备份', Icons.archive_outlined, short: '启动备份');
+  appearance('外观', Icons.palette_outlined),
+  security('安全', Icons.lock_outline),
+  clipboard('剪贴板', Icons.content_paste_outlined),
+  startup('启动', Icons.power_settings_new);
 
-  const _Category(this.title, this.subtitle, this.icon, {this.short});
+  const _Category(this.title, this.icon);
 
-  final String title, subtitle;
+  final String title;
   final IconData icon;
-  final String? short;
 
   (Color, Color) mark(KColors c) => switch (this) {
     appearance => (c.blueC, c.onBlueC),
@@ -302,11 +301,9 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     final c = ui.colors;
     final compact = layout == _SettingsLayout.compact;
     final rail = layout == _SettingsLayout.rail;
-    final itemLayout = !rail
-        ? KNavigationItemLayout.row
-        : ui.touch
+    final itemLayout = rail
         ? KNavigationItemLayout.labeledIcon
-        : KNavigationItemLayout.icon;
+        : KNavigationItemLayout.row;
     final key = switch (layout) {
       _SettingsLayout.compact => 'settings-category-list',
       _SettingsLayout.rail => 'settings-category-rail',
@@ -323,36 +320,28 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
         key: const PageStorageKey('settings-category-scroll'),
         primary: false,
         padding: EdgeInsets.symmetric(
-          horizontal: switch ((compact, rail && ui.touch)) {
-            (true, _) => ui.metrics.pageInset,
+          horizontal: switch ((compact, rail)) {
+            (true, _) => ui.touch ? ui.metrics.pageInset : KSpace.lg,
             (_, true) => KSpace.sm,
             _ => KSpace.md,
           },
-          vertical: KSpace.xl,
+          vertical: ui.touch ? KSpace.xl : KSpace.lg,
         ),
         children: [
-          Semantics(
-            header: true,
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: compact || rail ? 0 : KSpace.sm,
-              ),
+          if (compact) ...[
+            Semantics(
+              header: true,
               child: Text(
                 '设置',
-                key: Key(key),
-                textAlign: rail ? TextAlign.center : null,
                 style: ui.style(
-                  compact
-                      ? KTypeTokens.pageTitle
-                      : rail
-                      ? ui.type.fieldLabel
-                      : KTypeTokens.dialogTitle,
+                  ui.touch ? KTypeTokens.pageTitle : KTypeTokens.dialogTitle,
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: KSpace.xl),
+            SizedBox(height: ui.touch ? KSpace.xl : KSpace.md),
+          ],
           DecoratedBox(
+            key: Key(key),
             decoration: BoxDecoration(
               color: compact ? c.container : Colors.transparent,
               borderRadius: BorderRadius.circular(KRadius.row),
@@ -389,8 +378,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     return KNavigationItem(
       key: Key('settings-category-${category.name}'),
       label: category.title,
-      shortLabel: category.short,
-      subtitle: compact ? category.subtitle : null,
+      drillIn: compact,
       icon: category.icon,
       iconFill: fill,
       iconInk: ink,
@@ -401,71 +389,72 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     );
   }
 
-  Widget _detail(KUi ui, bool showBack) => Center(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Offstage(
-            offstage: !showBack,
-            child: ExcludeFocus(
-              excluding: !showBack,
-              child: Padding(
-                padding: EdgeInsetsDirectional.only(
-                  start: ui.metrics.pageInset - KSpace.sm,
-                  top: KSpace.sm,
-                ),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: KButton(
-                    '返回设置',
-                    key: const Key('settings-back'),
-                    icon: Icons.arrow_back,
-                    kind: KButtonKind.quiet,
-                    focusNode: _backFocus,
-                    onPressed: _returnToCategories,
-                  ),
-                ),
+  Widget _detail(KUi ui, bool showBack) {
+    final inset = ui.touch ? ui.metrics.pageInset : KSpace.lg;
+    return Align(
+      alignment: AlignmentDirectional.topStart,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                inset,
+                showBack ? KSpace.sm : inset,
+                inset,
+                KSpace.sm,
               ),
-            ),
-          ),
-          Expanded(
-            child: ListView(
-              key: PageStorageKey('settings-detail-scroll-${_selected.name}'),
-              primary: false,
-              padding: EdgeInsets.fromLTRB(
-                ui.metrics.pageInset,
-                showBack ? KSpace.sm : KSpace.xl,
-                ui.metrics.pageInset,
-                KSpace.xl,
-              ),
-              children: [
-                Focus(
-                  focusNode: _detailHeading,
-                  child: Semantics(
-                    key: Key('settings-detail-${_selected.name}'),
-                    header: true,
-                    child: Text(
-                      _selected.title,
-                      style: ui.style(ui.type.title),
+              child: Row(
+                children: [
+                  if (showBack) ...[
+                    KIconAction(
+                      key: const Key('settings-back'),
+                      icon: Icons.arrow_back,
+                      label: '返回设置',
+                      focusNode: _backFocus,
+                      onPressed: _returnToCategories,
+                    ),
+                    const SizedBox(width: KSpace.sm),
+                  ],
+                  Expanded(
+                    child: Focus(
+                      focusNode: _detailHeading,
+                      child: Semantics(
+                        key: Key('settings-detail-${_selected.name}'),
+                        header: true,
+                        child: Text(
+                          _selected.title,
+                          style: ui.style(
+                            ui.touch ? ui.type.title : KTypeTokens.dialogTitle,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: KSpace.xl),
-                switch (_selected) {
-                  _Category.appearance => _appearance(ui),
-                  _Category.security => _security(),
-                  _Category.clipboard => _clipboard(),
-                  _Category.startup => _startup(),
-                },
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+            Expanded(
+              child: ListView(
+                key: PageStorageKey('settings-detail-scroll-${_selected.name}'),
+                primary: false,
+                padding: EdgeInsets.fromLTRB(inset, KSpace.sm, inset, inset),
+                children: [
+                  switch (_selected) {
+                    _Category.appearance => _appearance(ui),
+                    _Category.security => _security(ui),
+                    _Category.clipboard => _clipboard(),
+                    _Category.startup => _startup(),
+                  },
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _appearance(KUi ui) {
     final brightness = Theme.of(context).brightness;
@@ -479,10 +468,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
               for (final style in ColorStyleView.values)
                 KChoice(
                   key: Key('settings-palette-${style.name}'),
-                  label: style == ColorStyleView.standard ? '标准配色' : '鲜艳配色',
-                  subtitle: style == ColorStyleView.standard
-                      ? 'Tailwind'
-                      : 'Material 3 Vibrant',
+                  label: style == ColorStyleView.standard ? '标准' : '鲜艳',
                   selected: _settings.colorStyle == style,
                   onPressed: () {
                     if (_settings.colorStyle != style) {
@@ -505,11 +491,11 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
         if (MediaQuery.highContrastOf(context)) ...[
           const SizedBox(height: KSpace.sm),
           Text(
-            '系统高对比度优先。',
+            '已使用系统高对比度',
             style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
           ),
         ],
-        const SizedBox(height: KSpace.sectionGap),
+        SizedBox(height: ui.touch ? KSpace.sectionGap : KSpace.lg),
         _SettingsSection(
           title: '深浅色',
           child: _ChoiceGroup(
@@ -532,11 +518,11 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     );
   }
 
-  Widget _security() => Column(
+  Widget _security(KUi ui) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       _SettingsSection(title: '快速解锁', child: _quickUnlock()),
-      const SizedBox(height: KSpace.sectionGap),
+      SizedBox(height: ui.touch ? KSpace.sectionGap : KSpace.lg),
       _SettingsSection(
         title: '自动锁定',
         child: _SettingsRows(
@@ -587,7 +573,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     final name = _vaultName(status.reference);
     final subtitle = !_configured && !status.unlocked
         ? '请先用主密码解锁「$name」。'
-        : '适用于「$name」。主密码仍可使用。';
+        : name;
     return KSwitchRow(
       key: const Key('quick-unlock-switch'),
       title: method == null ? '快速解锁' : '使用 $method',
@@ -599,8 +585,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
 
   Widget _clipboard() => KSelectRow(
     key: const Key('settings-clipboard-time'),
-    title: '清除复制的敏感内容',
-    subtitle: '只清除 Keelune 本次复制的内容。',
+    title: '清除从本应用复制的敏感内容',
     value: _settings.clipboardTimeout,
     options: _clipboardOptions,
     onChanged: (timeout) {
@@ -610,25 +595,11 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     },
   );
 
-  Widget _startup() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _SettingsSection(
-        title: '启动',
-        child: KSwitchRow(
-          key: const Key('settings-restore-startup'),
-          title: '启动时打开上次的库',
-          subtitle: '打开后仍需解锁。',
-          value: _settings.restoreOnStartup,
-          onChanged: (on) => _saved(setRestoreOnStartup(enabled: on)),
-        ),
-      ),
-      const SizedBox(height: KSpace.sectionGap),
-      const _SettingsSection(
-        title: '自动备份',
-        child: _SettingsNote('此版本尚未提供自动备份。'),
-      ),
-    ],
+  Widget _startup() => KSwitchRow(
+    key: const Key('settings-restore-startup'),
+    title: '打开上次使用的密码库',
+    value: _settings.restoreOnStartup,
+    onChanged: (on) => _saved(setRestoreOnStartup(enabled: on)),
   );
 }
 
@@ -695,9 +666,9 @@ class _SettingsNote extends StatelessWidget {
         borderRadius: BorderRadius.circular(KRadius.row),
       ),
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: ui.metrics.row),
+        constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
         child: Padding(
-          padding: const EdgeInsets.all(KSpace.lg),
+          padding: ui.settingsRowPadding,
           child: Align(
             alignment: AlignmentDirectional.centerStart,
             child: Text(

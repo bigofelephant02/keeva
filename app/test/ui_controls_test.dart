@@ -51,6 +51,35 @@ Widget _form() => Column(
 );
 
 void main() {
+  testWidgets('指针设置行比条目列表紧凑，触屏保留完整命中区', (t) async {
+    final toggle = KSwitchRow(title: '启用', value: false, onChanged: (_) {});
+    final select = KSelectRow(
+      title: '闲置后锁定',
+      value: Brightness.dark,
+      options: const {Brightness.dark: '5 分钟'},
+      onChanged: (_) {},
+    );
+    for (final platform in [TargetPlatform.macOS, TargetPlatform.iOS]) {
+      await t.pumpWidget(
+        _host(
+          Column(mainAxisSize: MainAxisSize.min, children: [toggle, select]),
+          platform: platform,
+        ),
+      );
+      await t.pumpAndSettle();
+      final metrics = KUi.of(t.element(find.byWidget(toggle))).metrics;
+      for (final row in [toggle, select]) {
+        final height = t.getSize(find.byWidget(row)).height;
+        expect(height, greaterThanOrEqualTo(metrics.target));
+        if (platform == TargetPlatform.macOS) {
+          expect(height, lessThan(metrics.row));
+        } else {
+          expect(height, greaterThanOrEqualTo(metrics.row));
+        }
+      }
+    }
+  });
+
   for (final platform in [TargetPlatform.macOS, TargetPlatform.iOS]) {
     for (final scale in [1.0, 1.3]) {
       testWidgets('${platform.name} ×$scale：表单主按钮与输入框等高、等宽，不溢出', (t) async {

@@ -110,9 +110,8 @@ class KNavigationItem extends StatelessWidget {
     required this.iconInk,
     required this.onPressed,
     this.selected = false,
+    this.drillIn = false,
     this.layout = KNavigationItemLayout.row,
-    this.shortLabel,
-    this.subtitle,
     this.focusNode,
   });
 
@@ -120,9 +119,8 @@ class KNavigationItem extends StatelessWidget {
   final IconData icon;
   final Color iconFill, iconInk;
   final VoidCallback onPressed;
-  final bool selected;
+  final bool selected, drillIn;
   final KNavigationItemLayout layout;
-  final String? shortLabel, subtitle;
   final FocusNode? focusNode;
 
   @override
@@ -138,7 +136,7 @@ class KNavigationItem extends StatelessWidget {
       ),
     );
     final text = Text(
-      layout == KNavigationItemLayout.labeledIcon ? shortLabel ?? label : label,
+      label,
       textAlign: layout == KNavigationItemLayout.row ? null : TextAlign.center,
       style: ui
           .style(
@@ -154,24 +152,8 @@ class KNavigationItem extends StatelessWidget {
         children: [
           mark,
           const SizedBox(width: KSpace.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                text,
-                if (subtitle != null)
-                  Text(
-                    subtitle!,
-                    style: ui.style(
-                      ui.type.rowSubtitle,
-                      color: c.onSurfaceVariant,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (subtitle != null) ...[
+          Expanded(child: text),
+          if (drillIn) ...[
             const SizedBox(width: KSpace.sm),
             Icon(
               Icons.chevron_right,
@@ -197,7 +179,7 @@ class KNavigationItem extends StatelessWidget {
       child: _KPressable(
         onPressed: onPressed,
         focusNode: focusNode,
-        semanticLabel: subtitle == null ? label : '$label，$subtitle',
+        semanticLabel: label,
         builder: (context, hovered, pressed, ring) => _surface(
           ui: ui,
           fill: selected ? c.primaryContainer : Colors.transparent,
@@ -207,7 +189,7 @@ class KNavigationItem extends StatelessWidget {
           focusRing: ring,
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              minHeight: subtitle == null ? ui.actionExtent : ui.metrics.row,
+              minHeight: drillIn ? ui.metrics.settingsRow : ui.actionExtent,
             ),
             child: Padding(
               padding: EdgeInsets.symmetric(
@@ -296,12 +278,9 @@ class _KSelectRowState<T extends Enum> extends State<KSelectRow<T>> {
         borderRadius: BorderRadius.circular(KRadius.row),
       ),
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: ui.metrics.row),
+        constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: KSpace.lg,
-            vertical: KSpace.md,
-          ),
+          padding: ui.settingsRowPadding,
           child: LayoutBuilder(
             builder: (context, constraints) => Wrap(
               alignment: WrapAlignment.spaceBetween,

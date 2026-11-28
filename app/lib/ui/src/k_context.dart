@@ -60,6 +60,11 @@ class KUi {
     return content > metrics.target ? content : metrics.target;
   }
 
+  EdgeInsets get settingsRowPadding => EdgeInsets.symmetric(
+    horizontal: touch ? KSpace.lg : KSpace.md,
+    vertical: touch ? KSpace.sm : KSpace.xs,
+  );
+
   Color get disabled => Color.lerp(colors.surface, colors.onSurface, .38)!;
 
   /// 悬停与按下：在底色上叠加一层前景色。

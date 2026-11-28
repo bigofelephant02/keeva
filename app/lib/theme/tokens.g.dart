@@ -353,7 +353,7 @@ abstract final class KLayout {
   static const double sidebar = 220.0;
   static const double rail = 80.0;
   static const double entryList = 312.0;
-  static const double settingsPalettePreviewHeight = 80.0;
+  static const double settingsPalettePreviewHeight = 56.0;
   static const double settingsAppearanceNarrow = 320.0;
 }
 
@@ -363,6 +363,8 @@ abstract final class KWindow {
   static const double height = 760.0;
   static const double minWidth = 700.0;
   static const double minHeight = 600.0;
+  static const double settingsWidth = 640.0;
+  static const double settingsHeight = 320.0;
 }
 
 /// 品牌标志尺寸与开场动画。
@@ -421,6 +423,8 @@ class KControlMetrics {
     required this.target,
     required this.field,
     required this.row,
+    required this.settingsRow,
+    required this.switchWidth,
     required this.icon,
     required this.buttonIcon,
     required this.fieldIconAction,
@@ -435,6 +439,8 @@ class KControlMetrics {
   final double target;
   final double field;
   final double row;
+  final double settingsRow;
+  final double switchWidth;
   final double icon;
   final double buttonIcon;
   final double fieldIconAction;
@@ -449,6 +455,8 @@ class KControlMetrics {
     target: 36.0,
     field: 40.0,
     row: 60.0,
+    settingsRow: 48.0,
+    switchWidth: 34.0,
     icon: 18.0,
     buttonIcon: 16.0,
     fieldIconAction: 32.0,
@@ -464,6 +472,8 @@ class KControlMetrics {
     target: 44.0,
     field: 48.0,
     row: 64.0,
+    settingsRow: 64.0,
+    switchWidth: 52.0,
     icon: 22.0,
     buttonIcon: 20.0,
     fieldIconAction: 44.0,

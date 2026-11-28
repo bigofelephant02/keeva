@@ -316,6 +316,8 @@ void main() {
     addTearDown(tester.view.reset);
     final host = EffectHost(const PlatformChannel());
     addTearDown(host.dispose);
+    api.quick = true;
+    addTearDown(() => api.quick = false);
     api.recent = [_vault];
     api.settingsStatus = SessionStatusView(
       reference: _vault.reference,
@@ -330,6 +332,7 @@ void main() {
       Brightness brightness = Brightness.light,
       KColorStyle style = KColorStyle.standard,
       bool highContrast = false,
+      double textScale = 1,
       TargetPlatform platform = TargetPlatform.macOS,
     }) async {
       tester.view.physicalSize = size * 2;
@@ -350,7 +353,11 @@ void main() {
               fontFamily: 'ShotLatin',
               fontFamilyFallback: const ['ShotHan', kHarmonyFontFamily],
             ).copyWith(platform: platform),
-            builder: (context, child) => KFocusVisibility(child: child!),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(textScale)),
+              child: KFocusVisibility(child: child!),
+            ),
             home: AppSettingsPage(
               host: host,
               quickUnlockMethod: platform == TargetPlatform.iOS
@@ -373,7 +380,17 @@ void main() {
       const Size(390, 740),
       platform: TargetPlatform.iOS,
     );
-    await settingsShot('compact', const Size(560, 400), category: 'appearance');
+    const initial = Size(KWindow.settingsWidth, KWindow.settingsHeight);
+    const narrow = Size(360, 320);
+    await settingsShot('compact', narrow, category: 'appearance');
+    await settingsShot('initial-appearance', initial);
+    await settingsShot('initial-security', initial, category: 'security');
+    await settingsShot(
+      'narrow-large-text',
+      narrow,
+      category: 'security',
+      textScale: 2,
+    );
     await settingsShot(
       'rail',
       const Size(768, 540),

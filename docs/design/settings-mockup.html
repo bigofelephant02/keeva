@@ -49,8 +49,12 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   --selected-ink: var(--s-on-primary-container);
   --target: var(--s-target-pointer);
   --field: var(--s-field-pointer);
-  --nav-row: var(--s-row-pointer);
-  --page-pad: var(--s-space-xl);
+  --nav-row: var(--s-settingsRow-pointer);
+  --switch-width: var(--s-switchWidth-pointer);
+  --group-gap: var(--s-space-lg);
+  --row-pad: var(--s-space-xs);
+  --row-inset: var(--s-space-md);
+  --page-pad: var(--s-space-lg);
   --nav-icon: var(--s-icon-pointer);
   --control-radius: var(--s-radius-control);
   --row-radius: var(--s-radius-row);
@@ -59,6 +63,8 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   width: min(100%, var(--sample-width, 100%));
   display: grid;
   grid-template-columns: var(--nav-width) minmax(0, 1fr);
+  block-size: var(--sample-height, var(--s-settings-height));
+  grid-template-rows: minmax(0, 1fr);
   background: var(--surface);
   color: var(--ink);
   border: 1px solid var(--line);
@@ -68,14 +74,19 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   line-height: 1.45;
 }
 #keelune-settings-preview .settings-shell[data-input="touch"] {
+  --page-pad: var(--s-compact-inset);
   --target: var(--s-target-touch);
   --field: var(--s-field-touch);
-  --nav-row: var(--s-row-touch);
+  --nav-row: var(--s-settingsRow-touch);
+  --nav-width: var(--s-sidebar);
+  --switch-width: var(--s-switchWidth-touch);
+  --group-gap: var(--s-space-xxl);
+  --row-pad: var(--s-space-sm);
+  --row-inset: var(--s-space-lg);
   --nav-icon: var(--s-icon-touch);
 }
 #keelune-settings-preview .settings-shell[data-layout="rail"] { --nav-width: var(--s-rail); }
 #keelune-settings-preview .settings-shell[data-layout="single"] {
-  --page-pad: var(--s-compact-inset);
   grid-template-columns: minmax(0, 1fr);
 }
 #keelune-settings-preview .settings-shell button,
@@ -87,7 +98,8 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
 }
 #keelune-settings-preview .settings-nav {
   min-inline-size: 0;
-  padding: var(--s-space-xl) var(--s-space-md);
+  padding: var(--page-pad) var(--s-space-md);
+  overflow-y: auto;
   background: var(--canvas);
   border-inline-end: 1px solid var(--line);
 }
@@ -98,9 +110,9 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
 }
 #keelune-settings-preview .nav-inner { max-inline-size: var(--pane-width); margin-inline: auto; }
 #keelune-settings-preview .settings-shell h1, #keelune-settings-preview .settings-shell h2, #keelune-settings-preview .settings-shell h3, #keelune-settings-preview .settings-shell p { margin: 0; }
-#keelune-settings-preview .settings-nav h1 { margin: 0 8px 24px; font-size: 1.25rem; font-weight: 600; }
-#keelune-settings-preview .settings-shell[data-layout="rail"] .settings-nav h1 { margin-inline: 0; text-align: center; font-size: .875rem; }
-#keelune-settings-preview .settings-shell[data-layout="single"] .settings-nav h1 { margin-inline: 0; font-size: 1.75rem; }
+#keelune-settings-preview .settings-nav h1 { margin: 0 8px var(--group-gap); font-size: 1.25rem; font-weight: 600; }
+#keelune-settings-preview .settings-shell:not([data-layout="single"]) .settings-nav h1 { display: none; }
+#keelune-settings-preview .settings-shell[data-layout="single"] .settings-nav h1 { margin-inline: 0; font-size: 1.25rem; }
 #keelune-settings-preview .settings-nav nav { display: grid; gap: var(--s-space-xs); }
 #keelune-settings-preview .settings-shell[data-layout="single"] .settings-nav nav { gap: 0; }
 #keelune-settings-preview .nav-item {
@@ -133,22 +145,14 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
 #keelune-settings-preview [data-category="clipboard"] { --mark-fill: var(--s-rose-c); --mark-ink: var(--s-on-rose-c); }
 #keelune-settings-preview [data-category="general"] { --mark-fill: var(--s-orange-c); --mark-ink: var(--s-on-orange-c); }
 #keelune-settings-preview .nav-label { min-inline-size: 0; font-weight: 600; overflow-wrap: anywhere; }
-#keelune-settings-preview .nav-note, #keelune-settings-preview .nav-arrow { display: none; }
+#keelune-settings-preview .nav-arrow { display: none; }
 #keelune-settings-preview .nav-arrow { margin-inline-start: auto; flex: none; color: var(--quiet); width: 16px; }
-#keelune-settings-preview .settings-shell[data-layout="rail"] .nav-item { justify-content: center; }
-#keelune-settings-preview .settings-shell[data-layout="rail"] .nav-label {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-#keelune-settings-preview .settings-shell[data-layout="rail"][data-input="touch"] .nav-item {
+#keelune-settings-preview .settings-shell[data-layout="rail"] .nav-item {
   flex-direction: column;
   gap: 4px;
   padding: 6px 2px;
 }
-#keelune-settings-preview .settings-shell[data-layout="rail"][data-input="touch"] .nav-label {
+#keelune-settings-preview .settings-shell[data-layout="rail"] .nav-label {
   position: static;
   inline-size: auto;
   block-size: auto;
@@ -157,9 +161,8 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   text-align: center;
   font-size: .75rem;
 }
-#keelune-settings-preview .settings-shell[data-layout="rail"][data-input="touch"] .nav-joiner { display: none; }
 #keelune-settings-preview .settings-shell[data-layout="single"] .nav-item {
-  padding: var(--s-space-md);
+  padding: var(--row-pad) var(--row-inset);
   background: var(--canvas);
   border-radius: 0;
   min-block-size: var(--nav-row);
@@ -168,24 +171,26 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
 #keelune-settings-preview .settings-shell[data-layout="single"] .nav-item:last-child { border-end-start-radius: var(--row-radius); border-end-end-radius: var(--row-radius); }
 #keelune-settings-preview .settings-shell[data-layout="single"] .nav-item + .nav-item { border-block-start: 1px solid var(--line); }
 #keelune-settings-preview .settings-shell[data-layout="single"] .nav-item:is(:hover,:active) { background: color-mix(in srgb, var(--ink) 2.5%, var(--canvas)); }
-#keelune-settings-preview .settings-shell[data-layout="single"] :is(.nav-note,.nav-arrow) { display: block; }
-#keelune-settings-preview .nav-note, #keelune-settings-preview .row-note, #keelune-settings-preview .palette-note { color: var(--quiet); font-size: .8125rem; font-weight: 400; overflow-wrap: anywhere; }
-#keelune-settings-preview .settings-content { min-inline-size: 0; padding: var(--page-pad); min-block-size: 26rem; }
-#keelune-settings-preview .settings-shell[data-layout="single"] .settings-content { min-block-size: auto; }
-#keelune-settings-preview .settings-pane { max-inline-size: var(--pane-width); margin-inline: auto; }
-#keelune-settings-preview .settings-pane h2 {
-  font-size: 1.5rem;
-  font-weight: 600;
-  line-height: 1.25;
-  margin-block-end: var(--s-space-xl);
-  overflow-wrap: anywhere;
+#keelune-settings-preview .settings-shell[data-layout="single"] .nav-arrow { display: block; }
+#keelune-settings-preview .row-note { color: var(--quiet); font-size: .8125rem; font-weight: 400; overflow-wrap: anywhere; }
+#keelune-settings-preview .settings-content {
+  min-inline-size: 0; min-block-size: 0; max-inline-size: var(--pane-width);
+  display: flex; flex-direction: column; padding-inline: var(--page-pad);
 }
+#keelune-settings-preview .detail-heading {
+  display: flex; flex: none; align-items: center; gap: var(--s-space-sm);
+  padding-block: var(--s-space-sm);
+}
+#keelune-settings-preview .settings-shell[data-input="touch"][data-layout="single"] .settings-nav h1 { font-size: 1.75rem; }
+#keelune-settings-preview .detail-heading h2 { font-size: 1.25rem; line-height: 1.3; overflow-wrap: anywhere; }
+#keelune-settings-preview .settings-pane { overflow-y: auto; padding-block: var(--s-space-sm) var(--page-pad); }
 #keelune-settings-preview .back-button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-block-size: var(--target);
-  margin: -4px 0 8px -8px;
+  min-inline-size: var(--target);
+  justify-content: center;
   padding: 0 8px;
   border: 0;
   border-radius: var(--control-radius);
@@ -194,7 +199,7 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
 }
 #keelune-settings-preview .back-button svg { inline-size: 18px; block-size: 18px; }
 #keelune-settings-preview .settings-group { display: grid; gap: var(--s-space-sm); }
-#keelune-settings-preview .settings-group + .settings-group { margin-block-start: var(--s-space-xxl); }
+#keelune-settings-preview .settings-group + .settings-group { margin-block-start: var(--group-gap); }
 #keelune-settings-preview .settings-group h3 { font-size: 1rem; font-weight: 600; }
 #keelune-settings-preview .settings-rows {
   background: var(--canvas);
@@ -207,7 +212,7 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   align-items: center;
   gap: var(--s-space-sm) var(--s-space-lg);
   min-block-size: var(--nav-row);
-  padding: var(--s-space-md) var(--s-space-lg);
+  padding: var(--row-pad) var(--row-inset);
 }
 #keelune-settings-preview .settings-row + .settings-row { border-block-start: 1px solid var(--line); }
 #keelune-settings-preview .row-copy { flex: 1 1 10rem; min-inline-size: 0; display: grid; gap: 4px; }
@@ -230,14 +235,14 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   position: absolute; inline-size: 1px; block-size: 1px; opacity: 0;
 }
 #keelune-settings-preview .switch-mark {
-  inline-size: 34px; block-size: 20px;
+  inline-size: var(--switch-width); aspect-ratio: 17 / 10;
   border-radius: 999px;
   border: 1px solid var(--s-outline-strong);
   background: var(--surface);
   display: flex; align-items: center;
   padding: 2px;
 }
-#keelune-settings-preview .switch-mark::before { content: ""; inline-size: 12px; block-size: 12px; border-radius: 50%; background: var(--quiet); }
+#keelune-settings-preview .switch-mark::before { content: ""; block-size: 80%; aspect-ratio: 1; border-radius: 50%; background: var(--quiet); }
 #keelune-settings-preview .toggle-hit input:checked + .switch-mark { justify-content: end; background: var(--highlight); border-color: var(--highlight); }
 #keelune-settings-preview .toggle-hit input:checked + .switch-mark::before { background: var(--s-on-primary); }
 #keelune-settings-preview .toggle-hit input:disabled + .switch-mark { opacity: .45; }
@@ -258,7 +263,6 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   display: flex; align-items: center; gap: 6px; font-size: .875rem; font-weight: 600;
 }
 #keelune-settings-preview .settings-shell input[type="radio"] { flex: none; accent-color: var(--highlight); inline-size: 16px; block-size: 16px; margin: 0; }
-#keelune-settings-preview .palette-note { margin-block-start: -8px; margin-inline-start: 22px; }
 #keelune-settings-preview .mini-window {
   display: grid; grid-template-columns: 24% minmax(0, 1fr);
   min-block-size: var(--s-palette-preview-height);
@@ -290,7 +294,7 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
 #keelune-settings-preview .theme-option:has(input:checked) { border-color: var(--highlight); background: var(--selected); color: var(--selected-ink); }
 #keelune-settings-preview .palette-option, #keelune-settings-preview .theme-option { overflow-wrap: anywhere; }
 /* ===== Keelune settings tokens (GENERATED from design/tokens.json) ===== */
-#keelune-settings-preview { --s-space-xs: 4px; --s-space-sm: 8px; --s-space-md: 12px; --s-space-lg: 16px; --s-space-xl: 24px; --s-space-xxl: 32px; --s-radius-control: 10px; --s-radius-row: 12px; --s-target-pointer: 36px; --s-field-pointer: 40px; --s-row-pointer: 60px; --s-icon-pointer: 18px; --s-target-touch: 44px; --s-field-touch: 48px; --s-row-touch: 64px; --s-icon-touch: 22px; --s-sidebar: 220px; --s-rail: 80px; --s-editor: 720px; --s-compact-inset: 20px; --s-palette-preview-height: 80px; --s-breakpoint-medium: 600px; --s-breakpoint-expanded: 840px; --s-appearance-narrow: 20rem; }
+#keelune-settings-preview { --s-space-xs: 4px; --s-space-sm: 8px; --s-space-md: 12px; --s-space-lg: 16px; --s-space-xl: 24px; --s-space-xxl: 32px; --s-radius-control: 10px; --s-radius-row: 12px; --s-target-pointer: 36px; --s-field-pointer: 40px; --s-row-pointer: 60px; --s-settingsRow-pointer: 48px; --s-switchWidth-pointer: 34px; --s-icon-pointer: 18px; --s-target-touch: 44px; --s-field-touch: 48px; --s-row-touch: 64px; --s-settingsRow-touch: 64px; --s-switchWidth-touch: 52px; --s-icon-touch: 22px; --s-settings-width: 640px; --s-settings-height: 320px; --s-sidebar: 220px; --s-rail: 80px; --s-editor: 720px; --s-compact-inset: 20px; --s-palette-preview-height: 56px; --s-breakpoint-medium: 600px; --s-breakpoint-expanded: 840px; --s-appearance-narrow: 20rem; }
 #keelune-settings-preview .settings-shell[data-theme="light"][data-palette="standard"] { --s-surface: #ffffff; --s-container: #f8fafc; --s-on-surface: #242424; --s-on-surface-variant: #666666; --s-outline: #e2e8f0; --s-outline-strong: #858585; --s-primary: #4f46e5; --s-on-primary: #ffffff; --s-primary-container: #e0e7ff; --s-on-primary-container: #312e81; --s-blue-c: #e0f2fe; --s-on-blue-c: #0c4a6e; --s-teal-c: #d1fae5; --s-on-teal-c: #064e3b; --s-rose-c: #ffe4e6; --s-on-rose-c: #881337; --s-orange-c: #fef3c7; --s-on-orange-c: #78350f; color-scheme: light; }
 #keelune-settings-preview .settings-shell[data-theme="light"] [data-sample="standard"] { --sample-surface: #ffffff; --sample-container: #f8fafc; --sample-line: #e2e8f0; --sample-primary: #4f46e5; --sample-blue: #e0f2fe; --sample-teal: #d1fae5; --sample-rose: #ffe4e6; --sample-orange: #fef3c7; }
 #keelune-settings-preview .settings-shell[data-theme="light"][data-palette="vibrant"] { --s-surface: #fbf8ff; --s-container: #f5f2fa; --s-on-surface: #242424; --s-on-surface-variant: #666666; --s-outline: #c6c5d0; --s-outline-strong: #858585; --s-primary: #3751f5; --s-on-primary: #ffffff; --s-primary-container: #dee0ff; --s-on-primary-container: #00105c; --s-blue-c: #d6e3ff; --s-on-blue-c: #001b3e; --s-teal-c: #94f7b5; --s-on-teal-c: #00210e; --s-rose-c: #ffd9e4; --s-on-rose-c: #3e0021; --s-orange-c: #ffdcbe; --s-on-orange-c: #2c1600; color-scheme: light; }
@@ -311,9 +315,9 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
       <select class="form-select" data-preview="width">
         <option value="auto">随窗口</option>
         <option value="390">手机 · 390</option>
-        <option value="560">窄窗口 · 560</option>
+        <option value="initial" selected>默认窗口</option>
         <option value="768">平板 · 768</option>
-        <option value="1120" selected>宽窗口 · 1120</option>
+        <option value="1120">宽窗口 · 1120</option>
       </select>
     </label>
     <label class="form-label">输入
@@ -350,22 +354,22 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
           <nav aria-label="设置分类">
             <button class="nav-item cursor-interaction" type="button" data-category="appearance" aria-label="外观" aria-controls="settings-appearance">
               <span class="nav-mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1.5a1.8 1.8 0 0 0 1.4-2.9 1.7 1.7 0 0 1 1.4-2.8h1.4A3.3 3.3 0 0 0 21 12a9 9 0 0 0-9-9Z"/><path d="M7.5 13h.01M8.5 8.5h.01M13 7h.01m4 3h.01"/></svg></span>
-              <span class="nav-label">外观<span class="nav-note">配色、深浅色</span></span>
+              <span class="nav-label">外观</span>
               <svg class="nav-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>
             <button class="nav-item cursor-interaction" type="button" data-category="security" aria-label="安全" aria-controls="settings-security">
               <span class="nav-mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 1 1 8 0v4m-4 4v2"/></svg></span>
-              <span class="nav-label">安全<span class="nav-note">快速解锁、自动锁定</span></span>
+              <span class="nav-label">安全</span>
               <svg class="nav-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>
             <button class="nav-item cursor-interaction" type="button" data-category="clipboard" aria-label="剪贴板" aria-controls="settings-clipboard">
               <span class="nav-mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2m1 7h6m-6 4h6"/></svg></span>
-              <span class="nav-label">剪贴板<span class="nav-note">敏感内容的清除时间</span></span>
+              <span class="nav-label">剪贴板</span>
               <svg class="nav-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>
-            <button class="nav-item cursor-interaction" type="button" data-category="general" aria-label="启动与备份" aria-controls="settings-general">
+            <button class="nav-item cursor-interaction" type="button" data-category="general" aria-label="启动" aria-controls="settings-general">
               <span class="nav-mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9m-9 4h4"/></svg></span>
-              <span class="nav-label">启动<span class="nav-joiner">与</span>备份<span class="nav-note">恢复上次的库、自动备份</span></span>
+              <span class="nav-label">启动</span>
               <svg class="nav-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>
           </nav>
@@ -373,23 +377,23 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
       </aside>
 
       <main class="settings-content" hidden>
-        <button type="button" class="back-button cursor-interaction" data-back>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>返回设置
-        </button>
-        <section class="settings-pane" id="settings-appearance" data-pane="appearance" aria-labelledby="appearance-title">
-          <h2 id="appearance-title" tabindex="-1">外观</h2>
+        <header class="detail-heading">
+          <button type="button" class="back-button cursor-interaction" data-back aria-label="返回设置" title="返回设置">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <h2 tabindex="-1" id="settings-detail-title">外观</h2>
+        </header>
+        <section class="settings-pane" id="settings-appearance" data-pane="appearance" aria-labelledby="settings-detail-title">
           <div class="settings-group" role="group" aria-labelledby="palette-heading">
             <h3 id="palette-heading">配色</h3>
             <div class="palette-options">
               <label class="palette-option cursor-interaction" data-sample="standard">
                 <span class="mini-window" aria-hidden="true"><span class="mini-rail"><span></span><span></span><span></span></span><span class="mini-content"><span class="mini-line"></span><span class="mini-colors"><span></span><span></span><span></span><span></span></span><span class="mini-line"></span></span></span>
-                <span class="palette-head"><input type="radio" name="keelune-palette" value="standard" checked>标准配色</span>
-                <span class="palette-note">Tailwind</span>
+                <span class="palette-head"><input type="radio" name="keelune-palette" value="standard" checked>标准</span>
               </label>
               <label class="palette-option cursor-interaction" data-sample="vibrant">
                 <span class="mini-window" aria-hidden="true"><span class="mini-rail"><span></span><span></span><span></span></span><span class="mini-content"><span class="mini-line"></span><span class="mini-colors"><span></span><span></span><span></span><span></span></span><span class="mini-line"></span></span></span>
-                <span class="palette-head"><input type="radio" name="keelune-palette" value="vibrant">鲜艳配色</span>
-                <span class="palette-note">Material 3 Vibrant</span>
+                <span class="palette-head"><input type="radio" name="keelune-palette" value="vibrant">鲜艳</span>
               </label>
             </div>
           </div>
@@ -403,15 +407,14 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
           </div>
         </section>
 
-        <section class="settings-pane" id="settings-security" data-pane="security" aria-labelledby="security-title" hidden>
-          <h2 id="security-title" tabindex="-1">安全</h2>
+        <section class="settings-pane" id="settings-security" data-pane="security" aria-labelledby="settings-detail-title" hidden>
           <div class="settings-group">
             <h3>快速解锁</h3>
             <div class="settings-rows">
               <label class="settings-row toggle-row">
                 <span class="row-copy">
                   <span class="row-label" id="quick-unlock-label" data-quick-name>使用 Touch ID</span>
-                  <span class="row-note" id="quick-unlock-note" data-quick-note>适用于「演示密码库」。主密码仍可使用。</span>
+                  <span class="row-note" id="quick-unlock-note" data-quick-note>演示密码库</span>
                 </span>
                 <span class="toggle-hit">
                   <input type="checkbox" role="switch" aria-labelledby="quick-unlock-label" aria-describedby="quick-unlock-note" data-quick-toggle>
@@ -434,37 +437,21 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
           </div>
         </section>
 
-        <section class="settings-pane" id="settings-clipboard" data-pane="clipboard" aria-labelledby="clipboard-title" hidden>
-          <h2 id="clipboard-title" tabindex="-1">剪贴板</h2>
+        <section class="settings-pane" id="settings-clipboard" data-pane="clipboard" aria-labelledby="settings-detail-title" hidden>
           <div class="settings-rows">
             <div class="settings-row">
-              <div class="row-copy"><label class="row-label" for="settings-clear-time">清除复制的敏感内容</label><span class="row-note" id="settings-clear-note">只清除 Keelune 本次复制的内容。</span></div>
-              <select id="settings-clear-time" aria-describedby="settings-clear-note"><option>15 秒后</option><option selected>30 秒后</option><option>1 分钟后</option></select>
+              <div class="row-copy"><label class="row-label" for="settings-clear-time">清除从本应用复制的敏感内容</label></div>
+              <select id="settings-clear-time"><option>15 秒后</option><option selected>30 秒后</option><option>1 分钟后</option></select>
             </div>
           </div>
         </section>
 
-        <section class="settings-pane" id="settings-general" data-pane="general" aria-labelledby="general-title" hidden>
-          <h2 id="general-title" tabindex="-1">启动与备份</h2>
-          <div class="settings-group">
-            <h3>启动</h3>
-            <div class="settings-rows">
-              <label class="settings-row toggle-row">
-                <span class="row-copy"><span class="row-label" id="settings-startup-label">启动时打开上次的库</span><span class="row-note" id="settings-startup-note">打开后仍需解锁。</span></span>
-                <span class="toggle-hit"><input type="checkbox" role="switch" aria-labelledby="settings-startup-label" aria-describedby="settings-startup-note" checked><span class="switch-mark" aria-hidden="true"></span></span>
-              </label>
-            </div>
-          </div>
-          <div class="settings-group">
-            <h3>自动备份</h3>
-            <div class="settings-rows">
-              <div class="settings-row"><label class="row-label" for="settings-backup-count">保留最近的备份</label>
-                <select id="settings-backup-count"><option>6 份</option><option selected>12 份</option><option>24 份</option></select>
-              </div>
-              <div class="settings-row"><label class="row-label" for="settings-backup-location">备份位置</label>
-                <select id="settings-backup-location"><option>密码库所在目录</option><option>演示备份文件夹</option></select>
-              </div>
-            </div>
+        <section class="settings-pane" id="settings-general" data-pane="general" aria-labelledby="settings-detail-title" hidden>
+          <div class="settings-rows">
+            <label class="settings-row toggle-row">
+              <span class="row-label" id="settings-startup-label">打开上次使用的密码库</span>
+              <span class="toggle-hit"><input type="checkbox" role="switch" aria-labelledby="settings-startup-label" checked><span class="switch-mark" aria-hidden="true"></span></span>
+            </label>
           </div>
         </section>
       </main>
@@ -479,6 +466,7 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   const navigation = root.querySelector('.settings-nav');
   const content = root.querySelector('.settings-content');
   const back = root.querySelector('[data-back]');
+  const heading = root.querySelector('#settings-detail-title');
   const buttons = [...navigation.querySelectorAll('[data-category]')];
   const panes = [...content.querySelectorAll('[data-pane]')];
   const controls = Object.fromEntries([...root.querySelectorAll('[data-preview]')].map(control => [control.dataset.preview, control]));
@@ -504,7 +492,8 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
       else button.removeAttribute('title');
     }
     for (const pane of panes) pane.hidden = pane.dataset.pane !== selected;
-    if (focus === 'detail') panes.find(pane => !pane.hidden).querySelector('h2').focus();
+    heading.textContent = buttons.find(button => button.dataset.category === selected).getAttribute('aria-label');
+    if (focus === 'detail') heading.focus();
     if (focus === 'category') buttons.find(button => button.dataset.category === selected).focus();
   }
 
@@ -518,7 +507,7 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
       shell.dataset.layout = layout;
       showPage(focusWasInNav && navigation.hidden ? 'detail' : focusWasOnBack && layout !== 'single' ? 'category' : undefined);
     }
-    const labels = {single:'单栏', rail:'图标栏', sidebar:'侧栏'};
+    const labels = {single:'单栏', rail:'双栏', sidebar:'侧栏'};
     root.querySelector('[data-preview-size]').textContent = `${Math.round(width)} px · ${labels[layout]}`;
   }
 
@@ -533,7 +522,10 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
   });
   function setWidth() {
     const width = controls.width.value;
-    shell.style.setProperty('--sample-width', width === 'auto' ? '100%' : `${width}px`);
+    const widths = {auto: '100%', initial: 'var(--s-settings-width)'};
+    shell.style.setProperty('--sample-width', widths[width] ?? `${width}px`);
+    const heights = {initial: 'var(--s-settings-height)', '390': '740px'};
+    shell.style.setProperty('--sample-height', heights[width] ?? '480px');
     fit(shell.getBoundingClientRect().width);
   }
   controls.width.addEventListener('change', setWidth);
@@ -572,7 +564,7 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
     quickNote.textContent = !device ? '此设备不支持快速解锁。'
       : vault === 'none' ? '打开并解锁密码库后可设置。'
       : vault === 'locked' && !quickEnabled ? '请先用主密码解锁「演示密码库」。'
-      : '适用于「演示密码库」。主密码仍可使用。';
+      : '演示密码库';
   }
   quickToggle.addEventListener('change', () => {
     if (quickToggle.checked) enabledDevices.add(controls.device.value);
