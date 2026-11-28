@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
@@ -108,6 +109,7 @@ class KeeluneApp extends StatefulWidget {
 class _KeeluneAppState extends State<KeeluneApp> {
   // 设置窗口是另一个引擎：主窗口回到前台时向 Rust 重读配色风格。
   late final _lifecycle = AppLifecycleListener(onResume: _sync, onShow: _sync);
+  late final StreamSubscription<void> _settings;
   KColorStyle _colorStyle = _style();
 
   void _sync() {
@@ -119,10 +121,12 @@ class _KeeluneAppState extends State<KeeluneApp> {
   void initState() {
     super.initState();
     _lifecycle;
+    _settings = widget.platform.settingsChanges().listen((_) => _sync());
   }
 
   @override
   void dispose() {
+    _settings.cancel();
     _lifecycle.dispose();
     super.dispose();
   }

@@ -23,6 +23,12 @@ const vaultB64 = String.fromEnvironment('SYNTHETIC_VAULT_B64');
 const vaultPath = '/synthetic/synthetic.kdbx';
 
 class TestPlatform implements PlatformChannel {
+  @override
+  Stream<void> settingsChanges() => const Stream.empty();
+
+  @override
+  Future<void> notifySettingsChanged() async {}
+
   final released = <String>[];
   String? clipboard;
   int _n = 0;

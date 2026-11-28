@@ -54,6 +54,14 @@ class PlatformChannel {
       .where((e) => e is Map && e['event'] == 'menuSelected')
       .map((e) => (e! as Map)['item']! as String);
 
+  /// 应用设置已在某个窗口里修改；所有窗口（含发出者）都会收到，各自向 Rust 重读。
+  Stream<void> settingsChanges() =>
+      _stream.where((e) => e is Map && e['event'] == 'settingsChanged');
+
+  /// 通知所有窗口应用设置已修改。
+  Future<void> notifySettingsChanged() =>
+      _methods.invokeMethod<void>('settingsChanged');
+
   /// 打开或聚焦由 Dart 入口 [main] 驱动的窗口；同一 [id] 只开一个。桌面可选能力。
   Future<void> openWindow(String main, String id) =>
       _methods.invokeMethod<void>('openWindow', {'main': main, 'id': id});

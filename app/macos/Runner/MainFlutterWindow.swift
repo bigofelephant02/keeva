@@ -224,6 +224,7 @@ enum ChildWindows {
 }
 
 final class PlatformChannel: NSObject, FlutterStreamHandler {
+  static let settingsChanged = Notification.Name("KeeluneSettingsChanged")
   static let maxFileBytes = 32 * 1024 * 1024
   static let maxReferenceBytes = 1024 * 1024
 
@@ -326,6 +327,10 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
       } else {
         result(false)
       }
+    case "settingsChanged":
+      // 同进程广播：每个窗口的通道都转给自己的 Flutter 引擎。
+      NotificationCenter.default.post(name: PlatformChannel.settingsChanged, object: nil)
+      result(nil)
     case "openWindow":
       guard let main = args["main"] as? String, let id = args["id"] as? String else {
         return result(invalid())
@@ -507,6 +512,9 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
     observe(workspace, NSWorkspace.willSleepNotification, "willSleep")
     observe(local, NSApplication.didBecomeActiveNotification, "appActivated")
     observe(local, NSApplication.didResignActiveNotification, "appDeactivated")
+    observers.append((local, local.addObserver(
+      forName: Self.settingsChanged, object: nil, queue: .main
+    ) { [weak self] _ in self?.sink?(["event": "settingsChanged"]) }))
     return nil
   }
 

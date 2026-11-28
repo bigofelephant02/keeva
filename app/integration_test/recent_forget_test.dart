@@ -22,6 +22,12 @@ const vaultB64 = String.fromEnvironment('SYNTHETIC_VAULT_B64');
 
 /// 每次打开给出下一个合成路径；引用与路径一一对应。
 class TwoVaultPlatform implements PlatformChannel {
+  @override
+  Stream<void> settingsChanges() => const Stream.empty();
+
+  @override
+  Future<void> notifySettingsChanged() async {}
+
   final paths = <String, String>{};
   final picks = ['/synthetic/fixture.kdbx', '/synthetic/Dropbox.kdbx'];
   int _n = 0;
