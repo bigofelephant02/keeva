@@ -809,7 +809,8 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     );
   }
 
-  // H5 historyItem：按 id 散列取 rose / mint / apricot，与 surface 按 65% 混合。
+  // H5 historyItem：按 id 散列取 rose / mint / apricot。H5 与 surface 按 65% 混合；
+  // 2026-11-28 换 Tailwind 配色后直接用浅底色（用户确认），不再冲淡。
   // 当前库的选中色、悬停与按下反馈由 KMenuRow 统一处理。
   Color _rowFill(BuildContext context, RecentVaultView v) {
     final c = KeeluneTokens.of(context).colors;
@@ -817,7 +818,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     for (final u in v.reference.codeUnits) {
       h = (h * 31 + u) % 3;
     }
-    return Color.lerp(c.surface, [c.roseC, c.tealC, c.orangeC][h], .65)!;
+    return Color.lerp(c.surface, [c.roseC, c.tealC, c.orangeC][h], 1.0)!;
   }
 
   Widget _vaultMenu(

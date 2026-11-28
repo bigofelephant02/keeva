@@ -1124,7 +1124,7 @@ void main() {
         h = (h * 31 + u) % 3;
       }
       final fill = [c.roseC, c.tealC, c.orangeC][h];
-      return Color.lerp(c.surface, fill, 0.65)!;
+      return Color.lerp(c.surface, fill, 1.0)!;
     }
 
     Color? bg(String id) =>
@@ -1181,10 +1181,10 @@ void main() {
     await mouse.addPointer(location: Offset.zero);
     await mouse.moveTo(tester.getCenter(find.byKey(const Key("recent-b"))));
     await tester.pumpAndSettle();
-    expect(bg("b"), isNot(tone("b", 0.65)), reason: "悬停有反馈（统一叠加前景色）");
+    expect(bg("b"), isNot(tone("b", 1.0)), reason: "悬停有反馈（统一叠加前景色）");
     await mouse.moveTo(tester.getCenter(find.byKey(const Key("recent-a"))));
     await tester.pumpAndSettle();
-    expect(bg("b"), tone("b", 0.65), reason: "移开恢复 65%");
+    expect(bg("b"), tone("b", 1.0), reason: "移开恢复");
     final selected = bg("a");
     await mouse.moveTo(tester.getCenter(find.byKey(const Key("recent-b"))));
     await tester.pumpAndSettle();
