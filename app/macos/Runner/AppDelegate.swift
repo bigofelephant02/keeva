@@ -3,21 +3,33 @@ import FlutterMacOS
 
 @main
 class AppDelegate: FlutterAppDelegate {
+  private enum Termination { case running, draining, ready }
+  private var termination = Termination.running
+
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
     return true
   }
 
   override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    switch termination {
+    case .ready: return .terminateNow
+    case .draining: return .terminateCancel
+    case .running: break
+    }
     guard let channel = (mainFlutterWindow as? MainFlutterWindow)?.platform else { return .terminateNow }
-    // Start Rust shutdown before draining windows. Request completion
-    // asynchronously so the method channel can still deliver callbacks.
+    // Flutter needs the normal event loop to return pending method calls.
+    // AppKit's terminateLater waits in a modal loop that can stall those replies.
+    termination = .draining
     let draining = DispatchGroup()
     draining.enter()
     channel.prepareToClose(windowOnly: false) { draining.leave() }
     draining.enter()
     ChildWindows.closeAll { draining.leave() }
-    draining.notify(queue: .main) { sender.reply(toApplicationShouldTerminate: true) }
-    return .terminateLater
+    draining.notify(queue: .main) {
+      self.termination = .ready
+      sender.terminate(nil)
+    }
+    return .terminateCancel
   }
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
