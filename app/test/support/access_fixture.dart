@@ -4,10 +4,12 @@ import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 
+import 'workspace_fixture.dart';
+
 const unchanged = ReplyView(changed: false, effects: [], events: []);
 const changed = ReplyView(changed: true, effects: [], events: []);
 
-class AccessFixture implements RustLibApi {
+class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   List<VaultSummary> recent = const [];
   VaultSummary? target;
   AccessPhase phase = AccessPhase.welcome;
@@ -21,7 +23,6 @@ class AccessFixture implements RustLibApi {
   bool hang = false;
   bool quick = false;
   bool paused = false;
-  bool noStartup = false;
   int reschedules = 0;
   OpenErrorView? unlockError = OpenErrorView.wrongPassword;
   ColorStyleView settingsStyle = ColorStyleView.standard;
@@ -146,22 +147,9 @@ class AccessFixture implements RustLibApi {
   }
 
   @override
-  GroupNodeView crateApiVaultListGroups() => const GroupNodeView(
-    id: 'root',
-    name: '合成密码库',
-    children: [],
-    entryCount: 1,
-  );
-  @override
-  List<EntrySummaryView> crateApiVaultListEntries({String? groupId}) => const [
-    EntrySummaryView(id: 'synthetic', title: '合成条目'),
-  ];
-
-  @override
   AppSettingsView crateApiVaultAppSettings() => AppSettingsView(
     colorStyle: settingsStyle,
     appearanceMode: settingsMode,
-    restoreOnStartup: true,
     idleTimeout: IdleTimeoutView.fiveMinutes,
     lockOnScreenSleep: true,
     clipboardTimeout: ClipboardTimeoutView.thirtySeconds,
@@ -177,6 +165,18 @@ class AccessFixture implements RustLibApi {
   ReplyView crateApiSessionReportSystemEvent({required SystemEventView event}) {
     systemReports.add(event);
     return unchanged;
+  }
+
+  @override
+  ReplyView crateApiSessionLock() {
+    phase = AccessPhase.locked;
+    return const ReplyView(
+      changed: true,
+      effects: [],
+      events: [
+        EventView(kind: EventKind.locked, lockReason: LockReasonView.manual),
+      ],
+    );
   }
 
   @override

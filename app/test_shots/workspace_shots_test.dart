@@ -1,0 +1,216 @@
+// Capture the route selected by AppShell after unlock. The facade fixture
+// contains synthetic projections. Screenshots never request a revealed value.
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show FontLoader, rootBundle;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/workspace.dart';
+import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keelune/theme/theme.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../test/support/access_fixture.dart';
+import '../test/support/workspace_fixture.dart';
+import '../test/support/workspace_harness.dart';
+
+const destination = String.fromEnvironment('SHOTS_DIR');
+const variants = [
+  ('light', Brightness.light, false, KColorStyle.standard),
+  ('dark', Brightness.dark, false, KColorStyle.standard),
+  ('vibrant-light', Brightness.light, false, KColorStyle.vibrant),
+  ('vibrant-dark', Brightness.dark, false, KColorStyle.vibrant),
+  ('hc-light', Brightness.light, true, KColorStyle.standard),
+  ('hc-dark', Brightness.dark, true, KColorStyle.standard),
+];
+
+Future<void> loadFonts() async {
+  for (final (family, path) in const [
+    ('ShotLatin', String.fromEnvironment('FONT_LATIN')),
+    ('ShotHan', String.fromEnvironment('FONT_HAN')),
+  ]) {
+    final bytes = await File(path).readAsBytes();
+    await (FontLoader(
+      family,
+    )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+  }
+  await (FontLoader(
+    'MaterialIcons',
+  )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+}
+
+Future<void> capture(
+  WidgetTester tester,
+  GlobalKey boundary,
+  String name,
+) async {
+  await tester.runAsync(() async {
+    for (final element in find.byType(Image).evaluate()) {
+      await precacheImage((element.widget as Image).image, element);
+    }
+  });
+  await tester.pump();
+  await tester.runAsync(() async {
+    final render =
+        boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await render.toImage(pixelRatio: 2);
+    try {
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      await File('$destination/workspace-$name.png')
+          .writeAsBytes(png!.buffer.asUint8List());
+    } finally {
+      image.dispose();
+    }
+  });
+}
+
+ThemeData appearance(Brightness brightness, bool contrast, KColorStyle style) =>
+    keeluneTheme(
+      brightness: brightness,
+      highContrast: contrast,
+      style: style,
+      fontFamily: 'ShotLatin',
+      fontFamilyFallback: const ['ShotHan'],
+    );
+
+void main() {
+  final api = AccessFixture();
+  RustLib.initMock(api: api);
+  setUpAll(() {
+    if (destination.isEmpty) throw StateError('请用 make shots 运行');
+    Directory(destination).createSync(recursive: true);
+  });
+  setUp(() {
+    api.browseReply = null;
+    api.initialWorkspaceScope = const BrowseScopeView(kind: ScopeKindView.all);
+  });
+  for (final (name, brightness, contrast, style) in variants) {
+    testWidgets('正式工作区桌面和手机 / $name', (t) async {
+      await t.runAsync(loadFonts);
+      final theme = appearance(brightness, contrast, style);
+      final desktop = await mountWorkspace(t, api, theme: theme);
+      await capture(t, desktop, 'desktop-list-$name');
+      await tapWorkspace(t, 'entry-synthetic');
+      await capture(t, desktop, 'desktop-reader-$name');
+      final phone = await mountWorkspace(
+        t,
+        api,
+        size: const Size(390, 844),
+        theme: theme,
+      );
+      await capture(t, phone, 'phone-list-$name');
+      await tapWorkspace(t, 'workspace-drawer');
+      await capture(t, phone, 'phone-drawer-$name');
+      await tapWorkspace(t, 'workspace-favorites');
+      await tapWorkspace(t, 'entry-synthetic');
+      await capture(t, phone, 'phone-reader-$name');
+    });
+  }
+
+  testWidgets('正式工作区折叠侧栏和中等宽度，放大字体及长内容', (t) async {
+    await t.runAsync(loadFonts);
+    for (final (name, size) in const [
+      ('medium', Size(740, 800)),
+      ('expanded', Size(1024, 768)),
+    ]) {
+      final boundary = await mountWorkspace(
+        t,
+        api,
+        size: size,
+        theme: appearance(Brightness.light, false, KColorStyle.standard),
+        textScale: 1.3,
+      );
+      await tapWorkspace(t, 'entry-synthetic');
+      await capture(t, boundary, '$name-reader-text130');
+    }
+  });
+
+  testWidgets('正式工作区空库、读取失败、搜索、只读', (t) async {
+    await t.runAsync(loadFonts);
+    final theme = appearance(Brightness.light, false, KColorStyle.standard);
+    for (final (surface, size) in const [
+      ('desktop', Size(1280, 800)),
+      ('phone', Size(390, 844)),
+    ]) {
+      api.browseReply = (_) => workspacePage(entries: []);
+      final empty = await mountWorkspace(t, api, size: size, theme: theme);
+      await capture(t, empty, '$surface-empty');
+      api.browseReply = (_) => throw OpenErrorView.permissionDenied;
+      final error = await mountWorkspace(t, api, size: size, theme: theme);
+      await capture(t, error, '$surface-error');
+      api.browseReply = (call) => call.query.isEmpty
+          ? workspacePage()
+          : workspacePage(entries: [workspaceRows.first, atlasNamesake]);
+      final search = await mountWorkspace(
+        t,
+        api,
+        size: size,
+        theme: theme,
+        readOnly: true,
+      );
+      await searchWorkspace(t, 'atlas');
+      await capture(t, search, '$surface-search');
+      if (surface == 'phone') {
+        await tapWorkspace(t, 'workspace-drawer');
+      } else {
+        await tapWorkspace(t, 'entry-synthetic');
+      }
+      await capture(t, search, '$surface-readonly');
+    }
+  });
+  testWidgets('分组下钻、标签、收藏及回收站阅读', (t) async {
+    await t.runAsync(loadFonts);
+    final theme = appearance(Brightness.light, false, KColorStyle.standard);
+    final prod = workspaceRoot.children.first.children.first.children.first;
+    const cases = [
+      ('group', BrowseScopeView(kind: ScopeKindView.group, value: 'prod')),
+      ('tag', BrowseScopeView(kind: ScopeKindView.tag, value: '团队')),
+      ('favorites', BrowseScopeView(kind: ScopeKindView.favorites)),
+      ('recycle', BrowseScopeView(kind: ScopeKindView.recycle)),
+    ];
+    for (final (surface, size) in const [
+      ('desktop', Size(1280, 800)),
+      ('phone', Size(390, 844)),
+    ]) {
+      for (final (scene, scope) in cases) {
+        api.initialWorkspaceScope = scope;
+        api.browseReply = (_) => switch (scope.kind) {
+          ScopeKindView.group => workspacePage(
+            groups: prod.children,
+            entries: [workspaceRows[3]],
+            scopeName: prod.name,
+            parentScope: const BrowseScopeView(
+              kind: ScopeKindView.group,
+              value: 'ops',
+            ),
+          ),
+          ScopeKindView.tag => workspacePage(
+            entries: [workspaceRows[0], workspaceRows[1]],
+            scopeName: '团队',
+          ),
+          ScopeKindView.favorites => workspacePage(
+            entries: [workspaceRows[0], workspaceRows[2]],
+          ),
+          ScopeKindView.recycle => workspacePage(
+            inRecycle: true,
+            entries: [recycledWorkspaceEntry],
+          ),
+          _ => workspacePage(),
+        };
+        final screen = await mountWorkspace(t, api, size: size, theme: theme);
+        await capture(t, screen, '$surface-$scene');
+        if (scene == 'recycle') {
+          await tapWorkspace(t, 'entry-retired');
+          await capture(t, screen, '$surface-recycle-reader');
+        }
+        if (scene == 'group') {
+          await tapWorkspace(t, 'entry-brief');
+          await capture(t, screen, '$surface-note');
+        }
+      }
+    }
+  });
+}

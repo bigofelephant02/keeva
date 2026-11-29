@@ -2,12 +2,14 @@
 //! 显示与复制、剪贴板清除、空闲锁定、手动锁定。只用合成库与合成凭据。
 
 mod support;
+use keelune_core::workspace::Scope;
 use keelune_core::{
     AccessIntent, AccessIssueKind, AccessPhase, ClipboardTimeout, Event, IdleTimeout, LockReason,
     OpenError, ReadError, SystemEvent, Zeroizing,
 };
 use keelune_platform::{CAPABILITIES, Platform, drive};
 use keepass::db::fields;
+use support::entries;
 use support::{Fixture, PASSWORD, SENTINEL, synthetic_vault};
 
 #[test]
@@ -49,20 +51,21 @@ fn open_unlock_browse_copy_lock() {
     let core = &f.core;
     let mut p = f.platform;
 
-    let root = core.list_groups().unwrap();
+    let start = core.workspace_start(3).unwrap();
+    let session = start.session;
+    let root = start.groups;
     assert_eq!(root.children.len(), 1);
     assert_eq!(root.children[0].name, "Work");
-    assert_eq!(core.list_entries(None).unwrap().len(), 2);
-    let work = core.list_entries(Some(&root.children[0].id)).unwrap();
+    assert_eq!(entries(core, &session, &Scope::All).unwrap().len(), 2);
+    let work = entries(core, &session, &Scope::Group(root.children[0].id.clone())).unwrap();
     assert_eq!(work[0].title.as_deref(), Some("Synthetic VPN"));
 
-    let mail = core
-        .list_entries(Some(&root.id))
+    let mail = entries(core, &session, &Scope::Group(root.id))
         .unwrap()
         .into_iter()
         .find(|e| e.title.as_deref() == Some("Synthetic mail"))
         .unwrap();
-    let detail = core.get_entry(&mail.id).unwrap();
+    let detail = core.workspace_entry(&session, &mail.id).unwrap();
     let pw = detail
         .fields
         .iter()
@@ -70,8 +73,9 @@ fn open_unlock_browse_copy_lock() {
         .unwrap();
     assert!(pw.protected && pw.value.is_none());
     assert_eq!(
-        core.reveal_field(&mail.id, fields::PASSWORD)
+        core.workspace_reveal(&session, &mail.id, fields::PASSWORD, 0)
             .unwrap()
+            .0
             .as_str(),
         SENTINEL
     );
@@ -79,7 +83,8 @@ fn open_unlock_browse_copy_lock() {
     drive(
         core,
         &mut p,
-        core.copy_field(&mail.id, fields::PASSWORD).unwrap(),
+        core.workspace_copy(&session, &mail.id, fields::PASSWORD)
+            .unwrap(),
         0,
     );
     assert_eq!(p.clipboard_text(), Some(SENTINEL));
@@ -87,21 +92,26 @@ fn open_unlock_browse_copy_lock() {
     let (events, _) = drive(core, &mut p, core.lock(), 0);
     assert_eq!(events, vec![Event::Locked(LockReason::Manual)]);
     assert_eq!(p.clipboard_text(), None, "lock clears own clipboard copy");
-    assert!(core.list_groups().is_err(), "locked: list_groups rejected");
     assert!(
-        core.list_entries(None).is_err(),
+        core.workspace_start(3).is_err(),
+        "locked: list_groups rejected"
+    );
+    assert!(
+        entries(core, &session, &Scope::All).is_err(),
         "locked: list_entries rejected"
     );
     assert!(
-        core.get_entry(&mail.id).is_err(),
+        core.workspace_entry(&session, &mail.id).is_err(),
         "locked: get_entry rejected"
     );
     assert!(
-        core.reveal_field(&mail.id, fields::PASSWORD).is_err(),
+        core.workspace_reveal(&session, &mail.id, fields::PASSWORD, 0)
+            .is_err(),
         "locked: reveal_field rejected"
     );
     assert!(
-        core.copy_field(&mail.id, fields::PASSWORD).is_err(),
+        core.workspace_copy(&session, &mail.id, fields::PASSWORD)
+            .is_err(),
         "locked: copy_field rejected"
     );
     assert_eq!(p.clipboard_text(), None, "locked: clipboard untouched");
@@ -119,11 +129,12 @@ fn clipboard_and_idle_deadlines_follow_rust() {
     f.run(f.core.reschedule_settings_timers());
     let core = &f.core;
     let mut p = f.platform;
-    let id = core.list_entries(None).unwrap()[0].id.clone();
+    let session = core.workspace_start(3).unwrap().session;
+    let id = entries(core, &session, &Scope::All).unwrap()[0].id.clone();
     let (_, wake) = drive(
         core,
         &mut p,
-        core.copy_field(&id, fields::TITLE).unwrap(),
+        core.workspace_copy(&session, &id, fields::TITLE).unwrap(),
         0,
     );
     assert_eq!(wake, Some(15_000));
@@ -137,7 +148,7 @@ fn clipboard_and_idle_deadlines_follow_rust() {
     );
     assert!(events.contains(&Event::ClipboardCleared));
     assert_eq!(p.clipboard_text(), None);
-    assert!(core.list_groups().is_ok());
+    assert!(core.workspace_start(3).is_ok());
     // 用户复制别的内容后，Rust 不清除别人的剪贴板。
     p.clipboard_write("user text");
     let (events, _) = drive(
@@ -202,8 +213,15 @@ fn screen_lock_and_sleep_lock_by_setting_and_clear_clipboard() {
         (SystemEvent::WillSleep, LockReason::Sleep),
     ] {
         f.unlock(&id, PASSWORD);
-        let entry = f.core.list_entries(None).unwrap()[0].id.clone();
-        f.run(f.core.copy_field(&entry, fields::TITLE).unwrap());
+        let session = f.core.workspace_start(3).unwrap().session;
+        let entry = entries(&f.core, &session, &Scope::All).unwrap()[0]
+            .id
+            .clone();
+        f.run(
+            f.core
+                .workspace_copy(&session, &entry, fields::TITLE)
+                .unwrap(),
+        );
         f.run(f.core.system_event(SystemEvent::AppDeactivated));
         assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
         let (events, _) = f.run(f.core.system_event(event));
@@ -248,7 +266,7 @@ fn missing_file_marks_recent_unavailable_and_lock_revokes_in_flight_unlock() {
     });
     f.run(f.core.lock());
     f.run(pending);
-    assert!(f.core.list_groups().is_err());
+    assert!(f.core.workspace_start(3).is_err());
     f.unlock(&id, PASSWORD);
     assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
 }
@@ -305,3 +323,6 @@ fn startup_restore_reads_preselected_vault_then_unlocks() {
     f.unlock(&id, PASSWORD);
     assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
 }
+
+#[path = "flow/workspace.rs"]
+mod workspace;

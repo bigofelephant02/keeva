@@ -18,7 +18,7 @@ import 'package:material_ui/material_ui.dart';
 class _FakeApi implements RustLibApi {
   ColorStyleView style = ColorStyleView.standard;
   AppearanceModeView mode = AppearanceModeView.system;
-  bool restore = true, screenLock = true, writeSucceeds = true;
+  bool screenLock = true, writeSucceeds = true;
   IdleTimeoutView idle = IdleTimeoutView.fiveMinutes;
   ClipboardTimeoutView clipboard = ClipboardTimeoutView.thirtySeconds;
 
@@ -28,7 +28,6 @@ class _FakeApi implements RustLibApi {
   AppSettingsView crateApiVaultAppSettings() => AppSettingsView(
     colorStyle: style,
     appearanceMode: mode,
-    restoreOnStartup: restore,
     idleTimeout: idle,
     lockOnScreenSleep: screenLock,
     clipboardTimeout: clipboard,
@@ -44,12 +43,6 @@ class _FakeApi implements RustLibApi {
   @override
   bool crateApiVaultSetAppearanceMode({required AppearanceModeView mode}) {
     this.mode = mode;
-    return writeSucceeds;
-  }
-
-  @override
-  bool crateApiVaultSetRestoreOnStartup({required bool enabled}) {
-    restore = enabled;
     return writeSucceeds;
   }
 
@@ -225,7 +218,6 @@ void main() {
     () => api
       ..style = ColorStyleView.standard
       ..mode = AppearanceModeView.system
-      ..restore = true
       ..screenLock = true
       ..writeSucceeds = true
       ..idle = IdleTimeoutView.fiveMinutes
@@ -350,7 +342,7 @@ void main() {
       Icons.palette_outlined,
     );
     expect(
-      tester.getBottomRight(keyed('settings-category-startup')).dy,
+      tester.getBottomRight(keyed('settings-category-clipboard')).dy,
       lessThanOrEqualTo(size.height),
     );
     await select(tester, 'security');
@@ -404,7 +396,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('锁定、剪贴板和启动设置提交实际意图', (tester) async {
+  testWidgets('锁定和剪贴板设置提交实际意图', (tester) async {
     var notified = 0;
     await pump(tester, openSecurity: true, onSettingsChanged: () => notified++);
     await tester.tap(find.text('5 分钟'));
@@ -423,11 +415,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.clipboard, ClipboardTimeoutView.fifteenSeconds);
 
-    await select(tester, 'startup');
-    await tester.tap(keyed('settings-restore-startup'));
-    await tester.pumpAndSettle();
-    expect(api.restore, isFalse);
-    expect(notified, 4);
+    expect(keyed('settings-category-startup'), findsNothing);
+    expect(notified, 3);
   });
 
   testWidgets('设备不可用时隐藏开关，仍可移除已有登记', (tester) async {

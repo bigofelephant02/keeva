@@ -27,7 +27,7 @@ void main() {
     final compound = base64Decode(
       const String.fromEnvironment('COMPOUND_FIXTURE_B64'),
     );
-    expect(compound.isNotEmpty, isTrue);
+    expect(compound[8] | (compound[9] << 8), 0);
     WidgetController.hitTestWarningShouldBeFatal = true;
     await RustLib.init(
       externalLibrary: ExternalLibrary.process(iKnowHowToUseIt: true),
@@ -113,6 +113,7 @@ void main() {
     await typePassword(t, syntheticPassword);
     await press('unlock');
     expect(access.accessView().phase, access.AccessPhase.unlocked);
+    expect(find.text('Synthetic mail'), findsOneWidget);
     await press('lock');
     await press('quick-unlock');
     expect(access.accessView().phase, access.AccessPhase.unlocked);

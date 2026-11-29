@@ -25,8 +25,7 @@ class AppSettingsPage extends StatefulWidget {
 enum _Category {
   appearance('外观', Icons.palette_outlined),
   security('安全', Icons.lock_outline),
-  clipboard('剪贴板', Icons.content_paste_outlined),
-  startup('启动', Icons.power_settings_new);
+  clipboard('剪贴板', Icons.content_paste_outlined);
 
   const _Category(this.title, this.icon);
 
@@ -37,7 +36,6 @@ enum _Category {
     appearance => (c.blueC, c.onBlueC),
     security => (c.tealC, c.onTealC),
     clipboard => (c.roseC, c.onRoseC),
-    startup => (c.orangeC, c.onOrangeC),
   };
 }
 
@@ -413,7 +411,6 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                     _Category.appearance => _appearance(ui),
                     _Category.security => _security(ui),
                     _Category.clipboard => _clipboard(),
-                    _Category.startup => _startup(),
                   },
                 ],
               ),
@@ -560,13 +557,6 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
         _saved(setClipboardTimeout(timeout: timeout));
       }
     },
-  );
-
-  Widget _startup() => KSwitchRow(
-    key: const Key('settings-restore-startup'),
-    title: '打开上次使用的密码库',
-    value: _settings.restoreOnStartup,
-    onChanged: (on) => _saved(setRestoreOnStartup(enabled: on)),
   );
 }
 

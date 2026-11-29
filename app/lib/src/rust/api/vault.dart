@@ -9,24 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
-
-GroupNodeView listGroups() => RustLib.instance.api.crateApiVaultListGroups();
-
-/// group_id 为 None 时列出全部条目（不含回收站）。
-List<EntrySummaryView> listEntries({String? groupId}) =>
-    RustLib.instance.api.crateApiVaultListEntries(groupId: groupId);
-
-EntryDetailView getEntry({required String id}) =>
-    RustLib.instance.api.crateApiVaultGetEntry(id: id);
-
-/// 明文跨 FFI 后由 UI 持有；Rust 侧副本随 Zeroizing 释放清零。
-String revealField({required String id, required String key}) =>
-    RustLib.instance.api.crateApiVaultRevealField(id: id, key: key);
-
-/// 返回 ClipboardWrite 效果，由宿主执行。
-ReplyView copyField({required String id, required String key}) =>
-    RustLib.instance.api.crateApiVaultCopyField(id: id, key: key);
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 /// 评估新主密码强度（新建库强度条）。不保存密码。
 StrengthView passwordStrength({required String password}) =>
@@ -46,9 +29,6 @@ bool setColorStyle({required ColorStyleView style}) =>
 bool setAppearanceMode({required AppearanceModeView mode}) =>
     RustLib.instance.api.crateApiVaultSetAppearanceMode(mode: mode);
 
-bool setRestoreOnStartup({required bool enabled}) =>
-    RustLib.instance.api.crateApiVaultSetRestoreOnStartup(enabled: enabled);
-
 bool setIdleTimeout({required IdleTimeoutView timeout}) =>
     RustLib.instance.api.crateApiVaultSetIdleTimeout(timeout: timeout);
 
@@ -65,7 +45,6 @@ ReplyView rescheduleSettingsTimers() =>
 class AppSettingsView {
   final ColorStyleView colorStyle;
   final AppearanceModeView appearanceMode;
-  final bool restoreOnStartup;
   final IdleTimeoutView idleTimeout;
   final bool lockOnScreenSleep;
   final ClipboardTimeoutView clipboardTimeout;
@@ -73,7 +52,6 @@ class AppSettingsView {
   const AppSettingsView({
     required this.colorStyle,
     required this.appearanceMode,
-    required this.restoreOnStartup,
     required this.idleTimeout,
     required this.lockOnScreenSleep,
     required this.clipboardTimeout,
@@ -83,7 +61,6 @@ class AppSettingsView {
   int get hashCode =>
       colorStyle.hashCode ^
       appearanceMode.hashCode ^
-      restoreOnStartup.hashCode ^
       idleTimeout.hashCode ^
       lockOnScreenSleep.hashCode ^
       clipboardTimeout.hashCode;
@@ -95,7 +72,6 @@ class AppSettingsView {
           runtimeType == other.runtimeType &&
           colorStyle == other.colorStyle &&
           appearanceMode == other.appearanceMode &&
-          restoreOnStartup == other.restoreOnStartup &&
           idleTimeout == other.idleTimeout &&
           lockOnScreenSleep == other.lockOnScreenSleep &&
           clipboardTimeout == other.clipboardTimeout;
@@ -145,34 +121,6 @@ class EntryDetailView {
           notes == other.notes &&
           createdAt == other.createdAt &&
           modifiedAt == other.modifiedAt;
-}
-
-class EntrySummaryView {
-  final String id;
-  final String? title;
-  final String? username;
-  final String? url;
-
-  const EntrySummaryView({
-    required this.id,
-    this.title,
-    this.username,
-    this.url,
-  });
-
-  @override
-  int get hashCode =>
-      id.hashCode ^ title.hashCode ^ username.hashCode ^ url.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is EntrySummaryView &&
-          runtimeType == other.runtimeType &&
-          id == other.id &&
-          title == other.title &&
-          username == other.username &&
-          url == other.url;
 }
 
 /// 受保护字段的 value 为 None；需要时调用 reveal_field。

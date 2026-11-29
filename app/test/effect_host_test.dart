@@ -11,6 +11,17 @@ import 'package:keelune/src/rust/frb_generated.dart';
 
 class _Reports implements RustLibApi {
   final outcomes = <OutcomeView>[];
+  String? nextClaim;
+  final claims = <BigInt>[];
+
+  @override
+  String? crateApiSessionClaimClipboard({required BigInt token}) {
+    claims.add(token);
+    final result = nextClaim;
+    nextClaim = null;
+    return result;
+  }
+
   @override
   Future<ReplyView> crateApiSessionReportEffect({
     required OutcomeView outcome,
@@ -31,6 +42,14 @@ class _Platform extends PlatformChannel {
   final picked = Completer<PickedFile?>();
   final closed = <int>[];
   final queries = <String>[];
+  int writes = 0;
+
+  @override
+  Future<String> clipboardWrite(String text) async {
+    writes++;
+    return 'owner';
+  }
+
   @override
   Stream<void> stateChanges() => peer;
   @override
@@ -71,7 +90,6 @@ void main() {
       EffectView(
         kind: kind,
         reference: 'lease',
-        text: '',
         owner: '',
         token: token,
         atMs: BigInt.zero,
@@ -82,6 +100,18 @@ void main() {
     ],
   );
   setUp(reports.outcomes.clear);
+  test('同一复制指令只领取一次，过期指令不能写剪贴板', () async {
+    final platform = _Platform();
+    final host = EffectHost(platform, observeSystemEvents: false);
+    addTearDown(host.dispose);
+    reports.nextClaim = 'synthetic';
+    await host.run(request(EffectKind.clipboardWrite));
+    await host.run(request(EffectKind.clipboardWrite));
+    expect(reports.claims, [token, token]);
+    expect(platform.writes, 1);
+    expect(reports.outcomes.single.owner, 'owner');
+    expect(reports.outcomes.single.token, token);
+  });
   test('两台引擎均重读，文件面板和回执仅由发起引擎执行', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);

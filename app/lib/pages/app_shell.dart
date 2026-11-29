@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
@@ -7,6 +8,7 @@ import '../platform/platform_channel.dart';
 import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart';
 import '../src/rust/api/vault.dart';
+import '../src/rust/api/workspace.dart';
 import '../theme/theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/ui.dart';
@@ -18,6 +20,9 @@ import 'unlock_page.dart';
 export 'access_feedback.dart';
 
 part 'workspace_view.dart';
+part 'workspace_navigation.dart';
+part 'workspace_list.dart';
+part 'workspace_reader.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.host, required this.platform});
@@ -71,6 +76,8 @@ class _AppShellState extends State<AppShell> {
         setState(() => _unlockForm = UniqueKey());
         final message = lockReasonText(event.lockReason);
         if (message != null) KStatusToast.show(context, message);
+      case EventKind.clipboardCopied:
+        KStatusToast.show(context, '已复制');
       case EventKind.clipboardCleared:
         KStatusToast.show(context, '剪贴板已清除。');
       default:
@@ -124,6 +131,9 @@ class _AppShellState extends State<AppShell> {
     final Widget page;
     if (unlocked) {
       page = Workspace(
+        key: ValueKey((_view.target?.id, _unlockForm)),
+        target: _view.target,
+        onSettings: _settings,
         host: widget.host,
         onLock: () => widget.host.run(lock()),
       );
@@ -161,7 +171,7 @@ class _AppShellState extends State<AppShell> {
           fit: StackFit.expand,
           children: [
             page,
-            if (ui.touch && !_creating)
+            if (ui.touch && !_creating && !unlocked)
               Align(
                 alignment: Alignment.topRight,
                 child: KIconAction(

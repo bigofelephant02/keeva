@@ -35,17 +35,17 @@ fn quick_unlock_opens_vault_without_master_password_entry() {
     );
     f.run(f.core.submit_access(AccessIntent::QuickUnlock(id)));
     assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
-    let entry = f
-        .core
-        .list_entries(None)
+    let session = f.core.workspace_start(3).unwrap().session;
+    let entry = support::entries(&f.core, &session, &keelune_core::workspace::Scope::All)
         .unwrap()
         .into_iter()
         .find(|e| e.title.as_deref() == Some("Synthetic mail"))
         .unwrap();
     assert!(
         f.core
-            .reveal_field(&entry.id, fields::PASSWORD)
+            .workspace_reveal(&session, &entry.id, fields::PASSWORD, 0)
             .unwrap()
+            .0
             .as_str()
             == SENTINEL
     );

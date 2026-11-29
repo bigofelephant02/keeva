@@ -11,6 +11,7 @@ import 'k_tooltip.dart';
 part 'k_file_button.dart';
 part 'k_menu.dart';
 part 'k_choice.dart';
+part 'k_list_action.dart';
 
 /// 按钮种类。用枚举而不是字符串，打错会编译失败。
 enum KButtonKind { primary, secondary, quiet, danger }
@@ -343,12 +344,19 @@ class KIconAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
+    final starred = selected && glyph == Glyph.star;
     final ink = onPressed == null
         ? ui.disabled
+        : starred
+        ? c.favorite
         : selected
         ? c.onPrimaryContainer
         : c.onSurfaceVariant;
-    final fill = selected ? c.primaryContainer : c.surface.withValues(alpha: 0);
+    final fill = starred
+        ? c.favoriteContainer
+        : selected
+        ? c.primaryContainer
+        : c.surface.withValues(alpha: 0);
     return KTooltip(
       message: label,
       excludeFromSemantics: true,
@@ -367,9 +375,16 @@ class KIconAction extends StatelessWidget {
           focusRing: ring,
           child: SizedBox.square(
             dimension: _KCompactExtent.of(context) ?? ui.metrics.target,
-            child: glyph == null
-                ? Icon(icon, size: ui.metrics.icon, color: ink)
-                : GlyphIcon(glyph!, size: ui.metrics.icon, color: ink),
+            child: Center(
+              child: glyph == null
+                  ? Icon(icon, size: ui.metrics.icon, color: ink)
+                  : GlyphIcon(
+                      glyph!,
+                      size: ui.metrics.icon,
+                      color: ink,
+                      filled: starred,
+                    ),
+            ),
           ),
         ),
       ),

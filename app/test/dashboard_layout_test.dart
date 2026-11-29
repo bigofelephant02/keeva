@@ -258,30 +258,6 @@ void main() {
     expect(t.getSize(sidebar).width, 240);
   });
 
-  testWidgets('中屏断点（621–930）：侧栏自动为 76 图标栏，列表 310', (t) async {
-    await _pump(t, size: const Size(900, 800));
-    expect(t.getSize(find.byKey(const Key('dashboard-sidebar'))).width, 76);
-    expect(t.getSize(find.byKey(const Key('dashboard-list'))).width, 310);
-    expect(find.byKey(const Key('entry-detail')), findsOneWidget);
-  });
-
-  testWidgets('窄屏断点（≤620）：侧栏 64，列表与详情互斥，返回回到列表', (t) async {
-    await _pump(t, size: const Size(480, 800));
-    expect(t.getSize(find.byKey(const Key('dashboard-sidebar'))).width, 64);
-    expect(find.byKey(const Key('toggle-sidebar')), findsNothing);
-    expect(find.byKey(const Key('dashboard-list')), findsOneWidget);
-    expect(find.byKey(const Key('entry-detail')), findsNothing);
-    await t.tap(find.byKey(const Key('entry-row-3')));
-    await t.pumpAndSettle();
-    expect(find.byKey(const Key('dashboard-list')), findsNothing);
-    expect(find.byKey(const Key('dashboard-sidebar')), findsNothing);
-    expect(find.byKey(const Key('entry-detail')), findsOneWidget);
-    await t.tap(find.byKey(const Key('mobile-back')));
-    await t.pumpAndSettle();
-    expect(find.byKey(const Key('dashboard-list')), findsOneWidget);
-    expect(find.byKey(const Key('entry-detail')), findsNothing);
-  });
-
   testWidgets('回收站视图：标题、已删除条目、操作未接入，侧栏入口选中', (t) async {
     await _pump(t, section: DashboardSection.recycle, entry: 10);
     final list = find.byKey(const Key('dashboard-list'));

@@ -99,13 +99,6 @@ struct Stored {
     registrations_complete: bool,
     vaults: Vec<RecentVault>,
     registrations: Vec<RecentVault>,
-    /// 启动时恢复最近一个库（§2.3）。旧文件没有该字段，按开启读取。
-    #[serde(default = "on")]
-    restore_last: bool,
-}
-
-fn on() -> bool {
-    true
 }
 
 impl Stored {
@@ -139,7 +132,6 @@ impl RecentVaults {
             vaults: Vec::new(),
             registrations: Vec::new(),
             registrations_complete: complete,
-            restore_last: true,
         };
         let (state, corrupted) = match fs::read(dir.join(FILE_NAME)) {
             Ok(bytes) => match serde_json::from_slice::<Stored>(&bytes) {
@@ -168,22 +160,9 @@ impl RecentVaults {
         self.lock().vaults.clone()
     }
 
-    /// 启动时是否恢复最近一个库。
-    pub fn restore_last(&self) -> bool {
-        self.lock().restore_last
-    }
-
-    pub fn set_restore_last(&self, on: bool) -> io::Result<()> {
-        self.update(|state| state.restore_last = on)
-    }
-
-    /// 启动时预选的库：开启恢复时为最近一个，否则不预选。不跳过主密码。
+    /// 启动时预选最近使用的库，保持锁定。
     pub fn startup_selection(&self) -> Option<RecentVault> {
-        let state = self.lock();
-        state
-            .restore_last
-            .then(|| state.vaults.first().cloned())
-            .flatten()
+        self.lock().vaults.first().cloned()
     }
 
     /// Commit to disk before publishing a change or returning any superseded grants.
@@ -370,18 +349,15 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn restore_last_persists_and_incomplete_catalog_fails_closed() {
+    fn startup_selection_persists_and_incomplete_catalog_fails_closed() {
         let dir = temp_dir();
         let (recent, _) = RecentVaults::load(dir.clone());
-        assert!(recent.restore_last());
         assert_eq!(recent.startup_selection(), None);
         recent.store_entry(vault("a"), true).unwrap();
         assert_eq!(recent.startup_selection().unwrap().id, "a");
-        recent.set_restore_last(false).unwrap();
         let (reloaded, corrupted) = RecentVaults::load(dir.clone());
         assert!(!corrupted);
-        assert!(!reloaded.restore_last());
-        assert_eq!(reloaded.startup_selection(), None);
+        assert_eq!(reloaded.startup_selection().unwrap().id, "a");
         // A missing registration table must not authorize a secure-storage sweep.
         fs::write(dir.join(FILE_NAME), br#"{"vaults":[]}"#).unwrap();
         let (_, corrupted) = RecentVaults::load(dir.clone());
@@ -445,23 +421,6 @@ pub(crate) mod tests {
         assert_eq!(references(&recent), ["b"]);
         let (reloaded, _) = RecentVaults::load(dir.clone());
         assert_eq!(references(&reloaded), ["b"]);
-        fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn retrying_the_same_restore_preference_persists_after_save_failure() {
-        let dir = temp_dir();
-        let (recent, _) = RecentVaults::load(dir.clone());
-        let blocked_path = dir.join(FILE_NAME);
-        fs::create_dir_all(&blocked_path).unwrap();
-        assert!(recent.set_restore_last(false).is_err());
-        assert!(recent.restore_last());
-
-        fs::remove_dir(blocked_path).unwrap();
-        recent.set_restore_last(false).unwrap();
-        let (reloaded, corrupted) = RecentVaults::load(dir.clone());
-        assert!(!corrupted);
-        assert!(!reloaded.restore_last());
         fs::remove_dir_all(dir).unwrap();
     }
 

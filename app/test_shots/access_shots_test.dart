@@ -165,7 +165,7 @@ void main() {
       ('vibrant-dark', Brightness.dark, false, false, KColorStyle.vibrant),
     ]) {
       api.recent = recent;
-      api.startup = api.noStartup || recent.isEmpty ? null : recent.first.id;
+      api.startup = recent.isEmpty ? null : recent.first.id;
       if (restoring) api.phase = AccessPhase.restoring;
       final key = GlobalKey();
       const platform = PlatformChannel();
@@ -578,12 +578,6 @@ void main() {
       ],
     );
     api.recovery = const [AccessIntentKind.retry];
-  });
-
-  testWidgets('welcome-history-only', (t) async {
-    api.noStartup = true;
-    await shot(t, 'welcome-history-only', recent: [_vault]);
-    api.noStartup = false;
   });
 
   testWidgets(

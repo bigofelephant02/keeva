@@ -43,6 +43,9 @@ ReplyView reportActivity({required BigInt nowMs}) =>
 ReplyView reportSystemEvent({required SystemEventView event}) =>
     RustLib.instance.api.crateApiSessionReportSystemEvent(event: event);
 
+String? claimClipboard({required BigInt token}) =>
+    RustLib.instance.api.crateApiSessionClaimClipboard(token: token);
+
 /// 宿主要执行的单项平台操作。token 原样带回，不比较。
 enum EffectKind {
   biometricCapability,
@@ -76,13 +79,12 @@ enum EffectKind {
   keychainList,
 }
 
-/// 字段按 kind 取用：ReleaseReference 用 reference，ClipboardWrite 用 text/token，
+/// 字段按 kind 取用：ReleaseReference 用 reference，ClipboardWrite 用 token，
 /// ClipboardClearIfOwner 用 owner，WakeAt 用 at_ms。
 class EffectView {
   final List<String>? extensions;
   final EffectKind? kind;
   final String reference;
-  final String text;
   final String owner;
   final BigInt token;
   final BigInt atMs;
@@ -97,7 +99,6 @@ class EffectView {
     this.extensions,
     this.kind,
     required this.reference,
-    required this.text,
     required this.owner,
     required this.token,
     required this.atMs,
@@ -113,7 +114,6 @@ class EffectView {
       extensions.hashCode ^
       kind.hashCode ^
       reference.hashCode ^
-      text.hashCode ^
       owner.hashCode ^
       token.hashCode ^
       atMs.hashCode ^
@@ -128,7 +128,6 @@ class EffectView {
           extensions == other.extensions &&
           kind == other.kind &&
           reference == other.reference &&
-          text == other.text &&
           owner == other.owner &&
           token == other.token &&
           atMs == other.atMs &&
@@ -140,6 +139,7 @@ enum EventKind {
   unlocked,
   locked,
   clipboardCleared,
+  clipboardCopied,
   recentSaveFailed,
   created,
   createFailed,

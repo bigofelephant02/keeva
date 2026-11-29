@@ -54,9 +54,10 @@ Future<void> checkMobileSettingsReturn(
     await tester.pumpAndSettle();
   }
 
-  await tap('group-all');
   expect(key('entry-synthetic'), findsOneWidget);
-  await tap('app-settings');
+  await tap('workspace-drawer');
+  await tester.tap(find.text('设置'));
+  await tester.pumpAndSettle();
   await tap('settings-category-security');
   expect(key('entry-synthetic'), findsNothing);
   await tester.binding.handlePopRoute();
@@ -66,7 +67,9 @@ Future<void> checkMobileSettingsReturn(
   expect(key('entry-synthetic'), findsOneWidget);
   await capture?.call(boundary, 'contract-10-phone-return-session');
 
-  await tap('app-settings');
+  await tap('workspace-drawer');
+  await tester.tap(find.text('设置'));
+  await tester.pumpAndSettle();
   api.phase = AccessPhase.locked;
   await host.run(changed);
   await tester.pumpAndSettle();

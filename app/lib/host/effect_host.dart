@@ -156,9 +156,11 @@ class EffectHost {
           await _platform.atomicReplace(e.reference, e.bytes);
           return result(OutcomeKind.fileWritten);
         case EffectKind.clipboardWrite:
+          final text = claimClipboard(token: e.token);
+          if (text == null) return null;
           return result(
             OutcomeKind.clipboardWritten,
-            owner: await _platform.clipboardWrite(e.text),
+            owner: await _platform.clipboardWrite(text),
           );
         case EffectKind.clipboardClearIfOwner:
           await _platform.clipboardClearIfOwner(e.owner);

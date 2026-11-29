@@ -102,7 +102,7 @@ def format_dart(raw):
 
 def shared_glyphs(html):
     # Export Flutter icons and the four approved Dashboard commands.
-    names = ('vault', 'star', 'tag', 'folder', 'folder-add', 'lock', 'sidebar', 'search', 'sort', 'move',
+    names = ('vault', 'star', 'tag', 'folder', 'folder-add', 'lock', 'menu', 'sidebar', 'search', 'sort', 'move',
              'plus', 'copy', 'open-website', 'eye', 'eye-off', 'remove-circle', 'trash', 'more',
              'back', 'empty', 'undo', 'redo', 'password-generate', 'check', 'close', 'chevron',
              'info', 'identity', 'globe', 'note', 'timer', 'paperclip')

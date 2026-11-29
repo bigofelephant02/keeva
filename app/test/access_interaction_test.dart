@@ -190,13 +190,6 @@ void main() {
     expect(find.byKey(const Key('info-b')), findsOneWidget);
   });
 
-  testWidgets('启动预选来自 Rust：关闭恢复时不预选、不给解锁', (tester) async {
-    api.startup = null;
-    await pumpWith(tester, [_v('a'), _v('b')], startup: null);
-    expect(find.byKey(const Key('unlock')), findsNothing);
-    expect(find.byKey(const Key('vault-trigger')), findsOneWidget);
-  });
-
   testWidgets('启动预选来自 Rust：预选第二个库', (tester) async {
     await pumpWith(tester, [_v('a'), _v('b')], startup: 'b');
     await tester.enterText(find.byKey(const Key('password')), 'x');

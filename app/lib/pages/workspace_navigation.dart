@@ -1,0 +1,414 @@
+part of 'app_shell.dart';
+
+extension on _WorkspaceState {
+  Widget _navigation(
+    BuildContext context, {
+    required bool rail,
+    required bool drawer,
+  }) {
+    final ui = KUi.of(context);
+    final c = ui.colors;
+    final start = _start;
+    final vault = widget.target;
+    final rows = <Widget>[];
+    void addScope(
+      Key key,
+      BrowseScopeView scope,
+      String label,
+      Glyph glyph,
+      Color fill,
+      Color ink, {
+      int depth = 0,
+    }) {
+      rows.add(
+        _NavigationRow(
+          key: key,
+          label: label,
+          glyph: glyph,
+          fill: fill,
+          ink: ink,
+          rail: rail,
+          depth: depth,
+          selected: _scope == scope,
+          onTap: () => _navigate(scope),
+        ),
+      );
+    }
+
+    void addGroups(List<GroupNodeView> groups, int depth) {
+      for (final group in groups) {
+        addScope(
+          Key('group-${group.id}'),
+          BrowseScopeView(kind: ScopeKindView.group, value: group.id),
+          group.name,
+          Glyph.folder,
+          depth.isEven ? c.blueC : c.tealC,
+          depth.isEven ? c.onBlueC : c.onTealC,
+          depth: depth,
+        );
+        if (!drawer && depth < 2) addGroups(group.children, depth + 1);
+      }
+    }
+
+    addScope(
+      const Key('group-all'),
+      const BrowseScopeView(kind: ScopeKindView.all),
+      '全部',
+      Glyph.vault,
+      c.blue,
+      c.surface,
+    );
+    addScope(
+      const Key('workspace-favorites'),
+      const BrowseScopeView(kind: ScopeKindView.favorites),
+      '收藏',
+      Glyph.star,
+      c.rose,
+      c.surface,
+    );
+    final tags = start?.tags ?? [];
+    Widget tagRow(VoidCallback press) => _NavigationRow(
+      key: const Key('workspace-tags'),
+      label: '标签',
+      glyph: Glyph.tag,
+      fill: c.teal,
+      ink: c.surface,
+      rail: rail,
+      selected: _scope.kind == ScopeKindView.tag,
+      onTap: press,
+    );
+    rows.add(
+      drawer
+          ? tagRow(_openTagSheet)
+          : KMenuAnchor(
+              maxHeight: MediaQuery.sizeOf(context).height * .6,
+              menuChildren: [
+                if (_scope.kind == ScopeKindView.tag)
+                  KMenuRow(
+                    label: '取消筛选',
+                    onPressed: () => _navigate(
+                      const BrowseScopeView(kind: ScopeKindView.all),
+                    ),
+                  ),
+                if (tags.isEmpty) const KMenuRow(label: '暂无标签'),
+                for (final tag in tags)
+                  KMenuRow(
+                    key: Key('workspace-tag-$tag'),
+                    label: tag,
+                    selected:
+                        _scope.kind == ScopeKindView.tag && _scope.value == tag,
+                    onPressed: () => _navigate(
+                      BrowseScopeView(kind: ScopeKindView.tag, value: tag),
+                    ),
+                  ),
+              ],
+              builder: (_, menu) =>
+                  tagRow(() => menu.isOpen ? menu.close() : menu.open()),
+            ),
+    );
+    if (start != null && start.groups.children.isNotEmpty) {
+      rows.add(Divider(color: c.outline, height: KSpace.xl));
+      if (!rail) {
+        rows.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: KSpace.sm,
+              vertical: KSpace.xs,
+            ),
+            child: Text(
+              '分组',
+              style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
+            ),
+          ),
+        );
+      }
+      addGroups(start.groups.children, 0);
+    }
+    addScope(
+      const Key('workspace-recycle'),
+      const BrowseScopeView(kind: ScopeKindView.recycle),
+      '回收站',
+      Glyph.trash,
+      c.roseC,
+      c.onRoseC,
+    );
+    return ColoredBox(
+      color: c.container,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: KSpace.sm,
+          vertical: KSpace.sm,
+        ),
+        child: Column(
+          children: [
+            Row(
+              mainAxisAlignment: rail
+                  ? MainAxisAlignment.center
+                  : MainAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(KSpace.xs),
+                  child: Image.asset(
+                    'assets/branding/keelune-mark.png',
+                    width: KIconSize.lg,
+                    height: KIconSize.lg,
+                    semanticLabel: rail ? vault?.label : null,
+                  ),
+                ),
+                if (!rail) ...[
+                  const SizedBox(width: KSpace.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          vault?.label ?? '密码库',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: ui.style(ui.type.section),
+                        ),
+                        if (vault?.readOnly == true)
+                          Text(
+                            '只读',
+                            style: ui.style(
+                              ui.type.caption,
+                              color: c.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (vault != null)
+                    KMenuAnchor(
+                      menuChildren: [
+                        KMenuHeader(title: vault.fileName),
+                        if (vault.directory.isNotEmpty)
+                          KMenuHeader(title: vault.directory),
+                        if (vault.kdbxMinor != null)
+                          KMenuHeader(title: 'KDBX 4.${vault.kdbxMinor}'),
+                      ],
+                      builder: (_, menu) => KIconAction(
+                        glyph: Glyph.info,
+                        label: '密码库信息',
+                        onPressed: menu.open,
+                      ),
+                    ),
+                  if (drawer)
+                    KIconAction(
+                      glyph: Glyph.close,
+                      label: '关闭菜单',
+                      onPressed: () => _scaffold.currentState?.closeDrawer(),
+                    ),
+                ],
+              ],
+            ),
+            const SizedBox(height: KSpace.md),
+            Expanded(
+              child: ListView(
+                key: PageStorageKey(rail ? 'rail' : 'navigation'),
+                children: rows,
+              ),
+            ),
+            Divider(color: c.outline, height: KSpace.lg),
+            if ((drawer || ui.touch) && widget.onSettings != null)
+              _NavigationRow(
+                key: const Key('workspace-settings'),
+                label: '设置',
+                glyph: null,
+                fill: c.neutralC,
+                ink: c.onNeutralC,
+                rail: rail,
+                onTap: () {
+                  _scaffold.currentState?.closeDrawer();
+                  widget.onSettings!();
+                },
+              ),
+            _NavigationRow(
+              key: const Key('lock'),
+              label: '锁定密码库',
+              glyph: Glyph.lock,
+              fill: c.blueC,
+              ink: c.onBlueC,
+              rail: rail,
+              onTap: widget.onLock,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NavigationRow extends StatelessWidget {
+  const _NavigationRow({
+    super.key,
+    required this.label,
+    required this.glyph,
+    required this.fill,
+    required this.ink,
+    required this.rail,
+    required this.onTap,
+    this.depth = 0,
+    this.selected = false,
+  });
+  final String label;
+  final Glyph? glyph;
+  final Color fill, ink;
+  final bool rail, selected;
+  final int depth;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final icon = Container(
+      width: KIconSize.lg,
+      height: KIconSize.lg,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
+      child: glyph == null
+          ? Icon(Icons.settings_outlined, size: KIconSize.md, color: ink)
+          : GlyphIcon(glyph!, size: KIconSize.md, color: ink),
+    );
+    final row = KListAction(
+      label: label,
+      selected: selected,
+      onPressed: onTap,
+      child: rail
+          ? Center(child: icon)
+          : Padding(
+              padding: EdgeInsetsDirectional.only(
+                start: KSpace.sm + depth * KSpace.md,
+                end: KSpace.sm,
+              ),
+              child: Row(
+                children: [
+                  icon,
+                  const SizedBox(width: KSpace.md),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ui.style(
+                        ui.type.navigation,
+                        color: selected
+                            ? ui.colors.onPrimaryContainer
+                            : ui.colors.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+    );
+    return rail ? Tooltip(message: label, child: row) : row;
+  }
+}
+
+class _TagSheet extends StatelessWidget {
+  const _TagSheet({
+    required this.tags,
+    required this.scope,
+    required this.onClose,
+    required this.onPick,
+  });
+  final List<String> tags;
+  final BrowseScopeView scope;
+  final VoidCallback onClose;
+  final ValueChanged<BrowseScopeView> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    return Semantics(
+      scopesRoute: true,
+      namesRoute: true,
+      label: '标签',
+      explicitChildNodes: true,
+      child: Material(
+        color: ui.colors.surface,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(KRadius.dialog),
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * .65,
+            maxWidth: KLayout.dialogMax,
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    KSpace.lg,
+                    KSpace.sm,
+                    KSpace.sm,
+                    0,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text('标签', style: ui.style(ui.type.section)),
+                      ),
+                      KIconAction(
+                        label: '关闭标签筛选',
+                        glyph: Glyph.close,
+                        autofocus: true,
+                        onPressed: onClose,
+                      ),
+                    ],
+                  ),
+                ),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.all(KSpace.sm),
+                    children: [
+                      if (scope.kind == ScopeKindView.tag)
+                        _NavigationRow(
+                          label: '取消筛选',
+                          glyph: Glyph.vault,
+                          ink: ui.colors.onBlueC,
+                          fill: ui.colors.blueC,
+                          rail: false,
+                          onTap: () => onPick(
+                            const BrowseScopeView(kind: ScopeKindView.all),
+                          ),
+                        ),
+                      if (tags.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(KSpace.lg),
+                          child: Text('暂无标签', style: ui.style(ui.type.body)),
+                        ),
+                      for (final tag in tags)
+                        _NavigationRow(
+                          key: Key('workspace-tag-$tag'),
+                          label: tag,
+                          glyph: Glyph.tag,
+                          ink: ui.colors.onTealC,
+                          fill: ui.colors.tealC,
+                          rail: false,
+                          selected:
+                              scope.kind == ScopeKindView.tag &&
+                              scope.value == tag,
+                          onTap: () => onPick(
+                            BrowseScopeView(
+                              kind: ScopeKindView.tag,
+                              value: tag,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

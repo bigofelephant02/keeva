@@ -4,3 +4,7 @@ app/lib/pages/app_shell.dart
 app/lib/pages/app_settings.dart
 app/lib/pages/unlock_page.dart
 app/lib/pages/vault_info_panel.dart
+app/lib/pages/workspace_list.dart
+app/lib/pages/workspace_navigation.dart
+app/lib/pages/workspace_reader.dart
+app/lib/pages/workspace_view.dart

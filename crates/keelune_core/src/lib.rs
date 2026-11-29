@@ -19,6 +19,7 @@ pub use session::access::{
     AccessView, BiometricMethod, FileIdentity, FileRequest, FileResult, FileSelection,
     VaultSummary,
 };
+pub use session::workspace;
 pub use session::{
     Core, DEFAULT_CLIPBOARD_MS, DEFAULT_IDLE_MS, Effect, Event, FileError, KeychainError,
     LockReason, OpenError, Outcome, QuickUnlockError, Reply, SystemEvent, Token,
@@ -27,7 +28,7 @@ pub use settings::{
     AppSettings, AppearanceMode, ClipboardTimeout, ColorStyle, IdleTimeout, SettingsSnapshot,
 };
 pub use strength::{Strength, password_strength};
-pub use view::{EntryDetail, EntrySummary, FieldView, GroupNode};
+pub use view::{EntryDetail, FieldView, GroupNode};
 pub use zeroize::Zeroizing;
 
 /// 核心 crate 版本，用于打通 UI → facade → core 调用链。

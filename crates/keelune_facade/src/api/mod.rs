@@ -9,3 +9,4 @@ pub fn core_version() -> String {
 pub mod access;
 pub mod session;
 pub mod vault;
+pub mod workspace;

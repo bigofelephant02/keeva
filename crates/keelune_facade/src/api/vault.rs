@@ -1,11 +1,11 @@
 //! 工作区、新建库和应用偏好接口。只暴露 facade 自有的视图类型。
 
 use keelune_core::{
-    AppearanceMode, ClipboardTimeout, ColorStyle, EntryDetail, EntrySummary, GroupNode,
-    IdleTimeout, UnavailableReason,
+    AppearanceMode, ClipboardTimeout, ColorStyle, EntryDetail, GroupNode, IdleTimeout,
+    UnavailableReason,
 };
 
-use super::session::{OpenErrorView, ReplyView, core};
+use super::session::{ReplyView, core};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroupNodeView {
@@ -22,25 +22,6 @@ impl From<GroupNode> for GroupNodeView {
             name: g.name,
             children: g.children.into_iter().map(Into::into).collect(),
             entry_count: g.entry_count,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EntrySummaryView {
-    pub id: String,
-    pub title: Option<String>,
-    pub username: Option<String>,
-    pub url: Option<String>,
-}
-
-impl From<EntrySummary> for EntrySummaryView {
-    fn from(e: EntrySummary) -> Self {
-        Self {
-            id: e.id,
-            title: e.title,
-            username: e.username,
-            url: e.url,
         }
     }
 }
@@ -82,43 +63,6 @@ impl From<EntryDetail> for EntryDetailView {
             modified_at: d.modified_at,
         }
     }
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn list_groups() -> Result<GroupNodeView, OpenErrorView> {
-    core().list_groups().map(Into::into).map_err(Into::into)
-}
-
-/// group_id 为 None 时列出全部条目（不含回收站）。
-#[flutter_rust_bridge::frb(sync)]
-pub fn list_entries(group_id: Option<String>) -> Result<Vec<EntrySummaryView>, OpenErrorView> {
-    core()
-        .list_entries(group_id.as_deref())
-        .map(|v| v.into_iter().map(Into::into).collect())
-        .map_err(Into::into)
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn get_entry(id: String) -> Result<EntryDetailView, OpenErrorView> {
-    core().get_entry(&id).map(Into::into).map_err(Into::into)
-}
-
-/// 明文跨 FFI 后由 UI 持有；Rust 侧副本随 Zeroizing 释放清零。
-#[flutter_rust_bridge::frb(sync)]
-pub fn reveal_field(id: String, key: String) -> Result<String, OpenErrorView> {
-    core()
-        .reveal_field(&id, &key)
-        .map(|s| s.as_str().to_owned())
-        .map_err(Into::into)
-}
-
-/// 返回 ClipboardWrite 效果，由宿主执行。
-#[flutter_rust_bridge::frb(sync)]
-pub fn copy_field(id: String, key: String) -> Result<ReplyView, OpenErrorView> {
-    core()
-        .copy_field(&id, &key)
-        .map(Into::into)
-        .map_err(Into::into)
 }
 
 // ---- 启动与最近列表 ----
@@ -247,7 +191,6 @@ impl From<ClipboardTimeout> for ClipboardTimeoutView {
 pub struct AppSettingsView {
     pub color_style: ColorStyleView,
     pub appearance_mode: AppearanceModeView,
-    pub restore_on_startup: bool,
     pub idle_timeout: IdleTimeoutView,
     pub lock_on_screen_sleep: bool,
     pub clipboard_timeout: ClipboardTimeoutView,
@@ -259,7 +202,6 @@ pub fn app_settings() -> AppSettingsView {
     AppSettingsView {
         color_style: settings.color_style.into(),
         appearance_mode: settings.appearance_mode.into(),
-        restore_on_startup: core().restore_last(),
         idle_timeout: settings.idle_timeout.into(),
         lock_on_screen_sleep: settings.lock_on_screen_sleep,
         clipboard_timeout: settings.clipboard_timeout.into(),
@@ -289,11 +231,6 @@ pub fn set_appearance_mode(mode: AppearanceModeView) -> bool {
         AppearanceModeView::Light => AppearanceMode::Light,
         AppearanceModeView::Dark => AppearanceMode::Dark,
     })
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn set_restore_on_startup(enabled: bool) -> bool {
-    core().set_restore_on_startup(enabled)
 }
 
 #[flutter_rust_bridge::frb(sync)]

@@ -3,6 +3,7 @@
 //! 时间由调用方传入（毫秒），Rust 决定截止时间，平台不比较 token。
 
 pub(crate) mod access;
+pub mod workspace;
 use access::*;
 
 use std::path::{Path, PathBuf};
@@ -104,7 +105,6 @@ pub enum Effect {
     },
     /// 写入剪贴板；宿主返回系统的所有权标识。
     ClipboardWrite {
-        text: Zeroizing<String>,
         token: Token,
     },
     /// 仅当剪贴板仍属于 `owner` 时清除。
@@ -289,6 +289,7 @@ pub enum Event {
     Unlocked,
     Locked(LockReason),
     ClipboardCleared,
+    ClipboardCopied,
     /// 最近记录或设备登记持久化失败。
     RecentSaveFailed,
     /// 新建的库已写盘并读回校验，已进入最近列表。
@@ -327,6 +328,8 @@ struct PendingCreate {
 }
 
 struct Clip {
+    pending: Option<Zeroizing<String>>,
+    acknowledged: bool,
     token: Token,
     owner: Option<String>,
     written_at_ms: u64,
@@ -334,6 +337,7 @@ struct Clip {
 }
 
 struct Unlocked {
+    workspace: String,
     database: Database,
     last_activity_ms: u64,
     lock_at_ms: u64,
@@ -421,6 +425,7 @@ impl State {
 }
 
 struct LocalData {
+    workspace: workspace::WorkspaceMetadata,
     recent: RecentVaults,
     recent_corrupt: bool,
     settings: crate::AppSettings,
@@ -457,6 +462,7 @@ impl Core {
         self.local_data
             .get_or_init(|| {
                 let settings = crate::AppSettings::load(app_data_dir.clone());
+                let workspace = workspace::WorkspaceMetadata::load(app_data_dir.clone());
                 let (recent, corrupted) = RecentVaults::load(app_data_dir);
                 let stored = settings.snapshot();
                 self.with(|s| {
@@ -465,6 +471,7 @@ impl Core {
                     s.lock_on_system = stored.lock_on_screen_sleep;
                 });
                 LocalData {
+                    workspace,
                     recent,
                     settings,
                     recent_corrupt: corrupted,
@@ -541,15 +548,6 @@ impl Core {
     /// 最近列表，最新在前。未初始化时为空。
     fn recent_vaults(&self) -> Vec<RecentVault> {
         self.recent().map(RecentVaults::list).unwrap_or_default()
-    }
-
-    pub fn restore_last(&self) -> bool {
-        self.recent().is_none_or(RecentVaults::restore_last)
-    }
-
-    pub fn set_restore_on_startup(&self, on: bool) -> bool {
-        self.recent()
-            .is_some_and(|recent| recent.set_restore_last(on).is_ok())
     }
 
     fn begin_enrollment(&self, s: &mut State, vault: &RecentVault, reply: &mut Reply) {
@@ -961,11 +959,21 @@ impl Core {
                 let clipboard_ms = s.clipboard_ms;
                 let unlocked = s.unlocked.is_some();
                 match s.clip.as_mut() {
-                    Some(c) if c.token == token && unlocked => {
+                    Some(c)
+                        if c.token == token
+                            && unlocked
+                            && c.pending.is_none()
+                            && !c.acknowledged =>
+                    {
+                        c.acknowledged = true;
+                        if owner.is_some() {
+                            reply.events.push(Event::ClipboardCopied);
+                        }
                         c.owner = owner;
                         c.written_at_ms = now_ms;
                         c.clear_at_ms = now_ms.saturating_add(clipboard_ms);
                     }
+                    Some(c) if c.token == token => {}
                     // 锁定或被新复制替换后才回来的写入：立即清除。
                     _ => {
                         if let Some(owner) = owner {
@@ -1002,38 +1010,34 @@ impl Core {
         reply
     }
 
-    /// 已解锁时读取模型。
-    pub fn with_database<T>(&self, f: impl FnOnce(&Database) -> T) -> Result<T, OpenError> {
-        self.with(|s| {
-            s.unlocked
-                .as_ref()
-                .map(|u| f(&u.database))
-                .ok_or(OpenError::StaleSession)
-        })
+    /// Atomically hand the current clipboard effect to the host, at most once.
+    pub fn claim_clipboard(&self, token: Token) -> Option<Zeroizing<String>> {
+        self.with(|s| s.clip.as_mut().filter(|c| c.token == token)?.pending.take())
     }
+}
 
-    /// 请求写入敏感文本到剪贴板，替换之前的复制。
-    pub fn copy_text(&self, text: Zeroizing<String>) -> Result<Reply, OpenError> {
-        self.with(|s| {
-            if s.unlocked.is_none() {
-                return Err(OpenError::StaleSession);
-            }
-            let token = s.token();
-            let mut effects = vec![];
-            if let Some(owner) = s.clip.take().and_then(|c| c.owner) {
-                effects.push(Effect::ClipboardClearIfOwner { owner });
-            }
-            s.clip = Some(Clip {
-                token,
-                owner: None,
-                written_at_ms: 0,
-                clear_at_ms: u64::MAX,
-            });
-            effects.push(Effect::ClipboardWrite { text, token });
-            Ok(Reply {
-                effects,
-                events: vec![],
-            })
+impl State {
+    fn copy_text(&mut self, text: Zeroizing<String>) -> Result<Reply, OpenError> {
+        if self.unlocked.is_none() {
+            return Err(OpenError::StaleSession);
+        }
+        let token = self.token();
+        let mut effects = vec![];
+        if let Some(owner) = self.clip.take().and_then(|c| c.owner) {
+            effects.push(Effect::ClipboardClearIfOwner { owner });
+        }
+        self.clip = Some(Clip {
+            token,
+            pending: Some(text),
+            acknowledged: false,
+            owner: None,
+            written_at_ms: 0,
+            clear_at_ms: u64::MAX,
+        });
+        effects.push(Effect::ClipboardWrite { token });
+        Ok(Reply {
+            effects,
+            events: vec![],
         })
     }
 }
@@ -1059,6 +1063,14 @@ pub(crate) mod tests {
             .save(&mut out, DatabaseKey::new().with_password(PASSWORD))
             .unwrap();
         out
+    }
+
+    fn copy_for_test(core: &Core) -> Result<Reply, OpenError> {
+        let reply = core.with(|s| s.copy_text(Zeroizing::new("s".into())))?;
+        if let Some(Effect::ClipboardWrite { token }) = reply.effects.last() {
+            assert!(core.claim_clipboard(*token).is_some());
+        }
+        Ok(reply)
     }
 
     fn write_token(reply: Reply) -> Token {
@@ -1146,10 +1158,7 @@ pub(crate) mod tests {
         assert!(r.events.is_empty());
         let r = core.report(Outcome::Woke, 1000 + DEFAULT_IDLE_MS);
         assert_eq!(r.events, vec![Event::Locked(LockReason::Idle)]);
-        assert_eq!(
-            core.with_database(|_| ()).err(),
-            Some(OpenError::StaleSession)
-        );
+        assert_eq!(core.workspace_start(3).err(), Some(OpenError::StaleSession));
     }
 
     #[test]
@@ -1173,7 +1182,7 @@ pub(crate) mod tests {
         );
         assert_eq!(reloaded.access_view().phase, AccessPhase::Unlocked);
 
-        let token = write_token(reloaded.copy_text(Zeroizing::new("s".into())).unwrap());
+        let token = write_token(copy_for_test(&reloaded).unwrap());
         let reply = reloaded.report(
             Outcome::ClipboardWritten {
                 token,
@@ -1195,7 +1204,7 @@ pub(crate) mod tests {
         let dir = crate::recent::tests::temp_dir();
         let core = unlocked(0);
         core.start(dir.clone());
-        let token = write_token(core.copy_text(Zeroizing::new("s".into())).unwrap());
+        let token = write_token(copy_for_test(&core).unwrap());
         core.report(
             Outcome::ClipboardWritten {
                 token,
@@ -1233,7 +1242,7 @@ pub(crate) mod tests {
     #[test]
     fn clipboard_clears_only_own_copy_on_deadline_and_on_lock() {
         let core = unlocked(0);
-        let token = write_token(core.copy_text(Zeroizing::new("s".into())).unwrap());
+        let token = write_token(copy_for_test(&core).unwrap());
         core.report(
             Outcome::ClipboardWritten {
                 token,
@@ -1248,7 +1257,7 @@ pub(crate) mod tests {
         );
         assert_eq!(r.events, vec![Event::ClipboardCleared]);
 
-        let token = write_token(core.copy_text(Zeroizing::new("s".into())).unwrap());
+        let token = write_token(copy_for_test(&core).unwrap());
         core.report(
             Outcome::ClipboardWritten {
                 token,
@@ -1266,7 +1275,7 @@ pub(crate) mod tests {
     #[test]
     fn clipboard_write_returning_after_lock_is_cleared_immediately() {
         let core = unlocked(0);
-        let token = write_token(core.copy_text(Zeroizing::new("s".into())).unwrap());
+        let token = write_token(copy_for_test(&core).unwrap());
         core.lock();
         let r = core.report(
             Outcome::ClipboardWritten {
@@ -1279,6 +1288,6 @@ pub(crate) mod tests {
             r.effects,
             vec![Effect::ClipboardClearIfOwner { owner: "c3".into() }]
         );
-        assert!(core.copy_text(Zeroizing::new("s".into())).is_err());
+        assert!(copy_for_test(&core).is_err());
     }
 }

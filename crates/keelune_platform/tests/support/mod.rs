@@ -74,3 +74,23 @@ impl Fixture {
         }))
     }
 }
+
+pub fn entries(
+    core: &Core,
+    session: &str,
+    scope: &keelune_core::workspace::Scope,
+) -> Result<Vec<keelune_core::workspace::Row>, keelune_core::OpenError> {
+    use keelune_core::workspace::{Order, Query};
+    core.workspace_browse(
+        session,
+        Query {
+            scope,
+            text: "",
+            order: Order::Title,
+            descending: false,
+            page: 0,
+            selected: None,
+        },
+    )
+    .map(|p| p.entries)
+}

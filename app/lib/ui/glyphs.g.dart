@@ -8,6 +8,7 @@ enum Glyph {
   folder,
   folderAdd,
   lock,
+  menu,
   sidebar,
   search,
   sort,
@@ -77,6 +78,7 @@ const Map<Glyph, _GlyphDef> _glyphs = {
     stroke: [_R(5, 10, 14, 11, 2), _P('M8 10V7a4 4 0 0 1 8 0v3')],
     fill: [],
   ),
+  Glyph.menu: (stroke: [_P('M3 6h18M3 12h18M3 18h18')], fill: []),
   Glyph.sidebar: (stroke: [_R(3, 5, 18, 14, 2.5), _P('M9 5v14')], fill: []),
   Glyph.search: (stroke: [_C(10.5, 10.5, 6), _P('m15 15 5 5')], fill: []),
   Glyph.sort: (

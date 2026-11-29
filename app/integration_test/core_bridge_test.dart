@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show ExternalLibrary;
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +19,9 @@ import 'support/synthetic_platform.dart';
 import 'support/actions.dart';
 
 import 'package:keelune/src/rust/api/access.dart' as access;
+import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keelune/theme/theme.dart' show KDurations;
 
 const vaultB64 = String.fromEnvironment('SYNTHETIC_VAULT_B64');
 
@@ -55,13 +58,19 @@ void main() {
     await t.tap(find.byKey(const Key('unlock')));
     await settle(t);
     expect(access.accessView().phase, access.AccessPhase.unlocked);
-    expect(find.byKey(const Key('group-Work')), findsOneWidget);
+    expect(access.accessView().target?.kdbxMinor, 1);
+    final work = workspaceStart().groups.children.singleWhere(
+      (group) => group.name == 'Work',
+    );
+    final workButton = find.byKey(Key('group-${work.id}'));
+    expect(workButton, findsOneWidget);
     expect(find.text('Synthetic mail'), findsOneWidget);
     expect(find.text('Synthetic VPN'), findsOneWidget);
 
     await t.tap(find.text('Synthetic mail'));
     await settle(t);
     expect(find.text('SYNTHETIC_SENTINEL'), findsNothing);
+    expect(find.byKey(const Key('field-otp')), findsNothing);
     await t.tap(find.byKey(const Key('reveal-Password')));
     await settle(t);
     expect(find.text('SYNTHETIC_SENTINEL'), findsOneWidget);
@@ -69,9 +78,24 @@ void main() {
     await settle(t);
     expect(platform.clipboard == 'SYNTHETIC_SENTINEL', isTrue);
 
-    await t.tap(find.byKey(const Key('group-Work')));
+    final search = find.descendant(
+      of: find.byKey(const Key('workspace-search')),
+      matching: find.byType(EditableText),
+    );
+    await t.enterText(search, 'sync-east');
+    await t.pump(KDurations.searchDebounce);
     await settle(t);
+    expect(find.text('同步服务'), findsOneWidget);
+    expect(find.text('SYNTHETIC_SENTINEL'), findsNothing);
+    await t.tap(workButton);
+    await settle(t);
+    expect(t.widget<EditableText>(search).controller.text, 'sync-east');
+    expect(find.text('同步服务'), findsOneWidget);
+    await t.tap(find.byKey(const Key('workspace-search-clear')));
+    await settle(t);
+    expect(find.text('Synthetic VPN'), findsOneWidget);
     expect(find.text('Synthetic mail'), findsNothing);
+    expect(find.text('同步服务'), findsNothing);
 
     await t.tap(find.byKey(const Key('lock')));
     await settle(t);
@@ -88,6 +112,15 @@ void main() {
     await typePassword(t, syntheticPassword);
     await t.tap(find.byKey(const Key('unlock')));
     await settle(t);
+    expect(find.text('Synthetic VPN'), findsOneWidget);
+    expect(find.text('Synthetic mail'), findsNothing);
+    await t.tap(find.byKey(const Key('group-all')));
+    await settle(t);
     expect(find.text('Synthetic mail'), findsOneWidget);
+    final unchanged = listEquals(
+      await file.readAsBytes(),
+      base64Decode(vaultB64),
+    );
+    expect(unchanged, isTrue, reason: '浏览和复制保持源库字节');
   });
 }

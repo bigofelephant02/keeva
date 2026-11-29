@@ -139,14 +139,13 @@ pub enum EffectKind {
     KeychainList,
 }
 
-/// 字段按 kind 取用：ReleaseReference 用 reference，ClipboardWrite 用 text/token，
+/// 字段按 kind 取用：ReleaseReference 用 reference，ClipboardWrite 用 token，
 /// ClipboardClearIfOwner 用 owner，WakeAt 用 at_ms。
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct EffectView {
     pub extensions: Option<Vec<String>>,
     pub kind: Option<EffectKind>,
     pub reference: String,
-    pub text: String,
     pub owner: String,
     pub token: u64,
     pub at_ms: u64,
@@ -161,6 +160,7 @@ pub enum EventKind {
     Unlocked,
     Locked,
     ClipboardCleared,
+    ClipboardCopied,
     RecentSaveFailed,
     Created,
     CreateFailed,
@@ -257,9 +257,8 @@ impl From<Reply> for ReplyView {
                         ..Default::default()
                     },
                     // 文本跨 FFI 后由宿主写入剪贴板；Rust 侧副本随 Zeroizing 释放清零。
-                    Effect::ClipboardWrite { text, token } => EffectView {
+                    Effect::ClipboardWrite { token } => EffectView {
                         kind: Some(EffectKind::ClipboardWrite),
-                        text: text.as_str().to_owned(),
                         token,
                         ..Default::default()
                     },
@@ -343,6 +342,7 @@ impl From<Reply> for ReplyView {
                         Event::AccessChanged => return None,
                         Event::Unlocked => EventKind::Unlocked,
                         Event::Locked(_) => EventKind::Locked,
+                        Event::ClipboardCopied => EventKind::ClipboardCopied,
                         Event::ClipboardCleared => EventKind::ClipboardCleared,
                         Event::RecentSaveFailed => EventKind::RecentSaveFailed,
                         Event::Created => EventKind::Created,
@@ -593,4 +593,11 @@ pub fn report_system_event(event: SystemEventView) -> ReplyView {
             SystemEventView::AppDeactivated => E::AppDeactivated,
         })
         .into()
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn claim_clipboard(token: u64) -> Option<String> {
+    core()
+        .claim_clipboard(token)
+        .map(|text| text.as_str().to_owned())
 }

@@ -152,7 +152,10 @@ pub fn drive(
                 )),
                 Effect::EndAccess { lease } => platform.end_access(&lease),
                 Effect::ReleaseDrop { handle } => platform.discard_handle(&handle),
-                Effect::ClipboardWrite { text, token } => {
+                Effect::ClipboardWrite { token } => {
+                    let Some(text) = core.claim_clipboard(token) else {
+                        continue;
+                    };
                     let owner = platform.clipboard_write(text.as_str());
                     queue.push(core.report(Outcome::ClipboardWritten { token, owner }, now_ms));
                 }

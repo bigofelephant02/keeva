@@ -15,6 +15,7 @@ class KInputSurface extends StatefulWidget {
     this.autofocus = false,
     this.error = false,
     this.hint,
+    this.leading,
     this.trailing,
     this.onChanged,
     this.onSubmitted,
@@ -25,7 +26,7 @@ class KInputSurface extends StatefulWidget {
   final FocusNode? focusNode;
   final bool obscure, enabled, autofocus, error;
   final String? hint, semanticLabel;
-  final Widget? trailing;
+  final Widget? leading, trailing;
   final ValueChanged<String>? onChanged, onSubmitted;
 
   @override
@@ -95,6 +96,10 @@ class _KInputSurfaceState extends State<KInputSurface> {
       ),
       child: Row(
         children: [
+          if (widget.leading != null) ...[
+            widget.leading!,
+            const SizedBox(width: KSpace.sm),
+          ],
           Expanded(
             child: Stack(
               alignment: AlignmentDirectional.centerStart,

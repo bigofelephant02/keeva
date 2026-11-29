@@ -1,0 +1,92 @@
+import 'package:flutter/services.dart' show EventChannel;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/host/effect_host.dart';
+import 'package:keelune/pages/app_shell.dart';
+import 'package:keelune/platform/platform_channel.dart';
+import 'package:keelune/src/rust/api/access.dart';
+import 'package:keelune/theme/theme.dart';
+import 'package:keelune/ui/ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'access_fixture.dart';
+
+Future<GlobalKey> mountWorkspace(
+  WidgetTester tester,
+  AccessFixture api, {
+  Size size = const Size(1280, 800),
+  ThemeData? theme,
+  TargetPlatform? inputPlatform,
+  double textScale = 1,
+  bool readOnly = false,
+}) async {
+  tester.view
+    ..devicePixelRatio = 1
+    ..physicalSize = size;
+  addTearDown(tester.view.reset);
+  final row = VaultSummary(
+    id: 'workspace-a',
+    displayName: '个人密码库',
+    fileName: 'workspace.kdbx',
+    directory: '/synthetic',
+    kdbxMinor: 1,
+    readOnly: readOnly,
+  );
+  api
+    ..recent = [row]
+    ..startup = row.id
+    ..phase = AccessPhase.unlocked;
+  tester.binding.defaultBinaryMessenger.setMockStreamHandler(
+    const EventChannel('keelune/platform/events'),
+    MockStreamHandler.inline(onListen: (_, _) {}),
+  );
+  const platform = PlatformChannel();
+  final host = EffectHost(platform, observeSystemEvents: false);
+  addTearDown(host.dispose);
+  final boundary = GlobalKey();
+  final appearance =
+      theme ?? keeluneTheme(brightness: Brightness.light, highContrast: false);
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: boundary,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: appearance.copyWith(
+          platform:
+              inputPlatform ??
+              (size.width < KBreakpoint.medium
+                  ? TargetPlatform.iOS
+                  : TargetPlatform.macOS),
+        ),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: KFocusVisibility(child: child!),
+        ),
+        home: AppShell(host: host, platform: platform),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return boundary;
+}
+
+Finder workspaceKey(String name) => find.byKey(Key(name));
+
+Future<void> tapWorkspace(WidgetTester tester, String name) async {
+  final target = workspaceKey(name);
+  await tester.ensureVisible(target);
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
+Future<void> searchWorkspace(WidgetTester tester, String text) async {
+  await tester.enterText(
+    find.descendant(
+      of: workspaceKey('workspace-search'),
+      matching: find.byType(EditableText),
+    ),
+    text,
+  );
+  await tester.pump(KDurations.searchDebounce);
+  await tester.pumpAndSettle();
+}

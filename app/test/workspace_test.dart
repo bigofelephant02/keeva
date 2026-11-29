@@ -1,0 +1,322 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/ui/glyphs.dart';
+import 'package:keelune/src/rust/api/workspace.dart';
+import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support/access_fixture.dart';
+import 'support/workspace_fixture.dart';
+import 'support/workspace_harness.dart';
+
+void main() {
+  final api = AccessFixture();
+  RustLib.initMock(api: api);
+  setUp(() {
+    api.browseReply = null;
+    api.entryError = null;
+    api.revealDurationMs = 30000;
+    api.initialWorkspaceScope = const BrowseScopeView(kind: ScopeKindView.all);
+    api.workspaceQueries.clear();
+    api.workspaceScopes.clear();
+    api.fieldRequests.clear();
+    api.copiedFields.clear();
+    api.favoriteRequests.clear();
+  });
+
+  testWidgets('切换分组和标签保留查询，标签替换分组范围', (t) async {
+    await mountWorkspace(t, api);
+    expect(workspaceKey('reveal-Password'), findsNothing);
+    await searchWorkspace(t, 'atlas');
+    await tapWorkspace(t, 'group-work');
+    expect(
+      api.workspaceQueries.last.scope,
+      const BrowseScopeView(kind: ScopeKindView.group, value: 'work'),
+    );
+    expect(api.workspaceQueries.last.query, 'atlas');
+    await tapWorkspace(t, 'workspace-tags');
+    await tapWorkspace(t, 'workspace-tag-团队');
+    expect(
+      api.workspaceQueries.last.scope,
+      const BrowseScopeView(kind: ScopeKindView.tag, value: '团队'),
+    );
+    expect(api.workspaceQueries.last.query, 'atlas');
+    expect(api.workspaceScopes.last, api.workspaceQueries.last.scope);
+    await searchWorkspace(t, '');
+    expect(api.workspaceQueries.last.query, isEmpty);
+    expect(api.workspaceQueries.last.scope.kind, ScopeKindView.tag);
+  });
+
+  testWidgets('侧栏到第三层，内容区可下钻和返回真实上级', (t) async {
+    final production =
+        workspaceRoot.children.first.children.first.children.first;
+    final east = production.children.single;
+    api.browseReply = (call) => switch (call.scope.value) {
+      'prod' => workspacePage(groups: [east], entries: [workspaceRows[3]]),
+      'east' => workspacePage(entries: []),
+      _ => workspacePage(),
+    };
+    await mountWorkspace(t, api);
+    expect(workspaceKey('group-east'), findsNothing);
+    await tapWorkspace(t, 'group-prod');
+    final child = workspaceKey('workspace-child-east');
+    expect(
+      t.getTopLeft(child).dy,
+      lessThan(t.getTopLeft(workspaceKey('entry-brief')).dy),
+    );
+    await tapWorkspace(t, 'workspace-child-east');
+    expect(api.workspaceQueries.last.scope.value, 'east');
+    await tapWorkspace(t, 'workspace-back');
+    expect(api.workspaceQueries.last.scope.value, 'prod');
+  });
+
+  testWidgets('手机进入详情后返回原查询，抽屉选择范围后收起', (t) async {
+    await mountWorkspace(t, api, size: const Size(390, 844), textScale: 1.3);
+    expect(workspaceKey('group-all'), findsNothing);
+    await searchWorkspace(t, 'atlas');
+    await tapWorkspace(t, 'entry-synthetic');
+    expect(workspaceKey('workspace-search'), findsNothing);
+    await tapWorkspace(t, 'workspace-back');
+    expect(workspaceKey('entry-synthetic'), findsOneWidget);
+    final search = find.descendant(
+      of: workspaceKey('workspace-search'),
+      matching: find.byType(EditableText),
+    );
+    expect(t.widget<EditableText>(search).controller.text, 'atlas');
+    expect(t.testTextInput.isVisible, isFalse);
+    await tapWorkspace(t, 'workspace-drawer');
+    await tapWorkspace(t, 'workspace-favorites');
+    expect(api.workspaceQueries.last.scope.kind, ScopeKindView.favorites);
+    expect(api.workspaceQueries.last.query, 'atlas');
+    expect(workspaceKey('group-all'), findsNothing);
+  });
+
+  testWidgets('读取失败保留搜索，可原位重试，空结果可继续搜索', (t) async {
+    bool fail = false;
+    api.browseReply = (call) {
+      if (fail) throw OpenErrorView.permissionDenied;
+      return workspacePage(entries: call.query.isEmpty ? workspaceRows : []);
+    };
+    await mountWorkspace(t, api);
+    fail = true;
+    await searchWorkspace(t, 'missing');
+    final attempts = api.workspaceQueries.length;
+    fail = false;
+    await t.tap(find.text('重试'));
+    await t.pumpAndSettle();
+    expect(api.workspaceQueries.length, attempts + 1);
+    expect(api.workspaceQueries.last.query, 'missing');
+    expect(workspaceKey('entry-synthetic'), findsNothing);
+    await searchWorkspace(t, '');
+    expect(workspaceKey('entry-synthetic'), findsOneWidget);
+  });
+
+  testWidgets('Rust 判定选择失效后清除详情，即使只余一个结果', (t) async {
+    api.browseReply = (call) => workspacePage(
+      entries: call.query.isEmpty ? workspaceRows : [workspaceRows[2]],
+    );
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'entry-synthetic');
+    expect(workspaceKey('reveal-Password'), findsOneWidget);
+    await searchWorkspace(t, 'beacon');
+    expect(workspaceKey('entry-beacon'), findsOneWidget);
+    expect(workspaceKey('reveal-Password'), findsNothing);
+  });
+
+  testWidgets('遮蔽时可复制，到期及切换条目时清除已显示值', (t) async {
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'entry-synthetic');
+    bool visible() =>
+        find.text(api.revealedValue, findRichText: true).evaluate().isNotEmpty;
+    expect(visible(), isFalse);
+    await tapWorkspace(t, 'copy-Password');
+    expect(api.copiedFields, [('synthetic', 'Password')]);
+    expect(api.fieldRequests, isEmpty);
+    await tapWorkspace(t, 'reveal-Password');
+    expect(visible(), isTrue);
+    await t.pump(const Duration(seconds: 30));
+    expect(visible(), isFalse);
+    await tapWorkspace(t, 'reveal-Password');
+    await tapWorkspace(t, 'entry-aurora');
+    expect(visible(), isFalse);
+    await tapWorkspace(t, 'entry-synthetic');
+    expect(visible(), isFalse);
+    expect(api.fieldRequests, [
+      ('synthetic', 'Password'),
+      ('synthetic', 'Password'),
+    ]);
+  });
+
+  testWidgets('只读库收藏操作走本机收藏入口', (t) async {
+    await mountWorkspace(t, api, readOnly: true);
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-favorite');
+    expect(api.favoriteRequests, [('synthetic', false)]);
+  });
+  testWidgets('手机图形居中且小于热区，两个字段操作各有独立入口', (t) async {
+    await mountWorkspace(t, api, size: const Size(390, 844));
+    await tapWorkspace(t, 'entry-synthetic');
+    final reveal = workspaceKey('reveal-Password');
+    final copy = workspaceKey('copy-Password');
+    final glyph = find.descendant(of: reveal, matching: find.byType(GlyphIcon));
+    expect(t.getSize(glyph).width, lessThan(t.getSize(reveal).width));
+    expect(t.getCenter(glyph), t.getCenter(reveal));
+    expect(t.getRect(copy).overlaps(t.getRect(reveal)), isFalse);
+    expect(t.getSize(copy), t.getSize(reveal));
+  });
+
+  testWidgets('点排序项提交顺序，再点同一项反转，翻页传回当前查询', (t) async {
+    api.browseReply = (call) => BrowsePageView(
+      inRecycle: false,
+      groups: const [],
+      entries: call.page == 0 ? [workspaceRows.first] : [workspaceRows.last],
+      total: 2,
+      pages: 2,
+      page: call.page,
+      selectedMatches: false,
+    );
+    await mountWorkspace(t, api);
+    await searchWorkspace(t, 'studio');
+    Future<void> sort() async {
+      await tapWorkspace(t, 'workspace-sort');
+      await t.tap(find.text('修改时间'));
+      await t.pumpAndSettle();
+    }
+
+    await sort();
+    final direction = api.workspaceQueries.last.descending;
+    await sort();
+    expect(api.workspaceQueries.last.order, BrowseOrderView.modified);
+    expect(api.workspaceQueries.last.descending, !direction);
+    final next = find.bySemanticsLabel('下一页');
+    await t.tap(next);
+    await t.pumpAndSettle();
+    expect(api.workspaceQueries.last.page, 1);
+    expect(api.workspaceQueries.last.query, 'studio');
+    expect(workspaceKey('entry-home-wifi'), findsOneWidget);
+  });
+
+  testWidgets('缩窄再放大仍能继续阅读同一条目和查询', (t) async {
+    await mountWorkspace(t, api);
+    await searchWorkspace(t, 'atlas');
+    await tapWorkspace(t, 'entry-synthetic');
+    t.view.physicalSize = const Size(390, 844);
+    await t.pumpAndSettle();
+    expect(workspaceKey('reveal-Password'), findsOneWidget);
+    t.view.physicalSize = const Size(1280, 800);
+    await t.pumpAndSettle();
+    expect(workspaceKey('reveal-Password'), findsOneWidget);
+    final input = find.descendant(
+      of: workspaceKey('workspace-search'),
+      matching: find.byType(EditableText),
+    );
+    expect(t.widget<EditableText>(input).controller.text, 'atlas');
+    await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await t.pumpAndSettle();
+    expect(t.widget<EditableText>(input).focusNode.hasFocus, isTrue);
+  });
+
+  testWidgets('锁定替换工作区，并清除刚显示的字段', (t) async {
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'reveal-Password');
+    bool visible() =>
+        find.text(api.revealedValue, findRichText: true).evaluate().isNotEmpty;
+    expect(visible(), isTrue);
+    await tapWorkspace(t, 'lock');
+    expect(visible(), isFalse);
+    expect(workspaceKey('password'), findsOneWidget);
+    expect(workspaceKey('entry-synthetic'), findsNothing);
+  });
+  testWidgets('相同窗口宽度下，手机触控目标大于桌面指针目标', (t) async {
+    const size = Size(740, 800);
+    await mountWorkspace(
+      t,
+      api,
+      size: size,
+      inputPlatform: TargetPlatform.macOS,
+    );
+    final pointer = t.getSize(workspaceKey('workspace-sort'));
+    await mountWorkspace(
+      t,
+      api,
+      size: size,
+      inputPlatform: TargetPlatform.android,
+    );
+    final touch = t.getSize(workspaceKey('workspace-sort'));
+    expect(touch.width, greaterThan(pointer.width));
+    expect(touch.height, greaterThan(pointer.height));
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-back');
+    expect(workspaceKey('entry-synthetic'), findsOneWidget);
+  });
+  testWidgets('详情读取失败可重试，过期的显示授权丢弃', (t) async {
+    api.entryError = OpenErrorView.permissionDenied;
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'entry-synthetic');
+    expect(workspaceKey('copy-Password'), findsNothing);
+    api.entryError = null;
+    await t.tap(find.text('重试'));
+    await t.pumpAndSettle();
+    api.revealDurationMs = -1;
+    await tapWorkspace(t, 'reveal-Password');
+    expect(api.fieldRequests, [('synthetic', 'Password')]);
+    expect(
+      find.text(api.revealedValue, findRichText: true).evaluate().isEmpty,
+      isTrue,
+    );
+  });
+
+  testWidgets('回收站可阅读与复制，条目菜单仅提供已接通的操作', (t) async {
+    api.initialWorkspaceScope = const BrowseScopeView(
+      kind: ScopeKindView.recycle,
+    );
+    api.browseReply = (_) =>
+        workspacePage(entries: [recycledWorkspaceEntry], inRecycle: true);
+    await mountWorkspace(t, api, size: const Size(390, 844));
+    expect(workspaceKey('workspace-search'), findsNothing);
+    await tapWorkspace(t, 'entry-retired');
+    await tapWorkspace(t, 'copy-Password');
+    expect(api.copiedFields, [('retired', 'Password')]);
+    expect(api.fieldRequests, isEmpty);
+    expect(workspaceKey('workspace-favorite'), findsNothing);
+    await tapWorkspace(t, 'workspace-back');
+    expect(workspaceKey('entry-retired'), findsOneWidget);
+  });
+  testWidgets('同名搜索结果给可容纳的域名和分组保留空间', (t) async {
+    api.browseReply = (_) =>
+        workspacePage(entries: [workspaceRows.first, atlasNamesake]);
+    await mountWorkspace(t, api, size: const Size(390, 844));
+    await searchWorkspace(t, 'atlas');
+    // Text may be split into spans or adjacent labels. Measure what was laid out.
+    final cells = find.descendant(
+      of: workspaceKey('entry-atlas-east'),
+      matching: find.byType(RichText),
+    );
+    bool hasVisibleEnd(String text) {
+      for (final node in cells.evaluate()) {
+        final line = node.renderObject! as RenderParagraph;
+        final rendered = line.text.toPlainText();
+        final from = rendered.indexOf(text);
+        if (from < 0) continue;
+        final end = from + text.length;
+        final boxes = line.getBoxesForSelection(
+          TextSelection(baseOffset: end - 1, extentOffset: end),
+        );
+        if (!line.didExceedMaxLines &&
+            boxes.isNotEmpty &&
+            boxes.last.right <= line.size.width + 1) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    expect(hasVisibleEnd('@atlas.example'), isTrue);
+    expect(hasVisibleEnd('华东'), isTrue);
+  });
+}

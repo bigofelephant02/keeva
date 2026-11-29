@@ -10,6 +10,7 @@ import 'api.dart';
 import 'api/access.dart';
 import 'api/session.dart';
 import 'api/vault.dart';
+import 'api/workspace.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -75,6 +76,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_box_autoadd_bool(dynamic raw);
 
   @protected
+  BrowseScopeView dco_decode_box_autoadd_browse_scope_view(dynamic raw);
+
+  @protected
   EffectKind dco_decode_box_autoadd_effect_kind(dynamic raw);
 
   @protected
@@ -113,7 +117,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_box_autoadd_u_16(dynamic raw);
 
   @protected
+  int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
   BigInt dco_decode_box_autoadd_u_64(dynamic raw);
+
+  @protected
+  int dco_decode_box_autoadd_u_8(dynamic raw);
 
   @protected
   UnavailableReasonView dco_decode_box_autoadd_unavailable_reason_view(
@@ -122,6 +132,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VaultSummary dco_decode_box_autoadd_vault_summary(dynamic raw);
+
+  @protected
+  BrowseEntryView dco_decode_browse_entry_view(dynamic raw);
+
+  @protected
+  BrowseOrderView dco_decode_browse_order_view(dynamic raw);
+
+  @protected
+  BrowsePageView dco_decode_browse_page_view(dynamic raw);
+
+  @protected
+  BrowseScopeView dco_decode_browse_scope_view(dynamic raw);
 
   @protected
   ClipboardTimeoutView dco_decode_clipboard_timeout_view(dynamic raw);
@@ -137,9 +159,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   EntryDetailView dco_decode_entry_detail_view(dynamic raw);
-
-  @protected
-  EntrySummaryView dco_decode_entry_summary_view(dynamic raw);
 
   @protected
   EventKind dco_decode_event_kind(dynamic raw);
@@ -184,10 +203,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<AccessAction> dco_decode_list_access_action(dynamic raw);
 
   @protected
-  List<EffectView> dco_decode_list_effect_view(dynamic raw);
+  List<BrowseEntryView> dco_decode_list_browse_entry_view(dynamic raw);
 
   @protected
-  List<EntrySummaryView> dco_decode_list_entry_summary_view(dynamic raw);
+  List<EffectView> dco_decode_list_effect_view(dynamic raw);
 
   @protected
   List<EventView> dco_decode_list_event_view(dynamic raw);
@@ -221,6 +240,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
+
+  @protected
+  BrowseScopeView? dco_decode_opt_box_autoadd_browse_scope_view(dynamic raw);
 
   @protected
   EffectKind? dco_decode_opt_box_autoadd_effect_kind(dynamic raw);
@@ -262,7 +284,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int? dco_decode_opt_box_autoadd_u_16(dynamic raw);
 
   @protected
+  int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
   BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
+
+  @protected
+  int? dco_decode_opt_box_autoadd_u_8(dynamic raw);
 
   @protected
   UnavailableReasonView? dco_decode_opt_box_autoadd_unavailable_reason_view(
@@ -276,6 +304,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String>? dco_decode_opt_list_String(dynamic raw);
 
   @protected
+  Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
+
+  @protected
   OutcomeKind dco_decode_outcome_kind(dynamic raw);
 
   @protected
@@ -286,6 +317,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ReplyView dco_decode_reply_view(dynamic raw);
+
+  @protected
+  RevealedFieldView dco_decode_revealed_field_view(dynamic raw);
+
+  @protected
+  ScopeKindView dco_decode_scope_kind_view(dynamic raw);
 
   @protected
   StrengthView dco_decode_strength_view(dynamic raw);
@@ -313,6 +350,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VaultSummary dco_decode_vault_summary(dynamic raw);
+
+  @protected
+  WorkspaceStartView dco_decode_workspace_start_view(dynamic raw);
 
   @protected
   String sse_decode_String(SseDeserializer deserializer);
@@ -369,6 +409,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool sse_decode_box_autoadd_bool(SseDeserializer deserializer);
 
   @protected
+  BrowseScopeView sse_decode_box_autoadd_browse_scope_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   EffectKind sse_decode_box_autoadd_effect_kind(SseDeserializer deserializer);
 
   @protected
@@ -419,7 +464,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_box_autoadd_u_16(SseDeserializer deserializer);
 
   @protected
+  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
   BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_box_autoadd_u_8(SseDeserializer deserializer);
 
   @protected
   UnavailableReasonView sse_decode_box_autoadd_unavailable_reason_view(
@@ -430,6 +481,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   VaultSummary sse_decode_box_autoadd_vault_summary(
     SseDeserializer deserializer,
   );
+
+  @protected
+  BrowseEntryView sse_decode_browse_entry_view(SseDeserializer deserializer);
+
+  @protected
+  BrowseOrderView sse_decode_browse_order_view(SseDeserializer deserializer);
+
+  @protected
+  BrowsePageView sse_decode_browse_page_view(SseDeserializer deserializer);
+
+  @protected
+  BrowseScopeView sse_decode_browse_scope_view(SseDeserializer deserializer);
 
   @protected
   ClipboardTimeoutView sse_decode_clipboard_timeout_view(
@@ -447,9 +510,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   EntryDetailView sse_decode_entry_detail_view(SseDeserializer deserializer);
-
-  @protected
-  EntrySummaryView sse_decode_entry_summary_view(SseDeserializer deserializer);
 
   @protected
   EventKind sse_decode_event_kind(SseDeserializer deserializer);
@@ -500,12 +560,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  List<EffectView> sse_decode_list_effect_view(SseDeserializer deserializer);
-
-  @protected
-  List<EntrySummaryView> sse_decode_list_entry_summary_view(
+  List<BrowseEntryView> sse_decode_list_browse_entry_view(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<EffectView> sse_decode_list_effect_view(SseDeserializer deserializer);
 
   @protected
   List<EventView> sse_decode_list_event_view(SseDeserializer deserializer);
@@ -549,6 +609,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
+
+  @protected
+  BrowseScopeView? sse_decode_opt_box_autoadd_browse_scope_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   EffectKind? sse_decode_opt_box_autoadd_effect_kind(
@@ -600,7 +665,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int? sse_decode_opt_box_autoadd_u_16(SseDeserializer deserializer);
 
   @protected
+  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
   BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
+
+  @protected
+  int? sse_decode_opt_box_autoadd_u_8(SseDeserializer deserializer);
 
   @protected
   UnavailableReasonView? sse_decode_opt_box_autoadd_unavailable_reason_view(
@@ -616,6 +687,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String>? sse_decode_opt_list_String(SseDeserializer deserializer);
 
   @protected
+  Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
   OutcomeKind sse_decode_outcome_kind(SseDeserializer deserializer);
 
   @protected
@@ -628,6 +702,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ReplyView sse_decode_reply_view(SseDeserializer deserializer);
+
+  @protected
+  RevealedFieldView sse_decode_revealed_field_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ScopeKindView sse_decode_scope_kind_view(SseDeserializer deserializer);
 
   @protected
   StrengthView sse_decode_strength_view(SseDeserializer deserializer);
@@ -657,6 +739,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VaultSummary sse_decode_vault_summary(SseDeserializer deserializer);
+
+  @protected
+  WorkspaceStartView sse_decode_workspace_start_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   void sse_encode_String(String self, SseSerializer serializer);
@@ -731,6 +818,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_browse_scope_view(
+    BrowseScopeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_effect_kind(
     EffectKind self,
     SseSerializer serializer,
@@ -797,7 +890,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_u_16(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_u_8(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_unavailable_reason_view(
@@ -808,6 +907,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_vault_summary(
     VaultSummary self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_browse_entry_view(
+    BrowseEntryView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_browse_order_view(
+    BrowseOrderView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_browse_page_view(
+    BrowsePageView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_browse_scope_view(
+    BrowseScopeView self,
     SseSerializer serializer,
   );
 
@@ -832,12 +955,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_entry_detail_view(
     EntryDetailView self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_entry_summary_view(
-    EntrySummaryView self,
     SseSerializer serializer,
   );
 
@@ -896,14 +1013,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_list_effect_view(
-    List<EffectView> self,
+  void sse_encode_list_browse_entry_view(
+    List<BrowseEntryView> self,
     SseSerializer serializer,
   );
 
   @protected
-  void sse_encode_list_entry_summary_view(
-    List<EntrySummaryView> self,
+  void sse_encode_list_effect_view(
+    List<EffectView> self,
     SseSerializer serializer,
   );
 
@@ -963,6 +1080,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_browse_scope_view(
+    BrowseScopeView? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_effect_kind(
@@ -1025,7 +1148,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_u_16(int? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_8(int? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_unavailable_reason_view(
@@ -1043,6 +1172,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_list_String(List<String>? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_list_prim_u_8_strict(
+    Uint8List? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_outcome_kind(OutcomeKind self, SseSerializer serializer);
 
   @protected
@@ -1056,6 +1191,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_reply_view(ReplyView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_revealed_field_view(
+    RevealedFieldView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_scope_kind_view(ScopeKindView self, SseSerializer serializer);
 
   @protected
   void sse_encode_strength_view(StrengthView self, SseSerializer serializer);
@@ -1089,6 +1233,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_vault_summary(VaultSummary self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_workspace_start_view(
+    WorkspaceStartView self,
+    SseSerializer serializer,
+  );
 }
 
 // Section: wire_class
