@@ -165,8 +165,8 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .review-bar strong { color:var(--ink); font-size:15px; font-weight:600; }
 .review-bar .spacer { flex:1; }
 .review-bar select { font-size:13px; background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:4px 8px; color:var(--ink); }
-.workspace { --sidebar:240px; display:grid; grid-template-columns:var(--sidebar) 360px minmax(0,1fr); height: min(820px, calc(100dvh - 110px)); min-height:590px; border:1px solid var(--line); border-radius:14px; background:var(--surface); box-shadow:0 12px 36px #2734500a; overflow:hidden; }
-.workspace.rail { --sidebar:76px; }
+.workspace { --sidebar:220px; display:grid; grid-template-columns:var(--sidebar) clamp(280px,27%,360px) minmax(0,1fr); height: min(820px, calc(100dvh - 110px)); min-height:590px; border:1px solid var(--line); border-radius:14px; background:var(--surface); box-shadow:0 12px 36px #2734500a; overflow:hidden; }
+.workspace.rail { --sidebar:80px; }
 .sidebar { position:relative; z-index:3; display:flex; flex-direction:column; padding:20px 16px; background:var(--nav); border-right:1px solid var(--line); min-height:0; }
 .identity { position:relative; display:flex; align-items:center; min-height:68px; margin-bottom:16px; flex:none; }
 .vault { position:relative; display:flex; align-items:center; gap:12px; width:100%; min-height:44px; padding:4px; text-align:left; border-radius:10px; }
@@ -318,6 +318,10 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .group-dialog-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
 .group-dialog-actions .confirm { background:var(--selection); color:var(--blue); }
 .group-dialog-actions .confirm:disabled { opacity:1; background:var(--action); color:var(--secondary); }
+#preview-close-confirm {width:min(420px,calc(100% - 28px))}
+#preview-close-confirm .group-dialog-actions {flex-wrap:wrap}
+#preview-close-confirm [value=discard] {color:var(--danger)}
+#preview-close-window {width:100%;margin-top:6px;justify-content:center}
 .detail.editing { display:flex; flex-direction:column; overflow:hidden; padding-bottom:0; }
 .entry-editor { display:flex; flex-direction:column; flex:1; min-height:0; width:100%; max-width:720px; }
 .editor-scroll { min-height:0; flex:1; overflow-y:auto; padding:0 4px 16px; margin:0 -4px; }
@@ -358,26 +362,9 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .editor-save:disabled { opacity:1; background:var(--action); color:var(--secondary); }
 .editor-error { color:var(--danger); font-size:13px; margin:4px 0 0; }
 .mobile-back { display:none; }
-@media(max-width:1100px) { .workspace { --sidebar:220px; grid-template-columns:var(--sidebar) 330px minmax(0,1fr); } .preview{padding:0 12px;} .detail{padding:16px;} }
-@media(max-width:930px) and (min-width:621px) { .workspace{--sidebar:76px;grid-template-columns:76px 310px minmax(0,1fr);} .workspace:not(.rail){grid-template-columns:220px minmax(0,1fr);} .workspace:not(.rail) .detail{display:none;} }
-@media(max-width:620px) { .preview{padding:0 8px;margin:16px auto;} .review-bar .spacer{display:none;} .workspace,.workspace.rail{--sidebar:64px;grid-template-columns:64px minmax(0,1fr);height:calc(100dvh - 110px);min-height:480px;} .sidebar{padding:16px 12px!important;} .sidebar .vault-copy,.sidebar .nav-label,.sidebar .count{display:none;} .vault{justify-content:center;padding:4px 0;} .vault-lock{display:block;} .nav-item{justify-content:center;padding:8px;} .sidebar-toggle{display:none;} .list{border:0;padding:16px 12px 12px;} .detail{display:none;} .workspace.show-detail .list{display:none;} .workspace.show-detail .detail{display:block;} .mobile-back{display:inline-grid;margin-right:auto;} .list-heading h1{font-size:22px;} }
 .rail .group-heading { justify-content:center; min-height:0; padding:4px 0; }
 .rail .group-heading-title { display:none; }
 .rail .group-add { width:36px; height:36px; }
-@media(max-width:620px) {
-  .sidebar .footer { display:flex; justify-content:center; }
-  .sidebar .group-heading { justify-content:center; min-height:0; padding:4px 0; }
-  .sidebar .group-heading-title { display:none; }
-  .sidebar .group-add { width:44px; height:44px; }
-  .workspace.show-detail { grid-template-columns:minmax(0,1fr); }
-  .workspace.show-detail .sidebar { display:none; }
-  .workspace.show-detail .detail.editing { display:flex; }
-  .editor-footer .text-action,.editor-select { min-height:44px; }
-}
-@media(max-width:930px) and (min-width:621px) {
-  .workspace.editing:not(.rail) .list { display:none; }
-  .workspace.editing:not(.rail) .detail { display:flex; }
-}
 @container editor (max-width:420px) {
   .editor-row { grid-template-columns:minmax(0,1fr); gap:4px; margin-bottom:12px; }
   .editor-metadata { grid-template-columns:minmax(0,1fr); gap:8px; }
@@ -440,6 +427,9 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .editor-files li { display:flex; align-items:center; gap:8px; padding:4px 8px 4px 12px; font-size:13px; }
 .editor-files li span { flex:1; overflow-wrap:anywhere; }
 .editor-files li button { color:var(--danger); }
+.editor-files li > svg { flex:none; width:18px; height:18px; color:var(--secondary); }
+.editor-files li > small,.editor-choice-list .file-size { color:var(--secondary); white-space:nowrap; font-size:12px; }
+.attachment-replace { margin:8px 0 16px; overflow-wrap:anywhere; }
 .editor-dialog { width:min(408px,calc(100% - 28px)); max-height:calc(100dvh - 30px); overflow:auto; }
 .editor-dialog h2 { margin-bottom:12px; }
 .editor-dialog label { display:block; }
@@ -532,24 +522,10 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
   .entry-shell .entry-actions { grid-column:1/-1; grid-row:1; }
   .entry-shell .editor-title,.entry-shell .entry-title-value { line-height:28px; min-height:28px; }
 }
-@media (max-width:930px) and (min-width:621px) {
-  .workspace.show-detail:not(.rail) .list { display:none; }
-  .workspace.show-detail:not(.rail) .detail.entry-view { display:flex; }
-  .workspace.show-detail:not(.rail) .entry-actions .mobile-back { display:inline-grid; margin-right:auto; }
-}
-@media (max-width:620px) {
-  :scope:has(.workspace.show-detail) .preview { height:calc(100dvh - 52px); margin:0 auto; padding-block:12px; display:flex; flex-direction:column; }
-  .workspace.show-detail { min-height:0; height:auto; flex:1; }
-  .workspace.show-detail .detail.entry-view { display:flex; padding:16px 16px 0; }
-  .entry-shell .entry-actions .mobile-back { display:inline-grid; margin-right:auto; }
-  .field-popover button { min-height:44px; }
-}
 @container editor (max-width:420px) {
   .entry-shell .detail-identity h2 { font-size:22px; line-height:28px; }
 }
-@media (max-width:620px) {
-  .workspace:not(.show-detail) .detail.entry-view { display:none; }
-}
+
 .entry-shell .editor-identity { grid-template-columns:auto minmax(0,1fr) 140px; }
 .entry-shell .entry-actions #edit-entry { white-space:nowrap; min-width:52px; }
 form.entry-shell .editor-control { background:var(--control); }
@@ -563,7 +539,7 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
 .identity{gap:4px}.identity .vault{width:auto;min-width:0;flex:1}.identity .vault:hover{background:none}
 .vault-info-trigger{width:28px;height:28px;border-radius:6px;background:transparent;color:var(--secondary);padding:0}.vault-info-trigger:is(:hover,:focus-visible){background:var(--icon-neutral-container)}.vault-info-trigger[aria-expanded=true]{background:var(--selection);color:var(--blue)}.vault-info-trigger svg {width:var(--k-icon-md);height:var(--k-icon-md)}
 .rail .identity{flex-direction:column;min-height:78px;justify-content:center}.rail .identity .vault{width:100%;flex:none}
-@media(max-width:620px){.sidebar .identity{flex-direction:column;min-height:78px;justify-content:center}.sidebar .identity .vault{width:100%;flex:none}}
+
 }
 
 .gen-dialog {
@@ -704,9 +680,7 @@ body{background:var(--k-container);color:var(--k-on-surface)}
 
 /* ===== visual unification 2026-11-26 ===== */
 @scope (#dashboard-view){
- /* 1 nav icons neutral; selected uses primary */
- .sidebar .nav-icon,.sidebar .nav-icon.tonal{background:transparent;color:var(--k-on-surface-variant)}
- .sidebar .nav-item[aria-pressed=true] .nav-icon{background:var(--k-primary);color:var(--k-on-primary)}
+ /* Category colours stay stable when the selected row changes. */
  .nav-item[aria-pressed=true]{background:var(--k-primary-container);color:var(--k-on-primary-container)}
  /* 2 new = primary tonal */
  .new{background:var(--k-primary-container);color:var(--k-on-primary-container);border-color:transparent;font-weight:600}
@@ -730,6 +704,109 @@ body{background:var(--k-container);color:var(--k-on-surface)}
  .entry-shell .editor-icon[data-action="generate"]:is(:hover,[aria-expanded=true]){background:var(--k-primary-container)}
 }
 /* ===== end unified tokens ===== */
+#dashboard-view[data-theme="light"][data-palette="vibrant"]:not([data-contrast="high"]) {
+  --k-surface:#fbf8ff;
+  --k-container:#f5f2fa;
+  --k-container-high:#e9e7ef;
+  --k-hover:#efedf4;
+  --k-outline:#c6c5d0;
+  --k-primary:#3751f5;
+  --k-primary-container:#dee0ff;
+  --k-on-primary-container:#00105c;
+  --k-blue:#005db7;
+  --k-blue-c:#d6e3ff;
+  --k-on-blue-c:#001b3e;
+  --k-teal:#006d3b;
+  --k-teal-c:#94f7b5;
+  --k-on-teal-c:#00210e;
+  --k-rose:#b4136d;
+  --k-rose-c:#ffd9e4;
+  --k-on-rose-c:#3e0021;
+  --k-orange:#8b5000;
+  --k-orange-c:#ffdcbe;
+  --k-on-orange-c:#2c1600;
+  --k-favorite:#aa7100;
+  --k-favorite-container:#ffdcbe;
+}
+#dashboard-view[data-theme="dark"][data-palette="vibrant"]:not([data-contrast="high"]) {
+  --k-surface:#131318;
+  --k-container:#1f1f25;
+  --k-container-high:#2a2930;
+  --k-hover:#1f1f25;
+  --k-outline:#46464f;
+  --k-primary:#bac3ff;
+  --k-on-primary:#00208f;
+  --k-primary-container:#2f45d6;
+  --k-on-primary-container:#dee0ff;
+  --k-blue:#a9c7ff;
+  --k-blue-c:#00468c;
+  --k-on-blue-c:#d6e3ff;
+  --k-teal:#78da9a;
+  --k-teal-c:#00522b;
+  --k-on-teal-c:#94f7b5;
+  --k-rose:#ffb0cb;
+  --k-rose-c:#8e0053;
+  --k-on-rose-c:#ffd9e4;
+  --k-orange:#ffb871;
+  --k-orange-c:#6a3c00;
+  --k-on-orange-c:#ffdcbe;
+  --k-favorite-container:#6a3c00;
+}
+
+@scope (#dashboard-view) {
+ .preview {margin:12px auto 0; padding:0 16px 12px; max-width:1400px}
+ .dashboard-review-tools {height:28px; margin:0 0 8px; justify-content:space-between}
+ .dashboard-review-tools strong {font-weight:500;color:var(--secondary);font-size:13px}
+ .preview-options {position:relative;z-index:8}
+ .preview-options summary {cursor:pointer;font-size:13px;color:var(--secondary)}
+ .preview-option-list {position:absolute;right:0;top:calc(100% + 8px);width:216px;padding:12px 16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--k-shadow)}
+ .preview-option-list label {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0}
+ .workspace {height:calc(100dvh - 114px);min-height:360px;max-height:960px}
+ .workspace .sidebar {gap:0;padding:16px 12px}
+ .sidebar .identity {height:48px;min-height:48px;margin-bottom:16px;gap:8px}
+ .rail .sidebar .identity {height:auto;min-height:76px;gap:2px}
+ .sidebar .vault-mark {width:32px;height:32px}
+ .sidebar .navigation {gap:4px}
+ .sidebar .nav-item {min-height:40px}
+ .sidebar .nav-icon svg {stroke-width:1.9px}
+ .sidebar .group-list .nav-item {min-height:36px;margin:0}
+ .sidebar .footer {border-top:1px solid var(--line);margin-top:auto;padding-top:8px}
+ .sidebar .lock {display:inline-flex;align-items:center;gap:12px;width:100%;padding:4px 8px;min-height:40px;font-size:14px}
+ .rail .sidebar .lock {justify-content:center;padding:4px}
+ .sidebar .footer .lock:hover {background:var(--hover)}
+ #close-nav {display:none}
+ .list-heading #toggle {width:32px;min-width:32px}
+ .workspace[data-width=compact],.workspace[data-width=medium].nav-open {grid-template-columns:minmax(0,1fr)}
+ .workspace[data-width=medium]:not(.nav-open) {grid-template-columns:80px minmax(0,1fr)}
+ .workspace[data-width=compact]:not(.nav-open) .sidebar {display:none}
+ .workspace:is([data-width=compact],[data-width=medium]):not(.show-detail) .detail,
+ .workspace:is([data-width=compact],[data-width=medium]).show-detail .list,
+ .workspace.nav-open :is(.list,.detail) {display:none}
+ .workspace:is([data-width=compact],[data-width=medium]) .list {border-right:0}
+ .workspace:is([data-width=compact],[data-width=medium]).show-detail .mobile-back {display:inline-grid;margin-right:auto}
+ .workspace.nav-open .sidebar {border:0;max-width:100%;overflow:auto}
+ .workspace.nav-open .group-list {flex:none}
+ .workspace.nav-open #close-nav {display:grid;position:absolute;top:20px;right:16px}
+ .workspace.nav-open .identity {padding-right:48px}
+ .workspace.nav-open .group-list .nav-item {padding-inline-start:calc(8px + var(--group-indent,0px))}
+ .workspace[data-width=compact] .list {padding:16px}
+ .workspace[data-width=compact] .sidebar-toggle {display:inline-grid}
+ .workspace[data-width=compact] .detail.entry-view {padding:16px 16px 0}
+ .workspace[data-width=compact] .detail .mobile-back {min-width:40px}
+ @media(pointer:coarse) {
+   .workspace :is(.icon-button,.new,.nav-item,.group-add,.mobile-back,.editor-icon) {min-height:44px}
+   .workspace :is(.icon-button,.group-add,.mobile-back,.editor-icon) {min-width:44px}
+ }
+ @media(max-width:599px) {
+   .preview {margin:4px auto 0;padding:0 6px 6px}
+   .workspace {height:calc(100dvh - 102px);border-radius:12px}
+ }
+ :scope[data-presentation] .preview {padding:0;margin:0;max-width:none}
+ :scope[data-presentation] .dashboard-review-tools {display:none}
+ :scope[data-presentation] .workspace {height:100dvh;max-height:none;border:0;border-radius:0}
+}
+body:has(#dashboard-view[data-presentation]:not([hidden])) .review-pages {display:none}
+
 </style>
 <style>
 /* Recover access to the current vault. */
@@ -1400,14 +1477,94 @@ if (['file-access','key-file'].includes(preview)) {
 </script>
 </section>
 <section id="dashboard-view" aria-label="Dashboard 与条目编辑">
+<style>
+@scope (#dashboard-view) {
+  .reader-location { flex-wrap:wrap; min-width:0; }
+  .reader-location .reading-tag { padding:1px 7px; border-radius:6px; background:var(--icon-teal-container); color:var(--icon-on-teal-container); font-size:12px; font-weight:550; line-height:19px; overflow-wrap:anywhere; }
+  .reader-attachments { display:grid; gap:4px; }
+  .reader-otp { margin-bottom:8px; }
+  .reader-otp .reader-otp-code { font-variant-numeric:tabular-nums; font-size:19px; letter-spacing:.08em; font-weight:650; }
+  .reader-otp-time { font-size:13px; color:var(--secondary); font-variant-numeric:tabular-nums; }
+  .reader-attachment,.reader-history-link { display:flex; align-items:center; gap:10px; width:100%; min-width:0; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink); text-align:start; }
+  .reader-attachment .field-mark { margin:0; flex:none; }
+  .reader-file-copy { flex:1; min-width:0; }
+  .reader-file-copy strong,.reader-file-copy small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .reader-file-copy strong { font-size:14px; font-weight:550; }
+  .reader-file-copy small,.reader-history-link small { color:var(--secondary); font-size:12px; }
+  .reader-history-link { margin-top:12px; min-height:40px; padding:5px 8px; background:transparent; border:0; }
+  .reader-history-link:hover,.reader-history-link:focus-visible { background:var(--hover); }
+  .reader-history-link small { margin-left:auto; }
+  .reader-history-link svg { width:18px; height:18px; color:var(--secondary); }
+  .reader-history-link svg:last-child { rotate:180deg; }
+  .reader-file-preview { max-height:48dvh; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; background:var(--nav); color:var(--ink); border-radius:8px; padding:14px; font:14px/1.6 ui-monospace,monospace; }
+  #reader-versions { width:min(660px,calc(100% - 32px)); height:min(580px,calc(100dvh - 40px)); max-height:calc(100dvh - 24px); padding:0; overflow:hidden; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--ink); box-shadow:0 16px 64px #12172d24; }
+  #reader-versions[open] { display:flex; flex-direction:column; }
+  #reader-versions::backdrop { background:#16192545; }
+  .version-dialog-head,.version-top { display:flex; align-items:center; gap:10px; }
+  .version-dialog-head { padding:14px 18px; border-bottom:1px solid var(--line); }
+  .version-dialog-head .field-mark { margin:0; }
+  .version-dialog-head h2,.version-top h3,.version-label { margin:0; font-size:17px; font-weight:600; }
+  .version-entry-title { color:var(--secondary); font-size:13px; }
+  .version-close,.version-actions { margin-left:auto; }
+  .version-body { flex:1; display:grid; grid-template-columns:170px minmax(0,1fr); min-height:0; }
+  .version-list,.version-content { min-width:0; overflow:auto; }
+  .version-list { padding:10px; background:var(--nav); border-right:1px solid var(--line); }
+  .version-list button { display:block; width:100%; text-align:left; padding:10px; color:var(--ink); border-radius:8px; }
+  .version-list button[aria-pressed=true] { background:var(--selection); color:var(--blue); }
+  .version-list button:hover:not([aria-pressed=true]) { background:var(--hover); }
+  .version-list small,.version-list strong { display:block; }
+  .version-list strong { font-size:14px; font-weight:600; }
+  .version-list small { margin-top:4px; font-size:12px; color:var(--secondary); }
+  .version-content { padding:14px 16px; }
+  .version-top { margin-bottom:12px; min-height:32px; }
+  .version-actions { position:relative; }
+  .version-actions summary { cursor:pointer; list-style:none; }
+  .version-actions summary::-webkit-details-marker { display:none; }
+  .version-actions > button { position:absolute; z-index:1; top:100%; right:0; width:120px; border:1px solid var(--line); background:var(--surface); color:var(--danger); padding:8px; border-radius:8px; box-shadow:0 4px 18px #0001; }
+  .version-top .version-back { display:none; }
+  .version-label { margin:16px 0 6px; font-size:14px; }
+  .version-feedback { position:absolute; bottom:14px; left:50%; transform:translateX(-50%); pointer-events:none; max-width:80%; padding:6px 12px; border-radius:8px; background:var(--toast-bg); color:var(--toast-ink); font-size:13px; }
+  .version-feedback:empty { display:none; }
+  .version-confirm { margin:4px 0 12px; padding:10px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; color:var(--danger); background:var(--danger-container); border-radius:8px; font-size:13px; }
+  .version-confirm button { padding:5px 8px; }
+  .version-confirm [data-confirm] { color:var(--danger); font-weight:650; }
+  .version-confirm[hidden] { display:none; }
+  .version-empty-state .version-list { display:none; }
+  .version-empty-state .version-body { display:block; }
+  .version-empty { padding:36px 12px; text-align:center; color:var(--secondary); }
+  @media(max-width:599px) {
+    #reader-versions { width:calc(100% - 20px); height:min(580px,calc(100dvh - 28px)); }
+    .version-body { display:block; overflow:hidden; }
+    .version-list,.version-content { height:100%; }
+    .version-list { border:0; }
+    #reader-versions:not(.version-open):not(.version-empty-state) .version-content,#reader-versions.version-open .version-list { display:none; }
+    .version-top .version-back { display:inline-grid; }
+    #reader-versions .editor-icon,.reader-attachment .editor-icon { min-height:44px; min-width:40px; }
+  }
+}
+</style>
+<dialog id="reader-versions" aria-labelledby="version-title">
+ <header class="version-dialog-head"><span class="field-mark sky" data-icon="versions"></span><div><h2 id="version-title">条目历史</h2><div class="version-entry-title"></div></div><button class="icon-button version-close" title="关闭历史" aria-label="关闭历史" data-icon="close"></button></header>
+ <div class="version-body"><nav class="version-list" aria-label="历史版本"></nav><section class="version-content" aria-label="版本内容"></section></div>
+ <span class="version-feedback" role="status"></span>
+</dialog>
 <main class="preview">
-  <div class="review-bar"><strong>Keelune · Dashboard 与条目编辑</strong><span class="spacer"></span><label>访问状态 <select id="access"><option value="read">只读</option><option value="write" selected>可编辑</option></select></label>
-    <label>回收站 <select id="recycle-setting"><option value="on">启用</option><option value="off">停用</option></select></label>
-    <label>外观 <select id="dashboard-theme"><option value="light">浅色</option><option value="dark">深色</option></select></label>
-    <label>对比度 <select id="dashboard-contrast"><option value="standard">标准</option><option value="high">增强</option></select></label>
+  <div class="review-bar dashboard-review-tools">
+    <strong>密码库工作区</strong>
+    <details class="preview-options">
+      <summary>预览设置</summary>
+      <div class="preview-option-list">
+        <label>配色 <select id="dashboard-palette"><option value="standard">标准</option><option value="vibrant">鲜艳</option></select></label>
+        <label>外观 <select id="dashboard-theme"><option value="light">浅色</option><option value="dark">深色</option></select></label>
+        <label>对比度 <select id="dashboard-contrast"><option value="standard">标准</option><option value="high">增强</option></select></label>
+        <label>访问状态 <select id="access"><option value="read">只读</option><option value="write" selected>可编辑</option></select></label>
+        <label>回收站 <select id="recycle-setting"><option value="on">启用</option><option value="off">停用</option></select></label>
+        <button type="button" id="preview-close-window" class="text-action" disabled>模拟关闭窗口</button>
+      </div>
+    </details>
   </div>
   <article class="workspace" id="workspace">
-    <aside class="sidebar">
+    <aside class="sidebar" id="dashboard-sidebar" aria-label="密码库导航">
       <div class="identity">
         <div class="vault" id="vault">
           <img class="vault-mark" src="keeplune-mark.png" alt="">
@@ -1416,7 +1573,8 @@ if (['file-access','key-file'].includes(preview)) {
         </div>
         <button type="button" id="vault-info-trigger" class="icon-button vault-info-trigger" aria-label="密码库信息" aria-expanded="false" aria-controls="vault-info-panel" title="密码库信息"><svg aria-hidden="true"><use href="#icon-info"/></svg></button>
       </div>
-      <nav class="navigation" aria-label="密码库导航">
+      <button type="button" class="icon-button" id="close-nav" aria-label="返回条目列表" data-icon="close"></button>
+      <nav class="navigation" aria-label="浏览范围">
         <button class="nav-item sky" data-nav="all" aria-label="全部" aria-pressed="true" data-tip="全部"><span class="nav-icon" data-icon="vault"></span><span class="nav-label">全部</span><span class="count" id="all-count"></span></button>
         <button class="nav-item rose" data-nav="favorite" aria-label="收藏" aria-pressed="false" data-tip="收藏"><span class="nav-icon" data-icon="star"></span><span class="nav-label">收藏</span><span class="count" id="favorite-count"></span></button>
         <button class="nav-item mint" data-nav="tags" aria-label="标签" aria-pressed="false" data-tip="标签"><span class="nav-icon" data-icon="tag"></span><span class="nav-label">标签</span></button>
@@ -1433,12 +1591,13 @@ if (['file-access','key-file'].includes(preview)) {
       <nav class="group-list" id="group-list" aria-label="分组"></nav>
       <button type="button" class="nav-item" data-nav="recycle" data-tip="回收站" aria-label="回收站"><span class="nav-icon tonal rose" data-icon="trash"></span><span class="nav-label">回收站</span></button>
       <nav class="group-list recycled-group-list" id="recycled-group-list" aria-label="回收站子分组" hidden></nav>
-      <div class="footer"><button class="icon-button lock" id="lock" title="锁定密码库" aria-label="锁定密码库"><span class="nav-icon tonal sky" data-icon="lock"></span></button></div>
+      <div class="footer"><button class="icon-button lock" id="lock" title="锁定密码库" aria-label="锁定密码库"><span class="nav-icon tonal sky" data-icon="lock"></span><span class="nav-label">锁定密码库</span></button></div>
     </aside>
     <section class="list" aria-label="条目列表">
       <div class="list-heading">
-        <button class="icon-button sidebar-toggle" id="toggle" aria-label="收起侧栏" aria-expanded="true" title="收起侧栏" data-icon="sidebar"></button>
+        <button class="icon-button sidebar-toggle" id="toggle" aria-controls="dashboard-sidebar" aria-label="收起侧栏" aria-expanded="true" title="收起侧栏" data-icon="sidebar"></button>
         <h1 id="list-title"><span class="list-title-scope" id="list-title-scope" hidden>回收站 <span aria-hidden="true">›</span></span><span class="list-title-name" id="list-title-name">全部</span></h1>
+        <button type="button" class="icon-button" id="group-actions" aria-label="分组操作" title="分组操作" data-icon="more" hidden></button>
         <button class="new" id="new-entry" disabled><span data-icon="plus"></span>新建</button>
         <div class="recycle-actions" id="recycle-actions" hidden>
           <button class="text-action" id="empty-recycle" type="button">清空回收站…</button>
@@ -1524,7 +1683,6 @@ if (['file-access','key-file'].includes(preview)) {
           <span class="nav-icon amber" data-icon="paperclip"></span>
           <div class="editor-item-copy"><strong>附件</strong><small id="editor-file-count" hidden></small></div>
           <button type="button" class="tinted-action amber" data-action="files"><span data-icon="plus"></span>添加附件</button>
-          <input id="editor-files-input" type="file" multiple hidden>
         </div>
         <ul id="editor-files" class="editor-files"></ul>
       </section>
@@ -1554,11 +1712,23 @@ if (['file-access','key-file'].includes(preview)) {
     </div>
   </form>
 </dialog>
+<dialog class="group-dialog" id="preview-close-confirm" aria-labelledby="preview-close-title">
+  <form method="dialog">
+    <h2 id="preview-close-title">关闭窗口前保存修改？</h2>
+    <div class="group-dialog-actions">
+      <button class="text-action confirm" value="continue" autofocus>继续编辑</button>
+      <button class="text-action" value="discard">放弃并关闭</button>
+      <button class="text-action" value="save">保存并关闭</button>
+    </div>
+  </form>
+</dialog>
 <script>
 (() => {
 'use strict';
 const $ = s => document.querySelector(s);
 const glyphs = {
+ versions:'<path d="M3 11a9 9 0 1 1 2 7m-2-7V5m0 6h6m3-3v5l3 2"/>',
+ download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
  vault:'<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="11.5" cy="12" r="3"/><path d="M17.5 9.5v5"/>',
  star:'<path d="m12 2.8 2.9 5.9 6.5 1-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5-4.7-4.6 6.5-1z"/>',
  tag:'<path d="M3 4a1 1 0 0 1 1-1h6l10.4 10.4a1.4 1.4 0 0 1 0 2l-5 5a1.4 1.4 0 0 1-2 0L3 10zM7.5 7.5h.01"/>',
@@ -1596,7 +1766,14 @@ function drawIcons(root){
 drawIcons(document);
 // Independent synthetic fixtures; titleKey demonstrates the existing pinyin grouping.
 const groupTones=['sky','amber','mint','rose'];
-const groups=[{id:'work',name:'工作',tone:'sky'},{id:'empty',name:'空分组',tone:'amber'},{id:'infra',name:'运维',tone:'mint'}];
+const groups=[
+ {id:'work',name:'工作',tone:'sky'},
+ {id:'infra',parent:'work',name:'运维',tone:'mint'},
+ {id:'production',parent:'infra',name:'生产',tone:'amber'},
+ {id:'east',parent:'production',name:'华东',tone:'mint'},
+ {id:'personal',name:'个人',tone:'rose'},
+ {id:'finance',parent:'personal',name:'财务',tone:'amber'},
+];
 const recycledGroups = [
  {id:'recycled-project', name:'归档项目', tone:'mint'},
  {id:'recycled-2026', parent:'recycled-project', name:'2026', tone:'sky'},
@@ -1605,22 +1782,22 @@ const recycledGroups = [
  {id:'recycled-access', parent:'recycled-services', name:'供应商远程接入与账号轮换记录', tone:'mint'},
 ];
 const entries=[
- {id:1,title:'Atlas 账号',titleKey:'ATLAS',icon:'key',tone:'rose',favorite:true,created:'2026-11-08',modified:'2026-11-11',tag:'个人'},
+ {id:1,title:'Atlas 工作空间',titleKey:'ATLAS',icon:'key',tone:'rose',favorite:true,created:'2026-11-08',modified:'2026-11-11',tag:'团队',user:'lin@atlas.example',address:'https://atlas.example'},
  {id:2,title:'Aurora 控制台',titleKey:'AURORA',icon:'key',tone:'mint',image:'custom',favorite:false,created:'2026-10-24',modified:'2026-11-09',tag:'工作'},
- {id:3,title:'Beacon 邮箱',titleKey:'BEACON',icon:'key',tone:'amber',favorite:true,created:'2026-10-16',modified:'2026-10-28',tag:'个人'},
- {id:4,title:'北辰测试卡',titleKey:'BEICHEN',icon:'card',tone:'rose',favorite:false,created:'2026-09-25',modified:'2026-11-02',tag:'个人'},
- {id:5,title:'部署备忘',titleKey:'BUSHU',icon:'note',tone:'amber',favorite:false,created:'2026-09-14',modified:'2026-10-16',tag:'工作'},
- {id:6,title:'家庭 Wi-Fi',titleKey:'JIATING',icon:'wifi',tone:'mint',favorite:true,created:'2026-08-13',modified:'2026-09-09',tag:'个人'},
+ {id:3,group:'personal',title:'Beacon 邮箱',titleKey:'BEACON',icon:'key',tone:'amber',favorite:true,created:'2026-10-16',modified:'2026-10-28',tag:'个人',user:'lin@beacon.example'},
+ {id:4,group:'finance',title:'北辰信用卡',titleKey:'BEICHEN',icon:'card',tone:'rose',favorite:false,created:'2026-09-25',modified:'2026-11-02',tag:'财务',user:''},
+ {id:5,group:'production',title:'部署备忘',titleKey:'BUSHU',icon:'note',tone:'amber',favorite:false,created:'2026-09-14',modified:'2026-10-16',tag:'工作',user:''},
+ {id:6,group:'personal',title:'家庭 Wi-Fi',titleKey:'JIATING',icon:'wifi',tone:'mint',favorite:true,created:'2026-08-13',modified:'2026-09-09',tag:'个人',user:'Home Studio'},
  {id:7,group:'infra',title:'开发服务器',titleKey:'KAIFA',icon:'terminal',tone:'rose',favorite:false,otp:1,created:'2026-08-01',modified:'2026-09-03'},
  {id:8,title:'Keelune 账号',titleKey:'KEELUNE',icon:'key',tone:'amber',image:'brand',favorite:false,created:'2026-07-21',modified:'2026-08-19',tag:'工作'},
- {id:9,title:'资料同步服务：一个用于检查截断和留白的长标题',titleKey:'ZILIAO',icon:'terminal',tone:'mint',favorite:false,created:'2026-07-02',modified:'2026-08-04',tag:'工作'},
+ {id:9,group:'east',title:'华东资料同步服务',titleKey:'HUADONG',icon:'terminal',tone:'mint',favorite:false,created:'2026-07-02',modified:'2026-08-04',tag:'工作',user:'sync-east',address:'https://east.example'},
  {id:10,title:'旧项目账号',titleKey:'JIU',icon:'key',tone:'mint',favorite:false,created:'2026-06-10',modified:'2026-08-01',tag:'工作',group:'old-project',previousGroupName:'旧项目'},
  {id:11,title:'归档服务账号',titleKey:'GUIDANG',icon:'key',tone:'amber',favorite:false,created:'2026-06-08',modified:'2026-07-22',group:'infra'},
  {id:12,title:'远程接入账号',titleKey:'YUANCHENG',icon:'key',tone:'mint',favorite:false,created:'2026-06-03',modified:'2026-07-18',group:'infra'}
 ].map(e=>({
- group:'work',...e,username:`demo${String(e.id).padStart(2,'0')}@example.invalid`,
- password:'synthetic-only',url:'https://example.invalid',
- notes:'用于登录演示工作区。',tags:e.tag ? [e.tag] : [],type:e.icon,otp:e.otp ?? (e.id===2 ? 1 : false),
+ group:'work',...e,username:e.user ?? 'lin@studio.example',
+ password:'synthetic-only',url:e.address ?? 'https://studio.example',
+ notes:e.id === 1 ? '团队文档和项目资料。' : '',tags:e.tag ? [e.tag] : [],type:e.icon,otp:e.otp ?? (e.id===2 ? 1 : false),
 }));
 const state={section:'all',tag:null,active:1,order:'title',descending:false,query:'',access:$('#access').value};
 const recycle = new Map([[10,'recycle'],[11,'recycled-project'],[12,'recycled-access']]);
@@ -1666,13 +1843,20 @@ const badge = (entry, variant = '') => entry.image
   :
   `<span class="badge ${entry.tone} ${variant}"><svg class="entry-art" viewBox="0 0 32 32" aria-hidden="true">${entryArt[entry.icon]}</svg></span>`;
 const escapeText=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const locationName=id=>['个人密码库',groups.find(group=>group.id===id)?.name].filter(Boolean).join(' › ');
+const locationName=id=>groups.find(group=>group.id===id)?.name || '密码库根目录';
 const indexGroups = items => new Map(items.map(group => [group.id, group]));
 function groupPath(group, index, root) {
   const names = [];
   for (let current = group; current; current = index.get(current.parent)) names.push(current.name);
   if (root) names.push(root);
   return names.reverse();
+}
+function groupBranch(group, items) {
+  const branch = [group];
+  for (let i = 0; i < branch.length; i++) {
+    branch.push(...items.filter(child => child.parent === branch[i].id));
+  }
+  return branch;
 }
 const recycleFullPath = section => groupPath(recycledGroupFor(section), indexGroups(recycledGroups), '回收站').join(' › ');
 function recycleOrigin(entry) {
@@ -1725,7 +1909,10 @@ window.addEventListener('hashchange', () => {
 function renderGroupList(container, items, root) {
  const focused = container.contains(document.activeElement) ? document.activeElement.dataset.nav : null;
  const index = indexGroups(items);
- const groupButtons=items.map(group=>{
+ const groupButtons=[];
+ function addChildren(parent, depth) {
+  if (depth > 3) return;
+  for (const group of items.filter(item => (item.parent || null) === parent)) {
    const path = groupPath(group, index, root);
    const button=document.createElement('button');
    button.type='button';
@@ -1733,14 +1920,17 @@ function renderGroupList(container, items, root) {
    button.dataset.nav=group.id;
    button.dataset.tip=group.name;
    button.title=path.join(' › ');
-   button.style.setProperty('--group-indent', `${Math.min(path.length - 1, 3) * 14}px`);
+   button.style.setProperty('--group-indent', `${(depth - 1) * 12}px`);
    button.setAttribute('aria-pressed',String(state.section===group.id));
    button.setAttribute('aria-label',`分组：${button.title}`);
    button.innerHTML='<span class="nav-icon tonal" aria-hidden="true">'+svg('folder')+'</span><span class="nav-label"></span>';
    button.firstElementChild.classList.add(group.tone);
    button.lastElementChild.textContent=group.name;
-   return button;
- });
+   groupButtons.push(button);
+   addChildren(group.id, depth + 1);
+  }
+ }
+ addChildren(null, 1);
  container.replaceChildren(...groupButtons);
  groupButtons.find(button => button.dataset.nav === focused)?.focus({preventScroll:true});
 }
@@ -1749,6 +1939,14 @@ function renderSort(){
  const label=`排序：${{title:'标题',created:'创建日期',modified:'修改日期'}[state.order]}，${state.descending?'降序':'升序'}`;$('#sort').title=label;$('#sort').setAttribute('aria-label',label);
 }
 function bucket(e){if(state.order==='title')return /^[A-Z]/.test(e.titleKey)?e.titleKey[0]:'#';const [year,month]=e[state.order].split('-');return `${year}年${Number(month)}月`;}
+function entryMatches(entry, needle) {
+  if (!needle) return true;
+  return fieldsFor(entry).some(field => ['title','username','url'].includes(field.key) &&
+    !field.protected && !field.removed && String(field.value || '').toLowerCase().includes(needle));
+}
+function groupRow(group) {
+  return `<button type="button" class="row" data-open-group="${escapeText(group.id)}"><span class="badge ${group.tone}">${svg('folder')}</span><span class="row-text"><span class="entry-title">${escapeText(group.name)}</span></span><span aria-hidden="true">›</span></button>`;
+}
 function render(){
  const atRecycleRoot = state.section === 'recycle';
  const recycledGroup = recycledGroupFor(state.section);
@@ -1762,32 +1960,47 @@ function render(){
  $('#recycle-actions').hidden = !atRecycleRoot || state.access !== 'write' || !containsRecycledContent;
  renderGroupList($('#group-list'), groups);
  const recycledGroupList = $('#recycled-group-list');
- recycledGroupList.hidden = recycledGroups.length === 0;
+ recycledGroupList.hidden = !inRecycle || recycledGroups.length === 0;
  renderGroupList(recycledGroupList, recycledGroups, '回收站');
  renderSort();
  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nav===state.section)));
  const group=groups.find(g=>g.id===state.section);
  const listTitle = $('#list-title');
  const title = inRecycle ? (recycledGroup?.name ?? '回收站') :
-   (group?.name ?? {all:'全部',favorite:'收藏',tags:`标签：${state.tag}`}[state.section]);
+   (group?.name ?? {all:'全部',root:'密码库根目录',favorite:'收藏',tags:`标签：${state.tag}`}[state.section]);
  $('#list-title-scope').hidden = !recycledGroup;
  $('#list-title-name').textContent = title;
  listTitle.title = inRecycle ? recycleFullPath(state.section) : group ? groupPath(group, indexGroups(groups)).join(' › ') : title;
  listTitle.setAttribute('aria-label', listTitle.title);
+ $('#group-actions').hidden = state.access !== 'write' || !(group || recycledGroup);
+ $('#query').closest('label').hidden = inRecycle;
+ const needle = inRecycle ? '' : state.query.toLowerCase();
+ const branch = group && new Set((needle ? groupBranch(group, groups) : [group]).map(item => item.id));
  const scopedEntries = inRecycle ? entries.filter(entry => recycle.get(entry.id) === state.section) : activeEntries;
- const list=scopedEntries.filter(e=>(state.section!=='favorite'||e.favorite)&&(!group||e.group===group.id)&&(state.section!=='tags'||e.tags.includes(state.tag))&&(`${e.title} ${e.username}`.toLowerCase().includes(state.query.toLowerCase()))).sort((a,b)=>{
+ const list=scopedEntries.filter(e=>(state.section!=='favorite'||e.favorite)&&
+   (state.section!=='root'||needle||!e.group)&&(!branch||branch.has(e.group))&&
+   (state.section!=='tags'||e.tags.includes(state.tag))&&entryMatches(e,needle)).sort((a,b)=>{
    const key=state.order==='title'?'titleKey':state.order;return (a[key].localeCompare(b[key])||a.titleKey.localeCompare(b.titleKey))*(state.descending?-1:1);
  });
  if(!list.some(e=>e.id===state.active))state.active=list[0]?.id??null;
- let current=null,html='';for(const e of list){const next=bucket(e);if(next!==current){if(current!==null)html+='</section>';html+=`<section class="list-section" aria-label="${next}"><h3 class="section-label">${next}</h3>`;current=next;}
+ const children = needle ? [] : inRecycle
+   ? recycledGroups.filter(item => (item.parent || 'recycle') === state.section)
+   : groups.filter(item => (item.parent || 'root') === state.section);
+ const parent = (group || recycledGroup)?.parent;
+ const parentName = parent && (inRecycle ? recycledGroups : groups).find(item => item.id === parent)?.name;
+ let html = parentName ? `<button type="button" class="text-action" data-open-group="${escapeText(parent)}" aria-label="返回${escapeText(parentName)}">‹ ${escapeText(parentName)}</button>` : '';
+ if (children.length) html += '<section class="list-section"><h3 class="section-label">分组</h3>' + children.map(groupRow).join('') + '</section>';
+ let current=null;for(const e of list){const next=bucket(e);if(next!==current){if(current!==null)html+='</section>';html+=`<section class="list-section" aria-label="${escapeText(next)}"><h3 class="section-label">${escapeText(next)}</h3>`;current=next;}
  const title=escapeText(e.title);
  const favorite = !inRecycle && e.favorite;
- const subtitle = e.username ? '<small>' + escapeText(e.username) + '</small>' : '';
+ const username = fieldsFor(e).find(field => field.key === 'username' && !field.protected && !field.removed);
+ const subtitle = username?.value ? '<small>' + escapeText(username.value) + '</small>' : '';
  html+=`<button class="row" data-entry="${e.id}" aria-pressed="${e.id===state.active}" aria-label="${title}${favorite?'，已收藏':''}">${badge(e)}<span class="row-text"><span class="entry-title" title="${title}">${title}</span>${subtitle}</span>${favorite?`<span class="row-star" aria-label="已收藏">${svg('star')}</span>`:''}</button>`;}
  if(current!==null)html+='</section>';
  const emptyTitle = atRecycleRoot && !containsRecycledContent ? '回收站为空' : state.query ? '没有搜索结果' : state.section === 'favorite' ? '没有收藏条目' : '暂无条目';
- $('#rows').innerHTML=html||`<div class="empty">${svg('empty')}<strong>${emptyTitle}</strong>${state.query?'<p>试试其他名称或用户名</p>':''}</div>`;
- $('#total').textContent=`${list.length} 个条目`;
+ if (!children.length && !list.length) html += `<div class="empty">${svg('empty')}<strong>${emptyTitle}</strong></div>`;
+ $('#rows').innerHTML=html;
+ $('#total').textContent=(children.length ? `${children.length} 个分组 · ` : '') + `${list.length} 个条目`;
  renderDetail();
 }
 const fieldOrder = {username:0,password:1,url:2,notes:4};
@@ -1825,7 +2038,212 @@ function entryFieldRow(field, value, actions='', id='') {
   return '<div class="editor-row"><span class="field-mark ' + tone + '">' + svg(icon) + '</span>' +
     '<div class="field-copy">' + caption + '<div class="editor-control">' + value + actions + '</div></div></div>';
 }
+function readingFields(fields) {
+  return fields.map((field,index) => {
+    const masked = (field.protected || field.key === 'password') && field.value;
+    const value = masked ? '••••••••••' : field.value;
+    const website = websiteAddress(field);
+    const content = '<span class="reading-value' + (website ? ' url' : '') +
+      (value ? '' : ' empty-value') + '">' + escapeText(value || '未填写') + '</span>';
+    const actions = (website ? '<a class="editor-icon" title="打开网址" aria-label="打开网址" href="' +
+      escapeText(website) + '" target="_blank" rel="noopener noreferrer">' + svg('open-website') + '</a>' : '') +
+      (masked ? entryAction('显示' + field.label,'eye','data-read-reveal="' + index + '" aria-pressed="false"') : '') +
+      (field.value ? entryAction('复制' + field.label,'copy','data-read-copy="' + index + '"') : '');
+    return entryFieldRow(field,content,actions);
+  }).join('');
+}
+
+let versionFeedbackTimer;
+const pendingMasks = new Map();
+function hideReadingValues() {
+  for (const hide of [...pendingMasks.values()]) hide();
+}
+function bindReadingFields(container, fields, title, feedback) {
+  container.onclick = event => {
+    const copy = event.target.closest('[data-read-copy]');
+    if (copy) {
+      const field = fields[Number(copy.dataset.readCopy)];
+      if (feedback) {
+        feedback.textContent = '已复制 · ' + field.label;
+        clearTimeout(versionFeedbackTimer);
+        versionFeedbackTimer = setTimeout(() => { feedback.textContent = ''; }, 2000);
+      }
+      else showClipboardPreview(title, field.label);
+      copy.innerHTML = svg('check');
+      setTimeout(() => { if (copy.isConnected) copy.innerHTML = svg('copy'); }, 1200);
+      return;
+    }
+    const button = event.target.closest('[data-read-reveal]');
+    if (!button) return;
+    if (pendingMasks.has(button)) { pendingMasks.get(button)(); return; }
+    const field = fields[Number(button.dataset.readReveal)];
+    const text = button.closest('.editor-control').querySelector('.reading-value');
+    const hide = () => {
+      clearTimeout(timer);
+      text.textContent = '••••••••••';
+      button.setAttribute('aria-pressed','false');
+      button.setAttribute('aria-label', button.title = '显示' + field.label);
+      pendingMasks.delete(button);
+    };
+    const timer = setTimeout(hide, 30000);
+    pendingMasks.set(button, hide);
+    text.textContent = field.value;
+    button.setAttribute('aria-pressed','true');
+    button.setAttribute('aria-label', button.title = '隐藏' + field.label);
+  };
+}
+window.addEventListener('hashchange', hideReadingValues);
+document.addEventListener('visibilitychange', () => { if(document.hidden) hideReadingValues(); });
+
+function attachmentText(file) { return typeof file === 'string' ? '' : file.text ?? file.content ?? ''; }
+function attachmentName(file) { return typeof file === 'string' ? file : file.name; }
+function attachmentRow(file, index, canPreview) {
+  const name = attachmentName(file);
+  const bytes = file.size ?? new Blob([attachmentText(file)]).size;
+  const size = bytes >= 1024 ? (bytes / 1024).toFixed(1) + ' KB' : bytes + ' B';
+  return '<div class="reader-attachment"><span class="field-mark amber">' + svg('paperclip') +
+    '</span><div class="reader-file-copy"><strong>' + escapeText(name) + '</strong><small>' + size + '</small></div>' +
+    (canPreview && /\.(txt|md|csv|json)$/i.test(name) ? entryAction('预览 ' + name, 'eye', 'data-file-preview="' + index + '"') : '') +
+    entryAction('保存到本机 ' + name, 'download', 'data-file-save="' + index + '"') + '</div>';
+}
+function bindAttachments(container, files) {
+  container.onclick = event => {
+    const preview = event.target.closest('[data-file-preview]');
+    const save = event.target.closest('[data-file-save]');
+    if (!preview && !save) return;
+    const file = files[Number((preview || save).dataset[preview ? 'filePreview' : 'fileSave'])];
+    if (!file) return;
+    if (preview) {
+      editorPanel(attachmentName(file), '<pre class="reader-file-preview">' + escapeText(attachmentText(file)) + '</pre>');
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([attachmentText(file)],{type:'application/octet-stream'}));
+    const link = Object.assign(document.createElement('a'), {href:url, download:attachmentName(file)});
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+}
+
+const entryVersions = new Map();
+function recordHistoryVersion(entry, date = entry.modified) {
+  const items = entryVersions.get(entry.id) || [];
+  items.unshift({date, title:entry.title, fields:structuredClone(orderedFields(fieldsFor(entry))), files:structuredClone(entry.files || [])});
+  entryVersions.set(entry.id, items);
+}
+function seedReadingFixtures() {
+  const entry = entries.find(item => item.id === 1);
+  const name = '交接清单.txt';
+  entry.files = [{name, text:'交接清单\n\n维护登录网址和联系人。\n归档前复核账户访问权限。'}];
+  recordHistoryVersion({...entry, username:'atlas-archive@example.invalid', password:'sample-v1', files:[]},'2026-11-08');
+  recordHistoryVersion({...entry, username:'atlas-team@example.invalid', password:'sample-v2', files:[{name,text:'交接清单\n\n复核账户访问权限。'}]},'2026-11-10');
+}
+
+let otpTimer;
+function renderReadingOtp(container, entry) {
+  clearTimeout(otpTimer);
+  container.hidden = !entry.otp;
+  if (!entry.otp) return;
+  container.classList.add('reader-otp');
+  container.innerHTML = '<span class="nav-icon mint">' + svg('timer') + '</span><div class="editor-item-copy">' +
+    '<small>一次性验证码</small><strong class="reader-otp-code"></strong></div><span class="reader-otp-time"></span>' +
+    entryAction('复制验证码','copy','data-copy="验证码"');
+  const update = () => {
+    if (!container.isConnected || document.getElementById('dashboard-view').hidden) return;
+    const now = Math.floor(Date.now() / 1000);
+    // Display-only synthetic codes. No secret or actual clock-based credential is used.
+    const codes = ['482 619','603 274','217 586','831 492'];
+    container.querySelector('.reader-otp-code').textContent = codes[Math.floor(now / 30) % codes.length];
+    container.querySelector('.reader-otp-time').textContent = (30 - now % 30) + ' 秒';
+    otpTimer = setTimeout(update,1000 - Date.now() % 1000);
+  };
+  otpTimer = setTimeout(update,0);
+}
+
+function openVersionHistory(entry) {
+  const sheet = $('#reader-versions');
+  const list = sheet.querySelector('.version-list');
+  const content = sheet.querySelector('.version-content');
+  const heading = sheet.querySelector('.version-entry-title');
+  const feedback = sheet.querySelector('.version-feedback');
+  const versions = entryVersions.get(entry.id) || [];
+  let selected = versions[0];
+  heading.textContent = entry.title;
+  sheet.classList.remove('version-open');
+  function draw() {
+    hideReadingValues();
+    feedback.textContent = '';
+    list.innerHTML = versions.map((version,index) =>
+      '<button type="button" data-version="' + index + '" aria-pressed="' + (version === selected) + '"><strong>' +
+      escapeText(version.date) + '</strong><small>' + (version.fields.length + 1) + ' 个字段' +
+      (version.files.length ? ' · ' + version.files.length + ' 个附件' : '') + '</small></button>').join('');
+    if (!selected) {
+      content.innerHTML = '<div class="version-empty">暂无历史版本</div>';
+      sheet.classList.add('version-empty-state');
+      return;
+    }
+    sheet.classList.remove('version-empty-state');
+    const readOnly = state.access === 'read' || recycle.has(entry.id);
+    const versionFields = [{key:'title', label:'标题', value:selected.title}, ...selected.fields];
+    content.innerHTML = '<div class="version-top"><button type="button" class="icon-button version-back" aria-label="返回版本列表">' +
+      svg('back') + '</button><h3>' + escapeText(selected.date) + '</h3>' +
+      (readOnly ? '' : '<details class="version-actions"><summary class="icon-button" aria-label="更多版本操作" title="更多版本操作">' +
+       svg('more') + '</summary><button type="button" data-remove-version>删除此版本</button></details>') +
+      '</div><div class="version-confirm" hidden><strong>删除此历史版本？</strong><div><button type="button" data-abort>取消</button>' +
+      '<button type="button" data-confirm>删除版本</button></div></div><div class="entry-shell"><div class="entry-fields-card version-fields">' +
+      readingFields(versionFields) + '</div></div>' +
+      (selected.files.length ? '<h4 class="version-label">附件</h4><div class="version-files">' +
+      selected.files.map((file, index) => attachmentRow(file,index,false)).join('') + '</div>' : '');
+    bindReadingFields(content.querySelector('.version-fields'),versionFields,selected.title,feedback);
+    const fileList = content.querySelector('.version-files');
+    if (fileList) bindAttachments(fileList,selected.files);
+    const confirm = content.querySelector('.version-confirm');
+    content.querySelector('[data-remove-version]')?.addEventListener('click', () => {
+      content.querySelector('details').open = false;
+      confirm.hidden = false;
+      confirm.querySelector('[data-abort]').focus();
+    });
+    confirm.querySelector('[data-abort]').onclick = () => {
+      confirm.hidden = true;
+      content.querySelector('summary').focus();
+    };
+    confirm.querySelector('[data-confirm]').onclick = () => {
+      const i = versions.indexOf(selected);
+      if (i >= 0) versions.splice(i,1);
+      selected = versions[i] || versions[i-1];
+      draw();
+      sheet.classList.remove('version-open');
+      (list.querySelector('[aria-pressed=true]') || sheet.querySelector('.version-close')).focus();
+    };
+    content.querySelector('.version-back').onclick = () => {
+      sheet.classList.remove('version-open');
+      list.querySelector('[aria-pressed=true]')?.focus();
+    };
+    content.scrollTop = 0;
+  }
+  list.onclick = event => {
+    const button = event.target.closest('[data-version]');
+    if (!button) return;
+    selected = versions[Number(button.dataset.version)];
+    draw();
+    sheet.classList.add('version-open');
+    const back = content.querySelector('.version-back');
+    if (back.getClientRects().length) back.focus();
+    else list.querySelector('[aria-pressed=true]')?.focus();
+  };
+  sheet.querySelector('.version-close').onclick = () => sheet.close();
+  sheet.onclose = () => {
+    hideReadingValues();
+    content.replaceChildren();
+    const trigger = $('#entry-history');
+    if (trigger) { trigger.querySelector('small').textContent = versions.length + ' 个版本'; trigger.focus({preventScroll:true}); }
+  };
+  sheet.onkeydown = event => { if (event.key === 'Escape') event.stopPropagation(); };
+  draw();
+  sheet.showModal();
+}
+
 function renderDetail() {
+  hideReadingValues();
   const entry = entries.find(item => item.id === state.active);
   const detail = $('#detail');
   detail.classList.remove('entry-view');
@@ -1861,54 +2279,42 @@ function renderDetail() {
   find('.field-tools').remove();
   find('.editor-custom').remove();
   const fields = orderedFields(fieldsFor(entry));
-  find('#editor-fields').innerHTML = fields.map((field,index) => {
-    const masked = field.protected && field.value;
-    const value = masked ? '••••••••••' : field.value;
-    const website = websiteAddress(field);
-    const content = '<span class="reading-value' + (website ? ' url' : '') +
-      (value ? '' : ' empty-value') + '">' + escapeText(value || '未填写') + '</span>';
-    const actions = (website ? '<a class="editor-icon" title="打开网址" aria-label="打开网址" href="' +
-      escapeText(website) + '" target="_blank" rel="noopener noreferrer">' + svg('open-website') + '</a>' : '') +
-      (masked ? entryAction('显示' + field.label,'eye','data-read-reveal="' + index + '" aria-pressed="false"') : '') +
-      (field.value ? entryAction('复制' + field.label,'copy','data-copy="' + escapeText(field.label) + '"') : '');
-    return entryFieldRow(field,content,actions);
-  }).join('');
-  find('#editor-fields').onclick = event => {
-    const button = event.target.closest('[data-read-reveal]');
-    if (!button) return;
-    const field = fields[Number(button.dataset.readReveal)];
-    const visible = button.getAttribute('aria-pressed') === 'true';
-    button.closest('.editor-control').querySelector('.reading-value').textContent = visible ? '••••••••••' : field.value;
-    button.setAttribute('aria-pressed',String(!visible));
-    button.title = (visible ? '显示' : '隐藏') + field.label;
-    button.setAttribute('aria-label',button.title);
-  };
+  const fieldCard = find('#editor-fields');
+  fieldCard.innerHTML = readingFields(fields);
+  bindReadingFields(fieldCard, fields, entry.title);
   const group = groups.find(item => item.id === entry.group);
-  const groupValue = recycled ? recycleOrigin(entry) : (group?.name || '密码库根目录');
-  const tags = entry.tags.map(tag => '<span class="reading-tag">' + escapeText(tag) + '</span>').join('');
-  const metadata = document.createElement('dl');
-  metadata.className = 'reading-metadata';
-  metadata.innerHTML = '<div class="reading-meta-item"><dt>' + (recycled ? '原位置' : '分组') +
-    '</dt><dd>' + escapeText(groupValue) + '</dd></div>' +
-    (tags ? '<div class="reading-meta-item"><dt>标签</dt><dd class="tag-values">' + tags + '</dd></div>' : '');
-  find('.editor-metadata').replaceWith(metadata);
-  const otp = find('#editor-otp');
-  otp.hidden = !entry.otp;
-  if (entry.otp) otp.innerHTML = '<span class="nav-icon mint">' + svg('timer') +
-    '</span><div class="editor-item-copy"><strong>一次性验证码</strong><small>已设置</small></div>';
+  entryLocation.textContent = recycled ? recycleOrigin(entry) : group?.name || '密码库根目录';
+  const location = entryLocation.parentElement;
+  location.classList.add('reader-location');
+  for (const tag of entry.tags) {
+    const chip = document.createElement('span');
+    chip.className = 'reading-tag';
+    chip.textContent = tag;
+    location.append(chip);
+  }
+  find('.editor-metadata').closest('section').remove();
+  renderReadingOtp(find('#editor-otp'),entry);
   const files = entry.files || [];
-  find('#editor-files-input').remove();
-  find('[data-action=files]').remove();
-  const count = find('#editor-file-count');
-  count.hidden = false;
-  count.textContent = files.length + ' 个附件';
-  count.closest('.editor-associated').hidden = !files.length;
-  find('#editor-files').innerHTML = files.map(name => '<li><span>' + escapeText(name) + '</span></li>').join('');
-  find('[aria-label=验证码与附件]').hidden = !entry.otp && !files.length;
+  const associated = find('[aria-label=验证码与附件]');
+  const fileHeader = find('#editor-file-count').closest('.editor-associated');
+  fileHeader.remove();
+  const fileRows = document.createElement('div');
+  fileRows.className = 'reader-attachments';
+  fileRows.innerHTML = files.map((file, index) => attachmentRow(file,index,true)).join('');
+  find('#editor-files').replaceWith(fileRows);
+  bindAttachments(fileRows,files);
+  associated.hidden = !entry.otp && !files.length;
+  const historyLink = document.createElement('button');
+  historyLink.type = 'button';
+  historyLink.id = 'entry-history';
+  historyLink.className = 'reader-history-link';
+  historyLink.innerHTML = svg('versions') + '<span>条目历史</span><small>' +
+    (entryVersions.get(entry.id)?.length || 0) + ' 个版本</small>' + svg('back');
+  historyLink.onclick = () => openVersionHistory(entry);
   const modified = document.createElement('p');
   modified.className = 'modified';
-  modified.textContent = '最近修改 · ' + entry.modified.replaceAll('-',' / ');
-  find('.editor-scroll').append(modified);
+  modified.textContent = '最近修改 · ' + entry.modified;
+  find('.editor-scroll').append(historyLink, modified);
   drawIcons(view);
   detail.classList.add('entry-view');
   detail.replaceChildren(view);
@@ -2135,7 +2541,7 @@ function confirmPermanentDelete(entry) {
   $('#editor-dialog-cancel').focus();
 }
 function newEditor() {
-  if (state.access !== 'write' || $('form.entry-editor')) return;
+  if (state.access !== 'write' || isRecycleSection(state.section) || $('form.entry-editor')) return;
   editorPanel('新建条目', '<div class="editor-choice-list">' +
     templates.map((template,index) => '<button type="button" data-template="' + index +
       '">' + badge(template, 'template-mark') + '<strong>' + template.name +
@@ -2150,22 +2556,25 @@ function newEditor() {
 
 function editSelectedEntry(template) {
   const entry = template ? null : entries.find(item => item.id === state.active);
-  if ((!entry && !template) || state.access !== 'write' || $('form.entry-editor')) return;
+  if ((!entry && !template) || state.access !== 'write' || isRecycleSection(state.section) || $('form.entry-editor')) return;
   const workspace = $('#workspace'), detail = $('#detail'), discard = $('#discard-entry');
+  const previewClose = $('#preview-close-window'), confirmClose = $('#preview-close-confirm');
   const form = $('#entry-editor-template').content.firstElementChild.cloneNode(true);
   const find = selector => form.querySelector(selector);
   const title = find('[name=title]'), group = find('[name=group]');
+  let lastEditorFocus = title, leaveAfterSave = false;
+  form.addEventListener('focusin', event => { lastEditorFocus = event.target; });
   const addButton = find('[data-action=fields]'), addMenu = find('#field-popover');
   const detailsScroll = detail.querySelector('.editor-scroll')?.scrollTop || 0;
   const artwork = entry || template;
   const offersTotp = artwork.icon === 'key';
-  const initialGroup = groups.some(item => item.id === state.section) ? state.section : '';
+  const initialGroup = !state.query && groups.some(item => item.id === state.section) ? state.section : '';
   const initial = {
     fields: entry ? fieldsFor(entry) : template.fields.map(key => makeField(key)),
-    group: entry?.group ?? initialGroup,
+    group: entry ? (entry.group || '') : initialGroup,
     tags: entry?.tags ?? [],
     otp: entry?.otp ?? false,
-    files: entry?.files ?? [],
+    files: (entry?.files || []).map(file => typeof file === 'string' ? {name:file, text:'', size:0} : file),
   };
   if (!initial.fields.some(field => field.key === 'title')) {
     initial.fields = [makeField('title', entry?.title || ''), ...initial.fields];
@@ -2222,9 +2631,10 @@ function editSelectedEntry(template) {
     const count = find('#editor-file-count');
     count.hidden = !current.files.length;
     count.textContent = current.files.length + ' 个附件';
-    find('#editor-files').innerHTML = current.files.map((name,index) => '<li><span>' + escapeText(name) +
-      '</span><button type="button" class="editor-quiet" data-action="remove-file" data-index="' + index +
-      '" aria-label="移除附件 ' + escapeText(name) + '">移除</button></li>').join('');
+    find('#editor-files').innerHTML = current.files.map((file,index) => '<li>' + svg('note') +
+      '<span>' + escapeText(file.name) + '</span><small>' + fileSize(file) +
+      '</small><button type="button" class="editor-quiet" data-action="remove-file" data-index="' + index +
+      '" aria-label="移除附件 ' + escapeText(file.name) + '">移除</button></li>').join('');
     update();
   }
   function change(edit, key = null) {
@@ -2426,24 +2836,98 @@ function editSelectedEntry(template) {
       });
   }
 
+  function fileSize(file) {
+    const bytes = file.size ?? new Blob([file.text || '']).size;
+    return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
+  }
+  function pickAttachment() {
+    const firstName = current.files[0]?.name || '交接清单.txt';
+    const samples = [
+      {name:firstName, text:'交接事项\n确认文档版本与负责人。\n'},
+      {name:'值班安排.txt', text:'周一至周五：日班\n周六及周日：轮值\n'},
+      {name:'部署记录.md', text:'# 发布记录\n\n已核对变更清单。\n'},
+    ].filter((item,index,all) => all.findIndex(other => other.name === item.name) === index);
+    editorPanel('选择附件', '<div class="editor-choice-list">' + samples.map((file,index) =>
+      '<button type="button" data-sample="' + index + '">' + svg('note') + '<strong>' +
+      escapeText(file.name) + '</strong><span class="file-size">' + fileSize(file) + '</span></button>').join('') + '</div>',
+      {focus:'[data-sample]'});
+    dialogContent.querySelectorAll('[data-sample]').forEach(button => {
+      button.onclick = () => {
+        const file = samples[Number(button.dataset.sample)];
+        file.size = new Blob([file.text]).size;
+        const existing = current.files.findIndex(item => item.name === file.name);
+        if (existing < 0) {
+          change(next => next.files.push(file));
+          dialog.close();
+          return;
+        }
+        editorPanel('替换同名附件？', '<p class="attachment-replace">' + escapeText(file.name) + '</p>', {
+          action:'替换',
+          onApply() {
+            change(next => { next.files[existing] = file; });
+            dialog.close();
+          },
+        });
+        $('#editor-dialog-cancel').focus();
+      };
+    });
+  }
   const muted = [$('.sidebar'),$('.list'),$('#access')];
-  function closeEditor(saved = false) {
+  function closeEditor(saved = false, showList = false) {
     muted.forEach(element => { element.inert = false; });
+    previewClose.disabled = true;
+    previewClose.onclick = null;
+    confirmClose.onclose = null;
     workspace.classList.remove('editing');
     detail.classList.remove('editing');
     const scroll = find('.editor-scroll').scrollTop;
     discard.onclose = null;
     render();
     if (entry) {
+      if (saved && state.active !== entry.id) {
+        state.query = '';
+        $('#query').value = '';
+        state.tag = null;
+        state.active = entry.id;
+        navigateSection(entry.group || 'root');
+        workspace.classList.add('show-detail');
+      }
       detail.querySelector('.editor-scroll')?.scrollTo({top:scroll});
       $('#edit-entry')?.focus({preventScroll:true});
     } else if (saved) {
-      detail.querySelector('#edit-entry')?.focus({preventScroll:true});
+      workspace.classList.remove('show-detail');
+      const selected = document.querySelector(`#rows [data-entry="${state.active}"]`);
+      selected?.scrollIntoView({block:'nearest'});
+      selected?.focus({preventScroll:true});
     } else {
       workspace.classList.remove('show-detail');
       $('#new-entry')?.focus({preventScroll:true});
     }
+    if (showList) {
+      workspace.classList.remove('show-detail');
+      ($('#rows [aria-pressed=true]') || $('#query')).focus({preventScroll:true});
+    }
   }
+  previewClose.disabled = false;
+  previewClose.onclick = () => {
+    previewClose.closest('details').open = false;
+    const editingField = current.fields.find(field => field.key === customKey);
+    const customChanged = !custom.hidden && (customName.value !== (editingField?.label || '') ||
+      customProtection.checked !== (editingField?.protected ?? true));
+    if (!dirty() && !customChanged) { closeEditor(false,true); return; }
+    confirmClose.returnValue = 'continue';
+    confirmClose.showModal();
+  };
+  confirmClose.onclose = () => {
+    if (confirmClose.returnValue === 'discard') { closeEditor(false,true); return; }
+    if (confirmClose.returnValue === 'save') {
+      leaveAfterSave = true;
+      form.requestSubmit();
+      leaveAfterSave = false;
+      return;
+    }
+    (lastEditorFocus.isConnected ? lastEditorFocus : title).focus({preventScroll:true});
+  };
   function cancel() {
     if (!dirty()) { closeEditor(); return; }
     discard.returnValue = '';
@@ -2452,7 +2936,9 @@ function editSelectedEntry(template) {
   }
   drawIcons(form);
   find('#editor-badge').innerHTML = badge(artwork);
-  group.replaceChildren(new Option('密码库根目录',''),...groups.map(item => new Option(item.name,item.id)));
+  const groupIndex = indexGroups(groups);
+  group.replaceChildren(new Option('密码库根目录',''),
+    ...groups.map(item => new Option(groupPath(item, groupIndex).join(' › '),item.id)));
   form.addEventListener('focusout', () => { previousInput = null; });
   form.addEventListener('input', event => {
     const target = event.target;
@@ -2463,11 +2949,6 @@ function editSelectedEntry(template) {
     }
   });
   group.onchange = () => change(next => { next.group = group.value; });
-  const filesInput = find('#editor-files-input');
-  filesInput.onchange = () => {
-    change(next => { next.files = [...new Set([...next.files,...Array.from(filesInput.files,file => file.name)])]; });
-    filesInput.value = '';
-  };
   form.addEventListener('click', event => {
     const button = event.target.closest('[data-action]');
     if (!button) return;
@@ -2506,7 +2987,7 @@ function editSelectedEntry(template) {
         change(next => { next.otp = false; });
         (find('[data-action=otp]') || find('[data-action=files]')).focus();
         break;
-      case 'files': filesInput.click(); break;
+      case 'files': pickAttachment(); break;
       case 'remove-file': change(next => next.files.splice(index,1)); break;
       case 'reveal': {
         const field = baseFields()[index], input = find('#draft-field-' + index);
@@ -2528,7 +3009,10 @@ function editSelectedEntry(template) {
   });
   form.onsubmit = event => {
     event.preventDefault();
-    if (!custom.hidden) { applyCustom(); return; }
+    if (!custom.hidden) {
+      applyCustom();
+      if (!leaveAfterSave || !custom.hidden) return;
+    }
     if (!dirty()) return;
     const titleValue = titleField().value.trim();
     if (!titleValue) {
@@ -2543,16 +3027,18 @@ function editSelectedEntry(template) {
     const titleKey = saved.title === titleValue ? saved.titleKey : titleValue.toUpperCase();
     const fields = current.fields.filter(field => !field.removed)
       .map(field => field.key === 'title' ? {...field,value:titleValue} : field);
-    Object.assign(saved, current, {fields, title:titleValue, titleKey, modified:now});
+    if (entry) recordHistoryVersion(entry);
+    Object.assign(saved, current, {group:current.group || null, fields, title:titleValue, titleKey, modified:now});
     for (const key of ['username','password','url','notes']) saved[key] = saved.fields.find(field => field.key === key)?.value;
     if (!entry) {
       entries.push(saved);
-      state.section = 'all';
+      state.section = saved.group || 'root';
+      state.tag = null;
       state.query = '';
       $('#query').value = '';
       state.active = saved.id;
     }
-    closeEditor(true);
+    closeEditor(true,leaveAfterSave);
   };
   form.addEventListener('keydown', event => {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
@@ -2578,7 +3064,7 @@ function editSelectedEntry(template) {
   find('.editor-scroll').addEventListener('scroll',() => {
     if (addMenu.matches(':popover-open')) closeAddMenu();
   });
-  form.focus({preventScroll:true});
+  (entry ? form : title).focus({preventScroll:true});
 }
 function renderAccess(){
  state.access=$('#access').value;
@@ -2590,7 +3076,61 @@ function renderAccess(){
  $('#new-group').hidden=readonly;
  render();
 }
-$('#toggle').onclick=()=>{const collapsed=$('#workspace').classList.toggle('rail');$('#toggle').setAttribute('aria-expanded',String(!collapsed));$('#toggle').setAttribute('aria-label',collapsed?'展开侧栏':'收起侧栏');$('#toggle').title=collapsed?'展开侧栏':'收起侧栏';vaultInfo.close();};
+const layout = $('#workspace');
+const sidebarToggle = $('#toggle');
+let currentWidthClass;
+let desktopRail = null;
+function applyDashboardLayout() {
+  const width = layout.getBoundingClientRect().width;
+  if (!width) return;
+  const size = width < 600 ? 'compact' : width < 840 ? 'medium' : width < 1200 ? 'expanded' : 'large';
+  if (currentWidthClass !== size) {
+    layout.classList.remove('nav-open');
+    desktopRail = null;
+    currentWidthClass = size;
+  }
+  layout.dataset.width = size;
+  const single = size === 'compact' || size === 'medium';
+  const navigation = layout.classList.contains('nav-open');
+  const rail = single ? size === 'medium' && !navigation : desktopRail ?? size === 'expanded';
+  layout.classList.toggle('rail', rail);
+  const label = single ? '浏览位置' : rail ? '展开侧栏' : '收起侧栏';
+  sidebarToggle.title = label;
+  sidebarToggle.setAttribute('aria-label',label);
+  sidebarToggle.setAttribute('aria-expanded',String(single ? navigation : !rail));
+}
+function closeDashboardNav() {
+  if (!layout.classList.contains('nav-open')) return;
+  layout.classList.remove('nav-open');
+  applyDashboardLayout();
+  sidebarToggle.focus({preventScroll:true});
+}
+sidebarToggle.onclick = () => {
+  if (['compact','medium'].includes(currentWidthClass)) {
+    layout.classList.add('nav-open');
+    applyDashboardLayout();
+    $('#close-nav').focus({preventScroll:true});
+  } else {
+    desktopRail = !layout.classList.contains('rail');
+    applyDashboardLayout();
+  }
+  vaultInfo.close();
+};
+$('#close-nav').onclick = closeDashboardNav;
+layout.addEventListener('dashboard-navigation',closeDashboardNav);
+new ResizeObserver(applyDashboardLayout).observe(layout);
+document.addEventListener('keydown',event => {
+  if ($('#dashboard-view').hidden || document.querySelector('dialog[open]') || event.defaultPrevented) return;
+  if (event.key === 'Escape' && layout.classList.contains('nav-open')) {
+    closeDashboardNav(); event.preventDefault();
+  } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f' &&
+      !layout.classList.contains('editing') && !isRecycleSection(state.section)) {
+    event.preventDefault();
+    closeDashboardNav();
+    layout.classList.remove('show-detail');
+    $('#query').focus(); $('#query').select();
+  }
+});
 function navigateSection(section) {
   if (isRecycleSection(section) !== isRecycleSection(state.section)) {
     state.query = '';
@@ -2600,6 +3140,7 @@ function navigateSection(section) {
   render();
   $('#rows').scrollTop = 0;
   $('#workspace').classList.remove('show-detail');
+  $('#workspace').dispatchEvent(new CustomEvent('dashboard-navigation', {bubbles:true, detail:{section}}));
 }
 const sidebar = $('.sidebar');
 sidebar.addEventListener('pointerdown', event => {
@@ -2611,8 +3152,28 @@ sidebar.addEventListener('click', event => {
   if (nav.dataset.nav === 'tags') chooseTag();
   else navigateSection(nav.dataset.nav);
 });
-$('#rows').addEventListener('click',event=>{const row=event.target.closest('[data-entry]');if(!row)return;state.active=Number(row.dataset.entry);render();$('#workspace').classList.add('show-detail');});
+$('#rows').addEventListener('click',event=>{
+ const groupButton = event.target.closest('[data-open-group]');
+ if (groupButton) { navigateSection(groupButton.dataset.openGroup); return; }
+ const row=event.target.closest('[data-entry]');
+ if (!row) return;
+ state.active=Number(row.dataset.entry);
+ render();
+ $('#workspace').classList.add('show-detail');
+});
 $('#query').addEventListener('input',event=>{state.query=event.target.value.trim();render();$('#rows').scrollTop=0;});
+$('#rows').addEventListener('keydown',event=>{
+ if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+ const row = event.target.closest('[data-entry]');
+ if (!row) return;
+ const visible = [...$('#rows').querySelectorAll('[data-entry]')];
+ const next = visible[visible.indexOf(row) + (event.key === 'ArrowDown' ? 1 : -1)];
+ if (!next) return;
+ event.preventDefault();
+ state.active = Number(next.dataset.entry);
+ render();
+ $('#rows [aria-pressed=true]')?.focus();
+});
 function returnToList() {
   const workspace = $('#workspace');
   if (!workspace.classList.contains('show-detail')) return;
@@ -2644,8 +3205,21 @@ $('#detail').onclick = event => {
 };
 $('#access').onchange=renderAccess;
 const dashboard = $('#dashboard-view');
-$('#dashboard-theme').onchange = event => { dashboard.dataset.theme = event.target.value; };
-$('#dashboard-contrast').onchange = event => { dashboard.dataset.contrast = event.target.value; };
+const options = new URLSearchParams(location.search);
+if (options.has('workspace')) dashboard.setAttribute('data-presentation','');
+for (const [id, key, choices] of [
+  ['dashboard-theme','theme',['light','dark']],
+  ['dashboard-palette','palette',['standard','vibrant']],
+  ['dashboard-contrast','contrast',['standard','high']],
+]) {
+  const select = document.getElementById(id);
+  if (choices.includes(options.get(key))) select.value = options.get(key);
+  dashboard.dataset[key] = select.value;
+  select.onchange = () => { dashboard.dataset[key] = select.value; };
+}
+$('.preview-options').addEventListener('focusout',event => {
+  if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+});
 $('#vault-info-trigger').onclick = event => {
   const trigger = event.currentTarget;
   const compact = $('#workspace').classList.contains('rail') || matchMedia('(max-width:620px)').matches;
@@ -2659,6 +3233,117 @@ $('#new-entry').onclick=newEditor;
 $('#empty-recycle').onclick=confirmEmptyRecycle;
 const groupDialog=$('#group-dialog'), groupForm=$('#group-form'), groupName=$('#group-name'), createGroup=$('#create-group');
 const groupTrigger=$('#new-group');
+let groupParent = null;
+let renamedGroup = null;
+let nextGroupId = 1;
+function groupNameForm(parent, rename = null) {
+ groupParent = parent;
+ renamedGroup = rename;
+ groupForm.reset();
+ groupName.value = rename?.name ?? '';
+ $('#group-dialog-title').textContent = rename ? '重命名分组' : parent ? '新建子分组' : '新建分组';
+ createGroup.textContent = rename ? '保存' : '创建';
+ createGroup.disabled = true;
+ groupDialog.showModal();
+ groupName.focus();
+ if (rename) groupName.select();
+}
+function pickGroupParent(group, restoring) {
+ const forbidden = new Set(restoring ? [] : groupBranch(group, groups).map(item => item.id));
+ const index = indexGroups(groups);
+ const targets = groups.filter(item => !forbidden.has(item.id));
+ const options = [{id:'root', name:'密码库根目录'}, ...targets.map(item => ({
+   id:item.id, name:groupPath(item,index).join(' › ')
+ }))].filter(item => restoring || item.id !== (group.parent || 'root'));
+ editorPanel(restoring ? '选择恢复位置' : '移动分组', '<label for="group-target">目标位置</label>' +
+   '<select id="group-target" class="restore-target"><option value="" disabled selected>选择分组</option>' +
+   options.map(item => `<option value="${escapeText(item.id)}">${escapeText(item.name)}</option>`).join('') + '</select>', {
+   action:restoring ? '恢复' : '移动', focus:'#group-target', onApply() {
+     const parent = $('#group-target').value;
+     if (!parent || state.access !== 'write') return;
+     dialog.close();
+     if (restoring) restoreGroup(group,parent === 'root' ? null : parent);
+     else {
+       group.parent = parent === 'root' ? null : parent;
+       navigateSection(group.id);
+       deleteNotice('已移动「' + group.name + '」');
+     }
+   }
+ });
+ dialogApply.disabled = true;
+ $('#group-target').onchange = () => { dialogApply.disabled = !$('#group-target').value; };
+}
+function restoreGroup(group, parent) {
+ if (state.access !== 'write' || !recycledGroups.includes(group)) return;
+ if (parent === undefined) {
+   parent = group.parent || group.previousParent || null;
+   if (parent && !groups.some(item => item.id === parent)) { pickGroupParent(group,true); return; }
+ }
+ const branch = groupBranch(group,recycledGroups);
+ const ids = new Set(branch.map(item => item.id));
+ for (const item of branch) recycledGroups.splice(recycledGroups.indexOf(item),1);
+ group.parent = parent;
+ delete group.previousParent;
+ groups.push(...branch);
+ for (const entry of entries) {
+   const location = recycle.get(entry.id);
+   if (ids.has(location)) {
+     entry.group = location;
+     recycle.delete(entry.id);
+   }
+ }
+ navigateSection(group.id);
+ deleteNotice('已恢复「' + group.name + '」');
+}
+function removeGroup(group) {
+ if (state.access !== 'write') return;
+ const trashed = recycledGroups.includes(group);
+ const source = trashed ? recycledGroups : groups;
+ const branch = groupBranch(group,source);
+ const ids = new Set(branch.map(item => item.id));
+ const members = entries.filter(entry => trashed ? ids.has(recycle.get(entry.id)) : !recycle.has(entry.id) && ids.has(entry.group));
+ const permanent = trashed || $('#recycle-setting').value === 'off';
+ const previousParent = group.parent || null;
+ const perform = () => {
+   if (state.access !== 'write') return;
+   for (const item of branch) source.splice(source.indexOf(item),1);
+   if (permanent) {
+     for (const entry of members) { entries.splice(entries.indexOf(entry),1); recycle.delete(entry.id); }
+   } else {
+     group.previousParent = previousParent;
+     group.parent = null;
+     recycledGroups.push(...branch);
+     for (const entry of members) recycle.set(entry.id,entry.group);
+   }
+   navigateSection(previousParent || (trashed ? 'recycle' : 'all'));
+   deleteNotice((permanent ? '已永久删除「' : '已移入回收站：「') + group.name + '」', permanent ? null : () => restoreGroup(group));
+ };
+ if (!permanent && branch.length === 1 && !members.length) { perform(); return; }
+ const action = permanent ? '永久删除' : '移入回收站';
+ const message = `「${escapeText(group.name)}」包含 ${branch.length - 1} 个子分组、${members.length} 个条目。`;
+ editorPanel(action + '分组？','<p class="delete-summary">' + message + (permanent ? '此操作无法撤销。' : '') + '</p>', {
+   action, onApply() { dialog.close(); perform(); }
+ });
+ if (permanent) dialogApply.classList.add('destructive');
+ $('#editor-dialog-cancel').focus();
+}
+function groupActions() {
+ const group = groups.find(item => item.id === state.section) || recycledGroupFor(state.section);
+ if (!group || state.access !== 'write') return;
+ const trashed = recycledGroups.includes(group);
+ const actions = trashed ? [['恢复分组','undo', () => restoreGroup(group)]] : [
+   ['新建子分组','folder-add', () => groupNameForm(group.id)],
+   ['重命名','folder', () => groupNameForm(null,group)],
+   ['移动分组','folder', () => pickGroupParent(group,false)],
+ ];
+ actions.push([trashed || $('#recycle-setting').value === 'off' ? '永久删除' : '移入回收站', 'trash', () => removeGroup(group)]);
+ editorPanel(group.name,'<div class="editor-choice-list">' + actions.map(([name,icon],i) =>
+   `<button type="button" data-group-command="${i}">${svg(icon)}<strong>${name}</strong></button>`).join('') + '</div>');
+ dialogContent.querySelectorAll('[data-group-command]').forEach(button => {
+   button.onclick = () => { dialog.close(); actions[Number(button.dataset.groupCommand)][2](); };
+ });
+}
+$('#group-actions').onclick = groupActions;
 const markGroupPointerFocus=()=>groupTrigger.setAttribute('data-pointer-focus','');
 groupTrigger.addEventListener('pointerdown',markGroupPointerFocus);
 groupDialog.addEventListener('pointerdown',markGroupPointerFocus,true);
@@ -2668,25 +3353,21 @@ document.addEventListener('keydown', () => {
 }, true);
 groupTrigger.onclick=event=>{
  if (event.detail===0) groupTrigger.removeAttribute('data-pointer-focus');
- groupForm.reset();
- createGroup.disabled=true;
- groupDialog.showModal();
+ groupNameForm(null);
 };
-groupName.oninput=()=>{createGroup.disabled=!groupName.value.trim();};
+groupName.oninput=()=>{createGroup.disabled=!groupName.value.trim() || groupName.value.trim() === renamedGroup?.name;};
 $('#cancel-group').onclick=()=>groupDialog.close();
 groupForm.onsubmit=event=>{
  event.preventDefault();
  const name=groupName.value.trim();
  if(!name || state.access!=='write')return;
- const id=`group-${groups.length + 1}`;
- groups.push({id,name,tone:groupTones[groups.length % groupTones.length]});
- state.section=id;
+ const id=renamedGroup?.id || `group-${nextGroupId++}`;
+ if (renamedGroup) renamedGroup.name = name;
+ else groups.push({id,parent:groupParent,name,tone:groupTones[groups.length % groupTones.length]});
  state.query='';
  $('#query').value='';
  groupDialog.close();
- $('#workspace').classList.remove('show-detail');
- render();
- $('#rows').scrollTop=0;
+ navigateSection(id);
 };
 $('#lock').onclick = () => {
   const scenario = $('#scenario');
@@ -2711,7 +3392,9 @@ document.addEventListener('keydown', event => {
     returnToList();
   }
 });
+seedReadingFixtures();
 render();renderAccess();
+if (new URLSearchParams(location.search).has('history')) requestAnimationFrame(() => $('#entry-history')?.click());
 if (new URLSearchParams(location.search).has('edit')) editSelectedEntry();
 
 })();
@@ -2897,7 +3580,7 @@ if (new URLSearchParams(location.search).has('edit')) editSelectedEntry();
   function showPage() {
     const requested = location.hash.slice(1);
     const page = Object.hasOwn(views, requested) ? requested :
-      new URLSearchParams(location.search).has('edit') ? 'dashboard' : 'access';
+      ['edit','workspace','history'].some(key => new URLSearchParams(location.search).has(key)) ? 'dashboard' : 'access';
     if (generator.open) generator.close();
     for (const [name, view] of Object.entries(views)) view.hidden = name !== page;
     for (const link of links) {
