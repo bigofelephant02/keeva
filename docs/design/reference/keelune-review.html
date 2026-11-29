@@ -301,7 +301,8 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .entry-menu svg { width:var(--k-icon-md); height:var(--k-icon-md); }
 .entry-menu .destructive { color:var(--danger); }
 .delete-summary { margin-bottom:12px; overflow-wrap:anywhere; }
-.delete-notice { display:flex; align-items:center; gap:12px; }
+.delete-notice { display:flex; align-items:center; gap:12px; width:max-content; top:auto; bottom:16px; background:var(--toast-bg); color:var(--toast-ink); }
+@media (max-width:599px) { .delete-notice { top:calc(env(safe-area-inset-top) + 12px); bottom:auto; } }
 .delete-notice span { overflow-wrap:anywhere; }
 .delete-notice button { flex:none; border-radius:6px; padding:4px 8px; background:var(--selection); color:var(--blue); font-size:13px; font-weight:600; }
 .recycle-actions { flex:none; margin-inline-start:auto; display:flex; align-items:center; gap:8px; }
@@ -3316,12 +3317,14 @@ function removeGroup(group) {
      for (const entry of members) recycle.set(entry.id,entry.group);
    }
    navigateSection(previousParent || (trashed ? 'recycle' : 'all'));
-   deleteNotice((permanent ? '已永久删除「' : '已移入回收站：「') + group.name + '」', permanent ? null : () => restoreGroup(group));
+   deleteNotice('「' + group.name + '」' + (permanent ? '已永久删除' : '已移入回收站'), permanent ? null : () => restoreGroup(group));
  };
  if (!permanent && branch.length === 1 && !members.length) { perform(); return; }
  const action = permanent ? '永久删除' : '移入回收站';
- const message = `「${escapeText(group.name)}」包含 ${branch.length - 1} 个子分组、${members.length} 个条目。`;
- editorPanel(action + '分组？','<p class="delete-summary">' + message + (permanent ? '此操作无法撤销。' : '') + '</p>', {
+ const count = `${branch.length - 1} 个子分组和 ${members.length} 个条目`;
+ const title = permanent ? `永久删除「${group.name}」？` : `将「${group.name}」移入回收站？`;
+ const message = permanent ? `包含 ${count}。此操作无法撤销。` : `其中的 ${count}也会移入。你可以在回收站恢复整个分组。`;
+ editorPanel(title,'<p class="delete-summary">' + message + '</p>', {
    action, onApply() { dialog.close(); perform(); }
  });
  if (permanent) dialogApply.classList.add('destructive');
