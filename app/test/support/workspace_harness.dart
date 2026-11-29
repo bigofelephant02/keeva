@@ -75,6 +75,7 @@ Finder workspaceKey(String name) => find.byKey(Key(name));
 Future<void> tapWorkspace(WidgetTester tester, String name) async {
   final target = workspaceKey(name);
   await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
   await tester.tap(target);
   await tester.pumpAndSettle();
 }

@@ -43,6 +43,22 @@ class KUi {
     );
   }
 
+  /// 让密码和纯文本附件保持等宽，缺少字体时回到应用正文。
+  TextStyle monospace(KTypeRole role) {
+    final body = style(role);
+    return body.copyWith(
+      fontFamily: switch (Theme.of(context).platform) {
+        TargetPlatform.macOS || TargetPlatform.iOS => 'Menlo',
+        TargetPlatform.windows => 'Consolas',
+        _ => 'monospace',
+      },
+      fontFamilyFallback: [
+        if (body.fontFamily case final family?) family,
+        ...?body.fontFamilyFallback,
+      ],
+    );
+  }
+
   /// 某个字号角色在当前文字缩放下的行高。
   double line(KTypeRole role) =>
       MediaQuery.textScalerOf(context).scale(role.size) * role.line / role.size;

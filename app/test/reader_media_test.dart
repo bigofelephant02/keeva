@@ -1,0 +1,107 @@
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/pages/app_shell.dart';
+import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support/reader_media_fixture.dart';
+import 'support/workspace_harness.dart';
+
+void main() {
+  final api = ReaderMediaFixture();
+  RustLib.initMock(api: api);
+  setUp(api.resetReaderMedia);
+
+  Finder versionField(String control) => find.descendant(
+    of: workspaceKey('workspace-history-detail'),
+    matching: workspaceKey(control),
+  );
+
+  testWidgets('历史版显示和复制转发所选版本，切换版本清除已显示值', (t) async {
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-history');
+    expect(find.text('交接时使用的标题'), findsOneWidget);
+    await t.ensureVisible(versionField('reveal-Password'));
+    await t.tap(versionField('reveal-Password'));
+    await t.pumpAndSettle();
+    expect(api.revealed.single.version, 'newer');
+    expect(find.text(ReaderMediaFixture.revealedHistoryValue), findsOneWidget);
+    await tapWorkspace(t, 'history-version-1');
+    expect(find.text('首次创建时的标题'), findsOneWidget);
+    expect(find.text(ReaderMediaFixture.revealedHistoryValue), findsNothing);
+    await t.ensureVisible(versionField('copy-Password'));
+    await t.tap(versionField('copy-Password'));
+    await t.pumpAndSettle();
+    expect(api.copied.single.entry, 'synthetic');
+    expect(api.copied.single.version, 'older');
+
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(workspaceKey('workspace-history-detail'), findsNothing);
+    final origin = find.descendant(
+      of: workspaceKey('workspace-history'),
+      matching: find.byType(FocusableActionDetector),
+    );
+    expect(
+      t.widget<FocusableActionDetector>(origin).focusNode?.hasFocus,
+      isTrue,
+    );
+  });
+
+  testWidgets('手机先显示版本列表，返回版本列表仍能选择前一个版本', (t) async {
+    await mountWorkspace(t, api, size: const Size(390, 844), textScale: 1.3);
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-history');
+    expect(workspaceKey('history-version-0'), findsOneWidget);
+    expect(workspaceKey('workspace-history-detail'), findsNothing);
+    await tapWorkspace(t, 'history-version-1');
+    expect(find.text('首次创建时的标题'), findsOneWidget);
+    await tapWorkspace(t, 'workspace-history-back');
+    expect(workspaceKey('history-version-1'), findsOneWidget);
+    expect(workspaceKey('workspace-history-detail'), findsNothing);
+    await tapWorkspace(t, 'history-version-0');
+    expect(find.text('交接时使用的标题'), findsOneWidget);
+  });
+
+  testWidgets('只调用支持预览的当前附件，锁定卸载预览', (t) async {
+    await mountWorkspace(t, api, readOnly: true);
+    await tapWorkspace(t, 'entry-synthetic');
+    expect(find.textContaining('_v2.txt'), findsOneWidget);
+    final preview = workspaceKey('workspace-attachment-preview');
+    expect(preview, findsOneWidget);
+    expect(api.previewed, isEmpty);
+    await tapWorkspace(t, 'workspace-attachment-preview');
+    expect(api.previewed.single.attachment, 'current-note');
+    expect(api.previewed.single.version, isNull);
+    expect(workspaceKey('workspace-attachment-content'), findsOneWidget);
+    final host = t.widget<AppShell>(find.byType(AppShell)).host;
+    await host.run(lock());
+    await t.pumpAndSettle();
+    expect(workspaceKey('workspace-attachment-content'), findsNothing);
+    expect(workspaceKey('password'), findsOneWidget);
+  });
+
+  testWidgets('当前和历史同名附件保存到不同的版本引用', (t) async {
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'entry-synthetic');
+    final current = workspaceKey('workspace-attachment-export').first;
+    await t.ensureVisible(current);
+    await t.tap(current);
+    await t.pumpAndSettle();
+    expect(api.exported.single.attachment, 'current-note');
+    expect(api.exported.single.version, isNull);
+
+    await tapWorkspace(t, 'workspace-history');
+    final historyExport = versionField('workspace-attachment-export');
+    await t.ensureVisible(historyExport);
+    await t.tap(historyExport);
+    await t.pumpAndSettle();
+    final exported = api.exported.last;
+    expect(exported.entry, api.exported.first.entry);
+    expect(exported.attachment, 'old-note');
+    expect(exported.version, 'newer');
+    expect(versionField('workspace-attachment-preview'), findsNothing);
+  });
+}

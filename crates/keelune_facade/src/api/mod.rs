@@ -12,3 +12,4 @@ pub mod session;
 pub mod totp;
 pub mod vault;
 pub mod workspace;
+pub mod workspace_media;

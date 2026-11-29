@@ -21,7 +21,7 @@ Dashboard 是单个密码库解锁后的工作区。用户在这里找账号、�
 | --- | --- |
 | 正式工作区 | 解锁后进入 `Workspace`。支持浏览、搜索、排序、详情、显示字段、复制与锁定。按库恢复范围。宽屏并栏，手机抽屉配合逐级返回。[正式路由](../../app/lib/pages/app_shell.dart) · [页面](../../app/lib/pages/workspace_view.dart) · [Rust 查询](../../crates/keelune_core/src/session/workspace.rs) |
 | 新版 Dashboard 预览 | `DashboardPage` 接收 `SyntheticVault`。标签、收藏、分组和回收站可演示，详情和编辑可切换。正式路由没有使用这份合成模型。[预览页](../../app/lib/pages/dashboard/dashboard_page.dart) |
-| 正式接口 | 工作区通过 facade 读取会话范围、条目和显示期限。Rust 签发会话内条目引用。宿主在执行系统复制前领取一次文本。已接通打开网址、独立密码生成器、验证码查看与复制。历史与附件预览的 Rust 规则已实现。正式页面入口及已打开库安全写回待接通。[facade](../../crates/keelune_facade/src/api/workspace.rs) · [平台清单实现](../../crates/keelune_platform/src/lib.rs) |
+| 正式接口 | 工作区通过 facade 读取会话范围、条目和显示期限。Rust 签发会话内条目引用。宿主在执行系统复制前领取一次文本。已接通打开网址、独立密码生成器、验证码、历史版本和当前附件。macOS 可将指定版本的附件保存到新文件。覆盖已有导出目标与原库写回待接通。[工作区 facade](../../crates/keelune_facade/src/api/workspace.rs) · [历史与附件 facade](../../crates/keelune_facade/src/api/workspace_media.rs) |
 
 ## 2. 解锁后，先找条目
 

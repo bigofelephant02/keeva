@@ -426,6 +426,13 @@ abstract final class KGenerator {
   static const double actionWidth = 120.0;
 }
 
+/// 历史和附件阅读面板的几何。
+abstract final class KReadMedia {
+  static const double historyWidth = 660.0;
+  static const double historyHeight = 580.0;
+  static const double versionListWidth = 170.0;
+}
+
 /// 动效与时间窗口。
 abstract final class KDurations {
   static const feedback = Duration(milliseconds: 120);

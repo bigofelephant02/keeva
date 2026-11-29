@@ -10,3 +10,5 @@ app/lib/pages/workspace_reader.dart
 app/lib/pages/workspace_totp.dart
 app/lib/pages/workspace_view.dart
 app/lib/pages/password_generator.dart
+app/lib/pages/workspace_reader_fields.dart
+app/lib/pages/workspace_reader_media.dart

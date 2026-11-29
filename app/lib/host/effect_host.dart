@@ -164,6 +164,29 @@ class EffectHost {
           );
         case EffectKind.clipboardClearIfOwner:
           await _platform.clipboardClearIfOwner(e.owner);
+        case EffectKind.pickNewFile:
+          final reference = await _platform.pickNewFile(e.name ?? '');
+          return result(
+            OutcomeKind.newFilePicked,
+            selection: reference == null
+                ? null
+                : FileSelectionView(reference: reference, fileName: ''),
+          );
+        case EffectKind.stageNewFile:
+          final bytes = claimExportBytes(token: e.token);
+          if (bytes == null) return null;
+          try {
+            await _platform.stageNewFile(e.reference, bytes);
+            return result(OutcomeKind.newFileStaged);
+          } finally {
+            bytes.fillRange(0, bytes.length, 0);
+          }
+        case EffectKind.publishNewFile:
+          if (!claimExportPublication(token: e.token)) return null;
+          await _platform.publishNewFile(e.reference);
+          return result(OutcomeKind.newFilePublished);
+        case EffectKind.discardNewFile:
+          await _platform.discardNewFile(e.reference);
         case EffectKind.openUrl:
           final url = claimOpenUrl(token: e.token);
           if (url == null) return null;
@@ -231,6 +254,8 @@ class EffectHost {
         'notFound' => FileErrorView.notFound,
         'permissionDenied' => FileErrorView.permissionDenied,
         'tooLarge' => FileErrorView.tooLarge,
+        'alreadyExists' => FileErrorView.alreadyExists,
+        'unsupported' || 'unavailable' => FileErrorView.unsupported,
         _ => FileErrorView.io,
       };
       return switch (e.kind) {
@@ -261,6 +286,18 @@ class EffectHost {
           keychainError: keychain,
         ),
         EffectKind.clipboardWrite => result(OutcomeKind.clipboardWritten),
+        EffectKind.pickNewFile => result(
+          OutcomeKind.newFilePickFailed,
+          error: fileError,
+        ),
+        EffectKind.stageNewFile => result(
+          OutcomeKind.newFileStageFailed,
+          error: fileError,
+        ),
+        EffectKind.publishNewFile => result(
+          OutcomeKind.newFilePublishFailed,
+          error: fileError,
+        ),
         EffectKind.openUrl => result(OutcomeKind.urlOpenFailed),
         // 无回执的资源收尾和文件显示请求不阻塞后续请求。
         _ => null,

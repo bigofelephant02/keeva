@@ -5,6 +5,43 @@ import Security
 import XCTest
 
 final class RunnerTests: XCTestCase {
+  func testNewFileGrantNeverCreatesAnEmptyDestination() throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let destination = directory.appendingPathComponent("synthetic.bin")
+    let files = ScopedFiles()
+    let first = try files.selectNewFile(destination)
+    XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
+    try files.stageNewFile(first, bytes: Data([1, 2]))
+    XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
+    files.discardNewFile(first)
+    XCTAssertThrowsError(try files.publishNewFile(first))
+    XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
+
+    let second = try files.selectNewFile(destination)
+    try files.stageNewFile(second, bytes: Data([1, 2]))
+    try files.publishNewFile(second)
+    XCTAssertEqual(try Data(contentsOf: destination), Data([1, 2]))
+  }
+
+  func testNewFilePublicationPreservesCompetingDestination() throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let destination = directory.appendingPathComponent("synthetic.bin")
+    let files = ScopedFiles()
+    let output = try files.selectNewFile(destination)
+    try files.stageNewFile(output, bytes: Data([1]))
+    try Data([2]).write(to: destination)
+    XCTAssertThrowsError(try files.publishNewFile(output)) {
+      XCTAssertEqual($0 as? NewFileError, .alreadyExists)
+    }
+    files.discardNewFile(output)
+    XCTAssertEqual(try Data(contentsOf: destination), Data([2]))
+    XCTAssertThrowsError(try files.selectNewFile(destination))
+  }
+
   func testIdentityAndReadUseTheSameOpenedFileAfterPathIsReplaced() throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

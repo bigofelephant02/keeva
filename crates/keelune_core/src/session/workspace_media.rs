@@ -372,7 +372,120 @@ mod tests {
             let correct = resolve_attachment(vault, &entry, Some(version), &old[0].id).unwrap();
             assert!(correct.bytes == b"older");
             assert!(resolve_attachment(vault, &entry, Some(version), &same.id).is_err());
+            assert!(resolve_attachment(vault, &entry, Some(&versions[0].id), &old[0].id).is_err());
         });
+    }
+
+    #[test]
+    fn historical_attachment_export_claims_exact_snapshot_before_publication() {
+        use crate::{Event, Outcome, OutputError};
+        let (core, session, entry, _, _) = fixture();
+        let version = &core.workspace_history(&session, &entry).unwrap()[1].id;
+        let old = core
+            .workspace_attachments(&session, &entry, Some(version))
+            .unwrap();
+        let request = core
+            .workspace_export_attachment(&session, &entry, Some(version), &old[0].id)
+            .unwrap();
+        let [Effect::PickNewFile { token, name }] = request.effects.as_slice() else {
+            panic!("expected a chooser");
+        };
+        assert_eq!(name, "same.TXT");
+        let token = *token;
+        assert!(core.claim_export_bytes(token).is_none());
+        let chosen = core.report(
+            Outcome::NewFilePicked {
+                token,
+                result: Ok(Some("temporary".into())),
+            },
+            0,
+        );
+        assert!(matches!(
+            chosen.effects.as_slice(),
+            [Effect::StageNewFile { .. }]
+        ));
+        assert!(
+            core.claim_export_bytes(token)
+                .is_some_and(|bytes| bytes.as_slice() == b"older")
+        );
+        assert!(core.claim_export_bytes(token).is_none());
+        let staged = core.report(
+            Outcome::NewFileStaged {
+                token,
+                result: Ok(()),
+            },
+            0,
+        );
+        assert!(matches!(
+            staged.effects.as_slice(),
+            [Effect::PublishNewFile { .. }]
+        ));
+        assert!(core.claim_export_publication(token));
+        assert!(!core.claim_export_publication(token));
+        let conflict = core.report(
+            Outcome::NewFilePublished {
+                token,
+                result: Err(OutputError::AlreadyExists),
+            },
+            0,
+        );
+        assert_eq!(
+            conflict.events,
+            [Event::AttachmentExportFailed(OutputError::AlreadyExists)]
+        );
+        assert!(matches!(
+            conflict.effects.as_slice(),
+            [Effect::DiscardNewFile { .. }]
+        ));
+    }
+
+    #[test]
+    fn lock_discards_selected_and_staged_attachment_output() {
+        use crate::Outcome;
+        let (core, session, entry, _, _) = fixture();
+        let id = &core.workspace_attachments(&session, &entry, None).unwrap()[0].id;
+        let started = core
+            .workspace_export_attachment(&session, &entry, None, id)
+            .unwrap();
+        let [Effect::PickNewFile { token, .. }] = started.effects.as_slice() else {
+            panic!("expected a chooser");
+        };
+        let token = *token;
+        let chosen = core.report(
+            Outcome::NewFilePicked {
+                token,
+                result: Ok(Some("temporary".into())),
+            },
+            0,
+        );
+        assert!(matches!(
+            chosen.effects.as_slice(),
+            [Effect::StageNewFile { .. }]
+        ));
+        assert!(core.claim_export_bytes(token).is_some());
+        let lock = core.lock();
+        assert!(lock.effects.iter().any(|effect| matches!(
+            effect, Effect::DiscardNewFile { reference } if reference == "temporary"
+        )));
+        let staged = core.report(
+            Outcome::NewFileStaged {
+                token,
+                result: Ok(()),
+            },
+            0,
+        );
+        assert!(staged.effects.is_empty());
+        assert!(!core.claim_export_publication(token));
+        let late = core.report(
+            Outcome::NewFilePicked {
+                token,
+                result: Ok(Some("late-selection".into())),
+            },
+            0,
+        );
+        assert!(
+            matches!(late.effects.as_slice(), [Effect::DiscardNewFile { reference }] if reference == "late-selection")
+        );
     }
 
     #[test]

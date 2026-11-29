@@ -21,7 +21,7 @@ pub use session::access::{
 };
 pub use session::{
     Core, DEFAULT_CLIPBOARD_MS, DEFAULT_IDLE_MS, Effect, Event, FileError, KeychainError,
-    LockReason, OpenError, Outcome, QuickUnlockError, Reply, SystemEvent, Token,
+    LockReason, OpenError, Outcome, OutputError, QuickUnlockError, Reply, SystemEvent, Token,
 };
 pub use session::{generator, workspace, workspace_media};
 pub use settings::{

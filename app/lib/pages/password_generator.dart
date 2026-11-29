@@ -298,7 +298,6 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
 
   Widget _result(KUi ui) {
     final c = ui.colors;
-    final body = ui.style(ui.type.body);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: c.container,
@@ -323,15 +322,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
                 child: Text(
                   _candidate?.value ?? '—',
                   textDirection: TextDirection.ltr,
-                  style: body.copyWith(
-                    fontFamily: 'monospace',
-                    fontFamilyFallback: [
-                      'Menlo',
-                      'Consolas',
-                      if (body.fontFamily case final family?) family,
-                      ...?body.fontFamilyFallback,
-                    ],
-                  ),
+                  style: ui.monospace(ui.type.body),
                 ),
               ),
             ),

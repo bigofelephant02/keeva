@@ -3,6 +3,7 @@
 //! 时间由调用方传入（毫秒），Rust 决定截止时间，平台不比较 token。
 
 pub(crate) mod access;
+mod export;
 pub mod generator;
 pub mod totp;
 pub mod workspace;
@@ -118,6 +119,21 @@ pub enum Effect {
     WakeAt {
         at_ms: u64,
     },
+    PickNewFile {
+        token: Token,
+        name: String,
+    },
+    StageNewFile {
+        token: Token,
+        reference: String,
+    },
+    PublishNewFile {
+        token: Token,
+        reference: String,
+    },
+    DiscardNewFile {
+        reference: String,
+    },
     /// 领取后交给系统打开，平台回报是否受理。
     OpenUrl {
         token: Token,
@@ -168,6 +184,10 @@ impl std::fmt::Debug for Effect {
             Self::ClipboardWrite { .. } => "ClipboardWrite",
             Self::ClipboardClearIfOwner { .. } => "ClipboardClearIfOwner",
             Self::WakeAt { .. } => "WakeAt",
+            Self::PickNewFile { .. } => "PickNewFile",
+            Self::StageNewFile { .. } => "StageNewFile",
+            Self::PublishNewFile { .. } => "PublishNewFile",
+            Self::DiscardNewFile { .. } => "DiscardNewFile",
             Self::OpenUrl { .. } => "OpenUrl",
             Self::RevealInFileManager { .. } => "RevealInFileManager",
             Self::ReleaseReference { .. } => "ReleaseReference",
@@ -223,6 +243,18 @@ pub enum Outcome {
         token: Token,
         owner: Option<String>,
     },
+    NewFilePicked {
+        token: Token,
+        result: Result<Option<String>, OutputError>,
+    },
+    NewFileStaged {
+        token: Token,
+        result: Result<(), OutputError>,
+    },
+    NewFilePublished {
+        token: Token,
+        result: Result<(), OutputError>,
+    },
     UrlOpened {
         token: Token,
         opened: bool,
@@ -266,6 +298,13 @@ pub enum FileError {
     Io,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutputError {
+    AlreadyExists,
+    Unsupported,
+    Io,
+}
+
 /// 打开或解锁失败的分类，UI 据此选择文案。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpenError {
@@ -306,6 +345,8 @@ pub enum Event {
     ClipboardCopied,
     ClipboardCopyFailed,
     WebsiteOpenFailed,
+    AttachmentExported,
+    AttachmentExportFailed(OutputError),
     /// 最近记录或设备登记持久化失败。
     RecentSaveFailed,
     /// 新建的库已写盘并读回校验，已进入最近列表。
@@ -380,6 +421,7 @@ struct State {
     unlocked: Option<Unlocked>,
     clip: Option<Clip>,
     pending_url: Option<PendingUrl>,
+    pending_export: Option<export::PendingExport>,
     idle_ms: u64,
     clipboard_ms: u64,
     /// 锁屏或睡眠时锁定（应用设置，默认开启）。
@@ -440,6 +482,7 @@ impl State {
         self.revoke_quick();
         let was_unlocked = self.unlocked.take().is_some();
         self.pending_url = None;
+        self.discard_export(reply);
         if let Some(clip) = self.clip.take()
             && let Some(owner) = clip.owner
         {
@@ -1012,6 +1055,15 @@ impl Core {
                 }
                 reply.effects.extend(s.wake());
             }),
+            Outcome::NewFilePicked { token, result } => {
+                self.export_picked(token, result, &mut reply)
+            }
+            Outcome::NewFileStaged { token, result } => {
+                self.export_staged(token, result, &mut reply)
+            }
+            Outcome::NewFilePublished { token, result } => {
+                self.export_published(token, result, &mut reply)
+            }
             Outcome::UrlOpened { token, opened } => self.with(|s| {
                 if s.pending_url
                     .as_ref()

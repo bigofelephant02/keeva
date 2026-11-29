@@ -8,8 +8,8 @@ import 'access.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `adopt_open_file`, `core`, `file_error`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `adopt_open_file`, `core`, `file_error`, `output_error`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
 
 ReplyView lock() => RustLib.instance.api.crateApiSessionLock();
 
@@ -43,6 +43,12 @@ ReplyView reportActivity({required BigInt nowMs}) =>
 ReplyView reportSystemEvent({required SystemEventView event}) =>
     RustLib.instance.api.crateApiSessionReportSystemEvent(event: event);
 
+Uint8List? claimExportBytes({required BigInt token}) =>
+    RustLib.instance.api.crateApiSessionClaimExportBytes(token: token);
+
+bool claimExportPublication({required BigInt token}) =>
+    RustLib.instance.api.crateApiSessionClaimExportPublication(token: token);
+
 String? claimOpenUrl({required BigInt token}) =>
     RustLib.instance.api.crateApiSessionClaimOpenUrl(token: token);
 
@@ -68,6 +74,10 @@ enum EffectKind {
 
   /// 打开系统 URL：宿主用 token 领取地址。
   openUrl,
+  pickNewFile,
+  stageNewFile,
+  publishNewFile,
+  discardNewFile,
 
   /// 在系统文件管理器中显示：用 reference。
   revealInFileManager,
@@ -88,6 +98,7 @@ enum EffectKind {
 /// 字段按 kind 取用：ReleaseReference 用 reference，ClipboardWrite 用 token，
 /// ClipboardClearIfOwner 用 owner，WakeAt 用 at_ms。
 class EffectView {
+  final String? name;
   final List<String>? extensions;
   final EffectKind? kind;
   final String reference;
@@ -102,6 +113,7 @@ class EffectView {
   final String account;
 
   const EffectView({
+    this.name,
     this.extensions,
     this.kind,
     required this.reference,
@@ -117,6 +129,7 @@ class EffectView {
 
   @override
   int get hashCode =>
+      name.hashCode ^
       extensions.hashCode ^
       kind.hashCode ^
       reference.hashCode ^
@@ -131,6 +144,7 @@ class EffectView {
       identical(this, other) ||
       other is EffectView &&
           runtimeType == other.runtimeType &&
+          name == other.name &&
           extensions == other.extensions &&
           kind == other.kind &&
           reference == other.reference &&
@@ -148,6 +162,8 @@ enum EventKind {
   clipboardCopied,
   clipboardCopyFailed,
   websiteOpenFailed,
+  attachmentExported,
+  attachmentExportFailed,
   recentSaveFailed,
   created,
   createFailed,
@@ -162,6 +178,7 @@ class EventView {
 
   /// 仅 Locked 有值。
   final LockReasonView? lockReason;
+  final OutputErrorView? outputError;
 
   /// 仅 CreateFailed 有值。
   final OpenErrorView? error;
@@ -172,6 +189,7 @@ class EventView {
   const EventView({
     required this.kind,
     this.lockReason,
+    this.outputError,
     this.error,
     this.quickError,
   });
@@ -180,6 +198,7 @@ class EventView {
   int get hashCode =>
       kind.hashCode ^
       lockReason.hashCode ^
+      outputError.hashCode ^
       error.hashCode ^
       quickError.hashCode;
 
@@ -190,12 +209,20 @@ class EventView {
           runtimeType == other.runtimeType &&
           kind == other.kind &&
           lockReason == other.lockReason &&
+          outputError == other.outputError &&
           error == other.error &&
           quickError == other.quickError;
 }
 
 /// 平台读文件的失败代码，与 platform_channel.dart 的 PlatformException.code 对应。
-enum FileErrorView { notFound, permissionDenied, io, tooLarge }
+enum FileErrorView {
+  notFound,
+  permissionDenied,
+  io,
+  tooLarge,
+  alreadyExists,
+  unsupported,
+}
 
 /// 系统选择器返回的候选文件。引用只在宿主和 Rust 间传递。
 class FileSelectionView {
@@ -271,6 +298,12 @@ enum OutcomeKind {
   clipboardWritten,
   urlOpened,
   urlOpenFailed,
+  newFilePicked,
+  newFilePickFailed,
+  newFileStaged,
+  newFileStageFailed,
+  newFilePublished,
+  newFilePublishFailed,
   woke,
   fileWritten,
   fileWriteFailed,
@@ -358,6 +391,8 @@ class OutcomeView {
           keychainError == other.keychainError &&
           accounts == other.accounts;
 }
+
+enum OutputErrorView { alreadyExists, unsupported, io }
 
 /// 快速解锁失败的分类，UI 按它选择文案（§2.5）。
 enum QuickUnlockErrorView {

@@ -35,6 +35,8 @@ enum Glyph {
   note,
   timer,
   paperclip,
+  versions,
+  download,
 }
 
 const Map<Glyph, _GlyphDef> _glyphs = {
@@ -185,6 +187,14 @@ const Map<Glyph, _GlyphDef> _glyphs = {
     stroke: [
       _P('m9 14 6.7-6.7a2 2 0 0 1 2.8 2.8l-8.1 8.1a4 4 0 0 1-5.7-5.7l9.2-9.2'),
     ],
+    fill: [],
+  ),
+  Glyph.versions: (
+    stroke: [_P('M3 11a9 9 0 1 1 2 7m-2-7V5m0 6h6m3-3v5l3 2')],
+    fill: [],
+  ),
+  Glyph.download: (
+    stroke: [_P('M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4')],
     fill: [],
   ),
 };

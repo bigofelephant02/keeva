@@ -71,6 +71,7 @@ def dart(t, variants):
     o += consts('KPopover', '信息浮层几何。', t['popover'])
     o += consts('KConfirm', '确认弹窗的专用几何。', t['confirm'])
     o += consts('KGenerator', '密码生成任务面板的几何。', t['generator'])
+    o += consts('KReadMedia', '历史和附件阅读面板的几何。', t['readMedia'])
     o += [f'/// 动效与时间窗口。', 'abstract final class KDurations { ' + ' '.join(
         f'static const {k} = Duration(milliseconds: {v});' for k, v in t['motionMs'].items()) + ' }']
     c = t['control']; p, h = c['pointer'], c['touch']; keys = list(p); assert keys == list(h)
@@ -106,7 +107,7 @@ def shared_glyphs(html):
     names = ('vault', 'star', 'tag', 'folder', 'folder-add', 'lock', 'menu', 'sidebar', 'search', 'sort', 'move',
              'plus', 'copy', 'open-website', 'eye', 'eye-off', 'remove-circle', 'trash', 'more',
              'back', 'empty', 'undo', 'redo', 'password-generate', 'check', 'close', 'chevron',
-             'info', 'identity', 'globe', 'note', 'timer', 'paperclip')
+             'info', 'identity', 'globe', 'note', 'timer', 'paperclip', 'versions', 'download')
     lines = ["// Generated from Keelune H5 symbols. Run make tokens to update.",
              "part of 'glyphs.dart';", "enum Glyph {" + ", ".join(camel(n) for n in names) + ",}",
              "const Map<Glyph, _GlyphDef> _glyphs = {"]
@@ -165,6 +166,7 @@ def css(t):
             **{f'stroke-{k}': f'{v}px' for k, v in t['stroke'].items()},
             **{f'icon-{k}': (str(v) if k == 'stroke' else f'{v}px') for k, v in t['icon'].items()},
             **{f'generator-{k}': f'{v}px' for k, v in t['generator'].items()},
+            **{f'readMedia-{k}': f'{v}px' for k, v in t['readMedia'].items()},
             **{f'control-{k}': f'{v}px' for k, v in t['control']['pointer'].items()}}
     confirm = t['confirm']
     pointer, touch = t['control']['pointer'], t['control']['touch']

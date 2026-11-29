@@ -75,6 +75,7 @@ struct DroppedFileHandles {
 /// Callers keep the lease alive until they close the descriptor obtained from it.
 final class ScopedFiles {
   private var leases: [String: URL] = [:]
+  private var outputs: [String: NewFileGrant] = [:]
 
   func createReference(to url: URL) throws -> FileReference {
     let writable = try? url.resourceValues(forKeys: [.isWritableKey]).isWritable
@@ -120,6 +121,49 @@ final class ScopedFiles {
     }
   }
 
+  /// A save panel URL grants access for one operation. No file is created by this step.
+  func selectNewFile(_ url: URL) throws -> String {
+    guard url.isFileURL else { throw NewFileError.io }
+    var info = stat()
+    if lstat(url.path, &info) == 0 { throw NewFileError.alreadyExists }
+    guard errno == ENOENT else { throw NewFileError.io }
+    let reference = UUID().uuidString
+    outputs[reference] = NewFileGrant(url)
+    return reference
+  }
+
+  func stageNewFile(_ reference: String, bytes: Data) throws {
+    guard let output = outputs[reference], output.staging == nil else { throw NewFileError.io }
+    let manager = FileManager.default
+    // Foundation reserves a private replacement directory on the destination volume.
+    let staging = try manager.url(for: .itemReplacementDirectory, in: .userDomainMask,
+                                  appropriateFor: output.destination, create: true)
+    output.staging = staging
+    let payload = staging.appendingPathComponent("payload")
+    let fd = Darwin.open(payload.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0o600)
+    guard fd >= 0 else { throw NewFileError(posix: errno) }
+    let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    defer { try? handle.close() }
+    try handle.write(contentsOf: bytes)
+    try handle.synchronize()
+  }
+
+  func publishNewFile(_ reference: String) throws {
+    guard let output = outputs[reference], let staging = output.staging else {
+      throw NewFileError.io
+    }
+    let payload = staging.appendingPathComponent("payload")
+    guard renamex_np(payload.path, output.destination.path, UInt32(RENAME_EXCL)) == 0 else {
+      throw NewFileError(posix: errno)
+    }
+    // The grant no longer owns the destination, only the empty staging directory.
+    discardNewFile(reference)
+  }
+
+  func discardNewFile(_ reference: String) {
+    outputs.removeValue(forKey: reference)
+  }
+
   /// Both queries borrow the opened descriptor. A missing volume UUID means
   /// that the identifiers cannot be compared across mounts or app restarts.
   static func identity(of fd: Int32) throws -> OpenFileIdentity? {
@@ -145,5 +189,33 @@ final class ScopedFiles {
     let birth = info.st_birthtimespec
     return OpenFileIdentity(scope: volume.uuidString,
                             value: "\(info.st_ino):\(info.st_gen):\(birth.tv_sec):\(birth.tv_nsec)")
+  }
+}
+
+enum NewFileError: String, Error {
+  case alreadyExists, unsupported, io
+
+  init(posix code: Int32) {
+    switch code {
+    case EEXIST: self = .alreadyExists
+    case ENOTSUP, EXDEV, ENOSYS: self = .unsupported
+    default: self = .io
+    }
+  }
+}
+
+private final class NewFileGrant {
+  let destination: URL
+  private let scoped: Bool
+  var staging: URL?
+
+  init(_ url: URL) {
+    destination = url
+    scoped = url.startAccessingSecurityScopedResource()
+  }
+
+  deinit {
+    if let staging { try? FileManager.default.removeItem(at: staging) }
+    if scoped { destination.stopAccessingSecurityScopedResource() }
   }
 }

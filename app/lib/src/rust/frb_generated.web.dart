@@ -13,6 +13,7 @@ import 'api/session.dart';
 import 'api/totp.dart';
 import 'api/vault.dart';
 import 'api/workspace.dart';
+import 'api/workspace_media.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -109,6 +110,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   OutcomeView dco_decode_box_autoadd_outcome_view(dynamic raw);
+
+  @protected
+  OutputErrorView dco_decode_box_autoadd_output_error_view(dynamic raw);
 
   @protected
   QuickUnlockErrorView dco_decode_box_autoadd_quick_unlock_error_view(
@@ -241,6 +245,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<VaultSummary> dco_decode_list_vault_summary(dynamic raw);
 
   @protected
+  List<WorkspaceAttachmentView> dco_decode_list_workspace_attachment_view(
+    dynamic raw,
+  );
+
+  @protected
+  List<WorkspaceHistoryVersionView>
+  dco_decode_list_workspace_history_version_view(dynamic raw);
+
+  @protected
   LockReasonView dco_decode_lock_reason_view(dynamic raw);
 
   @protected
@@ -293,6 +306,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OpenErrorView? dco_decode_opt_box_autoadd_open_error_view(dynamic raw);
 
   @protected
+  OutputErrorView? dco_decode_opt_box_autoadd_output_error_view(dynamic raw);
+
+  @protected
   QuickUnlockErrorView? dco_decode_opt_box_autoadd_quick_unlock_error_view(
     dynamic raw,
   );
@@ -331,6 +347,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   OutcomeView dco_decode_outcome_view(dynamic raw);
+
+  @protected
+  OutputErrorView dco_decode_output_error_view(dynamic raw);
 
   @protected
   QuickUnlockErrorView dco_decode_quick_unlock_error_view(dynamic raw);
@@ -373,6 +392,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VaultSummary dco_decode_vault_summary(dynamic raw);
+
+  @protected
+  WorkspaceAttachmentView dco_decode_workspace_attachment_view(dynamic raw);
+
+  @protected
+  WorkspaceHistoryVersionView dco_decode_workspace_history_version_view(
+    dynamic raw,
+  );
 
   @protected
   WorkspaceStartView dco_decode_workspace_start_view(dynamic raw);
@@ -477,6 +504,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   OutcomeView sse_decode_box_autoadd_outcome_view(SseDeserializer deserializer);
+
+  @protected
+  OutputErrorView sse_decode_box_autoadd_output_error_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   QuickUnlockErrorView sse_decode_box_autoadd_quick_unlock_error_view(
@@ -637,6 +669,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<WorkspaceAttachmentView> sse_decode_list_workspace_attachment_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<WorkspaceHistoryVersionView>
+  sse_decode_list_workspace_history_version_view(SseDeserializer deserializer);
+
+  @protected
   LockReasonView sse_decode_lock_reason_view(SseDeserializer deserializer);
 
   @protected
@@ -705,6 +746,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  OutputErrorView? sse_decode_opt_box_autoadd_output_error_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   QuickUnlockErrorView? sse_decode_opt_box_autoadd_quick_unlock_error_view(
     SseDeserializer deserializer,
   );
@@ -747,6 +793,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   OutcomeView sse_decode_outcome_view(SseDeserializer deserializer);
+
+  @protected
+  OutputErrorView sse_decode_output_error_view(SseDeserializer deserializer);
 
   @protected
   QuickUnlockErrorView sse_decode_quick_unlock_error_view(
@@ -795,6 +844,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VaultSummary sse_decode_vault_summary(SseDeserializer deserializer);
+
+  @protected
+  WorkspaceAttachmentView sse_decode_workspace_attachment_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  WorkspaceHistoryVersionView sse_decode_workspace_history_version_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   WorkspaceStartView sse_decode_workspace_start_view(
@@ -933,6 +992,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_outcome_view(
     OutcomeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_output_error_view(
+    OutputErrorView self,
     SseSerializer serializer,
   );
 
@@ -1141,6 +1206,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_workspace_attachment_view(
+    List<WorkspaceAttachmentView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_workspace_history_version_view(
+    List<WorkspaceHistoryVersionView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_lock_reason_view(
     LockReasonView self,
     SseSerializer serializer,
@@ -1225,6 +1302,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_output_error_view(
+    OutputErrorView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_quick_unlock_error_view(
     QuickUnlockErrorView? self,
     SseSerializer serializer,
@@ -1274,6 +1357,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_outcome_view(OutcomeView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_output_error_view(
+    OutputErrorView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_quick_unlock_error_view(
@@ -1328,6 +1417,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_vault_summary(VaultSummary self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_workspace_attachment_view(
+    WorkspaceAttachmentView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_workspace_history_version_view(
+    WorkspaceHistoryVersionView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_workspace_start_view(

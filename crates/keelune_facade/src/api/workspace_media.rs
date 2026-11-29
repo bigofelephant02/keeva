@@ -1,0 +1,131 @@
+//! Session- and source-bound projections for history and attachment reading.
+use super::session::{OpenErrorView, ReplyView, core};
+use super::vault::EntryDetailView;
+use super::workspace::RevealedFieldView;
+use keelune_core::workspace_media::{AttachmentView, HistoryVersion};
+
+pub struct WorkspaceHistoryVersionView {
+    pub id: String,
+    pub modified_at: Option<i64>,
+    pub attachment_count: u64,
+}
+
+impl From<HistoryVersion> for WorkspaceHistoryVersionView {
+    fn from(version: HistoryVersion) -> Self {
+        Self {
+            id: version.id,
+            modified_at: version.modified_at,
+            attachment_count: version.attachment_count,
+        }
+    }
+}
+
+pub struct WorkspaceAttachmentView {
+    pub id: String,
+    pub name: String,
+    pub size: u64,
+    pub previewable: bool,
+}
+
+impl From<AttachmentView> for WorkspaceAttachmentView {
+    fn from(attachment: AttachmentView) -> Self {
+        Self {
+            id: attachment.id,
+            name: attachment.name,
+            size: attachment.size,
+            previewable: attachment.previewable,
+        }
+    }
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_history(
+    session: String,
+    entry_id: String,
+) -> Result<Vec<WorkspaceHistoryVersionView>, OpenErrorView> {
+    Ok(core()
+        .workspace_history(&session, &entry_id)?
+        .into_iter()
+        .map(Into::into)
+        .collect())
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_history_entry(
+    session: String,
+    entry_id: String,
+    version_id: String,
+) -> Result<EntryDetailView, OpenErrorView> {
+    Ok(core()
+        .workspace_history_entry(&session, &entry_id, &version_id)?
+        .into())
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_history_reveal(
+    session: String,
+    entry_id: String,
+    version_id: String,
+    key: String,
+) -> Result<RevealedFieldView, OpenErrorView> {
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|_| OpenErrorView::Io)?
+        .as_millis()
+        .try_into()
+        .map_err(|_| OpenErrorView::Io)?;
+    let (value, deadline_ms) =
+        core().workspace_history_reveal(&session, &entry_id, &version_id, &key, now_ms)?;
+    Ok(RevealedFieldView {
+        value: value.as_str().to_owned(),
+        deadline_ms,
+    })
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_history_copy(
+    session: String,
+    entry_id: String,
+    version_id: String,
+    key: String,
+) -> Result<ReplyView, OpenErrorView> {
+    Ok(core()
+        .workspace_history_copy(&session, &entry_id, &version_id, &key)?
+        .into())
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_attachments(
+    session: String,
+    entry_id: String,
+    version_id: Option<String>,
+) -> Result<Vec<WorkspaceAttachmentView>, OpenErrorView> {
+    Ok(core()
+        .workspace_attachments(&session, &entry_id, version_id.as_deref())?
+        .into_iter()
+        .map(Into::into)
+        .collect())
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_attachment_preview(
+    session: String,
+    entry_id: String,
+    attachment_id: String,
+) -> Result<Option<String>, OpenErrorView> {
+    Ok(core()
+        .workspace_attachment_preview(&session, &entry_id, &attachment_id)?
+        .map(|text| text.as_str().to_owned()))
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_export_attachment(
+    session: String,
+    entry_id: String,
+    version_id: Option<String>,
+    attachment_id: String,
+) -> Result<ReplyView, OpenErrorView> {
+    Ok(core()
+        .workspace_export_attachment(&session, &entry_id, version_id.as_deref(), &attachment_id)?
+        .into())
+}

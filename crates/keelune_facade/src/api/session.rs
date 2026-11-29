@@ -4,8 +4,8 @@
 use std::sync::OnceLock;
 
 use keelune_core::{
-    Core, Effect, Event, FileError, KeychainError, OpenError, Outcome, QuickUnlockError, ReadError,
-    Reply, Zeroizing,
+    Core, Effect, Event, FileError, KeychainError, OpenError, Outcome, OutputError,
+    QuickUnlockError, ReadError, Reply, Zeroizing,
 };
 
 /// Keychain 操作的失败代码，与 platform_channel.dart 的 PlatformException.code 对应。
@@ -131,6 +131,10 @@ pub enum EffectKind {
     WriteFile,
     /// 打开系统 URL：宿主用 token 领取地址。
     OpenUrl,
+    PickNewFile,
+    StageNewFile,
+    PublishNewFile,
+    DiscardNewFile,
     /// 在系统文件管理器中显示：用 reference。
     RevealInFileManager,
     /// 写入 Keychain：用 account/bytes/token。
@@ -147,6 +151,7 @@ pub enum EffectKind {
 /// ClipboardClearIfOwner 用 owner，WakeAt 用 at_ms。
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct EffectView {
+    pub name: Option<String>,
     pub extensions: Option<Vec<String>>,
     pub kind: Option<EffectKind>,
     pub reference: String,
@@ -167,6 +172,8 @@ pub enum EventKind {
     ClipboardCopied,
     ClipboardCopyFailed,
     WebsiteOpenFailed,
+    AttachmentExported,
+    AttachmentExportFailed,
     RecentSaveFailed,
     Created,
     CreateFailed,
@@ -204,6 +211,7 @@ pub struct EventView {
     pub kind: EventKind,
     /// 仅 Locked 有值。
     pub lock_reason: Option<LockReasonView>,
+    pub output_error: Option<OutputErrorView>,
     /// 仅 CreateFailed 有值。
     pub error: Option<OpenErrorView>,
     /// 仅 QuickUnlockEnableFailed、QuickUnlockFailed 有值。
@@ -276,6 +284,29 @@ impl From<Reply> for ReplyView {
                     Effect::WakeAt { at_ms } => EffectView {
                         kind: Some(EffectKind::WakeAt),
                         at_ms,
+                        ..Default::default()
+                    },
+                    Effect::PickNewFile { token, name } => EffectView {
+                        kind: Some(EffectKind::PickNewFile),
+                        token,
+                        name: Some(name),
+                        ..Default::default()
+                    },
+                    Effect::StageNewFile { token, reference } => EffectView {
+                        kind: Some(EffectKind::StageNewFile),
+                        token,
+                        reference,
+                        ..Default::default()
+                    },
+                    Effect::PublishNewFile { token, reference } => EffectView {
+                        kind: Some(EffectKind::PublishNewFile),
+                        token,
+                        reference,
+                        ..Default::default()
+                    },
+                    Effect::DiscardNewFile { reference } => EffectView {
+                        kind: Some(EffectKind::DiscardNewFile),
+                        reference,
                         ..Default::default()
                     },
                     Effect::OpenUrl { token } => EffectView {
@@ -356,6 +387,8 @@ impl From<Reply> for ReplyView {
                         Event::ClipboardCopied => EventKind::ClipboardCopied,
                         Event::ClipboardCopyFailed => EventKind::ClipboardCopyFailed,
                         Event::WebsiteOpenFailed => EventKind::WebsiteOpenFailed,
+                        Event::AttachmentExported => EventKind::AttachmentExported,
+                        Event::AttachmentExportFailed(_) => EventKind::AttachmentExportFailed,
                         Event::ClipboardCleared => EventKind::ClipboardCleared,
                         Event::RecentSaveFailed => EventKind::RecentSaveFailed,
                         Event::Created => EventKind::Created,
@@ -375,6 +408,10 @@ impl From<Reply> for ReplyView {
                         lock_reason,
                         error,
                         quick_error,
+                        output_error: match e {
+                            Event::AttachmentExportFailed(error) => Some(error.into()),
+                            _ => None,
+                        },
                     })
                 })
                 .collect(),
@@ -389,6 +426,25 @@ pub enum FileErrorView {
     PermissionDenied,
     Io,
     TooLarge,
+    AlreadyExists,
+    Unsupported,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutputErrorView {
+    AlreadyExists,
+    Unsupported,
+    Io,
+}
+
+impl From<OutputError> for OutputErrorView {
+    fn from(error: OutputError) -> Self {
+        match error {
+            OutputError::AlreadyExists => Self::AlreadyExists,
+            OutputError::Unsupported => Self::Unsupported,
+            OutputError::Io => Self::Io,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -402,6 +458,12 @@ pub enum OutcomeKind {
     ClipboardWritten,
     UrlOpened,
     UrlOpenFailed,
+    NewFilePicked,
+    NewFilePickFailed,
+    NewFileStaged,
+    NewFileStageFailed,
+    NewFilePublished,
+    NewFilePublishFailed,
     Woke,
     FileWritten,
     FileWriteFailed,
@@ -452,7 +514,18 @@ fn file_error(error: Option<FileErrorView>) -> FileError {
         FileErrorView::NotFound => FileError::NotFound,
         FileErrorView::PermissionDenied => FileError::PermissionDenied,
         // 超限由平台先判定；core 只区分可重试的 I/O 失败。
-        FileErrorView::Io | FileErrorView::TooLarge => FileError::Io,
+        FileErrorView::Io
+        | FileErrorView::TooLarge
+        | FileErrorView::AlreadyExists
+        | FileErrorView::Unsupported => FileError::Io,
+    }
+}
+
+fn output_error(error: Option<FileErrorView>) -> OutputError {
+    match error {
+        Some(FileErrorView::AlreadyExists) => OutputError::AlreadyExists,
+        Some(FileErrorView::Unsupported) => OutputError::Unsupported,
+        _ => OutputError::Io,
     }
 }
 
@@ -551,6 +624,32 @@ pub fn report_effect(outcome: OutcomeView, now_ms: u64) -> ReplyView {
             token,
             error: keychain(),
         },
+        OutcomeKind::NewFilePicked | OutcomeKind::NewFilePickFailed => Outcome::NewFilePicked {
+            token,
+            result: if kind == OutcomeKind::NewFilePicked {
+                Ok(selection.map(|file| file.reference))
+            } else {
+                Err(output_error(error))
+            },
+        },
+        OutcomeKind::NewFileStaged | OutcomeKind::NewFileStageFailed => Outcome::NewFileStaged {
+            token,
+            result: if kind == OutcomeKind::NewFileStaged {
+                Ok(())
+            } else {
+                Err(output_error(error))
+            },
+        },
+        OutcomeKind::NewFilePublished | OutcomeKind::NewFilePublishFailed => {
+            Outcome::NewFilePublished {
+                token,
+                result: if kind == OutcomeKind::NewFilePublished {
+                    Ok(())
+                } else {
+                    Err(output_error(error))
+                },
+            }
+        }
         OutcomeKind::ClipboardWritten => Outcome::ClipboardWritten { token, owner },
         OutcomeKind::UrlOpened | OutcomeKind::UrlOpenFailed => Outcome::UrlOpened {
             token,
@@ -612,6 +711,18 @@ pub fn report_system_event(event: SystemEventView) -> ReplyView {
             SystemEventView::AppDeactivated => E::AppDeactivated,
         })
         .into()
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn claim_export_bytes(token: u64) -> Option<Vec<u8>> {
+    core()
+        .claim_export_bytes(token)
+        .map(|mut bytes| std::mem::take(&mut *bytes))
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn claim_export_publication(token: u64) -> bool {
+    core().claim_export_publication(token)
 }
 
 #[flutter_rust_bridge::frb(sync)]

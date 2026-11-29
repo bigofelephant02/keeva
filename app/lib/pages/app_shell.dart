@@ -10,6 +10,7 @@ import '../src/rust/api/session.dart';
 import '../src/rust/api/totp.dart';
 import '../src/rust/api/vault.dart';
 import '../src/rust/api/workspace.dart';
+import '../src/rust/api/workspace_media.dart';
 import '../theme/theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/ui.dart';
@@ -25,6 +26,8 @@ part 'workspace_view.dart';
 part 'workspace_navigation.dart';
 part 'workspace_list.dart';
 part 'workspace_reader.dart';
+part 'workspace_reader_fields.dart';
+part 'workspace_reader_media.dart';
 part 'workspace_totp.dart';
 
 class AppShell extends StatefulWidget {
@@ -83,6 +86,15 @@ class _AppShellState extends State<AppShell> {
         KStatusToast.show(context, '已复制');
       case EventKind.clipboardCopyFailed:
         KStatusToast.show(context, '复制失败');
+      case EventKind.attachmentExported:
+        KStatusToast.show(context, '附件已保存');
+      case EventKind.attachmentExportFailed:
+        final message = switch (event.outputError) {
+          OutputErrorView.alreadyExists => '文件已存在，请选择新的文件名',
+          OutputErrorView.unsupported => '此位置不支持安全保存',
+          _ => '附件保存失败',
+        };
+        KStatusToast.show(context, message);
       case EventKind.websiteOpenFailed:
         KStatusToast.show(context, '无法打开网址');
       case EventKind.clipboardCleared:

@@ -14,7 +14,7 @@ import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../test/support/generator_fixture.dart';
+import '../test/support/reader_media_fixture.dart';
 import '../test/support/workspace_fixture.dart';
 import '../test/support/workspace_harness.dart';
 
@@ -32,6 +32,7 @@ Future<void> loadFonts() async {
   for (final (family, path) in const [
     ('ShotLatin', String.fromEnvironment('FONT_LATIN')),
     ('ShotHan', String.fromEnvironment('FONT_HAN')),
+    ('Menlo', '/System/Library/Fonts/Menlo.ttc'),
   ]) {
     final bytes = await File(path).readAsBytes();
     await (FontLoader(
@@ -78,7 +79,7 @@ ThemeData appearance(Brightness brightness, bool contrast, KColorStyle style) =>
     );
 
 void main() {
-  final api = GeneratorFixture();
+  final api = ReaderMediaFixture();
   RustLib.initMock(api: api);
   setUpAll(() {
     if (destination.isEmpty) throw StateError('请用 make shots 运行');
@@ -86,10 +87,42 @@ void main() {
   });
   setUp(() {
     api.resetGenerator();
+    api.resetReaderMedia();
+    api.showMedia = false;
     api.browseReply = null;
     api.totpReply = null;
     api.initialWorkspaceScope = const BrowseScopeView(kind: ScopeKindView.all);
   });
+  for (final (name, brightness, contrast, style) in variants.take(2)) {
+    testWidgets('版本与附件桌面和手机 / $name', (t) async {
+      await t.runAsync(loadFonts);
+      api.showMedia = true;
+      final theme = appearance(brightness, contrast, style);
+      final desktop = await mountWorkspace(t, api, theme: theme);
+      await tapWorkspace(t, 'entry-synthetic');
+      await capture(t, desktop, 'attachments-desktop-$name');
+      await tapWorkspace(t, 'workspace-attachment-preview');
+      await capture(t, desktop, 'attachment-preview-desktop-$name');
+      await tapWorkspace(t, 'workspace-media-close');
+      await tapWorkspace(t, 'workspace-history');
+      await capture(t, desktop, 'history-desktop-$name');
+      final phone = await mountWorkspace(
+        t,
+        api,
+        size: const Size(390, 844),
+        theme: theme,
+      );
+      await tapWorkspace(t, 'entry-synthetic');
+      await capture(t, phone, 'attachments-phone-$name');
+      await tapWorkspace(t, 'workspace-attachment-preview');
+      await capture(t, phone, 'attachment-preview-phone-$name');
+      await tapWorkspace(t, 'workspace-media-close');
+      await tapWorkspace(t, 'workspace-history');
+      await capture(t, phone, 'history-list-phone-$name');
+      await tapWorkspace(t, 'history-version-0');
+      await capture(t, phone, 'history-version-phone-$name');
+    });
+  }
   for (final (name, brightness, contrast, style) in variants) {
     testWidgets('独立密码生成器桌面和手机 / $name', (t) async {
       await t.runAsync(loadFonts);

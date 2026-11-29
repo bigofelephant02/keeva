@@ -42,7 +42,9 @@ class _WorkspaceState extends State<Workspace> {
   bool? _railOverride;
   bool _tagSheet = false;
   bool _generatorOpen = false;
-  bool get _hasPanel => _tagSheet || _generatorOpen;
+  final _historyPanelKey = GlobalKey<_WorkspaceHistoryPanelState>();
+  _ReaderMediaRequest? _readerMedia;
+  bool get _hasPanel => _tagSheet || _generatorOpen || _readerMedia != null;
   Timer? _debounce;
   int _page = 0;
   double _offset = 0;
@@ -257,6 +259,19 @@ class _WorkspaceState extends State<Workspace> {
     });
   }
 
+  void _openReaderMedia(_ReaderMediaRequest request) {
+    _searchFocus.unfocus();
+    setState(() => _readerMedia = request);
+  }
+
+  void _closeReaderMedia() {
+    final origin = _readerMedia?.origin;
+    setState(() => _readerMedia = null);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && origin?.context != null) origin!.requestFocus();
+    });
+  }
+
   void _toggleRail(bool rail) => setState(() => _railOverride = !rail);
 
   void _sort(BrowseOrderView order) {
@@ -313,15 +328,20 @@ class _WorkspaceState extends State<Workspace> {
               entry: _selected!,
               host: widget.host,
               favorite: _selectionFavorite,
+              hideRevealed: _hasPanel,
+              onMedia: _openReaderMedia,
               onFavorite: () => _favorite(_selected!),
               onBack: single ? _back : null,
             );
       final showList = !single || !_showDetail;
+      final readerMedia = _readerMedia;
       return CallbackShortcuts(
         bindings: {
           if (_hasPanel)
             const SingleActivator(LogicalKeyboardKey.escape): _generatorOpen
                 ? () => _closeGenerator(compact: compact)
+                : readerMedia != null
+                ? _closeReaderMedia
                 : _closeTagSheet,
           const SingleActivator(LogicalKeyboardKey.keyF, meta: true): _find,
           const SingleActivator(LogicalKeyboardKey.keyF, control: true): _find,
@@ -334,6 +354,10 @@ class _WorkspaceState extends State<Workspace> {
               if (popped) return;
               if (_generatorOpen) {
                 _closeGenerator(compact: compact);
+              } else if (readerMedia != null) {
+                if (_historyPanelKey.currentState?.backToVersions() != true) {
+                  _closeReaderMedia();
+                }
               } else if (_tagSheet) {
                 _closeTagSheet();
               } else if (single && (_showDetail || _canAscend)) {
@@ -412,6 +436,31 @@ class _WorkspaceState extends State<Workspace> {
                     ),
                   ),
                 ),
+                if (readerMedia != null) ...[
+                  ModalBarrier(
+                    dismissible: true,
+                    semanticsLabel: '关闭阅读面板',
+                    color: ui.colors.scrim,
+                    onDismiss: _closeReaderMedia,
+                  ),
+                  switch (readerMedia) {
+                    _ReadHistoryRequest request => _WorkspaceHistoryPanel(
+                      key: _historyPanelKey,
+                      request: request,
+                      session: _start!.session,
+                      compact: compact,
+                      host: widget.host,
+                      onClose: _closeReaderMedia,
+                    ),
+                    _ReadAttachmentRequest request =>
+                      _WorkspaceAttachmentPreview(
+                        request: request,
+                        session: _start!.session,
+                        compact: compact,
+                        onClose: _closeReaderMedia,
+                      ),
+                  },
+                ],
                 if (_generatorOpen) ...[
                   ModalBarrier(
                     dismissible: true,

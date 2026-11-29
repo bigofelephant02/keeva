@@ -263,6 +263,28 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
       guard reference(args) != nil else { return result(invalid()) }
       // 书签数据由调用方保存；本平台没有需要释放的句柄。
       result(nil)
+    case "pickNewFile":
+      guard let name = args["name"] as? String else { return result(invalid()) }
+      pickNewFile(name: name, result)
+    case "stageNewFile":
+      guard let reference = args["reference"] as? String,
+        let bytes = args["bytes"] as? FlutterStandardTypedData else { return result(invalid()) }
+      Self.fileOperation(result) {
+        try Self.files.stageNewFile(reference, bytes: bytes.data)
+        return nil
+      }
+    case "publishNewFile":
+      guard let reference = args["reference"] as? String else { return result(invalid()) }
+      Self.fileOperation(result) {
+        try Self.files.publishNewFile(reference)
+        return nil
+      }
+    case "discardNewFile":
+      guard let reference = args["reference"] as? String else { return result(invalid()) }
+      Self.fileOperation(result) {
+        Self.files.discardNewFile(reference)
+        return nil
+      }
     case "pickSaveFile":
       pickSaveFile(name: args["suggestedName"] as? String ?? "",
                    extensions: args["allowedExtensions"] as? [String] ?? [], result)
@@ -367,8 +389,9 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
       do {
         outcome = try work()
       } catch {
-        let failure = (error as? FileOperationError) ?? FileOperationError(error)
-        outcome = FlutterError(code: failure.rawValue, message: nil, details: nil)
+        let code = (error as? NewFileError)?.rawValue
+          ?? ((error as? FileOperationError) ?? FileOperationError(error)).rawValue
+        outcome = FlutterError(code: code, message: nil, details: nil)
       }
       DispatchQueue.main.async { result(outcome) }
     }
@@ -389,6 +412,16 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
       Self.fileOperation(result) { try Self.describeReference(to: url) }
     }
     present(panel, completion: finish)
+  }
+
+  private func pickNewFile(name: String, _ result: @escaping FlutterResult) {
+    let panel = NSSavePanel()
+    panel.nameFieldStringValue = name
+    panel.canCreateDirectories = true
+    present(panel) { response in
+      guard response == .OK, let url = panel.url else { return result(nil) }
+      Self.fileOperation(result) { try Self.files.selectNewFile(url) }
+    }
   }
 
   /// 系统保存面板。目标须存在才能签发安全书签，先创建空文件（不覆盖已有内容），

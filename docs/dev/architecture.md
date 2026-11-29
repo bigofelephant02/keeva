@@ -50,10 +50,10 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 
 | 能力组 | 原子操作 |
 | --- | --- |
-| 文件选择 | pickOpenFile、pickSaveFile、pickDirectory |
+| 文件选择 | pickOpenFile、pickSaveFile、pickDirectory、pickNewFile（选择目标并发放临时引用，不创建文件） |
 | 应用目录 | applicationSupportDirectory（当前应用的系统支持目录） |
 | 文件引用与授权 | createReference（为系统拖入句柄签发引用）、resolveReference、releaseReference、beginAccess、endAccess、discardHandle（归还未消费的拖入句柄） |
-| 文件读写 | openFd(mode)、fileIdentity(借用已打开的 fd)、closeFd（移交 Rust 前由宿主收尾）、atomicReplace。Dashboard 拟增加 `publishFileIfUnchanged(target, expected, prepared)`，按目标条件发布已准备的文件。 |
+| 文件读写 | openFd(mode)、fileIdentity(借用已打开的 fd)、closeFd（移交 Rust 前由宿主收尾）、atomicReplace。stageNewFile、publishNewFile、discardNewFile 管理同卷暂存和仅在目标不存在时发布。Dashboard 拟增加 `publishFileIfUnchanged(target, expected, prepared)`，按目标条件发布已准备的文件。 |
 | 安全存储 | keychainPut、keychainGet、keychainDelete（可附带生物识别访问策略）、keychainList（只列出本应用条目的 account，不读内容、不触发验证） |
 | 身份验证 | authenticateUser（系统生物识别或设备密码）、biometricCapability（查询当前可用的生物识别方式，不发起验证） |
 | 剪贴板 | clipboardWrite（返回 token）、clipboardClearIfToken |

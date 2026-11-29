@@ -136,6 +136,21 @@ class PlatformChannel {
       _methods.invokeMethod<void>('discardHandle', {'handle': handle});
 
   /// 在系统文件管理器中显示并选中文件。
+  Future<String?> pickNewFile(String name) =>
+      _methods.invokeMethod<String>('pickNewFile', {'name': name});
+
+  Future<void> stageNewFile(String reference, Uint8List bytes) =>
+      _methods.invokeMethod<void>('stageNewFile', {
+        'reference': reference,
+        'bytes': bytes,
+      });
+
+  Future<void> publishNewFile(String reference) =>
+      _methods.invokeMethod<void>('publishNewFile', {'reference': reference});
+
+  Future<void> discardNewFile(String reference) =>
+      _methods.invokeMethod<void>('discardNewFile', {'reference': reference});
+
   Future<bool> openUrl(String url) async =>
       (await _methods.invokeMethod<bool>('openURL', {'url': url})) ?? false;
 

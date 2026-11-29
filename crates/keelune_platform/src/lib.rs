@@ -8,7 +8,7 @@ use std::io::{Seek, Write};
 
 use keelune_core::{
     Core, Effect, Event, FileError, FileIdentity, FileRequest, FileResult, FileSelection,
-    KeychainError, Outcome, Reply,
+    KeychainError, Outcome, OutputError, Reply,
 };
 
 /// 当前接入的原子操作，与 Swift 通道方法名一致。
@@ -29,6 +29,10 @@ pub const CAPABILITIES: &[&str] = &[
     "pickSaveFile",
     "atomicReplace",
     "openURL",
+    "pickNewFile",
+    "stageNewFile",
+    "publishNewFile",
+    "discardNewFile",
     "revealInFileManager",
     "keychainPut",
     "keychainGet",
@@ -83,6 +87,10 @@ pub trait Platform {
     /// 返回系统剪贴板所有权标识；失败为 None。
     fn clipboard_write(&mut self, text: &str) -> Option<String>;
     fn clipboard_clear_if_owner(&mut self, owner: &str) -> bool;
+    fn pick_new_file(&mut self, name: &str) -> Result<Option<String>, OutputError>;
+    fn stage_new_file(&mut self, reference: &str, bytes: &[u8]) -> Result<(), OutputError>;
+    fn publish_new_file(&mut self, reference: &str) -> Result<(), OutputError>;
+    fn discard_new_file(&mut self, reference: &str);
     /// 将 URL 交给系统打开，返回系统是否受理。
     fn open_url(&mut self, url: &str) -> bool;
     /// 在系统文件管理器中显示并选中文件。
@@ -166,6 +174,24 @@ pub fn drive(
                     platform.clipboard_clear_if_owner(&owner);
                 }
                 Effect::ReleaseReference { reference } => platform.release_reference(&reference),
+                Effect::PickNewFile { token, name } => {
+                    let result = platform.pick_new_file(&name);
+                    queue.push(core.report(Outcome::NewFilePicked { token, result }, now_ms));
+                }
+                Effect::StageNewFile { token, reference } => {
+                    if let Some(bytes) = core.claim_export_bytes(token) {
+                        let result = platform.stage_new_file(&reference, &bytes);
+                        queue.push(core.report(Outcome::NewFileStaged { token, result }, now_ms));
+                    }
+                }
+                Effect::PublishNewFile { token, reference } => {
+                    if core.claim_export_publication(token) {
+                        let result = platform.publish_new_file(&reference);
+                        queue
+                            .push(core.report(Outcome::NewFilePublished { token, result }, now_ms));
+                    }
+                }
+                Effect::DiscardNewFile { reference } => platform.discard_new_file(&reference),
                 Effect::OpenUrl { token } => {
                     if let Some(url) = core.claim_open_url(token) {
                         let opened = platform.open_url(&url);
@@ -227,6 +253,8 @@ pub struct FakePlatform {
     pub released: BTreeSet<String>,
     pub clipboard: Option<(String, String)>,
     pub opened_url: Option<String>,
+    pub next_output: Option<String>,
+    pub outputs: HashMap<String, Option<zeroize::Zeroizing<Vec<u8>>>>,
     /// 为 true 时 atomic_replace 返回 PermissionDenied，不写入。
     pub fail_writes: bool,
     /// 系统报告为不可写的路径。
@@ -395,6 +423,40 @@ impl Platform for FakePlatform {
             return true;
         }
         false
+    }
+
+    fn pick_new_file(&mut self, _: &str) -> Result<Option<String>, OutputError> {
+        let Some(path) = self.next_output.take() else {
+            return Ok(None);
+        };
+        if self.files.contains_key(&path) {
+            return Err(OutputError::AlreadyExists);
+        }
+        self.outputs.insert(path.clone(), None);
+        Ok(Some(path))
+    }
+
+    fn stage_new_file(&mut self, reference: &str, bytes: &[u8]) -> Result<(), OutputError> {
+        let output = self.outputs.get_mut(reference).ok_or(OutputError::Io)?;
+        *output = Some(zeroize::Zeroizing::new(bytes.to_vec()));
+        Ok(())
+    }
+
+    fn publish_new_file(&mut self, reference: &str) -> Result<(), OutputError> {
+        if self.files.contains_key(reference) {
+            return Err(OutputError::AlreadyExists);
+        }
+        let bytes = self
+            .outputs
+            .remove(reference)
+            .flatten()
+            .ok_or(OutputError::Io)?;
+        self.files.insert(reference.to_owned(), bytes.to_vec());
+        Ok(())
+    }
+
+    fn discard_new_file(&mut self, reference: &str) {
+        self.outputs.remove(reference);
     }
 
     fn open_url(&mut self, url: &str) -> bool {

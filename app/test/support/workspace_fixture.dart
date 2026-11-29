@@ -7,6 +7,7 @@ import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/totp.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
+import 'package:keelune/src/rust/api/workspace_media.dart';
 
 const workspaceRoot = GroupNodeView(
   id: 'root',
@@ -162,6 +163,17 @@ typedef WorkspaceBrowseCall = ({
 });
 
 mixin WorkspaceFixtureResponses {
+  List<WorkspaceAttachmentView> crateApiWorkspaceMediaWorkspaceAttachments({
+    required String session,
+    required String entryId,
+    String? versionId,
+  }) => const [];
+
+  List<WorkspaceHistoryVersionView> crateApiWorkspaceMediaWorkspaceHistory({
+    required String session,
+    required String entryId,
+  }) => const [];
+
   BrowseScopeView initialWorkspaceScope = const BrowseScopeView(
     kind: ScopeKindView.all,
   );
