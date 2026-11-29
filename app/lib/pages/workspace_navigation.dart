@@ -119,7 +119,7 @@ extension on _WorkspaceState {
             onTap: _openGenerator,
           );
     if (!drawer && generator != null) rows.add(generator);
-    if (start != null && start.groups.children.isNotEmpty) {
+    if (start != null && (start.groups.children.isNotEmpty || _canWrite)) {
       rows.add(Divider(color: c.outline, height: KSpace.xl));
       if (!rail) {
         rows.add(
@@ -128,9 +128,30 @@ extension on _WorkspaceState {
               horizontal: KSpace.sm,
               vertical: KSpace.xs,
             ),
-            child: Text(
-              '分组',
-              style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '分组',
+                    style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
+                  ),
+                ),
+                if (_canWrite)
+                  KIconAction(
+                    key: const Key('workspace-new-group'),
+                    label: '新建分组',
+                    glyph: Glyph.folderAdd,
+                    onPressed: () => _openStructure(
+                      _StructureRequest(
+                        StructureIntentView(
+                          kind: StructureIntentKindView.createGroup,
+                          group: start.groups.id,
+                        ),
+                        nameTitle: '新建分组',
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         );
@@ -204,8 +225,15 @@ extension on _WorkspaceState {
                         if (_start?.writeRestriction ==
                             WriteRestrictionView.safePublicationUnavailable)
                           const KMenuHeader(title: '此位置无法安全写入'),
+                        if (_canWrite)
+                          KMenuRow(
+                            key: const Key('workspace-library-settings'),
+                            label: '当前库设置',
+                            onPressed: _openLibrarySettings,
+                          ),
                       ],
                       builder: (_, menu) => KIconAction(
+                        key: const Key('workspace-library-info'),
                         glyph: Glyph.info,
                         label: '密码库信息',
                         onPressed: menu.open,

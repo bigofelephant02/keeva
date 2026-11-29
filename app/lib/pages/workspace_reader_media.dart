@@ -414,6 +414,8 @@ class _WorkspaceHistoryPanel extends StatefulWidget {
     required this.host,
     required this.compact,
     required this.onClose,
+    required this.canDelete,
+    required this.onDeleted,
   });
 
   final _ReadHistoryRequest request;
@@ -421,6 +423,8 @@ class _WorkspaceHistoryPanel extends StatefulWidget {
   final EffectHost host;
   final bool compact;
   final VoidCallback onClose;
+  final bool canDelete;
+  final VoidCallback onDeleted;
 
   @override
   State<_WorkspaceHistoryPanel> createState() => _WorkspaceHistoryPanelState();
@@ -431,8 +435,19 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
   final _versionFocus = FocusNode();
   int _selected = 0;
   bool _showVersion = false;
+  late List<WorkspaceHistoryVersionView> _versions = widget.request.versions;
+  WorkspaceHistoryVersionView? _confirmDelete;
+  bool _deleting = false;
+  OpenErrorView? _reloadIssue;
+
+  bool dismissDelete() {
+    if (_confirmDelete == null) return false;
+    if (!_deleting) setState(() => _confirmDelete = null);
+    return true;
+  }
 
   bool backToVersions() {
+    if (dismissDelete()) return true;
     if (!widget.compact || !_showVersion) return false;
     setState(() => _showVersion = false);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -448,6 +463,57 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
     });
   }
 
+  void _reloadVersions() {
+    try {
+      _versions = workspaceHistory(
+        session: widget.session,
+        entryId: widget.request.entryId,
+      );
+      _reloadIssue = null;
+    } on OpenErrorView catch (error) {
+      _versions = const [];
+      _reloadIssue = error;
+    }
+    _selected = 0;
+    _showVersion = false;
+  }
+
+  Future<void> _delete() async {
+    final version = _confirmDelete;
+    if (version == null || _deleting) return;
+    setState(() => _deleting = true);
+    try {
+      final outcome = await widget.host.runDraftSave(
+        workspaceDeleteHistory(
+          session: widget.session,
+          entryId: widget.request.entryId,
+          versionId: version.id,
+          confirmed: true,
+        ),
+      );
+      if (!mounted) return;
+      if (outcome?.kind != DraftSaveEventKindView.historyDeleted) {
+        throw outcome?.issue ?? DraftSaveIssueView.readbackUnavailable;
+      }
+      setState(() {
+        _confirmDelete = null;
+        _reloadVersions();
+      });
+      widget.onDeleted();
+      showToast(context, '已删除历史版本');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _versionFocus.requestFocus();
+      });
+    } on DraftSaveIssueView catch (error) {
+      if (mounted) {
+        setState(() => _confirmDelete = null);
+        showToast(context, draftSaveIssueText(error));
+      }
+    } finally {
+      if (mounted) setState(() => _deleting = false);
+    }
+  }
+
   @override
   void dispose() {
     _versionFocus.dispose();
@@ -457,7 +523,7 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    final versions = widget.request.versions;
+    final versions = _versions;
     final compact = widget.compact;
     final list = versions.isEmpty
         ? null
@@ -509,8 +575,12 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
             version: versions[_selected],
             host: widget.host,
             onBack: compact ? backToVersions : null,
+            hideRevealed: _confirmDelete != null,
+            onDelete: widget.canDelete
+                ? () => setState(() => _confirmDelete = versions[_selected])
+                : null,
           );
-    return _ReaderMediaPanel(
+    final panel = _ReaderMediaPanel(
       title: '条目历史',
       subtitle: widget.request.title,
       glyph: Glyph.versions,
@@ -521,6 +591,10 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
       child: PageStorage(
         bucket: _state,
         child: switch ((list, detail)) {
+          (null, _) when _reloadIssue != null => _WorkspaceMessage(
+            errorText(_reloadIssue),
+            retry: () => setState(_reloadVersions),
+          ),
           (null, _) => const _WorkspaceMessage('暂无历史版本'),
           (final list?, final _) when compact && !_showVersion => list,
           (_, final detail?) when compact => detail,
@@ -535,6 +609,26 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
           _ => const SizedBox.shrink(),
         },
       ),
+    );
+    final confirmation = _confirmDelete;
+    if (confirmation == null) return panel;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ExcludeSemantics(child: ExcludeFocus(child: panel)),
+        ModalBarrier(color: ui.colors.scrim, dismissible: false),
+        FocusScope(
+          child: KConfirmation(
+            title: '永久删除此历史版本？',
+            detail: '${_historyDate(confirmation)}。删除后无法恢复。',
+            cancel: '取消',
+            action: _deleting ? '正在删除…' : '永久删除',
+            danger: true,
+            onCancel: dismissDelete,
+            onAction: () => unawaited(_delete()),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -557,13 +651,17 @@ class _WorkspaceHistoryDetail extends StatefulWidget {
     required this.entryId,
     required this.version,
     required this.host,
+    this.hideRevealed = false,
     this.onBack,
+    this.onDelete,
   });
 
   final String session, entryId;
   final WorkspaceHistoryVersionView version;
   final EffectHost host;
   final VoidCallback? onBack;
+  final VoidCallback? onDelete;
+  final bool hideRevealed;
 
   @override
   State<_WorkspaceHistoryDetail> createState() =>
@@ -645,6 +743,23 @@ class _WorkspaceHistoryDetailState extends State<_WorkspaceHistoryDetail> {
                   style: ui.style(ui.type.section),
                 ),
               ),
+              if (widget.onDelete case final delete?)
+                KMenuAnchor(
+                  menuChildren: [
+                    KMenuRow(
+                      key: const Key('workspace-history-delete'),
+                      label: '永久删除此版本…',
+                      leading: const GlyphIcon(Glyph.trash),
+                      onPressed: delete,
+                    ),
+                  ],
+                  builder: (_, menu) => KIconAction(
+                    key: const Key('workspace-history-actions'),
+                    label: '历史版本操作',
+                    glyph: Glyph.more,
+                    onPressed: menu.open,
+                  ),
+                ),
             ],
           ),
         ),
@@ -668,6 +783,7 @@ class _WorkspaceHistoryDetailState extends State<_WorkspaceHistoryDetail> {
                 _ReaderFields(
                   fields: detail.fields,
                   includeTitle: true,
+                  hideRevealed: widget.hideRevealed,
                   onReveal: (key) => workspaceHistoryReveal(
                     session: widget.session,
                     entryId: widget.entryId,

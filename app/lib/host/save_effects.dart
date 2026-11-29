@@ -42,7 +42,14 @@ extension DraftSaveHost on EffectHost {
       }
     }
     if (reply.events.any(
-      (event) => event.kind == DraftSaveEventKindView.saved,
+      (event) => switch (event.kind) {
+        DraftSaveEventKindView.saved ||
+        DraftSaveEventKindView.structureSaved ||
+        DraftSaveEventKindView.historyDeleted ||
+        DraftSaveEventKindView.librarySettingsSaved ||
+        DraftSaveEventKindView.credentialsSaved => true,
+        _ => false,
+      },
     )) {
       await notifyChanged();
     }

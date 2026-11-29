@@ -9,8 +9,14 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
 import 'workspace.dart';
+import 'workspace_save.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`
+
+StructureUndoStateView workspaceStructureUndoState({required String session}) =>
+    RustLib.instance.api.crateApiWorkspaceStructureWorkspaceStructureUndoState(
+      session: session,
+    );
 
 StructurePreviewView workspacePreviewStructure({
   required String session,
@@ -58,6 +64,8 @@ enum StructureActionView {
   deletePermanently,
   restore,
   emptyRecycle,
+  undo,
+  redo,
 }
 
 class StructureDecisionView {
@@ -299,6 +307,32 @@ class StructurePreviewView {
           destination == other.destination &&
           fixedDestination == other.fixedDestination &&
           name == other.name;
+}
+
+enum StructureUndoDirectionView { undo, redo }
+
+class StructureUndoStateView {
+  final BigInt reference;
+  final bool canUndo;
+  final bool canRedo;
+
+  const StructureUndoStateView({
+    required this.reference,
+    required this.canUndo,
+    required this.canRedo,
+  });
+
+  @override
+  int get hashCode => reference.hashCode ^ canUndo.hashCode ^ canRedo.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is StructureUndoStateView &&
+          runtimeType == other.runtimeType &&
+          reference == other.reference &&
+          canUndo == other.canUndo &&
+          canRedo == other.canRedo;
 }
 
 class StructureValidatedView {

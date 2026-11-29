@@ -7,12 +7,14 @@ class Workspace extends StatefulWidget {
     required this.onLock,
     this.target,
     this.onSettings,
+    this.menuSelections,
   });
 
   final EffectHost host;
   final VoidCallback onLock;
   final VaultSummary? target;
   final VoidCallback? onSettings;
+  final Stream<String>? menuSelections;
 
   @override
   State<Workspace> createState() => _WorkspaceState();
@@ -44,7 +46,21 @@ class _WorkspaceState extends State<Workspace> {
   bool _generatorOpen = false;
   final _historyPanelKey = GlobalKey<_WorkspaceHistoryPanelState>();
   _ReaderMediaRequest? _readerMedia;
-  bool get _hasPanel => _tagSheet || _generatorOpen || _readerMedia != null;
+  bool get _hasPanel =>
+      _tagSheet ||
+      _generatorOpen ||
+      _readerMedia != null ||
+      _structureRequest != null ||
+      _librarySettings != null;
+  final _structureKey = GlobalKey<_WorkspaceStructureTaskState>();
+  _StructureRequest? _structureRequest;
+  FocusNode? _structureOrigin;
+  final _librarySettingsKey = GlobalKey<_LibrarySettingsPanelState>();
+  LibrarySettingsView? _librarySettings;
+  BigInt? _credentialReadback;
+  StreamSubscription<String>? _menus;
+  bool _undoBusy = false;
+  Object _readerRefresh = Object();
   final _editorKey = GlobalKey<_WorkspaceDraftEditorState>();
   final _newEntryFocus = FocusNode();
   final _editEntryFocus = FocusNode();
@@ -61,6 +77,9 @@ class _WorkspaceState extends State<Workspace> {
   void initState() {
     super.initState();
     _initialize();
+    _menus = widget.menuSelections?.listen((item) {
+      if (mounted && item == 'librarySettings') _openLibrarySettings();
+    });
   }
 
   void _initialize() {
@@ -333,6 +352,7 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   void _closeReaderMedia() {
+    if (_historyPanelKey.currentState?.dismissDelete() == true) return;
     final origin = _readerMedia?.origin;
     setState(() => _readerMedia = null);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -368,6 +388,154 @@ class _WorkspaceState extends State<Workspace> {
       final origin = draft.entryId == null ? _newEntryFocus : _editEntryFocus;
       if (mounted && origin.context != null) origin.requestFocus();
     });
+  }
+
+  void _openStructure(_StructureRequest request) {
+    if (!_canWrite || _hasPanel || _draft != null) return;
+    _structureOrigin = FocusManager.instance.primaryFocus;
+    _debounce?.cancel();
+    _searchFocus.unfocus();
+    _scaffold.currentState?.closeDrawer();
+    setState(() => _structureRequest = request);
+  }
+
+  void _openLibrarySettings() {
+    if (_hasPanel || _draft != null) return;
+    if (!_canWrite) {
+      showToast(context, '当前密码库无法编辑');
+      return;
+    }
+    try {
+      final settings = workspaceLibrarySettings(session: _start!.session);
+      _debounce?.cancel();
+      _searchFocus.unfocus();
+      _scaffold.currentState?.closeDrawer();
+      setState(() => _librarySettings = settings);
+    } on DraftSaveIssueView catch (issue) {
+      showToast(context, draftSaveIssueText(issue));
+    }
+  }
+
+  void _closeLibrarySettings() => setState(() => _librarySettings = null);
+
+  void _librarySettingsSaved() {
+    _closeLibrarySettings();
+    _refreshSnapshot();
+    showToast(context, '已保存库设置');
+  }
+
+  void _closeStructure() {
+    final origin = _structureOrigin;
+    _structureOrigin = null;
+    setState(() => _structureRequest = null);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && origin?.context != null) origin?.requestFocus();
+    });
+  }
+
+  void _structureSaved(StructureActionView action) {
+    _closeStructure();
+    _refreshSnapshot();
+    final undo = action == StructureActionView.trash
+        ? _currentUndoState()
+        : null;
+    KStatusToast.show(
+      context,
+      _structureSuccessText(action),
+      action: undo != null && undo.canUndo
+          ? (
+              label: '撤销',
+              onPressed: () => unawaited(
+                _submitUndo(undo.reference, StructureUndoDirectionView.undo),
+              ),
+            )
+          : null,
+    );
+  }
+
+  StructureUndoStateView? _currentUndoState() {
+    if (!_canWrite) return null;
+    try {
+      return workspaceStructureUndoState(session: _start!.session);
+    } on DraftSaveIssueView {
+      return null;
+    }
+  }
+
+  KeyEventResult _structureShortcut(FocusNode node, KeyEvent event) {
+    final keyboard = HardwareKeyboard.instance;
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.keyZ ||
+        (!keyboard.isMetaPressed && !keyboard.isControlPressed) ||
+        _draft != null ||
+        _hasPanel ||
+        _searchFocus.hasFocus ||
+        _undoBusy) {
+      return KeyEventResult.ignored;
+    }
+    final state = _currentUndoState();
+    final redo = keyboard.isShiftPressed;
+    if (state == null || !(redo ? state.canRedo : state.canUndo)) {
+      return KeyEventResult.ignored;
+    }
+    unawaited(
+      _submitUndo(
+        state.reference,
+        redo
+            ? StructureUndoDirectionView.redo
+            : StructureUndoDirectionView.undo,
+      ),
+    );
+    return KeyEventResult.handled;
+  }
+
+  Future<void> _submitUndo(
+    BigInt reference,
+    StructureUndoDirectionView direction,
+  ) async {
+    if (!mounted || !_canWrite || _draft != null || _hasPanel || _undoBusy) {
+      return;
+    }
+    _undoBusy = true;
+    try {
+      final response = await widget.host.runDraftSave(
+        workspaceUndoStructure(
+          session: _start!.session,
+          reference: reference,
+          direction: direction,
+        ),
+      );
+      if (!mounted) return;
+      final action = response?.action;
+      if (response?.kind != DraftSaveEventKindView.structureSaved ||
+          action == null) {
+        throw response?.issue ?? DraftSaveIssueView.readbackUnavailable;
+      }
+      _refreshSnapshot();
+      showToast(context, _structureSuccessText(action));
+    } on DraftSaveIssueView catch (issue) {
+      if (mounted) showToast(context, draftSaveIssueText(issue));
+    } finally {
+      _undoBusy = false;
+    }
+  }
+
+  void _refreshSnapshot() {
+    try {
+      final start = workspaceStart(navigationDepth: 3);
+      setState(() {
+        _start = start;
+        _readerRefresh = Object();
+        if (_scope != start.scope) {
+          _scope = start.scope;
+          _history.clear();
+          _page = 0;
+        }
+        _read();
+      });
+    } on OpenErrorView catch (error) {
+      setState(() => _error = error);
+    }
   }
 
   Future<void> _saveDraft(DraftView draft) async {
@@ -459,6 +627,7 @@ class _WorkspaceState extends State<Workspace> {
 
   @override
   void dispose() {
+    _menus?.cancel();
     _debounce?.cancel();
     _searchFocus.dispose();
     _drawerFocus.dispose();
@@ -481,7 +650,7 @@ class _WorkspaceState extends State<Workspace> {
       final reader = _selected == null || _error != null
           ? const _WorkspaceMessage('选择条目')
           : _WorkspaceReader(
-              key: ValueKey(_selected!.id),
+              key: ValueKey((_selected!.id, _readerRefresh)),
               session: _start!.session,
               entry: _selected!,
               host: widget.host,
@@ -493,11 +662,16 @@ class _WorkspaceState extends State<Workspace> {
               onEdit: _canWrite && !_selected!.recycled
                   ? () => _beginDraft(entryId: _selected!.id)
                   : null,
+              onStructure: _canWrite
+                  ? (request) => _openStructure(request)
+                  : null,
               editFocus: _editEntryFocus,
             );
       final draft = _draft;
       final showList = !single || (!_showDetail && draft == null);
       final readerMedia = _readerMedia;
+      final structure = _structureRequest;
+      final librarySettings = _librarySettings;
       return CallbackShortcuts(
         bindings: {
           if (_hasPanel || draft != null)
@@ -507,12 +681,17 @@ class _WorkspaceState extends State<Workspace> {
                 ? _closeReaderMedia
                 : _tagSheet
                 ? _closeTagSheet
+                : structure != null
+                ? () => _structureKey.currentState?.cancel()
+                : librarySettings != null
+                ? () => _librarySettingsKey.currentState?.back()
                 : _cancelDraft,
           const SingleActivator(LogicalKeyboardKey.keyF, meta: true): _find,
           const SingleActivator(LogicalKeyboardKey.keyF, control: true): _find,
         },
         child: Focus(
           autofocus: true,
+          onKeyEvent: _structureShortcut,
           child: PopScope<Object?>(
             canPop:
                 !_hasPanel &&
@@ -528,6 +707,10 @@ class _WorkspaceState extends State<Workspace> {
                 }
               } else if (_tagSheet) {
                 _closeTagSheet();
+              } else if (structure != null) {
+                _structureKey.currentState?.cancel();
+              } else if (librarySettings != null) {
+                _librarySettingsKey.currentState?.back();
               } else if (draft != null) {
                 _cancelDraft();
               } else if (single && (_showDetail || _canAscend)) {
@@ -599,6 +782,7 @@ class _WorkspaceState extends State<Workspace> {
                               child: _WorkspaceDraftEditor(
                                 key: _editorKey,
                                 session: _start!.session,
+                                host: widget.host,
                                 draft: draft,
                                 root: _start!.groups,
                                 tags: _start!.tags,
@@ -633,6 +817,8 @@ class _WorkspaceState extends State<Workspace> {
                       compact: compact,
                       host: widget.host,
                       onClose: _closeReaderMedia,
+                      canDelete: _canWrite && _selected?.recycled == false,
+                      onDeleted: _refreshSnapshot,
                     ),
                     _ReadAttachmentRequest request =>
                       _WorkspaceAttachmentPreview(
@@ -642,6 +828,38 @@ class _WorkspaceState extends State<Workspace> {
                         onClose: _closeReaderMedia,
                       ),
                   },
+                ],
+                if (structure != null) ...[
+                  ModalBarrier(color: ui.colors.scrim, dismissible: false),
+                  FocusScope(
+                    child: _WorkspaceStructureTask(
+                      key: _structureKey,
+                      request: structure,
+                      session: _start!.session,
+                      compact: compact,
+                      host: widget.host,
+                      onClose: _closeStructure,
+                      onSaved: _structureSaved,
+                    ),
+                  ),
+                ],
+                if (librarySettings != null) ...[
+                  ModalBarrier(color: ui.colors.scrim, dismissible: false),
+                  FocusScope(
+                    child: _LibrarySettingsPanel(
+                      key: _librarySettingsKey,
+                      session: _start!.session,
+                      original: librarySettings,
+                      keyFileName: widget.target?.keyFileName,
+                      pendingCredential: _credentialReadback,
+                      onCredentialReadback: (reference) =>
+                          _credentialReadback = reference,
+                      compact: compact,
+                      host: widget.host,
+                      onClose: _closeLibrarySettings,
+                      onSaved: _librarySettingsSaved,
+                    ),
+                  ),
                 ],
                 if (_generatorOpen) ...[
                   ModalBarrier(

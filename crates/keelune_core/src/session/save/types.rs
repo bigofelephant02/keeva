@@ -2,7 +2,7 @@
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
-use super::super::{FileError, FileIdentity, FileResult, Token};
+use super::super::{FileError, FileIdentity, FileResult, Token, structure};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileVersion {
@@ -40,12 +40,45 @@ pub enum Error {
     Stage,
     Publish(FileError),
     ReadbackUnavailable,
+    Structure(structure::CommandError),
+    HistoryConfirmationRequired,
+    HistoryUnavailable,
+    SettingsInvalidName,
+    SettingsInvalidHistoryLimit,
+    SettingsConfirmationRequired,
+    SettingsExpired,
+    CredentialEmptyPassword,
+    CredentialPasswordTooLong,
+    CredentialConfirmationMismatch,
+    CredentialCurrentRejected,
+    CredentialKeyFile,
+    CredentialSameFile,
+    CredentialExpired,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Event {
     Failed(Error),
-    Saved { entry: String, group: String },
+    Saved {
+        entry: String,
+        group: String,
+    },
+    StructureSaved {
+        reference: Token,
+        action: structure::Action,
+        entry: Option<String>,
+        group: Option<String>,
+    },
+    HistoryDeleted {
+        entry: String,
+        version: String,
+    },
+    LibrarySettingsSaved {
+        reference: Token,
+    },
+    CredentialsSaved {
+        reference: Token,
+    },
     RecentSaveFailed,
 }
 

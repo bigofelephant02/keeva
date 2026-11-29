@@ -9,9 +9,12 @@ app/lib/pages/workspace_navigation.dart
 app/lib/pages/workspace_reader.dart
 app/lib/pages/workspace_totp.dart
 app/lib/pages/workspace_view.dart
+app/lib/pages/workspace_structure.dart
 app/lib/pages/password_generator.dart
 app/lib/pages/workspace_reader_fields.dart
 app/lib/pages/workspace_reader_media.dart
 app/lib/pages/workspace_draft_editor.dart
 app/lib/pages/workspace_draft_fields.dart
 app/lib/pages/workspace_draft_panels.dart
+app/lib/pages/workspace_library_settings.dart
+app/lib/pages/workspace_library_credentials.dart

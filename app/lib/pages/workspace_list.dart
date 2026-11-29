@@ -94,6 +94,13 @@ extension on _WorkspaceState {
                   label: '打开菜单',
                   onPressed: () => _scaffold.currentState?.openDrawer(),
                 ),
+              if (_canWrite && _scope.kind == ScopeKindView.group)
+                _GroupStructureMenu(
+                  group: _scope.value!,
+                  name: _scopeTitle,
+                  recycled: _inRecycle,
+                  onOpen: _openStructure,
+                ),
               if (_canWrite && !_inRecycle)
                 KButton(
                   '新建',
@@ -137,9 +144,22 @@ extension on _WorkspaceState {
                           ),
                   ),
                 ),
-              if (_inRecycle)
-                const Spacer()
-              else
+              if (_inRecycle) ...[
+                if (_canWrite && !empty && _scope.kind == ScopeKindView.recycle)
+                  KButton(
+                    '清空回收站…',
+                    key: const Key('workspace-empty-recycle'),
+                    kind: KButtonKind.quiet,
+                    onPressed: () => _openStructure(
+                      const _StructureRequest(
+                        StructureIntentView(
+                          kind: StructureIntentKindView.emptyRecycle,
+                        ),
+                      ),
+                    ),
+                  ),
+                const Spacer(),
+              ] else
                 const SizedBox(width: KSpace.xs),
               KMenuAnchor(
                 menuChildren: [

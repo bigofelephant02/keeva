@@ -4,11 +4,14 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'access.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+import 'session.dart';
+
 // These functions are ignored because they are not marked as `pub`: `project`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `fmt`, `from`, `from`, `from`, `try_from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `fmt`, `from`, `from`, `from`, `from`, `try_from`
 
 DraftView workspaceBeginDraft({
   required String session,
@@ -56,6 +59,85 @@ DraftView workspaceFillDraftPassword({
   operation: operation,
   candidateId: candidateId,
 );
+
+DraftAttachmentReplyView workspacePickDraftAttachment({
+  required String session,
+  required String revision,
+  required BigInt operation,
+}) => RustLib.instance.api.crateApiWorkspaceDraftWorkspacePickDraftAttachment(
+  session: session,
+  revision: revision,
+  operation: operation,
+);
+
+DraftAttachmentReplyView workspaceDecideDraftAttachment({
+  required BigInt token,
+  required bool replace,
+}) => RustLib.instance.api.crateApiWorkspaceDraftWorkspaceDecideDraftAttachment(
+  token: token,
+  replace: replace,
+);
+
+/// A file-open receipt transfers the owned descriptor to Rust for bounded reading.
+/// This runs on FRB's asynchronous executor and never returns attachment bytes.
+Future<DraftAttachmentReplyView> workspaceReportDraftAttachment({
+  required OutcomeView outcome,
+}) => RustLib.instance.api.crateApiWorkspaceDraftWorkspaceReportDraftAttachment(
+  outcome: outcome,
+);
+
+class DraftAttachmentDecisionView {
+  final BigInt token;
+  final String name;
+
+  const DraftAttachmentDecisionView({required this.token, required this.name});
+
+  @override
+  int get hashCode => token.hashCode ^ name.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DraftAttachmentDecisionView &&
+          runtimeType == other.runtimeType &&
+          token == other.token &&
+          name == other.name;
+}
+
+class DraftAttachmentReplyView {
+  final List<EffectView> effects;
+  final DraftView? draft;
+  final DraftAttachmentDecisionView? decision;
+  final DraftIssueView? issue;
+  final FileErrorView? fileError;
+
+  const DraftAttachmentReplyView({
+    required this.effects,
+    this.draft,
+    this.decision,
+    this.issue,
+    this.fileError,
+  });
+
+  @override
+  int get hashCode =>
+      effects.hashCode ^
+      draft.hashCode ^
+      decision.hashCode ^
+      issue.hashCode ^
+      fileError.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DraftAttachmentReplyView &&
+          runtimeType == other.runtimeType &&
+          effects == other.effects &&
+          draft == other.draft &&
+          decision == other.decision &&
+          issue == other.issue &&
+          fileError == other.fileError;
+}
 
 enum DraftAttachmentStateView { saved, added, replacement }
 

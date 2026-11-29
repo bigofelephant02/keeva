@@ -20,6 +20,22 @@ pub(super) struct AccessState {
     pub(super) started: bool,
     pub(super) stopped: bool,
 }
+
+impl AccessState {
+    pub(super) fn accept_saved_key_file(
+        &mut self,
+        key_file: Option<FileSelection>,
+    ) -> Option<String> {
+        let previous = std::mem::replace(&mut self.key, key_file);
+        previous
+            .filter(|old| {
+                self.key
+                    .as_ref()
+                    .is_none_or(|new| new.reference != old.reference)
+            })
+            .map(|old| old.reference)
+    }
+}
 struct ActiveRead {
     epoch: u64,
     reference: String,
@@ -135,6 +151,20 @@ impl State {
         for job in self.access.inflight.values_mut() {
             job.task = Task::Revoked;
         }
+    }
+
+    pub(super) fn access_retains_reference(&self, reference: &str) -> bool {
+        self.access.target.as_ref().is_some_and(|target| {
+            target.reference == reference
+                || target
+                    .key_file
+                    .as_ref()
+                    .is_some_and(|file| file.reference == reference)
+        }) || self
+            .access
+            .key
+            .as_ref()
+            .is_some_and(|file| file.reference == reference)
     }
 
     pub(super) fn phase(&self) -> AccessPhase {
@@ -264,6 +294,24 @@ impl Core {
                         && s.access.key == v.key_file,
                 );
             }
+        }
+        if let Some(original) = s
+            .close_request
+            .as_ref()
+            .and_then(close::PendingClose::authentication_target)
+        {
+            actions.retain(|action| {
+                action.id.as_deref() == Some(original)
+                    && matches!(
+                        action.kind,
+                        A::Retry
+                            | A::Reauthorize
+                            | A::ChooseKeyFile
+                            | A::ClearKeyFile
+                            | A::UnlockWithPassword
+                            | A::QuickUnlock
+                    )
+            });
         }
         AccessView {
             biometric: s.access.biometric,
@@ -397,7 +445,7 @@ impl Core {
         refs
     }
 
-    fn select(&self, s: &mut State, record: RecentVault, reply: &mut Reply) {
+    pub(super) fn select(&self, s: &mut State, record: RecentVault, reply: &mut Reply) {
         let refs = self.take_selection(s);
         s.lock(reply, LockReason::Switched);
         s.access.key = record.key_file.clone();
@@ -417,19 +465,14 @@ impl Core {
         for reference in refs {
             if !seen.insert(reference.clone())
                 || s.create.as_ref().is_some_and(|p| p.reference == reference)
+                || s.draft_picker
+                    .as_ref()
+                    .is_some_and(|picker| picker.retains(&reference))
+                || s.credential_picker.retains(&reference)
                 || s.pending_save
                     .as_ref()
                     .is_some_and(|save| save.uses_reference(&reference))
-                || s.access.target.as_ref().is_some_and(|v| {
-                    v.reference == reference
-                        || v.key_file
-                            .as_ref()
-                            .is_some_and(|k| k.reference == reference)
-                })
-                || s.access
-                    .key
-                    .as_ref()
-                    .is_some_and(|k| k.reference == reference)
+                || s.access_retains_reference(&reference)
                 || history.iter().any(|v| v.reference == reference)
                 || all.iter().any(|v| {
                     v.key_file
@@ -458,7 +501,12 @@ impl Core {
     fn dropped_inner(&self, handle: String) -> Reply {
         self.with(|s| {
             let mut reply = Reply::default();
-            if s.access.stopped || !matches!(s.phase(), AccessPhase::Welcome | AccessPhase::Locked)
+            if s.access.stopped
+                || !matches!(s.phase(), AccessPhase::Welcome | AccessPhase::Locked)
+                || s.close_request
+                    .as_ref()
+                    .and_then(close::PendingClose::authentication_target)
+                    .is_some()
             {
                 reply.effects.push(Effect::ReleaseDrop { handle });
             } else {

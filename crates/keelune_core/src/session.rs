@@ -427,9 +427,14 @@ struct State {
     create: Option<PendingCreate>,
     unlocked: Option<Unlocked>,
     structure_command: Option<structure::Pending>,
+    structure_history: structure::Ledger,
     drafts: draft::Store,
+    draft_picker: Option<draft::attachment_picker::PendingPicker>,
     pending_save: Option<save::Pending>,
+    credential_picker: save::credential_picker::CredentialPicker,
+    settings_preview: Option<save::SettingsPreview>,
     close_request: Option<close::PendingClose>,
+    completed_close_requests: std::collections::HashSet<String>,
     clip: Option<Clip>,
     pending_url: Option<PendingUrl>,
     pending_export: Option<export::PendingExport>,
@@ -493,7 +498,16 @@ impl State {
         self.revoke_quick();
         let was_unlocked = self.unlocked.take().is_some();
         self.structure_command = None;
+        self.structure_history.clear();
+        self.settings_preview = None;
+        if let Some(save) = &mut self.pending_save {
+            save.revoke_secrets();
+        }
         self.drafts.on_lock();
+        self.clear_credential_picker_on_lock(reply);
+        if let Some(picker) = self.draft_picker.take() {
+            reply.effects.extend(picker.cleanup());
+        }
         self.pending_url = None;
         self.discard_export(reply);
         if let Some(clip) = self.clip.take()
@@ -796,7 +810,9 @@ impl Core {
                 Ok(bytes) => decode_quick(&bytes, quick.version),
                 Err(KeychainError::NotFound) => None,
                 Err(e) => {
-                    if e != KeychainError::Cancelled && s.access.started {
+                    if e == KeychainError::Cancelled {
+                        s.close_authentication_cancelled(&id);
+                    } else if s.access.started {
                         s.issue(AccessIssueKind::Quick(QuickUnlockError::Keychain(e)));
                     }
                     reply

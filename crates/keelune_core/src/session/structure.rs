@@ -1,5 +1,4 @@
 //! Structural mutations for a certified KDBX candidate. The live model is immutable.
-#[cfg(test)]
 use keepass::db::Times;
 use keepass::{
     Database,
@@ -10,39 +9,35 @@ use sha2::{Digest, Sha256};
 use crate::view::bin;
 
 mod commands;
-pub(super) use commands::Pending;
 pub use commands::{
     Action, CommandError, Decision, Destination, DestinationChoice, DestinationPage, Intent,
     ObjectRef, Preview, Validated,
 };
-#[cfg(test)]
+pub(super) use commands::{Approved, Pending, approve};
 mod undo;
+pub use undo::{Direction, UndoState};
+pub(super) use undo::{Ledger, Replay};
 
 const MAX_TREE_NODES: usize = 100_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Error {
     Missing,
-    #[cfg(test)]
     IllegalDestination,
     ProtectedGroup,
     Recycled,
     NotRecycled,
-    #[cfg(test)]
     UnexpectedDestination,
-    #[cfg(test)]
     ChooseDestination,
     InvalidName,
-    #[cfg(test)]
     ConfirmationRequired,
-    #[cfg(test)]
     Changed,
     Empty,
     Limit,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Object {
+pub(in crate::session) enum Object {
     Entry(EntryId),
     Group(GroupId),
 }
@@ -87,7 +82,6 @@ impl Object {
         Ok(())
     }
 
-    #[cfg(test)]
     fn relocate(self, db: &mut Database, destination: GroupId) -> Result<bool, Error> {
         if self.parent(db) == Some(destination) {
             return Ok(false);
@@ -140,7 +134,6 @@ fn validate_name(name: &str) -> Result<(), Error> {
     Ok(())
 }
 
-#[cfg(test)]
 fn create_group(db: &mut Database, id: GroupId, parent: GroupId, name: &str) -> Result<(), Error> {
     validate_name(name)?;
     Object::Group(parent).assert_active(db)?;
@@ -150,7 +143,6 @@ fn create_group(db: &mut Database, id: GroupId, parent: GroupId, name: &str) -> 
     Ok(())
 }
 
-#[cfg(test)]
 fn rename_group(db: &mut Database, id: GroupId, name: &str) -> Result<bool, Error> {
     validate_name(name)?;
     Object::Group(id).assert_active(db)?;
@@ -163,7 +155,6 @@ fn rename_group(db: &mut Database, id: GroupId, name: &str) -> Result<bool, Erro
     Ok(true)
 }
 
-#[cfg(test)]
 fn move_object(db: &mut Database, target: Object, destination: GroupId) -> Result<bool, Error> {
     target.assert_active(db)?;
     target.check_movable(db)?;
@@ -190,7 +181,6 @@ fn restore_location(db: &Database, target: Object) -> Result<Option<GroupId>, Er
     Ok(original.filter(|destination| destination_is_legal(db, target, *destination)))
 }
 
-#[cfg(test)]
 fn restore(db: &mut Database, target: Object, selection: Option<GroupId>) -> Result<(), Error> {
     let destination = match (restore_location(db, target)?, selection) {
         (Some(original), None) => original,
@@ -216,7 +206,7 @@ pub struct Impact {
     pub groups: usize,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct RemovalPlan {
     action: Removal,
     // For a group action the group's own ID is implicit. These counts are all
@@ -304,7 +294,6 @@ fn impact(db: &Database, action: Removal) -> Result<(Impact, [u8; 32]), Error> {
     Ok((impact, hash.finalize().into()))
 }
 
-#[cfg(test)]
 fn apply_removal(
     db: &mut Database,
     source_version: [u8; 32],
@@ -340,7 +329,6 @@ fn apply_removal(
     Ok(())
 }
 
-#[cfg(test)]
 fn ensure_bin(db: &mut Database) -> Result<GroupId, Error> {
     if let Some(id) = bin(db) {
         return Ok(id);

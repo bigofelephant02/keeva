@@ -1,19 +1,32 @@
-//! Submit one accepted draft through an explicitly capable file adapter.
+//! Submit one accepted vault mutation through an explicitly capable file adapter.
 use std::fs::File;
 
 use keepass::Database;
-use uuid::Uuid;
 use zeroize::Zeroizing;
 
-use super::{Core, FileError, FileIdentity, FileResult, State, Token, draft, workspace};
+use super::{
+    Core, FileError, FileIdentity, FileResult, State, Token, draft, structure, workspace,
+    workspace_media,
+};
 use crate::kdbx::writer::{PreparedCandidate, WriteError};
 
+pub(super) mod credential_picker;
+mod credentials;
+mod operation;
 mod readback;
+mod settings;
 mod types;
+pub use credential_picker::{CredentialKeyFileSelection, CredentialPickerReply};
+use credentials::Credentials;
+pub use credentials::{CredentialChange, CredentialKeyFileChange, CredentialSaveRequest};
+use operation::Operation;
+pub(super) use settings::SettingsPreview;
+pub use settings::{LibrarySettings, LibrarySettingsEdit, LibrarySettingsPreview};
 pub use types::*;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ReadPurpose {
+    SelectedKeyFile,
     Original,
     Published,
 }
@@ -33,13 +46,13 @@ struct Staged {
 }
 
 pub(super) struct Pending {
+    id: Token,
     session: String,
-    revision: draft::Revision,
+    operation: Operation,
     original: FileVersion,
     reference: String,
     readback_reference: Option<String>,
     library: String,
-    entry: Uuid,
     epoch: u64,
     token: Token,
     phase: Phase,
@@ -56,11 +69,12 @@ struct ReadTask {
     original: FileVersion,
     expected: FileVersion,
     session: String,
-    revision: draft::Revision,
+    operation: Operation,
     publication_uncertain: bool,
 }
 
 enum ReadValue {
+    SelectedKeyFileVerified,
     Candidate(PreparedCandidate),
     Verified {
         model: Option<Box<VerifiedModel>>,
@@ -71,11 +85,28 @@ enum ReadValue {
 struct VerifiedModel {
     database: Database,
     draft_auth: Option<draft::Authenticated>,
+    digest: Zeroizing<[u8; 32]>,
+}
+
+struct SaveFactors {
+    digest: Zeroizing<[u8; 32]>,
+    key_file: Option<Zeroizing<String>>,
+}
+
+fn source_factors(vault: &super::Unlocked, version: &FileVersion) -> Result<SaveFactors, Error> {
+    let auth = vault.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+    let key_file = auth
+        .authorized_source_factor(&version.identity, &version.digest)
+        .map_err(|_| Error::Conflict)?;
+    Ok(SaveFactors {
+        digest: vault.digest.clone(),
+        key_file,
+    })
 }
 
 impl Pending {
-    pub(super) fn revision(&self) -> &draft::Revision {
-        &self.revision
+    pub(super) fn id(&self) -> Token {
+        self.id
     }
 
     pub(super) fn can_wait_for_result(&self) -> bool {
@@ -83,7 +114,15 @@ impl Pending {
     }
 
     pub(super) fn uses_reference(&self, reference: &str) -> bool {
-        self.reference == reference || self.readback_reference.as_deref() == Some(reference)
+        self.reference == reference
+            || self.readback_reference.as_deref() == Some(reference)
+            || self.operation.new_key_file_reference() == Some(reference)
+    }
+
+    pub(super) fn revoke_secrets(&mut self) {
+        if let Operation::Credentials(credentials) = &mut self.operation {
+            credentials.revoke();
+        }
     }
 
     pub(super) fn blocks_changes_to(&self, state: &State, session: &str) -> bool {
@@ -102,7 +141,7 @@ impl Pending {
         }
     }
 
-    fn finish(mut self, reply: &mut Reply, error: Option<Error>) {
+    fn cleanup(mut self, reply: &mut Reply) {
         self.end_access(reply);
         if let Some(staged) = self.staged {
             reply.effects.push(Effect::Discard {
@@ -115,9 +154,19 @@ impl Pending {
         {
             reply.effects.push(Effect::ReleaseReference { reference });
         }
+    }
+
+    fn finish(self, state: &mut State, reply: &mut Reply, error: Option<Error>) {
+        state.close_save_finished(self.id, false);
+        self.cleanup(reply);
         if let Some(error) = error {
             reply.events.push(Event::Failed(error));
         }
+    }
+
+    fn finish_verified(self, state: &mut State, reply: &mut Reply) {
+        state.close_save_finished(self.id, true);
+        self.cleanup(reply);
     }
 
     fn queue(&mut self, state: &mut State, phase: Phase) -> Token {
@@ -129,21 +178,30 @@ impl Pending {
 
     fn read(&mut self, state: &mut State, purpose: ReadPurpose) -> Effect {
         let token = self.queue(state, Phase::Leasing(purpose));
+        let reference = match purpose {
+            ReadPurpose::SelectedKeyFile => self
+                .operation
+                .new_key_file_reference()
+                .expect("replacement file phase requires a selected key"),
+            ReadPurpose::Original => &self.reference,
+            ReadPurpose::Published => self
+                .readback_reference
+                .as_deref()
+                .unwrap_or(&self.reference),
+        };
         Effect::BeginAccess {
             token,
-            reference: self
-                .readback_reference
-                .as_ref()
-                .unwrap_or(&self.reference)
-                .clone(),
+            reference: reference.to_owned(),
         }
     }
 
     fn can_continue(&self, state: &State) -> bool {
         self.publication_uncertain.is_some()
             || (self.epoch == state.epoch
-                && workspace::unlocked(state, &self.session)
-                    .is_ok_and(|vault| state.drafts.is_current(vault, &self.revision)))
+                && workspace::unlocked(state, &self.session).is_ok_and(|vault| {
+                    workspace::write_restriction(state, vault).is_none()
+                        && self.operation.is_current(state, vault)
+                }))
     }
 
     fn mark_unresolved(mut self, state: &mut State, reply: &mut Reply) {
@@ -153,6 +211,7 @@ impl Pending {
         }
         self.phase = Phase::Unresolved;
         self.claimed = false;
+        state.close_save_finished(self.id, false);
         state.pending_save = Some(self);
     }
 }
@@ -182,60 +241,116 @@ impl Core {
         session: &str,
         revision: &draft::Revision,
     ) -> Result<Reply, Error> {
+        self.with(|state| self.start_draft_save(state, session, revision))
+    }
+
+    pub(super) fn start_draft_save(
+        &self,
+        state: &mut State,
+        session: &str,
+        revision: &draft::Revision,
+    ) -> Result<Reply, Error> {
+        save_workspace(state, session)?;
+        if let Some(reply) = state.retry_save(session, |operation| {
+            matches!(operation, Operation::Draft { revision: pending, .. } if pending == revision)
+        })? {
+            return Ok(reply);
+        }
+        let vault = save_workspace(state, session)?;
+        let (identity, digest, entry) = state.drafts.save_source(vault, revision)?;
+        state.start_save(
+            session,
+            Operation::Draft {
+                revision: revision.clone(),
+                entry,
+            },
+            FileVersion { identity, digest },
+        )
+    }
+
+    pub fn request_structure_save(
+        &self,
+        session: &str,
+        reference: Token,
+        decision: structure::Decision<'_>,
+    ) -> Result<Reply, Error> {
         self.with(|state| {
-            if workspace::write_restriction(
-                state,
-                workspace::unlocked(state, session).map_err(|_| Error::Stale)?,
-            )
-            .is_some()
-            {
-                return Err(Error::Unavailable);
-            }
-            if let Some(mut save) = state.pending_save.take() {
-                if save.session != session || &save.revision != revision {
-                    state.pending_save = Some(save);
-                    return Err(Error::Busy);
-                }
-                let mut reply = Reply::default();
-                if matches!(save.phase, Phase::Unresolved) {
-                    if save.readback_reference.is_none() {
-                        state.pending_save = Some(save);
-                        return Err(Error::ReadbackUnavailable);
-                    }
-                    reply.effects.push(save.read(state, ReadPurpose::Published));
-                }
-                state.pending_save = Some(save);
+            save_workspace(state, session)?;
+            if let Some(reply) = state.retry_save(session, |operation| {
+                matches!(operation, Operation::Structure(command) if command.reference == reference)
+            })? {
                 return Ok(reply);
             }
-            let vault = workspace::unlocked(state, session).map_err(|_| Error::Stale)?;
-            let (identity, digest, entry) = state.drafts.save_source(vault, revision)?;
-            let target = state.access.target.as_ref().ok_or(Error::Unavailable)?;
-            if target.identity.as_ref() != Some(&identity) {
-                return Err(Error::Conflict);
+            let original = state.non_draft_source(session)?;
+            let command = structure::approve(state, session, reference, decision)
+                .map_err(Error::Structure)?;
+            let reply = state.start_save(session, Operation::Structure(command), original)?;
+            state.structure_command = None;
+            Ok(reply)
+        })
+    }
+
+    pub fn request_history_deletion(
+        &self,
+        session: &str,
+        entry: &str,
+        version: &str,
+        confirmed: bool,
+    ) -> Result<Reply, Error> {
+        self.with(|state| {
+            save_workspace(state, session)?;
+            if !confirmed {
+                return Err(Error::HistoryConfirmationRequired);
             }
-            let reference = target.reference.clone();
-            let library = target.id.clone();
-            let token = state.token();
-            state.pending_save = Some(Pending {
-                session: session.to_owned(),
-                revision: revision.clone(),
-                original: FileVersion { identity, digest },
-                reference: reference.clone(),
-                readback_reference: None,
-                library,
-                entry,
-                epoch: state.epoch,
-                token,
-                phase: Phase::Leasing(ReadPurpose::Original),
-                claimed: false,
-                lease: None,
-                staged: None,
-                publication_uncertain: None,
-            });
-            Ok(Reply {
-                effects: vec![Effect::BeginAccess { token, reference }],
-                events: Vec::new(),
-            })
+            if let Some(reply) = state.retry_save(session, |operation| {
+                matches!(operation, Operation::DeleteHistory(deletion) if deletion.entry == entry && deletion.version == version)
+            })? {
+                return Ok(reply);
+            }
+            let original = state.non_draft_source(session)?;
+            let vault = save_workspace(state, session)?;
+            let deletion = workspace_media::Deletion::new(vault, entry, version)?;
+            state.start_save(session, Operation::DeleteHistory(deletion), original)
+        })
+    }
+
+    pub fn structure_undo_state(&self, session: &str) -> Result<structure::UndoState, Error> {
+        self.with(|state| {
+            let vault = workspace::unlocked(state, session).map_err(|_| Error::Stale)?;
+            let writable = workspace::write_restriction(state, vault).is_none()
+                && state.pending_save.is_none()
+                && !state.drafts.has_draft_for(vault);
+            let version = vault
+                .draft_auth
+                .as_ref()
+                .filter(|_| writable)
+                .map(|auth| auth.source_version());
+            Ok(state.structure_history.state(vault.snapshot, version))
+        })
+    }
+
+    pub fn request_structure_undo(
+        &self,
+        session: &str,
+        reference: Token,
+        direction: structure::Direction,
+    ) -> Result<Reply, Error> {
+        self.with(|state| {
+            let vault = save_workspace(state, session)?;
+            if vault.snapshot != reference {
+                return Err(Error::Structure(structure::CommandError::Expired));
+            }
+            if let Some(reply) = state.retry_save(session, |operation| {
+                matches!(operation, Operation::Replay(replay) if replay.reference == reference && replay.direction == direction)
+            })? {
+                return Ok(reply);
+            }
+            let original = state.non_draft_source(session)?;
+            let replay = state.structure_history.plan(reference, original.digest, direction)
+                .ok_or(Error::NoChanges)?;
+            let reply = state.start_save(session, Operation::Replay(replay), original)?;
+            state.structure_command = None;
+            Ok(reply)
         })
     }
 
@@ -262,21 +377,29 @@ impl Core {
     pub fn report_save(&self, outcome: Outcome) -> Reply {
         let mut reply = Reply::default();
         let token = outcome.token();
-        let (task, original_reference) = self.with(|state| {
-            let reference = state
+        let (task, references) = self.with(|state| {
+            let mut references = Vec::new();
+            if let Some(save) = state
                 .pending_save
                 .as_ref()
                 .filter(|save| save.token == token)
-                .map(|save| save.reference.clone());
-            (state.accept_save_receipt(outcome, &mut reply), reference)
+            {
+                references.push(save.reference.clone());
+                references.extend(
+                    save.operation
+                        .new_key_file_reference()
+                        .map(ToOwned::to_owned),
+                );
+            }
+            (state.accept_save_receipt(outcome, &mut reply), references)
         });
         if let Some(task) = task {
             let outcome = self.read_save_file(task);
             self.with(|state| self.complete_save_read(state, token, outcome, &mut reply));
         }
-        if let Some(reference) = original_reference {
+        if !references.is_empty() {
             let mut retired = super::Reply::default();
-            self.with(|state| self.release_access_refs(state, vec![reference], &mut retired));
+            self.with(|state| self.release_access_refs(state, references, &mut retired));
             reply.effects.extend(
                 retired
                     .effects
@@ -293,7 +416,100 @@ impl Core {
     }
 }
 
+fn save_workspace<'a>(state: &'a State, session: &str) -> Result<&'a super::Unlocked, Error> {
+    let vault = workspace::unlocked(state, session).map_err(|_| Error::Stale)?;
+    if workspace::write_restriction(state, vault).is_some() {
+        return Err(Error::Unavailable);
+    }
+    Ok(vault)
+}
+
 impl State {
+    fn non_draft_source(&self, session: &str) -> Result<FileVersion, Error> {
+        let vault = save_workspace(self, session)?;
+        if self.drafts.has_draft_for(vault) {
+            return Err(Error::Busy);
+        }
+        let auth = vault.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+        let identity = self
+            .access
+            .target
+            .as_ref()
+            .and_then(|target| target.identity.clone())
+            .ok_or(Error::Conflict)?;
+        Ok(FileVersion {
+            identity,
+            digest: auth.source_version(),
+        })
+    }
+
+    fn retry_save(
+        &mut self,
+        session: &str,
+        matches: impl FnOnce(&Operation) -> bool,
+    ) -> Result<Option<Reply>, Error> {
+        let Some(mut save) = self.pending_save.take() else {
+            return Ok(None);
+        };
+        let result = if save.session != session || !matches(&save.operation) {
+            Err(Error::Busy)
+        } else if matches!(save.phase, Phase::Unresolved) && save.readback_reference.is_none() {
+            Err(Error::ReadbackUnavailable)
+        } else {
+            let mut reply = Reply::default();
+            if matches!(save.phase, Phase::Unresolved) {
+                reply.effects.push(save.read(self, ReadPurpose::Published));
+            }
+            Ok(Some(reply))
+        };
+        self.pending_save = Some(save);
+        result
+    }
+
+    fn start_save(
+        &mut self,
+        session: &str,
+        operation: Operation,
+        original: FileVersion,
+    ) -> Result<Reply, Error> {
+        let target = self.access.target.as_ref().ok_or(Error::Unavailable)?;
+        if target.identity.as_ref() != Some(&original.identity) {
+            return Err(Error::Conflict);
+        }
+        let reference = target.reference.clone();
+        let library = target.id.clone();
+        let token = self.token();
+        let selected_key_file = operation.new_key_file_reference().map(ToOwned::to_owned);
+        let purpose = if selected_key_file.is_some() {
+            ReadPurpose::SelectedKeyFile
+        } else {
+            ReadPurpose::Original
+        };
+        self.pending_save = Some(Pending {
+            id: token,
+            session: session.to_owned(),
+            operation,
+            original,
+            reference: reference.clone(),
+            readback_reference: None,
+            library,
+            epoch: self.epoch,
+            token,
+            phase: Phase::Leasing(purpose),
+            claimed: false,
+            lease: None,
+            staged: None,
+            publication_uncertain: None,
+        });
+        Ok(Reply {
+            effects: vec![Effect::BeginAccess {
+                token,
+                reference: selected_key_file.unwrap_or(reference),
+            }],
+            events: Vec::new(),
+        })
+    }
+
     fn accept_save_receipt(&mut self, outcome: Outcome, reply: &mut Reply) -> Option<ReadTask> {
         let save = self.pending_save.as_ref()?;
         if save.token != outcome.token()
@@ -328,7 +544,7 @@ impl State {
                 }
                 _ => {}
             }
-            save.finish(reply, None);
+            save.finish(self, reply, None);
             return None;
         }
         match (&save.phase, outcome) {
@@ -355,7 +571,12 @@ impl State {
                     if purpose == ReadPurpose::Published {
                         save.mark_unresolved(self, reply);
                     } else {
-                        save.finish(reply, Some(Error::Conflict));
+                        let error = if purpose == ReadPurpose::SelectedKeyFile {
+                            Error::CredentialKeyFile
+                        } else {
+                            Error::Conflict
+                        };
+                        save.finish(self, reply, Some(error));
                     }
                     return None;
                 };
@@ -371,12 +592,23 @@ impl State {
                     original: save.original.clone(),
                     expected,
                     session: save.session.clone(),
-                    revision: save.revision.clone(),
+                    operation: save.operation.clone(),
                     publication_uncertain: save.publication_uncertain.unwrap_or(false),
                 };
                 save.phase = Phase::Reading(purpose);
                 self.pending_save = Some(save);
                 return Some(task);
+            }
+            (
+                Phase::Leasing(ReadPurpose::SelectedKeyFile)
+                | Phase::Opening(ReadPurpose::SelectedKeyFile),
+                Outcome::Access {
+                    result: FileResult::Failed(_),
+                    ..
+                },
+            ) => {
+                save.finish(self, reply, Some(Error::CredentialKeyFile));
+                return None;
             }
             (
                 Phase::Leasing(ReadPurpose::Published) | Phase::Opening(ReadPurpose::Published),
@@ -395,7 +627,7 @@ impl State {
                     ..
                 },
             ) => {
-                save.finish(reply, Some(Error::Read(error)));
+                save.finish(self, reply, Some(Error::Read(error)));
                 return None;
             }
             (
@@ -411,7 +643,7 @@ impl State {
                     || prepared.identity == save.original.identity
                 {
                     reply.effects.push(Effect::Discard { prepared });
-                    save.finish(reply, Some(Error::Stage));
+                    save.finish(self, reply, Some(Error::Stage));
                     return None;
                 }
                 let version =
@@ -431,7 +663,7 @@ impl State {
                 });
             }
             (Phase::Staging(_), Outcome::Staged { result: Err(_), .. }) => {
-                save.finish(reply, Some(Error::Stage));
+                save.finish(self, reply, Some(Error::Stage));
                 return None;
             }
             (Phase::Publishing, Outcome::Published { result, .. }) => {
@@ -446,7 +678,7 @@ impl State {
                             _ => unreachable!(),
                         };
                         let current = save.epoch == self.epoch;
-                        save.finish(reply, current.then_some(error));
+                        save.finish(self, reply, current.then_some(error));
                         return None;
                     }
                 };

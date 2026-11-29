@@ -196,7 +196,7 @@ impl Uploads {
     }
 }
 
-fn validate_name(name: &str) -> Result<(), Error> {
+pub(super) fn validate_name(name: &str) -> Result<(), Error> {
     if name.is_empty()
         || name.len() > 255
         || matches!(name, "." | "..")
@@ -209,6 +209,17 @@ fn validate_name(name: &str) -> Result<(), Error> {
 }
 
 impl Store {
+    pub(super) fn cancel_attachment_upload(&mut self, upload: &Upload) {
+        if self
+            .uploads
+            .pending
+            .as_ref()
+            .is_some_and(|pending| pending.upload == *upload)
+        {
+            self.uploads.cancel_pending();
+        }
+    }
+
     pub(super) fn current_record<'a>(
         &'a self,
         unlocked: &'a Unlocked,
@@ -222,7 +233,7 @@ impl Store {
         Ok((record, auth))
     }
 
-    fn begin_attachment(
+    pub(super) fn begin_attachment(
         &mut self,
         unlocked: &Unlocked,
         revision: &Revision,
@@ -282,7 +293,7 @@ impl Store {
         pending.blob.append(auth, offset, bytes)
     }
 
-    fn finish_attachment(
+    pub(super) fn finish_attachment(
         &mut self,
         unlocked: &Unlocked,
         upload: &Upload,

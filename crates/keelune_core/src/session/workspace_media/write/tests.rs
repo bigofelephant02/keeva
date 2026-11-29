@@ -1,5 +1,8 @@
 use super::*;
-use crate::session::tests::{PASSWORD, unlock_fixture};
+use crate::session::{
+    Core,
+    tests::{PASSWORD, unlock_fixture},
+};
 use keepass::{
     Database, DatabaseKey,
     config::KdfConfig,
@@ -35,38 +38,30 @@ fn exact_version_is_removed_and_a_stale_plan_cannot_remove_the_next_version() {
     let session = core.workspace_start(0).unwrap().session;
     let entry = format!("{session}/{}", id.uuid());
     let versions = core.workspace_history(&session, &entry).unwrap();
-    let selection = core
-        .plan_history_deletion(&session, &entry, &versions[1].id)
-        .unwrap();
-    let identity = FileIdentity {
-        scope: "test".to_owned(),
-        value: "fixture".to_owned(),
-    };
     assert_eq!(
-        core.prepare_history_deletion(&selection, false, &identity, &encrypted)
+        core.request_history_deletion(&session, &entry, &versions[1].id, false)
             .err(),
-        Some(HistoryWriteError::ConfirmationRequired)
+        Some(save::Error::HistoryConfirmationRequired)
     );
-    let different_file = FileIdentity {
-        scope: identity.scope.clone(),
-        value: "synthetic replacement".to_owned(),
-    };
-    assert_eq!(
-        core.prepare_history_deletion(&selection, true, &different_file, &encrypted)
-            .err(),
-        Some(HistoryWriteError::Write(WriteError::SourceChanged))
+    let selection = core.with(|state| {
+        Deletion::new(state.unlocked.as_ref().unwrap(), &entry, &versions[1].id).unwrap()
+    });
+    let mut updated = crate::kdbx::read(&encrypted, PASSWORD).unwrap();
+    selection.apply(&mut updated).unwrap();
+    let saved_entry = updated.entry(id).unwrap();
+    assert!(saved_entry.fields[fields::PASSWORD].get() == "synthetic current");
+    assert!(
+        saved_entry.historical(0).unwrap().fields[fields::PASSWORD].get() == "synthetic oldest"
     );
-    let candidate = core
-        .prepare_history_deletion(&selection, true, &identity, &encrypted)
-        .unwrap();
-    let updated = crate::kdbx::read(candidate.encrypted_bytes(), PASSWORD).unwrap();
-    let entry = updated.entry(id).unwrap();
-    assert!(entry.fields[fields::PASSWORD].get() == "synthetic current");
-    assert!(entry.historical(0).unwrap().fields[fields::PASSWORD].get() == "synthetic oldest");
-    assert!(entry.historical(1).unwrap().fields[fields::PASSWORD].get() == "synthetic latest");
-    assert!(entry.historical(2).is_none());
+    assert!(
+        saved_entry.historical(1).unwrap().fields[fields::PASSWORD].get() == "synthetic latest"
+    );
+    assert!(saved_entry.historical(2).is_none());
     assert_eq!(
-        entry.attachment_data_by_name("current.bin").unwrap().len(),
+        saved_entry
+            .attachment_data_by_name("current.bin")
+            .unwrap()
+            .len(),
         2
     );
     core.with(|state| {
@@ -75,8 +70,8 @@ fn exact_version_is_removed_and_a_stale_plan_cannot_remove_the_next_version() {
         vault.snapshot += 1;
     });
     assert_eq!(
-        core.prepare_history_deletion(&selection, true, &identity, &encrypted)
+        core.request_history_deletion(&session, &entry, &versions[1].id, true)
             .err(),
-        Some(HistoryWriteError::Access(OpenError::NoSuchItem))
+        Some(save::Error::HistoryUnavailable)
     );
 }

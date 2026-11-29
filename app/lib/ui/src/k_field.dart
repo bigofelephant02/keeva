@@ -20,6 +20,7 @@ class KInputSurface extends StatefulWidget {
     this.onChanged,
     this.onSubmitted,
     this.semanticLabel,
+    this.keyboardType,
     this.lines = 1,
     this.readOnly = false,
   });
@@ -28,6 +29,7 @@ class KInputSurface extends StatefulWidget {
   final FocusNode? focusNode;
   final bool obscure, enabled, autofocus, error, readOnly;
   final String? hint, semanticLabel;
+  final TextInputType? keyboardType;
   final Widget? leading, trailing;
   final ValueChanged<String>? onChanged, onSubmitted;
   final int lines;
@@ -135,6 +137,7 @@ class _KInputSurfaceState extends State<KInputSurface> {
                     autofocus: widget.autofocus,
                     onChanged: widget.onChanged,
                     onSubmitted: widget.onSubmitted,
+                    keyboardType: widget.keyboardType,
                     style: body,
                     cursorColor: c.primary,
                     textAlignVertical: TextAlignVertical.center,

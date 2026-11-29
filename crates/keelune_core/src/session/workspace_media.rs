@@ -1,6 +1,6 @@
 //! Read-only version and attachment access scoped to the unlocked KDBX snapshot.
-#[cfg(test)]
 mod write;
+pub(super) use write::Deletion;
 
 use super::workspace::{FIELD_REVEAL_MS, entry_ref, unlocked};
 use super::{Core, OpenError, Reply, Unlocked};

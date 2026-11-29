@@ -5,7 +5,10 @@ import 'package:keelune/theme/theme.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-Widget _host({TargetPlatform platform = TargetPlatform.macOS}) => MaterialApp(
+Widget _host({
+  TargetPlatform platform = TargetPlatform.macOS,
+  VoidCallback? undo,
+}) => MaterialApp(
   theme: keeluneTheme(brightness: Brightness.light)
       .copyWith(platform: platform),
   home: Scaffold(
@@ -16,7 +19,11 @@ Widget _host({TargetPlatform platform = TargetPlatform.macOS}) => MaterialApp(
           children: [
             TextButton(
               key: const Key('a'),
-              onPressed: () => KStatusToast.show(context, '第一条'),
+              onPressed: () => KStatusToast.show(
+                context,
+                '第一条',
+                action: undo == null ? null : (label: '撤销', onPressed: undo),
+              ),
               child: const Text('a'),
             ),
             TextButton(
@@ -49,18 +56,25 @@ void main() {
       await t.pumpAndSettle();
       final toast = t.getRect(find.byKey(const Key('k-toast')));
       expect(t.getRect(trigger), before);
-      if (platform == TargetPlatform.iOS) {
-        expect(toast.top, greaterThanOrEqualTo(44));
-        expect(toast.bottom, lessThan(before.top));
-      } else {
-        expect(toast.top, greaterThan(before.bottom));
-      }
+      expect(toast.bottom, closeTo(844 - 300 - KSpace.lg, 1));
       await t.pump(const Duration(seconds: 6));
       await t.pumpAndSettle();
       expect(find.byType(KStatusToast), findsNothing);
       expect(t.getRect(trigger), before);
     });
   }
+
+  testWidgets('有撤销的通知可以点击一次并单独收起', (t) async {
+    var calls = 0;
+    await t.pumpWidget(_host(undo: () => calls++));
+    await t.tap(find.byKey(const Key('a')));
+    await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 6));
+    await t.tap(find.text('撤销'));
+    await t.pumpAndSettle();
+    expect(calls, 1);
+    expect(find.byType(KStatusToast), findsNothing);
+  });
 
   testWidgets('浮动提示：限宽、新一条替换旧一条、图标与首行文字居中对齐', (t) async {
     t.view.physicalSize = const Size(1200, 800);

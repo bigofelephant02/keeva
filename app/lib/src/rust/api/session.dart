@@ -8,6 +8,9 @@ import 'access.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+import 'workspace_save.dart';
+import 'workspace_structure.dart';
+
 // These functions are ignored because they are not marked as `pub`: `adopt_open_file`, `core`, `file_error`, `output_error`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
@@ -21,10 +24,10 @@ CloseReplyView requestClose({
 
 CloseReplyView decideClose({
   required String requestId,
-  required bool discard,
+  required CloseDecisionView decision,
 }) => RustLib.instance.api.crateApiSessionDecideClose(
   requestId: requestId,
-  discard: discard,
+  decision: decision,
 );
 
 ReplyView lock() => RustLib.instance.api.crateApiSessionLock();
@@ -71,14 +74,24 @@ String? claimOpenUrl({required BigInt token}) =>
 String? claimClipboard({required BigInt token}) =>
     RustLib.instance.api.crateApiSessionClaimClipboard(token: token);
 
+enum CloseDecisionView { continueEditing, discard, save }
+
 class CloseReplyView {
   final CloseStatusView status;
   final ReplyView? reply;
+  final bool canSave;
+  final DraftSaveReplyView? save;
 
-  const CloseReplyView({required this.status, this.reply});
+  const CloseReplyView({
+    required this.status,
+    this.reply,
+    required this.canSave,
+    this.save,
+  });
 
   @override
-  int get hashCode => status.hashCode ^ reply.hashCode;
+  int get hashCode =>
+      status.hashCode ^ reply.hashCode ^ canSave.hashCode ^ save.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -86,12 +99,21 @@ class CloseReplyView {
       other is CloseReplyView &&
           runtimeType == other.runtimeType &&
           status == other.status &&
-          reply == other.reply;
+          reply == other.reply &&
+          canSave == other.canSave &&
+          save == other.save;
 }
 
 enum CloseScopeView { window, process }
 
-enum CloseStatusView { allow, cancel, confirm, waitForSave }
+enum CloseStatusView {
+  allow,
+  cancel,
+  confirm,
+  authenticate,
+  startSave,
+  waitForSave,
+}
 
 /// 宿主要执行的单项平台操作。token 原样带回，不比较。
 enum EffectKind {

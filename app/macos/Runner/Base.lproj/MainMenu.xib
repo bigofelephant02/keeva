@@ -74,6 +74,13 @@
                     <modifierMask key="keyEquivalentModifierMask"/>
                     <menu key="submenu" title="File" id="Kfn-FG-HIJ">
                         <items>
+                            <menuItem title="当前库设置…" id="Kfn-LS-MNU">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="openLibrarySettings:" target="Voe-Tx-rLC" id="Kfn-LS-ACT"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem isSeparatorItem="YES" id="Kfn-LS-SEP"/>
                             <menuItem title="Close" keyEquivalent="w" id="Kfn-KL-MNO">
                                 <connections>
                                     <action selector="performClose:" target="-1" id="Kfn-PQ-RST"/>

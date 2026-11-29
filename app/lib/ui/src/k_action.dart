@@ -15,7 +15,7 @@ part 'k_list_action.dart';
 part 'k_selection.dart';
 
 /// 按钮种类。用枚举而不是字符串，打错会编译失败。
-enum KButtonKind { primary, tonal, secondary, quiet, danger }
+enum KButtonKind { primary, tonal, secondary, quiet, danger, inverse }
 
 /// 可按压表面：悬停、按下、键盘焦点与激活都在这里统一处理。
 /// 不用 Material 按钮，MD3 的密度、点击区放大、水波纹都进不来。
@@ -221,6 +221,11 @@ class KButton extends StatelessWidget {
         c.surface.withValues(alpha: 0),
         disabled ? ui.disabled : c.error,
         BorderSide.none,
+      ),
+      KButtonKind.inverse => (
+        c.inverse,
+        disabled ? ui.disabled : c.onInverse,
+        BorderSide(color: c.onInverse),
       ),
     };
     final textStyle = ui

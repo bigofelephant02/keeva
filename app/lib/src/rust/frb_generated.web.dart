@@ -85,7 +85,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BrowseScopeView dco_decode_box_autoadd_browse_scope_view(dynamic raw);
 
   @protected
+  CredentialChangeView dco_decode_box_autoadd_credential_change_view(
+    dynamic raw,
+  );
+
+  @protected
+  CredentialKeyFileSelectionView
+  dco_decode_box_autoadd_credential_key_file_selection_view(dynamic raw);
+
+  @protected
+  DraftAttachmentDecisionView
+  dco_decode_box_autoadd_draft_attachment_decision_view(dynamic raw);
+
+  @protected
   DraftChangeView dco_decode_box_autoadd_draft_change_view(dynamic raw);
+
+  @protected
+  DraftIssueView dco_decode_box_autoadd_draft_issue_view(dynamic raw);
 
   @protected
   DraftSaveClaimView dco_decode_box_autoadd_draft_save_claim_view(dynamic raw);
@@ -102,6 +118,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DraftSaveOutcomeView dco_decode_box_autoadd_draft_save_outcome_view(
     dynamic raw,
   );
+
+  @protected
+  DraftSaveReplyView dco_decode_box_autoadd_draft_save_reply_view(dynamic raw);
 
   @protected
   DraftTemplateView dco_decode_box_autoadd_draft_template_view(dynamic raw);
@@ -134,6 +153,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   KeychainErrorView dco_decode_box_autoadd_keychain_error_view(dynamic raw);
 
   @protected
+  LibrarySettingsEditView dco_decode_box_autoadd_library_settings_edit_view(
+    dynamic raw,
+  );
+
+  @protected
   LockReasonView dco_decode_box_autoadd_lock_reason_view(dynamic raw);
 
   @protected
@@ -155,6 +179,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ReplyView dco_decode_box_autoadd_reply_view(dynamic raw);
+
+  @protected
+  StructureActionView dco_decode_box_autoadd_structure_action_view(dynamic raw);
 
   @protected
   StructureDecisionView dco_decode_box_autoadd_structure_decision_view(
@@ -218,6 +245,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ClipboardTimeoutView dco_decode_clipboard_timeout_view(dynamic raw);
 
   @protected
+  CloseDecisionView dco_decode_close_decision_view(dynamic raw);
+
+  @protected
   CloseReplyView dco_decode_close_reply_view(dynamic raw);
 
   @protected
@@ -228,6 +258,37 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ColorStyleView dco_decode_color_style_view(dynamic raw);
+
+  @protected
+  CredentialChangeView dco_decode_credential_change_view(dynamic raw);
+
+  @protected
+  CredentialKeyFileChangeView dco_decode_credential_key_file_change_view(
+    dynamic raw,
+  );
+
+  @protected
+  CredentialKeyFileSelectionView dco_decode_credential_key_file_selection_view(
+    dynamic raw,
+  );
+
+  @protected
+  CredentialPickerReplyView dco_decode_credential_picker_reply_view(
+    dynamic raw,
+  );
+
+  @protected
+  CredentialSaveRequestView dco_decode_credential_save_request_view(
+    dynamic raw,
+  );
+
+  @protected
+  DraftAttachmentDecisionView dco_decode_draft_attachment_decision_view(
+    dynamic raw,
+  );
+
+  @protected
+  DraftAttachmentReplyView dco_decode_draft_attachment_reply_view(dynamic raw);
 
   @protected
   DraftAttachmentStateView dco_decode_draft_attachment_state_view(dynamic raw);
@@ -344,6 +405,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   KeychainErrorView dco_decode_keychain_error_view(dynamic raw);
 
   @protected
+  LibrarySettingsEditView dco_decode_library_settings_edit_view(dynamic raw);
+
+  @protected
+  LibrarySettingsPreviewView dco_decode_library_settings_preview_view(
+    dynamic raw,
+  );
+
+  @protected
+  LibrarySettingsView dco_decode_library_settings_view(dynamic raw);
+
+  @protected
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
@@ -417,6 +489,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BrowseScopeView? dco_decode_opt_box_autoadd_browse_scope_view(dynamic raw);
 
   @protected
+  CredentialKeyFileSelectionView?
+  dco_decode_opt_box_autoadd_credential_key_file_selection_view(dynamic raw);
+
+  @protected
+  DraftAttachmentDecisionView?
+  dco_decode_opt_box_autoadd_draft_attachment_decision_view(dynamic raw);
+
+  @protected
+  DraftIssueView? dco_decode_opt_box_autoadd_draft_issue_view(dynamic raw);
+
+  @protected
   DraftSaveClaimView? dco_decode_opt_box_autoadd_draft_save_claim_view(
     dynamic raw,
   );
@@ -427,6 +510,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DraftSaveIssueView? dco_decode_opt_box_autoadd_draft_save_issue_view(
+    dynamic raw,
+  );
+
+  @protected
+  DraftSaveReplyView? dco_decode_opt_box_autoadd_draft_save_reply_view(
     dynamic raw,
   );
 
@@ -485,6 +573,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ReplyView? dco_decode_opt_box_autoadd_reply_view(dynamic raw);
+
+  @protected
+  StructureActionView? dco_decode_opt_box_autoadd_structure_action_view(
+    dynamic raw,
+  );
 
   @protected
   StructureDestinationChoiceView?
@@ -607,6 +700,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   StructurePreviewView dco_decode_structure_preview_view(dynamic raw);
 
   @protected
+  StructureUndoDirectionView dco_decode_structure_undo_direction_view(
+    dynamic raw,
+  );
+
+  @protected
+  StructureUndoStateView dco_decode_structure_undo_state_view(dynamic raw);
+
+  @protected
   StructureValidatedView dco_decode_structure_validated_view(dynamic raw);
 
   @protected
@@ -710,7 +811,29 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  CredentialChangeView sse_decode_box_autoadd_credential_change_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CredentialKeyFileSelectionView
+  sse_decode_box_autoadd_credential_key_file_selection_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftAttachmentDecisionView
+  sse_decode_box_autoadd_draft_attachment_decision_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   DraftChangeView sse_decode_box_autoadd_draft_change_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftIssueView sse_decode_box_autoadd_draft_issue_view(
     SseDeserializer deserializer,
   );
 
@@ -731,6 +854,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DraftSaveOutcomeView sse_decode_box_autoadd_draft_save_outcome_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftSaveReplyView sse_decode_box_autoadd_draft_save_reply_view(
     SseDeserializer deserializer,
   );
 
@@ -777,6 +905,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  LibrarySettingsEditView sse_decode_box_autoadd_library_settings_edit_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   LockReasonView sse_decode_box_autoadd_lock_reason_view(
     SseDeserializer deserializer,
   );
@@ -806,6 +939,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ReplyView sse_decode_box_autoadd_reply_view(SseDeserializer deserializer);
+
+  @protected
+  StructureActionView sse_decode_box_autoadd_structure_action_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   StructureDecisionView sse_decode_box_autoadd_structure_decision_view(
@@ -883,6 +1021,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  CloseDecisionView sse_decode_close_decision_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   CloseReplyView sse_decode_close_reply_view(SseDeserializer deserializer);
 
   @protected
@@ -893,6 +1036,41 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ColorStyleView sse_decode_color_style_view(SseDeserializer deserializer);
+
+  @protected
+  CredentialChangeView sse_decode_credential_change_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CredentialKeyFileChangeView sse_decode_credential_key_file_change_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CredentialKeyFileSelectionView sse_decode_credential_key_file_selection_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CredentialPickerReplyView sse_decode_credential_picker_reply_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CredentialSaveRequestView sse_decode_credential_save_request_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftAttachmentDecisionView sse_decode_draft_attachment_decision_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftAttachmentReplyView sse_decode_draft_attachment_reply_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   DraftAttachmentStateView sse_decode_draft_attachment_state_view(
@@ -1049,6 +1227,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  LibrarySettingsEditView sse_decode_library_settings_edit_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  LibrarySettingsPreviewView sse_decode_library_settings_preview_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  LibrarySettingsView sse_decode_library_settings_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
@@ -1148,6 +1341,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  CredentialKeyFileSelectionView?
+  sse_decode_opt_box_autoadd_credential_key_file_selection_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftAttachmentDecisionView?
+  sse_decode_opt_box_autoadd_draft_attachment_decision_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftIssueView? sse_decode_opt_box_autoadd_draft_issue_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   DraftSaveClaimView? sse_decode_opt_box_autoadd_draft_save_claim_view(
     SseDeserializer deserializer,
   );
@@ -1160,6 +1370,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DraftSaveIssueView? sse_decode_opt_box_autoadd_draft_save_issue_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftSaveReplyView? sse_decode_opt_box_autoadd_draft_save_reply_view(
     SseDeserializer deserializer,
   );
 
@@ -1236,6 +1451,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ReplyView? sse_decode_opt_box_autoadd_reply_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureActionView? sse_decode_opt_box_autoadd_structure_action_view(
     SseDeserializer deserializer,
   );
 
@@ -1390,6 +1610,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  StructureUndoDirectionView sse_decode_structure_undo_direction_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureUndoStateView sse_decode_structure_undo_state_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   StructureValidatedView sse_decode_structure_validated_view(
     SseDeserializer deserializer,
   );
@@ -1522,8 +1752,32 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_credential_change_view(
+    CredentialChangeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_credential_key_file_selection_view(
+    CredentialKeyFileSelectionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_draft_attachment_decision_view(
+    DraftAttachmentDecisionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_draft_change_view(
     DraftChangeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_draft_issue_view(
+    DraftIssueView self,
     SseSerializer serializer,
   );
 
@@ -1548,6 +1802,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_draft_save_outcome_view(
     DraftSaveOutcomeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_draft_save_reply_view(
+    DraftSaveReplyView self,
     SseSerializer serializer,
   );
 
@@ -1609,6 +1869,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_library_settings_edit_view(
+    LibrarySettingsEditView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_lock_reason_view(
     LockReasonView self,
     SseSerializer serializer,
@@ -1647,6 +1913,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_reply_view(
     ReplyView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_structure_action_view(
+    StructureActionView self,
     SseSerializer serializer,
   );
 
@@ -1747,6 +2019,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_close_decision_view(
+    CloseDecisionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_close_reply_view(
     CloseReplyView self,
     SseSerializer serializer,
@@ -1767,6 +2045,48 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_color_style_view(
     ColorStyleView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_credential_change_view(
+    CredentialChangeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_credential_key_file_change_view(
+    CredentialKeyFileChangeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_credential_key_file_selection_view(
+    CredentialKeyFileSelectionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_credential_picker_reply_view(
+    CredentialPickerReplyView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_credential_save_request_view(
+    CredentialSaveRequestView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_draft_attachment_decision_view(
+    DraftAttachmentDecisionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_draft_attachment_reply_view(
+    DraftAttachmentReplyView self,
     SseSerializer serializer,
   );
 
@@ -1963,6 +2283,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_library_settings_edit_view(
+    LibrarySettingsEditView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_library_settings_preview_view(
+    LibrarySettingsPreviewView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_library_settings_view(
+    LibrarySettingsView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
@@ -2089,6 +2427,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_credential_key_file_selection_view(
+    CredentialKeyFileSelectionView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_draft_attachment_decision_view(
+    DraftAttachmentDecisionView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_draft_issue_view(
+    DraftIssueView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_draft_save_claim_view(
     DraftSaveClaimView? self,
     SseSerializer serializer,
@@ -2103,6 +2459,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_draft_save_issue_view(
     DraftSaveIssueView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_draft_save_reply_view(
+    DraftSaveReplyView? self,
     SseSerializer serializer,
   );
 
@@ -2196,6 +2558,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_reply_view(
     ReplyView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_structure_action_view(
+    StructureActionView? self,
     SseSerializer serializer,
   );
 
@@ -2376,6 +2744,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_structure_preview_view(
     StructurePreviewView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_structure_undo_direction_view(
+    StructureUndoDirectionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_structure_undo_state_view(
+    StructureUndoStateView self,
     SseSerializer serializer,
   );
 

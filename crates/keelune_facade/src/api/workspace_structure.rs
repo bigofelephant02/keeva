@@ -80,6 +80,8 @@ pub enum StructureActionView {
     DeletePermanently,
     Restore,
     EmptyRecycle,
+    Undo,
+    Redo,
 }
 
 impl From<structure::Action> for StructureActionView {
@@ -93,6 +95,8 @@ impl From<structure::Action> for StructureActionView {
             Action::DeletePermanently => Self::DeletePermanently,
             Action::Restore => Self::Restore,
             Action::EmptyRecycle => Self::EmptyRecycle,
+            Action::Undo => Self::Undo,
+            Action::Redo => Self::Redo,
         }
     }
 }
@@ -182,6 +186,39 @@ impl From<structure::Preview> for StructurePreviewView {
 pub struct StructureDecisionView {
     pub confirmed: bool,
     pub destination: Option<String>,
+}
+
+#[derive(Clone, Copy)]
+pub enum StructureUndoDirectionView {
+    Undo,
+    Redo,
+}
+
+impl From<StructureUndoDirectionView> for structure::Direction {
+    fn from(value: StructureUndoDirectionView) -> Self {
+        match value {
+            StructureUndoDirectionView::Undo => Self::Undo,
+            StructureUndoDirectionView::Redo => Self::Redo,
+        }
+    }
+}
+
+pub struct StructureUndoStateView {
+    pub reference: u64,
+    pub can_undo: bool,
+    pub can_redo: bool,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_structure_undo_state(
+    session: String,
+) -> Result<StructureUndoStateView, super::workspace_save::DraftSaveIssueView> {
+    let state = core().structure_undo_state(&session)?;
+    Ok(StructureUndoStateView {
+        reference: state.reference,
+        can_undo: state.can_undo,
+        can_redo: state.can_redo,
+    })
 }
 
 pub struct StructureValidatedView {

@@ -67,4 +67,9 @@ class AppDelegate: FlutterAppDelegate {
     let main = NSApp.windows.compactMap { $0 as? MainFlutterWindow }.first
     main?.platform?.menuSelected("appSettings")
   }
+
+  @objc func openLibrarySettings(_ sender: Any?) {
+    let main = NSApp.windows.compactMap { $0 as? MainFlutterWindow }.first
+    main?.platform?.menuSelected("librarySettings")
+  }
 }

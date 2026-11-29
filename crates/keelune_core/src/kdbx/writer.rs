@@ -22,8 +22,7 @@ mod eligibility;
 pub(crate) mod history;
 mod keys;
 mod references;
-#[cfg(test)]
-mod vault_settings;
+pub(crate) mod vault_settings;
 
 /// Authenticated source data that the pinned codec cannot safely write.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,6 +56,18 @@ pub(crate) struct PreparedCandidate {
 }
 
 impl CertifiedSource {
+    pub(crate) fn prepare_credential_candidate(
+        self,
+        digest: &[u8; 32],
+        canonical_keyfile: Option<&str>,
+    ) -> Result<PreparedCandidate, WriteError> {
+        let replacement = key_with_factors(digest, canonical_keyfile).map_err(WriteError::Read)?;
+        self.prepare_using(Some(replacement), |database| {
+            database.meta.master_key_changed = Some(keepass::db::Times::now());
+            Ok(())
+        })
+    }
+
     pub(crate) fn open(
         encrypted: &[u8],
         password_digest: &[u8; 32],

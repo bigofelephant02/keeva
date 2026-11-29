@@ -442,6 +442,7 @@ abstract final class KDurations {
   static const searchDebounce = Duration(milliseconds: 250);
   static const copied = Duration(milliseconds: 2000);
   static const toast = Duration(milliseconds: 3600);
+  static const actionToast = Duration(milliseconds: 8000);
 }
 
 /// 与输入方式无关的控件几何。

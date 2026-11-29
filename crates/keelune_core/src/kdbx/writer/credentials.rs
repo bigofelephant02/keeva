@@ -1,11 +1,10 @@
 //! Reauthenticates the original and prepares a candidate with replacement factors.
-use keepass::db::Times;
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
 use crate::kdbx::{MAX_DATABASE_BYTES, MAX_PASSWORD_BYTES, ReadError, canonical_keyfile};
 
-use super::{CertifiedSource, PreparedCandidate, WriteError, key_with_factors};
+use super::{CertifiedSource, PreparedCandidate, WriteError};
 
 #[derive(Clone, Copy)]
 enum KeyFileChange<'a> {
@@ -81,14 +80,8 @@ fn prepare_credentials(
         return Err(CredentialError::NoChanges);
     }
     let new_digest = Zeroizing::new(Sha256::digest(change.password.as_bytes()).into());
-    let key = key_with_factors(&new_digest, new_factor)
-        .map_err(|_| CredentialError::InvalidReplacementKeyFile)?;
-    drop((current_digest, new_digest, current_key_file, new_key_file));
     source
-        .prepare_using(Some(key), |db| {
-            db.meta.master_key_changed = Some(Times::now());
-            Ok(())
-        })
+        .prepare_credential_candidate(&new_digest, new_factor)
         .map_err(CredentialError::Write)
 }
 

@@ -1,6 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart'
+    show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show PlatformInt64, PlatformInt64Util;
 import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
@@ -13,18 +16,23 @@ import '../src/rust/api/workspace.dart';
 import '../src/rust/api/workspace_draft.dart';
 import '../src/rust/api/workspace_media.dart';
 import '../src/rust/api/workspace_save.dart';
+import '../src/rust/api/workspace_structure.dart';
 import '../theme/theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
 import 'app_settings.dart';
 import 'create_vault.dart';
+import 'draft_save_feedback.dart';
 import 'password_generator.dart';
 import 'unlock_page.dart';
 
 export 'access_feedback.dart';
 
 part 'workspace_view.dart';
+part 'workspace_structure.dart';
+part 'workspace_library_settings.dart';
+part 'workspace_library_credentials.dart';
 part 'workspace_navigation.dart';
 part 'workspace_list.dart';
 part 'workspace_reader.dart';
@@ -36,9 +44,15 @@ part 'workspace_draft_fields.dart';
 part 'workspace_draft_panels.dart';
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.host, required this.platform});
+  const AppShell({
+    super.key,
+    required this.host,
+    required this.platform,
+    this.closeAuthentication,
+  });
   final EffectHost host;
   final PlatformChannel platform;
+  final CloseAuthentication? closeAuthentication;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -84,9 +98,12 @@ class _AppShellState extends State<AppShell> {
           _createError = errorText(event.error);
         });
       case EventKind.locked:
+        KStatusToast.dismiss(context);
         setState(() => _unlockForm = UniqueKey());
         final message = lockReasonText(event.lockReason);
-        if (message != null) KStatusToast.show(context, message);
+        if (message != null) {
+          KStatusToast.show(context, message, atTop: KUi.of(context).touch);
+        }
       case EventKind.clipboardCopied:
         KStatusToast.show(context, '已复制');
       case EventKind.clipboardCopyFailed:
@@ -141,6 +158,14 @@ class _AppShellState extends State<AppShell> {
   }
 
   @override
+  void didUpdateWidget(AppShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.closeAuthentication != widget.closeAuthentication) {
+      _view = accessView();
+    }
+  }
+
+  @override
   void dispose() {
     _updates.cancel();
     _events.cancel();
@@ -158,10 +183,11 @@ class _AppShellState extends State<AppShell> {
         key: ValueKey((_view.target?.id, _unlockForm)),
         target: _view.target,
         onSettings: _settings,
+        menuSelections: widget.platform.menuSelections(),
         host: widget.host,
         onLock: () => widget.host.run(lock()),
       );
-    } else if (_creating) {
+    } else if (_creating && widget.closeAuthentication == null) {
       page = Center(
         child: SingleChildScrollView(
           padding: EdgeInsets.all(ui.metrics.pageInset),
@@ -181,6 +207,7 @@ class _AppShellState extends State<AppShell> {
       page = UnlockPage(
         key: _unlockForm,
         view: _view,
+        closeAuthentication: widget.closeAuthentication,
         onIntent: (intent) => widget.host.run(submitAccess(intent: intent)),
         onCreate: () => setState(() {
           _creating = true;
@@ -195,7 +222,10 @@ class _AppShellState extends State<AppShell> {
           fit: StackFit.expand,
           children: [
             page,
-            if (ui.touch && !_creating && !unlocked)
+            if (ui.touch &&
+                !_creating &&
+                !unlocked &&
+                widget.closeAuthentication == null)
               Align(
                 alignment: Alignment.topRight,
                 child: KIconAction(

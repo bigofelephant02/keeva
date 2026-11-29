@@ -31,6 +31,75 @@ fn writable_fixture() -> Fixture {
     Fixture::with_core(Core::with_conditional_publication)
 }
 
+fn close_draft(f: &mut Fixture) -> (String, String) {
+    let (id, session) = authenticate(f, "/syn/a.kdbx");
+    let draft = f
+        .core
+        .begin_draft(
+            &session,
+            Target::New {
+                template: Template::Login,
+                group: None,
+            },
+        )
+        .unwrap();
+    f.core
+        .update_draft(
+            &session,
+            &draft.revision,
+            1,
+            set("Title", "Synthetic close save"),
+        )
+        .unwrap();
+    (id, session)
+}
+
+#[test]
+fn save_and_close_waits_for_readback_and_completes_only_once() {
+    use keelune_core::close::Decision;
+    let mut f = writable_fixture();
+    close_draft(&mut f);
+    assert!(matches!(
+        f.core
+            .request_close("save-close".into(), CloseScope::Window),
+        CloseReply::Confirm { can_save: true }
+    ));
+    let CloseReply::StartSave(reply) = f.core.choose_close("save-close", Decision::Save) else {
+        panic!("close must start the accepted draft save");
+    };
+    assert!(matches!(
+        f.core
+            .request_close("save-close".into(), CloseScope::Window),
+        CloseReply::WaitForSave
+    ));
+    assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
+    let result = keelune_platform::drive_save(&f.core, &mut f.platform, reply);
+    assert!(matches!(
+        result.as_slice(),
+        [keelune_core::save::Event::Saved { .. }]
+    ));
+    assert!(matches!(
+        f.core
+            .request_close("save-close".into(), CloseScope::Window),
+        CloseReply::Allow(_)
+    ));
+    assert!(matches!(
+        f.core
+            .request_close("save-close".into(), CloseScope::Window),
+        CloseReply::Cancel
+    ));
+    assert!(matches!(
+        f.core
+            .request_close("new-system-request".into(), CloseScope::Process),
+        CloseReply::Allow(_)
+    ));
+    assert!(matches!(
+        f.core
+            .request_close("save-close".into(), CloseScope::Window),
+        CloseReply::Cancel
+    ));
+}
+
 #[test]
 fn ordinary_core_cannot_start_or_resume_a_draft() {
     let mut f = Fixture::new();
@@ -44,6 +113,161 @@ fn ordinary_core_cannot_start_or_resume_a_draft() {
     );
     assert_eq!(result.err(), Some(Error::Unavailable));
     assert!(f.core.resume_draft(&session).unwrap().is_none());
+}
+
+#[test]
+fn cancelling_authentication_revokes_inflight_password_for_original_and_keeps_draft() {
+    use keelune_core::{AccessActionKind, AccessIntent, close::Decision};
+    let mut f = writable_fixture();
+    let (id, _) = close_draft(&mut f);
+    let original = f.platform.files["/syn/a.kdbx"].clone();
+    f.run(f.core.lock());
+    let copy = "/syn/identical-copy.kdbx";
+    f.platform.files.insert(copy.into(), original.clone());
+    let different = f.open(copy);
+    assert!(matches!(
+        f.core
+            .request_close("authenticate-original".into(), CloseScope::Process),
+        CloseReply::Confirm { can_save: true }
+    ));
+    let CloseReply::Authenticate(reply) =
+        f.core.choose_close("authenticate-original", Decision::Save)
+    else {
+        panic!("a locked draft needs authentication before save");
+    };
+    f.run(reply);
+    let view = f.core.access_view();
+    assert_eq!(view.target.unwrap().id, id);
+    assert!(
+        !view
+            .actions
+            .iter()
+            .any(|action| action.kind == AccessActionKind::SelectRecent)
+    );
+    f.unlock(&different, PASSWORD);
+    assert_eq!(f.core.access_view().phase, AccessPhase::Locked);
+    let pending = f.core.submit_access(AccessIntent::UnlockWithPassword {
+        id: id.clone(),
+        secret: text(PASSWORD),
+    });
+    assert_eq!(f.core.access_view().phase, AccessPhase::Unlocking);
+    let CloseReply::CancelAuthentication(reply) = f
+        .core
+        .choose_close("authenticate-original", Decision::Continue)
+    else {
+        panic!("cancellation must revoke access in flight");
+    };
+    f.run(reply);
+    f.run(pending);
+    assert_eq!(f.core.access_view().phase, AccessPhase::Locked);
+    assert!(f.platform.leases.is_empty());
+    assert!(f.platform.files["/syn/a.kdbx"] == original);
+    f.unlock(&id, PASSWORD);
+    let session = f.core.workspace_start(3).unwrap().session;
+    assert!(f.core.resume_draft(&session).unwrap().unwrap().dirty);
+    assert!(matches!(
+        f.core
+            .request_close("authenticate-original".into(), CloseScope::Process),
+        CloseReply::Cancel
+    ));
+}
+
+#[test]
+fn authenticated_save_failure_retains_window_and_allows_another_attempt() {
+    use keelune_core::close::Decision;
+    let mut f = writable_fixture();
+    let (id, _) = close_draft(&mut f);
+    let original = f.platform.files["/syn/a.kdbx"].clone();
+    f.run(f.core.lock());
+    assert!(matches!(
+        f.core
+            .request_close("stage-fails".into(), CloseScope::Process),
+        CloseReply::Confirm { can_save: true }
+    ));
+    let CloseReply::Authenticate(reply) = f.core.choose_close("stage-fails", Decision::Save) else {
+        unreachable!()
+    };
+    f.run(reply);
+    f.unlock(&id, "synthetic incorrect credential");
+    assert!(matches!(
+        f.core
+            .request_close("stage-fails".into(), CloseScope::Process),
+        CloseReply::Authenticate(_)
+    ));
+    assert!(f.platform.files["/syn/a.kdbx"] == original);
+    f.unlock(&id, PASSWORD);
+    let CloseReply::StartSave(reply) = f
+        .core
+        .request_close("stage-fails".into(), CloseScope::Process)
+    else {
+        unreachable!()
+    };
+    f.platform.fail_staging = true;
+    let events = keelune_platform::drive_save(&f.core, &mut f.platform, reply);
+    assert_eq!(
+        events,
+        [keelune_core::save::Event::Failed(
+            keelune_core::save::Error::Stage
+        )]
+    );
+    assert!(matches!(
+        f.core
+            .request_close("stage-fails".into(), CloseScope::Process),
+        CloseReply::Cancel
+    ));
+    assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
+    let session = f.core.workspace_start(3).unwrap().session;
+    assert!(f.core.resume_draft(&session).unwrap().unwrap().dirty);
+    assert!(f.platform.files["/syn/a.kdbx"] == original);
+
+    f.platform.fail_staging = false;
+    assert!(matches!(
+        f.core
+            .request_close("retry-close".into(), CloseScope::Process),
+        CloseReply::Confirm { can_save: true }
+    ));
+    let CloseReply::StartSave(reply) = f.core.choose_close("retry-close", Decision::Save) else {
+        unreachable!()
+    };
+    assert!(matches!(
+        keelune_platform::drive_save(&f.core, &mut f.platform, reply).as_slice(),
+        [keelune_core::save::Event::Saved { .. }]
+    ));
+    assert!(matches!(
+        f.core
+            .request_close("retry-close".into(), CloseScope::Process),
+        CloseReply::Allow(_)
+    ));
+}
+
+#[test]
+fn cancelling_device_authentication_cancels_the_close_request_only() {
+    use keelune_core::{AccessIntent, KeychainError, close::Decision};
+    let mut f = writable_fixture();
+    let (id, _) = close_draft(&mut f);
+    f.run(f.core.set_quick_unlock(&id, true, 0));
+    f.run(f.core.lock());
+    assert!(matches!(
+        f.core
+            .request_close("cancel-device".into(), CloseScope::Process),
+        CloseReply::Confirm { can_save: true }
+    ));
+    let CloseReply::Authenticate(reply) = f.core.choose_close("cancel-device", Decision::Save)
+    else {
+        unreachable!()
+    };
+    f.run(reply);
+    f.platform.next_auth_error = Some(KeychainError::Cancelled);
+    f.run(f.core.submit_access(AccessIntent::QuickUnlock(id.clone())));
+    assert_eq!(f.core.access_view().phase, AccessPhase::Locked);
+    assert!(matches!(
+        f.core
+            .request_close("cancel-device".into(), CloseScope::Process),
+        CloseReply::Cancel
+    ));
+    f.unlock(&id, PASSWORD);
+    let session = f.core.workspace_start(3).unwrap().session;
+    assert!(f.core.resume_draft(&session).unwrap().unwrap().dirty);
 }
 
 #[test]
@@ -76,11 +300,11 @@ fn cancelling_close_preserves_locked_draft_and_rejects_late_answers() {
 
     assert!(matches!(
         f.core.request_close("first".into(), CloseScope::Process),
-        CloseReply::Confirm
+        CloseReply::Confirm { .. }
     ));
     assert!(matches!(
         f.core.request_close("first".into(), CloseScope::Process),
-        CloseReply::Confirm
+        CloseReply::Confirm { .. }
     ));
     assert!(matches!(
         f.core.request_close("first".into(), CloseScope::Window),
@@ -92,7 +316,7 @@ fn cancelling_close_preserves_locked_draft_and_rejects_late_answers() {
     ));
     assert!(matches!(
         f.core.request_close("second".into(), CloseScope::Window),
-        CloseReply::Confirm
+        CloseReply::Confirm { .. }
     ));
     assert!(matches!(
         f.core.decide_close("first", true),

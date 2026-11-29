@@ -18,17 +18,21 @@ extension on VaultSummary {
       unavailableReason == UnavailableReasonView.permissionDenied;
 }
 
+typedef CloseAuthentication = ({String cancel, VoidCallback onCancel});
+
 class UnlockPage extends StatefulWidget {
   const UnlockPage({
     super.key,
     required this.view,
     required this.onIntent,
     required this.onCreate,
+    this.closeAuthentication,
   });
 
   final AccessView view;
   final ValueChanged<AccessIntent> onIntent;
   final VoidCallback onCreate;
+  final CloseAuthentication? closeAuthentication;
 
   @override
   State<UnlockPage> createState() => _UnlockPageState();
@@ -88,7 +92,9 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
           issue,
           biometricName(widget.view.biometric),
         );
-        if (message != null) KStatusToast.show(context, message);
+        if (message != null) {
+          KStatusToast.show(context, message, atTop: KUi.of(context).touch);
+        }
       }
       if (_selected != null &&
           (changedTarget ||
@@ -114,7 +120,15 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         _menu.close();
       }
     },
-    child: _animatedAccess(context),
+    child: widget.closeAuthentication == null
+        ? _animatedAccess(context)
+        : CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape):
+                  widget.closeAuthentication!.onCancel,
+            },
+            child: _animatedAccess(context),
+          ),
   );
 
   void _open() => _send(AccessIntentKind.openFile);
@@ -413,9 +427,17 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     final title = switch (current) {
       null => 'Keelune',
       VaultSummary(needsFileAccess: true) => '需要文件访问权限',
-      _ => '解锁密码库',
+      _ => widget.closeAuthentication == null ? '解锁密码库' : '解锁以保存',
     };
     final secondary = ui.style(ui.type.body, color: c.onSurfaceVariant);
+    Widget target(VaultSummary current, {double? width}) =>
+        widget.closeAuthentication == null
+        ? _vaultMenu(context, current, width: width)
+        : Text(
+            current.displayName ?? current.fileName,
+            textAlign: TextAlign.center,
+            style: secondary,
+          );
     return page(
       Column(
         mainAxisSize: MainAxisSize.min,
@@ -469,13 +491,14 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             ),
           ] else if (current.needsFileAccess) ...[
             const SizedBox(height: KSpace.sm),
-            _vaultMenu(context, current),
+            target(current),
             const SizedBox(height: KSpace.xl),
             KButton(
               '选择原文件…',
               key: const Key('reauthorize'),
               kind: KButtonKind.primary,
               form: true,
+              autofocus: widget.closeAuthentication != null,
               onPressed: _enabled(AccessIntentKind.reauthorize, current.id)
                   ? () => _send(AccessIntentKind.reauthorize, id: current.id)
                   : null,
@@ -488,8 +511,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Flexible(
-                    child: _vaultMenu(
-                      context,
+                    child: target(
                       current,
                       width: form.maxWidth.isFinite ? form.maxWidth : null,
                     ),
@@ -506,14 +528,15 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                             ? () => _send(retry.kind, id: current.id)
                             : null,
                       ),
-                    KButton(
-                      '重新选择…',
-                      key: const Key('reselect'),
-                      kind: KButtonKind.quiet,
-                      onPressed: _enabled(AccessIntentKind.openFile)
-                          ? _open
-                          : null,
-                    ),
+                    if (widget.closeAuthentication == null)
+                      KButton(
+                        '重新选择…',
+                        key: const Key('reselect'),
+                        kind: KButtonKind.quiet,
+                        onPressed: _enabled(AccessIntentKind.openFile)
+                            ? _open
+                            : null,
+                      ),
                   ],
                 ],
               ),
@@ -570,6 +593,15 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                     ? () => _send(AccessIntentKind.quickUnlock, id: current.id)
                     : null,
               ),
+            ),
+          ],
+          if (widget.closeAuthentication case final auth?) ...[
+            const SizedBox(height: KSpace.md),
+            KButton(
+              auth.cancel,
+              key: const Key('cancel-close-authentication'),
+              kind: KButtonKind.quiet,
+              onPressed: auth.onCancel,
             ),
           ],
         ],

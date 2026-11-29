@@ -1,8 +1,25 @@
+import 'dart:typed_data';
+
+import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_draft.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 
 import 'reader_media_fixture.dart';
+
+EffectView attachmentEffect(
+  EffectKind kind,
+  int token, {
+  String reference = '',
+}) => EffectView(
+  kind: kind,
+  reference: reference,
+  token: BigInt.from(token),
+  atMs: BigInt.zero,
+  owner: '',
+  account: '',
+  bytes: Uint8List(0),
+);
 
 class WorkspaceDraftFixture extends ReaderMediaFixture {
   final began = <({String session, String? entryId, String? groupId})>[];
@@ -12,6 +29,13 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   final filled = <BigInt>[];
   final resumed = <String>[];
   final saved = <String>[];
+  final attachmentPicks = <(String, BigInt)>[];
+  final attachmentDecisions = <(BigInt, bool)>[];
+  final attachmentReceipts = <OutcomeView>[];
+  DraftAttachmentReplyView Function()? attachmentRequest;
+  DraftAttachmentReplyView Function(bool)? attachmentDecision;
+  DraftAttachmentReplyView Function(OutcomeView)? attachmentReceipt;
+  List<DraftAttachmentView> initialAttachments = const [];
   Future<DraftSaveReplyView> Function(String revision)? saveReply;
   bool rejectNext = false;
   DraftView? current;
@@ -27,10 +51,62 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
     rejectNext = false;
     current = null;
     saved.clear();
+    attachmentPicks.clear();
+    attachmentDecisions.clear();
+    attachmentReceipts.clear();
+    attachmentRequest = null;
+    attachmentDecision = null;
+    attachmentReceipt = null;
+    initialAttachments = const [];
     saveReply = null;
     workspaceQueries.clear();
     browseReply = null;
     initialWorkspaceScope = const BrowseScopeView(kind: ScopeKindView.all);
+  }
+
+  @override
+  DraftAttachmentReplyView crateApiWorkspaceDraftWorkspacePickDraftAttachment({
+    required String session,
+    required String revision,
+    required BigInt operation,
+  }) {
+    attachmentPicks.add((revision, operation));
+    return attachmentRequest!();
+  }
+
+  @override
+  DraftAttachmentReplyView
+  crateApiWorkspaceDraftWorkspaceDecideDraftAttachment({
+    required BigInt token,
+    required bool replace,
+  }) {
+    attachmentDecisions.add((token, replace));
+    return attachmentDecision!(replace);
+  }
+
+  @override
+  Future<DraftAttachmentReplyView>
+  crateApiWorkspaceDraftWorkspaceReportDraftAttachment({
+    required OutcomeView outcome,
+  }) async {
+    attachmentReceipts.add(outcome);
+    return attachmentReceipt!(outcome);
+  }
+
+  DraftView attachmentView(DraftAttachmentView file) {
+    final draft = current!;
+    return current = DraftView(
+      draftId: draft.draftId,
+      revision: 'fixture-attachment-${attachmentPicks.last.$2}',
+      entryId: draft.entryId,
+      groupId: draft.groupId,
+      template: draft.template,
+      fields: draft.fields,
+      tags: draft.tags,
+      hasTotp: draft.hasTotp,
+      attachments: [file],
+      dirty: true,
+    );
   }
 
   @override
@@ -73,7 +149,7 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
       ],
       tags: const ['团队'],
       hasTotp: false,
-      attachments: const [],
+      attachments: initialAttachments,
       dirty: false,
     );
   }

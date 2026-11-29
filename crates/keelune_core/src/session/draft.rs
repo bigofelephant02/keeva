@@ -1,8 +1,10 @@
 //! Process-local, authenticated editing drafts. This module has no KDBX write path.
+pub(super) mod attachment_picker;
 mod attachments;
 mod model;
 pub(super) mod write;
 
+pub use attachment_picker::{AttachmentPickerReply, AttachmentPickerStatus};
 pub use attachments::{Attachment, AttachmentState, CHUNK_BYTES, Upload};
 pub use model::{Change, Field, Form, Template};
 
@@ -98,6 +100,10 @@ impl Revision {
 
     pub fn draft_id(&self) -> Uuid {
         self.draft
+    }
+
+    pub fn session(&self) -> &str {
+        &self.session
     }
 }
 
@@ -345,7 +351,49 @@ pub(super) struct Store {
     uploads: Uploads,
 }
 
+pub(super) struct CloseDraft(Binding);
+
+impl CloseDraft {
+    pub(super) fn identity(&self) -> &FileIdentity {
+        &self.0.identity
+    }
+}
+
 impl Store {
+    pub(super) fn has_draft_for(&self, unlocked: &Unlocked) -> bool {
+        unlocked
+            .draft_auth
+            .as_ref()
+            .and_then(|auth| self.position(auth))
+            .is_some()
+    }
+
+    pub(super) fn next_to_close(&self, preferred: Option<&FileIdentity>) -> Option<CloseDraft> {
+        let dirty = || {
+            self.sealed
+                .iter()
+                .map(|record| &record.binding)
+                .filter(|binding| binding.dirty)
+        };
+        let binding = dirty()
+            .find(|binding| Some(&binding.identity) == preferred)
+            .or_else(|| dirty().next())?;
+        Some(CloseDraft(binding.clone()))
+    }
+
+    pub(super) fn close_revision(
+        &self,
+        draft: &CloseDraft,
+        unlocked: &Unlocked,
+    ) -> Option<Revision> {
+        let auth = unlocked.draft_auth.as_ref()?;
+        let binding = &draft.0;
+        if auth.identity != binding.identity || auth.base != binding.base {
+            return None;
+        }
+        let revision = binding.revision(&unlocked.workspace);
+        self.is_current(unlocked, &revision).then_some(revision)
+    }
     pub(super) fn is_current(&self, unlocked: &Unlocked, revision: &Revision) -> bool {
         self.current_record(unlocked, revision).is_ok()
     }
@@ -570,12 +618,6 @@ impl Store {
 
     pub(super) fn has_dirty(&self) -> bool {
         self.sealed.iter().any(|record| record.binding.dirty)
-    }
-
-    pub(super) fn contains_revision(&self, revision: &Revision) -> bool {
-        self.sealed.iter().any(|record| {
-            record.binding.draft == revision.draft && record.binding.version == revision.version
-        })
     }
 
     pub(super) fn clear(&mut self) {

@@ -1,24 +1,33 @@
-use super::{Error, GroupId, Object, is_recycled, rename_group, under};
-use crate::kdbx::writer::{CertifiedSource, PreparedCandidate, WriteError};
-use keepass::Database;
-use sha2::{Digest, Sha256};
+//! Reversible structure changes recorded only after the transaction reads them back.
+use super::{Error, GroupId, Object, bin, under};
+
+use crate::session::Token;
+use keepass::{
+    Database,
+    db::{Group, Times},
+};
 use std::collections::VecDeque;
 
 const MAX_RECORDS: usize = 32;
 type Version = [u8; 32];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Direction {
+pub enum Direction {
     Undo,
     Redo,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum Change {
+pub(in crate::session) enum Change {
+    Create {
+        id: GroupId,
+        parent: GroupId,
+        group: Box<Group>,
+    },
     Rename {
         group: GroupId,
-        before: String,
-        after: String,
+        before: Name,
+        after: Name,
     },
     Relocate {
         object: Object,
@@ -27,17 +36,42 @@ enum Change {
     },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Position {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::session) struct Name {
+    pub(super) text: String,
+    pub(super) times: Times,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::session) struct Position {
+    slot: usize,
     parent: GroupId,
     previous: Option<GroupId>,
+    times: Times,
 }
 
 impl Position {
-    fn read(db: &Database, object: Object) -> Result<Self, Error> {
+    pub(super) fn read(db: &Database, object: Object) -> Result<Self, Error> {
+        let parent = object.parent(db).ok_or(Error::Missing)?;
+        let group = db.group(parent).ok_or(Error::Missing)?;
+        let (slot, times) = match object {
+            Object::Entry(id) => (
+                group.entry_ids().position(|entry| entry == id),
+                db.entry(id).ok_or(Error::Missing)?.times.clone(),
+            ),
+            Object::Group(id) => (
+                group
+                    .group_ids()
+                    .filter(|group| Some(*group) != bin(db))
+                    .position(|group| group == id),
+                db.group(id).ok_or(Error::Missing)?.times.clone(),
+            ),
+        };
         Ok(Self {
-            parent: object.parent(db).ok_or(Error::Missing)?,
+            slot: slot.ok_or(Error::Missing)?,
+            parent,
             previous: object.previous_parent(db),
+            times,
         })
     }
 }
@@ -45,16 +79,40 @@ impl Position {
 impl Change {
     fn apply(&self, db: &mut Database, direction: Direction) -> Result<(), Error> {
         match self {
+            Self::Create { id, parent, group } => match direction {
+                Direction::Undo => {
+                    if db
+                        .group(*id)
+                        .is_none_or(|current| &*current != group.as_ref())
+                        || db.deleted_objects.contains_key(&id.uuid())
+                        || !db.delete_group_permanently(*id)
+                    {
+                        return Err(Error::Changed);
+                    }
+                    db.deleted_objects.remove(&id.uuid());
+                }
+                Direction::Redo => {
+                    Object::Group(*parent).assert_active(db)?;
+                    let mut parent = db.group_mut(*parent).ok_or(Error::Missing)?;
+                    let mut created = parent.add_group_with_id(*id).map_err(|_| Error::Changed)?;
+                    *created = group.as_ref().clone();
+                }
+            },
             Self::Rename {
                 group,
                 before,
                 after,
             } => {
                 let (from, to) = sides(direction, before, after);
-                if db.group(*group).is_none_or(|group| &group.name != from) {
+                Object::Group(*group).assert_active(db)?;
+                let mut group = db.group_mut(*group).ok_or(Error::Missing)?;
+                if group.name != from.text
+                    || group.times.last_modification != from.times.last_modification
+                {
                     return Err(Error::Changed);
                 }
-                rename_group(db, *group, to)?;
+                group.name.clone_from(&to.text);
+                group.times.last_modification = to.times.last_modification;
             }
             Self::Relocate {
                 object,
@@ -76,10 +134,30 @@ impl Change {
                 }
                 // An inverse can cross the recycle boundary. The saved position
                 // is authoritative; confirmation for permanent deletion is separate.
-                object.relocate(db, to.parent)?;
+                let placed = match object {
+                    Object::Entry(id) => db.place_entries_exact(&[(*id, to.parent, to.slot)], &[]),
+                    Object::Group(id) => {
+                        db.place_groups_exact(&[(*id, to.parent, to.slot)], bin(db), &[])
+                    }
+                };
+                if !placed {
+                    return Err(Error::IllegalDestination);
+                }
                 match object {
-                    Object::Entry(id) => db.restore_entry_previous_parent(*id, to.previous),
-                    Object::Group(id) => db.restore_group_previous_parent(*id, to.previous),
+                    Object::Entry(id) => {
+                        db.restore_entry_previous_parent(*id, to.previous);
+                        db.entry_mut(*id)
+                            .ok_or(Error::Missing)?
+                            .times
+                            .location_changed = to.times.location_changed;
+                    }
+                    Object::Group(id) => {
+                        db.restore_group_previous_parent(*id, to.previous);
+                        db.group_mut(*id)
+                            .ok_or(Error::Missing)?
+                            .times
+                            .location_changed = to.times.location_changed;
+                    }
                 }
             }
         }
@@ -94,181 +172,136 @@ fn sides<'a, T>(direction: Direction, before: &'a T, after: &'a T) -> (&'a T, &'
     }
 }
 
-struct Pending {
-    token: u64,
-    direction: Direction,
-    candidate: Version,
+pub struct UndoState {
+    pub reference: Token,
+    pub can_undo: bool,
+    pub can_redo: bool,
 }
 
-struct Ledger {
-    version: Version,
+#[derive(Clone)]
+pub(in crate::session) struct Replay {
+    pub reference: Token,
+    pub direction: Direction,
+    change: Change,
+}
+
+impl Replay {
+    pub(in crate::session) fn apply(&self, db: &mut Database) -> Result<(), super::CommandError> {
+        self.change.apply(db, self.direction)?;
+        Ok(())
+    }
+
+    pub(in crate::session) fn target(
+        &self,
+        db: &Database,
+        session: &str,
+    ) -> (Option<String>, Option<String>) {
+        let target = match &self.change {
+            Change::Create { id, .. } if self.direction == Direction::Redo => {
+                Some(Object::Group(*id))
+            }
+            Change::Create { .. } => None,
+            Change::Rename { group, .. } => Some(Object::Group(*group)),
+            Change::Relocate { object, .. } => Some(*object),
+        };
+        match target {
+            Some(Object::Entry(id)) => (
+                Some(format!("{session}/{}", id.uuid())),
+                db.entry(id)
+                    .map(|entry| entry.parent().id().uuid().to_string()),
+            ),
+            Some(Object::Group(id)) => (None, Some(id.uuid().to_string())),
+            None => (None, None),
+        }
+    }
+}
+
+#[derive(Default)]
+pub(in crate::session) struct Ledger {
+    version: Option<Version>,
     undo: VecDeque<Change>,
     redo: VecDeque<Change>,
-    sequence: u64,
-    pending: Option<Pending>,
 }
 
 impl Ledger {
-    fn new(version: Version) -> Self {
-        Self {
-            version,
-            undo: VecDeque::new(),
-            redo: VecDeque::new(),
-            sequence: 0,
-            pending: None,
+    pub(in crate::session) fn clear(&mut self) {
+        *self = Self::default();
+    }
+
+    pub(in crate::session) fn state(
+        &self,
+        reference: Token,
+        version: Option<Version>,
+    ) -> UndoState {
+        let matches = version.is_some() && version == self.version;
+        UndoState {
+            reference,
+            can_undo: matches && !self.undo.is_empty(),
+            can_redo: matches && !self.redo.is_empty(),
         }
     }
 
-    fn record_published(
-        &mut self,
-        before: Version,
-        after: Version,
-        change: Change,
-    ) -> Result<(), Error> {
-        if self.pending.is_some() || self.version != before || before == after {
-            return Err(Error::Changed);
+    pub(in crate::session) fn plan(
+        &self,
+        reference: Token,
+        version: Version,
+        direction: Direction,
+    ) -> Option<Replay> {
+        if self.version != Some(version) {
+            return None;
         }
+        let change = match direction {
+            Direction::Undo => self.undo.back(),
+            Direction::Redo => self.redo.back(),
+        }?;
+        Some(Replay {
+            reference,
+            direction,
+            change: change.clone(),
+        })
+    }
+
+    pub(in crate::session) fn advance(&mut self, before: Version, after: Version) {
+        if self.version != Some(before) {
+            self.clear();
+        }
+        self.version = Some(after);
+    }
+
+    pub(in crate::session) fn record(&mut self, before: Version, after: Version, change: Change) {
+        self.advance(before, after);
         if self.undo.len() == MAX_RECORDS {
             self.undo.pop_front();
         }
         self.undo.push_back(change);
         self.redo.clear();
-        self.version = after;
-        Ok(())
     }
 
-    fn prepare(
+    pub(in crate::session) fn replay_verified(
         &mut self,
-        direction: Direction,
-        encrypted: &[u8],
-        password: &[u8; 32],
-        keyfile: Option<&str>,
-    ) -> Result<(u64, PreparedCandidate), WriteError> {
-        if self.pending.is_some() || fingerprint(encrypted) != self.version {
-            return Err(WriteError::SourceChanged);
-        }
-        let change = match direction {
-            Direction::Undo => self.undo.back(),
-            Direction::Redo => self.redo.back(),
-        }
-        .ok_or(WriteError::Edit)?;
-        let source = CertifiedSource::open(encrypted, password, keyfile)?;
-        let candidate =
-            source.prepare(|db| change.apply(db, direction).map_err(|_| WriteError::Edit))?;
-        let token = self
-            .sequence
-            .checked_add(1)
-            .ok_or(WriteError::ResourceLimit)?;
-        self.sequence = token;
-        self.pending = Some(Pending {
-            token,
-            direction,
-            candidate: fingerprint(candidate.encrypted_bytes()),
-        });
-        Ok((token, candidate))
-    }
-
-    fn resolve(&mut self, token: u64, verified: Option<Version>) -> Result<(), Error> {
-        let pending = self
-            .pending
-            .as_ref()
-            .filter(|result| result.token == token)
-            .ok_or(Error::Changed)?;
-        if verified.is_some_and(|version| version != pending.candidate) {
-            return Err(Error::Changed);
-        }
-        let direction = pending.direction;
-        self.pending = None;
-        let Some(version) = verified else {
-            return Ok(());
-        };
-        let (from, to) = match direction {
+        replay: &Replay,
+        before: Version,
+        after: Version,
+    ) {
+        let (from, to) = match replay.direction {
             Direction::Undo => (&mut self.undo, &mut self.redo),
             Direction::Redo => (&mut self.redo, &mut self.undo),
         };
-        to.push_back(from.pop_back().ok_or(Error::Changed)?);
-        self.version = version;
-        Ok(())
+        if self.version != Some(before) || from.back() != Some(&replay.change) {
+            self.clear();
+            return;
+        }
+        if let Some(change) = from.pop_back() {
+            to.push_back(change);
+            self.version = Some(after);
+        }
     }
 }
 
-fn fingerprint(bytes: &[u8]) -> Version {
-    Sha256::digest(bytes).into()
-}
-
-#[test]
-fn undo_conflict_does_not_advance_and_redo_requires_the_acknowledged_candidate() {
-    use keepass::{DatabaseKey, config::KdfConfig};
-    let secret = "synthetic-undo-only";
-    let digest = super::super::password_digest(secret);
-    let mut db = Database::new();
-    db.config.kdf_config = KdfConfig::Aes { rounds: 10 };
-    let group = {
-        let mut root = db.root_mut();
-        let mut group = root.add_group();
-        group.name = "Before".into();
-        group.id()
-    };
-    let encode = |db: &Database| {
-        let mut bytes = Vec::new();
-        db.save(&mut bytes, DatabaseKey::new().with_password(secret))
-            .unwrap();
-        bytes
-    };
-    let original = encode(&db);
-    let mut ledger = Ledger::new(fingerprint(&original));
-    rename_group(&mut db, group, "After").unwrap();
-    let renamed = encode(&db);
-    ledger
-        .record_published(
-            fingerprint(&original),
-            fingerprint(&renamed),
-            Change::Rename {
-                group,
-                before: "Before".into(),
-                after: "After".into(),
-            },
-        )
-        .unwrap();
-    let (first, _) = ledger
-        .prepare(Direction::Undo, &renamed, &digest, None)
-        .unwrap();
-    assert_eq!(
-        ledger.resolve(first, Some(fingerprint(&original))),
-        Err(Error::Changed)
-    );
-    ledger.resolve(first, None).unwrap();
-    let (second, reversed) = ledger
-        .prepare(Direction::Undo, &renamed, &digest, None)
-        .unwrap();
-    assert_eq!(
-        ledger.resolve(first, Some(fingerprint(reversed.encrypted_bytes()))),
-        Err(Error::Changed)
-    );
-    ledger
-        .resolve(second, Some(fingerprint(reversed.encrypted_bytes())))
-        .unwrap();
-    assert!(matches!(
-        ledger.prepare(Direction::Redo, &renamed, &digest, None),
-        Err(WriteError::SourceChanged)
-    ));
-    let (third, repeated) = ledger
-        .prepare(Direction::Redo, reversed.encrypted_bytes(), &digest, None)
-        .unwrap();
-    ledger
-        .resolve(third, Some(fingerprint(repeated.encrypted_bytes())))
-        .unwrap();
-    let final_db = Database::open(
-        &mut repeated.encrypted_bytes(),
-        DatabaseKey::new().with_password(secret),
-    )
-    .unwrap();
-    assert_eq!(final_db.group(group).unwrap().name, "After");
-}
-
+#[cfg(test)]
 #[test]
 fn trash_inverse_preserves_the_original_group_metadata() {
-    use super::{ensure_bin, move_object};
+    use super::{ensure_bin, is_recycled, move_object};
     let mut db = Database::new();
     let object = Object::Entry(db.root_mut().add_entry().id());
     let folder = db.root_mut().add_group().id();
@@ -279,8 +312,8 @@ fn trash_inverse_preserves_the_original_group_metadata() {
     let after = Position::read(&db, object).unwrap();
     let change = Change::Relocate {
         object,
-        before,
-        after,
+        before: before.clone(),
+        after: after.clone(),
     };
     change.apply(&mut db, Direction::Undo).unwrap();
     assert!(!is_recycled(&db, object.group(&db).unwrap()));

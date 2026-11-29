@@ -5,33 +5,83 @@ import '../../theme/theme.dart';
 import 'k_action.dart';
 import 'k_context.dart';
 
+enum CloseConfirmationChoice { continueEditing, discard, save }
+
+Future<CloseConfirmationChoice> confirmClose(
+  BuildContext context, {
+  required String title,
+  required String cancel,
+  required String discard,
+  required String? save,
+}) async {
+  if (save == null) {
+    final confirmed = await confirmDiscard(
+      context,
+      title: title,
+      cancel: cancel,
+      discard: discard,
+    );
+    return confirmed
+        ? CloseConfirmationChoice.discard
+        : CloseConfirmationChoice.continueEditing;
+  }
+  return _showConfirmation(
+    context,
+    cancelled: CloseConfirmationChoice.continueEditing,
+    builder: (close) => KConfirmation(
+      title: title,
+      cancel: cancel,
+      action: save,
+      onCancel: () => close(CloseConfirmationChoice.continueEditing),
+      onAction: () => close(CloseConfirmationChoice.save),
+      alternative: (
+        label: discard,
+        onPressed: () => close(CloseConfirmationChoice.discard),
+      ),
+    ),
+  );
+}
+
 Future<bool> confirmDiscard(
   BuildContext context, {
   required String title,
   required String cancel,
   required String discard,
+}) => _showConfirmation(
+  context,
+  cancelled: false,
+  builder: (close) => KConfirmation(
+    title: title,
+    cancel: cancel,
+    action: discard,
+    danger: true,
+    onCancel: () => close(false),
+    onAction: () => close(true),
+  ),
+);
+
+Future<T> _showConfirmation<T>(
+  BuildContext context, {
+  required T cancelled,
+  required Widget Function(ValueChanged<T>) builder,
 }) async {
   final scrim = KUi.of(context).colors.scrim;
-  return await showDialog<bool>(
+  return await showDialog<T>(
         context: context,
         barrierColor: scrim,
         barrierDismissible: false,
-        builder: (context) => CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.escape): () =>
-                Navigator.of(context).pop(false),
-          },
-          child: KConfirmation(
-            title: title,
-            cancel: cancel,
-            action: discard,
-            danger: true,
-            onCancel: () => Navigator.of(context).pop(false),
-            onAction: () => Navigator.of(context).pop(true),
-          ),
-        ),
+        builder: (context) {
+          void close(T result) => Navigator.of(context).pop(result);
+          return CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): () =>
+                  close(cancelled),
+            },
+            child: builder(close),
+          );
+        },
       ) ??
-      false;
+      cancelled;
 }
 
 /// Confirmation content can also be contained within a session-bound page.
@@ -45,17 +95,36 @@ class KConfirmation extends StatelessWidget {
     required this.onAction,
     this.detail,
     this.danger = false,
+    this.alternative,
   });
 
   final String title, cancel, action;
   final String? detail;
   final bool danger;
   final VoidCallback onCancel, onAction;
+  final ({String label, VoidCallback onPressed})? alternative;
 
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final inset = ui.metrics.pageInset;
+    final triple = alternative != null;
+    final compact =
+        ui.touch || MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    final buttons = <Widget>[
+      KButton(cancel, autofocus: true, onPressed: onCancel),
+      if (alternative case final choice?)
+        KButton(
+          choice.label,
+          kind: KButtonKind.danger,
+          onPressed: choice.onPressed,
+        ),
+      KButton(
+        action,
+        kind: danger ? KButtonKind.danger : KButtonKind.primary,
+        onPressed: onAction,
+      ),
+    ];
     return Dialog(
       backgroundColor: ui.colors.surface,
       surfaceTintColor: Colors.transparent,
@@ -65,7 +134,7 @@ class KConfirmation extends StatelessWidget {
       ),
       insetPadding: EdgeInsets.all(inset),
       constraints: BoxConstraints(
-        maxWidth: ui.touch ? KConfirm.compactMax : KLayout.dialogMax,
+        maxWidth: compact ? KConfirm.compactMax : KLayout.dialogMax,
       ),
       child: SingleChildScrollView(
         padding: EdgeInsets.all(inset),
@@ -79,19 +148,21 @@ class KConfirmation extends StatelessWidget {
               Text(message, style: ui.style(ui.type.body)),
             ],
             const SizedBox(height: KSpace.lg),
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: KSpace.sm,
-              runSpacing: KConfirm.stackGap,
-              children: [
-                KButton(cancel, autofocus: true, onPressed: onCancel),
-                KButton(
-                  action,
-                  kind: danger ? KButtonKind.danger : KButtonKind.primary,
-                  onPressed: onAction,
-                ),
-              ],
-            ),
+            if (triple && compact)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: KConfirm.stackGap,
+                children: buttons,
+              )
+            else
+              Wrap(
+                alignment: triple
+                    ? WrapAlignment.spaceBetween
+                    : WrapAlignment.end,
+                spacing: KSpace.sm,
+                runSpacing: KConfirm.stackGap,
+                children: buttons,
+              ),
           ],
         ),
       ),

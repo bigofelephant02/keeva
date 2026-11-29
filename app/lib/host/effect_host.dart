@@ -9,9 +9,11 @@ import 'package:flutter/services.dart';
 import '../platform/platform_channel.dart';
 import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart';
+import '../src/rust/api/workspace_draft.dart';
 import '../src/rust/api/workspace_save.dart';
 
 part 'save_effects.dart';
+part 'draft_attachment_effects.dart';
 
 BigInt _now() => BigInt.from(DateTime.now().millisecondsSinceEpoch);
 

@@ -1,19 +1,39 @@
 //! Use the actual target descriptor before exposing a saved workspace snapshot.
 use std::io::Read;
 
-use keepass::db::EntryId;
-
 use super::*;
-use crate::kdbx::{self, MAX_DATABASE_BYTES};
+use crate::kdbx::{self, MAX_DATABASE_BYTES, MAX_KEYFILE_BYTES};
 
 impl Core {
     pub(super) fn read_save_file(&self, task: ReadTask) -> Result<ReadValue, Error> {
         let mut encrypted = Zeroizing::new(Vec::new());
+        let selecting_key = task.purpose == ReadPurpose::SelectedKeyFile;
+        let limit = if selecting_key {
+            MAX_KEYFILE_BYTES
+        } else {
+            MAX_DATABASE_BYTES
+        };
         task.file
-            .take(MAX_DATABASE_BYTES as u64 + 1)
+            .take(limit as u64 + 1)
             .read_to_end(&mut encrypted)
-            .map_err(|_| Error::Read(FileError::Io))?;
-        if encrypted.len() > MAX_DATABASE_BYTES {
+            .map_err(|_| {
+                if selecting_key {
+                    Error::CredentialKeyFile
+                } else {
+                    Error::Read(FileError::Io)
+                }
+            })?;
+        if selecting_key {
+            if task.identity == task.original.identity {
+                return Err(Error::CredentialSameFile);
+            }
+            let Operation::Credentials(credentials) = &task.operation else {
+                return Err(Error::CredentialExpired);
+            };
+            credentials.verify_selected_file(&encrypted)?;
+            return Ok(ReadValue::SelectedKeyFileVerified);
+        }
+        if encrypted.len() > limit {
             return Err(Error::Limit);
         }
         let observed = FileVersion::observed(task.identity, &encrypted);
@@ -24,23 +44,26 @@ impl Core {
             return Err(Error::Conflict);
         }
         if task.purpose == ReadPurpose::Original {
-            return Ok(ReadValue::Candidate(self.prepare_draft_candidate(
+            return Ok(ReadValue::Candidate(self.prepare_operation(
+                &task.operation,
                 &task.session,
-                &task.revision,
-                &observed.identity,
+                &observed,
                 &encrypted,
             )?));
         }
 
-        let factors = self.with(|state| {
-            let live = workspace::unlocked(state, &task.session).ok()?;
-            let auth = live.draft_auth.as_ref()?;
-            let key_file = auth
-                .authorized_source_factor(&task.original.identity, &task.original.digest)
-                .ok()?;
-            Some((live.digest.clone(), key_file))
-        });
-        let model = if let Some((digest, key_file)) = factors {
+        let factors = self.with(|state| -> Result<Option<SaveFactors>, Error> {
+            let Ok(live) = workspace::unlocked(state, &task.session) else {
+                return Ok(None);
+            };
+            let mut factors =
+                source_factors(live, &task.original).map_err(|_| Error::ReadbackUnavailable)?;
+            if let Operation::Credentials(credentials) = &task.operation {
+                factors = credentials.verify_factors(factors)?;
+            }
+            Ok(Some(factors))
+        })?;
+        let model = if let Some(SaveFactors { digest, key_file }) = factors {
             let key_file = key_file.as_deref().map(String::as_str);
             let database = kdbx::read_with_canonical_factors(&encrypted, &digest, key_file)
                 .map_err(|_| Error::ReadbackUnavailable)?;
@@ -56,6 +79,7 @@ impl Core {
             Some(Box::new(VerifiedModel {
                 database,
                 draft_auth,
+                digest,
             }))
         } else {
             None
@@ -87,9 +111,14 @@ impl Core {
         };
         save.end_access(reply);
         if !save.can_continue(state) {
+            save.finish(state, reply, None);
             return;
         }
         match outcome {
+            Ok(ReadValue::SelectedKeyFileVerified) => {
+                reply.effects.push(save.read(state, ReadPurpose::Original));
+                state.pending_save = Some(save);
+            }
             Ok(ReadValue::Candidate(candidate))
                 if candidate.source_sha256() == &save.original.digest =>
             {
@@ -100,30 +129,30 @@ impl Core {
                 });
                 state.pending_save = Some(save);
             }
-            Ok(ReadValue::Candidate(_)) => save.finish(reply, Some(Error::Conflict)),
+            Ok(ReadValue::Candidate(_)) => save.finish(state, reply, Some(Error::Conflict)),
             Ok(ReadValue::Verified { model, version }) => {
                 let current = save.epoch == state.epoch;
                 let (keep_reference, recent_saved) =
-                    self.record_published_identity(state, &save, &version);
-                state.drafts.complete_saved(
-                    &save.revision,
-                    &save.original.identity,
-                    save.original.digest,
-                );
+                    self.record_published_identity(state, &save, &version, reply);
+                save.operation.complete(state, &save.original);
                 if let Some(model) = model.filter(|_| current) {
-                    let group = model
-                        .database
-                        .entry(EntryId::from_uuid(save.entry))
-                        .map(|entry| entry.parent().id().uuid().to_string());
+                    let event = save.operation.event(&model.database, &save.session);
                     let snapshot = state.token();
-                    if let (Some(group), Some(live)) = (group, state.unlocked.as_mut()) {
+                    if let (Some(event), Some(live)) = (event, state.unlocked.as_mut()) {
+                        save.operation.update_history(
+                            &mut state.structure_history,
+                            &live.database,
+                            &model.database,
+                            &save.original,
+                            &version,
+                        );
                         live.database = model.database;
                         live.draft_auth = model.draft_auth;
+                        live.digest = model.digest;
                         live.snapshot = snapshot;
-                        reply.events.push(Event::Saved {
-                            entry: format!("{}/{}", save.session, save.entry),
-                            group,
-                        });
+                        state.structure_command = None;
+                        state.settings_preview = None;
+                        reply.events.push(event);
                         if !recent_saved {
                             reply.events.push(Event::RecentSaveFailed);
                         }
@@ -137,7 +166,7 @@ impl Core {
                 {
                     save.readback_reference = None;
                 }
-                save.finish(reply, None);
+                save.finish_verified(state, reply);
             }
             Err(Error::Read(_) | Error::Limit | Error::ReadbackUnavailable)
                 if purpose == ReadPurpose::Published =>
@@ -146,7 +175,7 @@ impl Core {
             }
             Err(error) => {
                 let current = save.epoch == state.epoch;
-                save.finish(reply, current.then_some(error));
+                save.finish(state, reply, current.then_some(error));
             }
         }
     }
@@ -156,6 +185,7 @@ impl Core {
         state: &mut State,
         save: &Pending,
         version: &FileVersion,
+        reply: &mut Reply,
     ) -> (bool, bool) {
         let Some(reference) = save.readback_reference.as_ref() else {
             return (false, false);
@@ -169,9 +199,19 @@ impl Core {
             (state.unlocked.is_none() || state.epoch == save.epoch) && matches_original(target)
         });
         let selected_owns_reference = selected.is_some();
-        if let Some(target) = selected {
+        let mut retired_refs = Vec::new();
+        let selected_key = selected.map(|target| {
             target.identity = Some(version.identity.clone());
             target.reference = reference.clone();
+            retired_refs.extend(save.operation.update_recent(target));
+            target.key_file.clone()
+        });
+        if matches!(save.operation, Operation::Credentials(_)) {
+            state.access.suspended.insert(save.library.clone());
+            if let Some(key_file) = selected_key {
+                state.revoke_quick();
+                retired_refs.extend(state.access.accept_saved_key_file(key_file));
+            }
         }
         let recent_persisted = self.recent().is_some_and(|recent| {
             let Some(mut target) = recent.all_entries().into_iter().find(matches_original) else {
@@ -179,8 +219,29 @@ impl Core {
             };
             target.identity = Some(version.identity.clone());
             target.reference = reference.clone();
-            recent.store_entry(target, false).is_ok()
+            let old_key = save.operation.update_recent(&mut target);
+            match recent.store_entry(target, false) {
+                Ok(_) => {
+                    retired_refs.extend(old_key);
+                    true
+                }
+                Err(_) => false,
+            }
         });
+        let mut retired = super::super::Reply::default();
+        if save.epoch == state.epoch {
+            retired_refs.extend(state.discard_credential_key_after_save());
+        }
+        self.release_access_refs(state, retired_refs, &mut retired);
+        reply
+            .effects
+            .extend(retired.effects.into_iter().filter_map(|effect| {
+                if let super::super::Effect::ReleaseReference { reference } = effect {
+                    Some(Effect::ReleaseReference { reference })
+                } else {
+                    None
+                }
+            }));
         (
             selected_owns_reference || recent_persisted,
             recent_persisted,

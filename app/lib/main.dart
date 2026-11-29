@@ -8,9 +8,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show ExternalLibrary;
 
+import 'host/close_flow.dart';
 import 'host/effect_host.dart';
 import 'pages/app_settings.dart';
 import 'pages/app_shell.dart';
+import 'pages/unlock_page.dart' show CloseAuthentication;
 import 'platform/platform_channel.dart';
 import 'src/rust/api/vault.dart' as vault;
 import 'src/rust/api/access.dart' as access;
@@ -32,12 +34,14 @@ Future<void> main() async {
     appDataDir: '$support${Platform.pathSeparator}keelune',
   );
   final navigator = GlobalKey<NavigatorState>();
+  final closeAuthentication = ValueNotifier<CloseAuthentication?>(null);
   platform.setCloseHandler(
     'applicationWillTerminate',
     () async {
       await host.run(access.shutdown());
       await host.drain();
       host.dispose();
+      closeAuthentication.dispose();
     },
     onRequest: (id, scope) async {
       final target = switch (scope) {
@@ -46,35 +50,23 @@ Future<void> main() async {
         _ => null,
       };
       if (target == null) return false;
-      final window = target == session.CloseScopeView.window;
-      var result = session.requestClose(requestId: id, scope: target);
-      if (result.status == session.CloseStatusView.waitForSave) {
-        await host.drainDraftSaves();
-        result = session.requestClose(requestId: id, scope: target);
-        if (result.status == session.CloseStatusView.waitForSave) {
-          session.decideClose(requestId: id, discard: false);
-          return false;
-        }
-      }
-      if (result.status == session.CloseStatusView.confirm) {
-        final context = navigator.currentState?.overlay?.context;
-        final discard =
-            context != null &&
-            context.mounted &&
-            await confirmDiscard(
-              context,
-              title: window ? '放弃修改并关闭窗口？' : '放弃修改并退出应用？',
-              cancel: '继续编辑',
-              discard: window ? '放弃并关闭' : '放弃并退出',
-            );
-        result = session.decideClose(requestId: id, discard: discard);
-      }
-      if (result.status != session.CloseStatusView.allow) return false;
-      if (result.reply case final reply?) await host.run(reply);
-      return true;
+      return handleCloseRequest(
+        host,
+        navigator,
+        closeAuthentication,
+        id,
+        target,
+      );
     },
   );
-  runApp(KeeluneApp(host: host, platform: platform, navigatorKey: navigator));
+  runApp(
+    KeeluneApp(
+      host: host,
+      platform: platform,
+      navigatorKey: navigator,
+      closeAuthentication: closeAuthentication,
+    ),
+  );
   WidgetsBinding.instance.addPostFrameCallback((_) => host.run(reply));
 }
 
@@ -118,18 +110,21 @@ class KeeluneApp extends StatefulWidget {
     required this.host,
     required this.platform,
     this.navigatorKey,
+    this.closeAuthentication,
   }) : settingsWindow = false;
   const KeeluneApp.settings({
     super.key,
     required this.host,
     required this.platform,
   }) : settingsWindow = true,
-       navigatorKey = null;
+       navigatorKey = null,
+       closeAuthentication = null;
 
   final EffectHost host;
   final PlatformChannel platform;
   final bool settingsWindow;
   final GlobalKey<NavigatorState>? navigatorKey;
+  final ValueNotifier<CloseAuthentication?>? closeAuthentication;
 
   @override
   State<KeeluneApp> createState() => _KeeluneAppState();
@@ -199,7 +194,21 @@ class _KeeluneAppState extends State<KeeluneApp> {
       ),
       home: widget.settingsWindow
           ? AppSettingsPage(host: widget.host)
-          : AppShell(host: widget.host, platform: widget.platform),
+          : _mainPage(),
     );
+  }
+
+  Widget _mainPage() {
+    if (widget.closeAuthentication case final authentication?) {
+      return ValueListenableBuilder(
+        valueListenable: authentication,
+        builder: (_, value, _) => AppShell(
+          host: widget.host,
+          platform: widget.platform,
+          closeAuthentication: value,
+        ),
+      );
+    }
+    return AppShell(host: widget.host, platform: widget.platform);
   }
 }

@@ -13,6 +13,44 @@ use support::{Fixture, PASSWORD, entries, synthetic_vault};
 const PATH: &str = "/syn/a.kdbx";
 
 #[test]
+fn close_confirmation_can_adopt_a_save_that_started_while_it_was_open() {
+    use keelune_core::close::Decision;
+
+    let mut fixture = Fixture::with_core(Core::with_conditional_publication);
+    let (session, revision) = pending_creation(&mut fixture);
+    assert!(matches!(
+        fixture
+            .core
+            .request_close("open confirmation".into(), CloseScope::Window),
+        CloseReply::Confirm { can_save: true }
+    ));
+    let save = fixture
+        .core
+        .request_draft_save(&session, &revision)
+        .unwrap();
+    assert!(matches!(
+        fixture
+            .core
+            .choose_close("open confirmation", Decision::Save),
+        CloseReply::WaitForSave
+    ));
+    let events = drive_save(&fixture.core, &mut fixture.platform, save);
+    assert!(matches!(events.as_slice(), [Event::Saved { .. }]));
+    assert!(matches!(
+        fixture
+            .core
+            .request_close("open confirmation".into(), CloseScope::Window),
+        CloseReply::Allow(_)
+    ));
+    assert!(matches!(
+        fixture
+            .core
+            .request_close("next window".into(), CloseScope::Window),
+        CloseReply::Allow(_)
+    ));
+}
+
+#[test]
 fn close_waits_for_publication_and_keeps_the_window_after_a_conflict() {
     for conflict in [false, true] {
         let mut fixture = Fixture::with_core(Core::with_conditional_publication);

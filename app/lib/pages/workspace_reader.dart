@@ -12,6 +12,7 @@ class _WorkspaceReader extends StatefulWidget {
     required this.hideRevealed,
     this.onBack,
     this.onEdit,
+    this.onStructure,
     this.editFocus,
   });
 
@@ -23,6 +24,7 @@ class _WorkspaceReader extends StatefulWidget {
   final ValueChanged<_ReaderMediaRequest> onMedia;
   final VoidCallback? onBack;
   final VoidCallback? onEdit;
+  final ValueChanged<_StructureRequest>? onStructure;
   final FocusNode? editFocus;
 
   @override
@@ -195,6 +197,21 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
                             kind: KButtonKind.tonal,
                             onPressed: widget.onEdit,
                           ),
+                        if (widget.onStructure case final submit?) ...[
+                          if (entry.recycled)
+                            KButton(
+                              '恢复',
+                              key: const Key('workspace-entry-restore'),
+                              kind: KButtonKind.tonal,
+                              onPressed: () => submit(
+                                _StructureRequest.entry(
+                                  StructureIntentKindView.restore,
+                                  entry.id,
+                                ),
+                              ),
+                            ),
+                          _EntryStructureMenu(entry: entry, onOpen: submit),
+                        ],
                       ],
                     ),
                     const SizedBox(height: KSpace.xl),

@@ -1,10 +1,16 @@
 //! Workspace editing interfaces. Draft revisions retain their issuing session.
 use keelune_core::{
-    Zeroizing,
-    draft::{self, Change, Error, Revision, Target, Template},
+    FileError, FileResult, FileSelection, Reply, Zeroizing,
+    draft::{
+        self, AttachmentPickerReply, AttachmentPickerStatus, Change, Error, Revision, Target,
+        Template,
+    },
 };
 
-use super::session::core;
+use super::session::{
+    EffectView, FileErrorView, OutcomeKind, OutcomeView, ReplyView, adopt_open_file, core,
+    file_error,
+};
 
 #[derive(Clone, Copy)]
 pub enum DraftTemplateView {
@@ -317,4 +323,94 @@ pub fn workspace_fill_draft_password(
     let revision = Revision::from_reference(&revision).ok_or(Error::StaleRevision)?;
     let value = core().fill_draft_password(&session, &revision, operation, candidate_id)?;
     Ok(DraftView::project(&session, value))
+}
+
+pub struct DraftAttachmentDecisionView {
+    pub token: u64,
+    pub name: String,
+}
+
+pub struct DraftAttachmentReplyView {
+    pub effects: Vec<EffectView>,
+    pub draft: Option<DraftView>,
+    pub decision: Option<DraftAttachmentDecisionView>,
+    pub issue: Option<DraftIssueView>,
+    pub file_error: Option<FileErrorView>,
+}
+
+impl From<AttachmentPickerReply> for DraftAttachmentReplyView {
+    fn from(reply: AttachmentPickerReply) -> Self {
+        let mut view = Self {
+            effects: ReplyView::from(Reply {
+                effects: reply.effects,
+                events: Vec::new(),
+            })
+            .effects,
+            draft: None,
+            decision: None,
+            issue: None,
+            file_error: None,
+        };
+        match reply.status {
+            Some(AttachmentPickerStatus::Accepted(draft)) => {
+                let session = draft.revision.session().to_owned();
+                view.draft = Some(DraftView::project(&session, *draft));
+            }
+            Some(AttachmentPickerStatus::ConfirmReplacement { token, name }) => {
+                view.decision = Some(DraftAttachmentDecisionView {
+                    token,
+                    name: name.to_string(),
+                });
+            }
+            Some(AttachmentPickerStatus::Rejected(error)) => view.issue = Some(error.into()),
+            Some(AttachmentPickerStatus::ReadFailed(error)) => {
+                view.file_error = Some(match error {
+                    FileError::NotFound => FileErrorView::NotFound,
+                    FileError::PermissionDenied => FileErrorView::PermissionDenied,
+                    FileError::Io => FileErrorView::Io,
+                });
+            }
+            None => {}
+        }
+        view
+    }
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_pick_draft_attachment(
+    session: String,
+    revision: String,
+    operation: u64,
+) -> Result<DraftAttachmentReplyView, DraftIssueView> {
+    let revision = Revision::from_reference(&revision).ok_or(Error::StaleRevision)?;
+    Ok(core()
+        .pick_draft_attachment(&session, &revision, operation)?
+        .into())
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_decide_draft_attachment(token: u64, replace: bool) -> DraftAttachmentReplyView {
+    core().decide_draft_attachment(token, replace).into()
+}
+
+/// A file-open receipt transfers the owned descriptor to Rust for bounded reading.
+/// This runs on FRB's asynchronous executor and never returns attachment bytes.
+pub fn workspace_report_draft_attachment(outcome: OutcomeView) -> DraftAttachmentReplyView {
+    let result = match outcome.kind {
+        OutcomeKind::FileSelected => {
+            FileResult::Selected(outcome.selection.map(|file| FileSelection {
+                reference: file.reference,
+                file_name: file.file_name,
+                directory: None,
+                writable: None,
+            }))
+        }
+        OutcomeKind::AccessLease => outcome
+            .lease
+            .map_or(FileResult::Failed(FileError::Io), FileResult::Lease),
+        OutcomeKind::FileOpened => adopt_open_file(outcome.fd, None),
+        OutcomeKind::AccessFailed => FileResult::Failed(file_error(outcome.error)),
+        _ => FileResult::Failed(FileError::Io),
+    };
+    core().report_draft_attachment(outcome.token, result).into()
 }

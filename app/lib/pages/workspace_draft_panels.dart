@@ -101,8 +101,26 @@ extension on _WorkspaceDraftEditorState {
               ),
           ],
         ),
-        if (_draft.attachments.isNotEmpty)
-          Text('附件', style: ui.style(ui.type.rowTitle)),
+        _DraftRelatedRow(
+          title: '附件',
+          glyph: Glyph.paperclip,
+          fill: c.orangeC,
+          ink: c.onOrangeC,
+          detail: _draft.attachments.isEmpty
+              ? null
+              : '${_draft.attachments.length} 个附件',
+          trailing: [
+            KButton(
+              '添加附件',
+              key: const Key('workspace-draft-add-attachment'),
+              focusNode: _attachmentFocus,
+              kind: KButtonKind.tonal,
+              glyph: Glyph.plus,
+              busy: _addingAttachment && _attachmentDecision == null,
+              onPressed: _busy ? null : _pickAttachment,
+            ),
+          ],
+        ),
         for (final file in _draft.attachments)
           _DraftRelatedRow(
             title: file.name,

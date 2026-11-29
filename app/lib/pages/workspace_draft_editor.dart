@@ -26,28 +26,11 @@ String _draftIssueText(DraftIssueKindView issue) => switch (issue) {
   DraftIssueKindView.protectionFailed => '无法保护本次修改',
 };
 
-String _draftSaveIssueText(DraftSaveIssueView issue) => switch (issue) {
-  DraftSaveIssueView.busy => '正在保存草稿',
-  DraftSaveIssueView.unavailable ||
-  DraftSaveIssueView.unsupported => '此位置不支持安全保存',
-  DraftSaveIssueView.expired => '草稿已失效',
-  DraftSaveIssueView.noChanges => '没有待保存的修改',
-  DraftSaveIssueView.titleRequired => '请输入条目标题',
-  DraftSaveIssueView.conflict => '密码库已被其他应用修改',
-  DraftSaveIssueView.notFound => '密码库文件已不存在',
-  DraftSaveIssueView.permissionDenied => '没有保存文件的权限',
-  DraftSaveIssueView.limit => '草稿超出大小限制',
-  DraftSaveIssueView.candidate => '无法生成可安全保存的文件',
-  DraftSaveIssueView.stageFailed ||
-  DraftSaveIssueView.writeFailed => '无法写入文件，修改尚未保存',
-  DraftSaveIssueView.readFailed => '无法读取密码库文件',
-  DraftSaveIssueView.readbackUnavailable => '暂时无法确认保存结果',
-};
-
 class _WorkspaceDraftEditor extends StatefulWidget {
   const _WorkspaceDraftEditor({
     super.key,
     required this.session,
+    required this.host,
     required this.draft,
     required this.root,
     required this.tags,
@@ -59,6 +42,7 @@ class _WorkspaceDraftEditor extends StatefulWidget {
   });
 
   final String session;
+  final EffectHost host;
   final DraftView draft;
   final GroupNodeView root;
   final List<String> tags;
@@ -78,6 +62,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   final _titleFocus = FocusNode();
   final _formFocus = FocusScopeNode();
   final _generatorFocus = FocusNode();
+  final _attachmentFocus = FocusNode();
   final _identities = <String, Object>{};
   final _unaccepted = <Object>{};
   BigInt _operation = BigInt.zero;
@@ -86,6 +71,9 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   FocusNode? _promptOrigin;
   String? _issue;
   bool _saving = false;
+  bool _addingAttachment = false;
+  DraftAttachmentDecisionView? _attachmentDecision;
+  bool get _busy => _saving || _addingAttachment;
   bool _retrySave = false;
   bool _saveBlocked = false;
 
@@ -108,6 +96,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
     _titleFocus.dispose();
     _formFocus.dispose();
     _generatorFocus.dispose();
+    _attachmentFocus.dispose();
     super.dispose();
   }
 
@@ -121,7 +110,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   }
 
   bool _apply(DraftChangeView change, {bool showTemplateConflict = false}) {
-    if (_saving) return false;
+    if (_busy) return false;
     try {
       final reply = workspaceUpdateDraft(
         session: widget.session,
@@ -160,7 +149,82 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
     _issue = null;
   }
 
+  Future<void> _pickAttachment() async {
+    if (_busy) return;
+    setState(() => _addingAttachment = true);
+    await _runAttachment(
+      () => workspacePickDraftAttachment(
+        session: widget.session,
+        revision: _draft.revision,
+        operation: _nextOperation(),
+      ),
+    );
+  }
+
+  Future<void> _decideAttachment(
+    DraftAttachmentDecisionView decision, {
+    required bool replace,
+  }) async {
+    setState(() => _attachmentDecision = null);
+    _closePrompt();
+    await _runAttachment(
+      () => workspaceDecideDraftAttachment(
+        token: decision.token,
+        replace: replace,
+      ),
+    );
+  }
+
+  Future<void> _runAttachment(
+    DraftAttachmentReplyView Function() request,
+  ) async {
+    try {
+      final reply = await widget.host.runDraftAttachment(request());
+      if (!mounted) return;
+      if (reply.decision case final decision?) {
+        setState(() => _attachmentDecision = decision);
+        _openPrompt(
+          (_) => KConfirmation(
+            title: '替换同名附件？',
+            detail: '${decision.name}\n保存条目后替换原附件。',
+            cancel: '取消',
+            action: '替换',
+            onCancel: () => _decideAttachment(decision, replace: false),
+            onAction: () => _decideAttachment(decision, replace: true),
+          ),
+        );
+        return;
+      }
+      final error = switch (reply.fileError) {
+        FileErrorView.notFound => '选中的文件已不存在',
+        FileErrorView.permissionDenied => '没有读取附件的权限',
+        FileErrorView.tooLarge => '附件超出大小限制',
+        null => reply.issue == null ? null : _draftIssueText(reply.issue!.kind),
+        _ => '无法读取附件，请重新选择',
+      };
+      _finishAttachment(draft: reply.draft, error: error);
+    } on DraftIssueView catch (error) {
+      if (mounted) _finishAttachment(error: _draftIssueText(error.kind));
+    } on Exception {
+      if (mounted) _finishAttachment(error: '无法读取附件，请重新选择');
+    }
+  }
+
+  void _finishAttachment({DraftView? draft, String? error}) {
+    setState(() {
+      if (draft != null) _accept(draft);
+      _addingAttachment = false;
+    });
+    if (error != null) showToast(context, error);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _attachmentFocus.context != null) {
+        _attachmentFocus.requestFocus();
+      }
+    });
+  }
+
   bool fillPassword(BigInt candidate) {
+    if (_busy) return false;
     try {
       final reply = workspaceFillDraftPassword(
         session: widget.session,
@@ -182,7 +246,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   }
 
   void _openPrompt(Widget Function(VoidCallback) builder) {
-    if (_prompt != null || _saving) return;
+    if (_prompt != null || (_busy && _attachmentDecision == null)) return;
     _promptOrigin = FocusManager.instance.primaryFocus;
     setState(() {
       _visibleField = null;
@@ -201,6 +265,11 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
 
   Future<void> cancel() async {
     if (_saving) return;
+    if (_attachmentDecision case final decision?) {
+      await _decideAttachment(decision, replace: false);
+      return;
+    }
+    if (_addingAttachment) return;
     if (_prompt != null) {
       _closePrompt();
       return;
@@ -232,7 +301,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   }
 
   Future<void> _save() async {
-    if (_saving || _saveBlocked || !_draft.dirty || _unaccepted.isNotEmpty) {
+    if (_busy || _saveBlocked || !_draft.dirty || _unaccepted.isNotEmpty) {
       return;
     }
     final origin = _formFocus.focusedChild;
@@ -246,7 +315,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
     } on DraftSaveIssueView catch (error) {
       if (mounted) {
         setState(() {
-          _issue = _draftSaveIssueText(error);
+          _issue = draftSaveIssueText(error);
           _saveBlocked = error == DraftSaveIssueView.conflict;
           _retrySave = switch (error) {
             DraftSaveIssueView.stageFailed ||
@@ -306,14 +375,15 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
         '取消',
         key: const Key('workspace-draft-cancel'),
         kind: KButtonKind.tonal,
-        onPressed: _saving ? null : cancel,
+        onPressed: _busy ? null : cancel,
       ),
       KButton(
         _retrySave ? '重试保存' : '保存',
         key: const Key('workspace-draft-save'),
         kind: KButtonKind.primary,
         busy: _saving,
-        onPressed: !_saveBlocked && _draft.dirty && _unaccepted.isEmpty
+        onPressed:
+            !_busy && !_saveBlocked && _draft.dirty && _unaccepted.isEmpty
             ? _save
             : null,
       ),
@@ -348,7 +418,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                 key: const Key('workspace-draft-title'),
                 identity: _titleFocus,
                 accepted: title.value,
-                readOnly: _saving,
+                readOnly: _busy,
                 label: '条目标题',
                 focus: _titleFocus,
                 obscure: title.isProtected,
@@ -469,7 +539,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
             },
       generatorFocus: field.name == 'Password' ? _generatorFocus : null,
       revealed: _visibleField == field.name,
-      readOnly: _saving,
+      readOnly: _busy,
     );
   }
 

@@ -1,7 +1,9 @@
 //! Session-owned previews. Obtaining or validating a preview does not change a vault.
+use super::undo::{Change, Name, Position};
 use super::{
-    Database, Error, GroupId, Impact, Object, Removal, RemovalPlan, destination_is_legal,
-    preview_removal, restore_location, validate_name,
+    Database, Error, GroupId, Impact, Object, Removal, RemovalPlan, apply_removal, create_group,
+    destination_is_legal, move_object, preview_removal, rename_group, restore, restore_location,
+    validate_name,
 };
 use crate::session::{
     Core, OpenError, State, Token, Unlocked,
@@ -31,6 +33,8 @@ pub enum Action {
     DeletePermanently,
     Restore,
     EmptyRecycle,
+    Undo,
+    Redo,
 }
 
 pub struct Preview {
@@ -96,7 +100,6 @@ impl From<Error> for CommandError {
     fn from(error: Error) -> Self {
         match error {
             Error::Missing => Self::Missing,
-            #[cfg(test)]
             Error::IllegalDestination => Self::IllegalDestination,
             Error::ProtectedGroup => Self::ProtectedGroup,
             Error::Recycled => Self::Recycled,
@@ -104,18 +107,15 @@ impl From<Error> for CommandError {
             Error::InvalidName => Self::InvalidName,
             Error::Empty => Self::Empty,
             Error::Limit => Self::Limit,
-            #[cfg(test)]
             Error::UnexpectedDestination => Self::UnexpectedDestination,
-            #[cfg(test)]
             Error::ChooseDestination => Self::ChooseDestination,
-            #[cfg(test)]
             Error::ConfirmationRequired => Self::ConfirmationRequired,
-            #[cfg(test)]
             Error::Changed => Self::Expired,
         }
     }
 }
 
+#[derive(Clone)]
 enum Plan {
     Create {
         parent: GroupId,
@@ -138,6 +138,120 @@ pub(in crate::session) struct Pending {
     snapshot: Token,
     source_version: [u8; 32],
     plan: Plan,
+}
+
+/// A validated command removed from the preview slot on starting a transaction.
+#[derive(Clone)]
+pub(in crate::session) struct Approved {
+    pub reference: Token,
+    pub snapshot: Token,
+    plan: Plan,
+    destination: Option<GroupId>,
+    created_group: Option<GroupId>,
+    source_version: [u8; 32],
+}
+
+impl Approved {
+    pub(in crate::session) fn reversible(
+        &self,
+        before: &Database,
+        after: &Database,
+    ) -> Option<Change> {
+        match &self.plan {
+            Plan::Create { parent, .. } => {
+                let id = self.created_group?;
+                let group = after.group(id)?;
+                Some(Change::Create {
+                    id,
+                    parent: *parent,
+                    group: Box::new((*group).clone()),
+                })
+            }
+            Plan::Rename { group, .. } => {
+                let before = before.group(*group)?;
+                let after = after.group(*group)?;
+                Some(Change::Rename {
+                    group: *group,
+                    before: Name {
+                        text: before.name.clone(),
+                        times: before.times.clone(),
+                    },
+                    after: Name {
+                        text: after.name.clone(),
+                        times: after.times.clone(),
+                    },
+                })
+            }
+            Plan::Move(object)
+            | Plan::Restore { object, .. }
+            | Plan::Remove(RemovalPlan {
+                action: Removal::Trash(object),
+                ..
+            }) => Some(Change::Relocate {
+                object: *object,
+                before: Position::read(before, *object).ok()?,
+                after: Position::read(after, *object).ok()?,
+            }),
+            Plan::Remove(_) => None,
+        }
+    }
+
+    pub(in crate::session) fn apply(&self, db: &mut Database) -> Result<(), CommandError> {
+        match &self.plan {
+            Plan::Create { parent, name } => create_group(
+                db,
+                self.created_group.ok_or(CommandError::Expired)?,
+                *parent,
+                name,
+            )?,
+            Plan::Rename { group, name } => {
+                if !rename_group(db, *group, name)? {
+                    return Err(CommandError::NoChanges);
+                }
+            }
+            Plan::Move(object) => {
+                let destination = self.destination.ok_or(CommandError::ChooseDestination)?;
+                if !move_object(db, *object, destination)? {
+                    return Err(CommandError::NoChanges);
+                }
+            }
+            Plan::Remove(plan) => apply_removal(db, self.source_version, plan.clone(), true)?,
+            Plan::Restore { object, original } => {
+                let alternative = if original.is_none() {
+                    self.destination
+                } else {
+                    None
+                };
+                restore(db, *object, alternative)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub(in crate::session) fn saved(
+        &self,
+        db: &Database,
+        session: &str,
+    ) -> (Action, Option<String>, Option<String>) {
+        let target = match &self.plan {
+            Plan::Create { .. } => self.created_group.map(Object::Group),
+            Plan::Remove(_) => None,
+            _ => self.plan.target(),
+        };
+        let (entry, group) = match target {
+            Some(Object::Entry(id)) => (
+                Some(format!("{session}/{}", id.uuid())),
+                db.entry(id).map(|entry| entry.parent().id()),
+            ),
+            Some(Object::Group(id)) => (None, Some(id)),
+            None => (None, None),
+        };
+        (
+            self.plan.action(),
+            entry,
+            group.map(|id| id.uuid().to_string()),
+        )
+    }
 }
 
 fn object(vault: &Unlocked, source: ObjectRef<'_>) -> Result<Object, CommandError> {
@@ -356,6 +470,43 @@ fn pending<'a>(
     Ok((&vault.database, pending))
 }
 
+impl Pending {
+    fn checked_destination(
+        &self,
+        db: &Database,
+        decision: Decision<'_>,
+    ) -> Result<Option<GroupId>, CommandError> {
+        if let Plan::Remove(plan) = &self.plan {
+            let current = preview_removal(db, self.source_version, self.plan.target())
+                .map_err(|_| CommandError::Expired)?;
+            if current != *plan {
+                return Err(CommandError::Expired);
+            }
+            if plan.needs_confirmation && !decision.confirmed {
+                return Err(CommandError::ConfirmationRequired);
+            }
+        }
+        self.plan.select(db, decision)
+    }
+}
+
+pub(in crate::session) fn approve(
+    state: &State,
+    session: &str,
+    reference: Token,
+    decision: Decision<'_>,
+) -> Result<Approved, CommandError> {
+    let (db, witness) = pending(state, session, reference)?;
+    Ok(Approved {
+        reference,
+        snapshot: witness.snapshot,
+        destination: witness.checked_destination(db, decision)?,
+        created_group: matches!(witness.plan, Plan::Create { .. }).then(GroupId::new),
+        plan: witness.plan.clone(),
+        source_version: witness.source_version,
+    })
+}
+
 impl Core {
     pub fn preview_structure(
         &self,
@@ -444,17 +595,7 @@ impl Core {
     ) -> Result<Validated, CommandError> {
         self.with(|state| {
             let (db, pending) = pending(state, session, reference)?;
-            if let Plan::Remove(plan) = &pending.plan {
-                let current = preview_removal(db, pending.source_version, pending.plan.target())
-                    .map_err(|_| CommandError::Expired)?;
-                if current != *plan {
-                    return Err(CommandError::Expired);
-                }
-                if plan.needs_confirmation && !decision.confirmed {
-                    return Err(CommandError::ConfirmationRequired);
-                }
-            }
-            let selected = pending.plan.select(db, decision)?;
+            let selected = pending.checked_destination(db, decision)?;
             Ok(Validated {
                 action: pending.plan.action(),
                 destination: selected.map(|id| choice(db, id, None)).transpose()?,

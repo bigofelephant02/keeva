@@ -160,6 +160,8 @@ def css(t):
                 f'confirm-{role}Line': f'{line / size:g}',
                 f'confirm-{role}Weight': weight}
     size = {'toast-duration-ms': t['motionMs']['toast'],
+            'toast-action-duration-ms': t['motionMs']['actionToast'],
+            'layout-toast-max': f"{t['layout']['toastMax']}px",
             'opacity-tonalFill': f"{t['stateOpacity']['tonalFill']:.0%}",
             **{f'space-{k}': f'{v}px' for k, v in t['space'].items()},
             **{f'radius-{k}': f'{v}px' for k, v in t['radius'].items()},

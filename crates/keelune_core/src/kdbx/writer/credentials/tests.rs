@@ -1,5 +1,8 @@
 use super::*;
-use crate::kdbx::writer::tests::{PASSWORD, check_keepassxc, save};
+use crate::kdbx::writer::{
+    key_with_factors,
+    tests::{PASSWORD, check_keepassxc, save},
+};
 use keepass::{
     Database,
     config::KdfConfig,

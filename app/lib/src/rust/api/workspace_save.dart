@@ -4,12 +4,14 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'access.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
+import 'workspace_structure.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 Future<DraftSaveReplyView> workspaceSaveDraft({
   required String session,
@@ -18,6 +20,105 @@ Future<DraftSaveReplyView> workspaceSaveDraft({
   session: session,
   revision: revision,
 );
+
+Future<DraftSaveReplyView> workspaceCommitStructure({
+  required String session,
+  required BigInt reference,
+  required StructureDecisionView decision,
+}) => RustLib.instance.api.crateApiWorkspaceSaveWorkspaceCommitStructure(
+  session: session,
+  reference: reference,
+  decision: decision,
+);
+
+Future<DraftSaveReplyView> workspaceDeleteHistory({
+  required String session,
+  required String entryId,
+  required String versionId,
+  required bool confirmed,
+}) => RustLib.instance.api.crateApiWorkspaceSaveWorkspaceDeleteHistory(
+  session: session,
+  entryId: entryId,
+  versionId: versionId,
+  confirmed: confirmed,
+);
+
+Future<DraftSaveReplyView> workspaceUndoStructure({
+  required String session,
+  required BigInt reference,
+  required StructureUndoDirectionView direction,
+}) => RustLib.instance.api.crateApiWorkspaceSaveWorkspaceUndoStructure(
+  session: session,
+  reference: reference,
+  direction: direction,
+);
+
+LibrarySettingsView workspaceLibrarySettings({required String session}) =>
+    RustLib.instance.api.crateApiWorkspaceSaveWorkspaceLibrarySettings(
+      session: session,
+    );
+
+LibrarySettingsPreviewView workspacePreviewLibrarySettings({
+  required String session,
+  required LibrarySettingsEditView edit,
+}) => RustLib.instance.api.crateApiWorkspaceSaveWorkspacePreviewLibrarySettings(
+  session: session,
+  edit: edit,
+);
+
+void workspaceCancelLibrarySettings({
+  required String session,
+  required BigInt reference,
+}) => RustLib.instance.api.crateApiWorkspaceSaveWorkspaceCancelLibrarySettings(
+  session: session,
+  reference: reference,
+);
+
+Future<DraftSaveReplyView> workspaceSaveLibrarySettings({
+  required String session,
+  required BigInt reference,
+  required bool confirmed,
+}) => RustLib.instance.api.crateApiWorkspaceSaveWorkspaceSaveLibrarySettings(
+  session: session,
+  reference: reference,
+  confirmed: confirmed,
+);
+
+Future<CredentialSaveRequestView> workspaceChangeCredentials({
+  required String session,
+  required CredentialChangeView change,
+}) => RustLib.instance.api.crateApiWorkspaceSaveWorkspaceChangeCredentials(
+  session: session,
+  change: change,
+);
+
+Future<DraftSaveReplyView> workspaceRetryCredentialsReadback({
+  required String session,
+  required BigInt reference,
+}) =>
+    RustLib.instance.api.crateApiWorkspaceSaveWorkspaceRetryCredentialsReadback(
+      session: session,
+      reference: reference,
+    );
+
+CredentialPickerReplyView workspacePickCredentialKeyFile({
+  required String session,
+}) => RustLib.instance.api.crateApiWorkspaceSaveWorkspacePickCredentialKeyFile(
+  session: session,
+);
+
+CredentialPickerReplyView workspaceClearCredentialKeyFile({
+  required String session,
+  required BigInt reference,
+}) => RustLib.instance.api.crateApiWorkspaceSaveWorkspaceClearCredentialKeyFile(
+  session: session,
+  reference: reference,
+);
+
+Future<CredentialPickerReplyView> workspaceReportCredentialKeyFile({
+  required OutcomeView outcome,
+}) => RustLib.instance.api
+    .crateApiWorkspaceSaveWorkspaceReportCredentialKeyFile(outcome: outcome);
 
 DraftSaveClaimView? claimDraftSaveEffect({required BigInt token}) => RustLib
     .instance
@@ -29,6 +130,109 @@ Future<DraftSaveReplyView> reportDraftSaveEffect({
 }) => RustLib.instance.api.crateApiWorkspaceSaveReportDraftSaveEffect(
   outcome: outcome,
 );
+
+class CredentialChangeView {
+  final String currentPassword;
+  final String newPassword;
+  final String confirmation;
+  final CredentialKeyFileChangeView keyFile;
+  final BigInt? pickedReference;
+
+  const CredentialChangeView({
+    required this.currentPassword,
+    required this.newPassword,
+    required this.confirmation,
+    required this.keyFile,
+    this.pickedReference,
+  });
+
+  @override
+  int get hashCode =>
+      currentPassword.hashCode ^
+      newPassword.hashCode ^
+      confirmation.hashCode ^
+      keyFile.hashCode ^
+      pickedReference.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CredentialChangeView &&
+          runtimeType == other.runtimeType &&
+          currentPassword == other.currentPassword &&
+          newPassword == other.newPassword &&
+          confirmation == other.confirmation &&
+          keyFile == other.keyFile &&
+          pickedReference == other.pickedReference;
+}
+
+enum CredentialKeyFileChangeView { keep, remove, replace }
+
+class CredentialKeyFileSelectionView {
+  final BigInt reference;
+  final String displayName;
+
+  const CredentialKeyFileSelectionView({
+    required this.reference,
+    required this.displayName,
+  });
+
+  @override
+  int get hashCode => reference.hashCode ^ displayName.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CredentialKeyFileSelectionView &&
+          runtimeType == other.runtimeType &&
+          reference == other.reference &&
+          displayName == other.displayName;
+}
+
+class CredentialPickerReplyView {
+  final List<EffectView> effects;
+  final CredentialKeyFileSelectionView? selection;
+  final DraftSaveIssueView? issue;
+
+  const CredentialPickerReplyView({
+    required this.effects,
+    this.selection,
+    this.issue,
+  });
+
+  @override
+  int get hashCode => effects.hashCode ^ selection.hashCode ^ issue.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CredentialPickerReplyView &&
+          runtimeType == other.runtimeType &&
+          effects == other.effects &&
+          selection == other.selection &&
+          issue == other.issue;
+}
+
+class CredentialSaveRequestView {
+  final BigInt reference;
+  final DraftSaveReplyView reply;
+
+  const CredentialSaveRequestView({
+    required this.reference,
+    required this.reply,
+  });
+
+  @override
+  int get hashCode => reference.hashCode ^ reply.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CredentialSaveRequestView &&
+          runtimeType == other.runtimeType &&
+          reference == other.reference &&
+          reply == other.reply;
+}
 
 class DraftSaveClaimView {
   final Uint8List? bytes;
@@ -98,24 +302,44 @@ class DraftSaveEffectView {
           preparedDigest == other.preparedDigest;
 }
 
-enum DraftSaveEventKindView { failed, saved, recentSaveFailed }
+enum DraftSaveEventKindView {
+  failed,
+  saved,
+  structureSaved,
+  historyDeleted,
+  librarySettingsSaved,
+  credentialsSaved,
+  recentSaveFailed,
+}
 
 class DraftSaveEventView {
   final DraftSaveEventKindView kind;
   final DraftSaveIssueView? issue;
   final String? entryId;
   final String? groupId;
+  final StructureActionView? action;
+  final BigInt? reference;
+  final String? versionId;
 
   const DraftSaveEventView({
     required this.kind,
     this.issue,
     this.entryId,
     this.groupId,
+    this.action,
+    this.reference,
+    this.versionId,
   });
 
   @override
   int get hashCode =>
-      kind.hashCode ^ issue.hashCode ^ entryId.hashCode ^ groupId.hashCode;
+      kind.hashCode ^
+      issue.hashCode ^
+      entryId.hashCode ^
+      groupId.hashCode ^
+      action.hashCode ^
+      reference.hashCode ^
+      versionId.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -125,7 +349,10 @@ class DraftSaveEventView {
           kind == other.kind &&
           issue == other.issue &&
           entryId == other.entryId &&
-          groupId == other.groupId;
+          groupId == other.groupId &&
+          action == other.action &&
+          reference == other.reference &&
+          versionId == other.versionId;
 }
 
 enum DraftSaveIssueView {
@@ -144,6 +371,15 @@ enum DraftSaveIssueView {
   writeFailed,
   readFailed,
   readbackUnavailable,
+  invalidLibraryName,
+  invalidHistoryLimit,
+  confirmationRequired,
+  emptyCredential,
+  credentialTooLong,
+  credentialConfirmationMismatch,
+  currentCredentialRejected,
+  credentialKeyFileFailed,
+  credentialSameFile,
 }
 
 enum DraftSaveOutcomeKindView {
@@ -252,6 +488,93 @@ class FileVersionView {
           identityScope == other.identityScope &&
           identityValue == other.identityValue &&
           digest == other.digest;
+}
+
+class LibrarySettingsEditView {
+  final String? name;
+  final PlatformInt64? historyMaxItems;
+  final PlatformInt64? historyMaxSize;
+  final bool? recycleEnabled;
+
+  const LibrarySettingsEditView({
+    this.name,
+    this.historyMaxItems,
+    this.historyMaxSize,
+    this.recycleEnabled,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^
+      historyMaxItems.hashCode ^
+      historyMaxSize.hashCode ^
+      recycleEnabled.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LibrarySettingsEditView &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          historyMaxItems == other.historyMaxItems &&
+          historyMaxSize == other.historyMaxSize &&
+          recycleEnabled == other.recycleEnabled;
+}
+
+class LibrarySettingsPreviewView {
+  final BigInt reference;
+  final BigInt affectedEntries;
+  final BigInt removedVersions;
+
+  const LibrarySettingsPreviewView({
+    required this.reference,
+    required this.affectedEntries,
+    required this.removedVersions,
+  });
+
+  @override
+  int get hashCode =>
+      reference.hashCode ^ affectedEntries.hashCode ^ removedVersions.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LibrarySettingsPreviewView &&
+          runtimeType == other.runtimeType &&
+          reference == other.reference &&
+          affectedEntries == other.affectedEntries &&
+          removedVersions == other.removedVersions;
+}
+
+class LibrarySettingsView {
+  final String? name;
+  final PlatformInt64? historyMaxItems;
+  final PlatformInt64? historyMaxSize;
+  final bool recycleEnabled;
+
+  const LibrarySettingsView({
+    this.name,
+    this.historyMaxItems,
+    this.historyMaxSize,
+    required this.recycleEnabled,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^
+      historyMaxItems.hashCode ^
+      historyMaxSize.hashCode ^
+      recycleEnabled.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LibrarySettingsView &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          historyMaxItems == other.historyMaxItems &&
+          historyMaxSize == other.historyMaxSize &&
+          recycleEnabled == other.recycleEnabled;
 }
 
 class PreparedFileView {

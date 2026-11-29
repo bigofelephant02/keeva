@@ -1,7 +1,14 @@
 //! Submit a draft and relay file operation results. The save state stays in Core.
-use keelune_core::{FileError, FileIdentity, FileResult, draft::Revision, save};
+use keelune_core::{FileError, FileIdentity, FileResult, FileSelection, draft::Revision, save};
+use zeroize::Zeroizing;
 
-use super::session::{FileErrorView, adopt_open_file, core, file_error};
+use super::session::{
+    EffectView, FileErrorView, OutcomeKind, OutcomeView, ReplyView, adopt_open_file, core,
+    file_error,
+};
+use super::workspace_structure::{
+    StructureActionView, StructureDecisionView, StructureUndoDirectionView,
+};
 
 #[derive(Clone, Copy)]
 pub enum DraftSaveIssueView {
@@ -20,6 +27,15 @@ pub enum DraftSaveIssueView {
     WriteFailed,
     ReadFailed,
     ReadbackUnavailable,
+    InvalidLibraryName,
+    InvalidHistoryLimit,
+    ConfirmationRequired,
+    EmptyCredential,
+    CredentialTooLong,
+    CredentialConfirmationMismatch,
+    CurrentCredentialRejected,
+    CredentialKeyFileFailed,
+    CredentialSameFile,
 }
 
 impl From<save::Error> for DraftSaveIssueView {
@@ -43,6 +59,29 @@ impl From<save::Error> for DraftSaveIssueView {
             save::Error::Candidate => Self::Candidate,
             save::Error::Stage => Self::StageFailed,
             save::Error::ReadbackUnavailable => Self::ReadbackUnavailable,
+            save::Error::Structure(issue) => {
+                use keelune_core::structure::CommandError;
+                match issue {
+                    CommandError::WriteRestricted(_) => Self::Unavailable,
+                    CommandError::Expired | CommandError::Missing => Self::Expired,
+                    CommandError::NoChanges | CommandError::Empty => Self::NoChanges,
+                    CommandError::Limit => Self::Limit,
+                    _ => Self::Candidate,
+                }
+            }
+            save::Error::HistoryConfirmationRequired => Self::Candidate,
+            save::Error::HistoryUnavailable => Self::Expired,
+            save::Error::SettingsInvalidName => Self::InvalidLibraryName,
+            save::Error::SettingsInvalidHistoryLimit => Self::InvalidHistoryLimit,
+            save::Error::SettingsConfirmationRequired => Self::ConfirmationRequired,
+            save::Error::SettingsExpired => Self::Expired,
+            save::Error::CredentialEmptyPassword => Self::EmptyCredential,
+            save::Error::CredentialPasswordTooLong => Self::CredentialTooLong,
+            save::Error::CredentialConfirmationMismatch => Self::CredentialConfirmationMismatch,
+            save::Error::CredentialCurrentRejected => Self::CurrentCredentialRejected,
+            save::Error::CredentialKeyFile => Self::CredentialKeyFileFailed,
+            save::Error::CredentialSameFile => Self::CredentialSameFile,
+            save::Error::CredentialExpired => Self::Expired,
         }
     }
 }
@@ -171,6 +210,10 @@ impl From<save::Effect> for DraftSaveEffectView {
 pub enum DraftSaveEventKindView {
     Failed,
     Saved,
+    StructureSaved,
+    HistoryDeleted,
+    LibrarySettingsSaved,
+    CredentialsSaved,
     RecentSaveFailed,
 }
 
@@ -179,22 +222,61 @@ pub struct DraftSaveEventView {
     pub issue: Option<DraftSaveIssueView>,
     pub entry_id: Option<String>,
     pub group_id: Option<String>,
+    pub action: Option<StructureActionView>,
+    pub reference: Option<u64>,
+    pub version_id: Option<String>,
 }
 
 impl From<save::Event> for DraftSaveEventView {
     fn from(event: save::Event) -> Self {
         use DraftSaveEventKindView as Kind;
-        let (kind, issue, entry_id, group_id) = match event {
-            save::Event::Failed(error) => (Kind::Failed, Some(error.into()), None, None),
-            save::Event::Saved { entry, group } => (Kind::Saved, None, Some(entry), Some(group)),
-            save::Event::RecentSaveFailed => (Kind::RecentSaveFailed, None, None, None),
+        let mut view = Self {
+            kind: Kind::RecentSaveFailed,
+            issue: None,
+            entry_id: None,
+            group_id: None,
+            action: None,
+            reference: None,
+            version_id: None,
         };
-        Self {
-            kind,
-            issue,
-            entry_id,
-            group_id,
+        match event {
+            save::Event::Failed(error) => {
+                view.kind = Kind::Failed;
+                view.issue = Some(error.into());
+            }
+            save::Event::Saved { entry, group } => {
+                view.kind = Kind::Saved;
+                view.entry_id = Some(entry);
+                view.group_id = Some(group);
+            }
+            save::Event::StructureSaved {
+                reference,
+                action,
+                entry,
+                group,
+            } => {
+                view.kind = Kind::StructureSaved;
+                view.reference = Some(reference);
+                view.action = Some(action.into());
+                view.entry_id = entry;
+                view.group_id = group;
+            }
+            save::Event::HistoryDeleted { entry, version } => {
+                view.kind = Kind::HistoryDeleted;
+                view.entry_id = Some(entry);
+                view.version_id = Some(version);
+            }
+            save::Event::LibrarySettingsSaved { reference } => {
+                view.kind = Kind::LibrarySettingsSaved;
+                view.reference = Some(reference);
+            }
+            save::Event::CredentialsSaved { reference } => {
+                view.kind = Kind::CredentialsSaved;
+                view.reference = Some(reference);
+            }
+            save::Event::RecentSaveFailed => {}
         }
+        view
     }
 }
 
@@ -298,6 +380,261 @@ pub fn workspace_save_draft(
 ) -> Result<DraftSaveReplyView, DraftSaveIssueView> {
     let revision = Revision::from_reference(&revision).ok_or(DraftSaveIssueView::Expired)?;
     Ok(core().request_draft_save(&session, &revision)?.into())
+}
+
+pub fn workspace_commit_structure(
+    session: String,
+    reference: u64,
+    decision: StructureDecisionView,
+) -> Result<DraftSaveReplyView, DraftSaveIssueView> {
+    Ok(core()
+        .request_structure_save(
+            &session,
+            reference,
+            keelune_core::structure::Decision {
+                confirmed: decision.confirmed,
+                destination: decision.destination.as_deref(),
+            },
+        )?
+        .into())
+}
+
+pub fn workspace_delete_history(
+    session: String,
+    entry_id: String,
+    version_id: String,
+    confirmed: bool,
+) -> Result<DraftSaveReplyView, DraftSaveIssueView> {
+    Ok(core()
+        .request_history_deletion(&session, &entry_id, &version_id, confirmed)?
+        .into())
+}
+
+pub fn workspace_undo_structure(
+    session: String,
+    reference: u64,
+    direction: StructureUndoDirectionView,
+) -> Result<DraftSaveReplyView, DraftSaveIssueView> {
+    Ok(core()
+        .request_structure_undo(&session, reference, direction.into())?
+        .into())
+}
+
+pub struct LibrarySettingsView {
+    pub name: Option<String>,
+    pub history_max_items: Option<i64>,
+    pub history_max_size: Option<i64>,
+    pub recycle_enabled: bool,
+}
+
+pub struct LibrarySettingsEditView {
+    pub name: Option<String>,
+    pub history_max_items: Option<i64>,
+    pub history_max_size: Option<i64>,
+    pub recycle_enabled: Option<bool>,
+}
+
+pub struct LibrarySettingsPreviewView {
+    pub reference: u64,
+    pub affected_entries: u64,
+    pub removed_versions: u64,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_library_settings(
+    session: String,
+) -> Result<LibrarySettingsView, DraftSaveIssueView> {
+    let settings = core().library_settings(&session)?;
+    Ok(LibrarySettingsView {
+        name: settings.name,
+        history_max_items: settings.history_max_items,
+        history_max_size: settings.history_max_size,
+        recycle_enabled: settings.recycle_enabled,
+    })
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_preview_library_settings(
+    session: String,
+    edit: LibrarySettingsEditView,
+) -> Result<LibrarySettingsPreviewView, DraftSaveIssueView> {
+    let preview = core().preview_library_settings(
+        &session,
+        save::LibrarySettingsEdit {
+            name: edit.name,
+            history_max_items: edit.history_max_items,
+            history_max_size: edit.history_max_size,
+            recycle_enabled: edit.recycle_enabled,
+        },
+    )?;
+    Ok(LibrarySettingsPreviewView {
+        reference: preview.reference,
+        affected_entries: preview.affected_entries,
+        removed_versions: preview.removed_versions,
+    })
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_cancel_library_settings(
+    session: String,
+    reference: u64,
+) -> Result<(), DraftSaveIssueView> {
+    Ok(core().cancel_library_settings_preview(&session, reference)?)
+}
+
+pub fn workspace_save_library_settings(
+    session: String,
+    reference: u64,
+    confirmed: bool,
+) -> Result<DraftSaveReplyView, DraftSaveIssueView> {
+    Ok(core()
+        .request_library_settings_save(&session, reference, confirmed)?
+        .into())
+}
+
+#[derive(Clone, Copy)]
+pub enum CredentialKeyFileChangeView {
+    Keep,
+    Remove,
+    Replace,
+}
+
+pub struct CredentialChangeView {
+    pub current_password: String,
+    pub new_password: String,
+    pub confirmation: String,
+    pub key_file: CredentialKeyFileChangeView,
+    pub picked_reference: Option<u64>,
+}
+
+pub struct CredentialSaveRequestView {
+    pub reference: u64,
+    pub reply: DraftSaveReplyView,
+}
+
+pub fn workspace_change_credentials(
+    session: String,
+    change: CredentialChangeView,
+) -> Result<CredentialSaveRequestView, DraftSaveIssueView> {
+    let current_password = Zeroizing::new(change.current_password);
+    let new_password = Zeroizing::new(change.new_password);
+    let confirmation = Zeroizing::new(change.confirmation);
+    let key_file = match change.key_file {
+        CredentialKeyFileChangeView::Keep => save::CredentialKeyFileChange::Keep,
+        CredentialKeyFileChangeView::Remove => save::CredentialKeyFileChange::Remove,
+        CredentialKeyFileChangeView::Replace => save::CredentialKeyFileChange::Replace {
+            reference: change
+                .picked_reference
+                .ok_or(DraftSaveIssueView::CredentialKeyFileFailed)?,
+        },
+    };
+    let request = core().request_credentials_save(
+        &session,
+        save::CredentialChange {
+            current_password,
+            new_password,
+            confirmation,
+            key_file,
+        },
+    )?;
+    Ok(CredentialSaveRequestView {
+        reference: request.reference,
+        reply: request.reply.into(),
+    })
+}
+
+pub fn workspace_retry_credentials_readback(
+    session: String,
+    reference: u64,
+) -> Result<DraftSaveReplyView, DraftSaveIssueView> {
+    Ok(core()
+        .retry_credentials_readback(&session, reference)?
+        .into())
+}
+
+pub struct CredentialKeyFileSelectionView {
+    pub reference: u64,
+    pub display_name: String,
+}
+
+pub struct CredentialPickerReplyView {
+    pub effects: Vec<EffectView>,
+    pub selection: Option<CredentialKeyFileSelectionView>,
+    pub issue: Option<DraftSaveIssueView>,
+}
+
+impl From<save::CredentialPickerReply> for CredentialPickerReplyView {
+    fn from(reply: save::CredentialPickerReply) -> Self {
+        Self {
+            effects: ReplyView::from(keelune_core::Reply {
+                effects: reply.effects,
+                events: vec![],
+            })
+            .effects,
+            selection: reply.selection.map(|file| CredentialKeyFileSelectionView {
+                reference: file.reference,
+                display_name: file.display_name,
+            }),
+            issue: reply.issue.map(Into::into),
+        }
+    }
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_pick_credential_key_file(session: String) -> CredentialPickerReplyView {
+    core()
+        .pick_credential_key_file(&session)
+        .unwrap_or_else(|issue| save::CredentialPickerReply {
+            issue: Some(issue),
+            ..Default::default()
+        })
+        .into()
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_clear_credential_key_file(
+    session: String,
+    reference: u64,
+) -> CredentialPickerReplyView {
+    match core().clear_credential_key_file(&session, reference) {
+        Ok(reply) => save::CredentialPickerReply {
+            effects: reply.effects,
+            ..Default::default()
+        },
+        Err(issue) => save::CredentialPickerReply {
+            issue: Some(issue),
+            ..Default::default()
+        },
+    }
+    .into()
+}
+
+pub fn workspace_report_credential_key_file(outcome: OutcomeView) -> CredentialPickerReplyView {
+    let result = match outcome.kind {
+        OutcomeKind::FileSelected => {
+            FileResult::Selected(outcome.selection.map(|file| FileSelection {
+                reference: file.reference,
+                file_name: file.file_name,
+                directory: file.directory,
+                writable: file.writable,
+            }))
+        }
+        OutcomeKind::AccessLease => outcome
+            .lease
+            .map_or(FileResult::Failed(FileError::Io), FileResult::Lease),
+        OutcomeKind::FileOpened => adopt_open_file(
+            outcome.fd,
+            outcome
+                .identity_scope
+                .zip(outcome.identity_value)
+                .map(|(scope, value)| FileIdentity { scope, value }),
+        ),
+        OutcomeKind::AccessFailed => FileResult::Failed(file_error(outcome.error)),
+        _ => FileResult::Failed(FileError::Io),
+    };
+    core()
+        .report_credential_key_file(outcome.token, result)
+        .into()
 }
 
 #[flutter_rust_bridge::frb(sync)]

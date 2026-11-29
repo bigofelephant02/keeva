@@ -1,27 +1,32 @@
 //! Plans metadata changes against an authenticated, immutable KDBX source.
-use keepass::db::{EntryId, Times};
+use keepass::{
+    Database,
+    db::{EntryId, Times},
+};
 
-use super::{CertifiedSource, PreparedCandidate, WriteError, history::HistoryLimits};
+#[cfg(test)]
+use super::{CertifiedSource, PreparedCandidate};
+use super::{WriteError, history::HistoryLimits};
 
 const MAX_NAME_BYTES: usize = 4096;
 
 #[derive(Clone, Copy, Default)]
-struct SettingsEdit<'a> {
-    name: Option<&'a str>,
-    history_max_items: Option<i64>,
-    history_max_size: Option<i64>,
-    recycle_enabled: Option<bool>,
+pub(crate) struct SettingsEdit<'a> {
+    pub name: Option<&'a str>,
+    pub history_max_items: Option<i64>,
+    pub history_max_size: Option<i64>,
+    pub recycle_enabled: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct PruneImpact {
-    entries: usize,
-    versions: usize,
+pub(crate) struct PruneImpact {
+    pub entries: usize,
+    pub versions: usize,
 }
 
-struct SettingsPlan<'a> {
+pub(crate) struct SettingsPlan {
     source_sha256: [u8; 32],
-    name: Option<&'a str>,
+    name: Option<String>,
     history_max_items: Option<isize>,
     history_max_size: Option<isize>,
     recycle_enabled: Option<bool>,
@@ -29,14 +34,8 @@ struct SettingsPlan<'a> {
     impact: PruneImpact,
 }
 
-impl SettingsPlan<'_> {
-    fn impact(&self) -> PruneImpact {
-        self.impact
-    }
-}
-
 #[derive(Debug, PartialEq, Eq)]
-enum SettingsError {
+pub(crate) enum SettingsError {
     InvalidName,
     InvalidHistoryLimit,
     NoChanges,
@@ -61,8 +60,12 @@ fn history_limit(value: Option<i64>) -> Result<Option<isize>, SettingsError> {
         .transpose()
 }
 
-impl CertifiedSource {
-    fn plan_settings<'a>(&self, edit: SettingsEdit<'a>) -> Result<SettingsPlan<'a>, SettingsError> {
+impl SettingsPlan {
+    pub(crate) fn new(
+        db: &Database,
+        source_sha256: [u8; 32],
+        edit: SettingsEdit<'_>,
+    ) -> Result<Self, SettingsError> {
         if edit.name.is_some_and(|name| {
             name.trim().is_empty()
                 || name.len() > MAX_NAME_BYTES
@@ -71,7 +74,6 @@ impl CertifiedSource {
             return Err(SettingsError::InvalidName);
         }
 
-        let db = &self.database;
         let meta = &db.meta;
         let name = edit
             .name
@@ -116,9 +118,9 @@ impl CertifiedSource {
             }
         }
 
-        Ok(SettingsPlan {
-            source_sha256: self.source_sha256,
-            name,
+        Ok(Self {
+            source_sha256,
+            name: name.map(ToOwned::to_owned),
             history_max_items,
             history_max_size,
             recycle_enabled,
@@ -127,42 +129,68 @@ impl CertifiedSource {
         })
     }
 
-    fn prepare_settings(
-        self,
-        plan: &SettingsPlan<'_>,
+    pub(crate) fn impact(&self) -> PruneImpact {
+        self.impact
+    }
+
+    pub(crate) fn name_change(&self) -> Option<&str> {
+        self.name.as_deref()
+    }
+
+    pub(crate) fn authorize(
+        &self,
+        source_sha256: [u8; 32],
         confirm_pruning: bool,
-    ) -> Result<PreparedCandidate, SettingsError> {
-        if self.source_sha256 != plan.source_sha256 {
+    ) -> Result<(), SettingsError> {
+        if self.source_sha256 != source_sha256 {
             return Err(WriteError::SourceChanged.into());
         }
-        if plan.impact().versions != 0 && !confirm_pruning {
+        if self.impact().versions != 0 && !confirm_pruning {
             return Err(SettingsError::ConfirmationRequired);
         }
-        Ok(self.prepare(|db| {
-            for &(entry, count) in &plan.prune {
-                if !db.prune_entry_history_oldest(entry, count) {
-                    return Err(WriteError::Edit);
-                }
+        Ok(())
+    }
+
+    pub(crate) fn apply(&self, db: &mut Database) -> Result<(), WriteError> {
+        for &(entry, count) in &self.prune {
+            if !db.prune_entry_history_oldest(entry, count) {
+                return Err(WriteError::Edit);
             }
-            let now = Some(Times::now());
-            let meta = &mut db.meta;
-            if let Some(name) = plan.name {
-                meta.database_name = Some(name.to_owned());
-                meta.database_name_changed = now;
-            }
-            if let Some(items) = plan.history_max_items {
-                meta.history_max_items = Some(items);
-            }
-            if let Some(size) = plan.history_max_size {
-                meta.history_max_size = Some(size);
-            }
-            if let Some(enabled) = plan.recycle_enabled {
-                meta.recyclebin_enabled = Some(enabled);
-                meta.recyclebin_changed = now;
-            }
-            meta.settings_changed = now;
-            Ok(())
-        })?)
+        }
+        let now = Some(Times::now());
+        let meta = &mut db.meta;
+        if let Some(name) = &self.name {
+            meta.database_name = Some(name.clone());
+            meta.database_name_changed = now;
+        }
+        if let Some(items) = self.history_max_items {
+            meta.history_max_items = Some(items);
+        }
+        if let Some(size) = self.history_max_size {
+            meta.history_max_size = Some(size);
+        }
+        if let Some(enabled) = self.recycle_enabled {
+            meta.recyclebin_enabled = Some(enabled);
+            meta.recyclebin_changed = now;
+        }
+        meta.settings_changed = now;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+impl CertifiedSource {
+    fn plan_settings(&self, edit: SettingsEdit<'_>) -> Result<SettingsPlan, SettingsError> {
+        SettingsPlan::new(&self.database, self.source_sha256, edit)
+    }
+
+    fn prepare_settings(
+        self,
+        plan: &SettingsPlan,
+        confirm_pruning: bool,
+    ) -> Result<PreparedCandidate, SettingsError> {
+        plan.authorize(self.source_sha256, confirm_pruning)?;
+        Ok(self.prepare(|db| plan.apply(db))?)
     }
 }
 

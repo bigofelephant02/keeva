@@ -67,6 +67,8 @@ pub enum CloseStatusView {
     Allow,
     Cancel,
     Confirm,
+    Authenticate,
+    StartSave,
     WaitForSave,
 }
 
@@ -76,21 +78,46 @@ pub enum CloseScopeView {
     Process,
 }
 
+pub enum CloseDecisionView {
+    ContinueEditing,
+    Discard,
+    Save,
+}
+
 pub struct CloseReplyView {
     pub status: CloseStatusView,
     pub reply: Option<ReplyView>,
+    pub can_save: bool,
+    pub save: Option<super::workspace_save::DraftSaveReplyView>,
 }
 
 impl From<keelune_core::close::CloseReply> for CloseReplyView {
     fn from(result: keelune_core::close::CloseReply) -> Self {
         use keelune_core::close::CloseReply;
-        let (status, reply) = match result {
-            CloseReply::Allow(reply) => (CloseStatusView::Allow, Some(reply.into())),
-            CloseReply::Cancel => (CloseStatusView::Cancel, None),
-            CloseReply::Confirm => (CloseStatusView::Confirm, None),
-            CloseReply::WaitForSave => (CloseStatusView::WaitForSave, None),
+        let (status, reply, can_save, save) = match result {
+            CloseReply::Allow(reply) => (CloseStatusView::Allow, Some(reply.into()), false, None),
+            CloseReply::Cancel => (CloseStatusView::Cancel, None, false, None),
+            CloseReply::CancelAuthentication(reply) => {
+                (CloseStatusView::Cancel, Some(reply.into()), false, None)
+            }
+            CloseReply::Confirm { can_save } => (CloseStatusView::Confirm, None, can_save, None),
+            CloseReply::Authenticate(reply) => (
+                CloseStatusView::Authenticate,
+                Some(reply.into()),
+                false,
+                None,
+            ),
+            CloseReply::StartSave(save) => {
+                (CloseStatusView::StartSave, None, false, Some(save.into()))
+            }
+            CloseReply::WaitForSave => (CloseStatusView::WaitForSave, None, false, None),
         };
-        Self { status, reply }
+        Self {
+            status,
+            reply,
+            can_save,
+            save,
+        }
     }
 }
 
@@ -104,8 +131,14 @@ pub fn request_close(request_id: String, scope: CloseScopeView) -> CloseReplyVie
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn decide_close(request_id: String, discard: bool) -> CloseReplyView {
-    core().decide_close(&request_id, discard).into()
+pub fn decide_close(request_id: String, decision: CloseDecisionView) -> CloseReplyView {
+    use keelune_core::close::Decision;
+    let decision = match decision {
+        CloseDecisionView::ContinueEditing => Decision::Continue,
+        CloseDecisionView::Discard => Decision::Discard,
+        CloseDecisionView::Save => Decision::Save,
+    };
+    core().choose_close(&request_id, decision).into()
 }
 
 /// 打开或解锁失败的分类。UI 按它选择文案。

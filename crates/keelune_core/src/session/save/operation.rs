@@ -1,0 +1,199 @@
+//! Candidate-specific work inside the common authenticated save transaction.
+use keepass::db::EntryId;
+use uuid::Uuid;
+
+use super::super::Unlocked;
+use super::*;
+use crate::kdbx::writer::CertifiedSource;
+
+#[derive(Clone)]
+pub(super) enum Operation {
+    Draft {
+        revision: draft::Revision,
+        entry: Uuid,
+    },
+    Structure(structure::Approved),
+    DeleteHistory(workspace_media::Deletion),
+    Replay(structure::Replay),
+    Settings(SettingsPreview),
+    Credentials(Credentials),
+}
+
+impl Operation {
+    pub(super) fn new_key_file_reference(&self) -> Option<&str> {
+        if let Self::Credentials(credentials) = self {
+            credentials.new_key_file_reference()
+        } else {
+            None
+        }
+    }
+
+    pub(super) fn update_recent(&self, target: &mut crate::recent::RecentVault) -> Option<String> {
+        match self {
+            Self::Settings(settings) => {
+                if let Some(name) = settings.plan.name_change() {
+                    target.display_name = Some(name.to_owned());
+                }
+                None
+            }
+            Self::Credentials(credentials) => credentials.update_recent(target),
+            _ => None,
+        }
+    }
+
+    pub(super) fn is_current(&self, state: &State, vault: &Unlocked) -> bool {
+        match self {
+            Self::Draft { revision, .. } => state.drafts.is_current(vault, revision),
+            Self::Structure(command) => vault.snapshot == command.snapshot,
+            Self::DeleteHistory(deletion) => vault.snapshot == deletion.snapshot,
+            Self::Replay(replay) => vault.snapshot == replay.reference,
+            Self::Settings(settings) => vault.snapshot == settings.snapshot,
+            Self::Credentials(credentials) => vault.snapshot == credentials.snapshot,
+        }
+    }
+
+    pub(super) fn update_history(
+        &self,
+        history: &mut structure::Ledger,
+        current: &Database,
+        readback: &Database,
+        original: &FileVersion,
+        published: &FileVersion,
+    ) {
+        match self {
+            Self::Draft { .. } => history.clear(),
+            Self::DeleteHistory(_) | Self::Settings(_) | Self::Credentials(_) => {
+                history.advance(original.digest, published.digest)
+            }
+            Self::Structure(command) => {
+                if let Some(change) = command.reversible(current, readback) {
+                    history.record(original.digest, published.digest, change);
+                } else {
+                    history.clear();
+                }
+            }
+            Self::Replay(replay) => {
+                history.replay_verified(replay, original.digest, published.digest)
+            }
+        }
+    }
+
+    pub(super) fn complete(&self, state: &mut State, original: &FileVersion) {
+        if let Self::Draft { revision, .. } = self {
+            state
+                .drafts
+                .complete_saved(revision, &original.identity, original.digest);
+        }
+    }
+
+    pub(super) fn event(&self, db: &Database, session: &str) -> Option<Event> {
+        match self {
+            Self::Draft { entry, .. } => Some(Event::Saved {
+                entry: format!("{session}/{entry}"),
+                group: db
+                    .entry(EntryId::from_uuid(*entry))?
+                    .parent()
+                    .id()
+                    .uuid()
+                    .to_string(),
+            }),
+            Self::Structure(command) => {
+                let (action, entry, group) = command.saved(db, session);
+                Some(Event::StructureSaved {
+                    reference: command.reference,
+                    action,
+                    entry,
+                    group,
+                })
+            }
+            Self::Settings(settings) => Some(Event::LibrarySettingsSaved {
+                reference: settings.reference,
+            }),
+            Self::Credentials(credentials) => Some(Event::CredentialsSaved {
+                reference: credentials.reference,
+            }),
+            Self::DeleteHistory(deletion) => Some(Event::HistoryDeleted {
+                entry: deletion.entry.clone(),
+                version: deletion.version.clone(),
+            }),
+            Self::Replay(replay) => {
+                let (entry, group) = replay.target(db, session);
+                let action = match replay.direction {
+                    structure::Direction::Undo => structure::Action::Undo,
+                    structure::Direction::Redo => structure::Action::Redo,
+                };
+                Some(Event::StructureSaved {
+                    reference: replay.reference,
+                    action,
+                    entry,
+                    group,
+                })
+            }
+        }
+    }
+}
+
+pub(super) fn write_error(error: WriteError) -> Error {
+    match error {
+        WriteError::SourceChanged => Error::Conflict,
+        WriteError::ResourceLimit => Error::Limit,
+        WriteError::Restricted(_) => Error::Unsupported,
+        _ => Error::Candidate,
+    }
+}
+
+impl Core {
+    pub(super) fn prepare_operation(
+        &self,
+        operation: &Operation,
+        session: &str,
+        observed: &FileVersion,
+        encrypted: &[u8],
+    ) -> Result<PreparedCandidate, Error> {
+        if let Operation::Draft { revision, .. } = operation {
+            return Ok(self.prepare_draft_candidate(
+                session,
+                revision,
+                &observed.identity,
+                encrypted,
+            )?);
+        }
+        let factors = self.with(|state| {
+            let vault = save_workspace(state, session)?;
+            if !operation.is_current(state, vault) {
+                return Err(Error::Stale);
+            }
+            source_factors(vault, observed)
+        })?;
+        if let Operation::Credentials(credentials) = operation {
+            return credentials.prepare(encrypted, factors.key_file.as_ref());
+        }
+        let source = CertifiedSource::open(
+            encrypted,
+            &factors.digest,
+            factors.key_file.as_ref().map(|file| file.as_str()),
+        )
+        .map_err(write_error)?;
+        drop(factors);
+        let mut rejected = None;
+        let prepared = source.prepare(|database| {
+            let result = match operation {
+                Operation::Structure(command) => command.apply(database),
+                Operation::Replay(replay) => replay.apply(database),
+                Operation::DeleteHistory(deletion) => return deletion.apply(database),
+                Operation::Settings(settings) => return settings.plan.apply(database),
+                Operation::Draft { .. } | Operation::Credentials(_) => {
+                    unreachable!("these operations prepare their own authenticated candidates")
+                }
+            };
+            result.map_err(|error| {
+                rejected = Some(error);
+                WriteError::Edit
+            })
+        });
+        if let Some(error) = rejected {
+            return Err(Error::Structure(error));
+        }
+        prepared.map_err(write_error)
+    }
+}

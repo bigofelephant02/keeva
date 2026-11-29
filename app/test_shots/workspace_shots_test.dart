@@ -5,16 +5,19 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart' show FontLoader, rootBundle;
+import 'package:flutter/services.dart'
+    show FontLoader, MethodChannel, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/totp.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
+import 'package:keelune/src/rust/api/workspace_draft.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test/support/draft_fixture.dart';
+import '../test/support/credentials_fixture.dart';
 import '../test/support/workspace_fixture.dart';
 import '../test/support/workspace_harness.dart';
 
@@ -79,14 +82,14 @@ ThemeData appearance(Brightness brightness, bool contrast, KColorStyle style) =>
     );
 
 void main() {
-  final api = WorkspaceDraftFixture();
+  final api = CredentialsFixture();
   RustLib.initMock(api: api);
   setUpAll(() {
     if (destination.isEmpty) throw StateError('请用 make shots 运行');
     Directory(destination).createSync(recursive: true);
   });
   setUp(() {
-    api.resetDraft();
+    api.resetCredentials();
     api.workspaceWriteRestriction =
         WriteRestrictionView.safePublicationUnavailable;
     api.resetReaderMedia();
@@ -95,6 +98,132 @@ void main() {
     api.totpReply = null;
     api.initialWorkspaceScope = const BrowseScopeView(kind: ScopeKindView.all);
   });
+  for (final (name, brightness, contrast, style) in variants.take(4)) {
+    testWidgets('工作区移动、撤销和库设置 / $name', (t) async {
+      await t.runAsync(loadFonts);
+      api.workspaceWriteRestriction = null;
+      final theme = appearance(brightness, contrast, style);
+      for (final (surface, size) in const [
+        ('desktop', Size(1280, 800)),
+        ('phone', Size(390, 844)),
+      ]) {
+        api.resetStructure();
+        api.showMedia = true;
+        final boundary = await mountWorkspace(t, api, size: size, theme: theme);
+        if (surface == 'phone') await tapWorkspace(t, 'workspace-drawer');
+        await tapWorkspace(t, 'workspace-library-info');
+        await tapWorkspace(t, 'workspace-library-settings');
+        await capture(t, boundary, 'library-settings-$surface-$name');
+        await tapWorkspace(t, 'library-credentials-open');
+        await capture(t, boundary, 'credentials-$surface-$name');
+        await t.tap(find.text('取消'));
+        await t.pumpAndSettle();
+        final count = find.descendant(
+          of: workspaceKey('library-settings-history-count'),
+          matching: find.byType(EditableText),
+        );
+        await t.enterText(count, '1');
+        await tapWorkspace(t, 'library-settings-save');
+        await capture(t, boundary, 'history-prune-$surface-$name');
+        await t.tap(find.text('取消'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('取消'));
+        await t.pumpAndSettle();
+        await tapWorkspace(t, 'entry-synthetic');
+        await tapWorkspace(t, 'workspace-entry-actions');
+        await tapWorkspace(t, 'workspace-entry-move');
+        await capture(t, boundary, 'move-target-$surface-$name');
+        await tapWorkspace(t, 'workspace-structure-cancel');
+        await tapWorkspace(t, 'workspace-history');
+        await tapWorkspace(t, 'history-version-0');
+        await tapWorkspace(t, 'workspace-history-actions');
+        await tapWorkspace(t, 'workspace-history-delete');
+        await capture(t, boundary, 'history-delete-$surface-$name');
+        await t.tap(find.text('取消'));
+        await t.pumpAndSettle();
+        await tapWorkspace(t, 'workspace-media-close');
+        await tapWorkspace(t, 'workspace-entry-actions');
+        await tapWorkspace(t, 'workspace-entry-remove');
+        await capture(t, boundary, 'recycle-undo-$surface-$name');
+        await t.pumpWidget(const SizedBox());
+        await t.pumpAndSettle();
+      }
+    });
+
+    testWidgets('正式编辑器附件替换桌面和手机 / $name', (t) async {
+      await t.runAsync(loadFonts);
+      api.workspaceWriteRestriction = null;
+      api.initialAttachments = [
+        DraftAttachmentView(
+          name: '合成交接清单_v2.txt',
+          size: BigInt.from(148),
+          state: DraftAttachmentStateView.saved,
+        ),
+      ];
+      final theme = appearance(brightness, contrast, style);
+      const channel = MethodChannel('keelune/platform');
+      final messenger = t.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        channel,
+        (call) async => call.method == 'pickOpenFile'
+            ? {
+                'reference': 'fixture-attachment',
+                'displayName': '合成交接清单_v2.txt',
+              }
+            : null,
+      );
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      api.attachmentRequest = () => DraftAttachmentReplyView(
+        effects: [attachmentEffect(EffectKind.pickOpenFile, 71)],
+      );
+      api.attachmentReceipt = (_) => DraftAttachmentReplyView(
+        effects: const [],
+        decision: DraftAttachmentDecisionView(
+          token: BigInt.from(72),
+          name: '合成交接清单_v2.txt',
+        ),
+      );
+      api.attachmentDecision = (replace) => DraftAttachmentReplyView(
+        effects: const [],
+        draft: replace
+            ? api.attachmentView(
+                DraftAttachmentView(
+                  name: '合成交接清单_v2.txt',
+                  size: BigInt.from(168),
+                  state: DraftAttachmentStateView.replacement,
+                ),
+              )
+            : null,
+      );
+      for (final (surface, size) in const [
+        ('desktop', Size(1280, 800)),
+        ('phone', Size(390, 844)),
+      ]) {
+        api.current = null;
+        final boundary = await mountWorkspace(t, api, size: size, theme: theme);
+        await tapWorkspace(t, 'entry-synthetic');
+        await tapWorkspace(t, 'workspace-edit-entry');
+        final attach = workspaceKey('workspace-draft-add-attachment');
+        await t.scrollUntilVisible(
+          attach,
+          280,
+          scrollable: find
+              .descendant(
+                of: workspaceKey('workspace-draft-editor'),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tapWorkspace(t, 'workspace-draft-add-attachment');
+        await capture(t, boundary, 'draft-attachment-confirm-$surface-$name');
+        await t.tap(find.text('替换'));
+        await t.pumpAndSettle();
+        await t.ensureVisible(find.text('168 B · 待替换'));
+        await t.pumpAndSettle();
+        await capture(t, boundary, 'draft-attachment-pending-$surface-$name');
+      }
+    });
+  }
   for (final (name, brightness, contrast, style) in variants.take(4)) {
     testWidgets('正式工作区草稿桌面和手机 / $name', (t) async {
       await t.runAsync(loadFonts);
