@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "docs/design/reference/keelune-review.html"
 OUT = ROOT / "target/h5shots"
 SCENARIOS = [
-    "many", "recent", "first", "create", "historyOnly", "readonly", "rejected",
+    "unlock", "many", "recent", "first", "create", "readonly", "rejected",
     "lost", "wrong", "loading", "busy", "long", "opened",
 ]
 VIEWPORTS = {"": (1100, 820), "-narrow": (420, 820)}

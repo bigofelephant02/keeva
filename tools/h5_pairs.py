@@ -13,11 +13,11 @@ FL = ROOT / "target/shots"
 OUT = ROOT / "target/h5pairs"
 # H5 场景 → Flutter 截图名（access-<名>-<主题>.png）。opened 为有意差异，进入 Dashboard。
 PAIRS = {
+    "unlock": "unlock",
     "many": "unlock-menu",
     "recent": "unlock-menu-same-name",
     "first": "welcome-empty",
     "create": "create",
-    "historyOnly": "welcome-history-only",
     "readonly": "unlock-menu-current-read-only",
     "rejected": "open-rejected",
     "lost": "unlock-lost",
@@ -26,7 +26,7 @@ PAIRS = {
     "busy": "unlock-busy",
     "long": "unlock-menu-long-path",
 }
-NARROW = {"many": "unlock-menu-narrow", "first": "unlock-narrow"}
+NARROW = {"many": "unlock-menu-narrow", "unlock": "unlock-narrow"}
 
 
 def pair(left: Path, right: Path, out: Path) -> None:

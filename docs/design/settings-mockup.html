@@ -141,7 +141,6 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
 #keelune-settings-preview [data-category="appearance"] { --mark-fill: var(--s-blue-c); --mark-ink: var(--s-on-blue-c); }
 #keelune-settings-preview [data-category="security"] { --mark-fill: var(--s-teal-c); --mark-ink: var(--s-on-teal-c); }
 #keelune-settings-preview [data-category="clipboard"] { --mark-fill: var(--s-rose-c); --mark-ink: var(--s-on-rose-c); }
-#keelune-settings-preview [data-category="general"] { --mark-fill: var(--s-orange-c); --mark-ink: var(--s-on-orange-c); }
 #keelune-settings-preview .nav-label { min-inline-size: 0; font-weight: 600; overflow-wrap: anywhere; }
 #keelune-settings-preview .nav-arrow { display: none; margin-inline-start: auto; flex: none; color: var(--quiet); width: 16px; }
 #keelune-settings-preview .settings-shell[data-layout="single"] .nav-item {
@@ -344,11 +343,6 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
               <span class="nav-label">剪贴板</span>
               <svg class="nav-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>
-            <button class="nav-item cursor-interaction" type="button" data-category="general" aria-label="启动" aria-controls="settings-general">
-              <span class="nav-mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9m-9 4h4"/></svg></span>
-              <span class="nav-label">启动</span>
-              <svg class="nav-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-            </button>
           </nav>
         </div>
       </aside>
@@ -423,14 +417,6 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
           </div>
         </section>
 
-        <section class="settings-pane" id="settings-general" data-pane="general" aria-labelledby="settings-detail-title" hidden>
-          <div class="settings-rows">
-            <label class="settings-row toggle-row">
-              <span class="row-label" id="settings-startup-label">打开上次使用的密码库</span>
-              <span class="toggle-hit"><input type="checkbox" role="switch" aria-labelledby="settings-startup-label" checked><span class="switch-mark" aria-hidden="true"></span></span>
-            </label>
-          </div>
-        </section>
       </main>
     </div>
   </div>

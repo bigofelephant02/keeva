@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Keelune · 统一 H5 设计稿</title>
 <!-- Current design source. Flutter gallery retired 2026-11-14.
      Product rules: ../../../docs/dev/ui.md; workflow: ../../../docs/dev/index.md.
@@ -208,7 +208,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .group-list .nav-item { margin-bottom:8px; }
 .group-list .nav-item:last-child { margin-bottom:0; }
 .group-list .nav-label { min-width:0; overflow:hidden; text-overflow:ellipsis; }
-.sidebar > [data-nav=recycle] { flex:none; margin-top:12px; }
+.drawer-content > [data-nav=recycle] { flex:none; margin-top:12px; }
 .recycled-group-list { margin-top:8px; }
 @media(min-width:621px) { .workspace:not(.rail) .group-list .nav-item { padding-inline-start:calc(8px + var(--group-indent, 0px)); } }
 .footer { flex:none; margin-top:auto; padding:16px 2px 0; }
@@ -301,7 +301,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .entry-menu .destructive { color:var(--danger); }
 .delete-summary { margin-bottom:12px; overflow-wrap:anywhere; }
 .delete-notice { display:flex; align-items:center; gap:12px; width:max-content; top:auto; bottom:16px; background:var(--toast-bg); color:var(--toast-ink); }
-@media (max-width:599px) { .delete-notice { top:calc(env(safe-area-inset-top) + 12px); bottom:auto; } }
+
 .delete-notice span { overflow-wrap:anywhere; }
 .delete-notice button { flex:none; border-radius:6px; padding:4px 8px; background:var(--selection); color:var(--blue); font-size:13px; font-weight:600; }
 .recycle-actions { flex:none; margin-inline-start:auto; display:flex; align-items:center; gap:8px; }
@@ -528,6 +528,38 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .entry-shell .editor-identity { grid-template-columns:auto minmax(0,1fr) 140px; }
 .entry-shell .entry-actions #edit-entry { white-space:nowrap; min-width:52px; }
 form.entry-shell .editor-control { background:var(--control); }
+.field-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
+.field-heading .custom-field-name {min-width:0;width:min(60%,180px);border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px}
+.field-protection {display:inline-flex;align-items:center;flex:none;gap:6px;padding-inline:8px;min-height:32px;color:var(--secondary);font-size:13px;cursor:pointer}
+.field-protection input,#draft-protected,#draft-tag-list input[type=checkbox] {appearance:none;display:inline-grid;place-items:center;flex:none;width:17px;height:17px;padding:0;margin:0;border:1.5px solid var(--secondary);border-radius:5px;background:var(--surface);cursor:pointer}
+:is(.field-protection input,#draft-protected,#draft-tag-list input[type=checkbox]):checked {background:var(--solid);border-color:var(--solid)}
+:is(.field-protection input,#draft-protected,#draft-tag-list input[type=checkbox]):checked::after {content:"";width:8px;height:4px;border:solid var(--on-solid);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.masked-note {-webkit-text-security:disc}
+#draft-tag-list .tag-option {padding:4px 10px;min-height:44px;border-radius:8px}
+#draft-tag-list .tag-option:has(:checked) {background:var(--selection)}
+#draft-tag-list .tag-option + .tag-option {margin-top:2px}
+#editor-dialog.draft-tag-dialog #editor-dialog-form {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+#editor-dialog.draft-tag-dialog #editor-dialog-title {grid-area:1/1;margin:0}
+#editor-dialog.draft-tag-dialog .group-dialog-actions {grid-area:1/2;position:static;margin:0;padding:0}
+#editor-dialog.draft-tag-dialog #editor-dialog-cancel {background:transparent;color:var(--blue)}
+#editor-dialog.draft-tag-dialog #editor-dialog-content {grid-area:2/1/3/3;margin-top:8px}
+#editor-dialog.destination-dialog .picker-heading {display:flex;align-items:center;gap:4px;min-height:44px}
+#editor-dialog.destination-dialog .picker-location {margin:0}
+#editor-dialog.destination-dialog .picker-parent {width:44px;min-height:44px;justify-content:center;padding:0}
+#editor-dialog.destination-dialog [data-destination] > svg:last-child {transform:rotate(-90deg);color:var(--secondary)}
+@media(max-width:620px) {
+  .field-protection {min-height:44px}
+  #editor-dialog:is(.draft-tag-dialog,.destination-dialog) {position:fixed;inset:auto 0 var(--phone-safe-bottom,0px);margin:0;width:100%;max-width:none;box-sizing:border-box;max-height:85dvh;border-radius:18px 18px 0 0;padding:8px 16px max(16px,env(safe-area-inset-bottom))}
+  #editor-dialog:is(.draft-tag-dialog,.destination-dialog)::before {content:"";display:block;width:34px;height:4px;background:var(--line);border-radius:4px;margin:0 auto 8px}
+  #editor-dialog:is(.draft-tag-dialog,.destination-dialog) .text-action {min-height:44px}
+  #editor-dialog.destination-dialog #editor-dialog-form {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+  #editor-dialog.destination-dialog #editor-dialog-title {grid-area:1/1;margin:0}
+  #editor-dialog.destination-dialog #editor-dialog-content {grid-area:2/1/3/3}
+  #editor-dialog.destination-dialog .group-dialog-actions {display:contents}
+  #editor-dialog.destination-dialog #editor-dialog-cancel {grid-area:1/2;background:transparent;color:var(--secondary)}
+  #editor-dialog.destination-dialog #editor-dialog-apply {grid-area:3/1/4/3;width:100%;margin-top:12px}
+}
+
 form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg); }
 @container editor (max-width:480px) {
   .entry-shell .editor-identity { grid-template-columns:auto minmax(0,1fr); }
@@ -626,10 +658,18 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
   #standards-view .standard-colors { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 
-/* 手机提示使用可视安全区顶部，桌面在当前窗口底部。 */
-@media (pointer:coarse) {
-  #access-view .toast { bottom:auto; top:calc(env(safe-area-inset-top) + 16px); }
-  #dashboard-view .clipboard-toast { bottom:auto; top:calc(env(safe-area-inset-top) + 16px); }
+/* Keep mobile feedback above the keyboard and bottom safe area. */
+@media (max-width:599px) {
+  #access-view .toast, #dashboard-view :is(.delete-notice,.clipboard-toast),
+  #dashboard-view .workspace[data-width=compact] form.entry-editor .draft-save-message {
+    position:fixed; top:auto; bottom:calc(max(var(--phone-safe-bottom,env(safe-area-inset-bottom)),var(--keyboard-inset,0px)) + 12px);
+    left:50%; right:auto; transform:translateX(-50%); margin:0; width:max-content;
+    max-width:calc(100vw - 32px); border:0; border-radius:12px; padding:10px 16px;
+    background:var(--k-inverse); color:var(--k-on-inverse); box-shadow:0 3px 12px #20283d1a;
+  }
+  #dashboard-view .delete-notice:has(button:not([hidden])) {padding-block:0}
+  #dashboard-view .delete-notice button {background:transparent;color:var(--k-on-inverse);text-decoration:underline;text-underline-offset:3px}
+  #dashboard-view .delete-notice::before {content:'✓';font-weight:600}
 }
 /* ===== Keelune unified tokens (GENERATED from design/tokens.json by tools/gen_tokens.py; do not edit) ===== */
 :root{ --k-surface:#ffffff; --k-container:#f8fafc; --k-container-high:#f1f5f9; --k-hover:#f1f5f9; --k-on-surface:#242424; --k-on-surface-variant:#666666; --k-outline:#e2e8f0; --k-outline-strong:#858585; --k-primary:#4f46e5; --k-on-primary:#ffffff; --k-primary-container:#e0e7ff; --k-on-primary-container:#312e81; --k-error:#b02a3c; --k-error-container:#fde7ea; --k-on-error-container:#8a1c2c; --k-inverse:#242424; --k-on-inverse:#ffffff; --k-favorite:#b07800; --k-favorite-container:#fef3c7; --k-teal:#047857; --k-teal-c:#d1fae5; --k-on-teal-c:#064e3b; --k-rose:#be123c; --k-rose-c:#ffe4e6; --k-on-rose-c:#881337; --k-orange:#b45309; --k-orange-c:#fef3c7; --k-on-orange-c:#78350f; --k-blue:#0369a1; --k-blue-c:#e0f2fe; --k-on-blue-c:#0c4a6e; --k-neutral-c:#eeeeee; --k-on-neutral-c:#4a4a4a; --k-toast-duration-ms:3600; --k-opacity-tonalFill:72%; --k-space-xs:4px; --k-space-sm:8px; --k-space-md:12px; --k-space-lg:16px; --k-space-xl:24px; --k-space-xxl:32px; --k-space-iconLabel:6px; --k-space-labelField:6px; --k-space-related:8px; --k-space-fieldGap:16px; --k-space-sectionGap:32px; --k-radius-control:10px; --k-radius-row:12px; --k-radius-notice:12px; --k-radius-popover:12px; --k-radius-dialog:16px; --k-radius-tooltip:6px; --k-radius-tag:8px; --k-radius-check:4px; --k-radius-chip:6px; --k-icon-sm:14px; --k-icon-md:18px; --k-icon-lg:28px; --k-icon-stroke:1.75; --k-icon-entrySlot:32px; --k-icon-entrySlotDetail:40px; --k-control-target:36px; --k-control-field:40px; --k-control-row:60px; --k-control-settingsRow:48px; --k-control-switchWidth:34px; --k-control-icon:18px; --k-control-buttonIcon:16px; --k-control-fieldIconAction:32px; --k-control-menuRow:34px; --k-control-menuWidth:208px; --k-control-pageInset:24px; --k-control-buttonPadH:12px; --k-control-buttonPadV:8px; --k-control-fieldPadH:12px; --k-control-fieldPadV:8px; --k-shadow:0 12px 32px #24242414; }
@@ -834,9 +874,50 @@ body{background:var(--k-container);color:var(--k-on-surface)}
    .preview {margin:4px auto 0;padding:0 6px 6px}
    .workspace {height:calc(100dvh - 102px);border-radius:12px}
  }
+ .drawer-scrim {display:none}
+ .workspace[data-width=compact] {position:relative}
+ .workspace[data-width=compact] .list-heading #toggle {min-width:44px;width:44px;min-height:44px;background:transparent}
+ .workspace[data-width=compact] .rows {padding:0;scrollbar-gutter:auto}
+ .workspace[data-width=compact] .row {min-height:48px}
+ .workspace[data-width=compact] .row:has(small:not(:empty)) {min-height:56px}
+ .workspace[data-width=compact] .list-footer {display:none}
+ .workspace[data-width=compact].nav-open:not(.show-detail) .list {display:flex}
+ .workspace[data-width=compact].nav-open .drawer-scrim {display:block;position:absolute;inset:0;z-index:3;background:#20233455}
+ .workspace[data-width=compact].nav-open .sidebar {
+   position:absolute;inset:0 auto 0 0;z-index:4;width:min(318px,85%);
+   display:grid;grid-template:"identity close" auto "scroll scroll" minmax(0,1fr) "foot foot" auto / minmax(0,1fr) 44px;
+   align-content:start;padding:8px 12px 12px;overflow:hidden;border-radius:0 16px 16px 0;box-shadow:4px 0 20px #1520331a;
+ }
+ .workspace[data-width=compact].nav-open .identity {grid-area:identity;margin:0;min-height:64px;padding:0}
+ .workspace[data-width=compact].nav-open #close-nav {position:static;grid-area:close;align-self:center;justify-self:end;min-width:44px;min-height:44px}
+ .drawer-content {display:contents}
+ .workspace[data-width=compact].nav-open .drawer-content {grid-area:scroll;display:flex;flex-direction:column;min-height:0;overflow:auto}
+ .workspace[data-width=compact].nav-open .drawer-content > * {flex:none}
+ .workspace[data-width=compact].nav-open .drawer-content .vault-tools {order:1;border-top:1px solid var(--line);padding-top:6px}
+ .workspace[data-width=compact].nav-open .drawer-content > [data-nav=recycle],
+ .workspace[data-width=compact].nav-open .recycled-group-list {order:2}
+ .workspace[data-width=compact] .sidebar .group-list {overflow:visible}
+ .workspace[data-width=compact] .sidebar .group-list [data-nested] {display:none}
+ .workspace[data-width=compact] .sidebar .nav-item {min-height:48px}
+ .workspace[data-width=compact].nav-open .navigation {gap:0}
+ .workspace[data-width=compact].nav-open .footer {grid-area:foot;background:var(--nav)}
+ .workspace[data-width=compact].nav-open .footer .lock {min-height:44px}
+ .empty:has(#retry-list) {justify-items:center;align-content:center;gap:12px;padding:16px}
+ .empty:has(#retry-list) .badge {background:var(--icon-blue-container);color:var(--icon-on-blue-container)}
+ .empty [role=status]:focus {outline:none}
+ .empty #retry-list {min-height:44px;padding-inline:22px;border-radius:8px;color:var(--blue);background:var(--selection)}
+ @media(max-width:599px) {
+   .gen-dialog {inset:auto 0 0;margin:0;width:100%;max-width:100%;height:min(650px,calc(100dvh - var(--phone-safe-top,env(safe-area-inset-top)) - 12px));max-height:none;border:0;border-radius:20px 20px 0 0;padding-bottom:var(--phone-safe-bottom,env(safe-area-inset-bottom))}
+   .gen-dialog .gen-icon {min-width:44px}
+   .gen-layout {grid-template-rows:auto minmax(0,1fr) auto}
+   .gen-actions button {flex:1;min-height:44px}
+ }
  :scope[data-presentation] .preview {padding:0;margin:0;max-width:none}
  :scope[data-presentation] .dashboard-review-tools {display:none}
  :scope[data-presentation] .workspace {position:fixed;inset:0;height:auto;max-height:none;border:0;border-radius:0}
+ :scope[data-presentation] .workspace[data-width=compact] {
+   inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+ }
 }
 body:has(#dashboard-view[data-presentation]:not([hidden])) .review-pages {display:none}
 
@@ -904,7 +985,7 @@ body.recovery-presentation #access-view .window {border:0;border-radius:0;box-sh
       <h2>反馈轻量，状态明确</h2>
       <ul class="standard-list">
         <li>正常成功直接完成，短时反馈用 Toast；失败保留输入和当前内容。</li>
-        <li>Toast 使用反色。手机在安全区内顶部居中，桌面在当前窗口底部居中。图标和停留时间待定。</li>
+        <li>Toast 使用反色。手机在底部安全区上方居中，键盘弹起时位于键盘上方。桌面在当前窗口底部居中。</li>
         <li>可编辑不额外标状态，只读才显示。库信息在解锁列表与工作区共用浮窗。</li>
         <li>指针点击后不残留焦点装饰，键盘 Tab 保留清楚的焦点提示。</li>
         <li>一次性验证码仅在登录条目默认提供入口，已有配置继续可见。</li>
@@ -1009,11 +1090,11 @@ const vaultInfo = (() => {
     <span class="review-title">Keelune · 打开与解锁</span>
     <div class="review-controls">
       <select id="scenario" aria-label="预览状态">
+        <option value="unlock">解锁 · 最近使用的密码库</option>
         <option value="many">解锁 · 5 个密码库</option>
         <option value="recent">解锁 · 同名历史库</option>
         <option value="first">首次打开</option>
         <option value="create">新建密码库</option>
-        <option value="historyOnly">无当前库 · 有历史</option>
         <option value="readonly">解锁 · 只读库</option>
         <option value="rejected">打开失败 · 无权限</option>
         <option value="permission-denied">当前库 · 缺少访问权限</option>
@@ -1265,7 +1346,7 @@ function render() {
   $('create-form').hidden = !creating;
   $('heading').textContent = creating ? '新建密码库' : unlocked ? current.name : locked ? (needsFileAccess ? '需要文件访问权限' : '解锁密码库') : 'Keelune';
   $('subtitle').hidden = !welcome;
-  $('chooser').hidden = creating || unlocked || phase === 'loading' || (welcome && !recent.length);
+  $('chooser').hidden = creating || unlocked || phase === 'loading' || welcome;
   $('form').hidden = !locked || needsFileAccess;
   $('welcome').hidden = !welcome;
   $('opened').hidden = !unlocked;
@@ -1363,8 +1444,8 @@ function reset(scenario) {
     id:'other-personal', name:'个人密码库', file:'Personal.kdbx',
     path:'外置磁盘 / 跨设备同步资料 / 一个用于检查文件路径截断和完整提示的长目录', color:'rose'
   });
-  current = ['first','create','historyOnly','loading'].includes(scenario) ? null
-    : recent.find(entry => entry.id === (['readonly','opened'].includes(scenario) ? 'read' : 'personal'));
+  current = ['first','create','loading'].includes(scenario) ? null
+    : ['readonly','opened'].includes(scenario) ? recent.find(entry => entry.id === 'read') : recent[0];
   if (scenario === 'permission-denied') {
     current = {...current,name:'Keelune-acceptance',file:'Keelune-acceptance.kdbx',path:'文稿 / 密码库'};
     recent[recent.findIndex(entry => entry.id === current.id)] = current;
@@ -1374,7 +1455,7 @@ function reset(scenario) {
     if (scenario === 'quick-keyfile') current.keyfile = '个人.keyx';
     current.quickOutcome = scenario === 'quick-keyfile' ? 'quick-failed' : scenario;
   }
-  phase = scenario === 'create' ? 'create' : ['first','historyOnly'].includes(scenario) ? 'welcome'
+  phase = scenario === 'create' ? 'create' : scenario === 'first' ? 'welcome'
     : scenario === 'opened' ? 'opened'
     : scenario === 'loading' ? 'loading' : scenario === 'busy' ? 'busy' : 'lock';
   closeMenu();
@@ -1477,7 +1558,7 @@ document.addEventListener('click', event => {
     closeMenu();
     if (['open','reselect'].includes(action.dataset.action)) { pickerTrigger = action; $('picker').returnValue = ''; $('picker').showModal(); }
     if (action.dataset.action === 'create') { phase = 'create'; render(); $('create-name').focus(); }
-    if (action.dataset.action === 'cancel-create') { phase = recent.length ? 'lock' : 'welcome'; render(); }
+    if (action.dataset.action === 'cancel-create') { phase = current ? 'lock' : 'welcome'; render(); }
     if (action.dataset.action === 'lock') {phase = 'lock'; render(); $('password').focus();}
     return;
   }
@@ -1503,7 +1584,7 @@ if (['file-access','key-file'].includes(preview)) {
   if (new URLSearchParams(location.search).get('theme') !== 'light') $('theme').click();
   reset($('scenario').value);
 } else {
-  reset('many');
+  reset('unlock');
 }
 
 })();
@@ -1611,6 +1692,7 @@ if (['file-access','key-file'].includes(preview)) {
     </details>
   </div>
   <article class="workspace" id="workspace">
+    <button type="button" class="drawer-scrim" tabindex="-1" aria-label="关闭导航菜单"></button>
     <aside class="sidebar" id="dashboard-sidebar" aria-label="密码库导航">
       <div class="identity">
         <div class="vault" id="vault">
@@ -1620,7 +1702,8 @@ if (['file-access','key-file'].includes(preview)) {
         </div>
         <button type="button" id="vault-info-trigger" class="icon-button vault-info-trigger" aria-label="密码库信息" aria-expanded="false" aria-controls="vault-info-panel" title="密码库信息"><svg aria-hidden="true"><use href="#icon-info"/></svg></button>
       </div>
-      <button type="button" class="icon-button" id="close-nav" aria-label="返回条目列表" data-icon="close"></button>
+      <button type="button" class="icon-button" id="close-nav" aria-label="关闭导航菜单" data-icon="close"></button>
+      <div class="drawer-content">
       <nav class="navigation" aria-label="浏览范围">
         <button class="nav-item sky" data-nav="all" aria-label="全部" aria-pressed="true" data-tip="全部"><span class="nav-icon" data-icon="vault"></span><span class="nav-label">全部</span><span class="count" id="all-count"></span></button>
         <button class="nav-item rose" data-nav="favorite" aria-label="收藏" aria-pressed="false" data-tip="收藏"><span class="nav-icon" data-icon="star"></span><span class="nav-label">收藏</span><span class="count" id="favorite-count"></span></button>
@@ -1638,6 +1721,7 @@ if (['file-access','key-file'].includes(preview)) {
       <nav class="group-list" id="group-list" aria-label="分组"></nav>
       <button type="button" class="nav-item" data-nav="recycle" data-tip="回收站" aria-label="回收站"><span class="nav-icon tonal rose" data-icon="trash"></span><span class="nav-label">回收站</span></button>
       <nav class="group-list recycled-group-list" id="recycled-group-list" aria-label="回收站子分组" hidden></nav>
+      </div>
       <div class="footer"><button class="icon-button lock" id="lock" title="锁定密码库" aria-label="锁定密码库"><span class="nav-icon tonal sky" data-icon="lock"></span><span class="nav-label">锁定密码库</span></button></div>
     </aside>
     <section class="list" aria-label="条目列表">
@@ -1788,6 +1872,7 @@ const glyphs = {
  'folder-add':'<path d="M12 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v2m-3 2v8m-4-4h8"/>',
  globe:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5a13 13 0 0 1 0 17 13 13 0 0 1 0-17Z"/>',
  lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+ menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',
  sidebar:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M9 5v14"/>',
  search:'<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>',
  sort:'<path d="M4 7h16M4 12h16M4 17h16M9 4v6m6-1v6m-5-1v6"/>',
@@ -1923,6 +2008,7 @@ function dismissDeleteNotice() {
 }
 function deleteNotice(message, undo) {
   dismissDeleteNotice();
+  clearClipboardPreview();
   const button = $('#undo-delete');
   $('#delete-message').textContent = message;
   button.hidden = !undo;
@@ -1936,6 +2022,7 @@ function clearClipboardPreview() {
   $('#clipboard-toast').hidden = true;
 }
 function showClipboardPreview(title, field) {
+  dismissDeleteNotice();
   clearTimeout(clipboardTimer);
   const toast = $('#clipboard-toast');
   const message = $('#clipboard-message'), remaining = $('#clipboard-time');
@@ -1970,6 +2057,7 @@ function renderGroupList(container, items, root) {
    button.type='button';
    button.className='nav-item';
    button.dataset.nav=group.id;
+   button.toggleAttribute('data-nested', depth > 1);
    button.dataset.tip=group.name;
    button.title=path.join(' › ');
    button.style.setProperty('--group-indent', `${(depth - 1) * 12}px`);
@@ -2042,7 +2130,7 @@ function render(){
  $('#clear-query').hidden = !$('#query').value;
  if (failedListRequest && failedListRequest.section === state.section &&
      failedListRequest.tag === state.tag && failedListRequest.query === state.query) {
-   $('#rows').innerHTML = '<div class="empty"><strong role="status">条目列表读取失败</strong><button class="text-action" type="button" id="retry-list">重试</button></div>';
+   $('#rows').innerHTML = '<div class="empty"><span class="badge">'+svg('note')+'</span><strong role="status" tabindex="-1">条目读取失败</strong><button class="text-action" type="button" id="retry-list">重试</button></div>';
    $('#total').textContent = '';
    renderDetail();
    $('#retry-list').onclick = () => {
@@ -2120,11 +2208,11 @@ const fieldVisuals = new Map([
   ['username', ['identity', 'sky']], ['password', ['lock', 'rose']],
   ['url', ['globe', 'mint']], ['notes', ['note', 'amber']],
 ]);
-function entryFieldRow(field, value, actions='', id='') {
+function entryFieldRow(field, value, actions='', id='', heading='') {
   const {key, label} = field;
   const [icon, tone] = fieldVisuals.get(key) || ['note', ''];
-  const caption = id ? '<label class="editor-label" for="' + id + '">' + escapeText(label) + '</label>'
-    : '<div class="editor-label">' + escapeText(label) + '</div>';
+  const caption = heading || (id ? '<label class="editor-label" for="' + id + '">' + escapeText(label) + '</label>'
+    : '<div class="editor-label">' + escapeText(label) + '</div>');
   return '<div class="editor-row"><span class="field-mark ' + tone + '">' + svg(icon) + '</span>' +
     '<div class="field-copy">' + caption + '<div class="editor-control">' + value + actions + '</div></div></div>';
 }
@@ -2458,14 +2546,14 @@ Object.assign(glyphs, {
 });
 const makeField = (key, value='') => ({
   key, label:standardFields[key] || key, value,
-  protected:['password','卡号','安全码','证件号码','私钥'].includes(key),
+  fixedName:true, protected:['password','卡号','安全码','证件号码','私钥'].includes(key),
 });
 const dialog = $('#editor-dialog');
 const dialogContent = $('#editor-dialog-content');
 const dialogApply = $('#editor-dialog-apply');
 let submitPanel;
 function editorPanel(title, content, {action, onApply, focus, onDismiss} = {}) {
-  dialog.classList.remove('tag-filter-dialog');
+  dialog.classList.remove('tag-filter-dialog','draft-tag-dialog','destination-dialog');
   dialog.style.removeProperty('left');
   dialog.style.removeProperty('top');
   dialog.style.removeProperty('margin');
@@ -2539,19 +2627,19 @@ entryMenu.addEventListener('toggle', () => {
   entryMenuAnchor?.setAttribute('aria-expanded','false');
   entryMenuAnchor = null;
 });
-function pickDashboardGroup({title, start = null, excluded = new Set(), disabled = new Set(), onPick, onCancel}) {
+function pickDashboardGroup({title, action = '选用此分组', start = null, excluded = new Set(), disabled = new Set(), onPick, onCancel}) {
   const trigger = document.activeElement;
   let picked = false;
   function browse(id, returnTo) {
     const current = groups.find(group => group.id === id);
     const children = groups.filter(group => (group.parent || null) === id && !excluded.has(group.id));
-    const up = current ? '<button type="button" class="editor-quiet picker-parent">' + svg('back') +
-      escapeText(locationName(current.parent)) + '</button>' : '';
-    editorPanel(title, up + '<h3 class="picker-location">' + escapeText(locationName(id)) +
-      '</h3><div class="editor-choice-list">' + children.map(item =>
+    const up = current ? '<button type="button" class="editor-quiet picker-parent" aria-label="返回' +
+      escapeText(locationName(current.parent)) + '">' + svg('back') + '</button>' : '';
+    editorPanel(title, '<div class="picker-heading">' + up + '<h3 class="picker-location">' +
+      escapeText(locationName(id)) + '</h3></div><div class="editor-choice-list">' + children.map(item =>
         '<button type="button" data-destination="' + escapeText(item.id) + '">' + svg('folder') +
         '<strong>' + escapeText(item.name) + '</strong>' + svg('chevron') + '</button>').join('') + '</div>', {
-      action:'选择「' + locationName(id) + '」',
+      action,
       onApply() {
         if (disabled.has(id) || excluded.has(id) || (id && !groups.some(group => group.id === id))) return;
         picked = true;
@@ -2564,6 +2652,7 @@ function pickDashboardGroup({title, start = null, excluded = new Set(), disabled
         else if (trigger?.isConnected) trigger.focus({preventScroll:true});
       },
     });
+    dialog.classList.add('destination-dialog');
     dialogApply.disabled = disabled.has(id);
     const parent = dialogContent.querySelector('.picker-parent');
     if (parent) parent.onclick = () => browse(current.parent || null,id);
@@ -2576,7 +2665,7 @@ function pickDashboardGroup({title, start = null, excluded = new Set(), disabled
 function moveEntry(entry) {
   if (state.access !== 'write' || recycle.has(entry.id)) return;
   const original = entry.group || null;
-  pickDashboardGroup({title:'移动条目', start:original, disabled:new Set([original]), onPick(id) {
+  pickDashboardGroup({title:'移动条目', action:'移到这里', start:original, disabled:new Set([original]), onPick(id) {
     if (state.access !== 'write' || recycle.has(entry.id) || (entry.group || null) !== original) return;
     entry.group = id;
     render();
@@ -2637,7 +2726,7 @@ function moveToRecycle(entry) {
 function restoreEntry(entry) {
   if (state.access !== 'write' || !recycle.has(entry.id)) return;
   if (entry.group && !groups.some(group => group.id === entry.group)) {
-    pickDashboardGroup({title:'选择恢复位置', onPick(id) {
+    pickDashboardGroup({title:'选择恢复位置', action:'恢复到这里', onPick(id) {
       if (state.access === 'write' && recycle.has(entry.id)) finishRestore(entry,id);
     }});
     return;
@@ -2746,19 +2835,26 @@ function editSelectedEntry(template) {
   const titleField = () => current.fields.find(field => field.key === 'title');
   const fieldMarkup = (field,index) => {
     const id = 'draft-field-' + index;
+    const masked = field.protected || field.key === 'password';
+    const conceal = masked && !visible.has(field.key);
     const control = field.key === 'notes'
-      ? '<textarea id="' + id + '" rows="1" data-index="' + index + '"></textarea>'
+      ? '<textarea id="' + id + '" rows="1" data-index="' + index + '" class="' + (conceal ? 'masked-note' : '') + '"></textarea>'
       : '<input id="' + id + '" data-index="' + index + '" ' +
-        (field.protected && !visible.has(field.key) ? 'type="password" autocomplete="new-password"' : 'type="text"') +
+        (conceal ? 'type="password" autocomplete="new-password"' : 'type="text"') +
         (field.key === 'url' ? ' inputmode="url"' : '') + '>';
     const icon = (action,description,name) => entryAction(description,name,'data-action="' + action + '" data-index="' + index + '"');
     if (field.removed) return entryFieldRow(field,'<span>已移除</span>',fieldAction(field,'restore-field','撤销'));
-    const actions = (field.protected ? icon('reveal',(visible.has(field.key) ? '隐藏' : '显示') + field.label,'eye') : '') +
+    const actions = (masked ? icon('reveal',(visible.has(field.key) ? '隐藏' : '显示') + field.label,'eye') : '') +
       (field.key === 'password' ? entryAction('生成密码','password-generate',
         'data-action="generate" data-index="' + index + '" aria-haspopup="dialog" aria-controls="generator" aria-expanded="false"') : '') +
-      (Object.hasOwn(standardFields,field.key) ? '' : fieldAction(field,'edit-field','编辑')) +
       fieldAction(field,'remove-field','移除');
-    return entryFieldRow(field,control,actions,id);
+    const fixed = field.fixedName || Object.hasOwn(standardFields,field.key);
+    const name = fixed ? '<label class="editor-label" for="' + id + '">' + escapeText(field.label) + '</label>'
+      : '<input class="custom-field-name" data-name-index="' + index + '" aria-label="自定义字段名称" value="' + escapeText(field.label) + '">';
+    const heading = '<div class="field-heading">' + name + '<label class="field-protection"><input type="checkbox" ' +
+      'data-protect-index="' + index + '" aria-label="保护' + escapeText(field.label) + '"' +
+      (field.protected ? ' checked' : '') + '>保护</label></div>';
+    return entryFieldRow(field,control,actions,id,heading);
   };
   function update() {
     find('#editor-save').disabled = !dirty();
@@ -2774,7 +2870,12 @@ function editSelectedEntry(template) {
     title.value = titleField().value;
     const fields = baseFields();
     find('#editor-fields').innerHTML = fields.map(fieldMarkup).join('');
-    fields.forEach((field,index) => { if (!field.removed) find('#draft-field-' + index).value = field.value; });
+    fields.forEach((field,index) => {
+      if (field.removed) return;
+      const input = find('#draft-field-' + index);
+      input.value = field.value;
+      input.setAttribute('aria-label',field.label);
+    });
     find('#editor-badge').innerHTML = badge(artwork());
     if (template) typeTrigger.innerHTML = escapeText(artwork().name) + svg('chevron');
     const tags = current.tags.join('、') || '无标签';
@@ -2871,48 +2972,43 @@ function editSelectedEntry(template) {
   const custom = find('.editor-custom'), customName = find('#draft-field-name');
   const customProtection = find('#draft-protected'), customError = find('.editor-custom .editor-error');
   const customApply = find('[data-action=apply-custom]');
-  let customKey;
-  function customField(key) {
-    const existing = current.fields.find(field => field.key === key);
-    customKey = key;
+  function customField() {
     custom.hidden = false;
     customError.hidden = true;
-    customName.value = existing?.label || '';
-    customProtection.checked = existing?.protected ?? true;
-    find('.editor-custom h4').textContent = existing ? '编辑自定义字段' : '自定义字段';
-    customApply.textContent = existing ? '完成' : '添加';
-    customApply.disabled = !customName.value.trim();
+    customName.value = '';
+    customProtection.checked = true;
+    customApply.disabled = true;
     customName.focus();
   }
   function closeCustom() {
     custom.hidden = true;
     customName.value = '';
-    customKey = undefined;
   }
   customName.oninput = () => {
     customError.hidden = true;
     customApply.disabled = !customName.value.trim();
   };
+  function fieldNameError(name, currentKey) {
+    const canonical = name.trim().toLowerCase();
+    if (!canonical) return '请输入字段名称。';
+    const reserved = [...Object.keys(standardFields),...Object.values(standardFields),'otp'];
+    const used = current.fields.some(field => field.key !== currentKey &&
+      field.label.trim().toLowerCase() === canonical);
+    return reserved.includes(canonical) || used ? '字段名称已使用。' : '';
+  }
   function applyCustom() {
-    const name = customName.value.trim(), key = customKey;
-    const existing = current.fields.find(field => field.key === key);
-    const reserved = Object.keys(standardFields).some(item => item === name.toLowerCase()) ||
-      Object.values(standardFields).includes(name) || name.toLowerCase() === 'otp';
-    const duplicate = current.fields.some(field => field.key !== key && field.key.toLowerCase() === name.toLowerCase());
-    if (!name || reserved || duplicate) {
+    const name = customName.value.trim();
+    const error = fieldNameError(name);
+    if (error) {
       customError.hidden = false;
-      customError.textContent = !name ? '请输入字段名称。' : '请使用其他字段名称。';
+      customError.textContent = error;
       customName.focus();
       return;
     }
-    const replacement = {key:name, label:name, value:existing?.value || '', protected:customProtection.checked};
+    const field = {key:crypto.randomUUID(), label:name, value:'', protected:customProtection.checked};
     closeCustom();
-    if (existing) visible.delete(key);
-    change(next => {
-      if (existing) next.fields = next.fields.map(field => field.key === key ? replacement : field);
-      else next.fields.push(replacement);
-    });
-    focusField(name);
+    change(next => next.fields.push(field));
+    focusField(field.key);
   }
   function fieldAction(field, action, label) {
     if (action === 'remove-field') return entryAction(label + field.label,'remove-circle',
@@ -2966,7 +3062,8 @@ function editSelectedEntry(template) {
     editorPanel('标签', '<div class="draft-tag-create"><button type="button" class="editor-quiet" id="draft-new-tag">' +
       svg('plus') + '新建标签</button><div hidden id="draft-tag-input"><input type="text" aria-label="标签名称">' +
       '<button type="button" class="editor-quiet">添加</button></div></div><div id="draft-tag-list"></div>');
-    $('#editor-dialog-cancel').textContent = '返回编辑';
+    dialog.classList.add('draft-tag-dialog');
+    $('#editor-dialog-cancel').textContent = '完成';
     const list = $('#draft-tag-list'), create = $('#draft-new-tag'), controls = $('#draft-tag-input');
     const input = controls.querySelector('input'), add = controls.querySelector('button');
     function draw() {
@@ -3103,9 +3200,7 @@ function editSelectedEntry(template) {
   previewClose.disabled = false;
   previewClose.onclick = () => {
     previewClose.closest('details').open = false;
-    const editingField = current.fields.find(field => field.key === customKey);
-    const customChanged = !custom.hidden && (customName.value !== (editingField?.label || '') ||
-      customProtection.checked !== (editingField?.protected ?? true));
+    const customChanged = !custom.hidden && (customName.value.trim() || !customProtection.checked);
     if (!dirty() && !customChanged) { closeEditor(false,true); return; }
     confirmClose.returnValue = 'continue';
     confirmClose.showModal();
@@ -3131,10 +3226,27 @@ function editSelectedEntry(template) {
   form.addEventListener('input', event => {
     const target = event.target;
     if (target === title) change(next => { next.fields.find(field => field.key === 'title').value = target.value; },'title');
-    else if (target.dataset.index !== undefined && target.matches('input,textarea')) {
+    else if (target.dataset.nameIndex !== undefined) {
+      const field = baseFields()[Number(target.dataset.nameIndex)];
+      const name = target.value;
+      change(next => { next.fields.find(item => item.key === field.key).label = name; },'name:' + field.key);
+      const row = target.closest('.editor-row');
+      row.querySelector('.editor-control input, .editor-control textarea').setAttribute('aria-label',name);
+      row.querySelector('.field-protection input').setAttribute('aria-label','保护' + name);
+      target.setCustomValidity('');
+    } else if (target.dataset.index !== undefined && target.matches('input,textarea')) {
       const key = baseFields()[Number(target.dataset.index)].key;
       change(next => { next.fields.find(field => field.key === key).value = target.value; },key);
     }
+  });
+  form.addEventListener('change', event => {
+    const input = event.target;
+    if (input.dataset.protectIndex === undefined) return;
+    const index = Number(input.dataset.protectIndex);
+    const key = baseFields()[index].key;
+    visible.delete(key);
+    change(next => { next.fields.find(field => field.key === key).protected = input.checked; });
+    find('[data-protect-index="' + index + '"]').focus({preventScroll:true});
   });
   form.addEventListener('click', event => {
     const button = event.target.closest('[data-action]');
@@ -3148,11 +3260,9 @@ function editSelectedEntry(template) {
         if (addMenu.matches(':popover-open')) closeAddMenu();
         else openAddFields();
         break;
-      case 'edit-field': customField(button.dataset.key); break;
       case 'remove-field': {
         const key = button.dataset.key;
         if (key === 'title') break;
-        if (customKey === key) closeCustom();
         visible.delete(key);
         change(next => { next.fields.find(field => field.key === key).removed = true; });
         find('[data-action=restore-field]')?.focus({preventScroll:true});
@@ -3180,7 +3290,8 @@ function editSelectedEntry(template) {
         const field = baseFields()[index], input = find('#draft-field-' + index);
         const show = !visible.has(field.key);
         show ? visible.add(field.key) : visible.delete(field.key);
-        input.type = show ? 'text' : 'password';
+        if (input.tagName === 'TEXTAREA') input.classList.toggle('masked-note',!show);
+        else input.type = show ? 'text' : 'password';
         button.title = (show ? '隐藏' : '显示') + field.label;
         button.setAttribute('aria-label',button.title);
         break;
@@ -3207,6 +3318,12 @@ function editSelectedEntry(template) {
       title.setAttribute('aria-invalid','true');
       title.focus();
       return;
+    }
+    for (const input of form.querySelectorAll('[data-name-index]')) {
+      const field = baseFields()[Number(input.dataset.nameIndex)];
+      const error = fieldNameError(field.label,field.key);
+      input.setCustomValidity(error);
+      if (error) { input.reportValidity(); return; }
     }
     const scenario = $('#preview-save-result'), outcome = scenario.value;
     scenario.value = 'ok';
@@ -3264,7 +3381,12 @@ function editSelectedEntry(template) {
       type:artwork().type, icon:artwork().icon, tone:artwork().tone, favorite:false, created:now};
     const titleKey = saved.title === titleValue ? saved.titleKey : titleValue.toUpperCase();
     const fields = current.fields.filter(field => !field.removed)
-      .map(field => field.key === 'title' ? {...field,value:titleValue} : field);
+      .map(field => {
+        if (field.key === 'title') return {...field,value:titleValue};
+        if (field.fixedName || Object.hasOwn(standardFields,field.key)) return field;
+        const name = field.label.trim();
+        return {...field,key:name,label:name};
+      });
     if (entry) recordHistoryVersion(entry);
     const files = current.files.map(({name,text,size}) => ({name,text,size}));
     Object.assign(saved, {tags:current.tags, otp:current.otp, files, group:current.group || null,
@@ -3336,8 +3458,18 @@ function applyDashboardLayout() {
   const rail = single ? size === 'medium' && !navigation : desktopRail ?? size === 'expanded';
   layout.classList.toggle('rail', rail);
   const returning = groupTrail.length && !navigation;
-  const label = returning ? '返回上一级' : single ? '浏览位置' : rail ? '展开侧栏' : '收起侧栏';
-  sidebarToggle.innerHTML = svg(returning ? 'back' : 'sidebar');
+  const drawer = navigation && size === 'compact';
+  for (const element of layout.querySelectorAll('.list,.detail')) element.inert = drawer;
+  const panel = $('#dashboard-sidebar');
+  if (drawer) {
+    panel.setAttribute('role','dialog');
+    panel.setAttribute('aria-modal','true');
+  } else {
+    panel.removeAttribute('role');
+    panel.removeAttribute('aria-modal');
+  }
+  const label = returning ? '返回上一级' : size === 'compact' ? '打开导航菜单' : single ? '浏览位置' : rail ? '展开侧栏' : '收起侧栏';
+  sidebarToggle.innerHTML = svg(returning ? 'back' : size === 'compact' ? 'menu' : 'sidebar');
   sidebarToggle.title = label;
   sidebarToggle.setAttribute('aria-label',label);
   sidebarToggle.setAttribute('aria-expanded',String(single ? navigation : !rail));
@@ -3368,6 +3500,16 @@ sidebarToggle.onclick = () => {
   vaultInfo.close();
 };
 $('#close-nav').onclick = closeDashboardNav;
+$('.drawer-scrim').onclick = closeDashboardNav;
+$('#dashboard-sidebar').addEventListener('keydown', event => {
+  if (event.key !== 'Tab' || currentWidthClass !== 'compact' || !layout.classList.contains('nav-open')) return;
+  const buttons = [...event.currentTarget.querySelectorAll('button:not(:disabled)')].filter(button => button.getClientRects().length);
+  const boundary = event.shiftKey ? buttons[0] : buttons.at(-1);
+  if (document.activeElement === boundary) {
+    event.preventDefault();
+    (event.shiftKey ? buttons.at(-1) : buttons[0]).focus();
+  }
+});
 layout.addEventListener('dashboard-navigation',closeDashboardNav);
 new ResizeObserver(applyDashboardLayout).observe(layout);
 document.addEventListener('keydown',event => {
@@ -3459,7 +3601,11 @@ $('#sort-menu').onkeydown=event=>{const options=[...$('#sort-menu').querySelecto
 $('#detail').onclick = event => {
   const entry = entries.find(item => item.id === state.active);
   if (event.target.closest('#edit-entry')) editSelectedEntry();
-  else if (event.target.closest('#favorite')) { entry.favorite = !entry.favorite; render(); }
+  else if (event.target.closest('#favorite')) {
+    entry.favorite = !entry.favorite;
+    render();
+    if (currentWidthClass === 'compact' && state.section === 'favorite' && state.active == null) returnToList();
+  }
   else if (event.target.closest('#back')) returnToList();
   else if (event.target.closest('#restore-entry')) restoreEntry(entry);
   else if (event.target.closest('#entry-more')) openEntryMenu(event.target.closest('#entry-more'), entry);
@@ -3476,7 +3622,7 @@ $('#preview-list-failure').onclick = () => {
  closeDashboardNav();
  $('.preview-options').open = false;
  render();
- $('#retry-list').focus();
+ $('#rows [role=status]').focus({preventScroll:true});
 };
 const dashboard = $('#dashboard-view');
 const options = new URLSearchParams(location.search);
@@ -3502,7 +3648,11 @@ $('#vault-info-trigger').onclick = event => {
     alignLeft: trigger.parentElement.getBoundingClientRect().left,
   });
 };
-$('#vault-generator').onclick = event => window.openKeeluneGenerator(event.currentTarget);
+$('#vault-generator').onclick = event => {
+  const fromDrawer = currentWidthClass === 'compact' && layout.classList.contains('nav-open');
+  if (fromDrawer) closeDashboardNav();
+  window.openKeeluneGenerator(event.currentTarget, undefined, fromDrawer ? sidebarToggle : event.currentTarget);
+};
 $('#new-entry').onclick=newEditor;
 $('#empty-recycle').onclick=confirmEmptyRecycle;
 const groupDialog=$('#group-dialog'), groupForm=$('#group-form'), groupName=$('#group-name'), createGroup=$('#create-group');
@@ -3526,7 +3676,7 @@ function pickGroupParent(group, restoring) {
  const original = group.parent || null;
  const excluded = new Set(restoring ? [] : groupBranch(group, groups).map(item => item.id));
  pickDashboardGroup({
-   title:restoring ? '选择恢复位置' : '移动分组',
+   title:restoring ? '选择恢复位置' : '移动分组', action:restoring ? '恢复到这里' : '移到这里',
    start:restoring ? null : original,
    disabled:new Set(restoring ? [] : [original]), excluded,
    onPick(parent) {
@@ -3804,9 +3954,9 @@ if (new URLSearchParams(location.search).has('edit')) editSelectedEntry();
       button.setAttribute('aria-pressed',String(button.dataset.genMode === next)));
     generate();
   }
-  window.openKeeluneGenerator = (trigger, onUse) => {
+  window.openKeeluneGenerator = (trigger, onUse, returnFocus = trigger) => {
     if (panel.open || byId('dashboard-view').hidden) return;
-    origin = trigger;
+    origin = returnFocus;
     apply = onUse;
     use.hidden = !apply;
     copy.classList.toggle('primary-gen', !apply);
@@ -3857,6 +4007,16 @@ if (new URLSearchParams(location.search).has('edit')) editSelectedEntry();
 (() => {
   const views = {standards:document.getElementById('standards-view'),access:document.getElementById('access-view'),dashboard:document.getElementById('dashboard-view'),settings:document.getElementById('settings-view')};
   const links = document.querySelectorAll('[data-review-page]');
+  const viewport = window.visualViewport;
+  if (viewport) {
+    const positionFeedback = () => {
+      const inset = Math.max(0, Math.round(innerHeight - viewport.height - viewport.offsetTop));
+      document.documentElement.style.setProperty('--keyboard-inset', inset + 'px');
+    };
+    viewport.addEventListener('resize', positionFeedback);
+    viewport.addEventListener('scroll', positionFeedback);
+    positionFeedback();
+  }
   const generator = document.getElementById('generator');
   function showPage() {
     const requested = location.hash.slice(1);

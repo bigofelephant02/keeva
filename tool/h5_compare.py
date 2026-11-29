@@ -14,11 +14,11 @@ OUT = ROOT / "target/h5-compare"
 
 # H5 scenario（宽屏）→ Flutter 状态。opened 在 Flutter 中直接进入主界面，无对应页。
 PAIRS = {
+    "unlock": "access-unlock",
     "many": "access-unlock-menu",
     "recent": "access-unlock-menu-recent",
     "first": "access-welcome-empty",
     "create": "access-create",
-    "historyOnly": "access-welcome-history-only",
     "readonly": "access-unlock-current-read-only",
     "rejected": "access-open-rejected",
     "lost": "access-unlock-lost",
