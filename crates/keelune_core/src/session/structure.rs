@@ -7,6 +7,8 @@ use sha2::{Digest, Sha256};
 
 use crate::view::bin;
 
+mod undo;
+
 const MAX_TREE_NODES: usize = 100_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

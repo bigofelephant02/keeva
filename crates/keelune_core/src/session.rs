@@ -4,6 +4,8 @@
 
 pub(crate) mod access;
 pub mod close;
+#[cfg(test)]
+mod commit_recovery;
 pub mod draft;
 mod export;
 pub mod generator;
