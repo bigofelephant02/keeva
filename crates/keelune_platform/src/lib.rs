@@ -11,7 +11,10 @@ use keelune_core::{
     KeychainError, Outcome, OutputError, Reply,
 };
 
-/// 当前接入的原子操作，与 Swift 通道方法名一致。
+mod conditional;
+pub use conditional::{ConditionalFilePlatform, drive_save, run_save_effect};
+
+/// 原子操作的通道名称。平台可明确回报不支持。
 pub const CAPABILITIES: &[&str] = &[
     "pickOpenFile",
     "createReference",
@@ -33,6 +36,9 @@ pub const CAPABILITIES: &[&str] = &[
     "stageNewFile",
     "publishNewFile",
     "discardNewFile",
+    "stageSiblingFile",
+    "publishFileIfUnchanged",
+    "discardPreparedFile",
     "revealInFileManager",
     "keychainPut",
     "keychainGet",
@@ -106,6 +112,19 @@ pub trait Platform {
     fn biometric_capability(&self) -> Option<keelune_core::BiometricMethod>;
 }
 
+fn open_file_result(platform: &mut impl Platform, lease: &str) -> FileResult {
+    platform
+        .open_fd(lease)
+        .and_then(|opened| {
+            let identity = platform.file_identity(&opened)?;
+            Ok(FileResult::Opened {
+                file: opened.into(),
+                identity,
+            })
+        })
+        .unwrap_or_else(FileResult::Failed)
+}
+
 /// 通用宿主执行器：执行效果，把结果与原 token 交回 Core，直到没有新效果。
 /// 返回途中全部事件，以及最后一次请求的唤醒时刻。不比较 token、不决定业务。
 pub fn drive(
@@ -139,18 +158,7 @@ pub fn drive(
                                 Err(error) => FileResult::Failed(error),
                             }
                         }
-                        FileRequest::OpenFile { lease } => {
-                            match platform.open_fd(&lease).and_then(|opened| {
-                                let identity = platform.file_identity(&opened)?;
-                                Ok(FileResult::Opened {
-                                    file: opened.into(),
-                                    identity,
-                                })
-                            }) {
-                                Ok(result) => result,
-                                Err(error) => FileResult::Failed(error),
-                            }
-                        }
+                        FileRequest::OpenFile { lease } => open_file_result(platform, &lease),
                     };
                     queue.push(core.report(Outcome::Access { token, result }, now_ms));
                 }
@@ -257,6 +265,10 @@ pub struct FakePlatform {
     pub outputs: HashMap<String, Option<zeroize::Zeroizing<Vec<u8>>>>,
     /// 为 true 时 atomic_replace 返回 PermissionDenied，不写入。
     pub fail_writes: bool,
+    pub fail_staging: bool,
+    pub conditional_unsupported: bool,
+    pub conditional_result_unknown: bool,
+    staged_siblings: HashMap<String, conditional::Staged>,
     /// 系统报告为不可写的路径。
     pub read_only: BTreeSet<String>,
     /// 已在文件管理器中显示的路径，按调用顺序。

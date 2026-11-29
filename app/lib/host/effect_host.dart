@@ -9,8 +9,20 @@ import 'package:flutter/services.dart';
 import '../platform/platform_channel.dart';
 import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart';
+import '../src/rust/api/workspace_save.dart';
+
+part 'save_effects.dart';
 
 BigInt _now() => BigInt.from(DateTime.now().millisecondsSinceEpoch);
+
+FileErrorView _fileError(String? code) => switch (code) {
+  'notFound' => FileErrorView.notFound,
+  'permissionDenied' => FileErrorView.permissionDenied,
+  'tooLarge' => FileErrorView.tooLarge,
+  'alreadyExists' => FileErrorView.alreadyExists,
+  'unsupported' || 'unavailable' => FileErrorView.unsupported,
+  _ => FileErrorView.io,
+};
 
 class EffectHost {
   EffectHost(this._platform, {bool observeSystemEvents = true}) {
@@ -29,6 +41,7 @@ class EffectHost {
   final _events = StreamController<EventView>.broadcast();
   final _changes = StreamController<void>.broadcast();
   final _accepted = <Future<void>>{};
+  final _draftSaves = <Future<void>>{};
   Timer? _wake;
   StreamSubscription<String>? _system;
   StreamSubscription<DroppedFile>? _drops;
@@ -77,6 +90,19 @@ class EffectHost {
   }
 
   Future<void> activity() => run(reportActivity(nowMs: _now()));
+
+  Future<({int fd, String? scope, String? value})> _openReadFile(
+    String lease,
+  ) async {
+    final fd = await _platform.openFd(lease, 'read');
+    try {
+      final identity = await _platform.fileIdentity(fd);
+      return (fd: fd, scope: identity?.scope, value: identity?.value);
+    } catch (_) {
+      await _platform.closeFd(fd);
+      rethrow;
+    }
+  }
 
   Future<OutcomeView?> _execute(EffectView e) async {
     OutcomeView result(
@@ -135,19 +161,13 @@ class EffectHost {
             lease: await _platform.beginAccess(e.reference),
           );
         case EffectKind.openFile:
-          final fd = await _platform.openFd(e.reference, 'read');
-          try {
-            final identity = await _platform.fileIdentity(fd);
-            return result(
-              OutcomeKind.fileOpened,
-              fd: fd,
-              scope: identity?.scope,
-              identity: identity?.value,
-            );
-          } catch (_) {
-            await _platform.closeFd(fd);
-            rethrow;
-          }
+          final file = await _openReadFile(e.reference);
+          return result(
+            OutcomeKind.fileOpened,
+            fd: file.fd,
+            scope: file.scope,
+            identity: file.value,
+          );
         case EffectKind.endAccess:
           await _platform.endAccess(e.reference);
         case EffectKind.releaseDrop:
@@ -250,14 +270,7 @@ class EffectHost {
         'unavailable' => KeychainErrorView.unavailable,
         _ => KeychainErrorView.failed,
       };
-      final fileError = switch (code) {
-        'notFound' => FileErrorView.notFound,
-        'permissionDenied' => FileErrorView.permissionDenied,
-        'tooLarge' => FileErrorView.tooLarge,
-        'alreadyExists' => FileErrorView.alreadyExists,
-        'unsupported' || 'unavailable' => FileErrorView.unsupported,
-        _ => FileErrorView.io,
-      };
+      final fileError = _fileError(code);
       return switch (e.kind) {
         EffectKind.biometricCapability => result(
           OutcomeKind.biometricCapability,

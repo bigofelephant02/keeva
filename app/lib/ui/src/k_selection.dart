@@ -1,5 +1,79 @@
 part of 'k_action.dart';
 
+/// 独立勾选项。命中区同时包含标记与文字。
+class KCheckChoice extends StatelessWidget {
+  const KCheckChoice({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.semanticLabel,
+    this.trailing = false,
+  });
+
+  final String label;
+  final String? semanticLabel;
+  final bool value, trailing;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final colors = ui.colors;
+    final ink = onChanged == null ? ui.disabled : colors.onSurfaceVariant;
+    final mark = SizedBox.square(
+      dimension: ui.metrics.buttonIcon,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: value ? colors.primary : colors.surface,
+          border: Border.all(
+            color: value ? colors.primary : colors.outlineStrong,
+          ),
+          borderRadius: BorderRadius.circular(KRadius.check),
+        ),
+        child: value
+            ? GlyphIcon(
+                Glyph.check,
+                size: KIconSize.sm,
+                color: colors.onPrimary,
+              )
+            : null,
+      ),
+    );
+    final title = Text(label, style: ui.style(ui.type.caption, color: ink));
+    return Semantics(
+      checked: value,
+      child: _KPressable(
+        semanticLabel: semanticLabel ?? label,
+        onPressed: onChanged == null ? null : () => onChanged!(!value),
+        builder: (_, hovered, pressed, ring) => _surface(
+          ui: ui,
+          fill: Colors.transparent,
+          foreground: ink,
+          hovered: hovered,
+          pressed: pressed,
+          focusRing: ring,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: ui.metrics.target),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
+              child: ExcludeSemantics(
+                child: Row(
+                  spacing: KSpace.iconLabel,
+                  mainAxisSize: trailing ? MainAxisSize.max : MainAxisSize.min,
+                  children: trailing
+                      ? [Expanded(child: title), mark]
+                      : [mark, title],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 以等宽分段选择一个模式。
 class KSegmentedChoice<T extends Object> extends StatelessWidget {
   const KSegmentedChoice({

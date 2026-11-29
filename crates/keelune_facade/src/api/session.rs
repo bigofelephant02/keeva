@@ -67,6 +67,7 @@ pub enum CloseStatusView {
     Allow,
     Cancel,
     Confirm,
+    WaitForSave,
 }
 
 #[derive(Clone, Copy)]
@@ -87,6 +88,7 @@ impl From<keelune_core::close::CloseReply> for CloseReplyView {
             CloseReply::Allow(reply) => (CloseStatusView::Allow, Some(reply.into())),
             CloseReply::Cancel => (CloseStatusView::Cancel, None),
             CloseReply::Confirm => (CloseStatusView::Confirm, None),
+            CloseReply::WaitForSave => (CloseStatusView::WaitForSave, None),
         };
         Self { status, reply }
     }
@@ -553,7 +555,7 @@ pub fn lock() -> ReplyView {
     core().lock().into()
 }
 
-fn file_error(error: Option<FileErrorView>) -> FileError {
+pub(super) fn file_error(error: Option<FileErrorView>) -> FileError {
     match error.unwrap_or(FileErrorView::Io) {
         FileErrorView::NotFound => FileError::NotFound,
         FileErrorView::PermissionDenied => FileError::PermissionDenied,
@@ -585,7 +587,7 @@ pub fn create_vault(reference: String, path: String, name: String, master: Strin
 /// A successful native open transfers its exclusively owned descriptor to this callback once.
 /// From this point File closes the descriptor on every return path, including a stale receipt.
 #[cfg(unix)]
-fn adopt_open_file(
+pub(super) fn adopt_open_file(
     fd: Option<i32>,
     identity: Option<keelune_core::FileIdentity>,
 ) -> keelune_core::FileResult {
@@ -602,7 +604,7 @@ fn adopt_open_file(
 }
 
 #[cfg(not(unix))]
-fn adopt_open_file(
+pub(super) fn adopt_open_file(
     _: Option<i32>,
     _: Option<keelune_core::FileIdentity>,
 ) -> keelune_core::FileResult {

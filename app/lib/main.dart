@@ -48,10 +48,19 @@ Future<void> main() async {
       if (target == null) return false;
       final window = target == session.CloseScopeView.window;
       var result = session.requestClose(requestId: id, scope: target);
+      if (result.status == session.CloseStatusView.waitForSave) {
+        await host.drainDraftSaves();
+        result = session.requestClose(requestId: id, scope: target);
+        if (result.status == session.CloseStatusView.waitForSave) {
+          session.decideClose(requestId: id, discard: false);
+          return false;
+        }
+      }
       if (result.status == session.CloseStatusView.confirm) {
         final context = navigator.currentState?.overlay?.context;
         final discard =
             context != null &&
+            context.mounted &&
             await confirmDiscard(
               context,
               title: window ? '放弃修改并关闭窗口？' : '放弃修改并退出应用？',

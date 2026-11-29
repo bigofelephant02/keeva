@@ -14,7 +14,7 @@ import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../test/support/reader_media_fixture.dart';
+import '../test/support/draft_fixture.dart';
 import '../test/support/workspace_fixture.dart';
 import '../test/support/workspace_harness.dart';
 
@@ -79,20 +79,48 @@ ThemeData appearance(Brightness brightness, bool contrast, KColorStyle style) =>
     );
 
 void main() {
-  final api = ReaderMediaFixture();
+  final api = WorkspaceDraftFixture();
   RustLib.initMock(api: api);
   setUpAll(() {
     if (destination.isEmpty) throw StateError('请用 make shots 运行');
     Directory(destination).createSync(recursive: true);
   });
   setUp(() {
-    api.resetGenerator();
+    api.resetDraft();
+    api.workspaceWriteRestriction =
+        WriteRestrictionView.safePublicationUnavailable;
     api.resetReaderMedia();
     api.showMedia = false;
     api.browseReply = null;
     api.totpReply = null;
     api.initialWorkspaceScope = const BrowseScopeView(kind: ScopeKindView.all);
   });
+  for (final (name, brightness, contrast, style) in variants.take(4)) {
+    testWidgets('正式工作区草稿桌面和手机 / $name', (t) async {
+      await t.runAsync(loadFonts);
+      api.workspaceWriteRestriction = null;
+      final theme = appearance(brightness, contrast, style);
+      for (final (surface, size) in const [
+        ('desktop', Size(1280, 800)),
+        ('phone', Size(390, 844)),
+      ]) {
+        final boundary = await mountWorkspace(t, api, size: size, theme: theme);
+        await tapWorkspace(t, 'entry-synthetic');
+        await tapWorkspace(t, 'workspace-edit-entry');
+        final title = find.descendant(
+          of: workspaceKey('workspace-draft-title'),
+          matching: find.byType(EditableText),
+        );
+        await t.enterText(title, '合成评审账号');
+        await t.pumpAndSettle();
+        await capture(t, boundary, 'draft-$surface-$name');
+        await tapWorkspace(t, 'workspace-draft-cancel');
+        await capture(t, boundary, 'draft-discard-$surface-$name');
+        await t.tap(find.text('放弃修改'));
+        await t.pumpAndSettle();
+      }
+    });
+  }
   for (final (name, brightness, contrast, style) in variants.take(2)) {
     testWidgets('版本与附件桌面和手机 / $name', (t) async {
       await t.runAsync(loadFonts);

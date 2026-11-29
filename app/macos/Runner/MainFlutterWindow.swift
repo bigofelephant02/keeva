@@ -280,6 +280,12 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
         try Self.files.stageNewFile(reference, bytes: bytes.data)
         return nil
       }
+    case "stageSiblingFile":
+      result(FlutterError(code: "unsupported", message: nil, details: nil))
+    case "publishFileIfUnchanged":
+      result(["status": "unsupported"])
+    case "discardPreparedFile":
+      result(nil)
     case "publishNewFile":
       guard let reference = args["reference"] as? String else { return result(invalid()) }
       Self.fileOperation(result) {

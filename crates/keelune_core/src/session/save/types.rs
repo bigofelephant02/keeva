@@ -1,0 +1,130 @@
+//! Rust command boundary for a host that can conditionally publish a file.
+use sha2::{Digest, Sha256};
+use zeroize::Zeroizing;
+
+use super::super::{FileError, FileIdentity, FileResult, Token};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileVersion {
+    pub identity: FileIdentity,
+    pub digest: [u8; 32],
+}
+
+impl FileVersion {
+    pub fn observed(identity: FileIdentity, bytes: &[u8]) -> Self {
+        Self {
+            identity,
+            digest: Sha256::digest(bytes).into(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PreparedFile {
+    pub reference: String,
+    pub identity: FileIdentity,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Error {
+    Busy,
+    Unavailable,
+    Stale,
+    NoChanges,
+    TitleRequired,
+    Conflict,
+    Read(FileError),
+    Unsupported,
+    Limit,
+    Candidate,
+    Stage,
+    Publish(FileError),
+    ReadbackUnavailable,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Event {
+    Failed(Error),
+    Saved { entry: String, group: String },
+    RecentSaveFailed,
+}
+
+pub enum Effect {
+    BeginAccess {
+        token: Token,
+        reference: String,
+    },
+    OpenFile {
+        token: Token,
+        lease: String,
+    },
+    EndAccess {
+        lease: String,
+    },
+    Stage {
+        token: Token,
+        reference: String,
+    },
+    Publish {
+        token: Token,
+        reference: String,
+        expected: FileVersion,
+        prepared: PreparedFile,
+        prepared_digest: [u8; 32],
+    },
+    Discard {
+        prepared: PreparedFile,
+    },
+    ReleaseReference {
+        reference: String,
+    },
+}
+
+pub enum Claim {
+    Perform,
+    Stage(Zeroizing<Vec<u8>>),
+}
+
+pub enum Outcome {
+    Access {
+        token: Token,
+        result: FileResult,
+    },
+    Staged {
+        token: Token,
+        result: Result<PreparedFile, FileError>,
+    },
+    Published {
+        token: Token,
+        result: Publication,
+    },
+    Skipped {
+        token: Token,
+    },
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Publication {
+    Published { reference: String },
+    ConditionFailed,
+    Unsupported,
+    NotPublished(FileError),
+    Unknown { reference: Option<String> },
+}
+
+impl Outcome {
+    pub(super) fn token(&self) -> Token {
+        match self {
+            Self::Access { token, .. }
+            | Self::Staged { token, .. }
+            | Self::Published { token, .. }
+            | Self::Skipped { token } => *token,
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct Reply {
+    pub effects: Vec<Effect>,
+    pub events: Vec<Event>,
+}

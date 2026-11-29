@@ -23,7 +23,6 @@ pub(super) fn validate(data: &[u8]) -> Result<(), CoreError> {
     xml(xml_bytes(data)?)
 }
 
-#[cfg(test)]
 pub(super) fn xml_bytes(data: &[u8]) -> Result<&[u8], CoreError> {
     inner_parts(data).map(|(xml, _)| xml)
 }

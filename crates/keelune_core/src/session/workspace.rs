@@ -14,6 +14,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 pub(super) const FIELD_REVEAL_MS: i64 = 30_000;
+const PAGE_SIZE: usize = 50;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Scope {
@@ -93,6 +94,7 @@ pub struct Start {
     pub write_restriction: Option<WriteRestriction>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WriteRestriction {
     FilePermission,
     SafePublicationUnavailable,
@@ -128,12 +130,13 @@ pub struct Page {
     pub pages: u32,
     pub page: u32,
     pub selected_matches: bool,
+    pub selected_page: Option<u32>,
     pub scope_name: Option<String>,
     pub parent_scope: Option<Scope>,
     pub in_recycle: bool,
 }
 
-fn group_id(db: &Database, id: &str) -> Result<GroupId, OpenError> {
+pub(super) fn group_id(db: &Database, id: &str) -> Result<GroupId, OpenError> {
     let uuid = uuid::Uuid::parse_str(id).map_err(|_| OpenError::NoSuchItem)?;
     let id = GroupId::from_uuid(uuid);
     db.group(id).map(|g| g.id()).ok_or(OpenError::NoSuchItem)
@@ -225,6 +228,21 @@ pub(super) fn unlocked<'a>(s: &'a State, session: &str) -> Result<&'a Unlocked, 
         .as_ref()
         .filter(|u| u.workspace == session)
         .ok_or(OpenError::StaleSession)
+}
+
+pub(super) fn write_restriction(state: &State, vault: &Unlocked) -> Option<WriteRestriction> {
+    if state
+        .access
+        .target
+        .as_ref()
+        .is_some_and(|target| target.read_only)
+    {
+        Some(WriteRestriction::FilePermission)
+    } else if vault.draft_auth.is_none() {
+        Some(WriteRestriction::SafePublicationUnavailable)
+    } else {
+        None
+    }
 }
 
 fn subtree(db: &Database, root: GroupId, skip: Option<GroupId>) -> HashSet<GroupId> {
@@ -343,11 +361,12 @@ fn browse(u: &Unlocked, prefs: &Library, q: Query<'_>) -> Result<Page, OpenError
         (if q.descending { value.reverse() } else { value }).then_with(|| a.id.cmp(&b.id))
     });
     let total = rows.len() as u32;
-    let pages = total.div_ceil(50).max(1);
+    let pages = (rows.len().div_ceil(PAGE_SIZE) as u32).max(1);
     let page = q.page.min(pages - 1);
-    let selected_matches = q
+    let selected_page = q
         .selected
-        .is_some_and(|id| rows.iter().any(|(_, e)| e.id == id));
+        .and_then(|id| rows.iter().position(|(_, entry)| entry.id == id))
+        .map(|offset| (offset / PAGE_SIZE) as u32);
     let group = scope_group.and_then(|id| db.group(id));
     let scope_name = group.as_ref().map(|g| g.name.clone());
     let parent_scope = if let Scope::Group(_) = q.scope {
@@ -371,14 +390,15 @@ fn browse(u: &Unlocked, prefs: &Library, q: Query<'_>) -> Result<Page, OpenError
         groups,
         entries: rows
             .into_iter()
-            .skip(page as usize * 50)
-            .take(50)
+            .skip(page as usize * PAGE_SIZE)
+            .take(PAGE_SIZE)
             .map(|(_, r)| r)
             .collect(),
         total,
         pages,
         page,
-        selected_matches,
+        selected_matches: selected_page.is_some(),
+        selected_page,
     })
 }
 
@@ -434,13 +454,7 @@ impl Core {
                 )
                 .ok_or(OpenError::NoSuchItem)?,
                 tags: tags.into_iter().collect(),
-                write_restriction: if s.access.target.as_ref().is_some_and(|v| v.read_only) {
-                    Some(WriteRestriction::FilePermission)
-                } else if u.draft_auth.is_none() {
-                    Some(WriteRestriction::SafePublicationUnavailable)
-                } else {
-                    None
-                },
+                write_restriction: write_restriction(s, u),
                 scope,
             })
         })

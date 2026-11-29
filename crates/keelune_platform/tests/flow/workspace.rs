@@ -286,6 +286,9 @@ fn sort_before_paging_and_keep_selection_across_pages() {
     let last = get(2, false, Some(selected));
     assert_eq!((first.total, first.pages, last.entries.len()), (104, 3, 4));
     assert!(last.selected_matches);
+    assert_eq!(last.selected_page, Some(0));
+    assert_eq!(get(0, true, Some(selected)).selected_page, Some(2));
+    assert_eq!(get(0, false, Some("expired/selection")).selected_page, None);
     let titles: Vec<_> = first
         .entries
         .iter()

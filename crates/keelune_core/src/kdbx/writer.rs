@@ -16,11 +16,13 @@ use super::{
     payload, read_with_audit,
 };
 
+#[cfg(test)]
 mod credentials;
 mod eligibility;
 pub(crate) mod history;
 mod keys;
 mod references;
+#[cfg(test)]
 mod vault_settings;
 
 /// Authenticated source data that the pinned codec cannot safely write.

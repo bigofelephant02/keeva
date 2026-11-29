@@ -53,7 +53,7 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | 文件选择 | pickOpenFile、pickSaveFile、pickDirectory、pickNewFile（选择目标并发放临时引用，不创建文件） |
 | 应用目录 | applicationSupportDirectory（当前应用的系统支持目录） |
 | 文件引用与授权 | createReference（为系统拖入句柄签发引用）、resolveReference、releaseReference、beginAccess、endAccess、discardHandle（归还未消费的拖入句柄） |
-| 文件读写 | openFd(mode)、fileIdentity(借用已打开的 fd)、closeFd（移交 Rust 前由宿主收尾）、atomicReplace。stageNewFile、publishNewFile、discardNewFile 管理同卷暂存和仅在目标不存在时发布。Dashboard 拟增加 `publishFileIfUnchanged(target, expected, prepared)`，按目标条件发布已准备的文件。 |
+| 文件读写 | openFd(mode)、fileIdentity(借用已打开的 fd)、closeFd（移交 Rust 前由宿主收尾）、atomicReplace。stageNewFile、publishNewFile、discardNewFile 管理同卷暂存和仅在目标不存在时发布。原件替换使用 `stageSiblingFile` 暂存并同步同卷文件，`publishFileIfUnchanged(target, expected, prepared)` 条件发布，`discardPreparedFile` 归还暂存句柄。macOS 原件替换尚不受支持。 |
 | 安全存储 | keychainPut、keychainGet、keychainDelete（可附带生物识别访问策略）、keychainList（只列出本应用条目的 account，不读内容、不触发验证） |
 | 身份验证 | authenticateUser（系统生物识别或设备密码）、biometricCapability（查询当前可用的生物识别方式，不发起验证） |
 | 剪贴板 | clipboardWrite（返回 token）、clipboardClearIfToken |
@@ -66,7 +66,7 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 
 **条件发布。** Rust 提供目标、预期状态和同卷已同步的候选文件。预期状态可以是「目标不存在」，也可以是「原文件身份和原内容版本均相符」。两项依据须来自读取同一原件的快照。目标条件必须在文件真正发布时成立。另一个进程在此之前创建目标、在原处改写内容或将同路径换成另一文件时，条件发布失败，保留其内容。路径、大小和修改时间不足以证明原内容相同。
 
-适配器回报已发布、条件不成立、不支持或系统错误。错误须区分确定未发布与结果未明。Rust 决定是否报告冲突、保留候选或重新核对磁盘。实现该操作须证明文件系统能保护最后核对至替换的整个区间，覆盖独立写入进程。进程内互斥和先读后调用 `atomicReplace` 均留有间隙。macOS 已接入目标不存在时的排他发布。目标已存在且需要核对原件时，当前实现返回不支持。[当前平台接口](../../crates/keelune_platform/src/lib.rs)
+适配器回报已发布、条件不成立、不支持或系统错误。错误须区分确定未发布与结果未明。发布回执提供指向实际目标位置的引用。若结果不明且未取得该位置引用，Rust 保留待核对状态。实现该操作须证明文件系统能保护最后核对至替换的整个区间，覆盖独立写入进程。进程内互斥和先读后调用 `atomicReplace` 均留有间隙。macOS 已接入目标不存在时的排他发布。目标已存在且需要核对原件时，当前实现返回不支持。[条件发布平台接口](../../crates/keelune_platform/src/conditional.rs)
 
 **关闭与退出。** AppKit 在关闭主窗口或退出进程前发出 `requestClose`。宿主保留请求标识并保持事件循环可用。Rust 决定放行或收集用户选择。Flutter 用同一调用回执转发已定结果。取消会保留窗口、引擎和会话。放行只完成对应范围的关闭。同一标识至多执行一次。目标范围为主窗口时锁定当前库。退出进程前执行 `shutdown` 并收尾子窗口。关闭设置窗口只收尾该引擎。等待写入结果和保存后关闭在条件覆盖可用后接入。[macOS 退出接线](../../app/macos/Runner/AppDelegate.swift)
 

@@ -11,6 +11,8 @@ class _WorkspaceReader extends StatefulWidget {
     required this.onMedia,
     required this.hideRevealed,
     this.onBack,
+    this.onEdit,
+    this.editFocus,
   });
 
   final String session;
@@ -20,6 +22,8 @@ class _WorkspaceReader extends StatefulWidget {
   final bool favorite, hideRevealed;
   final ValueChanged<_ReaderMediaRequest> onMedia;
   final VoidCallback? onBack;
+  final VoidCallback? onEdit;
+  final FocusNode? editFocus;
 
   @override
   State<_WorkspaceReader> createState() => _WorkspaceReaderState();
@@ -182,6 +186,14 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
                             glyph: Glyph.star,
                             selected: widget.favorite,
                             onPressed: widget.onFavorite,
+                          ),
+                        if (widget.onEdit != null)
+                          KButton(
+                            '编辑',
+                            key: const Key('workspace-edit-entry'),
+                            focusNode: widget.editFocus,
+                            kind: KButtonKind.tonal,
+                            onPressed: widget.onEdit,
                           ),
                       ],
                     ),

@@ -167,6 +167,7 @@ class BrowsePageView {
   final int pages;
   final int page;
   final bool selectedMatches;
+  final int? selectedPage;
   final String? scopeName;
   final BrowseScopeView? parentScope;
   final bool inRecycle;
@@ -178,6 +179,7 @@ class BrowsePageView {
     required this.pages,
     required this.page,
     required this.selectedMatches,
+    this.selectedPage,
     this.scopeName,
     this.parentScope,
     required this.inRecycle,
@@ -191,6 +193,7 @@ class BrowsePageView {
       pages.hashCode ^
       page.hashCode ^
       selectedMatches.hashCode ^
+      selectedPage.hashCode ^
       scopeName.hashCode ^
       parentScope.hashCode ^
       inRecycle.hashCode;
@@ -206,6 +209,7 @@ class BrowsePageView {
           pages == other.pages &&
           page == other.page &&
           selectedMatches == other.selectedMatches &&
+          selectedPage == other.selectedPage &&
           scopeName == other.scopeName &&
           parentScope == other.parentScope &&
           inRecycle == other.inRecycle;

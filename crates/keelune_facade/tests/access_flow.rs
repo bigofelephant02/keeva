@@ -1,7 +1,7 @@
 //! Exercise the same facade that the generated Dart calls. Only the file picker,
 //! leases and device capability are substituted. Reads use real owned descriptors.
 #![cfg(unix)]
-use keelune_facade::api::{access::*, session::*};
+use keelune_facade::api::{access::*, session::*, workspace::*, workspace_draft::*};
 use keepass::{
     Database, DatabaseKey,
     config::{DatabaseVersion, KdfConfig},
@@ -187,6 +187,14 @@ fn reauthorize_preserves_file_identity_and_compound_unlock_survives_history_remo
     assert!(access_view().recent.is_empty());
     host.submit(I::UnlockWithPassword, id, Some(password));
     assert_eq!(access_view().phase, AccessPhase::Unlocked);
+    let workspace = workspace_start(None).unwrap();
+    assert!(workspace.write_restriction.is_some());
+    assert_eq!(
+        workspace_begin_draft(workspace.session, None, None)
+            .err()
+            .map(|issue| issue.kind),
+        Some(DraftIssueKindView::Unavailable)
+    );
     assert!(
         access_view().recent.is_empty(),
         "unlock must not reinsert a removed record"

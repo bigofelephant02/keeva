@@ -106,7 +106,6 @@ impl Blob {
         Ok(())
     }
 
-    #[cfg(test)]
     fn open_chunk(&self, auth: &Authenticated, index: usize) -> Result<Zeroizing<Vec<u8>>, Error> {
         let chunk = self.chunks.get(index).ok_or(Error::ProtectionFailed)?;
         let offset = index * CHUNK_BYTES;
@@ -143,6 +142,12 @@ pub(super) struct Uploads {
 }
 
 impl Uploads {
+    pub(super) fn has_pending(&self, draft: Uuid) -> bool {
+        self.pending
+            .as_ref()
+            .is_some_and(|pending| pending.blob.draft == draft)
+    }
+
     pub(super) fn reconcile(&mut self, view: &View) {
         self.accepted.retain(|blob| {
             blob.draft != view.revision.draft
@@ -176,7 +181,6 @@ impl Uploads {
         self.pending = None;
     }
 
-    #[cfg(test)]
     pub(super) fn open_chunk(
         &self,
         auth: &Authenticated,
@@ -359,6 +363,7 @@ impl Core {
         replace: bool,
     ) -> Result<Upload, Error> {
         self.with(|state| {
+            state.ensure_draft_idle(session)?;
             state.drafts.begin_attachment(
                 authorized(state.unlocked.as_ref(), session)?,
                 revision,
@@ -393,6 +398,7 @@ impl Core {
         operation: u64,
     ) -> Result<View, Error> {
         self.with(|state| {
+            state.ensure_draft_idle(session)?;
             state.drafts.finish_attachment(
                 authorized(state.unlocked.as_ref(), session)?,
                 upload,

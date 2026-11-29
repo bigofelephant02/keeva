@@ -13,7 +13,10 @@ import 'api/session.dart';
 import 'api/totp.dart';
 import 'api/vault.dart';
 import 'api/workspace.dart';
+import 'api/workspace_draft.dart';
 import 'api/workspace_media.dart';
+import 'api/workspace_save.dart';
+import 'api/workspace_structure.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -82,6 +85,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BrowseScopeView dco_decode_box_autoadd_browse_scope_view(dynamic raw);
 
   @protected
+  DraftChangeView dco_decode_box_autoadd_draft_change_view(dynamic raw);
+
+  @protected
+  DraftSaveClaimView dco_decode_box_autoadd_draft_save_claim_view(dynamic raw);
+
+  @protected
+  DraftSaveEffectKindView dco_decode_box_autoadd_draft_save_effect_kind_view(
+    dynamic raw,
+  );
+
+  @protected
+  DraftSaveIssueView dco_decode_box_autoadd_draft_save_issue_view(dynamic raw);
+
+  @protected
+  DraftSaveOutcomeView dco_decode_box_autoadd_draft_save_outcome_view(
+    dynamic raw,
+  );
+
+  @protected
+  DraftTemplateView dco_decode_box_autoadd_draft_template_view(dynamic raw);
+
+  @protected
+  DraftView dco_decode_box_autoadd_draft_view(dynamic raw);
+
+  @protected
   EffectKind dco_decode_box_autoadd_effect_kind(dynamic raw);
 
   @protected
@@ -89,6 +117,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FileSelectionView dco_decode_box_autoadd_file_selection_view(dynamic raw);
+
+  @protected
+  FileVersionView dco_decode_box_autoadd_file_version_view(dynamic raw);
 
   @protected
   int dco_decode_box_autoadd_i_32(dynamic raw);
@@ -115,12 +146,33 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OutputErrorView dco_decode_box_autoadd_output_error_view(dynamic raw);
 
   @protected
+  PreparedFileView dco_decode_box_autoadd_prepared_file_view(dynamic raw);
+
+  @protected
   QuickUnlockErrorView dco_decode_box_autoadd_quick_unlock_error_view(
     dynamic raw,
   );
 
   @protected
   ReplyView dco_decode_box_autoadd_reply_view(dynamic raw);
+
+  @protected
+  StructureDecisionView dco_decode_box_autoadd_structure_decision_view(
+    dynamic raw,
+  );
+
+  @protected
+  StructureDestinationChoiceView
+  dco_decode_box_autoadd_structure_destination_choice_view(dynamic raw);
+
+  @protected
+  StructureImpactView dco_decode_box_autoadd_structure_impact_view(dynamic raw);
+
+  @protected
+  StructureIntentView dco_decode_box_autoadd_structure_intent_view(dynamic raw);
+
+  @protected
+  StructureObjectView dco_decode_box_autoadd_structure_object_view(dynamic raw);
 
   @protected
   TotpCodeView dco_decode_box_autoadd_totp_code_view(dynamic raw);
@@ -178,6 +230,60 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ColorStyleView dco_decode_color_style_view(dynamic raw);
 
   @protected
+  DraftAttachmentStateView dco_decode_draft_attachment_state_view(dynamic raw);
+
+  @protected
+  DraftAttachmentView dco_decode_draft_attachment_view(dynamic raw);
+
+  @protected
+  DraftChangeKindView dco_decode_draft_change_kind_view(dynamic raw);
+
+  @protected
+  DraftChangeView dco_decode_draft_change_view(dynamic raw);
+
+  @protected
+  DraftFieldView dco_decode_draft_field_view(dynamic raw);
+
+  @protected
+  DraftIssueKindView dco_decode_draft_issue_kind_view(dynamic raw);
+
+  @protected
+  DraftIssueView dco_decode_draft_issue_view(dynamic raw);
+
+  @protected
+  DraftSaveClaimView dco_decode_draft_save_claim_view(dynamic raw);
+
+  @protected
+  DraftSaveEffectKindView dco_decode_draft_save_effect_kind_view(dynamic raw);
+
+  @protected
+  DraftSaveEffectView dco_decode_draft_save_effect_view(dynamic raw);
+
+  @protected
+  DraftSaveEventKindView dco_decode_draft_save_event_kind_view(dynamic raw);
+
+  @protected
+  DraftSaveEventView dco_decode_draft_save_event_view(dynamic raw);
+
+  @protected
+  DraftSaveIssueView dco_decode_draft_save_issue_view(dynamic raw);
+
+  @protected
+  DraftSaveOutcomeKindView dco_decode_draft_save_outcome_kind_view(dynamic raw);
+
+  @protected
+  DraftSaveOutcomeView dco_decode_draft_save_outcome_view(dynamic raw);
+
+  @protected
+  DraftSaveReplyView dco_decode_draft_save_reply_view(dynamic raw);
+
+  @protected
+  DraftTemplateView dco_decode_draft_template_view(dynamic raw);
+
+  @protected
+  DraftView dco_decode_draft_view(dynamic raw);
+
+  @protected
   EffectKind dco_decode_effect_kind(dynamic raw);
 
   @protected
@@ -203,6 +309,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FileSelectionView dco_decode_file_selection_view(dynamic raw);
+
+  @protected
+  FileVersionView dco_decode_file_version_view(dynamic raw);
 
   @protected
   GeneratorCandidateView dco_decode_generator_candidate_view(dynamic raw);
@@ -244,6 +353,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<BrowseEntryView> dco_decode_list_browse_entry_view(dynamic raw);
 
   @protected
+  List<DraftAttachmentView> dco_decode_list_draft_attachment_view(dynamic raw);
+
+  @protected
+  List<DraftFieldView> dco_decode_list_draft_field_view(dynamic raw);
+
+  @protected
+  List<DraftSaveEffectView> dco_decode_list_draft_save_effect_view(dynamic raw);
+
+  @protected
+  List<DraftSaveEventView> dco_decode_list_draft_save_event_view(dynamic raw);
+
+  @protected
   List<EffectView> dco_decode_list_effect_view(dynamic raw);
 
   @protected
@@ -257,6 +378,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  List<StructureDestinationChoiceView>
+  dco_decode_list_structure_destination_choice_view(dynamic raw);
 
   @protected
   List<VaultSummary> dco_decode_list_vault_summary(dynamic raw);
@@ -292,6 +417,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BrowseScopeView? dco_decode_opt_box_autoadd_browse_scope_view(dynamic raw);
 
   @protected
+  DraftSaveClaimView? dco_decode_opt_box_autoadd_draft_save_claim_view(
+    dynamic raw,
+  );
+
+  @protected
+  DraftSaveEffectKindView?
+  dco_decode_opt_box_autoadd_draft_save_effect_kind_view(dynamic raw);
+
+  @protected
+  DraftSaveIssueView? dco_decode_opt_box_autoadd_draft_save_issue_view(
+    dynamic raw,
+  );
+
+  @protected
+  DraftTemplateView? dco_decode_opt_box_autoadd_draft_template_view(
+    dynamic raw,
+  );
+
+  @protected
+  DraftView? dco_decode_opt_box_autoadd_draft_view(dynamic raw);
+
+  @protected
   EffectKind? dco_decode_opt_box_autoadd_effect_kind(dynamic raw);
 
   @protected
@@ -301,6 +448,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FileSelectionView? dco_decode_opt_box_autoadd_file_selection_view(
     dynamic raw,
   );
+
+  @protected
+  FileVersionView? dco_decode_opt_box_autoadd_file_version_view(dynamic raw);
 
   @protected
   int? dco_decode_opt_box_autoadd_i_32(dynamic raw);
@@ -326,12 +476,29 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OutputErrorView? dco_decode_opt_box_autoadd_output_error_view(dynamic raw);
 
   @protected
+  PreparedFileView? dco_decode_opt_box_autoadd_prepared_file_view(dynamic raw);
+
+  @protected
   QuickUnlockErrorView? dco_decode_opt_box_autoadd_quick_unlock_error_view(
     dynamic raw,
   );
 
   @protected
   ReplyView? dco_decode_opt_box_autoadd_reply_view(dynamic raw);
+
+  @protected
+  StructureDestinationChoiceView?
+  dco_decode_opt_box_autoadd_structure_destination_choice_view(dynamic raw);
+
+  @protected
+  StructureImpactView? dco_decode_opt_box_autoadd_structure_impact_view(
+    dynamic raw,
+  );
+
+  @protected
+  StructureObjectView? dco_decode_opt_box_autoadd_structure_object_view(
+    dynamic raw,
+  );
 
   @protected
   TotpCodeView? dco_decode_opt_box_autoadd_totp_code_view(dynamic raw);
@@ -377,6 +544,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OutputErrorView dco_decode_output_error_view(dynamic raw);
 
   @protected
+  PreparedFileView dco_decode_prepared_file_view(dynamic raw);
+
+  @protected
   QuickUnlockErrorView dco_decode_quick_unlock_error_view(dynamic raw);
 
   @protected
@@ -390,6 +560,54 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StrengthView dco_decode_strength_view(dynamic raw);
+
+  @protected
+  StructureActionView dco_decode_structure_action_view(dynamic raw);
+
+  @protected
+  StructureDecisionView dco_decode_structure_decision_view(dynamic raw);
+
+  @protected
+  StructureDestinationChoiceView dco_decode_structure_destination_choice_view(
+    dynamic raw,
+  );
+
+  @protected
+  StructureDestinationKindView dco_decode_structure_destination_kind_view(
+    dynamic raw,
+  );
+
+  @protected
+  StructureDestinationPageView dco_decode_structure_destination_page_view(
+    dynamic raw,
+  );
+
+  @protected
+  StructureImpactView dco_decode_structure_impact_view(dynamic raw);
+
+  @protected
+  StructureIntentKindView dco_decode_structure_intent_kind_view(dynamic raw);
+
+  @protected
+  StructureIntentView dco_decode_structure_intent_view(dynamic raw);
+
+  @protected
+  StructureIssueKindView dco_decode_structure_issue_kind_view(dynamic raw);
+
+  @protected
+  StructureIssueView dco_decode_structure_issue_view(dynamic raw);
+
+  @protected
+  StructureObjectKindView dco_decode_structure_object_kind_view(dynamic raw);
+
+  @protected
+  StructureObjectView dco_decode_structure_object_view(dynamic raw);
+
+  @protected
+  StructurePreviewView dco_decode_structure_preview_view(dynamic raw);
+
+  @protected
+  StructureValidatedView dco_decode_structure_validated_view(dynamic raw);
 
   @protected
   SystemEventView dco_decode_system_event_view(dynamic raw);
@@ -492,6 +710,39 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  DraftChangeView sse_decode_box_autoadd_draft_change_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftSaveClaimView sse_decode_box_autoadd_draft_save_claim_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftSaveEffectKindView sse_decode_box_autoadd_draft_save_effect_kind_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftSaveIssueView sse_decode_box_autoadd_draft_save_issue_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftSaveOutcomeView sse_decode_box_autoadd_draft_save_outcome_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftTemplateView sse_decode_box_autoadd_draft_template_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftView sse_decode_box_autoadd_draft_view(SseDeserializer deserializer);
+
+  @protected
   EffectKind sse_decode_box_autoadd_effect_kind(SseDeserializer deserializer);
 
   @protected
@@ -501,6 +752,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FileSelectionView sse_decode_box_autoadd_file_selection_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  FileVersionView sse_decode_box_autoadd_file_version_view(
     SseDeserializer deserializer,
   );
 
@@ -539,12 +795,43 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  PreparedFileView sse_decode_box_autoadd_prepared_file_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   QuickUnlockErrorView sse_decode_box_autoadd_quick_unlock_error_view(
     SseDeserializer deserializer,
   );
 
   @protected
   ReplyView sse_decode_box_autoadd_reply_view(SseDeserializer deserializer);
+
+  @protected
+  StructureDecisionView sse_decode_box_autoadd_structure_decision_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureDestinationChoiceView
+  sse_decode_box_autoadd_structure_destination_choice_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureImpactView sse_decode_box_autoadd_structure_impact_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureIntentView sse_decode_box_autoadd_structure_intent_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureObjectView sse_decode_box_autoadd_structure_object_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   TotpCodeView sse_decode_box_autoadd_totp_code_view(
@@ -608,6 +895,88 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ColorStyleView sse_decode_color_style_view(SseDeserializer deserializer);
 
   @protected
+  DraftAttachmentStateView sse_decode_draft_attachment_state_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftAttachmentView sse_decode_draft_attachment_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftChangeKindView sse_decode_draft_change_kind_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftChangeView sse_decode_draft_change_view(SseDeserializer deserializer);
+
+  @protected
+  DraftFieldView sse_decode_draft_field_view(SseDeserializer deserializer);
+
+  @protected
+  DraftIssueKindView sse_decode_draft_issue_kind_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftIssueView sse_decode_draft_issue_view(SseDeserializer deserializer);
+
+  @protected
+  DraftSaveClaimView sse_decode_draft_save_claim_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftSaveEffectKindView sse_decode_draft_save_effect_kind_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftSaveEffectView sse_decode_draft_save_effect_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftSaveEventKindView sse_decode_draft_save_event_kind_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftSaveEventView sse_decode_draft_save_event_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftSaveIssueView sse_decode_draft_save_issue_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftSaveOutcomeKindView sse_decode_draft_save_outcome_kind_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftSaveOutcomeView sse_decode_draft_save_outcome_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftSaveReplyView sse_decode_draft_save_reply_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftTemplateView sse_decode_draft_template_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftView sse_decode_draft_view(SseDeserializer deserializer);
+
+  @protected
   EffectKind sse_decode_effect_kind(SseDeserializer deserializer);
 
   @protected
@@ -635,6 +1004,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FileSelectionView sse_decode_file_selection_view(
     SseDeserializer deserializer,
   );
+
+  @protected
+  FileVersionView sse_decode_file_version_view(SseDeserializer deserializer);
 
   @protected
   GeneratorCandidateView sse_decode_generator_candidate_view(
@@ -690,6 +1062,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<DraftAttachmentView> sse_decode_list_draft_attachment_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<DraftFieldView> sse_decode_list_draft_field_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<DraftSaveEffectView> sse_decode_list_draft_save_effect_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<DraftSaveEventView> sse_decode_list_draft_save_event_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<EffectView> sse_decode_list_effect_view(SseDeserializer deserializer);
 
   @protected
@@ -707,6 +1099,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  List<StructureDestinationChoiceView>
+  sse_decode_list_structure_destination_choice_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<VaultSummary> sse_decode_list_vault_summary(
@@ -750,6 +1148,32 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  DraftSaveClaimView? sse_decode_opt_box_autoadd_draft_save_claim_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftSaveEffectKindView?
+  sse_decode_opt_box_autoadd_draft_save_effect_kind_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftSaveIssueView? sse_decode_opt_box_autoadd_draft_save_issue_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftTemplateView? sse_decode_opt_box_autoadd_draft_template_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftView? sse_decode_opt_box_autoadd_draft_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   EffectKind? sse_decode_opt_box_autoadd_effect_kind(
     SseDeserializer deserializer,
   );
@@ -761,6 +1185,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FileSelectionView? sse_decode_opt_box_autoadd_file_selection_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  FileVersionView? sse_decode_opt_box_autoadd_file_version_view(
     SseDeserializer deserializer,
   );
 
@@ -796,12 +1225,33 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  PreparedFileView? sse_decode_opt_box_autoadd_prepared_file_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   QuickUnlockErrorView? sse_decode_opt_box_autoadd_quick_unlock_error_view(
     SseDeserializer deserializer,
   );
 
   @protected
   ReplyView? sse_decode_opt_box_autoadd_reply_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureDestinationChoiceView?
+  sse_decode_opt_box_autoadd_structure_destination_choice_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureImpactView? sse_decode_opt_box_autoadd_structure_impact_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureObjectView? sse_decode_opt_box_autoadd_structure_object_view(
     SseDeserializer deserializer,
   );
 
@@ -853,6 +1303,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OutputErrorView sse_decode_output_error_view(SseDeserializer deserializer);
 
   @protected
+  PreparedFileView sse_decode_prepared_file_view(SseDeserializer deserializer);
+
+  @protected
   QuickUnlockErrorView sse_decode_quick_unlock_error_view(
     SseDeserializer deserializer,
   );
@@ -870,6 +1323,76 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StrengthView sse_decode_strength_view(SseDeserializer deserializer);
+
+  @protected
+  StructureActionView sse_decode_structure_action_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureDecisionView sse_decode_structure_decision_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureDestinationChoiceView sse_decode_structure_destination_choice_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureDestinationKindView sse_decode_structure_destination_kind_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureDestinationPageView sse_decode_structure_destination_page_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureImpactView sse_decode_structure_impact_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureIntentKindView sse_decode_structure_intent_kind_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureIntentView sse_decode_structure_intent_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureIssueKindView sse_decode_structure_issue_kind_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureIssueView sse_decode_structure_issue_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureObjectKindView sse_decode_structure_object_kind_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureObjectView sse_decode_structure_object_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructurePreviewView sse_decode_structure_preview_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StructureValidatedView sse_decode_structure_validated_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   SystemEventView sse_decode_system_event_view(SseDeserializer deserializer);
@@ -999,6 +1522,48 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_draft_change_view(
+    DraftChangeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_draft_save_claim_view(
+    DraftSaveClaimView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_draft_save_effect_kind_view(
+    DraftSaveEffectKindView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_draft_save_issue_view(
+    DraftSaveIssueView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_draft_save_outcome_view(
+    DraftSaveOutcomeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_draft_template_view(
+    DraftTemplateView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_draft_view(
+    DraftView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_effect_kind(
     EffectKind self,
     SseSerializer serializer,
@@ -1013,6 +1578,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_file_selection_view(
     FileSelectionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_file_version_view(
+    FileVersionView self,
     SseSerializer serializer,
   );
 
@@ -1062,6 +1633,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_prepared_file_view(
+    PreparedFileView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_quick_unlock_error_view(
     QuickUnlockErrorView self,
     SseSerializer serializer,
@@ -1070,6 +1647,36 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_reply_view(
     ReplyView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_structure_decision_view(
+    StructureDecisionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_structure_destination_choice_view(
+    StructureDestinationChoiceView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_structure_impact_view(
+    StructureImpactView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_structure_intent_view(
+    StructureIntentView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_structure_object_view(
+    StructureObjectView self,
     SseSerializer serializer,
   );
 
@@ -1164,6 +1771,111 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_draft_attachment_state_view(
+    DraftAttachmentStateView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_draft_attachment_view(
+    DraftAttachmentView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_draft_change_kind_view(
+    DraftChangeKindView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_draft_change_view(
+    DraftChangeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_draft_field_view(
+    DraftFieldView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_draft_issue_kind_view(
+    DraftIssueKindView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_draft_issue_view(
+    DraftIssueView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_draft_save_claim_view(
+    DraftSaveClaimView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_draft_save_effect_kind_view(
+    DraftSaveEffectKindView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_draft_save_effect_view(
+    DraftSaveEffectView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_draft_save_event_kind_view(
+    DraftSaveEventKindView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_draft_save_event_view(
+    DraftSaveEventView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_draft_save_issue_view(
+    DraftSaveIssueView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_draft_save_outcome_kind_view(
+    DraftSaveOutcomeKindView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_draft_save_outcome_view(
+    DraftSaveOutcomeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_draft_save_reply_view(
+    DraftSaveReplyView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_draft_template_view(
+    DraftTemplateView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_draft_view(DraftView self, SseSerializer serializer);
+
+  @protected
   void sse_encode_effect_kind(EffectKind self, SseSerializer serializer);
 
   @protected
@@ -1193,6 +1905,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_file_selection_view(
     FileSelectionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_file_version_view(
+    FileVersionView self,
     SseSerializer serializer,
   );
 
@@ -1260,6 +1978,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_draft_attachment_view(
+    List<DraftAttachmentView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_draft_field_view(
+    List<DraftFieldView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_draft_save_effect_view(
+    List<DraftSaveEffectView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_draft_save_event_view(
+    List<DraftSaveEventView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_effect_view(
     List<EffectView> self,
     SseSerializer serializer,
@@ -1286,6 +2028,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_structure_destination_choice_view(
+    List<StructureDestinationChoiceView> self,
     SseSerializer serializer,
   );
 
@@ -1341,6 +2089,36 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_draft_save_claim_view(
+    DraftSaveClaimView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_draft_save_effect_kind_view(
+    DraftSaveEffectKindView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_draft_save_issue_view(
+    DraftSaveIssueView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_draft_template_view(
+    DraftTemplateView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_draft_view(
+    DraftView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_effect_kind(
     EffectKind? self,
     SseSerializer serializer,
@@ -1355,6 +2133,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_file_selection_view(
     FileSelectionView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_file_version_view(
+    FileVersionView? self,
     SseSerializer serializer,
   );
 
@@ -1398,6 +2182,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_prepared_file_view(
+    PreparedFileView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_quick_unlock_error_view(
     QuickUnlockErrorView? self,
     SseSerializer serializer,
@@ -1406,6 +2196,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_reply_view(
     ReplyView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_structure_destination_choice_view(
+    StructureDestinationChoiceView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_structure_impact_view(
+    StructureImpactView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_structure_object_view(
+    StructureObjectView? self,
     SseSerializer serializer,
   );
 
@@ -1467,6 +2275,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_prepared_file_view(
+    PreparedFileView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_quick_unlock_error_view(
     QuickUnlockErrorView self,
     SseSerializer serializer,
@@ -1486,6 +2300,90 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_strength_view(StrengthView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_structure_action_view(
+    StructureActionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_structure_decision_view(
+    StructureDecisionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_structure_destination_choice_view(
+    StructureDestinationChoiceView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_structure_destination_kind_view(
+    StructureDestinationKindView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_structure_destination_page_view(
+    StructureDestinationPageView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_structure_impact_view(
+    StructureImpactView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_structure_intent_kind_view(
+    StructureIntentKindView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_structure_intent_view(
+    StructureIntentView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_structure_issue_kind_view(
+    StructureIssueKindView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_structure_issue_view(
+    StructureIssueView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_structure_object_kind_view(
+    StructureObjectKindView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_structure_object_view(
+    StructureObjectView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_structure_preview_view(
+    StructurePreviewView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_structure_validated_view(
+    StructureValidatedView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_system_event_view(

@@ -10,7 +10,9 @@ import '../src/rust/api/session.dart';
 import '../src/rust/api/totp.dart';
 import '../src/rust/api/vault.dart';
 import '../src/rust/api/workspace.dart';
+import '../src/rust/api/workspace_draft.dart';
 import '../src/rust/api/workspace_media.dart';
+import '../src/rust/api/workspace_save.dart';
 import '../theme/theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/ui.dart';
@@ -29,6 +31,9 @@ part 'workspace_reader.dart';
 part 'workspace_reader_fields.dart';
 part 'workspace_reader_media.dart';
 part 'workspace_totp.dart';
+part 'workspace_draft_editor.dart';
+part 'workspace_draft_fields.dart';
+part 'workspace_draft_panels.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.host, required this.platform});

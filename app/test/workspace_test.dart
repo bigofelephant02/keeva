@@ -20,7 +20,8 @@ void main() {
     api.entryError = null;
     api.revealDurationMs = 30000;
     api.initialWorkspaceScope = const BrowseScopeView(kind: ScopeKindView.all);
-    api.workspaceWriteRestriction = null;
+    api.workspaceWriteRestriction =
+        WriteRestrictionView.safePublicationUnavailable;
     api.workspaceQueries.clear();
     api.workspaceScopes.clear();
     api.fieldRequests.clear();

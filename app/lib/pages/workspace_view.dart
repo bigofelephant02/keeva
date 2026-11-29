@@ -45,6 +45,14 @@ class _WorkspaceState extends State<Workspace> {
   final _historyPanelKey = GlobalKey<_WorkspaceHistoryPanelState>();
   _ReaderMediaRequest? _readerMedia;
   bool get _hasPanel => _tagSheet || _generatorOpen || _readerMedia != null;
+  final _editorKey = GlobalKey<_WorkspaceDraftEditorState>();
+  final _newEntryFocus = FocusNode();
+  final _editEntryFocus = FocusNode();
+  final _savedEntryKey = GlobalKey();
+  String? _savedEntryId;
+  FocusNode? _draftGeneratorOrigin;
+  DraftView? _draft;
+  bool get _canWrite => _start != null && _start!.writeRestriction == null;
   Timer? _debounce;
   int _page = 0;
   double _offset = 0;
@@ -61,24 +69,49 @@ class _WorkspaceState extends State<Workspace> {
       _start = start;
       _scope = start.scope;
       _read();
+      if (_canWrite) {
+        try {
+          _draft = workspaceResumeDraft(session: start.session);
+          final entryId = _draft?.entryId;
+          if (entryId != null) {
+            _selected = _results?.entries
+                .where((row) => row.id == entryId)
+                .firstOrNull;
+            _selectionFavorite = _selected?.favorite ?? false;
+            _showDetail = _selected != null;
+          }
+        } on DraftIssueView {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) showToast(context, '无法恢复草稿');
+          });
+        }
+      }
     } on OpenErrorView catch (error) {
       _error = error;
     }
   }
 
-  void _read() {
+  void _read({String? focusedEntry}) {
     final start = _start;
     if (start == null) return;
     try {
-      final result = workspaceBrowse(
+      final selectedId = focusedEntry ?? _selected?.id;
+      BrowsePageView browse(int page) => workspaceBrowse(
         session: start.session,
         scope: _scope,
         query: _search.text,
         order: _order,
         descending: _descending,
-        page: _page,
-        selectedId: _selected?.id,
+        page: page,
+        selectedId: selectedId,
       );
+      var result = browse(_page);
+      final selectedPage = result.selectedPage;
+      if (focusedEntry != null &&
+          selectedPage != null &&
+          selectedPage != result.page) {
+        result = browse(selectedPage);
+      }
       _results = result;
       _page = result.page;
       _error = null;
@@ -87,7 +120,7 @@ class _WorkspaceState extends State<Workspace> {
         _showDetail = false;
       } else {
         final selected = result.entries
-            .where((e) => e.id == _selected?.id)
+            .where((e) => e.id == selectedId)
             .firstOrNull;
         if (selected != null) {
           _selected = selected;
@@ -112,6 +145,32 @@ class _WorkspaceState extends State<Workspace> {
         position.jumpTo(_offset.clamp(0, position.maxScrollExtent));
       }
     });
+  }
+
+  void _revealSavedEntry(String entry) {
+    void reveal(Duration _) {
+      if (!mounted ||
+          _savedEntryId != entry ||
+          _selected?.id != entry ||
+          !_listScroll.hasClients) {
+        return;
+      }
+      final target = _savedEntryKey.currentContext;
+      if (target != null) {
+        unawaited(Scrollable.ensureVisible(target, alignment: .5));
+        return;
+      }
+      final position = _listScroll.position;
+      final offset = (position.pixels + position.viewportDimension / 2).clamp(
+        0.0,
+        position.maxScrollExtent,
+      );
+      if (offset <= position.pixels) return;
+      position.jumpTo(offset);
+      WidgetsBinding.instance.addPostFrameCallback(reveal);
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback(reveal);
   }
 
   void _navigate(
@@ -253,10 +312,19 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   void _closeGenerator({required bool compact}) {
+    final origin = _draftGeneratorOrigin;
+    _draftGeneratorOrigin = null;
     setState(() => _generatorOpen = false);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) (compact ? _drawerFocus : _generatorFocus).requestFocus();
+      if (mounted) {
+        (origin ?? (compact ? _drawerFocus : _generatorFocus)).requestFocus();
+      }
     });
+  }
+
+  void _openDraftGenerator(FocusNode origin) {
+    _draftGeneratorOrigin = origin;
+    setState(() => _generatorOpen = true);
   }
 
   void _openReaderMedia(_ReaderMediaRequest request) {
@@ -271,6 +339,94 @@ class _WorkspaceState extends State<Workspace> {
       if (mounted && origin?.context != null) origin!.requestFocus();
     });
   }
+
+  void _beginDraft({String? entryId}) {
+    final start = _start;
+    if (start == null || !_canWrite || _draft != null || _inRecycle) return;
+    _debounce?.cancel();
+    _searchFocus.unfocus();
+    try {
+      final draft = workspaceBeginDraft(
+        session: start.session,
+        entryId: entryId,
+        groupId:
+            entryId == null &&
+                _scope.kind == ScopeKindView.group &&
+                _search.text.trim().isEmpty
+            ? _scope.value
+            : null,
+      );
+      setState(() => _draft = draft);
+    } on DraftIssueView catch (error) {
+      showToast(context, _draftIssueText(error.kind));
+    }
+  }
+
+  void _closeDraft(DraftView draft) {
+    setState(() => _draft = null);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final origin = draft.entryId == null ? _newEntryFocus : _editEntryFocus;
+      if (mounted && origin.context != null) origin.requestFocus();
+    });
+  }
+
+  Future<void> _saveDraft(DraftView draft) async {
+    final start = _start!;
+    final result = await widget.host.runDraftSave(
+      workspaceSaveDraft(session: start.session, revision: draft.revision),
+    );
+    if (!mounted) return;
+    if (result?.kind != DraftSaveEventKindView.saved) {
+      throw result?.issue ?? DraftSaveIssueView.readbackUnavailable;
+    }
+    final entry = result!.entryId;
+    final group = result.groupId;
+    if (entry == null || group == null) {
+      throw DraftSaveIssueView.readbackUnavailable;
+    }
+    final newlyCreated = draft.entryId == null;
+    final changedGroup = _selected != null && _selected!.groupId != group;
+    final openDestination = newlyCreated || changedGroup;
+    final prior = _scope;
+    final single = MediaQuery.sizeOf(context).width < KBreakpoint.expanded;
+    void openGroup() {
+      _search.clear();
+      _scope = BrowseScopeView(kind: ScopeKindView.group, value: group);
+      _history.clear();
+      _page = 0;
+    }
+
+    setState(() {
+      _draft = null;
+      _savedEntryId = entry;
+      if (openDestination) openGroup();
+      _read(focusedEntry: entry);
+      if (_selected?.id != entry && !openDestination && _error == null) {
+        openGroup();
+        _read(focusedEntry: entry);
+      }
+      _showDetail = _selected != null && !(newlyCreated && single);
+    });
+    _scrollTo(0);
+    _revealSavedEntry(entry);
+    if (prior != _scope) {
+      try {
+        workspaceRemember(session: start.session, scope: _scope);
+      } on OpenErrorView {
+        showToast(context, '浏览位置未能保存');
+      }
+    }
+  }
+
+  void _cancelDraft() => unawaited(_editorKey.currentState?.cancel());
+
+  Widget _pauseBrowse(Widget child) => ExcludeFocus(
+    excluding: _draft != null,
+    child: ExcludeSemantics(
+      excluding: _draft != null,
+      child: IgnorePointer(ignoring: _draft != null, child: child),
+    ),
+  );
 
   void _toggleRail(bool rail) => setState(() => _railOverride = !rail);
 
@@ -293,7 +449,7 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   void _find() {
-    if (_inRecycle || _hasPanel) return;
+    if (_inRecycle || _hasPanel || _draft != null) return;
     _scaffold.currentState?.closeDrawer();
     setState(() => _showDetail = false);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -307,6 +463,8 @@ class _WorkspaceState extends State<Workspace> {
     _searchFocus.dispose();
     _drawerFocus.dispose();
     _generatorFocus.dispose();
+    _newEntryFocus.dispose();
+    _editEntryFocus.dispose();
     _search.dispose();
     _listScroll.dispose();
     super.dispose();
@@ -332,24 +490,34 @@ class _WorkspaceState extends State<Workspace> {
               onMedia: _openReaderMedia,
               onFavorite: () => _favorite(_selected!),
               onBack: single ? _back : null,
+              onEdit: _canWrite && !_selected!.recycled
+                  ? () => _beginDraft(entryId: _selected!.id)
+                  : null,
+              editFocus: _editEntryFocus,
             );
-      final showList = !single || !_showDetail;
+      final draft = _draft;
+      final showList = !single || (!_showDetail && draft == null);
       final readerMedia = _readerMedia;
       return CallbackShortcuts(
         bindings: {
-          if (_hasPanel)
+          if (_hasPanel || draft != null)
             const SingleActivator(LogicalKeyboardKey.escape): _generatorOpen
                 ? () => _closeGenerator(compact: compact)
                 : readerMedia != null
                 ? _closeReaderMedia
-                : _closeTagSheet,
+                : _tagSheet
+                ? _closeTagSheet
+                : _cancelDraft,
           const SingleActivator(LogicalKeyboardKey.keyF, meta: true): _find,
           const SingleActivator(LogicalKeyboardKey.keyF, control: true): _find,
         },
         child: Focus(
           autofocus: true,
           child: PopScope<Object?>(
-            canPop: !_hasPanel && (!single || (!_showDetail && !_canAscend)),
+            canPop:
+                !_hasPanel &&
+                draft == null &&
+                (!single || (!_showDetail && !_canAscend)),
             onPopInvokedWithResult: (popped, _) {
               if (popped) return;
               if (_generatorOpen) {
@@ -360,6 +528,8 @@ class _WorkspaceState extends State<Workspace> {
                 }
               } else if (_tagSheet) {
                 _closeTagSheet();
+              } else if (draft != null) {
+                _cancelDraft();
               } else if (single && (_showDetail || _canAscend)) {
                 _back();
               }
@@ -396,10 +566,8 @@ class _WorkspaceState extends State<Workspace> {
                           if (!compact) ...[
                             SizedBox(
                               width: rail ? KLayout.rail : KLayout.sidebar,
-                              child: _navigation(
-                                context,
-                                rail: rail,
-                                drawer: false,
+                              child: _pauseBrowse(
+                                _navigation(context, rail: rail, drawer: false),
                               ),
                             ),
                             VerticalDivider(
@@ -410,19 +578,15 @@ class _WorkspaceState extends State<Workspace> {
                           if (showList)
                             if (single)
                               Expanded(
-                                child: _list(
-                                  context,
-                                  compact: compact,
-                                  rail: rail,
+                                child: _pauseBrowse(
+                                  _list(context, compact: compact, rail: rail),
                                 ),
                               )
                             else ...[
                               SizedBox(
                                 width: KLayout.entryList,
-                                child: _list(
-                                  context,
-                                  compact: compact,
-                                  rail: rail,
+                                child: _pauseBrowse(
+                                  _list(context, compact: compact, rail: rail),
                                 ),
                               ),
                               VerticalDivider(
@@ -430,7 +594,25 @@ class _WorkspaceState extends State<Workspace> {
                                 color: ui.colors.outline,
                               ),
                             ],
-                          if (!single || !showList) Expanded(child: reader),
+                          if (draft != null)
+                            Expanded(
+                              child: _WorkspaceDraftEditor(
+                                key: _editorKey,
+                                session: _start!.session,
+                                draft: draft,
+                                root: _start!.groups,
+                                tags: _start!.tags,
+                                entry: _selected?.id == draft.entryId
+                                    ? _selected
+                                    : null,
+                                compact: compact,
+                                onClose: _closeDraft,
+                                onSave: _saveDraft,
+                                onOpenGenerator: _openDraftGenerator,
+                              ),
+                            )
+                          else if (!single || !showList)
+                            Expanded(child: reader),
                         ],
                       ),
                     ),
@@ -473,6 +655,16 @@ class _WorkspaceState extends State<Workspace> {
                     host: widget.host,
                     compact: compact,
                     onClose: () => _closeGenerator(compact: compact),
+                    onUse: draft == null
+                        ? null
+                        : (candidate) {
+                            if (_editorKey.currentState?.fillPassword(
+                                  candidate,
+                                ) ??
+                                false) {
+                              _closeGenerator(compact: compact);
+                            }
+                          },
                   ),
                 ],
                 if (_tagSheet) ...[

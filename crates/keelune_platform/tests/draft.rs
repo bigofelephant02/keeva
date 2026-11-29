@@ -4,7 +4,7 @@ mod support;
 use keelune_core::{
     AccessPhase, Core, Zeroizing,
     close::{CloseReply, Scope as CloseScope},
-    draft::{Change, Error, Target, Template},
+    draft::{Change, Error, Revision, Target, Template},
     workspace::Scope,
 };
 use support::{Fixture, PASSWORD, SENTINEL, entries, synthetic_vault};
@@ -186,9 +186,10 @@ fn only_an_authenticated_copy_of_the_original_file_recovers_the_last_accepted_re
             .any(|field| field.name.as_str() == "Title" && field.value.as_str() == "Draft mail")
     );
     assert_ne!(recovered.revision, accepted.revision);
+    let across_bridge = Revision::from_reference(&accepted.revision.reference()).unwrap();
     assert_eq!(
         f.core
-            .update_draft(&reopened, &accepted.revision, 2, set("Title", "Late edit"))
+            .update_draft(&reopened, &across_bridge, 2, set("Title", "Late edit"))
             .err(),
         Some(Error::StaleSession)
     );

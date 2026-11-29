@@ -94,6 +94,15 @@ extension on _WorkspaceState {
                   label: '打开菜单',
                   onPressed: () => _scaffold.currentState?.openDrawer(),
                 ),
+              if (_canWrite && !_inRecycle)
+                KButton(
+                  '新建',
+                  key: const Key('workspace-new-entry'),
+                  focusNode: _newEntryFocus,
+                  glyph: Glyph.plus,
+                  kind: KButtonKind.tonal,
+                  onPressed: () => _beginDraft(),
+                ),
             ],
           ),
           const SizedBox(height: KSpace.sm),
@@ -200,6 +209,7 @@ extension on _WorkspaceState {
                       final title = entry.title ?? '（无标题）';
                       final section = _section(entry);
                       return Column(
+                        key: entry.id == _savedEntryId ? _savedEntryKey : null,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           if (offset == 0 ||

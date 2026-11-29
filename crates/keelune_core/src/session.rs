@@ -9,8 +9,8 @@ mod commit_recovery;
 pub mod draft;
 mod export;
 pub mod generator;
-#[cfg(test)]
-mod structure;
+pub mod save;
+pub mod structure;
 pub mod totp;
 pub mod workspace;
 pub mod workspace_media;
@@ -426,7 +426,9 @@ struct State {
 
     create: Option<PendingCreate>,
     unlocked: Option<Unlocked>,
+    structure_command: Option<structure::Pending>,
     drafts: draft::Store,
+    pending_save: Option<save::Pending>,
     close_request: Option<close::PendingClose>,
     clip: Option<Clip>,
     pending_url: Option<PendingUrl>,
@@ -490,6 +492,7 @@ impl State {
         }
         self.revoke_quick();
         let was_unlocked = self.unlocked.take().is_some();
+        self.structure_command = None;
         self.drafts.on_lock();
         self.pending_url = None;
         self.discard_export(reply);

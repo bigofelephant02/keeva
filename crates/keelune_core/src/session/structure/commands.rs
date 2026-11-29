@@ -1,0 +1,467 @@
+//! Session-owned previews. Obtaining or validating a preview does not change a vault.
+use super::{
+    Database, Error, GroupId, Impact, Object, Removal, RemovalPlan, destination_is_legal,
+    preview_removal, restore_location, validate_name,
+};
+use crate::session::{
+    Core, OpenError, State, Token, Unlocked,
+    workspace::{WriteRestriction, entry_ref, group_id, unlocked, write_restriction},
+};
+
+pub enum ObjectRef<'a> {
+    Entry(&'a str),
+    Group(&'a str),
+}
+
+pub enum Intent<'a> {
+    CreateGroup { parent: &'a str, name: &'a str },
+    RenameGroup { group: &'a str, name: &'a str },
+    Move(ObjectRef<'a>),
+    Remove(ObjectRef<'a>),
+    Restore(ObjectRef<'a>),
+    EmptyRecycle,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    CreateGroup,
+    RenameGroup,
+    Move,
+    Trash,
+    DeletePermanently,
+    Restore,
+    EmptyRecycle,
+}
+
+pub struct Preview {
+    pub reference: Token,
+    pub action: Action,
+    pub impact: Option<Impact>,
+    pub needs_confirmation: bool,
+    pub destination: Destination,
+    pub name: Option<String>,
+}
+
+pub enum Destination {
+    None,
+    Fixed(DestinationChoice),
+    Choose,
+}
+
+pub struct DestinationChoice {
+    pub id: String,
+    pub name: String,
+    pub is_root: bool,
+    pub can_select: bool,
+    pub has_children: bool,
+}
+
+pub struct DestinationPage {
+    pub parent: Option<String>,
+    pub current: DestinationChoice,
+    pub children: Vec<DestinationChoice>,
+}
+
+#[derive(Default)]
+pub struct Decision<'a> {
+    pub confirmed: bool,
+    pub destination: Option<&'a str>,
+}
+
+pub struct Validated {
+    pub action: Action,
+    pub destination: Option<DestinationChoice>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CommandError {
+    Access(OpenError),
+    WriteRestricted(WriteRestriction),
+    Expired,
+    Missing,
+    IllegalDestination,
+    ProtectedGroup,
+    Recycled,
+    NotRecycled,
+    UnexpectedDestination,
+    ChooseDestination,
+    InvalidName,
+    ConfirmationRequired,
+    NoChanges,
+    Empty,
+    Limit,
+}
+
+impl From<Error> for CommandError {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::Missing => Self::Missing,
+            #[cfg(test)]
+            Error::IllegalDestination => Self::IllegalDestination,
+            Error::ProtectedGroup => Self::ProtectedGroup,
+            Error::Recycled => Self::Recycled,
+            Error::NotRecycled => Self::NotRecycled,
+            Error::InvalidName => Self::InvalidName,
+            Error::Empty => Self::Empty,
+            Error::Limit => Self::Limit,
+            #[cfg(test)]
+            Error::UnexpectedDestination => Self::UnexpectedDestination,
+            #[cfg(test)]
+            Error::ChooseDestination => Self::ChooseDestination,
+            #[cfg(test)]
+            Error::ConfirmationRequired => Self::ConfirmationRequired,
+            #[cfg(test)]
+            Error::Changed => Self::Expired,
+        }
+    }
+}
+
+enum Plan {
+    Create {
+        parent: GroupId,
+        name: String,
+    },
+    Rename {
+        group: GroupId,
+        name: String,
+    },
+    Move(Object),
+    Remove(RemovalPlan),
+    Restore {
+        object: Object,
+        original: Option<GroupId>,
+    },
+}
+
+pub(in crate::session) struct Pending {
+    reference: Token,
+    snapshot: Token,
+    source_version: [u8; 32],
+    plan: Plan,
+}
+
+fn object(vault: &Unlocked, source: ObjectRef<'_>) -> Result<Object, CommandError> {
+    match source {
+        ObjectRef::Entry(id) => entry_ref(vault, id).map(|entry| Object::Entry(entry.id())),
+        ObjectRef::Group(id) => group_id(&vault.database, id).map(Object::Group),
+    }
+    .map_err(CommandError::Access)
+}
+
+fn name(db: &Database, object: Object) -> Option<String> {
+    match object {
+        Object::Entry(id) => {
+            crate::view::plain(db.entry(id)?.fields.get(keepass::db::fields::TITLE))
+        }
+        Object::Group(id) => Some(db.group(id)?.name.clone()),
+    }
+}
+
+fn choice(
+    db: &Database,
+    id: GroupId,
+    target: Option<Object>,
+) -> Result<DestinationChoice, CommandError> {
+    let group = db.group(id).ok_or(CommandError::Missing)?;
+    Ok(DestinationChoice {
+        id: id.uuid().to_string(),
+        name: group.name.clone(),
+        is_root: id == db.root().id(),
+        can_select: target.is_none_or(|object| object.parent(db) != Some(id)),
+        has_children: group
+            .group_ids()
+            .any(|child| target.is_none_or(|target| destination_is_legal(db, target, child))),
+    })
+}
+
+impl Plan {
+    fn new(
+        vault: &Unlocked,
+        source_version: [u8; 32],
+        intent: Intent<'_>,
+    ) -> Result<Self, CommandError> {
+        let db = &vault.database;
+        Ok(match intent {
+            Intent::CreateGroup { parent, name } => {
+                validate_name(name)?;
+                let parent = group_id(db, parent).map_err(CommandError::Access)?;
+                Object::Group(parent).assert_active(db)?;
+                Self::Create {
+                    parent,
+                    name: name.to_owned(),
+                }
+            }
+            Intent::RenameGroup { group, name } => {
+                validate_name(name)?;
+                let group = group_id(db, group).map_err(CommandError::Access)?;
+                Object::Group(group).assert_active(db)?;
+                if db.group(group).is_some_and(|group| group.name == name) {
+                    return Err(CommandError::NoChanges);
+                }
+                Self::Rename {
+                    group,
+                    name: name.to_owned(),
+                }
+            }
+            Intent::Move(reference) => {
+                let target = object(vault, reference)?;
+                target.assert_active(db)?;
+                target.check_movable(db)?;
+                Self::Move(target)
+            }
+            Intent::Remove(reference) => Self::Remove(preview_removal(
+                db,
+                source_version,
+                Some(object(vault, reference)?),
+            )?),
+            Intent::Restore(reference) => {
+                let object = object(vault, reference)?;
+                Self::Restore {
+                    object,
+                    original: restore_location(db, object)?,
+                }
+            }
+            Intent::EmptyRecycle => Self::Remove(preview_removal(db, source_version, None)?),
+        })
+    }
+
+    fn action(&self) -> Action {
+        match self {
+            Self::Create { .. } => Action::CreateGroup,
+            Self::Rename { .. } => Action::RenameGroup,
+            Self::Move(_) => Action::Move,
+            Self::Restore { .. } => Action::Restore,
+            Self::Remove(plan) => match plan.action {
+                Removal::Trash(_) => Action::Trash,
+                Removal::Delete(_) => Action::DeletePermanently,
+                Removal::EmptyBin(_) => Action::EmptyRecycle,
+            },
+        }
+    }
+
+    fn target(&self) -> Option<Object> {
+        match self {
+            Self::Rename { group, .. } => Some(Object::Group(*group)),
+            Self::Move(object) | Self::Restore { object, .. } => Some(*object),
+            Self::Remove(plan) => match plan.action {
+                Removal::Trash(object) | Removal::Delete(object) => Some(object),
+                Removal::EmptyBin(_) => None,
+            },
+            Self::Create { .. } => None,
+        }
+    }
+
+    fn chooser(&self) -> Option<Object> {
+        match self {
+            Self::Move(target)
+            | Self::Restore {
+                object: target,
+                original: None,
+            } => Some(*target),
+            _ => None,
+        }
+    }
+
+    fn fixed_destination(&self) -> Option<GroupId> {
+        match self {
+            Self::Create { parent, .. } => Some(*parent),
+            Self::Restore { original, .. } => *original,
+            _ => None,
+        }
+    }
+
+    fn preview(&self, db: &Database, reference: Token) -> Result<Preview, CommandError> {
+        let (impact, needs_confirmation) = match self {
+            Self::Remove(plan) => (Some(plan.impact), plan.needs_confirmation),
+            _ => (None, false),
+        };
+        let destination = if self.chooser().is_some() {
+            Destination::Choose
+        } else if let Some(id) = self.fixed_destination() {
+            Destination::Fixed(choice(db, id, None)?)
+        } else {
+            Destination::None
+        };
+        let name = match self {
+            Self::Create { name, .. } | Self::Rename { name, .. } => Some(name.clone()),
+            _ => self.target().and_then(|target| name(db, target)),
+        };
+        Ok(Preview {
+            reference,
+            action: self.action(),
+            impact,
+            needs_confirmation,
+            destination,
+            name,
+        })
+    }
+
+    fn select(
+        &self,
+        db: &Database,
+        decision: Decision<'_>,
+    ) -> Result<Option<GroupId>, CommandError> {
+        if let Some(target) = self.chooser() {
+            let selected = decision
+                .destination
+                .ok_or(CommandError::ChooseDestination)?;
+            let id = group_id(db, selected).map_err(|_| CommandError::IllegalDestination)?;
+            if !destination_is_legal(db, target, id) {
+                return Err(CommandError::IllegalDestination);
+            }
+            if target.parent(db) == Some(id) {
+                return Err(CommandError::NoChanges);
+            }
+            Ok(Some(id))
+        } else if decision.destination.is_some() {
+            Err(CommandError::UnexpectedDestination)
+        } else {
+            Ok(self.fixed_destination())
+        }
+    }
+}
+
+fn writable<'a>(state: &'a State, session: &str) -> Result<&'a Unlocked, CommandError> {
+    let vault = unlocked(state, session).map_err(CommandError::Access)?;
+    if let Some(reason) = write_restriction(state, vault) {
+        return Err(CommandError::WriteRestricted(reason));
+    }
+    Ok(vault)
+}
+
+fn source_version(vault: &Unlocked) -> Result<[u8; 32], CommandError> {
+    vault
+        .draft_auth
+        .as_ref()
+        .map(|source| source.source_version())
+        .ok_or(CommandError::WriteRestricted(
+            WriteRestriction::SafePublicationUnavailable,
+        ))
+}
+
+fn pending<'a>(
+    state: &'a State,
+    session: &str,
+    reference: Token,
+) -> Result<(&'a Database, &'a Pending), CommandError> {
+    let vault = writable(state, session)?;
+    let pending = state
+        .structure_command
+        .as_ref()
+        .filter(|pending| pending.reference == reference && pending.snapshot == vault.snapshot)
+        .ok_or(CommandError::Expired)?;
+    if pending.source_version != source_version(vault)? {
+        return Err(CommandError::Expired);
+    }
+    Ok((&vault.database, pending))
+}
+
+impl Core {
+    pub fn preview_structure(
+        &self,
+        session: &str,
+        intent: Intent<'_>,
+    ) -> Result<Preview, CommandError> {
+        self.with(|state| {
+            unlocked(state, session).map_err(CommandError::Access)?;
+            // Even a rejected new selection supersedes the old menu.
+            state.structure_command = None;
+            let reference = state.token();
+            let vault = writable(state, session)?;
+            let source_version = source_version(vault)?;
+            let plan = Plan::new(vault, source_version, intent)?;
+            let preview = plan.preview(&vault.database, reference)?;
+            state.structure_command = Some(Pending {
+                reference,
+                snapshot: vault.snapshot,
+                source_version,
+                plan,
+            });
+            Ok(preview)
+        })
+    }
+
+    /// Closing a menu or changing selection clears only the current workspace's preview.
+    pub fn cancel_structure_preview(
+        &self,
+        session: &str,
+        reference: Token,
+    ) -> Result<(), CommandError> {
+        self.with(|state| {
+            unlocked(state, session).map_err(CommandError::Access)?;
+            if state
+                .structure_command
+                .as_ref()
+                .is_none_or(|pending| pending.reference != reference)
+            {
+                return Err(CommandError::Expired);
+            }
+            state.structure_command = None;
+            Ok(())
+        })
+    }
+
+    pub fn structure_destinations(
+        &self,
+        session: &str,
+        reference: Token,
+        parent: Option<&str>,
+    ) -> Result<DestinationPage, CommandError> {
+        self.with(|state| {
+            let (db, pending) = pending(state, session, reference)?;
+            let target = pending
+                .plan
+                .chooser()
+                .ok_or(CommandError::UnexpectedDestination)?;
+            let root = db.root().id();
+            let parent = parent
+                .map(|id| group_id(db, id))
+                .transpose()
+                .map_err(|_| CommandError::IllegalDestination)?
+                .unwrap_or(root);
+            if !destination_is_legal(db, target, parent) {
+                return Err(CommandError::IllegalDestination);
+            }
+            let group = db.group(parent).ok_or(CommandError::Missing)?;
+            let children = group
+                .group_ids()
+                .filter(|id| destination_is_legal(db, target, *id))
+                .map(|id| choice(db, id, Some(target)))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(DestinationPage {
+                parent: group.parent().map(|group| group.id().uuid().to_string()),
+                current: choice(db, parent, Some(target))?,
+                children,
+            })
+        })
+    }
+
+    pub fn validate_structure_command(
+        &self,
+        session: &str,
+        reference: Token,
+        decision: Decision<'_>,
+    ) -> Result<Validated, CommandError> {
+        self.with(|state| {
+            let (db, pending) = pending(state, session, reference)?;
+            if let Plan::Remove(plan) = &pending.plan {
+                let current = preview_removal(db, pending.source_version, pending.plan.target())
+                    .map_err(|_| CommandError::Expired)?;
+                if current != *plan {
+                    return Err(CommandError::Expired);
+                }
+                if plan.needs_confirmation && !decision.confirmed {
+                    return Err(CommandError::ConfirmationRequired);
+                }
+            }
+            let selected = pending.plan.select(db, decision)?;
+            Ok(Validated {
+                action: pending.plan.action(),
+                destination: selected.map(|id| choice(db, id, None)).transpose()?,
+            })
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests;

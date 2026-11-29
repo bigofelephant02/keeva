@@ -91,7 +91,7 @@ class CloseReplyView {
 
 enum CloseScopeView { window, process }
 
-enum CloseStatusView { allow, cancel, confirm }
+enum CloseStatusView { allow, cancel, confirm, waitForSave }
 
 /// 宿主要执行的单项平台操作。token 原样带回，不比较。
 enum EffectKind {

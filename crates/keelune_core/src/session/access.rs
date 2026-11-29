@@ -417,6 +417,9 @@ impl Core {
         for reference in refs {
             if !seen.insert(reference.clone())
                 || s.create.as_ref().is_some_and(|p| p.reference == reference)
+                || s.pending_save
+                    .as_ref()
+                    .is_some_and(|save| save.uses_reference(&reference))
                 || s.access.target.as_ref().is_some_and(|v| {
                     v.reference == reference
                         || v.key_file

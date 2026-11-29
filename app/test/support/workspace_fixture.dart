@@ -138,6 +138,7 @@ BrowsePageView workspacePage({
   List<BrowseEntryView> entries = workspaceRows,
   List<GroupNodeView> groups = const [],
   bool selectedMatches = false,
+  int? selectedPage,
   String? scopeName,
   BrowseScopeView? parentScope,
   bool inRecycle = false,
@@ -151,6 +152,7 @@ BrowsePageView workspacePage({
   pages: 1,
   page: 0,
   selectedMatches: selectedMatches,
+  selectedPage: selectedPage,
 );
 
 typedef WorkspaceBrowseCall = ({
@@ -177,7 +179,8 @@ mixin WorkspaceFixtureResponses {
   BrowseScopeView initialWorkspaceScope = const BrowseScopeView(
     kind: ScopeKindView.all,
   );
-  WriteRestrictionView? workspaceWriteRestriction;
+  WriteRestrictionView? workspaceWriteRestriction =
+      WriteRestrictionView.safePublicationUnavailable;
   final workspaceQueries = <WorkspaceBrowseCall>[];
   final workspaceScopes = <BrowseScopeView>[];
   final fieldRequests = <(String, String)>[];

@@ -1,8 +1,7 @@
 //! Process-local, authenticated editing drafts. This module has no KDBX write path.
 mod attachments;
 mod model;
-#[cfg(test)]
-mod write;
+pub(super) mod write;
 
 pub use attachments::{Attachment, AttachmentState, CHUNK_BYTES, Upload};
 pub use model::{Change, Field, Form, Template};
@@ -34,6 +33,7 @@ const DOMAIN: &str = "Keelune authenticated process draft v1";
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {
     StaleSession,
+    Busy,
     Unavailable,
     AlreadyOpen,
     NoDraft,
@@ -80,6 +80,27 @@ pub struct Revision {
     version: u64,
 }
 
+impl Revision {
+    /// The original session travels with each reference, including retries.
+    pub fn reference(&self) -> String {
+        format!("{}/{}/{}", self.session, self.draft, self.version)
+    }
+
+    pub fn from_reference(reference: &str) -> Option<Self> {
+        let (session, rest) = reference.split_once('/')?;
+        let (draft, version) = rest.split_once('/')?;
+        Some(Self {
+            session: session.into(),
+            draft: draft.parse().ok()?,
+            version: version.parse().ok()?,
+        })
+    }
+
+    pub fn draft_id(&self) -> Uuid {
+        self.draft
+    }
+}
+
 pub struct View {
     pub revision: Revision,
     pub entry: Option<Uuid>,
@@ -100,7 +121,6 @@ pub(super) struct Authenticated {
     identity: FileIdentity,
     base: [u8; 32],
     key: Zeroizing<[u8; 32]>,
-    #[cfg(test)]
     key_file: Option<Zeroizing<String>>,
 }
 
@@ -157,12 +177,14 @@ impl Authenticated {
             identity,
             base: Sha256::digest(encrypted).into(),
             key,
-            #[cfg(test)]
             key_file: key_file.map(|factor| Zeroizing::new(factor.to_owned())),
         })
     }
 
-    #[cfg(test)]
+    pub(super) fn source_version(&self) -> [u8; 32] {
+        self.base
+    }
+
     pub(super) fn authorized_source_factor(
         &self,
         identity: &FileIdentity,
@@ -324,6 +346,50 @@ pub(super) struct Store {
 }
 
 impl Store {
+    pub(super) fn is_current(&self, unlocked: &Unlocked, revision: &Revision) -> bool {
+        self.current_record(unlocked, revision).is_ok()
+    }
+
+    pub(super) fn save_source(
+        &self,
+        unlocked: &Unlocked,
+        revision: &Revision,
+    ) -> Result<(FileIdentity, [u8; 32], Uuid), write::CandidateError> {
+        let (record, auth) = self.current_record(unlocked, revision)?;
+        if self.uploads.has_pending(revision.draft) {
+            return Err(Error::Busy.into());
+        }
+        if !record.binding.dirty {
+            return Err(write::CandidateError::NoChanges);
+        }
+        if record.open(auth)?.form.title_required() {
+            return Err(Error::TitleRequired.into());
+        }
+        Ok((
+            auth.identity.clone(),
+            auth.source_version(),
+            record.binding.entry.unwrap_or(revision.draft),
+        ))
+    }
+
+    pub(super) fn complete_saved(
+        &mut self,
+        revision: &Revision,
+        identity: &FileIdentity,
+        digest: [u8; 32],
+    ) {
+        if let Some(index) = self.sealed.iter().position(|record| {
+            let binding = &record.binding;
+            binding.draft == revision.draft
+                && binding.version == revision.version
+                && &binding.identity == identity
+                && binding.base == digest
+        }) {
+            self.sealed.swap_remove(index);
+            self.uploads.discard(revision.draft);
+        }
+    }
+
     fn position(&self, auth: &Authenticated) -> Option<usize> {
         self.sealed
             .iter()
@@ -506,6 +572,12 @@ impl Store {
         self.sealed.iter().any(|record| record.binding.dirty)
     }
 
+    pub(super) fn contains_revision(&self, revision: &Revision) -> bool {
+        self.sealed.iter().any(|record| {
+            record.binding.draft == revision.draft && record.binding.version == revision.version
+        })
+    }
+
     pub(super) fn clear(&mut self) {
         self.sealed.clear();
         self.uploads = Uploads::default();
@@ -538,6 +610,7 @@ fn authorized<'a>(unlocked: Option<&'a Unlocked>, session: &str) -> Result<&'a U
 impl Core {
     pub fn begin_draft(&self, session: &str, target: Target) -> Result<View, Error> {
         self.with(|s| {
+            s.ensure_draft_idle(session)?;
             s.drafts
                 .start(authorized(s.unlocked.as_ref(), session)?, target)
         })
@@ -555,6 +628,7 @@ impl Core {
         change: Change,
     ) -> Result<View, Error> {
         self.with(|s| {
+            s.ensure_draft_idle(session)?;
             let unlocked = authorized(s.unlocked.as_ref(), session)?;
             s.drafts.update(unlocked, revision, operation, change)
         })
@@ -562,6 +636,7 @@ impl Core {
 
     pub fn discard_draft(&self, session: &str, revision: &Revision) -> Result<(), Error> {
         self.with(|s| {
+            s.ensure_draft_idle(session)?;
             s.drafts
                 .discard(authorized(s.unlocked.as_ref(), session)?, revision)
         })
@@ -575,6 +650,7 @@ impl Core {
         candidate: Token,
     ) -> Result<View, Error> {
         self.with(|state| {
+            state.ensure_draft_idle(session)?;
             let unlocked = state
                 .unlocked
                 .as_mut()
@@ -599,6 +675,23 @@ impl Core {
             state.drafts.uploads.reconcile(&view);
             Ok(view)
         })
+    }
+}
+
+impl super::State {
+    fn ensure_draft_idle(&self, session: &str) -> Result<(), Error> {
+        if self
+            .unlocked
+            .as_ref()
+            .is_some_and(|vault| vault.workspace == session)
+            && self
+                .pending_save
+                .as_ref()
+                .is_some_and(|save| save.blocks_changes_to(self, session))
+        {
+            return Err(Error::Busy);
+        }
+        Ok(())
     }
 }
 

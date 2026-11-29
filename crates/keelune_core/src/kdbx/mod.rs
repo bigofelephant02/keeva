@@ -6,7 +6,6 @@ mod keyfile;
 pub(crate) use keyfile::MAX_KEYFILE_BYTES;
 mod payload;
 mod preflight;
-#[cfg(test)]
 pub(crate) mod writer;
 
 use std::sync::Mutex;

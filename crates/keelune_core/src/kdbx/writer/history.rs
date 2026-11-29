@@ -32,6 +32,7 @@ impl HistoryLimits {
         })
     }
 
+    #[cfg(test)]
     pub(super) fn tighter_than(&self, existing: &Self) -> bool {
         let tighter = |target: Option<usize>, current: Option<usize>| {
             target.is_some_and(|target| current.is_none_or(|current| target < current))

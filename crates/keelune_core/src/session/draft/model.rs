@@ -32,7 +32,6 @@ const STANDARD_NAMES: [&str; 5] = [
 ];
 
 impl Template {
-    #[cfg(test)]
     pub(super) fn key(self) -> &'static str {
         match self {
             Self::Login => "login",

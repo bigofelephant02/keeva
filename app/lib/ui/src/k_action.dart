@@ -355,15 +355,20 @@ class KIconAction extends StatelessWidget {
     final ui = KUi.of(context);
     final c = ui.colors;
     final starred = selected && glyph == Glyph.star;
+    final generator = glyph == Glyph.passwordGenerate;
     final ink = onPressed == null
         ? ui.disabled
         : starred
         ? c.favorite
+        : generator
+        ? c.onTealC
         : selected
         ? c.onPrimaryContainer
         : c.onSurfaceVariant;
     final fill = starred
         ? c.favoriteContainer
+        : generator && onPressed != null
+        ? c.tealC
         : selected
         ? c.primaryContainer
         : c.surface.withValues(alpha: 0);

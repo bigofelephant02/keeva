@@ -1,5 +1,5 @@
 use super::*;
-use keepass::{DatabaseKey, config::KdfConfig};
+use keepass::{DatabaseKey, config::KdfConfig, db::fields};
 
 const SESSION: &str = "synthetic-draft-workspace";
 const PASSWORD: &str = "synthetic-draft-candidate";

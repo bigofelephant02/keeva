@@ -23,7 +23,7 @@ pub use session::{
     Core, DEFAULT_CLIPBOARD_MS, DEFAULT_IDLE_MS, Effect, Event, FileError, KeychainError,
     LockReason, OpenError, Outcome, OutputError, QuickUnlockError, Reply, SystemEvent, Token,
 };
-pub use session::{close, draft, generator, workspace, workspace_media};
+pub use session::{close, draft, generator, save, structure, workspace, workspace_media};
 pub use settings::{
     AppSettings, AppearanceMode, ClipboardTimeout, ColorStyle, IdleTimeout, SettingsSnapshot,
 };

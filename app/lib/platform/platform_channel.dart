@@ -45,6 +45,14 @@ enum BiometricCapability {
   unavailable,
 }
 
+enum FilePublicationStatus {
+  published,
+  conditionFailed,
+  unsupported,
+  notPublished,
+  unknown,
+}
+
 class PlatformChannel {
   const PlatformChannel();
 
@@ -143,6 +151,58 @@ class PlatformChannel {
 
   Future<void> closeFd(int fd) =>
       _methods.invokeMethod<void>('closeFd', {'fd': fd});
+
+  Future<({String reference, String scope, String value})> stageSiblingFile(
+    String reference,
+    Uint8List encrypted,
+  ) async {
+    final result = (await _methods.invokeMapMethod<String, String>(
+      'stageSiblingFile',
+      {'reference': reference, 'bytes': encrypted},
+    ))!;
+    return (
+      reference: result['reference']!,
+      scope: result['identityScope']!,
+      value: result['identityValue']!,
+    );
+  }
+
+  Future<({FilePublicationStatus status, String? error, String? reference})>
+  publishFileIfUnchanged(
+    String reference, {
+    required String prepared,
+    required String identityScope,
+    required String identityValue,
+    required Uint8List digest,
+    required Uint8List preparedDigest,
+  }) async {
+    final result = await _methods.invokeMapMethod<String, String>(
+      'publishFileIfUnchanged',
+      {
+        'reference': reference,
+        'prepared': prepared,
+        'identityScope': identityScope,
+        'identityValue': identityValue,
+        'digest': digest,
+        'preparedDigest': preparedDigest,
+      },
+    );
+    final status = switch (result?['status']) {
+      'published' => FilePublicationStatus.published,
+      'conditionFailed' => FilePublicationStatus.conditionFailed,
+      'unsupported' => FilePublicationStatus.unsupported,
+      'notPublished' => FilePublicationStatus.notPublished,
+      _ => FilePublicationStatus.unknown,
+    };
+    return (
+      status: status,
+      error: result?['error'],
+      reference: result?['reference'],
+    );
+  }
+
+  Future<void> discardPreparedFile(String reference) => _methods
+      .invokeMethod<void>('discardPreparedFile', {'reference': reference});
   Future<void> discardHandle(String handle) =>
       _methods.invokeMethod<void>('discardHandle', {'handle': handle});
 

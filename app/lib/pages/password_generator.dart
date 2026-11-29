@@ -14,12 +14,14 @@ class PasswordGeneratorPanel extends StatefulWidget {
     required this.host,
     required this.compact,
     required this.onClose,
+    this.onUse,
   });
 
   final String session;
   final EffectHost host;
   final bool compact;
   final VoidCallback onClose;
+  final ValueChanged<BigInt>? onUse;
 
   @override
   State<PasswordGeneratorPanel> createState() => _PasswordGeneratorPanelState();
@@ -493,11 +495,15 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
         onPressed: () => setState(_generate),
       ),
       KButton(
-        '复制密码',
-        key: const Key('generator-copy'),
+        widget.onUse == null ? '复制密码' : '使用密码',
+        key: Key(widget.onUse == null ? 'generator-copy' : 'generator-use'),
         kind: KButtonKind.primary,
         glyph: Glyph.copy,
-        onPressed: _candidate == null || _dragging ? null : _copy,
+        onPressed: _candidate == null || _dragging
+            ? null
+            : widget.onUse == null
+            ? _copy
+            : () => widget.onUse!(_candidate!.id),
         busy: _copying,
       ),
     ];

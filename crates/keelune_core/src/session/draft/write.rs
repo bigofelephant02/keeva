@@ -1,5 +1,5 @@
-//! Exercises draft candidate preparation without exposing a publish command.
-use keepass::db::{Entry, EntryId, Times, Value, fields};
+//! Prepare and authenticate an encrypted draft candidate before publication.
+use keepass::db::{Entry, EntryId, Times, Value};
 
 use super::{model::reserved, *};
 use crate::kdbx::{
@@ -9,7 +9,7 @@ use crate::kdbx::{
 use crate::session::totp;
 
 #[derive(Debug, PartialEq, Eq)]
-enum CandidateError {
+pub(in crate::session) enum CandidateError {
     Draft(Error),
     NoChanges,
     Write(WriteError),
@@ -33,7 +33,7 @@ impl From<WriteError> for CandidateError {
 }
 
 impl Core {
-    fn prepare_draft_candidate(
+    pub(in crate::session) fn prepare_draft_candidate(
         &self,
         session: &str,
         revision: &Revision,
@@ -51,9 +51,7 @@ impl Core {
             if record.binding.version != revision.version {
                 return Err(Error::StaleRevision.into());
             }
-            if *identity != auth.identity || base != auth.base {
-                return Err(Error::BaseChanged.into());
-            }
+            let key_file = auth.authorized_source_factor(identity, &base)?;
             if !record.binding.dirty {
                 return Err(CandidateError::NoChanges);
             }
@@ -65,7 +63,7 @@ impl Core {
                 record.binding.clone(),
                 payload,
                 unlocked.digest.clone(),
-                auth.key_file.clone(),
+                key_file,
             ))
         })?;
 

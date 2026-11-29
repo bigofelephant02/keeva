@@ -20,14 +20,17 @@ class KInputSurface extends StatefulWidget {
     this.onChanged,
     this.onSubmitted,
     this.semanticLabel,
+    this.lines = 1,
+    this.readOnly = false,
   });
 
   final TextEditingController controller;
   final FocusNode? focusNode;
-  final bool obscure, enabled, autofocus, error;
+  final bool obscure, enabled, autofocus, error, readOnly;
   final String? hint, semanticLabel;
   final Widget? leading, trailing;
   final ValueChanged<String>? onChanged, onSubmitted;
+  final int lines;
 
   @override
   State<KInputSurface> createState() => _KInputSurfaceState();
@@ -84,7 +87,7 @@ class _KInputSurfaceState extends State<KInputSurface> {
     );
     return Container(
       key: const Key('k-input-surface'),
-      height: ui.fieldExtent,
+      height: ui.fieldExtent + (widget.lines - 1) * ui.line(ui.type.body),
       decoration: BoxDecoration(
         color: widget.enabled ? c.container : c.containerHigh,
         borderRadius: BorderRadius.circular(KRadius.control),
@@ -126,6 +129,8 @@ class _KInputSurfaceState extends State<KInputSurface> {
                     controller: widget.controller,
                     focusNode: _focus,
                     obscureText: widget.obscure,
+                    readOnly: widget.readOnly,
+                    maxLines: widget.obscure ? 1 : widget.lines,
                     enabled: widget.enabled,
                     autofocus: widget.autofocus,
                     onChanged: widget.onChanged,
