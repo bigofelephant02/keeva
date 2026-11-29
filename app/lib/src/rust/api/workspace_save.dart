@@ -11,7 +11,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'session.dart';
 import 'workspace_structure.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 BigInt? externalModificationConflict() =>
     RustLib.instance.api.crateApiWorkspaceSaveExternalModificationConflict();
@@ -319,9 +319,12 @@ enum DraftSaveEventKindView {
   librarySettingsSaved,
   credentialsSaved,
   recentSaveFailed,
+  recoveryCompleted,
+  recoveryHeld,
 }
 
 class DraftSaveEventView {
+  final ReplyView? access;
   final DraftSaveEventKindView kind;
   final DraftSaveIssueView? issue;
   final String? entryId;
@@ -331,6 +334,7 @@ class DraftSaveEventView {
   final String? versionId;
 
   const DraftSaveEventView({
+    this.access,
     required this.kind,
     this.issue,
     this.entryId,
@@ -342,6 +346,7 @@ class DraftSaveEventView {
 
   @override
   int get hashCode =>
+      access.hashCode ^
       kind.hashCode ^
       issue.hashCode ^
       entryId.hashCode ^
@@ -355,6 +360,7 @@ class DraftSaveEventView {
       identical(this, other) ||
       other is DraftSaveEventView &&
           runtimeType == other.runtimeType &&
+          access == other.access &&
           kind == other.kind &&
           issue == other.issue &&
           entryId == other.entryId &&

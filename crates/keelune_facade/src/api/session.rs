@@ -195,6 +195,7 @@ impl From<OpenError> for OpenErrorView {
 /// 宿主要执行的单项平台操作。token 原样带回，不比较。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EffectKind {
+    ContinueSave,
     BiometricCapability,
     PickOpenFile,
     CreateReference,
@@ -230,6 +231,7 @@ pub enum EffectKind {
 /// ClipboardClearIfOwner 用 owner，WakeAt 用 at_ms。
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct EffectView {
+    pub save_effect: Option<super::workspace_save::DraftSaveEffectView>,
     pub name: Option<String>,
     pub extensions: Option<Vec<String>>,
     pub kind: Option<EffectKind>,
@@ -312,6 +314,11 @@ impl From<Reply> for ReplyView {
                 .effects
                 .into_iter()
                 .map(|e| match e {
+                    Effect::ContinueSave(effect) => EffectView {
+                        kind: Some(EffectKind::ContinueSave),
+                        save_effect: Some(effect.into()),
+                        ..Default::default()
+                    },
                     Effect::Access { token, request } => {
                         use keelune_core::FileRequest;
                         let (kind, reference, extensions) = match request {

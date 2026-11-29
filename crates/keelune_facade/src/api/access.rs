@@ -63,6 +63,33 @@ pub enum AccessIssueKind {
     RequiresPassword,
     SaveFailed,
     Unavailable,
+    Recovery,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecoveryHoldView {
+    Busy,
+    Unavailable,
+    Storage,
+    StageUnavailable,
+    CandidateAuthentication,
+    TargetConflict,
+    ReadbackUnavailable,
+}
+
+impl From<keelune_core::save::RecoveryHold> for RecoveryHoldView {
+    fn from(hold: keelune_core::save::RecoveryHold) -> Self {
+        use keelune_core::save::RecoveryHold as H;
+        match hold {
+            H::Busy => Self::Busy,
+            H::Unavailable => Self::Unavailable,
+            H::Storage => Self::Storage,
+            H::StageUnavailable => Self::StageUnavailable,
+            H::CandidateAuthentication => Self::CandidateAuthentication,
+            H::TargetConflict => Self::TargetConflict,
+            H::ReadbackUnavailable => Self::ReadbackUnavailable,
+        }
+    }
 }
 
 pub struct AccessIssue {
@@ -71,6 +98,7 @@ pub struct AccessIssue {
     pub kind: AccessIssueKind,
     pub open_error: Option<OpenErrorView>,
     pub quick_error: Option<QuickUnlockErrorView>,
+    pub recovery_hold: Option<RecoveryHoldView>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -120,6 +148,7 @@ impl From<domain::AccessIssue> for AccessIssue {
             I::RequiresPassword => (AccessIssueKind::RequiresPassword, None, None),
             I::SaveFailed => (AccessIssueKind::SaveFailed, None, None),
             I::Unavailable => (AccessIssueKind::Unavailable, None, None),
+            I::Recovery(_) => (AccessIssueKind::Recovery, None, None),
         };
         Self {
             serial: issue.serial,
@@ -127,6 +156,10 @@ impl From<domain::AccessIssue> for AccessIssue {
             kind,
             open_error,
             quick_error,
+            recovery_hold: match issue.kind {
+                I::Recovery(hold) => Some(hold.into()),
+                _ => None,
+            },
         }
     }
 }

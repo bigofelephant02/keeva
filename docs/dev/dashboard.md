@@ -22,7 +22,7 @@ Dashboard 是单个密码库解锁后的工作区。用户在这里找账号、�
 | 正式工作区 | 解锁后进入 `Workspace`。支持浏览、搜索、排序、详情、显示字段、复制与锁定。按库恢复范围。宽屏并栏，手机抽屉配合逐级返回。[正式路由](../../app/lib/pages/app_shell.dart) · [页面](../../app/lib/pages/workspace_view.dart) · [Rust 查询](../../crates/keelune_core/src/session/workspace.rs) |
 | 新版 Dashboard 预览 | `DashboardPage` 接收 `SyntheticVault`。标签、收藏、分组和回收站可演示，详情和编辑可切换。正式路由没有使用这份合成模型。[预览页](../../app/lib/pages/dashboard/dashboard_page.dart) |
 | 正式接口 | 工作区通过 facade 读取会话范围、条目和显示期限。Rust 签发会话内条目引用。宿主在执行系统复制前领取一次文本。已接通打开网址、独立密码生成器、验证码、历史版本和当前附件。macOS 可将指定版本的附件保存到新文件。覆盖已有导出目标与原库写回待接通。[工作区 facade](../../crates/keelune_facade/src/api/workspace.rs) · [历史与附件 facade](../../crates/keelune_facade/src/api/workspace_media.rs) |
-| 编辑与保存 | 正式工作区使用 Rust 草稿接口。系统选取的附件由 Rust 分段读入。结构操作、历史删除、库设置和凭据更换共用条件发布。关闭请求等待读回，或按用户选择丢弃草稿。Rust 在批准发布前同步待核对记录。重启后该记录阻止同库重复提交。自动接续待接通。原件写回受平台能力限制。[草稿 facade](../../crates/keelune_facade/src/api/workspace_draft.rs) · [保存 facade](../../crates/keelune_facade/src/api/workspace_save.rs) |
+| 编辑与保存 | 正式工作区使用 Rust 草稿接口。附件、结构操作、历史删除和库设置共用条件发布。关闭请求等待读回，或按用户选择丢弃草稿。下次解锁会核对待提交记录。合成平台覆盖继续一次提交、已发布时清理和外改时停止。换密候选若无法用本次凭据验证，则保留记录并停止。macOS 原件写回保持关闭。[草稿 facade](../../crates/keelune_facade/src/api/workspace_draft.rs) · [保存 facade](../../crates/keelune_facade/src/api/workspace_save.rs) |
 
 ## 2. 解锁后，先找条目
 

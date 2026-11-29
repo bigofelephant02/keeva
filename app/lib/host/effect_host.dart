@@ -84,6 +84,12 @@ class EffectHost {
       if (!_disposed) _events.add(event);
     }
     for (final effect in reply.effects) {
+      if (effect.saveEffect case final save?) {
+        await runDraftSave(
+          Future.value(DraftSaveReplyView(effects: [save], events: const [])),
+        );
+        continue;
+      }
       final result = await _execute(effect);
       if (result != null) {
         await _drive(reportEffect(outcome: result, nowMs: _now()));
@@ -137,6 +143,8 @@ class EffectHost {
     );
     try {
       switch (e.kind) {
+        case EffectKind.continueSave:
+          return null;
         case EffectKind.pickOpenFile || EffectKind.createReference:
           final file = e.kind == EffectKind.pickOpenFile
               ? await _platform.pickOpenFile(e.extensions ?? const [])

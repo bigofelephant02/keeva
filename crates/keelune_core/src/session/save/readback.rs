@@ -2,6 +2,7 @@
 use std::io::Read;
 
 use super::*;
+use crate::kdbx::writer::CertifiedSource;
 use crate::kdbx::{self, MAX_DATABASE_BYTES, MAX_KEYFILE_BYTES};
 
 impl Core {
@@ -58,6 +59,29 @@ impl Core {
                 &encrypted,
             )?));
         }
+        if let Operation::Recovery(recovery) = &task.operation {
+            let factors = recovery
+                .factors
+                .as_ref()
+                .ok_or(Error::ReadbackUnavailable)?;
+            if task.purpose == ReadPurpose::RecoveryStage {
+                let key_file = factors.key_file.as_deref().map(String::as_str);
+                CertifiedSource::open(&encrypted, &factors.digest, key_file).map_err(|error| {
+                    if error == WriteError::Read(crate::ReadError::WrongPassword) {
+                        Error::Candidate
+                    } else {
+                        Error::Stage
+                    }
+                })?;
+                return Ok(ReadValue::RecoveryStageVerified);
+            }
+            return Ok(ReadValue::Verified {
+                model: Some(Box::new(
+                    self.authenticated_save_model(&encrypted, &observed, factors)?,
+                )),
+                version: observed,
+            });
+        }
 
         let factors = self.with(|state| -> Result<Option<SaveFactors>, Error> {
             let Ok(live) = workspace::unlocked(state, &task.session) else {
@@ -70,30 +94,40 @@ impl Core {
             }
             Ok(Some(factors))
         })?;
-        let model = if let Some(SaveFactors { digest, key_file }) = factors {
-            let key_file = key_file.as_deref().map(String::as_str);
-            let database = kdbx::read_with_canonical_factors(&encrypted, &digest, key_file)
-                .map_err(|_| Error::ReadbackUnavailable)?;
-            let draft_auth = self.draft_salt.as_ref().and_then(|salt| {
-                draft::Authenticated::derive(
-                    salt,
-                    observed.identity.clone(),
-                    &encrypted,
-                    &digest,
-                    key_file,
-                )
-            });
-            Some(Box::new(VerifiedModel {
-                database,
-                draft_auth,
-                digest,
-            }))
-        } else {
-            None
-        };
+        let model = factors
+            .as_ref()
+            .map(|factors| self.authenticated_save_model(&encrypted, &observed, factors))
+            .transpose()?
+            .map(Box::new);
         Ok(ReadValue::Verified {
             model,
             version: observed,
+        })
+    }
+
+    fn authenticated_save_model(
+        &self,
+        encrypted: &[u8],
+        observed: &FileVersion,
+        factors: &SaveFactors,
+    ) -> Result<VerifiedModel, Error> {
+        let key_file = factors.key_file.as_deref().map(String::as_str);
+        let digest = &factors.digest;
+        let database = kdbx::read_with_canonical_factors(encrypted, digest, key_file)
+            .map_err(|_| Error::ReadbackUnavailable)?;
+        let draft_auth = self.draft_salt.as_ref().and_then(|salt| {
+            draft::Authenticated::derive(
+                salt,
+                observed.identity.clone(),
+                encrypted,
+                digest,
+                key_file,
+            )
+        });
+        Ok(VerifiedModel {
+            database,
+            draft_auth,
+            digest: digest.clone(),
         })
     }
 
@@ -121,7 +155,13 @@ impl Core {
             save.finish(state, reply, None);
             return false;
         }
+        if matches!(&save.operation, Operation::Recovery(_)) {
+            return self.finish_recovery_read(state, save, purpose, outcome, reply);
+        }
         match outcome {
+            Ok(ReadValue::RecoveryStageVerified) => {
+                unreachable!("stage verification is for recovery")
+            }
             Ok(ReadValue::SelectedKeyFileVerified) => {
                 reply.effects.push(save.read(state, ReadPurpose::Original));
                 state.pending_save = Some(save);

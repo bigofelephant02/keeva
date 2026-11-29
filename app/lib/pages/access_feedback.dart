@@ -53,6 +53,12 @@ String? accessToastText(AccessIssue issue, String? biometricName) =>
       AccessIssueKind.open => errorText(issue.openError),
       AccessIssueKind.unavailable => kLostText,
       AccessIssueKind.saveFailed => '最近记录未能保存。',
+      AccessIssueKind.recovery => switch (issue.recoveryHold) {
+        RecoveryHoldView.targetConflict => null,
+        RecoveryHoldView.stageUnavailable => '无法读取上次保存的修改。',
+        RecoveryHoldView.candidateAuthentication => '无法验证上次保存的修改。',
+        _ => '暂时无法完成上次保存。',
+      },
       AccessIssueKind.quick => switch (issue.quickError) {
         QuickUnlockErrorView.cancelled => null,
         QuickUnlockErrorView.invalidated => '快速解锁已失效，请用主密码解锁后重新开启。',

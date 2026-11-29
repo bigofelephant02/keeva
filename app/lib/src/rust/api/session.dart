@@ -117,6 +117,7 @@ enum CloseStatusView {
 
 /// 宿主要执行的单项平台操作。token 原样带回，不比较。
 enum EffectKind {
+  continueSave,
   biometricCapability,
   pickOpenFile,
   createReference,
@@ -158,6 +159,7 @@ enum EffectKind {
 /// 字段按 kind 取用：ReleaseReference 用 reference，ClipboardWrite 用 token，
 /// ClipboardClearIfOwner 用 owner，WakeAt 用 at_ms。
 class EffectView {
+  final DraftSaveEffectView? saveEffect;
   final String? name;
   final List<String>? extensions;
   final EffectKind? kind;
@@ -173,6 +175,7 @@ class EffectView {
   final String account;
 
   const EffectView({
+    this.saveEffect,
     this.name,
     this.extensions,
     this.kind,
@@ -189,6 +192,7 @@ class EffectView {
 
   @override
   int get hashCode =>
+      saveEffect.hashCode ^
       name.hashCode ^
       extensions.hashCode ^
       kind.hashCode ^
@@ -204,6 +208,7 @@ class EffectView {
       identical(this, other) ||
       other is EffectView &&
           runtimeType == other.runtimeType &&
+          saveEffect == other.saveEffect &&
           name == other.name &&
           extensions == other.extensions &&
           kind == other.kind &&

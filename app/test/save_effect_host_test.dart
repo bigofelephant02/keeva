@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/platform/platform_channel.dart';
+import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 
@@ -19,6 +20,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     api.receipts.clear();
     api.claimed = true;
+    api.completedRecovery = false;
     platform = _PublicationPlatform();
     host = EffectHost(platform, observeSystemEvents: false);
   });
@@ -27,31 +29,28 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
+  DraftSaveEffectView publication() => DraftSaveEffectView(
+    kind: DraftSaveEffectKindView.publishIfUnchanged,
+    token: BigInt.from(41),
+    reference: 'original-grant',
+    expected: FileVersionView(
+      identityScope: 'synthetic-volume',
+      identityValue: 'original-file',
+      digest: Uint8List(32),
+    ),
+    prepared: const PreparedFileView(
+      locationReference: 'target-location',
+      reference: 'candidate-grant',
+      identityScope: 'synthetic-volume',
+      identityValue: 'candidate-file',
+    ),
+    preparedDigest: Uint8List(32)..first = 1,
+  );
+
   Future<void> execute() async {
     await host.runDraftSave(
       Future.value(
-        DraftSaveReplyView(
-          effects: [
-            DraftSaveEffectView(
-              kind: DraftSaveEffectKindView.publishIfUnchanged,
-              token: BigInt.from(41),
-              reference: 'original-grant',
-              expected: FileVersionView(
-                identityScope: 'synthetic-volume',
-                identityValue: 'original-file',
-                digest: Uint8List(32),
-              ),
-              prepared: const PreparedFileView(
-                locationReference: 'target-location',
-                reference: 'candidate-grant',
-                identityScope: 'synthetic-volume',
-                identityValue: 'candidate-file',
-              ),
-              preparedDigest: Uint8List(32)..first = 1,
-            ),
-          ],
-          events: const [],
-        ),
+        DraftSaveReplyView(effects: [publication()], events: const []),
       ),
     );
   }
@@ -79,10 +78,42 @@ void main() {
     expect(platform.targets, isEmpty);
     expect(api.receipts.single.kind, DraftSaveOutcomeKindView.skipped);
   });
+
+  test('解锁回复驱动同一次文件发布，已核对的解锁只转发一次', () async {
+    api.completedRecovery = true;
+    final received = <EventKind>[];
+    final subscription = host.events.listen(
+      (event) => received.add(event.kind),
+    );
+    addTearDown(subscription.cancel);
+    await host.run(
+      ReplyView(
+        changed: true,
+        events: const [],
+        effects: [
+          EffectView(
+            kind: EffectKind.continueSave,
+            reference: '',
+            owner: '',
+            bytes: Uint8List(0),
+            account: '',
+            token: BigInt.zero,
+            atMs: BigInt.zero,
+            saveEffect: publication(),
+          ),
+        ],
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(received, [EventKind.unlocked]);
+    expect(platform.targets, [('original-grant', 'candidate-grant')]);
+    expect(api.receipts.single.token, BigInt.from(41));
+  });
 }
 
 class _SaveFixture extends AccessFixture {
   bool claimed = true;
+  bool completedRecovery = false;
   final receipts = <DraftSaveOutcomeView>[];
 
   @override
@@ -95,6 +126,21 @@ class _SaveFixture extends AccessFixture {
     required DraftSaveOutcomeView outcome,
   }) async {
     receipts.add(outcome);
+    if (completedRecovery) {
+      return const DraftSaveReplyView(
+        effects: [],
+        events: [
+          DraftSaveEventView(
+            kind: DraftSaveEventKindView.recoveryCompleted,
+            access: ReplyView(
+              changed: true,
+              effects: [],
+              events: [EventView(kind: EventKind.unlocked)],
+            ),
+          ),
+        ],
+      );
+    }
     return const DraftSaveReplyView(effects: [], events: []);
   }
 }

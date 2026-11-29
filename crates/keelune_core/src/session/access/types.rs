@@ -88,6 +88,7 @@ pub enum AccessIssueKind {
     RequiresPassword,
     SaveFailed,
     Unavailable,
+    Recovery(crate::session::save::RecoveryHold),
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AccessIssue {

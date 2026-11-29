@@ -1,4 +1,5 @@
 //! Unlocking is addressed by vault ID. System references never appear in an access view.
+use super::commit_recovery::Record;
 use super::*;
 mod files;
 mod types;
@@ -63,12 +64,14 @@ enum Task {
         digest: Zeroizing<[u8; 32]>,
         quick: bool,
         key: Option<FileSelection>,
+        recovery: Option<Box<Record>>,
     },
     KeyForUnlock {
         digest: Zeroizing<[u8; 32]>,
         quick: bool,
         database: Vec<u8>,
         draft_identity: Option<FileIdentity>,
+        recovery: Option<Box<RecoveryLogin>>,
     },
 }
 impl Task {
@@ -93,6 +96,7 @@ struct Job {
     task: Task,
     file: Option<FileSelection>,
     lease: Option<String>,
+    borrowed_reference: bool,
 }
 impl Job {
     fn new(epoch: u64, task: Task) -> Self {
@@ -101,8 +105,14 @@ impl Job {
             task,
             file: None,
             lease: None,
+            borrowed_reference: false,
         }
     }
+}
+
+struct RecoveryLogin {
+    record: Record,
+    target: save::FileVersion,
 }
 impl From<&RecentVault> for FileSelection {
     fn from(v: &RecentVault) -> Self {
@@ -174,6 +184,9 @@ impl State {
         if self.unlocked.is_some() {
             return AccessPhase::Unlocked;
         }
+        if self.is_recovering_commit() {
+            return AccessPhase::Unlocking;
+        }
         if matches!(self.quick, Some(PendingQuick::Unlock { .. })) {
             return AccessPhase::Unlocking;
         }
@@ -208,6 +221,13 @@ impl State {
         });
     }
 
+    pub(super) fn hold_commit_recovery(&mut self, hold: save::RecoveryHold) {
+        if hold == save::RecoveryHold::TargetConflict {
+            self.note_external_modification();
+        }
+        self.issue(AccessIssueKind::Recovery(hold));
+    }
+
     fn queue(&mut self, job: Job, request: FileRequest, reply: &mut Reply) {
         let token = self.token();
         self.access.inflight.insert(token, job);
@@ -223,6 +243,50 @@ impl State {
     }
 }
 impl Core {
+    fn commit_record(&self, library: &str) -> Result<Option<Record>, save::RecoveryHold> {
+        if self.draft_salt.is_none() {
+            return Ok(None);
+        }
+        let Some(data) = self.local_data.get() else {
+            return Ok(None);
+        };
+        data.recovery
+            .get(library)
+            .map_err(|_| save::RecoveryHold::Storage)
+    }
+
+    pub(super) fn begin_unlock(
+        &self,
+        state: &mut State,
+        target: &RecentVault,
+        digest: Zeroizing<[u8; 32]>,
+        quick: bool,
+        reply: &mut Reply,
+    ) {
+        let recovery = match self.commit_record(&target.id) {
+            Ok(recovery) => recovery,
+            Err(hold) => {
+                state.hold_commit_recovery(hold);
+                return;
+            }
+        };
+        let mut file = FileSelection::from(target);
+        let borrowed_reference = recovery.is_some();
+        if let Some(record) = &recovery {
+            file.reference.clone_from(&record.location_reference);
+        }
+        let mut job = Job::new(
+            state.epoch,
+            Task::Unlock {
+                digest,
+                quick,
+                key: state.access.key.clone(),
+                recovery: recovery.map(Box::new),
+            },
+        );
+        job.borrowed_reference = borrowed_reference;
+        state.begin(job, file, reply);
+    }
     pub fn access_view(&self) -> AccessView {
         self.with(|s| self.project_access(s))
     }
@@ -364,12 +428,18 @@ impl Core {
             }
             if let Some(v) = self.recent().and_then(RecentVaults::startup_selection) {
                 let file = FileSelection::from(&v);
+                let recovery = self.commit_record(&v.id);
                 self.select(s, v, &mut reply);
-                s.begin(
-                    Job::new(s.epoch, Task::Inspect(Inspect::Restore)),
-                    file,
-                    &mut reply,
-                );
+                match recovery {
+                    // The durable location is opened at authentication, never adopted on a header read.
+                    Ok(Some(_)) => {}
+                    Err(hold) => s.hold_commit_recovery(hold),
+                    Ok(None) => s.begin(
+                        Job::new(s.epoch, Task::Inspect(Inspect::Restore)),
+                        file,
+                        &mut reply,
+                    ),
+                }
             }
             if s.access.capability_query.is_none() {
                 s.refresh_capability(&mut reply);
@@ -621,16 +691,11 @@ impl Core {
                         return reply;
                     }
                     s.access.issue = None;
-                    s.begin(
-                        Job::new(
-                            s.epoch,
-                            Task::Unlock {
-                                digest: Zeroizing::new(password_digest(&secret)),
-                                quick: false,
-                                key: s.access.key.clone(),
-                            },
-                        ),
-                        FileSelection::from(&v),
+                    self.begin_unlock(
+                        s,
+                        &v,
+                        Zeroizing::new(password_digest(&secret)),
+                        false,
                         &mut reply,
                     );
                 }
@@ -685,26 +750,5 @@ impl State {
         let token = self.token();
         self.access.capability_query = Some(token);
         reply.effects.push(Effect::BiometricCapability { token });
-    }
-
-    pub(super) fn begin_quick_file(
-        &mut self,
-        file: FileSelection,
-        digest: Zeroizing<[u8; 32]>,
-        reply: &mut Reply,
-    ) {
-        let key = self.access.key.clone();
-        self.begin(
-            Job::new(
-                self.epoch,
-                Task::Unlock {
-                    digest,
-                    quick: true,
-                    key,
-                },
-            ),
-            file,
-            reply,
-        );
     }
 }

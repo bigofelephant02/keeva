@@ -3032,14 +3032,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   AccessIssue dco_decode_access_issue(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
     return AccessIssue(
       serial: dco_decode_u_64(arr[0]),
       id: dco_decode_opt_String(arr[1]),
       kind: dco_decode_access_issue_kind(arr[2]),
       openError: dco_decode_opt_box_autoadd_open_error_view(arr[3]),
       quickError: dco_decode_opt_box_autoadd_quick_unlock_error_view(arr[4]),
+      recoveryHold: dco_decode_opt_box_autoadd_recovery_hold_view(arr[5]),
     );
   }
 
@@ -3183,6 +3184,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DraftSaveEffectView dco_decode_box_autoadd_draft_save_effect_view(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_draft_save_effect_view(raw);
+  }
+
+  @protected
   DraftSaveIssueView dco_decode_box_autoadd_draft_save_issue_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_draft_save_issue_view(raw);
@@ -3306,6 +3315,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_quick_unlock_error_view(raw);
+  }
+
+  @protected
+  RecoveryHoldView dco_decode_box_autoadd_recovery_hold_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_recovery_hold_view(raw);
   }
 
   @protected
@@ -3733,16 +3748,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   DraftSaveEventView dco_decode_draft_save_event_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return DraftSaveEventView(
-      kind: dco_decode_draft_save_event_kind_view(arr[0]),
-      issue: dco_decode_opt_box_autoadd_draft_save_issue_view(arr[1]),
-      entryId: dco_decode_opt_String(arr[2]),
-      groupId: dco_decode_opt_String(arr[3]),
-      action: dco_decode_opt_box_autoadd_structure_action_view(arr[4]),
-      reference: dco_decode_opt_box_autoadd_u_64(arr[5]),
-      versionId: dco_decode_opt_String(arr[6]),
+      access: dco_decode_opt_box_autoadd_reply_view(arr[0]),
+      kind: dco_decode_draft_save_event_kind_view(arr[1]),
+      issue: dco_decode_opt_box_autoadd_draft_save_issue_view(arr[2]),
+      entryId: dco_decode_opt_String(arr[3]),
+      groupId: dco_decode_opt_String(arr[4]),
+      action: dco_decode_opt_box_autoadd_structure_action_view(arr[5]),
+      reference: dco_decode_opt_box_autoadd_u_64(arr[6]),
+      versionId: dco_decode_opt_String(arr[7]),
     );
   }
 
@@ -3827,18 +3843,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   EffectView dco_decode_effect_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return EffectView(
-      name: dco_decode_opt_String(arr[0]),
-      extensions: dco_decode_opt_list_String(arr[1]),
-      kind: dco_decode_opt_box_autoadd_effect_kind(arr[2]),
-      reference: dco_decode_String(arr[3]),
-      owner: dco_decode_String(arr[4]),
-      token: dco_decode_u_64(arr[5]),
-      atMs: dco_decode_u_64(arr[6]),
-      bytes: dco_decode_list_prim_u_8_strict(arr[7]),
-      account: dco_decode_String(arr[8]),
+      saveEffect: dco_decode_opt_box_autoadd_draft_save_effect_view(arr[0]),
+      name: dco_decode_opt_String(arr[1]),
+      extensions: dco_decode_opt_list_String(arr[2]),
+      kind: dco_decode_opt_box_autoadd_effect_kind(arr[3]),
+      reference: dco_decode_String(arr[4]),
+      owner: dco_decode_String(arr[5]),
+      token: dco_decode_u_64(arr[6]),
+      atMs: dco_decode_u_64(arr[7]),
+      bytes: dco_decode_list_prim_u_8_strict(arr[8]),
+      account: dco_decode_String(arr[9]),
     );
   }
 
@@ -4263,6 +4280,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DraftSaveEffectView? dco_decode_opt_box_autoadd_draft_save_effect_view(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_draft_save_effect_view(raw);
+  }
+
+  @protected
   DraftSaveIssueView? dco_decode_opt_box_autoadd_draft_save_issue_view(
     dynamic raw,
   ) {
@@ -4380,6 +4407,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return raw == null
         ? null
         : dco_decode_box_autoadd_quick_unlock_error_view(raw);
+  }
+
+  @protected
+  RecoveryHoldView? dco_decode_opt_box_autoadd_recovery_hold_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_recovery_hold_view(raw);
   }
 
   @protected
@@ -4548,6 +4581,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   QuickUnlockErrorView dco_decode_quick_unlock_error_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return QuickUnlockErrorView.values[raw as int];
+  }
+
+  @protected
+  RecoveryHoldView dco_decode_recovery_hold_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return RecoveryHoldView.values[raw as int];
   }
 
   @protected
@@ -4947,12 +4986,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_quickError = sse_decode_opt_box_autoadd_quick_unlock_error_view(
       deserializer,
     );
+    var var_recoveryHold = sse_decode_opt_box_autoadd_recovery_hold_view(
+      deserializer,
+    );
     return AccessIssue(
       serial: var_serial,
       id: var_id,
       kind: var_kind,
       openError: var_openError,
       quickError: var_quickError,
+      recoveryHold: var_recoveryHold,
     );
   }
 
@@ -5127,6 +5170,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DraftSaveEffectView sse_decode_box_autoadd_draft_save_effect_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_draft_save_effect_view(deserializer));
+  }
+
+  @protected
   DraftSaveIssueView sse_decode_box_autoadd_draft_save_issue_view(
     SseDeserializer deserializer,
   ) {
@@ -5276,6 +5327,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_quick_unlock_error_view(deserializer));
+  }
+
+  @protected
+  RecoveryHoldView sse_decode_box_autoadd_recovery_hold_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_recovery_hold_view(deserializer));
   }
 
   @protected
@@ -5773,6 +5832,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     SseDeserializer deserializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_access = sse_decode_opt_box_autoadd_reply_view(deserializer);
     var var_kind = sse_decode_draft_save_event_kind_view(deserializer);
     var var_issue = sse_decode_opt_box_autoadd_draft_save_issue_view(
       deserializer,
@@ -5785,6 +5845,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_reference = sse_decode_opt_box_autoadd_u_64(deserializer);
     var var_versionId = sse_decode_opt_String(deserializer);
     return DraftSaveEventView(
+      access: var_access,
       kind: var_kind,
       issue: var_issue,
       entryId: var_entryId,
@@ -5900,6 +5961,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   EffectView sse_decode_effect_view(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_saveEffect = sse_decode_opt_box_autoadd_draft_save_effect_view(
+      deserializer,
+    );
     var var_name = sse_decode_opt_String(deserializer);
     var var_extensions = sse_decode_opt_list_String(deserializer);
     var var_kind = sse_decode_opt_box_autoadd_effect_kind(deserializer);
@@ -5910,6 +5974,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_bytes = sse_decode_list_prim_u_8_strict(deserializer);
     var var_account = sse_decode_String(deserializer);
     return EffectView(
+      saveEffect: var_saveEffect,
       name: var_name,
       extensions: var_extensions,
       kind: var_kind,
@@ -6549,6 +6614,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DraftSaveEffectView? sse_decode_opt_box_autoadd_draft_save_effect_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_draft_save_effect_view(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   DraftSaveIssueView? sse_decode_opt_box_autoadd_draft_save_issue_view(
     SseDeserializer deserializer,
   ) {
@@ -6760,6 +6838,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_quick_unlock_error_view(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  RecoveryHoldView? sse_decode_opt_box_autoadd_recovery_hold_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_recovery_hold_view(deserializer));
     } else {
       return null;
     }
@@ -7026,6 +7117,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
     return QuickUnlockErrorView.values[inner];
+  }
+
+  @protected
+  RecoveryHoldView sse_decode_recovery_hold_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return RecoveryHoldView.values[inner];
   }
 
   @protected
@@ -7471,6 +7569,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       self.quickError,
       serializer,
     );
+    sse_encode_opt_box_autoadd_recovery_hold_view(
+      self.recoveryHold,
+      serializer,
+    );
   }
 
   @protected
@@ -7639,6 +7741,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_draft_save_effect_kind_view(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_draft_save_effect_view(
+    DraftSaveEffectView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_draft_save_effect_view(self, serializer);
   }
 
   @protected
@@ -7816,6 +7927,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_quick_unlock_error_view(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_recovery_hold_view(
+    RecoveryHoldView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_recovery_hold_view(self, serializer);
   }
 
   @protected
@@ -8262,6 +8382,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_box_autoadd_reply_view(self.access, serializer);
     sse_encode_draft_save_event_kind_view(self.kind, serializer);
     sse_encode_opt_box_autoadd_draft_save_issue_view(self.issue, serializer);
     sse_encode_opt_String(self.entryId, serializer);
@@ -8349,6 +8470,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   void sse_encode_effect_view(EffectView self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_box_autoadd_draft_save_effect_view(
+      self.saveEffect,
+      serializer,
+    );
     sse_encode_opt_String(self.name, serializer);
     sse_encode_opt_list_String(self.extensions, serializer);
     sse_encode_opt_box_autoadd_effect_kind(self.kind, serializer);
@@ -8902,6 +9027,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_draft_save_effect_view(
+    DraftSaveEffectView? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_draft_save_effect_view(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_draft_save_issue_view(
     DraftSaveIssueView? self,
     SseSerializer serializer,
@@ -9116,6 +9254,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_quick_unlock_error_view(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_recovery_hold_view(
+    RecoveryHoldView? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_recovery_hold_view(self, serializer);
     }
   }
 
@@ -9356,6 +9507,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   void sse_encode_quick_unlock_error_view(
     QuickUnlockErrorView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_recovery_hold_view(
+    RecoveryHoldView self,
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs

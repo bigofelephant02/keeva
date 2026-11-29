@@ -47,6 +47,7 @@ pub const CAPABILITIES: &[&str] = &[
     "biometricCapability",
     "openWindow",
     "stateChanged",
+    "setMenuItems",
     "requestApplicationTermination",
 ];
 
@@ -130,7 +131,7 @@ fn open_file_result(platform: &mut impl Platform, lease: &str) -> FileResult {
 /// 返回途中全部事件，以及最后一次请求的唤醒时刻。不比较 token、不决定业务。
 pub fn drive(
     core: &Core,
-    platform: &mut impl Platform,
+    platform: &mut impl ConditionalFilePlatform,
     reply: Reply,
     now_ms: u64,
 ) -> (Vec<Event>, Option<u64>) {
@@ -171,6 +172,14 @@ pub fn drive(
                     now_ms,
                 )),
                 Effect::EndAccess { lease } => platform.end_access(&lease),
+                Effect::ContinueSave(effect) => {
+                    let reply = run_save_effect(core, platform, effect);
+                    for event in drive_save(core, platform, reply) {
+                        if let keelune_core::save::Event::RecoveryCompleted { access } = event {
+                            queue.push(access);
+                        }
+                    }
+                }
                 Effect::ReleaseDrop { handle } => platform.discard_handle(&handle),
                 Effect::ClipboardWrite { token } => {
                     let Some(text) = core.claim_clipboard(token) else {
@@ -270,6 +279,7 @@ pub struct FakePlatform {
     pub conditional_unsupported: bool,
     pub conditional_result_unknown: bool,
     staged_siblings: HashMap<String, conditional::Staged>,
+    publish_attempts: usize,
     /// 系统报告为不可写的路径。
     pub read_only: BTreeSet<String>,
     /// 已在文件管理器中显示的路径，按调用顺序。

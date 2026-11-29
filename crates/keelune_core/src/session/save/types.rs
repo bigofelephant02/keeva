@@ -1,4 +1,6 @@
 //! Rust command boundary for a host that can conditionally publish a file.
+use std::fmt;
+
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
@@ -84,8 +86,24 @@ pub enum Event {
         reference: Token,
     },
     RecentSaveFailed,
+    RecoveryCompleted {
+        access: super::super::Reply,
+    },
+    RecoveryHeld(RecoveryHold),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecoveryHold {
+    Busy,
+    Unavailable,
+    Storage,
+    StageUnavailable,
+    CandidateAuthentication,
+    TargetConflict,
+    ReadbackUnavailable,
+}
+
+#[derive(PartialEq, Eq)]
 pub enum Effect {
     BeginAccess {
         token: Token,
@@ -115,6 +133,20 @@ pub enum Effect {
     ReleaseReference {
         reference: String,
     },
+}
+
+impl fmt::Debug for Effect {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::BeginAccess { .. } => "BeginAccess",
+            Self::OpenFile { .. } => "OpenFile",
+            Self::EndAccess { .. } => "EndAccess",
+            Self::Stage { .. } => "Stage",
+            Self::Publish { .. } => "Publish",
+            Self::Discard { .. } => "Discard",
+            Self::ReleaseReference { .. } => "ReleaseReference",
+        })
+    }
 }
 
 pub enum Claim {

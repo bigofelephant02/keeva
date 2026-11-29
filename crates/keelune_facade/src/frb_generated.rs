@@ -2951,12 +2951,15 @@ impl SseDecode for crate::api::access::AccessIssue {
             <Option<crate::api::session::OpenErrorView>>::sse_decode(deserializer);
         let mut var_quickError =
             <Option<crate::api::session::QuickUnlockErrorView>>::sse_decode(deserializer);
+        let mut var_recoveryHold =
+            <Option<crate::api::access::RecoveryHoldView>>::sse_decode(deserializer);
         return crate::api::access::AccessIssue {
             serial: var_serial,
             id: var_id,
             kind: var_kind,
             open_error: var_openError,
             quick_error: var_quickError,
+            recovery_hold: var_recoveryHold,
         };
     }
 }
@@ -2974,6 +2977,7 @@ impl SseDecode for crate::api::access::AccessIssueKind {
             5 => crate::api::access::AccessIssueKind::RequiresPassword,
             6 => crate::api::access::AccessIssueKind::SaveFailed,
             7 => crate::api::access::AccessIssueKind::Unavailable,
+            8 => crate::api::access::AccessIssueKind::Recovery,
             _ => unreachable!("Invalid variant for AccessIssueKind: {}", inner),
         };
     }
@@ -3539,6 +3543,8 @@ impl SseDecode for crate::api::workspace_save::DraftSaveEventKindView {
             4 => crate::api::workspace_save::DraftSaveEventKindView::LibrarySettingsSaved,
             5 => crate::api::workspace_save::DraftSaveEventKindView::CredentialsSaved,
             6 => crate::api::workspace_save::DraftSaveEventKindView::RecentSaveFailed,
+            7 => crate::api::workspace_save::DraftSaveEventKindView::RecoveryCompleted,
+            8 => crate::api::workspace_save::DraftSaveEventKindView::RecoveryHeld,
             _ => unreachable!("Invalid variant for DraftSaveEventKindView: {}", inner),
         };
     }
@@ -3547,6 +3553,7 @@ impl SseDecode for crate::api::workspace_save::DraftSaveEventKindView {
 impl SseDecode for crate::api::workspace_save::DraftSaveEventView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_access = <Option<crate::api::session::ReplyView>>::sse_decode(deserializer);
         let mut var_kind =
             <crate::api::workspace_save::DraftSaveEventKindView>::sse_decode(deserializer);
         let mut var_issue =
@@ -3560,6 +3567,7 @@ impl SseDecode for crate::api::workspace_save::DraftSaveEventView {
         let mut var_reference = <Option<u64>>::sse_decode(deserializer);
         let mut var_versionId = <Option<String>>::sse_decode(deserializer);
         return crate::api::workspace_save::DraftSaveEventView {
+            access: var_access,
             kind: var_kind,
             issue: var_issue,
             entry_id: var_entryId,
@@ -3722,28 +3730,29 @@ impl SseDecode for crate::api::session::EffectKind {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <i32>::sse_decode(deserializer);
         return match inner {
-            0 => crate::api::session::EffectKind::BiometricCapability,
-            1 => crate::api::session::EffectKind::PickOpenFile,
-            2 => crate::api::session::EffectKind::CreateReference,
-            3 => crate::api::session::EffectKind::BeginAccess,
-            4 => crate::api::session::EffectKind::OpenFile,
-            5 => crate::api::session::EffectKind::EndAccess,
-            6 => crate::api::session::EffectKind::ReleaseDrop,
-            7 => crate::api::session::EffectKind::ClipboardWrite,
-            8 => crate::api::session::EffectKind::ClipboardClearIfOwner,
-            9 => crate::api::session::EffectKind::WakeAt,
-            10 => crate::api::session::EffectKind::ReleaseReference,
-            11 => crate::api::session::EffectKind::WriteFile,
-            12 => crate::api::session::EffectKind::OpenUrl,
-            13 => crate::api::session::EffectKind::PickNewFile,
-            14 => crate::api::session::EffectKind::StageNewFile,
-            15 => crate::api::session::EffectKind::PublishNewFile,
-            16 => crate::api::session::EffectKind::DiscardNewFile,
-            17 => crate::api::session::EffectKind::RevealInFileManager,
-            18 => crate::api::session::EffectKind::KeychainPut,
-            19 => crate::api::session::EffectKind::KeychainGet,
-            20 => crate::api::session::EffectKind::KeychainDelete,
-            21 => crate::api::session::EffectKind::KeychainList,
+            0 => crate::api::session::EffectKind::ContinueSave,
+            1 => crate::api::session::EffectKind::BiometricCapability,
+            2 => crate::api::session::EffectKind::PickOpenFile,
+            3 => crate::api::session::EffectKind::CreateReference,
+            4 => crate::api::session::EffectKind::BeginAccess,
+            5 => crate::api::session::EffectKind::OpenFile,
+            6 => crate::api::session::EffectKind::EndAccess,
+            7 => crate::api::session::EffectKind::ReleaseDrop,
+            8 => crate::api::session::EffectKind::ClipboardWrite,
+            9 => crate::api::session::EffectKind::ClipboardClearIfOwner,
+            10 => crate::api::session::EffectKind::WakeAt,
+            11 => crate::api::session::EffectKind::ReleaseReference,
+            12 => crate::api::session::EffectKind::WriteFile,
+            13 => crate::api::session::EffectKind::OpenUrl,
+            14 => crate::api::session::EffectKind::PickNewFile,
+            15 => crate::api::session::EffectKind::StageNewFile,
+            16 => crate::api::session::EffectKind::PublishNewFile,
+            17 => crate::api::session::EffectKind::DiscardNewFile,
+            18 => crate::api::session::EffectKind::RevealInFileManager,
+            19 => crate::api::session::EffectKind::KeychainPut,
+            20 => crate::api::session::EffectKind::KeychainGet,
+            21 => crate::api::session::EffectKind::KeychainDelete,
+            22 => crate::api::session::EffectKind::KeychainList,
             _ => unreachable!("Invalid variant for EffectKind: {}", inner),
         };
     }
@@ -3752,6 +3761,8 @@ impl SseDecode for crate::api::session::EffectKind {
 impl SseDecode for crate::api::session::EffectView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_saveEffect =
+            <Option<crate::api::workspace_save::DraftSaveEffectView>>::sse_decode(deserializer);
         let mut var_name = <Option<String>>::sse_decode(deserializer);
         let mut var_extensions = <Option<Vec<String>>>::sse_decode(deserializer);
         let mut var_kind = <Option<crate::api::session::EffectKind>>::sse_decode(deserializer);
@@ -3762,6 +3773,7 @@ impl SseDecode for crate::api::session::EffectView {
         let mut var_bytes = <Vec<u8>>::sse_decode(deserializer);
         let mut var_account = <String>::sse_decode(deserializer);
         return crate::api::session::EffectView {
+            save_effect: var_saveEffect,
             name: var_name,
             extensions: var_extensions,
             kind: var_kind,
@@ -4470,6 +4482,19 @@ impl SseDecode for Option<crate::api::workspace_save::DraftSaveEffectKindView> {
     }
 }
 
+impl SseDecode for Option<crate::api::workspace_save::DraftSaveEffectView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(
+                <crate::api::workspace_save::DraftSaveEffectView>::sse_decode(deserializer),
+            );
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::workspace_save::DraftSaveIssueView> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4675,6 +4700,19 @@ impl SseDecode for Option<crate::api::session::QuickUnlockErrorView> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::session::QuickUnlockErrorView>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::access::RecoveryHoldView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::access::RecoveryHoldView>::sse_decode(
                 deserializer,
             ));
         } else {
@@ -4973,6 +5011,23 @@ impl SseDecode for crate::api::session::QuickUnlockErrorView {
             4 => crate::api::session::QuickUnlockErrorView::Invalidated,
             5 => crate::api::session::QuickUnlockErrorView::Busy,
             _ => unreachable!("Invalid variant for QuickUnlockErrorView: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::access::RecoveryHoldView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::access::RecoveryHoldView::Busy,
+            1 => crate::api::access::RecoveryHoldView::Unavailable,
+            2 => crate::api::access::RecoveryHoldView::Storage,
+            3 => crate::api::access::RecoveryHoldView::StageUnavailable,
+            4 => crate::api::access::RecoveryHoldView::CandidateAuthentication,
+            5 => crate::api::access::RecoveryHoldView::TargetConflict,
+            6 => crate::api::access::RecoveryHoldView::ReadbackUnavailable,
+            _ => unreachable!("Invalid variant for RecoveryHoldView: {}", inner),
         };
     }
 }
@@ -5823,6 +5878,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::access::AccessIssue {
             self.kind.into_into_dart().into_dart(),
             self.open_error.into_into_dart().into_dart(),
             self.quick_error.into_into_dart().into_dart(),
+            self.recovery_hold.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -5850,6 +5906,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::access::AccessIssueKind {
             Self::RequiresPassword => 5.into_dart(),
             Self::SaveFailed => 6.into_dart(),
             Self::Unavailable => 7.into_dart(),
+            Self::Recovery => 8.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -6634,6 +6691,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace_save::DraftSaveEven
             Self::LibrarySettingsSaved => 4.into_dart(),
             Self::CredentialsSaved => 5.into_dart(),
             Self::RecentSaveFailed => 6.into_dart(),
+            Self::RecoveryCompleted => 7.into_dart(),
+            Self::RecoveryHeld => 8.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -6653,6 +6712,7 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::workspace_save::DraftSaveEven
 impl flutter_rust_bridge::IntoDart for crate::api::workspace_save::DraftSaveEventView {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
+            self.access.into_into_dart().into_dart(),
             self.kind.into_into_dart().into_dart(),
             self.issue.into_into_dart().into_dart(),
             self.entry_id.into_into_dart().into_dart(),
@@ -6857,28 +6917,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::workspace_draft::DraftView>
 impl flutter_rust_bridge::IntoDart for crate::api::session::EffectKind {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
-            Self::BiometricCapability => 0.into_dart(),
-            Self::PickOpenFile => 1.into_dart(),
-            Self::CreateReference => 2.into_dart(),
-            Self::BeginAccess => 3.into_dart(),
-            Self::OpenFile => 4.into_dart(),
-            Self::EndAccess => 5.into_dart(),
-            Self::ReleaseDrop => 6.into_dart(),
-            Self::ClipboardWrite => 7.into_dart(),
-            Self::ClipboardClearIfOwner => 8.into_dart(),
-            Self::WakeAt => 9.into_dart(),
-            Self::ReleaseReference => 10.into_dart(),
-            Self::WriteFile => 11.into_dart(),
-            Self::OpenUrl => 12.into_dart(),
-            Self::PickNewFile => 13.into_dart(),
-            Self::StageNewFile => 14.into_dart(),
-            Self::PublishNewFile => 15.into_dart(),
-            Self::DiscardNewFile => 16.into_dart(),
-            Self::RevealInFileManager => 17.into_dart(),
-            Self::KeychainPut => 18.into_dart(),
-            Self::KeychainGet => 19.into_dart(),
-            Self::KeychainDelete => 20.into_dart(),
-            Self::KeychainList => 21.into_dart(),
+            Self::ContinueSave => 0.into_dart(),
+            Self::BiometricCapability => 1.into_dart(),
+            Self::PickOpenFile => 2.into_dart(),
+            Self::CreateReference => 3.into_dart(),
+            Self::BeginAccess => 4.into_dart(),
+            Self::OpenFile => 5.into_dart(),
+            Self::EndAccess => 6.into_dart(),
+            Self::ReleaseDrop => 7.into_dart(),
+            Self::ClipboardWrite => 8.into_dart(),
+            Self::ClipboardClearIfOwner => 9.into_dart(),
+            Self::WakeAt => 10.into_dart(),
+            Self::ReleaseReference => 11.into_dart(),
+            Self::WriteFile => 12.into_dart(),
+            Self::OpenUrl => 13.into_dart(),
+            Self::PickNewFile => 14.into_dart(),
+            Self::StageNewFile => 15.into_dart(),
+            Self::PublishNewFile => 16.into_dart(),
+            Self::DiscardNewFile => 17.into_dart(),
+            Self::RevealInFileManager => 18.into_dart(),
+            Self::KeychainPut => 19.into_dart(),
+            Self::KeychainGet => 20.into_dart(),
+            Self::KeychainDelete => 21.into_dart(),
+            Self::KeychainList => 22.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -6898,6 +6959,7 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::session::EffectKind>
 impl flutter_rust_bridge::IntoDart for crate::api::session::EffectView {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
+            self.save_effect.into_into_dart().into_dart(),
             self.name.into_into_dart().into_dart(),
             self.extensions.into_into_dart().into_dart(),
             self.kind.into_into_dart().into_dart(),
@@ -7552,6 +7614,32 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::session::QuickUnlockErrorView
     for crate::api::session::QuickUnlockErrorView
 {
     fn into_into_dart(self) -> crate::api::session::QuickUnlockErrorView {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::access::RecoveryHoldView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Busy => 0.into_dart(),
+            Self::Unavailable => 1.into_dart(),
+            Self::Storage => 2.into_dart(),
+            Self::StageUnavailable => 3.into_dart(),
+            Self::CandidateAuthentication => 4.into_dart(),
+            Self::TargetConflict => 5.into_dart(),
+            Self::ReadbackUnavailable => 6.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::access::RecoveryHoldView
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::access::RecoveryHoldView>
+    for crate::api::access::RecoveryHoldView
+{
+    fn into_into_dart(self) -> crate::api::access::RecoveryHoldView {
         self
     }
 }
@@ -8274,6 +8362,7 @@ impl SseEncode for crate::api::access::AccessIssue {
             self.quick_error,
             serializer,
         );
+        <Option<crate::api::access::RecoveryHoldView>>::sse_encode(self.recovery_hold, serializer);
     }
 }
 
@@ -8290,6 +8379,7 @@ impl SseEncode for crate::api::access::AccessIssueKind {
                 crate::api::access::AccessIssueKind::RequiresPassword => 5,
                 crate::api::access::AccessIssueKind::SaveFailed => 6,
                 crate::api::access::AccessIssueKind::Unavailable => 7,
+                crate::api::access::AccessIssueKind::Recovery => 8,
                 _ => {
                     unimplemented!("");
                 }
@@ -8797,6 +8887,8 @@ impl SseEncode for crate::api::workspace_save::DraftSaveEventKindView {
                 crate::api::workspace_save::DraftSaveEventKindView::LibrarySettingsSaved => 4,
                 crate::api::workspace_save::DraftSaveEventKindView::CredentialsSaved => 5,
                 crate::api::workspace_save::DraftSaveEventKindView::RecentSaveFailed => 6,
+                crate::api::workspace_save::DraftSaveEventKindView::RecoveryCompleted => 7,
+                crate::api::workspace_save::DraftSaveEventKindView::RecoveryHeld => 8,
                 _ => {
                     unimplemented!("");
                 }
@@ -8809,6 +8901,7 @@ impl SseEncode for crate::api::workspace_save::DraftSaveEventKindView {
 impl SseEncode for crate::api::workspace_save::DraftSaveEventView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<crate::api::session::ReplyView>>::sse_encode(self.access, serializer);
         <crate::api::workspace_save::DraftSaveEventKindView>::sse_encode(self.kind, serializer);
         <Option<crate::api::workspace_save::DraftSaveIssueView>>::sse_encode(
             self.issue, serializer,
@@ -8967,28 +9060,29 @@ impl SseEncode for crate::api::session::EffectKind {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(
             match self {
-                crate::api::session::EffectKind::BiometricCapability => 0,
-                crate::api::session::EffectKind::PickOpenFile => 1,
-                crate::api::session::EffectKind::CreateReference => 2,
-                crate::api::session::EffectKind::BeginAccess => 3,
-                crate::api::session::EffectKind::OpenFile => 4,
-                crate::api::session::EffectKind::EndAccess => 5,
-                crate::api::session::EffectKind::ReleaseDrop => 6,
-                crate::api::session::EffectKind::ClipboardWrite => 7,
-                crate::api::session::EffectKind::ClipboardClearIfOwner => 8,
-                crate::api::session::EffectKind::WakeAt => 9,
-                crate::api::session::EffectKind::ReleaseReference => 10,
-                crate::api::session::EffectKind::WriteFile => 11,
-                crate::api::session::EffectKind::OpenUrl => 12,
-                crate::api::session::EffectKind::PickNewFile => 13,
-                crate::api::session::EffectKind::StageNewFile => 14,
-                crate::api::session::EffectKind::PublishNewFile => 15,
-                crate::api::session::EffectKind::DiscardNewFile => 16,
-                crate::api::session::EffectKind::RevealInFileManager => 17,
-                crate::api::session::EffectKind::KeychainPut => 18,
-                crate::api::session::EffectKind::KeychainGet => 19,
-                crate::api::session::EffectKind::KeychainDelete => 20,
-                crate::api::session::EffectKind::KeychainList => 21,
+                crate::api::session::EffectKind::ContinueSave => 0,
+                crate::api::session::EffectKind::BiometricCapability => 1,
+                crate::api::session::EffectKind::PickOpenFile => 2,
+                crate::api::session::EffectKind::CreateReference => 3,
+                crate::api::session::EffectKind::BeginAccess => 4,
+                crate::api::session::EffectKind::OpenFile => 5,
+                crate::api::session::EffectKind::EndAccess => 6,
+                crate::api::session::EffectKind::ReleaseDrop => 7,
+                crate::api::session::EffectKind::ClipboardWrite => 8,
+                crate::api::session::EffectKind::ClipboardClearIfOwner => 9,
+                crate::api::session::EffectKind::WakeAt => 10,
+                crate::api::session::EffectKind::ReleaseReference => 11,
+                crate::api::session::EffectKind::WriteFile => 12,
+                crate::api::session::EffectKind::OpenUrl => 13,
+                crate::api::session::EffectKind::PickNewFile => 14,
+                crate::api::session::EffectKind::StageNewFile => 15,
+                crate::api::session::EffectKind::PublishNewFile => 16,
+                crate::api::session::EffectKind::DiscardNewFile => 17,
+                crate::api::session::EffectKind::RevealInFileManager => 18,
+                crate::api::session::EffectKind::KeychainPut => 19,
+                crate::api::session::EffectKind::KeychainGet => 20,
+                crate::api::session::EffectKind::KeychainDelete => 21,
+                crate::api::session::EffectKind::KeychainList => 22,
                 _ => {
                     unimplemented!("");
                 }
@@ -9001,6 +9095,10 @@ impl SseEncode for crate::api::session::EffectKind {
 impl SseEncode for crate::api::session::EffectView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<crate::api::workspace_save::DraftSaveEffectView>>::sse_encode(
+            self.save_effect,
+            serializer,
+        );
         <Option<String>>::sse_encode(self.name, serializer);
         <Option<Vec<String>>>::sse_encode(self.extensions, serializer);
         <Option<crate::api::session::EffectKind>>::sse_encode(self.kind, serializer);
@@ -9609,6 +9707,16 @@ impl SseEncode for Option<crate::api::workspace_save::DraftSaveEffectKindView> {
     }
 }
 
+impl SseEncode for Option<crate::api::workspace_save::DraftSaveEffectView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::workspace_save::DraftSaveEffectView>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::workspace_save::DraftSaveIssueView> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -9775,6 +9883,16 @@ impl SseEncode for Option<crate::api::session::QuickUnlockErrorView> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::session::QuickUnlockErrorView>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::access::RecoveryHoldView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::access::RecoveryHoldView>::sse_encode(value, serializer);
         }
     }
 }
@@ -10028,6 +10146,27 @@ impl SseEncode for crate::api::session::QuickUnlockErrorView {
                 crate::api::session::QuickUnlockErrorView::NotAvailable => 3,
                 crate::api::session::QuickUnlockErrorView::Invalidated => 4,
                 crate::api::session::QuickUnlockErrorView::Busy => 5,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::access::RecoveryHoldView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::access::RecoveryHoldView::Busy => 0,
+                crate::api::access::RecoveryHoldView::Unavailable => 1,
+                crate::api::access::RecoveryHoldView::Storage => 2,
+                crate::api::access::RecoveryHoldView::StageUnavailable => 3,
+                crate::api::access::RecoveryHoldView::CandidateAuthentication => 4,
+                crate::api::access::RecoveryHoldView::TargetConflict => 5,
+                crate::api::access::RecoveryHoldView::ReadbackUnavailable => 6,
                 _ => {
                     unimplemented!("");
                 }

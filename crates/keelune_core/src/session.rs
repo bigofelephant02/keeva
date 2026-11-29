@@ -99,6 +99,7 @@ pub type Token = u64;
 /// Rust 请求宿主执行的单项平台操作。
 #[derive(PartialEq, Eq)]
 pub enum Effect {
+    ContinueSave(save::Effect),
     BiometricCapability {
         token: Token,
     },
@@ -182,6 +183,7 @@ pub enum Effect {
 impl std::fmt::Debug for Effect {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
+            Self::ContinueSave(_) => "ContinueSave",
             Self::BiometricCapability { .. } => "BiometricCapability",
             Self::Access { .. } => "Access",
             Self::EndAccess { .. } => "EndAccess",
@@ -828,7 +830,8 @@ impl Core {
                 return reply;
             };
             if let Some(digest) = digest {
-                s.begin_quick_file(FileSelection::from(v), digest, &mut reply);
+                let target = v.clone();
+                self.begin_unlock(s, &target, digest, true, &mut reply);
             } else {
                 let id = v.id.clone();
                 if let Some(r) = self.recent()

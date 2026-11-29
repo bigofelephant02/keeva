@@ -112,6 +112,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  DraftSaveEffectView dco_decode_box_autoadd_draft_save_effect_view(
+    dynamic raw,
+  );
+
+  @protected
   DraftSaveIssueView dco_decode_box_autoadd_draft_save_issue_view(dynamic raw);
 
   @protected
@@ -176,6 +181,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   QuickUnlockErrorView dco_decode_box_autoadd_quick_unlock_error_view(
     dynamic raw,
   );
+
+  @protected
+  RecoveryHoldView dco_decode_box_autoadd_recovery_hold_view(dynamic raw);
 
   @protected
   ReplyView dco_decode_box_autoadd_reply_view(dynamic raw);
@@ -509,6 +517,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_opt_box_autoadd_draft_save_effect_kind_view(dynamic raw);
 
   @protected
+  DraftSaveEffectView? dco_decode_opt_box_autoadd_draft_save_effect_view(
+    dynamic raw,
+  );
+
+  @protected
   DraftSaveIssueView? dco_decode_opt_box_autoadd_draft_save_issue_view(
     dynamic raw,
   );
@@ -570,6 +583,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   QuickUnlockErrorView? dco_decode_opt_box_autoadd_quick_unlock_error_view(
     dynamic raw,
   );
+
+  @protected
+  RecoveryHoldView? dco_decode_opt_box_autoadd_recovery_hold_view(dynamic raw);
 
   @protected
   ReplyView? dco_decode_opt_box_autoadd_reply_view(dynamic raw);
@@ -641,6 +657,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   QuickUnlockErrorView dco_decode_quick_unlock_error_view(dynamic raw);
+
+  @protected
+  RecoveryHoldView dco_decode_recovery_hold_view(dynamic raw);
 
   @protected
   ReplyView dco_decode_reply_view(dynamic raw);
@@ -848,6 +867,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  DraftSaveEffectView sse_decode_box_autoadd_draft_save_effect_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   DraftSaveIssueView sse_decode_box_autoadd_draft_save_issue_view(
     SseDeserializer deserializer,
   );
@@ -934,6 +958,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   QuickUnlockErrorView sse_decode_box_autoadd_quick_unlock_error_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  RecoveryHoldView sse_decode_box_autoadd_recovery_hold_view(
     SseDeserializer deserializer,
   );
 
@@ -1369,6 +1398,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  DraftSaveEffectView? sse_decode_opt_box_autoadd_draft_save_effect_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   DraftSaveIssueView? sse_decode_opt_box_autoadd_draft_save_issue_view(
     SseDeserializer deserializer,
   );
@@ -1446,6 +1480,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   QuickUnlockErrorView? sse_decode_opt_box_autoadd_quick_unlock_error_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  RecoveryHoldView? sse_decode_opt_box_autoadd_recovery_hold_view(
     SseDeserializer deserializer,
   );
 
@@ -1529,6 +1568,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   QuickUnlockErrorView sse_decode_quick_unlock_error_view(
     SseDeserializer deserializer,
   );
+
+  @protected
+  RecoveryHoldView sse_decode_recovery_hold_view(SseDeserializer deserializer);
 
   @protected
   ReplyView sse_decode_reply_view(SseDeserializer deserializer);
@@ -1794,6 +1836,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_draft_save_effect_view(
+    DraftSaveEffectView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_draft_save_issue_view(
     DraftSaveIssueView self,
     SseSerializer serializer,
@@ -1907,6 +1955,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_quick_unlock_error_view(
     QuickUnlockErrorView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_recovery_hold_view(
+    RecoveryHoldView self,
     SseSerializer serializer,
   );
 
@@ -2457,6 +2511,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_draft_save_effect_view(
+    DraftSaveEffectView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_draft_save_issue_view(
     DraftSaveIssueView? self,
     SseSerializer serializer,
@@ -2556,6 +2616,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_recovery_hold_view(
+    RecoveryHoldView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_reply_view(
     ReplyView? self,
     SseSerializer serializer,
@@ -2651,6 +2717,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_quick_unlock_error_view(
     QuickUnlockErrorView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_recovery_hold_view(
+    RecoveryHoldView self,
     SseSerializer serializer,
   );
 

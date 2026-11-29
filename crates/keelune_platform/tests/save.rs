@@ -13,28 +13,206 @@ use support::{Fixture, PASSWORD, entries, synthetic_vault};
 const PATH: &str = "/syn/a.kdbx";
 
 #[test]
-fn a_reopened_app_cannot_submit_a_second_change_over_an_unresolved_publication() {
+fn restart_after_publication_authenticates_the_current_location_without_publishing_again() {
     let mut fixture = Fixture::with_core(Core::with_conditional_publication);
     let (session, revision) = pending_creation(&mut fixture);
+    let id = fixture.core.access_view().target.unwrap().id;
+    let old_reference = fixture
+        .platform
+        .references
+        .iter()
+        .find(|(_, path)| path.as_str() == PATH)
+        .unwrap()
+        .0
+        .clone();
+    let prior = fixture.platform.files[PATH].clone();
+    let prior_identity = fixture.platform.identities[PATH].clone();
+    let entry_count = entries(&fixture.core, &session, &Scope::All).unwrap().len();
     let request = fixture
         .core
         .request_draft_save(&session, &revision)
         .unwrap();
     let publication = publish_effect(&mut fixture, request);
-    let Effect::Publish { reference, .. } = publication else {
+    let _receipt_lost_at_exit = run_save_effect(&fixture.core, &mut fixture.platform, publication);
+    let published = fixture.platform.files[PATH].clone();
+    assert!(published != prior);
+    let former_path = "/syn/before-publication.kdbx".to_owned();
+    fixture.platform.files.insert(former_path.clone(), prior);
+    fixture
+        .platform
+        .identities
+        .insert(former_path.clone(), prior_identity);
+    fixture
+        .platform
+        .references
+        .insert(old_reference, former_path);
+
+    fixture.restart();
+    let (events, _) = fixture.unlock(&id, PASSWORD);
+    assert!(events.contains(&keelune_core::Event::Unlocked));
+    let live = fixture.core.workspace_start(0).unwrap().session;
+    assert_eq!(
+        entries(&fixture.core, &live, &Scope::All).unwrap().len(),
+        entry_count + 1
+    );
+    assert!(fixture.platform.files[PATH] == published);
+    assert_eq!(fixture.platform.publish_attempt_count(), 1);
+    fixture.restart();
+    let (events, _) = fixture.unlock(&id, PASSWORD);
+    assert!(events.contains(&keelune_core::Event::Unlocked));
+    assert_eq!(fixture.platform.publish_attempt_count(), 1);
+}
+
+#[test]
+fn restart_from_the_original_requires_authentication_and_publishes_the_same_stage_once() {
+    let mut fixture = Fixture::with_core(Core::with_conditional_publication);
+    let (session, revision) = pending_creation(&mut fixture);
+    let id = fixture.core.access_view().target.unwrap().id;
+    let original_count = entries(&fixture.core, &session, &Scope::All).unwrap().len();
+    let request = fixture
+        .core
+        .request_draft_save(&session, &revision)
+        .unwrap();
+    let publication = publish_effect(&mut fixture, request);
+    let Effect::Publish {
+        prepared_digest, ..
+    } = publication
+    else {
         unreachable!()
     };
     let original = fixture.platform.files[PATH].clone();
 
     fixture.restart();
-    let (session, revision) = pending_creation(&mut fixture);
-    assert!(matches!(
-        fixture.core.request_draft_save(&session, &revision),
-        Err(Error::RecoveryPending)
-    ));
+    let (events, _) = fixture.unlock(&id, "synthetic wrong password");
+    assert!(!events.contains(&keelune_core::Event::Unlocked));
+    assert!(fixture.core.workspace_start(0).is_err());
     assert!(fixture.platform.files[PATH] == original);
     assert_eq!(fixture.platform.prepared_file_count(), 1);
-    assert!(fixture.platform.references.contains_key(&reference));
+    assert_eq!(fixture.platform.publish_attempt_count(), 0);
+
+    let (events, _) = fixture.unlock(&id, PASSWORD);
+    assert!(events.contains(&keelune_core::Event::Unlocked));
+    let live = fixture.core.workspace_start(0).unwrap().session;
+    assert_eq!(
+        entries(&fixture.core, &live, &Scope::All).unwrap().len(),
+        original_count + 1
+    );
+    let version = keelune_core::save::FileVersion::observed(
+        fixture.platform.identities[PATH].clone(),
+        &fixture.platform.files[PATH],
+    );
+    assert_eq!(version.digest, prepared_digest);
+    assert_eq!(fixture.platform.publish_attempt_count(), 1);
+    assert_eq!(fixture.platform.prepared_file_count(), 0);
+    fixture.restart();
+    let (events, _) = fixture.unlock(&id, PASSWORD);
+    assert!(events.contains(&keelune_core::Event::Unlocked));
+    assert_eq!(fixture.platform.publish_attempt_count(), 1);
+}
+
+#[test]
+fn restart_detects_external_changes_at_the_recorded_location() {
+    for same_identity in [true, false] {
+        let mut fixture = Fixture::with_core(Core::with_conditional_publication);
+        let (session, revision) = pending_creation(&mut fixture);
+        let id = fixture.core.access_view().target.unwrap().id;
+        let request = fixture
+            .core
+            .request_draft_save(&session, &revision)
+            .unwrap();
+        let _publication = publish_effect(&mut fixture, request);
+        fixture
+            .platform
+            .files
+            .insert(PATH.into(), synthetic_vault());
+        if !same_identity {
+            fixture.platform.identities.get_mut(PATH).unwrap().value =
+                "independent replacement".into();
+        }
+        let external = fixture.platform.files[PATH].clone();
+        fixture.restart();
+        let (events, _) = fixture.unlock(&id, PASSWORD);
+        assert!(!events.contains(&keelune_core::Event::Unlocked));
+        assert!(fixture.core.workspace_start(0).is_err());
+        assert!(fixture.core.external_modification_conflict().is_some());
+        assert_eq!(fixture.platform.publish_attempt_count(), 0);
+        assert!(fixture.platform.files[PATH] == external);
+        assert_eq!(fixture.platform.prepared_file_count(), 1);
+    }
+}
+
+#[test]
+fn restart_with_a_missing_stage_keeps_the_workbench_locked_and_the_original_untouched() {
+    let mut fixture = Fixture::with_core(Core::with_conditional_publication);
+    let (session, revision) = pending_creation(&mut fixture);
+    let id = fixture.core.access_view().target.unwrap().id;
+    let request = fixture
+        .core
+        .request_draft_save(&session, &revision)
+        .unwrap();
+    let publication = publish_effect(&mut fixture, request);
+    let Effect::Publish { prepared, .. } = publication else {
+        unreachable!()
+    };
+    fixture.platform.discard_prepared(&prepared);
+    let original = fixture.platform.files[PATH].clone();
+    fixture.restart();
+    let (events, _) = fixture.unlock(&id, PASSWORD);
+    assert!(!events.contains(&keelune_core::Event::Unlocked));
+    assert!(fixture.core.workspace_start(0).is_err());
+    assert!(matches!(
+        fixture.core.access_view().issue.unwrap().kind,
+        keelune_core::AccessIssueKind::Recovery(keelune_core::save::RecoveryHold::StageUnavailable)
+    ));
+    assert_eq!(fixture.platform.publish_attempt_count(), 0);
+    assert!(fixture.platform.files[PATH] == original);
+}
+
+#[test]
+fn restart_during_credential_change_requires_the_factors_for_the_actual_candidate() {
+    use keelune_core::save::{CredentialChange, CredentialKeyFileChange, RecoveryHold};
+    const NEW: &str = "synthetic replacement credential";
+
+    for already_published in [false, true] {
+        let mut fixture = Fixture::with_core(Core::with_conditional_publication);
+        let id = fixture.open(PATH);
+        fixture.unlock(&id, PASSWORD);
+        let live = fixture.core.workspace_start(0).unwrap().session;
+        let change = fixture
+            .core
+            .request_credentials_save(
+                &live,
+                CredentialChange {
+                    current_password: Zeroizing::new(PASSWORD.to_owned()),
+                    new_password: Zeroizing::new(NEW.to_owned()),
+                    confirmation: Zeroizing::new(NEW.to_owned()),
+                    key_file: CredentialKeyFileChange::Keep,
+                },
+            )
+            .unwrap();
+        let publish = publish_effect(&mut fixture, change.reply);
+        if already_published {
+            let _lost = run_save_effect(&fixture.core, &mut fixture.platform, publish);
+        }
+        let contents_before_restart = fixture.platform.files[PATH].clone();
+        fixture.restart();
+        let (events, _) = fixture.unlock(&id, PASSWORD);
+        assert!(!events.contains(&keelune_core::Event::Unlocked));
+        assert!(fixture.core.workspace_start(0).is_err());
+        if already_published {
+            let (events, _) = fixture.unlock(&id, NEW);
+            assert!(events.contains(&keelune_core::Event::Unlocked));
+            assert_eq!(fixture.platform.publish_attempt_count(), 1);
+        } else {
+            assert!(matches!(
+                fixture.core.access_view().issue.unwrap().kind,
+                keelune_core::AccessIssueKind::Recovery(RecoveryHold::CandidateAuthentication)
+            ));
+            assert_eq!(fixture.platform.prepared_file_count(), 1);
+            assert_eq!(fixture.platform.publish_attempt_count(), 0);
+        }
+        assert!(fixture.platform.files[PATH] == contents_before_restart);
+    }
 }
 
 #[test]

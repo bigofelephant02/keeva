@@ -102,6 +102,7 @@ pub fn acknowledge_external_modification_conflict(reference: u64) -> bool {
     core().acknowledge_external_modification_conflict(reference)
 }
 
+#[derive(Clone, PartialEq, Eq)]
 pub struct FileVersionView {
     pub identity_scope: String,
     pub identity_value: String,
@@ -118,6 +119,7 @@ impl From<save::FileVersion> for FileVersionView {
     }
 }
 
+#[derive(Clone, PartialEq, Eq)]
 pub struct PreparedFileView {
     pub reference: String,
     pub identity_scope: String,
@@ -149,7 +151,7 @@ impl From<PreparedFileView> for save::PreparedFile {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct DraftSaveEffectView {
     pub kind: Option<DraftSaveEffectKindView>,
     pub token: u64,
@@ -159,7 +161,7 @@ pub struct DraftSaveEffectView {
     pub prepared_digest: Option<Vec<u8>>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum DraftSaveEffectKindView {
     BeginAccess,
     OpenFile,
@@ -234,9 +236,12 @@ pub enum DraftSaveEventKindView {
     LibrarySettingsSaved,
     CredentialsSaved,
     RecentSaveFailed,
+    RecoveryCompleted,
+    RecoveryHeld,
 }
 
 pub struct DraftSaveEventView {
+    pub access: Option<ReplyView>,
     pub kind: DraftSaveEventKindView,
     pub issue: Option<DraftSaveIssueView>,
     pub entry_id: Option<String>,
@@ -257,6 +262,7 @@ impl From<save::Event> for DraftSaveEventView {
             action: None,
             reference: None,
             version_id: None,
+            access: None,
         };
         match event {
             save::Event::Failed(error) => {
@@ -294,6 +300,13 @@ impl From<save::Event> for DraftSaveEventView {
                 view.reference = Some(reference);
             }
             save::Event::RecentSaveFailed => {}
+            save::Event::RecoveryCompleted { access } => {
+                view.kind = Kind::RecoveryCompleted;
+                view.access = Some(access.into());
+            }
+            save::Event::RecoveryHeld(_) => {
+                view.kind = Kind::RecoveryHeld;
+            }
         }
         view
     }
