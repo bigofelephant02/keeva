@@ -443,6 +443,11 @@ impl Core {
             previous.push(old.reference);
         }
         target.identity = Some(version.identity.clone());
+        if record.changes_credentials
+            && let Some(quick) = &mut target.quick_unlock
+        {
+            quick.requires_password = true;
+        }
         target.display_name = database
             .meta
             .database_name

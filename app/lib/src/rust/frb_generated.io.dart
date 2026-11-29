@@ -92,6 +92,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_box_autoadd_credential_key_file_selection_view(dynamic raw);
 
   @protected
+  CredentialRecoveryChallengeView
+  dco_decode_box_autoadd_credential_recovery_challenge_view(dynamic raw);
+
+  @protected
   DraftAttachmentDecisionView
   dco_decode_box_autoadd_draft_attachment_decision_view(dynamic raw);
 
@@ -280,6 +284,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CredentialPickerReplyView dco_decode_credential_picker_reply_view(
+    dynamic raw,
+  );
+
+  @protected
+  CredentialRecoveryChallengeView dco_decode_credential_recovery_challenge_view(
     dynamic raw,
   );
 
@@ -499,6 +508,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_opt_box_autoadd_credential_key_file_selection_view(dynamic raw);
 
   @protected
+  CredentialRecoveryChallengeView?
+  dco_decode_opt_box_autoadd_credential_recovery_challenge_view(dynamic raw);
+
+  @protected
   DraftAttachmentDecisionView?
   dco_decode_opt_box_autoadd_draft_attachment_decision_view(dynamic raw);
 
@@ -658,6 +671,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RecoveryHoldView dco_decode_recovery_hold_view(dynamic raw);
+
+  @protected
+  RecoveryKeyFileView dco_decode_recovery_key_file_view(dynamic raw);
 
   @protected
   ReplyView dco_decode_reply_view(dynamic raw);
@@ -835,6 +851,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   CredentialKeyFileSelectionView
   sse_decode_box_autoadd_credential_key_file_selection_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CredentialRecoveryChallengeView
+  sse_decode_box_autoadd_credential_recovery_challenge_view(
     SseDeserializer deserializer,
   );
 
@@ -1081,6 +1103,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CredentialPickerReplyView sse_decode_credential_picker_reply_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CredentialRecoveryChallengeView sse_decode_credential_recovery_challenge_view(
     SseDeserializer deserializer,
   );
 
@@ -1374,6 +1401,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  CredentialRecoveryChallengeView?
+  sse_decode_opt_box_autoadd_credential_recovery_challenge_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   DraftAttachmentDecisionView?
   sse_decode_opt_box_autoadd_draft_attachment_decision_view(
     SseDeserializer deserializer,
@@ -1569,6 +1602,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RecoveryHoldView sse_decode_recovery_hold_view(SseDeserializer deserializer);
+
+  @protected
+  RecoveryKeyFileView sse_decode_recovery_key_file_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ReplyView sse_decode_reply_view(SseDeserializer deserializer);
@@ -1800,6 +1838,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_credential_key_file_selection_view(
     CredentialKeyFileSelectionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_credential_recovery_challenge_view(
+    CredentialRecoveryChallengeView self,
     SseSerializer serializer,
   );
 
@@ -2121,6 +2165,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_credential_picker_reply_view(
     CredentialPickerReplyView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_credential_recovery_challenge_view(
+    CredentialRecoveryChallengeView self,
     SseSerializer serializer,
   );
 
@@ -2485,6 +2535,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_credential_recovery_challenge_view(
+    CredentialRecoveryChallengeView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_draft_attachment_decision_view(
     DraftAttachmentDecisionView? self,
     SseSerializer serializer,
@@ -2721,6 +2777,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_recovery_hold_view(
     RecoveryHoldView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_recovery_key_file_view(
+    RecoveryKeyFileView self,
     SseSerializer serializer,
   );
 

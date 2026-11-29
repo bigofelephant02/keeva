@@ -11,6 +11,7 @@ import '../ui/ui.dart';
 import 'access_feedback.dart';
 
 part 'vault_info_panel.dart';
+part 'candidate_authentication.dart';
 
 extension on VaultSummary {
   bool get unavailable => unavailableReason != null;
@@ -403,16 +404,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   Widget _access(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    // 页面内边距是最小留白，表单本身居中（docs/dev/ui.md「布局关系」）。
-    Widget page(Widget child) => Center(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.all(ui.metrics.pageInset),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: KLayout.authMax),
-          child: child,
-        ),
-      ),
-    );
     final current = widget.view.target;
     final issue = widget.view.issue;
     final passwordError =
@@ -438,31 +429,16 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             textAlign: TextAlign.center,
             style: secondary,
           );
-    return page(
-      Column(
+    return _AccessCard(
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // 开场时闪屏标志飞到这里，落定前隐藏这一份。
-          Center(
-            child: Opacity(
-              opacity: _introDone(context) ? 1 : 0,
-              child: ClipRRect(
-                key: _formLogo,
-                borderRadius: BorderRadius.circular(KBrand.markRadiusForm),
-                child: Image.asset(
-                  'assets/branding/keelune-mark.png',
-                  width: KBrand.markForm,
-                  height: KBrand.markForm,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: KSpace.xl),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: ui.style(KTypeTokens.pageTitle),
+          _AccessHeading(
+            title: title,
+            markKey: _formLogo,
+            showMark: _introDone(context),
           ),
           if (current == null) ...[
             const SizedBox(height: KSpace.sm),
@@ -614,54 +590,21 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     AccessAction choose,
     AccessIssue? issue,
   ) {
-    final ui = KUi.of(context);
     final name = target.keyFileName;
     final clear = _action(AccessIntentKind.clearKeyFile, target.id);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Flexible(
-              child: KFileButton(
-                key: const Key('choose-key-file'),
-                label: name ?? '密钥文件',
-                actionLabel: name == null ? '选择密钥文件' : '更换密钥文件 · $name',
-                art: EntryArt.keyFile,
-                focusNode: _keyFileFocus,
-                onPressed: choose.enabled
-                    ? () => _send(choose.kind, id: target.id)
-                    : null,
-              ),
-            ),
-            if (name != null && clear != null) ...[
-              const SizedBox(width: KSpace.xs),
-              SizedBox.square(
-                dimension: ui.metrics.fieldIconAction,
-                child: KIconAction(
-                  key: const Key('clear-key-file'),
-                  label: '移除密钥文件',
-                  glyph: Glyph.removeCircle,
-                  onPressed: clear.enabled
-                      ? () {
-                          _keyFileFocus.requestFocus();
-                          _send(clear.kind, id: target.id);
-                        }
-                      : null,
-                ),
-              ),
-            ],
-          ],
-        ),
-        if (issue?.kind == AccessIssueKind.keyFile)
-          Text(
-            issue?.openError == OpenErrorView.invalidKeyFile
-                ? errorText(issue?.openError)
-                : '无法读取密钥文件，请重新选择。',
-            key: const Key('key-file-error'),
-            style: ui.style(ui.type.caption, color: ui.colors.error),
-          ),
-      ],
+    return _AccessKeyFile(
+      name: name,
+      focusNode: _keyFileFocus,
+      onChoose: choose.enabled ? () => _send(choose.kind, id: target.id) : null,
+      showClear: name != null && clear != null,
+      onClear: clear?.enabled == true
+          ? () => _send(clear!.kind, id: target.id)
+          : null,
+      error: issue?.kind != AccessIssueKind.keyFile
+          ? null
+          : issue?.openError == OpenErrorView.invalidKeyFile
+          ? errorText(issue?.openError)
+          : '无法读取密钥文件，请重新选择。',
     );
   }
 
@@ -872,5 +815,133 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
       f.dispose();
     }
     super.dispose();
+  }
+}
+
+/// 打开、解锁与再次验证共用表单的宽度与可滚动区域。
+class _AccessCard extends StatelessWidget {
+  const _AccessCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: SingleChildScrollView(
+      padding: EdgeInsets.all(KUi.of(context).metrics.pageInset),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: KLayout.authMax),
+        child: child,
+      ),
+    ),
+  );
+}
+
+class _AccessHeading extends StatelessWidget {
+  const _AccessHeading({
+    required this.title,
+    this.markKey,
+    this.showMark = true,
+  });
+
+  final String title;
+  final Key? markKey;
+  final bool showMark;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Opacity(
+        opacity: showMark ? 1 : 0,
+        child: ClipRRect(
+          key: markKey,
+          borderRadius: BorderRadius.circular(KBrand.markRadiusForm),
+          child: Image.asset(
+            'assets/branding/keelune-mark.png',
+            width: KBrand.markForm,
+            height: KBrand.markForm,
+          ),
+        ),
+      ),
+      const SizedBox(height: KSpace.xl),
+      Text(
+        title,
+        textAlign: TextAlign.center,
+        style: KUi.of(context).style(KTypeTokens.pageTitle),
+      ),
+    ],
+  );
+}
+
+class _AccessKeyFile extends StatelessWidget {
+  const _AccessKeyFile({
+    required this.name,
+    required this.focusNode,
+    required this.onChoose,
+    required this.showClear,
+    required this.onClear,
+    this.error,
+    this.reserveError = false,
+  });
+
+  final String? name, error;
+  final FocusNode focusNode;
+  final VoidCallback? onChoose, onClear;
+  final bool showClear, reserveError;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final name = this.name;
+    final clear = onClear;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Flexible(
+              child: KFileButton(
+                key: const Key('choose-key-file'),
+                label: name ?? '密钥文件',
+                actionLabel: name == null ? '选择密钥文件' : '更换密钥文件 · $name',
+                art: EntryArt.keyFile,
+                focusNode: focusNode,
+                onPressed: onChoose,
+              ),
+            ),
+            if (showClear) ...[
+              const SizedBox(width: KSpace.xs),
+              SizedBox.square(
+                dimension: ui.metrics.fieldIconAction,
+                child: KIconAction(
+                  key: const Key('clear-key-file'),
+                  label: '移除密钥文件',
+                  glyph: Glyph.removeCircle,
+                  onPressed: clear == null
+                      ? null
+                      : () {
+                          focusNode.requestFocus();
+                          clear();
+                        },
+                ),
+              ),
+            ],
+          ],
+        ),
+        if (reserveError || error != null)
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: reserveError ? ui.line(ui.type.caption) : 0,
+            ),
+            child: error == null
+                ? null
+                : Text(
+                    error!,
+                    key: const Key('key-file-error'),
+                    style: ui.style(ui.type.caption, color: ui.colors.error),
+                  ),
+          ),
+      ],
+    );
   }
 }

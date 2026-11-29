@@ -177,6 +177,7 @@ fn restart_during_credential_change_requires_the_factors_for_the_actual_candidat
         let mut fixture = Fixture::with_core(Core::with_conditional_publication);
         let id = fixture.open(PATH);
         fixture.unlock(&id, PASSWORD);
+        fixture.run(fixture.core.set_quick_unlock(&id, true, 0));
         let live = fixture.core.workspace_start(0).unwrap().session;
         let change = fixture
             .core
@@ -201,6 +202,14 @@ fn restart_during_credential_change_requires_the_factors_for_the_actual_candidat
         assert!(fixture.core.workspace_start(0).is_err());
         if already_published {
             let (events, _) = fixture.unlock(&id, NEW);
+            assert!(events.contains(&keelune_core::Event::Unlocked));
+            assert_eq!(fixture.platform.publish_attempt_count(), 1);
+            fixture.restart();
+            let (events, _) = fixture.run(
+                fixture
+                    .core
+                    .submit_access(keelune_core::AccessIntent::QuickUnlock(id.clone())),
+            );
             assert!(events.contains(&keelune_core::Event::Unlocked));
             assert_eq!(fixture.platform.publish_attempt_count(), 1);
         } else {

@@ -28,10 +28,31 @@ impl Core {
             if task.identity == task.original.identity {
                 return Err(Error::CredentialSameFile);
             }
-            let Operation::Credentials(credentials) = &task.operation else {
-                return Err(Error::CredentialExpired);
-            };
-            credentials.verify_selected_file(&encrypted)?;
+            match &task.operation {
+                Operation::Credentials(credentials) => {
+                    credentials.verify_selected_file(&encrypted)?
+                }
+                Operation::Recovery(recovery) => {
+                    if task
+                        .record
+                        .as_ref()
+                        .is_some_and(|record| task.identity == record.staged.identity)
+                    {
+                        return Err(Error::CredentialSameFile);
+                    }
+                    let expected = recovery
+                        .factors
+                        .as_ref()
+                        .and_then(|factors| factors.key_file.as_ref())
+                        .ok_or(Error::CredentialExpired)?;
+                    let observed = kdbx::canonical_keyfile(&encrypted)
+                        .map_err(|_| Error::CredentialKeyFile)?;
+                    if observed != *expected {
+                        return Err(Error::CredentialKeyFile);
+                    }
+                }
+                _ => return Err(Error::CredentialExpired),
+            }
             return Ok(ReadValue::SelectedKeyFileVerified);
         }
         if encrypted.len() > limit {

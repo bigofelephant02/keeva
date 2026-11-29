@@ -10,8 +10,9 @@ use std::collections::HashMap;
 #[derive(Default)]
 pub(super) struct AccessState {
     pub(super) target: Option<RecentVault>,
-    key: Option<FileSelection>,
+    pub(super) key: Option<FileSelection>,
     issue: Option<AccessIssue>,
+    pub(super) credential_recovery: Option<save::Pending>,
     pub(super) biometric: Option<BiometricMethod>,
     pub(super) capability_query: Option<Token>,
     pub(super) suspended: std::collections::HashSet<String>,
@@ -158,6 +159,9 @@ impl State {
     }
 
     pub(super) fn revoke_access(&mut self) {
+        if self.access.credential_recovery.take().is_some() {
+            self.clear_credential_recovery_issue();
+        }
         for job in self.access.inflight.values_mut() {
             job.task = Task::Revoked;
         }
@@ -226,6 +230,14 @@ impl State {
             self.note_external_modification();
         }
         self.issue(AccessIssueKind::Recovery(hold));
+    }
+
+    pub(super) fn clear_credential_recovery_issue(&mut self) {
+        if self.access.issue.as_ref().is_some_and(|issue| {
+            issue.kind == AccessIssueKind::Recovery(save::RecoveryHold::CandidateAuthentication)
+        }) {
+            self.access.issue = None;
+        }
     }
 
     fn queue(&mut self, job: Job, request: FileRequest, reply: &mut Reply) {
@@ -309,6 +321,7 @@ impl Core {
         use AccessActionKind as A;
         let available =
             !s.access.stopped && matches!(phase, AccessPhase::Locked | AccessPhase::Welcome);
+        let sign_in_available = available && s.access.credential_recovery.is_none();
         add(A::OpenFile, None, available);
         for record in &recent {
             let id = Some(record.id.as_str());
@@ -325,9 +338,11 @@ impl Core {
             if let Some(reason) = v.unavailable_reason {
                 for r in reason.actions() {
                     match r {
-                        crate::recent::RecoveryAction::Retry => add(A::Retry, id, available),
+                        crate::recent::RecoveryAction::Retry => {
+                            add(A::Retry, id, sign_in_available)
+                        }
                         crate::recent::RecoveryAction::Reauthorize => {
-                            add(A::Reauthorize, id, available)
+                            add(A::Reauthorize, id, sign_in_available)
                         }
                         crate::recent::RecoveryAction::ChooseOther => {}
                     }
@@ -336,11 +351,11 @@ impl Core {
             add(
                 A::UnlockWithPassword,
                 id,
-                available && v.unavailable_reason.is_none(),
+                sign_in_available && v.unavailable_reason.is_none(),
             );
-            add(A::ChooseKeyFile, id, available);
+            add(A::ChooseKeyFile, id, sign_in_available);
             if s.access.key.is_some() {
-                add(A::ClearKeyFile, id, available);
+                add(A::ClearKeyFile, id, sign_in_available);
             }
             if !s.access.invalidated.contains(&v.id)
                 && let Some(q) = self.recent().and_then(|r| r.registration(&v.id))
@@ -348,7 +363,7 @@ impl Core {
                 add(
                     A::QuickUnlock,
                     id,
-                    available
+                    sign_in_available
                         && s.quick.is_none()
                         && v.unavailable_reason.is_none()
                         && v.identity.is_some()

@@ -28,9 +28,14 @@ pub(in crate::session) struct CredentialPicker {
 
 struct Binding {
     epoch: u64,
-    session: String,
-    snapshot: Token,
+    owner: Owner,
     source_identity: FileIdentity,
+}
+
+#[derive(PartialEq, Eq)]
+enum Owner {
+    Workspace { session: String, snapshot: Token },
+    Recovery { challenge: Token },
 }
 
 struct Selected {
@@ -58,11 +63,20 @@ struct Pick {
 
 impl Binding {
     fn validate(&self, state: &State) -> Result<(), Error> {
-        let vault = save_workspace(state, &self.session)?;
-        if state.epoch != self.epoch || vault.snapshot != self.snapshot {
+        if state.epoch != self.epoch {
             return Err(Error::CredentialExpired);
         }
-        Ok(())
+        match &self.owner {
+            Owner::Workspace { session, snapshot } => {
+                let vault = save_workspace(state, session)?;
+                (vault.snapshot == *snapshot)
+                    .then_some(())
+                    .ok_or(Error::CredentialExpired)
+            }
+            Owner::Recovery { challenge } => {
+                state.waiting_credential_recovery(*challenge).map(|_| ())
+            }
+        }
     }
 }
 
@@ -89,6 +103,10 @@ impl Pick {
 }
 
 impl CredentialPicker {
+    pub(super) fn is_picking(&self) -> bool {
+        self.pending.is_some()
+    }
+
     pub(in crate::session) fn retains(&self, reference: &str) -> bool {
         self.selected
             .as_ref()
@@ -143,7 +161,24 @@ pub(super) fn credential_key<'a>(
         .credential_picker
         .selected
         .as_ref()
-        .filter(|key| key.reference == reference && key.binding.session == session)
+        .filter(|key| key.reference == reference && matches!(&key.binding.owner, Owner::Workspace { session: owner, .. } if owner == session))
+        .ok_or(Error::CredentialExpired)?;
+    key.binding.validate(state)?;
+    Ok((&key.file, &key.factor))
+}
+
+pub(super) fn recovery_key(
+    state: &State,
+    challenge: Token,
+    reference: Token,
+) -> Result<(&FileSelection, &Zeroizing<String>), Error> {
+    let key = state
+        .credential_picker
+        .selected
+        .as_ref()
+        .filter(|key| {
+            key.reference == reference && key.binding.owner == (Owner::Recovery { challenge })
+        })
         .ok_or(Error::CredentialExpired)?;
     key.binding.validate(state)?;
     Ok((&key.file, &key.factor))
@@ -158,22 +193,31 @@ impl Core {
             let snapshot = save_workspace(state, session)?.snapshot;
             let binding = Binding {
                 epoch: state.epoch,
-                session: session.to_owned(),
-                snapshot,
+                owner: Owner::Workspace {
+                    session: session.to_owned(),
+                    snapshot,
+                },
                 source_identity: state.non_draft_source(session)?.identity,
             };
-            Ok(Pick {
-                binding,
-                token: 0,
-                phase: Phase::Choosing,
-                source: None,
-                lease: None,
+            Ok(begin_pick(state, binding))
+        })
+    }
+
+    pub fn pick_recovery_key_file(&self, challenge: Token) -> Result<CredentialPickerReply, Error> {
+        self.with(|state| {
+            if state.credential_picker.is_picking() || state.pending_save.is_some() {
+                return Err(Error::Busy);
             }
-            .queue(
-                state,
-                Phase::Choosing,
-                FileRequest::PickOpenFile { extensions: vec![] },
-            ))
+            let binding = Binding {
+                epoch: state.epoch,
+                owner: Owner::Recovery { challenge },
+                source_identity: state
+                    .waiting_credential_recovery(challenge)?
+                    .original
+                    .identity
+                    .clone(),
+            };
+            Ok(begin_pick(state, binding))
         })
     }
 
@@ -364,6 +408,21 @@ impl Core {
         }
         picked
     }
+}
+
+fn begin_pick(state: &mut State, binding: Binding) -> CredentialPickerReply {
+    Pick {
+        binding,
+        token: 0,
+        phase: Phase::Choosing,
+        source: None,
+        lease: None,
+    }
+    .queue(
+        state,
+        Phase::Choosing,
+        FileRequest::PickOpenFile { extensions: vec![] },
+    )
 }
 
 fn read_key_file(

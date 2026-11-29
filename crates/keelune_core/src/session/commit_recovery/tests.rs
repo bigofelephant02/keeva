@@ -7,6 +7,7 @@ fn record(library: &str, original: FileVersion, staged: FileVersion) -> Record {
         original,
         staged_reference: "synthetic staged file".to_owned(),
         staged,
+        changes_credentials: false,
     }
 }
 
@@ -86,6 +87,7 @@ fn stored_record_survives_reopen_and_only_the_exact_record_can_be_cleared() {
         original: make_version("synthetic original", 1),
         staged_reference: "synthetic staged file".to_owned(),
         staged: make_version("synthetic prepared", 2),
+        changes_credentials: false,
     };
     Store::new(directory.clone()).remember(&submission).unwrap();
     let reopened = Store::new(directory.clone());

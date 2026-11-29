@@ -22,10 +22,15 @@ pub(super) enum Operation {
 
 impl Operation {
     pub(super) fn new_key_file_reference(&self) -> Option<&str> {
-        if let Self::Credentials(credentials) = self {
-            credentials.new_key_file_reference()
-        } else {
-            None
+        match self {
+            Self::Credentials(credentials) => credentials.new_key_file_reference(),
+            Self::Recovery(recovery) => recovery.challenge.as_ref().and_then(|challenge| {
+                challenge
+                    .submitted_key
+                    .as_ref()
+                    .map(|file| file.reference.as_str())
+            }),
+            _ => None,
         }
     }
 

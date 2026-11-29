@@ -22,7 +22,7 @@ Dashboard 是单个密码库解锁后的工作区。用户在这里找账号、�
 | 正式工作区 | 解锁后进入 `Workspace`。支持浏览、搜索、排序、详情、显示字段、复制与锁定。按库恢复范围。宽屏并栏，手机抽屉配合逐级返回。[正式路由](../../app/lib/pages/app_shell.dart) · [页面](../../app/lib/pages/workspace_view.dart) · [Rust 查询](../../crates/keelune_core/src/session/workspace.rs) |
 | 新版 Dashboard 预览 | `DashboardPage` 接收 `SyntheticVault`。标签、收藏、分组和回收站可演示，详情和编辑可切换。正式路由没有使用这份合成模型。[预览页](../../app/lib/pages/dashboard/dashboard_page.dart) |
 | 正式接口 | 工作区通过 facade 读取会话范围、条目和显示期限。Rust 签发会话内条目引用。宿主在执行系统复制前领取一次文本。已接通打开网址、独立密码生成器、验证码、历史版本和当前附件。macOS 可将指定版本的附件保存到新文件。覆盖已有导出目标与原库写回待接通。[工作区 facade](../../crates/keelune_facade/src/api/workspace.rs) · [历史与附件 facade](../../crates/keelune_facade/src/api/workspace_media.rs) |
-| 编辑与保存 | 正式工作区使用 Rust 草稿接口。附件、结构操作、历史删除和库设置共用条件发布。关闭请求等待读回，或按用户选择丢弃草稿。下次解锁会核对待提交记录。合成平台覆盖继续一次提交、已发布时清理和外改时停止。换密候选若无法用本次凭据验证，则保留记录并停止。macOS 原件写回保持关闭。[草稿 facade](../../crates/keelune_facade/src/api/workspace_draft.rs) · [保存 facade](../../crates/keelune_facade/src/api/workspace_save.rs) |
+| 编辑与保存 | 正式工作区使用 Rust 草稿接口。附件、结构操作、历史删除和库设置共用条件发布。关闭请求等待读回，或按用户选择丢弃草稿。下次解锁会核对待提交记录。合成平台覆盖继续一次提交、已发布时清理和外改时停止。换密候选需要新凭据时，Rust 要求再次验证。macOS 原件写回保持关闭。[草稿 facade](../../crates/keelune_facade/src/api/workspace_draft.rs) · [保存 facade](../../crates/keelune_facade/src/api/workspace_save.rs) |
 
 ## 2. 解锁后，先找条目
 
@@ -94,6 +94,7 @@ iOS 与 Android 共用左侧抽屉。抽屉列出全部、收藏、标签、顶�
 | 锁定后打开另一库 | 另一库不能看到或提交原草稿。恢复必须绑定原库、原条目和编辑时的版本。 |
 | 用户主动关闭窗口或退出 | 有未保存修改时默认「继续编辑」，另提供「保存并关闭／退出」和「放弃修改并关闭／退出」。写盘成功才执行关闭或退出；失败留在编辑页。无修改时直接执行原命令。 |
 | 已按保存，随后进程中断 | 下次解锁核对磁盘。已写入则清理多余记录；原件未变则自动接续同一次提交；真实外改则停止。未点保存的草稿没有跨进程恢复承诺。 |
+| 换密候选等待新的凭据 | 原件完整认证后，页面请求验证新主密码。用户可保留、移除或选择密钥文件。验证同一候选后才继续条件发布。输入错误或取消保留原件与待核对记录。 |
 
 **如何保住锁屏前的最后一次编辑。** Flutter 管理光标、选区、输入法组合和表单。Rust 管理同进程内可恢复的草稿。打开编辑页时，Rust 返回不透明的草稿引用。现有条目绑定库身份、条目和底本版本；新建条目绑定库身份和本次新建草稿。
 

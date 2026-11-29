@@ -80,6 +80,7 @@ dialog{max-width:calc(100% - 28px);width:390px;padding:16px;border:1px solid var
 .current-vault .chooser-trigger:focus-visible strong{text-decoration:underline}
 .current-vault .chooser-trigger[aria-expanded=true]{background:var(--canvas)}
 .field-error:empty{min-height:0;margin-top:0}
+.form[data-candidate] .field-error{min-height:1em}
 .form .primary{margin-top:12px}
 .form .secondary:disabled{color:var(--muted);background:transparent}
 /* One file picker, with an independent remove action once a file is selected. */
@@ -1170,6 +1171,8 @@ const vaultInfo = (() => {
         <option value="permission-denied">当前库 · 缺少访问权限</option>
         <option value="lost">当前库 · 访问失效</option>
         <option value="wrong">解锁 · 密码错误</option>
+        <option value="candidate">保存恢复 · 验证新主密码</option>
+        <option value="candidate-keyfile">保存恢复 · 保留原密钥文件</option>
         <option value="quick-ready">Touch ID · 待解锁</option>
         <option value="quick-cancel">Touch ID · 取消后</option>
         <option value="quick-failed">Touch ID · 点击模拟解密失败</option>
@@ -1188,6 +1191,7 @@ const vaultInfo = (() => {
         <img class="logo" src="keeplune-mark.png" alt="">
         <h1 id="heading"></h1>
         <p id="subtitle" hidden>管理本地密码库</p>
+        <p id="candidate-vault" hidden></p>
       </header>
       <div class="chooser" id="chooser">
         <div class="current-vault">
@@ -1202,7 +1206,7 @@ const vaultInfo = (() => {
       </div>
       <p class="status-line" id="selection-status" hidden></p>
       <form class="form" id="form">
-        <label for="password">主密码</label>
+        <label for="password" id="password-label">主密码</label>
         <div class="field">
           <input type="password" id="password" autocomplete="off" aria-describedby="field-error">
         </div>
@@ -1218,6 +1222,7 @@ const vaultInfo = (() => {
         </div>
         <button class="primary" type="submit" id="unlock">解锁</button>
         <button class="secondary" type="button" id="quick-unlock" hidden>使用 Touch ID 解锁</button>
+        <button class="secondary" type="button" id="cancel-candidate" data-action="cancel-candidate" hidden>取消</button>
       </form>
       <div class="welcome-actions" id="welcome" hidden>
         <button class="primary" type="button" data-action="open">打开密码库</button>
@@ -1413,11 +1418,17 @@ function render() {
   const locked = phase === 'lock' || phase === 'busy';
   const unlocked = phase === 'opened';
   const creating = phase === 'create';
+  const candidate = phase === 'candidate' || phase === 'candidate-busy';
   $('create-form').hidden = !creating;
-  $('heading').textContent = creating ? '新建密码库' : unlocked ? current.name : locked ? (needsFileAccess ? '需要文件访问权限' : '解锁密码库') : 'Keelune';
+  $('heading').textContent = candidate ? '验证新主密码' : creating ? '新建密码库' : unlocked ? current.name : locked ? (needsFileAccess ? '需要文件访问权限' : '解锁密码库') : 'Keelune';
   $('subtitle').hidden = !welcome;
-  $('chooser').hidden = creating || unlocked || phase === 'loading' || welcome;
-  $('form').hidden = !locked || needsFileAccess;
+  $('candidate-vault').hidden = !candidate;
+  $('candidate-vault').textContent = candidate ? current.name : '';
+  $('chooser').hidden = candidate || creating || unlocked || phase === 'loading' || welcome;
+  $('form').hidden = !(locked || candidate) || needsFileAccess;
+  $('form').toggleAttribute('data-candidate', candidate);
+  $('password-label').textContent = candidate ? '新主密码' : '主密码';
+  $('cancel-candidate').hidden = !candidate;
   $('welcome').hidden = !welcome;
   $('opened').hidden = !unlocked;
   $('selection-status').toggleAttribute('data-float', locked);
@@ -1425,11 +1436,11 @@ function render() {
   $('selection-status').textContent = phase === 'loading' ? '正在打开上次使用的密码库…'
     : currentUnavailable ? '当前文件无法访问，可从列表切换。'
     : unlocked && current?.readonly ? '只读' : '';
-  const disabled = phase === 'busy' || currentUnavailable;
+  const disabled = phase === 'busy' || phase === 'candidate-busy' || currentUnavailable;
   $('password').disabled = $('unlock').disabled = disabled;
   $('quick-unlock').hidden = !locked || !current?.quickEnabled;
   $('quick-unlock').disabled = disabled || Boolean(current?.requiresPassword);
-  $('keyfile-choice').hidden = !locked || !current;
+  $('keyfile-choice').hidden = !(locked || candidate) || !current;
   const keyFile = current?.keyfile;
   const keyFileAction = keyFile ? '更换密钥文件 · ' + keyFile : '选择密钥文件';
   $('change-keyfile').setAttribute('aria-label',keyFileAction);
@@ -1445,7 +1456,9 @@ function render() {
   $('clear-keyfile').disabled = disabled;
   $('change-keyfile').disabled = disabled;
   $('reselect').hidden = needsFileAccess || !(currentUnavailable && phase === 'lock');
-  $('unlock').innerHTML = phase === 'busy' ? '<span class="spinner" aria-hidden="true"></span>正在解锁' : '解锁';
+  const action = candidate ? '继续保存' : '解锁';
+  const progress = candidate ? '正在验证' : '正在解锁';
+  $('unlock').innerHTML = disabled && !currentUnavailable ? '<span class="spinner" aria-hidden="true"></span>' + progress : action;
   $('trigger').disabled = phase === 'busy';
   $('trigger').replaceChildren();
   const chosen = needsFileAccess ? {...current,name:current.file} : current || {name:'选择密码库'};
@@ -1525,13 +1538,14 @@ function reset(scenario) {
     if (scenario === 'quick-keyfile') current.keyfile = '个人.keyx';
     current.quickOutcome = scenario === 'quick-keyfile' ? 'quick-failed' : scenario;
   }
-  phase = scenario === 'create' ? 'create' : scenario === 'first' ? 'welcome'
+  if (scenario === 'candidate-keyfile') current.keyfile = '共享密码库离线恢复密钥-2026.keyx';
+  phase = scenario.startsWith('candidate') ? 'candidate' : scenario === 'create' ? 'create' : scenario === 'first' ? 'welcome'
     : scenario === 'opened' ? 'opened'
     : scenario === 'loading' ? 'loading' : scenario === 'busy' ? 'busy' : 'lock';
   closeMenu();
   error(scenario === 'wrong' ? '请检查主密码和密钥文件。密码库文件也可能已更改。' : '');
   render();
-  if (scenario.startsWith('quick-')) $('password').focus({preventScroll:true});
+  if (scenario.startsWith('quick-') || phase === 'candidate') $('password').focus({preventScroll:true});
   if (['many','recent','long'].includes(scenario)) toggleMenu(true,false);
   if (scenario === 'rejected') notice('没有权限读取所选密码库。');
   if (scenario === 'lost') notice('当前密码库已无法访问。');
@@ -1609,11 +1623,12 @@ $('quick-unlock').onclick = () => {
 $('form').addEventListener('submit', event => {
   event.preventDefault();
   if ($('password').disabled) return;
-  if (!$('password').value.length) { error('请输入主密码。'); $('password').focus(); return; }
+  const candidate = phase === 'candidate';
+  if (!$('password').value.length) { error(candidate ? '请输入新主密码。' : '请输入主密码。'); $('password').focus(); return; }
   $('password').value = '';
   error();
   $('toast').hidden = true;
-  phase = 'busy'; render();
+  phase = candidate ? 'candidate-busy' : 'busy'; render();
   pending = setTimeout(() => {
     phase = 'opened';
     current.requiresPassword = false;
@@ -1629,6 +1644,7 @@ document.addEventListener('click', event => {
     if (['open','reselect'].includes(action.dataset.action)) { pickerTrigger = action; $('picker').returnValue = ''; $('picker').showModal(); }
     if (action.dataset.action === 'create') { phase = 'create'; render(); $('create-name').focus(); }
     if (action.dataset.action === 'cancel-create') { phase = current ? 'lock' : 'welcome'; render(); }
+    if (action.dataset.action === 'cancel-candidate') { $('scenario').value = 'unlock'; reset('unlock'); $('password').focus(); }
     if (action.dataset.action === 'lock') {phase = 'lock'; render(); $('password').focus();}
     return;
   }
@@ -1636,6 +1652,7 @@ document.addEventListener('click', event => {
 });
 document.addEventListener('keydown', event => {
   if (document.getElementById('access-view').hidden) return;
+  if (event.key === 'Escape' && !$('picker').open && !$('cancel-candidate').hidden) { event.preventDefault(); $('cancel-candidate').click(); return; }
   if (event.defaultPrevented || $('history-menu').hidden || event.target.closest('#vault-info-panel')) return;
   if (event.key === 'Escape') {event.preventDefault();closeMenu(true);return;}
   if (!['ArrowDown','ArrowUp','Home','End'].includes(event.key)) return;

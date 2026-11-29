@@ -12,6 +12,7 @@ use super::{
 use crate::kdbx::writer::{PreparedCandidate, WriteError};
 
 pub(super) mod credential_picker;
+mod credential_recovery;
 mod credentials;
 mod operation;
 mod readback;
@@ -139,7 +140,7 @@ impl Pending {
     pub(super) fn revoke_secrets(&mut self) {
         match &mut self.operation {
             Operation::Credentials(credentials) => credentials.revoke(),
-            Operation::Recovery(recovery) => recovery.factors = None,
+            Operation::Recovery(recovery) => recovery.revoke(),
             _ => {}
         }
     }
@@ -213,6 +214,7 @@ impl Pending {
             original: self.original.clone(),
             staged_reference: staged.file.reference.clone(),
             staged: staged.version.clone(),
+            changes_credentials: matches!(self.operation, Operation::Credentials(_)),
         })
     }
 
@@ -848,6 +850,10 @@ impl State {
                         save.hold_recovery(self, reply, RecoveryHold::ReadbackUnavailable);
                     } else if purpose == ReadPurpose::Published {
                         save.mark_unresolved(self, reply);
+                    } else if purpose == ReadPurpose::SelectedKeyFile
+                        && matches!(&save.operation, Operation::Recovery(_))
+                    {
+                        save.await_recovery_credentials(self, reply);
                     } else {
                         let error = if purpose == ReadPurpose::SelectedKeyFile {
                             Error::CredentialKeyFile
@@ -886,7 +892,11 @@ impl State {
                     ..
                 },
             ) => {
-                save.finish(self, reply, Some(Error::CredentialKeyFile));
+                if matches!(&save.operation, Operation::Recovery(_)) {
+                    save.await_recovery_credentials(self, reply);
+                } else {
+                    save.finish(self, reply, Some(Error::CredentialKeyFile));
+                }
                 return None;
             }
             (

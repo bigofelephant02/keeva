@@ -40,6 +40,8 @@ pub(super) struct Record {
     pub staged_reference: String,
     #[serde(with = "DiskFileVersion")]
     pub staged: FileVersion,
+    #[serde(default)]
+    pub changes_credentials: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]

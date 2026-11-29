@@ -3,10 +3,13 @@ mod support;
 
 use keelune_core::{
     AccessIntent, AccessPhase, Core, Effect, FileRequest, FileResult, Reply, Zeroizing,
-    save::{CredentialChange, CredentialKeyFileChange, CredentialPickerReply, Error, Event},
+    save::{
+        CredentialChange, CredentialKeyFileChange, CredentialPickerReply, Error, Event,
+        RecoveryKeyFile,
+    },
     workspace::Scope,
 };
-use keelune_platform::{Platform, drive_save};
+use keelune_platform::{Platform, drive_save, run_save_effect};
 use keepass::{Database, DatabaseKey, config::KdfConfig};
 use support::{Fixture, PASSWORD, entries};
 
@@ -14,6 +17,34 @@ fn opened(f: &mut Fixture) -> String {
     let id = f.open("/syn/a.kdbx");
     f.unlock(&id, PASSWORD);
     f.core.workspace_start(3).unwrap().session
+}
+
+fn opened_with_key(f: &mut Fixture, path: &str, key: &[u8; 32]) -> (String, String, Vec<u8>) {
+    let mut source = Vec::new();
+    let mut database = Database::new();
+    database.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+    database
+        .save(
+            &mut source,
+            DatabaseKey::new()
+                .with_password(PASSWORD)
+                .with_keyfile(&mut key.as_slice())
+                .unwrap(),
+        )
+        .unwrap();
+    f.platform
+        .files
+        .insert("/syn/a.kdbx".to_owned(), source.clone());
+    f.platform.files.insert(path.to_owned(), key.to_vec());
+    let id = f.open("/syn/a.kdbx");
+    f.platform.next_pick = Some(path.to_owned());
+    f.run(
+        f.core
+            .submit_access(AccessIntent::ChooseKeyFile(id.clone())),
+    );
+    f.unlock(&id, PASSWORD);
+    let session = f.core.workspace_start(0).unwrap().session;
+    (id, session, source)
 }
 
 fn request(reply: CredentialPickerReply) -> (u64, FileRequest) {
@@ -27,9 +58,12 @@ fn request(reply: CredentialPickerReply) -> (u64, FileRequest) {
 }
 
 fn choose(f: &mut Fixture, session: &str, path: &str) -> (u64, String, String) {
-    let (token, FileRequest::PickOpenFile { extensions }) =
-        request(f.core.pick_credential_key_file(session).unwrap())
-    else {
+    let pick = f.core.pick_credential_key_file(session).unwrap();
+    choose_from(f, pick, path)
+}
+
+fn choose_from(f: &mut Fixture, pick: CredentialPickerReply, path: &str) -> (u64, String, String) {
+    let (token, FileRequest::PickOpenFile { extensions }) = request(pick) else {
         panic!("expected file picker")
     };
     assert!(extensions.is_empty());
@@ -50,6 +84,241 @@ fn choose(f: &mut Fixture, session: &str, path: &str) -> (u64, String, String) {
     };
     assert_eq!(lease, fd_lease);
     (token, reference, lease)
+}
+
+fn stage_rotation(f: &mut Fixture, session: &str, key_file: CredentialKeyFileChange) {
+    let replacement = Zeroizing::new("synthetic replacement password".to_owned());
+    let reply = f
+        .core
+        .request_credentials_save(
+            session,
+            CredentialChange {
+                current_password: Zeroizing::new(PASSWORD.to_owned()),
+                new_password: replacement.clone(),
+                confirmation: replacement,
+                key_file,
+            },
+        )
+        .unwrap()
+        .reply;
+    assert!(reply.events.is_empty());
+    let mut effects = std::collections::VecDeque::from(reply.effects);
+    while let Some(effect) = effects.pop_front() {
+        if matches!(effect, keelune_core::save::Effect::Publish { .. }) {
+            return;
+        }
+        let reply = run_save_effect(&f.core, &mut f.platform, effect);
+        assert!(reply.events.is_empty());
+        effects.extend(reply.effects);
+    }
+    panic!("expected a staged credential rotation");
+}
+
+#[test]
+fn interrupted_rotation_can_authenticate_new_factors_without_unlocking_the_original() {
+    let mut f = Fixture::with_core(Core::with_conditional_publication);
+    let session = opened(&mut f);
+    let id = f.core.access_view().target.unwrap().id;
+    f.run(f.core.set_quick_unlock(&id, true, 0));
+    let previous_registration = f.platform.keychain.keys().next().unwrap().clone();
+    let old = f.platform.files["/syn/a.kdbx"].clone();
+    stage_rotation(&mut f, &session, CredentialKeyFileChange::Keep);
+    f.restart();
+    f.unlock(&id, "synthetic wrong original");
+    assert!(f.core.credential_recovery_challenge().is_none());
+    f.unlock(&id, PASSWORD);
+    let challenge = f.core.credential_recovery_challenge().unwrap().reference;
+    assert!(f.core.workspace_start(0).is_err());
+
+    let incorrect = f
+        .core
+        .submit_credential_recovery(
+            challenge,
+            Zeroizing::new("synthetic wrong replacement".to_owned()),
+            RecoveryKeyFile::None,
+        )
+        .unwrap();
+    assert!(matches!(
+        drive_save(&f.core, &mut f.platform, incorrect).as_slice(),
+        [Event::RecoveryHeld(_)]
+    ));
+    assert_eq!(
+        f.core.credential_recovery_challenge().unwrap().reference,
+        challenge
+    );
+    assert!(f.core.workspace_start(0).is_err());
+    assert!(f.platform.files["/syn/a.kdbx"] == old);
+    assert_eq!(f.platform.publish_attempt_count(), 0);
+
+    let recovered = f
+        .core
+        .submit_credential_recovery(
+            challenge,
+            Zeroizing::new("synthetic replacement password".to_owned()),
+            RecoveryKeyFile::None,
+        )
+        .unwrap();
+    let mut events = drive_save(&f.core, &mut f.platform, recovered);
+    assert_eq!(events.len(), 1);
+    let Event::RecoveryCompleted { access } = events.pop().unwrap() else {
+        panic!("expected recovery completion")
+    };
+    f.run(access);
+    assert!(f.core.credential_recovery_challenge().is_none());
+    assert_eq!(f.platform.publish_attempt_count(), 1);
+    assert!(f.core.workspace_start(0).is_ok());
+    assert!(keelune_core::read(&f.platform.files["/syn/a.kdbx"], PASSWORD).is_err());
+    assert!(
+        keelune_core::read(
+            &f.platform.files["/syn/a.kdbx"],
+            "synthetic replacement password"
+        )
+        .is_ok()
+    );
+    assert!(!f.platform.keychain.contains_key(&previous_registration));
+    f.run(f.core.lock());
+    f.run(f.core.submit_access(AccessIntent::QuickUnlock(id)));
+    assert!(f.core.workspace_start(0).is_ok());
+}
+
+#[test]
+fn interrupted_rotation_checks_the_reselected_key_before_publishing() {
+    let mut f = Fixture::with_core(Core::with_conditional_publication);
+    let (id, session, original) = opened_with_key(&mut f, "/syn/original.key", &[11; 32]);
+    let new_key = "/syn/replacement.key";
+    f.platform.files.insert(new_key.to_owned(), vec![17; 32]);
+    let (token, _, lease) = choose(&mut f, &session, new_key);
+    let selected = read(&mut f, token, &lease);
+    cleanup(&mut f, selected.effects);
+    stage_rotation(
+        &mut f,
+        &session,
+        CredentialKeyFileChange::Replace {
+            reference: selected.selection.unwrap().reference,
+        },
+    );
+    f.restart();
+    f.unlock(&id, PASSWORD);
+    let challenge = f.core.credential_recovery_challenge().unwrap();
+    assert_eq!(
+        challenge.original_key_file_name.as_deref(),
+        Some("original.key")
+    );
+    let pick = f.core.pick_recovery_key_file(challenge.reference).unwrap();
+    let (token, key_reference, lease) = choose_from(&mut f, pick, new_key);
+    let selected = read(&mut f, token, &lease);
+    cleanup(&mut f, selected.effects);
+    let reference = selected.selection.unwrap().reference;
+    let password = || Zeroizing::new("synthetic replacement password".to_owned());
+
+    f.platform.files.insert(new_key.to_owned(), vec![19; 32]);
+    let rejected = f
+        .core
+        .submit_credential_recovery(
+            challenge.reference,
+            password(),
+            RecoveryKeyFile::Selected { reference },
+        )
+        .unwrap();
+    assert!(f.core.credential_recovery_challenge().unwrap().busy);
+    assert!(matches!(
+        drive_save(&f.core, &mut f.platform, rejected).as_slice(),
+        [Event::RecoveryHeld(_)]
+    ));
+    assert!(f.platform.files["/syn/a.kdbx"] == original);
+    assert_eq!(f.platform.publish_attempt_count(), 0);
+
+    f.platform.files.insert(new_key.to_owned(), vec![17; 32]);
+    let accepted = f
+        .core
+        .submit_credential_recovery(
+            challenge.reference,
+            password(),
+            RecoveryKeyFile::Selected { reference },
+        )
+        .unwrap();
+    assert!(matches!(
+        drive_save(&f.core, &mut f.platform, accepted).as_slice(),
+        [Event::RecoveryCompleted { .. }]
+    ));
+    assert_eq!(f.platform.publish_attempt_count(), 1);
+    assert!(
+        keelune_core::read(
+            &f.platform.files["/syn/a.kdbx"],
+            "synthetic replacement password"
+        )
+        .is_err()
+    );
+    assert!(f.platform.resolve_reference(&key_reference).is_ok());
+    f.restart();
+    f.unlock(&id, "synthetic replacement password");
+    assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
+}
+
+#[test]
+fn cancelled_or_locked_challenges_cannot_publish_a_rotation_that_removes_the_key() {
+    let mut f = Fixture::with_core(Core::with_conditional_publication);
+    let (id, session, original) = opened_with_key(&mut f, "/syn/original.key", &[11; 32]);
+    stage_rotation(&mut f, &session, CredentialKeyFileChange::Remove);
+    f.restart();
+    f.unlock(&id, PASSWORD);
+    let cancelled = f.core.credential_recovery_challenge().unwrap().reference;
+    let pick = f.core.pick_recovery_key_file(cancelled).unwrap();
+    let (late_token, FileRequest::PickOpenFile { .. }) = request(pick) else {
+        panic!("expected a file chooser")
+    };
+    let reply = f.core.cancel_credential_recovery(cancelled).unwrap();
+    f.run(reply);
+    f.platform.next_pick = Some("/syn/original.key".to_owned());
+    let picked = f.platform.pick_open_file(&[]).unwrap();
+    let returned_reference = picked.reference.clone();
+    let late = f
+        .core
+        .report_credential_key_file(late_token, FileResult::Selected(Some(picked.into())));
+    cleanup(&mut f, late.effects);
+    assert!(f.platform.resolve_reference(&returned_reference).is_err());
+
+    f.unlock(&id, PASSWORD);
+    let locked = f.core.credential_recovery_challenge().unwrap().reference;
+    assert_ne!(cancelled, locked);
+    let password = || Zeroizing::new("synthetic replacement password".to_owned());
+    let in_flight = f
+        .core
+        .submit_credential_recovery(locked, password(), RecoveryKeyFile::None)
+        .unwrap();
+    f.run(f.core.lock());
+    assert!(drive_save(&f.core, &mut f.platform, in_flight).is_empty());
+    assert!(f.core.credential_recovery_challenge().is_none());
+    for expired in [cancelled, locked] {
+        assert_eq!(
+            f.core
+                .submit_credential_recovery(expired, password(), RecoveryKeyFile::None)
+                .err(),
+            Some(Error::CredentialExpired)
+        );
+    }
+    assert_eq!(f.platform.publish_attempt_count(), 0);
+    assert!(f.platform.files["/syn/a.kdbx"] == original);
+
+    f.unlock(&id, PASSWORD);
+    let active = f.core.credential_recovery_challenge().unwrap().reference;
+    let accepted = f
+        .core
+        .submit_credential_recovery(active, password(), RecoveryKeyFile::None)
+        .unwrap();
+    assert!(matches!(
+        drive_save(&f.core, &mut f.platform, accepted).as_slice(),
+        [Event::RecoveryCompleted { .. }]
+    ));
+    assert_eq!(f.platform.publish_attempt_count(), 1);
+    assert!(
+        keelune_core::read(
+            &f.platform.files["/syn/a.kdbx"],
+            "synthetic replacement password"
+        )
+        .is_ok()
+    );
+    assert!(f.core.access_view().target.unwrap().key_file_name.is_none());
 }
 
 fn read(f: &mut Fixture, token: u64, lease: &str) -> CredentialPickerReply {

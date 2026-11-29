@@ -103,6 +103,20 @@ pub enum RecoveryHold {
     ReadbackUnavailable,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub struct CredentialRecoveryChallenge {
+    pub reference: Token,
+    pub original_key_file_name: Option<String>,
+    pub busy: bool,
+    pub issue: Option<RecoveryHold>,
+}
+
+pub enum RecoveryKeyFile {
+    None,
+    Original,
+    Selected { reference: Token },
+}
+
 #[derive(PartialEq, Eq)]
 pub enum Effect {
     BeginAccess {

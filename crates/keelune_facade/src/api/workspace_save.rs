@@ -2,6 +2,7 @@
 use keelune_core::{FileError, FileIdentity, FileResult, FileSelection, draft::Revision, save};
 use zeroize::Zeroizing;
 
+use super::access::RecoveryHoldView;
 use super::session::{
     EffectView, FileErrorView, OutcomeKind, OutcomeView, ReplyView, adopt_open_file, core,
     file_error,
@@ -582,6 +583,67 @@ pub fn workspace_retry_credentials_readback(
     Ok(core()
         .retry_credentials_readback(&session, reference)?
         .into())
+}
+
+pub struct CredentialRecoveryChallengeView {
+    pub reference: u64,
+    pub original_key_file_name: Option<String>,
+    pub busy: bool,
+    pub issue: Option<RecoveryHoldView>,
+}
+
+#[derive(Clone, Copy)]
+pub enum RecoveryKeyFileView {
+    None,
+    Original,
+    Selected,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn credential_recovery_challenge() -> Option<CredentialRecoveryChallengeView> {
+    core()
+        .credential_recovery_challenge()
+        .map(|challenge| CredentialRecoveryChallengeView {
+            reference: challenge.reference,
+            original_key_file_name: challenge.original_key_file_name,
+            busy: challenge.busy,
+            issue: challenge.issue.map(Into::into),
+        })
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn pick_recovery_key_file(challenge: u64) -> CredentialPickerReplyView {
+    core()
+        .pick_recovery_key_file(challenge)
+        .unwrap_or_else(|issue| save::CredentialPickerReply {
+            issue: Some(issue),
+            ..Default::default()
+        })
+        .into()
+}
+
+pub fn submit_credential_recovery(
+    challenge: u64,
+    password: String,
+    key_file: RecoveryKeyFileView,
+    key_file_reference: Option<u64>,
+) -> Result<DraftSaveReplyView, DraftSaveIssueView> {
+    let password = Zeroizing::new(password);
+    let key_file = match key_file {
+        RecoveryKeyFileView::None => save::RecoveryKeyFile::None,
+        RecoveryKeyFileView::Original => save::RecoveryKeyFile::Original,
+        RecoveryKeyFileView::Selected => save::RecoveryKeyFile::Selected {
+            reference: key_file_reference.ok_or(DraftSaveIssueView::CredentialKeyFileFailed)?,
+        },
+    };
+    Ok(core()
+        .submit_credential_recovery(challenge, password, key_file)?
+        .into())
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn cancel_credential_recovery(challenge: u64) -> Result<ReplyView, DraftSaveIssueView> {
+    Ok(core().cancel_credential_recovery(challenge)?.into())
 }
 
 pub struct CredentialKeyFileSelectionView {

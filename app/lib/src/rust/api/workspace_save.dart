@@ -11,7 +11,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'session.dart';
 import 'workspace_structure.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 BigInt? externalModificationConflict() =>
     RustLib.instance.api.crateApiWorkspaceSaveExternalModificationConflict();
@@ -109,6 +109,31 @@ Future<DraftSaveReplyView> workspaceRetryCredentialsReadback({
       session: session,
       reference: reference,
     );
+
+CredentialRecoveryChallengeView? credentialRecoveryChallenge() =>
+    RustLib.instance.api.crateApiWorkspaceSaveCredentialRecoveryChallenge();
+
+CredentialPickerReplyView pickRecoveryKeyFile({required BigInt challenge}) =>
+    RustLib.instance.api.crateApiWorkspaceSavePickRecoveryKeyFile(
+      challenge: challenge,
+    );
+
+Future<DraftSaveReplyView> submitCredentialRecovery({
+  required BigInt challenge,
+  required String password,
+  required RecoveryKeyFileView keyFile,
+  BigInt? keyFileReference,
+}) => RustLib.instance.api.crateApiWorkspaceSaveSubmitCredentialRecovery(
+  challenge: challenge,
+  password: password,
+  keyFile: keyFile,
+  keyFileReference: keyFileReference,
+);
+
+ReplyView cancelCredentialRecovery({required BigInt challenge}) => RustLib
+    .instance
+    .api
+    .crateApiWorkspaceSaveCancelCredentialRecovery(challenge: challenge);
 
 CredentialPickerReplyView workspacePickCredentialKeyFile({
   required String session,
@@ -219,6 +244,37 @@ class CredentialPickerReplyView {
           runtimeType == other.runtimeType &&
           effects == other.effects &&
           selection == other.selection &&
+          issue == other.issue;
+}
+
+class CredentialRecoveryChallengeView {
+  final BigInt reference;
+  final String? originalKeyFileName;
+  final bool busy;
+  final RecoveryHoldView? issue;
+
+  const CredentialRecoveryChallengeView({
+    required this.reference,
+    this.originalKeyFileName,
+    required this.busy,
+    this.issue,
+  });
+
+  @override
+  int get hashCode =>
+      reference.hashCode ^
+      originalKeyFileName.hashCode ^
+      busy.hashCode ^
+      issue.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CredentialRecoveryChallengeView &&
+          runtimeType == other.runtimeType &&
+          reference == other.reference &&
+          originalKeyFileName == other.originalKeyFileName &&
+          busy == other.busy &&
           issue == other.issue;
 }
 
@@ -625,3 +681,5 @@ class PreparedFileView {
           identityValue == other.identityValue &&
           locationReference == other.locationReference;
 }
+
+enum RecoveryKeyFileView { none, original, selected }

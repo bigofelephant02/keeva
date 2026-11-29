@@ -1,10 +1,21 @@
 //! Resume an existing submission after authenticating its original file.
+use super::credential_recovery::Challenge;
 use super::*;
 
 #[derive(Clone)]
 pub(super) struct Recovery {
     pub(super) factors: Option<SaveFactors>,
+    pub(super) challenge: Option<Challenge>,
     now_ms: u64,
+}
+
+impl Recovery {
+    pub(super) fn revoke(&mut self) {
+        self.factors = None;
+        if let Some(challenge) = &mut self.challenge {
+            challenge.original_key = None;
+        }
+    }
 }
 
 impl Core {
@@ -53,6 +64,7 @@ impl Core {
             session: String::new(),
             operation: Operation::Recovery(Recovery {
                 factors: Some(SaveFactors { digest, key_file }),
+                challenge: None,
                 now_ms,
             }),
             original: record.original.clone(),
@@ -92,6 +104,13 @@ impl Core {
         reply: &mut Reply,
     ) -> bool {
         match outcome {
+            Ok(ReadValue::SelectedKeyFileVerified) => {
+                reply
+                    .effects
+                    .push(save.read(state, ReadPurpose::RecoveryStage));
+                state.pending_save = Some(save);
+                return true;
+            }
             Ok(ReadValue::RecoveryStageVerified) => {
                 reply.effects.push(save.publish(state));
                 state.pending_save = Some(save);
@@ -106,14 +125,25 @@ impl Core {
                     .as_ref()
                     .expect("recovery requires a durable record");
                 let mut access = super::super::Reply::default();
-                let finished = self
+                let Operation::Recovery(recovery) = &save.operation else {
+                    unreachable!("only a recovery reply installs a recovered workspace")
+                };
+                let previous_key = recovery.challenge.as_ref().map(|challenge| {
+                    std::mem::replace(&mut state.access.key, challenge.submitted_key.clone())
+                });
+                let persisted = self
                     .persist_recovered_target(state, record, &version, &model.database, &mut access)
-                    .and_then(|()| {
-                        self.recovery()
-                            .ok_or(RecoveryHold::Storage)?
-                            .clear(record)
-                            .map_err(|_| RecoveryHold::Storage)
+                    .inspect_err(|_| {
+                        if let Some(previous_key) = previous_key {
+                            state.access.key = previous_key;
+                        }
                     });
+                let finished = persisted.and_then(|()| {
+                    self.recovery()
+                        .ok_or(RecoveryHold::Storage)?
+                        .clear(record)
+                        .map_err(|_| RecoveryHold::Storage)
+                });
                 if let Err(reason) = finished {
                     reply
                         .effects
@@ -127,17 +157,24 @@ impl Core {
                     save.hold_recovery(state, reply, reason);
                     return true;
                 }
-                let Operation::Recovery(recovery) = &save.operation else {
-                    unreachable!("only a recovery reply installs a recovered workspace")
-                };
                 save.readback_reference = None;
                 self.publish_recovered_unlock(state, *model, recovery.now_ms, &mut access);
+                self.clear_recovery_key_picker(state, &mut access);
                 save.finish_verified(state, reply);
                 reply.events.push(Event::RecoveryCompleted { access });
                 return false;
             }
-            Err(Error::Candidate) if purpose == ReadPurpose::RecoveryStage => {
-                save.hold_recovery(state, reply, RecoveryHold::CandidateAuthentication);
+            Err(Error::Candidate)
+                if purpose == ReadPurpose::RecoveryStage
+                    && save
+                        .record
+                        .as_ref()
+                        .is_some_and(|record| record.changes_credentials) =>
+            {
+                save.await_recovery_credentials(state, reply);
+            }
+            _ if purpose == ReadPurpose::SelectedKeyFile => {
+                save.await_recovery_credentials(state, reply);
             }
             _ if purpose == ReadPurpose::RecoveryStage => {
                 save.hold_recovery(state, reply, RecoveryHold::StageUnavailable);
@@ -154,6 +191,9 @@ impl Core {
 impl Pending {
     pub(super) fn hold_recovery(self, state: &mut State, reply: &mut Reply, reason: RecoveryHold) {
         let current = self.epoch == state.epoch;
+        if current {
+            self.clear_recovery_key_after_failure(state, reply);
+        }
         self.finish(state, reply, None);
         if current {
             state.hold_commit_recovery(reason);

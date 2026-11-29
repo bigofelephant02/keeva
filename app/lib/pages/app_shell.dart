@@ -50,6 +50,7 @@ part 'workspace_totp.dart';
 part 'workspace_draft_editor.dart';
 part 'workspace_draft_fields.dart';
 part 'workspace_draft_panels.dart';
+part 'credential_recovery.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({
@@ -71,6 +72,7 @@ class _AppShellState extends State<AppShell> {
   late final StreamSubscription<EventView> _events;
   late final StreamSubscription<String> _menus;
   late AccessView _view;
+  CredentialRecoveryChallengeView? _credentialRecovery;
   GlobalKey<_WorkspaceState> _workspaceKey = GlobalKey<_WorkspaceState>();
   (String?, Key)? _workspaceIdentity;
   bool _menuUpdateQueued = false;
@@ -85,12 +87,21 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     _updates = widget.host.changes.listen((_) {
-      if (mounted) setState(() => _view = accessView());
+      if (mounted) setState(_readAccess);
     });
     _events = widget.host.events.listen(_onEvent);
     _menus = widget.platform.menuSelections().listen(_onMenu);
-    _view = accessView();
+    _readAccess();
     FocusManager.instance.addListener(_queueMenuItems);
+  }
+
+  void _readAccess() {
+    _view = accessView();
+    final issue = _view.issue;
+    if (_credentialRecovery != null ||
+        issue?.recoveryHold == RecoveryHoldView.candidateAuthentication) {
+      _credentialRecovery = credentialRecoveryChallenge();
+    }
   }
 
   bool get _hasNativeEditMenu => defaultTargetPlatform == TargetPlatform.macOS;
@@ -272,6 +283,14 @@ class _AppShellState extends State<AppShell> {
         host: widget.host,
         onLock: () => widget.host.run(lock()),
       );
+    } else if (_credentialRecovery case final recovery?) {
+      page = _CredentialRecoveryRoute(
+        key: _unlockForm,
+        challenge: recovery,
+        vaultName: _view.target?.label ?? '密码库',
+        host: widget.host,
+        onCancel: widget.closeAuthentication?.onCancel,
+      );
     } else if (_creating && widget.closeAuthentication == null) {
       page = Center(
         child: SingleChildScrollView(
@@ -310,6 +329,7 @@ class _AppShellState extends State<AppShell> {
             if (ui.touch &&
                 !_creating &&
                 !unlocked &&
+                _credentialRecovery == null &&
                 widget.closeAuthentication == null)
               Align(
                 alignment: Alignment.topRight,
