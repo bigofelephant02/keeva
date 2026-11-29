@@ -10,3 +10,16 @@
 - [dashboard-navigation-review.html](dashboard-navigation-review.html)：早期导航和条目编辑评审。
 
 H5 的浏览器效果用于设计评审，正式 Flutter 的窗口、输入和运行表现仍需另行核对。
+
+## Dashboard 走查
+
+| 从哪里开始 | 可以查看什么 |
+| --- | --- |
+| [解锁后的工作区](keelune-review.html#dashboard) | 初始选择、四层分组、搜索、标签、回收站和恢复 |
+| [条目编辑](keelune-review.html?edit#dashboard) | 字段、所属分组、标签、附件和一次保存。回到列表点「新建」可看类型切换。 |
+| [条目历史](keelune-review.html?history#dashboard) | 选择版本、查看旧字段和导出该版本的合成附件 |
+| [纯窗口预览](keelune-review.html?workspace#dashboard) | 按窗口实际宽度查看单栏、图标栏和三栏。可对照[深色鲜艳配色](keelune-review.html?workspace&theme=dark&palette=vibrant#dashboard)。 |
+
+「预览设置」位于产品窗口外。用它切换只读库、模拟列表读取失败或指定下次保存的结果。重新载入还原合成样本。
+
+完整操作路径和异常处理见 [Dashboard 业务设计](../../dev/dashboard.md)。文字、焦点、命中区和反馈位置按 [UI 标准](../../dev/ui.md) 核对。
