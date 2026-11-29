@@ -17,6 +17,7 @@ class KColors {
     required this.inverse,
     required this.neutralC,
     required this.onBlueC,
+    required this.onError,
     required this.onErrorContainer,
     required this.onInverse,
     required this.onNeutralC,
@@ -35,6 +36,7 @@ class KColors {
     required this.primaryContainer,
     required this.rose,
     required this.roseC,
+    required this.scrim,
     required this.surface,
     required this.teal,
     required this.tealC,
@@ -51,6 +53,7 @@ class KColors {
   final Color inverse;
   final Color neutralC;
   final Color onBlueC;
+  final Color onError;
   final Color onErrorContainer;
   final Color onInverse;
   final Color onNeutralC;
@@ -69,6 +72,7 @@ class KColors {
   final Color primaryContainer;
   final Color rose;
   final Color roseC;
+  final Color scrim;
   final Color surface;
   final Color teal;
   final Color tealC;
@@ -85,6 +89,7 @@ class KColors {
     inverse: Color(0xFF242424),
     neutralC: Color(0xFFEEEEEE),
     onBlueC: Color(0xFF0C4A6E),
+    onError: Color(0xFFFFFFFF),
     onErrorContainer: Color(0xFF8A1C2C),
     onInverse: Color(0xFFFFFFFF),
     onNeutralC: Color(0xFF4A4A4A),
@@ -103,6 +108,7 @@ class KColors {
     primaryContainer: Color(0xFFE0E7FF),
     rose: Color(0xFFBE123C),
     roseC: Color(0xFFFFE4E6),
+    scrim: Color(0x4A1A2031),
     surface: Color(0xFFFFFFFF),
     teal: Color(0xFF047857),
     tealC: Color(0xFFD1FAE5),
@@ -120,6 +126,7 @@ class KColors {
     inverse: Color(0xFFE7E7E7),
     neutralC: Color(0xFF333333),
     onBlueC: Color(0xFFE0F2FE),
+    onError: Color(0xFF410013),
     onErrorContainer: Color(0xFFFFD9DE),
     onInverse: Color(0xFF242424),
     onNeutralC: Color(0xFFD6D6D6),
@@ -138,6 +145,7 @@ class KColors {
     primaryContainer: Color(0xFF312E81),
     rose: Color(0xFFFDA4AF),
     roseC: Color(0xFF881337),
+    scrim: Color(0x80000000),
     surface: Color(0xFF0F172A),
     teal: Color(0xFF6EE7B7),
     tealC: Color(0xFF064E3B),
@@ -155,6 +163,7 @@ class KColors {
     inverse: Color(0xFF242424),
     neutralC: Color(0xFFEEEEEE),
     onBlueC: Color(0xFF0C4A6E),
+    onError: Color(0xFFFFFFFF),
     onErrorContainer: Color(0xFF8A1C2C),
     onInverse: Color(0xFFFFFFFF),
     onNeutralC: Color(0xFF4A4A4A),
@@ -173,6 +182,7 @@ class KColors {
     primaryContainer: Color(0xFFE0E7FF),
     rose: Color(0xFFBE123C),
     roseC: Color(0xFFFFE4E6),
+    scrim: Color(0x4A1A2031),
     surface: Color(0xFFFFFFFF),
     teal: Color(0xFF047857),
     tealC: Color(0xFFD1FAE5),
@@ -190,6 +200,7 @@ class KColors {
     inverse: Color(0xFFE7E7E7),
     neutralC: Color(0xFF333333),
     onBlueC: Color(0xFFE0F2FE),
+    onError: Color(0xFF410013),
     onErrorContainer: Color(0xFFFFD9DE),
     onInverse: Color(0xFF242424),
     onNeutralC: Color(0xFFD6D6D6),
@@ -208,6 +219,7 @@ class KColors {
     primaryContainer: Color(0xFF312E81),
     rose: Color(0xFFFDA4AF),
     roseC: Color(0xFF881337),
+    scrim: Color(0x80000000),
     surface: Color(0xFF0F172A),
     teal: Color(0xFF6EE7B7),
     tealC: Color(0xFF064E3B),
@@ -225,6 +237,7 @@ class KColors {
     inverse: Color(0xFF242424),
     neutralC: Color(0xFFEEEEEE),
     onBlueC: Color(0xFF001B3E),
+    onError: Color(0xFFFFFFFF),
     onErrorContainer: Color(0xFF8A1C2C),
     onInverse: Color(0xFFFFFFFF),
     onNeutralC: Color(0xFF4A4A4A),
@@ -243,6 +256,7 @@ class KColors {
     primaryContainer: Color(0xFFDEE0FF),
     rose: Color(0xFFB4136D),
     roseC: Color(0xFFFFD9E4),
+    scrim: Color(0x4A1A2031),
     surface: Color(0xFFFBF8FF),
     teal: Color(0xFF006D3B),
     tealC: Color(0xFF94F7B5),
@@ -260,6 +274,7 @@ class KColors {
     inverse: Color(0xFFE7E7E7),
     neutralC: Color(0xFF333333),
     onBlueC: Color(0xFFD6E3FF),
+    onError: Color(0xFF410013),
     onErrorContainer: Color(0xFFFFD9DE),
     onInverse: Color(0xFF242424),
     onNeutralC: Color(0xFFD6D6D6),
@@ -278,6 +293,7 @@ class KColors {
     primaryContainer: Color(0xFF2F45D6),
     rose: Color(0xFFFFB0CB),
     roseC: Color(0xFF8E0053),
+    scrim: Color(0x80000000),
     surface: Color(0xFF131318),
     teal: Color(0xFF78DA9A),
     tealC: Color(0xFF00522B),
@@ -390,6 +406,14 @@ abstract final class KPopover {
   static const double menuMax = 407.0;
   static const double menuMin = 120.0;
   static const double listMin = 48.0;
+}
+
+/// 确认弹窗的专用几何。
+abstract final class KConfirm {
+  static const double compactMax = 360.0;
+  static const double touchActionHeight = 46.0;
+  static const double actionMinWidth = 70.0;
+  static const double stackGap = 6.0;
 }
 
 /// 动效与时间窗口。
@@ -507,6 +531,7 @@ abstract final class KTypeTokens {
   static const workspaceEntryHeading = KTypeRole(25.0, 32.0, FontWeight.w600);
   static const workspaceListSection = KTypeRole(12.0, 17.0, FontWeight.w500);
   static const entrySubtitle = KTypeRole(14.0, 20.0, FontWeight.w400);
+  static const confirmSubject = KTypeRole(15.0, 22.0, FontWeight.w600);
 }
 
 /// 随输入方式变化的字号角色。
@@ -521,6 +546,7 @@ class KTypeScale {
     required this.rowSubtitle,
     required this.navigation,
     required this.fieldLabel,
+    required this.confirmAction,
   });
   final KTypeRole title;
   final KTypeRole section;
@@ -531,6 +557,7 @@ class KTypeScale {
   final KTypeRole rowSubtitle;
   final KTypeRole navigation;
   final KTypeRole fieldLabel;
+  final KTypeRole confirmAction;
   static const pointer = KTypeScale._(
     title: KTypeRole(24.0, 30.0, FontWeight.w500),
     section: KTypeRole(16.0, 22.0, FontWeight.w500),
@@ -541,6 +568,7 @@ class KTypeScale {
     rowSubtitle: KTypeRole(13.0, 18.0, FontWeight.w400),
     navigation: KTypeRole(15.0, 22.0, FontWeight.w400),
     fieldLabel: KTypeRole(13.0, 18.0, FontWeight.w400),
+    confirmAction: KTypeRole(14.0, 20.0, FontWeight.w600),
   );
   static const touch = KTypeScale._(
     title: KTypeRole(22.0, 28.0, FontWeight.w500),
@@ -552,5 +580,6 @@ class KTypeScale {
     rowSubtitle: KTypeRole(14.0, 20.0, FontWeight.w400),
     navigation: KTypeRole(16.0, 24.0, FontWeight.w400),
     fieldLabel: KTypeRole(14.0, 20.0, FontWeight.w400),
+    confirmAction: KTypeRole(16.0, 22.0, FontWeight.w600),
   );
 }

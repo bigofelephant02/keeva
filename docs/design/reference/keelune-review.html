@@ -299,7 +299,6 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .entry-menu button:hover,.entry-menu button:focus-visible { background:var(--hover); outline-offset:-2px; }
 .entry-menu svg { width:var(--k-icon-md); height:var(--k-icon-md); }
 .entry-menu .destructive { color:var(--danger); }
-.delete-summary { margin-bottom:12px; overflow-wrap:anywhere; }
 .delete-notice { display:flex; align-items:center; gap:12px; width:max-content; top:auto; bottom:16px; background:var(--toast-bg); color:var(--toast-ink); }
 
 .delete-notice span { overflow-wrap:anywhere; }
@@ -311,15 +310,38 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .group-dialog { width:min(320px,calc(100vw - 32px)); padding:20px; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--ink); box-shadow:0 12px 36px #20283d22; }
 .group-dialog::backdrop { background:#20283d33; }
 .group-dialog h2 { margin-bottom:16px; font-size:17px; line-height:24px; }
+.confirm-dialog {
+  box-sizing:border-box; margin:auto; width:min(var(--k-confirm-max),calc(100% - 2 * var(--k-confirm-edge)));
+  max-width:none; max-height:calc(100dvh - var(--phone-safe-top,env(safe-area-inset-top)) - var(--phone-safe-bottom,env(safe-area-inset-bottom)) - 2 * var(--k-confirm-edge));
+  overflow:auto; padding:var(--k-confirm-inset); border:var(--k-stroke-border) solid var(--k-outline);
+  border-radius:var(--k-radius-dialog); background:var(--k-surface); color:var(--k-on-surface); box-shadow:var(--k-shadow);
+}
+.confirm-dialog::backdrop {background:var(--k-scrim)}
+.confirm-dialog h2 {margin:0;font-size:var(--k-confirm-titleSize);line-height:var(--k-confirm-titleLine);font-weight:var(--k-confirm-titleWeight);overflow-wrap:anywhere}
+.confirm-dialog p {margin:var(--k-space-md) 0 0;overflow-wrap:anywhere}
+.confirm-dialog .confirm-subject {font-size:var(--k-confirm-subjectSize);line-height:var(--k-confirm-subjectLine);font-weight:var(--k-confirm-subjectWeight)}
+.confirm-dialog .confirm-description {color:var(--k-on-surface-variant);font-size:var(--k-confirm-bodySize);line-height:var(--k-confirm-bodyLine)}
+.confirm-dialog .confirm-subject:not([hidden]) + .confirm-description {margin-top:var(--k-space-xs)}
+.confirm-actions {display:flex;justify-content:flex-end;align-items:stretch;flex-wrap:wrap;gap:var(--k-confirm-actionGap);margin-top:var(--k-confirm-inset)}
+.confirm-actions button {flex:0 1 auto;max-width:100%;min-width:min(100%,var(--k-confirm-actionMinWidth));min-height:var(--k-confirm-actionHeight);padding:var(--k-space-xs) var(--k-space-lg);
+  border:0;border-radius:var(--k-radius-control);background:var(--k-container-high);color:var(--k-on-surface);overflow-wrap:anywhere;
+  font-size:var(--k-confirm-actionSize);line-height:var(--k-confirm-actionLine);font-weight:var(--k-confirm-actionWeight)}
+.confirm-actions button:focus-visible {outline:var(--k-stroke-focus) solid var(--k-primary);outline-offset:var(--k-stroke-focus)}
+.confirm-actions [value=apply] {background:var(--k-primary);color:var(--k-on-primary)}
+.confirm-actions [value=apply].destructive {background:var(--k-error);color:var(--k-on-error)}
+.confirm-actions [value=discard] {background:transparent;color:var(--k-error)}
+.confirm-actions.triple [value=cancel] {margin-inline-end:auto}
+@media(max-width:599px) {
+  .confirm-actions button {flex:1 0 max-content}
+  .confirm-actions.triple {flex-direction:column;gap:var(--k-confirm-stackGap)}
+  .confirm-actions.triple button {flex:none;width:100%}
+}
 .group-dialog label { display:block; margin-bottom:4px; color:var(--secondary); font-size:13px; }
 .group-dialog input { width:100%; height:38px; padding:0 12px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); }
 .group-dialog input:focus { outline:0; border-color:var(--focus); box-shadow:0 0 0 2px #3384b918; }
 .group-dialog-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
 .group-dialog-actions .confirm { background:var(--selection); color:var(--blue); }
 .group-dialog-actions .confirm:disabled { opacity:1; background:var(--action); color:var(--secondary); }
-#preview-close-confirm {width:min(420px,calc(100% - 28px))}
-#preview-close-confirm .group-dialog-actions {flex-wrap:wrap}
-#preview-close-confirm [value=discard] {color:var(--danger)}
 #preview-close-window {width:100%;margin-top:6px;justify-content:center}
 .detail.editing { display:flex; flex-direction:column; overflow:hidden; padding-bottom:0; }
 .entry-editor { display:flex; flex-direction:column; flex:1; min-height:0; width:100%; max-width:720px; }
@@ -428,14 +450,12 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .editor-files li button { color:var(--danger); }
 .editor-files li > svg { flex:none; width:18px; height:18px; color:var(--secondary); }
 .editor-files li > small,.editor-choice-list .file-size { color:var(--secondary); white-space:nowrap; font-size:12px; }
-.attachment-replace { margin:8px 0 16px; overflow-wrap:anywhere; }
 .editor-dialog { width:min(408px,calc(100% - 28px)); max-height:calc(100dvh - 30px); overflow:auto; }
 .editor-dialog h2 { margin-bottom:12px; }
 .editor-dialog label { display:block; }
 .editor-dialog .editor-dialog-input { margin-top:8px; }
 .editor-dialog .group-dialog-actions { position:sticky; bottom:-20px; background:var(--surface); padding:8px 0 4px; margin-top:8px; }
 .editor-dialog .solid { background:var(--solid); color:var(--on-solid); }
-.editor-dialog .solid.destructive { background:var(--danger); color:var(--surface); }
 .editor-dialog .solid:disabled { background:var(--action); color:var(--secondary); opacity:1; }
 .editor-choice-list { margin:4px 0 8px; display:grid; gap:4px; }
 .editor-choice-list button,.tag-option { min-height:42px; display:flex; align-items:center; gap:8px; text-align:left; padding:4px 8px; border-radius:6px; width:100%; }
@@ -672,8 +692,10 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
   #dashboard-view .delete-notice::before {content:'✓';font-weight:600}
 }
 /* ===== Keelune unified tokens (GENERATED from design/tokens.json by tools/gen_tokens.py; do not edit) ===== */
-:root{ --k-surface:#ffffff; --k-container:#f8fafc; --k-container-high:#f1f5f9; --k-hover:#f1f5f9; --k-on-surface:#242424; --k-on-surface-variant:#666666; --k-outline:#e2e8f0; --k-outline-strong:#858585; --k-primary:#4f46e5; --k-on-primary:#ffffff; --k-primary-container:#e0e7ff; --k-on-primary-container:#312e81; --k-error:#b02a3c; --k-error-container:#fde7ea; --k-on-error-container:#8a1c2c; --k-inverse:#242424; --k-on-inverse:#ffffff; --k-favorite:#b07800; --k-favorite-container:#fef3c7; --k-teal:#047857; --k-teal-c:#d1fae5; --k-on-teal-c:#064e3b; --k-rose:#be123c; --k-rose-c:#ffe4e6; --k-on-rose-c:#881337; --k-orange:#b45309; --k-orange-c:#fef3c7; --k-on-orange-c:#78350f; --k-blue:#0369a1; --k-blue-c:#e0f2fe; --k-on-blue-c:#0c4a6e; --k-neutral-c:#eeeeee; --k-on-neutral-c:#4a4a4a; --k-toast-duration-ms:3600; --k-opacity-tonalFill:72%; --k-space-xs:4px; --k-space-sm:8px; --k-space-md:12px; --k-space-lg:16px; --k-space-xl:24px; --k-space-xxl:32px; --k-space-iconLabel:6px; --k-space-labelField:6px; --k-space-related:8px; --k-space-fieldGap:16px; --k-space-sectionGap:32px; --k-radius-control:10px; --k-radius-row:12px; --k-radius-notice:12px; --k-radius-popover:12px; --k-radius-dialog:16px; --k-radius-tooltip:6px; --k-radius-tag:8px; --k-radius-check:4px; --k-radius-chip:6px; --k-icon-sm:14px; --k-icon-md:18px; --k-icon-lg:28px; --k-icon-stroke:1.75; --k-icon-entrySlot:32px; --k-icon-entrySlotDetail:40px; --k-control-target:36px; --k-control-field:40px; --k-control-row:60px; --k-control-settingsRow:48px; --k-control-switchWidth:34px; --k-control-icon:18px; --k-control-buttonIcon:16px; --k-control-fieldIconAction:32px; --k-control-menuRow:34px; --k-control-menuWidth:208px; --k-control-pageInset:24px; --k-control-buttonPadH:12px; --k-control-buttonPadV:8px; --k-control-fieldPadH:12px; --k-control-fieldPadV:8px; --k-shadow:0 12px 32px #24242414; }
-:root:has([data-theme=dark]:not([hidden])), [data-theme=dark]{ --k-surface:#0f172a; --k-container:#1e293b; --k-container-high:#334155; --k-hover:#1e293b; --k-on-surface:#e7e7e7; --k-on-surface-variant:#b0b0b0; --k-outline:#334155; --k-outline-strong:#858585; --k-primary:#a5b4fc; --k-on-primary:#1e1b4b; --k-primary-container:#312e81; --k-on-primary-container:#e0e7ff; --k-error:#ffb3bd; --k-error-container:#5a2834; --k-on-error-container:#ffd9de; --k-inverse:#e7e7e7; --k-on-inverse:#242424; --k-favorite:#ffcf68; --k-favorite-container:#78350f; --k-teal:#6ee7b7; --k-teal-c:#064e3b; --k-on-teal-c:#d1fae5; --k-rose:#fda4af; --k-rose-c:#881337; --k-on-rose-c:#ffe4e6; --k-orange:#fcd34d; --k-orange-c:#78350f; --k-on-orange-c:#fef3c7; --k-blue:#7dd3fc; --k-blue-c:#0c4a6e; --k-on-blue-c:#e0f2fe; --k-neutral-c:#333333; --k-on-neutral-c:#d6d6d6; --k-shadow:0 12px 32px #0006; }
+:root{ --k-surface:#ffffff; --k-container:#f8fafc; --k-container-high:#f1f5f9; --k-hover:#f1f5f9; --k-on-surface:#242424; --k-on-surface-variant:#666666; --k-outline:#e2e8f0; --k-outline-strong:#858585; --k-primary:#4f46e5; --k-on-primary:#ffffff; --k-primary-container:#e0e7ff; --k-on-primary-container:#312e81; --k-error:#b02a3c; --k-error-container:#fde7ea; --k-on-error-container:#8a1c2c; --k-inverse:#242424; --k-on-inverse:#ffffff; --k-favorite:#b07800; --k-favorite-container:#fef3c7; --k-teal:#047857; --k-teal-c:#d1fae5; --k-on-teal-c:#064e3b; --k-rose:#be123c; --k-rose-c:#ffe4e6; --k-on-rose-c:#881337; --k-orange:#b45309; --k-orange-c:#fef3c7; --k-on-orange-c:#78350f; --k-blue:#0369a1; --k-blue-c:#e0f2fe; --k-on-blue-c:#0c4a6e; --k-neutral-c:#eeeeee; --k-on-neutral-c:#4a4a4a; --k-on-error:#ffffff; --k-scrim:#1a20314a; --k-toast-duration-ms:3600; --k-opacity-tonalFill:72%; --k-space-xs:4px; --k-space-sm:8px; --k-space-md:12px; --k-space-lg:16px; --k-space-xl:24px; --k-space-xxl:32px; --k-space-iconLabel:6px; --k-space-labelField:6px; --k-space-related:8px; --k-space-fieldGap:16px; --k-space-sectionGap:32px; --k-radius-control:10px; --k-radius-row:12px; --k-radius-notice:12px; --k-radius-popover:12px; --k-radius-dialog:16px; --k-radius-tooltip:6px; --k-radius-tag:8px; --k-radius-check:4px; --k-radius-chip:6px; --k-stroke-border:1px; --k-stroke-focus:2px; --k-stroke-progress:1.5px; --k-icon-sm:14px; --k-icon-md:18px; --k-icon-lg:28px; --k-icon-stroke:1.75; --k-icon-entrySlot:32px; --k-icon-entrySlotDetail:40px; --k-control-target:36px; --k-control-field:40px; --k-control-row:60px; --k-control-settingsRow:48px; --k-control-switchWidth:34px; --k-control-icon:18px; --k-control-buttonIcon:16px; --k-control-fieldIconAction:32px; --k-control-menuRow:34px; --k-control-menuWidth:208px; --k-control-pageInset:24px; --k-control-buttonPadH:12px; --k-control-buttonPadV:8px; --k-control-fieldPadH:12px; --k-control-fieldPadV:8px; --k-confirm-max:420px; --k-confirm-inset:24px; --k-confirm-edge:var(--k-space-lg); --k-confirm-actionGap:var(--k-space-related); --k-confirm-stackGap:6px; --k-confirm-actionHeight:36px; --k-confirm-actionMinWidth:70px; --k-confirm-titleSize:1.25rem; --k-confirm-titleLine:1.3; --k-confirm-titleWeight:600; --k-confirm-subjectSize:0.9375rem; --k-confirm-subjectLine:1.46667; --k-confirm-subjectWeight:600; --k-confirm-bodySize:0.875rem; --k-confirm-bodyLine:1.42857; --k-confirm-bodyWeight:400; --k-confirm-actionSize:0.875rem; --k-confirm-actionLine:1.42857; --k-confirm-actionWeight:600; --k-shadow:0 12px 32px #24242414; }
+@media(width < 600px){ :root{ --k-confirm-max:360px; --k-confirm-inset:20px; --k-confirm-edge:var(--k-space-xl); } }
+@media(pointer:coarse){ :root{ --k-confirm-actionHeight:46px; --k-confirm-actionSize:1rem; --k-confirm-actionLine:1.375; --k-confirm-actionWeight:600; } }
+:root:has([data-theme=dark]:not([hidden])), [data-theme=dark]{ --k-surface:#0f172a; --k-container:#1e293b; --k-container-high:#334155; --k-hover:#1e293b; --k-on-surface:#e7e7e7; --k-on-surface-variant:#b0b0b0; --k-outline:#334155; --k-outline-strong:#858585; --k-primary:#a5b4fc; --k-on-primary:#1e1b4b; --k-primary-container:#312e81; --k-on-primary-container:#e0e7ff; --k-error:#ffb3bd; --k-error-container:#5a2834; --k-on-error-container:#ffd9de; --k-inverse:#e7e7e7; --k-on-inverse:#242424; --k-favorite:#ffcf68; --k-favorite-container:#78350f; --k-teal:#6ee7b7; --k-teal-c:#064e3b; --k-on-teal-c:#d1fae5; --k-rose:#fda4af; --k-rose-c:#881337; --k-on-rose-c:#ffe4e6; --k-orange:#fcd34d; --k-orange-c:#78350f; --k-on-orange-c:#fef3c7; --k-blue:#7dd3fc; --k-blue-c:#0c4a6e; --k-on-blue-c:#e0f2fe; --k-neutral-c:#333333; --k-on-neutral-c:#d6d6d6; --k-on-error:#410013; --k-scrim:#00000080; --k-shadow:0 12px 32px #0006; }
 [data-contrast=high]{ --k-on-surface:#141414; --k-on-surface-variant:#4a4a4a; --k-outline:#565656; --k-outline-strong:#565656; --k-primary:#1b4a99; --k-on-primary-container:#0e2f66; --k-favorite:#7a5200; }
 [data-theme=dark][data-contrast=high]{ --k-on-surface:#ffffff; --k-on-surface-variant:#cccccc; --k-outline:#b0b0b0; --k-outline-strong:#b0b0b0; --k-primary:#cfe0ff; --k-on-primary:#0a2350; --k-on-primary-container:#ffffff; --k-favorite:#ffe1a0; }
 
@@ -989,6 +1011,15 @@ body.recovery-presentation #access-view .window {border:0;border-radius:0;box-sh
         <li>可编辑不额外标状态，只读才显示。库信息在解锁列表与工作区共用浮窗。</li>
         <li>指针点击后不残留焦点装饰，键盘 Tab 保留清楚的焦点提示。</li>
         <li>一次性验证码仅在登录条目默认提供入口，已有配置继续可见。</li>
+      </ul>
+    </article>
+    <article>
+      <h2>确认操作</h2>
+      <ul class="standard-list">
+        <li>标题提出决定。需要区分对象时显示名称；有损失时说明后果。</li>
+        <li>普通确认使用两个动作。离开未保存的草稿时提供保存、放弃修改和继续编辑。</li>
+        <li>桌面横排，手机三动作纵排。双动作在空间不足时换行。</li>
+        <li>永久删除使用危险色。键盘先聚焦取消或继续编辑。</li>
       </ul>
     </article>
     <article>
@@ -1647,10 +1678,6 @@ if (['file-access','key-file'].includes(preview)) {
   .version-actions > button { position:absolute; z-index:1; top:100%; right:0; width:120px; border:1px solid var(--line); background:var(--surface); color:var(--danger); padding:8px; border-radius:8px; box-shadow:0 4px 18px #0001; }
   .version-top .version-back { display:none; }
   .version-label { margin:16px 0 6px; font-size:14px; }
-  .version-confirm { margin:4px 0 12px; padding:10px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; color:var(--danger); background:var(--danger-container); border-radius:8px; font-size:13px; }
-  .version-confirm button { padding:5px 8px; }
-  .version-confirm [data-confirm] { color:var(--danger); font-weight:650; }
-  .version-confirm[hidden] { display:none; }
   .version-empty-state .version-list { display:none; }
   .version-empty-state .version-body { display:block; }
   .version-empty { padding:36px 12px; text-align:center; color:var(--secondary); }
@@ -1839,22 +1866,15 @@ if (['file-access','key-file'].includes(preview)) {
     </div>
   </form>
 </dialog>
-<dialog class="group-dialog" id="discard-entry" aria-labelledby="discard-title">
+<dialog class="confirm-dialog" id="confirmation-dialog" aria-labelledby="confirmation-title">
   <form method="dialog">
-    <h2 id="discard-title">放弃未保存的修改？</h2>
-    <div class="group-dialog-actions">
-      <button class="text-action" value="continue" autofocus>继续编辑</button>
-      <button class="text-action confirm" value="discard">放弃修改</button>
-    </div>
-  </form>
-</dialog>
-<dialog class="group-dialog" id="preview-close-confirm" aria-labelledby="preview-close-title">
-  <form method="dialog">
-    <h2 id="preview-close-title">关闭窗口前保存修改？</h2>
-    <div class="group-dialog-actions">
-      <button class="text-action confirm" value="continue" autofocus>继续编辑</button>
-      <button class="text-action" value="discard">放弃并关闭</button>
-      <button class="text-action" value="save">保存并关闭</button>
+    <h2 id="confirmation-title"></h2>
+    <p class="confirm-subject" id="confirmation-subject"></p>
+    <p class="confirm-description" id="confirmation-description"></p>
+    <div class="confirm-actions">
+      <button value="cancel" autofocus>取消</button>
+      <button value="discard" hidden>放弃修改</button>
+      <button value="apply"></button>
     </div>
   </form>
 </dialog>
@@ -2398,32 +2418,28 @@ function openVersionHistory(entry) {
       svg('back') + '</button><h3>' + escapeText(selected.date) + '</h3>' +
       (readOnly ? '' : '<details class="version-actions"><summary class="icon-button" aria-label="更多版本操作" title="更多版本操作">' +
        svg('more') + '</summary><button type="button" data-remove-version>删除此版本</button></details>') +
-      '</div><div class="version-confirm" hidden><strong>永久删除此历史版本？</strong><div><button type="button" data-abort>取消</button>' +
-      '<button type="button" data-confirm>删除版本</button></div></div><div class="entry-shell"><div class="entry-fields-card version-fields">' +
+      '</div><div class="entry-shell"><div class="entry-fields-card version-fields">' +
       readingFields(versionFields,selected.isNote) + '</div></div>' +
       (selected.files.length ? '<h4 class="version-label">附件</h4><div class="version-files">' +
       selected.files.map((file, index) => attachmentRow(file,index,false)).join('') + '</div>' : '');
     bindReadingFields(content.querySelector('.version-fields'),versionFields,selected.title);
     const fileList = content.querySelector('.version-files');
     if (fileList) bindAttachments(fileList,selected.files);
-    const confirm = content.querySelector('.version-confirm');
     content.querySelector('[data-remove-version]')?.addEventListener('click', () => {
       content.querySelector('details').open = false;
-      confirm.hidden = false;
-      confirm.querySelector('[data-abort]').focus();
+      openKeeluneConfirmation({
+        title:'永久删除此历史版本？', subject:selected.date, description:'删除后无法恢复。',
+        action:'删除版本', destructive:true, onDismiss:() => content.querySelector('summary').focus(),
+        onApply() {
+          const index = versions.indexOf(selected);
+          if (index >= 0) versions.splice(index,1);
+          selected = versions[index] || versions[index-1];
+          draw();
+          sheet.classList.remove('version-open');
+          (list.querySelector('[aria-pressed=true]') || sheet.querySelector('.version-close')).focus();
+        },
+      });
     });
-    confirm.querySelector('[data-abort]').onclick = () => {
-      confirm.hidden = true;
-      content.querySelector('summary').focus();
-    };
-    confirm.querySelector('[data-confirm]').onclick = () => {
-      const i = versions.indexOf(selected);
-      if (i >= 0) versions.splice(i,1);
-      selected = versions[i] || versions[i-1];
-      draw();
-      sheet.classList.remove('version-open');
-      (list.querySelector('[aria-pressed=true]') || sheet.querySelector('.version-close')).focus();
-    };
     content.querySelector('.version-back').onclick = () => {
       sheet.classList.remove('version-open');
       list.querySelector('[aria-pressed=true]')?.focus();
@@ -2551,6 +2567,57 @@ const makeField = (key, value='') => ({
 const dialog = $('#editor-dialog');
 const dialogContent = $('#editor-dialog-content');
 const dialogApply = $('#editor-dialog-apply');
+const confirmation = $('#confirmation-dialog');
+const confirmActions = confirmation.querySelector('.confirm-actions');
+const confirmCancel = confirmActions.querySelector('[value=cancel]');
+const confirmDiscard = confirmActions.querySelector('[value=discard]');
+const confirmApply = confirmActions.querySelector('[value=apply]');
+const compactConfirmation = matchMedia('(max-width:599px)');
+function orderConfirmationActions() {
+  if (confirmDiscard.hidden) return;
+  const active = document.activeElement;
+  const buttons = compactConfirmation.matches ? [confirmApply,confirmDiscard,confirmCancel] : [confirmCancel,confirmDiscard,confirmApply];
+  confirmActions.append(...buttons);
+  if (confirmation.open && buttons.includes(active)) active.focus({preventScroll:true});
+}
+compactConfirmation.addEventListener('change',orderConfirmationActions);
+function openKeeluneConfirmation({title, subject, description, action, destructive=false, cancel='取消', discard, onApply, onDiscard, onDismiss}) {
+  if (confirmation.open) return;
+  $('#confirmation-title').textContent = title;
+  const details = [];
+  for (const [id,text] of [['confirmation-subject',subject],['confirmation-description',description]]) {
+    const paragraph = document.getElementById(id);
+    paragraph.textContent = text || '';
+    paragraph.hidden = !text;
+    if (text) details.push(id);
+  }
+  if (details.length) confirmation.setAttribute('aria-describedby',details.join(' '));
+  else confirmation.removeAttribute('aria-describedby');
+  confirmCancel.textContent = cancel;
+  confirmApply.textContent = action;
+  confirmApply.classList.toggle('destructive',destructive);
+  confirmDiscard.hidden = !discard;
+  confirmDiscard.textContent = discard || '';
+  confirmActions.classList.toggle('triple',Boolean(discard));
+  if (discard) orderConfirmationActions();
+  else confirmActions.append(confirmCancel,confirmDiscard,confirmApply);
+  function finish(value) {
+    confirmation.close(value);
+    confirmation.onsubmit = null;
+    confirmation.oncancel = null;
+    if (value === 'apply') onApply?.();
+    else if (value === 'discard') onDiscard?.();
+    else onDismiss?.();
+  }
+  confirmation.onsubmit = event => {
+    event.preventDefault();
+    finish(event.submitter?.value || 'cancel');
+  };
+  confirmation.oncancel = event => { event.preventDefault(); finish('cancel'); };
+  confirmation.showModal();
+  confirmCancel.focus({preventScroll:true});
+}
+window.openKeeluneConfirmation = openKeeluneConfirmation;
 let submitPanel;
 function editorPanel(title, content, {action, onApply, focus, onDismiss} = {}) {
   dialog.classList.remove('tag-filter-dialog','draft-tag-dialog','destination-dialog');
@@ -2562,7 +2629,6 @@ function editorPanel(title, content, {action, onApply, focus, onDismiss} = {}) {
   dialogApply.textContent = action || '';
   dialogApply.hidden = !action;
   dialogApply.disabled = false;
-  dialogApply.classList.remove('destructive');
   $('#editor-dialog-cancel').textContent = action ? '取消' : '关闭';
   submitPanel = onApply;
   if (!dialog.open) dialog.showModal();
@@ -2743,41 +2809,36 @@ function confirmEmptyRecycle() {
   if (state.section !== 'recycle' || state.access !== 'write' || !hasRecycleContent()) return;
   const count = recycle.size;
   dismissDeleteNotice();
-  editorPanel('清空回收站？', '<p class="delete-summary">将永久删除回收站里的全部 ' + count +
-    ' 个条目及其历史和附件' + (recycledGroups.length ? '，以及其中的所有分组' : '') + '。此操作无法撤销。</p>', {
-      action:'清空回收站', onApply() {
-        for (let index = entries.length - 1; index >= 0; index--) {
-          if (recycle.has(entries[index].id)) entries.splice(index, 1);
-        }
-        recycle.clear();
-        recycledGroups.length = 0;
-        state.query = '';
-        $('#query').value = '';
-        dialog.close();
-        refreshAfterRemoval();
-        deleteNotice('回收站已清空');
-      },
-      onDismiss() { if (hasRecycleContent()) $('#empty-recycle').focus({preventScroll:true}); },
-    });
-  dialogApply.classList.add('destructive');
-  $('#editor-dialog-cancel').focus();
+  openKeeluneConfirmation({
+    title:'清空回收站？', subject:recycledGroups.length + ' 个分组，' + count + ' 个条目',
+    description:'条目、历史版本及附件将永久删除。', action:'清空回收站', destructive:true,
+    onApply() {
+      for (let index = entries.length - 1; index >= 0; index--) {
+        if (recycle.has(entries[index].id)) entries.splice(index,1);
+      }
+      recycle.clear();
+      recycledGroups.length = 0;
+      state.query = '';
+      $('#query').value = '';
+      refreshAfterRemoval();
+      deleteNotice('回收站已清空');
+    },
+    onDismiss() { if (hasRecycleContent()) $('#empty-recycle').focus({preventScroll:true}); },
+  });
 }
 function confirmPermanentDelete(entry) {
   if (state.access !== 'write') return;
   dismissDeleteNotice();
-  editorPanel('永久删除条目？', '<p class="delete-summary"><strong>' + escapeText(entry.title) +
-    '</strong></p><p>此条目及其历史和附件将被删除，无法撤销。</p>', {
-      action:'永久删除', onApply() {
-        entries.splice(entries.indexOf(entry),1);
-        recycle.delete(entry.id);
-        dialog.close();
-        refreshAfterRemoval();
-        deleteNotice('已永久删除「' + entry.title + '」');
-      },
-      onDismiss() { if (entries.includes(entry)) $('#entry-more')?.focus({preventScroll:true}); },
-    });
-  dialogApply.classList.add('destructive');
-  $('#editor-dialog-cancel').focus();
+  openKeeluneConfirmation({
+    title:'永久删除条目？', subject:entry.title, description:'删除后无法恢复。', action:'永久删除', destructive:true,
+    onApply() {
+      entries.splice(entries.indexOf(entry),1);
+      recycle.delete(entry.id);
+      refreshAfterRemoval();
+      deleteNotice('已永久删除「' + entry.title + '」');
+    },
+    onDismiss() { if (entries.includes(entry)) $('#entry-more')?.focus({preventScroll:true}); },
+  });
 }
 function newEditor() {
   if (state.access !== 'write' || isRecycleSection(state.section) || $('form.entry-editor')) return;
@@ -2787,8 +2848,8 @@ function newEditor() {
 function editSelectedEntry(template) {
   const entry = template ? null : entries.find(item => item.id === state.active);
   if ((!entry && !template) || state.access !== 'write' || isRecycleSection(state.section) || $('form.entry-editor')) return;
-  const workspace = $('#workspace'), detail = $('#detail'), discard = $('#discard-entry');
-  const previewClose = $('#preview-close-window'), confirmClose = $('#preview-close-confirm');
+  const workspace = $('#workspace'), detail = $('#detail');
+  const previewClose = $('#preview-close-window');
   const form = $('#entry-editor-template').content.firstElementChild.cloneNode(true);
   const find = selector => form.querySelector(selector);
   const title = find('[name=title]');
@@ -3049,11 +3110,11 @@ function editSelectedEntry(template) {
         typeTrigger.focus();
       }
       if (lost.length) {
-        editorPanel('切换到' + target.name + '？',
-          '<p>将清除已填的' + lost.map(escapeText).join('、') + '。</p>', {action:'切换类型',onApply:apply});
-        const cancel = $('#editor-dialog-cancel');
-        cancel.textContent = '继续编辑';
-        cancel.focus();
+        dialog.close();
+        openKeeluneConfirmation({
+          title:'切换到' + target.name + '？', description:'将清除已填的' + lost.join('、') + '。',
+          cancel:'继续编辑', action:'切换类型', onApply:apply, onDismiss:() => typeTrigger.focus(),
+        });
       } else apply();
     }; });
   };
@@ -3143,14 +3204,12 @@ function editSelectedEntry(template) {
           dialog.close();
           return;
         }
-        editorPanel('替换同名附件？', '<p class="attachment-replace">' + escapeText(file.name) + '</p>', {
-          action:'替换',
-          onApply() {
-            change(next => { next.files[existing] = {...file, pendingReplacement:true}; });
-            dialog.close();
-          },
+        dialog.close();
+        openKeeluneConfirmation({
+          title:'替换同名附件？', subject:file.name, description:'保存条目后替换原附件。', action:'替换',
+          onApply() { change(next => { next.files[existing] = {...file, pendingReplacement:true}; }); },
+          onDismiss:() => find('[data-action=files]').focus({preventScroll:true}),
         });
-        $('#editor-dialog-cancel').focus();
       };
     });
   }
@@ -3166,11 +3225,9 @@ function editSelectedEntry(template) {
     muted.forEach(element => { element.inert = false; });
     previewClose.disabled = true;
     previewClose.onclick = null;
-    confirmClose.onclose = null;
     workspace.classList.remove('editing');
     detail.classList.remove('editing');
     const scroll = find('.editor-scroll').scrollTop;
-    discard.onclose = null;
     render();
     if (entry) {
       if (saved && state.active !== entry.id) {
@@ -3202,24 +3259,22 @@ function editSelectedEntry(template) {
     previewClose.closest('details').open = false;
     const customChanged = !custom.hidden && (customName.value.trim() || !customProtection.checked);
     if (!dirty() && !customChanged) { closeEditor(false,true); return; }
-    confirmClose.returnValue = 'continue';
-    confirmClose.showModal();
-  };
-  confirmClose.onclose = () => {
-    if (confirmClose.returnValue === 'discard') { closeEditor(false,true); return; }
-    if (confirmClose.returnValue === 'save') {
-      leaveAfterSave = true;
-      form.requestSubmit();
-      leaveAfterSave = false;
-      return;
-    }
-    (lastEditorFocus.isConnected ? lastEditorFocus : title).focus({preventScroll:true});
+    openKeeluneConfirmation({
+      title:'保存修改？', cancel:'继续编辑', discard:'放弃修改', action:'保存',
+      onDismiss:() => (lastEditorFocus.isConnected ? lastEditorFocus : title).focus({preventScroll:true}),
+      onDiscard:() => closeEditor(false,true),
+      onApply() {
+        leaveAfterSave = true;
+        form.requestSubmit();
+        leaveAfterSave = false;
+      },
+    });
   };
   function cancel() {
     if (!dirty()) { closeEditor(); return; }
-    discard.returnValue = '';
-    discard.onclose = () => { if (discard.returnValue === 'discard') closeEditor(); };
-    discard.showModal();
+    openKeeluneConfirmation({
+      title:'放弃未保存的修改？', cancel:'继续编辑', action:'放弃修改', destructive:true, onApply:() => closeEditor(),
+    });
   }
   drawIcons(form);
   form.addEventListener('focusout', () => { previousInput = null; });
@@ -3739,11 +3794,10 @@ function removeGroup(group) {
  const count = `${branch.length - 1} 个子分组和 ${members.length} 个条目`;
  const title = permanent ? `永久删除「${group.name}」？` : `将「${group.name}」移入回收站？`;
  const message = permanent ? `包含 ${count}。此操作无法撤销。` : `其中的 ${count}也会移入。你可以在回收站恢复整个分组。`;
- editorPanel(title,'<p class="delete-summary">' + message + '</p>', {
-   action, onApply() { dialog.close(); perform(); }
+ openKeeluneConfirmation({
+   title, description:message, action, destructive:permanent, onApply:perform,
+   onDismiss:() => $('#group-actions').focus({preventScroll:true}),
  });
- if (permanent) dialogApply.classList.add('destructive');
- $('#editor-dialog-cancel').focus();
 }
 function groupActions() {
  const group = groups.find(item => item.id === state.section) || recycledGroupFor(state.section);
@@ -3811,7 +3865,7 @@ document.addEventListener('click', event => {
 });
 document.addEventListener('keydown', event => {
   if ($('#dashboard-view').hidden || event.defaultPrevented || event.key !== 'Escape' ||
-      groupDialog.open || $('#discard-entry').open || dialog.open || $('#generator').open) return;
+      document.querySelector('dialog[open]')) return;
   if (closeSort(true)) {
     event.preventDefault();
   } else if ($('#back')?.getClientRects().length) {

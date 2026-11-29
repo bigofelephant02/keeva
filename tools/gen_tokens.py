@@ -68,6 +68,7 @@ def dart(t, variants):
     o += consts('KWindow', '原生窗口内容区尺寸。', t['window'])
     o += consts('KBrand', '品牌标志尺寸与开场动画。', t['brand'])
     o += consts('KPopover', '信息浮层几何。', t['popover'])
+    o += consts('KConfirm', '确认弹窗的专用几何。', t['confirm'])
     o += [f'/// 动效与时间窗口。', 'abstract final class KDurations { ' + ' '.join(
         f'static const {k} = Duration(milliseconds: {v});' for k, v in t['motionMs'].items()) + ' }']
     c = t['control']; p, h = c['pointer'], c['touch']; keys = list(p); assert keys == list(h)
@@ -108,15 +109,43 @@ enum SettingsWindowTokens {{
 def css(t):
     col = t['colors']
     def decl(d): return ' '.join(f'--k-{k}:{v};' for k, v in d.items())
+    def confirm_type(role, values):
+        size, line, weight = values
+        return {f'confirm-{role}Size': f'{size / 16:g}rem',
+                f'confirm-{role}Line': f'{line / size:g}',
+                f'confirm-{role}Weight': weight}
     size = {'toast-duration-ms': t['motionMs']['toast'],
             'opacity-tonalFill': f"{t['stateOpacity']['tonalFill']:.0%}",
             **{f'space-{k}': f'{v}px' for k, v in t['space'].items()},
             **{f'radius-{k}': f'{v}px' for k, v in t['radius'].items()},
+            **{f'stroke-{k}': f'{v}px' for k, v in t['stroke'].items()},
             **{f'icon-{k}': (str(v) if k == 'stroke' else f'{v}px') for k, v in t['icon'].items()},
             **{f'control-{k}': f'{v}px' for k, v in t['control']['pointer'].items()}}
+    confirm = t['confirm']
+    pointer, touch = t['control']['pointer'], t['control']['touch']
+    size.update({
+        'confirm-max': f"{t['layout']['dialogMax']}px",
+        'confirm-inset': f"{pointer['pageInset']}px",
+        'confirm-edge': 'var(--k-space-lg)',
+        'confirm-actionGap': 'var(--k-space-related)',
+        'confirm-stackGap': f"{confirm['stackGap']}px",
+        'confirm-actionHeight': f"{pointer['target']}px",
+        'confirm-actionMinWidth': f"{confirm['actionMinWidth']}px",
+        **confirm_type('title', t['type']['roles']['dialogTitle']),
+        **confirm_type('subject', t['type']['roles']['confirmSubject']),
+        **confirm_type('body', t['type']['roles']['entrySubtitle']),
+        **confirm_type('action', t['type']['byInput']['pointer']['confirmAction']),
+    })
+    compact = {'confirm-max': f"{confirm['compactMax']}px",
+               'confirm-inset': f"{touch['pageInset']}px",
+               'confirm-edge': 'var(--k-space-xl)'}
+    touch_actions = {'confirm-actionHeight': f"{confirm['touchActionHeight']}px",
+                    **confirm_type('action', t['type']['byInput']['touch']['confirmAction'])}
     return '\n'.join([
         H5_START + ' (GENERATED from design/tokens.json by tools/gen_tokens.py; do not edit) ===== */',
         ':root{ ' + decl(col['light']) + ' ' + decl(size) + f" --k-shadow:{t['shadow']['light']}; }}",
+        f"@media(width < {t['breakpoint']['medium']}px){{ :root{{ " + decl(compact) + ' } }',
+        '@media(pointer:coarse){ :root{ ' + decl(touch_actions) + ' } }',
         ':root:has([data-theme=dark]:not([hidden])), [data-theme=dark]{ ' + decl(col['dark']) + f" --k-shadow:{t['shadow']['dark']}; }}",
         '[data-contrast=high]{ ' + decl(col['highContrastLight']) + ' }',
         '[data-theme=dark][data-contrast=high]{ ' + decl(col['highContrastDark']) + ' }', '', ''])
