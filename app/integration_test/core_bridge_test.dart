@@ -8,12 +8,14 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show ExternalLibrary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/main.dart';
+import 'package:keelune/platform/platform_channel.dart';
 
 import 'support/synthetic_platform.dart';
 import 'support/actions.dart';
@@ -59,7 +61,26 @@ void main() {
     await settle(t);
     expect(access.accessView().phase, access.AccessPhase.unlocked);
     expect(access.accessView().target?.kdbxMinor, 1);
-    final work = workspaceStart().groups.children.singleWhere(
+    final start = workspaceStart();
+    expect(
+      start.writeRestriction,
+      WriteRestrictionView.safePublicationUnavailable,
+    );
+    expect(find.byKey(const Key('workspace-new-entry')), findsNothing);
+    await expectLater(
+      const PlatformChannel().planSiblingStage(
+        'synthetic-reference',
+        operationId: '7290a837-8dc1-4270-9afe-346bba18fd0d',
+      ),
+      throwsA(
+        isA<PlatformException>().having(
+          (error) => error.code,
+          'code',
+          'unsupported',
+        ),
+      ),
+    );
+    final work = start.groups.children.singleWhere(
       (group) => group.name == 'Work',
     );
     final workButton = find.byKey(Key('group-${work.id}'));
@@ -69,6 +90,7 @@ void main() {
 
     await t.tap(find.text('Synthetic mail'));
     await settle(t);
+    expect(find.byKey(const Key('workspace-edit-entry')), findsNothing);
     expect(find.text('SYNTHETIC_SENTINEL'), findsNothing);
     expect(find.byKey(const Key('field-otp')), findsNothing);
     await t.tap(find.byKey(const Key('reveal-Password')));

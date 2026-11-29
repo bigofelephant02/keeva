@@ -1,10 +1,12 @@
+#[path = "save/stage_recovery.rs"]
+mod stage_recovery;
 mod support;
 
 use keelune_core::{
     Core, Zeroizing,
     close::{CloseReply, Scope as CloseScope},
     draft::{self, Change, Target, Template},
-    save::{Claim, Effect, Error, Event, Outcome, Publication, Reply},
+    save::{Claim, Effect, Error, Event, Outcome, Publication, Reply, StageSlot},
     workspace::Scope,
 };
 use keelune_platform::{ConditionalFilePlatform, drive_save, run_save_effect};
@@ -154,7 +156,13 @@ fn restart_with_a_missing_stage_keeps_the_workbench_locked_and_the_original_unto
     let Effect::Publish { prepared, .. } = publication else {
         unreachable!()
     };
-    fixture.platform.discard_prepared(&prepared);
+    fixture
+        .platform
+        .discard_sibling_stage(&StageSlot {
+            reference: prepared.reference,
+            location_reference: prepared.location_reference,
+        })
+        .unwrap();
     let original = fixture.platform.files[PATH].clone();
     fixture.restart();
     let (events, _) = fixture.unlock(&id, PASSWORD);
@@ -344,7 +352,13 @@ fn losing_only_the_prepared_file_never_claims_an_external_change() {
     let Effect::Publish { prepared, .. } = &publish else {
         unreachable!()
     };
-    fixture.platform.discard_prepared(prepared);
+    fixture
+        .platform
+        .discard_sibling_stage(&StageSlot {
+            reference: prepared.reference.clone(),
+            location_reference: prepared.location_reference.clone(),
+        })
+        .unwrap();
     let reply = run_save_effect(&fixture.core, &mut fixture.platform, publish);
     assert_eq!(
         drive_save(&fixture.core, &mut fixture.platform, reply),

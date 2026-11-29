@@ -16,9 +16,15 @@ use support::{Fixture, PASSWORD, SENTINEL, synthetic_vault};
 fn capability_list_matches_trait_and_swift_channel() {
     let swift = include_str!("../../../app/macos/Runner/MainFlutterWindow.swift");
     let dart = include_str!("../../../app/lib/platform/platform_channel.dart");
+    let swift_cases = swift
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("case "))
+        .filter_map(|line| line.split_once(':').map(|(patterns, _)| patterns))
+        .flat_map(|patterns| patterns.split(',').map(str::trim))
+        .collect::<std::collections::HashSet<_>>();
     for name in CAPABILITIES {
         assert!(
-            swift.contains(&format!("case \"{name}\"")),
+            swift_cases.contains(format!("\"{name}\"").as_str()),
             "Swift lacks {name}"
         );
         assert!(dart.contains(&format!("'{name}'")), "Dart lacks {name}");

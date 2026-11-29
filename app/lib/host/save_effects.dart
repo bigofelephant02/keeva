@@ -70,10 +70,6 @@ extension DraftSaveHost on EffectHost {
       await _platform.endAccess(effect.reference);
       return null;
     }
-    if (kind == DraftSaveEffectKindView.discardPreparedFile) {
-      await _platform.discardPreparedFile(effect.prepared!.reference);
-      return null;
-    }
     if (kind == DraftSaveEffectKindView.releaseReference) {
       await _platform.releaseReference(effect.reference);
       return null;
@@ -88,6 +84,7 @@ extension DraftSaveHost on EffectHost {
       String? scope,
       String? value,
       PreparedFileView? prepared,
+      DraftSaveSlotView? slot,
       FileErrorView? error,
     }) => DraftSaveOutcomeView(
       kind: kind,
@@ -98,6 +95,7 @@ extension DraftSaveHost on EffectHost {
       identityScope: scope,
       identityValue: value,
       prepared: prepared,
+      slot: slot,
       error: error,
     );
 
@@ -118,6 +116,18 @@ extension DraftSaveHost on EffectHost {
             scope: file.scope,
             value: file.value,
           );
+        case DraftSaveEffectKindView.planSiblingStage:
+          final slot = await _platform.planSiblingStage(
+            effect.reference,
+            operationId: effect.operationId!,
+          );
+          return result(
+            DraftSaveOutcomeKindView.stagePlanned,
+            slot: DraftSaveSlotView(
+              reference: slot.reference,
+              locationReference: slot.locationReference,
+            ),
+          );
         case DraftSaveEffectKindView.stageSiblingFile:
           final bytes = claim.bytes!;
           try {
@@ -127,16 +137,28 @@ extension DraftSaveHost on EffectHost {
             );
             return result(
               DraftSaveOutcomeKindView.fileStaged,
-              prepared: PreparedFileView(
-                reference: file.reference,
-                identityScope: file.scope,
-                identityValue: file.value,
-                locationReference: file.location,
-              ),
+              prepared: _preparedFileView(file),
             );
           } finally {
             bytes.fillRange(0, bytes.length, 0);
           }
+        case DraftSaveEffectKindView.inspectSiblingStage:
+          final slot = effect.slot!;
+          final file = await _platform.inspectSiblingStage(
+            slot.reference,
+            locationReference: slot.locationReference,
+          );
+          return result(
+            DraftSaveOutcomeKindView.stageInspected,
+            prepared: file == null ? null : _preparedFileView(file),
+          );
+        case DraftSaveEffectKindView.discardSiblingStage:
+          final slot = effect.slot!;
+          await _platform.discardSiblingStage(
+            slot.reference,
+            locationReference: slot.locationReference,
+          );
+          return result(DraftSaveOutcomeKindView.stageDiscarded);
         case DraftSaveEffectKindView.publishIfUnchanged:
           final original = effect.expected!;
           final published = await _platform.publishFileIfUnchanged(
@@ -164,7 +186,6 @@ extension DraftSaveHost on EffectHost {
             error: published.error == null ? null : _fileError(published.error),
           );
         case DraftSaveEffectKindView.endAccess:
-        case DraftSaveEffectKindView.discardPreparedFile:
         case DraftSaveEffectKindView.releaseReference:
           return null;
       }
@@ -178,8 +199,14 @@ extension DraftSaveHost on EffectHost {
           : 'unsupported';
       final error = _fileError(code);
       final response = switch (kind) {
+        DraftSaveEffectKindView.planSiblingStage =>
+          DraftSaveOutcomeKindView.stagePlanned,
         DraftSaveEffectKindView.stageSiblingFile =>
           DraftSaveOutcomeKindView.stageFailed,
+        DraftSaveEffectKindView.inspectSiblingStage =>
+          DraftSaveOutcomeKindView.stageInspected,
+        DraftSaveEffectKindView.discardSiblingStage =>
+          DraftSaveOutcomeKindView.stageDiscarded,
         DraftSaveEffectKindView.publishIfUnchanged =>
           code == 'unsupported'
               ? DraftSaveOutcomeKindView.unsupported
@@ -189,4 +216,12 @@ extension DraftSaveHost on EffectHost {
       return result(response, error: error);
     }
   }
+
+  PreparedFileView _preparedFileView(PreparedSiblingFile file) =>
+      PreparedFileView(
+        reference: file.reference,
+        identityScope: file.scope,
+        identityValue: file.value,
+        locationReference: file.location,
+      );
 }

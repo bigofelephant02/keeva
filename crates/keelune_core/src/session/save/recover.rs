@@ -22,7 +22,7 @@ impl Core {
     pub(in crate::session) fn begin_commit_recovery(
         &self,
         state: &mut State,
-        record: Record,
+        evidence: Evidence,
         digest: Zeroizing<[u8; 32]>,
         original_auth: &draft::Authenticated,
         now_ms: u64,
@@ -33,32 +33,55 @@ impl Core {
         if state.external_modification.is_some() {
             return Err(RecoveryHold::TargetConflict);
         }
+        let library = match &evidence {
+            Evidence::Prepared(record) => &record.library,
+            Evidence::Reserved(reservation) => &reservation.library,
+        };
+        let original = evidence.original();
         let target = state
             .access
             .target
             .as_ref()
             .filter(|target| {
-                target.id == record.library
-                    && target.identity.as_ref() == Some(&record.original.identity)
+                &target.id == library
+                    && target.identity.as_ref() == Some(&original.identity)
                     && !target.read_only
             })
             .ok_or(RecoveryHold::Unavailable)?;
         if state.access.stopped || self.draft_salt.is_none() {
             return Err(RecoveryHold::Unavailable);
         }
-        let stored = self
-            .recovery()
-            .ok_or(RecoveryHold::Storage)?
-            .get(&record.library)
-            .map_err(|_| RecoveryHold::Storage)?;
-        if stored.as_ref() != Some(&record) {
+        let store = self.recovery().ok_or(RecoveryHold::Storage)?;
+        let execution = store
+            .acquire_execution(library)
+            .map_err(|error| match error {
+                commit_recovery::Error::Busy => RecoveryHold::Busy,
+                _ => RecoveryHold::Storage,
+            })?;
+        let stored = store.evidence(library).map_err(|_| RecoveryHold::Storage)?;
+        if stored.as_ref() != Some(&evidence) {
             return Err(RecoveryHold::Storage);
         }
         let key_file = original_auth
-            .authorized_source_factor(&record.original.identity, &record.original.digest)
+            .authorized_source_factor(&original.identity, &original.digest)
             .map_err(|_| RecoveryHold::TargetConflict)?;
         let reference = target.reference.clone();
         let id = state.token();
+        let original = original.clone();
+        let library = library.clone();
+        let (reservation, record, needs_discard) = match evidence {
+            Evidence::Reserved(reservation) => {
+                let discarding = reservation.discarding;
+                (Some(reservation), None, discarding)
+            }
+            Evidence::Prepared(record) => {
+                store
+                    .settle_promotion(&record)
+                    .map_err(|_| RecoveryHold::Storage)?;
+                let discarding = record.discarding;
+                (None, Some(record), discarding)
+            }
+        };
         let mut save = Pending {
             id,
             session: String::new(),
@@ -67,16 +90,18 @@ impl Core {
                 challenge: None,
                 now_ms,
             }),
-            original: record.original.clone(),
+            original,
             reference,
             readback_reference: None,
-            library: record.library.clone(),
+            library,
             epoch: state.epoch,
             token: id,
             phase: Phase::Leasing(ReadPurpose::RecoveryStage),
             claimed: false,
             lease: None,
-            staged: Some(Staged {
+            _execution: execution,
+            reservation,
+            staged: record.as_ref().map(|record| Staged {
                 file: PreparedFile {
                     reference: record.staged_reference.clone(),
                     identity: record.staged.identity.clone(),
@@ -84,10 +109,21 @@ impl Core {
                 },
                 version: record.staged.clone(),
             }),
-            record: Some(record),
+            record,
             publication_uncertain: None,
         };
-        let effect = save.read(state, ReadPurpose::RecoveryStage);
+        if needs_discard {
+            let mut reply = Reply::default();
+            save.discard_stage(state, Some(store), &mut reply, None);
+            return Ok(reply);
+        }
+        let effect = if save.reservation.is_some() {
+            let slot = save.stage_slot().expect("reservation has a staging slot");
+            let token = save.queue(state, Phase::InspectingStage);
+            Effect::RecoverStage { token, slot }
+        } else {
+            save.read(state, ReadPurpose::RecoveryStage)
+        };
         state.pending_save = Some(save);
         Ok(Reply {
             effects: vec![effect],
@@ -112,6 +148,10 @@ impl Core {
                 return true;
             }
             Ok(ReadValue::RecoveryStageVerified) => {
+                if save.promote_recovered_slot(self.recovery()).is_err() {
+                    save.hold_recovery(state, reply, RecoveryHold::Storage);
+                    return true;
+                }
                 reply.effects.push(save.publish(state));
                 state.pending_save = Some(save);
                 return true;
@@ -160,18 +200,32 @@ impl Core {
                 save.readback_reference = None;
                 self.publish_recovered_unlock(state, *model, recovery.now_ms, &mut access);
                 self.clear_recovery_key_picker(state, &mut access);
+                self.release_access_refs(state, vec![record.staged_reference.clone()], &mut access);
                 save.finish_verified(state, reply);
                 reply.events.push(Event::RecoveryCompleted { access });
                 return false;
             }
             Err(Error::Candidate)
                 if purpose == ReadPurpose::RecoveryStage
-                    && save
+                    && (save
                         .record
                         .as_ref()
-                        .is_some_and(|record| record.changes_credentials) =>
+                        .is_some_and(|record| record.changes_credentials)
+                        || save
+                            .reservation
+                            .as_ref()
+                            .is_some_and(|reservation| reservation.changes_credentials)) =>
             {
-                save.await_recovery_credentials(state, reply);
+                if save.promote_recovered_slot(self.recovery()).is_ok() {
+                    save.await_recovery_credentials(state, reply);
+                } else {
+                    save.hold_recovery(state, reply, RecoveryHold::Storage);
+                }
+            }
+            Err(Error::ExternalModification | Error::Limit)
+                if purpose == ReadPurpose::RecoveryStage && save.reservation.is_some() =>
+            {
+                save.discard_stage(state, self.recovery(), reply, None);
             }
             _ if purpose == ReadPurpose::SelectedKeyFile => {
                 save.await_recovery_credentials(state, reply);

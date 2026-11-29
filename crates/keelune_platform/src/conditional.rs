@@ -7,34 +7,46 @@ use super::{FakePlatform, Platform, open_file_result};
 
 impl FakePlatform {
     pub fn prepared_file_count(&self) -> usize {
-        self.staged_siblings.len()
+        self.staged_siblings
+            .values()
+            .filter(|stage| matches!(stage.state, SlotState::Written(_)))
+            .count()
     }
 
     pub fn publish_attempt_count(&self) -> usize {
         self.publish_attempts
     }
 
-    fn take_staged_slot(&mut self, reference: &str) -> Option<(FileIdentity, Vec<u8>)> {
-        let stage = self.staged_siblings.remove(reference)?;
+    fn retire_staged_slot(&mut self, reference: &str) -> Option<Vec<u8>> {
+        let stage = self.staged_siblings.get_mut(reference)?;
+        // Keep the slot binding so a later call can confirm absence again.
+        stage.state = SlotState::Retired;
         self.references.remove(reference);
-        if self.identities.get(&stage.slot_path) != Some(&stage.identity) {
-            return None;
-        }
         self.identities.remove(&stage.slot_path);
-        self.files
-            .remove(&stage.slot_path)
-            .map(|bytes| (stage.identity, bytes))
+        self.files.remove(&stage.slot_path)
     }
 }
 
 pub trait ConditionalFilePlatform: Platform {
-    /// The prepared reference opens the staged file. Its location reference always
-    /// opens the current object at the intended destination, including after replacement.
-    fn stage_sibling(
+    /// Reserve references for an operation without creating a file.
+    fn plan_sibling_stage(
         &mut self,
         target: &str,
+        operation_id: &str,
+    ) -> Result<save::StageSlot, FileError>;
+    /// Exclusively create and sync a file in a slot issued by `plan_sibling_stage`.
+    fn stage_sibling(
+        &mut self,
+        reference: &str,
         bytes: &[u8],
     ) -> Result<save::PreparedFile, FileError>;
+    /// Confirm the owned file in a slot, or confirm the slot is empty.
+    fn inspect_sibling_stage(
+        &mut self,
+        slot: &save::StageSlot,
+    ) -> Result<Option<save::PreparedFile>, FileError>;
+    /// Confirm durable absence after removing only the object owned by the slot.
+    fn discard_sibling_stage(&mut self, slot: &save::StageSlot) -> Result<(), FileError>;
     fn publish_file_if_unchanged(
         &mut self,
         target: &str,
@@ -42,8 +54,6 @@ pub trait ConditionalFilePlatform: Platform {
         prepared: &save::PreparedFile,
         prepared_digest: &[u8; 32],
     ) -> save::Publication;
-    /// Discard the staged object only. A consumed staging reference cannot remove a published file.
-    fn discard_prepared(&mut self, prepared: &save::PreparedFile);
 }
 
 pub fn drive_save(
@@ -95,10 +105,35 @@ pub fn run_save_effect(
             platform.end_access(&lease);
             return save::Reply::default();
         }
+        Effect::PlanStage {
+            token,
+            reference,
+            operation_id,
+        } => match core.claim_save_effect(token) {
+            Some(Claim::Perform) => Outcome::StagePlanned {
+                token,
+                result: platform.plan_sibling_stage(&reference, &operation_id),
+            },
+            _ => Outcome::Skipped { token },
+        },
         Effect::Stage { token, reference } => match core.claim_save_effect(token) {
             Some(Claim::Stage(bytes)) => Outcome::Staged {
                 token,
                 result: platform.stage_sibling(&reference, &bytes),
+            },
+            _ => Outcome::Skipped { token },
+        },
+        Effect::RecoverStage { token, slot } => match core.claim_save_effect(token) {
+            Some(Claim::Perform) => Outcome::StageRecovered {
+                token,
+                result: platform.inspect_sibling_stage(&slot),
+            },
+            _ => Outcome::Skipped { token },
+        },
+        Effect::DiscardStage { token, slot } => match core.claim_save_effect(token) {
+            Some(Claim::Perform) => Outcome::StageDiscarded {
+                token,
+                result: platform.discard_sibling_stage(&slot),
             },
             _ => Outcome::Skipped { token },
         },
@@ -123,10 +158,6 @@ pub fn run_save_effect(
                 }
             }
         }
-        Effect::Discard { prepared } => {
-            platform.discard_prepared(&prepared);
-            return save::Reply::default();
-        }
         Effect::ReleaseReference { reference } => {
             platform.release_reference(&reference);
             return save::Reply::default();
@@ -138,58 +169,150 @@ pub fn run_save_effect(
 pub(super) struct Staged {
     target_path: String,
     slot_path: String,
-    identity: FileIdentity,
+    location_reference: String,
+    state: SlotState,
+}
+
+enum SlotState {
+    Planned,
+    Written(FileIdentity),
+    Retired,
 }
 
 impl ConditionalFilePlatform for FakePlatform {
-    fn stage_sibling(
+    fn plan_sibling_stage(
         &mut self,
         target: &str,
-        bytes: &[u8],
-    ) -> Result<save::PreparedFile, FileError> {
-        if self.fail_staging {
+        operation_id: &str,
+    ) -> Result<save::StageSlot, FileError> {
+        if operation_id.is_empty() {
             return Err(FileError::Io);
         }
-        let path = self
-            .references
+        let target_path = self
+            .reference_locations
             .get(target)
             .cloned()
             .ok_or(FileError::NotFound)?;
-        if self.read_only.contains(&path) {
+        if self.read_only.contains(&target_path) {
             return Err(FileError::PermissionDenied);
         }
-        let identity = FileIdentity {
-            scope: "fixture".into(),
-            value: self.id("object"),
-        };
-        let reference = self.id("prepared");
-        let slot_path = Path::new(&path)
-            .with_file_name(format!(".{reference}"))
+        let reference = format!("stage-slot-{operation_id}");
+        if let Some(stage) = self.staged_siblings.get(&reference) {
+            if stage.target_path != target_path {
+                return Err(FileError::Io);
+            }
+            return Ok(save::StageSlot {
+                reference,
+                location_reference: stage.location_reference.clone(),
+            });
+        }
+        let slot_name = self.id(".prepared");
+        let slot_path = Path::new(&target_path)
+            .with_file_name(slot_name)
             .into_os_string()
             .into_string()
             .map_err(|_| FileError::Io)?;
         if self.files.contains_key(&slot_path) {
             return Err(FileError::Io);
         }
-        let location_reference = self.id("location");
-        self.references
-            .insert(location_reference.clone(), path.clone());
+        let location_reference = self.grant_location("location", &target_path);
         self.references.insert(reference.clone(), slot_path.clone());
-        self.files.insert(slot_path.clone(), bytes.to_vec());
-        self.identities.insert(slot_path.clone(), identity.clone());
         self.staged_siblings.insert(
             reference.clone(),
             Staged {
-                target_path: path,
+                target_path,
                 slot_path,
-                identity: identity.clone(),
+                location_reference: location_reference.clone(),
+                state: SlotState::Planned,
             },
         );
-        Ok(save::PreparedFile {
+        Ok(save::StageSlot {
             reference,
+            location_reference,
+        })
+    }
+
+    fn stage_sibling(
+        &mut self,
+        reference: &str,
+        bytes: &[u8],
+    ) -> Result<save::PreparedFile, FileError> {
+        if self.fail_staging {
+            return Err(FileError::Io);
+        }
+        let stage = self
+            .staged_siblings
+            .get(reference)
+            .ok_or(FileError::NotFound)?;
+        if self.read_only.contains(&stage.target_path) || self.read_only.contains(&stage.slot_path)
+        {
+            return Err(FileError::PermissionDenied);
+        }
+        if !matches!(stage.state, SlotState::Planned)
+            || self.references.get(reference) != Some(&stage.slot_path)
+            || self.files.contains_key(&stage.slot_path)
+        {
+            return Err(FileError::Io);
+        }
+        let location_reference = stage.location_reference.clone();
+        let slot_path = stage.slot_path.clone();
+        let identity = FileIdentity {
+            scope: "fixture".into(),
+            value: self.id("object"),
+        };
+        self.files.insert(slot_path.clone(), bytes.to_vec());
+        self.identities.insert(slot_path, identity.clone());
+        self.staged_siblings
+            .get_mut(reference)
+            .expect("verified staging slot")
+            .state = SlotState::Written(identity.clone());
+        Ok(save::PreparedFile {
+            reference: reference.into(),
             identity,
             location_reference,
         })
+    }
+
+    fn inspect_sibling_stage(
+        &mut self,
+        slot: &save::StageSlot,
+    ) -> Result<Option<save::PreparedFile>, FileError> {
+        let stage = self
+            .staged_siblings
+            .get(&slot.reference)
+            .ok_or(FileError::NotFound)?;
+        if slot.location_reference != stage.location_reference {
+            return Err(FileError::Io);
+        }
+        if !self.files.contains_key(&stage.slot_path) {
+            return Ok(None);
+        }
+        let SlotState::Written(identity) = &stage.state else {
+            return Err(FileError::Io);
+        };
+        if self.references.get(&slot.reference) != Some(&stage.slot_path)
+            || self.identities.get(&stage.slot_path) != Some(identity)
+        {
+            return Err(FileError::Io);
+        }
+        Ok(Some(save::PreparedFile {
+            reference: slot.reference.clone(),
+            identity: identity.clone(),
+            location_reference: slot.location_reference.clone(),
+        }))
+    }
+
+    fn discard_sibling_stage(&mut self, slot: &save::StageSlot) -> Result<(), FileError> {
+        let owned = self.inspect_sibling_stage(slot)?;
+        if owned.is_some()
+            && self
+                .read_only
+                .contains(&self.staged_siblings[&slot.reference].slot_path)
+        {
+            return Err(FileError::PermissionDenied);
+        }
+        self.retire_staged_slot(&slot.reference);
+        Ok(())
     }
 
     fn publish_file_if_unchanged(
@@ -204,24 +327,28 @@ impl ConditionalFilePlatform for FakePlatform {
         if self.conditional_unsupported {
             return Publication::Unsupported;
         }
-        let Some(path) = self.references.get(target).cloned() else {
+        let Some(path) = self.reference_locations.get(target).cloned() else {
             return Publication::NotPublished(FileError::PermissionDenied);
         };
         if self.fail_writes || self.read_only.contains(&path) {
             return Publication::NotPublished(FileError::PermissionDenied);
         }
-        let Some(stage) = self.staged_siblings.get(&prepared.reference) else {
-            return Publication::NotPublished(FileError::NotFound);
+        let slot = save::StageSlot {
+            reference: prepared.reference.clone(),
+            location_reference: prepared.location_reference.clone(),
         };
-        let Some(bytes) = self.files.get(&stage.slot_path) else {
-            return Publication::NotPublished(FileError::NotFound);
-        };
+        match self.inspect_sibling_stage(&slot) {
+            Ok(Some(staged)) if &staged == prepared => {}
+            Ok(Some(_)) => return Publication::NotPublished(FileError::Io),
+            Ok(None) => return Publication::NotPublished(FileError::NotFound),
+            Err(error) => return Publication::NotPublished(error),
+        }
+        let stage = &self.staged_siblings[&prepared.reference];
+        let bytes = &self.files[&stage.slot_path];
         if stage.target_path != path
-            || stage.identity != prepared.identity
-            || self.references.get(&prepared.reference) != Some(&stage.slot_path)
-            || self.references.get(&prepared.location_reference) != Some(&path)
-            || self.identities.get(&stage.slot_path) != Some(&stage.identity)
-            || &save::FileVersion::observed(stage.identity.clone(), bytes).digest != prepared_digest
+            || stage.location_reference != target
+            || &save::FileVersion::observed(prepared.identity.clone(), bytes).digest
+                != prepared_digest
         {
             return Publication::NotPublished(FileError::Io);
         }
@@ -235,29 +362,19 @@ impl ConditionalFilePlatform for FakePlatform {
         if &observed != expected {
             return Publication::ConditionFailed;
         }
-        let Some((identity, bytes)) = self.take_staged_slot(&prepared.reference) else {
+        let Some(bytes) = self.retire_staged_slot(&prepared.reference) else {
             return Publication::NotPublished(FileError::Io);
         };
         self.files.insert(path.clone(), bytes);
-        self.identities.insert(path.clone(), identity);
-        let reference = self.id("ref");
-        self.references.insert(reference.clone(), path);
+        self.identities
+            .insert(path.clone(), prepared.identity.clone());
+        let reference = self.grant_location("ref", &path);
         if self.conditional_result_unknown {
             Publication::Unknown {
                 reference: Some(reference),
             }
         } else {
             Publication::Published { reference }
-        }
-    }
-
-    fn discard_prepared(&mut self, prepared: &save::PreparedFile) {
-        if self
-            .staged_siblings
-            .get(&prepared.reference)
-            .is_some_and(|stage| stage.identity == prepared.identity)
-        {
-            self.take_staged_slot(&prepared.reference);
         }
     }
 }

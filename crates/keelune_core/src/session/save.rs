@@ -4,6 +4,7 @@ use std::fs::File;
 use keepass::Database;
 use zeroize::Zeroizing;
 
+use super::commit_recovery::staging::{Evidence, StagingReservation};
 use super::commit_recovery::{self, Record};
 use super::{
     Core, FileError, FileIdentity, FileResult, State, Token, draft, structure, workspace,
@@ -18,6 +19,7 @@ mod operation;
 mod readback;
 mod recover;
 mod settings;
+mod staging;
 mod types;
 pub use credential_picker::{CredentialKeyFileSelection, CredentialPickerReply};
 use credentials::Credentials;
@@ -40,8 +42,14 @@ enum Phase {
     Leasing(ReadPurpose),
     Opening(ReadPurpose),
     Reading(ReadPurpose),
+    Planning {
+        candidate: PreparedCandidate,
+        operation_id: String,
+    },
     Staging(PreparedCandidate),
     Recording,
+    InspectingStage,
+    Discarding(Option<Error>),
     Publishing,
     Unresolved,
 }
@@ -69,6 +77,8 @@ pub(super) struct Pending {
     phase: Phase,
     claimed: bool,
     lease: Option<String>,
+    _execution: File,
+    reservation: Option<StagingReservation>,
     staged: Option<Staged>,
     record: Option<Record>,
     publication_uncertain: Option<bool>,
@@ -132,6 +142,10 @@ impl Pending {
         self.reference == reference
             || self.readback_reference.as_deref() == Some(reference)
             || self.operation.new_key_file_reference() == Some(reference)
+            || self.reservation.as_ref().is_some_and(|reservation| {
+                reservation.slot_reference == reference
+                    || reservation.location_reference == reference
+            })
             || self.staged.as_ref().is_some_and(|staged| {
                 staged.file.location_reference == reference || staged.file.reference == reference
             })
@@ -163,13 +177,6 @@ impl Pending {
 
     fn cleanup(mut self, reply: &mut Reply) {
         self.end_access(reply);
-        if !matches!(&self.operation, Operation::Recovery(_))
-            && let Some(staged) = self.staged
-        {
-            reply.effects.push(Effect::Discard {
-                prepared: staged.file,
-            });
-        }
         if let Some(reference) = self
             .readback_reference
             .filter(|reference| reference != &self.reference)
@@ -214,7 +221,11 @@ impl Pending {
             original: self.original.clone(),
             staged_reference: staged.file.reference.clone(),
             staged: staged.version.clone(),
-            changes_credentials: matches!(self.operation, Operation::Credentials(_)),
+            changes_credentials: self
+                .reservation
+                .as_ref()
+                .is_some_and(|reservation| reservation.changes_credentials),
+            discarding: false,
         })
     }
 
@@ -228,10 +239,11 @@ impl Pending {
             ReadPurpose::Original => &self.reference,
             ReadPurpose::RecoveryStage => {
                 &self
-                    .record
+                    .staged
                     .as_ref()
-                    .expect("recovery requires a durable record")
-                    .staged_reference
+                    .expect("recovery requires a staged object")
+                    .file
+                    .reference
             }
             ReadPurpose::Published => self
                 .readback_reference
@@ -467,14 +479,22 @@ impl Core {
     pub fn claim_save_effect(&self, token: Token) -> Option<Claim> {
         self.with(|state| {
             let save = state.pending_save.as_ref()?;
-            if save.token != token || !save.can_continue(state) || save.claimed {
+            if save.token != token
+                || save.claimed
+                || (!matches!(save.phase, Phase::Discarding(_)) && !save.can_continue(state))
+            {
                 return None;
             }
             let claim = match &save.phase {
                 Phase::Staging(candidate) => {
                     Claim::Stage(Zeroizing::new(candidate.encrypted_bytes().to_vec()))
                 }
-                Phase::Leasing(_) | Phase::Opening(_) | Phase::Publishing => Claim::Perform,
+                Phase::Leasing(_)
+                | Phase::Opening(_)
+                | Phase::Planning { .. }
+                | Phase::InspectingStage
+                | Phase::Discarding(_)
+                | Phase::Publishing => Claim::Perform,
                 Phase::Reading(_) | Phase::Recording | Phase::Unresolved => return None,
             };
             state.pending_save.as_mut()?.claimed = true;
@@ -485,76 +505,86 @@ impl Core {
     pub fn report_save(&self, outcome: Outcome) -> Reply {
         let mut reply = Reply::default();
         let token = outcome.token();
-        let (task, former_record, recording, recovering, mut references) = self.with(|state| {
-            let mut references = Vec::new();
-            let mut former_record = None;
-            let mut was_staging = false;
-            let mut recovering = false;
-            if let Some(save) = state
-                .pending_save
-                .as_ref()
-                .filter(|save| save.token == token)
-            {
-                former_record = save.record.clone();
-                was_staging = matches!(save.phase, Phase::Staging(_));
-                recovering = matches!(&save.operation, Operation::Recovery(_));
-                references.push(save.reference.clone());
-                if recovering
-                    && save.claimed
-                    && matches!(save.phase, Phase::Publishing)
-                    && let Outcome::Published {
-                        result:
-                            Publication::Published { reference }
-                            | Publication::Unknown {
-                                reference: Some(reference),
-                            },
-                        ..
-                    } = &outcome
-                    && !save.uses_reference(reference)
+        let (task, former_record, recording, recovering, discarding, mut references) =
+            self.with(|state| {
+                let mut references = Vec::new();
+                let mut former_record = None;
+                let mut was_staging = false;
+                let mut recovering = false;
+                let mut discarding = false;
+                if let Some(save) = state
+                    .pending_save
+                    .as_ref()
+                    .filter(|save| save.token == token)
                 {
-                    references.push(reference.clone());
+                    former_record = save.record.clone();
+                    was_staging = matches!(save.phase, Phase::Staging(_));
+                    recovering = matches!(&save.operation, Operation::Recovery(_));
+                    discarding = matches!(save.phase, Phase::Discarding(_));
+                    references.push(save.reference.clone());
+                    if recovering
+                        && save.claimed
+                        && matches!(save.phase, Phase::Publishing)
+                        && let Outcome::Published {
+                            result:
+                                Publication::Published { reference }
+                                | Publication::Unknown {
+                                    reference: Some(reference),
+                                },
+                            ..
+                        } = &outcome
+                        && !save.uses_reference(reference)
+                    {
+                        references.push(reference.clone());
+                    }
+                    references.extend(
+                        save.operation
+                            .new_key_file_reference()
+                            .map(ToOwned::to_owned),
+                    );
                 }
-                references.extend(
-                    save.operation
-                        .new_key_file_reference()
-                        .map(ToOwned::to_owned),
-                );
-            }
-            let task = state.accept_save_receipt(outcome, &mut reply);
-            let recording = state
-                .pending_save
-                .as_ref()
-                .filter(|pending| {
-                    was_staging
-                        && pending.token == token
-                        && matches!(pending.phase, Phase::Recording)
-                })
-                .and_then(Pending::staged_record);
-            (task, former_record, recording, recovering, references)
-        });
-        if let Some(record) = recording {
+                let task = state.accept_save_receipt(self.recovery(), outcome, &mut reply);
+                let recording = state
+                    .pending_save
+                    .as_ref()
+                    .filter(|pending| {
+                        was_staging
+                            && pending.token == token
+                            && matches!(pending.phase, Phase::Recording)
+                    })
+                    .and_then(|pending| {
+                        Some((pending.reservation.clone()?, pending.staged_record()?))
+                    });
+                (
+                    task,
+                    former_record,
+                    recording,
+                    recovering,
+                    discarding,
+                    references,
+                )
+            });
+        if let Some((reservation, record)) = recording {
             let stored = self
                 .recovery()
                 .ok_or(commit_recovery::Error::Invalid)
-                .and_then(|store| store.remember(&record));
-            if let Some(record) =
-                self.with(|state| state.finish_recording(token, record, stored, &mut reply))
-            {
-                self.retire_recovery_record(&record, &mut reply);
-            }
+                .and_then(|store| store.promote_staging(&reservation, &record));
+            self.with(|state| {
+                state.finish_recording(token, record, stored, self.recovery(), &mut reply)
+            });
         }
         let retain_recovery_record = if let Some(task) = task {
             let outcome = self.read_save_file(task);
             self.with(|state| self.complete_save_read(state, token, outcome, &mut reply))
         } else {
-            false
+            true
         };
         if let Some(record) = former_record
+            && !discarding
             && !self.with(|state| {
-                state
-                    .pending_save
-                    .as_ref()
-                    .is_some_and(|pending| pending.record.as_ref() == Some(&record))
+                state.pending_save.as_ref().is_some_and(|pending| {
+                    pending.library == record.library && pending.record.is_some()
+                })
             })
         {
             let completed_recovery = reply
@@ -568,12 +598,6 @@ impl Core {
                 self.retire_recovery_record(&record, &mut reply);
             }
         }
-        references.extend(reply.effects.iter().filter_map(|effect| match effect {
-            Effect::Discard { prepared } if !prepared.location_reference.is_empty() => {
-                Some(prepared.location_reference.clone())
-            }
-            _ => None,
-        }));
         self.release_save_refs(references, &mut reply);
         reply
     }
@@ -588,13 +612,22 @@ impl Core {
             .is_none_or(|store| store.clear(record).is_err())
         {
             Self::keep_recovery_resources(record, reply);
+        } else {
+            self.release_save_refs(
+                vec![
+                    record.staged_reference.clone(),
+                    record.location_reference.clone(),
+                ],
+                reply,
+            );
         }
     }
 
     fn keep_recovery_resources(record: &Record, reply: &mut Reply) {
         reply.effects.retain(|effect| match effect {
-            Effect::Discard { prepared } => prepared.reference != record.staged_reference,
-            Effect::ReleaseReference { reference } => reference != &record.location_reference,
+            Effect::ReleaseReference { reference } => {
+                reference != &record.location_reference && reference != &record.staged_reference
+            }
             _ => true,
         });
     }
@@ -623,14 +656,20 @@ impl Core {
     ) -> Result<Reply, Error> {
         let library = &state.access.target.as_ref().ok_or(Error::Unavailable)?.id;
         let recovery = self.recovery().ok_or(Error::RecoveryStorage)?;
+        let execution = recovery
+            .acquire_execution(library)
+            .map_err(|error| match error {
+                commit_recovery::Error::Busy => Error::Busy,
+                _ => Error::RecoveryStorage,
+            })?;
         if recovery
-            .get(library)
+            .evidence(library)
             .map_err(|_| Error::RecoveryStorage)?
             .is_some()
         {
             return Err(Error::RecoveryPending);
         }
-        state.begin_save(session, operation, original)
+        state.begin_save(session, operation, original, execution)
     }
 }
 
@@ -660,33 +699,30 @@ impl State {
         token: Token,
         record: Record,
         result: Result<(), commit_recovery::Error>,
+        store: Option<&commit_recovery::Store>,
         reply: &mut Reply,
-    ) -> Option<Record> {
-        let pending = self.pending_save.as_ref()?;
-        if pending.token != token || !matches!(pending.phase, Phase::Recording) {
-            return None;
-        }
-        let mut save = self.pending_save.take()?;
+    ) {
+        let Some(mut save) = self
+            .pending_save
+            .take_if(|pending| pending.token == token && matches!(pending.phase, Phase::Recording))
+        else {
+            return;
+        };
         match result {
             Ok(()) if !save.can_continue(self) => {
-                save.finish(self, reply, None);
-                Some(record)
+                save.reservation = None;
+                save.record = Some(record);
+                save.discard_stage(self, store, reply, None);
             }
             Ok(()) => {
+                save.reservation = None;
                 save.record = Some(record);
                 reply.effects.push(save.publish(self));
                 self.pending_save = Some(save);
-                None
-            }
-            Err(commit_recovery::Error::Durability(_)) => {
-                save.record = Some(record);
-                save.mark_unresolved(self, reply);
-                None
             }
             Err(_) => {
-                let current = save.epoch == self.epoch;
-                save.finish(self, reply, current.then_some(Error::RecoveryStorage));
-                None
+                let error = (save.epoch == self.epoch).then_some(Error::RecoveryStorage);
+                save.finish(self, reply, error);
             }
         }
     }
@@ -737,6 +773,7 @@ impl State {
         session: &str,
         operation: Operation,
         original: FileVersion,
+        execution: File,
     ) -> Result<Reply, Error> {
         let target = self.access.target.as_ref().ok_or(Error::Unavailable)?;
         if target.identity.as_ref() != Some(&original.identity) {
@@ -764,6 +801,8 @@ impl State {
             phase: Phase::Leasing(purpose),
             claimed: false,
             lease: None,
+            _execution: execution,
+            reservation: None,
             staged: None,
             record: None,
             publication_uncertain: None,
@@ -777,7 +816,12 @@ impl State {
         })
     }
 
-    fn accept_save_receipt(&mut self, outcome: Outcome, reply: &mut Reply) -> Option<ReadTask> {
+    fn accept_save_receipt(
+        &mut self,
+        store: Option<&commit_recovery::Store>,
+        outcome: Outcome,
+        reply: &mut Reply,
+    ) -> Option<ReadTask> {
         let save = self.pending_save.as_ref()?;
         if save.token != outcome.token()
             || matches!(
@@ -792,8 +836,21 @@ impl State {
             return None;
         }
         let mut save = self.pending_save.take()?;
+        if matches!(save.phase, Phase::Discarding(_)) {
+            let Phase::Discarding(error) = std::mem::replace(&mut save.phase, Phase::Unresolved)
+            else {
+                unreachable!()
+            };
+            let confirmed = matches!(outcome, Outcome::StageDiscarded { result: Ok(()), .. });
+            save.finish_stage_discard(self, store, reply, error, confirmed);
+            return None;
+        }
         if skipped && matches!(&save.operation, Operation::Recovery(_)) {
-            save.hold_recovery(self, reply, RecoveryHold::ReadbackUnavailable);
+            if matches!(save.phase, Phase::Publishing) {
+                save.discard_stage(self, store, reply, None);
+            } else {
+                save.hold_recovery(self, reply, RecoveryHold::ReadbackUnavailable);
+            }
             return None;
         }
         if skipped && save.publication_uncertain.is_some() {
@@ -810,15 +867,22 @@ impl State {
                 } if matches!(save.phase, Phase::Leasing(_)) => {
                     reply.effects.push(Effect::EndAccess { lease });
                 }
-                Outcome::Staged {
-                    result: Ok(prepared),
-                    ..
-                } if matches!(save.phase, Phase::Staging(_)) => {
-                    reply.effects.push(Effect::Discard { prepared });
+                Outcome::StagePlanned {
+                    result: Ok(slot), ..
+                } if matches!(save.phase, Phase::Planning { .. }) => {
+                    for reference in [slot.reference, slot.location_reference] {
+                        if !reference.is_empty() && reference != save.reference {
+                            reply.effects.push(Effect::ReleaseReference { reference });
+                        }
+                    }
                 }
                 _ => {}
             }
-            save.finish(self, reply, None);
+            if matches!(save.phase, Phase::Staging(_) | Phase::Publishing) {
+                save.discard_stage(self, store, reply, None);
+            } else {
+                save.finish(self, reply, None);
+            }
             return None;
         }
         match (&save.phase, outcome) {
@@ -934,37 +998,52 @@ impl State {
                 save.finish(self, reply, Some(Error::Read(error)));
                 return None;
             }
+            (Phase::Planning { .. }, Outcome::StagePlanned { result, .. }) => {
+                save.accept_stage_slot(self, store, reply, result);
+                return None;
+            }
             (
-                Phase::Staging(candidate),
+                Phase::Staging(_),
                 Outcome::Staged {
                     result: Ok(prepared),
                     ..
                 },
             ) => {
-                if prepared.reference.is_empty()
-                    || prepared.location_reference.is_empty()
-                    || prepared.identity.scope.is_empty()
-                    || prepared.identity.value.is_empty()
-                    || prepared.identity == save.original.identity
-                {
-                    reply.effects.push(Effect::Discard { prepared });
-                    save.finish(self, reply, Some(Error::Stage));
+                if !save.accept_prepared_file(prepared) {
+                    save.discard_stage(self, store, reply, Some(Error::Stage));
                     return None;
                 }
-                let version =
-                    FileVersion::observed(prepared.identity.clone(), candidate.encrypted_bytes());
-                save.staged = Some(Staged {
-                    file: prepared,
-                    version,
-                });
                 save.phase = Phase::Recording;
             }
             (Phase::Staging(_), Outcome::Staged { result: Err(_), .. }) => {
-                save.finish(self, reply, Some(Error::Stage));
+                save.discard_stage(self, store, reply, Some(Error::Stage));
+                return None;
+            }
+            (Phase::InspectingStage, Outcome::StageRecovered { result, .. }) => {
+                match result {
+                    Ok(Some(file)) if save.accept_prepared_file(file.clone()) => {
+                        reply
+                            .effects
+                            .push(save.read(self, ReadPurpose::RecoveryStage));
+                        self.pending_save = Some(save);
+                    }
+                    Ok(None) => save.finish_stage_discard(self, store, reply, None, true),
+                    _ => save.hold_recovery(self, reply, RecoveryHold::StageUnavailable),
+                }
                 return None;
             }
             (Phase::Publishing, Outcome::Published { result, .. }) => {
                 if matches!(&save.operation, Operation::Recovery(_)) {
+                    let rejected = match &result {
+                        Publication::ConditionFailed => Some(Error::ExternalModification),
+                        Publication::Unsupported => Some(Error::Unsupported),
+                        Publication::NotPublished(error) => Some(Error::Publish(*error)),
+                        _ => None,
+                    };
+                    if let Some(error) = rejected {
+                        save.discard_stage(self, store, reply, Some(error));
+                        return None;
+                    }
                     match save.resolve_recovery_publication(self, result) {
                         Ok(effect) => {
                             reply.effects.push(effect);
@@ -985,7 +1064,7 @@ impl State {
                             _ => unreachable!(),
                         };
                         let current = save.epoch == self.epoch;
-                        save.finish(self, reply, current.then_some(error));
+                        save.discard_stage(self, store, reply, current.then_some(error));
                         return None;
                     }
                 };

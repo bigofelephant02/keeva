@@ -10,6 +10,8 @@ use sha2::{Digest, Sha256};
 
 use super::{FileIdentity, save::FileVersion};
 
+pub(super) mod staging;
+
 const LOCK_NAME: &str = "commit-recovery.lock";
 const MAX_ID_BYTES: usize = 1024;
 const MAX_REFERENCE_BYTES: usize = 16 * 1024;
@@ -42,6 +44,8 @@ pub(super) struct Record {
     pub staged: FileVersion,
     #[serde(default)]
     pub changes_credentials: bool,
+    #[serde(default)]
+    pub discarding: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -59,6 +63,9 @@ impl Record {
         target: Option<&FileVersion>,
         stage: Option<&FileVersion>,
     ) -> Decision {
+        if self.discarding {
+            return Decision::StageUnavailable;
+        }
         let Some(target) = target else {
             return Decision::WaitForReadableSource;
         };
@@ -133,6 +140,7 @@ impl Store {
         read_record(&path, library)
     }
 
+    #[cfg(test)]
     pub(super) fn remember(&self, record: &Record) -> Result<(), Error> {
         record.validate()?;
         let path = self.path(&record.library)?;

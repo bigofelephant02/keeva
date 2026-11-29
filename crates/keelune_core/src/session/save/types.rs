@@ -28,6 +28,12 @@ pub struct PreparedFile {
     pub location_reference: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StageSlot {
+    pub reference: String,
+    pub location_reference: String,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {
     Busy,
@@ -130,9 +136,22 @@ pub enum Effect {
     EndAccess {
         lease: String,
     },
+    PlanStage {
+        token: Token,
+        reference: String,
+        operation_id: String,
+    },
     Stage {
         token: Token,
         reference: String,
+    },
+    RecoverStage {
+        token: Token,
+        slot: StageSlot,
+    },
+    DiscardStage {
+        token: Token,
+        slot: StageSlot,
     },
     Publish {
         token: Token,
@@ -140,9 +159,6 @@ pub enum Effect {
         expected: FileVersion,
         prepared: PreparedFile,
         prepared_digest: [u8; 32],
-    },
-    Discard {
-        prepared: PreparedFile,
     },
     ReleaseReference {
         reference: String,
@@ -155,9 +171,11 @@ impl fmt::Debug for Effect {
             Self::BeginAccess { .. } => "BeginAccess",
             Self::OpenFile { .. } => "OpenFile",
             Self::EndAccess { .. } => "EndAccess",
+            Self::PlanStage { .. } => "PlanStage",
             Self::Stage { .. } => "Stage",
+            Self::RecoverStage { .. } => "RecoverStage",
+            Self::DiscardStage { .. } => "DiscardStage",
             Self::Publish { .. } => "Publish",
-            Self::Discard { .. } => "Discard",
             Self::ReleaseReference { .. } => "ReleaseReference",
         })
     }
@@ -173,9 +191,21 @@ pub enum Outcome {
         token: Token,
         result: FileResult,
     },
+    StagePlanned {
+        token: Token,
+        result: Result<StageSlot, FileError>,
+    },
     Staged {
         token: Token,
         result: Result<PreparedFile, FileError>,
+    },
+    StageRecovered {
+        token: Token,
+        result: Result<Option<PreparedFile>, FileError>,
+    },
+    StageDiscarded {
+        token: Token,
+        result: Result<(), FileError>,
     },
     Published {
         token: Token,
@@ -204,7 +234,10 @@ impl Outcome {
     pub(super) fn token(&self) -> Token {
         match self {
             Self::Access { token, .. }
+            | Self::StagePlanned { token, .. }
             | Self::Staged { token, .. }
+            | Self::StageRecovered { token, .. }
+            | Self::StageDiscarded { token, .. }
             | Self::Published { token, .. }
             | Self::Skipped { token } => *token,
         }

@@ -132,6 +132,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DraftSaveReplyView dco_decode_box_autoadd_draft_save_reply_view(dynamic raw);
 
   @protected
+  DraftSaveSlotView dco_decode_box_autoadd_draft_save_slot_view(dynamic raw);
+
+  @protected
   DraftTemplateView dco_decode_box_autoadd_draft_template_view(dynamic raw);
 
   @protected
@@ -356,6 +359,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DraftSaveReplyView dco_decode_draft_save_reply_view(dynamic raw);
 
   @protected
+  DraftSaveSlotView dco_decode_draft_save_slot_view(dynamic raw);
+
+  @protected
   DraftTemplateView dco_decode_draft_template_view(dynamic raw);
 
   @protected
@@ -541,6 +547,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DraftSaveReplyView? dco_decode_opt_box_autoadd_draft_save_reply_view(
+    dynamic raw,
+  );
+
+  @protected
+  DraftSaveSlotView? dco_decode_opt_box_autoadd_draft_save_slot_view(
     dynamic raw,
   );
 
@@ -909,6 +920,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  DraftSaveSlotView sse_decode_box_autoadd_draft_save_slot_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   DraftTemplateView sse_decode_box_autoadd_draft_template_view(
     SseDeserializer deserializer,
   );
@@ -1203,6 +1219,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  DraftSaveSlotView sse_decode_draft_save_slot_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   DraftTemplateView sse_decode_draft_template_view(
     SseDeserializer deserializer,
   );
@@ -1442,6 +1463,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DraftSaveReplyView? sse_decode_opt_box_autoadd_draft_save_reply_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftSaveSlotView? sse_decode_opt_box_autoadd_draft_save_slot_view(
     SseDeserializer deserializer,
   );
 
@@ -1904,6 +1930,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_draft_save_slot_view(
+    DraftSaveSlotView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_draft_template_view(
     DraftTemplateView self,
     SseSerializer serializer,
@@ -2291,6 +2323,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_draft_save_slot_view(
+    DraftSaveSlotView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_draft_template_view(
     DraftTemplateView self,
     SseSerializer serializer,
@@ -2581,6 +2619,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_draft_save_reply_view(
     DraftSaveReplyView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_draft_save_slot_view(
+    DraftSaveSlotView? self,
     SseSerializer serializer,
   );
 

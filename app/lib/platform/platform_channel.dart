@@ -53,6 +53,13 @@ enum FilePublicationStatus {
   unknown,
 }
 
+typedef PreparedSiblingFile = ({
+  String reference,
+  String scope,
+  String value,
+  String location,
+});
+
 class PlatformChannel {
   const PlatformChannel();
 
@@ -159,18 +166,71 @@ class PlatformChannel {
   Future<void> closeFd(int fd) =>
       _methods.invokeMethod<void>('closeFd', {'fd': fd});
 
-  Future<({String reference, String scope, String value, String location})>
-  stageSiblingFile(String reference, Uint8List encrypted) async {
-    final result = (await _methods.invokeMapMethod<String, String>(
-      'stageSiblingFile',
-      {'reference': reference, 'bytes': encrypted},
-    ))!;
-    return (
-      reference: result['reference']!,
-      scope: result['identityScope']!,
-      value: result['identityValue']!,
-      location: result['locationReference']!,
-    );
+  Future<({String reference, String locationReference})> planSiblingStage(
+    String reference, {
+    required String operationId,
+  }) async {
+    final result = await _methods.invokeMethod<Object?>('planSiblingStage', {
+      'reference': reference,
+      'operationId': operationId,
+    });
+    if (result case {
+      'reference': final String slot,
+      'locationReference': final String location,
+    }) {
+      return (reference: slot, locationReference: location);
+    }
+    throw PlatformException(code: 'io');
+  }
+
+  Future<PreparedSiblingFile> stageSiblingFile(
+    String reference,
+    Uint8List encrypted,
+  ) async {
+    final result = await _methods.invokeMethod<Object?>('stageSiblingFile', {
+      'reference': reference,
+      'bytes': encrypted,
+    });
+    return _preparedSiblingFile(result);
+  }
+
+  Future<PreparedSiblingFile?> inspectSiblingStage(
+    String reference, {
+    required String locationReference,
+  }) async {
+    final result = await _methods.invokeMethod<Object?>('inspectSiblingStage', {
+      'reference': reference,
+      'locationReference': locationReference,
+    });
+    return result == null ? null : _preparedSiblingFile(result);
+  }
+
+  Future<void> discardSiblingStage(
+    String reference, {
+    required String locationReference,
+  }) async {
+    final result = await _methods.invokeMethod<Object?>('discardSiblingStage', {
+      'reference': reference,
+      'locationReference': locationReference,
+    });
+    if (result != null) throw PlatformException(code: 'io');
+  }
+
+  PreparedSiblingFile _preparedSiblingFile(Object? result) {
+    if (result case {
+      'reference': final String reference,
+      'identityScope': final String scope,
+      'identityValue': final String value,
+      'locationReference': final String location,
+    }) {
+      return (
+        reference: reference,
+        scope: scope,
+        value: value,
+        location: location,
+      );
+    }
+    throw PlatformException(code: 'io');
   }
 
   Future<({FilePublicationStatus status, String? error, String? reference})>
@@ -207,8 +267,6 @@ class PlatformChannel {
     );
   }
 
-  Future<void> discardPreparedFile(String reference) => _methods
-      .invokeMethod<void>('discardPreparedFile', {'reference': reference});
   Future<void> discardHandle(String handle) =>
       _methods.invokeMethod<void>('discardHandle', {'handle': handle});
 

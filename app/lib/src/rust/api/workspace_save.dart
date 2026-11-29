@@ -11,7 +11,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'session.dart';
 import 'workspace_structure.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 BigInt? externalModificationConflict() =>
     RustLib.instance.api.crateApiWorkspaceSaveExternalModificationConflict();
@@ -319,9 +319,11 @@ enum DraftSaveEffectKindView {
   beginAccess,
   openFile,
   endAccess,
+  planSiblingStage,
   stageSiblingFile,
+  inspectSiblingStage,
+  discardSiblingStage,
   publishIfUnchanged,
-  discardPreparedFile,
   releaseReference,
 }
 
@@ -332,6 +334,8 @@ class DraftSaveEffectView {
   final FileVersionView? expected;
   final PreparedFileView? prepared;
   final Uint8List? preparedDigest;
+  final String? operationId;
+  final DraftSaveSlotView? slot;
 
   const DraftSaveEffectView({
     this.kind,
@@ -340,6 +344,8 @@ class DraftSaveEffectView {
     this.expected,
     this.prepared,
     this.preparedDigest,
+    this.operationId,
+    this.slot,
   });
 
   static Future<DraftSaveEffectView> default_() =>
@@ -352,7 +358,9 @@ class DraftSaveEffectView {
       reference.hashCode ^
       expected.hashCode ^
       prepared.hashCode ^
-      preparedDigest.hashCode;
+      preparedDigest.hashCode ^
+      operationId.hashCode ^
+      slot.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -364,7 +372,9 @@ class DraftSaveEffectView {
           reference == other.reference &&
           expected == other.expected &&
           prepared == other.prepared &&
-          preparedDigest == other.preparedDigest;
+          preparedDigest == other.preparedDigest &&
+          operationId == other.operationId &&
+          slot == other.slot;
 }
 
 enum DraftSaveEventKindView {
@@ -460,8 +470,11 @@ enum DraftSaveOutcomeKindView {
   accessLease,
   fileOpened,
   accessFailed,
+  stagePlanned,
   fileStaged,
   stageFailed,
+  stageInspected,
+  stageDiscarded,
   published,
   conditionFailed,
   unsupported,
@@ -480,6 +493,7 @@ class DraftSaveOutcomeView {
   final String? identityValue;
   final PreparedFileView? prepared;
   final FileErrorView? error;
+  final DraftSaveSlotView? slot;
 
   const DraftSaveOutcomeView({
     required this.kind,
@@ -491,6 +505,7 @@ class DraftSaveOutcomeView {
     this.identityValue,
     this.prepared,
     this.error,
+    this.slot,
   });
 
   @override
@@ -503,7 +518,8 @@ class DraftSaveOutcomeView {
       identityScope.hashCode ^
       identityValue.hashCode ^
       prepared.hashCode ^
-      error.hashCode;
+      error.hashCode ^
+      slot.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -518,7 +534,8 @@ class DraftSaveOutcomeView {
           identityScope == other.identityScope &&
           identityValue == other.identityValue &&
           prepared == other.prepared &&
-          error == other.error;
+          error == other.error &&
+          slot == other.slot;
 }
 
 class DraftSaveReplyView {
@@ -537,6 +554,27 @@ class DraftSaveReplyView {
           runtimeType == other.runtimeType &&
           effects == other.effects &&
           events == other.events;
+}
+
+class DraftSaveSlotView {
+  final String reference;
+  final String locationReference;
+
+  const DraftSaveSlotView({
+    required this.reference,
+    required this.locationReference,
+  });
+
+  @override
+  int get hashCode => reference.hashCode ^ locationReference.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DraftSaveSlotView &&
+          runtimeType == other.runtimeType &&
+          reference == other.reference &&
+          locationReference == other.locationReference;
 }
 
 class FileVersionView {

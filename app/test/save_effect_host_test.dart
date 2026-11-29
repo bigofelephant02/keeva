@@ -14,18 +14,23 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final api = _SaveFixture();
   RustLib.initMock(api: api);
+  const channel = MethodChannel('keelune/platform');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   late _PublicationPlatform platform;
   late EffectHost host;
   setUp(() {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     api.receipts.clear();
     api.claimed = true;
+    api.bytes = null;
     api.completedRecovery = false;
     platform = _PublicationPlatform();
     host = EffectHost(platform, observeSystemEvents: false);
   });
   tearDown(() {
     host.dispose();
+    messenger.setMockMethodCallHandler(channel, null);
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -109,17 +114,168 @@ void main() {
     expect(platform.targets, [('original-grant', 'candidate-grant')]);
     expect(api.receipts.single.token, BigInt.from(41));
   });
+
+  Future<DraftSaveOutcomeView> stageEffect(
+    DraftSaveEffectView effect,
+    Future<Object?> Function(MethodCall call) onNative,
+  ) async {
+    messenger.setMockMethodCallHandler(channel, onNative);
+    final nativeHost = EffectHost(
+      const PlatformChannel(),
+      observeSystemEvents: false,
+    );
+    addTearDown(nativeHost.dispose);
+    await nativeHost.runDraftSave(
+      Future.value(DraftSaveReplyView(effects: [effect], events: const [])),
+    );
+    return api.receipts.single;
+  }
+
+  const slot = DraftSaveSlotView(
+    reference: 'opaque-slot',
+    locationReference: 'opaque-target-location',
+  );
+  const slotArguments = {
+    'reference': 'opaque-slot',
+    'locationReference': 'opaque-target-location',
+  };
+  const preparedArguments = {
+    'reference': 'opaque-reported-file',
+    'locationReference': 'opaque-reported-location',
+    'identityScope': 'synthetic-volume',
+    'identityValue': 'staged-file',
+  };
+  const prepared = PreparedFileView(
+    reference: 'opaque-reported-file',
+    locationReference: 'opaque-reported-location',
+    identityScope: 'synthetic-volume',
+    identityValue: 'staged-file',
+  );
+
+  test('规划暂存回传原始目标位置、暂存槽和请求号', () async {
+    final token = BigInt.parse('18446744073709551614');
+    final receipt = await stageEffect(
+      DraftSaveEffectView(
+        token: token,
+        kind: DraftSaveEffectKindView.planSiblingStage,
+        reference: 'opaque-target',
+        operationId: '734fe16b-30cb-4047-baf6-4f54141d35bc',
+      ),
+      (call) async {
+        expect(call.method, 'planSiblingStage');
+        expect(call.arguments, {
+          'reference': 'opaque-target',
+          'operationId': '734fe16b-30cb-4047-baf6-4f54141d35bc',
+        });
+        return slotArguments;
+      },
+    );
+    expect(receipt.kind, DraftSaveOutcomeKindView.stagePlanned);
+    expect(receipt.token, token);
+    expect(receipt.slot, slot);
+    expect(receipt.error, isNull);
+  });
+
+  test('写入预选槽并转发平台核对结果，宿主清理临时字节', () async {
+    final token = BigInt.from(53);
+    final bytes = Uint8List.fromList([17, 32, 51]);
+    api.bytes = bytes;
+    final receipt = await stageEffect(
+      DraftSaveEffectView(
+        token: token,
+        kind: DraftSaveEffectKindView.stageSiblingFile,
+        reference: 'opaque-slot',
+      ),
+      (call) async {
+        expect(call.method, 'stageSiblingFile');
+        expect(call.arguments, {
+          'reference': 'opaque-slot',
+          'bytes': Uint8List.fromList([17, 32, 51]),
+        });
+        return preparedArguments;
+      },
+    );
+    expect(receipt.kind, DraftSaveOutcomeKindView.fileStaged);
+    expect(receipt.token, token);
+    expect(receipt.prepared, prepared);
+    expect(bytes, Uint8List(3));
+  });
+
+  for (final (state, response, observed, error) in [
+    ('原样回传文件身份', preparedArguments, prepared, null),
+    ('原样回传确认不存在', null, null, null),
+    ('不完整回执返回错误', slotArguments, null, FileErrorView.io),
+    ('丢失平台回复返回错误', 'connectionLost', null, FileErrorView.io),
+  ]) {
+    test('检查暂存槽时$state', () async {
+      final token = BigInt.from(54);
+      final receipt = await stageEffect(
+        DraftSaveEffectView(
+          token: token,
+          kind: DraftSaveEffectKindView.inspectSiblingStage,
+          reference: '',
+          slot: slot,
+        ),
+        (call) async {
+          expect(call.method, 'inspectSiblingStage');
+          expect(call.arguments, slotArguments);
+          if (response is String) throw PlatformException(code: response);
+          return response;
+        },
+      );
+      expect(receipt.kind, DraftSaveOutcomeKindView.stageInspected);
+      expect(receipt.token, token);
+      expect(receipt.prepared, observed);
+      expect(receipt.error, error);
+    });
+  }
+
+  for (final (state, claimed, code, kind, error) in [
+    ('确认清理', true, null, DraftSaveOutcomeKindView.stageDiscarded, null),
+    (
+      '平台不支持',
+      true,
+      'unsupported',
+      DraftSaveOutcomeKindView.stageDiscarded,
+      FileErrorView.unsupported,
+    ),
+    ('请求已撤销', false, null, DraftSaveOutcomeKindView.skipped, null),
+  ]) {
+    test('$state时原样送回清理回执', () async {
+      api.claimed = claimed;
+      final token = BigInt.from(55);
+      final receipt = await stageEffect(
+        DraftSaveEffectView(
+          token: token,
+          kind: DraftSaveEffectKindView.discardSiblingStage,
+          reference: '',
+          slot: slot,
+        ),
+        (call) async {
+          if (!claimed) fail('Rust 撤销后不能调用平台清理');
+          expect(call.method, 'discardSiblingStage');
+          expect(call.arguments, slotArguments);
+          if (code case final code?) throw PlatformException(code: code);
+          return null;
+        },
+      );
+      expect(receipt.kind, kind);
+      expect(receipt.token, token);
+      expect(receipt.error, error);
+    });
+  }
 }
 
 class _SaveFixture extends AccessFixture {
   bool claimed = true;
   bool completedRecovery = false;
+  Uint8List? bytes;
   final receipts = <DraftSaveOutcomeView>[];
 
   @override
   DraftSaveClaimView? crateApiWorkspaceSaveClaimDraftSaveEffect({
     required BigInt token,
-  }) => claimed ? const DraftSaveClaimView() : null;
+  }) => claimed ? DraftSaveClaimView(bytes: bytes) : null;
 
   @override
   Future<DraftSaveReplyView> crateApiWorkspaceSaveReportDraftSaveEffect({

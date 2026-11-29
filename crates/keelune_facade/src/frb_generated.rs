@@ -3654,10 +3654,12 @@ impl SseDecode for crate::api::workspace_save::DraftSaveEffectKindView {
             0 => crate::api::workspace_save::DraftSaveEffectKindView::BeginAccess,
             1 => crate::api::workspace_save::DraftSaveEffectKindView::OpenFile,
             2 => crate::api::workspace_save::DraftSaveEffectKindView::EndAccess,
-            3 => crate::api::workspace_save::DraftSaveEffectKindView::StageSiblingFile,
-            4 => crate::api::workspace_save::DraftSaveEffectKindView::PublishIfUnchanged,
-            5 => crate::api::workspace_save::DraftSaveEffectKindView::DiscardPreparedFile,
-            6 => crate::api::workspace_save::DraftSaveEffectKindView::ReleaseReference,
+            3 => crate::api::workspace_save::DraftSaveEffectKindView::PlanSiblingStage,
+            4 => crate::api::workspace_save::DraftSaveEffectKindView::StageSiblingFile,
+            5 => crate::api::workspace_save::DraftSaveEffectKindView::InspectSiblingStage,
+            6 => crate::api::workspace_save::DraftSaveEffectKindView::DiscardSiblingStage,
+            7 => crate::api::workspace_save::DraftSaveEffectKindView::PublishIfUnchanged,
+            8 => crate::api::workspace_save::DraftSaveEffectKindView::ReleaseReference,
             _ => unreachable!("Invalid variant for DraftSaveEffectKindView: {}", inner),
         };
     }
@@ -3675,6 +3677,9 @@ impl SseDecode for crate::api::workspace_save::DraftSaveEffectView {
         let mut var_prepared =
             <Option<crate::api::workspace_save::PreparedFileView>>::sse_decode(deserializer);
         let mut var_preparedDigest = <Option<Vec<u8>>>::sse_decode(deserializer);
+        let mut var_operationId = <Option<String>>::sse_decode(deserializer);
+        let mut var_slot =
+            <Option<crate::api::workspace_save::DraftSaveSlotView>>::sse_decode(deserializer);
         return crate::api::workspace_save::DraftSaveEffectView {
             kind: var_kind,
             token: var_token,
@@ -3682,6 +3687,8 @@ impl SseDecode for crate::api::workspace_save::DraftSaveEffectView {
             expected: var_expected,
             prepared: var_prepared,
             prepared_digest: var_preparedDigest,
+            operation_id: var_operationId,
+            slot: var_slot,
         };
     }
 }
@@ -3779,14 +3786,17 @@ impl SseDecode for crate::api::workspace_save::DraftSaveOutcomeKindView {
             0 => crate::api::workspace_save::DraftSaveOutcomeKindView::AccessLease,
             1 => crate::api::workspace_save::DraftSaveOutcomeKindView::FileOpened,
             2 => crate::api::workspace_save::DraftSaveOutcomeKindView::AccessFailed,
-            3 => crate::api::workspace_save::DraftSaveOutcomeKindView::FileStaged,
-            4 => crate::api::workspace_save::DraftSaveOutcomeKindView::StageFailed,
-            5 => crate::api::workspace_save::DraftSaveOutcomeKindView::Published,
-            6 => crate::api::workspace_save::DraftSaveOutcomeKindView::ConditionFailed,
-            7 => crate::api::workspace_save::DraftSaveOutcomeKindView::Unsupported,
-            8 => crate::api::workspace_save::DraftSaveOutcomeKindView::NotPublished,
-            9 => crate::api::workspace_save::DraftSaveOutcomeKindView::Unknown,
-            10 => crate::api::workspace_save::DraftSaveOutcomeKindView::Skipped,
+            3 => crate::api::workspace_save::DraftSaveOutcomeKindView::StagePlanned,
+            4 => crate::api::workspace_save::DraftSaveOutcomeKindView::FileStaged,
+            5 => crate::api::workspace_save::DraftSaveOutcomeKindView::StageFailed,
+            6 => crate::api::workspace_save::DraftSaveOutcomeKindView::StageInspected,
+            7 => crate::api::workspace_save::DraftSaveOutcomeKindView::StageDiscarded,
+            8 => crate::api::workspace_save::DraftSaveOutcomeKindView::Published,
+            9 => crate::api::workspace_save::DraftSaveOutcomeKindView::ConditionFailed,
+            10 => crate::api::workspace_save::DraftSaveOutcomeKindView::Unsupported,
+            11 => crate::api::workspace_save::DraftSaveOutcomeKindView::NotPublished,
+            12 => crate::api::workspace_save::DraftSaveOutcomeKindView::Unknown,
+            13 => crate::api::workspace_save::DraftSaveOutcomeKindView::Skipped,
             _ => unreachable!("Invalid variant for DraftSaveOutcomeKindView: {}", inner),
         };
     }
@@ -3806,6 +3816,8 @@ impl SseDecode for crate::api::workspace_save::DraftSaveOutcomeView {
         let mut var_prepared =
             <Option<crate::api::workspace_save::PreparedFileView>>::sse_decode(deserializer);
         let mut var_error = <Option<crate::api::session::FileErrorView>>::sse_decode(deserializer);
+        let mut var_slot =
+            <Option<crate::api::workspace_save::DraftSaveSlotView>>::sse_decode(deserializer);
         return crate::api::workspace_save::DraftSaveOutcomeView {
             kind: var_kind,
             token: var_token,
@@ -3816,6 +3828,7 @@ impl SseDecode for crate::api::workspace_save::DraftSaveOutcomeView {
             identity_value: var_identityValue,
             prepared: var_prepared,
             error: var_error,
+            slot: var_slot,
         };
     }
 }
@@ -3830,6 +3843,18 @@ impl SseDecode for crate::api::workspace_save::DraftSaveReplyView {
         return crate::api::workspace_save::DraftSaveReplyView {
             effects: var_effects,
             events: var_events,
+        };
+    }
+}
+
+impl SseDecode for crate::api::workspace_save::DraftSaveSlotView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_reference = <String>::sse_decode(deserializer);
+        let mut var_locationReference = <String>::sse_decode(deserializer);
+        return crate::api::workspace_save::DraftSaveSlotView {
+            reference: var_reference,
+            location_reference: var_locationReference,
         };
     }
 }
@@ -4685,6 +4710,19 @@ impl SseDecode for Option<crate::api::workspace_save::DraftSaveReplyView> {
             return Some(
                 <crate::api::workspace_save::DraftSaveReplyView>::sse_decode(deserializer),
             );
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::workspace_save::DraftSaveSlotView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::workspace_save::DraftSaveSlotView>::sse_decode(
+                deserializer,
+            ));
         } else {
             return None;
         }
@@ -6863,10 +6901,12 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace_save::DraftSaveEffe
             Self::BeginAccess => 0.into_dart(),
             Self::OpenFile => 1.into_dart(),
             Self::EndAccess => 2.into_dart(),
-            Self::StageSiblingFile => 3.into_dart(),
-            Self::PublishIfUnchanged => 4.into_dart(),
-            Self::DiscardPreparedFile => 5.into_dart(),
-            Self::ReleaseReference => 6.into_dart(),
+            Self::PlanSiblingStage => 3.into_dart(),
+            Self::StageSiblingFile => 4.into_dart(),
+            Self::InspectSiblingStage => 5.into_dart(),
+            Self::DiscardSiblingStage => 6.into_dart(),
+            Self::PublishIfUnchanged => 7.into_dart(),
+            Self::ReleaseReference => 8.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -6892,6 +6932,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace_save::DraftSaveEffe
             self.expected.into_into_dart().into_dart(),
             self.prepared.into_into_dart().into_dart(),
             self.prepared_digest.into_into_dart().into_dart(),
+            self.operation_id.into_into_dart().into_dart(),
+            self.slot.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -7015,14 +7057,17 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace_save::DraftSaveOutc
             Self::AccessLease => 0.into_dart(),
             Self::FileOpened => 1.into_dart(),
             Self::AccessFailed => 2.into_dart(),
-            Self::FileStaged => 3.into_dart(),
-            Self::StageFailed => 4.into_dart(),
-            Self::Published => 5.into_dart(),
-            Self::ConditionFailed => 6.into_dart(),
-            Self::Unsupported => 7.into_dart(),
-            Self::NotPublished => 8.into_dart(),
-            Self::Unknown => 9.into_dart(),
-            Self::Skipped => 10.into_dart(),
+            Self::StagePlanned => 3.into_dart(),
+            Self::FileStaged => 4.into_dart(),
+            Self::StageFailed => 5.into_dart(),
+            Self::StageInspected => 6.into_dart(),
+            Self::StageDiscarded => 7.into_dart(),
+            Self::Published => 8.into_dart(),
+            Self::ConditionFailed => 9.into_dart(),
+            Self::Unsupported => 10.into_dart(),
+            Self::NotPublished => 11.into_dart(),
+            Self::Unknown => 12.into_dart(),
+            Self::Skipped => 13.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -7051,6 +7096,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace_save::DraftSaveOutc
             self.identity_value.into_into_dart().into_dart(),
             self.prepared.into_into_dart().into_dart(),
             self.error.into_into_dart().into_dart(),
+            self.slot.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -7084,6 +7130,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::workspace_save::DraftSaveRepl
     for crate::api::workspace_save::DraftSaveReplyView
 {
     fn into_into_dart(self) -> crate::api::workspace_save::DraftSaveReplyView {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::workspace_save::DraftSaveSlotView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.reference.into_into_dart().into_dart(),
+            self.location_reference.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::workspace_save::DraftSaveSlotView
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::workspace_save::DraftSaveSlotView>
+    for crate::api::workspace_save::DraftSaveSlotView
+{
+    fn into_into_dart(self) -> crate::api::workspace_save::DraftSaveSlotView {
         self
     }
 }
@@ -9101,10 +9168,12 @@ impl SseEncode for crate::api::workspace_save::DraftSaveEffectKindView {
                 crate::api::workspace_save::DraftSaveEffectKindView::BeginAccess => 0,
                 crate::api::workspace_save::DraftSaveEffectKindView::OpenFile => 1,
                 crate::api::workspace_save::DraftSaveEffectKindView::EndAccess => 2,
-                crate::api::workspace_save::DraftSaveEffectKindView::StageSiblingFile => 3,
-                crate::api::workspace_save::DraftSaveEffectKindView::PublishIfUnchanged => 4,
-                crate::api::workspace_save::DraftSaveEffectKindView::DiscardPreparedFile => 5,
-                crate::api::workspace_save::DraftSaveEffectKindView::ReleaseReference => 6,
+                crate::api::workspace_save::DraftSaveEffectKindView::PlanSiblingStage => 3,
+                crate::api::workspace_save::DraftSaveEffectKindView::StageSiblingFile => 4,
+                crate::api::workspace_save::DraftSaveEffectKindView::InspectSiblingStage => 5,
+                crate::api::workspace_save::DraftSaveEffectKindView::DiscardSiblingStage => 6,
+                crate::api::workspace_save::DraftSaveEffectKindView::PublishIfUnchanged => 7,
+                crate::api::workspace_save::DraftSaveEffectKindView::ReleaseReference => 8,
                 _ => {
                     unimplemented!("");
                 }
@@ -9131,6 +9200,8 @@ impl SseEncode for crate::api::workspace_save::DraftSaveEffectView {
             serializer,
         );
         <Option<Vec<u8>>>::sse_encode(self.prepared_digest, serializer);
+        <Option<String>>::sse_encode(self.operation_id, serializer);
+        <Option<crate::api::workspace_save::DraftSaveSlotView>>::sse_encode(self.slot, serializer);
     }
 }
 
@@ -9227,14 +9298,17 @@ impl SseEncode for crate::api::workspace_save::DraftSaveOutcomeKindView {
                 crate::api::workspace_save::DraftSaveOutcomeKindView::AccessLease => 0,
                 crate::api::workspace_save::DraftSaveOutcomeKindView::FileOpened => 1,
                 crate::api::workspace_save::DraftSaveOutcomeKindView::AccessFailed => 2,
-                crate::api::workspace_save::DraftSaveOutcomeKindView::FileStaged => 3,
-                crate::api::workspace_save::DraftSaveOutcomeKindView::StageFailed => 4,
-                crate::api::workspace_save::DraftSaveOutcomeKindView::Published => 5,
-                crate::api::workspace_save::DraftSaveOutcomeKindView::ConditionFailed => 6,
-                crate::api::workspace_save::DraftSaveOutcomeKindView::Unsupported => 7,
-                crate::api::workspace_save::DraftSaveOutcomeKindView::NotPublished => 8,
-                crate::api::workspace_save::DraftSaveOutcomeKindView::Unknown => 9,
-                crate::api::workspace_save::DraftSaveOutcomeKindView::Skipped => 10,
+                crate::api::workspace_save::DraftSaveOutcomeKindView::StagePlanned => 3,
+                crate::api::workspace_save::DraftSaveOutcomeKindView::FileStaged => 4,
+                crate::api::workspace_save::DraftSaveOutcomeKindView::StageFailed => 5,
+                crate::api::workspace_save::DraftSaveOutcomeKindView::StageInspected => 6,
+                crate::api::workspace_save::DraftSaveOutcomeKindView::StageDiscarded => 7,
+                crate::api::workspace_save::DraftSaveOutcomeKindView::Published => 8,
+                crate::api::workspace_save::DraftSaveOutcomeKindView::ConditionFailed => 9,
+                crate::api::workspace_save::DraftSaveOutcomeKindView::Unsupported => 10,
+                crate::api::workspace_save::DraftSaveOutcomeKindView::NotPublished => 11,
+                crate::api::workspace_save::DraftSaveOutcomeKindView::Unknown => 12,
+                crate::api::workspace_save::DraftSaveOutcomeKindView::Skipped => 13,
                 _ => {
                     unimplemented!("");
                 }
@@ -9259,6 +9333,7 @@ impl SseEncode for crate::api::workspace_save::DraftSaveOutcomeView {
             serializer,
         );
         <Option<crate::api::session::FileErrorView>>::sse_encode(self.error, serializer);
+        <Option<crate::api::workspace_save::DraftSaveSlotView>>::sse_encode(self.slot, serializer);
     }
 }
 
@@ -9270,6 +9345,14 @@ impl SseEncode for crate::api::workspace_save::DraftSaveReplyView {
             serializer,
         );
         <Vec<crate::api::workspace_save::DraftSaveEventView>>::sse_encode(self.events, serializer);
+    }
+}
+
+impl SseEncode for crate::api::workspace_save::DraftSaveSlotView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.reference, serializer);
+        <String>::sse_encode(self.location_reference, serializer);
     }
 }
 
@@ -10004,6 +10087,16 @@ impl SseEncode for Option<crate::api::workspace_save::DraftSaveReplyView> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::workspace_save::DraftSaveReplyView>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::workspace_save::DraftSaveSlotView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::workspace_save::DraftSaveSlotView>::sse_encode(value, serializer);
         }
     }
 }

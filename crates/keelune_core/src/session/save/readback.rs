@@ -160,21 +160,21 @@ impl Core {
         reply: &mut Reply,
     ) -> bool {
         let Some(save) = state.pending_save.as_ref() else {
-            return false;
+            return true;
         };
         if save.token != token {
-            return false;
+            return true;
         }
         let Phase::Reading(purpose) = save.phase else {
-            return false;
+            return true;
         };
         let Some(mut save) = state.pending_save.take() else {
-            return false;
+            return true;
         };
         save.end_access(reply);
         if !save.can_continue(state) {
             save.finish(state, reply, None);
-            return false;
+            return true;
         }
         if matches!(&save.operation, Operation::Recovery(_)) {
             return self.finish_recovery_read(state, save, purpose, outcome, reply);
@@ -190,11 +190,7 @@ impl Core {
             Ok(ReadValue::Candidate(candidate))
                 if candidate.source_sha256() == &save.original.digest =>
             {
-                let token = save.queue(state, Phase::Staging(candidate));
-                reply.effects.push(Effect::Stage {
-                    token,
-                    reference: save.reference.clone(),
-                });
+                reply.effects.push(save.plan_stage(state, candidate));
                 state.pending_save = Some(save);
             }
             Ok(ReadValue::Candidate(_)) => save.finish(state, reply, Some(Error::Conflict)),
@@ -247,7 +243,7 @@ impl Core {
                 save.finish(state, reply, current.then_some(error));
             }
         }
-        false
+        true
     }
 
     fn record_published_identity(

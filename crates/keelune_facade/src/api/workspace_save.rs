@@ -152,6 +152,30 @@ impl From<PreparedFileView> for save::PreparedFile {
     }
 }
 
+#[derive(Clone, PartialEq, Eq)]
+pub struct DraftSaveSlotView {
+    pub reference: String,
+    pub location_reference: String,
+}
+
+impl From<save::StageSlot> for DraftSaveSlotView {
+    fn from(slot: save::StageSlot) -> Self {
+        Self {
+            reference: slot.reference,
+            location_reference: slot.location_reference,
+        }
+    }
+}
+
+impl From<DraftSaveSlotView> for save::StageSlot {
+    fn from(slot: DraftSaveSlotView) -> Self {
+        Self {
+            reference: slot.reference,
+            location_reference: slot.location_reference,
+        }
+    }
+}
+
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct DraftSaveEffectView {
     pub kind: Option<DraftSaveEffectKindView>,
@@ -160,6 +184,8 @@ pub struct DraftSaveEffectView {
     pub expected: Option<FileVersionView>,
     pub prepared: Option<PreparedFileView>,
     pub prepared_digest: Option<Vec<u8>>,
+    pub operation_id: Option<String>,
+    pub slot: Option<DraftSaveSlotView>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -167,9 +193,11 @@ pub enum DraftSaveEffectKindView {
     BeginAccess,
     OpenFile,
     EndAccess,
+    PlanSiblingStage,
     StageSiblingFile,
+    InspectSiblingStage,
+    DiscardSiblingStage,
     PublishIfUnchanged,
-    DiscardPreparedFile,
     ReleaseReference,
 }
 
@@ -194,10 +222,33 @@ impl From<save::Effect> for DraftSaveEffectView {
                 reference: lease,
                 ..Default::default()
             },
+            save::Effect::PlanStage {
+                token,
+                reference,
+                operation_id,
+            } => Self {
+                kind: Some(Kind::PlanSiblingStage),
+                token,
+                reference,
+                operation_id: Some(operation_id),
+                ..Default::default()
+            },
             save::Effect::Stage { token, reference } => Self {
                 kind: Some(Kind::StageSiblingFile),
                 token,
                 reference,
+                ..Default::default()
+            },
+            save::Effect::RecoverStage { token, slot } => Self {
+                kind: Some(Kind::InspectSiblingStage),
+                token,
+                slot: Some(slot.into()),
+                ..Default::default()
+            },
+            save::Effect::DiscardStage { token, slot } => Self {
+                kind: Some(Kind::DiscardSiblingStage),
+                token,
+                slot: Some(slot.into()),
                 ..Default::default()
             },
             save::Effect::Publish {
@@ -213,10 +264,6 @@ impl From<save::Effect> for DraftSaveEffectView {
                 expected: Some(expected.into()),
                 prepared: Some(prepared.into()),
                 prepared_digest: Some(prepared_digest.to_vec()),
-            },
-            save::Effect::Discard { prepared } => Self {
-                kind: Some(Kind::DiscardPreparedFile),
-                prepared: Some(prepared.into()),
                 ..Default::default()
             },
             save::Effect::ReleaseReference { reference } => Self {
@@ -332,8 +379,11 @@ pub enum DraftSaveOutcomeKindView {
     AccessLease,
     FileOpened,
     AccessFailed,
+    StagePlanned,
     FileStaged,
     StageFailed,
+    StageInspected,
+    StageDiscarded,
     Published,
     ConditionFailed,
     Unsupported,
@@ -352,6 +402,7 @@ pub struct DraftSaveOutcomeView {
     pub identity_value: Option<String>,
     pub prepared: Option<PreparedFileView>,
     pub error: Option<FileErrorView>,
+    pub slot: Option<DraftSaveSlotView>,
 }
 
 impl From<DraftSaveOutcomeView> for save::Outcome {
@@ -375,6 +426,10 @@ impl From<DraftSaveOutcomeView> for save::Outcome {
                     .map(|(scope, value)| FileIdentity { scope, value }),
             )),
             Kind::AccessFailed => access(FileResult::Failed(error())),
+            Kind::StagePlanned => Self::StagePlanned {
+                token,
+                result: value.slot.map(Into::into).ok_or_else(error),
+            },
             Kind::FileStaged => Self::Staged {
                 token,
                 result: value.prepared.map(Into::into).ok_or(FileError::Io),
@@ -382,6 +437,16 @@ impl From<DraftSaveOutcomeView> for save::Outcome {
             Kind::StageFailed => Self::Staged {
                 token,
                 result: Err(error()),
+            },
+            Kind::StageInspected => Self::StageRecovered {
+                token,
+                result: value
+                    .error
+                    .map_or_else(|| Ok(value.prepared.map(Into::into)), |_| Err(error())),
+            },
+            Kind::StageDiscarded => Self::StageDiscarded {
+                token,
+                result: value.error.map_or(Ok(()), |_| Err(error())),
             },
             Kind::Published => published(
                 value

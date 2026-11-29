@@ -53,7 +53,7 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | 文件选择 | pickOpenFile、pickSaveFile、pickDirectory、pickNewFile（选择目标并发放临时引用，不创建文件） |
 | 应用目录 | applicationSupportDirectory（当前应用的系统支持目录） |
 | 文件引用与授权 | createReference（为系统拖入句柄签发引用）、resolveReference、releaseReference、beginAccess、endAccess、discardHandle（归还未消费的拖入句柄） |
-| 文件读写 | openFd(mode)、fileIdentity(借用已打开的 fd)、closeFd（移交 Rust 前由宿主收尾）、atomicReplace。stageNewFile、publishNewFile、discardNewFile 管理同卷暂存和仅在目标不存在时发布。原件替换使用 `stageSiblingFile` 暂存并同步同卷文件，`publishFileIfUnchanged(target, expected, prepared)` 条件发布，`discardPreparedFile` 归还暂存句柄。macOS 原件替换尚不受支持。 |
+| 文件读写 | openFd(mode)、fileIdentity(借用已打开的 fd)、closeFd（移交 Rust 前由宿主收尾）、atomicReplace。stageNewFile、publishNewFile、discardNewFile 管理同卷暂存和仅在目标不存在时发布。原件替换使用 `planSiblingStage` 确定同卷暂存槽，`stageSiblingFile` 写入并同步，`inspectSiblingStage` 确认槽内对象，`discardSiblingStage` 清除槽并确认。发布使用 `publishFileIfUnchanged(target, expected, prepared)`。macOS 原件替换尚不受支持。 |
 | 安全存储 | keychainPut、keychainGet、keychainDelete（可附带生物识别访问策略）、keychainList（只列出本应用条目的 account，不读内容、不触发验证） |
 | 身份验证 | authenticateUser（系统生物识别或设备密码）、biometricCapability（查询当前可用的生物识别方式，不发起验证） |
 | 剪贴板 | clipboardWrite（返回 token）、clipboardClearIfToken |
@@ -68,7 +68,9 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 
 适配器回报已发布、条件不成立、不支持或系统错误。错误须区分确定未发布与结果未明。发布回执提供指向实际目标位置的引用。若结果不明且未取得该位置引用，Rust 保留待核对状态。实现该操作须证明文件系统能保护最后核对至替换的整个区间，覆盖独立写入进程。进程内互斥和先读后调用 `atomicReplace` 均留有间隙。macOS 已接入目标不存在时的排他发布。目标已存在且需要核对原件时，当前实现返回不支持。[条件发布平台接口](../../crates/keelune_platform/src/conditional.rs)
 
-`stageSiblingFile` 成功时一并返回暂存文件引用、暂存文件身份和目标位置引用。三个值须能跨进程使用。目标位置引用表示选定目录中的原名称，原文件被替换时仍指向同一位置。`beginAccess` 和 `openFd` 可读取这两个引用。发布只消费原暂存对象。清理时核对暂存身份，且不能跟随已换到目标位置的对象。Rust 在批准发布前同步一条私有记录，包含两个文件的身份和摘要。平台只接收文件引用与发布前提，不管理这份记录。暂存文件不存在或不匹配属于确定未发布；仅原目标前提不符返回条件失败。
+`planSiblingStage` 接收目标引用和唯一标识，发放可跨进程重开的槽引用与目标位置引用。此时槽内没有文件。目标位置引用绑定选定目录中的原名称。`stageSiblingFile` 只在该槽独占创建文件，同步文件与目录，返回身份与两个引用。`inspectSiblingStage` 核对槽归属，返回该槽已同步的文件身份或确认缺失。两种引用均可由 `beginAccess` 和 `openFd` 使用。发布只消费指定暂存对象。槽引用不会跟随已发布的对象。`discardSiblingStage` 只清除自有槽内对象，确认缺失已持久化后返回成功。暂存文件不存在或不匹配属于确定未发布。仅原目标前提不符返回条件失败。
+
+**暂存前中断的合同。** Rust 先同步操作标识、原件版本、候选摘要和两个引用，再允许创建暂存文件。核对完整候选后写入待核对记录。该记录持久化后才清除预登记。需丢弃候选时，Rust 先记录清理决定，再等待平台确认清理。跨进程处理同一库的槽需先取得排他执行权。平台的条件发布仍须覆盖其他客户端的并发写入。
 
 **关闭与退出。** AppKit 在关闭主窗口或退出进程前发出 `requestClose`。宿主保留请求标识并保持事件循环可用。Rust 决定放行或收集用户选择。Flutter 用同一调用回执转发已定结果。取消会保留窗口、引擎和会话。放行只完成对应范围的关闭。同一标识至多执行一次。目标范围为主窗口时锁定当前库。退出进程前执行 `shutdown` 并收尾子窗口。关闭设置窗口只收尾该引擎。可写库选择保存时，Rust 等待验证读回。失败时保留窗口和草稿。[macOS 退出接线](../../app/macos/Runner/AppDelegate.swift)
 

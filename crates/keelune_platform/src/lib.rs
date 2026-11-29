@@ -36,9 +36,11 @@ pub const CAPABILITIES: &[&str] = &[
     "stageNewFile",
     "publishNewFile",
     "discardNewFile",
+    "planSiblingStage",
     "stageSiblingFile",
+    "inspectSiblingStage",
+    "discardSiblingStage",
     "publishFileIfUnchanged",
-    "discardPreparedFile",
     "revealInFileManager",
     "keychainPut",
     "keychainGet",
@@ -268,6 +270,8 @@ pub struct FakePlatform {
     pub next_pick: Option<String>,
     /// 未释放的引用 → 路径。
     pub references: HashMap<String, String>,
+    /// 签发时选定的位置。普通引用随后可能跟着文件对象移动。
+    reference_locations: HashMap<String, String>,
     pub released: BTreeSet<String>,
     pub clipboard: Option<(String, String)>,
     pub opened_url: Option<String>,
@@ -307,6 +311,14 @@ impl FakePlatform {
         self.next_id += 1;
         format!("{prefix}-{}", self.next_id)
     }
+
+    fn grant_location(&mut self, prefix: &str, path: &str) -> String {
+        let reference = self.id(prefix);
+        self.references.insert(reference.clone(), path.into());
+        self.reference_locations
+            .insert(reference.clone(), path.into());
+        reference
+    }
 }
 
 pub struct FakeOpenFile {
@@ -331,8 +343,7 @@ impl Platform for FakePlatform {
         {
             return None;
         }
-        let reference = self.id("ref");
-        self.references.insert(reference.clone(), path.clone());
+        let reference = self.grant_location("ref", &path);
         let writable = !self.read_only.contains(&path);
         Some(Picked {
             reference,
@@ -346,8 +357,7 @@ impl Platform for FakePlatform {
             .dropped_files
             .remove(handle)
             .ok_or(FileError::NotFound)?;
-        let reference = self.id("ref");
-        self.references.insert(reference.clone(), path.clone());
+        let reference = self.grant_location("ref", &path);
         Ok(Picked {
             reference,
             writable: !self.read_only.contains(&path),
@@ -407,13 +417,13 @@ impl Platform for FakePlatform {
 
     fn release_reference(&mut self, reference: &str) {
         self.references.remove(reference);
+        self.reference_locations.remove(reference);
         self.released.insert(reference.to_owned());
     }
 
     fn pick_save_file(&mut self, _suggested_name: &str) -> Option<Picked> {
         let path = self.next_pick.take()?;
-        let reference = self.id("ref");
-        self.references.insert(reference.clone(), path.clone());
+        let reference = self.grant_location("ref", &path);
         Some(Picked {
             reference,
             path,

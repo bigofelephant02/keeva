@@ -1,5 +1,5 @@
 //! Unlocking is addressed by vault ID. System references never appear in an access view.
-use super::commit_recovery::Record;
+use super::commit_recovery::staging::Evidence;
 use super::*;
 mod files;
 mod types;
@@ -65,7 +65,7 @@ enum Task {
         digest: Zeroizing<[u8; 32]>,
         quick: bool,
         key: Option<FileSelection>,
-        recovery: Option<Box<Record>>,
+        recovery: Option<Box<Evidence>>,
     },
     KeyForUnlock {
         digest: Zeroizing<[u8; 32]>,
@@ -112,7 +112,7 @@ impl Job {
 }
 
 struct RecoveryLogin {
-    record: Record,
+    evidence: Evidence,
     target: save::FileVersion,
 }
 impl From<&RecentVault> for FileSelection {
@@ -255,7 +255,7 @@ impl State {
     }
 }
 impl Core {
-    fn commit_record(&self, library: &str) -> Result<Option<Record>, save::RecoveryHold> {
+    fn commit_record(&self, library: &str) -> Result<Option<Evidence>, save::RecoveryHold> {
         if self.draft_salt.is_none() {
             return Ok(None);
         }
@@ -263,7 +263,7 @@ impl Core {
             return Ok(None);
         };
         data.recovery
-            .get(library)
+            .evidence(library)
             .map_err(|_| save::RecoveryHold::Storage)
     }
 
@@ -284,8 +284,8 @@ impl Core {
         };
         let mut file = FileSelection::from(target);
         let borrowed_reference = recovery.is_some();
-        if let Some(record) = &recovery {
-            file.reference.clone_from(&record.location_reference);
+        if let Some(evidence) = &recovery {
+            file.reference = evidence.location_reference().to_owned();
         }
         let mut job = Job::new(
             state.epoch,

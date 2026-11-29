@@ -3360,6 +3360,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DraftSaveSlotView dco_decode_box_autoadd_draft_save_slot_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_draft_save_slot_view(raw);
+  }
+
+  @protected
   DraftTemplateView dco_decode_box_autoadd_draft_template_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_draft_template_view(raw);
@@ -3890,8 +3896,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   DraftSaveEffectView dco_decode_draft_save_effect_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return DraftSaveEffectView(
       kind: dco_decode_opt_box_autoadd_draft_save_effect_kind_view(arr[0]),
       token: dco_decode_u_64(arr[1]),
@@ -3899,6 +3905,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       expected: dco_decode_opt_box_autoadd_file_version_view(arr[3]),
       prepared: dco_decode_opt_box_autoadd_prepared_file_view(arr[4]),
       preparedDigest: dco_decode_opt_list_prim_u_8_strict(arr[5]),
+      operationId: dco_decode_opt_String(arr[6]),
+      slot: dco_decode_opt_box_autoadd_draft_save_slot_view(arr[7]),
     );
   }
 
@@ -3944,8 +3952,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   DraftSaveOutcomeView dco_decode_draft_save_outcome_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return DraftSaveOutcomeView(
       kind: dco_decode_draft_save_outcome_kind_view(arr[0]),
       token: dco_decode_u_64(arr[1]),
@@ -3956,6 +3964,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       identityValue: dco_decode_opt_String(arr[6]),
       prepared: dco_decode_opt_box_autoadd_prepared_file_view(arr[7]),
       error: dco_decode_opt_box_autoadd_file_error_view(arr[8]),
+      slot: dco_decode_opt_box_autoadd_draft_save_slot_view(arr[9]),
     );
   }
 
@@ -3968,6 +3977,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return DraftSaveReplyView(
       effects: dco_decode_list_draft_save_effect_view(arr[0]),
       events: dco_decode_list_draft_save_event_view(arr[1]),
+    );
+  }
+
+  @protected
+  DraftSaveSlotView dco_decode_draft_save_slot_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return DraftSaveSlotView(
+      reference: dco_decode_String(arr[0]),
+      locationReference: dco_decode_String(arr[1]),
     );
   }
 
@@ -4480,6 +4501,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return raw == null
         ? null
         : dco_decode_box_autoadd_draft_save_reply_view(raw);
+  }
+
+  @protected
+  DraftSaveSlotView? dco_decode_opt_box_autoadd_draft_save_slot_view(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_draft_save_slot_view(raw);
   }
 
   @protected
@@ -5390,6 +5421,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DraftSaveSlotView sse_decode_box_autoadd_draft_save_slot_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_draft_save_slot_view(deserializer));
+  }
+
+  @protected
   DraftTemplateView sse_decode_box_autoadd_draft_template_view(
     SseDeserializer deserializer,
   ) {
@@ -6013,6 +6052,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       deserializer,
     );
     var var_preparedDigest = sse_decode_opt_list_prim_u_8_strict(deserializer);
+    var var_operationId = sse_decode_opt_String(deserializer);
+    var var_slot = sse_decode_opt_box_autoadd_draft_save_slot_view(
+      deserializer,
+    );
     return DraftSaveEffectView(
       kind: var_kind,
       token: var_token,
@@ -6020,6 +6063,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       expected: var_expected,
       prepared: var_prepared,
       preparedDigest: var_preparedDigest,
+      operationId: var_operationId,
+      slot: var_slot,
     );
   }
 
@@ -6095,6 +6140,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       deserializer,
     );
     var var_error = sse_decode_opt_box_autoadd_file_error_view(deserializer);
+    var var_slot = sse_decode_opt_box_autoadd_draft_save_slot_view(
+      deserializer,
+    );
     return DraftSaveOutcomeView(
       kind: var_kind,
       token: var_token,
@@ -6105,6 +6153,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       identityValue: var_identityValue,
       prepared: var_prepared,
       error: var_error,
+      slot: var_slot,
     );
   }
 
@@ -6116,6 +6165,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_effects = sse_decode_list_draft_save_effect_view(deserializer);
     var var_events = sse_decode_list_draft_save_event_view(deserializer);
     return DraftSaveReplyView(effects: var_effects, events: var_events);
+  }
+
+  @protected
+  DraftSaveSlotView sse_decode_draft_save_slot_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_reference = sse_decode_String(deserializer);
+    var var_locationReference = sse_decode_String(deserializer);
+    return DraftSaveSlotView(
+      reference: var_reference,
+      locationReference: var_locationReference,
+    );
   }
 
   @protected
@@ -6868,6 +6930,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_draft_save_reply_view(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  DraftSaveSlotView? sse_decode_opt_box_autoadd_draft_save_slot_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_draft_save_slot_view(deserializer));
     } else {
       return null;
     }
@@ -8019,6 +8094,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_draft_save_slot_view(
+    DraftSaveSlotView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_draft_save_slot_view(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_draft_template_view(
     DraftTemplateView self,
     SseSerializer serializer,
@@ -8616,6 +8700,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_file_version_view(self.expected, serializer);
     sse_encode_opt_box_autoadd_prepared_file_view(self.prepared, serializer);
     sse_encode_opt_list_prim_u_8_strict(self.preparedDigest, serializer);
+    sse_encode_opt_String(self.operationId, serializer);
+    sse_encode_opt_box_autoadd_draft_save_slot_view(self.slot, serializer);
   }
 
   @protected
@@ -8676,6 +8762,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.identityValue, serializer);
     sse_encode_opt_box_autoadd_prepared_file_view(self.prepared, serializer);
     sse_encode_opt_box_autoadd_file_error_view(self.error, serializer);
+    sse_encode_opt_box_autoadd_draft_save_slot_view(self.slot, serializer);
   }
 
   @protected
@@ -8686,6 +8773,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_draft_save_effect_view(self.effects, serializer);
     sse_encode_list_draft_save_event_view(self.events, serializer);
+  }
+
+  @protected
+  void sse_encode_draft_save_slot_view(
+    DraftSaveSlotView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.reference, serializer);
+    sse_encode_String(self.locationReference, serializer);
   }
 
   @protected
@@ -9329,6 +9426,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_draft_save_reply_view(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_draft_save_slot_view(
+    DraftSaveSlotView? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_draft_save_slot_view(self, serializer);
     }
   }
 

@@ -1,5 +1,6 @@
 //! File grants, checked identity and decryption flow.
 use super::*;
+use crate::session::commit_recovery::{self, Record};
 use std::io::Read;
 
 impl Core {
@@ -332,21 +333,10 @@ impl Core {
         reply: &mut Reply,
     ) {
         if let Some(login) = unlocked.recovery.take() {
-            if login.target == login.record.staged {
-                let adopted = self
-                    .persist_recovered_target(
-                        s,
-                        &login.record,
-                        &login.target,
-                        &unlocked.database,
-                        reply,
-                    )
-                    .and_then(|()| {
-                        let data = self.local_data.get().ok_or(save::RecoveryHold::Storage)?;
-                        data.recovery
-                            .clear(&login.record)
-                            .map_err(|_| save::RecoveryHold::Storage)
-                    });
+            if let Evidence::Prepared(record) = &login.evidence
+                && login.target == record.staged
+            {
+                let adopted = self.adopt_published_record(s, record, &unlocked.database, reply);
                 if let Err(hold) = adopted {
                     s.hold_commit_recovery(hold);
                     return;
@@ -356,7 +346,7 @@ impl Core {
                     s.hold_commit_recovery(save::RecoveryHold::Unavailable);
                     return;
                 };
-                match self.begin_commit_recovery(s, login.record, unlocked.digest, auth, now) {
+                match self.begin_commit_recovery(s, login.evidence, unlocked.digest, auth, now) {
                     Ok(recovery) => {
                         reply
                             .effects
@@ -417,6 +407,39 @@ impl Core {
         {
             self.begin_enrollment(s, &v, reply);
         }
+    }
+
+    fn adopt_published_record(
+        &self,
+        state: &mut State,
+        record: &Record,
+        database: &Database,
+        reply: &mut Reply,
+    ) -> Result<(), save::RecoveryHold> {
+        use save::RecoveryHold as Hold;
+        if record.discarding {
+            return Err(Hold::TargetConflict);
+        }
+        let store = &self.local_data.get().ok_or(Hold::Storage)?.recovery;
+        let _execution = store
+            .acquire_execution(&record.library)
+            .map_err(|error| match error {
+                commit_recovery::Error::Busy => Hold::Busy,
+                _ => Hold::Storage,
+            })?;
+        if store
+            .evidence(&record.library)
+            .map_err(|_| Hold::Storage)?
+            .as_ref()
+            != Some(&Evidence::Prepared(record.clone()))
+        {
+            return Err(Hold::Storage);
+        }
+        store.settle_promotion(record).map_err(|_| Hold::Storage)?;
+        self.persist_recovered_target(state, record, &record.staged, database, reply)?;
+        store.clear(record).map_err(|_| Hold::Storage)?;
+        self.release_access_refs(state, vec![record.staged_reference.clone()], reply);
+        Ok(())
     }
 
     pub(in crate::session) fn persist_recovered_target(
@@ -536,24 +559,26 @@ impl Task {
         }
         let recovery = match self {
             Self::Unlock {
-                recovery: Some(record),
+                recovery: Some(evidence),
                 ..
             } => {
                 let Some(identity) = identity.clone() else {
                     return Ok(Decoded::RecoveryHeld(save::RecoveryHold::Unavailable));
                 };
                 let observed = save::FileVersion::observed(identity, &bytes);
-                if observed != record.original && observed != record.staged {
+                let is_prepared =
+                    matches!(&**evidence, Evidence::Prepared(record) if observed == record.staged);
+                if &observed != evidence.original() && !is_prepared {
                     return Ok(Decoded::RecoveryHeld(save::RecoveryHold::TargetConflict));
                 }
                 Some(Box::new(RecoveryLogin {
-                    record: (**record).clone(),
+                    evidence: (**evidence).clone(),
                     target: observed,
                 }))
             }
             Self::KeyForUnlock { recovery, .. } => recovery.as_ref().map(|proof| {
                 Box::new(RecoveryLogin {
-                    record: proof.record.clone(),
+                    evidence: proof.evidence.clone(),
                     target: proof.target.clone(),
                 })
             }),
