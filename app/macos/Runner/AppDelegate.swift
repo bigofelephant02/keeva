@@ -2,7 +2,11 @@ import Cocoa
 import FlutterMacOS
 
 @main
-class AppDelegate: FlutterAppDelegate {
+class AppDelegate: FlutterAppDelegate, NSMenuDelegate {
+  @IBOutlet private weak var editMenu: NSMenu?
+  @IBOutlet private weak var undoMenuItem: NSMenuItem?
+  @IBOutlet private weak var redoMenuItem: NSMenuItem?
+
   private enum Termination { case running, draining, ready }
   private var termination = Termination.running
   private var closeRequests = AppCloseRequests()
@@ -63,6 +67,35 @@ class AppDelegate: FlutterAppDelegate {
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
     return true
+  }
+
+  private var editPlatform: PlatformChannel? {
+    guard let window = NSApp.keyWindow as? MainFlutterWindow, window.attachedSheet == nil else {
+      return nil
+    }
+    return window.platform
+  }
+
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    if let platform = editPlatform {
+      undoMenuItem?.target = platform
+      undoMenuItem?.action = #selector(PlatformChannel.forwardUndo(_:))
+      redoMenuItem?.target = platform
+      redoMenuItem?.action = #selector(PlatformChannel.forwardRedo(_:))
+    } else {
+      undoMenuItem?.target = nil
+      undoMenuItem?.action = NSSelectorFromString("undo:")
+      redoMenuItem?.target = nil
+      redoMenuItem?.action = NSSelectorFromString("redo:")
+    }
+  }
+
+  func menuWillOpen(_ menu: NSMenu) {
+    editPlatform?.menuSelected("editMenuOpened")
+  }
+
+  func refreshEditMenu() {
+    editMenu?.update()
   }
 
   /// MainMenu.xib「Preferences…」（⌘,）的动作。

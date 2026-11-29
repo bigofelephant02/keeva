@@ -8,6 +8,7 @@ class Workspace extends StatefulWidget {
     this.target,
     this.onSettings,
     this.menuSelections,
+    this.onEditMenuChanged,
   });
 
   final EffectHost host;
@@ -15,6 +16,7 @@ class Workspace extends StatefulWidget {
   final VaultSummary? target;
   final VoidCallback? onSettings;
   final Stream<String>? menuSelections;
+  final VoidCallback? onEditMenuChanged;
 
   @override
   State<Workspace> createState() => _WorkspaceState();
@@ -490,16 +492,21 @@ class _WorkspaceState extends State<Workspace> {
     if (event is! KeyDownEvent ||
         event.logicalKey != LogicalKeyboardKey.keyZ ||
         (!keyboard.isMetaPressed && !keyboard.isControlPressed) ||
-        _draft != null ||
-        _hasPanel ||
-        _searchFocus.hasFocus ||
-        _undoBusy) {
+        _searchFocus.hasFocus) {
       return KeyEventResult.ignored;
     }
-    final state = _currentUndoState();
-    final redo = keyboard.isShiftPressed;
+    return _runStructureHistory(redo: keyboard.isShiftPressed)
+        ? KeyEventResult.handled
+        : KeyEventResult.ignored;
+  }
+
+  StructureUndoStateView? _activeStructureHistory() =>
+      _draft == null && !_hasPanel && !_undoBusy ? _currentUndoState() : null;
+
+  bool _runStructureHistory({required bool redo}) {
+    final state = _activeStructureHistory();
     if (state == null || !(redo ? state.canRedo : state.canUndo)) {
-      return KeyEventResult.ignored;
+      return false;
     }
     unawaited(
       _submitUndo(
@@ -509,7 +516,7 @@ class _WorkspaceState extends State<Workspace> {
             : StructureUndoDirectionView.undo,
       ),
     );
-    return KeyEventResult.handled;
+    return true;
   }
 
   Future<void> _submitUndo(
@@ -520,6 +527,7 @@ class _WorkspaceState extends State<Workspace> {
       return;
     }
     _undoBusy = true;
+    widget.onEditMenuChanged?.call();
     try {
       final response = await widget.host.runDraftSave(
         workspaceUndoStructure(
@@ -542,6 +550,7 @@ class _WorkspaceState extends State<Workspace> {
       }
     } finally {
       _undoBusy = false;
+      if (mounted) widget.onEditMenuChanged?.call();
     }
   }
 
@@ -667,6 +676,7 @@ class _WorkspaceState extends State<Workspace> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
+      widget.onEditMenuChanged?.call();
       final width = constraints.maxWidth;
       final compact = width < KBreakpoint.medium;
       final single = width < KBreakpoint.expanded;

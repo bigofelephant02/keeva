@@ -18,6 +18,7 @@ Future<GlobalKey> mountWorkspace(
   TargetPlatform? inputPlatform,
   double textScale = 1,
   bool readOnly = false,
+  ValueChanged<MockStreamHandlerEventSink>? onNativeEvents,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -37,7 +38,11 @@ Future<GlobalKey> mountWorkspace(
     ..phase = AccessPhase.unlocked;
   tester.binding.defaultBinaryMessenger.setMockStreamHandler(
     const EventChannel('keelune/platform/events'),
-    MockStreamHandler.inline(onListen: (_, _) {}),
+    MockStreamHandler.inline(
+      onListen: (_, events) {
+        onNativeEvents?.call(events);
+      },
+    ),
   );
   const platform = PlatformChannel();
   final host = EffectHost(platform, observeSystemEvents: false);

@@ -3,6 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/theme.dart';
 import 'k_context.dart';
 
+/// 编辑中的输入框更新了撤销或重做状态。
+class KTextHistoryChanged extends Notification {
+  const KTextHistoryChanged();
+}
+
 /// 输入框外框：底色、描边、高度与内边距都由这里决定。
 /// 里面的文字编辑用无装饰的 TextField，MD3 的标签、提示行和内边距不参与布局。
 class KInputSurface extends StatefulWidget {
@@ -39,6 +44,7 @@ class KInputSurface extends StatefulWidget {
 }
 
 class _KInputSurfaceState extends State<KInputSurface> {
+  final _history = UndoHistoryController();
   FocusNode? _own;
   FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
 
@@ -46,6 +52,7 @@ class _KInputSurfaceState extends State<KInputSurface> {
   void initState() {
     super.initState();
     _focus.addListener(_changed);
+    _history.addListener(_historyChanged);
   }
 
   @override
@@ -59,8 +66,13 @@ class _KInputSurfaceState extends State<KInputSurface> {
 
   void _changed() => setState(() {});
 
+  void _historyChanged() {
+    if (_focus.hasFocus) const KTextHistoryChanged().dispatch(context);
+  }
+
   @override
   void dispose() {
+    _history.dispose();
     _focus.removeListener(_changed);
     _own?.dispose();
     super.dispose();
@@ -130,6 +142,7 @@ class _KInputSurfaceState extends State<KInputSurface> {
                   child: TextField(
                     controller: widget.controller,
                     focusNode: _focus,
+                    undoController: _history,
                     obscureText: widget.obscure,
                     readOnly: widget.readOnly,
                     maxLines: widget.obscure ? 1 : widget.lines,

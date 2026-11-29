@@ -74,7 +74,7 @@ class PlatformChannel {
     return r == null ? null : PickedFile.fromMap(r);
   }
 
-  /// 菜单项被选中（如 appSettings）。
+  /// 上报原生菜单动作（如 appSettings）或打开菜单。
   Stream<String> menuSelections() => _stream
       .where((e) => e is Map && e['event'] == 'menuSelected')
       .map((e) => (e! as Map)['item']! as String);
@@ -84,6 +84,10 @@ class PlatformChannel {
 
   Future<void> notifyStateChanged() =>
       _methods.invokeMethod<void>('stateChanged');
+
+  /// 应用各菜单项的可用状态。
+  Future<void> setMenuItems(Map<String, bool> items) =>
+      _methods.invokeMethod<void>('setMenuItems', items);
 
   Future<void> requestApplicationTermination() =>
       _methods.invokeMethod<void>('requestApplicationTermination');

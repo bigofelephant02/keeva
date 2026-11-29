@@ -1,7 +1,15 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart'
-    show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
+    show
+        HardwareKeyboard,
+        KeyDownEvent,
+        KeyEvent,
+        LogicalKeyboardKey,
+        MissingPluginException,
+        UndoDirection,
+        UndoManager;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show PlatformInt64, PlatformInt64Util;
 import 'package:material_ui/material_ui.dart';
@@ -63,6 +71,10 @@ class _AppShellState extends State<AppShell> {
   late final StreamSubscription<EventView> _events;
   late final StreamSubscription<String> _menus;
   late AccessView _view;
+  GlobalKey<_WorkspaceState> _workspaceKey = GlobalKey<_WorkspaceState>();
+  (String?, Key)? _workspaceIdentity;
+  bool _menuUpdateQueued = false;
+  (bool, bool)? _lastMenuItems;
   // Locking also discards the form behind the mobile settings route.
   Key _unlockForm = UniqueKey();
   bool _creating = false;
@@ -76,10 +88,75 @@ class _AppShellState extends State<AppShell> {
       if (mounted) setState(() => _view = accessView());
     });
     _events = widget.host.events.listen(_onEvent);
-    _menus = widget.platform.menuSelections().listen((item) {
-      if (mounted && item == 'appSettings') _settings();
-    });
+    _menus = widget.platform.menuSelections().listen(_onMenu);
     _view = accessView();
+    FocusManager.instance.addListener(_queueMenuItems);
+  }
+
+  bool get _hasNativeEditMenu => defaultTargetPlatform == TargetPlatform.macOS;
+
+  EditableText? get _focusedEditField => FocusManager
+      .instance
+      .primaryFocus
+      ?.context
+      ?.findAncestorWidgetOfExactType<EditableText>();
+
+  _WorkspaceState? get _activeWorkspace =>
+      _view.phase == AccessPhase.unlocked ? _workspaceKey.currentState : null;
+
+  void _onMenu(String item) {
+    if (!mounted) return;
+    if (item == 'appSettings') {
+      unawaited(_settings());
+      return;
+    }
+    if (!_hasNativeEditMenu) return;
+    if (item == 'editMenuOpened') {
+      unawaited(_publishMenuItems());
+      return;
+    }
+    if (item != 'undo' && item != 'redo') return;
+    final redo = item == 'redo';
+    final text = _focusedEditField;
+    if (text != null) {
+      if (!text.readOnly) {
+        UndoManager.client?.handlePlatformUndo(
+          redo ? UndoDirection.redo : UndoDirection.undo,
+        );
+      }
+      _queueMenuItems();
+    } else {
+      _activeWorkspace?._runStructureHistory(redo: redo);
+    }
+  }
+
+  void _queueMenuItems() {
+    if (!_hasNativeEditMenu || _menuUpdateQueued) return;
+    _menuUpdateQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _menuUpdateQueued = false;
+      if (mounted) unawaited(_publishMenuItems());
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Future<void> _publishMenuItems() async {
+    final field = _focusedEditField;
+    final text = field != null && !field.readOnly ? UndoManager.client : null;
+    final structure = field == null
+        ? _activeWorkspace?._activeStructureHistory()
+        : null;
+    final state = (
+      text?.canUndo ?? structure?.canUndo ?? false,
+      text?.canRedo ?? structure?.canRedo ?? false,
+    );
+    if (state == _lastMenuItems) return;
+    _lastMenuItems = state;
+    try {
+      await widget.platform.setMenuItems({'undo': state.$1, 'redo': state.$2});
+    } on MissingPluginException {
+      // External widget harnesses can run without a native application menu.
+    }
   }
 
   void _onEvent(EventView event) {
@@ -167,6 +244,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_queueMenuItems);
     _updates.cancel();
     _events.cancel();
     _menus.cancel();
@@ -175,15 +253,22 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    _queueMenuItems();
     final ui = KUi.of(context);
     final unlocked = _view.phase == AccessPhase.unlocked;
     final Widget page;
     if (unlocked) {
+      final identity = (_view.target?.id, _unlockForm);
+      if (identity != _workspaceIdentity) {
+        _workspaceIdentity = identity;
+        _workspaceKey = GlobalKey<_WorkspaceState>();
+      }
       page = Workspace(
-        key: ValueKey((_view.target?.id, _unlockForm)),
+        key: _workspaceKey,
         target: _view.target,
         onSettings: _settings,
         menuSelections: widget.platform.menuSelections(),
+        onEditMenuChanged: _hasNativeEditMenu ? _queueMenuItems : null,
         host: widget.host,
         onLock: () => widget.host.run(lock()),
       );
@@ -215,7 +300,7 @@ class _AppShellState extends State<AppShell> {
         }),
       );
     }
-    return Scaffold(
+    final scaffold = Scaffold(
       backgroundColor: unlocked ? null : Theme.of(context).colorScheme.surface,
       body: SafeArea(
         child: Stack(
@@ -238,6 +323,14 @@ class _AppShellState extends State<AppShell> {
           ],
         ),
       ),
+    );
+    if (!_hasNativeEditMenu) return scaffold;
+    return NotificationListener<KTextHistoryChanged>(
+      onNotification: (_) {
+        _queueMenuItems();
+        return true;
+      },
+      child: scaffold,
     );
   }
 }

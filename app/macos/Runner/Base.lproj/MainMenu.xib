@@ -16,7 +16,10 @@
         <customObject id="Voe-Tx-rLC" customClass="AppDelegate" customModule="Runner" customModuleProvider="target">
             <connections>
                 <outlet property="applicationMenu" destination="uQy-DD-JDr" id="XBo-yE-nKs"/>
+                <outlet property="editMenu" destination="W48-6f-4Dl" id="kEm-3a-sHQ"/>
                 <outlet property="mainFlutterWindow" destination="QvC-M9-y7g" id="gIp-Ho-8D9"/>
+                <outlet property="redoMenuItem" destination="6dh-zS-Vam" id="kEm-1c-pZX"/>
+                <outlet property="undoMenuItem" destination="dRJ-4n-Yzg" id="kEm-8c-xPY"/>
             </connections>
         </customObject>
         <customObject id="YLy-65-1bz" customClass="NSFontManager"/>
@@ -92,6 +95,9 @@
                 <menuItem title="Edit" id="5QF-Oa-p0T">
                     <modifierMask key="keyEquivalentModifierMask"/>
                     <menu key="submenu" title="Edit" id="W48-6f-4Dl">
+                        <connections>
+                            <outlet property="delegate" destination="Voe-Tx-rLC" id="kEm-4y-bRT"/>
+                        </connections>
                         <items>
                             <menuItem title="Undo" keyEquivalent="z" id="dRJ-4n-Yzg">
                                 <connections>

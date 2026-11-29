@@ -171,7 +171,7 @@ enum ChildWindows {
   }
 }
 
-final class PlatformChannel: NSObject, FlutterStreamHandler {
+final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidation {
   private let secureStore: SecureStore
   private static let files = ScopedFiles()
   private static let fileQueue = DispatchQueue(label: "tech.taicheng.keelune.file-access", qos: .userInitiated)
@@ -183,6 +183,7 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
   private let events: FlutterEventChannel
   private weak var window: NSWindow?
   private var sink: FlutterEventSink?
+  private var menuItems: [String: Bool] = [:]
   private var panels: [ObjectIdentifier: NSSavePanel] = [:]
   private var observers: [(NotificationCenter, NSObjectProtocol)] = []
   /// 拖入时系统授予的文件 URL，按不透明句柄保存；只保留最近一次。
@@ -206,6 +207,11 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
   private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
     let args = call.arguments as? [String: Any] ?? [:]
     switch call.method {
+    case "setMenuItems":
+      guard let items = call.arguments as? [String: Bool] else { return result(invalid()) }
+      menuItems = items
+      (NSApp.delegate as? AppDelegate)?.refreshEditMenu()
+      result(nil)
     case "requestApplicationTermination":
       guard let delegate = NSApp.delegate as? AppDelegate else {
         return result(FlutterMethodNotImplemented)
@@ -530,6 +536,22 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
   /// 上报菜单项被选中；打开什么由 Flutter 决定。
   func menuSelected(_ item: String) {
     sink?(["event": "menuSelected", "item": item])
+  }
+
+  @objc func forwardUndo(_ sender: NSMenuItem) {
+    menuSelected("undo")
+  }
+
+  @objc func forwardRedo(_ sender: NSMenuItem) {
+    menuSelected("redo")
+  }
+
+  func validateMenuItem(_ item: NSMenuItem) -> Bool {
+    switch item.action {
+    case #selector(forwardUndo(_:)): return menuItems["undo"] == true
+    case #selector(forwardRedo(_:)): return menuItems["redo"] == true
+    default: return false
+    }
   }
 
   /// 上报文件拖入：保存系统授予的 URL，只交付不透明句柄。
