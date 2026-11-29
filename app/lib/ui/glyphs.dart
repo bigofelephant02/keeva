@@ -5,20 +5,29 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/tokens.g.dart';
+
+part 'glyphs.g.dart';
+
 sealed class _Shape {
-  const _Shape();
+  const _Shape({this.width, this.opacity = 1});
+  final double? width;
+  final double opacity;
   Path path();
 }
 
 class _P extends _Shape {
-  const _P(this.d);
+  const _P(this.d, {super.width, this.evenOdd = false});
+  final bool evenOdd;
   final String d;
   @override
-  Path path() => parseSvgPath(d);
+  Path path() =>
+      parseSvgPath(d)
+        ..fillType = evenOdd ? PathFillType.evenOdd : PathFillType.nonZero;
 }
 
 class _C extends _Shape {
-  const _C(this.cx, this.cy, this.r);
+  const _C(this.cx, this.cy, this.r, {super.width, super.opacity});
   final double cx, cy, r;
   @override
   Path path() =>
@@ -35,160 +44,7 @@ class _R extends _Shape {
     );
 }
 
-/// 线性图标名（与 H5 glyphs 键对应）。
-enum Glyph {
-  vault,
-  star,
-  tag,
-  folder,
-  folderAdd,
-  lock,
-  sidebar,
-  search,
-  sort,
-  plus,
-  copy,
-  openWebsite,
-  eye,
-  removeCircle,
-  trash,
-  more,
-  back,
-  empty,
-  undo,
-  redo,
-  passwordGenerate,
-  check,
-  close,
-  chevron,
-  info,
-  identity,
-  globe,
-  note,
-  timer,
-  paperclip,
-}
-
 typedef _GlyphDef = ({List<_Shape> stroke, List<_Shape> fill});
-
-const Map<Glyph, _GlyphDef> _glyphs = {
-  Glyph.vault: (
-    stroke: [_R(3.5, 4.5, 17, 15, 3), _C(11.5, 12, 3), _P('M17.5 9.5v5')],
-    fill: [],
-  ),
-  Glyph.star: (
-    stroke: [
-      _P(
-        'm12 2.8 2.9 5.9 6.5 1-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5-4.7-4.6 6.5-1z',
-      ),
-    ],
-    fill: [],
-  ),
-  Glyph.tag: (
-    stroke: [
-      _P(
-        'M3 4a1 1 0 0 1 1-1h6l10.4 10.4a1.4 1.4 0 0 1 0 2l-5 5a1.4 1.4 0 0 1-2 0L3 10zM7.5 7.5h.01',
-      ),
-    ],
-    fill: [],
-  ),
-  Glyph.folder: (
-    stroke: [
-      _P(
-        'M2.75 7a2 2 0 0 1 2-2H10l2 2h7.25a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2H4.75a2 2 0 0 1-2-2z',
-      ),
-    ],
-    fill: [],
-  ),
-  Glyph.folderAdd: (
-    stroke: [
-      _P(
-        'M12 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v2m-3 2v8m-4-4h8',
-      ),
-    ],
-    fill: [],
-  ),
-  Glyph.lock: (
-    stroke: [_R(5, 10, 14, 11, 2), _P('M8 10V7a4 4 0 0 1 8 0v3')],
-    fill: [],
-  ),
-  Glyph.sidebar: (stroke: [_R(3, 5, 18, 14, 2.5), _P('M9 5v14')], fill: []),
-  Glyph.search: (stroke: [_C(10.5, 10.5, 6), _P('m15 15 5 5')], fill: []),
-  Glyph.sort: (
-    stroke: [_P('M4 7h16M4 12h16M4 17h16M9 4v6m6-1v6m-5-1v6')],
-    fill: [],
-  ),
-  Glyph.plus: (stroke: [_P('M12 5v14M5 12h14')], fill: []),
-  Glyph.copy: (stroke: [_R(8, 7, 11, 14, 2), _P('M15 7V3H4v14h4')], fill: []),
-  Glyph.openWebsite: (
-    stroke: [_P('M11 5H5v14h14v-6m-5-8h5v5m0-5-8 8')],
-    fill: [],
-  ),
-  Glyph.eye: (
-    stroke: [_P('M2.5 12a11 11 0 0 1 19 0 11 11 0 0 1-19 0Z'), _C(12, 12, 3.2)],
-    fill: [],
-  ),
-  Glyph.removeCircle: (stroke: [_C(12, 12, 8.75), _P('M8.5 12h7')], fill: []),
-  Glyph.trash: (
-    stroke: [_P('M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5')],
-    fill: [],
-  ),
-  Glyph.more: (
-    stroke: [_C(5, 12, .8), _C(12, 12, .8), _C(19, 12, .8)],
-    fill: [],
-  ),
-  Glyph.back: (stroke: [_P('m14 5-7 7 7 7')], fill: []),
-  Glyph.empty: (stroke: [_P('M4 4h16v16H4zM4 14h5l1 2h4l1-2h5')], fill: []),
-  Glyph.undo: (stroke: [_P('M9 7 4 12l5 5M4 12h9a5 5 0 0 1 5 5')], fill: []),
-  Glyph.redo: (stroke: [_P('m15 7 5 5-5 5m5-5h-9a5 5 0 0 0-5 5')], fill: []),
-  Glyph.passwordGenerate: (
-    stroke: [_P('M10 9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4')],
-    fill: [
-      _P('M16.5 3.5a5 5 0 0 0 5 5 5 5 0 0 0-5 5 5 5 0 0 0-5-5 5 5 0 0 0 5-5Z'),
-      _C(7.5, 15, 1.25),
-      _C(12, 15, 1.25),
-      _C(16.5, 15, 1.25),
-    ],
-  ),
-  Glyph.check: (stroke: [_P('m5 12 4 4L19 6')], fill: []),
-  Glyph.close: (stroke: [_P('m6 6 12 12M18 6 6 18')], fill: []),
-  Glyph.chevron: (stroke: [_P('m6 9 6 6 6-6')], fill: []),
-  // 以下取自 H5 其他节（#icon-info 与 Object.assign(glyphs, …)）。
-  Glyph.info: (stroke: [_C(12, 12, 9), _P('M12 11v5m0-8h.01')], fill: []),
-  Glyph.globe: (
-    stroke: [
-      _C(12, 12, 8.5),
-      _P('M3.5 12h17M12 3.5a13 13 0 0 1 0 17 13 13 0 0 1 0-17Z'),
-    ],
-    fill: [],
-  ),
-  Glyph.note: (
-    stroke: [
-      _P(
-        'M5 4a1 1 0 0 1 1-1h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM14 3v5h5M8.5 12h7m-7 4h7',
-      ),
-    ],
-    fill: [],
-  ),
-  Glyph.timer: (
-    stroke: [_C(12, 13, 8), _P('M9 2h6m-3 6v5l3 2m4-9 2-2')],
-    fill: [],
-  ),
-  Glyph.paperclip: (
-    stroke: [
-      _P('m9 14 6.7-6.7a2 2 0 0 1 2.8 2.8l-8.1 8.1a4 4 0 0 1-5.7-5.7l9.2-9.2'),
-    ],
-    fill: [],
-  ),
-  Glyph.identity: (
-    stroke: [
-      _R(3, 5, 18, 14, 2),
-      _C(8.5, 10, 2),
-      _P('M5.5 16a3 3 0 0 1 6 0m3-6h4m-4 4h4'),
-    ],
-    fill: [],
-  ),
-};
 
 /// 线性图标：描边 1.75（--k-icon-stroke），圆角端点；颜色默认取 IconTheme。
 class GlyphIcon extends StatelessWidget {
@@ -234,16 +90,17 @@ class _GlyphPainter extends CustomPainter {
     canvas.scale(size.width / 24, size.height / 24);
     final stroke = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = filled ? 1.2 : 1.75
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..color = color;
     final fill = Paint()..color = color;
     for (final s in def.stroke) {
       if (filled) canvas.drawPath(s.path(), fill);
+      stroke.strokeWidth = s.width ?? (filled ? 1.2 : KIconSize.stroke);
       canvas.drawPath(s.path(), stroke);
     }
     for (final s in def.fill) {
+      fill.color = color.withValues(alpha: color.a * s.opacity);
       canvas.drawPath(s.path(), fill);
     }
   }

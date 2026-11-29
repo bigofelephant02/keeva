@@ -1268,7 +1268,7 @@ class _EntryDetailState extends State<_EntryDetail> {
                       key: const Key('reveal-password'),
                       tooltip: _reveal ? '隐藏密码' : '显示密码',
                       onPressed: () => setState(() => _reveal = !_reveal),
-                      icon: const GlyphIcon(Glyph.eye),
+                      icon: GlyphIcon(_reveal ? Glyph.eyeOff : Glyph.eye),
                     ),
                   _unwired(
                     IconButton(

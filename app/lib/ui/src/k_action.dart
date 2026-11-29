@@ -315,21 +315,23 @@ class _KCompactExtent extends InheritedWidget {
 class KIconAction extends StatelessWidget {
   const KIconAction({
     super.key,
-    required this.icon,
+    this.icon,
+    this.glyph,
     required this.label,
     this.onPressed,
     this.selected = false,
     this.preventRepeat = false,
     this.focusNode,
     this.autofocus = false,
-  });
+  }) : assert((icon == null) != (glyph == null));
 
   /// 浮层打开时把焦点放在这个按钮上（如关闭按钮）。
   final bool autofocus;
 
   /// 外部焦点：关闭浮层后把焦点还给这个按钮。
   final FocusNode? focusNode;
-  final IconData icon;
+  final IconData? icon;
+  final Glyph? glyph;
   final String label;
   final VoidCallback? onPressed;
   final bool selected;
@@ -365,7 +367,9 @@ class KIconAction extends StatelessWidget {
           focusRing: ring,
           child: SizedBox.square(
             dimension: _KCompactExtent.of(context) ?? ui.metrics.target,
-            child: Icon(icon, size: ui.metrics.icon, color: ink),
+            child: glyph == null
+                ? Icon(icon, size: ui.metrics.icon, color: ink)
+                : GlyphIcon(glyph!, size: ui.metrics.icon, color: ink),
           ),
         ),
       ),

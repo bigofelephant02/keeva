@@ -8,6 +8,7 @@ import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart';
 import '../src/rust/api/vault.dart';
 import '../theme/theme.dart';
+import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
 import 'app_settings.dart';

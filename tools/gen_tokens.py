@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """从 design/tokens.json（唯一 token 源）生成 Flutter tokens.g.dart 与 H5 的 --k-* CSS 变量。
-用法：python3 tools/gen_tokens.py [--check]"""
-import json, subprocess, sys
+同时从 H5 母图生成 Flutter 图标。用法：python3 tools/gen_tokens.py [--check]"""
+import json, re, subprocess, sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'design/tokens.json'
@@ -93,8 +94,50 @@ def dart(t, variants):
             f'{k}: KTypeRole({num(a)}, {num(b)}, FontWeight.w{w}),' for k, (a, b, w) in bi[m].items()) + ');')
     o.append('}')
     raw = '\n'.join(o) + '\n'
+    return format_dart(raw), len(names)
+
+def format_dart(raw):
     return subprocess.run(['dart', 'format', '--output=show'], input=raw, capture_output=True, text=True,
-                          check=True, cwd=OUT.parent).stdout, len(names)
+                          check=True, cwd=OUT.parent).stdout
+
+def shared_glyphs(html):
+    # Export Flutter icons and the four approved Dashboard commands.
+    names = ('vault', 'star', 'tag', 'folder', 'folder-add', 'lock', 'sidebar', 'search', 'sort', 'move',
+             'plus', 'copy', 'open-website', 'eye', 'eye-off', 'remove-circle', 'trash', 'more',
+             'back', 'empty', 'undo', 'redo', 'password-generate', 'check', 'close', 'chevron',
+             'info', 'identity', 'globe', 'note', 'timer', 'paperclip')
+    lines = ["// Generated from Keelune H5 symbols. Run make tokens to update.",
+             "part of 'glyphs.dart';", "enum Glyph {" + ", ".join(camel(n) for n in names) + ",}",
+             "const Map<Glyph, _GlyphDef> _glyphs = {"]
+    for name in names:
+        matches = re.findall(fr'<symbol\s+id="icon-{name}"[^>]*>.*?</symbol>', html, re.S)
+        if len(matches) != 1:
+            raise ValueError(f"Expected one icon-{name} symbol, found {len(matches)}")
+        strokes, fills = [], []
+        for node in ET.fromstring(matches[0]):
+            attrs = node.attrib.copy()
+            if node.tag == 'path':
+                shape = f"_P('{attrs.pop('d')}'"
+            elif node.tag == 'circle':
+                shape = "_C(" + ", ".join(attrs.pop(k) for k in ('cx', 'cy', 'r'))
+            elif node.tag == 'rect':
+                shape = "_R(" + ", ".join(attrs.pop(k) for k in ('x', 'y', 'width', 'height', 'rx'))
+            else:
+                raise ValueError(f"Unsupported element in {name}: {node.tag}")
+            stroke = attrs.pop('stroke', 'currentColor')
+            fill = attrs.pop('fill', 'none')
+            width = attrs.pop('stroke-width', None)
+            opacity = attrs.pop('fill-opacity', None)
+            rule = attrs.pop('fill-rule', 'nonzero')
+            if attrs or {stroke, fill} - {'currentColor', 'none'} or rule not in ('nonzero', 'evenodd'):
+                raise ValueError(f"Unsupported paint in {name}: {node.attrib}")
+            if stroke == 'currentColor':
+                strokes.append(shape + (f", width: {width}" if width else "") + ")")
+            if fill == 'currentColor':
+                paint = (f", opacity: {opacity}" if opacity else "") + (", evenOdd: true" if rule == 'evenodd' else "")
+                fills.append(shape + paint + ")")
+        lines.append(f"Glyph.{camel(name)}: (stroke: [{', '.join(strokes)}], fill: [{', '.join(fills)}]),")
+    return format_dart('\n'.join(lines + ['};']))
 
 def settings_window_swift(t):
     window = t['window']
@@ -202,7 +245,8 @@ def settings_h5_text(t, variants):
 t = json.loads(SRC.read_text(encoding='utf-8'))
 variants = color_variants(t)
 text, n = dart(t, variants)
-outputs = ((OUT, text), (SETTINGS_SWIFT, settings_window_swift(t)), (H5, h5_text(t)),
+outputs = ((ROOT / 'app/lib/ui/glyphs.g.dart', shared_glyphs(H5.read_text(encoding='utf-8'))),
+           (OUT, text), (SETTINGS_SWIFT, settings_window_swift(t)), (H5, h5_text(t)),
            (SETTINGS_H5, settings_h5_text(t, variants)))
 if '--check' in sys.argv:
     stale = [str(p.relative_to(ROOT)) for p, v in outputs if not p.exists() or p.read_text(encoding='utf-8') != v]

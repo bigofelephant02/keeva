@@ -237,17 +237,17 @@ class _EntryDetailState extends State<EntryDetail> {
                       IconButton(
                         key: Key('reveal-${f.key}'),
                         tooltip: _revealed.containsKey(f.key) ? '隐藏' : '显示',
-                        icon: Icon(
+                        icon: GlyphIcon(
                           _revealed.containsKey(f.key)
-                              ? Icons.visibility_off
-                              : Icons.visibility,
+                              ? Glyph.eyeOff
+                              : Glyph.eye,
                         ),
                         onPressed: () => _toggle(f.key),
                       ),
                     IconButton(
                       key: Key('copy-${f.key}'),
                       tooltip: '复制',
-                      icon: const Icon(Icons.copy),
+                      icon: const GlyphIcon(Glyph.copy),
                       onPressed: () => _copy(f.key),
                     ),
                   ],

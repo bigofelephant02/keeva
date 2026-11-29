@@ -6,7 +6,7 @@ import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart' show OpenErrorView;
 import '../src/rust/api/vault.dart' show UnavailableReasonView;
 import '../theme/theme.dart';
-import '../ui/glyphs.dart' show EntryArt;
+import '../ui/glyphs.dart' show EntryArt, Glyph;
 import '../ui/ui.dart';
 import 'access_feedback.dart';
 
@@ -609,7 +609,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                 child: KIconAction(
                   key: const Key('clear-key-file'),
                   label: '移除密钥文件',
-                  icon: Icons.close,
+                  glyph: Glyph.removeCircle,
                   onPressed: clear.enabled
                       ? () {
                           _keyFileFocus.requestFocus();
@@ -753,7 +753,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                                 KIconAction(
                                   key: Key('forget-${v.id}'),
                                   label: '从最近打开中移除',
-                                  icon: Icons.close,
+                                  glyph: Glyph.removeCircle,
                                   onPressed:
                                       _enabled(
                                         AccessIntentKind.forgetRecent,
