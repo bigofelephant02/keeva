@@ -7,13 +7,13 @@ use keepass::{
 use sha2::Sha512;
 use zeroize::Zeroizing;
 
-const PASSWORD: &str = "synthetic candidate password";
+pub(super) const PASSWORD: &str = "synthetic candidate password";
 
-fn digest() -> [u8; 32] {
+pub(super) fn digest() -> [u8; 32] {
     Sha256::digest(PASSWORD.as_bytes()).into()
 }
 
-fn save(database: &Database, key: DatabaseKey) -> Vec<u8> {
+pub(super) fn save(database: &Database, key: DatabaseKey) -> Vec<u8> {
     let mut encrypted = Vec::new();
     database.save(&mut encrypted, key).unwrap();
     encrypted
@@ -116,6 +116,7 @@ fn compound_factors_and_rich_metadata_survive_an_entry_edit() {
         assert!(read_back == expected);
         check_keepassxc(
             candidate.encrypted_bytes(),
+            PASSWORD,
             Some(&[42; 32]),
             "synthetic group/synthetic revised title",
             "sample.txt",
@@ -192,6 +193,7 @@ fn sparse_attachment_ids_keep_current_and_historical_bytes() {
     }));
     check_keepassxc(
         candidate.encrypted_bytes(),
+        PASSWORD,
         None,
         "synthetic surviving entry",
         "same.txt",
@@ -201,8 +203,9 @@ fn sparse_attachment_ids_keep_current_and_historical_bytes() {
 
 // A manual interop check with the independent KeePassXC client. The ordinary
 // unit tests do not depend on an installed app.
-fn check_keepassxc(
+pub(super) fn check_keepassxc(
     encrypted: &[u8],
+    password: &str,
     keyfile: Option<&[u8]>,
     entry: &str,
     attachment: &str,
@@ -247,7 +250,7 @@ fn check_keepassxc(
         .spawn()
         .unwrap();
     let mut stdin = child.stdin.take().unwrap();
-    writeln!(stdin, "{PASSWORD}").unwrap();
+    writeln!(stdin, "{password}").unwrap();
     drop(stdin);
     assert!(
         child.wait().unwrap().success(),

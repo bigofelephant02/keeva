@@ -490,6 +490,7 @@ impl State {
         }
         self.revoke_quick();
         let was_unlocked = self.unlocked.take().is_some();
+        self.drafts.on_lock();
         self.pending_url = None;
         self.discard_export(reply);
         if let Some(clip) = self.clip.take()

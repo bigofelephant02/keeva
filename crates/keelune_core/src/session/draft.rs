@@ -1,22 +1,29 @@
 //! Process-local, authenticated editing drafts. This module has no KDBX write path.
+mod attachments;
 mod model;
 #[cfg(test)]
 mod write;
 
+pub use attachments::{Attachment, AttachmentState, CHUNK_BYTES, Upload};
 pub use model::{Change, Field, Form, Template};
 
 use chacha20poly1305::{
     XChaCha20Poly1305, XNonce,
     aead::{AeadInPlace, KeyInit},
 };
-use keepass::{Database, db::GroupId};
+use keepass::{
+    Database,
+    db::{GroupId, fields},
+};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
-use super::{Core, FileIdentity, Unlocked};
+use super::{Core, FileIdentity, Token, Unlocked};
 use crate::view::bin;
+use attachments::Uploads;
+use model::TotpEdit;
 
 static DRAFT_KDF_GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -40,6 +47,15 @@ pub enum Error {
     InvalidFieldValue,
     InvalidGroup,
     InvalidTag,
+    InvalidTotp,
+    UnrecognizedTotp,
+    InvalidAttachmentName,
+    NoSuchAttachment,
+    AttachmentReplacementRequired,
+    AttachmentUploadActive,
+    AttachmentExpired,
+    InvalidAttachmentChunk,
+    GeneratorCandidateExpired,
     DuplicateField,
     TitleRequired,
     TemplateForExisting,
@@ -146,6 +162,18 @@ impl Authenticated {
         })
     }
 
+    #[cfg(test)]
+    pub(super) fn authorized_source_factor(
+        &self,
+        identity: &FileIdentity,
+        base: &[u8; 32],
+    ) -> Result<Option<Zeroizing<String>>, Error> {
+        if identity != &self.identity || base != &self.base {
+            return Err(Error::BaseChanged);
+        }
+        Ok(self.key_file.clone())
+    }
+
     fn cipher(&self) -> XChaCha20Poly1305 {
         XChaCha20Poly1305::new((&*self.key).into())
     }
@@ -186,6 +214,7 @@ struct Accepted {
 struct Payload {
     initial_form: [u8; 32],
     form: Form,
+    totp: TotpEdit,
     accepted: Option<Accepted>,
 }
 
@@ -291,6 +320,7 @@ fn digest(value: &impl Serialize) -> Result<[u8; 32], Error> {
 #[derive(Default)]
 pub(super) struct Store {
     sealed: Vec<Sealed>,
+    uploads: Uploads,
 }
 
 impl Store {
@@ -333,9 +363,11 @@ impl Store {
                 )
             }
         };
+        let totp = TotpEdit::Unchanged;
         let payload = Payload {
-            initial_form: digest(&form)?,
+            initial_form: digest(&(&form, &totp))?,
             form,
+            totp,
             accepted: None,
         };
         let binding = Binding {
@@ -372,10 +404,41 @@ impl Store {
         operation: u64,
         change: Change,
     ) -> Result<View, Error> {
+        let fingerprint = digest(&("change", &change))?;
+        let view = self.accept(
+            unlocked,
+            revision,
+            operation,
+            fingerprint,
+            |payload, is_new| {
+                payload.form.apply(
+                    change,
+                    &mut payload.totp,
+                    is_new,
+                    |group| editable_group(&unlocked.database, group),
+                    || {
+                        super::workspace::tags(&unlocked.database)
+                            .into_iter()
+                            .collect()
+                    },
+                )
+            },
+        )?;
+        self.uploads.reconcile(&view);
+        Ok(view)
+    }
+
+    fn accept(
+        &mut self,
+        unlocked: &Unlocked,
+        revision: &Revision,
+        operation: u64,
+        fingerprint: [u8; 32],
+        apply: impl FnOnce(&mut Payload, bool) -> Result<(), Error>,
+    ) -> Result<View, Error> {
         let (auth, index) = self.check(unlocked, revision)?;
         let record = &self.sealed[index];
         let mut payload = record.open(auth)?;
-        let fingerprint = digest(&change)?;
 
         if record.binding.version != revision.version {
             let last = payload
@@ -391,16 +454,7 @@ impl Store {
             return Ok(payload.view(&record.binding, &unlocked.workspace));
         }
 
-        payload.form.apply(
-            change,
-            record.binding.entry.is_none(),
-            |group| editable_group(&unlocked.database, group),
-            || {
-                super::workspace::tags(&unlocked.database)
-                    .into_iter()
-                    .collect()
-            },
-        )?;
+        apply(&mut payload, record.binding.entry.is_none())?;
         payload.accepted = Some(Accepted {
             previous_version: revision.version,
             operation,
@@ -409,7 +463,7 @@ impl Store {
         let version = record.binding.version.checked_add(1).ok_or(Error::Limit)?;
         let binding = Binding {
             version,
-            dirty: digest(&payload.form)? != payload.initial_form,
+            dirty: digest(&(&payload.form, &payload.totp))? != payload.initial_form,
             ..record.binding.clone()
         };
         let replacement = Sealed::seal(auth, binding, &payload)?;
@@ -424,6 +478,7 @@ impl Store {
             return Err(Error::StaleRevision);
         }
         self.sealed.swap_remove(index);
+        self.uploads.discard(revision.draft);
         Ok(())
     }
 
@@ -453,10 +508,15 @@ impl Store {
 
     pub(super) fn clear(&mut self) {
         self.sealed.clear();
+        self.uploads = Uploads::default();
+    }
+
+    pub(super) fn on_lock(&mut self) {
+        self.uploads.cancel_pending();
     }
 }
 
-fn editable_group(db: &Database, group: Uuid) -> bool {
+pub(super) fn editable_group(db: &Database, group: Uuid) -> bool {
     let group = GroupId::from_uuid(group);
     if db.group(group).is_none() {
         return false;
@@ -506,6 +566,40 @@ impl Core {
                 .discard(authorized(s.unlocked.as_ref(), session)?, revision)
         })
     }
+
+    pub fn fill_draft_password(
+        &self,
+        session: &str,
+        revision: &Revision,
+        operation: u64,
+        candidate: Token,
+    ) -> Result<View, Error> {
+        self.with(|state| {
+            let unlocked = state
+                .unlocked
+                .as_mut()
+                .filter(|item| item.workspace == session)
+                .ok_or(Error::StaleSession)?;
+            let current = unlocked
+                .generator
+                .as_ref()
+                .filter(|item| item.id == candidate);
+            let value = current.map(|item| item.value.clone());
+            let fingerprint = digest(&("generated password", candidate))?;
+            let view =
+                state
+                    .drafts
+                    .accept(unlocked, revision, operation, fingerprint, |payload, _| {
+                        let value = value.ok_or(Error::GeneratorCandidateExpired)?;
+                        payload.form.set_value(fields::PASSWORD, value)
+                    })?;
+            if current.is_some() {
+                unlocked.generator = None;
+            }
+            state.drafts.uploads.reconcile(&view);
+            Ok(view)
+        })
+    }
 }
 
 #[cfg(test)]
@@ -533,9 +627,11 @@ mod tests {
             dirty: false,
         };
         let form = Form::new(Template::Login, Uuid::nil());
+        let totp = TotpEdit::Unchanged;
         let payload = Payload {
-            initial_form: digest(&form).unwrap(),
+            initial_form: digest(&(&form, &totp)).unwrap(),
             form,
+            totp,
             accepted: None,
         };
         let mut record = Sealed::seal(&auth, binding, &payload).unwrap();

@@ -1,14 +1,23 @@
 //! Exercises draft candidate preparation without exposing a publish command.
-use keepass::db::{CustomDataValue, Entry, EntryId, EntryRef, Times, Value, fields};
+use keepass::db::{Entry, EntryId, Times, Value, fields};
 
 use super::{model::reserved, *};
-use crate::kdbx::{MAX_DATABASE_BYTES, MAX_PARSE_BYTES, writer::*};
+use crate::kdbx::{
+    MAX_DATABASE_BYTES, MAX_PARSE_BYTES,
+    writer::{CertifiedSource, PreparedCandidate, WriteError, history::HistoryLimits},
+};
+use crate::session::totp;
 
 #[derive(Debug, PartialEq, Eq)]
 enum CandidateError {
     Draft(Error),
     NoChanges,
     Write(WriteError),
+}
+
+struct AttachmentAddition<'a> {
+    name: &'a str,
+    bytes: Zeroizing<Vec<u8>>,
 }
 
 impl From<Error> for CandidateError {
@@ -35,7 +44,7 @@ impl Core {
             return Err(WriteError::ResourceLimit.into());
         }
         let base: [u8; 32] = Sha256::digest(encrypted).into();
-        let (binding, form, digest, key_file) = self.with(|state| {
+        let (binding, payload, digest, key_file) = self.with(|state| {
             let unlocked = authorized(state.unlocked.as_ref(), session)?;
             let (auth, index) = state.drafts.check(unlocked, revision)?;
             let record = &state.drafts.sealed[index];
@@ -54,7 +63,7 @@ impl Core {
             }
             Ok((
                 record.binding.clone(),
-                payload.form,
+                payload,
                 unlocked.digest.clone(),
                 auth.key_file.clone(),
             ))
@@ -65,7 +74,9 @@ impl Core {
         let source =
             CertifiedSource::open(encrypted, &digest, key_file.as_ref().map(|k| k.as_str()))?;
         drop((digest, key_file));
-        let candidate = source.prepare(|database| apply(database, &binding, &form))?;
+        let additions = self.open_draft_attachments(session, revision, &payload.form)?;
+        let candidate =
+            source.prepare(|database| apply(database, &binding, &payload, &additions))?;
         self.with(|state| {
             let unlocked = authorized(state.unlocked.as_ref(), session)?;
             let (_, index) = state.drafts.check(unlocked, revision)?;
@@ -75,23 +86,69 @@ impl Core {
             Ok(candidate)
         })
     }
+
+    fn open_draft_attachments<'a>(
+        &self,
+        session: &str,
+        revision: &Revision,
+        form: &'a Form,
+    ) -> Result<Vec<AttachmentAddition<'a>>, Error> {
+        let mut additions = Vec::new();
+        for attachment in &form.attachments {
+            let Some(id) = attachment.blob else { continue };
+            let mut bytes = Zeroizing::new(Vec::new());
+            bytes
+                .try_reserve_exact(attachment.size)
+                .map_err(|_| Error::Limit)?;
+            for index in 0..attachment.size.div_ceil(CHUNK_BYTES) {
+                // Fetch a bounded slice so a system lock never waits on the complete file.
+                let chunk = self.with(|state| {
+                    let unlocked = authorized(state.unlocked.as_ref(), session)?;
+                    let (_, auth) = state.drafts.current_record(unlocked, revision)?;
+                    state
+                        .drafts
+                        .uploads
+                        .open_chunk(auth, revision.draft, id, index)
+                })?;
+                if chunk.len() > attachment.size.saturating_sub(bytes.len()) {
+                    return Err(Error::ProtectionFailed);
+                }
+                bytes.extend_from_slice(&chunk);
+            }
+            if bytes.len() != attachment.size {
+                return Err(Error::ProtectionFailed);
+            }
+            additions.push(AttachmentAddition {
+                name: attachment.name.as_str(),
+                bytes,
+            });
+        }
+        Ok(additions)
+    }
 }
 
-fn apply(database: &mut Database, binding: &Binding, form: &Form) -> Result<(), WriteError> {
+fn apply(
+    database: &mut Database,
+    binding: &Binding,
+    payload: &Payload,
+    additions: &[AttachmentAddition<'_>],
+) -> Result<(), WriteError> {
+    let form = &payload.form;
     let group = GroupId::from_uuid(form.group);
     if !editable_group(database, form.group) {
         return Err(WriteError::Edit);
     }
     let Some(uuid) = binding.entry else {
         let template = form.template.ok_or(WriteError::Edit)?;
-        let mut parent = database.group_mut(group).ok_or(WriteError::Edit)?;
-        // Retry of this exact new draft prepares the same object identifier.
-        let mut entry = parent
-            .add_entry_with_id(EntryId::from_uuid(binding.draft))
-            .map_err(|_| WriteError::Edit)?;
-        set_form(&mut entry, form);
-        entry.set_unprotected("Keeplune.Type", template.key());
-        return Ok(());
+        let id = EntryId::from_uuid(binding.draft);
+        {
+            let mut parent = database.group_mut(group).ok_or(WriteError::Edit)?;
+            // Retry of this exact new draft prepares the same object identifier.
+            let mut entry = parent.add_entry_with_id(id).map_err(|_| WriteError::Edit)?;
+            set_form(&mut entry, payload);
+            entry.set_unprotected("Keeplune.Type", template.key());
+        }
+        return apply_attachments(database, id, &[], additions);
     };
     let id = EntryId::from_uuid(uuid);
     let entry = database.entry(id).ok_or(WriteError::Edit)?;
@@ -100,7 +157,9 @@ fn apply(database: &mut Database, binding: &Binding, form: &Form) -> Result<(), 
         return Err(WriteError::Edit);
     }
 
-    let projected_bytes = encode(form).map_err(|_| WriteError::ResourceLimit)?.len();
+    let projected_bytes = encode(&(form, &payload.totp))
+        .map_err(|_| WriteError::ResourceLimit)?
+        .len();
     let possible_growth = entry
         .field_edit_allocation_charge(projected_bytes, form.fields.len())
         .ok_or(WriteError::ResourceLimit)?;
@@ -112,22 +171,62 @@ fn apply(database: &mut Database, binding: &Binding, form: &Form) -> Result<(), 
         return Err(WriteError::ResourceLimit);
     }
 
+    let removals: Vec<_> = entry
+        .attachments_named()
+        .filter(|(name, _)| {
+            !form
+                .attachments
+                .iter()
+                .any(|item| item.name.as_str() == *name && item.blob.is_none())
+        })
+        .map(|(name, _)| Zeroizing::new(name.to_owned()))
+        .collect();
     let limits = HistoryLimits::read(database)?;
     let mut entry = database.entry_mut(id).ok_or(WriteError::Edit)?;
     let history = entry.history.take();
     let previous = (*entry).clone();
     entry.history = history;
     entry.history.get_or_insert_default().append_entry(previous);
-    set_form(&mut entry, form);
+    set_form(&mut entry, payload);
     entry.times.last_modification = Some(Times::now());
     if previous_parent != group {
         entry.move_to(group).map_err(|_| WriteError::Edit)?;
         entry.times.location_changed = Some(Times::now());
     }
+    apply_attachments(database, id, &removals, additions)?;
     limits.trim(database, id)
 }
 
-fn set_form(entry: &mut Entry, form: &Form) {
+fn apply_attachments(
+    database: &mut Database,
+    id: EntryId,
+    removals: &[Zeroizing<String>],
+    additions: &[AttachmentAddition<'_>],
+) -> Result<(), WriteError> {
+    if removals.is_empty() && additions.is_empty() {
+        return Ok(());
+    }
+    let added_bytes: usize = additions.iter().map(|addition| addition.bytes.len()).sum();
+    if database
+        .heap_allocation_charge()
+        .and_then(|bytes| bytes.checked_add(added_bytes))
+        .is_none_or(|bytes| bytes > MAX_PARSE_BYTES)
+    {
+        return Err(WriteError::ResourceLimit);
+    }
+    let removals: Vec<_> = removals.iter().map(|name| name.as_str()).collect();
+    let additions: Vec<_> = additions
+        .iter()
+        .map(|addition| (addition.name, addition.bytes.as_slice()))
+        .collect();
+    if !database.edit_entry_attachments_without_history(id, &removals, &additions) {
+        return Err(WriteError::Edit);
+    }
+    Ok(())
+}
+
+fn set_form(entry: &mut Entry, payload: &Payload) {
+    let form = &payload.form;
     entry.fields.retain(|name, _| {
         reserved(name) || form.fields.iter().any(|field| name == field.name.as_str())
     });
@@ -158,84 +257,13 @@ fn set_form(entry: &mut Entry, form: &Form) {
             .map(|tag| tag.as_str().to_owned())
             .collect();
     }
-}
-
-struct HistoryLimits {
-    items: Option<usize>,
-    bytes: Option<usize>,
-}
-
-impl HistoryLimits {
-    fn read(database: &Database) -> Result<Self, WriteError> {
-        fn limit(value: Option<isize>) -> Result<Option<usize>, WriteError> {
-            match value {
-                None | Some(-1) => Ok(None),
-                Some(n) => usize::try_from(n).map(Some).map_err(|_| WriteError::Edit),
-            }
+    match &payload.totp {
+        TotpEdit::Unchanged => {}
+        TotpEdit::Set(uri) => entry.set_protected(totp::FIELD, uri.as_str()),
+        TotpEdit::Remove => {
+            entry.fields.remove(totp::FIELD);
         }
-        Ok(Self {
-            items: limit(database.meta.history_max_items)?,
-            bytes: limit(database.meta.history_max_size)?,
-        })
     }
-
-    fn trim(&self, database: &mut Database, id: EntryId) -> Result<(), WriteError> {
-        let entry = database.entry(id).ok_or(WriteError::Edit)?;
-        let count = entry.history.as_ref().map_or(0, |h| h.get_entries().len());
-        let mut kept = 0;
-        let mut bytes = 0_usize;
-        for i in (0..count).rev().take(self.items.unwrap_or(usize::MAX)) {
-            if let Some(limit) = self.bytes {
-                let version = entry.historical(i).ok_or(WriteError::Edit)?;
-                bytes = bytes.saturating_add(snapshot_size(&version));
-                if bytes > limit {
-                    break;
-                }
-            }
-            kept += 1;
-        }
-        if !database.prune_entry_history_oldest(id, count - kept) {
-            return Err(WriteError::Edit);
-        }
-        Ok(())
-    }
-}
-
-fn snapshot_size(entry: &EntryRef<'_>) -> usize {
-    // Match the legacy KDBX history limits, using decoded resource sizes.
-    let field_bytes = entry
-        .fields
-        .iter()
-        .map(|(name, value)| name.len() + value.get().len());
-    let custom_bytes = entry.custom_data.iter().map(|(name, item)| {
-        name.len()
-            + match &item.value {
-                Some(CustomDataValue::String(value)) => value.len(),
-                Some(CustomDataValue::Binary(value)) => value.len(),
-                None => 0,
-            }
-    });
-    let attachments = entry
-        .attachments_named()
-        .map(|(name, binary)| name.len() + binary.data.get().len());
-    let tags = entry.tags.iter().map(String::len);
-    let auto_type = entry.autotype.iter().flat_map(|auto| {
-        auto.default_sequence.iter().map(String::len).chain(
-            auto.associations
-                .iter()
-                .map(|association| association.window.len() + association.sequence.len()),
-        )
-    });
-    field_bytes
-        .chain(custom_bytes)
-        .chain(attachments)
-        .chain(tags)
-        .chain(auto_type)
-        .fold(
-            128 + entry.tags.len().saturating_sub(1)
-                + entry.override_url.as_ref().map_or(0, String::len),
-            usize::saturating_add,
-        )
 }
 
 #[cfg(test)]

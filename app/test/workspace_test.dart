@@ -3,6 +3,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/ui/glyphs.dart';
+import 'package:keelune/ui/ui.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +20,7 @@ void main() {
     api.entryError = null;
     api.revealDurationMs = 30000;
     api.initialWorkspaceScope = const BrowseScopeView(kind: ScopeKindView.all);
+    api.workspaceWriteRestriction = null;
     api.workspaceQueries.clear();
     api.workspaceScopes.clear();
     api.fieldRequests.clear();
@@ -166,6 +168,20 @@ void main() {
     await tapWorkspace(t, 'entry-synthetic');
     await tapWorkspace(t, 'workspace-favorite');
     expect(api.favoriteRequests, [('synthetic', false)]);
+  });
+
+  testWidgets('Rust 报告无法安全发布时，库在身份区显示只读原因', (t) async {
+    api.workspaceWriteRestriction =
+        WriteRestrictionView.safePublicationUnavailable;
+    await mountWorkspace(t, api);
+    expect(find.text('只读'), findsOneWidget);
+    await t.tap(
+      find.byWidgetPredicate(
+        (widget) => widget is KIconAction && widget.label == '密码库信息',
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('此位置无法安全写入'), findsOneWidget);
   });
   testWidgets('手机图形居中且小于热区，两个字段操作各有独立入口', (t) async {
     await mountWorkspace(t, api, size: const Size(390, 844));

@@ -1,4 +1,7 @@
 //! Read-only version and attachment access scoped to the unlocked KDBX snapshot.
+#[cfg(test)]
+mod write;
+
 use super::workspace::{FIELD_REVEAL_MS, entry_ref, unlocked};
 use super::{Core, OpenError, Reply, Unlocked};
 use crate::view::{EntryDetail, entry_detail, field_text};
@@ -30,13 +33,22 @@ fn version_ref<'a>(
     entry_id: &str,
     version_id: &str,
 ) -> Result<EntryRef<'a>, OpenError> {
+    resolve_version(vault, entry_id, version_id).map(|(_, entry)| entry)
+}
+
+fn resolve_version<'a>(
+    vault: &'a Unlocked,
+    entry_id: &str,
+    version_id: &str,
+) -> Result<(usize, EntryRef<'a>), OpenError> {
     let entry = entry_ref(vault, entry_id)?;
     let index: usize = version_id
         .strip_prefix(&version_scope(vault, entry_id))
         .ok_or(OpenError::NoSuchItem)?
         .parse()
         .map_err(|_| OpenError::NoSuchItem)?;
-    entry.historical(index).ok_or(OpenError::NoSuchItem)
+    let selected = entry.historical(index).ok_or(OpenError::NoSuchItem)?;
+    Ok((index, selected))
 }
 
 fn attachment_source(vault: &Unlocked, entry_id: &str, version_id: Option<&str>) -> String {

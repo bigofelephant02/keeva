@@ -16,26 +16,42 @@ impl Fixture {
     fn new(database: &Database) -> Self {
         let raw_key_file = [42; 32];
         let key_file = crate::kdbx::canonical_keyfile(&raw_key_file).unwrap();
-        let digest = super::super::super::password_digest(PASSWORD);
         let key = DatabaseKey::new()
             .with_password(PASSWORD)
             .with_keyfile(&mut raw_key_file.as_slice())
             .unwrap();
         let mut bytes = Vec::new();
         database.save(&mut bytes, key.clone()).unwrap();
-        let unlocked_database =
-            crate::kdbx::read_with_canonical_factors(&bytes, &digest, Some(&key_file)).unwrap();
-        let core = Core::new();
-        let identity = FileIdentity {
-            scope: "synthetic-test".into(),
-            value: "same-descriptor".into(),
+        let fixture = Self {
+            core: Core::new(),
+            bytes,
+            identity: FileIdentity {
+                scope: "synthetic-test".into(),
+                value: "same-descriptor".into(),
+            },
+            key,
+            key_file,
         };
-        let authenticated =
-            Authenticated::derive(&[1; 32], identity.clone(), &bytes, &digest, Some(&key_file))
+        fixture.authenticate(SESSION);
+        fixture
+    }
+
+    fn authenticate(&self, session: &str) {
+        let digest = super::super::super::password_digest(PASSWORD);
+        let unlocked_database =
+            crate::kdbx::read_with_canonical_factors(&self.bytes, &digest, Some(&self.key_file))
                 .unwrap();
-        core.with(|state| {
+        let authenticated = Authenticated::derive(
+            &[1; 32],
+            self.identity.clone(),
+            &self.bytes,
+            &digest,
+            Some(&self.key_file),
+        )
+        .unwrap();
+        self.core.with(|state| {
             state.unlocked = Some(Unlocked {
-                workspace: SESSION.into(),
+                workspace: session.into(),
                 generator: None,
                 draft_auth: Some(authenticated),
                 snapshot: 1,
@@ -45,13 +61,6 @@ impl Fixture {
                 digest: Zeroizing::new(digest),
             });
         });
-        Self {
-            core,
-            bytes,
-            identity,
-            key,
-            key_file,
-        }
     }
 
     fn prepare(&self, revision: &Revision) -> Result<PreparedCandidate, CandidateError> {
@@ -69,6 +78,8 @@ impl Fixture {
         Database::open(&mut candidate.encrypted_bytes(), self.key.clone()).unwrap()
     }
 }
+
+mod media;
 
 fn source() -> Database {
     let mut source = Database::new();

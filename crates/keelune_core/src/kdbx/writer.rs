@@ -16,9 +16,12 @@ use super::{
     payload, read_with_audit,
 };
 
+mod credentials;
 mod eligibility;
+pub(crate) mod history;
 mod keys;
 mod references;
+mod vault_settings;
 
 /// Authenticated source data that the pinned codec cannot safely write.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,11 +79,20 @@ impl CertifiedSource {
         self,
         edit: impl FnOnce(&mut Database) -> Result<(), WriteError>,
     ) -> Result<PreparedCandidate, WriteError> {
+        self.prepare_using(None, edit)
+    }
+
+    fn prepare_using(
+        self,
+        replacement_key: Option<DatabaseKey>,
+        edit: impl FnOnce(&mut Database) -> Result<(), WriteError>,
+    ) -> Result<PreparedCandidate, WriteError> {
         let Self {
             mut database,
             key,
             source_sha256,
         } = self;
+        let key = replacement_key.unwrap_or(key);
         let original_config = database.config.clone();
         let root = database.root().id();
         edit(&mut database)?;

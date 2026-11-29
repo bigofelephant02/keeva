@@ -177,6 +177,7 @@ mixin WorkspaceFixtureResponses {
   BrowseScopeView initialWorkspaceScope = const BrowseScopeView(
     kind: ScopeKindView.all,
   );
+  WriteRestrictionView? workspaceWriteRestriction;
   final workspaceQueries = <WorkspaceBrowseCall>[];
   final workspaceScopes = <BrowseScopeView>[];
   final fieldRequests = <(String, String)>[];
@@ -199,6 +200,7 @@ mixin WorkspaceFixtureResponses {
         groups: workspaceRoot,
         tags: const ['团队', '工作'],
         scope: initialWorkspaceScope,
+        writeRestriction: workspaceWriteRestriction,
       );
 
   BrowsePageView crateApiWorkspaceWorkspaceBrowse({

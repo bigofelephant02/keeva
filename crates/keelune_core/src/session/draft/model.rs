@@ -4,7 +4,8 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
-use super::Error;
+use super::{Error, attachments::Attachment};
+use crate::session::totp;
 
 const MAX_FIELD_BYTES: usize = 8192;
 const MAX_NAME_BYTES: usize = 4096;
@@ -116,10 +117,31 @@ pub struct Form {
     pub group: Uuid,
     pub fields: Vec<Field>,
     pub tags: Vec<Zeroizing<String>>,
+    saved_totp: SavedTotp,
+    has_totp: bool,
+    pub attachments: Vec<Attachment>,
+}
+
+#[derive(Deserialize, Serialize)]
+enum SavedTotp {
+    Absent,
+    Configured,
+    Unrecognized,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+pub(super) enum TotpEdit {
+    #[default]
+    Unchanged,
+    Set(Zeroizing<String>),
+    Remove,
 }
 
 #[derive(Serialize)]
 pub enum Change {
+    SetTotp(Zeroizing<String>),
+    RemoveTotp,
+    RemoveAttachment(String),
     SetValue {
         field: String,
         value: Zeroizing<String>,
@@ -159,6 +181,9 @@ impl Form {
                 .map(|(name, protected)| blank_field(name, *protected, true))
                 .collect(),
             tags: Vec::new(),
+            saved_totp: SavedTotp::Absent,
+            has_totp: false,
+            attachments: Vec::new(),
         }
     }
 
@@ -202,12 +227,25 @@ impl Form {
                 .ok_or(Error::Limit)?;
             tags.push(Zeroizing::new(tag.clone()));
         }
+        let saved_totp = match entry.fields.get(totp::FIELD) {
+            Some(value) if totp::accepts_configuration(value.get()) => SavedTotp::Configured,
+            Some(_) => SavedTotp::Unrecognized,
+            None => SavedTotp::Absent,
+        };
+        let has_totp = matches!(saved_totp, SavedTotp::Configured);
         Ok(Self {
             template,
             group: entry.parent().id().uuid(),
             fields,
             tags,
+            saved_totp,
+            has_totp,
+            attachments: Attachment::originals(entry, &mut bytes, max_bytes)?,
         })
+    }
+
+    pub fn has_totp(&self) -> bool {
+        self.has_totp
     }
 
     pub fn title_required(&self) -> bool {
@@ -220,14 +258,38 @@ impl Form {
     pub(super) fn apply(
         &mut self,
         change: Change,
+        totp_edit: &mut TotpEdit,
         is_new: bool,
         valid_group: impl FnOnce(Uuid) -> bool,
         known_tags: impl FnOnce() -> Vec<String>,
     ) -> Result<(), Error> {
         match change {
+            Change::SetTotp(input) => {
+                if matches!(self.saved_totp, SavedTotp::Unrecognized) {
+                    return Err(Error::UnrecognizedTotp);
+                }
+                let uri = totp::prepare_configuration(&input).ok_or(Error::InvalidTotp)?;
+                self.has_totp = true;
+                *totp_edit = TotpEdit::Set(uri);
+            }
+            Change::RemoveTotp => {
+                self.has_totp = false;
+                *totp_edit = if matches!(self.saved_totp, SavedTotp::Configured) {
+                    TotpEdit::Remove
+                } else {
+                    TotpEdit::Unchanged
+                };
+            }
+            Change::RemoveAttachment(name) => {
+                let index = self
+                    .attachments
+                    .iter()
+                    .position(|item| item.name.as_str() == name)
+                    .ok_or(Error::NoSuchAttachment)?;
+                self.attachments.remove(index);
+            }
             Change::SetValue { field, value } => {
-                validate_value(&value)?;
-                self.field_mut(&field)?.value = value;
+                self.set_value(&field, value)?;
             }
             Change::SetProtection { field, protected } => {
                 self.field_mut(&field)?.protected = protected;
@@ -290,6 +352,12 @@ impl Form {
                 self.change_template(template, confirmed)?;
             }
         }
+        Ok(())
+    }
+
+    pub(super) fn set_value(&mut self, field: &str, value: Zeroizing<String>) -> Result<(), Error> {
+        validate_value(&value)?;
+        self.field_mut(field)?.value = value;
         Ok(())
     }
 

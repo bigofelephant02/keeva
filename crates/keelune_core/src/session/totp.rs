@@ -184,8 +184,35 @@ fn base32(encoded: &[u8]) -> Option<Zeroizing<Vec<u8>>> {
     (!seed.is_empty() && bits <= 4 && pending == 0).then_some(seed)
 }
 
+pub(super) const FIELD: &str = "otp";
+
+pub(super) fn accepts_configuration(uri: &str) -> bool {
+    Config::parse(uri).is_some()
+}
+
+pub(super) fn prepare_configuration(input: &str) -> Option<Zeroizing<String>> {
+    const PREFIX: &str = "otpauth://totp/Keelune?secret=";
+    let input = input.trim();
+    if input.len() > MAX_URI_BYTES {
+        return None;
+    }
+    if input.starts_with("otpauth://") {
+        return accepts_configuration(input).then(|| Zeroizing::new(input.to_owned()));
+    }
+    let mut uri = Zeroizing::new(String::with_capacity(PREFIX.len() + input.len()));
+    uri.push_str(PREFIX);
+    for character in input.chars().filter(|character| !character.is_whitespace()) {
+        let character = character.to_ascii_uppercase();
+        if !matches!(character, 'A'..='Z' | '2'..='7' | '=') {
+            return None;
+        }
+        uri.push(character);
+    }
+    accepts_configuration(&uri).then_some(uri)
+}
+
 fn current_code(entry: &EntryRef<'_>, now_ms: i64) -> Option<Code> {
-    let config = Config::parse(entry.fields.get("otp")?.get())?;
+    let config = Config::parse(entry.fields.get(FIELD)?.get())?;
     config.code_at(now_ms)
 }
 
