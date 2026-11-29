@@ -14,6 +14,7 @@ import 'pages/app_shell.dart';
 import 'platform/platform_channel.dart';
 import 'src/rust/api/vault.dart' as vault;
 import 'src/rust/api/access.dart' as access;
+import 'src/rust/api/session.dart' as session;
 import 'src/rust/frb_generated.dart';
 import 'theme/theme.dart';
 import 'ui/ui.dart';
@@ -30,12 +31,41 @@ Future<void> main() async {
   final reply = await access.startAccess(
     appDataDir: '$support${Platform.pathSeparator}keelune',
   );
-  platform.setCloseHandler('applicationWillTerminate', () async {
-    await host.run(access.shutdown());
-    await host.drain();
-    host.dispose();
-  });
-  runApp(KeeluneApp(host: host, platform: platform));
+  final navigator = GlobalKey<NavigatorState>();
+  platform.setCloseHandler(
+    'applicationWillTerminate',
+    () async {
+      await host.run(access.shutdown());
+      await host.drain();
+      host.dispose();
+    },
+    onRequest: (id, scope) async {
+      final target = switch (scope) {
+        'window' => session.CloseScopeView.window,
+        'process' => session.CloseScopeView.process,
+        _ => null,
+      };
+      if (target == null) return false;
+      final window = target == session.CloseScopeView.window;
+      var result = session.requestClose(requestId: id, scope: target);
+      if (result.status == session.CloseStatusView.confirm) {
+        final context = navigator.currentState?.overlay?.context;
+        final discard =
+            context != null &&
+            await confirmDiscard(
+              context,
+              title: window ? '放弃修改并关闭窗口？' : '放弃修改并退出应用？',
+              cancel: '继续编辑',
+              discard: window ? '放弃并关闭' : '放弃并退出',
+            );
+        result = session.decideClose(requestId: id, discard: discard);
+      }
+      if (result.status != session.CloseStatusView.allow) return false;
+      if (result.reply case final reply?) await host.run(reply);
+      return true;
+    },
+  );
+  runApp(KeeluneApp(host: host, platform: platform, navigatorKey: navigator));
   WidgetsBinding.instance.addPostFrameCallback((_) => host.run(reply));
 }
 
@@ -74,17 +104,23 @@ Future<void> settingsMain() async {
 }
 
 class KeeluneApp extends StatefulWidget {
-  const KeeluneApp({super.key, required this.host, required this.platform})
-    : settingsWindow = false;
+  const KeeluneApp({
+    super.key,
+    required this.host,
+    required this.platform,
+    this.navigatorKey,
+  }) : settingsWindow = false;
   const KeeluneApp.settings({
     super.key,
     required this.host,
     required this.platform,
-  }) : settingsWindow = true;
+  }) : settingsWindow = true,
+       navigatorKey = null;
 
   final EffectHost host;
   final PlatformChannel platform;
   final bool settingsWindow;
+  final GlobalKey<NavigatorState>? navigatorKey;
 
   @override
   State<KeeluneApp> createState() => _KeeluneAppState();
@@ -135,6 +171,7 @@ class _KeeluneAppState extends State<KeeluneApp> {
       fontFamily: font,
     );
     return MaterialApp(
+      navigatorKey: widget.navigatorKey,
       title: widget.settingsWindow ? '设置' : 'Keelune',
       debugShowCheckedModeBanner: false,
       themeMode: _appearance.mode,

@@ -5,6 +5,7 @@ import FlutterMacOS
 class AppDelegate: FlutterAppDelegate {
   private enum Termination { case running, draining, ready }
   private var termination = Termination.running
+  private var closeRequest: UUID?
 
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
     return true
@@ -17,8 +18,34 @@ class AppDelegate: FlutterAppDelegate {
     case .running: break
     }
     guard let channel = (mainFlutterWindow as? MainFlutterWindow)?.platform else { return .terminateNow }
-    // Flutter needs the normal event loop to return pending method calls.
-    // AppKit's terminateLater waits in a modal loop that can stall those replies.
+    requestClose(channel, scope: "process") {
+      self.drainAndTerminate(sender, channel)
+    }
+    return .terminateCancel
+  }
+
+  func requestWindowClose(_ window: MainFlutterWindow) {
+    guard let channel = window.platform else { return }
+    requestClose(channel, scope: "window") {
+      window.close()
+    }
+  }
+
+  private func requestClose(_ channel: PlatformChannel, scope: String, allow: @escaping () -> Void) {
+    guard case .running = termination, closeRequest == nil else { return }
+    let request = UUID()
+    closeRequest = request
+    // Keep AppKit's normal event loop available while the host decides.
+    DispatchQueue.main.async {
+      channel.requestClose(id: request.uuidString, scope: scope) { approved in
+        guard self.closeRequest == request else { return }
+        self.closeRequest = nil
+        if approved { allow() }
+      }
+    }
+  }
+
+  private func drainAndTerminate(_ sender: NSApplication, _ channel: PlatformChannel) {
     termination = .draining
     let draining = DispatchGroup()
     draining.enter()
@@ -29,7 +56,6 @@ class AppDelegate: FlutterAppDelegate {
       self.termination = .ready
       sender.terminate(nil)
     }
-    return .terminateCancel
   }
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {

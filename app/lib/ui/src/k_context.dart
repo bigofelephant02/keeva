@@ -52,10 +52,7 @@ class KUi {
         TargetPlatform.windows => 'Consolas',
         _ => 'monospace',
       },
-      fontFamilyFallback: [
-        if (body.fontFamily case final family?) family,
-        ...?body.fontFamilyFallback,
-      ],
+      fontFamilyFallback: [?body.fontFamily, ...?body.fontFamilyFallback],
     );
   }
 

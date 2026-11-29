@@ -9,7 +9,23 @@ import 'access.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `adopt_open_file`, `core`, `file_error`, `output_error`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+
+CloseReplyView requestClose({
+  required String requestId,
+  required CloseScopeView scope,
+}) => RustLib.instance.api.crateApiSessionRequestClose(
+  requestId: requestId,
+  scope: scope,
+);
+
+CloseReplyView decideClose({
+  required String requestId,
+  required bool discard,
+}) => RustLib.instance.api.crateApiSessionDecideClose(
+  requestId: requestId,
+  discard: discard,
+);
 
 ReplyView lock() => RustLib.instance.api.crateApiSessionLock();
 
@@ -54,6 +70,28 @@ String? claimOpenUrl({required BigInt token}) =>
 
 String? claimClipboard({required BigInt token}) =>
     RustLib.instance.api.crateApiSessionClaimClipboard(token: token);
+
+class CloseReplyView {
+  final CloseStatusView status;
+  final ReplyView? reply;
+
+  const CloseReplyView({required this.status, this.reply});
+
+  @override
+  int get hashCode => status.hashCode ^ reply.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CloseReplyView &&
+          runtimeType == other.runtimeType &&
+          status == other.status &&
+          reply == other.reply;
+}
+
+enum CloseScopeView { window, process }
+
+enum CloseStatusView { allow, cancel, confirm }
 
 /// 宿主要执行的单项平台操作。token 原样带回，不比较。
 enum EffectKind {

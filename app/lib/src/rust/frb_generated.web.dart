@@ -120,6 +120,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ReplyView dco_decode_box_autoadd_reply_view(dynamic raw);
+
+  @protected
   TotpCodeView dco_decode_box_autoadd_totp_code_view(dynamic raw);
 
   @protected
@@ -143,6 +146,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   VaultSummary dco_decode_box_autoadd_vault_summary(dynamic raw);
 
   @protected
+  WriteRestrictionView dco_decode_box_autoadd_write_restriction_view(
+    dynamic raw,
+  );
+
+  @protected
   BrowseEntryView dco_decode_browse_entry_view(dynamic raw);
 
   @protected
@@ -156,6 +164,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ClipboardTimeoutView dco_decode_clipboard_timeout_view(dynamic raw);
+
+  @protected
+  CloseReplyView dco_decode_close_reply_view(dynamic raw);
+
+  @protected
+  CloseScopeView dco_decode_close_scope_view(dynamic raw);
+
+  @protected
+  CloseStatusView dco_decode_close_status_view(dynamic raw);
 
   @protected
   ColorStyleView dco_decode_color_style_view(dynamic raw);
@@ -314,6 +331,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ReplyView? dco_decode_opt_box_autoadd_reply_view(dynamic raw);
+
+  @protected
   TotpCodeView? dco_decode_opt_box_autoadd_totp_code_view(dynamic raw);
 
   @protected
@@ -335,6 +355,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VaultSummary? dco_decode_opt_box_autoadd_vault_summary(dynamic raw);
+
+  @protected
+  WriteRestrictionView? dco_decode_opt_box_autoadd_write_restriction_view(
+    dynamic raw,
+  );
 
   @protected
   List<String>? dco_decode_opt_list_String(dynamic raw);
@@ -403,6 +428,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   WorkspaceStartView dco_decode_workspace_start_view(dynamic raw);
+
+  @protected
+  WriteRestrictionView dco_decode_write_restriction_view(dynamic raw);
 
   @protected
   String sse_decode_String(SseDeserializer deserializer);
@@ -516,6 +544,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ReplyView sse_decode_box_autoadd_reply_view(SseDeserializer deserializer);
+
+  @protected
   TotpCodeView sse_decode_box_autoadd_totp_code_view(
     SseDeserializer deserializer,
   );
@@ -543,6 +574,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  WriteRestrictionView sse_decode_box_autoadd_write_restriction_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BrowseEntryView sse_decode_browse_entry_view(SseDeserializer deserializer);
 
   @protected
@@ -558,6 +594,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ClipboardTimeoutView sse_decode_clipboard_timeout_view(
     SseDeserializer deserializer,
   );
+
+  @protected
+  CloseReplyView sse_decode_close_reply_view(SseDeserializer deserializer);
+
+  @protected
+  CloseScopeView sse_decode_close_scope_view(SseDeserializer deserializer);
+
+  @protected
+  CloseStatusView sse_decode_close_status_view(SseDeserializer deserializer);
 
   @protected
   ColorStyleView sse_decode_color_style_view(SseDeserializer deserializer);
@@ -756,6 +801,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ReplyView? sse_decode_opt_box_autoadd_reply_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   TotpCodeView? sse_decode_opt_box_autoadd_totp_code_view(
     SseDeserializer deserializer,
   );
@@ -779,6 +829,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VaultSummary? sse_decode_opt_box_autoadd_vault_summary(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  WriteRestrictionView? sse_decode_opt_box_autoadd_write_restriction_view(
     SseDeserializer deserializer,
   );
 
@@ -857,6 +912,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   WorkspaceStartView sse_decode_workspace_start_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  WriteRestrictionView sse_decode_write_restriction_view(
     SseDeserializer deserializer,
   );
 
@@ -1008,6 +1068,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_reply_view(
+    ReplyView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_totp_code_view(
     TotpCodeView self,
     SseSerializer serializer,
@@ -1038,6 +1104,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_write_restriction_view(
+    WriteRestrictionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_browse_entry_view(
     BrowseEntryView self,
     SseSerializer serializer,
@@ -1064,6 +1136,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_clipboard_timeout_view(
     ClipboardTimeoutView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_close_reply_view(
+    CloseReplyView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_close_scope_view(
+    CloseScopeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_close_status_view(
+    CloseStatusView self,
     SseSerializer serializer,
   );
 
@@ -1314,6 +1404,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_reply_view(
+    ReplyView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_totp_code_view(
     TotpCodeView? self,
     SseSerializer serializer,
@@ -1340,6 +1436,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_vault_summary(
     VaultSummary? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_write_restriction_view(
+    WriteRestrictionView? self,
     SseSerializer serializer,
   );
 
@@ -1433,6 +1535,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_workspace_start_view(
     WorkspaceStartView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_write_restriction_view(
+    WriteRestrictionView self,
     SseSerializer serializer,
   );
 }

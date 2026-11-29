@@ -34,6 +34,9 @@ class SyntheticPlatform extends PlatformChannel {
   bool cancelNextAuthentication = false;
   Completer<void>? beforeNextOpen;
   File? saveTarget;
+  bool chooseExport = false;
+  Uint8List? _preparedExport;
+  Uint8List? exported;
   BiometricCapability capability = BiometricCapability.unavailable;
   String? clipboard;
   final _keys = <String, Uint8List>{};
@@ -136,6 +139,25 @@ class SyntheticPlatform extends PlatformChannel {
     final temp = File('${dest.path}.pending');
     await temp.writeAsBytes(bytes, flush: true);
     await temp.rename(dest.path);
+  }
+
+  @override
+  Future<String?> pickNewFile(String name) async =>
+      chooseExport ? 'synthetic-output' : null;
+
+  @override
+  Future<void> stageNewFile(String reference, Uint8List bytes) async {
+    _preparedExport = Uint8List.fromList(bytes);
+  }
+
+  @override
+  Future<void> publishNewFile(String reference) async {
+    exported = _preparedExport!;
+  }
+
+  @override
+  Future<void> discardNewFile(String reference) async {
+    _preparedExport = null;
   }
 
   @override

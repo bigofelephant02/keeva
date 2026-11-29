@@ -10,6 +10,14 @@ diff and review it.
 
 Changes:
 
+- 2026-11-29: `Database::kdbx4_roundtrip_matches` compares a candidate readback
+  with the edited model. It maps sparse binary IDs to their serialized pool
+  positions and removes derived reverse references from the comparison.
+  Historical entries inherit their current entry's parent at read time.
+  The comparison checks attachment bytes, protection and links, as well as
+  the rest of the modeled database. The standalone XML extraction test uses an
+  in-memory synthetic database because the package omits the upstream fixture.
+
 - 2026-10-29: opt-in `edit_entry_attachments_without_history` applies already
   validated adapter draft removals/additions after one caller-owned snapshot.
   It validates all references before mutation, rebuilds current/history reverse

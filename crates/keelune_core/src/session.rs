@@ -3,8 +3,12 @@
 //! 时间由调用方传入（毫秒），Rust 决定截止时间，平台不比较 token。
 
 pub(crate) mod access;
+pub mod close;
+pub mod draft;
 mod export;
 pub mod generator;
+#[cfg(test)]
+mod structure;
 pub mod totp;
 pub mod workspace;
 pub mod workspace_media;
@@ -401,6 +405,7 @@ struct Clip {
 struct Unlocked {
     workspace: String,
     generator: Option<generator::Candidate>,
+    draft_auth: Option<draft::Authenticated>,
     /// Identifies this immutable read model. If writes are added, they must advance
     /// the token under the state lock before replacing the visible KDBX snapshot.
     snapshot: Token,
@@ -419,6 +424,8 @@ struct State {
 
     create: Option<PendingCreate>,
     unlocked: Option<Unlocked>,
+    drafts: draft::Store,
+    close_request: Option<close::PendingClose>,
     clip: Option<Clip>,
     pending_url: Option<PendingUrl>,
     pending_export: Option<export::PendingExport>,
@@ -505,6 +512,7 @@ struct LocalData {
 pub struct Core {
     state: Mutex<State>,
     local_data: OnceLock<LocalData>,
+    draft_salt: Option<[u8; 32]>,
 }
 
 impl Default for Core {
@@ -515,6 +523,16 @@ impl Default for Core {
 
 impl Core {
     pub fn new() -> Self {
+        Self::with_draft_salt(None)
+    }
+
+    /// For a host that can conditionally publish changes to the same file.
+    /// A writable file descriptor alone does not provide this capability.
+    pub fn with_conditional_publication() -> Self {
+        Self::with_draft_salt(draft::new_salt())
+    }
+
+    fn with_draft_salt(draft_salt: Option<[u8; 32]>) -> Self {
         Self {
             state: Mutex::new(State {
                 idle_ms: DEFAULT_IDLE_MS,
@@ -523,6 +541,7 @@ impl Core {
                 ..State::default()
             }),
             local_data: OnceLock::new(),
+            draft_salt,
         }
     }
 

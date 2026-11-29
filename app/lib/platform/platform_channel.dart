@@ -77,8 +77,19 @@ class PlatformChannel {
   Future<void> notifyStateChanged() =>
       _methods.invokeMethod<void>('stateChanged');
 
-  void setCloseHandler(String method, Future<void> Function() handler) {
+  void setCloseHandler(
+    String method,
+    Future<void> Function() handler, {
+    Future<bool> Function(String id, String scope)? onRequest,
+  }) {
     _methods.setMethodCallHandler((call) async {
+      if (call.method == 'requestClose' && onRequest != null) {
+        final arguments = call.arguments as Map<Object?, Object?>;
+        return onRequest(
+          arguments['id']! as String,
+          arguments['scope']! as String,
+        );
+      }
       if (call.method != method) throw MissingPluginException(call.method);
       await handler();
     });

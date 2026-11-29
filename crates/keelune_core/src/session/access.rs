@@ -52,6 +52,7 @@ enum Task {
         digest: Zeroizing<[u8; 32]>,
         quick: bool,
         database: Vec<u8>,
+        draft_identity: Option<FileIdentity>,
     },
 }
 impl Task {
@@ -345,6 +346,8 @@ impl Core {
             s.access.capability_query = None;
             s.sweep = None;
             s.lock(&mut reply, LockReason::Manual);
+            s.drafts.clear();
+            s.close_request = None;
             let refs = self.take_selection(s);
             self.release_access_refs(s, refs, &mut reply);
             reply

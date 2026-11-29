@@ -90,6 +90,12 @@ pub struct Start {
     pub groups: GroupNode,
     pub tags: Vec<String>,
     pub scope: Scope,
+    pub write_restriction: Option<WriteRestriction>,
+}
+
+pub enum WriteRestriction {
+    FilePermission,
+    SafePublicationUnavailable,
 }
 
 pub struct Query<'a> {
@@ -152,7 +158,7 @@ fn group_node(db: &Database, id: GroupId, levels: u8, skip: Option<GroupId>) -> 
     })
 }
 
-fn tags(db: &Database) -> BTreeSet<String> {
+pub(super) fn tags(db: &Database) -> BTreeSet<String> {
     let trash = trash_groups(db);
     db.iter_all_entries()
         .filter(|e| !trash.contains(&e.parent().id()))
@@ -428,6 +434,13 @@ impl Core {
                 )
                 .ok_or(OpenError::NoSuchItem)?,
                 tags: tags.into_iter().collect(),
+                write_restriction: if s.access.target.as_ref().is_some_and(|v| v.read_only) {
+                    Some(WriteRestriction::FilePermission)
+                } else if u.draft_auth.is_none() {
+                    Some(WriteRestriction::SafePublicationUnavailable)
+                } else {
+                    None
+                },
                 scope,
             })
         })

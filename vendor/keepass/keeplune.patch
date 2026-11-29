@@ -219,17 +219,50 @@
 +++ b/src/db/mod.rs
 @@ -60,10 +60,10 @@
  mod save;
- 
+
  #[cfg(feature = "save_kdbx4")]
 -pub use crate::db::save::DatabaseSaveError;
 +pub use crate::db::save::{DatabaseSaveError, Kdbx4SaveLimits};
- 
+
  pub use crate::db::{
 -    open::{DatabaseFormatError, DatabaseOpenError},
 +    open::{DatabaseFormatError, DatabaseOpenError, Kdbx4ReadLimits},
      types::*,
  };
- 
+
+@@ -73,20 +73,20 @@
+ #[cfg(test)]
+ #[allow(clippy::unwrap_used)]
+ mod database_tests {
+-    use std::fs::File;
++    use crate::{Database, DatabaseKey};
+
+-    use crate::{db::DatabaseOpenError, Database, DatabaseKey};
+-
++    #[cfg(feature = "save_kdbx4")]
+     #[test]
+-    fn test_xml() -> Result<(), DatabaseOpenError> {
+-        let xml = Database::get_xml(
+-            &mut File::open("tests/resources/test_db_with_password.kdbx")?,
+-            DatabaseKey::new().with_password("demopass"),
+-        )?;
+-
+-        assert!(xml.len() > 100);
+-
+-        Ok(())
++    fn test_xml() {
++        let title = "synthetic XML extraction entry";
++        let mut db = Database::new();
++        db.config.kdf_config = crate::config::KdfConfig::Aes { rounds: 10 };
++        db.root_mut().add_entry().set_unprotected(crate::db::fields::TITLE, title);
++        let key = DatabaseKey::new().with_password("synthetic only");
++        let mut encrypted = Vec::new();
++        db.save(&mut encrypted, key.clone()).unwrap();
++        let xml = Database::get_xml(&mut encrypted.as_slice(), key).unwrap();
++        assert!(xml.windows(title.len()).any(|part| part == title.as_bytes()));
+     }
+
+     #[test]
 --- a/src/db/open.rs
 +++ b/src/db/open.rs
 @@ -6,13 +6,35 @@
@@ -281,10 +314,18 @@
      Io(#[from] std::io::Error),
 --- a/src/db/save.rs
 +++ b/src/db/save.rs
-@@ -2,7 +2,71 @@
+@@ -1,8 +1,132 @@
++use std::{collections::HashMap, mem};
++
+ use thiserror::Error;
  
- use crate::{config::DatabaseVersion, db::Database, DatabaseKey};
- 
+-use crate::{config::DatabaseVersion, db::Database, DatabaseKey};
++use crate::{
++    config::DatabaseVersion,
++    db::{AttachmentId, Database, Entry},
++    DatabaseKey,
++};
++
 +/// Opt-in serialized limits and prospective conversion charge. These are not
 +/// allocator/RSS accounting; callers must separately admit KDFs and stage memory.
 +#[derive(Clone, Copy)]
@@ -298,8 +339,62 @@
 +    /// Compressed bytes supplied to the unchanged outer cipher.
 +    pub compressed_bytes: usize,
 +}
-+
+
  impl Database {
++    /// Checks a limited-save round trip against the complete persisted model.
++    ///
++    /// The writer orders the binary pool by its in-memory IDs. KDBX stores
++    /// positions in that pool. The reader also derives historical parents
++    /// and reverse references from the serialized forward references.
++    pub fn kdbx4_roundtrip_matches(mut self, mut decoded: Self) -> bool {
++        fn remap(entry: &mut Entry, ids: &HashMap<AttachmentId, AttachmentId>) -> bool {
++            for id in entry.attachments.values_mut() {
++                let Some(mapped) = ids.get(id) else {
++                    return false;
++                };
++                *id = *mapped;
++            }
++            true
++        }
++
++        let mut ordered: Vec<_> = self.attachments.keys().copied().collect();
++        ordered.sort_unstable_by_key(AttachmentId::id);
++        let positions: HashMap<_, _> = ordered
++            .into_iter()
++            .enumerate()
++            .map(|(position, id)| (id, AttachmentId::new(position)))
++            .collect();
++        for (id, mut binary) in mem::take(&mut self.attachments) {
++            binary.id = positions[&id];
++            self.attachments.insert(binary.id, binary);
++        }
++
++        for entry in self.entries.values_mut() {
++            if !remap(entry, &positions) {
++                return false;
++            }
++            if let Some(history) = &mut entry.history {
++                for version in &mut history.entries {
++                    version.parent = entry.parent;
++                    if !remap(version, &positions) {
++                        return false;
++                    }
++                }
++            }
++        }
++
++        for db in [&mut self, &mut decoded] {
++            for binary in db.attachments.values_mut() {
++                binary.entries.clear();
++            }
++            for icon in db.custom_icons.values_mut() {
++                icon.entries.clear();
++                icon.groups.clear();
++            }
++        }
++        self == decoded
++    }
++
 +    /// Checks whether the configured KDBX version can represent this model.
 +    pub fn validate_kdbx4_write_version(&self) -> Result<(), DatabaseSaveError> {
 +        use crate::db::{CustomDataItem, Entry};
@@ -353,7 +448,7 @@
      /// Saves the database to the given destination, using the provided key for encryption.
      pub fn save(
          &self,
-@@ -24,6 +88,9 @@
+@@ -24,6 +148,9 @@
  #[derive(Debug, Error)]
  #[non_exhaustive]
  pub enum DatabaseSaveError {
@@ -363,7 +458,7 @@
      /// I/O errors that can occur while writing the database to the destination, such as file system errors
      #[error(transparent)]
      Io(#[from] std::io::Error),
-@@ -48,3 +115,55 @@
+@@ -48,3 +175,55 @@
      #[error("Unsupported database version")]
      UnsupportedVersion,
  }

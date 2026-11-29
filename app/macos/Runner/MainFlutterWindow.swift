@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 // macOS 原子能力（docs/dev/architecture.md「能力清单」）。只用系统名词，
 // 只持有系统句柄并如实返回结果；顺序、重试、截止时间都由 Rust 决定。
 
-class MainFlutterWindow: NSWindow {
+class MainFlutterWindow: NSWindow, NSWindowDelegate {
   private(set) var platform: PlatformChannel?
 
   /// 产品名 Keelune Next 仅用于与老版分开安装；运行时会按 CFBundleName 改写标题，
@@ -49,9 +49,16 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     platform = PlatformChannel(messenger: flutterViewController.engine.binaryMessenger, window: self)
+    delegate = self
     registerForDraggedTypes([.fileURL])
 
     super.awakeFromNib()
+  }
+
+  func windowShouldClose(_ sender: NSWindow) -> Bool {
+    guard platform != nil, let app = NSApp.delegate as? AppDelegate else { return true }
+    app.requestWindowClose(self)
+    return false
   }
 
   // MARK: 文件拖入：只取第一个文件 URL，原样交给平台通道。
@@ -460,6 +467,12 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
       panel.beginSheetModal(for: window, completionHandler: finish)
     } else {
       panel.begin(completionHandler: finish)
+    }
+  }
+
+  func requestClose(id: String, scope: String, completion: @escaping (Bool) -> Void) {
+    methods.invokeMethod("requestClose", arguments: ["id": id, "scope": scope]) { response in
+      completion(response as? Bool == true)
     }
   }
 

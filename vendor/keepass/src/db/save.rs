@@ -1,6 +1,12 @@
+use std::{collections::HashMap, mem};
+
 use thiserror::Error;
 
-use crate::{config::DatabaseVersion, db::Database, DatabaseKey};
+use crate::{
+    config::DatabaseVersion,
+    db::{AttachmentId, Database, Entry},
+    DatabaseKey,
+};
 
 /// Opt-in serialized limits and prospective conversion charge. These are not
 /// allocator/RSS accounting; callers must separately admit KDFs and stage memory.
@@ -17,6 +23,60 @@ pub struct Kdbx4SaveLimits {
 }
 
 impl Database {
+    /// Checks a limited-save round trip against the complete persisted model.
+    ///
+    /// The writer orders the binary pool by its in-memory IDs. KDBX stores
+    /// positions in that pool. The reader also derives historical parents
+    /// and reverse references from the serialized forward references.
+    pub fn kdbx4_roundtrip_matches(mut self, mut decoded: Self) -> bool {
+        fn remap(entry: &mut Entry, ids: &HashMap<AttachmentId, AttachmentId>) -> bool {
+            for id in entry.attachments.values_mut() {
+                let Some(mapped) = ids.get(id) else {
+                    return false;
+                };
+                *id = *mapped;
+            }
+            true
+        }
+
+        let mut ordered: Vec<_> = self.attachments.keys().copied().collect();
+        ordered.sort_unstable_by_key(AttachmentId::id);
+        let positions: HashMap<_, _> = ordered
+            .into_iter()
+            .enumerate()
+            .map(|(position, id)| (id, AttachmentId::new(position)))
+            .collect();
+        for (id, mut binary) in mem::take(&mut self.attachments) {
+            binary.id = positions[&id];
+            self.attachments.insert(binary.id, binary);
+        }
+
+        for entry in self.entries.values_mut() {
+            if !remap(entry, &positions) {
+                return false;
+            }
+            if let Some(history) = &mut entry.history {
+                for version in &mut history.entries {
+                    version.parent = entry.parent;
+                    if !remap(version, &positions) {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        for db in [&mut self, &mut decoded] {
+            for binary in db.attachments.values_mut() {
+                binary.entries.clear();
+            }
+            for icon in db.custom_icons.values_mut() {
+                icon.entries.clear();
+                icon.groups.clear();
+            }
+        }
+        self == decoded
+    }
+
     /// Checks whether the configured KDBX version can represent this model.
     pub fn validate_kdbx4_write_version(&self) -> Result<(), DatabaseSaveError> {
         use crate::db::{CustomDataItem, Entry};

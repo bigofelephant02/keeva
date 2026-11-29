@@ -70,6 +70,18 @@
                         </items>
                     </menu>
                 </menuItem>
+                <menuItem title="File" id="Kfn-AB-CDE">
+                    <modifierMask key="keyEquivalentModifierMask"/>
+                    <menu key="submenu" title="File" id="Kfn-FG-HIJ">
+                        <items>
+                            <menuItem title="Close" keyEquivalent="w" id="Kfn-KL-MNO">
+                                <connections>
+                                    <action selector="performClose:" target="-1" id="Kfn-PQ-RST"/>
+                                </connections>
+                            </menuItem>
+                        </items>
+                    </menu>
+                </menuItem>
                 <menuItem title="Edit" id="5QF-Oa-p0T">
                     <modifierMask key="keyEquivalentModifierMask"/>
                     <menu key="submenu" title="Edit" id="W48-6f-4Dl">

@@ -181,7 +181,8 @@ extension on _WorkspaceState {
                           overflow: TextOverflow.ellipsis,
                           style: ui.style(ui.type.section),
                         ),
-                        if (vault?.readOnly == true)
+                        if (vault?.readOnly == true ||
+                            _start?.writeRestriction != null)
                           Text(
                             '只读',
                             style: ui.style(
@@ -200,6 +201,9 @@ extension on _WorkspaceState {
                           KMenuHeader(title: vault.directory),
                         if (vault.kdbxMinor != null)
                           KMenuHeader(title: 'KDBX 4.${vault.kdbxMinor}'),
+                        if (_start?.writeRestriction ==
+                            WriteRestrictionView.safePublicationUnavailable)
+                          const KMenuHeader(title: '此位置无法安全写入'),
                       ],
                       builder: (_, menu) => KIconAction(
                         glyph: Glyph.info,

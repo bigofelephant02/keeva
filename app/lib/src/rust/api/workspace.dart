@@ -10,7 +10,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'session.dart';
 import 'vault.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`, `from`, `try_from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`, `from`, `try_from`
 
 WorkspaceStartView workspaceStart({int? navigationDepth}) => RustLib
     .instance
@@ -254,17 +254,23 @@ class WorkspaceStartView {
   final GroupNodeView groups;
   final List<String> tags;
   final BrowseScopeView scope;
+  final WriteRestrictionView? writeRestriction;
 
   const WorkspaceStartView({
     required this.session,
     required this.groups,
     required this.tags,
     required this.scope,
+    this.writeRestriction,
   });
 
   @override
   int get hashCode =>
-      session.hashCode ^ groups.hashCode ^ tags.hashCode ^ scope.hashCode;
+      session.hashCode ^
+      groups.hashCode ^
+      tags.hashCode ^
+      scope.hashCode ^
+      writeRestriction.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -274,5 +280,8 @@ class WorkspaceStartView {
           session == other.session &&
           groups == other.groups &&
           tags == other.tags &&
-          scope == other.scope;
+          scope == other.scope &&
+          writeRestriction == other.writeRestriction;
 }
+
+enum WriteRestrictionView { filePermission, safePublicationUnavailable }

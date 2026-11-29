@@ -130,7 +130,13 @@ impl Core {
         let Some((job, file, identity)) = opened else {
             return reply;
         };
-        let result = job.task.read(file, identity);
+        let writable = job
+            .file
+            .as_ref()
+            .is_some_and(|file| file.writable == Some(true));
+        let result = job
+            .task
+            .read(file, identity, writable, self.draft_salt.as_ref());
         self.edit_access(&mut reply, |s, reply| {
             s.access.reading.remove(&token);
             let selected = job.file.expect("opened file has a grant");
@@ -154,11 +160,9 @@ impl Core {
                     Ok(Decoded::NeedKey { file, task }) => {
                         s.begin(Job::new(s.epoch, task), file, reply)
                     }
-                    Ok(Decoded::Unlocked {
-                        database,
-                        digest,
-                        quick,
-                    }) => self.publish_unlock(s, *database, digest, quick, now_ms, reply),
+                    Ok(Decoded::Unlocked(unlocked)) => {
+                        self.publish_unlock(s, unlocked, now_ms, reply)
+                    }
                 }
             }
             self.release_access_refs(s, vec![selected.reference], reply);
@@ -317,19 +321,24 @@ impl Core {
     fn publish_unlock(
         &self,
         s: &mut State,
-        database: Database,
-        digest: Zeroizing<[u8; 32]>,
-        quick: bool,
+        unlocked: AuthenticatedRead,
         now: u64,
         reply: &mut Reply,
     ) {
+        let AuthenticatedRead {
+            database,
+            digest,
+            quick,
+            draft_auth,
+        } = unlocked;
         let lock_at_ms = now.saturating_add(s.idle_ms);
         let snapshot = s.token();
         s.unlocked = Some(Unlocked {
             workspace: uuid::Uuid::new_v4().to_string(),
             generator: None,
+            draft_auth,
             snapshot,
-            database,
+            database: *database,
             digest: digest.clone(),
             last_activity_ms: now,
             lock_at_ms,
@@ -383,11 +392,14 @@ enum Decoded {
         file: FileSelection,
         task: Task,
     },
-    Unlocked {
-        database: Box<Database>,
-        digest: Zeroizing<[u8; 32]>,
-        quick: bool,
-    },
+    Unlocked(AuthenticatedRead),
+}
+
+struct AuthenticatedRead {
+    database: Box<Database>,
+    digest: Zeroizing<[u8; 32]>,
+    quick: bool,
+    draft_auth: Option<draft::Authenticated>,
 }
 
 impl Task {
@@ -395,6 +407,8 @@ impl Task {
         &self,
         file: std::fs::File,
         identity: Option<FileIdentity>,
+        writable: bool,
+        draft_salt: Option<&[u8; 32]>,
     ) -> Result<Decoded, OpenError> {
         // Close the same descriptor used for identity before returning its lease to the host.
         let (limit, too_large) = match self {
@@ -408,6 +422,7 @@ impl Task {
         if bytes.len() > limit {
             return Err(OpenError::Read(too_large));
         }
+        let draft_identity = identity.as_ref().filter(|_| writable).cloned();
         let header = |mode, name| -> Result<Decoded, OpenError> {
             Ok(Decoded::Header {
                 mode,
@@ -422,14 +437,25 @@ impl Task {
         let decrypt = |db: &[u8],
                        digest: &Zeroizing<[u8; 32]>,
                        key: Option<&[u8]>,
-                       quick: bool|
+                       quick: bool,
+                       identity: Option<FileIdentity>|
          -> Result<Decoded, OpenError> {
-            let database = kdbx::read_with_factors(db, digest, key).map_err(OpenError::Read)?;
-            Ok(Decoded::Unlocked {
+            let canonical = key
+                .map(kdbx::canonical_keyfile)
+                .transpose()
+                .map_err(OpenError::Read)?;
+            let canonical = canonical.as_deref().map(String::as_str);
+            let database = kdbx::read_with_canonical_factors(db, digest, canonical)
+                .map_err(OpenError::Read)?;
+            let draft_auth = identity.zip(draft_salt).and_then(|(identity, salt)| {
+                draft::Authenticated::derive(salt, identity, db, digest, canonical)
+            });
+            Ok(Decoded::Unlocked(AuthenticatedRead {
                 database: Box::new(database),
                 digest: digest.clone(),
                 quick,
-            })
+                draft_auth,
+            }))
         };
         match self {
             Self::Inspect(mode) => header(*mode, None),
@@ -447,18 +473,26 @@ impl Task {
                     digest: digest.clone(),
                     quick: *quick,
                     database: std::mem::take(&mut *bytes),
+                    draft_identity,
                 },
             }),
             Self::Unlock {
                 digest,
                 quick,
                 key: None,
-            } => decrypt(&bytes, digest, None, *quick),
+            } => decrypt(&bytes, digest, None, *quick, draft_identity),
             Self::KeyForUnlock {
                 database,
                 digest,
                 quick,
-            } => decrypt(database, digest, Some(&bytes), *quick),
+                draft_identity,
+            } => decrypt(
+                database,
+                digest,
+                Some(&bytes),
+                *quick,
+                draft_identity.clone(),
+            ),
             Self::ChooseKey | Self::Revoked => Err(OpenError::StaleSession),
         }
     }

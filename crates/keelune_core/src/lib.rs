@@ -1,5 +1,5 @@
 //! Keelune 业务核心：规则、会话、epoch/generation 撤销。
-//! 直接读写 keepass-rs 模型，未知字段原样保留；不依赖 UI 或平台类型。
+//! 使用 keepass-rs 模型。加密候选只接受能验证无损往返的内容。
 
 mod kdbx;
 mod recent;
@@ -23,7 +23,7 @@ pub use session::{
     Core, DEFAULT_CLIPBOARD_MS, DEFAULT_IDLE_MS, Effect, Event, FileError, KeychainError,
     LockReason, OpenError, Outcome, OutputError, QuickUnlockError, Reply, SystemEvent, Token,
 };
-pub use session::{generator, workspace, workspace_media};
+pub use session::{close, draft, generator, workspace, workspace_media};
 pub use settings::{
     AppSettings, AppearanceMode, ClipboardTimeout, ColorStyle, IdleTimeout, SettingsSnapshot,
 };

@@ -58,7 +58,7 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | 身份验证 | authenticateUser（系统生物识别或设备密码）、biometricCapability（查询当前可用的生物识别方式，不发起验证） |
 | 剪贴板 | clipboardWrite（返回 token）、clipboardClearIfToken |
 | 安全输入 | secureField：focus、blur、replace、上报 changed/submitted/key 事件 |
-| 窗口与菜单 | openWindow（桌面可选能力，按 Dart 入口打开或聚焦窗口，同一 id 只开一个）。stateChanged 向其他窗口发无负载刷新通知。宿主上报 menuSelected、快捷键，按下发状态刷新菜单项标题和可用性。保留 quit。桌面拟增加 `requestClose(requestId, scope)` 系统事件和 `resolveClose(requestId, decision)` 系统请求答复。 |
+| 窗口与菜单 | openWindow（桌面可选能力，按 Dart 入口打开或聚焦窗口，同一 id 只开一个）。stateChanged 向其他窗口发无负载刷新通知。宿主上报 menuSelected、快捷键，按下发状态刷新菜单项标题和可用性。`requestClose(requestId, scope)` 上报系统请求，同一调用的回执完成该请求。 |
 | 系统事件 | 上报锁屏、睡眠、唤醒、应用激活/失活；文件拖入（fileDropped：只传不透明句柄，只保留最近一次） |
 | 外部打开 | openURL（交给系统浏览器，回报系统是否受理）、revealInFileManager（在系统文件管理器中显示并选中文件） |
 
@@ -66,9 +66,9 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 
 **条件发布。** Rust 提供目标、预期状态和同卷已同步的候选文件。预期状态可以是「目标不存在」，也可以是「原文件身份和原内容版本均相符」。两项依据须来自读取同一原件的快照。目标条件必须在文件真正发布时成立。另一个进程在此之前创建目标、在原处改写内容或将同路径换成另一文件时，条件发布失败，保留其内容。路径、大小和修改时间不足以证明原内容相同。
 
-适配器回报已发布、条件不成立、不支持或系统错误。错误须区分确定未发布与结果未明。Rust 决定是否报告冲突、保留候选或重新核对磁盘。实现该操作须证明文件系统能保护最后核对至替换的整个区间，覆盖独立写入进程。进程内互斥和先读后调用 `atomicReplace` 均留有间隙。无法提供该保证时，平台返回不支持，Rust 停止覆盖。目前只登记了无条件替换。[当前平台接口](../../crates/keelune_platform/src/lib.rs)
+适配器回报已发布、条件不成立、不支持或系统错误。错误须区分确定未发布与结果未明。Rust 决定是否报告冲突、保留候选或重新核对磁盘。实现该操作须证明文件系统能保护最后核对至替换的整个区间，覆盖独立写入进程。进程内互斥和先读后调用 `atomicReplace` 均留有间隙。macOS 已接入目标不存在时的排他发布。目标已存在且需要核对原件时，当前实现返回不支持。[当前平台接口](../../crates/keelune_platform/src/lib.rs)
 
-**关闭与退出。** AppKit 在真正关闭窗口或退出进程之前，先发出 `requestClose`。范围为指定窗口或整个进程。宿主仅保留该次系统请求及标识，并保持事件循环可用。Rust 决定是否立即允许、收集用户选择或等待保存。Flutter 呈现选择。Rust 作出最后决定后，宿主执行 `resolveClose`。`cancel` 释放该请求并保留窗口、引擎与会话。`allow` 只完成对应范围的关闭。同一标识至多执行一次，过期答复不能批准后一次请求。批准之前不得提前关闭子窗、调用 `shutdown` 或销毁通道。Swift 只执行系统答复。开放会产生未保存草稿的编辑前，须补齐这两种答复。[现有退出接线](../../app/macos/Runner/AppDelegate.swift)
+**关闭与退出。** AppKit 在关闭主窗口或退出进程前发出 `requestClose`。宿主保留请求标识并保持事件循环可用。Rust 决定放行或收集用户选择。Flutter 用同一调用回执转发已定结果。取消会保留窗口、引擎和会话。放行只完成对应范围的关闭。同一标识至多执行一次。目标范围为主窗口时锁定当前库。退出进程前执行 `shutdown` 并收尾子窗口。关闭设置窗口只收尾该引擎。等待写入结果和保存后关闭在条件覆盖可用后接入。[macOS 退出接线](../../app/macos/Runner/AppDelegate.swift)
 
 ### 禁止出现在平台层的内容
 

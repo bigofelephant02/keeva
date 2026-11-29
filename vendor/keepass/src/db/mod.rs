@@ -73,20 +73,20 @@ pub use crate::db::otp::{TOTPAlgorithm, TOTPError, TOTP};
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod database_tests {
-    use std::fs::File;
+    use crate::{Database, DatabaseKey};
 
-    use crate::{db::DatabaseOpenError, Database, DatabaseKey};
-
+    #[cfg(feature = "save_kdbx4")]
     #[test]
-    fn test_xml() -> Result<(), DatabaseOpenError> {
-        let xml = Database::get_xml(
-            &mut File::open("tests/resources/test_db_with_password.kdbx")?,
-            DatabaseKey::new().with_password("demopass"),
-        )?;
-
-        assert!(xml.len() > 100);
-
-        Ok(())
+    fn test_xml() {
+        let title = "synthetic XML extraction entry";
+        let mut db = Database::new();
+        db.config.kdf_config = crate::config::KdfConfig::Aes { rounds: 10 };
+        db.root_mut().add_entry().set_unprotected(crate::db::fields::TITLE, title);
+        let key = DatabaseKey::new().with_password("synthetic only");
+        let mut encrypted = Vec::new();
+        db.save(&mut encrypted, key.clone()).unwrap();
+        let xml = Database::get_xml(&mut encrypted.as_slice(), key).unwrap();
+        assert!(xml.windows(title.len()).any(|part| part == title.as_bytes()));
     }
 
     #[test]

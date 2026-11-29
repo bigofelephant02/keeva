@@ -30,14 +30,20 @@ pub struct Fixture {
     pub core: Core,
     pub platform: FakePlatform,
     pub dir: TempDir,
+    make_core: fn() -> Core,
 }
 
 impl Fixture {
     pub fn new() -> Self {
+        Self::with_core(Core::new)
+    }
+
+    pub fn with_core(make_core: fn() -> Core) -> Self {
         let mut fixture = Self {
-            core: Core::new(),
+            core: make_core(),
             platform: FakePlatform::default(),
             dir: tempfile::tempdir().unwrap(),
+            make_core,
         };
         fixture
             .platform
@@ -51,7 +57,7 @@ impl Fixture {
         fixture
     }
     pub fn restart(&mut self) {
-        self.core = Core::new();
+        self.core = (self.make_core)();
         self.run(self.core.start(self.dir.path().into()));
     }
     pub fn run(&mut self, reply: Reply) -> (Vec<Event>, Option<u64>) {

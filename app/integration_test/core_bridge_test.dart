@@ -78,6 +78,29 @@ void main() {
     await settle(t);
     expect(platform.clipboard == 'SYNTHETIC_SENTINEL', isTrue);
 
+    final history = find.byKey(const Key('workspace-history'));
+    await t.ensureVisible(history);
+    await t.tap(history);
+    await settle(t);
+    final version = find.byKey(const Key('history-version-0'));
+    expect(version, findsOneWidget);
+    await t.tap(version);
+    await settle(t);
+    final historicalExport = find.descendant(
+      of: find.byKey(const Key('workspace-history-detail')),
+      matching: find.byKey(const Key('workspace-attachment-export')),
+    );
+    await t.ensureVisible(historicalExport);
+    platform.chooseExport = true;
+    await t.tap(historicalExport);
+    await settle(t);
+    expect(
+      listEquals(platform.exported, utf8.encode('synthetic old attachment')),
+      isTrue,
+    );
+    await t.tap(find.byKey(const Key('workspace-media-close')));
+    await settle(t);
+
     final search = find.descendant(
       of: find.byKey(const Key('workspace-search')),
       matching: find.byType(EditableText),

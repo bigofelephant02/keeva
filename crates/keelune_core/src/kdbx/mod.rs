@@ -6,6 +6,8 @@ mod keyfile;
 pub(crate) use keyfile::MAX_KEYFILE_BYTES;
 mod payload;
 mod preflight;
+#[cfg(test)]
+pub(crate) mod writer;
 
 use std::sync::Mutex;
 
@@ -130,20 +132,45 @@ pub(crate) fn read_with_factors(
     digest: &[u8; 32],
     keyfile: Option<&[u8]>,
 ) -> Result<Database, ReadError> {
+    let canonical = keyfile.map(canonical_keyfile).transpose()?;
+    read_with_canonical_factors(encrypted, digest, canonical.as_deref().map(String::as_str))
+}
+
+pub(crate) fn canonical_keyfile(input: &[u8]) -> Result<zeroize::Zeroizing<String>, ReadError> {
+    keyfile::canonical(input).map_err(|_| ReadError::InvalidKeyFile)
+}
+
+pub(crate) fn read_with_canonical_factors(
+    encrypted: &[u8],
+    digest: &[u8; 32],
+    keyfile: Option<&str>,
+) -> Result<Database, ReadError> {
     if encrypted.len() > MAX_DATABASE_BYTES {
         return Err(ReadError::TooLarge);
     }
+    read_with_key(encrypted, key_with_factors(digest, keyfile)?)
+}
+
+fn key_with_factors(digest: &[u8; 32], keyfile: Option<&str>) -> Result<DatabaseKey, ReadError> {
     let mut key = DatabaseKey::new().with_password_digest(*digest);
-    if let Some(contents) = keyfile {
-        let canonical = keyfile::canonical(contents).map_err(|_| ReadError::InvalidKeyFile)?;
+    if let Some(canonical) = keyfile {
         key = key
             .with_keyfile(&mut canonical.as_bytes())
             .map_err(|_| ReadError::InvalidKeyFile)?;
     }
-    read_with_key(encrypted, key)
+    Ok(key)
 }
 
 fn read_with_key(encrypted: &[u8], key: DatabaseKey) -> Result<Database, ReadError> {
+    read_with_audit(encrypted, key, MAX_PARSE_BYTES, |_| Ok(()))
+}
+
+fn read_with_audit(
+    encrypted: &[u8],
+    key: DatabaseKey,
+    parse_bytes: usize,
+    audit: impl Fn(&[u8]) -> Result<(), CoreError>,
+) -> Result<Database, ReadError> {
     check_version(encrypted)?;
     preflight::check(encrypted)?;
 
@@ -151,10 +178,10 @@ fn read_with_key(encrypted: &[u8], key: DatabaseKey) -> Result<Database, ReadErr
     let _permit = DECODE_GATE.lock().unwrap_or_else(|e| e.into_inner());
     let validate = |data: &[u8]| {
         let charge = payload::validation_charge(data).map_err(to_open_error)?;
-        if charge > MAX_PARSE_BYTES {
+        if charge > parse_bytes {
             return Err(DatabaseOpenError::ResourceLimit);
         }
-        Ok(())
+        audit(data).map_err(to_open_error)
     };
     let limits = Kdbx4ReadLimits {
         payload_bytes: payload::MAX_PAYLOAD_BYTES,

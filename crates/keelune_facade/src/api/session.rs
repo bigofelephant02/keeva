@@ -62,6 +62,50 @@ pub(crate) fn core() -> &'static Core {
     CORE.get_or_init(Core::new)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum CloseStatusView {
+    Allow,
+    Cancel,
+    Confirm,
+}
+
+#[derive(Clone, Copy)]
+pub enum CloseScopeView {
+    Window,
+    Process,
+}
+
+pub struct CloseReplyView {
+    pub status: CloseStatusView,
+    pub reply: Option<ReplyView>,
+}
+
+impl From<keelune_core::close::CloseReply> for CloseReplyView {
+    fn from(result: keelune_core::close::CloseReply) -> Self {
+        use keelune_core::close::CloseReply;
+        let (status, reply) = match result {
+            CloseReply::Allow(reply) => (CloseStatusView::Allow, Some(reply.into())),
+            CloseReply::Cancel => (CloseStatusView::Cancel, None),
+            CloseReply::Confirm => (CloseStatusView::Confirm, None),
+        };
+        Self { status, reply }
+    }
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn request_close(request_id: String, scope: CloseScopeView) -> CloseReplyView {
+    let scope = match scope {
+        CloseScopeView::Window => keelune_core::close::Scope::Window,
+        CloseScopeView::Process => keelune_core::close::Scope::Process,
+    };
+    core().request_close(request_id, scope).into()
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn decide_close(request_id: String, discard: bool) -> CloseReplyView {
+    core().decide_close(&request_id, discard).into()
+}
+
 /// 打开或解锁失败的分类。UI 按它选择文案。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpenErrorView {

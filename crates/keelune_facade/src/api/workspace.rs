@@ -1,7 +1,7 @@
 //! Typed inputs and projections for the unlocked workspace.
 use super::session::{OpenErrorView, ReplyView, core};
 use super::vault::{EntryDetailView, GroupNodeView};
-use keelune_core::workspace::{Order, Query, Row, Scope};
+use keelune_core::workspace::{Order, Query, Row, Scope, WriteRestriction};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScopeKindView {
@@ -46,6 +46,13 @@ pub struct WorkspaceStartView {
     pub groups: GroupNodeView,
     pub tags: Vec<String>,
     pub scope: BrowseScopeView,
+    pub write_restriction: Option<WriteRestrictionView>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum WriteRestrictionView {
+    FilePermission,
+    SafePublicationUnavailable,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BrowseOrderView {
@@ -111,6 +118,12 @@ pub fn workspace_start(navigation_depth: Option<u8>) -> Result<WorkspaceStartVie
         groups: p.groups.into(),
         tags: p.tags,
         scope: p.scope.into(),
+        write_restriction: p.write_restriction.map(|restriction| match restriction {
+            WriteRestriction::FilePermission => WriteRestrictionView::FilePermission,
+            WriteRestriction::SafePublicationUnavailable => {
+                WriteRestrictionView::SafePublicationUnavailable
+            }
+        }),
     })
 }
 #[flutter_rust_bridge::frb(sync)]
