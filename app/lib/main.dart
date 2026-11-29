@@ -17,6 +17,7 @@ import 'platform/platform_channel.dart';
 import 'src/rust/api/vault.dart' as vault;
 import 'src/rust/api/access.dart' as access;
 import 'src/rust/api/session.dart' as session;
+import 'src/rust/api/workspace_save.dart' as save;
 import 'src/rust/frb_generated.dart';
 import 'theme/theme.dart';
 import 'ui/ui.dart';
@@ -135,6 +136,7 @@ class _KeeluneAppState extends State<KeeluneApp> {
   late final AppLifecycleListener _lifecycle;
   var _appearance = _readAppearance();
   var _prefs = vault.appSettings();
+  bool _showingExternalConflict = false;
 
   void _sync() {
     if (!mounted) return;
@@ -148,6 +150,23 @@ class _KeeluneAppState extends State<KeeluneApp> {
     if (updateTimers && !widget.settingsWindow) {
       unawaited(widget.host.run(vault.rescheduleSettingsTimers()));
     }
+    _showExternalConflict();
+  }
+
+  void _showExternalConflict() {
+    final context = widget.navigatorKey?.currentState?.overlay?.context;
+    if (_showingExternalConflict || context == null || !context.mounted) return;
+    final reference = save.externalModificationConflict();
+    if (reference == null) return;
+    _showingExternalConflict = true;
+    unawaited(
+      showExternalModificationConflict(
+        context,
+        acknowledge: () =>
+            save.acknowledgeExternalModificationConflict(reference: reference),
+        requestTermination: widget.platform.requestApplicationTermination,
+      ),
+    );
   }
 
   @override

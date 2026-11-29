@@ -5,6 +5,21 @@ import Security
 import XCTest
 
 final class RunnerTests: XCTestCase {
+  func testProgrammaticTerminationWaitsForTheActiveCloseReceipt() throws {
+    var requests = AppCloseRequests()
+    let active = try XCTUnwrap(requests.begin())
+    XCTAssertNil(requests.begin())
+    XCTAssertFalse(requests.requestTermination())
+    XCTAssertFalse(requests.requestTermination())
+    XCTAssertNil(requests.finish(UUID()))
+    XCTAssertEqual(requests.finish(active), true)
+    XCTAssertNil(requests.finish(active))
+
+    let next = try XCTUnwrap(requests.begin())
+    XCTAssertEqual(requests.finish(next), false)
+    XCTAssertTrue(requests.requestTermination())
+  }
+
   func testNewFileGrantNeverCreatesAnEmptyDestination() throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)

@@ -142,6 +142,9 @@ impl ConditionalFilePlatform for FakePlatform {
             value: self.id("object"),
         };
         let reference = self.id("prepared");
+        let location_reference = self.id("location");
+        self.references
+            .insert(location_reference.clone(), path.clone());
         self.staged_siblings.insert(
             reference.clone(),
             Staged {
@@ -153,6 +156,7 @@ impl ConditionalFilePlatform for FakePlatform {
         Ok(save::PreparedFile {
             reference,
             identity,
+            location_reference,
         })
     }
 
@@ -173,6 +177,9 @@ impl ConditionalFilePlatform for FakePlatform {
         if self.fail_writes || self.read_only.contains(&path) {
             return Publication::NotPublished(FileError::PermissionDenied);
         }
+        if !self.files.contains_key(&path) {
+            return Publication::NotPublished(FileError::NotFound);
+        }
         let observed = self
             .identities
             .get(&path)
@@ -182,13 +189,13 @@ impl ConditionalFilePlatform for FakePlatform {
             return Publication::ConditionFailed;
         }
         let Some(stage) = self.staged_siblings.get(&prepared.reference) else {
-            return Publication::ConditionFailed;
+            return Publication::NotPublished(FileError::NotFound);
         };
         if stage.path != path
             || stage.version.identity != prepared.identity
             || &stage.version.digest != prepared_digest
         {
-            return Publication::ConditionFailed;
+            return Publication::NotPublished(FileError::Io);
         }
         let Some(stage) = self.staged_siblings.remove(&prepared.reference) else {
             return Publication::NotPublished(FileError::Io);

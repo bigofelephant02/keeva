@@ -37,11 +37,18 @@ impl Core {
             return Err(Error::Limit);
         }
         let observed = FileVersion::observed(task.identity, &encrypted);
-        if observed != task.expected {
+        let matches = if task.purpose == ReadPurpose::Published
+            && let Some(record) = &task.record
+        {
+            record.reconcile(Some(&observed), None) == commit_recovery::Decision::Finish
+        } else {
+            observed == task.expected
+        };
+        if !matches {
             if task.publication_uncertain && observed == task.original {
                 return Err(Error::Publish(FileError::Io));
             }
-            return Err(Error::Conflict);
+            return Err(Error::ExternalModification);
         }
         if task.purpose == ReadPurpose::Original {
             return Ok(ReadValue::Candidate(self.prepare_operation(
@@ -96,23 +103,23 @@ impl Core {
         token: Token,
         outcome: Result<ReadValue, Error>,
         reply: &mut Reply,
-    ) {
+    ) -> bool {
         let Some(save) = state.pending_save.as_ref() else {
-            return;
+            return false;
         };
         if save.token != token {
-            return;
+            return false;
         }
         let Phase::Reading(purpose) = save.phase else {
-            return;
+            return false;
         };
         let Some(mut save) = state.pending_save.take() else {
-            return;
+            return false;
         };
         save.end_access(reply);
         if !save.can_continue(state) {
             save.finish(state, reply, None);
-            return;
+            return false;
         }
         match outcome {
             Ok(ReadValue::SelectedKeyFileVerified) => {
@@ -167,6 +174,7 @@ impl Core {
                     save.readback_reference = None;
                 }
                 save.finish_verified(state, reply);
+                return !recent_saved;
             }
             Err(Error::Read(_) | Error::Limit | Error::ReadbackUnavailable)
                 if purpose == ReadPurpose::Published =>
@@ -178,6 +186,7 @@ impl Core {
                 save.finish(state, reply, current.then_some(error));
             }
         }
+        false
     }
 
     fn record_published_identity(

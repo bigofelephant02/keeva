@@ -129,7 +129,7 @@ fn conflicting_source_keeps_original_tree_and_never_fires_saved() {
     let verification = run_save_effect(&fixture.core, &mut fixture.platform, publish);
     assert_eq!(
         submit(&mut fixture, verification),
-        [Event::Failed(Error::Conflict)]
+        [Event::Failed(Error::ExternalModification)]
     );
     assert!(fixture.platform.files[PATH] == original);
     let view = fixture.core.workspace_start(3).unwrap();
@@ -453,18 +453,15 @@ fn failed_undo_keeps_cursor_and_redo_waits_for_authenticated_readback() {
         .request_structure_undo(session, history.reference, Direction::Undo)
         .unwrap();
     let publish = until_publish(&mut fixture, undo);
-    let original_identity = fixture.platform.identities[PATH].clone();
-    fixture.platform.identities.get_mut(PATH).unwrap().value =
-        "synthetic external replacement".to_owned();
+    fixture.platform.fail_writes = true;
     let readback = run_save_effect(&fixture.core, &mut fixture.platform, publish);
     assert_eq!(
         submit(&mut fixture, readback),
-        [Event::Failed(Error::Conflict)]
+        [Event::Failed(Error::Publish(
+            keelune_core::FileError::PermissionDenied
+        ))]
     );
-    fixture
-        .platform
-        .identities
-        .insert(PATH.to_owned(), original_identity);
+    fixture.platform.fail_writes = false;
     let unchanged = fixture.core.structure_undo_state(session).unwrap();
     assert!(unchanged.can_undo);
     assert!(!unchanged.can_redo);

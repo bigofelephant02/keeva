@@ -85,6 +85,9 @@ class PlatformChannel {
   Future<void> notifyStateChanged() =>
       _methods.invokeMethod<void>('stateChanged');
 
+  Future<void> requestApplicationTermination() =>
+      _methods.invokeMethod<void>('requestApplicationTermination');
+
   void setCloseHandler(
     String method,
     Future<void> Function() handler, {
@@ -152,10 +155,8 @@ class PlatformChannel {
   Future<void> closeFd(int fd) =>
       _methods.invokeMethod<void>('closeFd', {'fd': fd});
 
-  Future<({String reference, String scope, String value})> stageSiblingFile(
-    String reference,
-    Uint8List encrypted,
-  ) async {
+  Future<({String reference, String scope, String value, String location})>
+  stageSiblingFile(String reference, Uint8List encrypted) async {
     final result = (await _methods.invokeMapMethod<String, String>(
       'stageSiblingFile',
       {'reference': reference, 'bytes': encrypted},
@@ -164,6 +165,7 @@ class PlatformChannel {
       reference: result['reference']!,
       scope: result['identityScope']!,
       value: result['identityValue']!,
+      location: result['locationReference']!,
     );
   }
 

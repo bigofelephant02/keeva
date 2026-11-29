@@ -53,59 +53,119 @@ String _structureIssueText(StructureIssueView error) => switch (error.kind) {
   _ => '此操作已失效',
 };
 
-class _EntryStructureMenu extends StatelessWidget {
-  const _EntryStructureMenu({required this.entry, required this.onOpen});
-  final BrowseEntryView entry;
-  final ValueChanged<_StructureRequest> onOpen;
+class _StructureMenu extends StatelessWidget {
+  const _StructureMenu({
+    super.key,
+    required this.label,
+    required this.items,
+    this.child,
+    this.buttonKey,
+  });
+
+  final String label;
+  final List<Widget> items;
+  final Widget? child;
+  final Key? buttonKey;
 
   @override
   Widget build(BuildContext context) => KMenuAnchor(
-    menuChildren: [
-      if (!entry.recycled)
-        KMenuRow(
-          key: const Key('workspace-entry-move'),
-          label: '移动条目',
-          leading: const GlyphIcon(Glyph.move),
-          onPressed: () => onOpen(
-            _StructureRequest.entry(StructureIntentKindView.move, entry.id),
-          ),
+    menuChildren: items,
+    builder: (_, menu) {
+      final row = child;
+      if (row == null) {
+        return KIconAction(
+          key: buttonKey,
+          label: label,
+          glyph: Glyph.more,
+          onPressed: menu.open,
+        );
+      }
+      return CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.contextMenu): menu.open,
+          const SingleActivator(LogicalKeyboardKey.f10, shift: true): menu.open,
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onSecondaryTapUp: (event) => menu.open(position: event.localPosition),
+          child: row,
         ),
-      KMenuRow(
-        key: const Key('workspace-entry-remove'),
-        label: entry.recycled ? '永久删除…' : '删除条目',
-        leading: const GlyphIcon(Glyph.trash),
-        onPressed: () => onOpen(
-          _StructureRequest.entry(StructureIntentKindView.remove, entry.id),
-        ),
-      ),
-    ],
-    builder: (_, menu) => KIconAction(
-      key: const Key('workspace-entry-actions'),
-      label: '条目操作',
-      glyph: Glyph.more,
-      onPressed: menu.open,
-    ),
+      );
+    },
   );
+}
+
+class _EntryStructureMenu extends StatelessWidget {
+  const _EntryStructureMenu({
+    super.key,
+    required this.entry,
+    required this.onOpen,
+    this.child,
+  });
+
+  final BrowseEntryView entry;
+  final ValueChanged<_StructureRequest> onOpen;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    void open(StructureIntentKindView action) =>
+        onOpen(_StructureRequest.entry(action, entry.id));
+
+    return _StructureMenu(
+      label: '条目操作',
+      buttonKey: const Key('workspace-entry-actions'),
+      items: [
+        if (entry.recycled && child != null)
+          KMenuRow(
+            label: '恢复',
+            onPressed: () => open(StructureIntentKindView.restore),
+          ),
+        if (!entry.recycled)
+          KMenuRow(
+            key: const Key('workspace-entry-move'),
+            label: '移动条目',
+            leading: const GlyphIcon(Glyph.move),
+            onPressed: () => open(StructureIntentKindView.move),
+          ),
+        KMenuRow(
+          key: const Key('workspace-entry-remove'),
+          label: entry.recycled ? '永久删除…' : '删除条目',
+          leading: const GlyphIcon(Glyph.trash),
+          onPressed: () => open(StructureIntentKindView.remove),
+        ),
+      ],
+      child: child,
+    );
+  }
 }
 
 class _GroupStructureMenu extends StatelessWidget {
   const _GroupStructureMenu({
+    super.key,
     required this.group,
     required this.name,
     required this.recycled,
     required this.onOpen,
+    this.child,
+    this.history = const [],
   });
+
   final String group, name;
   final bool recycled;
   final ValueChanged<_StructureRequest> onOpen;
+  final Widget? child;
+  final List<Widget> history;
 
   @override
   Widget build(BuildContext context) {
     void open(StructureIntentKindView action) =>
         onOpen(_StructureRequest.group(action, group));
 
-    return KMenuAnchor(
-      menuChildren: [
+    return _StructureMenu(
+      label: '分组操作',
+      buttonKey: const Key('workspace-group-actions'),
+      items: [
         if (recycled)
           KMenuRow(
             label: '恢复',
@@ -149,13 +209,12 @@ class _GroupStructureMenu extends StatelessWidget {
           leading: const GlyphIcon(Glyph.trash),
           onPressed: () => open(StructureIntentKindView.remove),
         ),
+        if (history.isNotEmpty) ...[
+          const Divider(height: KStroke.border),
+          ...history,
+        ],
       ],
-      builder: (_, menu) => KIconAction(
-        key: const Key('workspace-group-actions'),
-        label: '分组操作',
-        glyph: Glyph.more,
-        onPressed: menu.open,
-      ),
+      child: child,
     );
   }
 }

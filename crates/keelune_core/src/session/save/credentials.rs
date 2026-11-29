@@ -191,7 +191,7 @@ impl Core {
                     key_file: replacement_factor,
                 }),
             });
-            let reply = state.start_save(session, operation, original)?;
+            let reply = self.start_save(state, session, operation, original)?;
             Ok(CredentialSaveRequest { reference, reply })
         })
     }

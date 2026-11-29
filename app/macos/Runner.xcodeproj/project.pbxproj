@@ -21,6 +21,8 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+		293CD5FEDE11402D965F216A /* AppCloseRequests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DAF5943473A43DE91EC1653 /* AppCloseRequests.swift */; };
+		2FD65CD4DD32449BA6E30749 /* AppCloseRequests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DAF5943473A43DE91EC1653 /* AppCloseRequests.swift */; };
 		331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C80D7294CF71000263BE5 /* RunnerTests.swift */; };
 		335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */; };
 		33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC10F02044A3C60003C045 /* AppDelegate.swift */; };
@@ -75,6 +77,7 @@
 		335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GeneratedPluginRegistrant.swift; sourceTree = "<group>"; };
 		33CC10ED2044A3C60003C045 /* keelune.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = keelune.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		33CC10F02044A3C60003C045 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		4DAF5943473A43DE91EC1653 /* AppCloseRequests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCloseRequests.swift; sourceTree = "<group>"; };
 		33CC10F22044A3C60003C045 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Runner/Assets.xcassets; sourceTree = "<group>"; };
 		33CC10F52044A3C60003C045 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
 		33CC10F72044A3C60003C045 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Runner/Info.plist; sourceTree = "<group>"; };
@@ -191,6 +194,7 @@
 			isa = PBXGroup;
 			children = (
 				33CC10F02044A3C60003C045 /* AppDelegate.swift */,
+				4DAF5943473A43DE91EC1653 /* AppCloseRequests.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				616CA2589FB64141973F6705 /* SettingsWindowTokens.g.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
@@ -418,6 +422,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */,
+				293CD5FEDE11402D965F216A /* AppCloseRequests.swift in Sources */,
 				7684323D94F6318DCC3C2B33 /* ScopedFiles.swift in Sources */,
 				993F7F7C90D43D64E087BF8A /* SecureStore.swift in Sources */,
 			);
@@ -430,6 +435,7 @@
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
 				AD3FC31A08B144FFB74971B7 /* SettingsWindowTokens.g.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
+				2FD65CD4DD32449BA6E30749 /* AppCloseRequests.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 				C5C7869D386928C2862DA652 /* ScopedFiles.swift in Sources */,
 				4F13D57004D2A9B5D498F96F /* SecureStore.swift in Sources */,

@@ -206,6 +206,12 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
   private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
     let args = call.arguments as? [String: Any] ?? [:]
     switch call.method {
+    case "requestApplicationTermination":
+      guard let delegate = NSApp.delegate as? AppDelegate else {
+        return result(FlutterMethodNotImplemented)
+      }
+      result(nil)
+      DispatchQueue.main.async { delegate.requestApplicationTermination(NSApp) }
     case "applicationSupportDirectory":
       Self.fileOperation(result) {
         try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,

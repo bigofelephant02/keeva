@@ -314,9 +314,10 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
       await widget.onSave(_draft);
     } on DraftSaveIssueView catch (error) {
       if (mounted) {
+        final external = error == DraftSaveIssueView.externalModification;
         setState(() {
-          _issue = draftSaveIssueText(error);
-          _saveBlocked = error == DraftSaveIssueView.conflict;
+          _issue = external ? null : draftSaveIssueText(error);
+          _saveBlocked = external || error == DraftSaveIssueView.conflict;
           _retrySave = switch (error) {
             DraftSaveIssueView.stageFailed ||
             DraftSaveIssueView.writeFailed ||

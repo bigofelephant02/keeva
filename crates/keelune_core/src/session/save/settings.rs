@@ -136,7 +136,7 @@ impl Core {
                 .filter(|preview| preview.snapshot == snapshot && preview.reference == reference)
                 .ok_or(Error::SettingsExpired)?;
             preview.plan.authorize(original.digest, confirmed)?;
-            let reply = state.start_save(session, Operation::Settings(preview.clone()), original)?;
+            let reply = self.start_save(state, session, Operation::Settings(preview.clone()), original)?;
             state.settings_preview = None;
             Ok(reply)
         })

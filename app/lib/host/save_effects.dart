@@ -48,6 +48,8 @@ extension DraftSaveHost on EffectHost {
         DraftSaveEventKindView.historyDeleted ||
         DraftSaveEventKindView.librarySettingsSaved ||
         DraftSaveEventKindView.credentialsSaved => true,
+        DraftSaveEventKindView.failed =>
+          event.issue == DraftSaveIssueView.externalModification,
         _ => false,
       },
     )) {
@@ -125,6 +127,7 @@ extension DraftSaveHost on EffectHost {
                 reference: file.reference,
                 identityScope: file.scope,
                 identityValue: file.value,
+                locationReference: file.location,
               ),
             );
           } finally {

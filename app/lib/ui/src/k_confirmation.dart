@@ -89,19 +89,19 @@ class KConfirmation extends StatelessWidget {
   const KConfirmation({
     super.key,
     required this.title,
-    required this.cancel,
     required this.action,
-    required this.onCancel,
     required this.onAction,
+    this.cancel,
+    this.onCancel,
     this.detail,
     this.danger = false,
     this.alternative,
-  });
+  }) : assert((cancel == null) == (onCancel == null));
 
-  final String title, cancel, action;
-  final String? detail;
+  final String title, action;
+  final String? cancel, detail;
   final bool danger;
-  final VoidCallback onCancel, onAction;
+  final VoidCallback? onCancel, onAction;
   final ({String label, VoidCallback onPressed})? alternative;
 
   @override
@@ -112,7 +112,8 @@ class KConfirmation extends StatelessWidget {
     final compact =
         ui.touch || MediaQuery.sizeOf(context).width < KBreakpoint.medium;
     final buttons = <Widget>[
-      KButton(cancel, autofocus: true, onPressed: onCancel),
+      if (cancel case final label?)
+        KButton(label, autofocus: true, onPressed: onCancel),
       if (alternative case final choice?)
         KButton(
           choice.label,
@@ -121,6 +122,7 @@ class KConfirmation extends StatelessWidget {
         ),
       KButton(
         action,
+        autofocus: cancel == null,
         kind: danger ? KButtonKind.danger : KButtonKind.primary,
         onPressed: onAction,
       ),

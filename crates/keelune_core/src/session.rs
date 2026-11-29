@@ -4,7 +4,6 @@
 
 pub(crate) mod access;
 pub mod close;
-#[cfg(test)]
 mod commit_recovery;
 pub mod draft;
 mod export;
@@ -431,6 +430,7 @@ struct State {
     drafts: draft::Store,
     draft_picker: Option<draft::attachment_picker::PendingPicker>,
     pending_save: Option<save::Pending>,
+    external_modification: Option<save::ExternalModification>,
     credential_picker: save::credential_picker::CredentialPicker,
     settings_preview: Option<save::SettingsPreview>,
     close_request: Option<close::PendingClose>,
@@ -526,6 +526,7 @@ struct LocalData {
     recent: RecentVaults,
     recent_corrupt: bool,
     settings: crate::AppSettings,
+    recovery: commit_recovery::Store,
 }
 
 /// 单库会话主机。所有方法线程安全。
@@ -572,6 +573,7 @@ impl Core {
             .get_or_init(|| {
                 let settings = crate::AppSettings::load(app_data_dir.clone());
                 let workspace = workspace::WorkspaceMetadata::load(app_data_dir.clone());
+                let recovery = commit_recovery::Store::new(app_data_dir.clone());
                 let (recent, corrupted) = RecentVaults::load(app_data_dir);
                 let stored = settings.snapshot();
                 self.with(|s| {
@@ -583,6 +585,7 @@ impl Core {
                     workspace,
                     recent,
                     settings,
+                    recovery,
                     recent_corrupt: corrupted,
                 }
             })

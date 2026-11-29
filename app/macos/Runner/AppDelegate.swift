@@ -5,7 +5,7 @@ import FlutterMacOS
 class AppDelegate: FlutterAppDelegate {
   private enum Termination { case running, draining, ready }
   private var termination = Termination.running
-  private var closeRequest: UUID?
+  private var closeRequests = AppCloseRequests()
 
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
     return true
@@ -31,16 +31,19 @@ class AppDelegate: FlutterAppDelegate {
     }
   }
 
+  func requestApplicationTermination(_ sender: NSApplication) {
+    guard case .running = termination, closeRequests.requestTermination() else { return }
+    sender.terminate(nil)
+  }
+
   private func requestClose(_ channel: PlatformChannel, scope: String, allow: @escaping () -> Void) {
-    guard case .running = termination, closeRequest == nil else { return }
-    let request = UUID()
-    closeRequest = request
+    guard case .running = termination, let request = closeRequests.begin() else { return }
     // Keep AppKit's normal event loop available while the host decides.
     DispatchQueue.main.async {
       channel.requestClose(id: request.uuidString, scope: scope) { approved in
-        guard self.closeRequest == request else { return }
-        self.closeRequest = nil
+        guard let terminate = self.closeRequests.finish(request) else { return }
         if approved { allow() }
+        if terminate { self.requestApplicationTermination(NSApp) }
       }
     }
   }

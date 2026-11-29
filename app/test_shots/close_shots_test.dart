@@ -5,6 +5,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/host/close_flow.dart'
+    show showExternalModificationConflict;
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/ui/ui.dart';
@@ -55,6 +57,17 @@ void main() {
         await capture(t, boundary, 'close-confirm-$surface-$name');
         await t.sendKeyEvent(LogicalKeyboardKey.escape);
         await t.pumpAndSettle();
+
+        unawaited(
+          showExternalModificationConflict(
+            t.element(find.byType(AppShell)),
+            acknowledge: () => false,
+            requestTermination: () async {},
+          ),
+        );
+        await t.pumpAndSettle();
+        await capture(t, boundary, 'external-modification-$surface-$name');
+        await t.pumpWidget(const SizedBox.shrink());
       }
     });
   }

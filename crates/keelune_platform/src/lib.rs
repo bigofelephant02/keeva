@@ -47,6 +47,7 @@ pub const CAPABILITIES: &[&str] = &[
     "biometricCapability",
     "openWindow",
     "stateChanged",
+    "requestApplicationTermination",
 ];
 
 /// 选中文件：不透明引用与显示路径。

@@ -42,6 +42,7 @@ void main() {
                 digest: Uint8List(32),
               ),
               prepared: const PreparedFileView(
+                locationReference: 'target-location',
                 reference: 'candidate-grant',
                 identityScope: 'synthetic-volume',
                 identityValue: 'candidate-file',

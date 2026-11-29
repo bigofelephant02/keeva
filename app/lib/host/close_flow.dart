@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../pages/draft_save_feedback.dart';
 import '../pages/unlock_page.dart' show CloseAuthentication;
 import '../src/rust/api/session.dart' as session;
+import '../src/rust/api/workspace_save.dart' show DraftSaveIssueView;
 import '../ui/ui.dart';
 import 'effect_host.dart';
 
@@ -65,7 +66,8 @@ Future<bool> handleCloseRequest(
           );
         case session.CloseStatusView.startSave:
           final saved = await host.runDraftSave(Future.value(result.save!));
-          if (saved?.issue case final issue?) {
+          if (saved?.issue case final issue?
+              when issue != DraftSaveIssueView.externalModification) {
             final overlay = navigator.currentState?.overlay;
             if (overlay != null && overlay.mounted) {
               KStatusToast.showIn(overlay, draftSaveIssueText(issue));
@@ -130,4 +132,72 @@ Future<session.CloseReplyView> _waitForCloseAuthentication(
     authentication.value = null;
     unawaited(changes.cancel());
   }
+}
+
+Future<void> showExternalModificationConflict(
+  BuildContext context, {
+  required bool Function() acknowledge,
+  required Future<void> Function() requestTermination,
+}) => showDialog<void>(
+  context: context,
+  barrierColor: KUi.of(context).colors.scrim,
+  barrierDismissible: false,
+  builder: (_) => PopScope(
+    canPop: false,
+    child: _ExternalModificationConfirmation(
+      acknowledge: acknowledge,
+      requestTermination: requestTermination,
+    ),
+  ),
+);
+
+class _ExternalModificationConfirmation extends StatefulWidget {
+  const _ExternalModificationConfirmation({
+    required this.acknowledge,
+    required this.requestTermination,
+  });
+
+  final bool Function() acknowledge;
+  final Future<void> Function() requestTermination;
+
+  @override
+  State<_ExternalModificationConfirmation> createState() =>
+      _ExternalModificationConfirmationState();
+}
+
+class _ExternalModificationConfirmationState
+    extends State<_ExternalModificationConfirmation> {
+  var _requested = false;
+  var _failed = false;
+
+  Future<void> _exit() async {
+    if (_requested) return;
+    setState(() {
+      _requested = true;
+      _failed = false;
+    });
+    try {
+      if (widget.acknowledge()) {
+        await widget.requestTermination();
+        return;
+      }
+    } on Exception {
+      // Keep the notice available if the platform could not accept the request.
+    }
+    if (!mounted) return;
+    setState(() {
+      _requested = false;
+      _failed = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => KConfirmation(
+    title: '密码库已被其他应用修改',
+    detail: _failed
+        ? '本次修改尚未保存。退出后，未保存的修改将丢失。\n无法退出应用。'
+        : '本次修改尚未保存。退出后，未保存的修改将丢失。',
+    action: '退出应用',
+    onAction: _requested ? null : _exit,
+  );
 }

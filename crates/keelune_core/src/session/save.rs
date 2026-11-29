@@ -4,6 +4,7 @@ use std::fs::File;
 use keepass::Database;
 use zeroize::Zeroizing;
 
+use super::commit_recovery::{self, Record};
 use super::{
     Core, FileError, FileIdentity, FileResult, State, Token, draft, structure, workspace,
     workspace_media,
@@ -36,6 +37,7 @@ enum Phase {
     Opening(ReadPurpose),
     Reading(ReadPurpose),
     Staging(PreparedCandidate),
+    Recording,
     Publishing,
     Unresolved,
 }
@@ -43,6 +45,11 @@ enum Phase {
 struct Staged {
     file: PreparedFile,
     version: FileVersion,
+}
+
+pub(super) struct ExternalModification {
+    reference: Token,
+    pub(super) exit_accepted: bool,
 }
 
 pub(super) struct Pending {
@@ -59,6 +66,7 @@ pub(super) struct Pending {
     claimed: bool,
     lease: Option<String>,
     staged: Option<Staged>,
+    record: Option<Record>,
     publication_uncertain: Option<bool>,
 }
 
@@ -71,6 +79,7 @@ struct ReadTask {
     session: String,
     operation: Operation,
     publication_uncertain: bool,
+    record: Option<Record>,
 }
 
 enum ReadValue {
@@ -117,6 +126,10 @@ impl Pending {
         self.reference == reference
             || self.readback_reference.as_deref() == Some(reference)
             || self.operation.new_key_file_reference() == Some(reference)
+            || self
+                .staged
+                .as_ref()
+                .is_some_and(|staged| staged.file.location_reference == reference)
     }
 
     pub(super) fn revoke_secrets(&mut self) {
@@ -158,6 +171,19 @@ impl Pending {
 
     fn finish(self, state: &mut State, reply: &mut Reply, error: Option<Error>) {
         state.close_save_finished(self.id, false);
+        let error = match error {
+            Some(Error::ExternalModification) if self.epoch != state.epoch => None,
+            Some(Error::ExternalModification) => {
+                if state.external_modification.is_none() {
+                    state.external_modification = Some(ExternalModification {
+                        reference: state.token(),
+                        exit_accepted: false,
+                    });
+                }
+                Some(Error::ExternalModification)
+            }
+            other => other,
+        };
         self.cleanup(reply);
         if let Some(error) = error {
             reply.events.push(Event::Failed(error));
@@ -174,6 +200,17 @@ impl Pending {
         self.phase = phase;
         self.claimed = false;
         self.token
+    }
+
+    fn staged_record(&self) -> Option<Record> {
+        let staged = self.staged.as_ref()?;
+        Some(Record {
+            library: self.library.clone(),
+            location_reference: staged.file.location_reference.clone(),
+            original: self.original.clone(),
+            staged_reference: staged.file.reference.clone(),
+            staged: staged.version.clone(),
+        })
     }
 
     fn read(&mut self, state: &mut State, purpose: ReadPurpose) -> Effect {
@@ -236,6 +273,29 @@ impl From<draft::write::CandidateError> for Error {
 }
 
 impl Core {
+    pub fn external_modification_conflict(&self) -> Option<Token> {
+        self.with(|state| {
+            state
+                .external_modification
+                .as_ref()
+                .map(|fault| fault.reference)
+        })
+    }
+
+    pub fn acknowledge_external_modification_conflict(&self, reference: Token) -> bool {
+        self.with(|state| {
+            let Some(conflict) = state
+                .external_modification
+                .as_mut()
+                .filter(|conflict| conflict.reference == reference)
+            else {
+                return false;
+            };
+            conflict.exit_accepted = true;
+            true
+        })
+    }
+
     pub fn request_draft_save(
         &self,
         session: &str,
@@ -258,7 +318,8 @@ impl Core {
         }
         let vault = save_workspace(state, session)?;
         let (identity, digest, entry) = state.drafts.save_source(vault, revision)?;
-        state.start_save(
+        self.start_save(
+            state,
             session,
             Operation::Draft {
                 revision: revision.clone(),
@@ -284,7 +345,7 @@ impl Core {
             let original = state.non_draft_source(session)?;
             let command = structure::approve(state, session, reference, decision)
                 .map_err(Error::Structure)?;
-            let reply = state.start_save(session, Operation::Structure(command), original)?;
+            let reply = self.start_save(state, session, Operation::Structure(command), original)?;
             state.structure_command = None;
             Ok(reply)
         })
@@ -310,7 +371,7 @@ impl Core {
             let original = state.non_draft_source(session)?;
             let vault = save_workspace(state, session)?;
             let deletion = workspace_media::Deletion::new(vault, entry, version)?;
-            state.start_save(session, Operation::DeleteHistory(deletion), original)
+            self.start_save(state, session, Operation::DeleteHistory(deletion), original)
         })
     }
 
@@ -348,7 +409,7 @@ impl Core {
             let original = state.non_draft_source(session)?;
             let replay = state.structure_history.plan(reference, original.digest, direction)
                 .ok_or(Error::NoChanges)?;
-            let reply = state.start_save(session, Operation::Replay(replay), original)?;
+            let reply = self.start_save(state, session, Operation::Replay(replay), original)?;
             state.structure_command = None;
             Ok(reply)
         })
@@ -367,7 +428,7 @@ impl Core {
                     Claim::Stage(Zeroizing::new(candidate.encrypted_bytes().to_vec()))
                 }
                 Phase::Leasing(_) | Phase::Opening(_) | Phase::Publishing => Claim::Perform,
-                Phase::Reading(_) | Phase::Unresolved => return None,
+                Phase::Reading(_) | Phase::Recording | Phase::Unresolved => return None,
             };
             state.pending_save.as_mut()?.claimed = true;
             Some(claim)
@@ -377,13 +438,17 @@ impl Core {
     pub fn report_save(&self, outcome: Outcome) -> Reply {
         let mut reply = Reply::default();
         let token = outcome.token();
-        let (task, references) = self.with(|state| {
+        let (task, former_record, recording, mut references) = self.with(|state| {
             let mut references = Vec::new();
+            let mut former_record = None;
+            let mut was_staging = false;
             if let Some(save) = state
                 .pending_save
                 .as_ref()
                 .filter(|save| save.token == token)
             {
+                former_record = save.record.clone();
+                was_staging = matches!(save.phase, Phase::Staging(_));
                 references.push(save.reference.clone());
                 references.extend(
                     save.operation
@@ -391,33 +456,120 @@ impl Core {
                         .map(ToOwned::to_owned),
                 );
             }
-            (state.accept_save_receipt(outcome, &mut reply), references)
+            let task = state.accept_save_receipt(outcome, &mut reply);
+            let recording = state
+                .pending_save
+                .as_ref()
+                .filter(|pending| {
+                    was_staging
+                        && pending.token == token
+                        && matches!(pending.phase, Phase::Recording)
+                })
+                .and_then(Pending::staged_record);
+            (task, former_record, recording, references)
         });
-        if let Some(task) = task {
+        if let Some(record) = recording {
+            let stored = self
+                .recovery()
+                .ok_or(commit_recovery::Error::Invalid)
+                .and_then(|store| store.remember(&record));
+            if let Some(record) =
+                self.with(|state| state.finish_recording(token, record, stored, &mut reply))
+            {
+                self.retire_recovery_record(&record, &mut reply);
+            }
+        }
+        let retain_recovery_record = if let Some(task) = task {
             let outcome = self.read_save_file(task);
-            self.with(|state| self.complete_save_read(state, token, outcome, &mut reply));
+            self.with(|state| self.complete_save_read(state, token, outcome, &mut reply))
+        } else {
+            false
+        };
+        if let Some(record) = former_record
+            && !self.with(|state| {
+                state
+                    .pending_save
+                    .as_ref()
+                    .is_some_and(|pending| pending.record.as_ref() == Some(&record))
+            })
+        {
+            if retain_recovery_record {
+                Self::keep_recovery_resources(&record, &mut reply);
+            } else {
+                self.retire_recovery_record(&record, &mut reply);
+            }
         }
-        if !references.is_empty() {
-            let mut retired = super::Reply::default();
-            self.with(|state| self.release_access_refs(state, references, &mut retired));
-            reply.effects.extend(
-                retired
-                    .effects
-                    .into_iter()
-                    .filter_map(|effect| match effect {
-                        super::Effect::ReleaseReference { reference } => {
-                            Some(Effect::ReleaseReference { reference })
-                        }
-                        _ => None,
-                    }),
-            );
-        }
+        references.extend(reply.effects.iter().filter_map(|effect| match effect {
+            Effect::Discard { prepared } if !prepared.location_reference.is_empty() => {
+                Some(prepared.location_reference.clone())
+            }
+            _ => None,
+        }));
+        self.release_save_refs(references, &mut reply);
         reply
+    }
+
+    fn recovery(&self) -> Option<&commit_recovery::Store> {
+        self.local_data.get().map(|data| &data.recovery)
+    }
+
+    fn retire_recovery_record(&self, record: &Record, reply: &mut Reply) {
+        if self
+            .recovery()
+            .is_none_or(|store| store.clear(record).is_err())
+        {
+            Self::keep_recovery_resources(record, reply);
+        }
+    }
+
+    fn keep_recovery_resources(record: &Record, reply: &mut Reply) {
+        reply.effects.retain(|effect| match effect {
+            Effect::Discard { prepared } => prepared.reference != record.staged_reference,
+            Effect::ReleaseReference { reference } => reference != &record.location_reference,
+            _ => true,
+        });
+    }
+
+    fn release_save_refs(&self, references: Vec<String>, reply: &mut Reply) {
+        if references.is_empty() {
+            return;
+        }
+        let mut retired = super::Reply::default();
+        self.with(|state| self.release_access_refs(state, references, &mut retired));
+        for effect in retired.effects {
+            if let super::Effect::ReleaseReference { reference } = effect
+                && !reply.effects.iter().any(|effect| matches!(effect, Effect::ReleaseReference { reference: queued } if queued == &reference))
+            {
+                reply.effects.push(Effect::ReleaseReference { reference });
+            }
+        }
+    }
+
+    fn start_save(
+        &self,
+        state: &mut State,
+        session: &str,
+        operation: Operation,
+        original: FileVersion,
+    ) -> Result<Reply, Error> {
+        let library = &state.access.target.as_ref().ok_or(Error::Unavailable)?.id;
+        let recovery = self.recovery().ok_or(Error::RecoveryStorage)?;
+        if recovery
+            .get(library)
+            .map_err(|_| Error::RecoveryStorage)?
+            .is_some()
+        {
+            return Err(Error::RecoveryPending);
+        }
+        state.begin_save(session, operation, original)
     }
 }
 
 fn save_workspace<'a>(state: &'a State, session: &str) -> Result<&'a super::Unlocked, Error> {
     let vault = workspace::unlocked(state, session).map_err(|_| Error::Stale)?;
+    if state.external_modification.is_some() {
+        return Err(Error::ExternalModification);
+    }
     if workspace::write_restriction(state, vault).is_some() {
         return Err(Error::Unavailable);
     }
@@ -425,6 +577,50 @@ fn save_workspace<'a>(state: &'a State, session: &str) -> Result<&'a super::Unlo
 }
 
 impl State {
+    fn finish_recording(
+        &mut self,
+        token: Token,
+        record: Record,
+        result: Result<(), commit_recovery::Error>,
+        reply: &mut Reply,
+    ) -> Option<Record> {
+        let pending = self.pending_save.as_ref()?;
+        if pending.token != token || !matches!(pending.phase, Phase::Recording) {
+            return None;
+        }
+        let mut save = self.pending_save.take()?;
+        match result {
+            Ok(()) if !save.can_continue(self) => {
+                save.finish(self, reply, None);
+                Some(record)
+            }
+            Ok(()) => {
+                let prepared = save.staged.as_ref()?.file.clone();
+                let token = save.queue(self, Phase::Publishing);
+                reply.effects.push(Effect::Publish {
+                    token,
+                    reference: record.location_reference.clone(),
+                    expected: record.original.clone(),
+                    prepared,
+                    prepared_digest: record.staged.digest,
+                });
+                save.record = Some(record);
+                self.pending_save = Some(save);
+                None
+            }
+            Err(commit_recovery::Error::Durability(_)) => {
+                save.record = Some(record);
+                save.mark_unresolved(self, reply);
+                None
+            }
+            Err(_) => {
+                let current = save.epoch == self.epoch;
+                save.finish(self, reply, current.then_some(Error::RecoveryStorage));
+                None
+            }
+        }
+    }
+
     fn non_draft_source(&self, session: &str) -> Result<FileVersion, Error> {
         let vault = save_workspace(self, session)?;
         if self.drafts.has_draft_for(vault) {
@@ -466,7 +662,7 @@ impl State {
         result
     }
 
-    fn start_save(
+    fn begin_save(
         &mut self,
         session: &str,
         operation: Operation,
@@ -499,6 +695,7 @@ impl State {
             claimed: false,
             lease: None,
             staged: None,
+            record: None,
             publication_uncertain: None,
         });
         Ok(Reply {
@@ -513,7 +710,10 @@ impl State {
     fn accept_save_receipt(&mut self, outcome: Outcome, reply: &mut Reply) -> Option<ReadTask> {
         let save = self.pending_save.as_ref()?;
         if save.token != outcome.token()
-            || matches!(save.phase, Phase::Reading(_) | Phase::Unresolved)
+            || matches!(
+                save.phase,
+                Phase::Reading(_) | Phase::Recording | Phase::Unresolved
+            )
         {
             return None;
         }
@@ -594,6 +794,7 @@ impl State {
                     session: save.session.clone(),
                     operation: save.operation.clone(),
                     publication_uncertain: save.publication_uncertain.unwrap_or(false),
+                    record: save.record.clone(),
                 };
                 save.phase = Phase::Reading(purpose);
                 self.pending_save = Some(save);
@@ -638,6 +839,7 @@ impl State {
                 },
             ) => {
                 if prepared.reference.is_empty()
+                    || prepared.location_reference.is_empty()
                     || prepared.identity.scope.is_empty()
                     || prepared.identity.value.is_empty()
                     || prepared.identity == save.original.identity
@@ -648,19 +850,11 @@ impl State {
                 }
                 let version =
                     FileVersion::observed(prepared.identity.clone(), candidate.encrypted_bytes());
-                let prepared_digest = version.digest;
                 save.staged = Some(Staged {
-                    file: prepared.clone(),
+                    file: prepared,
                     version,
                 });
-                let token = save.queue(self, Phase::Publishing);
-                reply.effects.push(Effect::Publish {
-                    token,
-                    reference: save.reference.clone(),
-                    expected: save.original.clone(),
-                    prepared,
-                    prepared_digest,
-                });
+                save.phase = Phase::Recording;
             }
             (Phase::Staging(_), Outcome::Staged { result: Err(_), .. }) => {
                 save.finish(self, reply, Some(Error::Stage));
@@ -672,7 +866,7 @@ impl State {
                     Publication::Unknown { reference } => (reference, true),
                     other => {
                         let error = match other {
-                            Publication::ConditionFailed => Error::Conflict,
+                            Publication::ConditionFailed => Error::ExternalModification,
                             Publication::Unsupported => Error::Unsupported,
                             Publication::NotPublished(error) => Error::Publish(error),
                             _ => unreachable!(),

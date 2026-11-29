@@ -23,6 +23,7 @@ impl FileVersion {
 pub struct PreparedFile {
     pub reference: String,
     pub identity: FileIdentity,
+    pub location_reference: String,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -33,6 +34,7 @@ pub enum Error {
     NoChanges,
     TitleRequired,
     Conflict,
+    ExternalModification,
     Read(FileError),
     Unsupported,
     Limit,
@@ -40,6 +42,8 @@ pub enum Error {
     Stage,
     Publish(FileError),
     ReadbackUnavailable,
+    RecoveryPending,
+    RecoveryStorage,
     Structure(structure::CommandError),
     HistoryConfirmationRequired,
     HistoryUnavailable,
@@ -138,11 +142,16 @@ pub enum Outcome {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Publication {
-    Published { reference: String },
+    Published {
+        reference: String,
+    },
+    /// The target exists but its identity or bytes differ from the expectation.
     ConditionFailed,
     Unsupported,
     NotPublished(FileError),
-    Unknown { reference: Option<String> },
+    Unknown {
+        reference: Option<String>,
+    },
 }
 
 impl Outcome {

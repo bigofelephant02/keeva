@@ -8,6 +8,7 @@ import 'package:keelune/src/rust/api/totp.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_media.dart';
+import 'package:keelune/src/rust/api/workspace_structure.dart';
 
 const workspaceRoot = GroupNodeView(
   id: 'root',
@@ -165,6 +166,14 @@ typedef WorkspaceBrowseCall = ({
 });
 
 mixin WorkspaceFixtureResponses {
+  StructureUndoStateView crateApiWorkspaceStructureWorkspaceStructureUndoState({
+    required String session,
+  }) => StructureUndoStateView(
+    reference: BigInt.zero,
+    canUndo: false,
+    canRedo: false,
+  );
+
   List<WorkspaceAttachmentView> crateApiWorkspaceMediaWorkspaceAttachments({
     required String session,
     required String entryId,

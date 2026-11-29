@@ -27,6 +27,7 @@ extension on _WorkspaceState {
     final ui = KUi.of(context);
     final c = ui.colors;
     final page = _results;
+    final history = _structureHistoryActions();
     final query = _search.text.trim();
     final message = _error != null
         ? '条目列表读取失败'
@@ -96,10 +97,19 @@ extension on _WorkspaceState {
                 ),
               if (_canWrite && _scope.kind == ScopeKindView.group)
                 _GroupStructureMenu(
+                  key: ValueKey((_scope, query, _readerRefresh)),
                   group: _scope.value!,
                   name: _scopeTitle,
                   recycled: _inRecycle,
                   onOpen: _openStructure,
+                  history: history,
+                )
+              else if (history.isNotEmpty)
+                _StructureMenu(
+                  key: ValueKey(_readerRefresh),
+                  label: '整理操作',
+                  buttonKey: const Key('workspace-structure-history'),
+                  items: history,
                 ),
               if (_canWrite && !_inRecycle)
                 KButton(
@@ -199,7 +209,7 @@ extension on _WorkspaceState {
                     itemBuilder: (context, index) {
                       if (index < page.groups.length) {
                         final g = page.groups[index];
-                        return _WorkspaceItem(
+                        final row = _WorkspaceItem(
                           key: Key('workspace-child-${g.id}'),
                           title: g.name,
                           leading: _WorkspaceBadge(
@@ -223,11 +233,46 @@ extension on _WorkspaceState {
                             drill: true,
                           ),
                         );
+                        return _canWrite && !ui.touch
+                            ? _GroupStructureMenu(
+                                key: ValueKey((
+                                  g.id,
+                                  _scope,
+                                  query,
+                                  _readerRefresh,
+                                )),
+                                group: g.id,
+                                name: g.name,
+                                recycled: _inRecycle,
+                                onOpen: _openStructure,
+                                child: row,
+                              )
+                            : row;
                       }
                       final offset = index - page.groups.length;
                       final entry = page.entries[offset];
                       final title = entry.title ?? '（无标题）';
                       final section = _section(entry);
+                      final row = _WorkspaceItem(
+                        key: Key('entry-${entry.id}'),
+                        title: title,
+                        subtitle: entry.safeNote ? null : entry.username,
+                        group: query.isEmpty ? null : entry.groupName,
+                        selected: _selected?.id == entry.id,
+                        leading: _EntryBadge(
+                          entry: entry,
+                          session: _start!.session,
+                        ),
+                        trailing: entry.favorite
+                            ? GlyphIcon(
+                                Glyph.star,
+                                filled: true,
+                                size: KIconSize.sm,
+                                color: c.favorite,
+                              )
+                            : null,
+                        onTap: () => _select(entry),
+                      );
                       return Column(
                         key: entry.id == _savedEntryId ? _savedEntryKey : null,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -249,26 +294,20 @@ extension on _WorkspaceState {
                                 ),
                               ),
                             ),
-                          _WorkspaceItem(
-                            key: Key('entry-${entry.id}'),
-                            title: title,
-                            subtitle: entry.safeNote ? null : entry.username,
-                            group: query.isEmpty ? null : entry.groupName,
-                            selected: _selected?.id == entry.id,
-                            leading: _EntryBadge(
+                          if (_canWrite && !ui.touch)
+                            _EntryStructureMenu(
+                              key: ValueKey((
+                                entry.id,
+                                _scope,
+                                query,
+                                _readerRefresh,
+                              )),
                               entry: entry,
-                              session: _start!.session,
-                            ),
-                            trailing: entry.favorite
-                                ? GlyphIcon(
-                                    Glyph.star,
-                                    filled: true,
-                                    size: KIconSize.sm,
-                                    color: c.favorite,
-                                  )
-                                : null,
-                            onTap: () => _select(entry),
-                          ),
+                              onOpen: _openStructure,
+                              child: row,
+                            )
+                          else
+                            row,
                         ],
                       );
                     },

@@ -18,6 +18,7 @@ pub enum DraftSaveIssueView {
     NoChanges,
     TitleRequired,
     Conflict,
+    ExternalModification,
     NotFound,
     PermissionDenied,
     Unsupported,
@@ -27,6 +28,8 @@ pub enum DraftSaveIssueView {
     WriteFailed,
     ReadFailed,
     ReadbackUnavailable,
+    RecoveryPending,
+    RecoveryStorage,
     InvalidLibraryName,
     InvalidHistoryLimit,
     ConfirmationRequired,
@@ -47,6 +50,7 @@ impl From<save::Error> for DraftSaveIssueView {
             save::Error::NoChanges => Self::NoChanges,
             save::Error::TitleRequired => Self::TitleRequired,
             save::Error::Conflict => Self::Conflict,
+            save::Error::ExternalModification => Self::ExternalModification,
             save::Error::Read(FileError::NotFound) | save::Error::Publish(FileError::NotFound) => {
                 Self::NotFound
             }
@@ -59,6 +63,8 @@ impl From<save::Error> for DraftSaveIssueView {
             save::Error::Candidate => Self::Candidate,
             save::Error::Stage => Self::StageFailed,
             save::Error::ReadbackUnavailable => Self::ReadbackUnavailable,
+            save::Error::RecoveryPending => Self::RecoveryPending,
+            save::Error::RecoveryStorage => Self::RecoveryStorage,
             save::Error::Structure(issue) => {
                 use keelune_core::structure::CommandError;
                 match issue {
@@ -86,6 +92,16 @@ impl From<save::Error> for DraftSaveIssueView {
     }
 }
 
+#[flutter_rust_bridge::frb(sync)]
+pub fn external_modification_conflict() -> Option<u64> {
+    core().external_modification_conflict()
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn acknowledge_external_modification_conflict(reference: u64) -> bool {
+    core().acknowledge_external_modification_conflict(reference)
+}
+
 pub struct FileVersionView {
     pub identity_scope: String,
     pub identity_value: String,
@@ -106,6 +122,7 @@ pub struct PreparedFileView {
     pub reference: String,
     pub identity_scope: String,
     pub identity_value: String,
+    pub location_reference: String,
 }
 
 impl From<save::PreparedFile> for PreparedFileView {
@@ -114,6 +131,7 @@ impl From<save::PreparedFile> for PreparedFileView {
             reference: file.reference,
             identity_scope: file.identity.scope,
             identity_value: file.identity.value,
+            location_reference: file.location_reference,
         }
     }
 }
@@ -122,6 +140,7 @@ impl From<PreparedFileView> for save::PreparedFile {
     fn from(file: PreparedFileView) -> Self {
         Self {
             reference: file.reference,
+            location_reference: file.location_reference,
             identity: FileIdentity {
                 scope: file.identity_scope,
                 value: file.identity_value,

@@ -4,9 +4,11 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart'
-    show FontLoader, MethodChannel, rootBundle;
+    show FontLoader, LogicalKeyboardKey, MethodChannel, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/totp.dart';
@@ -130,6 +132,18 @@ void main() {
         await t.tap(find.text('取消'));
         await t.pumpAndSettle();
         await tapWorkspace(t, 'entry-synthetic');
+        if (surface == 'desktop' && name == 'light') {
+          await t.tap(
+            workspaceKey('entry-aurora'),
+            kind: PointerDeviceKind.mouse,
+            buttons: kSecondaryMouseButton,
+          );
+          await t.pumpAndSettle();
+          expect(workspaceKey('workspace-entry-move'), findsOneWidget);
+          await capture(t, boundary, 'context-menu-desktop-light');
+          await t.sendKeyEvent(LogicalKeyboardKey.escape);
+          await t.pumpAndSettle();
+        }
         await tapWorkspace(t, 'workspace-entry-actions');
         await tapWorkspace(t, 'workspace-entry-move');
         await capture(t, boundary, 'move-target-$surface-$name');

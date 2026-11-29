@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1239371196;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -790307542;
 
 // Section: executor
 
@@ -71,6 +71,40 @@ fn wire__crate__api__access__access_view_impl(
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::access::access_view())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__workspace_save__acknowledge_external_modification_conflict_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "acknowledge_external_modification_conflict",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_reference = <u64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(
+                    crate::api::workspace_save::acknowledge_external_modification_conflict(
+                        api_reference,
+                    ),
+                )?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -454,6 +488,36 @@ fn wire__crate__api__session__effect_view_default_impl(
                     std::result::Result::Ok(output_ok)
                 })())
             }
+        },
+    )
+}
+fn wire__crate__api__workspace_save__external_modification_conflict_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "external_modification_conflict",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok =
+                    Ok::<_, ()>(crate::api::workspace_save::external_modification_conflict())?;
+                std::result::Result::Ok(output_ok)
+            })())
         },
     )
 }
@@ -3518,24 +3582,27 @@ impl SseDecode for crate::api::workspace_save::DraftSaveIssueView {
             3 => crate::api::workspace_save::DraftSaveIssueView::NoChanges,
             4 => crate::api::workspace_save::DraftSaveIssueView::TitleRequired,
             5 => crate::api::workspace_save::DraftSaveIssueView::Conflict,
-            6 => crate::api::workspace_save::DraftSaveIssueView::NotFound,
-            7 => crate::api::workspace_save::DraftSaveIssueView::PermissionDenied,
-            8 => crate::api::workspace_save::DraftSaveIssueView::Unsupported,
-            9 => crate::api::workspace_save::DraftSaveIssueView::Limit,
-            10 => crate::api::workspace_save::DraftSaveIssueView::Candidate,
-            11 => crate::api::workspace_save::DraftSaveIssueView::StageFailed,
-            12 => crate::api::workspace_save::DraftSaveIssueView::WriteFailed,
-            13 => crate::api::workspace_save::DraftSaveIssueView::ReadFailed,
-            14 => crate::api::workspace_save::DraftSaveIssueView::ReadbackUnavailable,
-            15 => crate::api::workspace_save::DraftSaveIssueView::InvalidLibraryName,
-            16 => crate::api::workspace_save::DraftSaveIssueView::InvalidHistoryLimit,
-            17 => crate::api::workspace_save::DraftSaveIssueView::ConfirmationRequired,
-            18 => crate::api::workspace_save::DraftSaveIssueView::EmptyCredential,
-            19 => crate::api::workspace_save::DraftSaveIssueView::CredentialTooLong,
-            20 => crate::api::workspace_save::DraftSaveIssueView::CredentialConfirmationMismatch,
-            21 => crate::api::workspace_save::DraftSaveIssueView::CurrentCredentialRejected,
-            22 => crate::api::workspace_save::DraftSaveIssueView::CredentialKeyFileFailed,
-            23 => crate::api::workspace_save::DraftSaveIssueView::CredentialSameFile,
+            6 => crate::api::workspace_save::DraftSaveIssueView::ExternalModification,
+            7 => crate::api::workspace_save::DraftSaveIssueView::NotFound,
+            8 => crate::api::workspace_save::DraftSaveIssueView::PermissionDenied,
+            9 => crate::api::workspace_save::DraftSaveIssueView::Unsupported,
+            10 => crate::api::workspace_save::DraftSaveIssueView::Limit,
+            11 => crate::api::workspace_save::DraftSaveIssueView::Candidate,
+            12 => crate::api::workspace_save::DraftSaveIssueView::StageFailed,
+            13 => crate::api::workspace_save::DraftSaveIssueView::WriteFailed,
+            14 => crate::api::workspace_save::DraftSaveIssueView::ReadFailed,
+            15 => crate::api::workspace_save::DraftSaveIssueView::ReadbackUnavailable,
+            16 => crate::api::workspace_save::DraftSaveIssueView::RecoveryPending,
+            17 => crate::api::workspace_save::DraftSaveIssueView::RecoveryStorage,
+            18 => crate::api::workspace_save::DraftSaveIssueView::InvalidLibraryName,
+            19 => crate::api::workspace_save::DraftSaveIssueView::InvalidHistoryLimit,
+            20 => crate::api::workspace_save::DraftSaveIssueView::ConfirmationRequired,
+            21 => crate::api::workspace_save::DraftSaveIssueView::EmptyCredential,
+            22 => crate::api::workspace_save::DraftSaveIssueView::CredentialTooLong,
+            23 => crate::api::workspace_save::DraftSaveIssueView::CredentialConfirmationMismatch,
+            24 => crate::api::workspace_save::DraftSaveIssueView::CurrentCredentialRejected,
+            25 => crate::api::workspace_save::DraftSaveIssueView::CredentialKeyFileFailed,
+            26 => crate::api::workspace_save::DraftSaveIssueView::CredentialSameFile,
             _ => unreachable!("Invalid variant for DraftSaveIssueView: {}", inner),
         };
     }
@@ -4884,10 +4951,12 @@ impl SseDecode for crate::api::workspace_save::PreparedFileView {
         let mut var_reference = <String>::sse_decode(deserializer);
         let mut var_identityScope = <String>::sse_decode(deserializer);
         let mut var_identityValue = <String>::sse_decode(deserializer);
+        let mut var_locationReference = <String>::sse_decode(deserializer);
         return crate::api::workspace_save::PreparedFileView {
             reference: var_reference,
             identity_scope: var_identityScope,
             identity_value: var_identityValue,
+            location_reference: var_locationReference,
         };
     }
 }
@@ -5404,78 +5473,78 @@ fn pde_ffi_dispatcher_primary_impl(
 ) {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        10 => wire__crate__api__session__create_vault_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__workspace_save__draft_save_effect_view_default_impl(
+        11 => wire__crate__api__session__create_vault_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__workspace_save__draft_save_effect_view_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        13 => {
+        14 => {
             wire__crate__api__session__effect_view_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        14 => wire__crate__api__access__file_dropped_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__session__reply_view_default_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__workspace_save__report_draft_save_effect_impl(
+        16 => wire__crate__api__access__file_dropped_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__session__reply_view_default_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__workspace_save__report_draft_save_effect_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        25 => wire__crate__api__session__report_effect_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__access__set_quick_unlock_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__access__shutdown_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__access__start_access_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__access__submit_access_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__workspace_save__workspace_change_credentials_impl(
+        27 => wire__crate__api__session__report_effect_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__access__set_quick_unlock_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__access__shutdown_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__access__start_access_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__access__submit_access_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__workspace_save__workspace_change_credentials_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        46 => wire__crate__api__workspace_save__workspace_commit_structure_impl(
+        48 => wire__crate__api__workspace_save__workspace_commit_structure_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        50 => wire__crate__api__workspace_save__workspace_delete_history_impl(
+        52 => wire__crate__api__workspace_save__workspace_delete_history_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        69 => wire__crate__api__workspace_save__workspace_report_credential_key_file_impl(
+        71 => wire__crate__api__workspace_save__workspace_report_credential_key_file_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        70 => wire__crate__api__workspace_draft__workspace_report_draft_attachment_impl(
+        72 => wire__crate__api__workspace_draft__workspace_report_draft_attachment_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        72 => wire__crate__api__workspace_save__workspace_retry_credentials_readback_impl(
+        74 => wire__crate__api__workspace_save__workspace_retry_credentials_readback_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        74 => wire__crate__api__workspace_save__workspace_save_draft_impl(
+        76 => wire__crate__api__workspace_save__workspace_save_draft_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        75 => wire__crate__api__workspace_save__workspace_save_library_settings_impl(
+        77 => wire__crate__api__workspace_save__workspace_save_library_settings_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        79 => wire__crate__api__workspace_save__workspace_undo_structure_impl(
+        81 => wire__crate__api__workspace_save__workspace_undo_structure_impl(
             port,
             ptr,
             rust_vec_len,
@@ -5494,164 +5563,174 @@ fn pde_ffi_dispatcher_sync_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         1 => wire__crate__api__access__access_view_impl(ptr, rust_vec_len, data_len),
-        2 => wire__crate__api__vault__app_settings_impl(ptr, rust_vec_len, data_len),
-        3 => wire__crate__api__session__claim_clipboard_impl(ptr, rust_vec_len, data_len),
-        4 => wire__crate__api__workspace_save__claim_draft_save_effect_impl(
+        2 => wire__crate__api__workspace_save__acknowledge_external_modification_conflict_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        5 => wire__crate__api__session__claim_export_bytes_impl(ptr, rust_vec_len, data_len),
-        6 => wire__crate__api__session__claim_export_publication_impl(ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__session__claim_open_url_impl(ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__vault__color_style_impl(ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__core_version_impl(ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__session__decide_close_impl(ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__generator__generator_copy_impl(ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__generator__generator_discard_impl(ptr, rust_vec_len, data_len),
-        17 => {
+        3 => wire__crate__api__vault__app_settings_impl(ptr, rust_vec_len, data_len),
+        4 => wire__crate__api__session__claim_clipboard_impl(ptr, rust_vec_len, data_len),
+        5 => wire__crate__api__workspace_save__claim_draft_save_effect_impl(
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        6 => wire__crate__api__session__claim_export_bytes_impl(ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__session__claim_export_publication_impl(ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__session__claim_open_url_impl(ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__vault__color_style_impl(ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__core_version_impl(ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__session__decide_close_impl(ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__workspace_save__external_modification_conflict_impl(
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        17 => wire__crate__api__generator__generator_copy_impl(ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__generator__generator_discard_impl(ptr, rust_vec_len, data_len),
+        19 => {
             wire__crate__api__generator__generator_generate_phrase_impl(ptr, rust_vec_len, data_len)
         }
-        18 => {
+        20 => {
             wire__crate__api__generator__generator_generate_random_impl(ptr, rust_vec_len, data_len)
         }
-        19 => wire__crate__api__generator__generator_limits_impl(ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__session__lock_impl(ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__vault__password_strength_impl(ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__session__report_activity_impl(ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__session__report_system_event_impl(ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__session__request_close_impl(ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__vault__reschedule_settings_timers_impl(ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__vault__set_appearance_mode_impl(ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__vault__set_clipboard_timeout_impl(ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__vault__set_color_style_impl(ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__vault__set_idle_timeout_impl(ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__vault__set_lock_on_screen_sleep_impl(ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__workspace_media__workspace_attachment_preview_impl(
+        21 => wire__crate__api__generator__generator_limits_impl(ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__session__lock_impl(ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__vault__password_strength_impl(ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__session__report_activity_impl(ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__session__report_system_event_impl(ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__session__request_close_impl(ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__vault__reschedule_settings_timers_impl(ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__vault__set_appearance_mode_impl(ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__vault__set_clipboard_timeout_impl(ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__vault__set_color_style_impl(ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__vault__set_idle_timeout_impl(ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__vault__set_lock_on_screen_sleep_impl(ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__workspace_media__workspace_attachment_preview_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        39 => wire__crate__api__workspace_media__workspace_attachments_impl(
+        41 => wire__crate__api__workspace_media__workspace_attachments_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        40 => wire__crate__api__workspace_draft__workspace_begin_draft_impl(
+        42 => wire__crate__api__workspace_draft__workspace_begin_draft_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        41 => wire__crate__api__workspace__workspace_browse_impl(ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__workspace_save__workspace_cancel_library_settings_impl(
+        43 => wire__crate__api__workspace__workspace_browse_impl(ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__workspace_save__workspace_cancel_library_settings_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        43 => wire__crate__api__workspace_structure__workspace_cancel_structure_preview_impl(
+        45 => wire__crate__api__workspace_structure__workspace_cancel_structure_preview_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        45 => wire__crate__api__workspace_save__workspace_clear_credential_key_file_impl(
+        47 => wire__crate__api__workspace_save__workspace_clear_credential_key_file_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        47 => wire__crate__api__workspace__workspace_copy_impl(ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__totp__workspace_copy_totp_impl(ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__workspace_draft__workspace_decide_draft_attachment_impl(
+        49 => wire__crate__api__workspace__workspace_copy_impl(ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__totp__workspace_copy_totp_impl(ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__workspace_draft__workspace_decide_draft_attachment_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        51 => wire__crate__api__workspace_draft__workspace_discard_draft_impl(
+        53 => wire__crate__api__workspace_draft__workspace_discard_draft_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        52 => wire__crate__api__workspace__workspace_entry_impl(ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__workspace_media__workspace_export_attachment_impl(
+        54 => wire__crate__api__workspace__workspace_entry_impl(ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__workspace_media__workspace_export_attachment_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        54 => wire__crate__api__workspace__workspace_favorite_impl(ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__workspace_draft__workspace_fill_draft_password_impl(
+        56 => wire__crate__api__workspace__workspace_favorite_impl(ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__workspace_draft__workspace_fill_draft_password_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        56 => {
+        58 => {
             wire__crate__api__workspace_media__workspace_history_impl(ptr, rust_vec_len, data_len)
         }
-        57 => wire__crate__api__workspace_media__workspace_history_copy_impl(
+        59 => wire__crate__api__workspace_media__workspace_history_copy_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        58 => wire__crate__api__workspace_media__workspace_history_entry_impl(
+        60 => wire__crate__api__workspace_media__workspace_history_entry_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        59 => wire__crate__api__workspace_media__workspace_history_reveal_impl(
+        61 => wire__crate__api__workspace_media__workspace_history_reveal_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        60 => wire__crate__api__workspace__workspace_icon_impl(ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__workspace_save__workspace_library_settings_impl(
+        62 => wire__crate__api__workspace__workspace_icon_impl(ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__workspace_save__workspace_library_settings_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        62 => wire__crate__api__workspace__workspace_open_website_impl(ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__workspace_save__workspace_pick_credential_key_file_impl(
+        64 => wire__crate__api__workspace__workspace_open_website_impl(ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__workspace_save__workspace_pick_credential_key_file_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        64 => wire__crate__api__workspace_draft__workspace_pick_draft_attachment_impl(
+        66 => wire__crate__api__workspace_draft__workspace_pick_draft_attachment_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        65 => wire__crate__api__workspace_save__workspace_preview_library_settings_impl(
+        67 => wire__crate__api__workspace_save__workspace_preview_library_settings_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        66 => wire__crate__api__workspace_structure__workspace_preview_structure_impl(
+        68 => wire__crate__api__workspace_structure__workspace_preview_structure_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        67 => wire__crate__api__totp__workspace_read_totp_impl(ptr, rust_vec_len, data_len),
-        68 => wire__crate__api__workspace__workspace_remember_impl(ptr, rust_vec_len, data_len),
-        71 => wire__crate__api__workspace_draft__workspace_resume_draft_impl(
+        69 => wire__crate__api__totp__workspace_read_totp_impl(ptr, rust_vec_len, data_len),
+        70 => wire__crate__api__workspace__workspace_remember_impl(ptr, rust_vec_len, data_len),
+        73 => wire__crate__api__workspace_draft__workspace_resume_draft_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        73 => wire__crate__api__workspace__workspace_reveal_impl(ptr, rust_vec_len, data_len),
-        76 => wire__crate__api__workspace__workspace_start_impl(ptr, rust_vec_len, data_len),
-        77 => wire__crate__api__workspace_structure__workspace_structure_destinations_impl(
+        75 => wire__crate__api__workspace__workspace_reveal_impl(ptr, rust_vec_len, data_len),
+        78 => wire__crate__api__workspace__workspace_start_impl(ptr, rust_vec_len, data_len),
+        79 => wire__crate__api__workspace_structure__workspace_structure_destinations_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        78 => wire__crate__api__workspace_structure__workspace_structure_undo_state_impl(
+        80 => wire__crate__api__workspace_structure__workspace_structure_undo_state_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        80 => wire__crate__api__workspace_draft__workspace_update_draft_impl(
+        82 => wire__crate__api__workspace_draft__workspace_update_draft_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        81 => wire__crate__api__workspace_structure__workspace_validate_structure_impl(
+        83 => wire__crate__api__workspace_structure__workspace_validate_structure_impl(
             ptr,
             rust_vec_len,
             data_len,
@@ -6606,24 +6685,27 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace_save::DraftSaveIssu
             Self::NoChanges => 3.into_dart(),
             Self::TitleRequired => 4.into_dart(),
             Self::Conflict => 5.into_dart(),
-            Self::NotFound => 6.into_dart(),
-            Self::PermissionDenied => 7.into_dart(),
-            Self::Unsupported => 8.into_dart(),
-            Self::Limit => 9.into_dart(),
-            Self::Candidate => 10.into_dart(),
-            Self::StageFailed => 11.into_dart(),
-            Self::WriteFailed => 12.into_dart(),
-            Self::ReadFailed => 13.into_dart(),
-            Self::ReadbackUnavailable => 14.into_dart(),
-            Self::InvalidLibraryName => 15.into_dart(),
-            Self::InvalidHistoryLimit => 16.into_dart(),
-            Self::ConfirmationRequired => 17.into_dart(),
-            Self::EmptyCredential => 18.into_dart(),
-            Self::CredentialTooLong => 19.into_dart(),
-            Self::CredentialConfirmationMismatch => 20.into_dart(),
-            Self::CurrentCredentialRejected => 21.into_dart(),
-            Self::CredentialKeyFileFailed => 22.into_dart(),
-            Self::CredentialSameFile => 23.into_dart(),
+            Self::ExternalModification => 6.into_dart(),
+            Self::NotFound => 7.into_dart(),
+            Self::PermissionDenied => 8.into_dart(),
+            Self::Unsupported => 9.into_dart(),
+            Self::Limit => 10.into_dart(),
+            Self::Candidate => 11.into_dart(),
+            Self::StageFailed => 12.into_dart(),
+            Self::WriteFailed => 13.into_dart(),
+            Self::ReadFailed => 14.into_dart(),
+            Self::ReadbackUnavailable => 15.into_dart(),
+            Self::RecoveryPending => 16.into_dart(),
+            Self::RecoveryStorage => 17.into_dart(),
+            Self::InvalidLibraryName => 18.into_dart(),
+            Self::InvalidHistoryLimit => 19.into_dart(),
+            Self::ConfirmationRequired => 20.into_dart(),
+            Self::EmptyCredential => 21.into_dart(),
+            Self::CredentialTooLong => 22.into_dart(),
+            Self::CredentialConfirmationMismatch => 23.into_dart(),
+            Self::CurrentCredentialRejected => 24.into_dart(),
+            Self::CredentialKeyFileFailed => 25.into_dart(),
+            Self::CredentialSameFile => 26.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -7432,6 +7514,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace_save::PreparedFileV
             self.reference.into_into_dart().into_dart(),
             self.identity_scope.into_into_dart().into_dart(),
             self.identity_value.into_into_dart().into_dart(),
+            self.location_reference.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -8752,26 +8835,29 @@ impl SseEncode for crate::api::workspace_save::DraftSaveIssueView {
                 crate::api::workspace_save::DraftSaveIssueView::NoChanges => 3,
                 crate::api::workspace_save::DraftSaveIssueView::TitleRequired => 4,
                 crate::api::workspace_save::DraftSaveIssueView::Conflict => 5,
-                crate::api::workspace_save::DraftSaveIssueView::NotFound => 6,
-                crate::api::workspace_save::DraftSaveIssueView::PermissionDenied => 7,
-                crate::api::workspace_save::DraftSaveIssueView::Unsupported => 8,
-                crate::api::workspace_save::DraftSaveIssueView::Limit => 9,
-                crate::api::workspace_save::DraftSaveIssueView::Candidate => 10,
-                crate::api::workspace_save::DraftSaveIssueView::StageFailed => 11,
-                crate::api::workspace_save::DraftSaveIssueView::WriteFailed => 12,
-                crate::api::workspace_save::DraftSaveIssueView::ReadFailed => 13,
-                crate::api::workspace_save::DraftSaveIssueView::ReadbackUnavailable => 14,
-                crate::api::workspace_save::DraftSaveIssueView::InvalidLibraryName => 15,
-                crate::api::workspace_save::DraftSaveIssueView::InvalidHistoryLimit => 16,
-                crate::api::workspace_save::DraftSaveIssueView::ConfirmationRequired => 17,
-                crate::api::workspace_save::DraftSaveIssueView::EmptyCredential => 18,
-                crate::api::workspace_save::DraftSaveIssueView::CredentialTooLong => 19,
+                crate::api::workspace_save::DraftSaveIssueView::ExternalModification => 6,
+                crate::api::workspace_save::DraftSaveIssueView::NotFound => 7,
+                crate::api::workspace_save::DraftSaveIssueView::PermissionDenied => 8,
+                crate::api::workspace_save::DraftSaveIssueView::Unsupported => 9,
+                crate::api::workspace_save::DraftSaveIssueView::Limit => 10,
+                crate::api::workspace_save::DraftSaveIssueView::Candidate => 11,
+                crate::api::workspace_save::DraftSaveIssueView::StageFailed => 12,
+                crate::api::workspace_save::DraftSaveIssueView::WriteFailed => 13,
+                crate::api::workspace_save::DraftSaveIssueView::ReadFailed => 14,
+                crate::api::workspace_save::DraftSaveIssueView::ReadbackUnavailable => 15,
+                crate::api::workspace_save::DraftSaveIssueView::RecoveryPending => 16,
+                crate::api::workspace_save::DraftSaveIssueView::RecoveryStorage => 17,
+                crate::api::workspace_save::DraftSaveIssueView::InvalidLibraryName => 18,
+                crate::api::workspace_save::DraftSaveIssueView::InvalidHistoryLimit => 19,
+                crate::api::workspace_save::DraftSaveIssueView::ConfirmationRequired => 20,
+                crate::api::workspace_save::DraftSaveIssueView::EmptyCredential => 21,
+                crate::api::workspace_save::DraftSaveIssueView::CredentialTooLong => 22,
                 crate::api::workspace_save::DraftSaveIssueView::CredentialConfirmationMismatch => {
-                    20
+                    23
                 }
-                crate::api::workspace_save::DraftSaveIssueView::CurrentCredentialRejected => 21,
-                crate::api::workspace_save::DraftSaveIssueView::CredentialKeyFileFailed => 22,
-                crate::api::workspace_save::DraftSaveIssueView::CredentialSameFile => 23,
+                crate::api::workspace_save::DraftSaveIssueView::CurrentCredentialRejected => 24,
+                crate::api::workspace_save::DraftSaveIssueView::CredentialKeyFileFailed => 25,
+                crate::api::workspace_save::DraftSaveIssueView::CredentialSameFile => 26,
                 _ => {
                     unimplemented!("");
                 }
@@ -9927,6 +10013,7 @@ impl SseEncode for crate::api::workspace_save::PreparedFileView {
         <String>::sse_encode(self.reference, serializer);
         <String>::sse_encode(self.identity_scope, serializer);
         <String>::sse_encode(self.identity_value, serializer);
+        <String>::sse_encode(self.location_reference, serializer);
     }
 }
 

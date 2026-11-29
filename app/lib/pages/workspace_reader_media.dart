@@ -507,7 +507,9 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
     } on DraftSaveIssueView catch (error) {
       if (mounted) {
         setState(() => _confirmDelete = null);
-        showToast(context, draftSaveIssueText(error));
+        if (error != DraftSaveIssueView.externalModification) {
+          showToast(context, draftSaveIssueText(error));
+        }
       }
     } finally {
       if (mounted) setState(() => _deleting = false);

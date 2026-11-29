@@ -526,6 +526,9 @@ impl Core {
     fn submit_inner(&self, intent: AccessIntent) -> Reply {
         self.with(|s| {
             let mut reply = Reply::default();
+            if s.external_modification.is_some() {
+                return reply;
+            }
             let (kind, id) = intent.action();
             if !self
                 .project_access(s)

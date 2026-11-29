@@ -13,6 +13,15 @@ import 'workspace_structure.dart';
 
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
+BigInt? externalModificationConflict() =>
+    RustLib.instance.api.crateApiWorkspaceSaveExternalModificationConflict();
+
+bool acknowledgeExternalModificationConflict({required BigInt reference}) =>
+    RustLib.instance.api
+        .crateApiWorkspaceSaveAcknowledgeExternalModificationConflict(
+          reference: reference,
+        );
+
 Future<DraftSaveReplyView> workspaceSaveDraft({
   required String session,
   required String revision,
@@ -362,6 +371,7 @@ enum DraftSaveIssueView {
   noChanges,
   titleRequired,
   conflict,
+  externalModification,
   notFound,
   permissionDenied,
   unsupported,
@@ -371,6 +381,8 @@ enum DraftSaveIssueView {
   writeFailed,
   readFailed,
   readbackUnavailable,
+  recoveryPending,
+  recoveryStorage,
   invalidLibraryName,
   invalidHistoryLimit,
   confirmationRequired,
@@ -581,16 +593,21 @@ class PreparedFileView {
   final String reference;
   final String identityScope;
   final String identityValue;
+  final String locationReference;
 
   const PreparedFileView({
     required this.reference,
     required this.identityScope,
     required this.identityValue,
+    required this.locationReference,
   });
 
   @override
   int get hashCode =>
-      reference.hashCode ^ identityScope.hashCode ^ identityValue.hashCode;
+      reference.hashCode ^
+      identityScope.hashCode ^
+      identityValue.hashCode ^
+      locationReference.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -599,5 +616,6 @@ class PreparedFileView {
           runtimeType == other.runtimeType &&
           reference == other.reference &&
           identityScope == other.identityScope &&
-          identityValue == other.identityValue;
+          identityValue == other.identityValue &&
+          locationReference == other.locationReference;
 }

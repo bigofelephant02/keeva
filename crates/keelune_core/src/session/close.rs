@@ -121,6 +121,22 @@ impl Core {
             if state.access.stopped || state.completed_close_requests.contains(&request) {
                 return CloseReply::Cancel;
             }
+            if let Some(conflict) = &state.external_modification {
+                let allow = conflict.exit_accepted && scope == Scope::Process;
+                if let Some(pending) = state.close_request.take() {
+                    pending.finish(state);
+                }
+                let close = PendingClose {
+                    request,
+                    scope,
+                    phase: Phase::Confirm,
+                };
+                return if allow {
+                    close.allow(state)
+                } else {
+                    close.cancel(state)
+                };
+            }
             let mut close = match state.close_request.take() {
                 Some(close) if close.request == request && close.scope == scope => close,
                 Some(close) => {
@@ -169,6 +185,9 @@ impl Core {
             if close.request != request {
                 state.close_request = Some(close);
                 return CloseReply::Cancel;
+            }
+            if state.external_modification.is_some() {
+                return close.cancel(state);
             }
             if decision == Decision::Continue {
                 return close.cancel(state);

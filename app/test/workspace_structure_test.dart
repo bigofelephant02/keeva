@@ -1,17 +1,109 @@
 import 'package:material_ui/material_ui.dart' show Size;
 
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kSecondaryMouseButton;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_structure.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 
 import 'support/structure_fixture.dart';
+import 'support/workspace_fixture.dart';
 import 'support/workspace_harness.dart';
 
 void main() {
   final api = WorkspaceStructureFixture();
   RustLib.initMock(api: api);
   setUp(api.resetStructure);
+
+  Future<void> rightClick(WidgetTester t, String key) async {
+    final row = workspaceKey(key);
+    await t.ensureVisible(row);
+    await t.tap(
+      row,
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('右键菜单用被点击条目，保留当前阅读，并复用移动预览', (t) async {
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'entry-synthetic');
+    await rightClick(t, 'entry-aurora');
+    expect(api.previews, isEmpty);
+    await tapWorkspace(t, 'workspace-entry-move');
+    expect(api.previews.single.object?.id, 'aurora');
+    expect(api.previews.single.kind, StructureIntentKindView.move);
+    await tapWorkspace(t, 'workspace-structure-cancel');
+    await tapWorkspace(t, 'copy-Password');
+    expect(api.copiedFields.single, ('synthetic', 'Password'));
+    await tapWorkspace(t, 'workspace-entry-actions');
+    await tapWorkspace(t, 'workspace-entry-move');
+    expect(api.previews.last.object?.id, 'synthetic');
+    expect(api.previews.last.kind, StructureIntentKindView.move);
+  });
+
+  testWidgets('分组右键同样把该分组引用交给 Rust', (t) async {
+    api.browseReply = (_) => workspacePage(groups: workspaceRoot.children);
+    await mountWorkspace(t, api);
+    await rightClick(t, 'workspace-child-work');
+    await t.tap(find.text('移动分组'));
+    await t.pumpAndSettle();
+    expect(api.previews.single.object?.kind, StructureObjectKindView.group);
+    expect(api.previews.single.object?.id, 'work');
+  });
+
+  testWidgets('整理菜单和快捷键按同一 Rust 状态撤销和重做', (t) async {
+    await mountWorkspace(t, api);
+    await rightClick(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-entry-remove');
+    await tapWorkspace(t, 'workspace-structure-history');
+    await tapWorkspace(t, 'workspace-structure-undo');
+    expect(api.undoRequests.single, (
+      BigInt.from(84),
+      StructureUndoDirectionView.undo,
+    ));
+    await tapWorkspace(t, 'workspace-structure-history');
+    await tapWorkspace(t, 'workspace-structure-redo');
+    expect(api.undoRequests.last, (
+      BigInt.from(84),
+      StructureUndoDirectionView.redo,
+    ));
+
+    await searchWorkspace(t, 'atlas');
+    await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await t.pumpAndSettle();
+    expect(api.undoRequests, hasLength(2));
+    await tapWorkspace(t, 'entry-aurora');
+    await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await t.pumpAndSettle();
+    expect(api.undoRequests.last, (
+      BigInt.from(84),
+      StructureUndoDirectionView.undo,
+    ));
+    expect(api.undoRequests, hasLength(3));
+  });
+
+  testWidgets('搜索范围变化会关闭旧行菜单，不能继续提交选项', (t) async {
+    api.browseReply = (call) => workspacePage(
+      entries: call.query.isEmpty ? workspaceRows : [workspaceRows[1]],
+    );
+    await mountWorkspace(t, api);
+    await rightClick(t, 'entry-synthetic');
+    expect(workspaceKey('workspace-entry-move'), findsOneWidget);
+    await searchWorkspace(t, 'aurora');
+    expect(workspaceKey('workspace-entry-move'), findsNothing);
+    expect(api.previews, isEmpty);
+    await rightClick(t, 'entry-aurora');
+    await tapWorkspace(t, 'workspace-entry-move');
+    expect(api.previews.single.object?.id, 'aurora');
+  });
 
   testWidgets('手机从条目打开移动目标，取消时归还原命令', (t) async {
     await mountWorkspace(t, api, size: const Size(390, 844));
@@ -74,6 +166,8 @@ void main() {
     api.workspaceWriteRestriction =
         WriteRestrictionView.safePublicationUnavailable;
     await mountWorkspace(t, api);
+    await rightClick(t, 'entry-synthetic');
+    expect(workspaceKey('workspace-entry-move'), findsNothing);
     await tapWorkspace(t, 'entry-synthetic');
     expect(workspaceKey('workspace-new-group'), findsNothing);
     expect(workspaceKey('workspace-entry-actions'), findsNothing);

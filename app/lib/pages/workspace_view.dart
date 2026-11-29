@@ -462,6 +462,29 @@ class _WorkspaceState extends State<Workspace> {
     }
   }
 
+  List<Widget> _structureHistoryActions() {
+    final state = _currentUndoState();
+    if (state == null) return const [];
+    return [
+      if (state.canUndo)
+        KMenuRow(
+          key: const Key('workspace-structure-undo'),
+          label: '撤销',
+          leading: const GlyphIcon(Glyph.undo),
+          onPressed: () =>
+              _submitUndo(state.reference, StructureUndoDirectionView.undo),
+        ),
+      if (state.canRedo)
+        KMenuRow(
+          key: const Key('workspace-structure-redo'),
+          label: '重做',
+          leading: const GlyphIcon(Glyph.redo),
+          onPressed: () =>
+              _submitUndo(state.reference, StructureUndoDirectionView.redo),
+        ),
+    ];
+  }
+
   KeyEventResult _structureShortcut(FocusNode node, KeyEvent event) {
     final keyboard = HardwareKeyboard.instance;
     if (event is! KeyDownEvent ||
@@ -514,7 +537,9 @@ class _WorkspaceState extends State<Workspace> {
       _refreshSnapshot();
       showToast(context, _structureSuccessText(action));
     } on DraftSaveIssueView catch (issue) {
-      if (mounted) showToast(context, draftSaveIssueText(issue));
+      if (mounted && issue != DraftSaveIssueView.externalModification) {
+        showToast(context, draftSaveIssueText(issue));
+      }
     } finally {
       _undoBusy = false;
     }
