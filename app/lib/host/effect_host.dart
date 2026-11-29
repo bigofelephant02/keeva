@@ -164,6 +164,14 @@ class EffectHost {
           );
         case EffectKind.clipboardClearIfOwner:
           await _platform.clipboardClearIfOwner(e.owner);
+        case EffectKind.openUrl:
+          final url = claimOpenUrl(token: e.token);
+          if (url == null) return null;
+          return result(
+            await _platform.openUrl(url)
+                ? OutcomeKind.urlOpened
+                : OutcomeKind.urlOpenFailed,
+          );
         case EffectKind.revealInFileManager:
           await _platform.revealInFileManager(e.reference);
         case EffectKind.releaseReference:
@@ -253,6 +261,7 @@ class EffectHost {
           keychainError: keychain,
         ),
         EffectKind.clipboardWrite => result(OutcomeKind.clipboardWritten),
+        EffectKind.openUrl => result(OutcomeKind.urlOpenFailed),
         // 无回执的资源收尾和文件显示请求不阻塞后续请求。
         _ => null,
       };

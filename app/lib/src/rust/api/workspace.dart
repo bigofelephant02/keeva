@@ -85,6 +85,12 @@ Uint8List? workspaceIcon({required String session, required String id}) =>
       id: id,
     );
 
+ReplyView workspaceOpenWebsite({required String session, required String id}) =>
+    RustLib.instance.api.crateApiWorkspaceWorkspaceOpenWebsite(
+      session: session,
+      id: id,
+    );
+
 class BrowseEntryView {
   final String id;
   final String? title;

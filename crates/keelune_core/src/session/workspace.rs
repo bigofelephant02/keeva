@@ -1,5 +1,5 @@
 //! Session-bound reading and device-local library navigation.
-use super::{Core, OpenError, Reply, State, Unlocked};
+use super::{Core, Effect, OpenError, PendingUrl, Reply, State, Unlocked};
 use crate::view::{bin, entry_detail, field_text, plain};
 use crate::{EntryDetail, GroupNode};
 use keepass::Database;
@@ -12,6 +12,8 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::sync::Mutex;
+
+pub(super) const FIELD_REVEAL_MS: i64 = 30_000;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Scope {
@@ -201,7 +203,7 @@ fn note(e: &EntryRef<'_>) -> bool {
         .is_some_and(|v| !v.is_protected() && v.get() == "secureNote")
 }
 
-fn entry_ref<'a>(u: &'a Unlocked, source: &str) -> Result<EntryRef<'a>, OpenError> {
+pub(super) fn entry_ref<'a>(u: &'a Unlocked, source: &str) -> Result<EntryRef<'a>, OpenError> {
     let (token, raw) = source.split_once('/').ok_or(OpenError::NoSuchItem)?;
     if u.workspace != token {
         return Err(OpenError::StaleSession);
@@ -212,7 +214,7 @@ fn entry_ref<'a>(u: &'a Unlocked, source: &str) -> Result<EntryRef<'a>, OpenErro
         .ok_or(OpenError::NoSuchItem)
 }
 
-fn unlocked<'a>(s: &'a State, session: &str) -> Result<&'a Unlocked, OpenError> {
+pub(super) fn unlocked<'a>(s: &'a State, session: &str) -> Result<&'a Unlocked, OpenError> {
     s.unlocked
         .as_ref()
         .filter(|u| u.workspace == session)
@@ -520,15 +522,93 @@ impl Core {
             let u = unlocked(s, session)?;
             Ok((
                 field_text(&entry_ref(u, id)?, key)?,
-                now_ms.saturating_add(30_000),
+                now_ms.saturating_add(FIELD_REVEAL_MS),
             ))
         })
     }
+    pub fn workspace_open_website(&self, session: &str, id: &str) -> Result<Reply, OpenError> {
+        self.with(|s| {
+            let u = unlocked(s, session)?;
+            let entry = entry_ref(u, id)?;
+            if trash_groups(&u.database).contains(&entry.parent().id()) {
+                return Err(OpenError::NoSuchItem);
+            }
+            let address = field_text(&entry, fields::URL).map_err(|_| OpenError::InvalidWebsite)?;
+            let address = website_address(&address)?;
+            let token = s.token();
+            s.pending_url = Some(PendingUrl {
+                token,
+                address: Some(zeroize::Zeroizing::new(address.into())),
+            });
+            Ok(Reply {
+                effects: vec![Effect::OpenUrl { token }],
+                events: vec![],
+            })
+        })
+    }
+
     pub fn workspace_copy(&self, session: &str, id: &str, key: &str) -> Result<Reply, OpenError> {
         self.with(|s| {
             let u = unlocked(s, session)?;
             let text = field_text(&entry_ref(u, id)?, key)?;
             s.copy_text(text)
         })
+    }
+}
+
+/// Accept the original HTTP(S) authority before WHATWG normalization. Reject credentials,
+/// control characters, and inputs that normalize from a different-looking host.
+fn website_address(address: &str) -> Result<url::Url, OpenError> {
+    const MAX_URL_BYTES: usize = 16 * 1024;
+    if address.len() > MAX_URL_BYTES || address.chars().any(char::is_control) {
+        return Err(OpenError::InvalidWebsite);
+    }
+    let address = address.trim();
+    let (scheme, rest) = address.split_once("://").ok_or(OpenError::InvalidWebsite)?;
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    if !(scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
+        || authority.is_empty()
+        || authority.contains(['@', '\\'])
+        || authority.chars().any(char::is_whitespace)
+    {
+        return Err(OpenError::InvalidWebsite);
+    }
+    let url = url::Url::parse(address).map_err(|_| OpenError::InvalidWebsite)?;
+    if !url.has_host()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.port() == Some(0)
+    {
+        return Err(OpenError::InvalidWebsite);
+    }
+    Ok(url)
+}
+
+#[cfg(test)]
+mod website_tests {
+    use super::website_address;
+
+    #[test]
+    fn it_accepts_http_and_https_with_a_host_only() {
+        for address in [
+            " file:///tmp/fixture ",
+            "https:///example.invalid",
+            "https://a@b.invalid/",
+            "https://a:b@c.invalid/",
+            "https://ex ample.invalid/",
+            "https://example.invalid:0/",
+            "https://example.invalid:65536/",
+            "https://example.invalid/\n",
+            "https://example.invalid\\other.invalid",
+        ] {
+            assert!(website_address(address).is_err());
+        }
+        for address in [
+            " HTTP://localhost:8080/ ",
+            "https://[::1]:443/path",
+            "https://example.invalid/a?b=c#section",
+        ] {
+            assert!(website_address(address).is_ok());
+        }
     }
 }

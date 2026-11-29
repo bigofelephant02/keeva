@@ -23,7 +23,19 @@ void main() {
     api.workspaceScopes.clear();
     api.fieldRequests.clear();
     api.copiedFields.clear();
+    api.websiteRequests.clear();
+    api.websiteError = null;
     api.favoriteRequests.clear();
+  });
+
+  testWidgets('网址按钮交回当前条目的引用，拒绝打开时保留详情', (t) async {
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'entry-synthetic');
+    api.websiteError = OpenErrorView.invalidWebsite;
+    await tapWorkspace(t, 'workspace-open-website');
+    expect(api.websiteRequests.single, ('fixture-session', 'synthetic'));
+    expect(find.text('网址无效'), findsOneWidget);
+    expect(workspaceKey('copy-URL'), findsOneWidget);
   });
 
   testWidgets('切换分组和标签保留查询，标签替换分组范围', (t) async {

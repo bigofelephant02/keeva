@@ -24,6 +24,8 @@ class _WorkspaceState extends State<Workspace> {
   final _scaffold = GlobalKey<ScaffoldState>();
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
+  final _drawerFocus = FocusNode();
+  final _generatorFocus = FocusNode();
   final _listScroll = ScrollController();
   final _history = <_ListLocation>[];
   WorkspaceStartView? _start;
@@ -39,6 +41,8 @@ class _WorkspaceState extends State<Workspace> {
       _results?.inRecycle ?? _scope.kind == ScopeKindView.recycle;
   bool? _railOverride;
   bool _tagSheet = false;
+  bool _generatorOpen = false;
+  bool get _hasPanel => _tagSheet || _generatorOpen;
   Timer? _debounce;
   int _page = 0;
   double _offset = 0;
@@ -240,6 +244,19 @@ class _WorkspaceState extends State<Workspace> {
     _navigate(scope);
   }
 
+  void _openGenerator() {
+    _scaffold.currentState?.closeDrawer();
+    _searchFocus.unfocus();
+    setState(() => _generatorOpen = true);
+  }
+
+  void _closeGenerator({required bool compact}) {
+    setState(() => _generatorOpen = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) (compact ? _drawerFocus : _generatorFocus).requestFocus();
+    });
+  }
+
   void _toggleRail(bool rail) => setState(() => _railOverride = !rail);
 
   void _sort(BrowseOrderView order) {
@@ -261,7 +278,7 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   void _find() {
-    if (_inRecycle || _tagSheet) return;
+    if (_inRecycle || _hasPanel) return;
     _scaffold.currentState?.closeDrawer();
     setState(() => _showDetail = false);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -273,6 +290,8 @@ class _WorkspaceState extends State<Workspace> {
   void dispose() {
     _debounce?.cancel();
     _searchFocus.dispose();
+    _drawerFocus.dispose();
+    _generatorFocus.dispose();
     _search.dispose();
     _listScroll.dispose();
     super.dispose();
@@ -300,18 +319,22 @@ class _WorkspaceState extends State<Workspace> {
       final showList = !single || !_showDetail;
       return CallbackShortcuts(
         bindings: {
-          if (_tagSheet)
-            const SingleActivator(LogicalKeyboardKey.escape): _closeTagSheet,
+          if (_hasPanel)
+            const SingleActivator(LogicalKeyboardKey.escape): _generatorOpen
+                ? () => _closeGenerator(compact: compact)
+                : _closeTagSheet,
           const SingleActivator(LogicalKeyboardKey.keyF, meta: true): _find,
           const SingleActivator(LogicalKeyboardKey.keyF, control: true): _find,
         },
         child: Focus(
           autofocus: true,
           child: PopScope<Object?>(
-            canPop: !_tagSheet && (!single || (!_showDetail && !_canAscend)),
+            canPop: !_hasPanel && (!single || (!_showDetail && !_canAscend)),
             onPopInvokedWithResult: (popped, _) {
               if (popped) return;
-              if (_tagSheet) {
+              if (_generatorOpen) {
+                _closeGenerator(compact: compact);
+              } else if (_tagSheet) {
                 _closeTagSheet();
               } else if (single && (_showDetail || _canAscend)) {
                 _back();
@@ -321,9 +344,9 @@ class _WorkspaceState extends State<Workspace> {
               fit: StackFit.expand,
               children: [
                 ExcludeFocus(
-                  excluding: _tagSheet,
+                  excluding: _hasPanel,
                   child: ExcludeSemantics(
-                    excluding: _tagSheet,
+                    excluding: _hasPanel,
                     child: Scaffold(
                       key: _scaffold,
                       backgroundColor: ui.colors.surface,
@@ -389,6 +412,20 @@ class _WorkspaceState extends State<Workspace> {
                     ),
                   ),
                 ),
+                if (_generatorOpen) ...[
+                  ModalBarrier(
+                    dismissible: true,
+                    semanticsLabel: '关闭密码生成器',
+                    color: ui.colors.scrim,
+                    onDismiss: () => _closeGenerator(compact: compact),
+                  ),
+                  PasswordGeneratorPanel(
+                    session: _start!.session,
+                    host: widget.host,
+                    compact: compact,
+                    onClose: () => _closeGenerator(compact: compact),
+                  ),
+                ],
                 if (_tagSheet) ...[
                   ModalBarrier(
                     dismissible: true,

@@ -13,6 +13,14 @@ class _Reports implements RustLibApi {
   final outcomes = <OutcomeView>[];
   String? nextClaim;
   final claims = <BigInt>[];
+  String? pendingUrl;
+
+  @override
+  String? crateApiSessionClaimOpenUrl({required BigInt token}) {
+    final url = pendingUrl;
+    pendingUrl = null;
+    return url;
+  }
 
   @override
   String? crateApiSessionClaimClipboard({required BigInt token}) {
@@ -43,6 +51,14 @@ class _Platform extends PlatformChannel {
   final closed = <int>[];
   final queries = <String>[];
   int writes = 0;
+  final opened = <String>[];
+  bool acceptOpen = false;
+
+  @override
+  Future<bool> openUrl(String url) async {
+    opened.add(url);
+    return acceptOpen;
+  }
 
   @override
   Future<String> clipboardWrite(String text) async {
@@ -112,6 +128,28 @@ void main() {
     expect(reports.outcomes.single.owner, 'owner');
     expect(reports.outcomes.single.token, token);
   });
+  test('网址只交给平台一次，系统拒绝时交回该操作号', () async {
+    final platform = _Platform();
+    final host = EffectHost(platform, observeSystemEvents: false);
+    addTearDown(host.dispose);
+    final requestUrl = request(EffectKind.openUrl);
+    await host.run(requestUrl);
+    expect(platform.opened, isEmpty);
+    const url = 'https://workspace.example.invalid/';
+    reports.pendingUrl = url;
+    await host.run(requestUrl);
+    await host.run(requestUrl);
+    expect(platform.opened, [url]);
+    expect(reports.outcomes.single.kind, OutcomeKind.urlOpenFailed);
+    expect(reports.outcomes.single.token, token);
+
+    reports.pendingUrl = url;
+    platform.acceptOpen = true;
+    await host.run(requestUrl);
+    expect(reports.outcomes.last.kind, OutcomeKind.urlOpened);
+    expect(reports.outcomes.last.token, token);
+  });
+
   test('两台引擎均重读，文件面板和回执仅由发起引擎执行', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);

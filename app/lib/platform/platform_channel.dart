@@ -136,6 +136,9 @@ class PlatformChannel {
       _methods.invokeMethod<void>('discardHandle', {'handle': handle});
 
   /// 在系统文件管理器中显示并选中文件。
+  Future<bool> openUrl(String url) async =>
+      (await _methods.invokeMethod<bool>('openURL', {'url': url})) ?? false;
+
   Future<void> revealInFileManager(String reference) => _methods
       .invokeMethod<void>('revealInFileManager', {'reference': reference});
 

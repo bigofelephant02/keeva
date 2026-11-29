@@ -405,3 +405,199 @@ fn date_sorting_precedes_pagination_and_scope_recovery_handles_deleted_groups() 
     let b = open(&mut f, &model(), "/syn/a.kdbx");
     assert_eq!(b.scope, Scope::All);
 }
+
+#[test]
+fn website_launch_uses_the_current_entry_and_revokes_unclaimed_work() {
+    let mut fixture = Fixture::new();
+    let mut db = model();
+    {
+        let mut group = db.root_mut();
+        let mut entry = group.add_entry();
+        entry.set_unprotected(fields::TITLE, "unsupported website");
+        entry.set_unprotected(fields::URL, "file:///synthetic");
+    }
+    let start = open(&mut fixture, &db, "/syn/a.kdbx");
+    let session = &start.session;
+    let matching = |text| {
+        read(&fixture.core, session, &Scope::All, text).entries[0]
+            .id
+            .clone()
+    };
+    let authorized = matching("sample.invalid");
+    let rejected = matching("unsupported website");
+    assert_eq!(
+        fixture
+            .core
+            .workspace_open_website(session, &rejected)
+            .err(),
+        Some(OpenError::InvalidWebsite)
+    );
+
+    let reply = fixture
+        .core
+        .workspace_open_website(session, &authorized)
+        .unwrap();
+    fixture.run(reply);
+    assert_eq!(
+        fixture.platform.opened_url.as_deref(),
+        Some("https://sample.invalid/")
+    );
+
+    fixture.platform.opened_url = None;
+    let queued = fixture
+        .core
+        .workspace_open_website(session, &authorized)
+        .unwrap();
+    fixture.run(fixture.core.lock());
+    fixture.run(queued);
+    assert!(fixture.platform.opened_url.is_none());
+
+    let next = open(&mut fixture, &db, "/syn/b.kdbx");
+    assert_ne!(next.session, *session);
+    assert_eq!(
+        fixture
+            .core
+            .workspace_open_website(session, &authorized)
+            .err(),
+        Some(OpenError::StaleSession)
+    );
+}
+
+#[test]
+fn website_failure_only_reports_the_active_claimed_request() {
+    let mut fixture = Fixture::new();
+    let start = open(&mut fixture, &model(), "/syn/a.kdbx");
+    let session = &start.session;
+    let entry = read(&fixture.core, session, &Scope::All, "sample.invalid")
+        .entries
+        .remove(0);
+    let request = fixture
+        .core
+        .workspace_open_website(session, &entry.id)
+        .unwrap();
+    let [Effect::OpenUrl { token }] = request.effects.as_slice() else {
+        panic!("expected one native URL effect");
+    };
+    let token = *token;
+    let outcome = || Outcome::UrlOpened {
+        token,
+        opened: false,
+    };
+    assert!(fixture.core.report(outcome(), 0).events.is_empty());
+    assert!(fixture.core.claim_open_url(token).is_some());
+    assert!(fixture.core.claim_open_url(token).is_none());
+    assert_eq!(
+        fixture.core.report(outcome(), 0).events,
+        [Event::WebsiteOpenFailed]
+    );
+    assert!(fixture.core.report(outcome(), 0).events.is_empty());
+
+    let request = fixture
+        .core
+        .workspace_open_website(session, &entry.id)
+        .unwrap();
+    let [Effect::OpenUrl { token }] = request.effects.as_slice() else {
+        panic!("expected one native URL effect");
+    };
+    assert!(fixture.core.claim_open_url(*token).is_some());
+    fixture.run(fixture.core.lock());
+    assert!(
+        fixture
+            .core
+            .report(
+                Outcome::UrlOpened {
+                    token: *token,
+                    opened: false
+                },
+                0
+            )
+            .events
+            .is_empty()
+    );
+}
+
+#[test]
+fn totp_uses_the_current_period_and_invalidates_old_sessions() {
+    const RFC_VECTOR: &str =
+        "otpauth://totp/Synthetic?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&digits=8";
+
+    let mut f = Fixture::new();
+    let mut db = Database::new();
+    db.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+    {
+        let mut root = db.root_mut();
+        let mut e = root.add_entry();
+        e.set_unprotected(fields::TITLE, "Synthetic TOTP");
+        e.set_unprotected("otp", RFC_VECTOR);
+        let mut invalid = root.add_entry();
+        invalid.set_unprotected(fields::TITLE, "Synthetic invalid TOTP");
+        invalid.set_unprotected("otp", "not a TOTP configuration");
+    }
+    let start = open(&mut f, &db, "/syn/totp-a.kdbx");
+    let session = &start.session;
+    let entry = &read(&f.core, session, &Scope::All, "Synthetic TOTP").entries[0].id;
+    let invalid = &read(&f.core, session, &Scope::All, "invalid").entries[0].id;
+
+    let view = f.core.workspace_entry(session, entry).unwrap();
+    assert!(view.fields.iter().all(|field| field.key != "otp"));
+    assert!(f.core.workspace_copy(session, entry, "otp").is_err());
+    assert!(f.core.workspace_reveal(session, entry, "otp", 0).is_err());
+    assert!(
+        f.core
+            .workspace_read_totp(session, invalid, 59_990)
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        f.core
+            .workspace_copy_totp(session, invalid, 59_990)
+            .is_err()
+    );
+
+    let previous = f
+        .core
+        .workspace_read_totp(session, entry, 59_990)
+        .unwrap()
+        .unwrap();
+    assert!(previous.code.as_str() == "94287082");
+    assert_eq!(previous.valid_until_ms, 60_000);
+    let current = f
+        .core
+        .workspace_read_totp(session, entry, 60_000)
+        .unwrap()
+        .unwrap();
+    assert_eq!(current.valid_until_ms, 90_000);
+    assert!(current.code.as_str() != previous.code.as_str());
+
+    let copy_at = |core: &Core, sampled_at| {
+        let reply = core
+            .workspace_copy_totp(session, entry, sampled_at)
+            .unwrap();
+        let Some(Effect::ClipboardWrite { token }) = reply.effects.last() else {
+            panic!("copy should request a single clipboard write");
+        };
+        *token
+    };
+    let token = copy_at(&f.core, 60_000);
+    assert!(
+        f.core
+            .claim_clipboard(token)
+            .as_deref()
+            .is_some_and(|text| text.as_str() == current.code.as_str())
+    );
+    assert!(f.core.claim_clipboard(token).is_none());
+
+    let late = copy_at(&f.core, 60_001);
+    f.run(f.core.lock());
+    assert!(f.core.claim_clipboard(late).is_none());
+    let new = open(&mut f, &db, "/syn/totp-b.kdbx");
+    assert!(
+        f.core
+            .workspace_read_totp(&new.session, entry, 60_001)
+            .err()
+            == Some(OpenError::StaleSession)
+    );
+    assert!(
+        f.core.workspace_copy_totp(session, entry, 60_001).err() == Some(OpenError::StaleSession)
+    );
+}

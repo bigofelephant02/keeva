@@ -70,6 +70,7 @@ def dart(t, variants):
     o += consts('KBrand', '品牌标志尺寸与开场动画。', t['brand'])
     o += consts('KPopover', '信息浮层几何。', t['popover'])
     o += consts('KConfirm', '确认弹窗的专用几何。', t['confirm'])
+    o += consts('KGenerator', '密码生成任务面板的几何。', t['generator'])
     o += [f'/// 动效与时间窗口。', 'abstract final class KDurations { ' + ' '.join(
         f'static const {k} = Duration(milliseconds: {v});' for k, v in t['motionMs'].items()) + ' }']
     c = t['control']; p, h = c['pointer'], c['touch']; keys = list(p); assert keys == list(h)
@@ -163,6 +164,7 @@ def css(t):
             **{f'radius-{k}': f'{v}px' for k, v in t['radius'].items()},
             **{f'stroke-{k}': f'{v}px' for k, v in t['stroke'].items()},
             **{f'icon-{k}': (str(v) if k == 'stroke' else f'{v}px') for k, v in t['icon'].items()},
+            **{f'generator-{k}': f'{v}px' for k, v in t['generator'].items()},
             **{f'control-{k}': f'{v}px' for k, v in t['control']['pointer'].items()}}
     confirm = t['confirm']
     pointer, touch = t['control']['pointer'], t['control']['touch']

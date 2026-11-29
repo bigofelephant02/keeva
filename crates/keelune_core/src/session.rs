@@ -3,7 +3,10 @@
 //! 时间由调用方传入（毫秒），Rust 决定截止时间，平台不比较 token。
 
 pub(crate) mod access;
+pub mod generator;
+pub mod totp;
 pub mod workspace;
+pub mod workspace_media;
 use access::*;
 
 use std::path::{Path, PathBuf};
@@ -115,6 +118,10 @@ pub enum Effect {
     WakeAt {
         at_ms: u64,
     },
+    /// 领取后交给系统打开，平台回报是否受理。
+    OpenUrl {
+        token: Token,
+    },
     /// 在系统文件管理器中显示并选中文件；无回执。
     RevealInFileManager {
         reference: String,
@@ -161,6 +168,7 @@ impl std::fmt::Debug for Effect {
             Self::ClipboardWrite { .. } => "ClipboardWrite",
             Self::ClipboardClearIfOwner { .. } => "ClipboardClearIfOwner",
             Self::WakeAt { .. } => "WakeAt",
+            Self::OpenUrl { .. } => "OpenUrl",
             Self::RevealInFileManager { .. } => "RevealInFileManager",
             Self::ReleaseReference { .. } => "ReleaseReference",
             Self::WriteFile { .. } => "WriteFile",
@@ -215,6 +223,10 @@ pub enum Outcome {
         token: Token,
         owner: Option<String>,
     },
+    UrlOpened {
+        token: Token,
+        opened: bool,
+    },
     FileWritten {
         token: Token,
         result: Result<(), FileError>,
@@ -267,6 +279,8 @@ pub enum OpenError {
     Busy,
     /// 条目、分组或字段不存在。
     NoSuchItem,
+    /// 条目网址不是有效的 HTTP 或 HTTPS 网址。
+    InvalidWebsite,
     /// 新建时主密码为空。
     EmptyPassword,
 }
@@ -290,6 +304,8 @@ pub enum Event {
     Locked(LockReason),
     ClipboardCleared,
     ClipboardCopied,
+    ClipboardCopyFailed,
+    WebsiteOpenFailed,
     /// 最近记录或设备登记持久化失败。
     RecentSaveFailed,
     /// 新建的库已写盘并读回校验，已进入最近列表。
@@ -327,6 +343,11 @@ struct PendingCreate {
     digest: Option<Zeroizing<[u8; 32]>>,
 }
 
+struct PendingUrl {
+    token: Token,
+    address: Option<Zeroizing<String>>,
+}
+
 struct Clip {
     pending: Option<Zeroizing<String>>,
     acknowledged: bool,
@@ -338,6 +359,10 @@ struct Clip {
 
 struct Unlocked {
     workspace: String,
+    generator: Option<generator::Candidate>,
+    /// Identifies this immutable read model. If writes are added, they must advance
+    /// the token under the state lock before replacing the visible KDBX snapshot.
+    snapshot: Token,
     database: Database,
     last_activity_ms: u64,
     lock_at_ms: u64,
@@ -354,6 +379,7 @@ struct State {
     create: Option<PendingCreate>,
     unlocked: Option<Unlocked>,
     clip: Option<Clip>,
+    pending_url: Option<PendingUrl>,
     idle_ms: u64,
     clipboard_ms: u64,
     /// 锁屏或睡眠时锁定（应用设置，默认开启）。
@@ -413,6 +439,7 @@ impl State {
         }
         self.revoke_quick();
         let was_unlocked = self.unlocked.take().is_some();
+        self.pending_url = None;
         if let Some(clip) = self.clip.take()
             && let Some(owner) = clip.owner
         {
@@ -968,6 +995,8 @@ impl Core {
                         c.acknowledged = true;
                         if owner.is_some() {
                             reply.events.push(Event::ClipboardCopied);
+                        } else {
+                            reply.events.push(Event::ClipboardCopyFailed);
                         }
                         c.owner = owner;
                         c.written_at_ms = now_ms;
@@ -982,6 +1011,17 @@ impl Core {
                     }
                 }
                 reply.effects.extend(s.wake());
+            }),
+            Outcome::UrlOpened { token, opened } => self.with(|s| {
+                if s.pending_url
+                    .as_ref()
+                    .is_some_and(|pending| pending.token == token && pending.address.is_none())
+                {
+                    s.pending_url = None;
+                    if !opened {
+                        reply.events.push(Event::WebsiteOpenFailed);
+                    }
+                }
             }),
             Outcome::KeychainStored { token, result } => {
                 return self.finish_quick_store(token, result);
@@ -1008,6 +1048,17 @@ impl Core {
             }),
         }
         reply
+    }
+
+    /// Return an authorized URL to the host once, immediately before it asks the OS to open it.
+    pub fn claim_open_url(&self, token: Token) -> Option<Zeroizing<String>> {
+        self.with(|s| {
+            s.pending_url
+                .as_mut()
+                .filter(|p| p.token == token)?
+                .address
+                .take()
+        })
     }
 
     /// Atomically hand the current clipboard effect to the host, at most once.

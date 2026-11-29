@@ -19,11 +19,11 @@ pub use session::access::{
     AccessView, BiometricMethod, FileIdentity, FileRequest, FileResult, FileSelection,
     VaultSummary,
 };
-pub use session::workspace;
 pub use session::{
     Core, DEFAULT_CLIPBOARD_MS, DEFAULT_IDLE_MS, Effect, Event, FileError, KeychainError,
     LockReason, OpenError, Outcome, QuickUnlockError, Reply, SystemEvent, Token,
 };
+pub use session::{generator, workspace, workspace_media};
 pub use settings::{
     AppSettings, AppearanceMode, ClipboardTimeout, ColorStyle, IdleTimeout, SettingsSnapshot,
 };

@@ -8,7 +8,9 @@
 
 import 'api.dart';
 import 'api/access.dart';
+import 'api/generator.dart';
 import 'api/session.dart';
+import 'api/totp.dart';
 import 'api/vault.dart';
 import 'api/workspace.dart';
 
@@ -114,6 +116,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  TotpCodeView dco_decode_box_autoadd_totp_code_view(dynamic raw);
+
+  @protected
   int dco_decode_box_autoadd_u_16(dynamic raw);
 
   @protected
@@ -177,6 +182,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FileSelectionView dco_decode_file_selection_view(dynamic raw);
+
+  @protected
+  GeneratorCandidateView dco_decode_generator_candidate_view(dynamic raw);
+
+  @protected
+  GeneratorErrorView dco_decode_generator_error_view(dynamic raw);
+
+  @protected
+  GeneratorLimitsView dco_decode_generator_limits_view(dynamic raw);
+
+  @protected
+  GeneratorSeparatorView dco_decode_generator_separator_view(dynamic raw);
 
   @protected
   GroupNodeView dco_decode_group_node_view(dynamic raw);
@@ -281,6 +298,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  TotpCodeView? dco_decode_opt_box_autoadd_totp_code_view(dynamic raw);
+
+  @protected
   int? dco_decode_opt_box_autoadd_u_16(dynamic raw);
 
   @protected
@@ -329,6 +349,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SystemEventView dco_decode_system_event_view(dynamic raw);
+
+  @protected
+  TotpCodeView dco_decode_totp_code_view(dynamic raw);
 
   @protected
   int dco_decode_u_16(dynamic raw);
@@ -461,6 +484,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  TotpCodeView sse_decode_box_autoadd_totp_code_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int sse_decode_box_autoadd_u_16(SseDeserializer deserializer);
 
   @protected
@@ -528,6 +556,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FileSelectionView sse_decode_file_selection_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  GeneratorCandidateView sse_decode_generator_candidate_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  GeneratorErrorView sse_decode_generator_error_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  GeneratorLimitsView sse_decode_generator_limits_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  GeneratorSeparatorView sse_decode_generator_separator_view(
     SseDeserializer deserializer,
   );
 
@@ -662,6 +710,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  TotpCodeView? sse_decode_opt_box_autoadd_totp_code_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int? sse_decode_opt_box_autoadd_u_16(SseDeserializer deserializer);
 
   @protected
@@ -716,6 +769,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SystemEventView sse_decode_system_event_view(SseDeserializer deserializer);
+
+  @protected
+  TotpCodeView sse_decode_totp_code_view(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_16(SseDeserializer deserializer);
@@ -887,6 +943,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_totp_code_view(
+    TotpCodeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_u_16(int self, SseSerializer serializer);
 
   @protected
@@ -976,6 +1038,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_file_selection_view(
     FileSelectionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_generator_candidate_view(
+    GeneratorCandidateView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_generator_error_view(
+    GeneratorErrorView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_generator_limits_view(
+    GeneratorLimitsView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_generator_separator_view(
+    GeneratorSeparatorView self,
     SseSerializer serializer,
   );
 
@@ -1145,6 +1231,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_totp_code_view(
+    TotpCodeView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_u_16(int? self, SseSerializer serializer);
 
   @protected
@@ -1209,6 +1301,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     SystemEventView self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_totp_code_view(TotpCodeView self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_16(int self, SseSerializer serializer);

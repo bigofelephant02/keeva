@@ -416,6 +416,16 @@ abstract final class KConfirm {
   static const double stackGap = 6.0;
 }
 
+/// 密码生成任务面板的几何。
+abstract final class KGenerator {
+  static const double desktopWidth = 416.0;
+  static const double desktopHeight = 520.0;
+  static const double compactHeight = 650.0;
+  static const double candidateHeight = 58.0;
+  static const double feedbackHeight = 36.0;
+  static const double actionWidth = 120.0;
+}
+
 /// 动效与时间窗口。
 abstract final class KDurations {
   static const feedback = Duration(milliseconds: 120);

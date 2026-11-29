@@ -7,6 +7,7 @@ import '../host/effect_host.dart';
 import '../platform/platform_channel.dart';
 import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart';
+import '../src/rust/api/totp.dart';
 import '../src/rust/api/vault.dart';
 import '../src/rust/api/workspace.dart';
 import '../theme/theme.dart';
@@ -15,6 +16,7 @@ import '../ui/ui.dart';
 import 'access_feedback.dart';
 import 'app_settings.dart';
 import 'create_vault.dart';
+import 'password_generator.dart';
 import 'unlock_page.dart';
 
 export 'access_feedback.dart';
@@ -23,6 +25,7 @@ part 'workspace_view.dart';
 part 'workspace_navigation.dart';
 part 'workspace_list.dart';
 part 'workspace_reader.dart';
+part 'workspace_totp.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.host, required this.platform});
@@ -78,6 +81,10 @@ class _AppShellState extends State<AppShell> {
         if (message != null) KStatusToast.show(context, message);
       case EventKind.clipboardCopied:
         KStatusToast.show(context, '已复制');
+      case EventKind.clipboardCopyFailed:
+        KStatusToast.show(context, '复制失败');
+      case EventKind.websiteOpenFailed:
+        KStatusToast.show(context, '无法打开网址');
       case EventKind.clipboardCleared:
         KStatusToast.show(context, '剪贴板已清除。');
       default:

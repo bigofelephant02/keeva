@@ -196,3 +196,8 @@ pub fn workspace_copy(
 pub fn workspace_icon(session: String, id: String) -> Result<Option<Vec<u8>>, OpenErrorView> {
     Ok(core().workspace_icon(&session, &id)?)
 }
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_open_website(session: String, id: String) -> Result<ReplyView, OpenErrorView> {
+    Ok(core().workspace_open_website(&session, &id)?.into())
+}

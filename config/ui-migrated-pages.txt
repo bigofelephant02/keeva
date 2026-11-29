@@ -7,4 +7,6 @@ app/lib/pages/vault_info_panel.dart
 app/lib/pages/workspace_list.dart
 app/lib/pages/workspace_navigation.dart
 app/lib/pages/workspace_reader.dart
+app/lib/pages/workspace_totp.dart
 app/lib/pages/workspace_view.dart
+app/lib/pages/password_generator.dart

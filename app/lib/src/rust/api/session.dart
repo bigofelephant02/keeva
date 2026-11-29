@@ -43,6 +43,9 @@ ReplyView reportActivity({required BigInt nowMs}) =>
 ReplyView reportSystemEvent({required SystemEventView event}) =>
     RustLib.instance.api.crateApiSessionReportSystemEvent(event: event);
 
+String? claimOpenUrl({required BigInt token}) =>
+    RustLib.instance.api.crateApiSessionClaimOpenUrl(token: token);
+
 String? claimClipboard({required BigInt token}) =>
     RustLib.instance.api.crateApiSessionClaimClipboard(token: token);
 
@@ -62,6 +65,9 @@ enum EffectKind {
 
   /// 原子替换写入：用 reference/bytes/token。
   writeFile,
+
+  /// 打开系统 URL：宿主用 token 领取地址。
+  openUrl,
 
   /// 在系统文件管理器中显示：用 reference。
   revealInFileManager,
@@ -140,6 +146,8 @@ enum EventKind {
   locked,
   clipboardCleared,
   clipboardCopied,
+  clipboardCopyFailed,
+  websiteOpenFailed,
   recentSaveFailed,
   created,
   createFailed,
@@ -250,6 +258,7 @@ enum OpenErrorView {
 
   /// 新建时主密码为空。
   emptyPassword,
+  invalidWebsite,
 }
 
 enum OutcomeKind {
@@ -260,6 +269,8 @@ enum OutcomeKind {
   accessFailed,
   keychainListFailed,
   clipboardWritten,
+  urlOpened,
+  urlOpenFailed,
   woke,
   fileWritten,
   fileWriteFailed,

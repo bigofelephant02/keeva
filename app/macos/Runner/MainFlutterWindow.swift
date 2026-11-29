@@ -241,6 +241,11 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
         guard Darwin.close(fd) == 0 else { throw FileOperationError(posix: errno) }
         return nil
       }
+    case "openURL":
+      guard let address = args["url"] as? String, let url = URL(string: address) else {
+        return result(invalid())
+      }
+      result(NSWorkspace.shared.open(url))
     case "revealInFileManager":
       guard let data = reference(args) else { return result(invalid()) }
       do {

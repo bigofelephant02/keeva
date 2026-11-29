@@ -25,6 +25,7 @@ String errorText(OpenErrorView? e) => switch (e) {
   OpenErrorView.busy => '正在解锁。',
   OpenErrorView.staleSession => '密码库已锁定。',
   OpenErrorView.noSuchItem => '条目不存在。',
+  OpenErrorView.invalidWebsite => '网址无效',
   OpenErrorView.invalidKeyFile => '密钥文件格式无效，请重新选择。',
   OpenErrorView.emptyPassword => '请输入主密码。',
   OpenErrorView.io || null => '读取失败。',

@@ -8,12 +8,13 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/totp.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../test/support/access_fixture.dart';
+import '../test/support/generator_fixture.dart';
 import '../test/support/workspace_fixture.dart';
 import '../test/support/workspace_harness.dart';
 
@@ -77,17 +78,42 @@ ThemeData appearance(Brightness brightness, bool contrast, KColorStyle style) =>
     );
 
 void main() {
-  final api = AccessFixture();
+  final api = GeneratorFixture();
   RustLib.initMock(api: api);
   setUpAll(() {
     if (destination.isEmpty) throw StateError('请用 make shots 运行');
     Directory(destination).createSync(recursive: true);
   });
   setUp(() {
+    api.resetGenerator();
     api.browseReply = null;
+    api.totpReply = null;
     api.initialWorkspaceScope = const BrowseScopeView(kind: ScopeKindView.all);
   });
   for (final (name, brightness, contrast, style) in variants) {
+    testWidgets('独立密码生成器桌面和手机 / $name', (t) async {
+      await t.runAsync(loadFonts);
+      final theme = appearance(brightness, contrast, style);
+      final desktop = await mountWorkspace(t, api, theme: theme);
+      await tapWorkspace(t, 'workspace-generator');
+      await capture(t, desktop, 'generator-desktop-random-$name');
+      await t.tap(find.text('易记密码短语'));
+      await t.pumpAndSettle();
+      await capture(t, desktop, 'generator-desktop-phrase-$name');
+      final phone = await mountWorkspace(
+        t,
+        api,
+        size: const Size(390, 844),
+        theme: theme,
+      );
+      await tapWorkspace(t, 'workspace-drawer');
+      await tapWorkspace(t, 'workspace-generator');
+      await capture(t, phone, 'generator-phone-random-$name');
+      await t.tap(find.text('易记密码短语'));
+      await t.pumpAndSettle();
+      await capture(t, phone, 'generator-phone-phrase-$name');
+    });
+
     testWidgets('正式工作区桌面和手机 / $name', (t) async {
       await t.runAsync(loadFonts);
       final theme = appearance(brightness, contrast, style);
@@ -109,6 +135,31 @@ void main() {
       await capture(t, phone, 'phone-reader-$name');
     });
   }
+
+  testWidgets('真实详情中的验证码使用固定宽度的倒计时', (t) async {
+    await t.runAsync(loadFonts);
+    api.totpReply = (id) => id == 'synthetic'
+        ? TotpCodeView(
+            code: '482619',
+            validUntilMs: DateTime.now().millisecondsSinceEpoch + 9000,
+          )
+        : null;
+    for (final (surface, size) in const [
+      ('desktop', Size(1280, 800)),
+      ('phone', Size(390, 844)),
+    ]) {
+      final boundary = await mountWorkspace(
+        t,
+        api,
+        size: size,
+        theme: appearance(Brightness.light, false, KColorStyle.standard),
+      );
+      await tapWorkspace(t, 'entry-synthetic');
+      await t.ensureVisible(workspaceKey('workspace-copy-totp'));
+      expect(find.text('482 619'), findsOneWidget);
+      await capture(t, boundary, '$surface-otp');
+    }
+  });
 
   testWidgets('正式工作区折叠侧栏和中等宽度，放大字体及长内容', (t) async {
     await t.runAsync(loadFonts);

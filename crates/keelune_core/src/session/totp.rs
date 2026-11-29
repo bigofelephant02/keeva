@@ -1,0 +1,276 @@
+//! Read the standard KeePassXC `otp` field without exporting the URI or seed.
+use hmac::{Hmac, KeyInit, Mac};
+use keepass::db::EntryRef;
+use sha1::Sha1;
+use sha2::{Sha256, Sha512};
+use zeroize::Zeroizing;
+
+use super::{
+    Core, OpenError, Reply,
+    workspace::{entry_ref, unlocked},
+};
+
+const MAX_URI_BYTES: usize = 4096;
+const MAX_SEED_BYTES: usize = 1024;
+const MAX_BASE32_BYTES: usize = 2048;
+
+enum Algorithm {
+    Sha1,
+    Sha256,
+    Sha512,
+}
+
+struct Config {
+    algorithm: Algorithm,
+    digits: u8,
+    period: u32,
+    seed: Zeroizing<Vec<u8>>,
+}
+
+pub struct Code {
+    pub code: Zeroizing<String>,
+    pub valid_until_ms: i64,
+}
+
+impl Config {
+    /// Accept the same URI form, algorithms and parameter bounds as the old reader.
+    fn parse(uri: &str) -> Option<Self> {
+        if uri.len() > MAX_URI_BYTES {
+            return None;
+        }
+        let rest = uri.strip_prefix("otpauth://totp/")?;
+        let (label, query) = rest.split_once('?')?;
+        if percent_decode(label)?.is_empty() {
+            return None;
+        }
+
+        let mut algorithm = Algorithm::Sha1;
+        let mut digits = 6;
+        let mut period = 30;
+        let mut seed = None;
+        for pair in query.split('&') {
+            let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+            match key {
+                "secret" if seed.is_none() => seed = Some(base32(&percent_decode(value)?)?),
+                "secret" | "counter" => return None,
+                "algorithm" => {
+                    let decoded = percent_decode(value)?;
+                    let normalized = std::str::from_utf8(&decoded)
+                        .ok()?
+                        .trim()
+                        .to_ascii_uppercase()
+                        .replace('-', "");
+                    algorithm = match normalized.as_str() {
+                        "SHA1" => Algorithm::Sha1,
+                        "SHA256" => Algorithm::Sha256,
+                        "SHA512" => Algorithm::Sha512,
+                        _ => return None,
+                    };
+                }
+                "digits" => {
+                    digits = std::str::from_utf8(&percent_decode(value)?)
+                        .ok()?
+                        .parse()
+                        .ok()?
+                }
+                "period" => {
+                    period = std::str::from_utf8(&percent_decode(value)?)
+                        .ok()?
+                        .parse()
+                        .ok()?
+                }
+                _ => {}
+            }
+        }
+        if !matches!(digits, 6 | 8) || !(1..=300).contains(&period) {
+            return None;
+        }
+        Some(Self {
+            algorithm,
+            digits,
+            period,
+            seed: seed?,
+        })
+    }
+
+    fn code_at(&self, now_ms: i64) -> Option<Code> {
+        let time = u64::try_from(now_ms).ok()?;
+        let period_ms = u64::from(self.period) * 1000;
+        let counter = time / period_ms;
+        let valid_until_ms = i64::try_from(time + (period_ms - time % period_ms)).ok()?;
+        let message = counter.to_be_bytes();
+        let truncated = match self.algorithm {
+            Algorithm::Sha1 => truncate(Hmac::<Sha1>::new_from_slice(&self.seed).ok()?, &message),
+            Algorithm::Sha256 => {
+                truncate(Hmac::<Sha256>::new_from_slice(&self.seed).ok()?, &message)
+            }
+            Algorithm::Sha512 => {
+                truncate(Hmac::<Sha512>::new_from_slice(&self.seed).ok()?, &message)
+            }
+        };
+        let digits = usize::from(self.digits);
+        let number = truncated % 10_u32.pow(u32::from(self.digits));
+        Some(Code {
+            code: Zeroizing::new(format!("{number:0digits$}")),
+            valid_until_ms,
+        })
+    }
+}
+
+fn truncate(mut mac: impl Mac, message: &[u8; 8]) -> u32 {
+    mac.update(message);
+    let digest = mac.finalize().into_bytes();
+    let offset = usize::from(digest[digest.len() - 1] & 0x0f);
+    let block = [
+        digest[offset] & 0x7f,
+        digest[offset + 1],
+        digest[offset + 2],
+        digest[offset + 3],
+    ];
+    u32::from_be_bytes(block)
+}
+
+fn percent_decode(value: &str) -> Option<Zeroizing<Vec<u8>>> {
+    let mut decoded = Zeroizing::new(Vec::with_capacity(value.len()));
+    let mut bytes = value.bytes();
+    while let Some(byte) = bytes.next() {
+        decoded.push(if byte == b'%' {
+            let high = char::from(bytes.next()?).to_digit(16)? as u8;
+            let low = char::from(bytes.next()?).to_digit(16)? as u8;
+            (high << 4) | low
+        } else {
+            byte
+        });
+    }
+    std::str::from_utf8(&decoded).ok()?;
+    Some(decoded)
+}
+
+fn base32(encoded: &[u8]) -> Option<Zeroizing<Vec<u8>>> {
+    if encoded.len() > MAX_BASE32_BYTES {
+        return None;
+    }
+    let mut seed = Zeroizing::new(Vec::with_capacity(encoded.len() * 5 / 8));
+    let mut bits = 0;
+    let mut pending = 0_u16;
+    let mut padded = false;
+    for byte in encoded.iter().copied() {
+        if byte.is_ascii_whitespace() {
+            continue;
+        }
+        if byte == b'=' {
+            padded = true;
+            continue;
+        }
+        if padded {
+            return None;
+        }
+        let value = match byte.to_ascii_uppercase() {
+            letter @ b'A'..=b'Z' => letter - b'A',
+            digit @ b'2'..=b'7' => digit - b'2' + 26,
+            _ => return None,
+        };
+        pending = (pending << 5) | u16::from(value);
+        bits += 5;
+        if bits >= 8 {
+            bits -= 8;
+            if seed.len() == MAX_SEED_BYTES {
+                return None;
+            }
+            seed.push((pending >> bits) as u8);
+            pending &= (1 << bits) - 1;
+        }
+    }
+    (!seed.is_empty() && bits <= 4 && pending == 0).then_some(seed)
+}
+
+fn current_code(entry: &EntryRef<'_>, now_ms: i64) -> Option<Code> {
+    let config = Config::parse(entry.fields.get("otp")?.get())?;
+    config.code_at(now_ms)
+}
+
+impl Core {
+    pub fn workspace_read_totp(
+        &self,
+        session: &str,
+        id: &str,
+        now_ms: i64,
+    ) -> Result<Option<Code>, OpenError> {
+        self.with(|s| {
+            let entry = entry_ref(unlocked(s, session)?, id)?;
+            Ok(current_code(&entry, now_ms))
+        })
+    }
+
+    pub fn workspace_copy_totp(
+        &self,
+        session: &str,
+        id: &str,
+        now_ms: i64,
+    ) -> Result<Reply, OpenError> {
+        self.with(|s| {
+            let code = {
+                let entry = entry_ref(unlocked(s, session)?, id)?;
+                current_code(&entry, now_ms).ok_or(OpenError::NoSuchItem)?
+            };
+            s.copy_text(code.code)
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rfc6238_vectors_cover_all_supported_algorithms() {
+        let cases = [
+            ("SHA1", "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "94287082"),
+            (
+                "SHA256",
+                "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA====",
+                "46119246",
+            ),
+            (
+                "SHA512",
+                "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNA=",
+                "90693936",
+            ),
+        ];
+        for (algorithm, seed, expected) in cases {
+            let uri =
+                format!("otpauth://totp/Synthetic?secret={seed}&algorithm={algorithm}&digits=8");
+            let config = Config::parse(&uri).unwrap();
+            let value = config.code_at(59_999).unwrap();
+            assert!(value.code.as_str() == expected, "synthetic vector mismatch");
+            assert_eq!(value.valid_until_ms, 60_000);
+        }
+    }
+
+    #[test]
+    fn standard_defaults_and_otp_configuration_bounds_are_preserved() {
+        let valid = "otpauth://totp/Synthetic?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+        let config = Config::parse(valid).unwrap();
+        assert!(config.code_at(59_999).unwrap().code.as_str() == "287082");
+        let nonstandard = Config::parse(&format!("{valid}&period=45&algorithm=sha-1")).unwrap();
+        assert_eq!(nonstandard.code_at(59_999).unwrap().valid_until_ms, 90_000);
+        for suffix in [
+            "&digits=7",
+            "&period=0",
+            "&period=301",
+            "&counter=1",
+            "&algorithm=SHA3",
+            "&secret=AA",
+        ] {
+            assert!(Config::parse(&format!("{valid}{suffix}")).is_none());
+        }
+        for invalid in [
+            "https://example.invalid/totp",
+            "otpauth://hotp/Synthetic?secret=AAAA",
+            "otpauth://totp/Synthetic?secret=A%XY",
+            "otpauth://totp/?secret=AAAA",
+        ] {
+            assert!(Config::parse(invalid).is_none());
+        }
+    }
+}

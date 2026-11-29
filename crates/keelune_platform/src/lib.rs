@@ -28,6 +28,7 @@ pub const CAPABILITIES: &[&str] = &[
     "clipboardClearIfOwner",
     "pickSaveFile",
     "atomicReplace",
+    "openURL",
     "revealInFileManager",
     "keychainPut",
     "keychainGet",
@@ -82,6 +83,8 @@ pub trait Platform {
     /// 返回系统剪贴板所有权标识；失败为 None。
     fn clipboard_write(&mut self, text: &str) -> Option<String>;
     fn clipboard_clear_if_owner(&mut self, owner: &str) -> bool;
+    /// 将 URL 交给系统打开，返回系统是否受理。
+    fn open_url(&mut self, url: &str) -> bool;
     /// 在系统文件管理器中显示并选中文件。
     fn reveal_in_file_manager(&mut self, reference: &str) -> Result<(), FileError>;
     /// 写入本机 Keychain（生物识别访问策略），同 account 覆盖。
@@ -163,6 +166,12 @@ pub fn drive(
                     platform.clipboard_clear_if_owner(&owner);
                 }
                 Effect::ReleaseReference { reference } => platform.release_reference(&reference),
+                Effect::OpenUrl { token } => {
+                    if let Some(url) = core.claim_open_url(token) {
+                        let opened = platform.open_url(&url);
+                        queue.push(core.report(Outcome::UrlOpened { token, opened }, now_ms));
+                    }
+                }
                 Effect::RevealInFileManager { reference } => {
                     // 无回执：失败如实被忽略，Rust 不依赖结果。
                     let _ = platform.reveal_in_file_manager(&reference);
@@ -217,6 +226,7 @@ pub struct FakePlatform {
     pub references: HashMap<String, String>,
     pub released: BTreeSet<String>,
     pub clipboard: Option<(String, String)>,
+    pub opened_url: Option<String>,
     /// 为 true 时 atomic_replace 返回 PermissionDenied，不写入。
     pub fail_writes: bool,
     /// 系统报告为不可写的路径。
@@ -385,6 +395,11 @@ impl Platform for FakePlatform {
             return true;
         }
         false
+    }
+
+    fn open_url(&mut self, url: &str) -> bool {
+        self.opened_url = Some(url.to_owned());
+        true
     }
 
     fn reveal_in_file_manager(&mut self, reference: &str) -> Result<(), FileError> {

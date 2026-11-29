@@ -83,6 +83,7 @@ pub enum OpenErrorView {
     NoSuchItem,
     /// 新建时主密码为空。
     EmptyPassword,
+    InvalidWebsite,
 }
 
 impl From<OpenError> for OpenErrorView {
@@ -105,6 +106,7 @@ impl From<OpenError> for OpenErrorView {
             OpenError::Busy => Self::Busy,
             OpenError::NoSuchItem => Self::NoSuchItem,
             OpenError::EmptyPassword => Self::EmptyPassword,
+            OpenError::InvalidWebsite => Self::InvalidWebsite,
             #[allow(unreachable_patterns)]
             _ => Self::Io,
         }
@@ -127,6 +129,8 @@ pub enum EffectKind {
     ReleaseReference,
     /// 原子替换写入：用 reference/bytes/token。
     WriteFile,
+    /// 打开系统 URL：宿主用 token 领取地址。
+    OpenUrl,
     /// 在系统文件管理器中显示：用 reference。
     RevealInFileManager,
     /// 写入 Keychain：用 account/bytes/token。
@@ -161,6 +165,8 @@ pub enum EventKind {
     Locked,
     ClipboardCleared,
     ClipboardCopied,
+    ClipboardCopyFailed,
+    WebsiteOpenFailed,
     RecentSaveFailed,
     Created,
     CreateFailed,
@@ -272,6 +278,11 @@ impl From<Reply> for ReplyView {
                         at_ms,
                         ..Default::default()
                     },
+                    Effect::OpenUrl { token } => EffectView {
+                        kind: Some(EffectKind::OpenUrl),
+                        token,
+                        ..Default::default()
+                    },
                     Effect::RevealInFileManager { reference } => EffectView {
                         kind: Some(EffectKind::RevealInFileManager),
                         reference,
@@ -343,6 +354,8 @@ impl From<Reply> for ReplyView {
                         Event::Unlocked => EventKind::Unlocked,
                         Event::Locked(_) => EventKind::Locked,
                         Event::ClipboardCopied => EventKind::ClipboardCopied,
+                        Event::ClipboardCopyFailed => EventKind::ClipboardCopyFailed,
+                        Event::WebsiteOpenFailed => EventKind::WebsiteOpenFailed,
                         Event::ClipboardCleared => EventKind::ClipboardCleared,
                         Event::RecentSaveFailed => EventKind::RecentSaveFailed,
                         Event::Created => EventKind::Created,
@@ -387,6 +400,8 @@ pub enum OutcomeKind {
     AccessFailed,
     KeychainListFailed,
     ClipboardWritten,
+    UrlOpened,
+    UrlOpenFailed,
     Woke,
     FileWritten,
     FileWriteFailed,
@@ -537,6 +552,10 @@ pub fn report_effect(outcome: OutcomeView, now_ms: u64) -> ReplyView {
             error: keychain(),
         },
         OutcomeKind::ClipboardWritten => Outcome::ClipboardWritten { token, owner },
+        OutcomeKind::UrlOpened | OutcomeKind::UrlOpenFailed => Outcome::UrlOpened {
+            token,
+            opened: kind == OutcomeKind::UrlOpened,
+        },
         OutcomeKind::FileWritten => Outcome::FileWritten {
             token,
             result: Ok(()),
@@ -593,6 +612,13 @@ pub fn report_system_event(event: SystemEventView) -> ReplyView {
             SystemEventView::AppDeactivated => E::AppDeactivated,
         })
         .into()
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn claim_open_url(token: u64) -> Option<String> {
+    core()
+        .claim_open_url(token)
+        .map(|url| url.as_str().to_owned())
 }
 
 #[flutter_rust_bridge::frb(sync)]

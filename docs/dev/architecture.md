@@ -60,9 +60,9 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | 安全输入 | secureField：focus、blur、replace、上报 changed/submitted/key 事件 |
 | 窗口与菜单 | openWindow（桌面可选能力，按 Dart 入口打开或聚焦窗口，同一 id 只开一个）。stateChanged 向其他窗口发无负载刷新通知。宿主上报 menuSelected、快捷键，按下发状态刷新菜单项标题和可用性。保留 quit。桌面拟增加 `requestClose(requestId, scope)` 系统事件和 `resolveClose(requestId, decision)` 系统请求答复。 |
 | 系统事件 | 上报锁屏、睡眠、唤醒、应用激活/失活；文件拖入（fileDropped：只传不透明句柄，只保留最近一次） |
-| 外部打开 | openURL、revealInFileManager（在系统文件管理器中显示并选中文件） |
+| 外部打开 | openURL（交给系统浏览器，回报系统是否受理）、revealInFileManager（在系统文件管理器中显示并选中文件） |
 
-新增能力要先更新本清单，再写代码。TODO：端口配置与一致性测试随第一个能力迁入 `keelune_platform`（旧版 `legacy/config/first-principle-platform-ports.toml`）。
+新增能力要先更新本清单，再写代码。已接入的端口与 Swift 通道通过 `keelune_platform` 的清单一致性测试核对。
 
 **条件发布。** Rust 提供目标、预期状态和同卷已同步的候选文件。预期状态可以是「目标不存在」，也可以是「原文件身份和原内容版本均相符」。两项依据须来自读取同一原件的快照。目标条件必须在文件真正发布时成立。另一个进程在此之前创建目标、在原处改写内容或将同路径换成另一文件时，条件发布失败，保留其内容。路径、大小和修改时间不足以证明原内容相同。
 

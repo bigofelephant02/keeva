@@ -7,6 +7,8 @@ pub fn core_version() -> String {
 }
 
 pub mod access;
+pub mod generator;
 pub mod session;
+pub mod totp;
 pub mod vault;
 pub mod workspace;

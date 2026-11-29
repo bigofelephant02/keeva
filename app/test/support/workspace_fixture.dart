@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/totp.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 
@@ -168,6 +169,12 @@ mixin WorkspaceFixtureResponses {
   final workspaceScopes = <BrowseScopeView>[];
   final fieldRequests = <(String, String)>[];
   final copiedFields = <(String, String)>[];
+  final totpReads = <(String, String)>[];
+  final totpCopies = <(String, String)>[];
+  TotpCodeView? Function(String id)? totpReply;
+  final websiteRequests = <(String, String)>[];
+  OpenErrorView? websiteError;
+
   final favoriteRequests = <(String, bool)>[];
   BrowsePageView Function(WorkspaceBrowseCall call)? browseReply;
   String revealedValue = 'synthetic-only-reveal';
@@ -268,6 +275,31 @@ mixin WorkspaceFixtureResponses {
       value: revealedValue,
       deadlineMs: DateTime.now().millisecondsSinceEpoch + revealDurationMs,
     );
+  }
+
+  ReplyView crateApiWorkspaceWorkspaceOpenWebsite({
+    required String session,
+    required String id,
+  }) {
+    websiteRequests.add((session, id));
+    if (websiteError case final error?) throw error;
+    return const ReplyView(changed: false, effects: [], events: []);
+  }
+
+  TotpCodeView? crateApiTotpWorkspaceReadTotp({
+    required String session,
+    required String id,
+  }) {
+    totpReads.add((session, id));
+    return totpReply?.call(id);
+  }
+
+  ReplyView crateApiTotpWorkspaceCopyTotp({
+    required String session,
+    required String id,
+  }) {
+    totpCopies.add((session, id));
+    return const ReplyView(changed: false, effects: [], events: []);
   }
 
   ReplyView crateApiWorkspaceWorkspaceCopy({

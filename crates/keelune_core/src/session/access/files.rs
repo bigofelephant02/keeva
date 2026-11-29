@@ -324,8 +324,11 @@ impl Core {
         reply: &mut Reply,
     ) {
         let lock_at_ms = now.saturating_add(s.idle_ms);
+        let snapshot = s.token();
         s.unlocked = Some(Unlocked {
             workspace: uuid::Uuid::new_v4().to_string(),
+            generator: None,
+            snapshot,
             database,
             digest: digest.clone(),
             last_activity_ms: now,

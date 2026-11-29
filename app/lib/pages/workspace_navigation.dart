@@ -106,6 +106,19 @@ extension on _WorkspaceState {
                   tagRow(() => menu.isOpen ? menu.close() : menu.open()),
             ),
     );
+    final generator = start == null
+        ? null
+        : _NavigationRow(
+            key: const Key('workspace-generator'),
+            label: '生成密码',
+            glyph: Glyph.passwordGenerate,
+            fill: c.tealC,
+            ink: c.onTealC,
+            rail: rail,
+            focusNode: _generatorFocus,
+            onTap: _openGenerator,
+          );
+    if (!drawer && generator != null) rows.add(generator);
     if (start != null && start.groups.children.isNotEmpty) {
       rows.add(Divider(color: c.outline, height: KSpace.xl));
       if (!rail) {
@@ -124,6 +137,7 @@ extension on _WorkspaceState {
       }
       addGroups(start.groups.children, 0);
     }
+    if (drawer && generator != null) rows.add(generator);
     addScope(
       const Key('workspace-recycle'),
       const BrowseScopeView(kind: ScopeKindView.recycle),
@@ -250,6 +264,7 @@ class _NavigationRow extends StatelessWidget {
     required this.onTap,
     this.depth = 0,
     this.selected = false,
+    this.focusNode,
   });
   final String label;
   final Glyph? glyph;
@@ -257,6 +272,7 @@ class _NavigationRow extends StatelessWidget {
   final bool rail, selected;
   final int depth;
   final VoidCallback onTap;
+  final FocusNode? focusNode;
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
@@ -273,6 +289,7 @@ class _NavigationRow extends StatelessWidget {
       label: label,
       selected: selected,
       onPressed: onTap,
+      focusNode: focusNode,
       child: rail
           ? Center(child: icon)
           : Padding(

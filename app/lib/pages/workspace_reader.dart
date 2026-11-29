@@ -88,6 +88,16 @@ class _WorkspaceReaderState extends State<_WorkspaceReader>
     }
   }
 
+  Future<void> _openWebsite() async {
+    try {
+      await widget.host.run(
+        workspaceOpenWebsite(session: widget.session, id: widget.entry.id),
+      );
+    } on OpenErrorView catch (error) {
+      if (mounted) showToast(context, errorText(error));
+    }
+  }
+
   Future<void> _copy(String key) async {
     try {
       await widget.host.run(
@@ -274,6 +284,12 @@ class _WorkspaceReaderState extends State<_WorkspaceReader>
                         ),
                       ),
                     ],
+                    _WorkspaceTotp(
+                      key: ValueKey(widget.entry.id),
+                      session: widget.session,
+                      entryId: widget.entry.id,
+                      host: widget.host,
+                    ),
                   ],
                 ),
               ),
@@ -330,7 +346,15 @@ class _WorkspaceReaderState extends State<_WorkspaceReader>
                 else if (f.protected)
                   Text(value, style: ui.style(ui.type.body))
                 else
-                  SelectableText(value, style: ui.style(ui.type.body)),
+                  SelectionArea(
+                    child: Text(
+                      value,
+                      style: ui.style(
+                        ui.type.body,
+                        color: f.key == 'URL' ? c.primary : null,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -340,6 +364,14 @@ class _WorkspaceReaderState extends State<_WorkspaceReader>
               glyph: visible ? Glyph.eyeOff : Glyph.eye,
               label: '${visible ? '隐藏' : '显示'}$label',
               onPressed: () => _toggle(f.key),
+            ),
+          if (f.key == 'URL' && !widget.entry.recycled)
+            KIconAction(
+              key: const Key('workspace-open-website'),
+              label: '打开网址',
+              glyph: Glyph.openWebsite,
+              preventRepeat: true,
+              onPressed: f.protected && !visible ? null : _openWebsite,
             ),
           KIconAction(
             key: Key('copy-${f.key}'),
@@ -388,7 +420,7 @@ class _ReaderNotes extends StatelessWidget {
               style: style,
             )
           else
-            SelectableText(text, style: style),
+            SelectionArea(child: Text(text, style: style)),
           if (long)
             KButton(
               expanded ? '收起备注' : '展开备注',

@@ -12,9 +12,10 @@ part 'k_file_button.dart';
 part 'k_menu.dart';
 part 'k_choice.dart';
 part 'k_list_action.dart';
+part 'k_selection.dart';
 
 /// 按钮种类。用枚举而不是字符串，打错会编译失败。
-enum KButtonKind { primary, secondary, quiet, danger }
+enum KButtonKind { primary, tonal, secondary, quiet, danger }
 
 /// 可按压表面：悬停、按下、键盘焦点与激活都在这里统一处理。
 /// 不用 Material 按钮，MD3 的密度、点击区放大、水波纹都进不来。
@@ -173,16 +174,18 @@ class KButton extends StatelessWidget {
     this.onPressed,
     this.kind = KButtonKind.secondary,
     this.icon,
+    this.glyph,
     this.busy = false,
     this.form = false,
     this.autofocus = false,
     this.focusNode,
-  });
+  }) : assert(icon == null || glyph == null);
 
   final String label;
   final VoidCallback? onPressed;
   final KButtonKind kind;
   final IconData? icon;
+  final Glyph? glyph;
   final FocusNode? focusNode;
   final bool busy, form, autofocus;
 
@@ -197,6 +200,11 @@ class KButton extends StatelessWidget {
       KButtonKind.primary => (
         disabled ? c.containerHigh : c.primary,
         disabled ? ui.disabled : c.onPrimary,
+        BorderSide.none,
+      ),
+      KButtonKind.tonal => (
+        disabled ? c.containerHigh : c.primaryContainer,
+        disabled ? ui.disabled : c.onPrimaryContainer,
         BorderSide.none,
       ),
       KButtonKind.secondary => (
@@ -225,12 +233,14 @@ class KButton extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        if (icon != null) ...[
+        if (icon != null || glyph != null) ...[
           SizedBox(
             width: m.buttonIcon,
             height: line,
             child: Center(
-              child: Icon(icon, size: m.buttonIcon, color: ink),
+              child: glyph == null
+                  ? Icon(icon, size: m.buttonIcon, color: ink)
+                  : GlyphIcon(glyph!, size: m.buttonIcon, color: ink),
             ),
           ),
           const SizedBox(width: KSpace.iconLabel),

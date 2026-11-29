@@ -8,12 +8,14 @@ class KListAction extends StatelessWidget {
     required this.child,
     required this.onPressed,
     this.selected = false,
+    this.focusNode,
   });
 
   final String label;
   final Widget child;
   final VoidCallback onPressed;
   final bool selected;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +24,7 @@ class KListAction extends StatelessWidget {
       selected: selected,
       child: _KPressable(
         semanticLabel: label,
+        focusNode: focusNode,
         onPressed: onPressed,
         builder: (_, hovered, pressed, ring) => _surface(
           ui: ui,

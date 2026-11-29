@@ -59,6 +59,7 @@ extension on _WorkspaceState {
               else
                 KIconAction(
                   key: const Key('workspace-drawer'),
+                  focusNode: _drawerFocus,
                   glyph: compact ? Glyph.menu : Glyph.sidebar,
                   label: compact
                       ? '打开菜单'
@@ -88,6 +89,7 @@ extension on _WorkspaceState {
               if (compact && _canAscend)
                 KIconAction(
                   key: const Key('workspace-drawer'),
+                  focusNode: _drawerFocus,
                   glyph: Glyph.menu,
                   label: '打开菜单',
                   onPressed: () => _scaffold.currentState?.openDrawer(),

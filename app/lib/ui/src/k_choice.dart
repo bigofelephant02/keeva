@@ -185,7 +185,7 @@ class KNavigationItem extends StatelessWidget {
 }
 
 /// 设置选项行。空间不足时，选择控件落到下一行。
-class KSelectRow<T extends Enum> extends StatefulWidget {
+class KSelectRow<T extends Object> extends StatefulWidget {
   const KSelectRow({
     super.key,
     required this.title,
@@ -205,7 +205,7 @@ class KSelectRow<T extends Enum> extends StatefulWidget {
   State<KSelectRow<T>> createState() => _KSelectRowState<T>();
 }
 
-class _KSelectRowState<T extends Enum> extends State<KSelectRow<T>> {
+class _KSelectRowState<T extends Object> extends State<KSelectRow<T>> {
   bool _open = false;
   final _triggerFocus = FocusNode();
 
@@ -268,6 +268,7 @@ class _KSelectRowState<T extends Enum> extends State<KSelectRow<T>> {
                     ConstrainedBox(
                       constraints: BoxConstraints(maxHeight: optionsHeight),
                       child: SingleChildScrollView(
+                        primary: false,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
