@@ -63,7 +63,7 @@ class KCheckChoice extends StatelessWidget {
                   mainAxisSize: trailing ? MainAxisSize.max : MainAxisSize.min,
                   children: trailing
                       ? [Expanded(child: title), mark]
-                      : [mark, title],
+                      : [mark, Flexible(child: title)],
                 ),
               ),
             ),

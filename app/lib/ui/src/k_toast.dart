@@ -18,6 +18,11 @@ class KStatusToast extends StatelessWidget {
 
   static final _visible = Expando<OverlayEntry>();
 
+  static double bottomClearance(BuildContext context) {
+    final ui = KUi.of(context);
+    return KSpace.lg + 2 * (KControlShared.toastPadV + ui.line(ui.type.body));
+  }
+
   static void dismiss(BuildContext context) =>
       _dismiss(Overlay.of(context, rootOverlay: true));
 
@@ -33,19 +38,12 @@ class KStatusToast extends StatelessWidget {
     BuildContext context,
     String message, {
     KToastAction? action,
-    bool atTop = false,
-  }) => showIn(
-    Overlay.of(context, rootOverlay: true),
-    message,
-    action: action,
-    atTop: atTop,
-  );
+  }) => showIn(Overlay.of(context, rootOverlay: true), message, action: action);
 
   static void showIn(
     OverlayState overlay,
     String message, {
     KToastAction? action,
-    bool atTop = false,
   }) {
     _dismiss(overlay);
     late final OverlayEntry entry;
@@ -53,7 +51,6 @@ class KStatusToast extends StatelessWidget {
       builder: (_) => _ToastOverlay(
         message: message,
         action: action,
-        atTop: atTop,
         onDismiss: () {
           if (_visible[overlay] != entry) return;
           _dismiss(overlay);
@@ -123,13 +120,11 @@ class _ToastOverlay extends StatefulWidget {
   const _ToastOverlay({
     required this.message,
     required this.onDismiss,
-    required this.atTop,
     this.action,
   });
 
   final String message;
   final VoidCallback onDismiss;
-  final bool atTop;
   final KToastAction? action;
 
   @override
@@ -161,17 +156,12 @@ class _ToastOverlayState extends State<_ToastOverlay> {
       ignoring: action == null,
       child: SafeArea(
         child: Align(
-          alignment: widget.atTop
-              ? Alignment.topCenter
-              : Alignment.bottomCenter,
+          alignment: Alignment.bottomCenter,
           child: Padding(
             padding: EdgeInsets.only(
               left: KSpace.lg,
               right: KSpace.lg,
-              top: widget.atTop ? KSpace.lg : 0,
-              bottom: widget.atTop
-                  ? 0
-                  : KSpace.lg + MediaQuery.viewInsetsOf(context).bottom,
+              bottom: KSpace.lg + MediaQuery.viewInsetsOf(context).bottom,
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: KLayout.toastMax),

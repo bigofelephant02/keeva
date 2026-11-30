@@ -30,7 +30,6 @@ import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
 import 'app_settings.dart';
-import 'create_vault.dart';
 import 'draft_save_feedback.dart';
 import 'password_generator.dart';
 import 'unlock_page.dart';
@@ -190,7 +189,7 @@ class _AppShellState extends State<AppShell> {
         setState(() => _unlockForm = UniqueKey());
         final message = lockReasonText(event.lockReason);
         if (message != null) {
-          KStatusToast.show(context, message, atTop: KUi.of(context).touch);
+          KStatusToast.show(context, message);
         }
       case EventKind.clipboardCopied:
         KStatusToast.show(context, '已复制');
@@ -292,20 +291,12 @@ class _AppShellState extends State<AppShell> {
         onCancel: widget.closeAuthentication?.onCancel,
       );
     } else if (_creating && widget.closeAuthentication == null) {
-      page = Center(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(ui.metrics.pageInset),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: KLayout.authMax),
-            child: CreateVaultForm(
-              platform: widget.platform,
-              busy: _creatingBusy,
-              error: _createError,
-              onSubmit: _create,
-              onCancel: () => setState(() => _creating = false),
-            ),
-          ),
-        ),
+      page = CreateVaultForm(
+        platform: widget.platform,
+        busy: _creatingBusy,
+        error: _createError,
+        onSubmit: _create,
+        onCancel: () => setState(() => _creating = false),
       );
     } else {
       page = UnlockPage(

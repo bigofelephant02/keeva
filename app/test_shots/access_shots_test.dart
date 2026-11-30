@@ -134,6 +134,7 @@ void main() {
     bool restoring = false,
     // 逻辑尺寸 ×2 为物理像素；桌面对齐 H5 .window（约 1036×690），窄屏对照 H5 @media(max-width:560px)。
     Size size = const Size(1036, 690),
+    double textScale = 1,
   }) async {
     api.quick = quick;
     // 模拟系统打开面板：返回一个合成文件。
@@ -181,7 +182,11 @@ void main() {
                   ? (harmony ? TargetPlatform.android : TargetPlatform.iOS)
                   : (harmony ? TargetPlatform.windows : TargetPlatform.macOS),
             ),
-            builder: (context, child) => KFocusVisibility(child: child!),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(textScale)),
+              child: KFocusVisibility(child: child!),
+            ),
             home: AppShell(host: host, platform: platform),
           ),
         ),
@@ -491,7 +496,6 @@ void main() {
     addTearDown(tester.view.reset);
     final host = EffectHost(const PlatformChannel());
     addTearDown(host.dispose);
-    api.quick = true;
     addTearDown(() => api.quick = false);
     api.recent = [_vault];
     api.startup = _vault.id;
@@ -506,9 +510,13 @@ void main() {
       bool highContrast = false,
       double textScale = 1,
       TargetPlatform platform = TargetPlatform.macOS,
+      bool biometricAvailable = true,
     }) async {
       tester.view.physicalSize = size * 2;
-      api.biometric = platform == TargetPlatform.iOS
+      api.quick = biometricAvailable;
+      api.biometric = !biometricAvailable
+          ? null
+          : platform == TargetPlatform.iOS
           ? BiometricMethod.faceId
           : BiometricMethod.touchId;
       api.settingsStyle = switch (style) {
@@ -553,11 +561,25 @@ void main() {
       category: 'security',
       platform: TargetPlatform.iOS,
     );
+    await settingsShot(
+      'phone-clipboard',
+      phone,
+      category: 'clipboard',
+      platform: TargetPlatform.iOS,
+      textScale: 1.3,
+    );
     const initial = Size(KWindow.settingsWidth, KWindow.settingsHeight);
     const narrow = Size(360, 320);
     await settingsShot('compact', narrow, category: 'appearance');
     await settingsShot('desktop-appearance', initial);
     await settingsShot('desktop-security', initial, category: 'security');
+    await settingsShot('desktop-clipboard', initial, category: 'clipboard');
+    await settingsShot(
+      'desktop-security-no-biometric',
+      initial,
+      category: 'security',
+      biometricAvailable: false,
+    );
     await settingsShot(
       'narrow-large-text',
       narrow,
@@ -918,18 +940,25 @@ void main() {
     ),
   );
 
-  testWidgets(
-    'create',
-    (t) => shot(
-      t,
-      'create',
-      recent: [],
-      act: (t) async {
-        await t.tap(find.byKey(const Key('create')));
-        await t.pumpAndSettle();
-      },
-    ),
-  );
+  for (final (name, size, textScale) in const [
+    ('create', Size(1036, 690), 1.0),
+    ('create-phone-text130', Size(390, 844), 1.3),
+  ]) {
+    testWidgets(
+      name,
+      (t) => shot(
+        t,
+        name,
+        recent: [],
+        size: size,
+        textScale: textScale,
+        act: (t) async {
+          await t.tap(find.byKey(const Key('create')));
+          await t.pumpAndSettle();
+        },
+      ),
+    );
+  }
 
   testWidgets(
     'unlock',

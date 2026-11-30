@@ -2,6 +2,7 @@ import 'package:flutter/services.dart'
     show KeyEvent, KeyUpEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
+import '../platform/platform_channel.dart';
 import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart' show OpenErrorView;
 import '../src/rust/api/vault.dart' show UnavailableReasonView;
@@ -12,6 +13,7 @@ import 'access_feedback.dart';
 
 part 'vault_info_panel.dart';
 part 'candidate_authentication.dart';
+part 'create_vault.dart';
 
 extension on VaultSummary {
   bool get unavailable => unavailableReason != null;
@@ -94,7 +96,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
           biometricName(widget.view.biometric),
         );
         if (message != null) {
-          KStatusToast.show(context, message, atTop: KUi.of(context).touch);
+          KStatusToast.show(context, message);
         }
       }
       if (_selected != null &&
@@ -415,6 +417,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     final canUnlock =
         _action(AccessIntentKind.unlockWithPassword, current?.id)?.enabled ??
         false;
+    final acceptsPassword = canUnlock && !_busy;
     final title = switch (current) {
       null => 'Keelune',
       VaultSummary(needsFileAccess: true) => '需要文件访问权限',
@@ -430,6 +433,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             style: secondary,
           );
     return _AccessCard(
+      reserveKeyboardToast: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -526,13 +530,16 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               ),
             const SizedBox(height: KSpace.xl),
             KField(
+              // Flutter #196761: a field that also clears its value must not
+              // retain its native accessibility identity when disabled.
+              key: ValueKey(acceptsPassword),
               label: '主密码',
               fieldKey: const Key('password'),
               controller: _password,
               focusNode: _passwordFocus,
               obscure: true,
               autofocus: true,
-              enabled: canUnlock && !_busy,
+              enabled: acceptsPassword,
               error: passwordError,
               onSubmitted: (_) => _unlock(),
               onChanged: (_) {
@@ -818,22 +825,36 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   }
 }
 
-/// 打开、解锁与再次验证共用表单的宽度与可滚动区域。
+/// 库入口表单共用宽度与可滚动区域。
 class _AccessCard extends StatelessWidget {
-  const _AccessCard({required this.child});
+  const _AccessCard({required this.child, this.reserveKeyboardToast = false});
 
   final Widget child;
+  final bool reserveKeyboardToast;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: SingleChildScrollView(
-      padding: EdgeInsets.all(KUi.of(context).metrics.pageInset),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: KLayout.authMax),
-        child: child,
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    // Reserve the same space before and after feedback to keep the form still.
+    final keyboardToast =
+        reserveKeyboardToast &&
+        ui.touch &&
+        View.of(context).viewInsets.bottom > 0;
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: keyboardToast ? KStatusToast.bottomClearance(context) : 0,
       ),
-    ),
-  );
+      child: Center(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(ui.metrics.pageInset),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: KLayout.authMax),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _AccessHeading extends StatelessWidget {

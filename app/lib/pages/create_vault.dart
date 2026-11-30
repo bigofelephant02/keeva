@@ -1,9 +1,7 @@
+part of 'unlock_page.dart';
+
 // 新建密码库（产品清单 §2.1）：库名、主密码与确认、确认无法找回，再用系统面板选位置。
 // Flutter 只校验未提交输入是否齐全；创建、写盘、读回校验和最近列表由 Rust 负责。
-
-import 'package:material_ui/material_ui.dart';
-
-import '../platform/platform_channel.dart';
 
 class CreateVaultForm extends StatefulWidget {
   const CreateVaultForm({
@@ -60,83 +58,61 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final error = _mismatch ?? widget.error;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Center(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: Image.asset(
-              'assets/branding/keelune-mark.png',
-              width: 58,
-              height: 58,
-            ),
+    return _AccessCard(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _AccessHeading(title: '新建密码库'),
+          const SizedBox(height: KSpace.xl),
+          KField(
+            label: '库名',
+            fieldKey: const Key('create-name'),
+            controller: _name,
+            autofocus: true,
+            enabled: !widget.busy,
           ),
-        ),
-        const SizedBox(height: 20),
-        Text(
-          '新建密码库',
-          textAlign: TextAlign.center,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w600,
+          KField(
+            label: '主密码',
+            fieldKey: const Key('create-password'),
+            controller: _master,
+            obscure: true,
+            enabled: !widget.busy,
           ),
-        ),
-        const SizedBox(height: 24),
-        Text('库名', style: theme.textTheme.labelLarge),
-        const SizedBox(height: 6),
-        TextField(
-          key: const Key('create-name'),
-          controller: _name,
-          autofocus: true,
-          enabled: !widget.busy,
-        ),
-        const SizedBox(height: 16),
-        Text('主密码', style: theme.textTheme.labelLarge),
-        const SizedBox(height: 6),
-        TextField(
-          key: const Key('create-password'),
-          controller: _master,
-          obscureText: true,
-          enabled: !widget.busy,
-        ),
-        const SizedBox(height: 16),
-        Text('确认主密码', style: theme.textTheme.labelLarge),
-        const SizedBox(height: 6),
-        TextField(
-          key: const Key('create-confirm'),
-          controller: _confirm,
-          obscureText: true,
-          enabled: !widget.busy,
-          onSubmitted: (_) => _submit(),
-          decoration: InputDecoration(errorText: error),
-        ),
-        const SizedBox(height: 12),
-        CheckboxListTile(
-          key: const Key('create-ack'),
-          value: _ack,
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          onChanged: widget.busy
-              ? null
-              : (v) => setState(() => _ack = v ?? false),
-          title: Text('我已了解主密码无法找回', style: theme.textTheme.bodyMedium),
-        ),
-        const SizedBox(height: 16),
-        FilledButton(
-          key: const Key('create-submit'),
-          onPressed: widget.busy ? null : _submit,
-          child: Text(widget.busy ? '正在创建…' : '选择位置并创建'),
-        ),
-        const SizedBox(height: 8),
-        TextButton(
-          key: const Key('create-cancel'),
-          onPressed: widget.busy ? null : widget.onCancel,
-          child: const Text('取消'),
-        ),
-      ],
+          KField(
+            label: '确认主密码',
+            fieldKey: const Key('create-confirm'),
+            controller: _confirm,
+            obscure: true,
+            enabled: !widget.busy,
+            onSubmitted: (_) => _submit(),
+            error: error,
+          ),
+          KCheckChoice(
+            key: const Key('create-ack'),
+            label: '我已了解主密码无法找回',
+            value: _ack,
+            onChanged: widget.busy ? null : (v) => setState(() => _ack = v),
+          ),
+          const SizedBox(height: KSpace.lg),
+          KButton(
+            widget.busy ? '正在创建…' : '选择位置并创建',
+            key: const Key('create-submit'),
+            kind: KButtonKind.primary,
+            form: true,
+            busy: widget.busy,
+            onPressed: widget.busy ? null : _submit,
+          ),
+          const SizedBox(height: KSpace.sm),
+          KButton(
+            '取消',
+            key: const Key('create-cancel'),
+            kind: KButtonKind.quiet,
+            onPressed: widget.busy ? null : widget.onCancel,
+          ),
+        ],
+      ),
     );
   }
 

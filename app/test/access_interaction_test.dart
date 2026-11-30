@@ -242,6 +242,61 @@ void main() {
     expect(api.created, isEmpty);
   });
 
+  testWidgets('手机新建库显示校验反馈时保留输入与提交位置', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pump(tester, const []);
+    stubSavePanel(tester, '/s/New.kdbx');
+    await tester.tap(find.byKey(const Key('create')));
+    await tester.pumpAndSettle();
+
+    final name = find.byKey(const Key('create-name'));
+    final submit = find.byKey(const Key('create-submit'));
+    await tester.enterText(find.byKey(const Key('create-password')), 'pw');
+    await tester.enterText(find.byKey(const Key('create-confirm')), 'other');
+    await tester.ensureVisible(submit);
+    await tester.pumpAndSettle();
+    final fieldBefore = tester.getRect(name);
+    final submitBefore = tester.getRect(submit);
+
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(api.created, isEmpty);
+    expect(tester.getRect(name), fieldBefore);
+    expect(tester.getRect(submit), submitBefore);
+  });
+
+  testWidgets('手机窄屏放大文字时确认说明可换行，仍可取消新建', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 740);
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pump(tester, const []);
+    await tester.tap(find.byKey(const Key('create')));
+    await tester.pumpAndSettle();
+
+    final confirm = find.byKey(const Key('create-ack'));
+    await tester.ensureVisible(confirm);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(confirm);
+    final cancel = find.byKey(const Key('create-cancel'));
+    await tester.ensureVisible(cancel);
+    await tester.pumpAndSettle();
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('create')), findsOneWidget);
+    expect(api.created, isEmpty);
+  });
+
   testWidgets('新建：选好位置后提交，成功后回到解锁并预选新库', (tester) async {
     await pump(tester, const []);
     stubSavePanel(tester, '/s/New.kdbx');
@@ -452,6 +507,46 @@ void main() {
       reason: '文件失效不报成密码错误',
     );
     api.unlockError = OpenErrorView.wrongPassword;
+  });
+
+  testWidgets('手机解锁失败与自动锁定在底部报告，避开键盘', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    tester.view.devicePixelRatio = 1;
+    const height = 844.0;
+    const keyboard = 300.0;
+    tester.view.physicalSize = const Size(390, height);
+    tester.view.padding = const FakeViewPadding(top: 44);
+    tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+    addTearDown(tester.view.reset);
+    api.unlockError = OpenErrorView.notFound;
+    addTearDown(() => api.unlockError = OpenErrorView.wrongPassword);
+    await pump(tester, [_v('a')]);
+    await tester.enterText(find.byKey(const Key('password')), 'x');
+    final unlock = find.byKey(const Key('unlock'));
+    await tester.ensureVisible(unlock);
+    await tester.tap(unlock);
+    await tester.pumpAndSettle();
+
+    final toast = find.byKey(const Key('k-toast'));
+    expect(
+      tester.getRect(toast).bottom,
+      closeTo(height - keyboard - KSpace.lg, 1),
+    );
+    await host.run(
+      const ReplyView(
+        changed: true,
+        effects: [],
+        events: [
+          EventView(kind: EventKind.locked, lockReason: LockReasonView.idle),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(toast).bottom,
+      closeTo(height - keyboard - KSpace.lg, 1),
+    );
   });
 
   testWidgets('空密码：Rust 返回字段错误，焦点留在密码框', (tester) async {
