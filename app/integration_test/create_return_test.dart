@@ -61,7 +61,7 @@ void main() {
       await t.ensureVisible(field);
       await t.enterText(field, text);
     }
-    await press('create-ack');
+    expect(find.byKey(const Key('create-notice')), findsOneWidget);
     await press('create-submit');
     for (
       var i = 0;
