@@ -10,8 +10,8 @@ import '../theme/theme.dart';
 import '../ui/glyphs.dart' show EntryArt, Glyph;
 import '../ui/ui.dart';
 import 'access_feedback.dart';
+import 'vault_info_panel.dart';
 
-part 'vault_info_panel.dart';
 part 'candidate_authentication.dart';
 part 'create_vault.dart';
 
@@ -378,7 +378,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         ? null
         : heading.localToGlobal(Offset(heading.size.width, 0)).dx + 12;
     _info = OverlayEntry(
-      builder: (context) => _VaultInfoPanel(
+      builder: (context) => VaultInfoPanel(
         vault: v,
         anchor: rect,
         beside: menuRight,

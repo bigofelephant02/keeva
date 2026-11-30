@@ -116,6 +116,44 @@ void main() {
     });
   }
   for (final (name, brightness, contrast, style) in variants.take(4)) {
+    testWidgets('全库计数、分组列表和共享库信息卡 / $name', (t) async {
+      await t.runAsync(loadFonts);
+      api.browseReply = (call) => call.scope.value == 'work'
+          ? workspacePage(
+              groups: workspaceRoot.children.first.children.take(1).toList(),
+              entries: [workspaceRows.first, workspaceRows[2]],
+              scopeName: '工作',
+            )
+          : workspacePage();
+      for (final (surface, size) in const [
+        ('desktop', Size(1280, 800)),
+        ('phone', Size(390, 844)),
+      ]) {
+        final boundary = await mountWorkspace(
+          t,
+          api,
+          size: size,
+          theme: appearance(brightness, contrast, style),
+          inputPlatform: surface == 'phone' && name == 'vibrant-dark'
+              ? TargetPlatform.android
+              : null,
+        );
+        if (surface == 'phone') await tapWorkspace(t, 'workspace-drawer');
+        expect(find.text('5'), findsOneWidget);
+        expect(find.text('2'), findsOneWidget);
+        await capture(t, boundary, 'sidebar-counts-$surface-$name');
+        await tapWorkspace(t, 'workspace-library-info');
+        await capture(t, boundary, 'shared-info-$surface-$name');
+        await tapWorkspace(t, 'vault-info-close');
+        await tapWorkspace(t, 'group-work');
+        expect(find.text('A'), findsNothing);
+        expect(find.text('B'), findsNothing);
+        await capture(t, boundary, 'group-no-sections-$surface-$name');
+        await t.pumpWidget(const SizedBox());
+        await t.pumpAndSettle();
+      }
+    });
+
     testWidgets('工作区移动、撤销和库设置 / $name', (t) async {
       await t.runAsync(loadFonts);
       api.workspaceWriteRestriction = null;

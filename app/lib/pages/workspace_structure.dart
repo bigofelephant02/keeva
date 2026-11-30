@@ -404,6 +404,7 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
               alignment: AlignmentDirectional.centerStart,
               child: KButton(
                 '上一级',
+                key: const Key('workspace-structure-parent'),
                 glyph: Glyph.back,
                 kind: KButtonKind.quiet,
                 onPressed: _saving ? null : () => _loadTargets(targets.parent),

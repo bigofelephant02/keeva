@@ -1,5 +1,17 @@
 part of 'app_shell.dart';
 
+EditableText? get _focusedEditField => FocusManager
+    .instance
+    .primaryFocus
+    ?.context
+    ?.findAncestorWidgetOfExactType<EditableText>();
+
+bool get _focusedDraftText =>
+    _focusedEditField != null &&
+    FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<_DraftText>() !=
+        null;
+
 String _draftFieldLabel(String name) => switch (name) {
   'Title' => '标题',
   'UserName' => '用户名',
@@ -9,6 +21,29 @@ String _draftFieldLabel(String name) => switch (name) {
   _ => name,
 };
 
+int _draftFieldRank(String name) => switch (name) {
+  'UserName' => 0,
+  'Password' => 1,
+  'URL' => 2,
+  'Notes' => 4,
+  _ => 3,
+};
+
+Widget _draftFieldBadge(KUi ui, String name) {
+  final c = ui.colors;
+  final (glyph, ink, fill) = switch (name) {
+    'Password' => (Glyph.lock, c.onRoseC, c.roseC),
+    'UserName' => (Glyph.identity, c.onBlueC, c.blueC),
+    'URL' => (Glyph.globe, c.onTealC, c.tealC),
+    'Notes' => (Glyph.note, c.onOrangeC, c.orangeC),
+    _ => (Glyph.note, c.onNeutralC, c.neutralC),
+  };
+  return Padding(
+    padding: const EdgeInsets.only(top: KSpace.xs),
+    child: _WorkspaceBadge(glyph: glyph, fill: fill, ink: ink),
+  );
+}
+
 class _DraftText extends StatefulWidget {
   const _DraftText({
     super.key,
@@ -17,6 +52,8 @@ class _DraftText extends StatefulWidget {
     required this.label,
     required this.onInput,
     required this.unaccepted,
+    required this.nextEditGroup,
+    required this.history,
     this.focus,
     this.obscure = false,
     this.multiline = false,
@@ -28,8 +65,10 @@ class _DraftText extends StatefulWidget {
   final Object identity;
   final String accepted, label;
   final bool obscure, multiline, readOnly, invalid;
-  final bool Function(String) onInput;
+  final bool Function(String, BigInt) onInput;
   final void Function(Object, bool) unaccepted;
+  final BigInt Function() nextEditGroup;
+  final ({VoidCallback? undo, VoidCallback? redo}) history;
   final FocusNode? focus;
   final Widget? trailing;
 
@@ -39,7 +78,10 @@ class _DraftText extends StatefulWidget {
 
 class _DraftTextState extends State<_DraftText> {
   late final _controller = TextEditingController(text: widget.accepted);
+  late final _focus = widget.focus ?? FocusNode();
+  late String _accepted = widget.accepted;
   late String _submitted = widget.accepted;
+  BigInt? _group;
   bool _updating = false;
   bool _rejected = false;
 
@@ -47,19 +89,32 @@ class _DraftTextState extends State<_DraftText> {
   void initState() {
     super.initState();
     _controller.addListener(_changed);
+    _focus.addListener(_focusChanged);
+  }
+
+  void _focusChanged() {
+    if (!_focus.hasFocus) _group = null;
+  }
+
+  void focusInput() {
+    _focus.requestFocus();
+    Scrollable.ensureVisible(
+      context,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
   }
 
   @override
   void didUpdateWidget(_DraftText old) {
     super.didUpdateWidget(old);
-    if (old.accepted == widget.accepted) return;
-    _submitted = widget.accepted;
+    if (_accepted == widget.accepted) return;
+    _submitted = _accepted = widget.accepted;
     _rejected = false;
-    if (_controller.text != widget.accepted) {
+    if (_controller.text != _accepted) {
       _updating = true;
       _controller.value = TextEditingValue(
-        text: widget.accepted,
-        selection: TextSelection.collapsed(offset: widget.accepted.length),
+        text: _accepted,
+        selection: TextSelection.collapsed(offset: _accepted.length),
       );
       _updating = false;
     }
@@ -74,7 +129,10 @@ class _DraftTextState extends State<_DraftText> {
     }
     if (_submitted != value.text) {
       _submitted = value.text;
-      _rejected = value.text != widget.accepted && !widget.onInput(value.text);
+      _rejected =
+          value.text != _accepted &&
+          !widget.onInput(value.text, _group ??= widget.nextEditGroup());
+      if (!_rejected) _accepted = value.text;
       setState(() {});
     }
     widget.unaccepted(widget.identity, _rejected);
@@ -82,15 +140,44 @@ class _DraftTextState extends State<_DraftText> {
 
   @override
   void dispose() {
+    _focus.removeListener(_focusChanged);
+    if (widget.focus == null) _focus.dispose();
     _controller.removeListener(_changed);
     _controller.dispose();
     super.dispose();
   }
 
+  Widget _contextMenu(BuildContext context, EditableTextState field) {
+    final items = field.contextMenuButtonItems;
+    final history = widget.history;
+    return AdaptiveTextSelectionToolbar.buttonItems(
+      anchors: field.contextMenuAnchors,
+      buttonItems: [
+        if (history.undo case final undo?)
+          ContextMenuButtonItem(
+            label: '撤销',
+            onPressed: () {
+              ContextMenuController.removeAny();
+              undo();
+            },
+          ),
+        if (history.redo case final redo?)
+          ContextMenuButtonItem(
+            label: '重做',
+            onPressed: () {
+              ContextMenuController.removeAny();
+              redo();
+            },
+          ),
+        ...items,
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) => KInputSurface(
     controller: _controller,
-    focusNode: widget.focus,
+    focusNode: _focus,
     obscure: widget.obscure,
     readOnly: widget.readOnly,
     lines: widget.multiline && !widget.obscure ? 3 : 1,
@@ -98,6 +185,7 @@ class _DraftTextState extends State<_DraftText> {
     hint: widget.label,
     error: _rejected || widget.invalid,
     trailing: widget.trailing,
+    contextMenuBuilder: _contextMenu,
   );
 }
 
@@ -108,7 +196,10 @@ class _DraftFieldRow extends StatelessWidget {
     required this.identity,
     required this.onApply,
     required this.onLocalInput,
+    required this.nextEditGroup,
+    required this.history,
     required this.onShow,
+    required this.onRemove,
     this.onGenerate,
     this.generatorFocus,
     required this.revealed,
@@ -119,7 +210,9 @@ class _DraftFieldRow extends StatelessWidget {
   final Object identity;
   final bool Function(DraftChangeView) onApply;
   final void Function(Object, bool) onLocalInput;
-  final VoidCallback onShow;
+  final BigInt Function() nextEditGroup;
+  final ({VoidCallback? undo, VoidCallback? redo}) history;
+  final VoidCallback onShow, onRemove;
   final VoidCallback? onGenerate;
   final FocusNode? generatorFocus;
   final bool revealed, readOnly;
@@ -127,16 +220,8 @@ class _DraftFieldRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    final c = ui.colors;
     final name = field.name;
     final label = _draftFieldLabel(name);
-    final (glyph, ink, fill) = switch (name) {
-      'Password' => (Glyph.lock, c.onRoseC, c.roseC),
-      'UserName' => (Glyph.identity, c.onBlueC, c.blueC),
-      'URL' => (Glyph.globe, c.onTealC, c.tealC),
-      'Notes' => (Glyph.note, c.onOrangeC, c.orangeC),
-      _ => (Glyph.note, c.onNeutralC, c.neutralC),
-    };
     final secret = field.isProtected || name == 'Password';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: KSpace.sm),
@@ -144,10 +229,7 @@ class _DraftFieldRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: KSpace.sm,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(top: KSpace.xs),
-            child: _WorkspaceBadge(glyph: glyph, fill: fill, ink: ink),
-          ),
+          _draftFieldBadge(ui, name),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -164,11 +246,14 @@ class _DraftFieldRow extends StatelessWidget {
                               accepted: name,
                               readOnly: readOnly,
                               unaccepted: onLocalInput,
-                              onInput: (value) => onApply(
+                              nextEditGroup: nextEditGroup,
+                              history: history,
+                              onInput: (value, group) => onApply(
                                 DraftChangeView(
                                   kind: DraftChangeKindView.renameField,
                                   field: name,
                                   text: value,
+                                  editGroup: group,
                                 ),
                               ),
                             ),
@@ -189,6 +274,7 @@ class _DraftFieldRow extends StatelessWidget {
                   ],
                 ),
                 _DraftText(
+                  key: GlobalObjectKey<_DraftTextState>(identity),
                   identity: (identity, false),
                   label: label,
                   accepted: field.value,
@@ -196,11 +282,14 @@ class _DraftFieldRow extends StatelessWidget {
                   obscure: secret && !revealed,
                   multiline: name == 'Notes',
                   unaccepted: onLocalInput,
-                  onInput: (value) => onApply(
+                  nextEditGroup: nextEditGroup,
+                  history: history,
+                  onInput: (value, group) => onApply(
                     DraftChangeView(
                       kind: DraftChangeKindView.setValue,
                       field: name,
                       text: value,
+                      editGroup: group,
                     ),
                   ),
                   trailing: Row(
@@ -225,12 +314,7 @@ class _DraftFieldRow extends StatelessWidget {
                         key: Key('draft-remove-$name'),
                         label: '移除$label',
                         glyph: Glyph.removeCircle,
-                        onPressed: () => onApply(
-                          DraftChangeView(
-                            kind: DraftChangeKindView.removeField,
-                            field: name,
-                          ),
-                        ),
+                        onPressed: readOnly ? null : onRemove,
                       ),
                     ],
                   ),

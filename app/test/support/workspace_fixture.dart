@@ -144,6 +144,8 @@ BrowsePageView workspacePage({
   String? scopeName,
   BrowseScopeView? parentScope,
   bool inRecycle = false,
+  int totalEntries = 5,
+  int favoriteEntries = 2,
 }) => BrowsePageView(
   inRecycle: inRecycle,
   scopeName: scopeName,
@@ -155,6 +157,8 @@ BrowsePageView workspacePage({
   page: 0,
   selectedMatches: selectedMatches,
   selectedPage: selectedPage,
+  totalEntries: totalEntries,
+  favoriteEntries: favoriteEntries,
 );
 
 typedef WorkspaceBrowseCall = ({
@@ -214,6 +218,8 @@ mixin WorkspaceFixtureResponses {
         tags: const ['团队', '工作'],
         scope: initialWorkspaceScope,
         writeRestriction: workspaceWriteRestriction,
+        totalEntries: 5,
+        favoriteEntries: 2,
       );
 
   BrowsePageView crateApiWorkspaceWorkspaceBrowse({

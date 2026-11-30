@@ -9,6 +9,7 @@ extension on _WorkspaceState {
     final ui = KUi.of(context);
     final c = ui.colors;
     final start = _start;
+    final results = _results;
     final rows = <Widget>[];
     void addScope(
       Key key,
@@ -18,6 +19,7 @@ extension on _WorkspaceState {
       Color fill,
       Color ink, {
       int depth = 0,
+      int? count,
     }) {
       rows.add(
         _NavigationRow(
@@ -28,6 +30,7 @@ extension on _WorkspaceState {
           ink: ink,
           rail: rail,
           depth: depth,
+          count: count,
           selected: _scope == scope,
           onTap: () => _navigate(scope),
         ),
@@ -56,6 +59,7 @@ extension on _WorkspaceState {
       Glyph.vault,
       c.blue,
       c.surface,
+      count: results?.totalEntries ?? start?.totalEntries,
     );
     addScope(
       const Key('workspace-favorites'),
@@ -64,6 +68,7 @@ extension on _WorkspaceState {
       Glyph.star,
       c.rose,
       c.surface,
+      count: results?.favoriteEntries ?? start?.favoriteEntries,
     );
     final tags = start?.tags ?? [];
     Widget tagRow(VoidCallback press) => _NavigationRow(
@@ -268,29 +273,14 @@ extension on _WorkspaceState {
     );
     final info = vault == null
         ? null
-        : KMenuAnchor(
-            menuChildren: [
-              KMenuHeader(title: vault.fileName),
-              if (vault.directory.isNotEmpty)
-                KMenuHeader(title: vault.directory),
-              if (vault.kdbxMinor != null)
-                KMenuHeader(title: 'KDBX 4.${vault.kdbxMinor}'),
-              if (restriction ==
-                  WriteRestrictionView.safePublicationUnavailable)
-                const KMenuHeader(title: '此位置无法安全写入'),
-              if (_canWrite)
-                KMenuRow(
-                  key: const Key('workspace-library-settings'),
-                  label: '当前库设置',
-                  onPressed: _openLibrarySettings,
-                ),
-            ],
-            builder: (_, menu) => KIconAction(
-              key: const Key('workspace-library-info'),
-              glyph: Glyph.info,
-              label: '密码库信息',
-              onPressed: menu.open,
-            ),
+        : _vaultInfo(
+            vault,
+            rail: rail,
+            status: switch (restriction) {
+              WriteRestrictionView.safePublicationUnavailable => '此位置无法安全写入',
+              WriteRestrictionView.filePermission => '此文件只允许读取',
+              null => null,
+            },
           );
     if (rail) {
       return Column(children: [mark, ?info]);
@@ -327,6 +317,49 @@ extension on _WorkspaceState {
       ],
     );
   }
+
+  Widget _vaultInfo(
+    VaultSummary vault, {
+    required bool rail,
+    required String? status,
+  }) {
+    return OverlayPortal.overlayChildLayoutBuilder(
+      controller: _workspaceInfo,
+      overlayChildBuilder: (context, info) {
+        final anchor = MatrixUtils.transformRect(
+          info.childPaintTransform,
+          Offset.zero & info.childSize,
+        );
+        return VaultInfoPanel(
+          vault: vault,
+          anchor: anchor,
+          beside: rail ? KLayout.rail : null,
+          alignLeft: KSpace.sm,
+          groupId: _workspaceInfo,
+          status: status,
+          onClose: () => _closeVaultInfo(restoreFocus: true),
+          showReveal: false,
+          onSettings: _canWrite
+              ? () {
+                  _closeVaultInfo();
+                  _openLibrarySettings();
+                }
+              : null,
+        );
+      },
+      child: TapRegion(
+        groupId: _workspaceInfo,
+        child: KIconAction(
+          key: const Key('workspace-library-info'),
+          glyph: Glyph.info,
+          label: '密码库信息',
+          focusNode: _workspaceInfoFocus,
+          selected: _workspaceInfo.isShowing,
+          onPressed: _toggleVaultInfo,
+        ),
+      ),
+    );
+  }
 }
 
 class _NavigationRow extends StatelessWidget {
@@ -339,6 +372,7 @@ class _NavigationRow extends StatelessWidget {
     required this.rail,
     required this.onTap,
     this.depth = 0,
+    this.count,
     this.selected = false,
     this.focusNode,
   });
@@ -347,6 +381,7 @@ class _NavigationRow extends StatelessWidget {
   final Color fill, ink;
   final bool rail, selected;
   final int depth;
+  final int? count;
   final VoidCallback onTap;
   final FocusNode? focusNode;
   @override
@@ -362,7 +397,7 @@ class _NavigationRow extends StatelessWidget {
           : GlyphIcon(glyph!, size: KIconSize.md, color: ink),
     );
     final row = KListAction(
-      label: label,
+      label: count == null ? label : '$label，$count 个条目',
       selected: selected,
       onPressed: onTap,
       focusNode: focusNode,
@@ -390,6 +425,16 @@ class _NavigationRow extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (count case final value?) ...[
+                    const SizedBox(width: KSpace.sm),
+                    Text(
+                      '$value',
+                      style: ui.style(
+                        ui.type.caption,
+                        color: ui.colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

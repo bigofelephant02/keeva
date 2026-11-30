@@ -276,7 +276,10 @@ extension on _WorkspaceState {
                       final offset = index - page.groups.length;
                       final entry = page.entries[offset];
                       final title = entry.title ?? '（无标题）';
-                      final section = _section(entry);
+                      final section =
+                          _scope.kind != ScopeKindView.group && !_inRecycle
+                          ? _section(entry)
+                          : null;
                       final row = ConstrainedBox(
                         constraints: BoxConstraints(minHeight: ui.metrics.row),
                         child: _WorkspaceItem(
@@ -306,8 +309,10 @@ extension on _WorkspaceState {
                         key: entry.id == _savedEntryId ? _savedEntryKey : null,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (offset == 0 ||
-                              _section(page.entries[offset - 1]) != section)
+                          if (section != null &&
+                              (offset == 0 ||
+                                  _section(page.entries[offset - 1]) !=
+                                      section))
                             Padding(
                               padding: const EdgeInsets.fromLTRB(
                                 KSpace.sm,

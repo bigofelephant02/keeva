@@ -28,6 +28,7 @@ class KInputSurface extends StatefulWidget {
     this.keyboardType,
     this.lines = 1,
     this.readOnly = false,
+    this.contextMenuBuilder,
   });
 
   final TextEditingController controller;
@@ -38,6 +39,7 @@ class KInputSurface extends StatefulWidget {
   final Widget? leading, trailing;
   final ValueChanged<String>? onChanged, onSubmitted;
   final int lines;
+  final EditableTextContextMenuBuilder? contextMenuBuilder;
 
   @override
   State<KInputSurface> createState() => _KInputSurfaceState();
@@ -157,6 +159,8 @@ class _KInputSurfaceState extends State<KInputSurface> {
                     autocorrect: false,
                     enableSuggestions: !widget.obscure,
                     enableIMEPersonalizedLearning: false,
+                    contextMenuBuilder:
+                        widget.contextMenuBuilder ?? _defaultContextMenu,
                     // collapsed 只清掉 border；其余状态边框为 null 时会用主题的
                     // focusedBorder 补上，在外框里再画一圈内框。这里全部显式关掉。
                     // 不用 InputDecorator：它在 macOS 系统字体下按基线把文字区下推约 4，光标偏下。
@@ -170,6 +174,16 @@ class _KInputSurfaceState extends State<KInputSurface> {
         ],
       ),
     );
+  }
+
+  static Widget _defaultContextMenu(
+    BuildContext context,
+    EditableTextState field,
+  ) {
+    if (SystemContextMenu.isSupportedByField(field)) {
+      return SystemContextMenu.editableText(editableTextState: field);
+    }
+    return AdaptiveTextSelectionToolbar.editableText(editableTextState: field);
   }
 }
 

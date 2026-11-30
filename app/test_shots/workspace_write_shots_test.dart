@@ -140,6 +140,10 @@ class _WriteFixture extends WorkspaceStructureFixture {
       hasTotp: false,
       attachments: const [],
       dirty: draft.dirty,
+      canUndo: draft.canUndo,
+      canRedo: draft.canRedo,
+      availableStandardFields: draft.availableStandardFields,
+      removedFields: draft.removedFields,
     );
   }
 }

@@ -38,6 +38,7 @@ class _WorkspaceDraftEditor extends StatefulWidget {
     required this.onClose,
     required this.onOpenGenerator,
     required this.onSave,
+    required this.onHistoryChanged,
     this.entry,
   });
 
@@ -51,6 +52,7 @@ class _WorkspaceDraftEditor extends StatefulWidget {
   final ValueChanged<DraftView> onClose;
   final ValueChanged<FocusNode> onOpenGenerator;
   final Future<void> Function(DraftView) onSave;
+  final VoidCallback? onHistoryChanged;
 
   @override
   State<_WorkspaceDraftEditor> createState() => _WorkspaceDraftEditorState();
@@ -63,10 +65,14 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   final _formFocus = FocusScopeNode();
   final _generatorFocus = FocusNode();
   final _attachmentFocus = FocusNode();
+  final _addFieldFocus = FocusNode();
+  final _restoreFocus = FocusNode();
   final _identities = <String, Object>{};
   final _unaccepted = <Object>{};
+  final _groupNames = <String, String>{};
   BigInt _operation = BigInt.zero;
-  String? _visibleField, _selectedGroupName;
+  BigInt _editGroup = BigInt.zero;
+  String? _visibleField, _lastRemovedField;
   Widget Function(VoidCallback)? _prompt;
   FocusNode? _promptOrigin;
   String? _issue, _titleIssue;
@@ -76,6 +82,21 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   bool get _busy => _saving || _addingAttachment;
   bool _retrySave = false;
   bool _saveBlocked = false;
+  bool _customField = false;
+
+  bool get _historyReady =>
+      !_busy && _prompt == null && !_customField && _unaccepted.isEmpty;
+
+  ({VoidCallback? undo, VoidCallback? redo}) get _history {
+    return (
+      undo: _historyReady && _draft.canUndo
+          ? () => _stepHistory(redo: false)
+          : null,
+      redo: _historyReady && _draft.canRedo
+          ? () => _stepHistory(redo: true)
+          : null,
+    );
+  }
 
   @override
   void initState() {
@@ -97,10 +118,27 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
     _formFocus.dispose();
     _generatorFocus.dispose();
     _attachmentFocus.dispose();
+    _addFieldFocus.dispose();
+    _restoreFocus.dispose();
     super.dispose();
   }
 
   BigInt _nextOperation() => _operation += BigInt.one;
+  BigInt _nextEditGroup() => _editGroup += BigInt.one;
+
+  void _stepHistory({required bool redo}) {
+    if (!_historyReady || !(redo ? _draft.canRedo : _draft.canUndo)) return;
+    if (_apply(
+      DraftChangeView(
+        kind: redo ? DraftChangeKindView.redo : DraftChangeKindView.undo,
+      ),
+    )) {
+      setState(() {
+        _visibleField = null;
+        _titleIssue = null;
+      });
+    }
+  }
 
   void _localInput(Object identity, bool blocked) {
     final changed = blocked
@@ -109,7 +147,11 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
     if (changed) setState(() {});
   }
 
-  bool _apply(DraftChangeView change, {bool showTemplateConflict = false}) {
+  bool _apply(
+    DraftChangeView change, {
+    bool showTemplateConflict = false,
+    ValueChanged<String>? onIssue,
+  }) {
     if (_busy) return false;
     try {
       final reply = workspaceUpdateDraft(
@@ -134,6 +176,8 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
       if (showTemplateConflict &&
           error.kind == DraftIssueKindView.templateWouldRemoveFields) {
         _confirmTemplate(change.template!, error.fields);
+      } else if (onIssue != null) {
+        onIssue(_draftIssueText(error.kind));
       } else {
         setState(() => _issue = _draftIssueText(error.kind));
       }
@@ -144,6 +188,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   void _accept(DraftView reply) {
     _draft = reply;
     final names = reply.fields.map((field) => field.name).toSet();
+    if (!names.contains(_visibleField)) _visibleField = null;
     _identities.removeWhere((name, identity) {
       if (names.contains(name)) return false;
       _unaccepted.remove((identity, true));
@@ -151,6 +196,46 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
       return true;
     });
     _issue = null;
+  }
+
+  void _openCustomField() => setState(() => _customField = true);
+
+  void _closeCustomField() {
+    setState(() => _customField = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _addFieldFocus.requestFocus();
+        if (_addFieldFocus.context case final context?) {
+          Scrollable.ensureVisible(
+            context,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+          );
+        }
+      }
+    });
+  }
+
+  String? _submitCustomField(String name, bool protect) {
+    final existing = _draft.fields.map((field) => field.name).toSet();
+    String? issue;
+    if (!_apply(
+      DraftChangeView(
+        kind: DraftChangeKindView.addField,
+        field: name,
+        flag: protect,
+      ),
+      onIssue: (message) => issue = message,
+    )) {
+      return issue ?? '无法添加字段';
+    }
+    setState(() => _customField = false);
+    for (final field in _draft.fields) {
+      if (!existing.contains(field.name)) {
+        _focusField(field.name);
+        break;
+      }
+    }
+    return null;
   }
 
   Future<void> _pickAttachment() async {
@@ -278,6 +363,10 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
       _closePrompt();
       return;
     }
+    if (_customField) {
+      _closeCustomField();
+      return;
+    }
     if (!_draft.dirty && _unaccepted.isEmpty) {
       _discard();
       return;
@@ -305,7 +394,11 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   }
 
   Future<void> _save() async {
-    if (_busy || _saveBlocked || !_draft.dirty || _unaccepted.isNotEmpty) {
+    if (_busy ||
+        _saveBlocked ||
+        !_draft.dirty ||
+        _customField ||
+        _unaccepted.isNotEmpty) {
       return;
     }
     final origin = _formFocus.focusedChild;
@@ -395,7 +488,11 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
         reserveLabel: '重试保存',
         busy: _saving,
         onPressed:
-            !_busy && !_saveBlocked && _draft.dirty && _unaccepted.isEmpty
+            !_busy &&
+                !_saveBlocked &&
+                _draft.dirty &&
+                !_customField &&
+                _unaccepted.isEmpty
             ? _save
             : null,
       ),
@@ -428,11 +525,14 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                 obscure: title.isProtected,
                 invalid: _titleIssue != null,
                 unaccepted: _localInput,
-                onInput: (value) => _apply(
+                nextEditGroup: _nextEditGroup,
+                history: _history,
+                onInput: (value, group) => _apply(
                   DraftChangeView(
                     kind: DraftChangeKindView.setValue,
                     field: title.name,
                     text: value,
+                    editGroup: group,
                   ),
                 ),
               ),
@@ -448,7 +548,35 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
             ],
           ),
         ),
+        if (!widget.compact) _historyTools(ui),
       ],
+    );
+  }
+
+  Widget _historyTools(KUi ui) {
+    final history = _history;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: ui.colors.containerHigh,
+        borderRadius: BorderRadius.circular(KRadius.control),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          KIconAction(
+            key: const Key('workspace-draft-undo'),
+            glyph: Glyph.undo,
+            label: '撤销',
+            onPressed: history.undo,
+          ),
+          KIconAction(
+            key: const Key('workspace-draft-redo'),
+            glyph: Glyph.redo,
+            label: '重做',
+            onPressed: history.redo,
+          ),
+        ],
+      ),
     );
   }
 
@@ -480,7 +608,12 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
       KButton(
-        _selectedGroupName ?? _groupName(widget.root, _draft.groupId) ?? '所属分组',
+        _groupNames[_draft.groupId] ??
+            _groupName(widget.root, _draft.groupId) ??
+            (widget.entry?.groupId == _draft.groupId
+                ? widget.entry?.groupName
+                : null) ??
+            '所属分组',
         key: const Key('workspace-draft-group'),
         kind: KButtonKind.quiet,
         glyph: Glyph.folder,
@@ -514,7 +647,22 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
 
   Widget _fields(KUi ui) {
     final c = ui.colors;
-    final fields = _draft.fields.where((field) => field.name != 'Title');
+    final rows = <(String, Widget?)>[
+      for (final field in _draft.fields)
+        (field.name, field.name == 'Title' ? null : _buildField(field)),
+    ];
+    for (final removed in _draft.removedFields) {
+      rows.insert(removed.index, (removed.name, _removedField(removed)));
+    }
+    final fields =
+        [
+          for (final (index, (name, child)) in rows.indexed)
+            if (child != null)
+              (index: index, rank: _draftFieldRank(name), child: child),
+        ]..sort((a, b) {
+          final order = a.rank.compareTo(b.rank);
+          return order == 0 ? a.index.compareTo(b.index) : order;
+        });
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: KSpace.sm,
@@ -523,13 +671,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
           spacing: KSpace.sm,
           children: [
             Expanded(child: Text('字段', style: ui.style(ui.type.rowTitle))),
-            KButton(
-              '添加字段',
-              key: const Key('workspace-draft-add-field'),
-              kind: KButtonKind.tonal,
-              glyph: Glyph.plus,
-              onPressed: _addField,
-            ),
+            _addFieldButton(),
           ],
         ),
         if (fields.isNotEmpty)
@@ -543,13 +685,19 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final (index, field) in fields.indexed) ...[
+                for (final (index, row) in fields.indexed) ...[
                   if (index > 0)
                     Divider(color: c.outline, height: KStroke.border),
-                  _buildField(field),
+                  row.child,
                 ],
               ],
             ),
+          ),
+        if (_customField)
+          _DraftCustomField(
+            key: const Key('workspace-draft-custom-field'),
+            onCancel: _closeCustomField,
+            onSubmit: _submitCustomField,
           ),
       ],
     );
@@ -562,6 +710,8 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
       field: field,
       identity: identity,
       onApply: _apply,
+      nextEditGroup: _nextEditGroup,
+      history: _history,
       onLocalInput: _localInput,
       onShow: () => setState(() {
         _visibleField = _visibleField == field.name ? null : field.name;
@@ -573,6 +723,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
               widget.onOpenGenerator(_generatorFocus);
             },
       generatorFocus: field.name == 'Password' ? _generatorFocus : null,
+      onRemove: () => _removeField(field.name),
       revealed: _visibleField == field.name,
       readOnly: _busy,
     );
@@ -580,6 +731,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
 
   @override
   Widget build(BuildContext context) {
+    widget.onHistoryChanged?.call();
     final ui = KUi.of(context);
     final c = ui.colors;
     final prompt = _prompt;
@@ -624,6 +776,16 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                             keyboardDismissBehavior:
                                 ScrollViewKeyboardDismissBehavior.onDrag,
                             children: [
+                              if (widget.compact)
+                                Align(
+                                  alignment: AlignmentDirectional.centerEnd,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(
+                                      bottom: KSpace.sm,
+                                    ),
+                                    child: _historyTools(ui),
+                                  ),
+                                ),
                               _identity(ui),
                               const SizedBox(height: KSpace.lg),
                               _fields(ui),

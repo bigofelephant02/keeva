@@ -12,7 +12,7 @@ import 'session.dart';
 import 'workspace_save.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `fmt`, `from`, `from`, `from`, `from`, `try_from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`
 
 DraftView workspaceBeginDraft({
   required String session,
@@ -178,6 +178,10 @@ enum DraftChangeKindView {
   setTotp,
   removeTotp,
   removeAttachment,
+  undo,
+  redo,
+  addStandardField,
+  restoreField,
 }
 
 class DraftChangeView {
@@ -187,6 +191,8 @@ class DraftChangeView {
   final bool? flag;
   final List<String>? tags;
   final DraftTemplateView? template;
+  final BigInt? editGroup;
+  final DraftStandardFieldView? standardField;
 
   const DraftChangeView({
     required this.kind,
@@ -195,6 +201,8 @@ class DraftChangeView {
     this.flag,
     this.tags,
     this.template,
+    this.editGroup,
+    this.standardField,
   });
 
   @override
@@ -204,7 +212,9 @@ class DraftChangeView {
       text.hashCode ^
       flag.hashCode ^
       tags.hashCode ^
-      template.hashCode;
+      template.hashCode ^
+      editGroup.hashCode ^
+      standardField.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -216,7 +226,9 @@ class DraftChangeView {
           text == other.text &&
           flag == other.flag &&
           tags == other.tags &&
-          template == other.template;
+          template == other.template &&
+          editGroup == other.editGroup &&
+          standardField == other.standardField;
 }
 
 class DraftFieldView {
@@ -286,6 +298,32 @@ class DraftIssueView implements FrbException {
           fields == other.fields;
 }
 
+class DraftRemovedFieldView {
+  final String name;
+  final bool fixedName;
+  final int index;
+
+  const DraftRemovedFieldView({
+    required this.name,
+    required this.fixedName,
+    required this.index,
+  });
+
+  @override
+  int get hashCode => name.hashCode ^ fixedName.hashCode ^ index.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DraftRemovedFieldView &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          fixedName == other.fixedName &&
+          index == other.index;
+}
+
+enum DraftStandardFieldView { username, password, url, notes }
+
 enum DraftTemplateView { login, secureNote, bankCard, identity, server }
 
 class DraftView {
@@ -299,6 +337,10 @@ class DraftView {
   final bool hasTotp;
   final List<DraftAttachmentView> attachments;
   final bool dirty;
+  final bool canUndo;
+  final bool canRedo;
+  final List<DraftStandardFieldView> availableStandardFields;
+  final List<DraftRemovedFieldView> removedFields;
 
   const DraftView({
     required this.draftId,
@@ -311,6 +353,10 @@ class DraftView {
     required this.hasTotp,
     required this.attachments,
     required this.dirty,
+    required this.canUndo,
+    required this.canRedo,
+    required this.availableStandardFields,
+    required this.removedFields,
   });
 
   @override
@@ -324,7 +370,11 @@ class DraftView {
       tags.hashCode ^
       hasTotp.hashCode ^
       attachments.hashCode ^
-      dirty.hashCode;
+      dirty.hashCode ^
+      canUndo.hashCode ^
+      canRedo.hashCode ^
+      availableStandardFields.hashCode ^
+      removedFields.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -340,5 +390,9 @@ class DraftView {
           tags == other.tags &&
           hasTotp == other.hasTotp &&
           attachments == other.attachments &&
-          dirty == other.dirty;
+          dirty == other.dirty &&
+          canUndo == other.canUndo &&
+          canRedo == other.canRedo &&
+          availableStandardFields == other.availableStandardFields &&
+          removedFields == other.removedFields;
 }

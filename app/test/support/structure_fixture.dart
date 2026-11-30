@@ -8,6 +8,7 @@ import 'workspace_fixture.dart';
 
 class WorkspaceStructureFixture extends WorkspaceDraftFixture {
   final previews = <StructureIntentView>[];
+  final destinationRequests = <String?>[];
   final cancelled = <BigInt>[];
   final committed = <({BigInt reference, StructureDecisionView decision})>[];
   final deleted = <(String, String, bool)>[];
@@ -22,6 +23,7 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
   void resetStructure() {
     resetDraft();
     previews.clear();
+    destinationRequests.clear();
     cancelled.clear();
     committed.clear();
     deleted.clear();
@@ -126,12 +128,35 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
     String? parent,
   }) {
     expect(reference, BigInt.from(27));
-    if (parent == 'work') {
-      return const StructureDestinationPageView(
+    destinationRequests.add(parent);
+    final moving = previews.last.kind == StructureIntentKindView.move;
+    if (parent == 'work' || (parent == null && moving)) {
+      return StructureDestinationPageView(
         parent: 'root',
         current: StructureDestinationChoiceView(
           id: 'work',
           name: '工作',
+          isRoot: false,
+          canSelect: !moving,
+          hasChildren: true,
+        ),
+        children: const [
+          StructureDestinationChoiceView(
+            id: 'ops',
+            name: '运维',
+            isRoot: false,
+            canSelect: true,
+            hasChildren: false,
+          ),
+        ],
+      );
+    }
+    if (parent == 'ops') {
+      return const StructureDestinationPageView(
+        parent: 'work',
+        current: StructureDestinationChoiceView(
+          id: 'ops',
+          name: '运维',
           isRoot: false,
           canSelect: true,
           hasChildren: false,

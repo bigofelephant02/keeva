@@ -18,7 +18,7 @@ pub enum AttachmentState {
     Replacement,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Attachment {
     pub name: Zeroizing<String>,
     pub size: usize,
@@ -150,12 +150,7 @@ impl Uploads {
 
     pub(super) fn reconcile(&mut self, view: &View) {
         self.accepted.retain(|blob| {
-            blob.draft != view.revision.draft
-                || view
-                    .form
-                    .attachments
-                    .iter()
-                    .any(|item| item.blob == Some(blob.id))
+            blob.draft != view.revision.draft || view.retained_attachments.contains(&blob.id)
         });
         if self
             .pending
@@ -332,6 +327,7 @@ impl Store {
             &upload.revision,
             operation,
             fingerprint,
+            Transition::Edit(None),
             |payload, _| {
                 let attachment = metadata.ok_or(Error::AttachmentExpired)?;
                 let attachments = &mut payload.form.attachments;

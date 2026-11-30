@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
-use super::{Error, attachments::Attachment};
+use super::{Error, attachments::Attachment, digest};
 use crate::session::totp;
 
 const MAX_FIELD_BYTES: usize = 8192;
@@ -30,6 +30,30 @@ const STANDARD_NAMES: [&str; 5] = [
     fields::URL,
     fields::NOTES,
 ];
+// Reserve the standard labels for new custom keys. Imported keys keep their
+// spelling and remain editable by their exact stored name.
+const STANDARD_LABELS: [&str; 5] = ["标题", "用户名", "密码", "网址", "备注"];
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+pub enum StandardField {
+    Username,
+    Password,
+    Url,
+    Notes,
+}
+
+impl StandardField {
+    const ALL: [Self; 4] = [Self::Username, Self::Password, Self::Url, Self::Notes];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Username => fields::USERNAME,
+            Self::Password => fields::PASSWORD,
+            Self::Url => fields::URL,
+            Self::Notes => fields::NOTES,
+        }
+    }
+}
 
 impl Template {
     pub(super) fn key(self) -> &'static str {
@@ -91,12 +115,25 @@ impl Template {
     }
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Field {
     pub name: Zeroizing<String>,
     pub value: Zeroizing<String>,
     pub protected: bool,
     pub fixed_name: bool,
+}
+
+#[derive(Clone, Deserialize, Eq, PartialEq, Serialize)]
+struct RemovedRecord {
+    index: usize,
+    field: Field,
+}
+
+pub struct RemovedField {
+    pub name: Zeroizing<String>,
+    pub fixed_name: bool,
+    /// Position in the original order of active and removed rows.
+    pub index: usize,
 }
 
 fn blank_field(name: &str, protected: bool, fixed_name: bool) -> Field {
@@ -110,25 +147,26 @@ fn blank_field(name: &str, protected: bool, fixed_name: bool) -> Field {
 
 /// The model contains only editable data. Auxiliary KDBX fields and metadata
 /// stay in the authenticated source. A later save applies only accepted changes.
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Form {
     pub template: Option<Template>,
     pub group: Uuid,
     pub fields: Vec<Field>,
+    removed: Vec<RemovedRecord>,
     pub tags: Vec<Zeroizing<String>>,
     saved_totp: SavedTotp,
     has_totp: bool,
     pub attachments: Vec<Attachment>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Eq, PartialEq, Serialize)]
 enum SavedTotp {
     Absent,
     Configured,
     Unrecognized,
 }
 
-#[derive(Default, Deserialize, Serialize)]
+#[derive(Clone, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub(super) enum TotpEdit {
     #[default]
     Unchanged,
@@ -138,12 +176,15 @@ pub(super) enum TotpEdit {
 
 #[derive(Serialize)]
 pub enum Change {
+    Undo,
+    Redo,
     SetTotp(Zeroizing<String>),
     RemoveTotp,
     RemoveAttachment(String),
     SetValue {
         field: String,
         value: Zeroizing<String>,
+        edit_group: Option<u64>,
     },
     SetProtection {
         field: String,
@@ -154,11 +195,18 @@ pub enum Change {
         value: Zeroizing<String>,
         protected: bool,
     },
+    AddStandardField {
+        field: StandardField,
+    },
     RenameField {
         field: String,
         name: Zeroizing<String>,
+        edit_group: Option<u64>,
     },
     RemoveField {
+        field: String,
+    },
+    RestoreField {
         field: String,
     },
     SetGroup(Uuid),
@@ -179,6 +227,7 @@ impl Form {
                 .iter()
                 .map(|(name, protected)| blank_field(name, *protected, true))
                 .collect(),
+            removed: Vec::new(),
             tags: Vec::new(),
             saved_totp: SavedTotp::Absent,
             has_totp: false,
@@ -236,6 +285,7 @@ impl Form {
             template,
             group: entry.parent().id().uuid(),
             fields,
+            removed: Vec::new(),
             tags,
             saved_totp,
             has_totp,
@@ -254,6 +304,37 @@ impl Form {
             .is_none_or(|field| field.value.trim().is_empty())
     }
 
+    pub(super) fn fingerprint(&self, totp: &TotpEdit) -> Result<[u8; 32], Error> {
+        digest(&(
+            self.template,
+            self.group,
+            &self.fields,
+            &self.tags,
+            &self.saved_totp,
+            self.has_totp,
+            &self.attachments,
+            totp,
+        ))
+    }
+
+    pub(super) fn available_standard_fields(&self) -> Vec<StandardField> {
+        StandardField::ALL
+            .into_iter()
+            .filter(|field| self.standard_slot(*field).is_ok())
+            .collect()
+    }
+
+    pub(super) fn take_removed_fields(&mut self) -> Vec<RemovedField> {
+        std::mem::take(&mut self.removed)
+            .into_iter()
+            .map(|item| RemovedField {
+                index: item.index,
+                name: item.field.name,
+                fixed_name: item.field.fixed_name,
+            })
+            .collect()
+    }
+
     pub(super) fn apply(
         &mut self,
         change: Change,
@@ -263,6 +344,7 @@ impl Form {
         known_tags: impl FnOnce() -> Vec<String>,
     ) -> Result<(), Error> {
         match change {
+            Change::Undo | Change::Redo => unreachable!("history applies to the whole draft"),
             Change::SetTotp(input) => {
                 if matches!(self.saved_totp, SavedTotp::Unrecognized) {
                     return Err(Error::UnrecognizedTotp);
@@ -287,7 +369,7 @@ impl Form {
                     .ok_or(Error::NoSuchAttachment)?;
                 self.attachments.remove(index);
             }
-            Change::SetValue { field, value } => {
+            Change::SetValue { field, value, .. } => {
                 self.set_value(&field, value)?;
             }
             Change::SetProtection { field, protected } => {
@@ -300,39 +382,73 @@ impl Form {
             } => {
                 validate_name(&name)?;
                 validate_value(&value)?;
-                self.require_unique(&name, None)?;
-                if self.fields.len() >= MAX_FIELDS {
-                    return Err(Error::Limit);
-                }
+                self.require_custom_name(&name, None)?;
+                self.require_space()?;
                 self.fields.push(Field {
-                    fixed_name: fixed_name(&name, self.template),
+                    fixed_name: false,
                     name,
                     value,
                     protected,
                 });
             }
-            Change::RenameField { field, name } => {
-                validate_name(&name)?;
-                if fixed_name(&name, self.template) {
+            Change::AddStandardField { field } => {
+                if let Some(index) = self.standard_slot(field)? {
+                    self.restore_field(index)?;
+                } else {
+                    self.fields.push(blank_field(
+                        field.name(),
+                        field == StandardField::Password,
+                        true,
+                    ));
+                }
+            }
+            Change::RenameField { field, name, .. } => {
+                let index = self
+                    .fields
+                    .iter()
+                    .position(|item| item.name.as_str() == field)
+                    .ok_or(Error::NoSuchField)?;
+                if self.fields[index].fixed_name {
                     return Err(Error::FixedFieldName);
                 }
-                self.require_unique(&name, Some(&field))?;
-                let original = self.field_mut(&field)?;
-                if original.fixed_name {
-                    return Err(Error::FixedFieldName);
+                if self.fields[index].name != name {
+                    validate_name(&name)?;
+                    self.require_custom_name(&name, Some(&field))?;
+                    self.fields[index].name = name;
                 }
-                original.name = name;
             }
             Change::RemoveField { field } => {
                 if field == fields::TITLE {
                     return Err(Error::TitleRequired);
                 }
-                let index = self
+                let active_index = self
                     .fields
                     .iter()
                     .position(|f| f.name.as_str() == field)
                     .ok_or(Error::NoSuchField)?;
-                self.fields.remove(index);
+                let mut index = active_index;
+                for item in &self.removed {
+                    if item.index > index {
+                        break;
+                    }
+                    index += 1;
+                }
+                let insertion = self.removed.partition_point(|item| item.index < index);
+                self.removed.insert(
+                    insertion,
+                    RemovedRecord {
+                        index,
+                        field: self.fields.remove(active_index),
+                    },
+                );
+            }
+            Change::RestoreField { field } => {
+                let index = self
+                    .removed
+                    .iter()
+                    .position(|item| item.field.name.as_str() == field)
+                    .ok_or(Error::NoSuchField)?;
+                self.restore_field(index)?;
             }
             Change::SetGroup(group) => {
                 if !valid_group(group) {
@@ -379,6 +495,52 @@ impl Form {
         Ok(())
     }
 
+    fn require_custom_name(&self, name: &str, except: Option<&str>) -> Result<(), Error> {
+        if fixed_name(name, self.template) || STANDARD_LABELS.contains(&name) {
+            return Err(Error::DuplicateField);
+        }
+        self.require_unique(name, except)?;
+        let folded = name.to_lowercase();
+        if self
+            .removed
+            .iter()
+            .any(|item| item.field.name.to_lowercase() == folded)
+        {
+            return Err(Error::DuplicateField);
+        }
+        Ok(())
+    }
+
+    fn require_space(&self) -> Result<(), Error> {
+        if self.fields.len() + self.removed.len() >= MAX_FIELDS {
+            return Err(Error::Limit);
+        }
+        Ok(())
+    }
+
+    fn standard_slot(&self, field: StandardField) -> Result<Option<usize>, Error> {
+        let name = field.name();
+        self.require_unique(name, None)?;
+        let mut matching = self.removed.iter().enumerate().filter_map(|(index, item)| {
+            item.field.name.eq_ignore_ascii_case(name).then_some(index)
+        });
+        let index = matching.next();
+        if matching.next().is_some() {
+            return Err(Error::DuplicateField);
+        }
+        if index.is_none() {
+            self.require_space()?;
+        }
+        Ok(index)
+    }
+
+    fn restore_field(&mut self, removed_index: usize) -> Result<(), Error> {
+        self.require_unique(&self.removed[removed_index].field.name, None)?;
+        let item = self.removed.remove(removed_index);
+        self.fields.insert(item.index - removed_index, item.field);
+        Ok(())
+    }
+
     fn change_template(&mut self, new: Template, confirmed: bool) -> Result<(), Error> {
         let old = self.template.unwrap_or(Template::Login);
         if old == new {
@@ -404,21 +566,40 @@ impl Form {
                 return Err(Error::TemplateWouldRemoveFields(lost));
             }
         }
-        self.fields.retain(|f| !disappears(f));
+        let mut slots: Vec<_> = std::mem::take(&mut self.fields)
+            .into_iter()
+            .map(|field| (field, false))
+            .collect();
+        for item in std::mem::take(&mut self.removed) {
+            slots.insert(item.index, (item.field, true));
+        }
+        for (field, removed) in slots.into_iter().filter(|(field, _)| !disappears(field)) {
+            if removed {
+                self.removed.push(RemovedRecord {
+                    index: self.fields.len() + self.removed.len(),
+                    field,
+                });
+            } else {
+                self.fields.push(field);
+            }
+        }
         for (name, protected) in new.fields() {
             if !self
                 .fields
                 .iter()
+                .chain(self.removed.iter().map(|item| &item.field))
                 .any(|field| field.name.eq_ignore_ascii_case(name))
             {
+                self.require_space()?;
                 self.fields.push(blank_field(name, *protected, true));
             }
         }
-        for field in &mut self.fields {
+        for field in self
+            .fields
+            .iter_mut()
+            .chain(self.removed.iter_mut().map(|item| &mut item.field))
+        {
             field.fixed_name = fixed_name(&field.name, Some(new));
-        }
-        if self.fields.len() > MAX_FIELDS {
-            return Err(Error::Limit);
         }
         self.template = Some(new);
         Ok(())

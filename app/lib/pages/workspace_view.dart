@@ -26,6 +26,8 @@ typedef _ListLocation = ({BrowseScopeView scope, int page, double offset});
 
 class _WorkspaceState extends State<Workspace> {
   final _scaffold = GlobalKey<ScaffoldState>();
+  final _workspaceInfo = OverlayPortalController();
+  final _workspaceInfoFocus = FocusNode();
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
   final _drawerFocus = FocusNode();
@@ -314,6 +316,20 @@ class _WorkspaceState extends State<Workspace> {
     setState(() => _tagSheet = true);
   }
 
+  void _toggleVaultInfo() {
+    if (_workspaceInfo.isShowing) {
+      _closeVaultInfo(restoreFocus: true);
+    } else {
+      setState(_workspaceInfo.show);
+    }
+  }
+
+  void _closeVaultInfo({bool restoreFocus = false}) {
+    if (!_workspaceInfo.isShowing) return;
+    setState(_workspaceInfo.hide);
+    if (restoreFocus) _workspaceInfoFocus.requestFocus();
+  }
+
   void _closeTagSheet() {
     setState(() => _tagSheet = false);
     if (MediaQuery.sizeOf(context).width < KBreakpoint.medium) {
@@ -487,17 +503,39 @@ class _WorkspaceState extends State<Workspace> {
     ];
   }
 
-  KeyEventResult _structureShortcut(FocusNode node, KeyEvent event) {
+  KeyEventResult _historyShortcut(FocusNode node, KeyEvent event) {
     final keyboard = HardwareKeyboard.instance;
     if (event is! KeyDownEvent ||
         event.logicalKey != LogicalKeyboardKey.keyZ ||
+        keyboard.isAltPressed ||
         (!keyboard.isMetaPressed && !keyboard.isControlPressed) ||
-        _searchFocus.hasFocus) {
+        (_focusedEditField != null && !_focusedDraftText)) {
       return KeyEventResult.ignored;
     }
-    return _runStructureHistory(redo: keyboard.isShiftPressed)
+    return _runEditHistory(redo: keyboard.isShiftPressed)
         ? KeyEventResult.handled
         : KeyEventResult.ignored;
+  }
+
+  ({VoidCallback? undo, VoidCallback? redo})? get _activeDraftHistory =>
+      _hasPanel ? null : _editorKey.currentState?._history;
+
+  (bool, bool) _activeEditHistory() {
+    if (_draft != null) {
+      final draftHistory = _activeDraftHistory;
+      return (draftHistory?.undo != null, draftHistory?.redo != null);
+    }
+    final history = _activeStructureHistory();
+    return (history?.canUndo ?? false, history?.canRedo ?? false);
+  }
+
+  bool _runEditHistory({required bool redo}) {
+    if (_draft != null) {
+      final history = _activeDraftHistory;
+      (redo ? history?.redo : history?.undo)?.call();
+      return true;
+    }
+    return _runStructureHistory(redo: redo);
   }
 
   StructureUndoStateView? _activeStructureHistory() =>
@@ -665,6 +703,7 @@ class _WorkspaceState extends State<Workspace> {
     _debounce?.cancel();
     _searchFocus.dispose();
     _drawerFocus.dispose();
+    _workspaceInfoFocus.dispose();
     _generatorFocus.dispose();
     _newEntryFocus.dispose();
     _editEntryFocus.dispose();
@@ -726,7 +765,7 @@ class _WorkspaceState extends State<Workspace> {
         },
         child: Focus(
           autofocus: true,
-          onKeyEvent: _structureShortcut,
+          onKeyEvent: _historyShortcut,
           child: PopScope<Object?>(
             canPop:
                 !_hasPanel &&
@@ -762,6 +801,9 @@ class _WorkspaceState extends State<Workspace> {
                     child: Scaffold(
                       key: _scaffold,
                       backgroundColor: ui.colors.surface,
+                      onDrawerChanged: (opened) {
+                        if (!opened) _closeVaultInfo();
+                      },
                       drawer: compact
                           ? Drawer(
                               width: (width - ui.metrics.target).clamp(
@@ -828,6 +870,7 @@ class _WorkspaceState extends State<Workspace> {
                                 onClose: _closeDraft,
                                 onSave: _saveDraft,
                                 onOpenGenerator: _openDraftGenerator,
+                                onHistoryChanged: widget.onEditMenuChanged,
                               ),
                             )
                           else if (!single || !showList)

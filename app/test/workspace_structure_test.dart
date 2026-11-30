@@ -169,6 +169,11 @@ void main() {
     await tapWorkspace(t, 'workspace-entry-move');
     expect(find.text('移动条目'), findsOneWidget);
     expect(find.text('工作'), findsOneWidget);
+    expect(api.destinationRequests, [null]);
+    expect(
+      t.widget<KButton>(workspaceKey('workspace-structure-select')).onPressed,
+      isNull,
+    );
     await tapWorkspace(t, 'workspace-structure-cancel');
     expect(api.previews.single.object?.id, 'synthetic');
     expect(api.previews.single.kind, StructureIntentKindView.move);
@@ -181,10 +186,13 @@ void main() {
     await tapWorkspace(t, 'entry-synthetic');
     await tapWorkspace(t, 'workspace-entry-actions');
     await tapWorkspace(t, 'workspace-entry-move');
+    await tapWorkspace(t, 'workspace-structure-parent');
+    expect(api.destinationRequests, [null, 'root']);
     await tapWorkspace(t, 'workspace-structure-target-work');
+    await tapWorkspace(t, 'workspace-structure-target-ops');
     await tapWorkspace(t, 'workspace-structure-select');
     expect(api.committed.single.reference, BigInt.from(27));
-    expect(api.committed.single.decision.destination, 'work');
+    expect(api.committed.single.decision.destination, 'ops');
     expect(api.cancelled, isEmpty);
     expect(find.text('已移动'), findsOneWidget);
   });

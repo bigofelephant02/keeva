@@ -78,9 +78,15 @@ void main() {
     expect(info.hitTestable(), findsOneWidget);
     await t.tap(info);
     await settle(t);
-    expect(find.text('此位置无法安全写入'), findsOneWidget);
+    final card = find.byKey(const Key('vault-info-panel'));
+    expect(card, findsOneWidget);
+    expect(
+      find.descendant(of: card, matching: find.text('此位置无法安全写入')),
+      findsOneWidget,
+    );
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle(t);
+    expect(card, findsNothing);
     await expectLater(
       const PlatformChannel().planSiblingStage(
         'synthetic-reference',
@@ -101,6 +107,18 @@ void main() {
     expect(workButton, findsOneWidget);
     expect(find.text('Synthetic mail'), findsOneWidget);
     expect(find.text('Synthetic VPN'), findsOneWidget);
+    final allCount = find.bySemanticsLabel('全部，${start.totalEntries} 个条目');
+    void expectTotalCount() {
+      final semantics = t.ensureSemantics();
+      try {
+        expect(allCount, findsOneWidget);
+      } finally {
+        semantics.dispose();
+      }
+    }
+
+    expect(start.totalEntries, 3);
+    expectTotalCount();
 
     await t.tap(find.text('Synthetic mail'));
     await settle(t);
@@ -150,6 +168,7 @@ void main() {
     await settle(t);
     expect(t.widget<EditableText>(search).controller.text, 'sync-east');
     expect(find.text('同步服务'), findsOneWidget);
+    expectTotalCount();
     await t.tap(find.byKey(const Key('workspace-search-clear')));
     await settle(t);
     expect(find.text('Synthetic VPN'), findsOneWidget);

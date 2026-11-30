@@ -1,27 +1,44 @@
-part of 'unlock_page.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:material_ui/material_ui.dart';
+
+import '../src/rust/api/access.dart';
+import '../theme/theme.dart';
+import '../ui/glyphs.dart';
+import '../ui/ui.dart';
+import 'access_feedback.dart';
 
 /// H5 vault-info-panel：库信息浮层。宽 320、内边距 16、圆角 14；
 /// 放得下时贴菜单右侧 8，否则在 ⓘ 下方或上方，距窗口边至少 12。
-class _VaultInfoPanel extends StatelessWidget {
-  const _VaultInfoPanel({
+class VaultInfoPanel extends StatelessWidget {
+  const VaultInfoPanel({
+    super.key,
     required this.vault,
     required this.anchor,
     required this.groupId,
     required this.onClose,
-    required this.onReveal,
+    this.onReveal,
+    this.showReveal = true,
     this.beside,
+    this.alignLeft,
+    this.status,
+    this.onSettings,
   });
   final VaultSummary vault;
   final Rect anchor;
   final double? beside;
+  final double? alignLeft;
   final Object groupId;
   final VoidCallback onClose;
   final VoidCallback? onReveal;
+  final bool showReveal;
+  final String? status;
+  final VoidCallback? onSettings;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final colors = KUi.of(context).colors;
     final size = MediaQuery.sizeOf(context);
     const inset = KPopover.edgeInset, gap = KPopover.anchorGap;
     final width = (size.width - inset * 2).clamp(0.0, KPopover.infoWidth);
@@ -61,14 +78,14 @@ class _VaultInfoPanel extends StatelessWidget {
               vertical: KControlShared.chipPadV,
             ),
             decoration: BoxDecoration(
-              color: scheme.tertiaryContainer,
+              color: colors.tealC,
               borderRadius: BorderRadius.circular(KRadius.chip),
             ),
             child: Text(
               'KDBX 4.$minor',
               style: theme.textTheme.bodySmall?.copyWith(
                 fontWeight: FontWeight.w600,
-                color: scheme.onTertiaryContainer,
+                color: colors.onTealC,
               ),
             ),
           );
@@ -83,7 +100,7 @@ class _VaultInfoPanel extends StatelessWidget {
       ),
       child: SizedBox(
         width: width,
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(KPopover.infoPad),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -95,13 +112,13 @@ class _VaultInfoPanel extends StatelessWidget {
                     width: KPopover.headerIcon,
                     height: KPopover.headerIcon,
                     decoration: BoxDecoration(
-                      color: scheme.primaryContainer,
+                      color: colors.blueC,
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      Icons.lock_outline,
+                    child: GlyphIcon(
+                      Glyph.lock,
                       size: KIconSize.md,
-                      color: scheme.onPrimaryContainer,
+                      color: colors.onBlueC,
                     ),
                   ),
                   const SizedBox(width: KSpace.sm),
@@ -117,7 +134,7 @@ class _VaultInfoPanel extends StatelessWidget {
                     key: const Key('vault-info-close'),
                     autofocus: true,
                     label: '关闭密码库信息',
-                    icon: Icons.close,
+                    glyph: Glyph.close,
                     onPressed: onClose,
                   ),
                 ],
@@ -134,21 +151,24 @@ class _VaultInfoPanel extends StatelessWidget {
                     field('文件名', Text(vault.fileName)),
                     Divider(height: 1, color: scheme.outlineVariant),
                     field('所在目录', Text(vault.directory)),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: KSpace.md,
-                      ),
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: KButton(
-                          '在 Finder 中显示',
-                          key: const Key('vault-info-reveal'),
-                          kind: KButtonKind.quiet,
-                          icon: Icons.folder_open_outlined,
-                          onPressed: vault.unavailable ? null : onReveal,
+                    if (showReveal)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: KSpace.md,
+                        ),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: KButton(
+                            '在 Finder 中显示',
+                            key: const Key('vault-info-reveal'),
+                            kind: KButtonKind.quiet,
+                            glyph: Glyph.folder,
+                            onPressed: vault.unavailableReason == null
+                                ? onReveal
+                                : null,
+                          ),
                         ),
                       ),
-                    ),
                     Divider(height: 1, color: scheme.outlineVariant),
                     Padding(
                       padding: const EdgeInsets.symmetric(
@@ -172,6 +192,26 @@ class _VaultInfoPanel extends StatelessWidget {
                   ],
                 ),
               ),
+              if (status case final reason?) ...[
+                const SizedBox(height: KSpace.sm),
+                Text(
+                  reason,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              if (onSettings case final openSettings?) ...[
+                const SizedBox(height: KSpace.sm),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: KButton(
+                    '当前库设置',
+                    key: const Key('workspace-library-settings'),
+                    onPressed: openSettings,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -182,6 +222,7 @@ class _VaultInfoPanel extends StatelessWidget {
       delegate: _InfoLayout(
         anchor: anchor,
         beside: beside,
+        alignLeft: alignLeft,
         inset: inset,
         gap: gap,
       ),
@@ -229,11 +270,13 @@ class _InfoLayout extends SingleChildLayoutDelegate {
   const _InfoLayout({
     required this.anchor,
     required this.beside,
+    required this.alignLeft,
     required this.inset,
     required this.gap,
   });
   final Rect anchor;
   final double? beside;
+  final double? alignLeft;
   final double inset, gap;
 
   @override
@@ -244,7 +287,7 @@ class _InfoLayout extends SingleChildLayoutDelegate {
   Offset getPositionForChild(Size size, Size child) {
     final side = beside == null ? null : beside! + gap;
     final fits = side != null && side + child.width <= size.width - inset;
-    final left = fits ? side : anchor.right - child.width;
+    final left = fits ? side : alignLeft ?? anchor.right - child.width;
     final top = fits
         ? anchor.top
         : anchor.bottom + gap + child.height <= size.height - inset
@@ -260,5 +303,7 @@ class _InfoLayout extends SingleChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_InfoLayout old) =>
-      old.anchor != anchor || old.beside != beside;
+      old.anchor != anchor ||
+      old.beside != beside ||
+      old.alignLeft != alignLeft;
 }

@@ -47,6 +47,8 @@ pub struct WorkspaceStartView {
     pub tags: Vec<String>,
     pub scope: BrowseScopeView,
     pub write_restriction: Option<WriteRestrictionView>,
+    pub total_entries: u32,
+    pub favorite_entries: u32,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -105,6 +107,8 @@ pub struct BrowsePageView {
     pub scope_name: Option<String>,
     pub parent_scope: Option<BrowseScopeView>,
     pub in_recycle: bool,
+    pub total_entries: u32,
+    pub favorite_entries: u32,
 }
 pub struct RevealedFieldView {
     pub value: String,
@@ -119,6 +123,8 @@ pub fn workspace_start(navigation_depth: Option<u8>) -> Result<WorkspaceStartVie
         groups: p.groups.into(),
         tags: p.tags,
         scope: p.scope.into(),
+        total_entries: p.total_entries,
+        favorite_entries: p.favorite_entries,
         write_restriction: p.write_restriction.map(|restriction| match restriction {
             WriteRestriction::FilePermission => WriteRestrictionView::FilePermission,
             WriteRestriction::SafePublicationUnavailable => {
@@ -164,6 +170,8 @@ pub fn workspace_browse(
         scope_name: p.scope_name,
         parent_scope: p.parent_scope.map(Into::into),
         in_recycle: p.in_recycle,
+        total_entries: p.total_entries,
+        favorite_entries: p.favorite_entries,
     })
 }
 #[flutter_rust_bridge::frb(sync)]

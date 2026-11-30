@@ -1,5 +1,12 @@
 part of 'app_shell.dart';
 
+String _standardDraftFieldName(DraftStandardFieldView field) => switch (field) {
+  DraftStandardFieldView.username => 'UserName',
+  DraftStandardFieldView.password => 'Password',
+  DraftStandardFieldView.url => 'URL',
+  DraftStandardFieldView.notes => 'Notes',
+};
+
 extension on _WorkspaceDraftEditorState {
   void _pickGroup() => _openPrompt(
     (close) => _DraftGroupPicker(
@@ -11,7 +18,7 @@ extension on _WorkspaceDraftEditorState {
         if (_apply(
           DraftChangeView(kind: DraftChangeKindView.setGroup, text: group.id),
         )) {
-          _selectedGroupName = group.name;
+          _groupNames[group.id] = group.name;
           close();
         }
       },
@@ -31,23 +38,124 @@ extension on _WorkspaceDraftEditorState {
     ),
   );
 
-  void _addField() => _openPrompt(
-    (close) => _DraftTextPrompt(
-      title: '自定义字段',
-      field: '字段名称',
-      action: '添加',
-      protection: true,
-      compact: widget.compact,
-      onClose: close,
-      onSubmit: (name, protect) => _apply(
-        DraftChangeView(
-          kind: DraftChangeKindView.addField,
-          field: name,
-          flag: protect,
+  Widget _addFieldButton() {
+    Widget button(VoidCallback action) => KButton(
+      '添加字段',
+      key: const Key('workspace-draft-add-field'),
+      focusNode: _addFieldFocus,
+      kind: KButtonKind.tonal,
+      glyph: Glyph.plus,
+      onPressed: _busy || _customField ? null : action,
+    );
+    if (_draft.availableStandardFields.isEmpty) {
+      return button(_openCustomField);
+    }
+    return KMenuAnchor(
+      childFocusNode: _addFieldFocus,
+      alignEnd: true,
+      menuChildren: [
+        for (final field in _draft.availableStandardFields)
+          KMenuRow(
+            key: Key('draft-add-${_standardDraftFieldName(field)}'),
+            label: _draftFieldLabel(_standardDraftFieldName(field)),
+            leading: const GlyphIcon(Glyph.plus),
+            onPressed: () => _addStandardField(field),
+          ),
+        KMenuRow(
+          key: const Key('draft-add-custom'),
+          label: '自定义字段',
+          leading: const GlyphIcon(Glyph.plus),
+          onPressed: _openCustomField,
         ),
+      ],
+      builder: (_, menu) => button(menu.open),
+    );
+  }
+
+  void _addStandardField(DraftStandardFieldView field) {
+    if (_apply(
+      DraftChangeView(
+        kind: DraftChangeKindView.addStandardField,
+        standardField: field,
       ),
-    ),
-  );
+    )) {
+      _focusField(_standardDraftFieldName(field));
+    }
+  }
+
+  void _removeField(String name) {
+    if (_apply(
+      DraftChangeView(kind: DraftChangeKindView.removeField, field: name),
+    )) {
+      _lastRemovedField = name;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _restoreFocus.context != null) {
+          _restoreFocus.requestFocus();
+        }
+      });
+    }
+  }
+
+  void _restoreField(String name) {
+    if (_apply(
+      DraftChangeView(kind: DraftChangeKindView.restoreField, field: name),
+    )) {
+      _focusField(name);
+    }
+  }
+
+  void _focusField(String name) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final identity = _identities[name];
+      if (identity == null) return;
+      final field = GlobalObjectKey<_DraftTextState>(identity).currentState;
+      if (field != null) field.focusInput();
+    });
+  }
+
+  Widget _removedField(DraftRemovedFieldView field) {
+    final ui = KUi.of(context);
+    return Padding(
+      key: Key('draft-removed-${field.name}'),
+      padding: const EdgeInsets.symmetric(vertical: KSpace.sm),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: KSpace.sm,
+        children: [
+          _draftFieldBadge(ui, field.name),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: KSpace.xs,
+              children: [
+                Text(
+                  _draftFieldLabel(field.name),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ui.style(ui.type.fieldLabel),
+                ),
+                Text(
+                  '已移除',
+                  style: ui.style(
+                    ui.type.caption,
+                    color: ui.colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          KButton(
+            '撤销',
+            key: Key('draft-restore-${field.name}'),
+            kind: KButtonKind.quiet,
+            focusNode: _lastRemovedField == field.name ? _restoreFocus : null,
+            onPressed: _busy ? null : () => _restoreField(field.name),
+          ),
+        ],
+      ),
+    );
+  }
 
   void _setTotp() => _openPrompt(
     (close) => _DraftTextPrompt(
@@ -57,7 +165,7 @@ extension on _WorkspaceDraftEditorState {
       obscure: true,
       compact: widget.compact,
       onClose: close,
-      onSubmit: (value, _) => _apply(
+      onSubmit: (value) => _apply(
         DraftChangeView(kind: DraftChangeKindView.setTotp, text: value),
       ),
     ),
@@ -146,6 +254,100 @@ extension on _WorkspaceDraftEditorState {
             ],
           ),
       ],
+    );
+  }
+}
+
+class _DraftCustomField extends StatefulWidget {
+  const _DraftCustomField({
+    super.key,
+    required this.onCancel,
+    required this.onSubmit,
+  });
+
+  final VoidCallback onCancel;
+  final String? Function(String, bool) onSubmit;
+
+  @override
+  State<_DraftCustomField> createState() => _DraftCustomFieldState();
+}
+
+class _DraftCustomFieldState extends State<_DraftCustomField> {
+  final _name = TextEditingController();
+  final _focus = FocusNode();
+  bool _protected = true;
+  String? _issue;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _focus.requestFocus();
+      Scrollable.ensureVisible(context, alignment: .5);
+    });
+  }
+
+  void _submit() {
+    if (_name.text.trim().isEmpty) return;
+    final issue = widget.onSubmit(_name.text, _protected);
+    if (issue != null) setState(() => _issue = issue);
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: ui.colors.surface,
+        border: Border.all(color: ui.colors.outline),
+        borderRadius: BorderRadius.circular(KRadius.control),
+      ),
+      padding: const EdgeInsets.all(KSpace.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: KSpace.sm,
+        children: [
+          Text('自定义字段', style: ui.style(ui.type.rowTitle)),
+          KField(
+            label: '字段名称',
+            fieldKey: const Key('draft-custom-name'),
+            controller: _name,
+            focusNode: _focus,
+            error: _issue,
+            onChanged: (_) => setState(() => _issue = null),
+            onSubmitted: (_) => _submit(),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: KCheckChoice(
+              label: '保护此字段',
+              value: _protected,
+              onChanged: (value) => setState(() => _protected = value),
+            ),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            spacing: KSpace.sm,
+            children: [
+              KButton('取消', onPressed: widget.onCancel),
+              KButton(
+                '添加',
+                key: const Key('draft-custom-apply'),
+                kind: KButtonKind.tonal,
+                onPressed: _name.text.trim().isEmpty ? null : _submit,
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -308,13 +510,12 @@ class _DraftTextPrompt extends StatefulWidget {
     required this.onClose,
     required this.onSubmit,
     this.obscure = false,
-    this.protection = false,
   });
 
   final String title, field, action;
-  final bool compact, obscure, protection;
+  final bool compact, obscure;
   final VoidCallback onClose;
-  final bool Function(String, bool) onSubmit;
+  final bool Function(String) onSubmit;
 
   @override
   State<_DraftTextPrompt> createState() => _DraftTextPromptState();
@@ -322,12 +523,11 @@ class _DraftTextPrompt extends StatefulWidget {
 
 class _DraftTextPromptState extends State<_DraftTextPrompt> {
   final _input = TextEditingController();
-  bool _protected = true;
   bool _error = false;
 
   void _submit() {
     if (_input.text.trim().isEmpty) return;
-    if (widget.onSubmit(_input.text, _protected)) {
+    if (widget.onSubmit(_input.text)) {
       widget.onClose();
     } else {
       setState(() => _error = true);
@@ -367,12 +567,6 @@ class _DraftTextPromptState extends State<_DraftTextPrompt> {
           onChanged: (_) => setState(() => _error = false),
           onSubmitted: (_) => _submit(),
         ),
-        if (widget.protection)
-          KCheckChoice(
-            label: '保护此字段',
-            value: _protected,
-            onChanged: (value) => setState(() => _protected = value),
-          ),
       ],
     ),
   );

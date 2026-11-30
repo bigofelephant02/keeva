@@ -3366,6 +3366,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DraftStandardFieldView dco_decode_box_autoadd_draft_standard_field_view(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_draft_standard_field_view(raw);
+  }
+
+  @protected
   DraftTemplateView dco_decode_box_autoadd_draft_template_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_draft_template_view(raw);
@@ -3615,8 +3623,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BrowsePageView dco_decode_browse_page_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 10)
-      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
     return BrowsePageView(
       groups: dco_decode_list_group_node_view(arr[0]),
       entries: dco_decode_list_browse_entry_view(arr[1]),
@@ -3628,6 +3636,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       scopeName: dco_decode_opt_String(arr[7]),
       parentScope: dco_decode_opt_box_autoadd_browse_scope_view(arr[8]),
       inRecycle: dco_decode_bool(arr[9]),
+      totalEntries: dco_decode_u_32(arr[10]),
+      favoriteEntries: dco_decode_u_32(arr[11]),
     );
   }
 
@@ -3831,8 +3841,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   DraftChangeView dco_decode_draft_change_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return DraftChangeView(
       kind: dco_decode_draft_change_kind_view(arr[0]),
       field: dco_decode_opt_String(arr[1]),
@@ -3840,6 +3850,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       flag: dco_decode_opt_box_autoadd_bool(arr[3]),
       tags: dco_decode_opt_list_String(arr[4]),
       template: dco_decode_opt_box_autoadd_draft_template_view(arr[5]),
+      editGroup: dco_decode_opt_box_autoadd_u_64(arr[6]),
+      standardField: dco_decode_opt_box_autoadd_draft_standard_field_view(
+        arr[7],
+      ),
     );
   }
 
@@ -3872,6 +3886,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return DraftIssueView(
       kind: dco_decode_draft_issue_kind_view(arr[0]),
       fields: dco_decode_list_String(arr[1]),
+    );
+  }
+
+  @protected
+  DraftRemovedFieldView dco_decode_draft_removed_field_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return DraftRemovedFieldView(
+      name: dco_decode_String(arr[0]),
+      fixedName: dco_decode_bool(arr[1]),
+      index: dco_decode_u_32(arr[2]),
     );
   }
 
@@ -3993,6 +4020,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DraftStandardFieldView dco_decode_draft_standard_field_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return DraftStandardFieldView.values[raw as int];
+  }
+
+  @protected
   DraftTemplateView dco_decode_draft_template_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return DraftTemplateView.values[raw as int];
@@ -4002,8 +4035,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   DraftView dco_decode_draft_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 10)
-      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    if (arr.length != 14)
+      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
     return DraftView(
       draftId: dco_decode_String(arr[0]),
       revision: dco_decode_String(arr[1]),
@@ -4015,6 +4048,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       hasTotp: dco_decode_bool(arr[7]),
       attachments: dco_decode_list_draft_attachment_view(arr[8]),
       dirty: dco_decode_bool(arr[9]),
+      canUndo: dco_decode_bool(arr[10]),
+      canRedo: dco_decode_bool(arr[11]),
+      availableStandardFields: dco_decode_list_draft_standard_field_view(
+        arr[12],
+      ),
+      removedFields: dco_decode_list_draft_removed_field_view(arr[13]),
     );
   }
 
@@ -4298,6 +4337,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<DraftRemovedFieldView> dco_decode_list_draft_removed_field_view(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_draft_removed_field_view)
+        .toList();
+  }
+
+  @protected
   List<DraftSaveEffectView> dco_decode_list_draft_save_effect_view(
     dynamic raw,
   ) {
@@ -4312,6 +4361,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>)
         .map(dco_decode_draft_save_event_view)
+        .toList();
+  }
+
+  @protected
+  List<DraftStandardFieldView> dco_decode_list_draft_standard_field_view(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_draft_standard_field_view)
         .toList();
   }
 
@@ -4511,6 +4570,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return raw == null
         ? null
         : dco_decode_box_autoadd_draft_save_slot_view(raw);
+  }
+
+  @protected
+  DraftStandardFieldView? dco_decode_opt_box_autoadd_draft_standard_field_view(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_draft_standard_field_view(raw);
   }
 
   @protected
@@ -5133,8 +5202,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   WorkspaceStartView dco_decode_workspace_start_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return WorkspaceStartView(
       session: dco_decode_String(arr[0]),
       groups: dco_decode_group_node_view(arr[1]),
@@ -5143,6 +5212,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       writeRestriction: dco_decode_opt_box_autoadd_write_restriction_view(
         arr[4],
       ),
+      totalEntries: dco_decode_u_32(arr[5]),
+      favoriteEntries: dco_decode_u_32(arr[6]),
     );
   }
 
@@ -5426,6 +5497,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_draft_save_slot_view(deserializer));
+  }
+
+  @protected
+  DraftStandardFieldView sse_decode_box_autoadd_draft_standard_field_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_draft_standard_field_view(deserializer));
   }
 
   @protected
@@ -5730,6 +5809,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       deserializer,
     );
     var var_inRecycle = sse_decode_bool(deserializer);
+    var var_totalEntries = sse_decode_u_32(deserializer);
+    var var_favoriteEntries = sse_decode_u_32(deserializer);
     return BrowsePageView(
       groups: var_groups,
       entries: var_entries,
@@ -5741,6 +5822,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       scopeName: var_scopeName,
       parentScope: var_parentScope,
       inRecycle: var_inRecycle,
+      totalEntries: var_totalEntries,
+      favoriteEntries: var_favoriteEntries,
     );
   }
 
@@ -5975,6 +6058,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_template = sse_decode_opt_box_autoadd_draft_template_view(
       deserializer,
     );
+    var var_editGroup = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_standardField =
+        sse_decode_opt_box_autoadd_draft_standard_field_view(deserializer);
     return DraftChangeView(
       kind: var_kind,
       field: var_field,
@@ -5982,6 +6068,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       flag: var_flag,
       tags: var_tags,
       template: var_template,
+      editGroup: var_editGroup,
+      standardField: var_standardField,
     );
   }
 
@@ -6015,6 +6103,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_kind = sse_decode_draft_issue_kind_view(deserializer);
     var var_fields = sse_decode_list_String(deserializer);
     return DraftIssueView(kind: var_kind, fields: var_fields);
+  }
+
+  @protected
+  DraftRemovedFieldView sse_decode_draft_removed_field_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_name = sse_decode_String(deserializer);
+    var var_fixedName = sse_decode_bool(deserializer);
+    var var_index = sse_decode_u_32(deserializer);
+    return DraftRemovedFieldView(
+      name: var_name,
+      fixedName: var_fixedName,
+      index: var_index,
+    );
   }
 
   @protected
@@ -6181,6 +6284,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DraftStandardFieldView sse_decode_draft_standard_field_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return DraftStandardFieldView.values[inner];
+  }
+
+  @protected
   DraftTemplateView sse_decode_draft_template_view(
     SseDeserializer deserializer,
   ) {
@@ -6204,6 +6316,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_hasTotp = sse_decode_bool(deserializer);
     var var_attachments = sse_decode_list_draft_attachment_view(deserializer);
     var var_dirty = sse_decode_bool(deserializer);
+    var var_canUndo = sse_decode_bool(deserializer);
+    var var_canRedo = sse_decode_bool(deserializer);
+    var var_availableStandardFields = sse_decode_list_draft_standard_field_view(
+      deserializer,
+    );
+    var var_removedFields = sse_decode_list_draft_removed_field_view(
+      deserializer,
+    );
     return DraftView(
       draftId: var_draftId,
       revision: var_revision,
@@ -6215,6 +6335,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       hasTotp: var_hasTotp,
       attachments: var_attachments,
       dirty: var_dirty,
+      canUndo: var_canUndo,
+      canRedo: var_canRedo,
+      availableStandardFields: var_availableStandardFields,
+      removedFields: var_removedFields,
     );
   }
 
@@ -6591,6 +6715,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<DraftRemovedFieldView> sse_decode_list_draft_removed_field_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <DraftRemovedFieldView>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_draft_removed_field_view(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<DraftSaveEffectView> sse_decode_list_draft_save_effect_view(
     SseDeserializer deserializer,
   ) {
@@ -6614,6 +6752,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <DraftSaveEventView>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_draft_save_event_view(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<DraftStandardFieldView> sse_decode_list_draft_standard_field_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <DraftStandardFieldView>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_draft_standard_field_view(deserializer));
     }
     return ans_;
   }
@@ -6943,6 +7095,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_draft_save_slot_view(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  DraftStandardFieldView? sse_decode_opt_box_autoadd_draft_standard_field_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_draft_standard_field_view(deserializer));
     } else {
       return null;
     }
@@ -7814,12 +7979,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_scope = sse_decode_browse_scope_view(deserializer);
     var var_writeRestriction =
         sse_decode_opt_box_autoadd_write_restriction_view(deserializer);
+    var var_totalEntries = sse_decode_u_32(deserializer);
+    var var_favoriteEntries = sse_decode_u_32(deserializer);
     return WorkspaceStartView(
       session: var_session,
       groups: var_groups,
       tags: var_tags,
       scope: var_scope,
       writeRestriction: var_writeRestriction,
+      totalEntries: var_totalEntries,
+      favoriteEntries: var_favoriteEntries,
     );
   }
 
@@ -8100,6 +8269,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_draft_save_slot_view(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_draft_standard_field_view(
+    DraftStandardFieldView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_draft_standard_field_view(self, serializer);
   }
 
   @protected
@@ -8430,6 +8608,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.scopeName, serializer);
     sse_encode_opt_box_autoadd_browse_scope_view(self.parentScope, serializer);
     sse_encode_bool(self.inRecycle, serializer);
+    sse_encode_u_32(self.totalEntries, serializer);
+    sse_encode_u_32(self.favoriteEntries, serializer);
   }
 
   @protected
@@ -8634,6 +8814,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_bool(self.flag, serializer);
     sse_encode_opt_list_String(self.tags, serializer);
     sse_encode_opt_box_autoadd_draft_template_view(self.template, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.editGroup, serializer);
+    sse_encode_opt_box_autoadd_draft_standard_field_view(
+      self.standardField,
+      serializer,
+    );
   }
 
   @protected
@@ -8665,6 +8850,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_draft_issue_kind_view(self.kind, serializer);
     sse_encode_list_String(self.fields, serializer);
+  }
+
+  @protected
+  void sse_encode_draft_removed_field_view(
+    DraftRemovedFieldView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.name, serializer);
+    sse_encode_bool(self.fixedName, serializer);
+    sse_encode_u_32(self.index, serializer);
   }
 
   @protected
@@ -8786,6 +8982,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_draft_standard_field_view(
+    DraftStandardFieldView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_draft_template_view(
     DraftTemplateView self,
     SseSerializer serializer,
@@ -8807,6 +9012,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.hasTotp, serializer);
     sse_encode_list_draft_attachment_view(self.attachments, serializer);
     sse_encode_bool(self.dirty, serializer);
+    sse_encode_bool(self.canUndo, serializer);
+    sse_encode_bool(self.canRedo, serializer);
+    sse_encode_list_draft_standard_field_view(
+      self.availableStandardFields,
+      serializer,
+    );
+    sse_encode_list_draft_removed_field_view(self.removedFields, serializer);
   }
 
   @protected
@@ -9100,6 +9312,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_draft_removed_field_view(
+    List<DraftRemovedFieldView> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_draft_removed_field_view(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_draft_save_effect_view(
     List<DraftSaveEffectView> self,
     SseSerializer serializer,
@@ -9120,6 +9344,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_draft_save_event_view(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_draft_standard_field_view(
+    List<DraftStandardFieldView> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_draft_standard_field_view(item, serializer);
     }
   }
 
@@ -9439,6 +9675,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_draft_save_slot_view(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_draft_standard_field_view(
+    DraftStandardFieldView? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_draft_standard_field_view(self, serializer);
     }
   }
 
@@ -10230,6 +10479,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       self.writeRestriction,
       serializer,
     );
+    sse_encode_u_32(self.totalEntries, serializer);
+    sse_encode_u_32(self.favoriteEntries, serializer);
   }
 
   @protected

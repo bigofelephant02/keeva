@@ -172,6 +172,8 @@ class BrowsePageView {
   final String? scopeName;
   final BrowseScopeView? parentScope;
   final bool inRecycle;
+  final int totalEntries;
+  final int favoriteEntries;
 
   const BrowsePageView({
     required this.groups,
@@ -184,6 +186,8 @@ class BrowsePageView {
     this.scopeName,
     this.parentScope,
     required this.inRecycle,
+    required this.totalEntries,
+    required this.favoriteEntries,
   });
 
   @override
@@ -197,7 +201,9 @@ class BrowsePageView {
       selectedPage.hashCode ^
       scopeName.hashCode ^
       parentScope.hashCode ^
-      inRecycle.hashCode;
+      inRecycle.hashCode ^
+      totalEntries.hashCode ^
+      favoriteEntries.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -213,7 +219,9 @@ class BrowsePageView {
           selectedPage == other.selectedPage &&
           scopeName == other.scopeName &&
           parentScope == other.parentScope &&
-          inRecycle == other.inRecycle;
+          inRecycle == other.inRecycle &&
+          totalEntries == other.totalEntries &&
+          favoriteEntries == other.favoriteEntries;
 }
 
 class BrowseScopeView {
@@ -260,6 +268,8 @@ class WorkspaceStartView {
   final List<String> tags;
   final BrowseScopeView scope;
   final WriteRestrictionView? writeRestriction;
+  final int totalEntries;
+  final int favoriteEntries;
 
   const WorkspaceStartView({
     required this.session,
@@ -267,6 +277,8 @@ class WorkspaceStartView {
     required this.tags,
     required this.scope,
     this.writeRestriction,
+    required this.totalEntries,
+    required this.favoriteEntries,
   });
 
   @override
@@ -275,7 +287,9 @@ class WorkspaceStartView {
       groups.hashCode ^
       tags.hashCode ^
       scope.hashCode ^
-      writeRestriction.hashCode;
+      writeRestriction.hashCode ^
+      totalEntries.hashCode ^
+      favoriteEntries.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -286,7 +300,9 @@ class WorkspaceStartView {
           groups == other.groups &&
           tags == other.tags &&
           scope == other.scope &&
-          writeRestriction == other.writeRestriction;
+          writeRestriction == other.writeRestriction &&
+          totalEntries == other.totalEntries &&
+          favoriteEntries == other.favoriteEntries;
 }
 
 enum WriteRestrictionView { filePermission, safePublicationUnavailable }

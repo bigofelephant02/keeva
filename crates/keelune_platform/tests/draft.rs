@@ -17,6 +17,7 @@ fn set(field: &str, value: &str) -> Change {
     Change::SetValue {
         field: field.to_owned(),
         value: text(value),
+        edit_group: None,
     }
 }
 
@@ -29,6 +30,69 @@ fn authenticate(fixture: &mut Fixture, path: &str) -> (String, String) {
 
 fn writable_fixture() -> Fixture {
     Fixture::with_core(Core::with_conditional_publication)
+}
+
+#[test]
+fn authenticated_history_resumes_without_merging_input_from_the_previous_session() {
+    let mut f = writable_fixture();
+    let (id, session) = authenticate(&mut f, "/syn/a.kdbx");
+    let initial = f
+        .core
+        .begin_draft(
+            &session,
+            Target::New {
+                template: Template::Login,
+                group: None,
+            },
+        )
+        .unwrap();
+    let typing = |value: &str| Change::SetValue {
+        field: "Title".into(),
+        value: text(value),
+        edit_group: Some(1),
+    };
+    let before = f
+        .core
+        .update_draft(&session, &initial.revision, 1, typing("First"))
+        .unwrap();
+    f.run(f.core.lock());
+    assert_eq!(
+        f.core
+            .update_draft(&session, &before.revision, 2, Change::Undo)
+            .err(),
+        Some(Error::StaleSession),
+    );
+    f.unlock(&id, PASSWORD);
+    let reopened = f.core.workspace_start(3).unwrap().session;
+    let resumed = f.core.resume_draft(&reopened).unwrap().unwrap();
+    assert!(resumed.can_undo && !resumed.can_redo);
+    assert_eq!(
+        f.core
+            .update_draft(&reopened, &before.revision, 2, Change::Undo)
+            .err(),
+        Some(Error::StaleSession),
+    );
+    let edited = f
+        .core
+        .update_draft(&reopened, &resumed.revision, 2, typing("Second"))
+        .unwrap();
+    let undone = f
+        .core
+        .update_draft(&reopened, &edited.revision, 3, Change::Undo)
+        .unwrap();
+    assert!(undone.dirty && undone.can_undo && undone.can_redo);
+    assert!(
+        undone
+            .form
+            .fields
+            .iter()
+            .any(|field| field.name.as_str() == "Title" && field.value.as_str() == "First")
+    );
+    let undone = f
+        .core
+        .update_draft(&reopened, &undone.revision, 4, Change::Undo)
+        .unwrap();
+    assert!(!undone.dirty && !undone.can_undo && undone.can_redo);
 }
 
 fn close_draft(f: &mut Fixture) -> (String, String) {
@@ -491,7 +555,8 @@ fn template_changes_validate_title_and_fixed_names_before_advancing_the_revision
                 2,
                 Change::RenameField {
                     field: "Password".into(),
-                    name: text("Custom")
+                    name: text("Custom"),
+                    edit_group: None,
                 }
             )
             .err(),

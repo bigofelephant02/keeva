@@ -33,6 +33,7 @@ import 'app_settings.dart';
 import 'draft_save_feedback.dart';
 import 'password_generator.dart';
 import 'unlock_page.dart';
+import 'vault_info_panel.dart';
 
 export 'access_feedback.dart';
 
@@ -105,12 +106,6 @@ class _AppShellState extends State<AppShell> {
 
   bool get _hasNativeEditMenu => defaultTargetPlatform == TargetPlatform.macOS;
 
-  EditableText? get _focusedEditField => FocusManager
-      .instance
-      .primaryFocus
-      ?.context
-      ?.findAncestorWidgetOfExactType<EditableText>();
-
   _WorkspaceState? get _activeWorkspace =>
       _view.phase == AccessPhase.unlocked ? _workspaceKey.currentState : null;
 
@@ -128,7 +123,7 @@ class _AppShellState extends State<AppShell> {
     if (item != 'undo' && item != 'redo') return;
     final redo = item == 'redo';
     final text = _focusedEditField;
-    if (text != null) {
+    if (text != null && !_focusedDraftText) {
       if (!text.readOnly) {
         UndoManager.client?.handlePlatformUndo(
           redo ? UndoDirection.redo : UndoDirection.undo,
@@ -136,7 +131,7 @@ class _AppShellState extends State<AppShell> {
       }
       _queueMenuItems();
     } else {
-      _activeWorkspace?._runStructureHistory(redo: redo);
+      _activeWorkspace?._runEditHistory(redo: redo);
     }
   }
 
@@ -152,14 +147,13 @@ class _AppShellState extends State<AppShell> {
 
   Future<void> _publishMenuItems() async {
     final field = _focusedEditField;
-    final text = field != null && !field.readOnly ? UndoManager.client : null;
-    final structure = field == null
-        ? _activeWorkspace?._activeStructureHistory()
-        : null;
-    final state = (
-      text?.canUndo ?? structure?.canUndo ?? false,
-      text?.canRedo ?? structure?.canRedo ?? false,
-    );
+    final (bool, bool) state;
+    if (field != null && !_focusedDraftText) {
+      final text = field.readOnly ? null : UndoManager.client;
+      state = (text?.canUndo ?? false, text?.canRedo ?? false);
+    } else {
+      state = _activeWorkspace?._activeEditHistory() ?? (false, false);
+    }
     if (state == _lastMenuItems) return;
     _lastMenuItems = state;
     try {

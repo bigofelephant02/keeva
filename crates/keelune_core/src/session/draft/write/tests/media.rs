@@ -87,8 +87,27 @@ fn replacing_and_removing_attachments_writes_one_history_snapshot() {
         .unwrap();
     assert_eq!(replaced.state, AttachmentState::Replacement);
     assert_eq!(replaced.size, size);
-    let done = fixture.update(done, 2, Change::RemoveAttachment("remove.bin".into()));
-    let done = fixture.update(done, 3, title("Revised synthetic account"));
+    let undone = fixture.update(done, 2, Change::Undo);
+    assert!(!undone.dirty && undone.can_redo);
+    assert!(
+        undone
+            .form
+            .attachments
+            .iter()
+            .all(|item| item.state == AttachmentState::Saved)
+    );
+    let done = fixture.update(undone, 3, Change::Redo);
+    let done = fixture.update(done, 4, Change::RemoveAttachment("remove.bin".into()));
+    let restored = fixture.update(done, 5, Change::Undo);
+    assert!(
+        restored
+            .form
+            .attachments
+            .iter()
+            .any(|item| item.name.as_str() == "remove.bin")
+    );
+    let done = fixture.update(restored, 6, Change::Redo);
+    let done = fixture.update(done, 7, title("Revised synthetic account"));
     let candidate = fixture.prepare(&done.revision).unwrap();
     let reopened = fixture.read_candidate(&candidate);
     let entry = reopened.entry(id).unwrap();
@@ -203,6 +222,51 @@ fn locking_discards_partial_bytes_and_recovers_accepted_attachment() {
 }
 
 #[test]
+fn branching_from_undo_releases_an_attachment_kept_only_for_redo() {
+    let fixture = Fixture::new(&source());
+    let core = &fixture.core;
+    let initial = core
+        .begin_draft(
+            SESSION,
+            Target::New {
+                template: Template::Login,
+                group: None,
+            },
+        )
+        .unwrap();
+    let upload = core
+        .begin_draft_attachment(SESSION, &initial.revision, text("branch.bin"), 1, false)
+        .unwrap();
+    core.append_draft_attachment_chunk(SESSION, &upload, 0, Zeroizing::new(vec![1]))
+        .unwrap();
+    let edit = core.finish_draft_attachment(SESSION, &upload, 1).unwrap();
+    let draft = edit.revision.draft;
+    let blob = edit.form.attachments[0].blob.unwrap();
+    let retained = || {
+        core.with(|state| {
+            let auth = state
+                .unlocked
+                .as_ref()
+                .unwrap()
+                .draft_auth
+                .as_ref()
+                .unwrap();
+            state
+                .drafts
+                .uploads
+                .open_chunk(auth, draft, blob, 0)
+                .is_ok()
+        })
+    };
+    let edit = fixture.update(edit, 2, Change::Undo);
+    assert!(edit.can_redo && edit.form.attachments.is_empty());
+    assert!(retained());
+    let edit = fixture.update(edit, 3, title("Synthetic branch"));
+    assert!(!edit.can_redo);
+    assert!(!retained());
+}
+
+#[test]
 fn totp_changes_are_protected_and_only_replace_recognized_configuration() {
     const FIRST: &str = "otpauth://totp/Fixture?secret=JBSWY3DPEHPK3PXP";
     const SECOND: &str = "otpauth://totp/Fixture?secret=GEZDGNBVGY3TQOJQ&digits=8";
@@ -251,6 +315,14 @@ fn totp_changes_are_protected_and_only_replace_recognized_configuration() {
     );
     let edit = fixture.update(raw, 3, Change::RemoveTotp);
     assert!(!edit.form.has_totp());
+    let edit = fixture.update(edit, 4, Change::Undo);
+    assert!(edit.form.has_totp());
+    let reopened = fixture.read_candidate(&fixture.prepare(&edit.revision).unwrap());
+    assert!(
+        reopened.entry(id).unwrap().fields[totp::FIELD].get()
+            == "otpauth://totp/Keelune?secret=JBSWY3DPEHPK3PXP"
+    );
+    let edit = fixture.update(edit, 5, Change::Redo);
     let removed = fixture.read_candidate(&fixture.prepare(&edit.revision).unwrap());
     let removed = removed.entry(id).unwrap();
     assert!(!removed.fields.contains_key(totp::FIELD));
@@ -311,7 +383,10 @@ fn password_generator_only_fills_after_confirmation_and_accepts_exact_retry() {
             .err(),
         Some(Error::GeneratorCandidateExpired)
     );
-    let done = fixture.update(filled, 4, title("Generated account"));
+    let undone = fixture.update(filled, 4, Change::Undo);
+    assert!(!undone.dirty && undone.can_redo);
+    let filled = fixture.update(undone, 5, Change::Redo);
+    let done = fixture.update(filled, 6, title("Generated account"));
     let saved = fixture.read_candidate(&fixture.prepare(&done.revision).unwrap());
     let entry = saved
         .entry(EntryId::from_uuid(done.revision.draft))

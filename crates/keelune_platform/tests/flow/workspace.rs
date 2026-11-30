@@ -140,6 +140,43 @@ fn navigate_and_search_the_actual_tree_with_mutually_exclusive_scopes() {
 }
 
 #[test]
+fn navigation_counts_active_entries_and_favorites_across_scopes() {
+    let mut f = Fixture::new();
+    let mut db = model();
+    let path = "/syn/counts.kdbx";
+    let start = open(&mut f, &db, path);
+    assert_eq!((start.total_entries, start.favorite_entries), (2, 0));
+
+    let entry = read(&f.core, &start.session, &Scope::All, "sample.invalid")
+        .entries
+        .remove(0);
+    f.core
+        .workspace_favorite(&start.session, &entry.id, true)
+        .unwrap();
+    for (scope, search, matching) in [
+        (Scope::Favorites, "", 1),
+        (Scope::All, "no matching entry", 0),
+        (Scope::Group(entry.group_id), "", 1),
+        (Scope::Recycle, "", 1),
+    ] {
+        let page = read(&f.core, &start.session, &scope, search);
+        assert_eq!(page.total, matching);
+        assert_eq!((page.total_entries, page.favorite_entries), (2, 1));
+    }
+
+    let raw_id = entry.id.rsplit('/').next().unwrap().parse().unwrap();
+    let entry_id = keepass::db::EntryId::from_uuid(raw_id);
+    let recycle = keepass::db::GroupId::from_uuid(db.meta.recyclebin_uuid.unwrap());
+    db.entry_mut(entry_id).unwrap().move_to(recycle).unwrap();
+    f.run(f.core.lock());
+    let reopened = open(&mut f, &db, path);
+    assert_eq!((reopened.total_entries, reopened.favorite_entries), (1, 0));
+    let page = read(&f.core, &reopened.session, &Scope::Recycle, "");
+    assert_eq!(page.total, 2);
+    assert_eq!((page.total_entries, page.favorite_entries), (1, 0));
+}
+
+#[test]
 fn metadata_survives_restart_and_file_changes_without_storing_text_or_crossing_files() {
     let mut f = Fixture::new();
     let mut db = model();

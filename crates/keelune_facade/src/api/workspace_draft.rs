@@ -2,8 +2,8 @@
 use keelune_core::{
     FileError, FileResult, FileSelection, Reply, Zeroizing,
     draft::{
-        self, AttachmentPickerReply, AttachmentPickerStatus, Change, Error, Revision, Target,
-        Template,
+        self, AttachmentPickerReply, AttachmentPickerStatus, Change, Error, Revision,
+        StandardField, Target, Template,
     },
 };
 
@@ -53,6 +53,42 @@ pub struct DraftFieldView {
 }
 
 #[derive(Clone, Copy)]
+pub enum DraftStandardFieldView {
+    Username,
+    Password,
+    Url,
+    Notes,
+}
+
+impl From<StandardField> for DraftStandardFieldView {
+    fn from(field: StandardField) -> Self {
+        match field {
+            StandardField::Username => Self::Username,
+            StandardField::Password => Self::Password,
+            StandardField::Url => Self::Url,
+            StandardField::Notes => Self::Notes,
+        }
+    }
+}
+
+impl From<DraftStandardFieldView> for StandardField {
+    fn from(field: DraftStandardFieldView) -> Self {
+        match field {
+            DraftStandardFieldView::Username => Self::Username,
+            DraftStandardFieldView::Password => Self::Password,
+            DraftStandardFieldView::Url => Self::Url,
+            DraftStandardFieldView::Notes => Self::Notes,
+        }
+    }
+}
+
+pub struct DraftRemovedFieldView {
+    pub name: String,
+    pub fixed_name: bool,
+    pub index: u32,
+}
+
+#[derive(Clone, Copy)]
 pub enum DraftAttachmentStateView {
     Saved,
     Added,
@@ -76,6 +112,10 @@ pub struct DraftView {
     pub has_totp: bool,
     pub attachments: Vec<DraftAttachmentView>,
     pub dirty: bool,
+    pub can_undo: bool,
+    pub can_redo: bool,
+    pub available_standard_fields: Vec<DraftStandardFieldView>,
+    pub removed_fields: Vec<DraftRemovedFieldView>,
 }
 
 impl DraftView {
@@ -116,6 +156,22 @@ impl DraftView {
                 })
                 .collect(),
             dirty: value.dirty,
+            can_undo: value.can_undo,
+            can_redo: value.can_redo,
+            available_standard_fields: value
+                .available_standard_fields
+                .into_iter()
+                .map(Into::into)
+                .collect(),
+            removed_fields: value
+                .removed_fields
+                .into_iter()
+                .map(|removed| DraftRemovedFieldView {
+                    name: removed.name.to_string(),
+                    fixed_name: removed.fixed_name,
+                    index: removed.index as u32,
+                })
+                .collect(),
         }
     }
 }
@@ -133,6 +189,10 @@ pub enum DraftChangeKindView {
     SetTotp,
     RemoveTotp,
     RemoveAttachment,
+    Undo,
+    Redo,
+    AddStandardField,
+    RestoreField,
 }
 
 pub struct DraftChangeView {
@@ -142,6 +202,8 @@ pub struct DraftChangeView {
     pub flag: Option<bool>,
     pub tags: Option<Vec<String>>,
     pub template: Option<DraftTemplateView>,
+    pub edit_group: Option<u64>,
+    pub standard_field: Option<DraftStandardFieldView>,
 }
 
 impl TryFrom<DraftChangeView> for Change {
@@ -157,6 +219,7 @@ impl TryFrom<DraftChangeView> for Change {
             Kind::SetValue => Self::SetValue {
                 field: name()?,
                 value: text(input.text)?,
+                edit_group: input.edit_group,
             },
             Kind::SetProtection => Self::SetProtection {
                 field: name()?,
@@ -170,6 +233,7 @@ impl TryFrom<DraftChangeView> for Change {
             Kind::RenameField => Self::RenameField {
                 field: name()?,
                 name: text(input.text)?,
+                edit_group: input.edit_group,
             },
             Kind::RemoveField => Self::RemoveField { field: name()? },
             Kind::SetGroup => Self::SetGroup(
@@ -196,6 +260,12 @@ impl TryFrom<DraftChangeView> for Change {
             Kind::RemoveAttachment => {
                 Self::RemoveAttachment(input.text.ok_or(Error::NoSuchAttachment)?)
             }
+            Kind::Undo => Self::Undo,
+            Kind::Redo => Self::Redo,
+            Kind::AddStandardField => Self::AddStandardField {
+                field: input.standard_field.ok_or(Error::NoSuchField)?.into(),
+            },
+            Kind::RestoreField => Self::RestoreField { field: name()? },
         })
     }
 }
@@ -234,6 +304,7 @@ impl From<Error> for DraftIssueView {
             | Error::StaleRevision
             | Error::ConflictingRetry
             | Error::BaseChanged
+            | Error::HistoryUnavailable
             | Error::NoDraft
             | Error::NoSuchEntry
             | Error::GeneratorCandidateExpired => Kind::Stale,

@@ -90,6 +90,10 @@ pub struct Start {
     pub session: String,
     pub groups: GroupNode,
     pub tags: Vec<String>,
+    /// All entries outside the recycle bin.
+    pub total_entries: u32,
+    /// Device-local favorites outside the recycle bin.
+    pub favorite_entries: u32,
     pub scope: Scope,
     pub write_restriction: Option<WriteRestriction>,
 }
@@ -126,7 +130,12 @@ pub struct Row {
 pub struct Page {
     pub groups: Vec<GroupNode>,
     pub entries: Vec<Row>,
+    /// Entries matching the query before pagination.
     pub total: u32,
+    /// All entries outside the recycle bin.
+    pub total_entries: u32,
+    /// Device-local favorites outside the recycle bin.
+    pub favorite_entries: u32,
     pub pages: u32,
     pub page: u32,
     pub selected_matches: bool,
@@ -162,9 +171,7 @@ fn group_node(db: &Database, id: GroupId, levels: u8, skip: Option<GroupId>) -> 
 }
 
 pub(super) fn tags(db: &Database) -> BTreeSet<String> {
-    let trash = trash_groups(db);
-    db.iter_all_entries()
-        .filter(|e| !trash.contains(&e.parent().id()))
+    active_entries(db, &trash_groups(db))
         .flat_map(|e| e.tags.clone())
         .collect()
 }
@@ -265,6 +272,14 @@ fn trash_groups(db: &Database) -> HashSet<GroupId> {
         .unwrap_or_default()
 }
 
+fn active_entries<'a>(
+    db: &'a Database,
+    trash: &'a HashSet<GroupId>,
+) -> impl Iterator<Item = EntryRef<'a>> {
+    db.iter_all_entries()
+        .filter(|e| !trash.contains(&e.parent().id()))
+}
+
 fn browse(u: &Unlocked, prefs: &Library, q: Query<'_>) -> Result<Page, OpenError> {
     let db = &u.database;
     let recycle = bin(db);
@@ -287,12 +302,18 @@ fn browse(u: &Unlocked, prefs: &Library, q: Query<'_>) -> Result<Page, OpenError
         groups = node.children;
     }
     let mut rows = Vec::new();
+    let mut total_entries = 0;
+    let mut favorite_entries = 0;
     for e in db.iter_all_entries() {
         let g = e.parent();
         let group = g.id();
         let in_trash = trash.contains(&group);
         let raw_id = e.id().uuid().to_string();
         let favorite = prefs.favorites.contains(&raw_id);
+        if !in_trash {
+            total_entries += 1;
+            favorite_entries += u32::from(favorite);
+        }
         let matches_scope = match q.scope {
             Scope::All => !in_trash,
             Scope::Favorites => !in_trash && favorite,
@@ -395,6 +416,8 @@ fn browse(u: &Unlocked, prefs: &Library, q: Query<'_>) -> Result<Page, OpenError
             .map(|(_, r)| r)
             .collect(),
         total,
+        total_entries,
+        favorite_entries,
         pages,
         page,
         selected_matches: selected_page.is_some(),
@@ -425,8 +448,20 @@ impl Core {
         self.with(|s| {
             let u = s.unlocked.as_ref().ok_or(OpenError::StaleSession)?;
             let (store, key) = self.workspace_settings(s)?;
-            let tags = tags(&u.database);
             let saved = store.read(&key);
+            let trash = trash_groups(&u.database);
+            let mut tags = BTreeSet::new();
+            let mut total_entries = 0;
+            let mut favorite_entries = 0;
+            for entry in active_entries(&u.database, &trash) {
+                tags.extend(entry.tags.iter().cloned());
+                total_entries += 1;
+                if !saved.favorites.is_empty()
+                    && saved.favorites.contains(&entry.id().uuid().to_string())
+                {
+                    favorite_entries += 1;
+                }
+            }
             let scope = match saved.scope {
                 Scope::Tag(hash) => tags
                     .iter()
@@ -435,11 +470,7 @@ impl Core {
                     .map(Scope::Tag)
                     .unwrap_or_default(),
                 Scope::Group(id) => match group_id(&u.database, &id) {
-                    Ok(group)
-                        if trash_groups(&u.database).contains(&group) == saved.recycled_group =>
-                    {
-                        Scope::Group(id)
-                    }
+                    Ok(group) if trash.contains(&group) == saved.recycled_group => Scope::Group(id),
                     _ => Scope::All,
                 },
                 scope => scope,
@@ -454,6 +485,8 @@ impl Core {
                 )
                 .ok_or(OpenError::NoSuchItem)?,
                 tags: tags.into_iter().collect(),
+                total_entries,
+                favorite_entries,
                 write_restriction: write_restriction(s, u),
                 scope,
             })

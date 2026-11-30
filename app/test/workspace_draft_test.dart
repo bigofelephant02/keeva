@@ -1,6 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kSecondaryMouseButton;
+import 'package:flutter/services.dart' show LogicalKeyboardKey, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/src/rust/api/session.dart';
@@ -24,6 +26,216 @@ void main() {
     of: workspaceKey(name),
     matching: find.byType(EditableText),
   );
+
+  testWidgets('草稿先显示历史工具，无缺少字段时直接展开自定义字段', (t) async {
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-edit-entry');
+    expect(workspaceKey('workspace-draft-undo'), findsOneWidget);
+    expect(workspaceKey('workspace-draft-redo'), findsOneWidget);
+
+    await tapWorkspace(t, 'workspace-draft-add-field');
+    expect(workspaceKey('workspace-draft-custom-field'), findsOneWidget);
+    expect(workspaceKey('workspace-draft-editor'), findsOneWidget);
+    expect(api.updates, isEmpty);
+  });
+
+  testWidgets('草稿按钮和快捷键使用 Rust 的修订与文本焦点组', (t) async {
+    api.projectUpdate = (_, reply, change) => switch (change.kind) {
+      DraftChangeKindView.undo => draftProjection(
+        reply,
+        fields: [draftField('Title', 'Atlas 工作空间'), ...reply.fields.skip(1)],
+        canUndo: false,
+        canRedo: true,
+        dirty: false,
+      ),
+      DraftChangeKindView.redo => draftProjection(
+        reply,
+        fields: [draftField('Title', '接受的草稿标题'), ...reply.fields.skip(1)],
+      ),
+      _ => reply,
+    };
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-edit-entry');
+    final title = field('workspace-draft-title');
+    await t.enterText(title, '接');
+    await t.enterText(title, 'Atlas 工作空间');
+    await t.enterText(title, '接受的草稿标题');
+    await t.pumpAndSettle();
+    final group = api.updates.first.change.editGroup;
+    expect(group, isNotNull);
+    expect(api.updates.last.change.editGroup, group);
+    final undo = workspaceKey('workspace-draft-undo');
+    expect(t.widget<KIconAction>(undo).onPressed, isNotNull);
+
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await t.pumpAndSettle();
+    expect(api.updates.last.change.kind, DraftChangeKindView.undo);
+    expect(api.updates.last.revision, 'fixture-revision-3');
+    expect(t.widget<EditableText>(title).controller.text, 'Atlas 工作空间');
+    expect(t.widget<EditableText>(title).focusNode.hasFocus, isTrue);
+    expect(t.widget<KIconAction>(undo).onPressed, isNull);
+
+    await tapWorkspace(t, 'workspace-draft-redo');
+    expect(api.updates.last.change.kind, DraftChangeKindView.redo);
+    expect(t.widget<EditableText>(title).controller.text, '接受的草稿标题');
+    await t.enterText(title, '下一组输入');
+    expect(api.updates.last.change.editGroup, isNot(group));
+  });
+
+  testWidgets('草稿右键撤销与原生编辑菜单发送同一类 Rust 命令', (t) async {
+    const channel = MethodChannel('keelune/platform');
+    final reports = <Map<Object?, Object?>>[];
+    final messenger = t.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'setMenuItems') reports.add(call.arguments as Map);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    late MockStreamHandlerEventSink events;
+    api.projectUpdate = (_, reply, change) =>
+        change.kind == DraftChangeKindView.undo
+        ? draftProjection(reply, canUndo: false, canRedo: true)
+        : reply;
+    await mountWorkspace(t, api, onNativeEvents: (sink) => events = sink);
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-edit-entry');
+    final title = field('workspace-draft-title');
+    await t.enterText(title, '合成标题');
+    await t.pumpAndSettle();
+    expect(reports.last, {'undo': true, 'redo': false});
+    await t.tap(
+      title,
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('撤销'));
+    await t.pumpAndSettle();
+    expect(api.updates.last.change.kind, DraftChangeKindView.undo);
+    expect(reports.last, {'undo': false, 'redo': true});
+    events.success({'event': 'menuSelected', 'item': 'redo'});
+    await t.pumpAndSettle();
+    expect(api.updates.last.change.kind, DraftChangeKindView.redo);
+
+    await tapWorkspace(t, 'workspace-draft-add-field');
+    final custom = field('draft-custom-name');
+    final acceptedCount = api.updates.length;
+    await t.enterText(custom, '合成');
+    await t.pump(const Duration(milliseconds: 600));
+    await t.enterText(custom, '合成别名');
+    await t.pump(const Duration(milliseconds: 600));
+    events.success({'event': 'menuSelected', 'item': 'undo'});
+    await t.pumpAndSettle();
+    expect(t.widget<EditableText>(custom).controller.text, '合成');
+    expect(api.updates, hasLength(acceptedCount));
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
+
+  testWidgets('焦点中的撤销也可以回退另一字段的已接受改动', (t) async {
+    api.projectUpdate = (_, reply, change) =>
+        change.kind == DraftChangeKindView.undo
+        ? draftProjection(
+            reply,
+            fields: [
+              for (final field in reply.fields)
+                field.name == 'UserName'
+                    ? draftField(field.name, 'lin@atlas.example')
+                    : field,
+            ],
+            canRedo: true,
+          )
+        : reply;
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-edit-entry');
+    final title = field('workspace-draft-title');
+    final username = find.descendant(
+      of: find.byWidgetPredicate(
+        (widget) => widget is KInputSurface && widget.semanticLabel == '用户名',
+      ),
+      matching: find.byType(EditableText),
+    );
+    await t.enterText(title, '保留标题');
+    await t.enterText(username, '待撤销的合成账号');
+    await t.tap(title);
+    await t.pumpAndSettle();
+    expect(
+      api.updates[0].change.editGroup,
+      isNot(api.updates[1].change.editGroup),
+    );
+    await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await t.pumpAndSettle();
+    expect(api.updates.last.change.kind, DraftChangeKindView.undo);
+    expect(t.widget<EditableText>(title).controller.text, '保留标题');
+    expect(
+      t.widget<EditableText>(username).controller.text,
+      'lin@atlas.example',
+    );
+  });
+
+  testWidgets('补回标准字段和行内添加自定义字段均使用 Rust 投影', (t) async {
+    api.initialStandardFields = const [DraftStandardFieldView.notes];
+    final restoredNotes = draftField('Notes', '恢复的合成备注');
+    final removedNotes = DraftRemovedFieldView(
+      index: 4,
+      name: 'Notes',
+      fixedName: true,
+    );
+    api.projectUpdate = (_, reply, change) => switch (change.kind) {
+      DraftChangeKindView.addStandardField ||
+      DraftChangeKindView.restoreField => draftProjection(
+        reply,
+        fields: [
+          ...reply.fields.take(4),
+          restoredNotes,
+          ...reply.fields.skip(4),
+        ],
+        available: const [],
+        removed: const [],
+      ),
+      DraftChangeKindView.removeField => draftProjection(
+        reply,
+        available: const [DraftStandardFieldView.notes],
+        removed: [removedNotes],
+      ),
+      _ => reply,
+    };
+    await mountWorkspace(t, api, size: const Size(390, 844));
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-edit-entry');
+    await tapWorkspace(t, 'workspace-draft-add-field');
+    expect(workspaceKey('draft-add-Password'), findsNothing);
+    await tapWorkspace(t, 'draft-add-Notes');
+    expect(api.updates.last.change.standardField, DraftStandardFieldView.notes);
+    await tapWorkspace(t, 'draft-remove-Notes');
+    expect(workspaceKey('draft-removed-Notes'), findsOneWidget);
+    expect(find.text('恢复的合成备注'), findsNothing);
+    await tapWorkspace(t, 'draft-restore-Notes');
+    expect(api.updates.last.change.kind, DraftChangeKindView.restoreField);
+    expect(workspaceKey('draft-removed-Notes'), findsNothing);
+    final restored = find.byWidgetPredicate(
+      (widget) => widget is EditableText && widget.controller.text == '恢复的合成备注',
+    );
+    expect(t.widget<EditableText>(restored).focusNode.hasFocus, isTrue);
+
+    await tapWorkspace(t, 'workspace-draft-add-field');
+    final custom = field('draft-custom-name');
+    await t.enterText(custom, '合成扩展字段');
+    api.rejectNext = true;
+    await tapWorkspace(t, 'draft-custom-apply');
+    expect(find.text('字段内容无效'), findsOneWidget);
+    expect(t.widget<EditableText>(custom).controller.text, '合成扩展字段');
+    await tapWorkspace(t, 'draft-custom-apply');
+    expect(api.updates.last.change.kind, DraftChangeKindView.addField);
+    expect(api.updates.last.change.field, '合成扩展字段');
+    expect(api.updates.last.change.flag, isTrue);
+    expect(workspaceKey('workspace-draft-custom-field'), findsNothing);
+  });
 
   testWidgets('禁止安全发布时，工作区只保留浏览入口', (t) async {
     api.workspaceWriteRestriction =
@@ -101,6 +313,10 @@ void main() {
     );
     await t.pump();
     expect(api.updates, isEmpty);
+    expect(
+      t.widget<KIconAction>(workspaceKey('workspace-draft-undo')).onPressed,
+      isNull,
+    );
     t.testTextInput.updateEditingValue(
       const TextEditingValue(
         text: '组合',
@@ -196,6 +412,10 @@ void main() {
       hasTotp: true,
       attachments: const [],
       dirty: false,
+      canUndo: false,
+      canRedo: false,
+      availableStandardFields: const [],
+      removedFields: const [],
     );
     await mountWorkspace(t, api);
     await tapWorkspace(t, 'workspace-draft-totp');
@@ -339,6 +559,8 @@ void main() {
                 workspaceRows.first,
               ],
         total: 86,
+        totalEntries: 86,
+        favoriteEntries: 2,
         pages: 2,
         page: call.page,
         selectedMatches: true,

@@ -3275,6 +3275,8 @@ impl SseDecode for crate::api::workspace::BrowsePageView {
         let mut var_parentScope =
             <Option<crate::api::workspace::BrowseScopeView>>::sse_decode(deserializer);
         let mut var_inRecycle = <bool>::sse_decode(deserializer);
+        let mut var_totalEntries = <u32>::sse_decode(deserializer);
+        let mut var_favoriteEntries = <u32>::sse_decode(deserializer);
         return crate::api::workspace::BrowsePageView {
             groups: var_groups,
             entries: var_entries,
@@ -3286,6 +3288,8 @@ impl SseDecode for crate::api::workspace::BrowsePageView {
             scope_name: var_scopeName,
             parent_scope: var_parentScope,
             in_recycle: var_inRecycle,
+            total_entries: var_totalEntries,
+            favorite_entries: var_favoriteEntries,
         };
     }
 }
@@ -3557,6 +3561,10 @@ impl SseDecode for crate::api::workspace_draft::DraftChangeKindView {
             8 => crate::api::workspace_draft::DraftChangeKindView::SetTotp,
             9 => crate::api::workspace_draft::DraftChangeKindView::RemoveTotp,
             10 => crate::api::workspace_draft::DraftChangeKindView::RemoveAttachment,
+            11 => crate::api::workspace_draft::DraftChangeKindView::Undo,
+            12 => crate::api::workspace_draft::DraftChangeKindView::Redo,
+            13 => crate::api::workspace_draft::DraftChangeKindView::AddStandardField,
+            14 => crate::api::workspace_draft::DraftChangeKindView::RestoreField,
             _ => unreachable!("Invalid variant for DraftChangeKindView: {}", inner),
         };
     }
@@ -3573,6 +3581,9 @@ impl SseDecode for crate::api::workspace_draft::DraftChangeView {
         let mut var_tags = <Option<Vec<String>>>::sse_decode(deserializer);
         let mut var_template =
             <Option<crate::api::workspace_draft::DraftTemplateView>>::sse_decode(deserializer);
+        let mut var_editGroup = <Option<u64>>::sse_decode(deserializer);
+        let mut var_standardField =
+            <Option<crate::api::workspace_draft::DraftStandardFieldView>>::sse_decode(deserializer);
         return crate::api::workspace_draft::DraftChangeView {
             kind: var_kind,
             field: var_field,
@@ -3580,6 +3591,8 @@ impl SseDecode for crate::api::workspace_draft::DraftChangeView {
             flag: var_flag,
             tags: var_tags,
             template: var_template,
+            edit_group: var_editGroup,
+            standard_field: var_standardField,
         };
     }
 }
@@ -3634,6 +3647,20 @@ impl SseDecode for crate::api::workspace_draft::DraftIssueView {
         return crate::api::workspace_draft::DraftIssueView {
             kind: var_kind,
             fields: var_fields,
+        };
+    }
+}
+
+impl SseDecode for crate::api::workspace_draft::DraftRemovedFieldView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_fixedName = <bool>::sse_decode(deserializer);
+        let mut var_index = <u32>::sse_decode(deserializer);
+        return crate::api::workspace_draft::DraftRemovedFieldView {
+            name: var_name,
+            fixed_name: var_fixedName,
+            index: var_index,
         };
     }
 }
@@ -3859,6 +3886,20 @@ impl SseDecode for crate::api::workspace_save::DraftSaveSlotView {
     }
 }
 
+impl SseDecode for crate::api::workspace_draft::DraftStandardFieldView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::workspace_draft::DraftStandardFieldView::Username,
+            1 => crate::api::workspace_draft::DraftStandardFieldView::Password,
+            2 => crate::api::workspace_draft::DraftStandardFieldView::Url,
+            3 => crate::api::workspace_draft::DraftStandardFieldView::Notes,
+            _ => unreachable!("Invalid variant for DraftStandardFieldView: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::api::workspace_draft::DraftTemplateView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3890,6 +3931,12 @@ impl SseDecode for crate::api::workspace_draft::DraftView {
         let mut var_attachments =
             <Vec<crate::api::workspace_draft::DraftAttachmentView>>::sse_decode(deserializer);
         let mut var_dirty = <bool>::sse_decode(deserializer);
+        let mut var_canUndo = <bool>::sse_decode(deserializer);
+        let mut var_canRedo = <bool>::sse_decode(deserializer);
+        let mut var_availableStandardFields =
+            <Vec<crate::api::workspace_draft::DraftStandardFieldView>>::sse_decode(deserializer);
+        let mut var_removedFields =
+            <Vec<crate::api::workspace_draft::DraftRemovedFieldView>>::sse_decode(deserializer);
         return crate::api::workspace_draft::DraftView {
             draft_id: var_draftId,
             revision: var_revision,
@@ -3901,6 +3948,10 @@ impl SseDecode for crate::api::workspace_draft::DraftView {
             has_totp: var_hasTotp,
             attachments: var_attachments,
             dirty: var_dirty,
+            can_undo: var_canUndo,
+            can_redo: var_canRedo,
+            available_standard_fields: var_availableStandardFields,
+            removed_fields: var_removedFields,
         };
     }
 }
@@ -4351,6 +4402,20 @@ impl SseDecode for Vec<crate::api::workspace_draft::DraftFieldView> {
     }
 }
 
+impl SseDecode for Vec<crate::api::workspace_draft::DraftRemovedFieldView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(
+                <crate::api::workspace_draft::DraftRemovedFieldView>::sse_decode(deserializer),
+            );
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::workspace_save::DraftSaveEffectView> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4370,6 +4435,20 @@ impl SseDecode for Vec<crate::api::workspace_save::DraftSaveEventView> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::workspace_save::DraftSaveEventView>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::workspace_draft::DraftStandardFieldView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(
+                <crate::api::workspace_draft::DraftStandardFieldView>::sse_decode(deserializer),
+            );
         }
         return ans_;
     }
@@ -4723,6 +4802,19 @@ impl SseDecode for Option<crate::api::workspace_save::DraftSaveSlotView> {
             return Some(<crate::api::workspace_save::DraftSaveSlotView>::sse_decode(
                 deserializer,
             ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::workspace_draft::DraftStandardFieldView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(
+                <crate::api::workspace_draft::DraftStandardFieldView>::sse_decode(deserializer),
+            );
         } else {
             return None;
         }
@@ -5718,12 +5810,16 @@ impl SseDecode for crate::api::workspace::WorkspaceStartView {
         let mut var_scope = <crate::api::workspace::BrowseScopeView>::sse_decode(deserializer);
         let mut var_writeRestriction =
             <Option<crate::api::workspace::WriteRestrictionView>>::sse_decode(deserializer);
+        let mut var_totalEntries = <u32>::sse_decode(deserializer);
+        let mut var_favoriteEntries = <u32>::sse_decode(deserializer);
         return crate::api::workspace::WorkspaceStartView {
             session: var_session,
             groups: var_groups,
             tags: var_tags,
             scope: var_scope,
             write_restriction: var_writeRestriction,
+            total_entries: var_totalEntries,
+            favorite_entries: var_favoriteEntries,
         };
     }
 }
@@ -6352,6 +6448,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace::BrowsePageView {
             self.scope_name.into_into_dart().into_dart(),
             self.parent_scope.into_into_dart().into_dart(),
             self.in_recycle.into_into_dart().into_dart(),
+            self.total_entries.into_into_dart().into_dart(),
+            self.favorite_entries.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -6759,6 +6857,10 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace_draft::DraftChangeK
             Self::SetTotp => 8.into_dart(),
             Self::RemoveTotp => 9.into_dart(),
             Self::RemoveAttachment => 10.into_dart(),
+            Self::Undo => 11.into_dart(),
+            Self::Redo => 12.into_dart(),
+            Self::AddStandardField => 13.into_dart(),
+            Self::RestoreField => 14.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -6784,6 +6886,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace_draft::DraftChangeV
             self.flag.into_into_dart().into_dart(),
             self.tags.into_into_dart().into_dart(),
             self.template.into_into_dart().into_dart(),
+            self.edit_group.into_into_dart().into_dart(),
+            self.standard_field.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -6874,6 +6978,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::workspace_draft::DraftIssueVi
     for crate::api::workspace_draft::DraftIssueView
 {
     fn into_into_dart(self) -> crate::api::workspace_draft::DraftIssueView {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::workspace_draft::DraftRemovedFieldView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.name.into_into_dart().into_dart(),
+            self.fixed_name.into_into_dart().into_dart(),
+            self.index.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::workspace_draft::DraftRemovedFieldView
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::workspace_draft::DraftRemovedFieldView>
+    for crate::api::workspace_draft::DraftRemovedFieldView
+{
+    fn into_into_dart(self) -> crate::api::workspace_draft::DraftRemovedFieldView {
         self
     }
 }
@@ -7155,6 +7281,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::workspace_save::DraftSaveSlot
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::workspace_draft::DraftStandardFieldView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Username => 0.into_dart(),
+            Self::Password => 1.into_dart(),
+            Self::Url => 2.into_dart(),
+            Self::Notes => 3.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::workspace_draft::DraftStandardFieldView
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::workspace_draft::DraftStandardFieldView>
+    for crate::api::workspace_draft::DraftStandardFieldView
+{
+    fn into_into_dart(self) -> crate::api::workspace_draft::DraftStandardFieldView {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::workspace_draft::DraftTemplateView {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
@@ -7192,6 +7341,10 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace_draft::DraftView {
             self.has_totp.into_into_dart().into_dart(),
             self.attachments.into_into_dart().into_dart(),
             self.dirty.into_into_dart().into_dart(),
+            self.can_undo.into_into_dart().into_dart(),
+            self.can_redo.into_into_dart().into_dart(),
+            self.available_standard_fields.into_into_dart().into_dart(),
+            self.removed_fields.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -8581,6 +8734,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace::WorkspaceStartView
             self.tags.into_into_dart().into_dart(),
             self.scope.into_into_dart().into_dart(),
             self.write_restriction.into_into_dart().into_dart(),
+            self.total_entries.into_into_dart().into_dart(),
+            self.favorite_entries.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -8840,6 +8995,8 @@ impl SseEncode for crate::api::workspace::BrowsePageView {
         <Option<String>>::sse_encode(self.scope_name, serializer);
         <Option<crate::api::workspace::BrowseScopeView>>::sse_encode(self.parent_scope, serializer);
         <bool>::sse_encode(self.in_recycle, serializer);
+        <u32>::sse_encode(self.total_entries, serializer);
+        <u32>::sse_encode(self.favorite_entries, serializer);
     }
 }
 
@@ -9082,6 +9239,10 @@ impl SseEncode for crate::api::workspace_draft::DraftChangeKindView {
                 crate::api::workspace_draft::DraftChangeKindView::SetTotp => 8,
                 crate::api::workspace_draft::DraftChangeKindView::RemoveTotp => 9,
                 crate::api::workspace_draft::DraftChangeKindView::RemoveAttachment => 10,
+                crate::api::workspace_draft::DraftChangeKindView::Undo => 11,
+                crate::api::workspace_draft::DraftChangeKindView::Redo => 12,
+                crate::api::workspace_draft::DraftChangeKindView::AddStandardField => 13,
+                crate::api::workspace_draft::DraftChangeKindView::RestoreField => 14,
                 _ => {
                     unimplemented!("");
                 }
@@ -9101,6 +9262,11 @@ impl SseEncode for crate::api::workspace_draft::DraftChangeView {
         <Option<Vec<String>>>::sse_encode(self.tags, serializer);
         <Option<crate::api::workspace_draft::DraftTemplateView>>::sse_encode(
             self.template,
+            serializer,
+        );
+        <Option<u64>>::sse_encode(self.edit_group, serializer);
+        <Option<crate::api::workspace_draft::DraftStandardFieldView>>::sse_encode(
+            self.standard_field,
             serializer,
         );
     }
@@ -9150,6 +9316,15 @@ impl SseEncode for crate::api::workspace_draft::DraftIssueView {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <crate::api::workspace_draft::DraftIssueKindView>::sse_encode(self.kind, serializer);
         <Vec<String>>::sse_encode(self.fields, serializer);
+    }
+}
+
+impl SseEncode for crate::api::workspace_draft::DraftRemovedFieldView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.name, serializer);
+        <bool>::sse_encode(self.fixed_name, serializer);
+        <u32>::sse_encode(self.index, serializer);
     }
 }
 
@@ -9356,6 +9531,24 @@ impl SseEncode for crate::api::workspace_save::DraftSaveSlotView {
     }
 }
 
+impl SseEncode for crate::api::workspace_draft::DraftStandardFieldView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::workspace_draft::DraftStandardFieldView::Username => 0,
+                crate::api::workspace_draft::DraftStandardFieldView::Password => 1,
+                crate::api::workspace_draft::DraftStandardFieldView::Url => 2,
+                crate::api::workspace_draft::DraftStandardFieldView::Notes => 3,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::api::workspace_draft::DraftTemplateView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -9394,6 +9587,16 @@ impl SseEncode for crate::api::workspace_draft::DraftView {
             serializer,
         );
         <bool>::sse_encode(self.dirty, serializer);
+        <bool>::sse_encode(self.can_undo, serializer);
+        <bool>::sse_encode(self.can_redo, serializer);
+        <Vec<crate::api::workspace_draft::DraftStandardFieldView>>::sse_encode(
+            self.available_standard_fields,
+            serializer,
+        );
+        <Vec<crate::api::workspace_draft::DraftRemovedFieldView>>::sse_encode(
+            self.removed_fields,
+            serializer,
+        );
     }
 }
 
@@ -9782,6 +9985,16 @@ impl SseEncode for Vec<crate::api::workspace_draft::DraftFieldView> {
     }
 }
 
+impl SseEncode for Vec<crate::api::workspace_draft::DraftRemovedFieldView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::workspace_draft::DraftRemovedFieldView>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::workspace_save::DraftSaveEffectView> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -9798,6 +10011,16 @@ impl SseEncode for Vec<crate::api::workspace_save::DraftSaveEventView> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::workspace_save::DraftSaveEventView>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::workspace_draft::DraftStandardFieldView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::workspace_draft::DraftStandardFieldView>::sse_encode(item, serializer);
         }
     }
 }
@@ -10097,6 +10320,16 @@ impl SseEncode for Option<crate::api::workspace_save::DraftSaveSlotView> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::workspace_save::DraftSaveSlotView>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::workspace_draft::DraftStandardFieldView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::workspace_draft::DraftStandardFieldView>::sse_encode(value, serializer);
         }
     }
 }
@@ -10971,6 +11204,8 @@ impl SseEncode for crate::api::workspace::WorkspaceStartView {
             self.write_restriction,
             serializer,
         );
+        <u32>::sse_encode(self.total_entries, serializer);
+        <u32>::sse_encode(self.favorite_entries, serializer);
     }
 }
 

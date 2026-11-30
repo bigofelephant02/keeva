@@ -159,6 +159,50 @@ fn chooser_walks_real_tree_and_rejects_current_parent_recycle_and_cycles() {
 }
 
 #[test]
+fn move_chooser_starts_in_the_original_parent_for_entries_and_groups() {
+    let mut db = Database::new();
+    let root = db.root().id().uuid().to_string();
+    let mut root_group = db.root_mut();
+    let mut parent = root_group.add_group();
+    let group = parent.add_group().id().uuid().to_string();
+    let sibling = parent.add_group().id().uuid().to_string();
+    let entry = parent.add_entry().id().uuid().to_string();
+    let parent = parent.id().uuid().to_string();
+    let (core, session) = fixture(&db, true);
+    let entry = format!("{session}/{entry}");
+
+    for target in [ObjectRef::Entry(&entry), ObjectRef::Group(&group)] {
+        let preview = core
+            .preview_structure(&session, Intent::Move(target))
+            .unwrap();
+        let page = core
+            .structure_destinations(&session, preview.reference, None)
+            .unwrap();
+        assert_eq!(page.current.id, parent);
+        assert_eq!(page.parent.as_deref(), Some(root.as_str()));
+        assert!(!page.current.can_select);
+        assert!(page.children.iter().any(|choice| choice.id == sibling));
+        assert_eq!(
+            core.validate_structure_command(
+                &session,
+                preview.reference,
+                Decision {
+                    destination: Some(&parent),
+                    ..Default::default()
+                }
+            )
+            .err(),
+            Some(CommandError::NoChanges)
+        );
+        let root_page = core
+            .structure_destinations(&session, preview.reference, Some(&root))
+            .unwrap();
+        assert_eq!(root_page.current.id, root);
+        assert!(root_page.current.can_select);
+    }
+}
+
+#[test]
 fn restore_selects_the_original_parent_only_while_it_is_valid() {
     let mut db = Database::new();
     let original = db.root_mut().add_group().id();

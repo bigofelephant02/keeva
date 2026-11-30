@@ -14,6 +14,53 @@ void main() {
   final api = AccessFixture();
   RustLib.initMock(api: api);
 
+  testWidgets('分组范围保留文件夹在前和 Rust 顺序，隐藏分段标题', (t) async {
+    const child = GroupNodeView(
+      id: 'ops',
+      name: '运维',
+      entryCount: 1,
+      children: [],
+    );
+    api.browseReply = (call) => call.scope.value == 'work'
+        ? workspacePage(
+            groups: [child],
+            entries: [workspaceRows[2], workspaceRows.first],
+            scopeName: '工作',
+          )
+        : workspacePage(entries: [workspaceRows.first, workspaceRows[2]]);
+    await mountWorkspace(t, api);
+    expect(find.text('A'), findsOneWidget);
+    expect(find.text('B'), findsOneWidget);
+    await tapWorkspace(t, 'group-work');
+    expect(find.text('A'), findsNothing);
+    expect(find.text('B'), findsNothing);
+    final folder = workspaceKey('workspace-child-ops');
+    final first = workspaceKey('entry-beacon');
+    final second = workspaceKey('entry-synthetic');
+    expect(t.getTopLeft(folder).dy, lessThan(t.getTopLeft(first).dy));
+    expect(t.getTopLeft(first).dy, lessThan(t.getTopLeft(second).dy));
+  });
+
+  testWidgets('范围计数使用全库投影，搜索后收藏更新计数', (t) async {
+    api.favoriteRequests.clear();
+    api.browseReply = (call) => workspacePage(
+      entries: [workspaceRows.first],
+      selectedMatches: call.selectedId != null,
+      totalEntries: 123,
+      favoriteEntries: api.favoriteRequests.isEmpty ? 7 : 6,
+    );
+    await mountWorkspace(t, api);
+    Finder count(String row, String value) =>
+        find.descendant(of: workspaceKey(row), matching: find.text(value));
+    expect(count('group-all', '123'), findsOneWidget);
+    expect(count('workspace-favorites', '7'), findsOneWidget);
+    await searchWorkspace(t, 'atlas');
+    expect(count('group-all', '123'), findsOneWidget);
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-favorite');
+    expect(count('workspace-favorites', '6'), findsOneWidget);
+  });
+
   testWidgets('回收站子分组在同一标题行标明范围', (t) async {
     const recycle = BrowseScopeView(kind: ScopeKindView.recycle);
     const archive = GroupNodeView(

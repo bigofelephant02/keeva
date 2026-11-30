@@ -135,6 +135,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DraftSaveSlotView dco_decode_box_autoadd_draft_save_slot_view(dynamic raw);
 
   @protected
+  DraftStandardFieldView dco_decode_box_autoadd_draft_standard_field_view(
+    dynamic raw,
+  );
+
+  @protected
   DraftTemplateView dco_decode_box_autoadd_draft_template_view(dynamic raw);
 
   @protected
@@ -332,6 +337,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DraftIssueView dco_decode_draft_issue_view(dynamic raw);
 
   @protected
+  DraftRemovedFieldView dco_decode_draft_removed_field_view(dynamic raw);
+
+  @protected
   DraftSaveClaimView dco_decode_draft_save_claim_view(dynamic raw);
 
   @protected
@@ -360,6 +368,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DraftSaveSlotView dco_decode_draft_save_slot_view(dynamic raw);
+
+  @protected
+  DraftStandardFieldView dco_decode_draft_standard_field_view(dynamic raw);
 
   @protected
   DraftTemplateView dco_decode_draft_template_view(dynamic raw);
@@ -454,10 +465,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<DraftFieldView> dco_decode_list_draft_field_view(dynamic raw);
 
   @protected
+  List<DraftRemovedFieldView> dco_decode_list_draft_removed_field_view(
+    dynamic raw,
+  );
+
+  @protected
   List<DraftSaveEffectView> dco_decode_list_draft_save_effect_view(dynamic raw);
 
   @protected
   List<DraftSaveEventView> dco_decode_list_draft_save_event_view(dynamic raw);
+
+  @protected
+  List<DraftStandardFieldView> dco_decode_list_draft_standard_field_view(
+    dynamic raw,
+  );
 
   @protected
   List<EffectView> dco_decode_list_effect_view(dynamic raw);
@@ -552,6 +573,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DraftSaveSlotView? dco_decode_opt_box_autoadd_draft_save_slot_view(
+    dynamic raw,
+  );
+
+  @protected
+  DraftStandardFieldView? dco_decode_opt_box_autoadd_draft_standard_field_view(
     dynamic raw,
   );
 
@@ -925,6 +951,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  DraftStandardFieldView sse_decode_box_autoadd_draft_standard_field_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   DraftTemplateView sse_decode_box_autoadd_draft_template_view(
     SseDeserializer deserializer,
   );
@@ -1174,6 +1205,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DraftIssueView sse_decode_draft_issue_view(SseDeserializer deserializer);
 
   @protected
+  DraftRemovedFieldView sse_decode_draft_removed_field_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   DraftSaveClaimView sse_decode_draft_save_claim_view(
     SseDeserializer deserializer,
   );
@@ -1220,6 +1256,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DraftSaveSlotView sse_decode_draft_save_slot_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftStandardFieldView sse_decode_draft_standard_field_view(
     SseDeserializer deserializer,
   );
 
@@ -1342,12 +1383,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<DraftRemovedFieldView> sse_decode_list_draft_removed_field_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<DraftSaveEffectView> sse_decode_list_draft_save_effect_view(
     SseDeserializer deserializer,
   );
 
   @protected
   List<DraftSaveEventView> sse_decode_list_draft_save_event_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<DraftStandardFieldView> sse_decode_list_draft_standard_field_view(
     SseDeserializer deserializer,
   );
 
@@ -1468,6 +1519,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DraftSaveSlotView? sse_decode_opt_box_autoadd_draft_save_slot_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DraftStandardFieldView? sse_decode_opt_box_autoadd_draft_standard_field_view(
     SseDeserializer deserializer,
   );
 
@@ -1936,6 +1992,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_draft_standard_field_view(
+    DraftStandardFieldView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_draft_template_view(
     DraftTemplateView self,
     SseSerializer serializer,
@@ -2269,6 +2331,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_draft_removed_field_view(
+    DraftRemovedFieldView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_draft_save_claim_view(
     DraftSaveClaimView self,
     SseSerializer serializer,
@@ -2325,6 +2393,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_draft_save_slot_view(
     DraftSaveSlotView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_draft_standard_field_view(
+    DraftStandardFieldView self,
     SseSerializer serializer,
   );
 
@@ -2470,6 +2544,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_draft_removed_field_view(
+    List<DraftRemovedFieldView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_draft_save_effect_view(
     List<DraftSaveEffectView> self,
     SseSerializer serializer,
@@ -2478,6 +2558,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_draft_save_event_view(
     List<DraftSaveEventView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_draft_standard_field_view(
+    List<DraftStandardFieldView> self,
     SseSerializer serializer,
   );
 
@@ -2625,6 +2711,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_draft_save_slot_view(
     DraftSaveSlotView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_draft_standard_field_view(
+    DraftStandardFieldView? self,
     SseSerializer serializer,
   );
 

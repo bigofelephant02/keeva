@@ -481,6 +481,7 @@ fn title(text: &str) -> Change {
     Change::SetValue {
         field: "Title".into(),
         value: Zeroizing::new(text.into()),
+        edit_group: None,
     }
 }
 

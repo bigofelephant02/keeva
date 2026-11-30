@@ -37,6 +37,8 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   DraftAttachmentReplyView Function(OutcomeView)? attachmentReceipt;
   List<DraftAttachmentView> initialAttachments = const [];
   Future<DraftSaveReplyView> Function(String revision)? saveReply;
+  List<DraftStandardFieldView> initialStandardFields = const [];
+  DraftView Function(DraftView, DraftView, DraftChangeView)? projectUpdate;
   bool rejectNext = false;
   DraftView? current;
 
@@ -59,6 +61,8 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
     attachmentReceipt = null;
     initialAttachments = const [];
     saveReply = null;
+    initialStandardFields = const [];
+    projectUpdate = null;
     workspaceQueries.clear();
     browseReply = null;
     initialWorkspaceScope = const BrowseScopeView(kind: ScopeKindView.all);
@@ -106,6 +110,10 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
       hasTotp: draft.hasTotp,
       attachments: [file],
       dirty: true,
+      canUndo: draft.canUndo,
+      canRedo: draft.canRedo,
+      availableStandardFields: draft.availableStandardFields,
+      removedFields: draft.removedFields,
     );
   }
 
@@ -141,16 +149,24 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
       template: DraftTemplateView.login,
       fields: [
         draftField('Title', entryId == null ? '' : 'Atlas 工作空间'),
-        draftField('UserName', 'lin@atlas.example'),
-        draftField('Password', 'fixture-draft-placeholder', secret: true),
-        draftField('URL', 'https://atlas.example'),
-        draftField('Notes', '合成备注'),
+        if (!initialStandardFields.contains(DraftStandardFieldView.username))
+          draftField('UserName', 'lin@atlas.example'),
+        if (!initialStandardFields.contains(DraftStandardFieldView.password))
+          draftField('Password', 'fixture-draft-placeholder', secret: true),
+        if (!initialStandardFields.contains(DraftStandardFieldView.url))
+          draftField('URL', 'https://atlas.example'),
+        if (!initialStandardFields.contains(DraftStandardFieldView.notes))
+          draftField('Notes', '合成备注'),
         draftField('项目别名', '合成标签', fixed: false),
       ],
       tags: const ['团队'],
       hasTotp: false,
       attachments: initialAttachments,
       dirty: false,
+      canUndo: false,
+      canRedo: false,
+      availableStandardFields: initialStandardFields,
+      removedFields: const [],
     );
   }
 
@@ -173,7 +189,7 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
         fields: [],
       );
     }
-    return current = DraftView(
+    final updated = DraftView(
       draftId: draft.draftId,
       revision: 'fixture-revision-$operation',
       entryId: draft.entryId,
@@ -212,7 +228,12 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
       },
       attachments: draft.attachments,
       dirty: true,
+      canUndo: true,
+      canRedo: false,
+      availableStandardFields: draft.availableStandardFields,
+      removedFields: draft.removedFields,
     );
+    return current = projectUpdate?.call(draft, updated, change) ?? updated;
   }
 
   @override
@@ -244,6 +265,31 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
     );
   }
 }
+
+DraftView draftProjection(
+  DraftView draft, {
+  List<DraftFieldView>? fields,
+  List<DraftStandardFieldView>? available,
+  List<DraftRemovedFieldView>? removed,
+  bool? canUndo,
+  bool? canRedo,
+  bool? dirty,
+}) => DraftView(
+  draftId: draft.draftId,
+  revision: draft.revision,
+  entryId: draft.entryId,
+  groupId: draft.groupId,
+  template: draft.template,
+  fields: fields ?? draft.fields,
+  tags: draft.tags,
+  hasTotp: draft.hasTotp,
+  attachments: draft.attachments,
+  dirty: dirty ?? draft.dirty,
+  canUndo: canUndo ?? draft.canUndo,
+  canRedo: canRedo ?? draft.canRedo,
+  availableStandardFields: available ?? draft.availableStandardFields,
+  removedFields: removed ?? draft.removedFields,
+);
 
 DraftFieldView draftField(
   String name,

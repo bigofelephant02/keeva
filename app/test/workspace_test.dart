@@ -182,7 +182,33 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    expect(find.text('此位置无法安全写入'), findsOneWidget);
+    final card = workspaceKey('vault-info-panel');
+    for (final value in [
+      'workspace.kdbx',
+      '/synthetic',
+      'KDBX 4.1',
+      '此位置无法安全写入',
+    ]) {
+      expect(
+        find.descendant(of: card, matching: find.text(value)),
+        findsOneWidget,
+      );
+    }
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(card, findsNothing);
+  });
+
+  testWidgets('手机库信息卡跟随抽屉关闭', (t) async {
+    await mountWorkspace(t, api, size: const Size(390, 844), textScale: 1.3);
+    await tapWorkspace(t, 'workspace-drawer');
+    await tapWorkspace(t, 'workspace-library-info');
+    final card = workspaceKey('vault-info-panel');
+    expect(t.getRect(card).right, lessThan(390));
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(card, findsNothing);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('收起侧栏时仍标记只读，库信息可原位打开', (t) async {
@@ -224,6 +250,8 @@ void main() {
       pages: 2,
       page: call.page,
       selectedMatches: false,
+      totalEntries: 5,
+      favoriteEntries: 2,
     );
     await mountWorkspace(t, api);
     await searchWorkspace(t, 'studio');

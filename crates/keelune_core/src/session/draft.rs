@@ -6,7 +6,9 @@ pub(super) mod write;
 
 pub use attachment_picker::{AttachmentPickerReply, AttachmentPickerStatus};
 pub use attachments::{Attachment, AttachmentState, CHUNK_BYTES, Upload};
-pub use model::{Change, Field, Form, Template};
+pub use model::{Change, Field, Form, RemovedField, StandardField, Template};
+
+use std::collections::{HashSet, VecDeque};
 
 use chacha20poly1305::{
     XChaCha20Poly1305, XNonce,
@@ -30,6 +32,9 @@ static DRAFT_KDF_GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 const MAX_DRAFTS: usize = 8;
 const MAX_DRAFT_BYTES: usize = 1024 * 1024;
+// Leave room for the active form and its nearest history steps.
+const MAX_SEALED_BYTES: usize = 3 * MAX_DRAFT_BYTES + 4096;
+const MAX_HISTORY: usize = 32;
 const DOMAIN: &str = "Keelune authenticated process draft v1";
 
 #[derive(Debug, PartialEq, Eq)]
@@ -58,6 +63,7 @@ pub enum Error {
     AttachmentExpired,
     InvalidAttachmentChunk,
     GeneratorCandidateExpired,
+    HistoryUnavailable,
     DuplicateField,
     TitleRequired,
     TemplateForExisting,
@@ -112,6 +118,12 @@ pub struct View {
     pub entry: Option<Uuid>,
     pub dirty: bool,
     pub form: Form,
+    pub can_undo: bool,
+    pub can_redo: bool,
+    pub available_standard_fields: Vec<StandardField>,
+    pub removed_fields: Vec<RemovedField>,
+    // A staged blob may be reachable only through undo or redo.
+    retained_attachments: HashSet<Uuid>,
 }
 
 /// Generated at most once for a Core. This salt survives lock. It is not a key.
@@ -243,16 +255,183 @@ struct Payload {
     initial_form: [u8; 32],
     form: Form,
     totp: TotpEdit,
+    history: History,
     accepted: Option<Accepted>,
 }
 
 impl Payload {
-    fn view(self, binding: &Binding, session: &str) -> View {
+    fn new(form: Form) -> Result<Self, Error> {
+        let totp = TotpEdit::Unchanged;
+        encode(&(&form, &totp))?;
+        Ok(Self {
+            initial_form: form.fingerprint(&totp)?,
+            form,
+            totp,
+            history: History::default(),
+            accepted: None,
+        })
+    }
+
+    fn view(mut self, binding: &Binding, session: &str) -> View {
+        let retained_attachments = std::iter::once(&self.form)
+            .chain(
+                self.history
+                    .undo
+                    .iter()
+                    .chain(&self.history.redo)
+                    .map(|step| &step.form),
+            )
+            .flat_map(|form| form.attachments.iter().filter_map(|item| item.blob))
+            .collect();
         View {
             revision: binding.revision(session),
             entry: binding.entry,
             dirty: binding.dirty,
+            can_undo: !self.history.undo.is_empty(),
+            can_redo: !self.history.redo.is_empty(),
+            available_standard_fields: self.form.available_standard_fields(),
+            removed_fields: self.form.take_removed_fields(),
             form: self.form,
+            retained_attachments,
+        }
+    }
+
+    fn snapshot(&self) -> Snapshot {
+        Snapshot {
+            form: self.form.clone(),
+            totp: self.totp.clone(),
+        }
+    }
+
+    fn record_edit(
+        &mut self,
+        before: Snapshot,
+        input: Option<InputEdit>,
+        session: &str,
+    ) -> Result<(), Error> {
+        let grouped = input.as_ref().is_some_and(|input| {
+            self.history
+                .previous_input
+                .as_ref()
+                .is_some_and(|previous| {
+                    previous.session == session
+                        && previous.id == input.id
+                        && previous.kind == input.kind
+                        && previous.field == input.field
+                })
+        });
+        let changed = before.form != self.form || before.totp != self.totp;
+        let mut remember_input = changed || grouped;
+        if changed {
+            encode(&(&self.form, &self.totp))?;
+            if !grouped {
+                self.history.undo.push_back(before);
+            } else if self.history.undo.back().is_some_and(|checkpoint| {
+                checkpoint.form == self.form && checkpoint.totp == self.totp
+            }) {
+                self.history.undo.pop_back();
+                remember_input = false;
+            }
+            self.history.redo.clear();
+            if self.history.undo.len() > MAX_HISTORY {
+                self.history.undo.pop_front();
+            }
+        }
+        self.history.previous_input = input.filter(|_| remember_input).map(|input| InputGroup {
+            session: session.to_owned(),
+            kind: input.kind,
+            id: input.id,
+            field: input.renamed.unwrap_or(input.field),
+        });
+        Ok(())
+    }
+
+    fn step_history(&mut self, undo: bool) -> Result<(), Error> {
+        let (from, to) = if undo {
+            (&mut self.history.undo, &mut self.history.redo)
+        } else {
+            (&mut self.history.redo, &mut self.history.undo)
+        };
+        let snapshot = from.pop_back().ok_or(Error::HistoryUnavailable)?;
+        to.push_back(Snapshot {
+            form: std::mem::replace(&mut self.form, snapshot.form),
+            totp: std::mem::replace(&mut self.totp, snapshot.totp),
+        });
+        self.history.previous_input = None;
+        Ok(())
+    }
+
+    fn trim_history(&mut self) -> bool {
+        self.history.undo.pop_front().is_some() || self.history.redo.pop_front().is_some()
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+struct Snapshot {
+    form: Form,
+    totp: TotpEdit,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+struct History {
+    undo: VecDeque<Snapshot>,
+    redo: VecDeque<Snapshot>,
+    previous_input: Option<InputGroup>,
+}
+
+#[derive(Clone, Copy, Deserialize, Eq, PartialEq, Serialize)]
+enum InputKind {
+    Value,
+    Name,
+}
+
+#[derive(Deserialize, Serialize)]
+struct InputGroup {
+    session: String,
+    id: u64,
+    kind: InputKind,
+    field: Zeroizing<String>,
+}
+
+struct InputEdit {
+    kind: InputKind,
+    id: u64,
+    field: Zeroizing<String>,
+    renamed: Option<Zeroizing<String>>,
+}
+
+enum Transition {
+    Undo,
+    Redo,
+    Edit(Option<InputEdit>),
+}
+
+impl From<&Change> for Transition {
+    fn from(change: &Change) -> Self {
+        match change {
+            Change::Undo => Self::Undo,
+            Change::Redo => Self::Redo,
+            Change::SetValue {
+                field,
+                edit_group: Some(id),
+                ..
+            } => Self::Edit(Some(InputEdit {
+                kind: InputKind::Value,
+                id: *id,
+                field: Zeroizing::new(field.clone()),
+                renamed: None,
+            })),
+            Change::RenameField {
+                field,
+                name,
+                edit_group: Some(id),
+            } => Self::Edit(Some(InputEdit {
+                kind: InputKind::Name,
+                id: *id,
+                field: Zeroizing::new(field.clone()),
+                renamed: Some(name.clone()),
+            })),
+            _ => Self::Edit(None),
         }
     }
 }
@@ -266,9 +445,9 @@ struct Sealed {
 
 impl Sealed {
     fn seal(auth: &Authenticated, binding: Binding, payload: &Payload) -> Result<Self, Error> {
+        let mut protected = encode_bounded(payload, MAX_SEALED_BYTES)?;
         let mut nonce = [0; 24];
         getrandom::fill(&mut nonce).map_err(|_| Error::ProtectionFailed)?;
-        let mut protected = encode(payload)?;
         let tag = auth
             .cipher()
             .encrypt_in_place_detached((&nonce).into(), &binding.aad()?, &mut protected)
@@ -299,14 +478,19 @@ impl Sealed {
 }
 
 fn encode(value: &impl Serialize) -> Result<Zeroizing<Vec<u8>>, Error> {
+    encode_bounded(value, MAX_DRAFT_BYTES)
+}
+
+fn encode_bounded(value: &impl Serialize, limit: usize) -> Result<Zeroizing<Vec<u8>>, Error> {
     // Bound the serialized size as well as the size of each editable field.
     struct Buffer {
         bytes: Zeroizing<Vec<u8>>,
         overflow: bool,
+        limit: usize,
     }
     impl std::io::Write for Buffer {
         fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-            if bytes.len() > MAX_DRAFT_BYTES.saturating_sub(self.bytes.len()) {
+            if bytes.len() > self.limit.saturating_sub(self.bytes.len()) {
                 self.overflow = true;
                 return Err(std::io::ErrorKind::FileTooLarge.into());
             }
@@ -329,6 +513,7 @@ fn encode(value: &impl Serialize) -> Result<Zeroizing<Vec<u8>>, Error> {
     let mut buffer = Buffer {
         bytes: Zeroizing::new(Vec::new()),
         overflow: false,
+        limit,
     };
     serde_json::to_writer(&mut buffer, value).map_err(|_| {
         if buffer.overflow {
@@ -477,13 +662,7 @@ impl Store {
                 )
             }
         };
-        let totp = TotpEdit::Unchanged;
-        let payload = Payload {
-            initial_form: digest(&(&form, &totp))?,
-            form,
-            totp,
-            accepted: None,
-        };
+        let payload = Payload::new(form)?;
         let binding = Binding {
             identity: auth.identity.clone(),
             base: auth.base,
@@ -519,11 +698,13 @@ impl Store {
         change: Change,
     ) -> Result<View, Error> {
         let fingerprint = digest(&("change", &change))?;
+        let transition = Transition::from(&change);
         let view = self.accept(
             unlocked,
             revision,
             operation,
             fingerprint,
+            transition,
             |payload, is_new| {
                 payload.form.apply(
                     change,
@@ -548,6 +729,7 @@ impl Store {
         revision: &Revision,
         operation: u64,
         fingerprint: [u8; 32],
+        transition: Transition,
         apply: impl FnOnce(&mut Payload, bool) -> Result<(), Error>,
     ) -> Result<View, Error> {
         let (auth, index) = self.check(unlocked, revision)?;
@@ -568,7 +750,15 @@ impl Store {
             return Ok(payload.view(&record.binding, &unlocked.workspace));
         }
 
-        apply(&mut payload, record.binding.entry.is_none())?;
+        match transition {
+            Transition::Undo => payload.step_history(true)?,
+            Transition::Redo => payload.step_history(false)?,
+            Transition::Edit(input) => {
+                let before = payload.snapshot();
+                apply(&mut payload, record.binding.entry.is_none())?;
+                payload.record_edit(before, input, &unlocked.workspace)?;
+            }
+        }
         payload.accepted = Some(Accepted {
             previous_version: revision.version,
             operation,
@@ -577,10 +767,15 @@ impl Store {
         let version = record.binding.version.checked_add(1).ok_or(Error::Limit)?;
         let binding = Binding {
             version,
-            dirty: digest(&(&payload.form, &payload.totp))? != payload.initial_form,
+            dirty: payload.form.fingerprint(&payload.totp)? != payload.initial_form,
             ..record.binding.clone()
         };
-        let replacement = Sealed::seal(auth, binding, &payload)?;
+        let replacement = loop {
+            match Sealed::seal(auth, binding.clone(), &payload) {
+                Err(Error::Limit) if payload.trim_history() => continue,
+                result => break result?,
+            }
+        };
         let view = payload.view(&replacement.binding, &unlocked.workspace);
         self.sealed[index] = replacement;
         Ok(view)
@@ -704,13 +899,17 @@ impl Core {
                 .filter(|item| item.id == candidate);
             let value = current.map(|item| item.value.clone());
             let fingerprint = digest(&("generated password", candidate))?;
-            let view =
-                state
-                    .drafts
-                    .accept(unlocked, revision, operation, fingerprint, |payload, _| {
-                        let value = value.ok_or(Error::GeneratorCandidateExpired)?;
-                        payload.form.set_value(fields::PASSWORD, value)
-                    })?;
+            let view = state.drafts.accept(
+                unlocked,
+                revision,
+                operation,
+                fingerprint,
+                Transition::Edit(None),
+                |payload, _| {
+                    let value = value.ok_or(Error::GeneratorCandidateExpired)?;
+                    payload.form.set_value(fields::PASSWORD, value)
+                },
+            )?;
             if current.is_some() {
                 unlocked.generator = None;
             }
@@ -742,6 +941,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn accepting_more_than_the_history_limit_drops_only_the_oldest_steps() {
+        let mut payload = Payload::new(Form::new(Template::Login, Uuid::nil())).unwrap();
+        for i in 1..=MAX_HISTORY + 1 {
+            let before = payload.snapshot();
+            payload
+                .form
+                .set_value(fields::TITLE, Zeroizing::new(i.to_string()))
+                .unwrap();
+            payload.record_edit(before, None, "synthetic").unwrap();
+        }
+        for _ in 0..MAX_HISTORY {
+            payload.step_history(true).unwrap();
+        }
+        assert_eq!(payload.step_history(true), Err(Error::HistoryUnavailable));
+        assert!(payload.form.fields[0].value.as_str() == "1");
+        for _ in 0..MAX_HISTORY {
+            payload.step_history(false).unwrap();
+        }
+        assert_eq!(payload.step_history(false), Err(Error::HistoryUnavailable));
+        assert!(payload.form.fields[0].value.as_str() == (MAX_HISTORY + 1).to_string());
+    }
+
+    #[test]
     fn authenticated_draft_rejects_tampered_metadata_and_ciphertext() {
         let identity = FileIdentity {
             scope: "fixture".into(),
@@ -762,13 +984,7 @@ mod tests {
             dirty: false,
         };
         let form = Form::new(Template::Login, Uuid::nil());
-        let totp = TotpEdit::Unchanged;
-        let payload = Payload {
-            initial_form: digest(&(&form, &totp)).unwrap(),
-            form,
-            totp,
-            accepted: None,
-        };
+        let payload = Payload::new(form).unwrap();
         let mut record = Sealed::seal(&auth, binding, &payload).unwrap();
         assert!(record.open(&auth).is_ok());
         record.binding.version = 2;

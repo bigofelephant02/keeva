@@ -564,12 +564,13 @@ impl Core {
                 .plan
                 .chooser()
                 .ok_or(CommandError::UnexpectedDestination)?;
-            let root = db.root().id();
-            let parent = parent
-                .map(|id| group_id(db, id))
-                .transpose()
-                .map_err(|_| CommandError::IllegalDestination)?
-                .unwrap_or(root);
+            let parent = match parent {
+                Some(id) => group_id(db, id).map_err(|_| CommandError::IllegalDestination)?,
+                None if matches!(pending.plan, Plan::Move(_)) => {
+                    target.parent(db).ok_or(CommandError::Missing)?
+                }
+                None => db.root().id(),
+            };
             if !destination_is_legal(db, target, parent) {
                 return Err(CommandError::IllegalDestination);
             }
