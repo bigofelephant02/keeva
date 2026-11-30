@@ -133,7 +133,7 @@ final class RunnerTests: XCTestCase {
     }
     let store = SecureStore(service: "tech.taicheng.keelune.contracts." + UUID().uuidString)
     let account = "pending-read"
-    try await store.put(account, Data([7]))
+    try await store.put(account, Data([7]), policy: "biometryCurrentSet")
     addTeardownBlock {
       try store.delete(account)
       XCTAssertEqual(try store.list(), [], "The synthetic item must be removed after closing")
@@ -180,6 +180,17 @@ final class RunnerTests: XCTestCase {
     XCTAssertEqual(try other.list(), [])
     try store.delete(account)
     XCTAssertEqual(try store.list(), [])
+  }
+
+  func testPutRejectsAnUnknownAccessPolicyWithoutFallingBack() async throws {
+    let store = SecureStore(service: "tech.taicheng.keelune.contracts." + UUID().uuidString)
+    do {
+      try await store.put("unknown-policy", Data([7]), policy: "not-a-policy")
+      XCTFail("An unknown policy must not be replaced by a platform default")
+    } catch {
+      XCTAssertEqual(error as? SecureStore.Failure, .unavailable)
+    }
+    XCTAssertEqual(try store.list(), [], "A rejected policy must not write an item")
   }
 
   func testKeychainListAndDeleteDistinguishMissingFromSystemErrors() async throws {

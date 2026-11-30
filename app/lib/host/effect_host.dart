@@ -249,7 +249,7 @@ class EffectHost {
           };
           return result(OutcomeKind.biometricCapability, biometric: method);
         case EffectKind.keychainPut:
-          await _platform.keychainPut(e.account, e.bytes);
+          await _platform.keychainPut(e.account, e.bytes, e.policy);
           return result(OutcomeKind.keychainStored);
         case EffectKind.keychainGet:
           return result(

@@ -81,11 +81,20 @@ final class SecureStore {
     return query
   }
 
-  func put(_ account: String, _ bytes: Data) async throws {
+  /// 把 Rust 传入的策略标识映射为系统访问控制标志。未知标识如实报不可用，不自行选定。
+  private static func flags(for policy: String) -> SecAccessControlCreateFlags? {
+    switch policy {
+    case "biometryCurrentSet": return .biometryCurrentSet
+    default: return nil
+    }
+  }
+
+  func put(_ account: String, _ bytes: Data, policy: String) async throws {
     try await withContext { context in
+      guard let flags = Self.flags(for: policy) else { throw Failure.unavailable }
       var error: Unmanaged<CFError>?
       guard let control = SecAccessControlCreateWithFlags(
-        nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, .biometryCurrentSet, &error)
+        nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, flags, &error)
       else {
         _ = error?.takeRetainedValue()
         throw Failure.unavailable

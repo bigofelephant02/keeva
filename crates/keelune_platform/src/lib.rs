@@ -8,7 +8,7 @@ use std::io::{Seek, Write};
 
 use keelune_core::{
     Core, Effect, Event, FileError, FileIdentity, FileRequest, FileResult, FileSelection,
-    KeychainError, Outcome, OutputError, Reply,
+    KeychainError, KeychainPolicy, Outcome, OutputError, Reply,
 };
 
 mod conditional;
@@ -105,8 +105,13 @@ pub trait Platform {
     fn open_url(&mut self, url: &str) -> bool;
     /// 在系统文件管理器中显示并选中文件。
     fn reveal_in_file_manager(&mut self, reference: &str) -> Result<(), FileError>;
-    /// 写入本机 Keychain（生物识别访问策略），同 account 覆盖。
-    fn keychain_put(&mut self, account: &str, bytes: &[u8]) -> Result<(), KeychainError>;
+    /// 写入本机 Keychain，访问策略由调用方指定，同 account 覆盖。
+    fn keychain_put(
+        &mut self,
+        account: &str,
+        bytes: &[u8],
+        policy: KeychainPolicy,
+    ) -> Result<(), KeychainError>;
     /// 读取；系统按访问策略要求生物识别。
     fn keychain_get(&mut self, account: &str) -> Result<Vec<u8>, KeychainError>;
     /// 删除；不存在也算成功。
@@ -233,10 +238,11 @@ pub fn drive(
                 Effect::WakeAt { at_ms } => wake = Some(at_ms),
                 Effect::KeychainPut {
                     account,
+                    policy,
                     secret: bytes,
                     token,
                 } => {
-                    let result = platform.keychain_put(&account, &bytes);
+                    let result = platform.keychain_put(&account, &bytes, policy);
                     queue.push(core.report(Outcome::KeychainStored { token, result }, now_ms));
                 }
                 Effect::KeychainGet { account, token } => {
@@ -503,7 +509,12 @@ impl Platform for FakePlatform {
         Ok(())
     }
 
-    fn keychain_put(&mut self, account: &str, bytes: &[u8]) -> Result<(), KeychainError> {
+    fn keychain_put(
+        &mut self,
+        account: &str,
+        bytes: &[u8],
+        _policy: KeychainPolicy,
+    ) -> Result<(), KeychainError> {
         if self.keychain_unavailable {
             return Err(KeychainError::Unavailable);
         }

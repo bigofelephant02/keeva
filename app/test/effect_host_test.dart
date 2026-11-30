@@ -111,6 +111,7 @@ void main() {
         atMs: BigInt.zero,
         bytes: Uint8List(0),
         account: '',
+        policy: '',
         extensions: const ['kdbx'],
       ),
     ],

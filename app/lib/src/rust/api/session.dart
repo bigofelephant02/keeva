@@ -174,6 +174,9 @@ class EffectView {
   /// 仅 Keychain 效果有值。
   final String account;
 
+  /// 仅 KeychainPut 有值：访问策略标识，平台只映射为系统选项。
+  final String policy;
+
   const EffectView({
     this.saveEffect,
     this.name,
@@ -185,6 +188,7 @@ class EffectView {
     required this.atMs,
     required this.bytes,
     required this.account,
+    required this.policy,
   });
 
   static Future<EffectView> default_() =>
@@ -201,7 +205,8 @@ class EffectView {
       token.hashCode ^
       atMs.hashCode ^
       bytes.hashCode ^
-      account.hashCode;
+      account.hashCode ^
+      policy.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -217,7 +222,8 @@ class EffectView {
           token == other.token &&
           atMs == other.atMs &&
           bytes == other.bytes &&
-          account == other.account;
+          account == other.account &&
+          policy == other.policy;
 }
 
 enum EventKind {

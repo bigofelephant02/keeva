@@ -18,6 +18,7 @@ EffectView attachmentEffect(
   atMs: BigInt.zero,
   owner: '',
   account: '',
+  policy: '',
   bytes: Uint8List(0),
 );
 

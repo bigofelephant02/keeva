@@ -353,10 +353,11 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
       result(nil)
     case "keychainPut":
       guard let account = args["account"] as? String,
-        let bytes = (args["bytes"] as? FlutterStandardTypedData)?.data
+        let bytes = (args["bytes"] as? FlutterStandardTypedData)?.data,
+        let policy = args["policy"] as? String
       else { return result(invalid()) }
       Self.background(result) {
-        try await self.secureStore.put(account, bytes)
+        try await self.secureStore.put(account, bytes, policy: policy)
         return nil
       }
     case "keychainGet":

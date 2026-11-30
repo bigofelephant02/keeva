@@ -158,9 +158,10 @@ pub enum Effect {
         bytes: Zeroizing<Vec<u8>>,
         token: Token,
     },
-    /// 写入 Keychain（本机、`biometryCurrentSet`，同 account 覆盖），§2.5。
+    /// 写入 Keychain（本机，访问策略由 `policy` 指定，同 account 覆盖），§2.5。
     KeychainPut {
         account: String,
+        policy: KeychainPolicy,
         secret: Zeroizing<Vec<u8>>,
         token: Token,
     },
@@ -204,6 +205,22 @@ impl std::fmt::Debug for Effect {
             Self::KeychainDelete { .. } => "KeychainDelete",
             Self::KeychainList { .. } => "KeychainList",
         })
+    }
+}
+
+/// Keychain 写入的访问策略。由 Rust 指定，平台只映射为系统选项，不自行选定。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeychainPolicy {
+    /// 仅当前已登记的生物识别可读，增删指纹后条目失效。
+    BiometryCurrentSet,
+}
+
+impl KeychainPolicy {
+    /// 跨 FFI 与平台通道传递的标识。
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::BiometryCurrentSet => "biometryCurrentSet",
+        }
     }
 }
 
@@ -686,6 +703,7 @@ impl Core {
         };
         reply.effects.push(Effect::KeychainPut {
             account: quick.account.clone(),
+            policy: KeychainPolicy::BiometryCurrentSet,
             secret: encode_quick(quick.version, &digest),
             token,
         });

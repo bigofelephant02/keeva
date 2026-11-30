@@ -323,9 +323,13 @@ class PlatformChannel {
   Future<bool> clipboardClearIfOwner(String owner) async => (await _methods
       .invokeMethod<bool>('clipboardClearIfOwner', {'owner': owner}))!;
 
-  /// 写入本机 Keychain（生物识别访问策略），同 account 覆盖。
-  Future<void> keychainPut(String account, Uint8List bytes) => _methods
-      .invokeMethod<void>('keychainPut', {'account': account, 'bytes': bytes});
+  /// 写入本机 Keychain，同 account 覆盖。访问策略标识由 Rust 指定，平台只映射。
+  Future<void> keychainPut(String account, Uint8List bytes, String policy) =>
+      _methods.invokeMethod<void>('keychainPut', {
+        'account': account,
+        'bytes': bytes,
+        'policy': policy,
+      });
 
   /// 读取 Keychain；系统按访问策略要求生物识别。
   Future<Uint8List> keychainGet(String account) async => (await _methods

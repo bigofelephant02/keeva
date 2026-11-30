@@ -103,7 +103,16 @@ impl Fixture {
             .effects
             .into_iter()
             .find_map(|e| match e {
-                Effect::KeychainPut { secret, token, .. } => Some((secret, token)),
+                Effect::KeychainPut {
+                    secret,
+                    token,
+                    policy,
+                    ..
+                } => {
+                    // 访问策略由 Rust 指定，平台不自行选定（architecture.md 安全存储）。
+                    assert_eq!(policy, keelune_core::KeychainPolicy::BiometryCurrentSet);
+                    Some((secret, token))
+                }
                 _ => None,
             })
             .unwrap();

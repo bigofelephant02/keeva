@@ -4003,6 +4003,7 @@ impl SseDecode for crate::api::session::EffectView {
         let mut var_atMs = <u64>::sse_decode(deserializer);
         let mut var_bytes = <Vec<u8>>::sse_decode(deserializer);
         let mut var_account = <String>::sse_decode(deserializer);
+        let mut var_policy = <String>::sse_decode(deserializer);
         return crate::api::session::EffectView {
             save_effect: var_saveEffect,
             name: var_name,
@@ -4014,6 +4015,7 @@ impl SseDecode for crate::api::session::EffectView {
             at_ms: var_atMs,
             bytes: var_bytes,
             account: var_account,
+            policy: var_policy,
         };
     }
 }
@@ -7416,6 +7418,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::EffectView {
             self.at_ms.into_into_dart().into_dart(),
             self.bytes.into_into_dart().into_dart(),
             self.account.into_into_dart().into_dart(),
+            self.policy.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -9653,6 +9656,7 @@ impl SseEncode for crate::api::session::EffectView {
         <u64>::sse_encode(self.at_ms, serializer);
         <Vec<u8>>::sse_encode(self.bytes, serializer);
         <String>::sse_encode(self.account, serializer);
+        <String>::sse_encode(self.policy, serializer);
     }
 }
 

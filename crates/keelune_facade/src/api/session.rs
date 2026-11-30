@@ -243,6 +243,8 @@ pub struct EffectView {
     pub bytes: Vec<u8>,
     /// 仅 Keychain 效果有值。
     pub account: String,
+    /// 仅 KeychainPut 有值：访问策略标识，平台只映射为系统选项。
+    pub policy: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -425,11 +427,13 @@ impl From<Reply> for ReplyView {
                     // 快速解锁因子（与主密码等价），跨 FFI 后由宿主写入 Keychain。
                     Effect::KeychainPut {
                         account,
+                        policy,
                         secret: bytes,
                         token,
                     } => EffectView {
                         kind: Some(EffectKind::KeychainPut),
                         account,
+                        policy: policy.as_str().to_owned(),
                         token,
                         bytes: bytes.to_vec(),
                         ..Default::default()

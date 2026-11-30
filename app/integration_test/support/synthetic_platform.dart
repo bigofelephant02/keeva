@@ -111,8 +111,11 @@ class SyntheticPlatform extends PlatformChannel {
   }
 
   @override
-  Future<void> keychainPut(String account, Uint8List bytes) async =>
-      _keys[account] = Uint8List.fromList(bytes);
+  Future<void> keychainPut(
+    String account,
+    Uint8List bytes,
+    String policy,
+  ) async => _keys[account] = Uint8List.fromList(bytes);
   @override
   Future<Uint8List> keychainGet(String account) async {
     if (cancelNextAuthentication) {

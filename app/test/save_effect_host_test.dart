@@ -102,6 +102,7 @@ void main() {
             owner: '',
             bytes: Uint8List(0),
             account: '',
+            policy: '',
             token: BigInt.zero,
             atMs: BigInt.zero,
             saveEffect: publication(),

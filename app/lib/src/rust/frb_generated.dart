@@ -4067,8 +4067,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   EffectView dco_decode_effect_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 10)
-      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    if (arr.length != 11)
+      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
     return EffectView(
       saveEffect: dco_decode_opt_box_autoadd_draft_save_effect_view(arr[0]),
       name: dco_decode_opt_String(arr[1]),
@@ -4080,6 +4080,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       atMs: dco_decode_u_64(arr[7]),
       bytes: dco_decode_list_prim_u_8_strict(arr[8]),
       account: dco_decode_String(arr[9]),
+      policy: dco_decode_String(arr[10]),
     );
   }
 
@@ -6364,6 +6365,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_atMs = sse_decode_u_64(deserializer);
     var var_bytes = sse_decode_list_prim_u_8_strict(deserializer);
     var var_account = sse_decode_String(deserializer);
+    var var_policy = sse_decode_String(deserializer);
     return EffectView(
       saveEffect: var_saveEffect,
       name: var_name,
@@ -6375,6 +6377,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       atMs: var_atMs,
       bytes: var_bytes,
       account: var_account,
+      policy: var_policy,
     );
   }
 
@@ -9043,6 +9046,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_64(self.atMs, serializer);
     sse_encode_list_prim_u_8_strict(self.bytes, serializer);
     sse_encode_String(self.account, serializer);
+    sse_encode_String(self.policy, serializer);
   }
 
   @protected
