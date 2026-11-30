@@ -130,6 +130,35 @@ fn compound_factors_and_rich_metadata_survive_an_entry_edit() {
 }
 
 #[test]
+fn candidate_preserves_dangling_navigation_ids_but_rejects_dangling_recycle_id() {
+    let dangling = uuid::Uuid::from_u128(0x96);
+    let mut source = Database::new();
+    source.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+    source.meta.last_selected_group = Some(dangling);
+    source.meta.last_top_visible_group = Some(dangling);
+    let encrypted = save(&source, DatabaseKey::new().with_password(PASSWORD));
+    let candidate = CertifiedSource::open(&encrypted, &digest(), None)
+        .unwrap()
+        .prepare(|database| {
+            database.meta.database_description = Some("synthetic edit".to_owned());
+            Ok(())
+        })
+        .unwrap();
+    let output = super::super::read(candidate.encrypted_bytes(), PASSWORD).unwrap();
+    assert_eq!(output.meta.last_selected_group, Some(dangling));
+    assert_eq!(output.meta.last_top_visible_group, Some(dangling));
+
+    source.meta.recyclebin_uuid = Some(dangling);
+    let encrypted = save(&source, DatabaseKey::new().with_password(PASSWORD));
+    assert_eq!(
+        CertifiedSource::open(&encrypted, &digest(), None).err(),
+        Some(WriteError::Restricted(
+            WriteRestriction::UnresolvedReferences
+        ))
+    );
+}
+
+#[test]
 fn changed_format_is_refused() {
     let mut source = Database::new();
     source.config.kdf_config = KdfConfig::Aes { rounds: 10 };

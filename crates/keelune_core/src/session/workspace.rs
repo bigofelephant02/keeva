@@ -1,5 +1,7 @@
 //! Session-bound reading and device-local library navigation.
 use super::{Core, Effect, OpenError, PendingUrl, Reply, State, Unlocked};
+use crate::storage::write_json;
+use crate::url::website_address;
 use crate::view::{bin, entry_detail, field_text, plain};
 use crate::{EntryDetail, GroupNode};
 use keepass::Database;
@@ -9,7 +11,6 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
-use std::io::{self, Write};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -72,15 +73,7 @@ impl WorkspaceMetadata {
         let mut libraries = self.libraries.lock().unwrap_or_else(|e| e.into_inner());
         let mut candidate = libraries.clone();
         change(candidate.entry(id.to_owned()).or_default());
-        let save = || -> io::Result<()> {
-            let temp = self.file.with_extension("json.tmp");
-            fs::create_dir_all(self.file.parent().expect("workspace data directory"))?;
-            let mut file = fs::File::create(&temp)?;
-            file.write_all(&serde_json::to_vec(&candidate)?)?;
-            file.sync_all()?;
-            fs::rename(temp, &self.file)
-        };
-        save().map_err(|_| OpenError::Io)?;
+        write_json(&self.file, &candidate).map_err(|_| OpenError::Io)?;
         *libraries = candidate;
         Ok(())
     }
@@ -429,26 +422,17 @@ impl Core {
     fn workspace_settings<'a>(
         &'a self,
         s: &'a State,
-    ) -> Result<(&'a WorkspaceMetadata, String), OpenError> {
+    ) -> Result<(&'a WorkspaceMetadata, &'a str), OpenError> {
         let data = self.local_data.get().ok_or(OpenError::StaleSession)?;
         let target = s.access.target.as_ref().ok_or(OpenError::StaleSession)?;
-        let key = if let Some(identity) = &target.identity {
-            let mut h = Sha256::new();
-            h.update((identity.scope.len() as u64).to_be_bytes());
-            h.update(identity.scope.as_bytes());
-            h.update(identity.value.as_bytes());
-            hex::encode(h.finalize())
-        } else {
-            target.id.clone()
-        };
-        Ok((&data.workspace, key))
+        Ok((&data.workspace, &target.id))
     }
 
     pub fn workspace_start(&self, navigation_depth: u8) -> Result<Start, OpenError> {
         self.with(|s| {
             let u = s.unlocked.as_ref().ok_or(OpenError::StaleSession)?;
             let (store, key) = self.workspace_settings(s)?;
-            let saved = store.read(&key);
+            let saved = store.read(key);
             let trash = trash_groups(&u.database);
             let mut tags = BTreeSet::new();
             let mut total_entries = 0;
@@ -465,7 +449,7 @@ impl Core {
             let scope = match saved.scope {
                 Scope::Tag(hash) => tags
                     .iter()
-                    .find(|t| tag_id(&key, t) == hash)
+                    .find(|t| tag_id(key, t) == hash)
                     .cloned()
                     .map(Scope::Tag)
                     .unwrap_or_default(),
@@ -497,20 +481,20 @@ impl Core {
         self.with(|s| {
             let u = unlocked(s, session)?;
             let (store, key) = self.workspace_settings(s)?;
-            browse(u, &store.read(&key), q)
+            browse(u, &store.read(key), q)
         })
     }
     pub fn workspace_remember(&self, session: &str, scope: Scope) -> Result<(), OpenError> {
         self.with(|s| {
             let u = unlocked(s, session)?;
             let (store, key) = self.workspace_settings(s)?;
-            let scope = scope_for_storage(u, &key, scope)?;
+            let scope = scope_for_storage(u, key, scope)?;
             let recycled_group = if let Scope::Group(id) = &scope {
                 trash_groups(&u.database).contains(&group_id(&u.database, id)?)
             } else {
                 false
             };
-            store.update(&key, |p| {
+            store.update(key, |p| {
                 p.scope = scope;
                 p.recycled_group = recycled_group;
             })
@@ -530,7 +514,7 @@ impl Core {
             }
             let raw = e.id().uuid().to_string();
             let (store, key) = self.workspace_settings(s)?;
-            store.update(&key, |p| {
+            store.update(key, |p| {
                 if favorite {
                     p.favorites.insert(raw);
                 } else {
@@ -616,59 +600,46 @@ impl Core {
     }
 }
 
-/// Accept the original HTTP(S) authority before WHATWG normalization. Reject credentials,
-/// control characters, and inputs that normalize from a different-looking host.
-fn website_address(address: &str) -> Result<url::Url, OpenError> {
-    const MAX_URL_BYTES: usize = 16 * 1024;
-    if address.len() > MAX_URL_BYTES || address.chars().any(char::is_control) {
-        return Err(OpenError::InvalidWebsite);
-    }
-    let address = address.trim();
-    let (scheme, rest) = address.split_once("://").ok_or(OpenError::InvalidWebsite)?;
-    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
-    if !(scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
-        || authority.is_empty()
-        || authority.contains(['@', '\\'])
-        || authority.chars().any(char::is_whitespace)
-    {
-        return Err(OpenError::InvalidWebsite);
-    }
-    let url = url::Url::parse(address).map_err(|_| OpenError::InvalidWebsite)?;
-    if !url.has_host()
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || url.port() == Some(0)
-    {
-        return Err(OpenError::InvalidWebsite);
-    }
-    Ok(url)
-}
-
 #[cfg(test)]
-mod website_tests {
-    use super::website_address;
+mod metadata_tests {
+    use super::*;
+    use crate::session::tests::{PASSWORD, fixture, unlock_fixture};
 
     #[test]
-    fn it_accepts_http_and_https_with_a_host_only() {
-        for address in [
-            " file:///tmp/fixture ",
-            "https:///example.invalid",
-            "https://a@b.invalid/",
-            "https://a:b@c.invalid/",
-            "https://ex ample.invalid/",
-            "https://example.invalid:0/",
-            "https://example.invalid:65536/",
-            "https://example.invalid/\n",
-            "https://example.invalid\\other.invalid",
-        ] {
-            assert!(website_address(address).is_err());
-        }
-        for address in [
-            " HTTP://localhost:8080/ ",
-            "https://[::1]:443/path",
-            "https://example.invalid/a?b=c#section",
-        ] {
-            assert!(website_address(address).is_ok());
-        }
+    fn favorites_and_scope_follow_a_vault_after_its_file_identity_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let core = Core::new();
+        core.start(dir.path().to_owned());
+        unlock_fixture(&core, dir.path(), &fixture(), PASSWORD, 0);
+        let start = core.workspace_start(1).unwrap();
+        let entry = core
+            .workspace_browse(
+                &start.session,
+                Query {
+                    scope: &Scope::All,
+                    text: "",
+                    order: Order::Title,
+                    descending: false,
+                    page: 0,
+                    selected: None,
+                },
+            )
+            .unwrap()
+            .entries
+            .remove(0);
+        core.workspace_favorite(&start.session, &entry.id, true)
+            .unwrap();
+        core.workspace_remember(&start.session, Scope::Favorites)
+            .unwrap();
+
+        // A verified save updates the selected file identity in place.
+        core.with(|state| {
+            let target = state.access.target.as_mut().unwrap();
+            target.identity.as_mut().unwrap().value = "published-file".into();
+        });
+
+        let after_save = core.workspace_start(1).unwrap();
+        assert_eq!(after_save.scope, Scope::Favorites);
+        assert_eq!(after_save.favorite_entries, 1);
     }
 }

@@ -1,7 +1,7 @@
 //! Bounded, unauthenticated outer-header inspection before invoking the codec/KDF.
 //! This does not replace header authentication or bound decrypted payload parsing.
 
-use super::CoreError;
+use super::{CoreError, KdfKind};
 use std::collections::BTreeMap;
 
 const MAX_HEADER_BYTES: usize = 64 * 1024;
@@ -119,36 +119,29 @@ fn uint32(entries: &Dictionary<'_>, key: &str) -> Result<u32, CoreError> {
     ))
 }
 
-// TODO：memory/lanes 用于 KDF 前的内存预留，随并发解析预算迁入后去掉放行。
-#[cfg_attr(not(test), allow(dead_code))]
-#[derive(Clone, Copy)]
-pub(super) struct KdfWork {
-    pub(super) kind: super::KdfKind,
-    pub(super) memory: usize,
-    pub(super) lanes: u32,
-}
 #[cfg(test)]
 fn check_kdf(data: &[u8]) -> Result<(), CoreError> {
-    kdf_work(data).map(|_| ())
+    kdf_kind(data).map(|_| ())
 }
-fn kdf_work(data: &[u8]) -> Result<KdfWork, CoreError> {
+
+fn kdf_kind(data: &[u8]) -> Result<KdfKind, CoreError> {
     let entries = dictionary(data)?;
     let uuid = typed(&entries, "$UUID", 0x42)?;
     let allowed: &[&str];
-    let work;
+    let kind;
     if uuid == AES3 || uuid == AES4 {
         allowed = &["$UUID", "S", "R"];
         if typed(&entries, "S", 0x42)?.len() != 32 {
             return Err(CoreError::InvalidDatabase);
         }
-        if uint64(&entries, "R")? > MAX_AES_ROUNDS {
+        let rounds = uint64(&entries, "R")?;
+        if rounds == 0 {
+            return Err(CoreError::InvalidDatabase);
+        }
+        if rounds > MAX_AES_ROUNDS {
             return Err(CoreError::ResourceLimit);
         }
-        work = KdfWork {
-            kind: super::KdfKind::AesKdf,
-            memory: 0,
-            lanes: 0,
-        };
+        kind = KdfKind::AesKdf;
     } else if uuid == ARGON2D || uuid == ARGON2ID {
         allowed = &["$UUID", "S", "M", "I", "P", "V"];
         let memory = uint64(&entries, "M")?;
@@ -174,14 +167,10 @@ fn kdf_work(data: &[u8]) -> Result<KdfWork, CoreError> {
         if !matches!(uint32(&entries, "V")?, 0x10 | 0x13) {
             return Err(CoreError::UnsupportedFormat);
         }
-        work = KdfWork {
-            kind: if uuid == ARGON2D {
-                super::KdfKind::Argon2d
-            } else {
-                super::KdfKind::Argon2id
-            },
-            memory: usize::try_from(memory).map_err(|_| CoreError::ResourceLimit)?,
-            lanes,
+        kind = if uuid == ARGON2D {
+            KdfKind::Argon2d
+        } else {
+            KdfKind::Argon2id
         };
     } else {
         return Err(CoreError::UnsupportedFormat);
@@ -191,17 +180,17 @@ fn kdf_work(data: &[u8]) -> Result<KdfWork, CoreError> {
     if entries.keys().any(|key| !allowed.contains(key)) {
         return Err(CoreError::UnsupportedFormat);
     }
-    Ok(work)
+    Ok(kind)
 }
 
 /// Called only after the KDBX 4.0/4.1 signature/version check. All slices are borrowed.
 pub(super) fn check(data: &[u8]) -> Result<(), CoreError> {
-    inspect_work(data).map(|_| ())
+    inspect_kind(data).map(|_| ())
 }
-pub(super) fn inspect_work(data: &[u8]) -> Result<KdfWork, CoreError> {
+pub(super) fn inspect_kind(data: &[u8]) -> Result<KdfKind, CoreError> {
     let mut cursor = Cursor(data.get(12..).ok_or(CoreError::InvalidDatabase)?);
     let mut seen = [false; 256];
-    let mut work = None;
+    let mut kdf = None;
     for _ in 0..MAX_HEADER_FIELDS {
         let kind = cursor.byte()?;
         let length = cursor.u32()? as usize;
@@ -223,14 +212,14 @@ pub(super) fn inspect_work(data: &[u8]) -> Result<KdfWork, CoreError> {
                     return Err(CoreError::InvalidDatabase);
                 }
                 cursor.take(64)?; // SHA-256 and header HMAC; authentication remains in codec.
-                return work.ok_or(CoreError::InvalidDatabase);
+                return kdf.ok_or(CoreError::InvalidDatabase);
             }
             1 => {} // bounded comment, may repeat
             2 if value.len() == 16 => {}
             3 if value.len() == 4 => {}
             4 if value.len() == 32 => {}
             7 if matches!(value.len(), 12 | 16) => {}
-            11 => work = Some(kdf_work(value)?),
+            11 => kdf = Some(kdf_kind(value)?),
             12 => {
                 dictionary(value)?;
             }
@@ -254,9 +243,8 @@ mod tests {
     }
 
     #[test]
-    fn inspect_work_reports_kdf_kind() {
-        use super::super::KdfKind;
-        let kind = |uuid, m, i, p| inspect_work(&header(&kdf(uuid, m, i, p))).unwrap().kind;
+    fn inspect_kind_reports_kdf_kind() {
+        let kind = |uuid, m, i, p| inspect_kind(&header(&kdf(uuid, m, i, p))).unwrap();
         assert_eq!(kind(AES3, 0, 10, 0), KdfKind::AesKdf);
         assert_eq!(kind(AES4, 0, 10, 0), KdfKind::AesKdf);
         assert_eq!(kind(ARGON2D, MAX_ARGON_MEMORY, 4, 8), KdfKind::Argon2d);
@@ -301,9 +289,6 @@ mod tests {
     #[test]
     fn kdf_budgets_reject_extremes_and_combined_work_without_running_kdf() {
         for uuid in [AES3, AES4] {
-            let work = inspect_work(&header(&kdf(uuid, 0, MAX_AES_ROUNDS, 0))).unwrap();
-            assert_eq!(work.memory, 0);
-            assert_eq!(work.lanes, 0);
             assert_eq!(check(&header(&kdf(uuid, 0, MAX_AES_ROUNDS, 0))), Ok(()));
             for rounds in [MAX_AES_ROUNDS + 1, u64::MAX] {
                 assert_eq!(
@@ -313,9 +298,6 @@ mod tests {
             }
         }
         for uuid in [ARGON2D, ARGON2ID] {
-            let work = inspect_work(&header(&kdf(uuid, MAX_ARGON_MEMORY, 4, 8))).unwrap();
-            assert_eq!(work.memory, MAX_ARGON_MEMORY as usize);
-            assert_eq!(work.lanes, 8);
             assert_eq!(check(&header(&kdf(uuid, MAX_ARGON_MEMORY, 4, 8))), Ok(()));
             for (memory, iterations, lanes) in [
                 (MAX_ARGON_MEMORY + 1024, 1, 1),

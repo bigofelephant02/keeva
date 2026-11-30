@@ -16,12 +16,8 @@ use super::{
     payload, read_with_audit,
 };
 
-#[cfg(test)]
-mod credentials;
-mod eligibility;
+pub(super) mod eligibility;
 pub(crate) mod history;
-mod keys;
-mod references;
 pub(crate) mod vault_settings;
 
 /// Authenticated source data that the pinned codec cannot safely write.
@@ -151,11 +147,15 @@ fn read_certified(
     parse_bytes: usize,
 ) -> Result<Database, WriteError> {
     let restriction = Cell::new(None);
-    let database = read_with_audit(encrypted, key, parse_bytes, |data| {
+    let database = read_with_audit(encrypted, key, |data| {
+        let assessment = payload::assess(data, true)?;
+        if assessment.charge > parse_bytes {
+            return Err(CoreError::ResourceLimit);
+        }
         let issue = eligibility::header(encrypted)
             .err()
             .map(|_| WriteRestriction::UnmodeledData)
-            .or_else(|| eligibility::assess_payload(data));
+            .or(assessment.restriction);
         if let Some(issue) = issue {
             restriction.set(Some(issue));
             return Err(CoreError::UnsupportedFormat);

@@ -1,11 +1,16 @@
 //! Keelune 业务核心：规则、会话、epoch/generation 撤销。
 //! 使用 keepass-rs 模型。加密候选只接受能验证无损往返的内容。
 
+#[path = "generator.rs"]
+mod credential_generator;
 mod kdbx;
 mod recent;
 mod session;
 mod settings;
+mod storage;
 mod strength;
+mod totp;
+mod url;
 mod view;
 
 pub use kdbx::{

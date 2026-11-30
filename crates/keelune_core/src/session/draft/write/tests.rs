@@ -59,7 +59,7 @@ impl Fixture {
                 database: unlocked_database,
                 last_activity_ms: 0,
                 lock_at_ms: 100,
-                digest: Zeroizing::new(digest),
+                digest,
             });
         });
     }

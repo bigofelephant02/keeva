@@ -152,7 +152,7 @@ impl Authenticated {
     ) -> Option<Self> {
         if identity.scope.len() > 1024
             || identity.value.len() > 1024
-            || (password_digest == &super::password_digest("") && key_file.is_none())
+            || (password_digest == &*super::password_digest("") && key_file.is_none())
         {
             return None;
         }

@@ -541,7 +541,6 @@ impl Core {
     }
 
     pub(super) fn release_access_refs(&self, s: &State, refs: Vec<String>, reply: &mut Reply) {
-        let history = self.recent_vaults();
         let all = self
             .recent()
             .map(RecentVaults::all_entries)
@@ -558,11 +557,11 @@ impl Core {
                     .as_ref()
                     .is_some_and(|save| save.uses_reference(&reference))
                 || s.access_retains_reference(&reference)
-                || history.iter().any(|v| v.reference == reference)
                 || all.iter().any(|v| {
-                    v.key_file
-                        .as_ref()
-                        .is_some_and(|f| f.reference == reference)
+                    v.reference == reference
+                        || v.key_file
+                            .as_ref()
+                            .is_some_and(|f| f.reference == reference)
                 })
                 || s.access
                     .inflight
@@ -706,13 +705,7 @@ impl Core {
                         return reply;
                     }
                     s.access.issue = None;
-                    self.begin_unlock(
-                        s,
-                        &v,
-                        Zeroizing::new(password_digest(&secret)),
-                        false,
-                        &mut reply,
-                    );
+                    self.begin_unlock(s, &v, password_digest(&secret), false, &mut reply);
                 }
                 I::QuickUnlock(_) => {
                     let v = target.unwrap();

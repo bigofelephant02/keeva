@@ -33,9 +33,9 @@ fn file_error(e: FileError) -> OpenError {
 }
 
 /// 主密码的 SHA-256，即 KDBX 复合密钥中的密码元素（快速解锁因子，§2.5）。
-fn password_digest(password: &str) -> [u8; 32] {
+fn password_digest(password: &str) -> Zeroizing<[u8; 32]> {
     use sha2::{Digest, Sha256};
-    Sha256::digest(password.as_bytes()).into()
+    Zeroizing::new(Sha256::digest(password.as_bytes()).into())
 }
 
 /// Keychain 条目格式：`KQ`、格式号、版本号（u32 LE）、32 字节摘要。
@@ -646,30 +646,38 @@ impl Core {
     }
 
     pub fn set_idle_timeout(&self, timeout: crate::IdleTimeout) -> bool {
-        self.update_settings(|s| {
-            s.idle_timeout = timeout;
-            self.with(|state| state.change_idle_timeout(timeout));
-        })
+        self.update_settings_then(
+            |s| s.idle_timeout = timeout,
+            || self.with(|state| state.change_idle_timeout(timeout)),
+        )
     }
 
     pub fn set_lock_on_screen_sleep(&self, enabled: bool) -> bool {
-        self.update_settings(|s| {
-            s.lock_on_screen_sleep = enabled;
-            self.set_lock_on_system(enabled);
-        })
+        self.update_settings_then(
+            |s| s.lock_on_screen_sleep = enabled,
+            || self.set_lock_on_system(enabled),
+        )
     }
 
     pub fn set_clipboard_timeout(&self, timeout: crate::ClipboardTimeout) -> bool {
-        self.update_settings(|s| {
-            s.clipboard_timeout = timeout;
-            self.with(|state| state.change_clipboard_timeout(timeout));
-        })
+        self.update_settings_then(
+            |s| s.clipboard_timeout = timeout,
+            || self.with(|state| state.change_clipboard_timeout(timeout)),
+        )
     }
 
-    // 运行设置变更先获取设置锁，再获取会话锁。保存时已释放会话锁。
     fn update_settings(&self, change: impl FnOnce(&mut crate::SettingsSnapshot)) -> bool {
+        self.update_settings_then(change, || {})
+    }
+
+    // 保存时不获取会话锁。提交后按设置锁 → 会话锁的顺序发布运行设置。
+    fn update_settings_then(
+        &self,
+        change: impl FnOnce(&mut crate::SettingsSnapshot),
+        after_commit: impl FnOnce(),
+    ) -> bool {
         self.stored_settings()
-            .is_some_and(|s| s.update(change).is_ok())
+            .is_some_and(|s| s.update_then(change, after_commit).is_ok())
     }
 
     /// 运行设置变更后，向会话宿主发布重算后的最早唤醒时间。
@@ -944,7 +952,7 @@ impl Core {
                             .create
                             .as_mut()
                             .expect("reservation survives until encoding finishes");
-                        p.digest = Some(Zeroizing::new(password_digest(password)));
+                        p.digest = Some(password_digest(password));
                         reply.effects.push(Effect::WriteFile {
                             reference: reference.to_owned(),
                             bytes: Zeroizing::new(bytes),
@@ -1373,6 +1381,36 @@ pub(crate) mod tests {
             vec![Event::Locked(LockReason::Sleep)]
         );
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn failed_settings_write_does_not_change_runtime_policy() {
+        let dir = tempfile::tempdir().unwrap();
+        let core = Core::new();
+        core.start(dir.path().into());
+        unlock_fixture(&core, dir.path(), &fixture(), PASSWORD, 0);
+        std::fs::create_dir(dir.path().join("settings.json")).unwrap();
+
+        assert!(!core.set_idle_timeout(crate::IdleTimeout::OneMinute));
+        assert!(!core.set_clipboard_timeout(crate::ClipboardTimeout::FifteenSeconds));
+        assert!(!core.set_lock_on_screen_sleep(false));
+
+        let idle = core.activity(1);
+        assert_eq!(idle.effects, vec![Effect::WakeAt { at_ms: 300_001 }]);
+        let token = write_token(copy_for_test(&core).unwrap());
+        let copied = core.report(
+            Outcome::ClipboardWritten {
+                token,
+                owner: Some("synthetic-copy".into()),
+            },
+            1000,
+        );
+        assert_eq!(copied.effects, vec![Effect::WakeAt { at_ms: 31_000 }]);
+        assert!(
+            core.system_event(SystemEvent::WillSleep)
+                .events
+                .contains(&Event::Locked(LockReason::Sleep))
+        );
     }
 
     #[test]

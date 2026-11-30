@@ -1,15 +1,15 @@
 //! 应用设置（product.md §11）。持久化到 `dir/settings.json`，与最近列表同目录。
 //! 文件缺失或损坏时用默认值；未知字段忽略，便于以后增加设置项。
 
+use crate::storage::write_json;
 use std::fs;
-use std::io::{self, Write};
+use std::io;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
 use serde::{Deserialize, Serialize};
 
 const FILE_NAME: &str = "settings.json";
-const TEMP_NAME: &str = "settings.json.tmp";
 
 /// 配色风格（design/tokens.json styles）。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -123,33 +123,32 @@ impl AppSettings {
         *self.lock()
     }
 
-    /// 修改并保存。保存失败时内存中的值仍然生效，返回错误供调用方提示。
+    /// 仅在保存成功后发布新设置。
     pub fn set_color_style(&self, style: ColorStyle) -> io::Result<()> {
         self.update(|s| s.color_style = style)
     }
 
-    /// 在同一把锁下更新运行状态和磁盘设置，保持不同窗口的修改顺序。
     pub(crate) fn update(&self, change: impl FnOnce(&mut SettingsSnapshot)) -> io::Result<()> {
-        let mut s = self.lock();
-        change(&mut s);
-        self.save(&s)
+        self.update_then(change, || {})
+    }
+
+    pub(crate) fn update_then(
+        &self,
+        change: impl FnOnce(&mut SettingsSnapshot),
+        after_commit: impl FnOnce(),
+    ) -> io::Result<()> {
+        let mut current = self.lock();
+        let mut next = *current;
+        change(&mut next);
+        write_json(&self.dir.join(FILE_NAME), &next)?;
+        *current = next;
+        // Runtime changes must follow the order of committed settings.
+        after_commit();
+        Ok(())
     }
 
     fn lock(&self) -> MutexGuard<'_, SettingsSnapshot> {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    /// 先写临时文件并 sync，再 rename 覆盖。
-    fn save(&self, s: &SettingsSnapshot) -> io::Result<()> {
-        fs::create_dir_all(&self.dir)?;
-        let bytes = serde_json::to_vec_pretty(s).map_err(io::Error::other)?;
-        let temp = self.dir.join(TEMP_NAME);
-        {
-            let mut file = fs::File::create(&temp)?;
-            file.write_all(&bytes)?;
-            file.sync_all()?;
-        }
-        fs::rename(&temp, self.dir.join(FILE_NAME))
     }
 }
 
@@ -170,6 +169,23 @@ mod tests {
         assert_eq!(reloaded.color_style, ColorStyle::Vibrant);
         assert_eq!(reloaded.appearance_mode, AppearanceMode::Dark);
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn failed_settings_write_keeps_published_value_and_unrelated_temp_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let settings = AppSettings::load(dir.path().to_owned());
+        settings.set_color_style(ColorStyle::Vibrant).unwrap();
+        let destination = dir.path().join(FILE_NAME);
+        fs::remove_file(&destination).unwrap();
+        fs::create_dir(&destination).unwrap();
+        let unrelated = dir.path().join("settings.json.tmp");
+        fs::write(&unrelated, b"unrelated fixture").unwrap();
+
+        assert!(settings.set_color_style(ColorStyle::Standard).is_err());
+        assert_eq!(settings.color_style(), ColorStyle::Vibrant);
+        assert_eq!(fs::read(unrelated).unwrap(), b"unrelated fixture");
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
     }
 
     #[test]

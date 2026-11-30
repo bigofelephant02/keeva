@@ -143,7 +143,7 @@ fn limits_apply_to_the_newest_suffix_and_plans_cannot_cross_file_versions() {
 fn settings_bounds_reject_invalid_values_and_allow_disabling_history() {
     let (encrypted, id, _) = fixture();
     let source = CertifiedSource::open(&encrypted, &digest(), None).unwrap();
-    let too_long = "a".repeat(MAX_NAME_BYTES + 1);
+    let too_long = "a".repeat(4097);
     for name in ["", " \t", "invalid\nline", &too_long] {
         assert_eq!(
             source
@@ -181,4 +181,74 @@ fn settings_bounds_reject_invalid_values_and_allow_disabling_history() {
     let db = crate::kdbx::read(candidate.encrypted_bytes(), PASSWORD).unwrap();
     assert_eq!(db.meta.history_max_items, Some(0));
     assert!(db.entry(id).unwrap().historical(0).is_none());
+}
+
+#[test]
+fn renaming_trims_before_validation_and_change_detection() {
+    let (encrypted, _, _) = fixture();
+    let source = CertifiedSource::open(&encrypted, &digest(), None).unwrap();
+    assert_eq!(
+        source
+            .plan_settings(SettingsEdit {
+                name: Some(" \tsynthetic old name "),
+                ..Default::default()
+            })
+            .err(),
+        Some(SettingsError::NoChanges)
+    );
+    let plan = source
+        .plan_settings(SettingsEdit {
+            name: Some(" synthetic new name "),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(plan.name_change(), Some("synthetic new name"));
+}
+
+#[test]
+fn repairing_an_invalid_history_limit_requires_confirmation_when_it_prunes() {
+    let (encrypted, _, _) = fixture();
+    let mut db = crate::kdbx::read(&encrypted, PASSWORD).unwrap();
+    db.meta.history_max_items = Some(-2);
+    let encrypted = save(&db, DatabaseKey::new().with_password(PASSWORD));
+    let source = CertifiedSource::open(&encrypted, &digest(), None).unwrap();
+    let plan = source
+        .plan_settings(SettingsEdit {
+            history_max_items: Some(2),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(
+        plan.impact(),
+        PruneImpact {
+            entries: 1,
+            versions: 1
+        }
+    );
+    assert_eq!(
+        source.prepare_settings(&plan, false).err(),
+        Some(SettingsError::ConfirmationRequired)
+    );
+    let source = CertifiedSource::open(&encrypted, &digest(), None).unwrap();
+    let plan = source
+        .plan_settings(SettingsEdit {
+            history_max_items: Some(-1),
+            ..Default::default()
+        })
+        .unwrap();
+    let candidate = source.prepare_settings(&plan, false).unwrap();
+    let repaired = crate::kdbx::read(candidate.encrypted_bytes(), PASSWORD).unwrap();
+    assert_eq!(repaired.meta.history_max_items, Some(-1));
+    assert_eq!(
+        repaired
+            .iter_all_entries()
+            .next()
+            .unwrap()
+            .history
+            .as_ref()
+            .unwrap()
+            .get_entries()
+            .len(),
+        3
+    );
 }

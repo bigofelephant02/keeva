@@ -61,19 +61,27 @@ pub(crate) fn create_with(
     if password.len() > MAX_PASSWORD_BYTES {
         return Err(CreateError::PasswordTooLong);
     }
+    let name = normalized_name(name).ok_or(CreateError::Encode)?;
     let mut database = Database::new();
     database.config.version = DatabaseVersion::KDB4(1);
     database.config.kdf_config = kdf;
-    let name = name.trim();
-    database.meta.database_name = (!name.is_empty()).then(|| name.to_owned());
+    database.meta.database_name = Some(name.to_owned());
+    database.meta.history_max_items = Some(10);
+    database.meta.history_max_size = Some(6 * 1024 * 1024);
     let mut out = vec![];
+    let _permit = DECODE_GATE.lock().unwrap_or_else(|e| e.into_inner());
     database
         .save(&mut out, DatabaseKey::new().with_password(password))
         .map_err(|_| CreateError::Encode)?;
     Ok(out)
 }
 
-/// 同一时间只解码一个文件，限制 KDF 与解析的峰值内存。
+pub(crate) fn normalized_name(name: &str) -> Option<&str> {
+    let name = name.trim();
+    (!name.is_empty() && name.len() <= 4096 && !name.chars().any(char::is_control)).then_some(name)
+}
+
+/// 串行运行 KDF 与解码，限制峰值内存。
 static DECODE_GATE: Mutex<()> = Mutex::new(());
 
 /// 读取失败的分类。不携带文件内容、密码或内部细节。
@@ -161,27 +169,25 @@ fn key_with_factors(digest: &[u8; 32], keyfile: Option<&str>) -> Result<Database
 }
 
 fn read_with_key(encrypted: &[u8], key: DatabaseKey) -> Result<Database, ReadError> {
-    read_with_audit(encrypted, key, MAX_PARSE_BYTES, |_| Ok(()))
+    read_with_audit(encrypted, key, |data| {
+        if payload::assess(data, false)?.charge > MAX_PARSE_BYTES {
+            return Err(CoreError::ResourceLimit);
+        }
+        Ok(())
+    })
 }
 
 fn read_with_audit(
     encrypted: &[u8],
     key: DatabaseKey,
-    parse_bytes: usize,
-    audit: impl Fn(&[u8]) -> Result<(), CoreError>,
+    validate_payload: impl Fn(&[u8]) -> Result<(), CoreError>,
 ) -> Result<Database, ReadError> {
     check_version(encrypted)?;
     preflight::check(encrypted)?;
 
     // () 不含状态，中毒后继续使用是安全的。
     let _permit = DECODE_GATE.lock().unwrap_or_else(|e| e.into_inner());
-    let validate = |data: &[u8]| {
-        let charge = payload::validation_charge(data).map_err(to_open_error)?;
-        if charge > parse_bytes {
-            return Err(DatabaseOpenError::ResourceLimit);
-        }
-        audit(data).map_err(to_open_error)
-    };
+    let validate = |data: &[u8]| validate_payload(data).map_err(to_open_error);
     let limits = Kdbx4ReadLimits {
         payload_bytes: payload::MAX_PAYLOAD_BYTES,
         binary_bytes: payload::MAX_BINARY_BYTES,
@@ -190,7 +196,6 @@ fn read_with_audit(
     Database::parse_kdbx4_limited(encrypted, key, &limits).map_err(from_open_error)
 }
 
-/// 只检查格式头（不解密），返回 KDBX 4 的次版本号（0 或 1）。
 /// 密钥派生函数类型（解锁中提示「正在计算密钥（Argon2id）」）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -202,11 +207,11 @@ pub enum KdfKind {
 
 /// 从外层头读取 KDF 类型，不解密。
 pub fn inspect_kdf(bytes: &[u8]) -> Result<KdfKind, ReadError> {
-    preflight::inspect_work(bytes)
-        .map(|w| w.kind)
-        .map_err(Into::into)
+    check_version(bytes)?;
+    preflight::inspect_kind(bytes).map_err(Into::into)
 }
 
+/// 只检查格式头（不解密），返回 KDBX 4 的次版本号（0 或 1）。
 pub fn inspect_header(bytes: &[u8]) -> Result<u16, ReadError> {
     if bytes.len() < 12 {
         return Err(ReadError::NotKdbx);
@@ -258,6 +263,19 @@ mod tests {
             create_with("Synthetic", "", cheap).err(),
             Some(CreateError::EmptyPassword)
         );
+    }
+
+    #[test]
+    fn creation_validates_trimmed_names_and_sets_history_defaults() {
+        let cheap = KdfConfig::Aes { rounds: 10 };
+        for invalid in [" \t ", "a\nb", &"界".repeat(1366)] {
+            assert!(create_with(invalid, PASSWORD, cheap.clone()).is_err());
+        }
+        let bytes = create_with("  Synthetic  ", PASSWORD, cheap).unwrap();
+        let db = read(&bytes, PASSWORD).unwrap();
+        assert_eq!(db.meta.database_name.as_deref(), Some("Synthetic"));
+        assert_eq!(db.meta.history_max_items, Some(10));
+        assert_eq!(db.meta.history_max_size, Some(6 * 1024 * 1024));
     }
 
     /// 默认 KDF 必须通过自己的读取预检，否则新建的库打不开。
@@ -336,6 +354,33 @@ mod tests {
     }
 
     #[test]
+    fn non_keyfile_xml_prefixes_use_binary_fallback() {
+        use sha2::{Digest, Sha256};
+
+        for arbitrary in [
+            b"<?xml version='1.0' encoding='iso-8859-1'?><document/>".as_slice(),
+            b"<?sample data?><document/>",
+            b"<!-- comment --> synthetic binary material",
+            b"<!DOCTYPE document><document/>",
+        ] {
+            let digest: [u8; 32] = Sha256::digest(arbitrary).into();
+            let normalized = canonical_keyfile(arbitrary).unwrap();
+            assert_eq!(normalized.as_str(), hex::encode(digest));
+        }
+        for malformed in [
+            b"<?xml version='1.0' encoding='iso-8859-1'?><KeyFile/>".as_slice(),
+            b"<?sample data?><KeyFile/>",
+            b"<!DOCTYPE KeyFile><KeyFile/>",
+            b"<KeyFile",
+        ] {
+            assert_eq!(
+                canonical_keyfile(malformed).err(),
+                Some(ReadError::InvalidKeyFile)
+            );
+        }
+    }
+
+    #[test]
     fn oversized_keyfile_xml_is_attributed_to_the_keyfile() {
         let bytes = format!("<KeyFile>{}</KeyFile>", " ".repeat(70_000));
         assert_eq!(
@@ -400,6 +445,24 @@ mod tests {
             read(&bytes, PASSWORD).err(),
             Some(ReadError::UnsupportedVersion)
         );
+    }
+
+    #[test]
+    fn kdf_inspection_checks_the_signature_and_version() {
+        let mut bytes = fixture();
+        assert_eq!(inspect_kdf(&bytes), Ok(KdfKind::AesKdf));
+        assert_eq!(inspect_kdf(&bytes[..10]), Err(ReadError::NotKdbx));
+        bytes[8..12].copy_from_slice(&[2, 0, 4, 0]);
+        assert_eq!(inspect_kdf(&bytes), Err(ReadError::UnsupportedVersion));
+        bytes[0] ^= 1;
+        assert_eq!(inspect_kdf(&bytes), Err(ReadError::NotKdbx));
+    }
+
+    #[test]
+    fn zero_aes_rounds_are_rejected_without_running_kdf() {
+        let bytes = with_aes_rounds(fixture(), 0);
+        assert_eq!(inspect_kdf(&bytes), Err(ReadError::Corrupted));
+        assert_eq!(read(&bytes, PASSWORD).err(), Some(ReadError::Corrupted));
     }
 
     #[test]

@@ -45,12 +45,25 @@ fn xml(input: &[u8]) -> Result<Option<Zeroizing<Vec<u8>>>, ReadError> {
     let mut data = Zeroizing::new(String::new());
     let mut hash = None;
     let mut root_seen = false;
-    for _ in 0..64 {
+    let mut preamble_error = None;
+    let mut events = 0;
+    loop {
+        events += 1;
+        if root_seen && events > 64 {
+            return Err(ReadError::ResourceLimit);
+        }
+        let position = reader.buffer_position() as usize;
         let event = match reader.read_event() {
             Ok(event) => event,
-            Err(_) if !root_seen => return Ok(None),
+            Err(_) if !root_seen && !starts_keyfile_tag(&input[position..]) => return Ok(None),
             Err(_) => return Err(ReadError::InvalidKeyFile),
         };
+        if !root_seen && !matches!(&event, Event::Start(_) | Event::Empty(_) | Event::Eof) {
+            if !valid_preamble(&event) {
+                preamble_error.get_or_insert(ReadError::InvalidKeyFile);
+            }
+            continue;
+        }
         let empty = matches!(&event, Event::Empty(_));
         match event {
             Event::Start(tag) | Event::Empty(tag) => {
@@ -59,8 +72,11 @@ fn xml(input: &[u8]) -> Result<Option<Zeroizing<Vec<u8>>>, ReadError> {
                     return Ok(None);
                 }
                 if !root_seen {
-                    if input.len() > MAX_XML_BYTES {
+                    if input.len() > MAX_XML_BYTES || events > 64 {
                         return Err(ReadError::ResourceLimit);
+                    }
+                    if let Some(error) = preamble_error {
+                        return Err(error);
                     }
                     std::str::from_utf8(input).map_err(|_| ReadError::InvalidKeyFile)?;
                 }
@@ -100,18 +116,6 @@ fn xml(input: &[u8]) -> Result<Option<Zeroizing<Vec<u8>>>, ReadError> {
             }
             Event::Text(text) => append(&stack, text.as_ref(), &mut version, &mut data)?,
             Event::CData(text) => append(&stack, text.as_ref(), &mut version, &mut data)?,
-            Event::Decl(declaration) => {
-                if root_seen {
-                    return Err(ReadError::InvalidKeyFile);
-                }
-                if let Some(encoding) = declaration.encoding()
-                    && !encoding
-                        .map_err(|_| ReadError::InvalidKeyFile)?
-                        .eq_ignore_ascii_case("utf-8")
-                {
-                    return Err(ReadError::InvalidKeyFile);
-                }
-            }
             Event::Comment(comment) if comment.len() <= 4096 => {}
             Event::Eof => {
                 if !root_seen {
@@ -147,7 +151,28 @@ fn xml(input: &[u8]) -> Result<Option<Zeroizing<Vec<u8>>>, ReadError> {
             _ => return Err(ReadError::InvalidKeyFile),
         }
     }
-    Err(ReadError::ResourceLimit)
+}
+
+fn starts_keyfile_tag(bytes: &[u8]) -> bool {
+    let bytes = bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(bytes);
+    bytes
+        .trim_ascii_start()
+        .strip_prefix(b"<KeyFile")
+        .is_some_and(|rest| {
+            rest.first()
+                .is_none_or(|byte| byte.is_ascii_whitespace() || matches!(byte, b'/' | b'>'))
+        })
+}
+
+fn valid_preamble(event: &Event<'_>) -> bool {
+    match event {
+        Event::Text(text) => text.as_ref().chars().all(char::is_whitespace),
+        Event::Comment(comment) => comment.len() <= 4096,
+        Event::Decl(declaration) => declaration.encoding().is_none_or(|encoding| {
+            encoding.is_ok_and(|encoding| encoding.eq_ignore_ascii_case("utf-8"))
+        }),
+        _ => false,
+    }
 }
 
 fn append(

@@ -8,7 +8,7 @@ use keepass::{
 use super::{CertifiedSource, PreparedCandidate};
 use super::{WriteError, history::HistoryLimits};
 
-const MAX_NAME_BYTES: usize = 4096;
+use crate::kdbx::normalized_name;
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct SettingsEdit<'a> {
@@ -66,17 +66,11 @@ impl SettingsPlan {
         source_sha256: [u8; 32],
         edit: SettingsEdit<'_>,
     ) -> Result<Self, SettingsError> {
-        if edit.name.is_some_and(|name| {
-            name.trim().is_empty()
-                || name.len() > MAX_NAME_BYTES
-                || name.chars().any(char::is_control)
-        }) {
-            return Err(SettingsError::InvalidName);
-        }
-
         let meta = &db.meta;
         let name = edit
             .name
+            .map(|name| normalized_name(name).ok_or(SettingsError::InvalidName))
+            .transpose()?
             .filter(|name| meta.database_name.as_deref() != Some(name));
         let history_max_items = history_limit(edit.history_max_items)?
             .filter(|value| meta.history_max_items != Some(*value));
@@ -100,7 +94,13 @@ impl SettingsPlan {
                 history_max_items.or(meta.history_max_items),
                 history_max_size.or(meta.history_max_size),
             )?;
-            if target.tighter_than(&HistoryLimits::read(db)?) {
+            // An invalid old limit has no known retention policy. Treat that
+            // dimension as unlimited when deciding if the repair may prune.
+            let existing = HistoryLimits::from_raw(
+                meta.history_max_items.filter(|value| *value >= -1),
+                meta.history_max_size.filter(|value| *value >= -1),
+            )?;
+            if target.tighter_than(&existing) {
                 for entry in db.iter_all_entries() {
                     let count = target.removal_count(&entry)?;
                     if count != 0 {

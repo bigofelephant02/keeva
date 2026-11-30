@@ -158,8 +158,8 @@ impl Core {
         if change.new_password != change.confirmation {
             return Err(Error::CredentialConfirmationMismatch);
         }
-        let current = Zeroizing::new(password_digest(&change.current_password));
-        let replacement = Zeroizing::new(password_digest(&change.new_password));
+        let current = password_digest(&change.current_password);
+        let replacement = password_digest(&change.new_password);
         drop((
             change.current_password,
             change.new_password,

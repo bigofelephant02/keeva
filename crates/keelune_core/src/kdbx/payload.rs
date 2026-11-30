@@ -1,5 +1,8 @@
 //! Validate the authenticated, bounded payload before allocating codec models.
-use super::CoreError;
+use super::{
+    CoreError,
+    writer::{WriteRestriction, eligibility::Audit},
+};
 use quick_xml::{
     Reader,
     events::{BytesStart, Event},
@@ -20,28 +23,39 @@ const MAX_ATTRIBUTE_BYTES: usize = 4096;
 
 #[cfg(test)]
 pub(super) fn validate(data: &[u8]) -> Result<(), CoreError> {
-    xml(xml_bytes(data)?)
+    assess(data, false).map(|_| ())
 }
 
-pub(super) fn xml_bytes(data: &[u8]) -> Result<&[u8], CoreError> {
-    inner_parts(data).map(|(xml, _)| xml)
+pub(super) struct Assessment {
+    pub(super) charge: usize,
+    pub(super) restriction: Option<WriteRestriction>,
 }
 
-pub(super) fn validation_charge(data: &[u8]) -> Result<usize, CoreError> {
-    let (xml, binary_bytes) = inner_parts(data)?;
-    let stats = xml_stats(xml)?;
-    // Legacy gzip binaries may expand far beyond their XML/base64 representation.
-    // The existing cumulative decoder limit remains authoritative.
+pub(super) fn assess(data: &[u8], certify: bool) -> Result<Assessment, CoreError> {
+    let (xml, binary_bytes, binaries) = inner_parts(data)?;
+    let mut audit = certify.then(|| Audit::new(binaries));
+    let stats = xml_stats(xml, audit.as_mut())?;
+    // Bound decoded legacy gzip binaries, rather than their base64 representation.
     let binary_bytes = if stats.legacy_binaries {
         MAX_BINARY_BYTES
     } else {
         binary_bytes
     };
-    keepass::Database::xml_read_allocation_charge(xml.len(), stats.nodes, binary_bytes)
-        .ok_or(CoreError::ResourceLimit)
+    let charge =
+        keepass::Database::xml_read_allocation_charge(xml.len(), stats.nodes, binary_bytes)
+            .ok_or(CoreError::ResourceLimit)?;
+    Ok(Assessment {
+        charge,
+        restriction: audit.and_then(Audit::finish),
+    })
 }
 
-fn inner_parts(data: &[u8]) -> Result<(&[u8], usize), CoreError> {
+#[cfg(test)]
+fn validation_charge(data: &[u8]) -> Result<usize, CoreError> {
+    assess(data, false).map(|result| result.charge)
+}
+
+fn inner_parts(data: &[u8]) -> Result<(&[u8], usize, usize), CoreError> {
     if data.len() > MAX_PAYLOAD_BYTES {
         return Err(CoreError::ResourceLimit);
     }
@@ -66,7 +80,7 @@ fn inner_parts(data: &[u8]) -> Result<(&[u8], usize), CoreError> {
                 if !value.is_empty() || !seen_stream || !seen_key {
                     return Err(CoreError::InvalidDatabase);
                 }
-                return Ok((cursor, binary_bytes));
+                return Ok((cursor, binary_bytes, binaries));
             }
             1 if !seen_stream && value.len() == 4 => {
                 seen_stream = true;
@@ -94,9 +108,12 @@ fn inner_parts(data: &[u8]) -> Result<(&[u8], usize), CoreError> {
     Err(CoreError::ResourceLimit)
 }
 
-fn element(tag: &BytesStart<'_>) -> Result<(), CoreError> {
+fn element(tag: &BytesStart<'_>, mut audit: Option<&mut Audit>) -> Result<(), CoreError> {
     if tag.name().as_ref().len() > 128 {
         return Err(CoreError::ResourceLimit);
+    }
+    if let Some(audit) = &mut audit {
+        audit.start(tag.name().as_ref().as_bytes());
     }
     for (index, attribute) in tag.attributes().enumerate() {
         if index >= MAX_ATTRIBUTES {
@@ -106,19 +123,22 @@ fn element(tag: &BytesStart<'_>) -> Result<(), CoreError> {
         if attribute.key.as_ref().len() > 128 || attribute.value.len() > MAX_ATTRIBUTE_BYTES {
             return Err(CoreError::ResourceLimit);
         }
+        if let Some(audit) = &mut audit {
+            audit.attribute(&attribute);
+        }
     }
     Ok(())
 }
 
 #[cfg(test)]
 fn xml(data: &[u8]) -> Result<(), CoreError> {
-    xml_stats(data).map(|_| ())
+    xml_stats(data, None).map(|_| ())
 }
 struct XmlStats {
     nodes: usize,
     legacy_binaries: bool,
 }
-fn xml_stats(data: &[u8]) -> Result<XmlStats, CoreError> {
+fn xml_stats(data: &[u8], mut audit: Option<&mut Audit>) -> Result<XmlStats, CoreError> {
     if data.len() > MAX_XML_BYTES {
         return Err(CoreError::ResourceLimit);
     }
@@ -136,7 +156,6 @@ fn xml_stats(data: &[u8]) -> Result<XmlStats, CoreError> {
         let empty = matches!(&event, Event::Empty(_));
         match event {
             Event::Start(tag) | Event::Empty(tag) => {
-                element(&tag)?;
                 nodes += 1;
                 if nodes > MAX_NODES || text_bytes.len() >= MAX_DEPTH {
                     return Err(CoreError::ResourceLimit);
@@ -152,7 +171,12 @@ fn xml_stats(data: &[u8]) -> Result<XmlStats, CoreError> {
                 {
                     legacy_binaries = true;
                 }
-                if !empty {
+                element(&tag, audit.as_deref_mut())?;
+                if empty {
+                    if let Some(audit) = &mut audit {
+                        audit.end();
+                    }
+                } else {
                     text_bytes.push(0);
                     if tag.local_name().as_ref() == "Binaries" {
                         binaries_depths.push(text_bytes.len());
@@ -164,20 +188,39 @@ fn xml_stats(data: &[u8]) -> Result<XmlStats, CoreError> {
                     binaries_depths.pop();
                 }
                 text_bytes.pop().ok_or(CoreError::InvalidDatabase)?;
+                if let Some(audit) = &mut audit {
+                    audit.end();
+                }
             }
             Event::Text(text) => {
                 count_text(&mut text_bytes, text.as_ref().as_bytes())?;
+                if let Some(audit) = &mut audit {
+                    audit.text(text.as_ref());
+                }
             }
             Event::CData(text) => {
                 count_text(&mut text_bytes, text.as_ref().as_bytes())?;
+                if let Some(audit) = &mut audit {
+                    audit.text(text.as_ref());
+                }
             }
             Event::GeneralRef(reference) => {
                 count_text(&mut text_bytes, reference.as_ref().as_bytes())?;
+                if let Some(audit) = &mut audit {
+                    audit.reference(&reference);
+                }
             }
             Event::DocType(_) | Event::PI(_) => return Err(CoreError::UnsupportedFormat),
             Event::Decl(declaration) => {
                 if root_seen || declaration.len() > MAX_ATTRIBUTE_BYTES {
                     return Err(CoreError::InvalidDatabase);
+                }
+                if let Some(audit) = &mut audit
+                    && declaration
+                        .version()
+                        .map_or(true, |version| version.as_ref() != "1.0")
+                {
+                    audit.restriction(WriteRestriction::UnmodeledData);
                 }
                 if let Some(encoding) = declaration.encoding() {
                     let encoding = encoding.map_err(|_| CoreError::InvalidDatabase)?;
@@ -187,6 +230,9 @@ fn xml_stats(data: &[u8]) -> Result<XmlStats, CoreError> {
                 }
             }
             Event::Comment(comment) => {
+                if let Some(audit) = &mut audit {
+                    audit.restriction(WriteRestriction::UnmodeledData);
+                }
                 if comment.len() > MAX_TEXT_BYTES {
                     return Err(CoreError::ResourceLimit);
                 }

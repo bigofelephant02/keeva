@@ -154,3 +154,55 @@ fn disabling_quick_unlock_drops_the_registration_even_when_the_item_cannot_be_de
     f.restart();
     assert!(f.platform.keychain.is_empty());
 }
+
+#[test]
+fn quick_unlock_reports_damaged_database_as_a_file_error() {
+    use keelune_core::{AccessIssueKind, OpenError, ReadError};
+
+    let mut fixture = Fixture::new();
+    let id = enrolled(&mut fixture);
+    fixture
+        .platform
+        .files
+        .get_mut("/syn/a.kdbx")
+        .unwrap()
+        .truncate(12);
+    fixture.run(
+        fixture
+            .core
+            .submit_access(AccessIntent::QuickUnlock(id.clone())),
+    );
+    let view = fixture.core.access_view();
+    assert!(matches!(
+        view.issue.unwrap().kind,
+        AccessIssueKind::Open(OpenError::Read(ReadError::Corrupted))
+    ));
+    assert!(configured(&fixture, &id));
+}
+
+#[test]
+fn forgetting_a_recent_vault_keeps_its_registered_reference() {
+    let mut fixture = Fixture::new();
+    let id = enrolled(&mut fixture);
+    let reference = fixture.platform.references.keys().next().unwrap().clone();
+    let bytes = fixture.platform.files["/syn/a.kdbx"].clone();
+    fixture
+        .platform
+        .files
+        .insert("/syn/other.kdbx".into(), bytes);
+    fixture.open("/syn/other.kdbx");
+    fixture.run(
+        fixture
+            .core
+            .submit_access(AccessIntent::ForgetRecent(id.clone())),
+    );
+    assert!(
+        !fixture
+            .core
+            .access_view()
+            .recent
+            .iter()
+            .any(|vault| vault.id == id)
+    );
+    assert!(fixture.platform.references.contains_key(&reference));
+}

@@ -292,7 +292,7 @@ impl Core {
                 s.issue(AccessIssueKind::Open(error));
             }
             Task::Unlock { quick: true, .. } | Task::KeyForUnlock { quick: true, .. }
-                if matches!(error, OpenError::Read(_)) =>
+                if error == OpenError::Read(ReadError::WrongPassword) =>
             {
                 if let Some(v) = &mut s.access.target {
                     s.access.suspended.insert(v.id.clone());
@@ -400,7 +400,9 @@ impl Core {
                 self.release_access_refs(s, vec![old.reference], reply);
             }
         }
-        if !s.access.invalidated.contains(&v.id)
+        if s.access.biometric.is_some()
+            && v.identity.is_some()
+            && !s.access.invalidated.contains(&v.id)
             && v.quick_unlock
                 .as_ref()
                 .is_some_and(|q| q.requires_password || s.access.suspended.contains(&v.id))

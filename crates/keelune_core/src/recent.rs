@@ -1,9 +1,10 @@
 //! 最近列表（product.md §2.3）。只存文件引用与显示元数据，
 //! 文件身份与历史分开。历史最多五条；有效的快速解锁登记可以独立保留。
 
+use crate::storage::write_json;
 use std::collections::HashSet;
 use std::fs;
-use std::io::{self, Write};
+use std::io;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
@@ -13,7 +14,6 @@ use serde::{Deserialize, Serialize};
 pub const MAX_RECENT_VAULTS: usize = 5;
 
 const FILE_NAME: &str = "access-v2.json";
-const TEMP_NAME: &str = "access-v2.json.tmp";
 
 /// 最近列表条目不可用的原因（解锁页报错卡片据此选文案和可用操作）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -102,6 +102,13 @@ struct Stored {
 }
 
 impl Stored {
+    fn references(&self) -> impl Iterator<Item = &str> {
+        self.vaults.iter().chain(&self.registrations).flat_map(|v| {
+            std::iter::once(v.reference.as_str())
+                .chain(v.key_file.iter().map(|key| key.reference.as_str()))
+        })
+    }
+
     fn valid(&self) -> bool {
         let mut ids = HashSet::new();
         let mut accounts = HashSet::new();
@@ -170,23 +177,20 @@ impl RecentVaults {
         let mut state = self.lock();
         let mut next = state.clone();
         let result = change(&mut next);
-        self.save(&next)?;
+        write_json(&self.dir.join(FILE_NAME), &next)?;
         *state = next;
         Ok(result)
     }
 
     pub(crate) fn store_entry(&self, entry: RecentVault, promote: bool) -> io::Result<Vec<String>> {
         self.update(|state| {
-            let mut released = Vec::new();
+            let previous: Vec<_> = state.references().map(str::to_owned).collect();
             if let Some(index) = state.vaults.iter().position(|v| v.id == entry.id) {
-                let old = state.vaults.remove(index);
-                if old.reference != entry.reference {
-                    released.push(old.reference);
-                }
                 if promote {
+                    state.vaults.remove(index);
                     state.vaults.insert(0, entry);
                 } else {
-                    state.vaults.insert(index, entry);
+                    state.vaults[index] = entry;
                 }
             } else if promote {
                 state.registrations.retain(|v| v.id != entry.id);
@@ -196,14 +200,17 @@ impl RecentVaults {
             }
             while state.vaults.len() > MAX_RECENT_VAULTS {
                 let old = state.vaults.pop().expect("nonempty");
-                released.push(old.reference.clone());
                 if old.quick_unlock.is_some() {
                     state.registrations.push(old);
-                } else if let Some(key) = old.key_file {
-                    released.push(key.reference);
                 }
             }
-            released
+            state.registrations.retain(|v| v.quick_unlock.is_some());
+            let retained: HashSet<_> = state.references().collect();
+            let mut seen = HashSet::new();
+            previous
+                .into_iter()
+                .filter(|r| !retained.contains(r.as_str()) && seen.insert(r.clone()))
+                .collect()
         })
     }
 
@@ -289,19 +296,6 @@ impl RecentVaults {
     fn lock(&self) -> MutexGuard<'_, State> {
         // 每次修改后列表都完整，中毒后继续使用是安全的。
         self.state.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    /// 先写临时文件并 sync，再 rename 覆盖。
-    fn save(&self, state: &State) -> io::Result<()> {
-        fs::create_dir_all(&self.dir)?;
-        let bytes = serde_json::to_vec_pretty(state).map_err(io::Error::other)?;
-        let temp = self.dir.join(TEMP_NAME);
-        {
-            let mut file = fs::File::create(&temp)?;
-            file.write_all(&bytes)?;
-            file.sync_all()?;
-        }
-        fs::rename(&temp, self.dir.join(FILE_NAME))
     }
 }
 
@@ -411,6 +405,70 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn evicted_registration_retains_its_database_and_key_file_references() {
+        let dir = tempfile::tempdir().unwrap();
+        let (recent, _) = RecentVaults::load(dir.path().to_owned());
+        let mut registered = vault("registered");
+        registered.key_file = Some(crate::FileSelection {
+            reference: "synthetic-key-grant".into(),
+            file_name: "synthetic.keyx".into(),
+            directory: None,
+            writable: None,
+        });
+        registered.quick_unlock = Some(QuickUnlock {
+            requires_password: true,
+            account: "synthetic-account".into(),
+            version: 1,
+        });
+        recent.store_entry(registered.clone(), true).unwrap();
+        for n in 0..MAX_RECENT_VAULTS {
+            assert!(
+                recent
+                    .store_entry(vault(&n.to_string()), true)
+                    .unwrap()
+                    .is_empty()
+            );
+        }
+        let (reloaded, corrupt) = RecentVaults::load(dir.path().to_owned());
+        assert!(!corrupt);
+        assert!(!reloaded.list().contains(&registered));
+        assert!(reloaded.all_entries().contains(&registered));
+    }
+
+    #[test]
+    fn removing_an_evicted_registration_returns_only_unretained_references() {
+        let dir = tempfile::tempdir().unwrap();
+        let (recent, _) = RecentVaults::load(dir.path().to_owned());
+        let mut registered = vault("registered");
+        registered.key_file = Some(crate::FileSelection {
+            reference: "shared-key-grant".into(),
+            file_name: "synthetic.keyx".into(),
+            directory: None,
+            writable: None,
+        });
+        registered.quick_unlock = Some(QuickUnlock {
+            requires_password: true,
+            account: "synthetic-account".into(),
+            version: 1,
+        });
+        recent.store_entry(registered.clone(), true).unwrap();
+        assert!(recent.forget_id(&registered.id).unwrap());
+        let mut another = vault("another");
+        another.key_file = registered.key_file.clone();
+        recent.store_entry(another, true).unwrap();
+
+        registered.quick_unlock = None;
+        assert_eq!(
+            recent.store_entry(registered, false).unwrap(),
+            ["registered"]
+        );
+        let (reloaded, corrupt) = RecentVaults::load(dir.path().to_owned());
+        assert!(!corrupt);
+        assert!(reloaded.registrations_complete());
+        assert_eq!(reloaded.all_entries().len(), 1);
+    }
+
+    #[test]
     fn forget_removes_entry_and_persists() {
         let dir = temp_dir();
         let (recent, _) = RecentVaults::load(dir.clone());
@@ -495,7 +553,7 @@ pub(crate) mod tests {
         assert!(!corrupted);
         assert_eq!(reloaded.list(), recent.list());
         assert_eq!(references(&reloaded), ["c", "b", "a"]);
-        assert!(!dir.join(TEMP_NAME).exists());
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
         fs::remove_dir_all(dir).unwrap();
     }
 

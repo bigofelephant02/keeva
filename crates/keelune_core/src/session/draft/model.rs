@@ -1,4 +1,4 @@
-use crate::view::otp_config;
+pub(super) use crate::view::reserved_field as reserved;
 use keepass::db::{EntryRef, fields};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -615,12 +615,6 @@ fn fixed_name(name: &str, template: Option<Template>) -> bool {
                 .iter()
                 .any(|(fixed, _)| name.eq_ignore_ascii_case(fixed))
         })
-}
-
-pub(super) fn reserved(name: &str) -> bool {
-    otp_config(name)
-        || name.eq_ignore_ascii_case("Keeplune.Type")
-        || name.eq_ignore_ascii_case("Keeplune.Icon")
 }
 
 fn validate_name(name: &str) -> Result<(), Error> {

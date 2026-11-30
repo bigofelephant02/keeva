@@ -44,7 +44,7 @@ impl Core {
         if password.len() > MAX_PASSWORD_BYTES {
             return Err(Error::CredentialPasswordTooLong);
         }
-        let digest = Zeroizing::new(password_digest(&password));
+        let digest = password_digest(&password);
         drop(password);
         self.with(|state| {
             let pending = state.waiting_credential_recovery(challenge)?;
