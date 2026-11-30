@@ -184,6 +184,25 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('此位置无法安全写入'), findsOneWidget);
   });
+
+  testWidgets('收起侧栏时仍标记只读，库信息可原位打开', (t) async {
+    final semantics = t.ensureSemantics();
+    try {
+      await mountWorkspace(t, api, size: const Size(1120, 760));
+
+      final status = workspaceKey('workspace-vault-read-only');
+      final info = workspaceKey('workspace-library-info');
+      expect(find.bySemanticsLabel('个人密码库，只读'), findsOneWidget);
+      expect(t.getCenter(status).dy, lessThan(t.getTopLeft(info).dy));
+      await tapWorkspace(t, 'workspace-library-info');
+      expect(find.text('此位置无法安全写入'), findsOneWidget);
+      expect(workspaceKey('workspace-library-settings'), findsNothing);
+      expect(workspaceKey('workspace-new-entry'), findsNothing);
+    } finally {
+      semantics.dispose();
+    }
+  });
+
   testWidgets('手机图形居中且小于热区，两个字段操作各有独立入口', (t) async {
     await mountWorkspace(t, api, size: const Size(390, 844));
     await tapWorkspace(t, 'entry-synthetic');

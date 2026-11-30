@@ -65,6 +65,7 @@ extension on _WorkspaceDraftEditorState {
 
   Widget _details(KUi ui) {
     final c = ui.colors;
+    final template = _draft.template ?? DraftTemplateView.login;
     return Column(
       spacing: KSpace.sm,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -79,28 +80,29 @@ extension on _WorkspaceDraftEditorState {
             onPressed: _pickTags,
           ),
         ),
-        _DraftRelatedRow(
-          title: '一次性验证码',
-          glyph: Glyph.timer,
-          fill: c.tealC,
-          ink: c.onTealC,
-          trailing: [
-            KButton(
-              _draft.hasTotp ? '更换' : '设置',
-              key: const Key('workspace-draft-totp'),
-              kind: KButtonKind.tonal,
-              onPressed: _setTotp,
-            ),
-            if (_draft.hasTotp)
-              KIconAction(
-                glyph: Glyph.removeCircle,
-                label: '移除一次性验证码',
-                onPressed: () => _apply(
-                  const DraftChangeView(kind: DraftChangeKindView.removeTotp),
-                ),
+        if (template == DraftTemplateView.login || _draft.hasTotp)
+          _DraftRelatedRow(
+            title: '一次性验证码',
+            glyph: Glyph.timer,
+            fill: c.tealC,
+            ink: c.onTealC,
+            trailing: [
+              KButton(
+                _draft.hasTotp ? '更换' : '设置',
+                key: const Key('workspace-draft-totp'),
+                kind: KButtonKind.tonal,
+                onPressed: _setTotp,
               ),
-          ],
-        ),
+              if (_draft.hasTotp)
+                KIconAction(
+                  glyph: Glyph.removeCircle,
+                  label: '移除一次性验证码',
+                  onPressed: () => _apply(
+                    const DraftChangeView(kind: DraftChangeKindView.removeTotp),
+                  ),
+                ),
+            ],
+          ),
         _DraftRelatedRow(
           title: '附件',
           glyph: Glyph.paperclip,
@@ -210,6 +212,7 @@ class _DraftTaskPanel extends StatelessWidget {
     required this.onClose,
     required this.child,
     this.actions = const [],
+    this.maxWidth = KLayout.dialogMax,
   });
 
   final String title;
@@ -217,6 +220,7 @@ class _DraftTaskPanel extends StatelessWidget {
   final VoidCallback onClose;
   final Widget child;
   final List<Widget> actions;
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -226,8 +230,8 @@ class _DraftTaskPanel extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.all(compact ? 0 : KSpace.md),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: KLayout.dialogMax,
+          constraints: BoxConstraints(
+            maxWidth: maxWidth,
             maxHeight: KReadMedia.historyHeight,
           ),
           child: Material(

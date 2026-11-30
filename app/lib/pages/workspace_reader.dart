@@ -77,6 +77,12 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
     final c = ui.colors;
     final d = _detail;
     final entry = widget.entry;
+    final modified = entry.modifiedAt;
+    final modifiedDate = modified == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(
+            modified.toInt() * Duration.millisecondsPerSecond,
+          );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -239,6 +245,17 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
                       host: widget.host,
                       onOpen: widget.onMedia,
                     ),
+                    if (modifiedDate != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: KSpace.lg),
+                        child: Text(
+                          '最近修改 · ${modifiedDate.toIso8601String().split('T').first}',
+                          style: ui.style(
+                            ui.type.caption,
+                            color: c.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),

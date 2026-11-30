@@ -16,6 +16,7 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
   final settingsCommits = <(BigInt, bool)>[];
   final settingsCancelled = <BigInt>[];
   DraftSaveIssueView? nextSettingsIssue;
+  StructureDestinationChoiceView? restoreDestination;
   bool undoAvailable = false;
 
   void resetStructure() {
@@ -30,6 +31,7 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
     settingsCommits.clear();
     settingsCancelled.clear();
     nextSettingsIssue = null;
+    restoreDestination = null;
   }
 
   @override
@@ -91,14 +93,27 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
     required StructureIntentView intent,
   }) {
     previews.add(intent);
-    final trash = intent.kind == StructureIntentKindView.remove;
+    final action = switch (intent.kind) {
+      StructureIntentKindView.createGroup => StructureActionView.createGroup,
+      StructureIntentKindView.remove => StructureActionView.trash,
+      StructureIntentKindView.restore => StructureActionView.restore,
+      _ => StructureActionView.move,
+    };
+    final fixed = action == StructureActionView.restore
+        ? restoreDestination
+        : null;
     return StructurePreviewView(
       reference: BigInt.from(27),
-      action: trash ? StructureActionView.trash : StructureActionView.move,
+      action: action,
       needsConfirmation: false,
-      destination: trash
-          ? StructureDestinationKindView.none
-          : StructureDestinationKindView.choose,
+      destination: switch (action) {
+        StructureActionView.createGroup ||
+        StructureActionView.trash => StructureDestinationKindView.none,
+        StructureActionView.restore when fixed != null =>
+          StructureDestinationKindView.fixed,
+        _ => StructureDestinationKindView.choose,
+      },
+      fixedDestination: fixed,
       name: 'Atlas 工作空间',
     );
   }
@@ -165,9 +180,13 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
         DraftSaveEventView(
           kind: DraftSaveEventKindView.structureSaved,
           reference: reference,
-          action: undoAvailable
-              ? StructureActionView.trash
-              : StructureActionView.move,
+          action: switch (previews.last.kind) {
+            StructureIntentKindView.createGroup =>
+              StructureActionView.createGroup,
+            StructureIntentKindView.remove => StructureActionView.trash,
+            StructureIntentKindView.restore => StructureActionView.restore,
+            _ => StructureActionView.move,
+          },
           entryId: 'synthetic',
           groupId: decision.destination,
         ),

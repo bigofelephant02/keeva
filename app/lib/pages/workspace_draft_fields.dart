@@ -21,12 +21,13 @@ class _DraftText extends StatefulWidget {
     this.obscure = false,
     this.multiline = false,
     this.readOnly = false,
+    this.invalid = false,
     this.trailing,
   });
 
   final Object identity;
   final String accepted, label;
-  final bool obscure, multiline, readOnly;
+  final bool obscure, multiline, readOnly, invalid;
   final bool Function(String) onInput;
   final void Function(Object, bool) unaccepted;
   final FocusNode? focus;
@@ -95,7 +96,7 @@ class _DraftTextState extends State<_DraftText> {
     lines: widget.multiline && !widget.obscure ? 3 : 1,
     semanticLabel: widget.label,
     hint: widget.label,
-    error: _rejected,
+    error: _rejected || widget.invalid,
     trailing: widget.trailing,
   );
 }

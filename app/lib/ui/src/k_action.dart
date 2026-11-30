@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -15,7 +16,16 @@ part 'k_list_action.dart';
 part 'k_selection.dart';
 
 /// 按钮种类。用枚举而不是字符串，打错会编译失败。
-enum KButtonKind { primary, tonal, secondary, quiet, danger, inverse }
+enum KButtonKind {
+  primary,
+  tonal,
+  secondary,
+  neutral,
+  quiet,
+  danger,
+  destructive,
+  inverse,
+}
 
 /// 可按压表面：悬停、按下、键盘焦点与激活都在这里统一处理。
 /// 不用 Material 按钮，MD3 的密度、点击区放大、水波纹都进不来。
@@ -166,7 +176,7 @@ Widget _surface({
   return box;
 }
 
-/// 文字按钮。`form: true` 用于与输入框纵向同列的主操作，高度与字段一致。
+/// 文字按钮。`form` 与输入框等高，`confirmation` 使用确认框的排版和热区。
 class KButton extends StatelessWidget {
   const KButton(
     this.label, {
@@ -177,17 +187,22 @@ class KButton extends StatelessWidget {
     this.glyph,
     this.busy = false,
     this.form = false,
+    this.confirmation = false,
+    this.reserveLabel,
     this.autofocus = false,
     this.focusNode,
   }) : assert(icon == null || glyph == null);
 
   final String label;
+
+  /// 给其他状态的较长文案留出空间。
+  final String? reserveLabel;
   final VoidCallback? onPressed;
   final KButtonKind kind;
   final IconData? icon;
   final Glyph? glyph;
   final FocusNode? focusNode;
-  final bool busy, form, autofocus;
+  final bool busy, form, confirmation, autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -212,6 +227,11 @@ class KButton extends StatelessWidget {
         disabled ? ui.disabled : c.onSurface,
         BorderSide(color: c.outline),
       ),
+      KButtonKind.neutral => (
+        c.containerHigh,
+        disabled ? ui.disabled : c.onSurface,
+        BorderSide.none,
+      ),
       KButtonKind.quiet => (
         c.surface.withValues(alpha: 0),
         disabled ? ui.disabled : c.primary,
@@ -222,18 +242,56 @@ class KButton extends StatelessWidget {
         disabled ? ui.disabled : c.error,
         BorderSide.none,
       ),
+      KButtonKind.destructive => (
+        disabled ? c.containerHigh : c.error,
+        disabled ? ui.disabled : c.onError,
+        BorderSide.none,
+      ),
       KButtonKind.inverse => (
         c.inverse,
         disabled ? ui.disabled : c.onInverse,
         BorderSide(color: c.onInverse),
       ),
     };
+    final role = confirmation ? ui.type.confirmAction : ui.type.control;
     final textStyle = ui
-        .style(ui.type.control, color: ink)
+        .style(role, color: ink)
         .copyWith(
-          fontWeight: kind == KButtonKind.primary ? FontWeight.w500 : null,
+          fontWeight: !confirmation && kind == KButtonKind.primary
+              ? FontWeight.w500
+              : null,
         );
-    final line = ui.line(ui.type.control);
+    final line = ui.line(role);
+    final extent = confirmation
+        ? max(
+            ui.touch ? KConfirm.touchActionHeight : m.target,
+            line + 2 * m.buttonPadV,
+          )
+        : ui.actionExtent;
+    final labelText = Text(
+      label,
+      style: textStyle,
+      textAlign: TextAlign.center,
+    );
+    final actionLabel = switch (reserveLabel) {
+      final reserved? when reserved != label => Stack(
+        alignment: Alignment.center,
+        children: [
+          ExcludeSemantics(
+            child: Opacity(
+              opacity: 0,
+              child: Text(
+                reserved,
+                style: textStyle,
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+          labelText,
+        ],
+      ),
+      _ => labelText,
+    };
     final content = Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -250,9 +308,7 @@ class KButton extends StatelessWidget {
           ),
           const SizedBox(width: KSpace.iconLabel),
         ],
-        Flexible(
-          child: Text(label, style: textStyle, textAlign: TextAlign.center),
-        ),
+        Flexible(child: actionLabel),
       ],
     );
     return _KPressable(
@@ -270,8 +326,10 @@ class KButton extends StatelessWidget {
         side: side,
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            minWidth: KControlShared.buttonMinWidth,
-            minHeight: form ? ui.fieldExtent : ui.actionExtent,
+            minWidth: confirmation
+                ? KConfirm.actionMinWidth
+                : KControlShared.buttonMinWidth,
+            minHeight: form ? ui.fieldExtent : extent,
           ),
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: m.buttonPadH),
@@ -361,21 +419,22 @@ class KIconAction extends StatelessWidget {
     final c = ui.colors;
     final starred = selected && glyph == Glyph.star;
     final generator = glyph == Glyph.passwordGenerate;
+    final menu = glyph == Glyph.more || glyph == Glyph.sort;
     final ink = onPressed == null
         ? ui.disabled
         : starred
         ? c.favorite
         : generator
-        ? c.onTealC
+        ? c.teal
         : selected
         ? c.onPrimaryContainer
         : c.onSurfaceVariant;
     final fill = starred
         ? c.favoriteContainer
-        : generator && onPressed != null
-        ? c.tealC
         : selected
         ? c.primaryContainer
+        : menu
+        ? c.containerHigh
         : c.surface.withValues(alpha: 0);
     return KTooltip(
       message: label,
@@ -386,27 +445,34 @@ class KIconAction extends StatelessWidget {
         onPressed: onPressed,
         preventRepeat: preventRepeat,
         semanticLabel: label,
-        builder: (context, hovered, pressed, ring) => _surface(
-          ui: ui,
-          fill: fill,
-          foreground: ink,
-          hovered: hovered,
-          pressed: pressed,
-          focusRing: ring,
-          child: SizedBox.square(
-            dimension: _KCompactExtent.of(context) ?? ui.metrics.target,
-            child: Center(
-              child: glyph == null
-                  ? Icon(icon, size: ui.metrics.icon, color: ink)
-                  : GlyphIcon(
-                      glyph!,
-                      size: ui.metrics.icon,
-                      color: ink,
-                      filled: starred,
-                    ),
+        builder: (context, hovered, pressed, ring) {
+          final removing =
+              glyph == Glyph.removeCircle &&
+              onPressed != null &&
+              (hovered || pressed);
+          final foreground = removing ? c.onRoseC : ink;
+          return _surface(
+            ui: ui,
+            fill: removing ? c.roseC : fill,
+            foreground: foreground,
+            hovered: hovered,
+            pressed: pressed,
+            focusRing: ring,
+            child: SizedBox.square(
+              dimension: _KCompactExtent.of(context) ?? ui.metrics.target,
+              child: Center(
+                child: glyph == null
+                    ? Icon(icon, size: ui.metrics.icon, color: foreground)
+                    : GlyphIcon(
+                        glyph!,
+                        size: ui.metrics.icon,
+                        color: foreground,
+                        filled: starred,
+                      ),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_structure.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keelune/ui/ui.dart' show KButton;
 
 import 'support/structure_fixture.dart';
 import 'support/workspace_fixture.dart';
@@ -53,6 +54,62 @@ void main() {
     await t.pumpAndSettle();
     expect(api.previews.single.object?.kind, StructureObjectKindView.group);
     expect(api.previews.single.object?.id, 'work');
+  });
+
+  testWidgets('收起侧栏保留新建分组，输入名称后才可创建', (t) async {
+    await mountWorkspace(t, api, size: const Size(1120, 760));
+    expect(workspaceKey('workspace-vault-read-only'), findsNothing);
+    expect(
+      t.getCenter(workspaceKey('workspace-new-group')).dx,
+      t.getCenter(workspaceKey('group-all')).dx,
+    );
+    await tapWorkspace(t, 'workspace-new-group');
+    final create = find.widgetWithText(KButton, '创建');
+    expect(t.widget<KButton>(create).onPressed, isNull);
+    await t.enterText(workspaceKey('workspace-structure-name'), '合成分组');
+    await t.pumpAndSettle();
+    await t.tap(create);
+    await t.pumpAndSettle();
+    expect(api.previews.single.kind, StructureIntentKindView.createGroup);
+    expect(api.previews.single.name, '合成分组');
+    expect(api.committed, hasLength(1));
+  });
+
+  testWidgets('恢复成功后提示 Rust 已确认的原分组', (t) async {
+    api.restoreDestination = const StructureDestinationChoiceView(
+      id: 'original',
+      name: '已确认原分组',
+      isRoot: false,
+      canSelect: true,
+      hasChildren: false,
+    );
+    api.initialWorkspaceScope = const BrowseScopeView(
+      kind: ScopeKindView.recycle,
+    );
+    api.browseReply = (_) =>
+        workspacePage(entries: [recycledWorkspaceEntry], inRecycle: true);
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'entry-retired');
+    await tapWorkspace(t, 'workspace-entry-restore');
+    expect(api.committed.single.decision.destination, isNull);
+    expect(find.text('已恢复到「已确认原分组」'), findsOneWidget);
+  });
+
+  testWidgets('原分组不可用时只提示已经确认的新位置', (t) async {
+    api.initialWorkspaceScope = const BrowseScopeView(
+      kind: ScopeKindView.recycle,
+    );
+    api.browseReply = (_) =>
+        workspacePage(entries: [recycledWorkspaceEntry], inRecycle: true);
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'entry-retired');
+    await tapWorkspace(t, 'workspace-entry-restore');
+    expect(api.committed, isEmpty);
+    await tapWorkspace(t, 'workspace-structure-target-work');
+    expect(api.committed, isEmpty);
+    await tapWorkspace(t, 'workspace-structure-select');
+    expect(api.committed.single.decision.destination, 'work');
+    expect(find.text('已恢复到「工作」'), findsOneWidget);
   });
 
   testWidgets('整理菜单和快捷键按同一 Rust 状态撤销和重做', (t) async {

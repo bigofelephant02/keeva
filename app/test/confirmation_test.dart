@@ -76,8 +76,8 @@ void main() {
     final discard = find.widgetWithText(KButton, '放弃并关闭');
     final save = find.widgetWithText(KButton, '保存并关闭');
     final keep = find.widgetWithText(KButton, '继续编辑');
-    expect(t.getTopLeft(keep).dy, lessThan(t.getTopLeft(discard).dy));
-    expect(t.getTopLeft(discard).dy, lessThan(t.getTopLeft(save).dy));
+    expect(t.getTopLeft(save).dy, lessThan(t.getTopLeft(discard).dy));
+    expect(t.getTopLeft(discard).dy, lessThan(t.getTopLeft(keep).dy));
     await t.tap(find.widgetWithText(KButton, '保存并关闭'));
     await t.pumpAndSettle();
     expect(decision, CloseConfirmationChoice.save);

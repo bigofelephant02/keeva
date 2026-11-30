@@ -435,7 +435,7 @@ class _WorkspaceState extends State<Workspace> {
     });
   }
 
-  void _structureSaved(StructureActionView action) {
+  void _structureSaved(StructureActionView action, String? restoredTo) {
     _closeStructure();
     _refreshSnapshot();
     final undo = action == StructureActionView.trash
@@ -443,7 +443,7 @@ class _WorkspaceState extends State<Workspace> {
         : null;
     KStatusToast.show(
       context,
-      _structureSuccessText(action),
+      restoredTo == null ? _structureSuccessText(action) : '已恢复到「$restoredTo」',
       action: undo != null && undo.canUndo
           ? (
               label: '撤销',
@@ -927,13 +927,15 @@ class _WorkspaceState extends State<Workspace> {
                     color: ui.colors.scrim,
                     onDismiss: _closeTagSheet,
                   ),
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: _TagSheet(
-                      tags: _start?.tags ?? [],
-                      scope: _scope,
-                      onClose: _closeTagSheet,
-                      onPick: _tag,
+                  SafeArea(
+                    minimum: const EdgeInsets.all(KSpace.lg),
+                    child: Center(
+                      child: _TagSheet(
+                        tags: _start?.tags ?? [],
+                        scope: _scope,
+                        onClose: _closeTagSheet,
+                        onPick: _tag,
+                      ),
                     ),
                   ),
                 ],

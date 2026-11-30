@@ -28,6 +28,7 @@ extension on _WorkspaceState {
     final c = ui.colors;
     final page = _results;
     final history = _structureHistoryActions();
+    final recycledGroup = _inRecycle && _scope.kind == ScopeKindView.group;
     final query = _search.text.trim();
     final message = _error != null
         ? '条目列表读取失败'
@@ -73,11 +74,33 @@ extension on _WorkspaceState {
                 ),
               const SizedBox(width: KSpace.xs),
               Expanded(
-                child: Text(
-                  _scopeTitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: ui.style(ui.type.title),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  spacing: KSpace.related,
+                  children: [
+                    if (recycledGroup)
+                      Text(
+                        '回收站 ›',
+                        semanticsLabel: '回收站',
+                        style: ui.style(
+                          ui.type.caption,
+                          color: c.onSurfaceVariant,
+                        ),
+                      ),
+                    Flexible(
+                      child: Text(
+                        _scopeTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ui.style(
+                          recycledGroup
+                              ? KTypeTokens.workspaceListHeading
+                              : ui.type.title,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (!compact && _canAscend)
@@ -172,6 +195,7 @@ extension on _WorkspaceState {
               ] else
                 const SizedBox(width: KSpace.xs),
               KMenuAnchor(
+                alignEnd: true,
                 menuChildren: [
                   for (final order in BrowseOrderView.values)
                     KMenuRow(
@@ -253,25 +277,30 @@ extension on _WorkspaceState {
                       final entry = page.entries[offset];
                       final title = entry.title ?? '（无标题）';
                       final section = _section(entry);
-                      final row = _WorkspaceItem(
-                        key: Key('entry-${entry.id}'),
-                        title: title,
-                        subtitle: entry.safeNote ? null : entry.username,
-                        group: query.isEmpty ? null : entry.groupName,
-                        selected: _selected?.id == entry.id,
-                        leading: _EntryBadge(
-                          entry: entry,
-                          session: _start!.session,
+                      final row = ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: ui.metrics.row),
+                        child: _WorkspaceItem(
+                          key: Key('entry-${entry.id}'),
+                          title: title,
+                          subtitle: entry.safeNote ? null : entry.username,
+                          group: query.isEmpty || entry.safeNote
+                              ? null
+                              : entry.groupName,
+                          selected: _selected?.id == entry.id,
+                          leading: _EntryBadge(
+                            entry: entry,
+                            session: _start!.session,
+                          ),
+                          trailing: entry.favorite
+                              ? GlyphIcon(
+                                  Glyph.star,
+                                  filled: true,
+                                  size: KIconSize.sm,
+                                  color: c.favorite,
+                                )
+                              : null,
+                          onTap: () => _select(entry),
                         ),
-                        trailing: entry.favorite
-                            ? GlyphIcon(
-                                Glyph.star,
-                                filled: true,
-                                size: KIconSize.sm,
-                                color: c.favorite,
-                              )
-                            : null,
-                        onTap: () => _select(entry),
                       );
                       return Column(
                         key: entry.id == _savedEntryId ? _savedEntryKey : null,

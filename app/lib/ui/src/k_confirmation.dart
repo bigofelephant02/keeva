@@ -111,22 +111,32 @@ class KConfirmation extends StatelessWidget {
     final triple = alternative != null;
     final compact =
         ui.touch || MediaQuery.sizeOf(context).width < KBreakpoint.medium;
-    final buttons = <Widget>[
-      if (cancel case final label?)
-        KButton(label, autofocus: true, onPressed: onCancel),
-      if (alternative case final choice?)
-        KButton(
-          choice.label,
-          kind: KButtonKind.danger,
-          onPressed: choice.onPressed,
-        ),
-      KButton(
-        action,
-        autofocus: cancel == null,
-        kind: danger ? KButtonKind.danger : KButtonKind.primary,
-        onPressed: onAction,
+    final cancelButton = switch (cancel) {
+      final label? => KButton(
+        label,
+        kind: KButtonKind.neutral,
+        confirmation: true,
+        autofocus: true,
+        onPressed: onCancel,
       ),
-    ];
+      null => null,
+    };
+    final discardButton = switch (alternative) {
+      final choice? => KButton(
+        choice.label,
+        kind: KButtonKind.danger,
+        confirmation: true,
+        onPressed: choice.onPressed,
+      ),
+      null => null,
+    };
+    final actionButton = KButton(
+      action,
+      autofocus: cancel == null,
+      kind: danger ? KButtonKind.destructive : KButtonKind.primary,
+      confirmation: true,
+      onPressed: onAction,
+    );
     return Dialog(
       backgroundColor: ui.colors.surface,
       surfaceTintColor: Colors.transparent,
@@ -154,7 +164,7 @@ class KConfirmation extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: KConfirm.stackGap,
-                children: buttons,
+                children: [actionButton, ?discardButton, ?cancelButton],
               )
             else
               Wrap(
@@ -163,7 +173,7 @@ class KConfirmation extends StatelessWidget {
                     : WrapAlignment.end,
                 spacing: KSpace.sm,
                 runSpacing: KConfirm.stackGap,
-                children: buttons,
+                children: [?cancelButton, ?discardButton, actionButton],
               ),
           ],
         ),

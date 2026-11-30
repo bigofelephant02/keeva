@@ -365,6 +365,7 @@ abstract final class KLayout {
   static const double authMax = 360.0;
   static const double editorMax = 720.0;
   static const double dialogMax = 420.0;
+  static const double groupDialogMax = 320.0;
   static const double toastMax = 520.0;
   static const double selectionTriggerMax = 256.0;
   static const double sidebar = 220.0;

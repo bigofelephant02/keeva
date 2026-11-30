@@ -41,6 +41,10 @@ String _structureSuccessText(StructureActionView action) => switch (action) {
   StructureActionView.redo => '已重做',
 };
 
+extension on StructureDestinationChoiceView {
+  String get label => isRoot ? '密码库根目录' : name;
+}
+
 String _structureIssueText(StructureIssueView error) => switch (error.kind) {
   StructureIssueKindView.access => errorText(error.access),
   StructureIssueKindView.writeRestricted => '当前密码库无法编辑',
@@ -234,7 +238,7 @@ class _WorkspaceStructureTask extends StatefulWidget {
   final bool compact;
   final EffectHost host;
   final VoidCallback onClose;
-  final ValueChanged<StructureActionView> onSaved;
+  final void Function(StructureActionView action, String? restoredTo) onSaved;
 
   @override
   State<_WorkspaceStructureTask> createState() =>
@@ -303,6 +307,10 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
   Future<void> _submit({String? destination}) async {
     final preview = _preview;
     if (_saving || preview == null) return;
+    final selected = _targets?.current;
+    final target =
+        preview.fixedDestination ??
+        (selected?.id == destination ? selected : null);
     setState(() {
       _saving = true;
       _issue = null;
@@ -324,7 +332,10 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
         throw result?.issue ?? DraftSaveIssueView.readbackUnavailable;
       }
       _preview = null;
-      widget.onSaved(preview.action);
+      widget.onSaved(
+        preview.action,
+        preview.action == StructureActionView.restore ? target?.label : null,
+      );
     } on DraftSaveIssueView catch (issue) {
       if (mounted) setState(() => _issue = draftSaveIssueText(issue));
     } finally {
@@ -399,7 +410,7 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
               ),
             ),
           Text(
-            current.isRoot ? '密码库根目录' : current.name,
+            current.label,
             style: KUi.of(context).style(KUi.of(context).type.section),
           ),
           for (final group in targets.children)
@@ -420,14 +431,17 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
   Widget build(BuildContext context) {
     final preview = _preview;
     if (widget.request.nameTitle case final title? when preview == null) {
+      final create =
+          widget.request.intent.kind == StructureIntentKindView.createGroup;
       return _DraftTaskPanel(
         title: title,
-        compact: widget.compact,
+        compact: false,
+        maxWidth: KLayout.groupDialogMax,
         onClose: cancel,
         actions: [
           _cancelButton(),
           KButton(
-            '保存',
+            create ? '创建' : '保存',
             kind: KButtonKind.primary,
             onPressed: _name.text.trim().isEmpty ? null : _prepare,
           ),

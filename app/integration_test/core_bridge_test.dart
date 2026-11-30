@@ -8,7 +8,8 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show listEquals;
-import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter/services.dart'
+    show LogicalKeyboardKey, PlatformException;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show ExternalLibrary;
 import 'package:flutter_test/flutter_test.dart';
@@ -67,6 +68,19 @@ void main() {
       WriteRestrictionView.safePublicationUnavailable,
     );
     expect(find.byKey(const Key('workspace-new-entry')), findsNothing);
+    final readOnlyMark = find.byKey(const Key('workspace-vault-read-only'));
+    if (readOnlyMark.evaluate().isEmpty) {
+      await t.tap(find.byKey(const Key('workspace-drawer')));
+      await settle(t);
+    }
+    expect(readOnlyMark, findsOneWidget);
+    final info = find.byKey(const Key('workspace-library-info'));
+    expect(info.hitTestable(), findsOneWidget);
+    await t.tap(info);
+    await settle(t);
+    expect(find.text('此位置无法安全写入'), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(t);
     await expectLater(
       const PlatformChannel().planSiblingStage(
         'synthetic-reference',

@@ -100,6 +100,21 @@ void main() {
     api.totpReply = null;
     api.initialWorkspaceScope = const BrowseScopeView(kind: ScopeKindView.all);
   });
+  for (final (name, brightness, contrast, style) in variants) {
+    testWidgets('收起侧栏仍呈现只读库身份 / $name', (t) async {
+      await t.runAsync(loadFonts);
+      final boundary = await mountWorkspace(
+        t,
+        api,
+        size: const Size(1120, 760),
+        theme: appearance(brightness, contrast, style),
+      );
+      await tapWorkspace(t, 'entry-synthetic');
+      await capture(t, boundary, 'read-only-rail-$name');
+      await tapWorkspace(t, 'workspace-library-info');
+      await capture(t, boundary, 'read-only-rail-info-$name');
+    });
+  }
   for (final (name, brightness, contrast, style) in variants.take(4)) {
     testWidgets('工作区移动、撤销和库设置 / $name', (t) async {
       await t.runAsync(loadFonts);
@@ -396,9 +411,11 @@ void main() {
       api.browseReply = (_) => throw OpenErrorView.permissionDenied;
       final error = await mountWorkspace(t, api, size: size, theme: theme);
       await capture(t, error, '$surface-error');
-      api.browseReply = (call) => call.query.isEmpty
-          ? workspacePage()
-          : workspacePage(entries: [workspaceRows.first, atlasNamesake]);
+      api.browseReply = (call) => switch (call.query) {
+        '' => workspacePage(),
+        '部署' => workspacePage(entries: [workspaceRows[3]]),
+        _ => workspacePage(entries: [workspaceRows.first, atlasNamesake]),
+      };
       final search = await mountWorkspace(
         t,
         api,
@@ -408,12 +425,23 @@ void main() {
       );
       await searchWorkspace(t, 'atlas');
       await capture(t, search, '$surface-search');
+      await tapWorkspace(t, 'workspace-sort');
+      await capture(t, search, '$surface-sort');
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      await searchWorkspace(t, '部署');
+      await capture(t, search, '$surface-note-search');
+      await searchWorkspace(t, 'atlas');
       if (surface == 'phone') {
         await tapWorkspace(t, 'workspace-drawer');
       } else {
         await tapWorkspace(t, 'entry-synthetic');
       }
       await capture(t, search, '$surface-readonly');
+      if (surface == 'phone') {
+        await tapWorkspace(t, 'workspace-tags');
+        await capture(t, search, '$surface-tag-filter');
+      }
     }
   });
   testWidgets('分组下钻、标签、收藏及回收站阅读', (t) async {
@@ -425,6 +453,10 @@ void main() {
       ('tag', BrowseScopeView(kind: ScopeKindView.tag, value: '团队')),
       ('favorites', BrowseScopeView(kind: ScopeKindView.favorites)),
       ('recycle', BrowseScopeView(kind: ScopeKindView.recycle)),
+      (
+        'recycle-group',
+        BrowseScopeView(kind: ScopeKindView.group, value: 'archive'),
+      ),
     ];
     for (final (surface, size) in const [
       ('desktop', Size(1280, 800)),
@@ -432,8 +464,15 @@ void main() {
     ]) {
       for (final (scene, scope) in cases) {
         api.initialWorkspaceScope = scope;
-        api.browseReply = (_) => switch (scope.kind) {
-          ScopeKindView.group => workspacePage(
+        api.browseReply = (_) => switch (scope) {
+          BrowseScopeView(kind: ScopeKindView.group, value: 'archive') =>
+            workspacePage(
+              entries: [recycledWorkspaceEntry],
+              scopeName: recycledWorkspaceEntry.groupName,
+              inRecycle: true,
+              parentScope: const BrowseScopeView(kind: ScopeKindView.recycle),
+            ),
+          BrowseScopeView(kind: ScopeKindView.group) => workspacePage(
             groups: prod.children,
             entries: [workspaceRows[3]],
             scopeName: prod.name,
@@ -442,14 +481,14 @@ void main() {
               value: 'ops',
             ),
           ),
-          ScopeKindView.tag => workspacePage(
+          BrowseScopeView(kind: ScopeKindView.tag) => workspacePage(
             entries: [workspaceRows[0], workspaceRows[1]],
             scopeName: '团队',
           ),
-          ScopeKindView.favorites => workspacePage(
+          BrowseScopeView(kind: ScopeKindView.favorites) => workspacePage(
             entries: [workspaceRows[0], workspaceRows[2]],
           ),
-          ScopeKindView.recycle => workspacePage(
+          BrowseScopeView(kind: ScopeKindView.recycle) => workspacePage(
             inRecycle: true,
             entries: [recycledWorkspaceEntry],
           ),

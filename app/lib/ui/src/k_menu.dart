@@ -11,6 +11,7 @@ class KMenuAnchor extends StatelessWidget {
     this.childFocusNode,
     this.width,
     this.maxHeight,
+    this.alignEnd = false,
     this.onOpen,
     this.onClose,
   });
@@ -20,19 +21,25 @@ class KMenuAnchor extends StatelessWidget {
   final MenuController? controller;
   final FocusNode? childFocusNode;
   final double? width, maxHeight;
+  final bool alignEnd;
   final VoidCallback? onOpen, onClose;
 
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
+    final menuWidth = width ?? ui.metrics.menuWidth;
     return MenuAnchor(
       controller: controller,
       childFocusNode: childFocusNode,
       onOpen: onOpen,
       onClose: onClose,
-      alignmentOffset: const Offset(0, KSpace.xs),
+      alignmentOffset: Offset(
+        alignEnd ? -(menuWidth + 2 * KControlShared.menuInset) : 0,
+        KSpace.xs,
+      ),
       style: MenuStyle(
+        alignment: alignEnd ? AlignmentDirectional.bottomEnd : null,
         backgroundColor: WidgetStatePropertyAll(c.surface),
         surfaceTintColor: const WidgetStatePropertyAll(Color(0x00000000)),
         elevation: const WidgetStatePropertyAll(0),
@@ -53,7 +60,7 @@ class KMenuAnchor extends StatelessWidget {
       ),
       menuChildren: [
         SizedBox(
-          width: width ?? ui.metrics.menuWidth,
+          width: menuWidth,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

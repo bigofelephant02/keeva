@@ -55,6 +55,7 @@ const workspaceRows = [
     username: 'lin@atlas.example',
     groupId: 'work',
     groupName: '工作',
+    modifiedAt: 1794355200,
     favorite: true,
     recycled: false,
     safeNote: false,

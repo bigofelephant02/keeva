@@ -162,6 +162,7 @@ def css(t):
     size = {'toast-duration-ms': t['motionMs']['toast'],
             'toast-action-duration-ms': t['motionMs']['actionToast'],
             'layout-toast-max': f"{t['layout']['toastMax']}px",
+            'layout-group-dialog-max': f"{t['layout']['groupDialogMax']}px",
             'opacity-tonalFill': f"{t['stateOpacity']['tonalFill']:.0%}",
             **{f'space-{k}': f'{v}px' for k, v in t['space'].items()},
             **{f'radius-{k}': f'{v}px' for k, v in t['radius'].items()},

@@ -69,7 +69,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   String? _visibleField, _selectedGroupName;
   Widget Function(VoidCallback)? _prompt;
   FocusNode? _promptOrigin;
-  String? _issue;
+  String? _issue, _titleIssue;
   bool _saving = false;
   bool _addingAttachment = false;
   DraftAttachmentDecisionView? _attachmentDecision;
@@ -122,6 +122,10 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
         if (change.kind == DraftChangeKindView.renameField) {
           final identity = _identities.remove(change.field);
           if (identity != null) _identities[change.text!] = identity;
+        }
+        if (change.kind == DraftChangeKindView.setValue &&
+            change.field == 'Title') {
+          _titleIssue = null;
         }
         _accept(reply);
       });
@@ -309,14 +313,16 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
       _saving = true;
       _visibleField = null;
       _issue = null;
+      _titleIssue = null;
     });
     try {
       await widget.onSave(_draft);
     } on DraftSaveIssueView catch (error) {
       if (mounted) {
         final external = error == DraftSaveIssueView.externalModification;
+        final titleRequired = error == DraftSaveIssueView.titleRequired;
         setState(() {
-          _issue = external ? null : draftSaveIssueText(error);
+          if (titleRequired) _titleIssue = draftSaveIssueText(error);
           _saveBlocked = external || error == DraftSaveIssueView.conflict;
           _retrySave = switch (error) {
             DraftSaveIssueView.stageFailed ||
@@ -326,17 +332,21 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
             _ => false,
           };
         });
-        if (error == DraftSaveIssueView.titleRequired) {
+        if (titleRequired) {
           _titleFocus.requestFocus();
-        } else if (origin?.context != null) {
-          origin?.requestFocus();
+        } else {
+          if (!external) showToast(context, draftSaveIssueText(error));
+          if (origin?.context != null) origin?.requestFocus();
         }
       }
     } on DraftIssueView catch (error) {
       if (mounted) {
-        setState(() => _issue = _draftIssueText(error.kind));
+        final message = _draftIssueText(error.kind);
         if (error.kind == DraftIssueKindView.titleRequired) {
+          setState(() => _titleIssue = message);
           _titleFocus.requestFocus();
+        } else {
+          setState(() => _issue = message);
         }
       }
     } finally {
@@ -382,6 +392,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
         _retrySave ? '重试保存' : '保存',
         key: const Key('workspace-draft-save'),
         kind: KButtonKind.primary,
+        reserveLabel: '重试保存',
         busy: _saving,
         onPressed:
             !_busy && !_saveBlocked && _draft.dirty && _unaccepted.isEmpty
@@ -394,8 +405,6 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   Widget _identity(KUi ui) {
     final title = _draft.fields.firstWhere((field) => field.name == 'Title');
     final entry = widget.entry;
-    final template = _draft.template;
-    final c = ui.colors;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: KSpace.md,
@@ -403,13 +412,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
         if (entry != null)
           _EntryBadge(entry: entry, session: widget.session, large: true)
         else
-          _WorkspaceBadge(
-            glyph: template == DraftTemplateView.secureNote
-                ? Glyph.note
-                : Glyph.lock,
-            fill: c.roseC,
-            ink: c.onRoseC,
-          ),
+          _templateBadge(ui),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -423,6 +426,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                 label: '条目标题',
                 focus: _titleFocus,
                 obscure: title.isProtected,
+                invalid: _titleIssue != null,
                 unaccepted: _localInput,
                 onInput: (value) => _apply(
                   DraftChangeView(
@@ -432,11 +436,41 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                   ),
                 ),
               ),
+              if (_titleIssue case final issue?)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    issue,
+                    style: ui.style(ui.type.caption, color: ui.colors.error),
+                  ),
+                ),
               _metadata(),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _templateBadge(KUi ui) {
+    final c = ui.colors;
+    final (art, ink, fill) = switch (_draft.template ??
+        DraftTemplateView.login) {
+      DraftTemplateView.login => (EntryArt.key, c.onRoseC, c.roseC),
+      DraftTemplateView.secureNote => (EntryArt.note, c.onOrangeC, c.orangeC),
+      DraftTemplateView.bankCard => (EntryArt.card, c.onTealC, c.tealC),
+      DraftTemplateView.identity => (EntryArt.identity, c.onTealC, c.tealC),
+      DraftTemplateView.server => (EntryArt.terminal, c.onRoseC, c.roseC),
+    };
+    return Container(
+      height: KIconSize.entrySlotDetail,
+      width: KIconSize.entrySlotDetail,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(KRadius.tag),
+      ),
+      child: EntryArtIcon(art, size: KIconSize.lg, color: ink, cutout: fill),
     );
   }
 

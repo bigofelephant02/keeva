@@ -8,7 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/close_flow.dart'
     show showExternalModificationConflict;
 import 'package:keelune/pages/app_shell.dart';
+import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keelune/theme/theme.dart' show KDurations;
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,6 +27,32 @@ void main() {
     Directory(destination).createSync(recursive: true);
   });
 
+  Finder titleField() => find.descendant(
+    of: workspaceKey('workspace-draft-title'),
+    matching: find.byType(EditableText),
+  );
+
+  DraftSaveReplyView failedWith(DraftSaveIssueView issue) => DraftSaveReplyView(
+    effects: const [],
+    events: [
+      DraftSaveEventView(kind: DraftSaveEventKindView.failed, issue: issue),
+    ],
+  );
+
+  Future<GlobalKey> mountDirtyDraft(
+    WidgetTester t,
+    Size size,
+    ThemeData theme,
+  ) async {
+    api.resetDraft();
+    final boundary = await mountWorkspace(t, api, size: size, theme: theme);
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-edit-entry');
+    await t.enterText(titleField(), '合成评审账号');
+    await t.pumpAndSettle();
+    return boundary;
+  }
+
   for (final (name, brightness, contrast, style) in variants.take(4)) {
     testWidgets('关闭未保存的草稿 / $name', (t) async {
       await t.runAsync(loadFonts);
@@ -33,17 +61,7 @@ void main() {
         ('desktop', Size(1280, 800)),
         ('phone', Size(390, 844)),
       ]) {
-        api.resetDraft();
-        final boundary = await mountWorkspace(t, api, size: size, theme: theme);
-        await tapWorkspace(t, 'entry-synthetic');
-        await tapWorkspace(t, 'workspace-edit-entry');
-        final title = find.descendant(
-          of: workspaceKey('workspace-draft-title'),
-          matching: find.byType(EditableText),
-        );
-        await t.enterText(title, '合成评审账号');
-        await t.pumpAndSettle();
-
+        final boundary = await mountDirtyDraft(t, size, theme);
         unawaited(
           confirmClose(
             t.element(find.byType(AppShell)),
@@ -67,6 +85,20 @@ void main() {
         );
         await t.pumpAndSettle();
         await capture(t, boundary, 'external-modification-$surface-$name');
+        await t.pumpWidget(const SizedBox.shrink());
+
+        final failedDraft = await mountDirtyDraft(t, size, theme);
+        api.saveReply = (_) async => failedWith(DraftSaveIssueView.writeFailed);
+        await tapWorkspace(t, 'workspace-draft-save');
+        await capture(t, failedDraft, 'draft-save-failed-$surface-$name');
+        await t.pump(KDurations.toast);
+
+        api.saveReply = (_) async =>
+            failedWith(DraftSaveIssueView.titleRequired);
+        await t.enterText(titleField(), '');
+        await t.pumpAndSettle();
+        await tapWorkspace(t, 'workspace-draft-save');
+        await capture(t, failedDraft, 'draft-title-required-$surface-$name');
         await t.pumpWidget(const SizedBox.shrink());
       }
     });
