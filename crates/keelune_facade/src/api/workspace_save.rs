@@ -93,6 +93,33 @@ impl From<save::Error> for DraftSaveIssueView {
     }
 }
 
+impl DraftSaveIssueView {
+    /// 原库未被改动，用户重试同一次保存是安全的。
+    fn retryable(self) -> bool {
+        matches!(
+            self,
+            Self::StageFailed | Self::WriteFailed | Self::ReadFailed | Self::ReadbackUnavailable
+        )
+    }
+
+    /// 重试无意义，保存入口须停用，直到用户处理外部修改或版本冲突。
+    fn blocks_save(self) -> bool {
+        matches!(self, Self::ExternalModification | Self::Conflict)
+    }
+}
+
+/// 该保存错误是否提供「重试保存」。判定只在 Rust，UI 不按枚举自行推断。
+#[flutter_rust_bridge::frb(sync)]
+pub fn draft_save_issue_retryable(issue: DraftSaveIssueView) -> bool {
+    issue.retryable()
+}
+
+/// 该保存错误是否阻断继续保存。
+#[flutter_rust_bridge::frb(sync)]
+pub fn draft_save_issue_blocks_save(issue: DraftSaveIssueView) -> bool {
+    issue.blocks_save()
+}
+
 #[flutter_rust_bridge::frb(sync)]
 pub fn external_modification_conflict() -> Option<u64> {
     core().external_modification_conflict()
@@ -810,4 +837,79 @@ pub fn claim_draft_save_effect(token: u64) -> Option<DraftSaveClaimView> {
 
 pub fn report_draft_save_effect(outcome: DraftSaveOutcomeView) -> DraftSaveReplyView {
     core().report_save(outcome.into()).into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::DraftSaveIssueView as Issue;
+    use super::{draft_save_issue_blocks_save, draft_save_issue_retryable};
+
+    const ALL: [Issue; 27] = [
+        Issue::Busy,
+        Issue::Unavailable,
+        Issue::Expired,
+        Issue::NoChanges,
+        Issue::TitleRequired,
+        Issue::Conflict,
+        Issue::ExternalModification,
+        Issue::NotFound,
+        Issue::PermissionDenied,
+        Issue::Unsupported,
+        Issue::Limit,
+        Issue::Candidate,
+        Issue::StageFailed,
+        Issue::WriteFailed,
+        Issue::ReadFailed,
+        Issue::ReadbackUnavailable,
+        Issue::RecoveryPending,
+        Issue::RecoveryStorage,
+        Issue::InvalidLibraryName,
+        Issue::InvalidHistoryLimit,
+        Issue::ConfirmationRequired,
+        Issue::EmptyCredential,
+        Issue::CredentialTooLong,
+        Issue::CredentialConfirmationMismatch,
+        Issue::CurrentCredentialRejected,
+        Issue::CredentialKeyFileFailed,
+        Issue::CredentialSameFile,
+    ];
+
+    #[test]
+    fn only_unwritten_or_unconfirmed_failures_offer_a_retry() {
+        let retryable = |issue| draft_save_issue_retryable(issue);
+        for issue in [
+            Issue::StageFailed,
+            Issue::WriteFailed,
+            Issue::ReadFailed,
+            Issue::ReadbackUnavailable,
+        ] {
+            assert!(retryable(issue));
+        }
+        let others = ALL.iter().filter(|issue| {
+            !matches!(
+                issue,
+                Issue::StageFailed
+                    | Issue::WriteFailed
+                    | Issue::ReadFailed
+                    | Issue::ReadbackUnavailable
+            )
+        });
+        for issue in others {
+            assert!(!retryable(*issue));
+        }
+    }
+
+    #[test]
+    fn external_change_and_version_conflict_block_saving_and_never_retry() {
+        for issue in [Issue::ExternalModification, Issue::Conflict] {
+            assert!(draft_save_issue_blocks_save(issue));
+            assert!(!draft_save_issue_retryable(issue));
+        }
+        for issue in ALL
+            .iter()
+            .filter(|issue| !matches!(issue, Issue::ExternalModification | Issue::Conflict))
+        {
+            assert!(!draft_save_issue_blocks_save(*issue));
+        }
+    }
 }

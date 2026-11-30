@@ -11,7 +11,20 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'session.dart';
 import 'workspace_structure.dart';
 
+// These functions are ignored because they are not marked as `pub`: `blocks_save`, `retryable`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+
+/// 该保存错误是否提供「重试保存」。判定只在 Rust，UI 不按枚举自行推断。
+bool draftSaveIssueRetryable({required DraftSaveIssueView issue}) => RustLib
+    .instance
+    .api
+    .crateApiWorkspaceSaveDraftSaveIssueRetryable(issue: issue);
+
+/// 该保存错误是否阻断继续保存。
+bool draftSaveIssueBlocksSave({required DraftSaveIssueView issue}) => RustLib
+    .instance
+    .api
+    .crateApiWorkspaceSaveDraftSaveIssueBlocksSave(issue: issue);
 
 BigInt? externalModificationConflict() =>
     RustLib.instance.api.crateApiWorkspaceSaveExternalModificationConflict();

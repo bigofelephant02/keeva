@@ -416,14 +416,8 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
         final titleRequired = error == DraftSaveIssueView.titleRequired;
         setState(() {
           if (titleRequired) _titleIssue = draftSaveIssueText(error);
-          _saveBlocked = external || error == DraftSaveIssueView.conflict;
-          _retrySave = switch (error) {
-            DraftSaveIssueView.stageFailed ||
-            DraftSaveIssueView.writeFailed ||
-            DraftSaveIssueView.readFailed ||
-            DraftSaveIssueView.readbackUnavailable => true,
-            _ => false,
-          };
+          _saveBlocked = draftSaveIssueBlocksSave(issue: error);
+          _retrySave = draftSaveIssueRetryable(issue: error);
         });
         if (titleRequired) {
           _titleFocus.requestFocus();
