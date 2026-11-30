@@ -317,7 +317,7 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
       _submittedDestination = destination;
     });
     try {
-      final result = await widget.host.runDraftSave(
+      final result = await widget.host.runSave(
         workspaceCommitStructure(
           session: widget.session,
           reference: preview.reference,
@@ -328,8 +328,8 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
         ),
       );
       if (!mounted) return;
-      if (result?.kind != DraftSaveEventKindView.structureSaved) {
-        throw result?.issue ?? DraftSaveIssueView.readbackUnavailable;
+      if (_saveResult(result) is! SaveEventView_StructureSaved) {
+        throw _saveIssue(result);
       }
       _preview = null;
       widget.onSaved(

@@ -4,15 +4,17 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
-import 'access.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'session.dart';
+import 'workspace_draft.dart';
 import 'workspace_structure.dart';
+part 'workspace_save.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `blocks_save`, `retryable`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `from`, `from`
 
 /// 该保存错误是否提供「重试保存」。判定只在 Rust，UI 不按枚举自行推断。
 bool draftSaveIssueRetryable({required DraftSaveIssueView issue}) => RustLib
@@ -26,16 +28,15 @@ bool draftSaveIssueBlocksSave({required DraftSaveIssueView issue}) => RustLib
     .api
     .crateApiWorkspaceSaveDraftSaveIssueBlocksSave(issue: issue);
 
-BigInt? externalModificationConflict() =>
-    RustLib.instance.api.crateApiWorkspaceSaveExternalModificationConflict();
+SaveBlockKindView? saveBlockKind() =>
+    RustLib.instance.api.crateApiWorkspaceSaveSaveBlockKind();
 
-bool acknowledgeExternalModificationConflict({required BigInt reference}) =>
-    RustLib.instance.api
-        .crateApiWorkspaceSaveAcknowledgeExternalModificationConflict(
-          reference: reference,
-        );
+ReplyView workspaceReloadAfterSaveBlock({required String session}) => RustLib
+    .instance
+    .api
+    .crateApiWorkspaceSaveWorkspaceReloadAfterSaveBlock(session: session);
 
-Future<DraftSaveReplyView> workspaceSaveDraft({
+Future<ReplyView> workspaceSaveDraft({
   required String session,
   required String revision,
 }) => RustLib.instance.api.crateApiWorkspaceSaveWorkspaceSaveDraft(
@@ -43,7 +44,7 @@ Future<DraftSaveReplyView> workspaceSaveDraft({
   revision: revision,
 );
 
-Future<DraftSaveReplyView> workspaceCommitStructure({
+Future<ReplyView> workspaceCommitStructure({
   required String session,
   required BigInt reference,
   required StructureDecisionView decision,
@@ -53,7 +54,7 @@ Future<DraftSaveReplyView> workspaceCommitStructure({
   decision: decision,
 );
 
-Future<DraftSaveReplyView> workspaceDeleteHistory({
+Future<ReplyView> workspaceDeleteHistory({
   required String session,
   required String entryId,
   required String versionId,
@@ -65,7 +66,7 @@ Future<DraftSaveReplyView> workspaceDeleteHistory({
   confirmed: confirmed,
 );
 
-Future<DraftSaveReplyView> workspaceUndoStructure({
+Future<ReplyView> workspaceUndoStructure({
   required String session,
   required BigInt reference,
   required StructureUndoDirectionView direction,
@@ -96,7 +97,7 @@ void workspaceCancelLibrarySettings({
   reference: reference,
 );
 
-Future<DraftSaveReplyView> workspaceSaveLibrarySettings({
+Future<ReplyView> workspaceSaveLibrarySettings({
   required String session,
   required BigInt reference,
   required bool confirmed,
@@ -114,7 +115,7 @@ Future<CredentialSaveRequestView> workspaceChangeCredentials({
   change: change,
 );
 
-Future<DraftSaveReplyView> workspaceRetryCredentialsReadback({
+Future<ReplyView> workspaceRetryCredentialsReadback({
   required String session,
   required BigInt reference,
 }) =>
@@ -123,59 +124,17 @@ Future<DraftSaveReplyView> workspaceRetryCredentialsReadback({
       reference: reference,
     );
 
-CredentialRecoveryChallengeView? credentialRecoveryChallenge() =>
-    RustLib.instance.api.crateApiWorkspaceSaveCredentialRecoveryChallenge();
-
-CredentialPickerReplyView pickRecoveryKeyFile({required BigInt challenge}) =>
-    RustLib.instance.api.crateApiWorkspaceSavePickRecoveryKeyFile(
-      challenge: challenge,
-    );
-
-Future<DraftSaveReplyView> submitCredentialRecovery({
-  required BigInt challenge,
-  required String password,
-  required RecoveryKeyFileView keyFile,
-  BigInt? keyFileReference,
-}) => RustLib.instance.api.crateApiWorkspaceSaveSubmitCredentialRecovery(
-  challenge: challenge,
-  password: password,
-  keyFile: keyFile,
-  keyFileReference: keyFileReference,
-);
-
-ReplyView cancelCredentialRecovery({required BigInt challenge}) => RustLib
+ReplyView workspacePickCredentialKeyFile({required String session}) => RustLib
     .instance
     .api
-    .crateApiWorkspaceSaveCancelCredentialRecovery(challenge: challenge);
+    .crateApiWorkspaceSaveWorkspacePickCredentialKeyFile(session: session);
 
-CredentialPickerReplyView workspacePickCredentialKeyFile({
-  required String session,
-}) => RustLib.instance.api.crateApiWorkspaceSaveWorkspacePickCredentialKeyFile(
-  session: session,
-);
-
-CredentialPickerReplyView workspaceClearCredentialKeyFile({
+ReplyView workspaceClearCredentialKeyFile({
   required String session,
   required BigInt reference,
 }) => RustLib.instance.api.crateApiWorkspaceSaveWorkspaceClearCredentialKeyFile(
   session: session,
   reference: reference,
-);
-
-Future<CredentialPickerReplyView> workspaceReportCredentialKeyFile({
-  required OutcomeView outcome,
-}) => RustLib.instance.api
-    .crateApiWorkspaceSaveWorkspaceReportCredentialKeyFile(outcome: outcome);
-
-DraftSaveClaimView? claimDraftSaveEffect({required BigInt token}) => RustLib
-    .instance
-    .api
-    .crateApiWorkspaceSaveClaimDraftSaveEffect(token: token);
-
-Future<DraftSaveReplyView> reportDraftSaveEffect({
-  required DraftSaveOutcomeView outcome,
-}) => RustLib.instance.api.crateApiWorkspaceSaveReportDraftSaveEffect(
-  outcome: outcome,
 );
 
 class CredentialChangeView {
@@ -236,64 +195,9 @@ class CredentialKeyFileSelectionView {
           displayName == other.displayName;
 }
 
-class CredentialPickerReplyView {
-  final List<EffectView> effects;
-  final CredentialKeyFileSelectionView? selection;
-  final DraftSaveIssueView? issue;
-
-  const CredentialPickerReplyView({
-    required this.effects,
-    this.selection,
-    this.issue,
-  });
-
-  @override
-  int get hashCode => effects.hashCode ^ selection.hashCode ^ issue.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is CredentialPickerReplyView &&
-          runtimeType == other.runtimeType &&
-          effects == other.effects &&
-          selection == other.selection &&
-          issue == other.issue;
-}
-
-class CredentialRecoveryChallengeView {
-  final BigInt reference;
-  final String? originalKeyFileName;
-  final bool busy;
-  final RecoveryHoldView? issue;
-
-  const CredentialRecoveryChallengeView({
-    required this.reference,
-    this.originalKeyFileName,
-    required this.busy,
-    this.issue,
-  });
-
-  @override
-  int get hashCode =>
-      reference.hashCode ^
-      originalKeyFileName.hashCode ^
-      busy.hashCode ^
-      issue.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is CredentialRecoveryChallengeView &&
-          runtimeType == other.runtimeType &&
-          reference == other.reference &&
-          originalKeyFileName == other.originalKeyFileName &&
-          busy == other.busy &&
-          issue == other.issue;
-}
-
 class CredentialSaveRequestView {
   final BigInt reference;
-  final DraftSaveReplyView reply;
+  final ReplyView reply;
 
   const CredentialSaveRequestView({
     required this.reference,
@@ -312,143 +216,6 @@ class CredentialSaveRequestView {
           reply == other.reply;
 }
 
-class DraftSaveClaimView {
-  final Uint8List? bytes;
-
-  const DraftSaveClaimView({this.bytes});
-
-  @override
-  int get hashCode => bytes.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is DraftSaveClaimView &&
-          runtimeType == other.runtimeType &&
-          bytes == other.bytes;
-}
-
-enum DraftSaveEffectKindView {
-  beginAccess,
-  openFile,
-  endAccess,
-  planSiblingStage,
-  stageSiblingFile,
-  inspectSiblingStage,
-  discardSiblingStage,
-  publishIfUnchanged,
-  releaseReference,
-}
-
-class DraftSaveEffectView {
-  final DraftSaveEffectKindView? kind;
-  final BigInt token;
-  final String reference;
-  final FileVersionView? expected;
-  final PreparedFileView? prepared;
-  final Uint8List? preparedDigest;
-  final String? operationId;
-  final DraftSaveSlotView? slot;
-
-  const DraftSaveEffectView({
-    this.kind,
-    required this.token,
-    required this.reference,
-    this.expected,
-    this.prepared,
-    this.preparedDigest,
-    this.operationId,
-    this.slot,
-  });
-
-  static Future<DraftSaveEffectView> default_() =>
-      RustLib.instance.api.crateApiWorkspaceSaveDraftSaveEffectViewDefault();
-
-  @override
-  int get hashCode =>
-      kind.hashCode ^
-      token.hashCode ^
-      reference.hashCode ^
-      expected.hashCode ^
-      prepared.hashCode ^
-      preparedDigest.hashCode ^
-      operationId.hashCode ^
-      slot.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is DraftSaveEffectView &&
-          runtimeType == other.runtimeType &&
-          kind == other.kind &&
-          token == other.token &&
-          reference == other.reference &&
-          expected == other.expected &&
-          prepared == other.prepared &&
-          preparedDigest == other.preparedDigest &&
-          operationId == other.operationId &&
-          slot == other.slot;
-}
-
-enum DraftSaveEventKindView {
-  failed,
-  saved,
-  structureSaved,
-  historyDeleted,
-  librarySettingsSaved,
-  credentialsSaved,
-  recentSaveFailed,
-  recoveryCompleted,
-  recoveryHeld,
-}
-
-class DraftSaveEventView {
-  final ReplyView? access;
-  final DraftSaveEventKindView kind;
-  final DraftSaveIssueView? issue;
-  final String? entryId;
-  final String? groupId;
-  final StructureActionView? action;
-  final BigInt? reference;
-  final String? versionId;
-
-  const DraftSaveEventView({
-    this.access,
-    required this.kind,
-    this.issue,
-    this.entryId,
-    this.groupId,
-    this.action,
-    this.reference,
-    this.versionId,
-  });
-
-  @override
-  int get hashCode =>
-      access.hashCode ^
-      kind.hashCode ^
-      issue.hashCode ^
-      entryId.hashCode ^
-      groupId.hashCode ^
-      action.hashCode ^
-      reference.hashCode ^
-      versionId.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is DraftSaveEventView &&
-          runtimeType == other.runtimeType &&
-          access == other.access &&
-          kind == other.kind &&
-          issue == other.issue &&
-          entryId == other.entryId &&
-          groupId == other.groupId &&
-          action == other.action &&
-          reference == other.reference &&
-          versionId == other.versionId;
-}
-
 enum DraftSaveIssueView {
   busy,
   unavailable,
@@ -457,17 +224,15 @@ enum DraftSaveIssueView {
   titleRequired,
   conflict,
   externalModification,
+  outcomeUncertain,
   notFound,
   permissionDenied,
   unsupported,
   limit,
   candidate,
-  stageFailed,
   writeFailed,
   readFailed,
   readbackUnavailable,
-  recoveryPending,
-  recoveryStorage,
   invalidLibraryName,
   invalidHistoryLimit,
   confirmationRequired,
@@ -477,150 +242,6 @@ enum DraftSaveIssueView {
   currentCredentialRejected,
   credentialKeyFileFailed,
   credentialSameFile,
-}
-
-enum DraftSaveOutcomeKindView {
-  accessLease,
-  fileOpened,
-  accessFailed,
-  stagePlanned,
-  fileStaged,
-  stageFailed,
-  stageInspected,
-  stageDiscarded,
-  published,
-  conditionFailed,
-  unsupported,
-  notPublished,
-  unknown,
-  skipped,
-}
-
-class DraftSaveOutcomeView {
-  final DraftSaveOutcomeKindView kind;
-  final BigInt token;
-  final String? lease;
-  final String? reference;
-  final int? fd;
-  final String? identityScope;
-  final String? identityValue;
-  final PreparedFileView? prepared;
-  final FileErrorView? error;
-  final DraftSaveSlotView? slot;
-
-  const DraftSaveOutcomeView({
-    required this.kind,
-    required this.token,
-    this.lease,
-    this.reference,
-    this.fd,
-    this.identityScope,
-    this.identityValue,
-    this.prepared,
-    this.error,
-    this.slot,
-  });
-
-  @override
-  int get hashCode =>
-      kind.hashCode ^
-      token.hashCode ^
-      lease.hashCode ^
-      reference.hashCode ^
-      fd.hashCode ^
-      identityScope.hashCode ^
-      identityValue.hashCode ^
-      prepared.hashCode ^
-      error.hashCode ^
-      slot.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is DraftSaveOutcomeView &&
-          runtimeType == other.runtimeType &&
-          kind == other.kind &&
-          token == other.token &&
-          lease == other.lease &&
-          reference == other.reference &&
-          fd == other.fd &&
-          identityScope == other.identityScope &&
-          identityValue == other.identityValue &&
-          prepared == other.prepared &&
-          error == other.error &&
-          slot == other.slot;
-}
-
-class DraftSaveReplyView {
-  final List<DraftSaveEffectView> effects;
-  final List<DraftSaveEventView> events;
-
-  /// 由 Rust 判定：为 true 时宿主通知其他窗口刷新。
-  final bool changed;
-
-  const DraftSaveReplyView({
-    required this.effects,
-    required this.events,
-    this.changed = false,
-  });
-
-  @override
-  int get hashCode => effects.hashCode ^ events.hashCode ^ changed.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is DraftSaveReplyView &&
-          runtimeType == other.runtimeType &&
-          effects == other.effects &&
-          events == other.events &&
-          changed == other.changed;
-}
-
-class DraftSaveSlotView {
-  final String reference;
-  final String locationReference;
-
-  const DraftSaveSlotView({
-    required this.reference,
-    required this.locationReference,
-  });
-
-  @override
-  int get hashCode => reference.hashCode ^ locationReference.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is DraftSaveSlotView &&
-          runtimeType == other.runtimeType &&
-          reference == other.reference &&
-          locationReference == other.locationReference;
-}
-
-class FileVersionView {
-  final String identityScope;
-  final String identityValue;
-  final Uint8List digest;
-
-  const FileVersionView({
-    required this.identityScope,
-    required this.identityValue,
-    required this.digest,
-  });
-
-  @override
-  int get hashCode =>
-      identityScope.hashCode ^ identityValue.hashCode ^ digest.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is FileVersionView &&
-          runtimeType == other.runtimeType &&
-          identityScope == other.identityScope &&
-          identityValue == other.identityValue &&
-          digest == other.digest;
 }
 
 class LibrarySettingsEditView {
@@ -710,35 +331,39 @@ class LibrarySettingsView {
           recycleEnabled == other.recycleEnabled;
 }
 
-class PreparedFileView {
-  final String reference;
-  final String identityScope;
-  final String identityValue;
-  final String locationReference;
+enum SaveBlockKindView { externalModification, outcomeUncertain }
 
-  const PreparedFileView({
-    required this.reference,
-    required this.identityScope,
-    required this.identityValue,
-    required this.locationReference,
-  });
+@freezed
+sealed class SaveEventView with _$SaveEventView {
+  const SaveEventView._();
 
-  @override
-  int get hashCode =>
-      reference.hashCode ^
-      identityScope.hashCode ^
-      identityValue.hashCode ^
-      locationReference.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is PreparedFileView &&
-          runtimeType == other.runtimeType &&
-          reference == other.reference &&
-          identityScope == other.identityScope &&
-          identityValue == other.identityValue &&
-          locationReference == other.locationReference;
+  const factory SaveEventView.failed({required DraftSaveIssueView issue}) =
+      SaveEventView_Failed;
+  const factory SaveEventView.saved({
+    required String entryId,
+    required String groupId,
+  }) = SaveEventView_Saved;
+  const factory SaveEventView.structureSaved({
+    required BigInt reference,
+    required StructureActionView action,
+    String? entryId,
+    String? groupId,
+  }) = SaveEventView_StructureSaved;
+  const factory SaveEventView.historyDeleted({
+    required String entryId,
+    required String versionId,
+  }) = SaveEventView_HistoryDeleted;
+  const factory SaveEventView.librarySettingsSaved({
+    required BigInt reference,
+  }) = SaveEventView_LibrarySettingsSaved;
+  const factory SaveEventView.credentialsSaved({required BigInt reference}) =
+      SaveEventView_CredentialsSaved;
+  const factory SaveEventView.credentialKeyFilePicked({
+    required CredentialKeyFileSelectionView selection,
+  }) = SaveEventView_CredentialKeyFilePicked;
+  const factory SaveEventView.credentialKeyFileFailed({
+    required DraftSaveIssueView issue,
+  }) = SaveEventView_CredentialKeyFileFailed;
+  const factory SaveEventView.recentSaveFailed() =
+      SaveEventView_RecentSaveFailed;
 }
-
-enum RecoveryKeyFileView { none, original, selected }

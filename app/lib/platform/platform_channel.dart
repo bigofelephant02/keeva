@@ -5,34 +5,63 @@ import 'package:flutter/services.dart';
 
 class PickedFile {
   const PickedFile(
-    this.reference,
-    this.path, {
-    this.writable,
-    this.displayName,
+    this.reference, {
+    required this.displayName,
     this.directory,
+    this.writable,
   });
   factory PickedFile.fromMap(Map<String, Object?> value) => PickedFile(
     value['reference']! as String,
-    value['path'] as String? ?? '',
-    writable: value['writable'] as bool?,
-    displayName: value['displayName'] as String?,
+    displayName: value['displayName']! as String,
     directory: value['directory'] as String?,
+    writable: value['writable'] as bool?,
   );
   final String reference;
-  final String path;
-
-  /// 选中时系统报告的可写性（§2.2 只读标记）。
+  final String displayName;
+  final String? directory;
   final bool? writable;
-  final String? displayName;
+}
 
-  /// 系统报告的所在目录；宿主和 UI 不从路径字符串解析。
+class SaveGrant {
+  const SaveGrant(this.token, this.displayName, {this.directory});
+  final String token;
+  final String displayName;
   final String? directory;
 }
 
-class ResolvedReference {
-  const ResolvedReference(this.path, this.stale);
-  final String path;
-  final bool stale;
+class FileIdentity {
+  const FileIdentity(this.scope, this.value);
+  final String scope;
+  final String value;
+
+  static FileIdentity? decode(Object? raw, {required String error}) {
+    if (raw == null) return null;
+    if (raw case {'scope': final String scope, 'value': final String value}
+        when scope.isNotEmpty && value.isNotEmpty) {
+      return FileIdentity(scope, value);
+    }
+    throw PlatformException(code: error);
+  }
+}
+
+class PlatformFileRead {
+  const PlatformFileRead(this.bytes, {this.identity, this.writable});
+  final Uint8List bytes;
+  final FileIdentity? identity;
+  final bool? writable;
+}
+
+class PlatformCreatedFile {
+  const PlatformCreatedFile(
+    this.reference,
+    this.displayName, {
+    this.directory,
+    this.identity,
+  });
+  final String reference;
+  final String displayName;
+  final String? directory;
+  final FileIdentity? identity;
 }
 
 /// 系统拖入的文件只携带不透明句柄。
@@ -49,21 +78,6 @@ enum BiometricCapability {
   other,
   unavailable,
 }
-
-enum FilePublicationStatus {
-  published,
-  conditionFailed,
-  unsupported,
-  notPublished,
-  unknown,
-}
-
-typedef PreparedSiblingFile = ({
-  String reference,
-  String scope,
-  String value,
-  String location,
-});
 
 class PlatformChannel {
   const PlatformChannel();
@@ -119,6 +133,7 @@ class PlatformChannel {
       }
       if (call.method != method) throw MissingPluginException(call.method);
       await handler();
+      return true;
     });
   }
 
@@ -144,152 +159,32 @@ class PlatformChannel {
     return r == null ? null : PickedFile.fromMap(r);
   }
 
-  Future<ResolvedReference> resolveReference(String reference) async {
-    final r = await _methods.invokeMapMethod<String, Object?>(
-      'resolveReference',
-      {'reference': reference},
-    );
-    return ResolvedReference(r!['path']! as String, r['stale']! as bool);
-  }
-
-  Future<String> beginAccess(String reference) async => (await _methods
-      .invokeMethod<String>('beginAccess', {'reference': reference}))!;
-
-  Future<void> endAccess(String lease) =>
-      _methods.invokeMethod<void>('endAccess', {'lease': lease});
-
-  Future<int> openFd(String lease, String mode) async => (await _methods
-      .invokeMethod<int>('openFd', {'lease': lease, 'mode': mode}))!;
-
-  Future<({String scope, String value})?> fileIdentity(int fd) async {
-    final r = await _methods.invokeMapMethod<String, String>('fileIdentity', {
-      'fd': fd,
-    });
-    return r == null ? null : (scope: r['scope']!, value: r['value']!);
-  }
-
-  Future<void> closeFd(int fd) =>
-      _methods.invokeMethod<void>('closeFd', {'fd': fd});
-
-  Future<({String reference, String locationReference})> planSiblingStage(
-    String reference, {
-    required String operationId,
-  }) async {
-    final result = await _methods.invokeMethod<Object?>('planSiblingStage', {
+  Future<PlatformFileRead> readFile(String reference, int maxBytes) async {
+    final raw = await _methods.invokeMethod<Object?>('readFile', {
       'reference': reference,
-      'operationId': operationId,
+      'maxBytes': maxBytes,
     });
-    if (result case {
-      'reference': final String slot,
-      'locationReference': final String location,
-    }) {
-      return (reference: slot, locationReference: location);
+    if (raw case {'bytes': final Uint8List bytes}) {
+      final writable = raw['writable'];
+      if (writable == null || writable is bool) {
+        try {
+          return PlatformFileRead(
+            bytes,
+            identity: FileIdentity.decode(raw['identity'], error: 'io'),
+            writable: writable as bool?,
+          );
+        } on PlatformException {
+          bytes.fillRange(0, bytes.length, 0);
+          rethrow;
+        }
+      }
+      bytes.fillRange(0, bytes.length, 0);
     }
     throw PlatformException(code: 'io');
-  }
-
-  Future<PreparedSiblingFile> stageSiblingFile(
-    String reference,
-    Uint8List encrypted,
-  ) async {
-    final result = await _methods.invokeMethod<Object?>('stageSiblingFile', {
-      'reference': reference,
-      'bytes': encrypted,
-    });
-    return _preparedSiblingFile(result);
-  }
-
-  Future<PreparedSiblingFile?> inspectSiblingStage(
-    String reference, {
-    required String locationReference,
-  }) async {
-    final result = await _methods.invokeMethod<Object?>('inspectSiblingStage', {
-      'reference': reference,
-      'locationReference': locationReference,
-    });
-    return result == null ? null : _preparedSiblingFile(result);
-  }
-
-  Future<void> discardSiblingStage(
-    String reference, {
-    required String locationReference,
-  }) async {
-    final result = await _methods.invokeMethod<Object?>('discardSiblingStage', {
-      'reference': reference,
-      'locationReference': locationReference,
-    });
-    if (result != null) throw PlatformException(code: 'io');
-  }
-
-  PreparedSiblingFile _preparedSiblingFile(Object? result) {
-    if (result case {
-      'reference': final String reference,
-      'identityScope': final String scope,
-      'identityValue': final String value,
-      'locationReference': final String location,
-    }) {
-      return (
-        reference: reference,
-        scope: scope,
-        value: value,
-        location: location,
-      );
-    }
-    throw PlatformException(code: 'io');
-  }
-
-  Future<({FilePublicationStatus status, String? error, String? reference})>
-  publishFileIfUnchanged(
-    String reference, {
-    required String prepared,
-    required String identityScope,
-    required String identityValue,
-    required Uint8List digest,
-    required Uint8List preparedDigest,
-  }) async {
-    final result = await _methods.invokeMapMethod<String, String>(
-      'publishFileIfUnchanged',
-      {
-        'reference': reference,
-        'prepared': prepared,
-        'identityScope': identityScope,
-        'identityValue': identityValue,
-        'digest': digest,
-        'preparedDigest': preparedDigest,
-      },
-    );
-    final status = switch (result?['status']) {
-      'published' => FilePublicationStatus.published,
-      'conditionFailed' => FilePublicationStatus.conditionFailed,
-      'unsupported' => FilePublicationStatus.unsupported,
-      'notPublished' => FilePublicationStatus.notPublished,
-      _ => FilePublicationStatus.unknown,
-    };
-    return (
-      status: status,
-      error: result?['error'],
-      reference: result?['reference'],
-    );
   }
 
   Future<void> discardHandle(String handle) =>
       _methods.invokeMethod<void>('discardHandle', {'handle': handle});
-
-  /// 在系统文件管理器中显示并选中文件。
-  Future<String?> pickNewFile(String name) =>
-      _methods.invokeMethod<String>('pickNewFile', {'name': name});
-
-  Future<void> stageNewFile(String reference, Uint8List bytes) =>
-      _methods.invokeMethod<void>('stageNewFile', {
-        'reference': reference,
-        'bytes': bytes,
-      });
-
-  Future<void> publishNewFile(String reference) =>
-      _methods.invokeMethod<void>('publishNewFile', {'reference': reference});
-
-  Future<void> discardNewFile(String reference) =>
-      _methods.invokeMethod<void>('discardNewFile', {'reference': reference});
 
   Future<bool> openUrl(String url) async =>
       (await _methods.invokeMethod<bool>('openURL', {'url': url})) ?? false;
@@ -300,31 +195,84 @@ class PlatformChannel {
   Future<void> releaseReference(String reference) =>
       _methods.invokeMethod<void>('releaseReference', {'reference': reference});
 
-  /// 系统保存面板；返回可读写引用。取消为 null。
-  Future<PickedFile?> pickSaveFile(
+  Future<SaveGrant?> pickSaveFile(
     String suggestedName,
     List<String> allowedExtensions,
   ) async {
-    final r = await _methods.invokeMapMethod<String, Object?>('pickSaveFile', {
+    final raw = await _methods.invokeMethod<Object?>('pickSaveFile', {
       'suggestedName': suggestedName,
       'allowedExtensions': allowedExtensions,
     });
-    return r == null ? null : PickedFile.fromMap(r);
+    if (raw == null) return null;
+    if (raw
+        case {
+          'token': final String token,
+          'displayName': final String displayName,
+        }
+        when token.isNotEmpty) {
+      final directory = raw['directory'];
+      if (directory == null || directory is String) {
+        return SaveGrant(token, displayName, directory: directory as String?);
+      }
+    }
+    throw PlatformException(code: 'io');
   }
 
-  /// 原子替换写入。失败时返回文件系统错误。
-  Future<void> atomicReplace(String reference, Uint8List bytes) =>
-      _methods.invokeMethod<void>('atomicReplace', {
-        'reference': reference,
-        'bytes': bytes,
-      });
+  Future<FileIdentity?> atomicReplace(String reference, Uint8List bytes) async {
+    final raw = await _methods.invokeMethod<Object?>('atomicReplace', {
+      'reference': reference,
+      'bytes': bytes,
+    });
+    return FileIdentity.decode(raw, error: 'outcomeUncertain');
+  }
 
-  /// 返回剪贴板所有权标识。
-  Future<String> clipboardWrite(String text) async =>
-      (await _methods.invokeMethod<String>('clipboardWrite', {'text': text}))!;
+  Future<PlatformCreatedFile> writeNewFile(
+    String grant,
+    Uint8List bytes,
+  ) async {
+    final raw = await _methods.invokeMethod<Object?>('writeNewFile', {
+      'grant': grant,
+      'bytes': bytes,
+    });
+    if (raw
+        case {
+          'reference': final String reference,
+          'displayName': final String displayName,
+        }
+        when reference.isNotEmpty) {
+      final directory = raw['directory'];
+      if (directory == null || directory is String) {
+        return PlatformCreatedFile(
+          reference,
+          displayName,
+          directory: directory as String?,
+          identity: FileIdentity.decode(
+            raw['identity'],
+            error: 'outcomeUncertain',
+          ),
+        );
+      }
+    }
+    throw PlatformException(code: 'outcomeUncertain');
+  }
 
-  Future<bool> clipboardClearIfOwner(String owner) async => (await _methods
-      .invokeMethod<bool>('clipboardClearIfOwner', {'owner': owner}))!;
+  Future<void> discardSaveGrant(String grant) =>
+      _methods.invokeMethod<void>('discardSaveGrant', {'grant': grant});
+
+  Future<String> clipboardWrite(String text, {required bool concealed}) async {
+    final token = await _methods.invokeMethod<Object?>('clipboardWrite', {
+      'text': text,
+      'concealed': concealed,
+    });
+    if (token is String && token.isNotEmpty) return token;
+    throw PlatformException(code: 'io');
+  }
+
+  Future<bool> clipboardClearIfToken(String clipboardToken) async =>
+      (await _methods.invokeMethod<bool>('clipboardClearIfToken', {
+        'clipboardToken': clipboardToken,
+      })) ??
+      false;
 
   /// 写入本机 Keychain，同 account 覆盖。访问策略标识由 Rust 指定，平台只映射。
   Future<void> keychainPut(String account, Uint8List bytes, String policy) =>
@@ -335,8 +283,17 @@ class PlatformChannel {
       });
 
   /// 读取 Keychain；系统按访问策略要求生物识别。
-  Future<Uint8List> keychainGet(String account) async => (await _methods
-      .invokeMethod<Uint8List>('keychainGet', {'account': account}))!;
+  Future<Uint8List> keychainGet(
+    String account, {
+    required String prompt,
+  }) async {
+    final bytes = await _methods.invokeMethod<Object?>('keychainGet', {
+      'account': account,
+      'prompt': prompt,
+    });
+    if (bytes is Uint8List) return bytes;
+    throw PlatformException(code: 'failed');
+  }
 
   /// 删除受保护项；系统以 notFound 区分不存在。
   Future<void> keychainDelete(String account) =>
@@ -358,7 +315,11 @@ class PlatformChannel {
         _ => throw PlatformException(code: 'invalidBiometricCapability'),
       };
 
-  /// screenLocked、willSleep、appActivated、appDeactivated。
+  Stream<String> closeRequestCancellations() => _stream
+      .where((e) => e is Map && e['event'] == 'closeRequestCancelled')
+      .map((e) => (e! as Map)['id']! as String);
+
+  /// screenLocked、willSleep、didWake、appActivated、appDeactivated。
   Stream<String> systemEvents() =>
       _stream.where((e) => e is String).cast<String>();
 }

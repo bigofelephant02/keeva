@@ -119,7 +119,7 @@ class _FakeApi implements RustLibApi {
     return const ReplyView(
       changed: true,
       effects: [],
-      events: [EventView(kind: EventKind.quickUnlockDisabled)],
+      events: [EventView.quickUnlockDisabled()],
     );
   }
 
@@ -490,7 +490,7 @@ void main() {
   testWidgets('开启成功：开关随 Rust 状态变为开', (tester) async {
     api
       ..unlocked = true
-      ..enableEvent = const EventView(kind: EventKind.quickUnlockEnabled);
+      ..enableEvent = const EventView.quickUnlockEnabled();
     var notified = 0;
     await pump(tester, openSecurity: true, onSettingsChanged: () => notified++);
     api.configured = true; // Rust 写入成功后登记。
@@ -504,9 +504,8 @@ void main() {
   testWidgets('开启失败：开关回到关，可以重试', (tester) async {
     api
       ..unlocked = true
-      ..enableEvent = const EventView(
-        kind: EventKind.quickUnlockEnableFailed,
-        quickError: QuickUnlockErrorView.unavailable,
+      ..enableEvent = const EventView.quickUnlockEnableFailed(
+        error: QuickUnlockErrorView.unavailable,
       );
     await pump(tester, openSecurity: true);
     await tester.tap(find.byKey(const Key('quick-unlock-switch')));

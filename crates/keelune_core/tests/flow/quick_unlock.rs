@@ -1,8 +1,36 @@
 //! Device enrollment, cancellation and recovery through the same intents as the UI.
 
 use super::support::{self, Fixture, PASSWORD, SENTINEL};
-use keelune_core::{AccessActionKind, AccessIntent, AccessPhase, FileIdentity, KeychainError};
+use keelune_core::{AccessActionKind, AccessIntent, AccessPhase, Effect, KeychainError, Outcome};
 use keepass::db::fields;
+
+use keelune_platform::Platform;
+
+fn add_orphan(f: &mut Fixture) {
+    f.platform
+        .keychain_put(
+            "orphan",
+            &[],
+            keelune_core::KeychainPolicy::BiometryCurrentSet,
+        )
+        .unwrap();
+}
+
+fn failed_delete(effect: &Effect) -> Option<Outcome> {
+    match effect {
+        Effect::KeychainDelete { token, .. } => Some(Outcome::KeychainDeleted {
+            token: *token,
+            result: Err(KeychainError::Failed),
+        }),
+        _ => None,
+    }
+}
+
+fn restart_with_fault(f: &mut Fixture, fault: impl FnMut(&Effect) -> Option<Outcome>) {
+    f.core = keelune_core::Core::new();
+    let reply = f.core.start(f.dir.path().into());
+    support::drive_with(&f.core, &mut f.platform, reply, 0, fault);
+}
 
 fn enrolled(f: &mut Fixture) -> String {
     let id = f.open("/syn/a.kdbx");
@@ -10,7 +38,7 @@ fn enrolled(f: &mut Fixture) -> String {
     assert!(!configured(f, &id));
     f.run(f.core.set_quick_unlock(&id, true, 0));
     assert!(configured(f, &id));
-    assert_eq!(f.platform.keychain.len(), 1);
+    assert_eq!(f.platform.keychain().len(), 1);
     f.run(f.core.lock());
     id
 }
@@ -27,7 +55,7 @@ fn configured(f: &Fixture, id: &str) -> bool {
 fn quick_unlock_opens_vault_without_master_password_entry() {
     let mut f = Fixture::new();
     let id = enrolled(&mut f);
-    let stored = f.platform.keychain.values().next().unwrap();
+    let stored = f.platform.keychain().values().next().unwrap();
     assert!(
         !stored
             .windows(PASSWORD.len())
@@ -55,8 +83,19 @@ fn quick_unlock_opens_vault_without_master_password_entry() {
 fn cancel_retains_enrollment_and_allows_retry() {
     let mut f = Fixture::new();
     let id = enrolled(&mut f);
-    f.platform.next_auth_error = Some(KeychainError::Cancelled);
-    f.run(f.core.submit_access(AccessIntent::QuickUnlock(id.clone())));
+    support::drive_with(
+        &f.core,
+        &mut f.platform,
+        f.core.submit_access(AccessIntent::QuickUnlock(id.clone())),
+        0,
+        |effect| match effect {
+            Effect::KeychainGet { token, .. } => Some(Outcome::KeychainRead {
+                token: *token,
+                result: Err(KeychainError::Cancelled),
+            }),
+            _ => None,
+        },
+    );
     assert_eq!(f.core.access_view().phase, AccessPhase::Locked);
     assert!(f.core.access_view().issue.is_none());
     assert!(configured(&f, &id));
@@ -84,13 +123,8 @@ fn reopening_compares_opened_file_identity_before_inheriting_enrollment() {
     f.run(f.core.submit_access(AccessIntent::QuickUnlock(id.clone())));
     assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
     f.run(f.core.lock());
-    f.platform.identities.insert(
-        "/syn/a.kdbx".into(),
-        FileIdentity {
-            scope: "fixture".into(),
-            value: "replacement".into(),
-        },
-    );
+    let replacement = f.platform.file_bytes("/syn/a.kdbx").unwrap().to_vec();
+    f.platform.add_file("/syn/a.kdbx", &replacement, true);
     let other = f.open("/syn/a.kdbx");
     assert_ne!(id, other);
     assert!(!configured(&f, &other));
@@ -102,26 +136,30 @@ fn disable_removes_registration_and_keychain_item() {
     let id = enrolled(&mut f);
     f.run(f.core.set_quick_unlock(&id, false, 0));
     assert!(!configured(&f, &id));
-    assert!(f.platform.keychain.is_empty());
+    assert!(f.platform.keychain().is_empty());
 }
 
 #[test]
 fn startup_sweep_requires_valid_registration_and_successful_enumeration() {
     let mut f = Fixture::new();
     enrolled(&mut f);
-    f.platform.keychain.insert("orphan".into(), vec![]);
-    f.platform.list_error = Some(KeychainError::Failed);
+    add_orphan(&mut f);
+    restart_with_fault(&mut f, |effect| match effect {
+        Effect::KeychainList { token } => Some(Outcome::KeychainListed {
+            token: *token,
+            result: Err(KeychainError::Failed),
+        }),
+        _ => None,
+    });
+    assert_eq!(f.platform.keychain().len(), 2);
     f.restart();
-    assert_eq!(f.platform.keychain.len(), 2);
-    f.platform.list_error = None;
-    f.restart();
-    assert_eq!(f.platform.keychain.len(), 1);
-    assert!(!f.platform.keychain.contains_key("orphan"));
+    assert_eq!(f.platform.keychain().len(), 1);
+    assert!(!f.platform.keychain().contains_key("orphan"));
     std::fs::write(f.dir.path().join("access-v2.json"), b"truncated").unwrap();
-    f.platform.keychain.insert("orphan".into(), vec![]);
+    add_orphan(&mut f);
     f.restart();
     assert_eq!(
-        f.platform.keychain.len(),
+        f.platform.keychain().len(),
         2,
         "an unreadable inventory must never authorize deletion"
     );
@@ -131,28 +169,30 @@ fn startup_sweep_requires_valid_registration_and_successful_enumeration() {
 fn failed_sweep_delete_keeps_the_orphan_without_looping_and_next_start_removes_it() {
     let mut f = Fixture::new();
     enrolled(&mut f);
-    f.platform.keychain.insert("orphan".into(), vec![]);
-    f.platform.delete_error = Some(KeychainError::Failed);
+    add_orphan(&mut f);
+    restart_with_fault(&mut f, failed_delete);
+    assert_eq!(f.platform.keychain().len(), 2);
+    assert!(f.platform.keychain().contains_key("orphan"));
     f.restart();
-    assert_eq!(f.platform.keychain.len(), 2);
-    assert!(f.platform.keychain.contains_key("orphan"));
-    f.platform.delete_error = None;
-    f.restart();
-    assert_eq!(f.platform.keychain.len(), 1);
-    assert!(!f.platform.keychain.contains_key("orphan"));
+    assert_eq!(f.platform.keychain().len(), 1);
+    assert!(!f.platform.keychain().contains_key("orphan"));
 }
 
 #[test]
 fn disabling_quick_unlock_drops_the_registration_even_when_the_item_cannot_be_deleted() {
     let mut f = Fixture::new();
     let id = enrolled(&mut f);
-    f.platform.delete_error = Some(KeychainError::Failed);
-    f.run(f.core.set_quick_unlock(&id, false, 0));
+    support::drive_with(
+        &f.core,
+        &mut f.platform,
+        f.core.set_quick_unlock(&id, false, 0),
+        0,
+        failed_delete,
+    );
     assert!(!configured(&f, &id));
-    assert_eq!(f.platform.keychain.len(), 1);
-    f.platform.delete_error = None;
+    assert_eq!(f.platform.keychain().len(), 1);
     f.restart();
-    assert!(f.platform.keychain.is_empty());
+    assert!(f.platform.keychain().is_empty());
 }
 
 #[test]
@@ -161,12 +201,8 @@ fn quick_unlock_reports_damaged_database_as_a_file_error() {
 
     let mut fixture = Fixture::new();
     let id = enrolled(&mut fixture);
-    fixture
-        .platform
-        .files
-        .get_mut("/syn/a.kdbx")
-        .unwrap()
-        .truncate(12);
+    let prefix = fixture.platform.file_bytes("/syn/a.kdbx").unwrap()[..12].to_vec();
+    fixture.platform.rewrite("/syn/a.kdbx", &prefix);
     fixture.run(
         fixture
             .core
@@ -184,12 +220,9 @@ fn quick_unlock_reports_damaged_database_as_a_file_error() {
 fn forgetting_a_recent_vault_keeps_its_registered_reference() {
     let mut fixture = Fixture::new();
     let id = enrolled(&mut fixture);
-    let reference = fixture.platform.references.keys().next().unwrap().clone();
-    let bytes = fixture.platform.files["/syn/a.kdbx"].clone();
-    fixture
-        .platform
-        .files
-        .insert("/syn/other.kdbx".into(), bytes);
+    let reference = fixture.platform.references().keys().next().unwrap().clone();
+    let bytes = fixture.platform.file_bytes("/syn/a.kdbx").unwrap().to_vec();
+    fixture.platform.add_file("/syn/other.kdbx", &bytes, true);
     fixture.open("/syn/other.kdbx");
     fixture.run(
         fixture
@@ -204,5 +237,5 @@ fn forgetting_a_recent_vault_keeps_its_registered_reference() {
             .iter()
             .any(|vault| vault.id == id)
     );
-    assert!(fixture.platform.references.contains_key(&reference));
+    assert!(fixture.platform.references().contains_key(&reference));
 }

@@ -1,5 +1,6 @@
-// 系统请求只由发起意图的宿主执行。其他窗口收到通知后重读 Rust 视图。
+// Rust owns operation rules and tokens. This host transports effects and receipts.
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
@@ -8,22 +9,42 @@ import 'package:flutter/services.dart';
 import '../platform/platform_channel.dart';
 import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart';
-import '../src/rust/api/workspace_draft.dart';
-import '../src/rust/api/workspace_save.dart';
-
-part 'save_effects.dart';
-part 'draft_attachment_effects.dart';
 
 BigInt _now() => BigInt.from(DateTime.now().millisecondsSinceEpoch);
 
-FileErrorView _fileError(String? code) => switch (code) {
+FileErrorView _fileError(String code, {bool write = false}) => switch (code) {
   'notFound' => FileErrorView.notFound,
   'permissionDenied' => FileErrorView.permissionDenied,
   'tooLarge' => FileErrorView.tooLarge,
   'alreadyExists' => FileErrorView.alreadyExists,
+  'invalidReference' => FileErrorView.invalidReference,
   'unsupported' || 'unavailable' => FileErrorView.unsupported,
-  _ => FileErrorView.io,
+  'io' => FileErrorView.io,
+  'outcomeUncertain' => FileErrorView.outcomeUncertain,
+  _ => write ? FileErrorView.outcomeUncertain : FileErrorView.io,
 };
+
+KeychainErrorView _keychainError(String code) => switch (code) {
+  'cancelled' => KeychainErrorView.cancelled,
+  'notFound' => KeychainErrorView.notFound,
+  'unsupported' || 'unavailable' => KeychainErrorView.unavailable,
+  _ => KeychainErrorView.failed,
+};
+
+FileIdentityView? _identity(FileIdentity? value) => value == null
+    ? null
+    : FileIdentityView(scope: value.scope, value: value.value);
+
+FileSelectionView? _selection(PickedFile? value) => value == null
+    ? null
+    : FileSelectionView(
+        reference: value.reference,
+        displayName: value.displayName,
+        directory: value.directory,
+        writable: value.writable,
+      );
+
+void _wipe(Uint8List? bytes) => bytes?.fillRange(0, bytes.length, 0);
 
 class EffectHost {
   EffectHost(this._platform, {bool observeSystemEvents = true}) {
@@ -41,8 +62,8 @@ class EffectHost {
   final PlatformChannel _platform;
   final _events = StreamController<EventView>.broadcast();
   final _changes = StreamController<void>.broadcast();
-  final _accepted = <Future<void>>{};
-  final _draftSaves = <Future<void>>{};
+  final _accepted = <Future<List<EventView>>>{};
+  final _saves = <Future<List<EventView>>>{};
   Timer? _wake;
   StreamSubscription<String>? _system;
   StreamSubscription<DroppedFile>? _drops;
@@ -54,9 +75,11 @@ class EffectHost {
   Stream<void> get changes => _changes.stream;
 
   void _onSystemEvent(String name) {
+    if (_disposed) return;
     final event = switch (name) {
       'screenLocked' => SystemEventView.screenLocked,
       'willSleep' => SystemEventView.willSleep,
+      'didWake' => SystemEventView.didWake,
       'appActivated' => SystemEventView.appActivated,
       'appDeactivated' => SystemEventView.appDeactivated,
       _ => null,
@@ -67,175 +90,178 @@ class EffectHost {
   Future<void> notifyChanged() async {
     if (_disposed) return;
     _changes.add(null);
-    if (_multiWindow) await _platform.notifyStateChanged();
+    if (_multiWindow) {
+      try {
+        await _platform.notifyStateChanged();
+      } on MissingPluginException {
+        // A host without a peer window can still finish this effect chain.
+      } on PlatformException {
+        // Peer notification is independent of executing a pending effect.
+      }
+    }
   }
 
-  Future<void> run(FutureOr<ReplyView> response) {
+  Future<List<EventView>> run(FutureOr<ReplyView> response) {
     final task = _drive(response);
     _accepted.add(task);
     return task.whenComplete(() => _accepted.remove(task));
   }
 
-  Future<void> _drive(FutureOr<ReplyView> response) async {
-    final reply = await response;
-    if (reply.changed) await notifyChanged();
-    for (final event in reply.events) {
-      if (!_disposed) _events.add(event);
-    }
-    for (final effect in reply.effects) {
-      if (effect.saveEffect case final save?) {
-        await runDraftSave(
-          Future.value(DraftSaveReplyView(effects: [save], events: const [])),
-        );
-        continue;
-      }
-      final result = await _execute(effect);
-      if (result != null) {
-        await _drive(reportEffect(outcome: result, nowMs: _now()));
-      }
-    }
+  Future<List<EventView>> runSave(FutureOr<ReplyView> response) {
+    final task = run(response);
+    _saves.add(task);
+    return task.whenComplete(() => _saves.remove(task));
   }
 
-  Future<void> activity() => run(reportActivity(nowMs: _now()));
-
-  Future<({int fd, String? scope, String? value})> _openReadFile(
-    String lease,
-  ) async {
-    final fd = await _platform.openFd(lease, 'read');
-    try {
-      final identity = await _platform.fileIdentity(fd);
-      return (fd: fd, scope: identity?.scope, value: identity?.value);
-    } catch (_) {
-      await _platform.closeFd(fd);
-      rethrow;
+  Future<List<EventView>> _drive(FutureOr<ReplyView> response) async {
+    final events = <EventView>[];
+    final queue = Queue<EffectView>();
+    Future<void> accept(ReplyView reply) async {
+      queue.addAll(reply.effects);
+      events.addAll(reply.events);
+      if (reply.changed) await notifyChanged();
+      if (!_disposed) {
+        for (final event in reply.events) {
+          _events.add(event);
+        }
+      }
     }
+
+    await accept(await response);
+    while (queue.isNotEmpty) {
+      final outcome = await _execute(queue.removeFirst());
+      if (outcome == null) continue;
+      final bytes = switch (outcome) {
+        OutcomeInput_FileRead(:final read) => read?.bytes,
+        OutcomeInput_KeychainRead(:final bytes) => bytes,
+        _ => null,
+      };
+      final ReplyView reply;
+      try {
+        reply = await reportEffect(outcome: outcome, nowMs: _now());
+      } finally {
+        _wipe(bytes);
+      }
+      await accept(reply);
+    }
+    return events;
   }
 
-  Future<OutcomeView?> _execute(EffectView e) async {
-    OutcomeView result(
-      OutcomeKind kind, {
-      BiometricMethod? biometric,
-      FileSelectionView? selection,
-      String? lease,
-      int? fd,
-      String? scope,
-      String? identity,
-      String? owner,
-      Uint8List? bytes,
-      FileErrorView? error,
-      KeychainErrorView? keychainError,
-      List<String> accounts = const [],
-      String? account,
-    }) => OutcomeView(
-      kind: kind,
-      token: e.token,
-      bytes: bytes ?? Uint8List(0),
-      accounts: accounts,
-      biometric: biometric,
-      selection: selection,
-      lease: lease,
-      fd: fd,
-      identityScope: scope,
-      identityValue: identity,
-      owner: owner,
-      error: error,
-      keychainError: keychainError,
-      account: account,
-    );
+  Future<void> activity() async => await run(reportActivity(nowMs: _now()));
+
+  Future<OutcomeInput?> _execute(EffectView effect) async {
     try {
-      switch (e.kind) {
-        case EffectKind.continueSave:
-          return null;
-        case EffectKind.pickOpenFile || EffectKind.createReference:
-          final file = e.kind == EffectKind.pickOpenFile
-              ? await _platform.pickOpenFile(e.extensions ?? const [])
-              : await _platform.createReference(e.reference);
-          // 显示名和目录由平台回执给出，宿主只转发。
-          return result(
-            OutcomeKind.fileSelected,
-            selection: file == null
+      switch (effect) {
+        case EffectView_PickOpenFile(:final token, :final extensions):
+          final file = await _platform.pickOpenFile(extensions);
+          return OutcomeInput.openFilePicked(
+            token: token,
+            file: _selection(file),
+          );
+        case EffectView_PickSaveFile(
+          :final token,
+          :final suggestedName,
+          :final extensions,
+        ):
+          final grant = await _platform.pickSaveFile(suggestedName, extensions);
+          return OutcomeInput.saveFilePicked(
+            token: token,
+            grant: grant == null
                 ? null
-                : FileSelectionView(
-                    reference: file.reference,
-                    fileName: file.displayName ?? '',
-                    directory: file.directory,
-                    writable: file.writable,
+                : SaveGrantView(
+                    token: grant.token,
+                    displayName: grant.displayName,
+                    directory: grant.directory,
                   ),
           );
-        case EffectKind.beginAccess:
-          return result(
-            OutcomeKind.accessLease,
-            lease: await _platform.beginAccess(e.reference),
+        case EffectView_CreateReference(:final token, :final handle):
+          final file = await _platform.createReference(handle);
+          return OutcomeInput.referenceCreated(
+            token: token,
+            file: _selection(file),
           );
-        case EffectKind.openFile:
-          final file = await _openReadFile(e.reference);
-          return result(
-            OutcomeKind.fileOpened,
-            fd: file.fd,
-            scope: file.scope,
-            identity: file.value,
-          );
-        case EffectKind.endAccess:
-          await _platform.endAccess(e.reference);
-        case EffectKind.releaseDrop:
-          await _platform.discardHandle(e.reference);
-        case EffectKind.writeFile:
-          await _platform.atomicReplace(e.reference, e.bytes);
-          return result(OutcomeKind.fileWritten);
-        case EffectKind.clipboardWrite:
-          final text = claimClipboard(token: e.token);
-          if (text == null) return null;
-          return result(
-            OutcomeKind.clipboardWritten,
-            owner: await _platform.clipboardWrite(text),
-          );
-        case EffectKind.clipboardClearIfOwner:
-          await _platform.clipboardClearIfOwner(e.owner);
-        case EffectKind.pickNewFile:
-          final reference = await _platform.pickNewFile(e.name ?? '');
-          return result(
-            OutcomeKind.newFilePicked,
-            selection: reference == null
-                ? null
-                : FileSelectionView(reference: reference, fileName: ''),
-          );
-        case EffectKind.stageNewFile:
-          final bytes = claimExportBytes(token: e.token);
-          if (bytes == null) return null;
-          try {
-            await _platform.stageNewFile(e.reference, bytes);
-            return result(OutcomeKind.newFileStaged);
-          } finally {
-            bytes.fillRange(0, bytes.length, 0);
-          }
-        case EffectKind.publishNewFile:
-          if (!claimExportPublication(token: e.token)) return null;
-          await _platform.publishNewFile(e.reference);
-          return result(OutcomeKind.newFilePublished);
-        case EffectKind.discardNewFile:
-          await _platform.discardNewFile(e.reference);
-        case EffectKind.openUrl:
-          final url = claimOpenUrl(token: e.token);
-          if (url == null) return null;
-          return result(
-            await _platform.openUrl(url)
-                ? OutcomeKind.urlOpened
-                : OutcomeKind.urlOpenFailed,
-          );
-        case EffectKind.revealInFileManager:
-          await _platform.revealInFileManager(e.reference);
-        case EffectKind.releaseReference:
-          await _platform.releaseReference(e.reference);
-        case EffectKind.wakeAt:
-          _wake?.cancel();
-          final delta = e.atMs - _now();
-          _wake = Timer(
-            Duration(milliseconds: delta.isNegative ? 0 : delta.toInt()),
-            () => run(
-              reportEffect(outcome: result(OutcomeKind.woke), nowMs: _now()),
+        case EffectView_ReleaseReference(:final reference):
+          await _platform.releaseReference(reference);
+        case EffectView_DiscardHandle(:final handle):
+          await _platform.discardHandle(handle);
+        case EffectView_ReadFile(
+          :final token,
+          :final reference,
+          :final maxBytes,
+        ):
+          final read = await _platform.readFile(reference, maxBytes.toInt());
+          return OutcomeInput.fileRead(
+            token: token,
+            read: FileReadView(
+              bytes: read.bytes,
+              identity: _identity(read.identity),
+              writable: read.writable,
             ),
           );
-        case EffectKind.biometricCapability:
+        case EffectView_AtomicReplace(
+          :final token,
+          :final reference,
+          :final bytes,
+        ):
+          try {
+            if (!claimEffect(token: token)) return null;
+            final identity = await _platform.atomicReplace(reference, bytes);
+            return OutcomeInput.fileReplaced(
+              token: token,
+              identity: _identity(identity),
+            );
+          } finally {
+            _wipe(bytes);
+          }
+        case EffectView_WriteNewFile(:final token, :final grant, :final bytes):
+          try {
+            if (!claimEffect(token: token)) return null;
+            final file = await _platform.writeNewFile(grant, bytes);
+            return OutcomeInput.newFileWritten(
+              token: token,
+              created: CreatedFileView(
+                reference: file.reference,
+                displayName: file.displayName,
+                directory: file.directory,
+                identity: _identity(file.identity),
+              ),
+            );
+          } finally {
+            _wipe(bytes);
+          }
+        case EffectView_DiscardSaveGrant(:final grant):
+          await _platform.discardSaveGrant(grant);
+        case EffectView_KeychainPut(
+          :final token,
+          :final account,
+          :final policy,
+          :final bytes,
+        ):
+          try {
+            if (!claimEffect(token: token)) return null;
+            await _platform.keychainPut(account, bytes, policy);
+            return OutcomeInput.keychainStored(token: token);
+          } finally {
+            _wipe(bytes);
+          }
+        case EffectView_KeychainGet(
+          :final token,
+          :final account,
+          :final prompt,
+        ):
+          return OutcomeInput.keychainRead(
+            token: token,
+            bytes: await _platform.keychainGet(account, prompt: prompt),
+          );
+        case EffectView_KeychainDelete(:final token, :final account):
+          await _platform.keychainDelete(account);
+          return OutcomeInput.keychainDeleted(token: token);
+        case EffectView_KeychainList(:final token):
+          return OutcomeInput.keychainListed(
+            token: token,
+            accounts: await _platform.keychainList(),
+          );
+        case EffectView_BiometricCapability(:final token):
           final method = switch (await _platform.biometricCapability()) {
             BiometricCapability.touchId => BiometricMethod.touchId,
             BiometricCapability.faceId => BiometricMethod.faceId,
@@ -244,106 +270,131 @@ class EffectHost {
             BiometricCapability.other => BiometricMethod.device,
             BiometricCapability.unavailable => null,
           };
-          return result(OutcomeKind.biometricCapability, biometric: method);
-        case EffectKind.keychainPut:
-          await _platform.keychainPut(e.account, e.bytes, e.policy);
-          return result(OutcomeKind.keychainStored);
-        case EffectKind.keychainGet:
-          return result(
-            OutcomeKind.keychainRead,
-            bytes: await _platform.keychainGet(e.account),
+          return OutcomeInput.biometricCapability(token: token, method: method);
+        case EffectView_ClipboardWrite(
+          :final token,
+          :final text,
+          :final concealed,
+        ):
+          if (!claimEffect(token: token)) return null;
+          return OutcomeInput.clipboardWritten(
+            token: token,
+            clipboardToken: await _platform.clipboardWrite(
+              text,
+              concealed: concealed,
+            ),
           );
-        case EffectKind.keychainDelete:
-          await _platform.keychainDelete(e.account);
-        case EffectKind.keychainList:
-          return result(
-            OutcomeKind.keychainListed,
-            accounts: await _platform.keychainList(),
+        case EffectView_ClipboardClearIfToken(:final clipboardToken):
+          await _platform.clipboardClearIfToken(clipboardToken);
+        case EffectView_OpenUrl(:final token, :final url):
+          if (!claimEffect(token: token)) return null;
+          return OutcomeInput.urlOpened(
+            token: token,
+            opened: await _platform.openUrl(url),
           );
-        case null:
-          throw StateError('Missing platform operation');
+        case EffectView_RevealInFileManager(:final reference):
+          await _platform.revealInFileManager(reference);
+        case EffectView_SetMenuItems(:final items):
+          await _platform.setMenuItems({
+            for (final item in items) item.id: item.enabled,
+          });
+        case EffectView_RequestApplicationTermination():
+          await _platform.requestApplicationTermination();
+        case EffectView_WakeAt(:final atMs):
+          if (_disposed) return null;
+          _wake?.cancel();
+          final delta = atMs - _now();
+          _wake = Timer(
+            Duration(milliseconds: delta.isNegative ? 0 : delta.toInt()),
+            () {
+              if (!_disposed) {
+                run(
+                  reportEffect(
+                    outcome: const OutcomeInput.woke(),
+                    nowMs: _now(),
+                  ),
+                );
+              }
+            },
+          );
       }
-    } on Exception catch (exception) {
-      if (exception is! PlatformException &&
-          exception is! MissingPluginException) {
-        rethrow;
-      }
-      final code = exception is PlatformException
-          ? exception.code
-          : 'unavailable';
-      final keychain = switch (code) {
-        'cancelled' => KeychainErrorView.cancelled,
-        'notFound' => KeychainErrorView.notFound,
-        'unavailable' => KeychainErrorView.unavailable,
-        _ => KeychainErrorView.failed,
-      };
-      final fileError = _fileError(code);
-      return switch (e.kind) {
-        EffectKind.biometricCapability => result(
-          OutcomeKind.biometricCapability,
-        ),
-        EffectKind.pickOpenFile ||
-        EffectKind.createReference ||
-        EffectKind.beginAccess ||
-        EffectKind.openFile => result(
-          OutcomeKind.accessFailed,
-          error: fileError,
-        ),
-        EffectKind.writeFile => result(
-          OutcomeKind.fileWriteFailed,
-          error: fileError,
-        ),
-        EffectKind.keychainGet => result(
-          OutcomeKind.keychainReadFailed,
-          keychainError: keychain,
-        ),
-        EffectKind.keychainPut => result(
-          OutcomeKind.keychainStoreFailed,
-          keychainError: keychain,
-        ),
-        EffectKind.keychainList => result(
-          OutcomeKind.keychainListFailed,
-          keychainError: keychain,
-        ),
-        EffectKind.keychainDelete => result(
-          OutcomeKind.keychainDeleteFailed,
-          account: e.account,
-          keychainError: keychain,
-        ),
-        EffectKind.clipboardWrite => result(OutcomeKind.clipboardWritten),
-        EffectKind.pickNewFile => result(
-          OutcomeKind.newFilePickFailed,
-          error: fileError,
-        ),
-        EffectKind.stageNewFile => result(
-          OutcomeKind.newFileStageFailed,
-          error: fileError,
-        ),
-        EffectKind.publishNewFile => result(
-          OutcomeKind.newFilePublishFailed,
-          error: fileError,
-        ),
-        EffectKind.openUrl => result(OutcomeKind.urlOpenFailed),
-        // 无回执的资源收尾和文件显示请求不阻塞后续请求。
-        _ => null,
-      };
+    } on PlatformException catch (error) {
+      return _failure(effect, error.code);
+    } on MissingPluginException {
+      return _failure(effect, 'unsupported');
+    } on FormatException {
+      return _failure(effect, 'malformedResponse');
     }
     return null;
   }
 
-  /// 等待已受理的整条请求链，包括关闭页面后返回的系统面板回执。
+  OutcomeInput? _failure(EffectView effect, String code) => switch (effect) {
+    EffectView_PickOpenFile(:final token) => OutcomeInput.openFilePicked(
+      token: token,
+      error: _fileError(code),
+    ),
+    EffectView_PickSaveFile(:final token) => OutcomeInput.saveFilePicked(
+      token: token,
+      error: _fileError(code),
+    ),
+    EffectView_CreateReference(:final token) => OutcomeInput.referenceCreated(
+      token: token,
+      error: _fileError(code),
+    ),
+    EffectView_ReadFile(:final token) => OutcomeInput.fileRead(
+      token: token,
+      error: _fileError(code),
+    ),
+    EffectView_AtomicReplace(:final token) => OutcomeInput.fileReplaced(
+      token: token,
+      error: _fileError(code, write: true),
+    ),
+    EffectView_WriteNewFile(:final token) => OutcomeInput.newFileWritten(
+      token: token,
+      error: _fileError(code, write: true),
+    ),
+    EffectView_KeychainPut(:final token) => OutcomeInput.keychainStored(
+      token: token,
+      error: _keychainError(code),
+    ),
+    EffectView_KeychainGet(:final token) => OutcomeInput.keychainRead(
+      token: token,
+      error: _keychainError(code),
+    ),
+    EffectView_KeychainDelete(:final token) => OutcomeInput.keychainDeleted(
+      token: token,
+      error: _keychainError(code),
+    ),
+    EffectView_KeychainList(:final token) => OutcomeInput.keychainListed(
+      token: token,
+      error: _keychainError(code),
+    ),
+    EffectView_BiometricCapability(:final token) =>
+      OutcomeInput.biometricCapability(token: token),
+    EffectView_ClipboardWrite(:final token) => OutcomeInput.clipboardWritten(
+      token: token,
+    ),
+    EffectView_OpenUrl(:final token) => OutcomeInput.urlOpened(
+      token: token,
+      opened: false,
+    ),
+    _ => null,
+  };
+
   Future<void> drain() async {
     while (_accepted.isNotEmpty) {
       await Future.wait(_accepted.toList());
     }
   }
 
+  Future<void> drainSaves() async => await Future.wait(_saves.toList());
+
   void dispose() {
     _disposed = true;
+    _wake?.cancel();
     _system?.cancel();
     _drops?.cancel();
     _peer?.cancel();
-    _wake?.cancel();
     _events.close();
     _changes.close();
   }

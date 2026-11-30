@@ -20,111 +20,169 @@ final class RunnerTests: XCTestCase {
     XCTAssertTrue(requests.requestTermination())
   }
 
-  func testNewFileGrantNeverCreatesAnEmptyDestination() throws {
-    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
-    defer { try? FileManager.default.removeItem(at: directory) }
-    let destination = directory.appendingPathComponent("synthetic.bin")
-    let files = ScopedFiles()
-    let first = try files.selectNewFile(destination)
-    XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
-    try files.stageNewFile(first, bytes: Data([1, 2]))
-    XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
-    files.discardNewFile(first)
-    XCTAssertThrowsError(try files.publishNewFile(first))
-    XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
+  func testCloseTimeoutCancelsOnceAndIgnoresLateApproval() {
+    var replies: [Bool] = []
+    var cancellations = 0
+    let reply = CloseReplyOnce { replies.append($0) }
+    reply.finish(false) { cancellations += 1 }
+    reply.finish(true)
+    reply.finish(false) { cancellations += 1 }
+    XCTAssertEqual(replies, [false])
+    XCTAssertEqual(cancellations, 1)
+  }
 
-    let second = try files.selectNewFile(destination)
-    try files.stageNewFile(second, bytes: Data([1, 2]))
-    try files.publishNewFile(second)
-    XCTAssertEqual(try Data(contentsOf: destination), Data([1, 2]))
+  func testTimelyCloseApprovalSuppressesCancellation() {
+    var replies: [Bool] = []
+    let reply = CloseReplyOnce { replies.append($0) }
+    reply.finish(true)
+    reply.finish(false) { XCTFail("A completed request must not send cancellation") }
+    XCTAssertEqual(replies, [true])
+  }
+
+  func testNewFileGrantCreatesNothingUntilItIsConsumed() throws {
+    try withSyntheticDirectory { directory in
+      let destination = directory.appendingPathComponent("synthetic.bin")
+      let files = ScopedFiles()
+      let first = try files.selectNewFile(destination)
+      XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
+      files.discardSaveGrant(first)
+      XCTAssertThrowsError(try files.writeNewFile(first, bytes: Data([1, 2]))) {
+        XCTAssertEqual($0 as? FileOperationError, .notFound)
+      }
+      XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
+
+      let second = try files.selectNewFile(destination)
+      let created = try files.writeNewFile(second, bytes: Data([1, 2]))
+      let result = try files.readFile(created.reference.data, maxBytes: 2)
+      XCTAssertEqual(result.bytes, Data([1, 2]))
+      XCTAssertNotNil(created.identity)
+      XCTAssertEqual(result.identity, created.identity)
+      XCTAssertEqual(created.reference.url, destination)
+      XCTAssertThrowsError(try files.writeNewFile(second, bytes: Data([3]))) {
+        XCTAssertEqual($0 as? FileOperationError, .notFound)
+      }
+    }
   }
 
   func testNewFilePublicationPreservesCompetingDestination() throws {
-    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
-    defer { try? FileManager.default.removeItem(at: directory) }
-    let destination = directory.appendingPathComponent("synthetic.bin")
-    let files = ScopedFiles()
-    let output = try files.selectNewFile(destination)
-    try files.stageNewFile(output, bytes: Data([1]))
-    try Data([2]).write(to: destination)
-    XCTAssertThrowsError(try files.publishNewFile(output)) {
-      XCTAssertEqual($0 as? NewFileError, .alreadyExists)
+    try withSyntheticDirectory { directory in
+      let destination = directory.appendingPathComponent("synthetic.bin")
+      let files = ScopedFiles()
+      let grant = try files.selectNewFile(destination)
+      try Data([2]).write(to: destination)
+      XCTAssertThrowsError(try files.writeNewFile(grant, bytes: Data([1]))) {
+        XCTAssertEqual($0 as? FileOperationError, .alreadyExists)
+      }
+      XCTAssertEqual(try Data(contentsOf: destination), Data([2]))
+      XCTAssertThrowsError(try files.selectNewFile(destination)) {
+        XCTAssertEqual($0 as? FileOperationError, .alreadyExists)
+      }
     }
-    files.discardNewFile(output)
-    XCTAssertEqual(try Data(contentsOf: destination), Data([2]))
-    XCTAssertThrowsError(try files.selectNewFile(destination))
   }
 
-  func testIdentityAndReadUseTheSameOpenedFileAfterPathIsReplaced() throws {
-    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: directory) }
-    let source = directory.appendingPathComponent("sample.txt")
-    try Data([1]).write(to: source)
-    let files = ScopedFiles()
-    let reference = try files.createReference(to: source)
-    let lease = try files.beginAccess(reference.data)
-    defer { try? files.endAccess(lease) }
-    let fd = try files.openFd(lease: lease, mode: .read)
-    defer { Darwin.close(fd) }
-    let original = try XCTUnwrap(ScopedFiles.identity(of: fd))
-    try Data([2]).write(to: source, options: .atomic)
-    XCTAssertEqual(try ScopedFiles.identity(of: fd), original)
-    var byte: UInt8 = 0
-    XCTAssertEqual(Darwin.read(fd, &byte, 1), 1)
-    XCTAssertEqual(byte, 1)
-    let other = try files.openFd(lease: lease, mode: .read)
-    defer { Darwin.close(other) }
-    XCTAssertNotEqual(try ScopedFiles.identity(of: other), original)
+  func testNewFilePublicationFailsBeforeWriteWhenParentIsUnavailable() throws {
+    try withSyntheticDirectory { directory in
+      let parent = directory.appendingPathComponent("parent", isDirectory: true)
+      try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: false)
+      let destination = parent.appendingPathComponent("synthetic.bin")
+      let files = ScopedFiles()
+      let grant = try files.selectNewFile(destination)
+      try FileManager.default.removeItem(at: parent)
+      XCTAssertThrowsError(try files.writeNewFile(grant, bytes: Data([1]))) {
+        XCTAssertEqual($0 as? FileOperationError, .notFound)
+      }
+      XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
+    }
   }
 
-  func testEndedLeaseCannotBeOpenedOrEndedAgain() throws {
-    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    try Data([3]).write(to: file)
-    defer { try? FileManager.default.removeItem(at: file) }
-    let files = ScopedFiles()
-    let ref = try files.createReference(to: file)
-    XCTAssertEqual(try files.resolve(ref.data).url.standardizedFileURL, file.standardizedFileURL)
-    let first = try files.beginAccess(ref.data)
-    let second = try files.beginAccess(ref.data)
-    try files.endAccess(first)
-    XCTAssertThrowsError(try files.openFd(lease: first, mode: .read))
-    XCTAssertThrowsError(try files.endAccess(first))
-    let fd = try files.openFd(lease: second, mode: .read)
-    defer { Darwin.close(fd) }
-    XCTAssertNotNil(try ScopedFiles.identity(of: fd))
-    try files.endAccess(second)
+  func testReadFileReturnsIdentityAndRespectsByteBound() throws {
+    try withSyntheticDirectory { directory in
+      let file = directory.appendingPathComponent("synthetic.bin")
+      let bytes = Data(repeating: 3, count: 64 * 1024 + 1)
+      try bytes.write(to: file)
+      let files = ScopedFiles()
+      let reference = try files.createReference(to: file)
+      XCTAssertThrowsError(try files.readFile(reference.data, maxBytes: bytes.count - 1)) {
+        XCTAssertEqual($0 as? FileOperationError, .tooLarge)
+      }
+      let result = try files.readFile(reference.data, maxBytes: bytes.count)
+      XCTAssertEqual(result.bytes, bytes)
+      XCTAssertNotNil(result.identity)
+      XCTAssertEqual(result.writable, true)
+      try Data().write(to: file)
+      let empty = try files.readFile(reference.data, maxBytes: 0)
+      XCTAssertTrue(empty.bytes.isEmpty)
+      XCTAssertEqual(empty.identity, result.identity)
+    }
+  }
+
+  func testReadFileRejectsNonregularTarget() throws {
+    try withSyntheticDirectory { directory in
+      let files = ScopedFiles()
+      let reference = try files.createReference(to: directory)
+      XCTAssertThrowsError(try files.readFile(reference.data, maxBytes: 100)) {
+        XCTAssertEqual($0 as? FileOperationError, .invalidReference)
+      }
+    }
+  }
+
+  func testAtomicReplacementPreservesModeAndReturnsPublishedIdentity() throws {
+    try withSyntheticDirectory { directory in
+      let source = directory.appendingPathComponent("synthetic.bin")
+      try Data([1]).write(to: source)
+      XCTAssertEqual(chmod(source.path, 0o640), 0)
+      let files = ScopedFiles()
+      let reference = try files.createReference(to: source)
+      let original = try XCTUnwrap(files.readFile(reference.data, maxBytes: 1).identity)
+      let published = try XCTUnwrap(files.atomicReplace(reference.data, bytes: Data([2])))
+      let result = try files.readFile(reference.data, maxBytes: 1)
+      XCTAssertEqual(result.bytes, Data([2]))
+      XCTAssertEqual(result.identity, published)
+      XCTAssertNotEqual(published, original)
+      let mode = try FileManager.default.attributesOfItem(atPath: source.path)[.posixPermissions] as? NSNumber
+      XCTAssertEqual(mode?.intValue, 0o640)
+    }
   }
 
   func testDiscardingAnEarlierDropPreservesItsReplacement() throws {
-    let firstURL = URL(fileURLWithPath: "/tmp/synthetic-A")
-    let secondURL = URL(fileURLWithPath: "/tmp/synthetic-B")
-    var drops = DroppedFileHandles()
-    let first = drops.receive(firstURL)
-    let second = drops.receive(secondURL)
-    drops.discard(first)
-    XCTAssertThrowsError(try drops.take(first))
-    XCTAssertEqual(try drops.take(second), secondURL)
-    XCTAssertThrowsError(try drops.take(second))
-    let last = drops.receive(firstURL)
-    drops.discard(last)
-    XCTAssertThrowsError(try drops.take(last))
+    try withSyntheticDirectory { directory in
+      let firstURL = directory.appendingPathComponent("synthetic-A")
+      let secondURL = directory.appendingPathComponent("synthetic-B")
+      try Data([1]).write(to: firstURL)
+      try Data([2]).write(to: secondURL)
+      var drops = DroppedFileHandles()
+      let first = try drops.receive(firstURL)
+      let second = try drops.receive(secondURL)
+      drops.discard(first)
+      XCTAssertThrowsError(try drops.take(first))
+      XCTAssertThrowsError(try drops.receive(directory)) {
+        XCTAssertEqual($0 as? FileOperationError, .invalidReference)
+      }
+      XCTAssertEqual(try drops.take(second), secondURL)
+      XCTAssertThrowsError(try drops.take(second))
+      let last = try drops.receive(firstURL)
+      drops.discard(last)
+      XCTAssertThrowsError(try drops.take(last))
+    }
+  }
+
+  private func withSyntheticDirectory(_ body: (URL) throws -> Void) throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    try body(directory)
   }
 
   func testClosingChannelCancelsProtectedReadsAndStillAllowsCleanup() async throws {
     let store = SecureStore(service: "tech.taicheng.keelune.contracts." + UUID().uuidString)
     store.cancelAuthentication()
     do {
-      _ = try await store.get("absent")
+      _ = try await store.get("absent", prompt: "Synthetic contract read")
       XCTFail("A closing store must reject new protected reads")
     } catch {
       XCTAssertEqual(error as? SecureStore.Failure, .cancelled)
     }
-    XCTAssertThrowsError(try store.delete("absent")) {
-      XCTAssertEqual($0 as? SecureStore.Failure, .notFound)
-    }
+    try store.delete("absent")
   }
 
   func testClosingStoreCompletesAPendingProtectedReadWithoutBiometricInput() async throws {
@@ -149,7 +207,7 @@ final class RunnerTests: XCTestCase {
         finished.fulfill()
       }
       do {
-        _ = try await store.get(account)
+        _ = try await store.get(account, prompt: "Synthetic contract read")
         XCTFail("A protected read must not succeed without biometric input")
       } catch {
         XCTAssertEqual(error as? SecureStore.Failure, .cancelled)
@@ -182,6 +240,33 @@ final class RunnerTests: XCTestCase {
     XCTAssertEqual(try store.list(), [])
   }
 
+  func testPuttingDuplicateAccountRecreatesItWithTheRequestedAccessPolicy() async throws {
+    let service = "tech.taicheng.keelune.contracts." + UUID().uuidString
+    let store = SecureStore(service: service)
+    let account = "synthetic-duplicate"
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecUseDataProtectionKeychain as String: true,
+      kSecAttrService as String: service,
+      kSecAttrAccount as String: account,
+    ]
+    var old = query
+    old[kSecValueData as String] = Data([1])
+    XCTAssertEqual(SecItemAdd(old as CFDictionary, nil), errSecSuccess)
+    defer { try? store.delete(account) }
+
+    try await store.put(account, Data([2]), policy: "biometryCurrentSet")
+    // A protected account need not be enumerable without interaction.
+    let context = LAContext()
+    context.interactionNotAllowed = true
+    var read = query
+    read[kSecUseAuthenticationContext as String] = context
+    read[kSecReturnData as String] = true
+    var data: CFTypeRef?
+    XCTAssertEqual(SecItemCopyMatching(read as CFDictionary, &data), errSecInteractionNotAllowed)
+    XCTAssertNil(data)
+  }
+
   func testPutRejectsAnUnknownAccessPolicyWithoutFallingBack() async throws {
     let store = SecureStore(service: "tech.taicheng.keelune.contracts." + UUID().uuidString)
     do {
@@ -197,14 +282,12 @@ final class RunnerTests: XCTestCase {
     let store = SecureStore(service: "tech.taicheng.keelune.contracts." + UUID().uuidString)
     XCTAssertEqual(try store.list(), [])
     do {
-      _ = try await store.get("absent")
+      _ = try await store.get("absent", prompt: "Synthetic contract read")
       XCTFail("A missing account must not return protected data")
     } catch {
       XCTAssertEqual(error as? SecureStore.Failure, .notFound)
     }
-    XCTAssertThrowsError(try store.delete("absent")) {
-      XCTAssertEqual($0 as? SecureStore.Failure, .notFound)
-    }
+    try store.delete("absent")
     XCTAssertThrowsError(try SecureStore.accounts(status: errSecMissingEntitlement, items: nil)) {
       XCTAssertEqual($0 as? SecureStore.Failure, .unavailable)
     }

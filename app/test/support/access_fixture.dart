@@ -2,6 +2,7 @@
 import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/vault.dart';
+import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 
 import 'workspace_fixture.dart';
@@ -17,7 +18,10 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   AccessIssue? issue;
   final intents = <AccessIntent>[];
   final drops = <String>[];
-  final created = <(String, String, String)>[];
+  final created = <(String, String)>[];
+  String? _pendingCreateName;
+  SaveBlockKindView? saveBlock;
+  final reloaded = <String>[];
 
   final systemReports = <SystemEventView>[];
   bool hang = false;
@@ -173,22 +177,54 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
     return const ReplyView(
       changed: true,
       effects: [],
-      events: [
-        EventView(kind: EventKind.locked, lockReason: LockReasonView.manual),
-      ],
+      events: [EventView.locked(reason: LockReasonView.manual)],
     );
   }
 
   @override
   ReplyView crateApiSessionReportActivity({required BigInt nowMs}) => unchanged;
   @override
+  SaveBlockKindView? crateApiWorkspaceSaveSaveBlockKind() => saveBlock;
+
+  @override
+  ReplyView crateApiWorkspaceSaveWorkspaceReloadAfterSaveBlock({
+    required String session,
+  }) {
+    reloaded.add(session);
+    saveBlock = null;
+    return crateApiSessionLock();
+  }
+
+  @override
   Future<ReplyView> crateApiSessionCreateVault({
-    required String reference,
-    required String path,
     required String name,
     required String master,
   }) async {
-    created.add((reference, path, name));
+    _pendingCreateName = name;
+    return ReplyView(
+      changed: false,
+      events: const [],
+      effects: [
+        EffectView.pickSaveFile(
+          token: BigInt.one,
+          suggestedName: '$name.kdbx',
+          extensions: const ['kdbx'],
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<ReplyView> crateApiSessionReportEffect({
+    required OutcomeInput outcome,
+    required BigInt nowMs,
+  }) async {
+    if (outcome is! OutcomeInput_SaveFilePicked) return unchanged;
+    final name = _pendingCreateName;
+    _pendingCreateName = null;
+    final grant = outcome.grant;
+    if (grant == null || name == null) return unchanged;
+    created.add((grant.token, name));
     final row = VaultSummary(
       id: 'created',
       displayName: name,
@@ -201,7 +237,7 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
     return const ReplyView(
       changed: true,
       effects: [],
-      events: [EventView(kind: EventKind.created)],
+      events: [EventView.created()],
     );
   }
 

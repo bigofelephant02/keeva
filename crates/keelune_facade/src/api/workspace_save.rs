@@ -1,12 +1,8 @@
-//! Submit a draft and relay file operation results. The save state stays in Core.
-use keelune_core::{FileError, FileIdentity, FileResult, FileSelection, draft::Revision, save};
+//! Workspace save commands and projections. Core owns publication and verification.
+use keelune_core::{FileError, draft::Revision, save};
 use zeroize::Zeroizing;
 
-use super::access::RecoveryHoldView;
-use super::session::{
-    EffectView, FileErrorView, OutcomeKind, OutcomeView, ReplyView, adopt_open_file, core,
-    file_error,
-};
+use super::session::{ReplyView, core};
 use super::workspace_structure::{
     StructureActionView, StructureDecisionView, StructureUndoDirectionView,
 };
@@ -20,17 +16,15 @@ pub enum DraftSaveIssueView {
     TitleRequired,
     Conflict,
     ExternalModification,
+    OutcomeUncertain,
     NotFound,
     PermissionDenied,
     Unsupported,
     Limit,
     Candidate,
-    StageFailed,
     WriteFailed,
     ReadFailed,
     ReadbackUnavailable,
-    RecoveryPending,
-    RecoveryStorage,
     InvalidLibraryName,
     InvalidHistoryLimit,
     ConfirmationRequired,
@@ -57,15 +51,20 @@ impl From<save::Error> for DraftSaveIssueView {
             }
             save::Error::Read(FileError::PermissionDenied)
             | save::Error::Publish(FileError::PermissionDenied) => Self::PermissionDenied,
-            save::Error::Read(FileError::Io) => Self::ReadFailed,
-            save::Error::Publish(FileError::Io) => Self::WriteFailed,
+            save::Error::OutcomeUncertain
+            | save::Error::Read(FileError::OutcomeUncertain)
+            | save::Error::Publish(FileError::OutcomeUncertain) => Self::OutcomeUncertain,
+            save::Error::Read(FileError::Unsupported)
+            | save::Error::Publish(FileError::Unsupported) => Self::Unsupported,
+            save::Error::Read(FileError::TooLarge) | save::Error::Publish(FileError::TooLarge) => {
+                Self::Limit
+            }
+            save::Error::Read(_) => Self::ReadFailed,
+            save::Error::Publish(_) => Self::WriteFailed,
             save::Error::Unsupported => Self::Unsupported,
             save::Error::Limit => Self::Limit,
             save::Error::Candidate => Self::Candidate,
-            save::Error::Stage => Self::StageFailed,
             save::Error::ReadbackUnavailable => Self::ReadbackUnavailable,
-            save::Error::RecoveryPending => Self::RecoveryPending,
-            save::Error::RecoveryStorage => Self::RecoveryStorage,
             save::Error::Structure(issue) => {
                 use keelune_core::structure::CommandError;
                 match issue {
@@ -94,17 +93,20 @@ impl From<save::Error> for DraftSaveIssueView {
 }
 
 impl DraftSaveIssueView {
-    /// 原库未被改动，用户重试同一次保存是安全的。
+    /// 可以重试保存，或仅重试读回核对。
     fn retryable(self) -> bool {
         matches!(
             self,
-            Self::StageFailed | Self::WriteFailed | Self::ReadFailed | Self::ReadbackUnavailable
+            Self::WriteFailed | Self::ReadFailed | Self::ReadbackUnavailable
         )
     }
 
     /// 重试无意义，保存入口须停用，直到用户处理外部修改或版本冲突。
     fn blocks_save(self) -> bool {
-        matches!(self, Self::ExternalModification | Self::Conflict)
+        matches!(
+            self,
+            Self::ExternalModification | Self::Conflict | Self::OutcomeUncertain
+        )
     }
 }
 
@@ -120,397 +122,109 @@ pub fn draft_save_issue_blocks_save(issue: DraftSaveIssueView) -> bool {
     issue.blocks_save()
 }
 
-#[flutter_rust_bridge::frb(sync)]
-pub fn external_modification_conflict() -> Option<u64> {
-    core().external_modification_conflict()
+pub enum SaveBlockKindView {
+    ExternalModification,
+    OutcomeUncertain,
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn acknowledge_external_modification_conflict(reference: u64) -> bool {
-    core().acknowledge_external_modification_conflict(reference)
+pub fn save_block_kind() -> Option<SaveBlockKindView> {
+    core().save_block_kind().map(|kind| match kind {
+        save::SaveBlockKind::ExternalModification => SaveBlockKindView::ExternalModification,
+        save::SaveBlockKind::OutcomeUncertain => SaveBlockKindView::OutcomeUncertain,
+    })
 }
 
-#[derive(Clone, PartialEq, Eq)]
-pub struct FileVersionView {
-    pub identity_scope: String,
-    pub identity_value: String,
-    pub digest: Vec<u8>,
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_reload_after_save_block(session: String) -> Result<ReplyView, DraftSaveIssueView> {
+    Ok(core().reload_after_save_block(&session)?.into())
 }
 
-impl From<save::FileVersion> for FileVersionView {
-    fn from(value: save::FileVersion) -> Self {
-        Self {
-            identity_scope: value.identity.scope,
-            identity_value: value.identity.value,
-            digest: value.digest.to_vec(),
-        }
-    }
+pub struct CredentialKeyFileSelectionView {
+    pub reference: u64,
+    pub display_name: String,
 }
 
-#[derive(Clone, PartialEq, Eq)]
-pub struct PreparedFileView {
-    pub reference: String,
-    pub identity_scope: String,
-    pub identity_value: String,
-    pub location_reference: String,
-}
-
-impl From<save::PreparedFile> for PreparedFileView {
-    fn from(file: save::PreparedFile) -> Self {
-        Self {
-            reference: file.reference,
-            identity_scope: file.identity.scope,
-            identity_value: file.identity.value,
-            location_reference: file.location_reference,
-        }
-    }
-}
-
-impl From<PreparedFileView> for save::PreparedFile {
-    fn from(file: PreparedFileView) -> Self {
-        Self {
-            reference: file.reference,
-            location_reference: file.location_reference,
-            identity: FileIdentity {
-                scope: file.identity_scope,
-                value: file.identity_value,
-            },
-        }
-    }
-}
-
-#[derive(Clone, PartialEq, Eq)]
-pub struct DraftSaveSlotView {
-    pub reference: String,
-    pub location_reference: String,
-}
-
-impl From<save::StageSlot> for DraftSaveSlotView {
-    fn from(slot: save::StageSlot) -> Self {
-        Self {
-            reference: slot.reference,
-            location_reference: slot.location_reference,
-        }
-    }
-}
-
-impl From<DraftSaveSlotView> for save::StageSlot {
-    fn from(slot: DraftSaveSlotView) -> Self {
-        Self {
-            reference: slot.reference,
-            location_reference: slot.location_reference,
-        }
-    }
-}
-
-#[derive(Clone, Default, PartialEq, Eq)]
-pub struct DraftSaveEffectView {
-    pub kind: Option<DraftSaveEffectKindView>,
-    pub token: u64,
-    pub reference: String,
-    pub expected: Option<FileVersionView>,
-    pub prepared: Option<PreparedFileView>,
-    pub prepared_digest: Option<Vec<u8>>,
-    pub operation_id: Option<String>,
-    pub slot: Option<DraftSaveSlotView>,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum DraftSaveEffectKindView {
-    BeginAccess,
-    OpenFile,
-    EndAccess,
-    PlanSiblingStage,
-    StageSiblingFile,
-    InspectSiblingStage,
-    DiscardSiblingStage,
-    PublishIfUnchanged,
-    ReleaseReference,
-}
-
-impl From<save::Effect> for DraftSaveEffectView {
-    fn from(effect: save::Effect) -> Self {
-        use DraftSaveEffectKindView as Kind;
-        match effect {
-            save::Effect::BeginAccess { token, reference } => Self {
-                kind: Some(Kind::BeginAccess),
-                token,
-                reference,
-                ..Default::default()
-            },
-            save::Effect::OpenFile { token, lease } => Self {
-                kind: Some(Kind::OpenFile),
-                token,
-                reference: lease,
-                ..Default::default()
-            },
-            save::Effect::EndAccess { lease } => Self {
-                kind: Some(Kind::EndAccess),
-                reference: lease,
-                ..Default::default()
-            },
-            save::Effect::PlanStage {
-                token,
-                reference,
-                operation_id,
-            } => Self {
-                kind: Some(Kind::PlanSiblingStage),
-                token,
-                reference,
-                operation_id: Some(operation_id),
-                ..Default::default()
-            },
-            save::Effect::Stage { token, reference } => Self {
-                kind: Some(Kind::StageSiblingFile),
-                token,
-                reference,
-                ..Default::default()
-            },
-            save::Effect::RecoverStage { token, slot } => Self {
-                kind: Some(Kind::InspectSiblingStage),
-                token,
-                slot: Some(slot.into()),
-                ..Default::default()
-            },
-            save::Effect::DiscardStage { token, slot } => Self {
-                kind: Some(Kind::DiscardSiblingStage),
-                token,
-                slot: Some(slot.into()),
-                ..Default::default()
-            },
-            save::Effect::Publish {
-                token,
-                reference,
-                expected,
-                prepared,
-                prepared_digest,
-            } => Self {
-                kind: Some(Kind::PublishIfUnchanged),
-                token,
-                reference,
-                expected: Some(expected.into()),
-                prepared: Some(prepared.into()),
-                prepared_digest: Some(prepared_digest.to_vec()),
-                ..Default::default()
-            },
-            save::Effect::ReleaseReference { reference } => Self {
-                kind: Some(Kind::ReleaseReference),
-                reference,
-                ..Default::default()
-            },
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum DraftSaveEventKindView {
-    Failed,
-    Saved,
-    StructureSaved,
-    HistoryDeleted,
-    LibrarySettingsSaved,
-    CredentialsSaved,
+pub enum SaveEventView {
+    Failed {
+        issue: DraftSaveIssueView,
+    },
+    Saved {
+        entry_id: String,
+        group_id: String,
+    },
+    StructureSaved {
+        reference: u64,
+        action: StructureActionView,
+        entry_id: Option<String>,
+        group_id: Option<String>,
+    },
+    HistoryDeleted {
+        entry_id: String,
+        version_id: String,
+    },
+    LibrarySettingsSaved {
+        reference: u64,
+    },
+    CredentialsSaved {
+        reference: u64,
+    },
+    CredentialKeyFilePicked {
+        selection: CredentialKeyFileSelectionView,
+    },
+    CredentialKeyFileFailed {
+        issue: DraftSaveIssueView,
+    },
     RecentSaveFailed,
-    RecoveryCompleted,
-    RecoveryHeld,
 }
 
-pub struct DraftSaveEventView {
-    pub access: Option<ReplyView>,
-    pub kind: DraftSaveEventKindView,
-    pub issue: Option<DraftSaveIssueView>,
-    pub entry_id: Option<String>,
-    pub group_id: Option<String>,
-    pub action: Option<StructureActionView>,
-    pub reference: Option<u64>,
-    pub version_id: Option<String>,
-}
-
-impl From<save::Event> for DraftSaveEventView {
+impl From<save::Event> for SaveEventView {
     fn from(event: save::Event) -> Self {
-        use DraftSaveEventKindView as Kind;
-        let mut view = Self {
-            kind: Kind::RecentSaveFailed,
-            issue: None,
-            entry_id: None,
-            group_id: None,
-            action: None,
-            reference: None,
-            version_id: None,
-            access: None,
-        };
         match event {
-            save::Event::Failed(error) => {
-                view.kind = Kind::Failed;
-                view.issue = Some(error.into());
-            }
-            save::Event::Saved { entry, group } => {
-                view.kind = Kind::Saved;
-                view.entry_id = Some(entry);
-                view.group_id = Some(group);
-            }
+            save::Event::Failed(issue) => Self::Failed {
+                issue: issue.into(),
+            },
+            save::Event::Saved { entry, group } => Self::Saved {
+                entry_id: entry,
+                group_id: group,
+            },
             save::Event::StructureSaved {
                 reference,
                 action,
                 entry,
                 group,
-            } => {
-                view.kind = Kind::StructureSaved;
-                view.reference = Some(reference);
-                view.action = Some(action.into());
-                view.entry_id = entry;
-                view.group_id = group;
-            }
-            save::Event::HistoryDeleted { entry, version } => {
-                view.kind = Kind::HistoryDeleted;
-                view.entry_id = Some(entry);
-                view.version_id = Some(version);
-            }
+            } => Self::StructureSaved {
+                reference,
+                action: action.into(),
+                entry_id: entry,
+                group_id: group,
+            },
+            save::Event::HistoryDeleted { entry, version } => Self::HistoryDeleted {
+                entry_id: entry,
+                version_id: version,
+            },
             save::Event::LibrarySettingsSaved { reference } => {
-                view.kind = Kind::LibrarySettingsSaved;
-                view.reference = Some(reference);
+                Self::LibrarySettingsSaved { reference }
             }
-            save::Event::CredentialsSaved { reference } => {
-                view.kind = Kind::CredentialsSaved;
-                view.reference = Some(reference);
-            }
-            save::Event::RecentSaveFailed => {}
-            save::Event::RecoveryCompleted { access } => {
-                view.kind = Kind::RecoveryCompleted;
-                view.access = Some(access.into());
-            }
-            save::Event::RecoveryHeld(_) => {
-                view.kind = Kind::RecoveryHeld;
-            }
-        }
-        view
-    }
-}
-
-#[flutter_rust_bridge::frb]
-pub struct DraftSaveReplyView {
-    pub effects: Vec<DraftSaveEffectView>,
-    pub events: Vec<DraftSaveEventView>,
-    /// 由 Rust 判定：为 true 时宿主通知其他窗口刷新。
-    #[frb(default = "false")]
-    pub changed: bool,
-}
-
-impl From<save::Reply> for DraftSaveReplyView {
-    fn from(reply: save::Reply) -> Self {
-        Self {
-            changed: reply.changed(),
-            effects: reply.effects.into_iter().map(Into::into).collect(),
-            events: reply.events.into_iter().map(Into::into).collect(),
+            save::Event::CredentialsSaved { reference } => Self::CredentialsSaved { reference },
+            save::Event::CredentialKeyFilePicked(file) => Self::CredentialKeyFilePicked {
+                selection: CredentialKeyFileSelectionView {
+                    reference: file.reference,
+                    display_name: file.display_name,
+                },
+            },
+            save::Event::CredentialKeyFileFailed(issue) => Self::CredentialKeyFileFailed {
+                issue: issue.into(),
+            },
+            save::Event::RecentSaveFailed => Self::RecentSaveFailed,
         }
     }
-}
-
-#[derive(Clone, Copy)]
-pub enum DraftSaveOutcomeKindView {
-    AccessLease,
-    FileOpened,
-    AccessFailed,
-    StagePlanned,
-    FileStaged,
-    StageFailed,
-    StageInspected,
-    StageDiscarded,
-    Published,
-    ConditionFailed,
-    Unsupported,
-    NotPublished,
-    Unknown,
-    Skipped,
-}
-
-pub struct DraftSaveOutcomeView {
-    pub kind: DraftSaveOutcomeKindView,
-    pub token: u64,
-    pub lease: Option<String>,
-    pub reference: Option<String>,
-    pub fd: Option<i32>,
-    pub identity_scope: Option<String>,
-    pub identity_value: Option<String>,
-    pub prepared: Option<PreparedFileView>,
-    pub error: Option<FileErrorView>,
-    pub slot: Option<DraftSaveSlotView>,
-}
-
-impl From<DraftSaveOutcomeView> for save::Outcome {
-    fn from(value: DraftSaveOutcomeView) -> Self {
-        use DraftSaveOutcomeKindView as Kind;
-        let token = value.token;
-        let access = |result| Self::Access { token, result };
-        let published = |result| Self::Published { token, result };
-        let error = || file_error(value.error);
-        match value.kind {
-            Kind::AccessLease => access(
-                value
-                    .lease
-                    .map_or(FileResult::Failed(FileError::Io), FileResult::Lease),
-            ),
-            Kind::FileOpened => access(adopt_open_file(
-                value.fd,
-                value
-                    .identity_scope
-                    .zip(value.identity_value)
-                    .map(|(scope, value)| FileIdentity { scope, value }),
-            )),
-            Kind::AccessFailed => access(FileResult::Failed(error())),
-            Kind::StagePlanned => Self::StagePlanned {
-                token,
-                result: value.error.map_or_else(
-                    || value.slot.map(Into::into).ok_or(FileError::Io),
-                    |_| Err(error()),
-                ),
-            },
-            Kind::FileStaged => Self::Staged {
-                token,
-                result: value.prepared.map(Into::into).ok_or(FileError::Io),
-            },
-            Kind::StageFailed => Self::Staged {
-                token,
-                result: Err(error()),
-            },
-            Kind::StageInspected => Self::StageRecovered {
-                token,
-                result: value
-                    .error
-                    .map_or_else(|| Ok(value.prepared.map(Into::into)), |_| Err(error())),
-            },
-            Kind::StageDiscarded => Self::StageDiscarded {
-                token,
-                result: value.error.map_or(Ok(()), |_| Err(error())),
-            },
-            Kind::Published => published(
-                value
-                    .reference
-                    .filter(|reference| !reference.is_empty())
-                    .map_or(
-                        save::Publication::Unknown { reference: None },
-                        |reference| save::Publication::Published { reference },
-                    ),
-            ),
-            Kind::ConditionFailed => published(save::Publication::ConditionFailed),
-            Kind::Unsupported => published(save::Publication::Unsupported),
-            Kind::NotPublished => published(save::Publication::NotPublished(error())),
-            Kind::Unknown => published(save::Publication::Unknown {
-                reference: value.reference,
-            }),
-            Kind::Skipped => Self::Skipped { token },
-        }
-    }
-}
-
-pub struct DraftSaveClaimView {
-    pub bytes: Option<Vec<u8>>,
 }
 
 pub fn workspace_save_draft(
     session: String,
     revision: String,
-) -> Result<DraftSaveReplyView, DraftSaveIssueView> {
+) -> Result<ReplyView, DraftSaveIssueView> {
     let revision = Revision::from_reference(&revision).ok_or(DraftSaveIssueView::Expired)?;
     Ok(core().request_draft_save(&session, &revision)?.into())
 }
@@ -519,7 +233,7 @@ pub fn workspace_commit_structure(
     session: String,
     reference: u64,
     decision: StructureDecisionView,
-) -> Result<DraftSaveReplyView, DraftSaveIssueView> {
+) -> Result<ReplyView, DraftSaveIssueView> {
     Ok(core()
         .request_structure_save(
             &session,
@@ -537,7 +251,7 @@ pub fn workspace_delete_history(
     entry_id: String,
     version_id: String,
     confirmed: bool,
-) -> Result<DraftSaveReplyView, DraftSaveIssueView> {
+) -> Result<ReplyView, DraftSaveIssueView> {
     Ok(core()
         .request_history_deletion(&session, &entry_id, &version_id, confirmed)?
         .into())
@@ -547,7 +261,7 @@ pub fn workspace_undo_structure(
     session: String,
     reference: u64,
     direction: StructureUndoDirectionView,
-) -> Result<DraftSaveReplyView, DraftSaveIssueView> {
+) -> Result<ReplyView, DraftSaveIssueView> {
     Ok(core()
         .request_structure_undo(&session, reference, direction.into())?
         .into())
@@ -619,7 +333,7 @@ pub fn workspace_save_library_settings(
     session: String,
     reference: u64,
     confirmed: bool,
-) -> Result<DraftSaveReplyView, DraftSaveIssueView> {
+) -> Result<ReplyView, DraftSaveIssueView> {
     Ok(core()
         .request_library_settings_save(&session, reference, confirmed)?
         .into())
@@ -642,7 +356,7 @@ pub struct CredentialChangeView {
 
 pub struct CredentialSaveRequestView {
     pub reference: u64,
-    pub reply: DraftSaveReplyView,
+    pub reply: ReplyView,
 }
 
 pub fn workspace_change_credentials(
@@ -679,172 +393,27 @@ pub fn workspace_change_credentials(
 pub fn workspace_retry_credentials_readback(
     session: String,
     reference: u64,
-) -> Result<DraftSaveReplyView, DraftSaveIssueView> {
+) -> Result<ReplyView, DraftSaveIssueView> {
     Ok(core()
         .retry_credentials_readback(&session, reference)?
         .into())
 }
 
-pub struct CredentialRecoveryChallengeView {
-    pub reference: u64,
-    pub original_key_file_name: Option<String>,
-    pub busy: bool,
-    pub issue: Option<RecoveryHoldView>,
-}
-
-#[derive(Clone, Copy)]
-pub enum RecoveryKeyFileView {
-    None,
-    Original,
-    Selected,
-}
-
 #[flutter_rust_bridge::frb(sync)]
-pub fn credential_recovery_challenge() -> Option<CredentialRecoveryChallengeView> {
-    core()
-        .credential_recovery_challenge()
-        .map(|challenge| CredentialRecoveryChallengeView {
-            reference: challenge.reference,
-            original_key_file_name: challenge.original_key_file_name,
-            busy: challenge.busy,
-            issue: challenge.issue.map(Into::into),
-        })
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn pick_recovery_key_file(challenge: u64) -> CredentialPickerReplyView {
-    core()
-        .pick_recovery_key_file(challenge)
-        .unwrap_or_else(|issue| save::CredentialPickerReply {
-            issue: Some(issue),
-            ..Default::default()
-        })
-        .into()
-}
-
-pub fn submit_credential_recovery(
-    challenge: u64,
-    password: String,
-    key_file: RecoveryKeyFileView,
-    key_file_reference: Option<u64>,
-) -> Result<DraftSaveReplyView, DraftSaveIssueView> {
-    let password = Zeroizing::new(password);
-    let key_file = match key_file {
-        RecoveryKeyFileView::None => save::RecoveryKeyFile::None,
-        RecoveryKeyFileView::Original => save::RecoveryKeyFile::Original,
-        RecoveryKeyFileView::Selected => save::RecoveryKeyFile::Selected {
-            reference: key_file_reference.ok_or(DraftSaveIssueView::CredentialKeyFileFailed)?,
-        },
-    };
-    Ok(core()
-        .submit_credential_recovery(challenge, password, key_file)?
-        .into())
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn cancel_credential_recovery(challenge: u64) -> Result<ReplyView, DraftSaveIssueView> {
-    Ok(core().cancel_credential_recovery(challenge)?.into())
-}
-
-pub struct CredentialKeyFileSelectionView {
-    pub reference: u64,
-    pub display_name: String,
-}
-
-pub struct CredentialPickerReplyView {
-    pub effects: Vec<EffectView>,
-    pub selection: Option<CredentialKeyFileSelectionView>,
-    pub issue: Option<DraftSaveIssueView>,
-}
-
-impl From<save::CredentialPickerReply> for CredentialPickerReplyView {
-    fn from(reply: save::CredentialPickerReply) -> Self {
-        Self {
-            effects: ReplyView::from(keelune_core::Reply {
-                effects: reply.effects,
-                events: vec![],
-            })
-            .effects,
-            selection: reply.selection.map(|file| CredentialKeyFileSelectionView {
-                reference: file.reference,
-                display_name: file.display_name,
-            }),
-            issue: reply.issue.map(Into::into),
-        }
-    }
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn workspace_pick_credential_key_file(session: String) -> CredentialPickerReplyView {
-    core()
-        .pick_credential_key_file(&session)
-        .unwrap_or_else(|issue| save::CredentialPickerReply {
-            issue: Some(issue),
-            ..Default::default()
-        })
-        .into()
+pub fn workspace_pick_credential_key_file(
+    session: String,
+) -> Result<ReplyView, DraftSaveIssueView> {
+    Ok(core().pick_credential_key_file(&session)?.into())
 }
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn workspace_clear_credential_key_file(
     session: String,
     reference: u64,
-) -> CredentialPickerReplyView {
-    match core().clear_credential_key_file(&session, reference) {
-        Ok(reply) => save::CredentialPickerReply {
-            effects: reply.effects,
-            ..Default::default()
-        },
-        Err(issue) => save::CredentialPickerReply {
-            issue: Some(issue),
-            ..Default::default()
-        },
-    }
-    .into()
-}
-
-pub fn workspace_report_credential_key_file(outcome: OutcomeView) -> CredentialPickerReplyView {
-    let result = match outcome.kind {
-        OutcomeKind::FileSelected => {
-            FileResult::Selected(outcome.selection.map(|file| FileSelection {
-                reference: file.reference,
-                file_name: file.file_name,
-                directory: file.directory,
-                writable: file.writable,
-            }))
-        }
-        OutcomeKind::AccessLease => outcome
-            .lease
-            .map_or(FileResult::Failed(FileError::Io), FileResult::Lease),
-        OutcomeKind::FileOpened => adopt_open_file(
-            outcome.fd,
-            outcome
-                .identity_scope
-                .zip(outcome.identity_value)
-                .map(|(scope, value)| FileIdentity { scope, value }),
-        ),
-        OutcomeKind::AccessFailed => FileResult::Failed(file_error(outcome.error)),
-        _ => FileResult::Failed(FileError::Io),
-    };
-    core()
-        .report_credential_key_file(outcome.token, result)
-        .into()
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn claim_draft_save_effect(token: u64) -> Option<DraftSaveClaimView> {
-    core()
-        .claim_save_effect(token)
-        .map(|claim| DraftSaveClaimView {
-            bytes: match claim {
-                save::Claim::Perform => None,
-                save::Claim::Stage(bytes) => Some(bytes.to_vec()),
-            },
-        })
-}
-
-pub fn report_draft_save_effect(outcome: DraftSaveOutcomeView) -> DraftSaveReplyView {
-    core().report_save(outcome.into()).into()
+) -> Result<ReplyView, DraftSaveIssueView> {
+    Ok(core()
+        .clear_credential_key_file(&session, reference)?
+        .into())
 }
 
 #[cfg(test)]
@@ -852,7 +421,7 @@ mod tests {
     use super::DraftSaveIssueView as Issue;
     use super::{draft_save_issue_blocks_save, draft_save_issue_retryable};
 
-    const ALL: [Issue; 27] = [
+    const ALL: [Issue; 25] = [
         Issue::Busy,
         Issue::Unavailable,
         Issue::Expired,
@@ -860,17 +429,15 @@ mod tests {
         Issue::TitleRequired,
         Issue::Conflict,
         Issue::ExternalModification,
+        Issue::OutcomeUncertain,
         Issue::NotFound,
         Issue::PermissionDenied,
         Issue::Unsupported,
         Issue::Limit,
         Issue::Candidate,
-        Issue::StageFailed,
         Issue::WriteFailed,
         Issue::ReadFailed,
         Issue::ReadbackUnavailable,
-        Issue::RecoveryPending,
-        Issue::RecoveryStorage,
         Issue::InvalidLibraryName,
         Issue::InvalidHistoryLimit,
         Issue::ConfirmationRequired,
@@ -884,39 +451,40 @@ mod tests {
 
     #[test]
     fn only_unwritten_or_unconfirmed_failures_offer_a_retry() {
-        let retryable = |issue| draft_save_issue_retryable(issue);
         for issue in [
-            Issue::StageFailed,
             Issue::WriteFailed,
             Issue::ReadFailed,
             Issue::ReadbackUnavailable,
         ] {
-            assert!(retryable(issue));
+            assert!(draft_save_issue_retryable(issue));
         }
         let others = ALL.iter().filter(|issue| {
             !matches!(
                 issue,
-                Issue::StageFailed
-                    | Issue::WriteFailed
-                    | Issue::ReadFailed
-                    | Issue::ReadbackUnavailable
+                Issue::WriteFailed | Issue::ReadFailed | Issue::ReadbackUnavailable
             )
         });
         for issue in others {
-            assert!(!retryable(*issue));
+            assert!(!draft_save_issue_retryable(*issue));
         }
     }
 
     #[test]
     fn external_change_and_version_conflict_block_saving_and_never_retry() {
-        for issue in [Issue::ExternalModification, Issue::Conflict] {
+        for issue in [
+            Issue::ExternalModification,
+            Issue::Conflict,
+            Issue::OutcomeUncertain,
+        ] {
             assert!(draft_save_issue_blocks_save(issue));
             assert!(!draft_save_issue_retryable(issue));
         }
-        for issue in ALL
-            .iter()
-            .filter(|issue| !matches!(issue, Issue::ExternalModification | Issue::Conflict))
-        {
+        for issue in ALL.iter().filter(|issue| {
+            !matches!(
+                issue,
+                Issue::ExternalModification | Issue::Conflict | Issue::OutcomeUncertain
+            )
+        }) {
             assert!(!draft_save_issue_blocks_save(*issue));
         }
     }

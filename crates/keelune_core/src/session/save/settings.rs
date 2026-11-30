@@ -127,7 +127,7 @@ impl Core {
         session: &str,
         reference: Token,
         confirmed: bool,
-    ) -> Result<Reply, Error> {
+    ) -> Result<super::super::Reply, Error> {
         self.with(|state| {
             let snapshot = save_workspace(state, session)?.snapshot;
             if let Some(reply) = state.retry_save(session, |operation| {

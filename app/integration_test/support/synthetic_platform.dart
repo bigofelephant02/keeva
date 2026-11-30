@@ -1,29 +1,9 @@
-// In the macOS Runner, feed the real Rust reader an owned POSIX descriptor for
-// a temporary synthetic file. The production Swift adapter still queries its identity.
+// A PlatformChannel substitute for temporary synthetic files.
 import 'dart:async';
-import 'dart:convert';
-import 'dart:ffi';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:keelune/platform/platform_channel.dart';
-
-final _lib = DynamicLibrary.process();
-final _allocate = _lib
-    .lookupFunction<
-      Pointer<Uint8> Function(IntPtr),
-      Pointer<Uint8> Function(int)
-    >('malloc');
-final _free = _lib
-    .lookupFunction<
-      Void Function(Pointer<Uint8>),
-      void Function(Pointer<Uint8>)
-    >('free');
-final _open = _lib
-    .lookupFunction<
-      Int32 Function(Pointer<Uint8>, Int32),
-      int Function(Pointer<Uint8>, int)
-    >('open');
 
 class SyntheticPlatform extends PlatformChannel {
   SyntheticPlatform(this.files);
@@ -35,7 +15,7 @@ class SyntheticPlatform extends PlatformChannel {
   Completer<void>? beforeNextOpen;
   File? saveTarget;
   bool chooseExport = false;
-  Uint8List? _preparedExport;
+  final _grants = <String, File>{};
   Uint8List? exported;
   BiometricCapability capability = BiometricCapability.unavailable;
   String? clipboard;
@@ -52,44 +32,34 @@ class SyntheticPlatform extends PlatformChannel {
     _refs[reference] = file;
     return PickedFile(
       reference,
-      file.path,
       writable: true,
       displayName: file.uri.pathSegments.last,
+      directory: file.parent.path,
     );
   }
 
+  FileIdentity _identity(File file) => FileIdentity('synthetic', file.path);
+
   @override
-  Future<String> beginAccess(String reference) async {
+  Future<PlatformFileRead> readFile(String reference, int maxBytes) async {
     if (denyNextAccess) {
       denyNextAccess = false;
       throw PlatformException(code: 'permissionDenied');
     }
-    if (!_refs.containsKey(reference)) {
+    final file = _refs[reference];
+    if (file == null || !await file.exists()) {
       throw PlatformException(code: 'notFound');
     }
-    return reference;
-  }
-
-  @override
-  Future<void> endAccess(String lease) async {}
-
-  @override
-  Future<int> openFd(String lease, String mode) async {
     final gate = beforeNextOpen;
     beforeNextOpen = null;
     if (gate != null) await gate.future;
-    final file = _refs[lease]!;
-    final bytes = utf8.encode(file.path);
-    final path = _allocate(bytes.length + 1);
+    final stream = await file.open();
     try {
-      path.asTypedList(bytes.length + 1)
-        ..setRange(0, bytes.length, bytes)
-        ..last = 0;
-      final fd = _open(path, 0);
-      if (fd < 0) throw PlatformException(code: 'io');
-      return fd;
+      final bytes = await stream.read(maxBytes + 1);
+      if (bytes.length > maxBytes) throw PlatformException(code: 'tooLarge');
+      return PlatformFileRead(bytes, identity: _identity(file), writable: true);
     } finally {
-      _free(path);
+      await stream.close();
     }
   }
 
@@ -99,13 +69,13 @@ class SyntheticPlatform extends PlatformChannel {
   @override
   Future<BiometricCapability> biometricCapability() async => capability;
   @override
-  Future<String> clipboardWrite(String text) async {
+  Future<String> clipboardWrite(String text, {required bool concealed}) async {
     clipboard = text;
     return 'synthetic-owner';
   }
 
   @override
-  Future<bool> clipboardClearIfOwner(String owner) async {
+  Future<bool> clipboardClearIfToken(String clipboardToken) async {
     clipboard = null;
     return true;
   }
@@ -117,7 +87,10 @@ class SyntheticPlatform extends PlatformChannel {
     String policy,
   ) async => _keys[account] = Uint8List.fromList(bytes);
   @override
-  Future<Uint8List> keychainGet(String account) async {
+  Future<Uint8List> keychainGet(
+    String account, {
+    required String prompt,
+  }) async {
     if (cancelNextAuthentication) {
       cancelNextAuthentication = false;
       throw PlatformException(code: 'cancelled');
@@ -128,40 +101,49 @@ class SyntheticPlatform extends PlatformChannel {
   }
 
   @override
-  Future<PickedFile?> pickSaveFile(
+  Future<SaveGrant?> pickSaveFile(
     String suggestedName,
-    List<String> allowedExtensions,
+    List<String> extensions,
   ) async {
     final target = saveTarget;
-    return target == null ? null : _picked(target);
+    if (chooseExport) return SaveGrant('synthetic-output', suggestedName);
+    if (target == null) return null;
+    final token = 'test-save-${++_next}';
+    _grants[token] = target;
+    return SaveGrant(
+      token,
+      target.uri.pathSegments.last,
+      directory: target.parent.path,
+    );
   }
 
   @override
-  Future<void> atomicReplace(String reference, Uint8List bytes) async {
-    final dest = _refs[reference]!;
-    final temp = File('${dest.path}.pending');
-    await temp.writeAsBytes(bytes, flush: true);
-    await temp.rename(dest.path);
+  Future<PlatformCreatedFile> writeNewFile(
+    String grant,
+    Uint8List bytes,
+  ) async {
+    if (grant == 'synthetic-output') {
+      exported = Uint8List.fromList(bytes);
+      return const PlatformCreatedFile(
+        'synthetic-export',
+        'Synthetic attachment',
+      );
+    }
+    final file = _grants.remove(grant);
+    if (file == null) throw PlatformException(code: 'invalidReference');
+    if (await file.exists()) throw PlatformException(code: 'alreadyExists');
+    await file.writeAsBytes(bytes, flush: true);
+    final picked = _picked(file);
+    return PlatformCreatedFile(
+      picked.reference,
+      picked.displayName,
+      directory: picked.directory,
+      identity: _identity(file),
+    );
   }
 
   @override
-  Future<String?> pickNewFile(String name) async =>
-      chooseExport ? 'synthetic-output' : null;
-
-  @override
-  Future<void> stageNewFile(String reference, Uint8List bytes) async {
-    _preparedExport = Uint8List.fromList(bytes);
-  }
-
-  @override
-  Future<void> publishNewFile(String reference) async {
-    exported = _preparedExport!;
-  }
-
-  @override
-  Future<void> discardNewFile(String reference) async {
-    _preparedExport = null;
-  }
+  Future<void> discardSaveGrant(String grant) async => _grants.remove(grant);
 
   @override
   Future<void> keychainDelete(String account) async => _keys.remove(account);

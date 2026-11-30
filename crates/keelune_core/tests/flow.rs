@@ -7,6 +7,7 @@ use keelune_core::{
     AccessIntent, AccessIssueKind, AccessPhase, ClipboardTimeout, Event, IdleTimeout, LockReason,
     OpenError, ReadError, SystemEvent, Zeroizing,
 };
+use keelune_platform::Platform;
 use keepass::db::fields;
 use support::{Fixture, PASSWORD, SENTINEL, drive, entries, synthetic_vault};
 
@@ -90,7 +91,7 @@ fn open_unlock_browse_copy_lock() {
         "locked: copy_field rejected"
     );
     assert_eq!(p.clipboard_text(), None, "locked: clipboard untouched");
-    assert!(p.released.is_empty(), "recent reference stays held");
+    assert_eq!(p.references().len(), 1, "recent reference stays held");
 }
 
 #[test]
@@ -125,7 +126,7 @@ fn clipboard_and_idle_deadlines_follow_rust() {
     assert_eq!(p.clipboard_text(), None);
     assert!(core.workspace_start(3).is_ok());
     // 用户复制别的内容后，Rust 不清除别人的剪贴板。
-    p.clipboard_write("user text");
+    p.clipboard_write("user text", false);
     let (events, _) = drive(
         core,
         &mut p,
@@ -144,8 +145,7 @@ fn rejected_file_is_released_and_never_listed() {
         f.core.access_view().issue.unwrap().kind,
         AccessIssueKind::Open(OpenError::Read(ReadError::NotKdbx))
     );
-    assert_eq!(f.platform.released.len(), 1);
-    assert!(f.platform.references.is_empty());
+    assert!(f.platform.references().is_empty());
     assert!(f.core.access_view().recent.is_empty());
 }
 
@@ -155,17 +155,27 @@ fn recent_list_caps_at_five_and_releases_evicted_and_forgotten() {
     let mut ids = Vec::new();
     for n in 0..6 {
         let path = format!("/syn/v{n}.kdbx");
-        f.platform.files.insert(path.clone(), synthetic_vault());
+        f.platform.add_file(&path, &synthetic_vault(), true);
         ids.push(f.open(&path));
     }
     assert_eq!(f.core.access_view().recent.len(), 5);
-    assert!(f.platform.references.values().all(|p| p != "/syn/v0.kdbx"));
+    assert!(
+        f.platform
+            .references()
+            .values()
+            .all(|p| p != "/syn/v0.kdbx")
+    );
     f.run(
         f.core
             .submit_access(AccessIntent::ForgetRecent(ids[3].clone())),
     );
-    assert_eq!(f.platform.references.len(), 4);
-    assert!(f.platform.references.values().all(|p| p != "/syn/v3.kdbx"));
+    assert_eq!(f.platform.references().len(), 4);
+    assert!(
+        f.platform
+            .references()
+            .values()
+            .all(|p| p != "/syn/v3.kdbx")
+    );
     assert_eq!(f.core.access_view().recent.len(), 4);
 }
 
@@ -213,17 +223,17 @@ fn screen_lock_and_sleep_lock_by_setting_and_clear_clipboard() {
 fn reopening_same_file_retains_id_and_releases_first_reference() {
     let mut f = Fixture::new();
     let first = f.open("/syn/a.kdbx");
-    let binding = f.platform.references.keys().next().unwrap().clone();
+    let binding = f.platform.references().keys().next().unwrap().clone();
     assert_eq!(first, f.open("/syn/a.kdbx"));
     assert_eq!(f.core.access_view().recent.len(), 1);
-    assert!(f.platform.released.contains(&binding));
+    assert!(!f.platform.references().contains_key(&binding));
 }
 
 #[test]
 fn missing_file_marks_recent_unavailable_and_lock_revokes_in_flight_unlock() {
     let mut f = Fixture::new();
     let id = f.open("/syn/a.kdbx");
-    let bytes = f.platform.files.remove("/syn/a.kdbx").unwrap();
+    f.platform.move_file("/syn/a.kdbx", "/syn/moved.kdbx");
     f.unlock(&id, PASSWORD);
     assert!(
         f.core
@@ -233,7 +243,7 @@ fn missing_file_marks_recent_unavailable_and_lock_revokes_in_flight_unlock() {
             .unavailable_reason
             .is_some()
     );
-    f.platform.files.insert("/syn/a.kdbx".into(), bytes);
+    f.platform.move_file("/syn/moved.kdbx", "/syn/a.kdbx");
     f.run(f.core.submit_access(AccessIntent::Retry(id.clone())));
     let pending = f.core.submit_access(AccessIntent::UnlockWithPassword {
         id: id.clone(),
@@ -249,14 +259,10 @@ fn missing_file_marks_recent_unavailable_and_lock_revokes_in_flight_unlock() {
 #[test]
 fn create_writes_file_lists_it_and_unlocks_with_same_password() {
     let mut f = Fixture::new();
-    f.platform.next_pick = Some("/synthetic/New.kdbx".into());
-    let pick = f.platform.pick_save_file("New.kdbx").unwrap();
-    let (events, _) = f.run(
-        f.core
-            .create_vault(&pick.reference, &pick.path, "New", PASSWORD),
-    );
+    f.platform.next_save = Some("/synthetic/New.kdbx".into());
+    let (events, _) = f.run(f.core.create_vault("New", PASSWORD));
     assert!(events.contains(&Event::Created));
-    assert!(f.platform.files.contains_key("/synthetic/New.kdbx"));
+    assert!(f.platform.file_bytes("/synthetic/New.kdbx").is_some());
     let target = f.core.access_view().target.unwrap();
     assert_eq!(target.display_name.as_deref(), Some("New"));
     f.unlock(&target.id, PASSWORD);
@@ -266,22 +272,32 @@ fn create_writes_file_lists_it_and_unlocks_with_same_password() {
 #[test]
 fn create_write_failure_leaves_no_file_and_no_recent() {
     let mut f = Fixture::new();
-    f.platform.next_pick = Some("/synthetic/New.kdbx".into());
-    let pick = f.platform.pick_save_file("New.kdbx").unwrap();
-    f.platform.fail_writes = true;
-    let (events, _) = f.run(
-        f.core
-            .create_vault(&pick.reference, &pick.path, "New", PASSWORD),
+    f.platform.next_save = Some("/synthetic/New.kdbx".into());
+    let (events, _) = support::drive_with(
+        &f.core,
+        &mut f.platform,
+        f.core.create_vault("New", PASSWORD),
+        0,
+        |effect| {
+            let keelune_core::Effect::WriteNewFile { token, .. } = effect else {
+                return None;
+            };
+            assert!(f.core.claim_effect(*token));
+            Some(keelune_core::Outcome::NewFileWritten {
+                token: *token,
+                result: Err(keelune_core::FileError::PermissionDenied),
+            })
+        },
     );
     assert!(events.contains(&Event::CreateFailed(OpenError::PermissionDenied)));
-    assert!(!f.platform.files.contains_key("/synthetic/New.kdbx"));
+    assert!(f.platform.file_bytes("/synthetic/New.kdbx").is_none());
     assert!(f.core.access_view().recent.is_empty());
 }
 
 #[test]
 fn read_only_file_is_marked_in_recent_and_still_unlocks() {
     let mut f = Fixture::new();
-    f.platform.read_only.insert("/syn/a.kdbx".into());
+    f.platform.set_writable("/syn/a.kdbx", false);
     let id = f.open("/syn/a.kdbx");
     assert!(f.core.access_view().target.unwrap().read_only);
     f.unlock(&id, PASSWORD);
@@ -304,3 +320,6 @@ mod workspace;
 
 #[path = "flow/quick_unlock.rs"]
 mod quick_unlock;
+
+#[path = "flow/save.rs"]
+mod save;

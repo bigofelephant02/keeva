@@ -1,20 +1,14 @@
-//! Read one user-selected key file into a session- and snapshot-bound slot.
+//! One unlocked key-file selector backed by bounded platform reads.
+use zeroize::Zeroizing;
 
-use std::{fs::File, io::Read};
-
-use super::{Core, Error, FileIdentity, FileResult, State, Token, save_workspace};
-use crate::{
-    Effect, FileError, FileRequest, FileSelection, Reply, Zeroizing,
-    kdbx::{MAX_KEYFILE_BYTES, canonical_keyfile},
+use super::super::{
+    Core, Effect, Event as SessionEvent, FileError, FileIdentity, FileRead, FileSelection, Outcome,
+    Reply, State, Token, workspace,
 };
+use super::{Error, Event, save_workspace};
+use crate::kdbx::{MAX_KEYFILE_BYTES, canonical_keyfile};
 
-#[derive(Default)]
-pub struct CredentialPickerReply {
-    pub effects: Vec<Effect>,
-    pub selection: Option<CredentialKeyFileSelection>,
-    pub issue: Option<Error>,
-}
-
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CredentialKeyFileSelection {
     pub reference: Token,
     pub display_name: String,
@@ -26,198 +20,102 @@ pub(in crate::session) struct CredentialPicker {
     selected: Option<Selected>,
 }
 
-struct Binding {
-    epoch: u64,
-    owner: Owner,
-    source_identity: FileIdentity,
-}
-
-#[derive(PartialEq, Eq)]
-enum Owner {
-    Workspace { session: String, snapshot: Token },
-    Recovery { challenge: Token },
-}
-
-struct Selected {
-    binding: Binding,
-    reference: Token,
-    file: FileSelection,
-    factor: Zeroizing<String>,
+struct Pick {
+    token: Token,
+    snapshot: Token,
+    original: FileIdentity,
+    phase: Phase,
+    source: Option<FileSelection>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Phase {
     Choosing,
-    StartingAccess,
-    Opening,
     Reading,
 }
 
-struct Pick {
-    binding: Binding,
-    token: Token,
-    phase: Phase,
-    source: Option<FileSelection>,
-    lease: Option<String>,
-}
-
-impl Binding {
-    fn validate(&self, state: &State) -> Result<(), Error> {
-        if state.epoch != self.epoch {
-            return Err(Error::CredentialExpired);
-        }
-        match &self.owner {
-            Owner::Workspace { session, snapshot } => {
-                let vault = save_workspace(state, session)?;
-                (vault.snapshot == *snapshot)
-                    .then_some(())
-                    .ok_or(Error::CredentialExpired)
-            }
-            Owner::Recovery { challenge } => {
-                state.waiting_credential_recovery(*challenge).map(|_| ())
-            }
-        }
-    }
-}
-
-impl Pick {
-    fn queue(
-        mut self,
-        state: &mut State,
-        phase: Phase,
-        request: FileRequest,
-    ) -> CredentialPickerReply {
-        self.phase = phase;
-        self.token = state.token();
-        let token = self.token;
-        state.credential_picker.pending = Some(self);
-        CredentialPickerReply {
-            effects: vec![Effect::Access { token, request }],
-            ..Default::default()
-        }
-    }
-
-    fn resources(self) -> (Option<String>, Option<String>) {
-        (self.lease, self.source.map(|file| file.reference))
-    }
+struct Selected {
+    snapshot: Token,
+    reference: Token,
+    file: FileSelection,
+    factor: Zeroizing<String>,
 }
 
 impl CredentialPicker {
-    pub(super) fn is_picking(&self) -> bool {
-        self.pending.is_some()
-    }
-
     pub(in crate::session) fn retains(&self, reference: &str) -> bool {
-        self.selected
+        self.pending
             .as_ref()
-            .is_some_and(|selected| selected.file.reference == reference)
+            .and_then(|p| p.source.as_ref())
+            .is_some_and(|f| f.reference == reference)
             || self
-                .pending
+                .selected
                 .as_ref()
-                .and_then(|pick| pick.source.as_ref())
-                .is_some_and(|file| file.reference == reference)
+                .is_some_and(|s| s.file.reference == reference)
+    }
+
+    pub(in crate::session) fn owns_token(&self, token: Token) -> bool {
+        self.pending
+            .as_ref()
+            .is_some_and(|pick| pick.token == token)
+    }
+
+    pub(in crate::session) fn clear_selected_without_release(&mut self) {
+        self.selected = None;
+    }
+
+    pub(in crate::session) fn cleanup(&mut self) -> Vec<String> {
+        self.pending
+            .take()
+            .and_then(|pick| pick.source)
+            .into_iter()
+            .chain(self.selected.take().map(|selected| selected.file))
+            .map(|file| file.reference)
+            .collect()
     }
 }
 
-impl State {
-    pub(in crate::session) fn discard_credential_key_after_save(&mut self) -> Option<String> {
-        self.credential_picker
-            .selected
-            .take()
-            .map(|selected| selected.file.reference)
-    }
-
-    pub(in crate::session) fn clear_credential_picker_on_lock(&mut self, reply: &mut Reply) {
-        let previous = self.discard_credential_key_after_save();
-        let (lease, pending) = self
-            .credential_picker
-            .pending
-            .take()
-            .map(Pick::resources)
-            .unwrap_or_default();
-        if let Some(lease) = lease {
-            reply.effects.push(Effect::EndAccess { lease });
-        }
-        for reference in previous.into_iter().chain(pending) {
-            let retained = self
-                .pending_save
-                .as_ref()
-                .is_some_and(|save| save.uses_reference(&reference))
-                || self.access_retains_reference(&reference);
-            let effect = Effect::ReleaseReference { reference };
-            if !retained && !reply.effects.contains(&effect) {
-                reply.effects.push(effect);
-            }
-        }
-    }
-}
-
-pub(super) fn credential_key<'a>(
+pub(super) fn selected<'a>(
     state: &'a State,
     session: &str,
     reference: Token,
 ) -> Result<(&'a FileSelection, &'a Zeroizing<String>), Error> {
-    let key = state
+    let vault = save_workspace(state, session)?;
+    let selected = vault
         .credential_picker
         .selected
         .as_ref()
-        .filter(|key| key.reference == reference && matches!(&key.binding.owner, Owner::Workspace { session: owner, .. } if owner == session))
+        .filter(|s| s.reference == reference && s.snapshot == vault.snapshot)
         .ok_or(Error::CredentialExpired)?;
-    key.binding.validate(state)?;
-    Ok((&key.file, &key.factor))
-}
-
-pub(super) fn recovery_key(
-    state: &State,
-    challenge: Token,
-    reference: Token,
-) -> Result<(&FileSelection, &Zeroizing<String>), Error> {
-    let key = state
-        .credential_picker
-        .selected
-        .as_ref()
-        .filter(|key| {
-            key.reference == reference && key.binding.owner == (Owner::Recovery { challenge })
-        })
-        .ok_or(Error::CredentialExpired)?;
-    key.binding.validate(state)?;
-    Ok((&key.file, &key.factor))
+    Ok((&selected.file, &selected.factor))
 }
 
 impl Core {
-    pub fn pick_credential_key_file(&self, session: &str) -> Result<CredentialPickerReply, Error> {
+    pub fn pick_credential_key_file(&self, session: &str) -> Result<Reply, Error> {
         self.with(|state| {
-            if state.credential_picker.pending.is_some() || state.pending_save.is_some() {
+            let vault = save_workspace(state, session)?;
+            if state.pending_save.is_some() || vault.credential_picker.pending.is_some() {
                 return Err(Error::Busy);
             }
-            let snapshot = save_workspace(state, session)?.snapshot;
-            let binding = Binding {
-                epoch: state.epoch,
-                owner: Owner::Workspace {
-                    session: session.to_owned(),
-                    snapshot,
-                },
-                source_identity: state.non_draft_source(session)?.identity,
-            };
-            Ok(begin_pick(state, binding))
-        })
-    }
-
-    pub fn pick_recovery_key_file(&self, challenge: Token) -> Result<CredentialPickerReply, Error> {
-        self.with(|state| {
-            if state.credential_picker.is_picking() || state.pending_save.is_some() {
-                return Err(Error::Busy);
-            }
-            let binding = Binding {
-                epoch: state.epoch,
-                owner: Owner::Recovery { challenge },
-                source_identity: state
-                    .waiting_credential_recovery(challenge)?
-                    .original
-                    .identity
-                    .clone(),
-            };
-            Ok(begin_pick(state, binding))
+            let snapshot = vault.snapshot;
+            let original = state.non_draft_source(session)?.identity;
+            let token = state.token();
+            workspace::unlocked_mut(state, session)
+                .map_err(|_| Error::Stale)?
+                .credential_picker
+                .pending = Some(Pick {
+                token,
+                snapshot,
+                original,
+                phase: Phase::Choosing,
+                source: None,
+            });
+            Ok(Reply {
+                effects: vec![Effect::PickOpenFile {
+                    token,
+                    extensions: vec![],
+                }],
+                events: vec![],
+            })
         })
     }
 
@@ -227,231 +125,176 @@ impl Core {
         reference: Token,
     ) -> Result<Reply, Error> {
         self.with(|state| {
-            credential_key(state, session, reference)?;
+            let vault = workspace::unlocked_mut(state, session).map_err(|_| Error::Stale)?;
             let mut reply = Reply::default();
-            if let Some(reference) = state.discard_credential_key_after_save() {
-                self.release_access_refs(state, vec![reference], &mut reply);
+            if let Some(selected) = vault
+                .credential_picker
+                .selected
+                .take_if(|s| s.reference == reference)
+            {
+                self.release_access_refs(state, vec![selected.file.reference], &mut reply);
             }
             Ok(reply)
         })
     }
 
-    pub fn report_credential_key_file(
-        &self,
-        token: Token,
-        result: FileResult,
-    ) -> CredentialPickerReply {
-        let opened = self.with(|state| self.receive_credential_file(state, token, result));
-        match opened {
-            Ok((file, identity, original)) => {
-                let factor = read_key_file(file, identity, original);
-                self.with(|state| self.finish_credential_file(state, token, factor))
-            }
-            Err(reply) => *reply,
-        }
-    }
-
-    fn receive_credential_file(
+    pub(in crate::session) fn receive_credential_picker(
         &self,
         state: &mut State,
-        token: Token,
-        result: FileResult,
-    ) -> Result<(File, Option<FileIdentity>, FileIdentity), Box<CredentialPickerReply>> {
-        let current = state
-            .credential_picker
-            .pending
-            .take_if(|pick| pick.token == token && pick.phase != Phase::Reading);
-        let mut pick = match current {
-            Some(pick) => pick,
-            None => {
-                return Err(Box::new(self.release_key_receipt(
-                    state,
-                    result,
-                    CredentialPickerReply::default(),
-                )));
-            }
+        outcome: Outcome,
+    ) -> Reply {
+        let mut reply = Reply::default();
+        let token = match &outcome {
+            Outcome::OpenFilePicked { token, .. } | Outcome::FileRead { token, .. } => *token,
+            _ => return reply,
         };
-        if let Err(issue) = pick.binding.validate(state) {
-            let reply = self.end_key_pick(state, pick, Some(issue));
-            return Err(Box::new(self.release_key_receipt(state, result, reply)));
-        }
-        let reply = match (pick.phase, result) {
-            (Phase::Choosing, FileResult::Selected(None)) => self.end_key_pick(state, pick, None),
-            (Phase::Choosing, FileResult::Selected(Some(file))) => {
-                let reference = file.reference.clone();
-                pick.source = Some(file);
-                pick.queue(
-                    state,
-                    Phase::StartingAccess,
-                    FileRequest::BeginAccess { reference },
-                )
-            }
-            (Phase::StartingAccess, FileResult::Lease(lease)) => {
-                pick.lease = Some(lease.clone());
-                pick.queue(state, Phase::Opening, FileRequest::OpenFile { lease })
-            }
-            (Phase::Opening, FileResult::Opened { file, identity }) => {
-                let original = pick.binding.source_identity.clone();
-                pick.phase = Phase::Reading;
-                state.credential_picker.pending = Some(pick);
-                return Ok((file, identity, original));
-            }
-            (_, FileResult::Failed(error)) => {
-                self.end_key_pick(state, pick, Some(Error::Read(error)))
-            }
-            (_, unexpected) => {
-                let reply = self.end_key_pick(state, pick, Some(Error::Read(FileError::Io)));
-                self.release_key_receipt(state, unexpected, reply)
-            }
-        };
-        Err(Box::new(reply))
-    }
-
-    fn finish_credential_file(
-        &self,
-        state: &mut State,
-        token: Token,
-        factor: Result<Zeroizing<String>, Error>,
-    ) -> CredentialPickerReply {
         let Some(mut pick) = state
-            .credential_picker
-            .pending
-            .take_if(|pick| pick.token == token && pick.phase == Phase::Reading)
+            .unlocked
+            .as_mut()
+            .and_then(|v| v.credential_picker.pending.take_if(|p| p.token == token))
         else {
-            return CredentialPickerReply::default();
-        };
-        let factor = match factor.and_then(|factor| {
-            pick.binding.validate(state)?;
-            if state.pending_save.is_some() {
-                return Err(Error::Busy);
-            }
-            Ok(factor)
-        }) {
-            Ok(factor) => factor,
-            Err(issue) => return self.end_key_pick(state, pick, Some(issue)),
-        };
-        let file = pick.source.take().expect("opened key file has a selection");
-        let reference = state.token();
-        let display_name = file.file_name.clone();
-        let lease = pick.lease.take().expect("opened key file has a lease");
-        let old = state.credential_picker.selected.replace(Selected {
-            binding: pick.binding,
-            reference,
-            file,
-            factor,
-        });
-        let mut reply = Reply::default();
-        reply.effects.push(Effect::EndAccess { lease });
-        if let Some(old) = old {
-            self.release_access_refs(state, vec![old.file.reference], &mut reply);
-        }
-        CredentialPickerReply {
-            effects: reply.effects,
-            selection: Some(CredentialKeyFileSelection {
-                reference,
-                display_name,
-            }),
-            issue: None,
-        }
-    }
-
-    fn end_key_pick(
-        &self,
-        state: &State,
-        pick: Pick,
-        issue: Option<Error>,
-    ) -> CredentialPickerReply {
-        let (lease, reference) = pick.resources();
-        let mut reply = Reply::default();
-        if let Some(lease) = lease {
-            reply.effects.push(Effect::EndAccess { lease });
-        }
-        if let Some(reference) = reference {
-            self.release_access_refs(state, vec![reference], &mut reply);
-        }
-        CredentialPickerReply {
-            effects: reply.effects,
-            issue,
-            selection: None,
-        }
-    }
-
-    fn release_key_receipt(
-        &self,
-        state: &State,
-        result: FileResult,
-        mut picked: CredentialPickerReply,
-    ) -> CredentialPickerReply {
-        match result {
-            FileResult::Selected(Some(file)) => {
-                let mut reply = Reply {
-                    effects: picked.effects,
-                    ..Default::default()
-                };
-                self.release_access_refs(state, vec![file.reference], &mut reply);
-                picked.effects = reply.effects;
-            }
-            FileResult::Lease(lease)
-                if state
-                    .credential_picker
-                    .pending
-                    .as_ref()
-                    .and_then(|pick| pick.lease.as_ref())
-                    != Some(&lease) =>
+            if let Outcome::OpenFilePicked {
+                result: Ok(Some(file)),
+                ..
+            } = outcome
             {
-                let effect = Effect::EndAccess { lease };
-                if !picked.effects.contains(&effect) {
-                    picked.effects.push(effect);
+                self.release_access_refs(state, vec![file.reference], &mut reply);
+            }
+            return reply;
+        };
+        let valid = state.pending_save.is_none()
+            && state.unlocked.as_ref().is_some_and(|v| {
+                v.snapshot == pick.snapshot && workspace::write_restriction(state, v).is_none()
+            });
+        if !valid {
+            let mut refs: Vec<String> = pick.source.into_iter().map(|f| f.reference).collect();
+            if let Outcome::OpenFilePicked {
+                result: Ok(Some(file)),
+                ..
+            } = outcome
+            {
+                refs.push(file.reference);
+            }
+            self.release_access_refs(state, refs, &mut reply);
+            return reply;
+        }
+        match (pick.phase, outcome) {
+            (
+                Phase::Choosing,
+                Outcome::OpenFilePicked {
+                    result: Ok(None), ..
+                },
+            ) => {}
+            (
+                Phase::Choosing,
+                Outcome::OpenFilePicked {
+                    result: Ok(Some(file)),
+                    ..
+                },
+            ) => {
+                let reference = file.reference.clone();
+                let next = state.token();
+                pick.token = next;
+                pick.phase = Phase::Reading;
+                pick.source = Some(file);
+                state
+                    .unlocked
+                    .as_mut()
+                    .expect("active vault")
+                    .credential_picker
+                    .pending = Some(pick);
+                reply.effects.push(Effect::ReadFile {
+                    token: next,
+                    reference,
+                    max_bytes: MAX_KEYFILE_BYTES as u64,
+                });
+            }
+            (
+                Phase::Reading,
+                Outcome::FileRead {
+                    result:
+                        Ok(FileRead {
+                            bytes, identity, ..
+                        }),
+                    ..
+                },
+            ) => {
+                let file = pick.source.take().expect("reading key file has selection");
+                let validated = (|| {
+                    let id = identity
+                        .filter(|i| !i.scope.is_empty() && !i.value.is_empty())
+                        .ok_or(Error::CredentialKeyFile)?;
+                    if id == pick.original {
+                        return Err(Error::CredentialSameFile);
+                    }
+                    if bytes.len() > MAX_KEYFILE_BYTES {
+                        return Err(Error::CredentialKeyFile);
+                    }
+                    canonical_keyfile(&bytes).map_err(|_| Error::CredentialKeyFile)
+                })();
+                match validated {
+                    Ok(factor) => {
+                        let reference = state.token();
+                        let display_name = file.display_name.clone();
+                        let old = state
+                            .unlocked
+                            .as_mut()
+                            .expect("active vault")
+                            .credential_picker
+                            .selected
+                            .replace(Selected {
+                                snapshot: pick.snapshot,
+                                reference,
+                                file,
+                                factor,
+                            });
+                        if let Some(old) = old {
+                            self.release_access_refs(state, vec![old.file.reference], &mut reply);
+                        }
+                        reply
+                            .events
+                            .push(SessionEvent::Save(Event::CredentialKeyFilePicked(
+                                CredentialKeyFileSelection {
+                                    reference,
+                                    display_name,
+                                },
+                            )));
+                    }
+                    Err(error) => {
+                        self.release_access_refs(state, vec![file.reference], &mut reply);
+                        reply
+                            .events
+                            .push(SessionEvent::Save(Event::CredentialKeyFileFailed(error)));
+                    }
                 }
             }
-            _ => {}
+            (
+                _,
+                Outcome::OpenFilePicked {
+                    result: Err(error), ..
+                }
+                | Outcome::FileRead {
+                    result: Err(error), ..
+                },
+            ) => {
+                if let Some(file) = pick.source {
+                    self.release_access_refs(state, vec![file.reference], &mut reply);
+                }
+                let issue = if error == FileError::TooLarge {
+                    Error::CredentialKeyFile
+                } else {
+                    Error::Read(error)
+                };
+                reply
+                    .events
+                    .push(SessionEvent::Save(Event::CredentialKeyFileFailed(issue)));
+            }
+            _ => {
+                if let Some(file) = pick.source {
+                    self.release_access_refs(state, vec![file.reference], &mut reply);
+                }
+            }
         }
-        picked
+        reply
     }
-}
-
-fn begin_pick(state: &mut State, binding: Binding) -> CredentialPickerReply {
-    Pick {
-        binding,
-        token: 0,
-        phase: Phase::Choosing,
-        source: None,
-        lease: None,
-    }
-    .queue(
-        state,
-        Phase::Choosing,
-        FileRequest::PickOpenFile { extensions: vec![] },
-    )
-}
-
-fn read_key_file(
-    mut file: File,
-    identity: Option<FileIdentity>,
-    original: FileIdentity,
-) -> Result<Zeroizing<String>, Error> {
-    let identity = identity
-        .filter(|identity| !identity.value.is_empty() && !identity.scope.is_empty())
-        .ok_or(Error::CredentialKeyFile)?;
-    if identity == original {
-        return Err(Error::CredentialSameFile);
-    }
-    let stat = file.metadata().map_err(|_| Error::Read(FileError::Io))?;
-    if !stat.is_file() || stat.len() > MAX_KEYFILE_BYTES as u64 {
-        return Err(Error::CredentialKeyFile);
-    }
-    let mut bytes = Zeroizing::new(Vec::new());
-    (&mut file)
-        .take(MAX_KEYFILE_BYTES as u64 + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|_| Error::Read(FileError::Io))?;
-    let after = file.metadata().map_err(|_| Error::Read(FileError::Io))?;
-    if bytes.len() > MAX_KEYFILE_BYTES
-        || bytes.len() as u64 != stat.len()
-        || stat.len() != after.len()
-        || stat.modified().ok() != after.modified().ok()
-    {
-        return Err(Error::CredentialKeyFile);
-    }
-    canonical_keyfile(&bytes).map_err(|_| Error::CredentialKeyFile)
 }

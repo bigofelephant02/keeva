@@ -112,6 +112,46 @@ fn capability_inventory_matches_effects() {
     assert_eq!(WakeAt { at_ms: 0 }.capability_name(), None);
 }
 
+#[test]
+fn native_and_flutter_channel_methods_match_the_capability_inventory() {
+    let swift = include_str!("../../../app/macos/Runner/MainFlutterWindow.swift");
+    let dart = include_str!("../../../app/lib/platform/platform_channel.dart");
+    let (_, handler) = swift.split_once("switch call.method {").unwrap();
+    let (handler, _) = handler.split_once("default:").unwrap();
+    let native_calls: BTreeSet<_> = handler
+        .lines()
+        .filter_map(|line| line.trim_start().strip_prefix("case \""))
+        .map(|line| line.split_once('"').unwrap().0)
+        .collect();
+    let flutter_calls: BTreeSet<_> = ["invokeMethod<", "invokeMapMethod<", "invokeListMethod<"]
+        .into_iter()
+        .flat_map(|name| dart.match_indices(name))
+        .map(|(index, _)| {
+            let (_, args) = dart[index..].split_once('(').unwrap();
+            let literal = args
+                .trim_start()
+                .strip_prefix('\'')
+                .expect("literal channel method");
+            literal.split_once('\'').unwrap().0
+        })
+        .collect();
+    // Temporary multi-window transport belongs to Stage 5 retirement.
+    let expected: BTreeSet<_> = CAPABILITIES
+        .iter()
+        .copied()
+        .chain(["openWindow", "stateChanged"])
+        .collect();
+    assert_eq!(native_calls, expected);
+    assert_eq!(flutter_calls, expected);
+    for callback in [
+        "requestClose",
+        "windowWillClose",
+        "applicationWillTerminate",
+    ] {
+        assert!(!flutter_calls.contains(callback));
+    }
+}
+
 fn run_platform_contract(platform: &mut impl Platform) {
     let f = platform.pick_open_file(&[]).unwrap().unwrap();
     let original = platform.read_file(&f.reference, 3).unwrap();

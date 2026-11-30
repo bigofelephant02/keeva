@@ -96,7 +96,7 @@ class GeneratorFixture extends AccessFixture {
     return const ReplyView(
       changed: false,
       effects: [],
-      events: [EventView(kind: EventKind.clipboardCopied)],
+      events: [EventView.clipboardCopied()],
     );
   }
 

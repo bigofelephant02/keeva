@@ -207,7 +207,7 @@ impl Store {
         Ok(upload)
     }
 
-    fn append_attachment_chunk(
+    pub(super) fn append_attachment_chunk(
         &mut self,
         session: &str,
         auth: &Authenticated,

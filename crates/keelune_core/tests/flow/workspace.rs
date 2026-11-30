@@ -72,7 +72,7 @@ fn model() -> Database {
 }
 
 fn open(f: &mut Fixture, db: &Database, path: &str) -> keelune_core::workspace::Start {
-    f.platform.files.insert(path.into(), save(db));
+    f.platform.rewrite(path, &save(db));
     let id = f.open(path);
     f.unlock(&id, PASSWORD);
     f.core.workspace_start(3).unwrap()
@@ -180,16 +180,16 @@ fn navigation_counts_active_entries_and_favorites_across_scopes() {
 fn metadata_survives_restart_and_file_changes_without_storing_text_or_crossing_files() {
     let mut f = Fixture::new();
     let mut db = model();
-    f.platform.read_only.insert("/syn/a.kdbx".into());
+    f.platform.set_writable("/syn/a.kdbx", false);
     let a = open(&mut f, &db, "/syn/a.kdbx");
     assert!(f.core.access_view().target.unwrap().read_only);
-    let original = f.platform.files["/syn/a.kdbx"].clone();
+    let original = f.platform.file_bytes("/syn/a.kdbx").unwrap().to_vec();
     let ref_a = read(&f.core, &a.session, &Scope::All, "sample.invalid")
         .entries
         .remove(0)
         .id;
     f.core.workspace_favorite(&a.session, &ref_a, true).unwrap();
-    assert!(f.platform.files["/syn/a.kdbx"] == original);
+    assert!(f.platform.file_bytes("/syn/a.kdbx") == Some(original.as_slice()));
     let tag = Scope::Tag("private-tag".into());
     f.core.workspace_remember(&a.session, tag.clone()).unwrap();
     let prefs = std::fs::read_to_string(f.dir.path().join("workspace.json")).unwrap();
@@ -263,20 +263,20 @@ fn protect_fields_and_bind_clipboard_handoff_to_the_unlocked_session() {
         .effects
         .last()
     {
-        Some(Effect::ClipboardWrite { token }) => *token,
+        Some(Effect::ClipboardWrite { token, .. }) => *token,
         _ => panic!("clipboard write request missing"),
     };
     let old = copy();
     let current = copy();
-    assert!(f.core.claim_clipboard(old).is_none());
-    assert!(f.core.claim_clipboard(current).is_some());
-    assert!(f.core.claim_clipboard(current).is_none());
+    assert!(!f.core.claim_effect(old));
+    assert!(f.core.claim_effect(current));
+    assert!(!f.core.claim_effect(current));
     assert!(
         f.core
             .report(
                 Outcome::ClipboardWritten {
                     token: current,
-                    owner: Some("one".into())
+                    clipboard_token: Some("one".into())
                 },
                 500
             )
@@ -285,7 +285,7 @@ fn protect_fields_and_bind_clipboard_handoff_to_the_unlocked_session() {
     );
     let canceled = copy();
     f.run(f.core.lock());
-    assert!(f.core.claim_clipboard(canceled).is_none());
+    assert!(!f.core.claim_effect(canceled));
     assert_eq!(
         f.core.workspace_reveal(s, &id, fields::PASSWORD, 700).err(),
         Some(OpenError::StaleSession)
@@ -515,7 +515,7 @@ fn website_failure_only_reports_the_active_claimed_request() {
         .core
         .workspace_open_website(session, &entry.id)
         .unwrap();
-    let [Effect::OpenUrl { token }] = request.effects.as_slice() else {
+    let [Effect::OpenUrl { token, .. }] = request.effects.as_slice() else {
         panic!("expected one native URL effect");
     };
     let token = *token;
@@ -526,9 +526,9 @@ fn website_failure_only_reports_the_active_claimed_request() {
     assert!(fixture.core.report(outcome(), 0).events.is_empty());
     let request_again = || fixture.core.workspace_open_website(session, &entry.id);
     assert_eq!(request_again().err(), Some(OpenError::Busy));
-    assert!(fixture.core.claim_open_url(token).is_some());
+    assert!(fixture.core.claim_effect(token));
     assert_eq!(request_again().err(), Some(OpenError::Busy));
-    assert!(fixture.core.claim_open_url(token).is_none());
+    assert!(!fixture.core.claim_effect(token));
     assert_eq!(
         fixture.core.report(outcome(), 0).events,
         [Event::WebsiteOpenFailed]
@@ -539,10 +539,10 @@ fn website_failure_only_reports_the_active_claimed_request() {
         .core
         .workspace_open_website(session, &entry.id)
         .unwrap();
-    let [Effect::OpenUrl { token }] = request.effects.as_slice() else {
+    let [Effect::OpenUrl { token, .. }] = request.effects.as_slice() else {
         panic!("expected one native URL effect");
     };
-    assert!(fixture.core.claim_open_url(*token).is_some());
+    assert!(fixture.core.claim_effect(*token));
     fixture.run(fixture.core.lock());
     assert!(
         fixture
@@ -616,23 +616,24 @@ fn totp_uses_the_current_period_and_invalidates_old_sessions() {
         let reply = core
             .workspace_copy_totp(session, entry, sampled_at)
             .unwrap();
-        let Some(Effect::ClipboardWrite { token }) = reply.effects.last() else {
+        let Some(Effect::ClipboardWrite {
+            token,
+            text,
+            concealed,
+        }) = reply.effects.last()
+        else {
             panic!("copy should request a single clipboard write");
         };
+        assert!(*concealed);
+        assert!(text.as_str() == current.code.as_str());
         *token
     };
     let token = copy_at(&f.core, 60_000);
-    assert!(
-        f.core
-            .claim_clipboard(token)
-            .as_deref()
-            .is_some_and(|text| text.as_str() == current.code.as_str())
-    );
-    assert!(f.core.claim_clipboard(token).is_none());
-
+    assert!(f.core.claim_effect(token));
+    assert!(!f.core.claim_effect(token));
     let late = copy_at(&f.core, 60_001);
     f.run(f.core.lock());
-    assert!(f.core.claim_clipboard(late).is_none());
+    assert!(!f.core.claim_effect(late));
     let new = open(&mut f, &db, "/syn/totp-b.kdbx");
     assert!(
         f.core

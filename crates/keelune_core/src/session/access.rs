@@ -1,7 +1,7 @@
 //! Unlocking is addressed by vault ID. System references never appear in an access view.
-use super::commit_recovery::staging::Evidence;
 use super::*;
 mod files;
+pub(super) use files::CheckedHeader;
 mod types;
 pub use types::*;
 
@@ -12,7 +12,6 @@ pub(super) struct AccessState {
     pub(super) target: Option<RecentVault>,
     pub(super) key: Option<FileSelection>,
     issue: Option<AccessIssue>,
-    pub(super) credential_recovery: Option<save::Pending>,
     pub(super) biometric: Option<BiometricMethod>,
     pub(super) capability_query: Option<Token>,
     pub(super) suspended: std::collections::HashSet<String>,
@@ -49,6 +48,7 @@ struct ActiveRead {
 enum Inspect {
     Open,
     Retry,
+    Reload,
     Reauthorize,
     Restore,
 }
@@ -56,23 +56,18 @@ enum Task {
     /// Only grant ownership survives revocation while the host finishes the request.
     Revoked,
     Inspect(Inspect),
-    Created {
-        name: String,
-        digest: Zeroizing<[u8; 32]>,
-    },
     ChooseKey,
     Unlock {
         digest: Zeroizing<[u8; 32]>,
         quick: bool,
         key: Option<FileSelection>,
-        recovery: Option<Box<Evidence>>,
     },
     KeyForUnlock {
         digest: Zeroizing<[u8; 32]>,
         quick: bool,
-        database: Vec<u8>,
+        database: Zeroizing<Vec<u8>>,
         draft_identity: Option<FileIdentity>,
-        recovery: Option<Box<RecoveryLogin>>,
+        writable: Option<bool>,
     },
 }
 impl Task {
@@ -87,17 +82,23 @@ impl Task {
         match self {
             Self::Revoked => unreachable!("revoked jobs cannot determine the active phase"),
             Self::Inspect(Inspect::Restore) => AccessPhase::Restoring,
-            Self::Inspect(_) | Self::ChooseKey | Self::Created { .. } => AccessPhase::Checking,
+            Self::Inspect(_) | Self::ChooseKey => AccessPhase::Checking,
             Self::Unlock { .. } | Self::KeyForUnlock { .. } => AccessPhase::Unlocking,
         }
     }
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ReceiptKind {
+    Pick,
+    Drop,
+    Read,
+}
+
 struct Job {
     epoch: u64,
     task: Task,
     file: Option<FileSelection>,
-    lease: Option<String>,
-    borrowed_reference: bool,
+    kind: ReceiptKind,
 }
 impl Job {
     fn new(epoch: u64, task: Task) -> Self {
@@ -105,21 +106,16 @@ impl Job {
             epoch,
             task,
             file: None,
-            lease: None,
-            borrowed_reference: false,
+            kind: ReceiptKind::Pick,
         }
     }
 }
 
-struct RecoveryLogin {
-    evidence: Evidence,
-    target: save::FileVersion,
-}
 impl From<&RecentVault> for FileSelection {
     fn from(v: &RecentVault) -> Self {
         Self {
             reference: v.reference.clone(),
-            file_name: v.file_name.clone(),
+            display_name: v.file_name.clone(),
             directory: Some(v.directory.clone()),
             writable: Some(!v.read_only),
         }
@@ -137,31 +133,12 @@ impl From<&RecentVault> for VaultSummary {
             last_opened_ms: v.last_opened_ms,
             read_only: v.read_only,
             unavailable_reason: v.unavailable_reason,
-            key_file_name: v.key_file.as_ref().map(|k| k.file_name.clone()),
+            key_file_name: v.key_file.as_ref().map(|k| k.display_name.clone()),
         }
     }
 }
 impl State {
-    pub(super) fn cancel_quick_file(&mut self, reply: &mut Reply) {
-        let pending = self
-            .access
-            .inflight
-            .values()
-            .any(|j| j.epoch == self.epoch && j.task.is_quick());
-        let reading = self
-            .access
-            .reading
-            .values()
-            .any(|r| r.epoch == self.epoch && r.quick);
-        if pending || reading {
-            self.lock(reply, LockReason::Switched);
-        }
-    }
-
     pub(super) fn revoke_access(&mut self) {
-        if self.access.credential_recovery.take().is_some() {
-            self.clear_credential_recovery_issue();
-        }
         for job in self.access.inflight.values_mut() {
             job.task = Task::Revoked;
         }
@@ -187,9 +164,6 @@ impl State {
         }
         if self.unlocked.is_some() {
             return AccessPhase::Unlocked;
-        }
-        if self.is_recovering_commit() {
-            return AccessPhase::Unlocking;
         }
         if matches!(self.quick, Some(PendingQuick::Unlock { .. })) {
             return AccessPhase::Unlocking;
@@ -225,46 +199,52 @@ impl State {
         });
     }
 
-    pub(super) fn hold_commit_recovery(&mut self, hold: save::RecoveryHold) {
-        if hold == save::RecoveryHold::TargetConflict {
-            self.note_external_modification();
-        }
-        self.issue(AccessIssueKind::Recovery(hold));
-    }
-
-    pub(super) fn clear_credential_recovery_issue(&mut self) {
-        if self.access.issue.as_ref().is_some_and(|issue| {
-            issue.kind == AccessIssueKind::Recovery(save::RecoveryHold::CandidateAuthentication)
-        }) {
-            self.access.issue = None;
-        }
-    }
-
-    fn queue(&mut self, job: Job, request: FileRequest, reply: &mut Reply) {
+    fn queue(&mut self, job: Job, effect: impl FnOnce(Token) -> Effect, reply: &mut Reply) {
         let token = self.token();
         self.access.inflight.insert(token, job);
-        reply.effects.push(Effect::Access { token, request });
+        reply.effects.push(effect(token));
     }
 
     fn begin(&mut self, mut job: Job, file: FileSelection, reply: &mut Reply) {
-        let request = FileRequest::BeginAccess {
-            reference: file.reference.clone(),
-        };
+        let reference = file.reference.clone();
+        let max_bytes = job.task.limit() as u64;
         job.file = Some(file);
-        self.queue(job, request, reply);
+        job.kind = ReceiptKind::Read;
+        self.queue(
+            job,
+            |token| Effect::ReadFile {
+                token,
+                reference,
+                max_bytes,
+            },
+            reply,
+        );
     }
 }
 impl Core {
-    fn commit_record(&self, library: &str) -> Result<Option<Evidence>, save::RecoveryHold> {
-        if !self.supports_safe_save {
-            return Ok(None);
+    pub(super) fn cancel_quick_file(&self, state: &mut State, reply: &mut Reply) {
+        let pending = state
+            .access
+            .inflight
+            .values()
+            .any(|j| j.epoch == state.epoch && j.task.is_quick());
+        let reading = state
+            .access
+            .reading
+            .values()
+            .any(|r| r.epoch == state.epoch && r.quick);
+        if pending || reading {
+            self.lock_state(state, reply, LockReason::Switched);
         }
-        let Some(data) = self.local_data.get() else {
-            return Ok(None);
-        };
-        data.recovery
-            .evidence(library)
-            .map_err(|_| save::RecoveryHold::Storage)
+    }
+
+    pub(super) fn begin_reload(&self, state: &mut State, file: FileSelection, reply: &mut Reply) {
+        state.access.issue = None;
+        state.begin(
+            Job::new(state.epoch, Task::Inspect(Inspect::Reload)),
+            file,
+            reply,
+        );
     }
 
     pub(super) fn begin_unlock(
@@ -275,29 +255,15 @@ impl Core {
         quick: bool,
         reply: &mut Reply,
     ) {
-        let recovery = match self.commit_record(&target.id) {
-            Ok(recovery) => recovery,
-            Err(hold) => {
-                state.hold_commit_recovery(hold);
-                return;
-            }
-        };
-        let mut file = FileSelection::from(target);
-        let borrowed_reference = recovery.is_some();
-        if let Some(evidence) = &recovery {
-            file.reference = evidence.location_reference().to_owned();
-        }
-        let mut job = Job::new(
+        let job = Job::new(
             state.epoch,
             Task::Unlock {
                 digest,
                 quick,
                 key: state.access.key.clone(),
-                recovery: recovery.map(Box::new),
             },
         );
-        job.borrowed_reference = borrowed_reference;
-        state.begin(job, file, reply);
+        state.begin(job, FileSelection::from(target), reply);
     }
     pub fn access_view(&self) -> AccessView {
         self.with(|s| self.project_access(s))
@@ -306,7 +272,7 @@ impl Core {
     fn project_access(&self, s: &State) -> AccessView {
         let mut target = s.access.target.as_ref().map(VaultSummary::from);
         if let Some(t) = &mut target {
-            t.key_file_name = s.access.key.as_ref().map(|k| k.file_name.clone());
+            t.key_file_name = s.access.key.as_ref().map(|k| k.display_name.clone());
         }
         let recent = self.recent_vaults();
         let phase = s.phase();
@@ -321,7 +287,7 @@ impl Core {
         use AccessActionKind as A;
         let available =
             !s.access.stopped && matches!(phase, AccessPhase::Locked | AccessPhase::Welcome);
-        let sign_in_available = available && s.access.credential_recovery.is_none();
+        let sign_in_available = available;
         add(A::OpenFile, None, available);
         for record in &recent {
             let id = Some(record.id.as_str());
@@ -370,6 +336,7 @@ impl Core {
                         && s.access.biometric.is_some()
                         && !s.access.suspended.contains(&v.id)
                         && !q.requires_password
+                        && v.quick_unlock.as_ref().is_none_or(|q| !q.requires_password)
                         && s.access.key == v.key_file,
                 );
             }
@@ -425,18 +392,12 @@ impl Core {
             }
             if let Some(v) = self.recent().and_then(RecentVaults::startup_selection) {
                 let file = FileSelection::from(&v);
-                let recovery = self.commit_record(&v.id);
                 self.select(s, v, &mut reply);
-                match recovery {
-                    // The durable location is opened at authentication, never adopted on a header read.
-                    Ok(Some(_)) => {}
-                    Err(hold) => s.hold_commit_recovery(hold),
-                    Ok(None) => s.begin(
-                        Job::new(s.epoch, Task::Inspect(Inspect::Restore)),
-                        file,
-                        &mut reply,
-                    ),
-                }
+                s.begin(
+                    Job::new(s.epoch, Task::Inspect(Inspect::Restore)),
+                    file,
+                    &mut reply,
+                );
             }
             if s.access.capability_query.is_none() {
                 s.refresh_capability(&mut reply);
@@ -460,7 +421,7 @@ impl Core {
             s.access.stopped = true;
             s.access.capability_query = None;
             s.sweep = None;
-            s.lock(&mut reply, LockReason::Manual);
+            self.lock_state(s, &mut reply, LockReason::Manual);
             s.close_request = None;
             let refs = self.take_selection(s);
             self.release_access_refs(s, refs, &mut reply);
@@ -513,9 +474,9 @@ impl Core {
 
     pub(super) fn select(&self, s: &mut State, record: RecentVault, reply: &mut Reply) {
         let refs = self.take_selection(s);
-        s.lock(reply, LockReason::Switched);
         s.access.key = record.key_file.clone();
         s.access.target = Some(record);
+        self.lock_state(s, reply, LockReason::Switched);
         s.access.issue = None;
         s.refresh_capability(reply);
         self.release_access_refs(s, refs, reply);
@@ -529,12 +490,14 @@ impl Core {
         let mut seen = std::collections::HashSet::new();
         for reference in refs {
             if !seen.insert(reference.clone())
-                || s.create.as_ref().is_some_and(|p| p.reference == reference)
+                || s.creation_retains(&reference)
                 || s.unlocked
                     .as_ref()
                     .and_then(|vault| vault.draft_picker.as_ref())
                     .is_some_and(|picker| picker.retains(&reference))
-                || s.credential_picker.retains(&reference)
+                || s.unlocked
+                    .as_ref()
+                    .is_some_and(|u| u.credential_picker.retains(&reference))
                 || s.pending_save
                     .as_ref()
                     .is_some_and(|save| save.uses_reference(&reference))
@@ -569,11 +532,13 @@ impl Core {
             let mut reply = Reply::default();
             if s.access.stopped || !matches!(s.phase(), AccessPhase::Welcome | AccessPhase::Locked)
             {
-                reply.effects.push(Effect::ReleaseDrop { handle });
+                reply.effects.push(Effect::DiscardHandle { handle });
             } else {
+                let mut job = Job::new(s.epoch, Task::Inspect(Inspect::Open));
+                job.kind = ReceiptKind::Drop;
                 s.queue(
-                    Job::new(s.epoch, Task::Inspect(Inspect::Open)),
-                    FileRequest::CreateReference { handle },
+                    job,
+                    |token| Effect::CreateReference { token, handle },
                     &mut reply,
                 );
             }
@@ -587,9 +552,6 @@ impl Core {
     fn submit_inner(&self, intent: AccessIntent) -> Reply {
         self.with(|s| {
             let mut reply = Reply::default();
-            if s.external_modification.is_some() {
-                return reply;
-            }
             let (kind, id) = intent.action();
             if !self
                 .project_access(s)
@@ -638,7 +600,8 @@ impl Core {
                     s.access.issue = None;
                     s.queue(
                         Job::new(s.epoch, Task::Inspect(Inspect::Open)),
-                        FileRequest::PickOpenFile {
+                        |token| Effect::PickOpenFile {
+                            token,
                             extensions: vec!["kdbx".into()],
                         },
                         &mut reply,
@@ -654,14 +617,18 @@ impl Core {
                 }
                 I::Reauthorize(_) => s.queue(
                     Job::new(s.epoch, Task::Inspect(Inspect::Reauthorize)),
-                    FileRequest::PickOpenFile {
+                    |token| Effect::PickOpenFile {
+                        token,
                         extensions: vec!["kdbx".into()],
                     },
                     &mut reply,
                 ),
                 I::ChooseKeyFile(_) => s.queue(
                     Job::new(s.epoch, Task::ChooseKey),
-                    FileRequest::PickOpenFile { extensions: vec![] },
+                    |token| Effect::PickOpenFile {
+                        token,
+                        extensions: vec![],
+                    },
                     &mut reply,
                 ),
                 I::ClearKeyFile(_) => {
@@ -694,6 +661,7 @@ impl Core {
                         reply.effects.push(Effect::KeychainGet {
                             account: q.account.clone(),
                             token,
+                            prompt: "确认身份以解锁密码库".into(),
                         });
                         s.quick = Some(PendingQuick::Unlock {
                             token,
@@ -709,25 +677,6 @@ impl Core {
 }
 
 impl State {
-    pub(super) fn check_created(&mut self, p: PendingCreate, reply: &mut Reply) {
-        let path = Path::new(&p.path);
-        let selection = FileSelection {
-            reference: p.reference,
-            file_name: path
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default(),
-            directory: path.parent().map(|p| p.to_string_lossy().into_owned()),
-            writable: Some(true),
-        };
-        let task = Task::Created {
-            name: p.name,
-            digest: p
-                .digest
-                .expect("active creation retains its verification digest"),
-        };
-        self.begin(Job::new(self.epoch, task), selection, reply);
-    }
     pub(super) fn refresh_capability(&mut self, reply: &mut Reply) {
         if self.access.stopped {
             return;

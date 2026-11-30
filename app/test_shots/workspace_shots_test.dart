@@ -240,24 +240,26 @@ void main() {
             : null,
       );
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-      api.attachmentRequest = () => DraftAttachmentReplyView(
-        effects: [attachmentEffect(EffectKind.pickOpenFile, 71)],
+      api.attachmentRequest = () => attachmentReply(
+        effects: [
+          EffectView.pickOpenFile(token: BigInt.from(71), extensions: const []),
+        ],
       );
-      api.attachmentReceipt = (_) => DraftAttachmentReplyView(
-        effects: const [],
-        decision: DraftAttachmentDecisionView(
+      api.attachmentReceipt = (_) => attachmentReply(
+        status: DraftAttachmentStatusView.confirmReplacement(
           token: BigInt.from(72),
           name: '合成交接清单_v2.txt',
         ),
       );
-      api.attachmentDecision = (replace) => DraftAttachmentReplyView(
-        effects: const [],
-        draft: replace
-            ? api.attachmentView(
-                DraftAttachmentView(
-                  name: '合成交接清单_v2.txt',
-                  size: BigInt.from(168),
-                  state: DraftAttachmentStateView.replacement,
+      api.attachmentDecision = (replace) => attachmentReply(
+        status: replace
+            ? DraftAttachmentStatusView.accepted(
+                draft: api.attachmentView(
+                  DraftAttachmentView(
+                    name: '合成交接清单_v2.txt',
+                    size: BigInt.from(168),
+                    state: DraftAttachmentStateView.replacement,
+                  ),
                 ),
               )
             : null,

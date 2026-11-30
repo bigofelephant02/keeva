@@ -202,7 +202,7 @@ void main() {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('keelune/platform'),
       (call) async => call.method == 'pickSaveFile' && path != null
-          ? {'reference': 'ref-new', 'path': path}
+          ? {'token': 'grant-new', 'displayName': 'New.kdbx', 'directory': '/s'}
           : null,
     );
   }
@@ -230,7 +230,7 @@ void main() {
     expect(api.created, isEmpty);
     // 表单仍在，输入保留；只更正确认密码即可提交。
     await fillCreate(tester, open: false);
-    expect(api.created, [('ref-new', '/s/New.kdbx', 'New')]);
+    expect(api.created, [('grant-new', 'New')]);
   });
 
   testWidgets('新建：取消保存面板不提交', (tester) async {
@@ -324,7 +324,7 @@ void main() {
     await pump(tester, const []);
     stubSavePanel(tester, '/s/New.kdbx');
     await fillCreate(tester);
-    expect(api.created, [('ref-new', '/s/New.kdbx', 'New')]);
+    expect(api.created, [('grant-new', 'New')]);
     expect(find.byKey(const Key('create-submit')), findsNothing);
     await tester.enterText(find.byKey(const Key('password')), 'pw');
     await tester.tap(find.byKey(const Key('unlock')));
@@ -560,9 +560,7 @@ void main() {
       const ReplyView(
         changed: true,
         effects: [],
-        events: [
-          EventView(kind: EventKind.locked, lockReason: LockReasonView.idle),
-        ],
+        events: [EventView.locked(reason: LockReasonView.idle)],
       ),
     );
     await tester.pumpAndSettle();
@@ -1021,12 +1019,7 @@ void main() {
         const ReplyView(
           changed: false,
           effects: [],
-          events: [
-            EventView(
-              kind: EventKind.locked,
-              lockReason: LockReasonView.screenLocked,
-            ),
-          ],
+          events: [EventView.locked(reason: LockReasonView.screenLocked)],
         ),
       );
       await tester.pumpAndSettle();
@@ -1056,7 +1049,7 @@ void main() {
         ReplyView(
           changed: true,
           effects: const [],
-          events: [EventView(kind: EventKind.locked, lockReason: reason)],
+          events: [EventView.locked(reason: reason)],
         ),
       );
       await tester.pump();
@@ -1077,7 +1070,7 @@ void main() {
         ReplyView(
           changed: true,
           effects: const [],
-          events: [EventView(kind: EventKind.locked, lockReason: reason)],
+          events: [EventView.locked(reason: reason)],
         ),
       );
       await tester.pump();

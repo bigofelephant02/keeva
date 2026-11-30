@@ -4,7 +4,7 @@ mod attachments;
 mod model;
 pub(super) mod write;
 
-pub use attachment_picker::{AttachmentPickerReply, AttachmentPickerStatus};
+pub use attachment_picker::AttachmentPickerStatus;
 pub use attachments::{Attachment, AttachmentState, CHUNK_BYTES, Upload};
 pub use model::{Change, Field, Form, RemovedField, StandardField, Template};
 
@@ -105,6 +105,7 @@ impl Revision {
     }
 }
 
+#[derive(PartialEq, Eq)]
 pub struct View {
     pub revision: Revision,
     pub entry: Option<Uuid>,

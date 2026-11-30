@@ -4,12 +4,14 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
-import 'access.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'session.dart';
 import 'workspace_save.dart';
+import 'workspace_structure.dart';
+part 'workspace_draft.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `project`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`
@@ -61,7 +63,7 @@ DraftView workspaceFillDraftPassword({
   candidateId: candidateId,
 );
 
-DraftAttachmentReplyView workspacePickDraftAttachment({
+ReplyView workspacePickDraftAttachment({
   required String session,
   required String revision,
   required BigInt operation,
@@ -71,7 +73,7 @@ DraftAttachmentReplyView workspacePickDraftAttachment({
   operation: operation,
 );
 
-DraftAttachmentReplyView workspaceDecideDraftAttachment({
+ReplyView workspaceDecideDraftAttachment({
   required BigInt token,
   required bool replace,
 }) => RustLib.instance.api.crateApiWorkspaceDraftWorkspaceDecideDraftAttachment(
@@ -79,68 +81,25 @@ DraftAttachmentReplyView workspaceDecideDraftAttachment({
   replace: replace,
 );
 
-/// A file-open receipt transfers the owned descriptor to Rust for bounded reading.
-/// This runs on FRB's asynchronous executor and never returns attachment bytes.
-Future<DraftAttachmentReplyView> workspaceReportDraftAttachment({
-  required OutcomeView outcome,
-}) => RustLib.instance.api.crateApiWorkspaceDraftWorkspaceReportDraftAttachment(
-  outcome: outcome,
-);
-
-class DraftAttachmentDecisionView {
-  final BigInt token;
-  final String name;
-
-  const DraftAttachmentDecisionView({required this.token, required this.name});
-
-  @override
-  int get hashCode => token.hashCode ^ name.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is DraftAttachmentDecisionView &&
-          runtimeType == other.runtimeType &&
-          token == other.token &&
-          name == other.name;
-}
-
-class DraftAttachmentReplyView {
-  final List<EffectView> effects;
-  final DraftView? draft;
-  final DraftAttachmentDecisionView? decision;
-  final DraftIssueView? issue;
-  final FileErrorView? fileError;
-
-  const DraftAttachmentReplyView({
-    required this.effects,
-    this.draft,
-    this.decision,
-    this.issue,
-    this.fileError,
-  });
-
-  @override
-  int get hashCode =>
-      effects.hashCode ^
-      draft.hashCode ^
-      decision.hashCode ^
-      issue.hashCode ^
-      fileError.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is DraftAttachmentReplyView &&
-          runtimeType == other.runtimeType &&
-          effects == other.effects &&
-          draft == other.draft &&
-          decision == other.decision &&
-          issue == other.issue &&
-          fileError == other.fileError;
-}
-
 enum DraftAttachmentStateView { saved, added, replacement }
+
+@freezed
+sealed class DraftAttachmentStatusView with _$DraftAttachmentStatusView {
+  const DraftAttachmentStatusView._();
+
+  const factory DraftAttachmentStatusView.accepted({required DraftView draft}) =
+      DraftAttachmentStatusView_Accepted;
+  const factory DraftAttachmentStatusView.confirmReplacement({
+    required BigInt token,
+    required String name,
+  }) = DraftAttachmentStatusView_ConfirmReplacement;
+  const factory DraftAttachmentStatusView.rejected({
+    required DraftIssueView issue,
+  }) = DraftAttachmentStatusView_Rejected;
+  const factory DraftAttachmentStatusView.readFailed({
+    required FileErrorView error,
+  }) = DraftAttachmentStatusView_ReadFailed;
+}
 
 class DraftAttachmentView {
   final String name;
@@ -280,7 +239,7 @@ enum DraftIssueKindView {
   protectionFailed,
 }
 
-class DraftIssueView implements FrbException {
+class DraftIssueView {
   final DraftIssueKindView kind;
   final List<String> fields;
 

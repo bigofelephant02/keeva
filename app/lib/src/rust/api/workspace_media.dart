@@ -10,7 +10,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'session.dart';
 import 'vault.dart';
 import 'workspace.dart';
+import 'workspace_draft.dart';
 import 'workspace_save.dart';
+import 'workspace_structure.dart';
 
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`
 

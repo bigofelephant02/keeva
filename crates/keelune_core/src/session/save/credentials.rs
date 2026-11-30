@@ -3,9 +3,9 @@ use crate::kdbx::writer::CertifiedSource;
 use crate::kdbx::{MAX_PASSWORD_BYTES, ReadError, canonical_keyfile};
 
 use super::super::{FileSelection, password_digest};
-use super::credential_picker::credential_key;
 use super::operation::write_error;
 use super::*;
+use crate::kdbx::writer::PreparedCandidate;
 
 #[derive(Clone, Copy)]
 pub enum CredentialKeyFileChange {
@@ -23,7 +23,7 @@ pub struct CredentialChange {
 
 pub struct CredentialSaveRequest {
     pub reference: Token,
-    pub reply: Reply,
+    pub reply: super::super::Reply,
 }
 
 #[derive(Clone)]
@@ -176,7 +176,8 @@ impl Core {
                 CredentialKeyFileChange::Keep => (KeyFile::Keep, None),
                 CredentialKeyFileChange::Remove => (KeyFile::Remove, None),
                 CredentialKeyFileChange::Replace { reference } => {
-                    let (selection, factor) = credential_key(state, session, reference)?;
+                    let (selection, factor) =
+                        credential_picker::selected(state, session, reference)?;
                     (KeyFile::Replace(selection.clone()), Some(factor.clone()))
                 }
             };
@@ -200,11 +201,11 @@ impl Core {
         &self,
         session: &str,
         reference: Token,
-    ) -> Result<Reply, Error> {
+    ) -> Result<super::super::Reply, Error> {
         self.with(|state| {
             save_workspace(state, session)?;
             let pending = state.pending_save.as_ref().ok_or(Error::CredentialExpired)?;
-            if pending.publication_uncertain.is_none() {
+            if !pending.is_unresolved() {
                 return Err(Error::Busy);
             }
             state.retry_save(session, |operation| {

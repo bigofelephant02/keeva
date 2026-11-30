@@ -1,200 +1,230 @@
-//! Use the actual target descriptor before exposing a saved workspace snapshot.
-use std::io::Read;
+//! Verify reads before replacement and after publication without holding the session lock.
+use sha2::{Digest, Sha256};
 
-use super::*;
-use crate::kdbx::writer::CertifiedSource;
-use crate::kdbx::{self, MAX_DATABASE_BYTES, MAX_KEYFILE_BYTES};
+use super::super::{
+    Core, Effect, Event as SessionEvent, FileError, FileIdentity, FileRead, Reply, State, Token,
+    draft, kdbx, workspace,
+};
+use super::{
+    Error, Event, FileVersion, Operation, Pending, Phase, SaveFactors, VerifiedModel,
+    source_factors,
+};
+use crate::kdbx::writer::PreparedCandidate;
+
+pub(super) struct SaveRead {
+    pub(super) token: Token,
+    pub(super) phase: ReadKind,
+    pub(super) session: String,
+    pub(super) operation: Operation,
+    pub(super) original: FileVersion,
+    pub(super) expected_digest: Option<[u8; 32]>,
+    pub(super) expected_identity: Option<FileIdentity>,
+    pub(super) uncertain: bool,
+    pub(super) read: FileRead,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ReadKind {
+    KeyFile,
+    Original,
+    Published,
+}
+
+pub(super) enum VerifiedRead {
+    KeyFile,
+    Candidate {
+        candidate: PreparedCandidate,
+        expected_digest: [u8; 32],
+        factors: SaveFactors,
+    },
+    Published {
+        model: Option<Box<VerifiedModel>>,
+        version: FileVersion,
+    },
+    UncertainCandidate,
+    UncertainOriginal,
+}
 
 impl Core {
-    pub(super) fn read_save_file(&self, task: ReadTask) -> Result<ReadValue, Error> {
-        let mut encrypted = Zeroizing::new(Vec::new());
-        let selecting_key = task.purpose == ReadPurpose::SelectedKeyFile;
-        let limit = if selecting_key {
-            MAX_KEYFILE_BYTES
-        } else {
-            MAX_DATABASE_BYTES
-        };
-        task.file
-            .take(limit as u64 + 1)
-            .read_to_end(&mut encrypted)
-            .map_err(|_| {
-                if selecting_key {
-                    Error::CredentialKeyFile
+    pub(super) fn process_save_read(&self, task: SaveRead) -> Result<VerifiedRead, Error> {
+        let FileRead {
+            bytes,
+            identity,
+            writable,
+        } = task.read;
+        let identity = identity.filter(|id| !id.scope.is_empty() && !id.value.is_empty());
+        match task.phase {
+            ReadKind::KeyFile => {
+                let id = identity.ok_or(Error::CredentialKeyFile)?;
+                if id == task.original.identity {
+                    return Err(Error::CredentialSameFile);
+                }
+                if bytes.len() > kdbx::MAX_KEYFILE_BYTES {
+                    return Err(Error::CredentialKeyFile);
+                }
+                let Operation::Credentials(credentials) = &task.operation else {
+                    return Err(Error::Stale);
+                };
+                credentials.verify_selected_file(&bytes)?;
+                Ok(VerifiedRead::KeyFile)
+            }
+            ReadKind::Original => {
+                if writable == Some(false) {
+                    return Err(Error::Publish(FileError::PermissionDenied));
+                }
+                if bytes.len() > kdbx::MAX_DATABASE_BYTES {
+                    return Err(Error::Limit);
+                }
+                let observed = FileVersion::observed(identity.ok_or(Error::Unavailable)?, &bytes);
+                if observed != task.original {
+                    return Err(Error::ExternalModification);
+                }
+                let candidate =
+                    self.prepare_operation(&task.operation, &task.session, &observed, &bytes)?;
+                if candidate.source_sha256() != &task.original.digest {
+                    return Err(Error::ExternalModification);
+                }
+                let factors =
+                    self.save_verify_factors(&task.operation, &task.session, &observed)?;
+                let expected_digest = Sha256::digest(candidate.encrypted_bytes()).into();
+                Ok(VerifiedRead::Candidate {
+                    candidate,
+                    expected_digest,
+                    factors,
+                })
+            }
+            ReadKind::Published => {
+                if bytes.len() > kdbx::MAX_DATABASE_BYTES {
+                    return Err(Error::ReadbackUnavailable);
+                }
+                let observed_digest: [u8; 32] = Sha256::digest(&bytes).into();
+                let expected_digest = task.expected_digest.ok_or(Error::ReadbackUnavailable)?;
+                if task.uncertain
+                    && observed_digest == task.original.digest
+                    && identity.as_ref() == Some(&task.original.identity)
+                {
+                    return Ok(VerifiedRead::UncertainOriginal);
+                }
+                if observed_digest != expected_digest {
+                    return Err(Error::ExternalModification);
+                }
+                let Some(observed_identity) = identity else {
+                    return Err(Error::OutcomeUncertain);
+                };
+                if task
+                    .expected_identity
+                    .as_ref()
+                    .is_some_and(|expected| expected != &observed_identity)
+                {
+                    return Err(Error::OutcomeUncertain);
+                }
+                let version = FileVersion {
+                    identity: observed_identity,
+                    digest: observed_digest,
+                };
+                let factors = self.with(|state| {
+                    state
+                        .pending_save
+                        .as_ref()
+                        .filter(|save| save.token == task.token && save.epoch == state.epoch)
+                        .and_then(Pending::verify_factors)
+                });
+                let model = if let Some(factors) = factors {
+                    let key = factors.key_file.as_deref().map(String::as_str);
+                    let database = kdbx::read_with_canonical_factors(&bytes, &factors.digest, key)
+                        .map_err(|_| Error::ReadbackUnavailable)?;
+                    let draft_auth = self
+                        .supports_safe_save
+                        .then(|| {
+                            draft::Authenticated::new(
+                                version.identity.clone(),
+                                &bytes,
+                                &factors.digest,
+                                key,
+                            )
+                        })
+                        .flatten();
+                    Some(Box::new(VerifiedModel {
+                        database,
+                        draft_auth,
+                        digest: factors.digest,
+                    }))
                 } else {
-                    Error::Read(FileError::Io)
+                    None
+                };
+                if task.uncertain {
+                    return Ok(VerifiedRead::UncertainCandidate);
                 }
-            })?;
-        if selecting_key {
-            if task.identity == task.original.identity {
-                return Err(Error::CredentialSameFile);
+                Ok(VerifiedRead::Published { model, version })
             }
-            match &task.operation {
-                Operation::Credentials(credentials) => {
-                    credentials.verify_selected_file(&encrypted)?
-                }
-                Operation::Recovery(recovery) => {
-                    if task
-                        .record
-                        .as_ref()
-                        .is_some_and(|record| task.identity == record.staged.identity)
-                    {
-                        return Err(Error::CredentialSameFile);
-                    }
-                    let expected = recovery
-                        .factors
-                        .as_ref()
-                        .and_then(|factors| factors.key_file.as_ref())
-                        .ok_or(Error::CredentialExpired)?;
-                    let observed = kdbx::canonical_keyfile(&encrypted)
-                        .map_err(|_| Error::CredentialKeyFile)?;
-                    if observed != *expected {
-                        return Err(Error::CredentialKeyFile);
-                    }
-                }
-                _ => return Err(Error::CredentialExpired),
-            }
-            return Ok(ReadValue::SelectedKeyFileVerified);
         }
-        if encrypted.len() > limit {
-            return Err(Error::Limit);
-        }
-        let observed = FileVersion::observed(task.identity, &encrypted);
-        let matches = if task.purpose == ReadPurpose::Published
-            && let Some(record) = &task.record
-        {
-            record.reconcile(Some(&observed), None) == commit_recovery::Decision::Finish
-        } else {
-            observed == task.expected
-        };
-        if !matches {
-            if task.publication_uncertain && observed == task.original {
-                return Err(Error::Publish(FileError::Io));
-            }
-            return Err(Error::ExternalModification);
-        }
-        if task.purpose == ReadPurpose::Original {
-            return Ok(ReadValue::Candidate(self.prepare_operation(
-                &task.operation,
-                &task.session,
-                &observed,
-                &encrypted,
-            )?));
-        }
-        if let Operation::Recovery(recovery) = &task.operation {
-            let factors = recovery
-                .factors
-                .as_ref()
-                .ok_or(Error::ReadbackUnavailable)?;
-            if task.purpose == ReadPurpose::RecoveryStage {
-                let key_file = factors.key_file.as_deref().map(String::as_str);
-                CertifiedSource::open(&encrypted, &factors.digest, key_file).map_err(|error| {
-                    if error == WriteError::Read(crate::ReadError::WrongPassword) {
-                        Error::Candidate
-                    } else {
-                        Error::Stage
-                    }
-                })?;
-                return Ok(ReadValue::RecoveryStageVerified);
-            }
-            return Ok(ReadValue::Verified {
-                model: Some(Box::new(
-                    self.authenticated_save_model(&encrypted, &observed, factors)?,
-                )),
-                version: observed,
-            });
-        }
-
-        let factors = self.with(|state| -> Result<Option<SaveFactors>, Error> {
-            let Ok(live) = workspace::unlocked(state, &task.session) else {
-                return Ok(None);
-            };
-            let mut factors =
-                source_factors(live, &task.original).map_err(|_| Error::ReadbackUnavailable)?;
-            if let Operation::Credentials(credentials) = &task.operation {
-                factors = credentials.verify_factors(factors)?;
-            }
-            Ok(Some(factors))
-        })?;
-        let model = factors
-            .as_ref()
-            .map(|factors| self.authenticated_save_model(&encrypted, &observed, factors))
-            .transpose()?
-            .map(Box::new);
-        Ok(ReadValue::Verified {
-            model,
-            version: observed,
-        })
     }
 
-    fn authenticated_save_model(
+    fn save_verify_factors(
         &self,
-        encrypted: &[u8],
-        observed: &FileVersion,
-        factors: &SaveFactors,
-    ) -> Result<VerifiedModel, Error> {
-        let key_file = factors.key_file.as_deref().map(String::as_str);
-        let digest = &factors.digest;
-        let database = kdbx::read_with_canonical_factors(encrypted, digest, key_file)
-            .map_err(|_| Error::ReadbackUnavailable)?;
-        let draft_auth = if self.supports_safe_save {
-            draft::Authenticated::new(observed.identity.clone(), encrypted, digest, key_file)
-        } else {
-            None
-        };
-        Ok(VerifiedModel {
-            database,
-            draft_auth,
-            digest: digest.clone(),
-        })
+        operation: &Operation,
+        session: &str,
+        original: &FileVersion,
+    ) -> Result<SaveFactors, Error> {
+        let current =
+            self.with(|state| source_factors(super::save_workspace(state, session)?, original))?;
+        match operation {
+            Operation::Credentials(credentials) => credentials.verify_factors(current),
+            _ => Ok(current),
+        }
     }
 
     pub(super) fn complete_save_read(
         &self,
         state: &mut State,
         token: Token,
-        outcome: Result<ReadValue, Error>,
+        outcome: Result<VerifiedRead, Error>,
         reply: &mut Reply,
-    ) -> bool {
-        let Some(save) = state.pending_save.as_ref() else {
-            return true;
+    ) {
+        let Some(mut save) = state.pending_save.take_if(|pending| pending.token == token) else {
+            return;
         };
-        if save.token != token {
-            return true;
-        }
-        let Phase::Reading(purpose) = save.phase else {
-            return true;
+        let phase = match &save.phase {
+            Phase::ReadingKeyFile => ReadKind::KeyFile,
+            Phase::ReadingOriginal => ReadKind::Original,
+            Phase::ReadingPublished { .. } => ReadKind::Published,
+            _ => {
+                state.pending_save = Some(save);
+                return;
+            }
         };
-        let Some(mut save) = state.pending_save.take() else {
-            return true;
-        };
-        save.end_access(reply);
-        if !save.can_continue(state) {
-            save.finish(state, reply, None);
-            return true;
-        }
-        if matches!(&save.operation, Operation::Recovery(_)) {
-            return self.finish_recovery_read(state, save, purpose, outcome, reply);
-        }
         match outcome {
-            Ok(ReadValue::RecoveryStageVerified) => {
-                unreachable!("stage verification is for recovery")
-            }
-            Ok(ReadValue::SelectedKeyFileVerified) => {
-                reply.effects.push(save.read(state, ReadPurpose::Original));
+            Ok(VerifiedRead::KeyFile) if save.can_continue(state) => {
+                let next = save.queue_read(state, Phase::ReadingOriginal);
+                reply.effects.push(next);
                 state.pending_save = Some(save);
             }
-            Ok(ReadValue::Candidate(candidate))
-                if candidate.source_sha256() == &save.original.digest =>
-            {
-                reply.effects.push(save.plan_stage(state, candidate));
+            Ok(VerifiedRead::Candidate {
+                candidate,
+                expected_digest,
+                factors,
+            }) if save.can_continue(state) => {
+                let bytes = zeroize::Zeroizing::new(candidate.encrypted_bytes().to_vec());
+                let token = state.token();
+                save.token = token;
+                save.phase = Phase::Replacing {
+                    expected_digest,
+                    factors,
+                    claimed: false,
+                };
+                reply.effects.push(Effect::AtomicReplace {
+                    token,
+                    reference: save.reference.clone(),
+                    bytes,
+                });
                 state.pending_save = Some(save);
             }
-            Ok(ReadValue::Candidate(_)) => save.finish(state, reply, Some(Error::Conflict)),
-            Ok(ReadValue::Verified { model, version }) => {
-                let current = save.epoch == state.epoch;
-                let (keep_reference, recent_saved) =
-                    self.record_published_identity(state, &save, &version, reply);
-                if current {
+            Ok(VerifiedRead::KeyFile | VerifiedRead::Candidate { .. }) => {
+                save.finish(state, reply, None)
+            }
+            Ok(VerifiedRead::Published { model, version }) => {
+                let recent_saved = self.record_published_identity(state, &save, &version, reply);
+                if save.epoch == state.epoch {
                     let snapshot = model.as_ref().map(|_| state.token());
                     if let Ok(live) = workspace::unlocked_mut(state, &save.session) {
                         save.operation.complete(live, &save.original);
@@ -215,102 +245,94 @@ impl Core {
                             live.snapshot = snapshot;
                             live.structure_command = None;
                             live.settings_preview = None;
-                            reply.events.push(event);
+                            live.discard_export(reply);
+                            reply.events.push(SessionEvent::Save(event));
                             if !recent_saved {
-                                reply.events.push(Event::RecentSaveFailed);
+                                reply
+                                    .events
+                                    .push(SessionEvent::Save(Event::RecentSaveFailed));
                             }
                         }
                     }
                 }
-                if keep_reference
-                    && save
-                        .readback_reference
-                        .as_ref()
-                        .is_some_and(|reference| reference != &save.reference)
-                {
-                    save.readback_reference = None;
-                }
                 save.finish_verified(state, reply);
-                return !recent_saved;
+            }
+            Ok(VerifiedRead::UncertainOriginal) => {
+                let error = (save.epoch == state.epoch).then_some(Error::Publish(FileError::Io));
+                save.finish(state, reply, error);
+            }
+            Ok(VerifiedRead::UncertainCandidate) => {
+                // Keep the draft intact and block further writes until the user explicitly reloads or discards.
+                let error = (save.epoch == state.epoch).then_some(Error::OutcomeUncertain);
+                save.finish(state, reply, error);
+            }
+            Err(Error::OutcomeUncertain) if phase == ReadKind::Published => {
+                let error = (save.epoch == state.epoch).then_some(Error::OutcomeUncertain);
+                save.finish(state, reply, error);
             }
             Err(Error::Read(_) | Error::Limit | Error::ReadbackUnavailable)
-                if purpose == ReadPurpose::Published =>
+                if phase == ReadKind::Published =>
             {
                 save.mark_unresolved(state, reply);
             }
             Err(error) => {
-                let current = save.epoch == state.epoch;
-                save.finish(state, reply, current.then_some(error));
+                let error = (save.epoch == state.epoch).then_some(error);
+                save.finish(state, reply, error);
             }
         }
-        true
     }
 
     fn record_published_identity(
         &self,
         state: &mut State,
         save: &Pending,
-        version: &FileVersion,
+        published: &FileVersion,
         reply: &mut Reply,
-    ) -> (bool, bool) {
-        let Some(reference) = save.readback_reference.as_ref() else {
-            return (false, false);
+    ) -> bool {
+        let recent = self.recent();
+        let active_target = state
+            .access
+            .target
+            .as_ref()
+            .filter(|v| v.id == save.library);
+        let Some(mut vault) = active_target.cloned().or_else(|| {
+            recent?
+                .all_entries()
+                .into_iter()
+                .find(|v| v.id == save.library)
+        }) else {
+            return recent.is_some();
         };
-        let matches_original = |target: &crate::recent::RecentVault| {
-            target.id == save.library
-                && target.reference == save.reference
-                && target.identity.as_ref() == Some(&save.original.identity)
-        };
-        let selected = state.access.target.as_mut().filter(|target| {
-            (state.unlocked.is_none() || state.epoch == save.epoch) && matches_original(target)
-        });
-        let selected_owns_reference = selected.is_some();
-        let mut retired_refs = Vec::new();
-        let selected_key = selected.map(|target| {
-            target.identity = Some(version.identity.clone());
-            target.reference = reference.clone();
-            retired_refs.extend(save.operation.update_recent(target));
-            target.key_file.clone()
-        });
-        if matches!(save.operation, Operation::Credentials(_)) {
-            state.access.suspended.insert(save.library.clone());
-            if let Some(key_file) = selected_key {
-                state.revoke_quick();
-                retired_refs.extend(state.access.accept_saved_key_file(key_file));
-            }
+        vault.identity = Some(published.identity.clone());
+        if vault.quick_unlock.is_none() {
+            vault.quick_unlock = recent.and_then(|r| r.registration(&vault.id));
         }
-        let recent_persisted = self.recent().is_some_and(|recent| {
-            let Some(mut target) = recent.all_entries().into_iter().find(matches_original) else {
-                return false;
+        let retired = save.operation.update_recent(&mut vault);
+        let (recent_saved, mut drop_refs) =
+            match recent.and_then(|r| r.store_entry(vault.clone(), false).ok()) {
+                Some(released) => (true, released),
+                None => (false, Vec::new()),
             };
-            target.identity = Some(version.identity.clone());
-            target.reference = reference.clone();
-            let old_key = save.operation.update_recent(&mut target);
-            match recent.store_entry(target, false) {
-                Ok(_) => {
-                    retired_refs.extend(old_key);
-                    true
-                }
-                Err(_) => false,
-            }
-        });
-        let mut retired = super::super::Reply::default();
-        if save.epoch == state.epoch {
-            retired_refs.extend(state.discard_credential_key_after_save());
+        if let Some(target) = state.access.target.as_mut().filter(|t| t.id == vault.id) {
+            target.identity = vault.identity;
+            target.display_name = vault.display_name;
+            target.key_file = vault.key_file.clone();
+            target.quick_unlock = vault.quick_unlock;
         }
-        self.release_access_refs(state, retired_refs, &mut retired);
-        reply
-            .effects
-            .extend(retired.effects.into_iter().filter_map(|effect| {
-                if let super::super::Effect::ReleaseReference { reference } = effect {
-                    Some(Effect::ReleaseReference { reference })
-                } else {
-                    None
-                }
-            }));
-        (
-            selected_owns_reference || recent_persisted,
-            recent_persisted,
-        )
+        if state
+            .access
+            .target
+            .as_ref()
+            .is_some_and(|t| t.id == vault.id)
+            && matches!(save.operation, Operation::Credentials(_))
+            && let Some(old_key) = state.access.accept_saved_key_file(vault.key_file)
+        {
+            drop_refs.push(old_key);
+        }
+        if let Some(old_key) = retired {
+            drop_refs.push(old_key);
+        }
+        self.release_access_refs(state, drop_refs, reply);
+        recent_saved
     }
 }

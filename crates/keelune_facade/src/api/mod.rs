@@ -1,11 +1,5 @@
 //! FRB 绑定入口。只放对 UI 开放的函数与视图类型。
 
-/// 返回核心版本，用于验证 UI → facade → core 调用链。
-#[flutter_rust_bridge::frb(sync)]
-pub fn core_version() -> String {
-    crate::core_version()
-}
-
 pub mod access;
 pub mod generator;
 pub mod session;

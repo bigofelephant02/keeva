@@ -28,6 +28,9 @@ String errorText(OpenErrorView? e) => switch (e) {
   OpenErrorView.invalidWebsite => '网址无效',
   OpenErrorView.invalidKeyFile => '密钥文件格式无效，请重新选择。',
   OpenErrorView.emptyPassword => '请输入主密码。',
+  OpenErrorView.alreadyExists => '文件已存在，请选择新的文件名。',
+  OpenErrorView.unsupported => '此位置不支持安全保存。',
+  OpenErrorView.outcomeUncertain => '无法确认文件是否已创建。请检查所选位置。',
   OpenErrorView.io || null => '读取失败。',
 };
 
@@ -53,12 +56,6 @@ String? accessToastText(AccessIssue issue, String? biometricName) =>
       AccessIssueKind.open => errorText(issue.openError),
       AccessIssueKind.unavailable => kLostText,
       AccessIssueKind.saveFailed => '最近记录未能保存。',
-      AccessIssueKind.recovery => switch (issue.recoveryHold) {
-        RecoveryHoldView.targetConflict => null,
-        RecoveryHoldView.stageUnavailable => '无法读取上次保存的修改。',
-        RecoveryHoldView.candidateAuthentication => '无法验证上次保存的修改。',
-        _ => '暂时无法完成上次保存。',
-      },
       AccessIssueKind.quick => switch (issue.quickError) {
         QuickUnlockErrorView.cancelled => null,
         QuickUnlockErrorView.invalidated => '快速解锁已失效，请用主密码解锁后重新开启。',

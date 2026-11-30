@@ -2,7 +2,6 @@ import 'package:flutter/services.dart'
     show KeyEvent, KeyUpEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
-import '../platform/platform_channel.dart';
 import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart' show OpenErrorView;
 import '../src/rust/api/vault.dart' show UnavailableReasonView;
@@ -12,7 +11,6 @@ import '../ui/ui.dart';
 import 'access_feedback.dart';
 import 'vault_info_panel.dart';
 
-part 'candidate_authentication.dart';
 part 'create_vault.dart';
 
 extension on VaultSummary {
@@ -21,21 +19,17 @@ extension on VaultSummary {
       unavailableReason == UnavailableReasonView.permissionDenied;
 }
 
-typedef CloseAuthentication = ({String cancel, VoidCallback onCancel});
-
 class UnlockPage extends StatefulWidget {
   const UnlockPage({
     super.key,
     required this.view,
     required this.onIntent,
     required this.onCreate,
-    this.closeAuthentication,
   });
 
   final AccessView view;
   final ValueChanged<AccessIntent> onIntent;
   final VoidCallback onCreate;
-  final CloseAuthentication? closeAuthentication;
 
   @override
   State<UnlockPage> createState() => _UnlockPageState();
@@ -125,15 +119,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         _menu.close();
       }
     },
-    child: widget.closeAuthentication == null
-        ? _animatedAccess(context)
-        : CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.escape):
-                  widget.closeAuthentication!.onCancel,
-            },
-            child: _animatedAccess(context),
-          ),
+    child: _animatedAccess(context),
   );
 
   void _open() => _send(AccessIntentKind.openFile);
@@ -424,17 +410,11 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     final title = switch (current) {
       null => 'Keelune',
       VaultSummary(needsFileAccess: true) => '需要文件访问权限',
-      _ => widget.closeAuthentication == null ? '解锁密码库' : '解锁以保存',
+      _ => '解锁密码库',
     };
     final secondary = ui.style(ui.type.body, color: c.onSurfaceVariant);
     Widget target(VaultSummary current, {double? width}) =>
-        widget.closeAuthentication == null
-        ? _vaultMenu(context, current, width: width)
-        : Text(
-            current.displayName ?? current.fileName,
-            textAlign: TextAlign.center,
-            style: secondary,
-          );
+        _vaultMenu(context, current, width: width);
     return _AccessCard(
       reserveKeyboardToast: true,
       child: Column(
@@ -481,7 +461,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               key: const Key('reauthorize'),
               kind: KButtonKind.primary,
               form: true,
-              autofocus: widget.closeAuthentication != null,
               onPressed: _enabled(AccessIntentKind.reauthorize, current.id)
                   ? () => _send(AccessIntentKind.reauthorize, id: current.id)
                   : null,
@@ -511,15 +490,14 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                             ? () => _send(retry.kind, id: current.id)
                             : null,
                       ),
-                    if (widget.closeAuthentication == null)
-                      KButton(
-                        '重新选择…',
-                        key: const Key('reselect'),
-                        kind: KButtonKind.quiet,
-                        onPressed: _enabled(AccessIntentKind.openFile)
-                            ? _open
-                            : null,
-                      ),
+                    KButton(
+                      '重新选择…',
+                      key: const Key('reselect'),
+                      kind: KButtonKind.quiet,
+                      onPressed: _enabled(AccessIntentKind.openFile)
+                          ? _open
+                          : null,
+                    ),
                   ],
                 ],
               ),
@@ -591,15 +569,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                     ? () => _send(AccessIntentKind.quickUnlock, id: current.id)
                     : null,
               ),
-            ),
-          ],
-          if (widget.closeAuthentication case final auth?) ...[
-            const SizedBox(height: KSpace.md),
-            KButton(
-              auth.cancel,
-              key: const Key('cancel-close-authentication'),
-              kind: KButtonKind.quiet,
-              onPressed: auth.onCancel,
             ),
           ],
         ],
@@ -917,13 +886,12 @@ class _AccessKeyFile extends StatelessWidget {
     required this.showClear,
     required this.onClear,
     this.error,
-    this.reserveError = false,
   });
 
   final String? name, error;
   final FocusNode focusNode;
   final VoidCallback? onChoose, onClear;
-  final bool showClear, reserveError;
+  final bool showClear;
 
   @override
   Widget build(BuildContext context) {
@@ -964,18 +932,11 @@ class _AccessKeyFile extends StatelessWidget {
             ],
           ],
         ),
-        if (reserveError || error != null)
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: reserveError ? ui.line(ui.type.caption) : 0,
-            ),
-            child: error == null
-                ? null
-                : Text(
-                    error!,
-                    key: const Key('key-file-error'),
-                    style: ui.style(ui.type.caption, color: ui.colors.error),
-                  ),
+        if (error case final message?)
+          Text(
+            message,
+            key: const Key('key-file-error'),
+            style: ui.style(ui.type.caption, color: ui.colors.error),
           ),
       ],
     );

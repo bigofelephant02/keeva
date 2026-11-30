@@ -33,6 +33,7 @@ struct RemovedRecord {
     field: Field,
 }
 
+#[derive(Eq, PartialEq)]
 pub struct RemovedField {
     pub name: Zeroizing<String>,
     pub fixed_name: bool,

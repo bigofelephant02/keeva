@@ -75,7 +75,7 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
   private func droppedURL(_ sender: NSDraggingInfo) -> URL? {
     let urls = sender.draggingPasteboard.readObjects(
       forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
-    return urls?.first
+    return urls?.first(where: { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true })
   }
 }
 
@@ -225,12 +225,6 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
       }
     case "pickOpenFile":
       pickOpenFile(extensions: args["allowedExtensions"] as? [String] ?? [], result)
-    case "resolveReference":
-      guard let data = reference(args) else { return result(invalid()) }
-      Self.fileOperation(result) {
-        let resolved = try Self.files.resolve(data)
-        return ["path": resolved.url.path, "stale": resolved.stale]
-      }
     case "createReference":
       guard let handle = args["handle"] as? String else { return result(invalid()) }
       guard let url = try? Self.drops.take(handle) else { return result(Self.missing()) }
@@ -239,108 +233,100 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
       guard let handle = args["handle"] as? String else { return result(invalid()) }
       Self.drops.discard(handle)
       result(nil)
-    case "beginAccess":
-      guard let data = reference(args) else { return result(invalid()) }
-      Self.fileOperation(result) { try Self.files.beginAccess(data) }
-    case "endAccess":
-      guard let lease = args["lease"] as? String else { return result(invalid()) }
-      Self.fileOperation(result) { try Self.files.endAccess(lease); return nil }
-    case "openFd":
-      guard let lease = args["lease"] as? String, let raw = args["mode"] as? String,
-        let mode = OpenFileMode(rawValue: raw) else { return result(invalid()) }
-      Self.fileOperation(result) { try Self.files.openFd(lease: lease, mode: mode) }
-    case "fileIdentity":
-      guard let fd = args["fd"] as? Int32, fd >= 0 else { return result(invalid()) }
+    case "readFile":
+      guard let data = reference(args), let maxBytes = args["maxBytes"] as? Int,
+            (0...Self.maxFileBytes).contains(maxBytes) else { return result(invalid()) }
       Self.fileOperation(result) {
-        try ScopedFiles.identity(of: fd).map { ["scope": $0.scope, "value": $0.value] }
-      }
-    case "closeFd":
-      guard let fd = args["fd"] as? Int32, fd >= 0 else { return result(invalid()) }
-      Self.fileOperation(result) {
-        guard Darwin.close(fd) == 0 else { throw FileOperationError(posix: errno) }
-        return nil
+        let read = try Self.files.readFile(data, maxBytes: maxBytes)
+        var fields: [String: Any] = ["bytes": FlutterStandardTypedData(bytes: read.bytes)]
+        fields["identity"] = Self.describeIdentity(read.identity)
+        fields["writable"] = read.writable
+        return fields
       }
     case "openURL":
-      guard let address = args["url"] as? String, let url = URL(string: address) else {
+      guard let address = args["url"] as? String, let url = URL(string: address),
+            let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
+            let host = url.host, !host.isEmpty else {
         return result(invalid())
       }
       result(NSWorkspace.shared.open(url))
     case "revealInFileManager":
       guard let data = reference(args) else { return result(invalid()) }
-      do {
-        let (url, _) = try Self.files.resolve(data)
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        guard try url.checkResourceIsReachable() else { return result(Self.missing()) }
-        NSWorkspace.shared.activateFileViewerSelecting([url])
-        result(nil)
-      } catch {
-        let failure = (error as? FileOperationError) ?? FileOperationError(error)
-        result(FlutterError(code: failure.rawValue, message: nil, details: nil))
+      Self.fileQueue.async {
+        do {
+          try Self.files.withReference(data) { url in
+            guard try url.checkResourceIsReachable() else { throw FileOperationError.notFound }
+            DispatchQueue.main.sync { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+          }
+          DispatchQueue.main.async { result(nil) }
+        } catch {
+          let failure = (error as? FileOperationError) ?? FileOperationError(error)
+          DispatchQueue.main.async { result(FlutterError(code: failure.rawValue, message: nil, details: nil)) }
+        }
       }
     case "releaseReference":
       guard reference(args) != nil else { return result(invalid()) }
       // 书签数据由调用方保存；本平台没有需要释放的句柄。
       result(nil)
-    case "pickNewFile":
-      guard let name = args["name"] as? String else { return result(invalid()) }
-      pickNewFile(name: name, result)
-    case "stageNewFile":
-      guard let reference = args["reference"] as? String,
-        let bytes = args["bytes"] as? FlutterStandardTypedData else { return result(invalid()) }
-      Self.fileOperation(result) {
-        try Self.files.stageNewFile(reference, bytes: bytes.data)
-        return nil
-      }
-    case "planSiblingStage", "stageSiblingFile", "inspectSiblingStage", "discardSiblingStage":
-      // TODO: Wire these operations when the filesystem can conditionally replace an existing file.
-      result(FlutterError(code: "unsupported", message: nil, details: nil))
-    case "publishFileIfUnchanged":
-      result(["status": "unsupported"])
-    case "publishNewFile":
-      guard let reference = args["reference"] as? String else { return result(invalid()) }
-      Self.fileOperation(result) {
-        try Self.files.publishNewFile(reference)
-        return nil
-      }
-    case "discardNewFile":
-      guard let reference = args["reference"] as? String else { return result(invalid()) }
-      Self.fileOperation(result) {
-        Self.files.discardNewFile(reference)
-        return nil
-      }
     case "pickSaveFile":
       pickSaveFile(name: args["suggestedName"] as? String ?? "",
                    extensions: args["allowedExtensions"] as? [String] ?? [], result)
+    case "writeNewFile":
+      guard let grant = args["grant"] as? String,
+            let bytes = (args["bytes"] as? FlutterStandardTypedData)?.data,
+            bytes.count <= Self.maxFileBytes else { return result(invalid()) }
+      Self.fileOperation(result) {
+        let created = try Self.files.writeNewFile(grant, bytes: bytes)
+        var fields = Self.describeReference(created.reference)
+        fields["identity"] = Self.describeIdentity(created.identity)
+        return fields
+      }
+    case "discardSaveGrant":
+      guard let grant = args["grant"] as? String else { return result(invalid()) }
+      Self.fileOperation(result) {
+        Self.files.discardSaveGrant(grant)
+        return nil
+      }
     case "atomicReplace":
       guard let data = reference(args),
             let bytes = (args["bytes"] as? FlutterStandardTypedData)?.data,
             bytes.count <= Self.maxFileBytes else { return result(invalid()) }
-      DispatchQueue.global(qos: .userInitiated).async {
-        let outcome = Self.atomicReplace(data, bytes)
-        DispatchQueue.main.async { result(outcome) }
+      Self.fileOperation(result) {
+        Self.describeIdentity(try Self.files.atomicReplace(data, bytes: bytes))
       }
     case "clipboardWrite":
-      guard let text = args["text"] as? String else { return result(invalid()) }
+      guard let text = args["text"] as? String, let concealed = args["concealed"] as? Bool
+      else { return result(invalid()) }
       let board = NSPasteboard.general
-      board.clearContents()
+      if concealed {
+        board.prepareForNewContents(with: .currentHostOnly)
+      } else {
+        board.clearContents()
+      }
       let item = NSPasteboardItem()
-      item.setString(text, forType: .string)
-      // nspasteboard.org 约定：剪贴板管理器不记录这条内容。
-      item.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+      guard item.setString(text, forType: .string) else {
+        return result(FlutterError(code: "io", message: nil, details: nil))
+      }
+      if concealed {
+        for type in ["ConcealedType", "TransientType", "AutoGeneratedType"] {
+          guard item.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.\(type)"))
+          else { return result(FlutterError(code: "io", message: nil, details: nil)) }
+        }
+      }
       guard board.writeObjects([item]) else {
         return result(FlutterError(code: "io", message: nil, details: nil))
       }
       result(String(board.changeCount))
-    case "clipboardClearIfOwner":
-      guard let owner = args["owner"] as? String else { return result(invalid()) }
+    case "clipboardClearIfToken":
+      guard let token = args["clipboardToken"] as? String else { return result(invalid()) }
       let board = NSPasteboard.general
-      if String(board.changeCount) == owner {
+      if String(board.changeCount) == token {
         board.clearContents()
         result(true)
       } else {
         result(false)
       }
+    // Temporary multi-window transport. Remove with the separate settings window.
     case "stateChanged":
       // 发起窗口已经刷新。其他窗口只接收无负载的变化通知。
       NotificationCenter.default.post(name: PlatformChannel.stateChanged, object: self)
@@ -361,8 +347,11 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
         return nil
       }
     case "keychainGet":
-      guard let account = args["account"] as? String else { return result(invalid()) }
-      Self.background(result) { FlutterStandardTypedData(bytes: try await self.secureStore.get(account)) }
+      guard let account = args["account"] as? String, let prompt = args["prompt"] as? String,
+            !prompt.isEmpty else { return result(invalid()) }
+      Self.background(result) {
+        FlutterStandardTypedData(bytes: try await self.secureStore.get(account, prompt: prompt))
+      }
     case "keychainDelete":
       guard let account = args["account"] as? String else { return result(invalid()) }
       Self.background(result) {
@@ -399,13 +388,20 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
     }
   }
 
-  private static func describeReference(to url: URL) throws -> [String: Any] {
-    let file = try files.createReference(to: url)
+  private static func describeReference(_ file: FileReference) -> [String: Any] {
     var fields: [String: Any] = ["reference": file.data.base64EncodedString(),
-                                 "path": url.path, "displayName": url.lastPathComponent,
-                                 "directory": url.deletingLastPathComponent().path]
-    if let writable = file.writable { fields["writable"] = writable }
+                                 "displayName": file.url.lastPathComponent,
+                                 "directory": file.url.deletingLastPathComponent().path]
+    fields["writable"] = file.writable
     return fields
+  }
+
+  private static func describeReference(to url: URL) throws -> [String: Any] {
+    describeReference(try files.createReference(to: url))
+  }
+
+  private static func describeIdentity(_ identity: OpenFileIdentity?) -> [String: String]? {
+    identity.map { ["scope": $0.scope, "value": $0.value] }
   }
 
   private static func fileOperation(_ result: @escaping FlutterResult,
@@ -415,8 +411,7 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
       do {
         outcome = try work()
       } catch {
-        let code = (error as? NewFileError)?.rawValue
-          ?? ((error as? FileOperationError) ?? FileOperationError(error)).rawValue
+        let code = ((error as? FileOperationError) ?? FileOperationError(error)).rawValue
         outcome = FlutterError(code: code, message: nil, details: nil)
       }
       DispatchQueue.main.async { result(outcome) }
@@ -440,41 +435,19 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
     present(panel, completion: finish)
   }
 
-  private func pickNewFile(name: String, _ result: @escaping FlutterResult) {
-    let panel = NSSavePanel()
-    panel.nameFieldStringValue = name
-    panel.canCreateDirectories = true
-    present(panel) { response in
-      guard response == .OK, let url = panel.url else { return result(nil) }
-      Self.fileOperation(result) { try Self.files.selectNewFile(url) }
-    }
-  }
-
-  /// 系统保存面板。目标须存在才能签发安全书签，先创建空文件（不覆盖已有内容），
-  /// 真正内容由 atomicReplace 写入。返回可读写引用。
   private func pickSaveFile(name: String, extensions: [String], _ result: @escaping FlutterResult) {
     let panel = NSSavePanel()
     if !extensions.isEmpty { panel.allowedContentTypes = extensions.compactMap { UTType(filenameExtension: $0) } }
     panel.nameFieldStringValue = name
     panel.canCreateDirectories = true
-    let finish: (NSApplication.ModalResponse) -> Void = { response in
+    present(panel) { response in
       guard response == .OK, let url = panel.url else { return result(nil) }
-      if !FileManager.default.fileExists(atPath: url.path) {
-        guard FileManager.default.createFile(atPath: url.path, contents: nil) else {
-          return result(FlutterError(code: "permissionDenied", message: nil, details: nil))
-        }
-      }
-      do {
-        let data = try url.bookmarkData(
-          options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil)
-        result(["reference": data.base64EncodedString(), "path": url.path,
-                "displayName": url.lastPathComponent,
-                "directory": url.deletingLastPathComponent().path])
-      } catch {
-        result(FlutterError(code: "permissionDenied", message: nil, details: nil))
+      Self.fileOperation(result) {
+        let token = try Self.files.selectNewFile(url)
+        return ["token": token, "displayName": url.lastPathComponent,
+                "directory": url.deletingLastPathComponent().path]
       }
     }
-    present(panel, completion: finish)
   }
 
   private func present(_ panel: NSSavePanel, completion: @escaping (NSApplication.ModalResponse) -> Void) {
@@ -492,39 +465,33 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
   }
 
   func requestClose(id: String, scope: String, completion: @escaping (Bool) -> Void) {
+    let reply = CloseReplyOnce(completion)
+    let timeout = DispatchWorkItem { [weak self] in
+      reply.finish(false) { self?.sink?(["event": "closeRequestCancelled", "id": id]) }
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 120, execute: timeout)
     methods.invokeMethod("requestClose", arguments: ["id": id, "scope": scope]) { response in
-      completion(response as? Bool == true)
+      timeout.cancel()
+      reply.finish(response as? Bool == true)
     }
   }
 
   func prepareToClose(windowOnly: Bool, completion: @escaping () -> Void) {
-    // Keep the channel alive while Dart completes outstanding native effects.
-    methods.invokeMethod(windowOnly ? "windowWillClose" : "applicationWillTerminate",
-                         arguments: nil) { [self] _ in
-      _ = self.onCancel(withArguments: nil)
+    let reply = CloseReplyOnce { [self] _ in
+      _ = onCancel(withArguments: nil)
+      methods.setMethodCallHandler(nil)
+      events.setStreamHandler(nil)
       completion()
+    }
+    let timeout = DispatchWorkItem { reply.finish(false) }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 10, execute: timeout)
+    methods.invokeMethod(windowOnly ? "windowWillClose" : "applicationWillTerminate",
+                         arguments: nil) { response in
+      timeout.cancel()
+      reply.finish(response as? Bool == true)
     }
     secureStore.cancelAuthentication()
     for panel in Array(panels.values) { panel.cancel(nil) }
-  }
-
-  /// 同目录临时文件写入并 sync 后 rename 覆盖（Foundation .atomic）。
-  private static func atomicReplace(_ data: Data, _ bytes: Data) -> Any? {
-    var stale = false
-    guard let url = try? URL(resolvingBookmarkData: data, options: [.withSecurityScope, .withoutUI],
-                             relativeTo: nil, bookmarkDataIsStale: &stale) else {
-      return FlutterError(code: "notFound", message: nil, details: nil)
-    }
-    let scoped = url.startAccessingSecurityScopedResource()
-    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-    do {
-      try bytes.write(to: url, options: .atomic)
-      return nil
-    } catch let error as CocoaError where error.code == .fileWriteNoPermission {
-      return FlutterError(code: "permissionDenied", message: nil, details: nil)
-    } catch {
-      return FlutterError(code: "io", message: nil, details: nil)
-    }
   }
 
   private func reference(_ args: [String: Any]) -> Data? {
@@ -559,8 +526,7 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
 
   /// 上报文件拖入：保存系统授予的 URL，只交付不透明句柄。
   func fileDropped(_ url: URL) -> Bool {
-    guard let sink else { return false }
-    let handle = Self.drops.receive(url)
+    guard let sink, let handle = try? Self.drops.receive(url) else { return false }
     sink(["event": "fileDropped", "handle": handle])
     return true
   }
@@ -568,11 +534,13 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
   // MARK: 系统事件
 
   func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+    removeObservers()
     sink = events
     let local = NotificationCenter.default
     if window is MainFlutterWindow {
       observe(DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsLocked"), "screenLocked")
       observe(NSWorkspace.shared.notificationCenter, NSWorkspace.willSleepNotification, "willSleep")
+      observe(NSWorkspace.shared.notificationCenter, NSWorkspace.didWakeNotification, "didWake")
       observe(local, NSApplication.didBecomeActiveNotification, "appActivated")
       observe(local, NSApplication.didResignActiveNotification, "appDeactivated")
     }
@@ -586,11 +554,17 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
   }
 
   func onCancel(withArguments arguments: Any?) -> FlutterError? {
-    for (center, token) in observers { center.removeObserver(token) }
-    observers.removeAll()
+    removeObservers()
     sink = nil
     return nil
   }
+
+  private func removeObservers() {
+    for (center, token) in observers { center.removeObserver(token) }
+    observers.removeAll()
+  }
+
+  deinit { removeObservers() }
 
   private func observe(_ center: NotificationCenter, _ name: Notification.Name, _ event: String) {
     let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in

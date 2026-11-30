@@ -38,6 +38,8 @@ class _WorkspaceDraftEditor extends StatefulWidget {
     required this.onClose,
     required this.onOpenGenerator,
     required this.onSave,
+    required this.onReloadLatest,
+    this.saveBlock,
     required this.onHistoryChanged,
     this.entry,
   });
@@ -52,6 +54,8 @@ class _WorkspaceDraftEditor extends StatefulWidget {
   final ValueChanged<DraftView> onClose;
   final ValueChanged<FocusNode> onOpenGenerator;
   final Future<void> Function(DraftView) onSave;
+  final VoidCallback onReloadLatest;
+  final SaveBlockKindView? saveBlock;
   final VoidCallback? onHistoryChanged;
 
   @override
@@ -78,7 +82,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   String? _issue, _titleIssue;
   bool _saving = false;
   bool _addingAttachment = false;
-  DraftAttachmentDecisionView? _attachmentDecision;
+  DraftAttachmentStatusView_ConfirmReplacement? _attachmentDecision;
   bool get _busy => _saving || _addingAttachment;
   bool _retrySave = false;
   bool _saveBlocked = false;
@@ -251,7 +255,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   }
 
   Future<void> _decideAttachment(
-    DraftAttachmentDecisionView decision, {
+    DraftAttachmentStatusView_ConfirmReplacement decision, {
     required bool replace,
   }) async {
     setState(() => _attachmentDecision = null);
@@ -264,13 +268,16 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
     );
   }
 
-  Future<void> _runAttachment(
-    DraftAttachmentReplyView Function() request,
-  ) async {
+  Future<void> _runAttachment(ReplyView Function() request) async {
     try {
-      final reply = await widget.host.runDraftAttachment(request());
+      final events = await widget.host.run(request());
       if (!mounted) return;
-      if (reply.decision case final decision?) {
+      final status = events
+          .whereType<EventView_AttachmentPicker>()
+          .lastOrNull
+          ?.status;
+      if (status
+          case final DraftAttachmentStatusView_ConfirmReplacement decision) {
         setState(() => _attachmentDecision = decision);
         _openPrompt(
           (_) => KConfirmation(
@@ -284,14 +291,25 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
         );
         return;
       }
-      final error = switch (reply.fileError) {
-        FileErrorView.notFound => '选中的文件已不存在',
-        FileErrorView.permissionDenied => '没有读取附件的权限',
-        FileErrorView.tooLarge => '附件超出大小限制',
-        null => reply.issue == null ? null : _draftIssueText(reply.issue!.kind),
-        _ => '无法读取附件，请重新选择',
+      final error = switch (status) {
+        DraftAttachmentStatusView_Rejected(:final issue) => _draftIssueText(
+          issue.kind,
+        ),
+        DraftAttachmentStatusView_ReadFailed(:final error) => switch (error) {
+          FileErrorView.notFound => '选中的文件已不存在',
+          FileErrorView.permissionDenied => '没有读取附件的权限',
+          FileErrorView.tooLarge => '附件超出大小限制',
+          _ => '无法读取附件，请重新选择',
+        },
+        _ => null,
       };
-      _finishAttachment(draft: reply.draft, error: error);
+      _finishAttachment(
+        draft: switch (status) {
+          DraftAttachmentStatusView_Accepted(:final draft) => draft,
+          _ => null,
+        },
+        error: error,
+      );
     } on DraftIssueView catch (error) {
       if (mounted) _finishAttachment(error: _draftIssueText(error.kind));
     } on Exception {
@@ -396,6 +414,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   Future<void> _save() async {
     if (_busy ||
         _saveBlocked ||
+        widget.saveBlock != null ||
         !_draft.dirty ||
         _customField ||
         _unaccepted.isNotEmpty) {
@@ -412,7 +431,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
       await widget.onSave(_draft);
     } on DraftSaveIssueView catch (error) {
       if (mounted) {
-        final external = error == DraftSaveIssueView.externalModification;
+        final external = _isSaveBlock(error);
         final titleRequired = error == DraftSaveIssueView.titleRequired;
         setState(() {
           if (titleRequired) _titleIssue = draftSaveIssueText(error);
@@ -484,6 +503,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
         onPressed:
             !_busy &&
                 !_saveBlocked &&
+                widget.saveBlock == null &&
                 _draft.dirty &&
                 !_customField &&
                 _unaccepted.isEmpty
@@ -785,6 +805,15 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                                     child: _historyTools(ui),
                                   ),
                                 ),
+                              if (widget.saveBlock case final kind?) ...[
+                                _SaveBlockBanner(
+                                  kind: kind,
+                                  onReload: widget.onReloadLatest,
+                                  onDiscard: _discard,
+                                  busy: _busy,
+                                ),
+                                const SizedBox(height: KSpace.lg),
+                              ],
                               _identity(ui),
                               const SizedBox(height: KSpace.lg),
                               _fields(ui),

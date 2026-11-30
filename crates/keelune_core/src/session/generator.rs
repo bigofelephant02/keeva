@@ -142,17 +142,19 @@ mod tests {
         let copy_token = |id| {
             let reply = core.generator_copy(&session, id).unwrap();
             match reply.effects.last() {
-                Some(Effect::ClipboardWrite { token }) => *token,
+                Some(Effect::ClipboardWrite { token, text, .. }) => {
+                    assert!(text.as_str() == current.value.as_str());
+                    *token
+                }
                 _ => panic!("expected clipboard write"),
             }
         };
         let token = copy_token(current.id);
-        let claimed = core.claim_clipboard(token).unwrap();
-        assert!(claimed.as_str() == current.value.as_str());
-        assert!(core.claim_clipboard(token).is_none());
+        assert!(core.claim_effect(token));
+        assert!(!core.claim_effect(token));
         let token = copy_token(current.id);
         core.lock();
-        assert!(core.claim_clipboard(token).is_none());
+        assert!(!core.claim_effect(token));
         assert_eq!(
             core.generator_copy(&session, current.id).err(),
             Some(Error::StaleSession)

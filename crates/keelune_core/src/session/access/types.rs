@@ -1,5 +1,4 @@
 use super::*;
-use serde::{Deserialize, Serialize};
 
 pub enum AccessIntent {
     OpenFile,
@@ -88,7 +87,6 @@ pub enum AccessIssueKind {
     RequiresPassword,
     SaveFailed,
     Unavailable,
-    Recovery(crate::session::save::RecoveryHold),
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AccessIssue {
@@ -96,15 +94,6 @@ pub struct AccessIssue {
     pub id: Option<String>,
     pub kind: AccessIssueKind,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BiometricMethod {
-    TouchId,
-    FaceId,
-    Fingerprint,
-    Device,
-    WindowsHello,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AccessView {
     pub biometric: Option<BiometricMethod>,
@@ -113,46 +102,4 @@ pub struct AccessView {
     pub recent: Vec<VaultSummary>,
     pub actions: Vec<AccessAction>,
     pub issue: Option<AccessIssue>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FileIdentity {
-    pub scope: String,
-    pub value: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FileSelection {
-    pub reference: String,
-    pub file_name: String,
-    pub directory: Option<String>,
-    pub writable: Option<bool>,
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub enum FileRequest {
-    PickOpenFile {
-        extensions: Vec<String>,
-    },
-    CreateReference {
-        handle: String,
-    },
-    BeginAccess {
-        reference: String,
-    },
-    /// The host calls openFd and fileIdentity on that same open file before transferring ownership.
-    OpenFile {
-        lease: String,
-    },
-}
-
-#[derive(Debug)]
-pub enum FileResult {
-    Selected(Option<FileSelection>),
-    Lease(String),
-    Opened {
-        file: std::fs::File,
-        identity: Option<FileIdentity>,
-    },
-    Failed(FileError),
 }

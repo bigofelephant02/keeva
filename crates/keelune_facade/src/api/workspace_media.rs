@@ -68,12 +68,7 @@ pub fn workspace_history_reveal(
     version_id: String,
     key: String,
 ) -> Result<RevealedFieldView, OpenErrorView> {
-    let now_ms = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_err(|_| OpenErrorView::Io)?
-        .as_millis()
-        .try_into()
-        .map_err(|_| OpenErrorView::Io)?;
+    let now_ms = super::session::now_ms_i64()?;
     let (value, deadline_ms) =
         core().workspace_history_reveal(&session, &entry_id, &version_id, &key, now_ms)?;
     Ok(RevealedFieldView {

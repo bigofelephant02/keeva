@@ -19,12 +19,20 @@ const selectedFile = {
   'displayName': '合成交接清单_v2.txt',
 };
 
-DraftAttachmentReplyView nextEffect(
-  EffectKind kind,
-  int token, {
-  String reference = '',
-}) => DraftAttachmentReplyView(
-  effects: [attachmentEffect(kind, token, reference: reference)],
+ReplyView pickAttachment() => attachmentReply(
+  effects: [
+    EffectView.pickOpenFile(token: BigInt.from(71), extensions: const []),
+  ],
+);
+
+ReplyView readAttachment(String reference) => attachmentReply(
+  effects: [
+    EffectView.readFile(
+      token: BigInt.from(72),
+      reference: reference,
+      maxBytes: BigInt.from(1024),
+    ),
+  ],
 );
 
 void main() {
@@ -53,44 +61,35 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(_platform, null));
   }
 
-  testWidgets('将系统文件描述符和不透明操作号交回 Rust，按返回结果显示附件', (t) async {
+  testWidgets('将有界读取结果和不透明操作号交回 Rust，按返回结果显示附件', (t) async {
     final calls = <String>[];
     proxy(t, (call) {
       calls.add(call.method);
       return switch (call.method) {
         'pickOpenFile' => selectedFile,
-        'beginAccess' => 'fixture-lease',
-        'openFd' => 87,
-        'fileIdentity' => {'scope': 'fixture', 'value': 'file-object'},
+        'readFile' => {
+          'bytes': Uint8List.fromList([1, 2, 3]),
+          'identity': {'scope': 'fixture', 'value': 'file-object'},
+        },
         _ => null,
       };
     });
-    api.attachmentRequest = () => nextEffect(EffectKind.pickOpenFile, 71);
-    api.attachmentReceipt = (outcome) => switch (outcome.kind) {
-      OutcomeKind.fileSelected => nextEffect(
-        EffectKind.beginAccess,
-        72,
-        reference: outcome.selection!.reference,
+    api.attachmentRequest = pickAttachment;
+    api.attachmentReceipt = (outcome) => switch (outcome) {
+      OutcomeInput_OpenFilePicked(:final file?) => readAttachment(
+        file.reference,
       ),
-      OutcomeKind.accessLease => nextEffect(
-        EffectKind.openFile,
-        73,
-        reference: outcome.lease!,
-      ),
-      OutcomeKind.fileOpened => DraftAttachmentReplyView(
-        effects: [
-          attachmentEffect(EffectKind.endAccess, 0, reference: 'fixture-lease'),
-          attachmentEffect(
-            EffectKind.releaseReference,
-            0,
-            reference: 'fixture-reference',
-          ),
+      OutcomeInput_FileRead(read: FileReadView()) => attachmentReply(
+        effects: const [
+          EffectView.releaseReference(reference: 'fixture-reference'),
         ],
-        draft: api.attachmentView(
-          DraftAttachmentView(
-            name: '合成交接清单_v2.txt',
-            size: BigInt.from(148),
-            state: DraftAttachmentStateView.added,
+        status: DraftAttachmentStatusView.accepted(
+          draft: api.attachmentView(
+            DraftAttachmentView(
+              name: '合成交接清单_v2.txt',
+              size: BigInt.from(148),
+              state: DraftAttachmentStateView.added,
+            ),
           ),
         ),
       ),
@@ -99,18 +98,11 @@ void main() {
     await edit(t);
     await tapWorkspace(t, 'workspace-draft-add-attachment');
     expect(api.attachmentPicks.single, ('fixture-revision-0', BigInt.one));
-    expect(calls, [
-      'pickOpenFile',
-      'beginAccess',
-      'openFd',
-      'fileIdentity',
-      'endAccess',
-      'releaseReference',
-    ]);
-    final receipt = api.attachmentReceipts.last;
-    expect(receipt.fd, 87);
-    expect(receipt.token, BigInt.from(73));
-    expect(receipt.bytes, isEmpty);
+    expect(calls, ['pickOpenFile', 'readFile', 'releaseReference']);
+    final receipt = api.attachmentReceipts.last as OutcomeInput_FileRead;
+    expect(receipt.token, BigInt.from(72));
+    expect(receipt.read?.identity?.value, 'file-object');
+    expect(receipt.read?.bytes, Uint8List(3));
     final remove = find.bySemanticsLabel('移除合成交接清单_v2.txt');
     expect(remove, findsOneWidget);
     await t.ensureVisible(remove);
@@ -126,22 +118,22 @@ void main() {
       ),
     ];
     proxy(t, (call) => call.method == 'pickOpenFile' ? selectedFile : null);
-    api.attachmentRequest = () => nextEffect(EffectKind.pickOpenFile, 71);
-    api.attachmentReceipt = (_) => DraftAttachmentReplyView(
-      effects: const [],
-      decision: DraftAttachmentDecisionView(
+    api.attachmentRequest = pickAttachment;
+    api.attachmentReceipt = (_) => attachmentReply(
+      status: DraftAttachmentStatusView.confirmReplacement(
         token: BigInt.from(89),
         name: '合成交接清单_v2.txt',
       ),
     );
-    api.attachmentDecision = (replace) => DraftAttachmentReplyView(
-      effects: const [],
-      draft: replace
-          ? api.attachmentView(
-              DraftAttachmentView(
-                name: '合成交接清单_v2.txt',
-                size: BigInt.from(168),
-                state: DraftAttachmentStateView.replacement,
+    api.attachmentDecision = (replace) => attachmentReply(
+      status: replace
+          ? DraftAttachmentStatusView.accepted(
+              draft: api.attachmentView(
+                DraftAttachmentView(
+                  name: '合成交接清单_v2.txt',
+                  size: BigInt.from(168),
+                  state: DraftAttachmentStateView.replacement,
+                ),
               ),
             )
           : null,
@@ -177,26 +169,17 @@ void main() {
       t,
       (call) => switch (call.method) {
         'pickOpenFile' => selectedFile,
-        'beginAccess' => 'fixture-lease',
-        'openFd' => throw PlatformException(code: 'permissionDenied'),
+        'readFile' => throw PlatformException(code: 'permissionDenied'),
         _ => null,
       },
     );
-    api.attachmentRequest = () => nextEffect(EffectKind.pickOpenFile, 71);
-    api.attachmentReceipt = (outcome) => switch (outcome.kind) {
-      OutcomeKind.fileSelected => nextEffect(
-        EffectKind.beginAccess,
-        72,
-        reference: outcome.selection!.reference,
+    api.attachmentRequest = pickAttachment;
+    api.attachmentReceipt = (outcome) => switch (outcome) {
+      OutcomeInput_OpenFilePicked(:final file?) => readAttachment(
+        file.reference,
       ),
-      OutcomeKind.accessLease => nextEffect(
-        EffectKind.openFile,
-        73,
-        reference: outcome.lease!,
-      ),
-      OutcomeKind.accessFailed => DraftAttachmentReplyView(
-        effects: const [],
-        fileError: outcome.error,
+      OutcomeInput_FileRead(:final error?) => attachmentReply(
+        status: DraftAttachmentStatusView.readFailed(error: error),
       ),
       _ => throw StateError('Unexpected file receipt'),
     };
@@ -208,7 +191,10 @@ void main() {
     await t.enterText(title, '合成修改仍保留');
     await t.pumpAndSettle();
     await tapWorkspace(t, 'workspace-draft-add-attachment');
-    expect(api.attachmentReceipts.last.error, FileErrorView.permissionDenied);
+    expect(
+      (api.attachmentReceipts.last as OutcomeInput_FileRead).error,
+      FileErrorView.permissionDenied,
+    );
     expect(api.current!.fields.first.value, '合成修改仍保留');
     expect(api.current!.attachments, isEmpty);
     expect(find.text('没有读取附件的权限'), findsOneWidget);
@@ -225,11 +211,13 @@ void main() {
       }
       return null;
     });
-    api.attachmentRequest = () => nextEffect(EffectKind.pickOpenFile, 71);
-    api.attachmentReceipt = (outcome) => nextEffect(
-      EffectKind.releaseReference,
-      0,
-      reference: outcome.selection!.reference,
+    api.attachmentRequest = pickAttachment;
+    api.attachmentReceipt = (outcome) => attachmentReply(
+      effects: [
+        EffectView.releaseReference(
+          reference: (outcome as OutcomeInput_OpenFilePicked).file!.reference,
+        ),
+      ],
     );
     await edit(t);
     await t.ensureVisible(button);
@@ -242,7 +230,10 @@ void main() {
     expect(workspaceKey('workspace-draft-editor'), findsNothing);
     selection.complete(selectedFile);
     await t.pumpAndSettle();
-    expect(api.attachmentReceipts.single.token, BigInt.from(71));
+    expect(
+      (api.attachmentReceipts.single as OutcomeInput_OpenFilePicked).token,
+      BigInt.from(71),
+    );
     expect(released, ['fixture-reference']);
     expect(workspaceKey('workspace-draft-editor'), findsNothing);
   });

@@ -10,7 +10,7 @@ fn fixture(db: &Database, writable: bool) -> (Core, String) {
         .save(&mut encrypted, DatabaseKey::new().with_password(PASSWORD))
         .unwrap();
     let core = if writable {
-        Core::with_conditional_publication()
+        Core::with_safe_save()
     } else {
         Core::new()
     };

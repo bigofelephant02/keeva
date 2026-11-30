@@ -2,9 +2,64 @@ use keelune_core::{AccessIntent, AccessPhase, Core, Event, Reply, Zeroizing};
 use keepass::{Database, DatabaseKey, config::KdfConfig, db::fields};
 use tempfile::TempDir;
 
-mod legacy_platform;
-use legacy_platform::FakePlatform;
-pub use legacy_platform::drive;
+mod fake;
+pub use fake::FakePlatform;
+use keelune_core::{Effect, Outcome};
+use keelune_platform::execute_effect;
+use std::collections::VecDeque;
+
+pub fn run_effect(
+    core: &Core,
+    platform: &mut FakePlatform,
+    effect: Effect,
+) -> (Option<Outcome>, Option<u64>) {
+    if let Effect::AtomicReplace { token, .. }
+    | Effect::WriteNewFile { token, .. }
+    | Effect::ClipboardWrite { token, .. }
+    | Effect::OpenUrl { token, .. }
+    | Effect::KeychainPut { token, .. } = &effect
+        && !core.claim_effect(*token)
+    {
+        return (None, None);
+    }
+    execute_effect(platform, effect)
+}
+
+pub fn drive(
+    core: &Core,
+    platform: &mut FakePlatform,
+    reply: Reply,
+    now: u64,
+) -> (Vec<Event>, Option<u64>) {
+    drive_with(core, platform, reply, now, |_| None)
+}
+
+pub fn drive_with(
+    core: &Core,
+    platform: &mut FakePlatform,
+    reply: Reply,
+    now: u64,
+    mut fault: impl FnMut(&Effect) -> Option<Outcome>,
+) -> (Vec<Event>, Option<u64>) {
+    let mut events = reply.events;
+    let mut queue = VecDeque::from(reply.effects);
+    let mut wake = None;
+    while let Some(effect) = queue.pop_front() {
+        let (outcome, at) = match fault(&effect) {
+            Some(outcome) => (Some(outcome), None),
+            None => run_effect(core, platform, effect),
+        };
+        if at.is_some() {
+            wake = at;
+        }
+        if let Some(outcome) = outcome {
+            let reply = core.report(outcome, now);
+            queue.extend(reply.effects);
+            events.extend(reply.events);
+        }
+    }
+    (events, wake)
+}
 
 pub const PASSWORD: &str = "synthetic-fixture-only";
 pub const SENTINEL: &str = "SYNTHETIC_SENTINEL";
@@ -44,12 +99,8 @@ impl Fixture {
         };
         fixture
             .platform
-            .files
-            .insert("/syn/a.kdbx".into(), synthetic_vault());
-        fixture
-            .platform
-            .files
-            .insert("/syn/not.kdbx".into(), b"invalid".to_vec());
+            .add_file("/syn/a.kdbx", &synthetic_vault(), true);
+        fixture.platform.add_file("/syn/not.kdbx", b"invalid", true);
         fixture.restart();
         fixture
     }
@@ -61,7 +112,7 @@ impl Fixture {
         drive(&self.core, &mut self.platform, reply, 0)
     }
     pub fn select(&mut self, path: &str) {
-        self.platform.next_pick = Some(path.into());
+        self.platform.next_open = Some(path.into());
         self.run(self.core.submit_access(AccessIntent::OpenFile));
     }
     pub fn open(&mut self, path: &str) -> String {

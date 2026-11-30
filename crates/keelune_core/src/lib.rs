@@ -19,16 +19,19 @@ pub use kdbx::{
     inspect_header, read,
 };
 pub use kdbx::{KdfKind, inspect_kdf};
+pub use keelune_platform::{
+    BiometricMethod, CloseScope, CreatedFile, Effect, FileError, FileIdentity, FileRead,
+    FileSelection, KeychainError, KeychainPolicy, MenuItemState, Outcome, SaveGrant, SystemEvent,
+    Token,
+};
 pub use recent::{MAX_RECENT_VAULTS, UnavailableReason};
 pub use session::access::{
     AccessAction, AccessActionKind, AccessIntent, AccessIssue, AccessIssueKind, AccessPhase,
-    AccessView, BiometricMethod, FileIdentity, FileRequest, FileResult, FileSelection,
-    VaultSummary,
+    AccessView, VaultSummary,
 };
 pub use session::{
-    Core, DEFAULT_CLIPBOARD_MS, DEFAULT_IDLE_MS, Effect, Event, FileError, KeychainError,
-    KeychainPolicy, LockReason, OpenError, Outcome, OutputError, QuickUnlockError, Reply,
-    SystemEvent, Token,
+    Core, DEFAULT_CLIPBOARD_MS, DEFAULT_IDLE_MS, Event, LockReason, OpenError, QuickUnlockError,
+    Reply,
 };
 pub use session::{close, draft, generator, save, structure, workspace, workspace_media};
 pub use settings::{

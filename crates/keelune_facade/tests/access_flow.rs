@@ -1,5 +1,5 @@
 //! Exercise the same facade that the generated Dart calls. Only the file picker,
-//! leases and device capability are substituted. Reads use real owned descriptors.
+//! device capability are substituted. The host reads bounded bytes.
 #![cfg(unix)]
 use keelune_facade::api::{access::*, session::*, workspace::*, workspace_draft::*};
 use keepass::{
@@ -9,7 +9,8 @@ use keepass::{
 use std::{
     collections::{HashMap, VecDeque},
     fs::{self, File},
-    os::{fd::IntoRawFd, unix::fs::MetadataExt},
+    io::Read,
+    os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
 };
 
@@ -17,7 +18,6 @@ use std::{
 struct Host {
     pick: Option<PathBuf>,
     refs: HashMap<String, PathBuf>,
-    leases: HashMap<String, PathBuf>,
     sequence: usize,
     deny_next_access: bool,
 }
@@ -31,84 +31,76 @@ impl Host {
     fn drive(&mut self, reply: ReplyView) {
         let mut effects: VecDeque<_> = reply.effects.into();
         while let Some(effect) = effects.pop_front() {
-            let mut result = OutcomeView {
-                kind: OutcomeKind::AccessFailed,
-                token: effect.token,
-                bytes: vec![],
-                error: None,
-                owner: None,
-                keychain_error: None,
-                accounts: vec![],
-                selection: None,
-                lease: None,
-                fd: None,
-                identity_scope: None,
-                identity_value: None,
-                biometric: None,
-                account: None,
-            };
-            match effect.kind.expect("typed host request") {
-                EffectKind::KeychainList => result.kind = OutcomeKind::KeychainListed,
-                EffectKind::BiometricCapability => {
-                    result.kind = OutcomeKind::BiometricCapability;
-                    result.biometric = Some(BiometricMethod::TouchId);
-                }
-                EffectKind::PickOpenFile => {
-                    result.kind = OutcomeKind::FileSelected;
-                    if let Some(path) = self.pick.take() {
+            let result = match effect {
+                EffectView::KeychainList { token } => OutcomeInput::KeychainListed {
+                    token,
+                    accounts: Some(Vec::new()),
+                    error: None,
+                },
+                EffectView::BiometricCapability { token } => OutcomeInput::BiometricCapability {
+                    token,
+                    method: Some(BiometricMethod::TouchId),
+                },
+                EffectView::PickOpenFile { token, .. } => {
+                    let file = self.pick.take().map(|path| {
                         let reference = self.issue();
-                        let name = path.file_name().unwrap().to_str().unwrap();
-                        result.selection = Some(FileSelectionView {
-                            reference: reference.clone(),
-                            file_name: name.into(),
+                        let display_name = path.file_name().unwrap().to_str().unwrap().to_owned();
+                        self.refs.insert(reference.clone(), path);
+                        FileSelectionView {
+                            reference,
+                            display_name,
                             directory: None,
                             writable: Some(true),
-                        });
-                        self.refs.insert(reference, path);
+                        }
+                    });
+                    OutcomeInput::OpenFilePicked {
+                        token,
+                        file,
+                        error: None,
                     }
                 }
-                EffectKind::BeginAccess => {
-                    if std::mem::take(&mut self.deny_next_access) {
-                        result.error = Some(FileErrorView::PermissionDenied);
+                EffectView::ReadFile {
+                    token,
+                    reference,
+                    max_bytes,
+                } => {
+                    let (read, error) = if std::mem::take(&mut self.deny_next_access) {
+                        (None, Some(FileErrorView::PermissionDenied))
                     } else {
-                        let lease = self.issue();
-                        self.leases
-                            .insert(lease.clone(), self.refs[&effect.reference].clone());
-                        result.kind = OutcomeKind::AccessLease;
-                        result.lease = Some(lease);
-                    }
+                        let file = File::open(&self.refs[&reference]).unwrap();
+                        let metadata = file.metadata().unwrap();
+                        let mut bytes = Vec::new();
+                        file.take(max_bytes + 1).read_to_end(&mut bytes).unwrap();
+                        if bytes.len() as u64 > max_bytes {
+                            (None, Some(FileErrorView::TooLarge))
+                        } else {
+                            (
+                                Some(FileReadView {
+                                    bytes,
+                                    identity: Some(FileIdentityView {
+                                        scope: metadata.dev().to_string(),
+                                        value: metadata.ino().to_string(),
+                                    }),
+                                    writable: Some(true),
+                                }),
+                                None,
+                            )
+                        }
+                    };
+                    OutcomeInput::FileRead { token, read, error }
                 }
-                EffectKind::OpenFile => {
-                    let f = File::open(&self.leases[&effect.reference]).unwrap();
-                    let metadata = f.metadata().unwrap();
-                    result.kind = OutcomeKind::FileOpened;
-                    result.identity_scope = Some(metadata.dev().to_string());
-                    result.identity_value = Some(metadata.ino().to_string());
-                    result.fd = Some(f.into_raw_fd());
-                }
-                EffectKind::EndAccess => {
+                EffectView::ReleaseReference { reference } => {
                     assert!(
-                        self.leases.remove(&effect.reference).is_some(),
-                        "a lease must be returned once"
-                    );
-                    continue;
-                }
-                EffectKind::ReleaseReference => {
-                    assert!(
-                        self.refs.remove(&effect.reference).is_some(),
+                        self.refs.remove(&reference).is_some(),
                         "a reference must be released once"
                     );
                     continue;
                 }
-                EffectKind::WakeAt => continue,
-                other => panic!("unexpected system operation {other:?}"),
-            }
+                EffectView::WakeAt { .. } => continue,
+                _ => panic!("unexpected system operation"),
+            };
             effects.extend(report_effect(result, 100).effects);
         }
-        assert!(
-            self.leases.is_empty(),
-            "no leases outlive the user operation"
-        );
     }
 
     fn submit(&mut self, kind: AccessIntentKind, id: Option<&str>, secret: Option<&str>) {

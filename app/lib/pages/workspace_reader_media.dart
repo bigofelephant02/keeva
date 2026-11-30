@@ -528,7 +528,7 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
     if (version == null || _deleting) return;
     setState(() => _deleting = true);
     try {
-      final outcome = await widget.host.runDraftSave(
+      final outcome = await widget.host.runSave(
         workspaceDeleteHistory(
           session: widget.session,
           entryId: widget.request.entryId,
@@ -537,8 +537,8 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
         ),
       );
       if (!mounted) return;
-      if (outcome?.kind != DraftSaveEventKindView.historyDeleted) {
-        throw outcome?.issue ?? DraftSaveIssueView.readbackUnavailable;
+      if (_saveResult(outcome) is! SaveEventView_HistoryDeleted) {
+        throw _saveIssue(outcome);
       }
       setState(() {
         _confirmDelete = null;
@@ -552,7 +552,7 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
     } on DraftSaveIssueView catch (error) {
       if (mounted) {
         setState(() => _confirmDelete = null);
-        if (error != DraftSaveIssueView.externalModification) {
+        if (!_isSaveBlock(error)) {
           showToast(context, draftSaveIssueText(error));
         }
       }

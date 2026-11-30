@@ -12,12 +12,10 @@ import 'host/close_flow.dart';
 import 'host/effect_host.dart';
 import 'pages/app_settings.dart';
 import 'pages/app_shell.dart';
-import 'pages/unlock_page.dart' show CloseAuthentication;
 import 'platform/platform_channel.dart';
 import 'src/rust/api/vault.dart' as vault;
 import 'src/rust/api/access.dart' as access;
 import 'src/rust/api/session.dart' as session;
-import 'src/rust/api/workspace_save.dart' as save;
 import 'src/rust/frb_generated.dart';
 import 'theme/theme.dart';
 import 'ui/ui.dart';
@@ -35,14 +33,12 @@ Future<void> main() async {
     appDataDir: '$support${Platform.pathSeparator}keelune',
   );
   final navigator = GlobalKey<NavigatorState>();
-  final closeAuthentication = ValueNotifier<CloseAuthentication?>(null);
   platform.setCloseHandler(
     'applicationWillTerminate',
     () async {
       await host.run(access.shutdown());
       await host.drain();
       host.dispose();
-      closeAuthentication.dispose();
     },
     onRequest: (id, scope) async {
       final target = switch (scope) {
@@ -51,23 +47,10 @@ Future<void> main() async {
         _ => null,
       };
       if (target == null) return false;
-      return handleCloseRequest(
-        host,
-        navigator,
-        closeAuthentication,
-        id,
-        target,
-      );
+      return handleCloseRequest(host, navigator, platform, id, target);
     },
   );
-  runApp(
-    KeeluneApp(
-      host: host,
-      platform: platform,
-      navigatorKey: navigator,
-      closeAuthentication: closeAuthentication,
-    ),
-  );
+  runApp(KeeluneApp(host: host, platform: platform, navigatorKey: navigator));
   WidgetsBinding.instance.addPostFrameCallback((_) => host.run(reply));
 }
 
@@ -111,21 +94,18 @@ class KeeluneApp extends StatefulWidget {
     required this.host,
     required this.platform,
     this.navigatorKey,
-    this.closeAuthentication,
   }) : settingsWindow = false;
   const KeeluneApp.settings({
     super.key,
     required this.host,
     required this.platform,
   }) : settingsWindow = true,
-       navigatorKey = null,
-       closeAuthentication = null;
+       navigatorKey = null;
 
   final EffectHost host;
   final PlatformChannel platform;
   final bool settingsWindow;
   final GlobalKey<NavigatorState>? navigatorKey;
-  final ValueNotifier<CloseAuthentication?>? closeAuthentication;
 
   @override
   State<KeeluneApp> createState() => _KeeluneAppState();
@@ -136,7 +116,6 @@ class _KeeluneAppState extends State<KeeluneApp> {
   late final AppLifecycleListener _lifecycle;
   var _appearance = _readAppearance();
   var _prefs = vault.appSettings();
-  bool _showingExternalConflict = false;
 
   void _sync() {
     if (!mounted) return;
@@ -150,23 +129,6 @@ class _KeeluneAppState extends State<KeeluneApp> {
     if (updateTimers && !widget.settingsWindow) {
       unawaited(widget.host.run(vault.rescheduleSettingsTimers()));
     }
-    _showExternalConflict();
-  }
-
-  void _showExternalConflict() {
-    final context = widget.navigatorKey?.currentState?.overlay?.context;
-    if (_showingExternalConflict || context == null || !context.mounted) return;
-    final reference = save.externalModificationConflict();
-    if (reference == null) return;
-    _showingExternalConflict = true;
-    unawaited(
-      showExternalModificationConflict(
-        context,
-        acknowledge: () =>
-            save.acknowledgeExternalModificationConflict(reference: reference),
-        requestTermination: widget.platform.requestApplicationTermination,
-      ),
-    );
   }
 
   @override
@@ -213,21 +175,7 @@ class _KeeluneAppState extends State<KeeluneApp> {
       ),
       home: widget.settingsWindow
           ? AppSettingsPage(host: widget.host)
-          : _mainPage(),
+          : AppShell(host: widget.host, platform: widget.platform),
     );
-  }
-
-  Widget _mainPage() {
-    if (widget.closeAuthentication case final authentication?) {
-      return ValueListenableBuilder(
-        valueListenable: authentication,
-        builder: (_, value, _) => AppShell(
-          host: widget.host,
-          platform: widget.platform,
-          closeAuthentication: value,
-        ),
-      );
-    }
-    return AppShell(host: widget.host, platform: widget.platform);
   }
 }

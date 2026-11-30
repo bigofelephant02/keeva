@@ -103,28 +103,24 @@ final class SecureStore {
       item[kSecAttrAccessControl as String] = control
       item[kSecValueData as String] = bytes
       item[kSecUseAuthenticationContext as String] = context
-      let status = SecItemAdd(item as CFDictionary, nil)
+      var status = SecItemAdd(item as CFDictionary, nil)
       if status == errSecDuplicateItem {
-        // Keep the original ACL and value when a replacement fails.
-        var existing = query(account)
-        existing[kSecUseAuthenticationContext as String] = context
-        try await perform("更新钥匙串条目", using: context) {
-          SecItemUpdate(existing as CFDictionary, [kSecValueData: bytes] as CFDictionary)
-        }
-        return
+        // Recreate the ACL. Updating data alone leaves the old biometric set in effect.
+        try delete(account)
+        status = SecItemAdd(item as CFDictionary, nil)
       }
       guard status == errSecSuccess else { throw Failure(status) }
     }
   }
 
-  func get(_ account: String) async throws -> Data {
+  func get(_ account: String, prompt: String) async throws -> Data {
     try await withContext { context in
       var item = query(account)
       item[kSecReturnData as String] = true
       item[kSecMatchLimit as String] = kSecMatchLimitOne
       item[kSecUseAuthenticationContext as String] = context
       var out: CFTypeRef?
-      try await perform("读取钥匙串条目", using: context) {
+      try await perform(prompt, using: context) {
         SecItemCopyMatching(item as CFDictionary, &out)
       }
       guard let bytes = out as? Data else { throw Failure.failed }
@@ -134,7 +130,7 @@ final class SecureStore {
 
   func delete(_ account: String) throws {
     let status = SecItemDelete(query(account) as CFDictionary)
-    guard status == errSecSuccess else { throw Failure(status) }
+    guard status == errSecSuccess || status == errSecItemNotFound else { throw Failure(status) }
   }
 
   func list() throws -> [String] {

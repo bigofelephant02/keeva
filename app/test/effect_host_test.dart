@@ -1,164 +1,351 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 
-class _Reports implements RustLibApi {
-  final outcomes = <OutcomeView>[];
-  String? nextClaim;
+import 'support/access_fixture.dart';
+
+class _Reports extends AccessFixture {
+  final outcomes = <OutcomeInput>[];
   final claims = <BigInt>[];
-  String? pendingUrl;
+  final available = <BigInt>{};
+  ReplyView Function(OutcomeInput)? next;
 
   @override
-  String? crateApiSessionClaimOpenUrl({required BigInt token}) {
-    final url = pendingUrl;
-    pendingUrl = null;
-    return url;
-  }
-
-  @override
-  String? crateApiSessionClaimClipboard({required BigInt token}) {
+  bool crateApiSessionClaimEffect({required BigInt token}) {
     claims.add(token);
-    final result = nextClaim;
-    nextClaim = null;
-    return result;
+    return available.remove(token);
   }
 
   @override
   Future<ReplyView> crateApiSessionReportEffect({
-    required OutcomeView outcome,
+    required OutcomeInput outcome,
     required BigInt nowMs,
   }) async {
     outcomes.add(outcome);
-    return const ReplyView(changed: false, effects: [], events: []);
+    return next?.call(outcome) ?? unchanged;
   }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _Platform extends PlatformChannel {
-  _Platform({this.peer = const Stream.empty(), this.send});
+  _Platform({
+    this.peer = const Stream.empty(),
+    this.send,
+    this.system = const Stream.empty(),
+  });
   final Stream<void> peer;
   final VoidCallback? send;
+  final Stream<String> system;
   final picked = Completer<PickedFile?>();
-  final closed = <int>[];
-  final queries = <String>[];
-  int writes = 0;
-  final opened = <String>[];
-  bool acceptOpen = false;
+  final calls = <String>[];
 
   @override
-  Future<bool> openUrl(String url) async {
-    opened.add(url);
-    return acceptOpen;
-  }
-
+  Stream<String> systemEvents() => system;
   @override
-  Future<String> clipboardWrite(String text) async {
-    writes++;
-    return 'owner';
-  }
-
+  Stream<DroppedFile> fileDrops() => const Stream.empty();
   @override
   Stream<void> stateChanges() => peer;
   @override
   Future<void> notifyStateChanged() async {
-    queries.add('stateChanged');
+    calls.add('stateChanged');
     send?.call();
   }
 
   @override
   Future<PickedFile?> pickOpenFile(List<String> extensions) {
-    queries.add(extensions.join(','));
+    calls.add(extensions.join(','));
     return picked.future;
   }
 
   @override
-  Future<int> openFd(String lease, String mode) async => 37;
-  @override
-  Future<({String scope, String value})?> fileIdentity(int fd) async =>
-      throw PlatformException(code: 'permissionDenied');
-  @override
-  Future<void> closeFd(int fd) async {
-    closed.add(fd);
+  Future<bool> openUrl(String url) async {
+    calls.add(url);
+    return false;
   }
-
-  @override
-  Future<List<String>> keychainList() async =>
-      throw PlatformException(code: 'failed');
-  @override
-  Future<void> keychainDelete(String account) async =>
-      throw PlatformException(code: 'failed');
 }
 
+ReplyView reply(List<EffectView> effects, {bool changed = false}) =>
+    ReplyView(changed: changed, effects: effects, events: const []);
+
 void main() {
-  final reports = _Reports();
-  RustLib.initMock(api: reports);
-  final token = BigInt.from(93);
-  ReplyView request(EffectKind kind, {String account = ''}) => ReplyView(
-    changed: false,
-    events: const [],
-    effects: [
-      EffectView(
-        kind: kind,
-        reference: 'lease',
-        owner: '',
-        token: token,
-        atMs: BigInt.zero,
-        bytes: Uint8List(0),
-        account: account,
-        policy: '',
-        extensions: const ['kdbx'],
-      ),
-    ],
-  );
-  setUp(reports.outcomes.clear);
-  test('同一复制指令只领取一次，过期指令不能写剪贴板', () async {
-    final platform = _Platform();
-    final host = EffectHost(platform, observeSystemEvents: false);
-    addTearDown(host.dispose);
-    reports.nextClaim = 'synthetic';
-    await host.run(request(EffectKind.clipboardWrite));
-    await host.run(request(EffectKind.clipboardWrite));
-    expect(reports.claims, [token, token]);
-    expect(platform.writes, 1);
-    expect(reports.outcomes.single.owner, 'owner');
-    expect(reports.outcomes.single.token, token);
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final api = _Reports();
+  RustLib.initMock(api: api);
+  final token = BigInt.parse('18446744073709551614');
+  const channel = MethodChannel('keelune/platform');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  EffectHost host([PlatformChannel platform = const PlatformChannel()]) {
+    final instance = EffectHost(platform, observeSystemEvents: false);
+    addTearDown(instance.dispose);
+    return instance;
+  }
+
+  setUp(() {
+    api.outcomes.clear();
+    api.claims.clear();
+    api.available.clear();
+    api.systemReports.clear();
+    api.next = null;
   });
-  test('网址只交给平台一次，系统拒绝时交回该操作号', () async {
+  tearDown(() {
+    debugDefaultTargetPlatformOverride = null;
+    messenger.setMockMethodCallHandler(channel, null);
+  });
+
+  test('同一复制指令只领取一次，撤销的指令不触发系统调用', () async {
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return 'owner';
+    });
+    final instance = host();
+    final bytes = Uint8List.fromList([2]);
+    final copy = EffectView.clipboardWrite(
+      token: token,
+      text: 'synthetic',
+      concealed: true,
+    );
+    await instance.run(
+      reply([
+        copy,
+        EffectView.openUrl(token: token, url: 'https://example.invalid'),
+        EffectView.atomicReplace(
+          token: token,
+          reference: 'original',
+          bytes: Uint8List.fromList([1]),
+        ),
+        EffectView.writeNewFile(
+          token: token,
+          grant: 'destination',
+          bytes: bytes,
+        ),
+        EffectView.keychainPut(
+          token: token,
+          account: 'account',
+          policy: 'policy',
+          bytes: Uint8List.fromList([3]),
+        ),
+      ]),
+    );
+    expect(calls, isEmpty);
+    expect(bytes, Uint8List(1));
+    expect(api.outcomes, isEmpty);
+    api.available.add(token);
+    await instance.run(reply([copy, copy]));
+    expect(calls.single.method, 'clipboardWrite');
+    expect(calls.single.arguments, {'text': 'synthetic', 'concealed': true});
+    expect(
+      api.outcomes.single,
+      OutcomeInput.clipboardWritten(token: token, clipboardToken: 'owner'),
+    );
+  });
+
+  test('网址交给平台一次，系统拒绝时交回原操作号', () async {
     final platform = _Platform();
-    final host = EffectHost(platform, observeSystemEvents: false);
-    addTearDown(host.dispose);
-    final requestUrl = request(EffectKind.openUrl);
-    await host.run(requestUrl);
-    expect(platform.opened, isEmpty);
+    final instance = host(platform);
     const url = 'https://workspace.example.invalid/';
-    reports.pendingUrl = url;
-    await host.run(requestUrl);
-    await host.run(requestUrl);
-    expect(platform.opened, [url]);
-    expect(reports.outcomes.single.kind, OutcomeKind.urlOpenFailed);
-    expect(reports.outcomes.single.token, token);
-
-    reports.pendingUrl = url;
-    platform.acceptOpen = true;
-    await host.run(requestUrl);
-    expect(reports.outcomes.last.kind, OutcomeKind.urlOpened);
-    expect(reports.outcomes.last.token, token);
+    final open = EffectView.openUrl(token: token, url: url);
+    api.available.add(token);
+    await instance.run(reply([open, open]));
+    expect(platform.calls, [url]);
+    expect(
+      api.outcomes.single,
+      OutcomeInput.urlOpened(token: token, opened: false),
+    );
   });
 
-  test('两台引擎均重读，文件面板和回执仅由发起引擎执行', () async {
+  test('回执发出的后续指令加入 FIFO 队尾', () async {
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add((call.arguments as Map)['reference'] as String);
+      return {
+        'bytes': Uint8List.fromList([7]),
+      };
+    });
+    EffectView read(int id) => EffectView.readFile(
+      token: BigInt.from(id),
+      reference: '$id',
+      maxBytes: BigInt.one,
+    );
+    api.next = (outcome) => switch (outcome) {
+      OutcomeInput_FileRead(:final token) when token == BigInt.one => reply([
+        read(3),
+        read(4),
+      ]),
+      OutcomeInput_FileRead(:final token) when token == BigInt.two => reply([
+        read(5),
+      ]),
+      _ => unchanged,
+    };
+    await host().run(reply([read(1), read(2)]));
+    expect(calls, ['1', '2', '3', '4', '5']);
+    for (final receipt in api.outcomes.whereType<OutcomeInput_FileRead>()) {
+      expect(receipt.read?.bytes, Uint8List(1));
+    }
+  });
+
+  for (final replace in [true, false]) {
+    for (final (label, native, expected) in <(String, Object?, FileErrorView?)>[
+      (
+        '验证回执',
+        {
+          'reference': 'created',
+          'displayName': 'Synthetic',
+          'identity': {'scope': 'volume', 'value': 'new'},
+        },
+        null,
+      ),
+      ('通道丢失', 'connectionLost', FileErrorView.outcomeUncertain),
+      ('损坏回执', {'identity': 3}, FileErrorView.outcomeUncertain),
+      ('未知写入结果', 'outcomeUncertain', FileErrorView.outcomeUncertain),
+      ('拒绝权限', 'permissionDenied', FileErrorView.permissionDenied),
+      ('文件不存在', 'notFound', FileErrorView.notFound),
+      ('文件已存在', 'alreadyExists', FileErrorView.alreadyExists),
+      ('写入前失败', 'io', FileErrorView.io),
+      ('能力缺失', 'unsupported', FileErrorView.unsupported),
+    ]) {
+      test('${replace ? '替换' : '新建'}：$label', () async {
+        final bytes = Uint8List.fromList([17, 32, 51]);
+        api.available.add(token);
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          expect(call.method, replace ? 'atomicReplace' : 'writeNewFile');
+          expect(call.arguments, {
+            if (replace) 'reference': 'original' else 'grant': 'new',
+            'bytes': [17, 32, 51],
+          });
+          if (native is String) throw PlatformException(code: native);
+          if (replace && expected == null) return (native as Map)['identity'];
+          return native;
+        });
+        await host().run(
+          reply([
+            if (replace)
+              EffectView.atomicReplace(
+                token: token,
+                reference: 'original',
+                bytes: bytes,
+              )
+            else
+              EffectView.writeNewFile(token: token, grant: 'new', bytes: bytes),
+          ]),
+        );
+        const identity = FileIdentityView(scope: 'volume', value: 'new');
+        expect(
+          api.outcomes.single,
+          replace
+              ? OutcomeInput.fileReplaced(
+                  token: token,
+                  error: expected,
+                  identity: expected == null ? identity : null,
+                )
+              : OutcomeInput.newFileWritten(
+                  token: token,
+                  error: expected,
+                  created: expected == null
+                      ? const CreatedFileView(
+                          reference: 'created',
+                          displayName: 'Synthetic',
+                          identity: identity,
+                        )
+                      : null,
+                ),
+        );
+        expect(bytes, Uint8List(3));
+      });
+    }
+  }
+
+  test('读取通道丢失时报告读取失败', () async {
+    messenger.setMockMethodCallHandler(
+      channel,
+      (_) async => throw PlatformException(code: 'connectionLost'),
+    );
+    await host().run(
+      reply([
+        EffectView.readFile(
+          token: token,
+          reference: 'original',
+          maxBytes: BigInt.one,
+        ),
+      ]),
+    );
+    expect(
+      api.outcomes.single,
+      OutcomeInput.fileRead(token: token, error: FileErrorView.io),
+    );
+  });
+
+  test('钥匙串写入后清零，枚举和删除失败如实回报', () async {
+    final bytes = Uint8List.fromList([9]);
+    api.available.add(token);
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'keychainPut') {
+        expect(call.arguments, {
+          'account': 'synthetic',
+          'policy': 'biometryCurrentSet',
+          'bytes': [9],
+        });
+        return null;
+      }
+      throw PlatformException(code: 'failed');
+    });
+    await host().run(
+      reply([
+        EffectView.keychainPut(
+          token: token,
+          account: 'synthetic',
+          policy: 'biometryCurrentSet',
+          bytes: bytes,
+        ),
+        EffectView.keychainList(token: BigInt.one),
+        EffectView.keychainDelete(token: BigInt.two, account: 'orphan'),
+      ]),
+    );
+    expect(bytes, Uint8List(1));
+    expect(api.outcomes, [
+      OutcomeInput.keychainStored(token: token),
+      OutcomeInput.keychainListed(
+        token: BigInt.one,
+        error: KeychainErrorView.failed,
+      ),
+      OutcomeInput.keychainDeleted(
+        token: BigInt.two,
+        error: KeychainErrorView.failed,
+      ),
+    ]);
+  });
+
+  test('复制失败不伪造剪贴板所有权', () async {
+    api.available.add(token);
+    messenger.setMockMethodCallHandler(
+      channel,
+      (_) async => throw PlatformException(code: 'io'),
+    );
+    await host().run(
+      reply([
+        EffectView.clipboardWrite(
+          token: token,
+          text: 'synthetic',
+          concealed: true,
+        ),
+      ]),
+    );
+    expect(api.outcomes.single, OutcomeInput.clipboardWritten(token: token));
+  });
+
+  test('两台引擎均刷新，只有发起引擎执行面板并交回回执', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final mainChanges = StreamController<void>.broadcast();
     final settingsChanges = StreamController<void>.broadcast();
+    addTearDown(mainChanges.close);
+    addTearDown(settingsChanges.close);
     final mainPlatform = _Platform(
       peer: mainChanges.stream,
       send: () => settingsChanges.add(null),
@@ -167,73 +354,49 @@ void main() {
       peer: settingsChanges.stream,
       send: () => mainChanges.add(null),
     );
-    final main = EffectHost(mainPlatform, observeSystemEvents: false);
-    final settings = EffectHost(settingsPlatform, observeSystemEvents: false);
+    final main = host(mainPlatform);
+    final settings = host(settingsPlatform);
     var mainReads = 0, settingsReads = 0;
-    main.changes.listen((_) => mainReads++);
-    settings.changes.listen((_) => settingsReads++);
-    await main.run(const ReplyView(changed: true, events: [], effects: []));
+    addTearDown(main.changes.listen((_) => mainReads++).cancel);
+    addTearDown(settings.changes.listen((_) => settingsReads++).cancel);
+    await main.run(reply([], changed: true));
     await Future<void>.delayed(Duration.zero);
     expect((mainReads, settingsReads), (1, 1));
     final pending = settings.run(
-      ReplyView(
-        changed: true,
-        events: const [],
-        effects: request(EffectKind.pickOpenFile).effects,
-      ),
+      reply([
+        EffectView.pickOpenFile(token: token, extensions: ['kdbx']),
+      ], changed: true),
     );
     await Future<void>.delayed(Duration.zero);
     expect((mainReads, settingsReads), (2, 2));
-    expect(mainPlatform.queries, ['stateChanged']);
-    expect(settingsPlatform.queries, ['stateChanged', 'kdbx']);
-    final closing = settings.drain();
-    settingsPlatform.picked.complete(null);
-    await Future.wait([pending, closing]);
-    expect(reports.outcomes.length, 1);
-    main.dispose();
-    settings.dispose();
-    await mainChanges.close();
-    await settingsChanges.close();
-  });
-  test('窗口关闭时仍等面板取消回执，保留原操作号', () async {
-    final platform = _Platform();
-    final host = EffectHost(platform, observeSystemEvents: false);
-    final accepted = host.run(request(EffectKind.pickOpenFile));
+    expect(mainPlatform.calls, ['stateChanged']);
+    expect(settingsPlatform.calls, ['stateChanged', 'kdbx']);
     var drained = false;
-    final closing = host.drain().then((_) => drained = true);
+    final closing = settings.drain().then((_) => drained = true);
     await Future<void>.delayed(Duration.zero);
     expect(drained, isFalse);
-    expect(platform.queries, ['kdbx']);
-    platform.picked.complete(null);
-    await accepted;
+    settingsPlatform.picked.complete(null);
+    await pending;
     await closing;
-    expect(reports.outcomes.single.token, token);
-    expect(reports.outcomes.single.kind, OutcomeKind.fileSelected);
-    expect(reports.outcomes.single.selection, isNull);
-    host.dispose();
+    expect(api.outcomes.single, OutcomeInput.openFilePicked(token: token));
   });
-  test('已打开对象查询身份失败时归还 FD 并回报原错误', () async {
-    final platform = _Platform();
-    final host = EffectHost(platform, observeSystemEvents: false);
-    await host.run(request(EffectKind.openFile));
-    expect(platform.closed, [37]);
-    expect(reports.outcomes.single.token, token);
-    expect(reports.outcomes.single.error, FileErrorView.permissionDenied);
-    host.dispose();
-  });
-  test('钥匙串枚举错误有单独的失败回执', () async {
-    final host = EffectHost(_Platform(), observeSystemEvents: false);
-    await host.run(request(EffectKind.keychainList));
-    expect(reports.outcomes.single.kind, OutcomeKind.keychainListFailed);
-    host.dispose();
-  });
-  test('钥匙串删除失败如实回报并带上原 account，不吞错误', () async {
-    final host = EffectHost(_Platform(), observeSystemEvents: false);
-    await host.run(request(EffectKind.keychainDelete, account: 'orphan'));
-    final outcome = reports.outcomes.single;
-    expect(outcome.kind, OutcomeKind.keychainDeleteFailed);
-    expect(outcome.account, 'orphan');
-    expect(outcome.keychainError, KeychainErrorView.failed);
-    host.dispose();
+
+  testWidgets('转发系统唤醒，释放宿主时取消计时器', (t) async {
+    final stream = StreamController<String>();
+    final instance = EffectHost(_Platform(system: stream.stream));
+    addTearDown(stream.close);
+    stream.add('didWake');
+    await t.pump();
+    expect(api.systemReports, [SystemEventView.didWake]);
+    await instance.run(
+      reply([
+        EffectView.wakeAt(
+          atMs: BigInt.from(DateTime.now().millisecondsSinceEpoch + 500),
+        ),
+      ]),
+    );
+    instance.dispose();
+    await t.pump(const Duration(seconds: 1));
+    expect(api.outcomes, isEmpty);
   });
 }

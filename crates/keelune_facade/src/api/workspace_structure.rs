@@ -221,11 +221,6 @@ pub fn workspace_structure_undo_state(
     })
 }
 
-pub struct StructureValidatedView {
-    pub action: StructureActionView,
-    pub destination: Option<StructureDestinationChoiceView>,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StructureIssueKindView {
     Access,
@@ -322,26 +317,6 @@ pub fn workspace_structure_destinations(
     Ok(core()
         .structure_destinations(&session, reference, parent.as_deref())?
         .into())
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn workspace_validate_structure(
-    session: String,
-    reference: u64,
-    decision: StructureDecisionView,
-) -> Result<StructureValidatedView, StructureIssueView> {
-    let validated = core().validate_structure_command(
-        &session,
-        reference,
-        structure::Decision {
-            confirmed: decision.confirmed,
-            destination: decision.destination.as_deref(),
-        },
-    )?;
-    Ok(StructureValidatedView {
-        action: validated.action.into(),
-        destination: validated.destination.map(Into::into),
-    })
 }
 
 #[flutter_rust_bridge::frb(sync)]

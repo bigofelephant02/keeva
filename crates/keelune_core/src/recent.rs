@@ -411,7 +411,7 @@ pub(crate) mod tests {
         let mut registered = vault("registered");
         registered.key_file = Some(crate::FileSelection {
             reference: "synthetic-key-grant".into(),
-            file_name: "synthetic.keyx".into(),
+            display_name: "synthetic.keyx".into(),
             directory: None,
             writable: None,
         });
@@ -442,7 +442,7 @@ pub(crate) mod tests {
         let mut registered = vault("registered");
         registered.key_file = Some(crate::FileSelection {
             reference: "shared-key-grant".into(),
-            file_name: "synthetic.keyx".into(),
+            display_name: "synthetic.keyx".into(),
             directory: None,
             writable: None,
         });

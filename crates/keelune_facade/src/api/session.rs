@@ -1,11 +1,20 @@
 //! 会话接口：解锁、锁定、平台结果回传、用户活动、状态。
 //! 只暴露 facade 自有的视图类型；core 与 keepass 类型不出现在签名中。
 
-use std::sync::OnceLock;
+use std::{
+    sync::OnceLock,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 use keelune_core::{
-    Core, Effect, Event, FileError, KeychainError, OpenError, Outcome, OutputError,
-    QuickUnlockError, ReadError, Reply, Zeroizing,
+    Core, CreatedFile, Effect, Event, FileError, FileIdentity, FileRead, FileSelection,
+    KeychainError, LockReason, OpenError, Outcome, QuickUnlockError, ReadError, Reply, SaveGrant,
+    SystemEvent, Zeroizing, close,
+};
+
+use super::{
+    access::BiometricMethod, workspace_draft::DraftAttachmentStatusView,
+    workspace_save::SaveEventView,
 };
 
 /// Keychain 操作的失败代码，与 platform_channel.dart 的 PlatformException.code 对应。
@@ -62,16 +71,6 @@ pub(crate) fn core() -> &'static Core {
     CORE.get_or_init(Core::new)
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum CloseStatusView {
-    Allow,
-    Cancel,
-    Confirm,
-    Authenticate,
-    StartSave,
-    WaitForSave,
-}
-
 #[derive(Clone, Copy)]
 pub enum CloseScopeView {
     Window,
@@ -84,39 +83,26 @@ pub enum CloseDecisionView {
     Save,
 }
 
-pub struct CloseReplyView {
-    pub status: CloseStatusView,
-    pub reply: Option<ReplyView>,
-    pub can_save: bool,
-    pub save: Option<super::workspace_save::DraftSaveReplyView>,
+pub enum CloseReplyView {
+    Allow { reply: ReplyView },
+    Cancel,
+    Confirm { can_save: bool },
+    StartSave { reply: ReplyView },
+    WaitForSave,
 }
 
-impl From<keelune_core::close::CloseReply> for CloseReplyView {
-    fn from(result: keelune_core::close::CloseReply) -> Self {
-        use keelune_core::close::CloseReply;
-        let (status, reply, can_save, save) = match result {
-            CloseReply::Allow(reply) => (CloseStatusView::Allow, Some(reply.into()), false, None),
-            CloseReply::Cancel => (CloseStatusView::Cancel, None, false, None),
-            CloseReply::CancelAuthentication(reply) => {
-                (CloseStatusView::Cancel, Some(reply.into()), false, None)
-            }
-            CloseReply::Confirm { can_save } => (CloseStatusView::Confirm, None, can_save, None),
-            CloseReply::Authenticate(reply) => (
-                CloseStatusView::Authenticate,
-                Some(reply.into()),
-                false,
-                None,
-            ),
-            CloseReply::StartSave(save) => {
-                (CloseStatusView::StartSave, None, false, Some(save.into()))
-            }
-            CloseReply::WaitForSave => (CloseStatusView::WaitForSave, None, false, None),
-        };
-        Self {
-            status,
-            reply,
-            can_save,
-            save,
+impl From<close::CloseReply> for CloseReplyView {
+    fn from(value: close::CloseReply) -> Self {
+        match value {
+            close::CloseReply::Allow(reply) => Self::Allow {
+                reply: reply.into(),
+            },
+            close::CloseReply::Cancel => Self::Cancel,
+            close::CloseReply::Confirm { can_save } => Self::Confirm { can_save },
+            close::CloseReply::StartSave(reply) => Self::StartSave {
+                reply: reply.into(),
+            },
+            close::CloseReply::WaitForSave => Self::WaitForSave,
         }
     }
 }
@@ -124,8 +110,8 @@ impl From<keelune_core::close::CloseReply> for CloseReplyView {
 #[flutter_rust_bridge::frb(sync)]
 pub fn request_close(request_id: String, scope: CloseScopeView) -> CloseReplyView {
     let scope = match scope {
-        CloseScopeView::Window => keelune_core::close::Scope::Window,
-        CloseScopeView::Process => keelune_core::close::Scope::Process,
+        CloseScopeView::Window => keelune_core::CloseScope::Window,
+        CloseScopeView::Process => keelune_core::CloseScope::Process,
     };
     core().request_close(request_id, scope).into()
 }
@@ -163,6 +149,9 @@ pub enum OpenErrorView {
     /// 新建时主密码为空。
     EmptyPassword,
     InvalidWebsite,
+    AlreadyExists,
+    Unsupported,
+    OutcomeUncertain,
 }
 
 impl From<OpenError> for OpenErrorView {
@@ -186,84 +175,11 @@ impl From<OpenError> for OpenErrorView {
             OpenError::NoSuchItem => Self::NoSuchItem,
             OpenError::EmptyPassword => Self::EmptyPassword,
             OpenError::InvalidWebsite => Self::InvalidWebsite,
-            #[allow(unreachable_patterns)]
-            _ => Self::Io,
+            OpenError::AlreadyExists => Self::AlreadyExists,
+            OpenError::Unsupported => Self::Unsupported,
+            OpenError::OutcomeUncertain => Self::OutcomeUncertain,
         }
     }
-}
-
-/// 宿主要执行的单项平台操作。token 原样带回，不比较。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EffectKind {
-    ContinueSave,
-    BiometricCapability,
-    PickOpenFile,
-    CreateReference,
-    BeginAccess,
-    OpenFile,
-    EndAccess,
-    ReleaseDrop,
-    ClipboardWrite,
-    ClipboardClearIfOwner,
-    WakeAt,
-    ReleaseReference,
-    /// 原子替换写入：用 reference/bytes/token。
-    WriteFile,
-    /// 打开系统 URL：宿主用 token 领取地址。
-    OpenUrl,
-    PickNewFile,
-    StageNewFile,
-    PublishNewFile,
-    DiscardNewFile,
-    /// 在系统文件管理器中显示：用 reference。
-    RevealInFileManager,
-    /// 写入 Keychain：用 account/bytes/token。
-    KeychainPut,
-    /// 读取 Keychain（系统弹出 Touch ID）：用 account/token。
-    KeychainGet,
-    /// 删除 Keychain 条目：用 account。成功无回执，失败回报 KeychainDeleteFailed。
-    KeychainDelete,
-    /// 列出本应用 Keychain account：用 token。
-    KeychainList,
-}
-
-/// 字段按 kind 取用：ReleaseReference 用 reference，ClipboardWrite 用 token，
-/// ClipboardClearIfOwner 用 owner，WakeAt 用 at_ms。
-#[derive(Clone, Default, PartialEq, Eq)]
-pub struct EffectView {
-    pub save_effect: Option<super::workspace_save::DraftSaveEffectView>,
-    pub name: Option<String>,
-    pub extensions: Option<Vec<String>>,
-    pub kind: Option<EffectKind>,
-    pub reference: String,
-    pub owner: String,
-    pub token: u64,
-    pub at_ms: u64,
-    /// 仅 WriteFile、KeychainPut 有值。
-    pub bytes: Vec<u8>,
-    /// 仅 Keychain 效果有值。
-    pub account: String,
-    /// 仅 KeychainPut 有值：访问策略标识，平台只映射为系统选项。
-    pub policy: String,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EventKind {
-    Unlocked,
-    Locked,
-    ClipboardCleared,
-    ClipboardCopied,
-    ClipboardCopyFailed,
-    WebsiteOpenFailed,
-    AttachmentExported,
-    AttachmentExportFailed,
-    RecentSaveFailed,
-    Created,
-    CreateFailed,
-    QuickUnlockEnabled,
-    QuickUnlockEnableFailed,
-    QuickUnlockDisabled,
-    QuickUnlockFailed,
 }
 
 /// 锁定原因。
@@ -276,9 +192,9 @@ pub enum LockReasonView {
     Switched,
 }
 
-impl From<keelune_core::LockReason> for LockReasonView {
-    fn from(r: keelune_core::LockReason) -> Self {
-        use keelune_core::LockReason as R;
+impl From<LockReason> for LockReasonView {
+    fn from(r: LockReason) -> Self {
+        use LockReason as R;
         match r {
             R::Manual => Self::Manual,
             R::Idle => Self::Idle,
@@ -289,19 +205,518 @@ impl From<keelune_core::LockReason> for LockReasonView {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EventView {
-    pub kind: EventKind,
-    /// 仅 Locked 有值。
-    pub lock_reason: Option<LockReasonView>,
-    pub output_error: Option<OutputErrorView>,
-    /// 仅 CreateFailed 有值。
-    pub error: Option<OpenErrorView>,
-    /// 仅 QuickUnlockEnableFailed、QuickUnlockFailed 有值。
-    pub quick_error: Option<QuickUnlockErrorView>,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileErrorView {
+    InvalidReference,
+    NotFound,
+    PermissionDenied,
+    TooLarge,
+    AlreadyExists,
+    OutcomeUncertain,
+    Unsupported,
+    Io,
 }
 
-#[derive(Clone, Default, PartialEq, Eq)]
+impl From<FileErrorView> for FileError {
+    fn from(value: FileErrorView) -> Self {
+        match value {
+            FileErrorView::InvalidReference => Self::InvalidReference,
+            FileErrorView::NotFound => Self::NotFound,
+            FileErrorView::PermissionDenied => Self::PermissionDenied,
+            FileErrorView::TooLarge => Self::TooLarge,
+            FileErrorView::AlreadyExists => Self::AlreadyExists,
+            FileErrorView::OutcomeUncertain => Self::OutcomeUncertain,
+            FileErrorView::Unsupported => Self::Unsupported,
+            FileErrorView::Io => Self::Io,
+        }
+    }
+}
+
+impl From<FileError> for FileErrorView {
+    fn from(value: FileError) -> Self {
+        match value {
+            FileError::InvalidReference => Self::InvalidReference,
+            FileError::NotFound => Self::NotFound,
+            FileError::PermissionDenied => Self::PermissionDenied,
+            FileError::TooLarge => Self::TooLarge,
+            FileError::AlreadyExists => Self::AlreadyExists,
+            FileError::OutcomeUncertain => Self::OutcomeUncertain,
+            FileError::Unsupported => Self::Unsupported,
+            FileError::Io => Self::Io,
+        }
+    }
+}
+
+pub struct FileIdentityView {
+    pub scope: String,
+    pub value: String,
+}
+
+impl From<FileIdentityView> for FileIdentity {
+    fn from(value: FileIdentityView) -> Self {
+        let FileIdentityView { scope, value } = value;
+        Self { scope, value }
+    }
+}
+
+pub struct FileSelectionView {
+    pub reference: String,
+    pub display_name: String,
+    pub directory: Option<String>,
+    pub writable: Option<bool>,
+}
+
+impl From<FileSelectionView> for FileSelection {
+    fn from(value: FileSelectionView) -> Self {
+        let FileSelectionView {
+            reference,
+            display_name,
+            directory,
+            writable,
+        } = value;
+        Self {
+            reference,
+            display_name,
+            directory,
+            writable,
+        }
+    }
+}
+
+pub struct SaveGrantView {
+    pub token: String,
+    pub display_name: String,
+    pub directory: Option<String>,
+}
+
+impl From<SaveGrantView> for SaveGrant {
+    fn from(value: SaveGrantView) -> Self {
+        let SaveGrantView {
+            token,
+            display_name,
+            directory,
+        } = value;
+        Self {
+            token,
+            display_name,
+            directory,
+        }
+    }
+}
+
+pub struct CreatedFileView {
+    pub reference: String,
+    pub display_name: String,
+    pub directory: Option<String>,
+    pub identity: Option<FileIdentityView>,
+}
+
+impl From<CreatedFileView> for CreatedFile {
+    fn from(value: CreatedFileView) -> Self {
+        let CreatedFileView {
+            reference,
+            display_name,
+            directory,
+            identity,
+        } = value;
+        Self {
+            reference,
+            display_name,
+            directory,
+            identity: identity.map(Into::into),
+        }
+    }
+}
+
+pub struct FileReadView {
+    pub bytes: Vec<u8>,
+    pub identity: Option<FileIdentityView>,
+    pub writable: Option<bool>,
+}
+
+impl From<FileReadView> for FileRead {
+    fn from(value: FileReadView) -> Self {
+        let FileReadView {
+            bytes,
+            identity,
+            writable,
+        } = value;
+        Self {
+            bytes: Zeroizing::new(bytes),
+            identity: identity.map(Into::into),
+            writable,
+        }
+    }
+}
+
+pub struct MenuItemView {
+    pub id: String,
+    pub enabled: bool,
+}
+
+pub enum EffectView {
+    PickOpenFile {
+        token: u64,
+        extensions: Vec<String>,
+    },
+    PickSaveFile {
+        token: u64,
+        suggested_name: String,
+        extensions: Vec<String>,
+    },
+    CreateReference {
+        token: u64,
+        handle: String,
+    },
+    ReleaseReference {
+        reference: String,
+    },
+    DiscardHandle {
+        handle: String,
+    },
+    ReadFile {
+        token: u64,
+        reference: String,
+        max_bytes: u64,
+    },
+    AtomicReplace {
+        token: u64,
+        reference: String,
+        bytes: Vec<u8>,
+    },
+    WriteNewFile {
+        token: u64,
+        grant: String,
+        bytes: Vec<u8>,
+    },
+    DiscardSaveGrant {
+        grant: String,
+    },
+    KeychainPut {
+        token: u64,
+        account: String,
+        policy: String,
+        bytes: Vec<u8>,
+    },
+    KeychainGet {
+        token: u64,
+        account: String,
+        prompt: String,
+    },
+    KeychainDelete {
+        token: u64,
+        account: String,
+    },
+    KeychainList {
+        token: u64,
+    },
+    BiometricCapability {
+        token: u64,
+    },
+    ClipboardWrite {
+        token: u64,
+        text: String,
+        concealed: bool,
+    },
+    ClipboardClearIfToken {
+        clipboard_token: String,
+    },
+    OpenUrl {
+        token: u64,
+        url: String,
+    },
+    RevealInFileManager {
+        reference: String,
+    },
+    SetMenuItems {
+        items: Vec<MenuItemView>,
+    },
+    RequestApplicationTermination,
+    WakeAt {
+        at_ms: u64,
+    },
+}
+
+impl From<Effect> for EffectView {
+    fn from(value: Effect) -> Self {
+        match value {
+            Effect::PickOpenFile { token, extensions } => Self::PickOpenFile { token, extensions },
+            Effect::PickSaveFile {
+                token,
+                suggested_name,
+                extensions,
+            } => Self::PickSaveFile {
+                token,
+                suggested_name,
+                extensions,
+            },
+            Effect::CreateReference { token, handle } => Self::CreateReference { token, handle },
+            Effect::ReleaseReference { reference } => Self::ReleaseReference { reference },
+            Effect::DiscardHandle { handle } => Self::DiscardHandle { handle },
+            Effect::ReadFile {
+                token,
+                reference,
+                max_bytes,
+            } => Self::ReadFile {
+                token,
+                reference,
+                max_bytes,
+            },
+            Effect::AtomicReplace {
+                token,
+                reference,
+                bytes,
+            } => Self::AtomicReplace {
+                token,
+                reference,
+                bytes: bytes.to_vec(),
+            },
+            Effect::WriteNewFile {
+                token,
+                grant,
+                bytes,
+            } => Self::WriteNewFile {
+                token,
+                grant,
+                bytes: bytes.to_vec(),
+            },
+            Effect::DiscardSaveGrant { grant } => Self::DiscardSaveGrant { grant },
+            Effect::KeychainPut {
+                token,
+                account,
+                policy,
+                bytes,
+            } => Self::KeychainPut {
+                token,
+                account,
+                policy: policy.as_str().to_owned(),
+                bytes: bytes.to_vec(),
+            },
+            Effect::KeychainGet {
+                token,
+                account,
+                prompt,
+            } => Self::KeychainGet {
+                token,
+                account,
+                prompt,
+            },
+            Effect::KeychainDelete { token, account } => Self::KeychainDelete { token, account },
+            Effect::KeychainList { token } => Self::KeychainList { token },
+            Effect::BiometricCapability { token } => Self::BiometricCapability { token },
+            Effect::ClipboardWrite {
+                token,
+                text,
+                concealed,
+            } => Self::ClipboardWrite {
+                token,
+                text: text.to_string(),
+                concealed,
+            },
+            Effect::ClipboardClearIfToken { clipboard_token } => {
+                Self::ClipboardClearIfToken { clipboard_token }
+            }
+            Effect::OpenUrl { token, url } => Self::OpenUrl { token, url },
+            Effect::RevealInFileManager { reference } => Self::RevealInFileManager { reference },
+            Effect::SetMenuItems { items } => Self::SetMenuItems {
+                items: items
+                    .into_iter()
+                    .map(|item| MenuItemView {
+                        id: item.id,
+                        enabled: item.enabled,
+                    })
+                    .collect(),
+            },
+            Effect::RequestApplicationTermination => Self::RequestApplicationTermination,
+            Effect::WakeAt { at_ms } => Self::WakeAt { at_ms },
+        }
+    }
+}
+
+pub enum OutcomeInput {
+    OpenFilePicked {
+        token: u64,
+        file: Option<FileSelectionView>,
+        error: Option<FileErrorView>,
+    },
+    SaveFilePicked {
+        token: u64,
+        grant: Option<SaveGrantView>,
+        error: Option<FileErrorView>,
+    },
+    ReferenceCreated {
+        token: u64,
+        file: Option<FileSelectionView>,
+        error: Option<FileErrorView>,
+    },
+    FileRead {
+        token: u64,
+        read: Option<FileReadView>,
+        error: Option<FileErrorView>,
+    },
+    FileReplaced {
+        token: u64,
+        identity: Option<FileIdentityView>,
+        error: Option<FileErrorView>,
+    },
+    NewFileWritten {
+        token: u64,
+        created: Option<CreatedFileView>,
+        error: Option<FileErrorView>,
+    },
+    KeychainStored {
+        token: u64,
+        error: Option<KeychainErrorView>,
+    },
+    KeychainRead {
+        token: u64,
+        bytes: Option<Vec<u8>>,
+        error: Option<KeychainErrorView>,
+    },
+    KeychainDeleted {
+        token: u64,
+        error: Option<KeychainErrorView>,
+    },
+    KeychainListed {
+        token: u64,
+        accounts: Option<Vec<String>>,
+        error: Option<KeychainErrorView>,
+    },
+    BiometricCapability {
+        token: u64,
+        method: Option<BiometricMethod>,
+    },
+    ClipboardWritten {
+        token: u64,
+        clipboard_token: Option<String>,
+    },
+    UrlOpened {
+        token: u64,
+        opened: bool,
+    },
+    Woke,
+}
+
+impl From<OutcomeInput> for Outcome {
+    fn from(value: OutcomeInput) -> Self {
+        match value {
+            OutcomeInput::OpenFilePicked { token, file, error } => Self::OpenFilePicked {
+                token,
+                result: error.map_or_else(|| Ok(file.map(Into::into)), |error| Err(error.into())),
+            },
+            OutcomeInput::SaveFilePicked {
+                token,
+                grant,
+                error,
+            } => Self::SaveFilePicked {
+                token,
+                result: error.map_or_else(|| Ok(grant.map(Into::into)), |error| Err(error.into())),
+            },
+            OutcomeInput::ReferenceCreated { token, file, error } => Self::ReferenceCreated {
+                token,
+                result: error.map_or_else(
+                    || file.map(Into::into).ok_or(FileError::Io),
+                    |error| Err(error.into()),
+                ),
+            },
+            OutcomeInput::FileRead { token, read, error } => {
+                let read = read.map(FileRead::from);
+                Self::FileRead {
+                    token,
+                    result: error
+                        .map_or_else(|| read.ok_or(FileError::Io), |error| Err(error.into())),
+                }
+            }
+            OutcomeInput::FileReplaced {
+                token,
+                identity,
+                error,
+            } => Self::FileReplaced {
+                token,
+                result: error
+                    .map_or_else(|| Ok(identity.map(Into::into)), |error| Err(error.into())),
+            },
+            OutcomeInput::NewFileWritten {
+                token,
+                created,
+                error,
+            } => Self::NewFileWritten {
+                token,
+                result: error.map_or_else(
+                    || created.map(Into::into).ok_or(FileError::OutcomeUncertain),
+                    |error| Err(error.into()),
+                ),
+            },
+            OutcomeInput::KeychainStored { token, error } => Self::KeychainStored {
+                token,
+                result: error.map_or_else(|| Ok(()), |error| Err(error.into())),
+            },
+            OutcomeInput::KeychainRead {
+                token,
+                bytes,
+                error,
+            } => {
+                let bytes = bytes.map(Zeroizing::new);
+                Self::KeychainRead {
+                    token,
+                    result: error.map_or_else(
+                        || bytes.ok_or(KeychainError::Failed),
+                        |error| Err(error.into()),
+                    ),
+                }
+            }
+            OutcomeInput::KeychainDeleted { token, error } => Self::KeychainDeleted {
+                token,
+                result: error.map_or_else(|| Ok(()), |error| Err(error.into())),
+            },
+            OutcomeInput::KeychainListed {
+                token,
+                accounts,
+                error,
+            } => Self::KeychainListed {
+                token,
+                result: error.map_or_else(
+                    || accounts.ok_or(KeychainError::Failed),
+                    |error| Err(error.into()),
+                ),
+            },
+            OutcomeInput::BiometricCapability { token, method } => Self::BiometricCapability {
+                token,
+                method: method.map(Into::into),
+            },
+            OutcomeInput::ClipboardWritten {
+                token,
+                clipboard_token,
+            } => Self::ClipboardWritten {
+                token,
+                clipboard_token,
+            },
+            OutcomeInput::UrlOpened { token, opened } => Self::UrlOpened { token, opened },
+            OutcomeInput::Woke => Self::Woke,
+        }
+    }
+}
+
+pub enum EventView {
+    Unlocked,
+    Locked { reason: LockReasonView },
+    ClipboardCleared,
+    ClipboardCopied,
+    ClipboardCopyFailed,
+    WebsiteOpenFailed,
+    AttachmentExported,
+    AttachmentExportFailed { error: FileErrorView },
+    AttachmentPicker { status: DraftAttachmentStatusView },
+    Save { event: SaveEventView },
+    RecentSaveFailed,
+    Created,
+    CreateFailed { error: OpenErrorView },
+    QuickUnlockEnabled,
+    QuickUnlockEnableFailed { error: QuickUnlockErrorView },
+    QuickUnlockDisabled,
+    QuickUnlockFailed { error: QuickUnlockErrorView },
+}
+
 pub struct ReplyView {
     pub changed: bool,
     pub effects: Vec<EffectView>,
@@ -309,198 +724,48 @@ pub struct ReplyView {
 }
 
 impl From<Reply> for ReplyView {
-    fn from(r: Reply) -> Self {
+    fn from(reply: Reply) -> Self {
         Self {
-            changed: r.changed(),
-            effects: r
-                .effects
-                .into_iter()
-                .map(|e| match e {
-                    Effect::ContinueSave(effect) => EffectView {
-                        kind: Some(EffectKind::ContinueSave),
-                        save_effect: Some(effect.into()),
-                        ..Default::default()
-                    },
-                    Effect::Access { token, request } => {
-                        use keelune_core::FileRequest;
-                        let (kind, reference, extensions) = match request {
-                            FileRequest::PickOpenFile { extensions } => {
-                                (EffectKind::PickOpenFile, String::new(), Some(extensions))
-                            }
-                            FileRequest::CreateReference { handle } => {
-                                (EffectKind::CreateReference, handle, None)
-                            }
-                            FileRequest::BeginAccess { reference } => {
-                                (EffectKind::BeginAccess, reference, None)
-                            }
-                            FileRequest::OpenFile { lease } => (EffectKind::OpenFile, lease, None),
-                        };
-                        EffectView {
-                            kind: Some(kind),
-                            token,
-                            reference,
-                            extensions,
-                            ..Default::default()
-                        }
-                    }
-                    Effect::BiometricCapability { token } => EffectView {
-                        kind: Some(EffectKind::BiometricCapability),
-                        token,
-                        ..Default::default()
-                    },
-                    Effect::EndAccess { lease } => EffectView {
-                        kind: Some(EffectKind::EndAccess),
-                        reference: lease,
-                        ..Default::default()
-                    },
-                    Effect::ReleaseDrop { handle } => EffectView {
-                        kind: Some(EffectKind::ReleaseDrop),
-                        reference: handle,
-                        ..Default::default()
-                    },
-                    // 文本跨 FFI 后由宿主写入剪贴板；Rust 侧副本随 Zeroizing 释放清零。
-                    Effect::ClipboardWrite { token } => EffectView {
-                        kind: Some(EffectKind::ClipboardWrite),
-                        token,
-                        ..Default::default()
-                    },
-                    Effect::ClipboardClearIfOwner { owner } => EffectView {
-                        kind: Some(EffectKind::ClipboardClearIfOwner),
-                        owner,
-                        ..Default::default()
-                    },
-                    Effect::WakeAt { at_ms } => EffectView {
-                        kind: Some(EffectKind::WakeAt),
-                        at_ms,
-                        ..Default::default()
-                    },
-                    Effect::PickNewFile { token, name } => EffectView {
-                        kind: Some(EffectKind::PickNewFile),
-                        token,
-                        name: Some(name),
-                        ..Default::default()
-                    },
-                    Effect::StageNewFile { token, reference } => EffectView {
-                        kind: Some(EffectKind::StageNewFile),
-                        token,
-                        reference,
-                        ..Default::default()
-                    },
-                    Effect::PublishNewFile { token, reference } => EffectView {
-                        kind: Some(EffectKind::PublishNewFile),
-                        token,
-                        reference,
-                        ..Default::default()
-                    },
-                    Effect::DiscardNewFile { reference } => EffectView {
-                        kind: Some(EffectKind::DiscardNewFile),
-                        reference,
-                        ..Default::default()
-                    },
-                    Effect::OpenUrl { token } => EffectView {
-                        kind: Some(EffectKind::OpenUrl),
-                        token,
-                        ..Default::default()
-                    },
-                    Effect::RevealInFileManager { reference } => EffectView {
-                        kind: Some(EffectKind::RevealInFileManager),
-                        reference,
-                        ..Default::default()
-                    },
-                    Effect::ReleaseReference { reference } => EffectView {
-                        kind: Some(EffectKind::ReleaseReference),
-                        reference,
-                        ..Default::default()
-                    },
-                    // 加密后的库字节，不含明文；跨 FFI 后由宿主原子写入。
-                    Effect::WriteFile {
-                        reference,
-                        bytes,
-                        token,
-                    } => EffectView {
-                        kind: Some(EffectKind::WriteFile),
-                        reference,
-                        token,
-                        bytes: bytes.to_vec(),
-                        ..Default::default()
-                    },
-                    // 快速解锁因子（与主密码等价），跨 FFI 后由宿主写入 Keychain。
-                    Effect::KeychainPut {
-                        account,
-                        policy,
-                        secret: bytes,
-                        token,
-                    } => EffectView {
-                        kind: Some(EffectKind::KeychainPut),
-                        account,
-                        policy: policy.as_str().to_owned(),
-                        token,
-                        bytes: bytes.to_vec(),
-                        ..Default::default()
-                    },
-                    Effect::KeychainGet { account, token } => EffectView {
-                        kind: Some(EffectKind::KeychainGet),
-                        account,
-                        token,
-                        ..Default::default()
-                    },
-                    Effect::KeychainDelete { account } => EffectView {
-                        kind: Some(EffectKind::KeychainDelete),
-                        account,
-                        ..Default::default()
-                    },
-                    Effect::KeychainList { token } => EffectView {
-                        kind: Some(EffectKind::KeychainList),
-                        token,
-                        ..Default::default()
-                    },
-                })
-                .collect(),
-            events: r
+            changed: reply.changed(),
+            effects: reply.effects.into_iter().map(Into::into).collect(),
+            events: reply
                 .events
                 .into_iter()
-                .filter_map(|e| {
-                    let lock_reason = match e {
-                        Event::Locked(r) => Some(r.into()),
-                        _ => None,
-                    };
-                    let quick_error = match e {
-                        Event::QuickUnlockEnableFailed(q) | Event::QuickUnlockFailed(q) => {
-                            Some(q.into())
-                        }
-                        _ => None,
-                    };
-                    let kind = match e {
+                .filter_map(|event| {
+                    Some(match event {
                         Event::AccessChanged => return None,
-                        Event::Unlocked => EventKind::Unlocked,
-                        Event::Locked(_) => EventKind::Locked,
-                        Event::ClipboardCopied => EventKind::ClipboardCopied,
-                        Event::ClipboardCopyFailed => EventKind::ClipboardCopyFailed,
-                        Event::WebsiteOpenFailed => EventKind::WebsiteOpenFailed,
-                        Event::AttachmentExported => EventKind::AttachmentExported,
-                        Event::AttachmentExportFailed(_) => EventKind::AttachmentExportFailed,
-                        Event::ClipboardCleared => EventKind::ClipboardCleared,
-                        Event::RecentSaveFailed => EventKind::RecentSaveFailed,
-                        Event::Created => EventKind::Created,
-                        Event::CreateFailed(_) => EventKind::CreateFailed,
-                        Event::QuickUnlockEnabled => EventKind::QuickUnlockEnabled,
-                        Event::QuickUnlockEnableFailed(_) => EventKind::QuickUnlockEnableFailed,
-                        Event::QuickUnlockDisabled => EventKind::QuickUnlockDisabled,
-                        Event::QuickUnlockFailed(_) => EventKind::QuickUnlockFailed,
-                    };
-                    let error = if let Event::CreateFailed(error) = e {
-                        Some(error.into())
-                    } else {
-                        None
-                    };
-                    Some(EventView {
-                        kind,
-                        lock_reason,
-                        error,
-                        quick_error,
-                        output_error: match e {
-                            Event::AttachmentExportFailed(error) => Some(error.into()),
-                            _ => None,
+                        Event::Unlocked => EventView::Unlocked,
+                        Event::Locked(reason) => EventView::Locked {
+                            reason: reason.into(),
+                        },
+                        Event::ClipboardCleared => EventView::ClipboardCleared,
+                        Event::ClipboardCopied => EventView::ClipboardCopied,
+                        Event::ClipboardCopyFailed => EventView::ClipboardCopyFailed,
+                        Event::WebsiteOpenFailed => EventView::WebsiteOpenFailed,
+                        Event::AttachmentExported => EventView::AttachmentExported,
+                        Event::AttachmentExportFailed(error) => EventView::AttachmentExportFailed {
+                            error: error.into(),
+                        },
+                        Event::AttachmentPicker(status) => EventView::AttachmentPicker {
+                            status: status.into(),
+                        },
+                        Event::Save(event) => EventView::Save {
+                            event: event.into(),
+                        },
+                        Event::RecentSaveFailed => EventView::RecentSaveFailed,
+                        Event::Created => EventView::Created,
+                        Event::CreateFailed(error) => EventView::CreateFailed {
+                            error: error.into(),
+                        },
+                        Event::QuickUnlockEnabled => EventView::QuickUnlockEnabled,
+                        Event::QuickUnlockEnableFailed(error) => {
+                            EventView::QuickUnlockEnableFailed {
+                                error: error.into(),
+                            }
+                        }
+                        Event::QuickUnlockDisabled => EventView::QuickUnlockDisabled,
+                        Event::QuickUnlockFailed(error) => EventView::QuickUnlockFailed {
+                            error: error.into(),
                         },
                     })
                 })
@@ -509,279 +774,31 @@ impl From<Reply> for ReplyView {
     }
 }
 
-/// 平台读文件的失败代码，与 platform_channel.dart 的 PlatformException.code 对应。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FileErrorView {
-    NotFound,
-    PermissionDenied,
-    Io,
-    TooLarge,
-    AlreadyExists,
-    Unsupported,
+pub(super) fn now_ms_i64() -> Result<i64, OpenErrorView> {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|_| OpenErrorView::Io)?
+        .as_millis()
+        .try_into()
+        .map_err(|_| OpenErrorView::Io)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum OutputErrorView {
-    AlreadyExists,
-    Unsupported,
-    Io,
+pub fn create_vault(name: String, master: String) -> ReplyView {
+    core().create_vault(&name, &Zeroizing::new(master)).into()
 }
 
-impl From<OutputError> for OutputErrorView {
-    fn from(error: OutputError) -> Self {
-        match error {
-            OutputError::AlreadyExists => Self::AlreadyExists,
-            OutputError::Unsupported => Self::Unsupported,
-            OutputError::Io => Self::Io,
-        }
-    }
+pub fn report_effect(outcome: OutcomeInput, now_ms: u64) -> ReplyView {
+    core().report(outcome.into(), now_ms).into()
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum OutcomeKind {
-    BiometricCapability,
-    FileSelected,
-    AccessLease,
-    FileOpened,
-    AccessFailed,
-    KeychainListFailed,
-    ClipboardWritten,
-    UrlOpened,
-    UrlOpenFailed,
-    NewFilePicked,
-    NewFilePickFailed,
-    NewFileStaged,
-    NewFileStageFailed,
-    NewFilePublished,
-    NewFilePublishFailed,
-    Woke,
-    FileWritten,
-    FileWriteFailed,
-    /// KeychainPut 成功：用 token。
-    KeychainStored,
-    /// KeychainPut 失败：用 token/keychain_error。
-    KeychainStoreFailed,
-    /// KeychainGet 成功：用 token/bytes。
-    KeychainRead,
-    /// KeychainGet 失败（含用户取消）：用 token/keychain_error。
-    KeychainReadFailed,
-    /// KeychainList 结果：用 token/accounts。
-    KeychainListed,
-    /// KeychainDelete 失败：用 account/keychain_error。成功不回执。
-    KeychainDeleteFailed,
-}
-
-/// 系统选择器返回的候选文件。引用只在宿主和 Rust 间传递。
-pub struct FileSelectionView {
-    pub reference: String,
-    pub file_name: String,
-    pub directory: Option<String>,
-    pub writable: Option<bool>,
-}
-
-/// 每次回执使用发起请求的操作号。FileOpened 转交同一打开文件的所有权与身份。
-pub struct OutcomeView {
-    pub biometric: Option<super::access::BiometricMethod>,
-    pub selection: Option<FileSelectionView>,
-    pub lease: Option<String>,
-    pub fd: Option<i32>,
-    pub identity_scope: Option<String>,
-    pub identity_value: Option<String>,
-    pub kind: OutcomeKind,
-    pub token: u64,
-    pub bytes: Vec<u8>,
-    pub error: Option<FileErrorView>,
-    pub owner: Option<String>,
-    pub keychain_error: Option<KeychainErrorView>,
-    pub accounts: Vec<String>,
-    /// 仅 KeychainDeleteFailed 有值：删除失败的 account。
-    pub account: Option<String>,
+#[flutter_rust_bridge::frb(sync)]
+pub fn claim_effect(token: u64) -> bool {
+    core().claim_effect(token)
 }
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn lock() -> ReplyView {
     core().lock().into()
-}
-
-pub(super) fn file_error(error: Option<FileErrorView>) -> FileError {
-    match error.unwrap_or(FileErrorView::Io) {
-        FileErrorView::NotFound => FileError::NotFound,
-        FileErrorView::PermissionDenied => FileError::PermissionDenied,
-        // 超限由平台先判定；core 只区分可重试的 I/O 失败。
-        FileErrorView::Io
-        | FileErrorView::TooLarge
-        | FileErrorView::AlreadyExists
-        | FileErrorView::Unsupported => FileError::Io,
-    }
-}
-
-fn output_error(error: Option<FileErrorView>) -> OutputError {
-    match error {
-        Some(FileErrorView::AlreadyExists) => OutputError::AlreadyExists,
-        Some(FileErrorView::Unsupported) => OutputError::Unsupported,
-        _ => OutputError::Io,
-    }
-}
-
-/// 新建密码库（§2.1）。reference 来自 pickSaveFile。返回 WriteFile 效果；
-/// 写盘与读回校验经 report_effect 交回后发出 Created 或 CreateFailed。KDF 在这里计算，不是 sync。
-pub fn create_vault(reference: String, path: String, name: String, master: String) -> ReplyView {
-    let master = Zeroizing::new(master);
-    core()
-        .create_vault(&reference, &path, &name, &master)
-        .into()
-}
-
-/// A successful native open transfers its exclusively owned descriptor to this callback once.
-/// From this point File closes the descriptor on every return path, including a stale receipt.
-#[cfg(unix)]
-pub(super) fn adopt_open_file(
-    fd: Option<i32>,
-    identity: Option<keelune_core::FileIdentity>,
-) -> keelune_core::FileResult {
-    use std::os::fd::FromRawFd;
-    match fd {
-        Some(fd) if fd >= 0 => keelune_core::FileResult::Opened {
-            // SAFETY: the in-process native openFd transfers an open, owned descriptor.
-            // Dart borrows it for identity before calling report_effect and cannot reuse it.
-            file: unsafe { std::fs::File::from_raw_fd(fd) },
-            identity,
-        },
-        _ => keelune_core::FileResult::Failed(FileError::Io),
-    }
-}
-
-#[cfg(not(unix))]
-pub(super) fn adopt_open_file(
-    _: Option<i32>,
-    _: Option<keelune_core::FileIdentity>,
-) -> keelune_core::FileResult {
-    // TODO: add owned native handle transfer with the Windows host.
-    keelune_core::FileResult::Failed(FileError::Io)
-}
-
-/// 宿主把平台结果原样交回。KDF 在这里计算，所以不是 sync。
-pub fn report_effect(outcome: OutcomeView, now_ms: u64) -> ReplyView {
-    let OutcomeView {
-        kind,
-        token,
-        bytes,
-        error,
-        owner,
-        keychain_error,
-        accounts,
-        selection,
-        lease,
-        fd,
-        identity_scope,
-        identity_value,
-        biometric,
-        account,
-    } = outcome;
-    let keychain = || keychain_error.unwrap_or(KeychainErrorView::Failed).into();
-    let outcome = match kind {
-        OutcomeKind::BiometricCapability => Outcome::BiometricCapability {
-            token,
-            method: biometric.map(Into::into),
-        },
-        OutcomeKind::FileSelected => Outcome::Access {
-            token,
-            result: keelune_core::FileResult::Selected(selection.map(|s| {
-                keelune_core::FileSelection {
-                    reference: s.reference,
-                    file_name: s.file_name,
-                    directory: s.directory,
-                    writable: s.writable,
-                }
-            })),
-        },
-        OutcomeKind::AccessLease => Outcome::Access {
-            token,
-            result: lease.map_or(
-                keelune_core::FileResult::Failed(FileError::Io),
-                keelune_core::FileResult::Lease,
-            ),
-        },
-        OutcomeKind::FileOpened => Outcome::Access {
-            token,
-            result: adopt_open_file(
-                fd,
-                identity_scope
-                    .zip(identity_value)
-                    .map(|(scope, value)| keelune_core::FileIdentity { scope, value }),
-            ),
-        },
-        OutcomeKind::AccessFailed => Outcome::Access {
-            token,
-            result: keelune_core::FileResult::Failed(file_error(error)),
-        },
-        OutcomeKind::KeychainListFailed => Outcome::KeychainListFailed {
-            token,
-            error: keychain(),
-        },
-        OutcomeKind::NewFilePicked | OutcomeKind::NewFilePickFailed => Outcome::NewFilePicked {
-            token,
-            result: if kind == OutcomeKind::NewFilePicked {
-                Ok(selection.map(|file| file.reference))
-            } else {
-                Err(output_error(error))
-            },
-        },
-        OutcomeKind::NewFileStaged | OutcomeKind::NewFileStageFailed => Outcome::NewFileStaged {
-            token,
-            result: if kind == OutcomeKind::NewFileStaged {
-                Ok(())
-            } else {
-                Err(output_error(error))
-            },
-        },
-        OutcomeKind::NewFilePublished | OutcomeKind::NewFilePublishFailed => {
-            Outcome::NewFilePublished {
-                token,
-                result: if kind == OutcomeKind::NewFilePublished {
-                    Ok(())
-                } else {
-                    Err(output_error(error))
-                },
-            }
-        }
-        OutcomeKind::ClipboardWritten => Outcome::ClipboardWritten { token, owner },
-        OutcomeKind::UrlOpened | OutcomeKind::UrlOpenFailed => Outcome::UrlOpened {
-            token,
-            opened: kind == OutcomeKind::UrlOpened,
-        },
-        OutcomeKind::FileWritten => Outcome::FileWritten {
-            token,
-            result: Ok(()),
-        },
-        OutcomeKind::FileWriteFailed => Outcome::FileWritten {
-            token,
-            result: Err(file_error(error)),
-        },
-        OutcomeKind::Woke => Outcome::Woke,
-        OutcomeKind::KeychainStored => Outcome::KeychainStored {
-            token,
-            result: Ok(()),
-        },
-        OutcomeKind::KeychainStoreFailed => Outcome::KeychainStored {
-            token,
-            result: Err(keychain()),
-        },
-        OutcomeKind::KeychainRead => Outcome::KeychainRead {
-            token,
-            result: Ok(Zeroizing::new(bytes)),
-        },
-        OutcomeKind::KeychainReadFailed => Outcome::KeychainRead {
-            token,
-            result: Err(keychain()),
-        },
-        OutcomeKind::KeychainListed => Outcome::KeychainListed { token, accounts },
-        OutcomeKind::KeychainDeleteFailed => Outcome::KeychainDeleteFailed {
-            account: account.unwrap_or_default(),
-            error: keychain(),
-        },
-    };
-    core().report(outcome, now_ms).into()
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -794,6 +811,7 @@ pub fn report_activity(now_ms: u64) -> ReplyView {
 pub enum SystemEventView {
     ScreenLocked,
     WillSleep,
+    DidWake,
     AppActivated,
     AppDeactivated,
 }
@@ -801,39 +819,14 @@ pub enum SystemEventView {
 /// 宿主原样转交系统事件；是否锁定由 Rust 判定。
 #[flutter_rust_bridge::frb(sync)]
 pub fn report_system_event(event: SystemEventView) -> ReplyView {
-    use keelune_core::SystemEvent as E;
+    use SystemEvent as E;
     core()
         .system_event(match event {
             SystemEventView::ScreenLocked => E::ScreenLocked,
             SystemEventView::WillSleep => E::WillSleep,
+            SystemEventView::DidWake => E::DidWake,
             SystemEventView::AppActivated => E::AppActivated,
             SystemEventView::AppDeactivated => E::AppDeactivated,
         })
         .into()
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn claim_export_bytes(token: u64) -> Option<Vec<u8>> {
-    core()
-        .claim_export_bytes(token)
-        .map(|mut bytes| std::mem::take(&mut *bytes))
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn claim_export_publication(token: u64) -> bool {
-    core().claim_export_publication(token)
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn claim_open_url(token: u64) -> Option<String> {
-    core()
-        .claim_open_url(token)
-        .map(|url| url.as_str().to_owned())
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn claim_clipboard(token: u64) -> Option<String> {
-    core()
-        .claim_clipboard(token)
-        .map(|text| text.as_str().to_owned())
 }

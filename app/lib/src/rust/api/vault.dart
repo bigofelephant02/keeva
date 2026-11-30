@@ -8,7 +8,9 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
+import 'workspace_draft.dart';
 import 'workspace_save.dart';
+import 'workspace_structure.dart';
 
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
@@ -18,9 +20,6 @@ StrengthView passwordStrength({required String password}) =>
 
 AppSettingsView appSettings() =>
     RustLib.instance.api.crateApiVaultAppSettings();
-
-/// 当前配色风格。主窗口与设置窗口共用同一个 Core，各自读取。
-ColorStyleView colorStyle() => RustLib.instance.api.crateApiVaultColorStyle();
 
 /// 修改配色风格并保存；保存失败返回 false（本次运行仍生效）。
 bool setColorStyle({required ColorStyleView style}) =>

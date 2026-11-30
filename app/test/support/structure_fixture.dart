@@ -1,3 +1,4 @@
+import 'package:keelune/src/rust/api/session.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/src/rust/api/workspace_media.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
@@ -67,7 +68,7 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
   }) => settingsCancelled.add(reference);
 
   @override
-  Future<DraftSaveReplyView> crateApiWorkspaceSaveWorkspaceSaveLibrarySettings({
+  Future<ReplyView> crateApiWorkspaceSaveWorkspaceSaveLibrarySettings({
     required String session,
     required BigInt reference,
     required bool confirmed,
@@ -75,15 +76,14 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
     settingsCommits.add((reference, confirmed));
     final issue = nextSettingsIssue;
     nextSettingsIssue = null;
-    return DraftSaveReplyView(
+    return ReplyView(
+      changed: false,
       effects: const [],
       events: [
-        DraftSaveEventView(
-          kind: issue == null
-              ? DraftSaveEventKindView.librarySettingsSaved
-              : DraftSaveEventKindView.failed,
-          reference: reference,
-          issue: issue,
+        EventView.save(
+          event: issue == null
+              ? SaveEventView.librarySettingsSaved(reference: reference)
+              : SaveEventView.failed(issue: issue),
         ),
       ],
     );
@@ -191,7 +191,7 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
   }) => cancelled.add(reference);
 
   @override
-  Future<DraftSaveReplyView> crateApiWorkspaceSaveWorkspaceCommitStructure({
+  Future<ReplyView> crateApiWorkspaceSaveWorkspaceCommitStructure({
     required String session,
     required BigInt reference,
     required StructureDecisionView decision,
@@ -199,21 +199,23 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
     committed.add((reference: reference, decision: decision));
     undoAvailable = previews.last.kind == StructureIntentKindView.remove;
     if (undoAvailable) _simulateTrash();
-    return DraftSaveReplyView(
+    return ReplyView(
+      changed: false,
       effects: const [],
       events: [
-        DraftSaveEventView(
-          kind: DraftSaveEventKindView.structureSaved,
-          reference: reference,
-          action: switch (previews.last.kind) {
-            StructureIntentKindView.createGroup =>
-              StructureActionView.createGroup,
-            StructureIntentKindView.remove => StructureActionView.trash,
-            StructureIntentKindView.restore => StructureActionView.restore,
-            _ => StructureActionView.move,
-          },
-          entryId: 'synthetic',
-          groupId: decision.destination,
+        EventView.save(
+          event: SaveEventView.structureSaved(
+            reference: reference,
+            action: switch (previews.last.kind) {
+              StructureIntentKindView.createGroup =>
+                StructureActionView.createGroup,
+              StructureIntentKindView.remove => StructureActionView.trash,
+              StructureIntentKindView.restore => StructureActionView.restore,
+              _ => StructureActionView.move,
+            },
+            entryId: 'synthetic',
+            groupId: decision.destination,
+          ),
         ),
       ],
     );
@@ -229,7 +231,7 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
   );
 
   @override
-  Future<DraftSaveReplyView> crateApiWorkspaceSaveWorkspaceUndoStructure({
+  Future<ReplyView> crateApiWorkspaceSaveWorkspaceUndoStructure({
     required String session,
     required BigInt reference,
     required StructureUndoDirectionView direction,
@@ -241,15 +243,17 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
     } else {
       browseReply = null;
     }
-    return DraftSaveReplyView(
+    return ReplyView(
+      changed: false,
       effects: const [],
       events: [
-        DraftSaveEventView(
-          kind: DraftSaveEventKindView.structureSaved,
-          reference: reference,
-          action: undoAvailable
-              ? StructureActionView.redo
-              : StructureActionView.undo,
+        EventView.save(
+          event: SaveEventView.structureSaved(
+            reference: reference,
+            action: undoAvailable
+                ? StructureActionView.redo
+                : StructureActionView.undo,
+          ),
         ),
       ],
     );
@@ -278,20 +282,22 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
       .toList();
 
   @override
-  Future<DraftSaveReplyView> crateApiWorkspaceSaveWorkspaceDeleteHistory({
+  Future<ReplyView> crateApiWorkspaceSaveWorkspaceDeleteHistory({
     required String session,
     required String entryId,
     required String versionId,
     required bool confirmed,
   }) async {
     deleted.add((entryId, versionId, confirmed));
-    return DraftSaveReplyView(
+    return ReplyView(
+      changed: false,
       effects: const [],
       events: [
-        DraftSaveEventView(
-          kind: DraftSaveEventKindView.historyDeleted,
-          entryId: entryId,
-          versionId: versionId,
+        EventView.save(
+          event: SaveEventView.historyDeleted(
+            entryId: entryId,
+            versionId: versionId,
+          ),
         ),
       ],
     );

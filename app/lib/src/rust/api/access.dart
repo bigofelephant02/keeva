@@ -9,9 +9,11 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
 import 'vault.dart';
+import 'workspace_draft.dart';
 import 'workspace_save.dart';
+import 'workspace_structure.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`
 
 AccessView accessView() => RustLib.instance.api.crateApiAccessAccessView();
 
@@ -96,7 +98,6 @@ class AccessIssue {
   final AccessIssueKind kind;
   final OpenErrorView? openError;
   final QuickUnlockErrorView? quickError;
-  final RecoveryHoldView? recoveryHold;
 
   const AccessIssue({
     required this.serial,
@@ -104,7 +105,6 @@ class AccessIssue {
     required this.kind,
     this.openError,
     this.quickError,
-    this.recoveryHold,
   });
 
   @override
@@ -113,8 +113,7 @@ class AccessIssue {
       id.hashCode ^
       kind.hashCode ^
       openError.hashCode ^
-      quickError.hashCode ^
-      recoveryHold.hashCode;
+      quickError.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -125,8 +124,7 @@ class AccessIssue {
           id == other.id &&
           kind == other.kind &&
           openError == other.openError &&
-          quickError == other.quickError &&
-          recoveryHold == other.recoveryHold;
+          quickError == other.quickError;
 }
 
 enum AccessIssueKind {
@@ -138,7 +136,6 @@ enum AccessIssueKind {
   requiresPassword,
   saveFailed,
   unavailable,
-  recovery,
 }
 
 enum AccessPhase { welcome, restoring, checking, locked, unlocking, unlocked }
@@ -183,16 +180,6 @@ class AccessView {
 }
 
 enum BiometricMethod { touchId, faceId, fingerprint, device, windowsHello }
-
-enum RecoveryHoldView {
-  busy,
-  unavailable,
-  storage,
-  stageUnavailable,
-  candidateAuthentication,
-  targetConflict,
-  readbackUnavailable,
-}
 
 class VaultSummary {
   final String id;

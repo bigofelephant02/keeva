@@ -37,16 +37,6 @@ StructureDestinationPageView workspaceStructureDestinations({
       parent: parent,
     );
 
-StructureValidatedView workspaceValidateStructure({
-  required String session,
-  required BigInt reference,
-  required StructureDecisionView decision,
-}) => RustLib.instance.api.crateApiWorkspaceStructureWorkspaceValidateStructure(
-  session: session,
-  reference: reference,
-  decision: decision,
-);
-
 void workspaceCancelStructurePreview({
   required String session,
   required BigInt reference,
@@ -333,22 +323,4 @@ class StructureUndoStateView {
           reference == other.reference &&
           canUndo == other.canUndo &&
           canRedo == other.canRedo;
-}
-
-class StructureValidatedView {
-  final StructureActionView action;
-  final StructureDestinationChoiceView? destination;
-
-  const StructureValidatedView({required this.action, this.destination});
-
-  @override
-  int get hashCode => action.hashCode ^ destination.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is StructureValidatedView &&
-          runtimeType == other.runtimeType &&
-          action == other.action &&
-          destination == other.destination;
 }

@@ -50,18 +50,11 @@ part 'workspace_totp.dart';
 part 'workspace_draft_editor.dart';
 part 'workspace_draft_fields.dart';
 part 'workspace_draft_panels.dart';
-part 'credential_recovery.dart';
 
 class AppShell extends StatefulWidget {
-  const AppShell({
-    super.key,
-    required this.host,
-    required this.platform,
-    this.closeAuthentication,
-  });
+  const AppShell({super.key, required this.host, required this.platform});
   final EffectHost host;
   final PlatformChannel platform;
-  final CloseAuthentication? closeAuthentication;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -72,7 +65,6 @@ class _AppShellState extends State<AppShell> {
   late final StreamSubscription<EventView> _events;
   late final StreamSubscription<String> _menus;
   late AccessView _view;
-  CredentialRecoveryChallengeView? _credentialRecovery;
   GlobalKey<_WorkspaceState> _workspaceKey = GlobalKey<_WorkspaceState>();
   (String?, Key)? _workspaceIdentity;
   bool _menuUpdateQueued = false;
@@ -95,14 +87,7 @@ class _AppShellState extends State<AppShell> {
     FocusManager.instance.addListener(_queueMenuItems);
   }
 
-  void _readAccess() {
-    _view = accessView();
-    final issue = _view.issue;
-    if (_credentialRecovery != null ||
-        issue?.recoveryHold == RecoveryHoldView.candidateAuthentication) {
-      _credentialRecovery = credentialRecoveryChallenge();
-    }
-  }
+  void _readAccess() => _view = accessView();
 
   bool get _hasNativeEditMenu => defaultTargetPlatform == TargetPlatform.macOS;
 
@@ -165,44 +150,53 @@ class _AppShellState extends State<AppShell> {
 
   void _onEvent(EventView event) {
     if (!mounted) return;
-    switch (event.kind) {
-      case EventKind.created:
+    switch (event) {
+      case EventView_Created():
         setState(() {
           _creating = false;
           _creatingBusy = false;
           _createError = null;
           _view = accessView();
         });
-      case EventKind.createFailed:
+      case EventView_CreateFailed(:final error):
         setState(() {
           _creatingBusy = false;
-          _createError = errorText(event.error);
+          _createError = errorText(error);
         });
-      case EventKind.locked:
+      case EventView_Locked(:final reason):
         KStatusToast.dismiss(context);
         setState(() => _unlockForm = UniqueKey());
-        final message = lockReasonText(event.lockReason);
+        final message = lockReasonText(reason);
         if (message != null) {
           KStatusToast.show(context, message);
         }
-      case EventKind.clipboardCopied:
+      case EventView_ClipboardCopied():
         KStatusToast.show(context, '已复制');
-      case EventKind.clipboardCopyFailed:
+      case EventView_ClipboardCopyFailed():
         KStatusToast.show(context, '复制失败');
-      case EventKind.attachmentExported:
+      case EventView_AttachmentExported():
         KStatusToast.show(context, '附件已保存');
-      case EventKind.attachmentExportFailed:
-        final message = switch (event.outputError) {
-          OutputErrorView.alreadyExists => '文件已存在，请选择新的文件名',
-          OutputErrorView.unsupported => '此位置不支持安全保存',
+      case EventView_AttachmentExportFailed(:final error):
+        final message = switch (error) {
+          FileErrorView.alreadyExists => '文件已存在，请选择新的文件名',
+          FileErrorView.unsupported => '此位置不支持安全保存',
           _ => '附件保存失败',
         };
         KStatusToast.show(context, message);
-      case EventKind.websiteOpenFailed:
+      case EventView_WebsiteOpenFailed():
         KStatusToast.show(context, '无法打开网址');
-      case EventKind.clipboardCleared:
+      case EventView_ClipboardCleared():
         KStatusToast.show(context, '剪贴板已清除。');
-      default:
+      case EventView_RecentSaveFailed() ||
+          EventView_Save(event: SaveEventView_RecentSaveFailed()):
+        KStatusToast.show(context, '最近记录未能保存。');
+      case EventView_Unlocked() ||
+          EventView_Save() ||
+          EventView_AttachmentPicker() ||
+          EventView_QuickUnlockEnabled() ||
+          EventView_QuickUnlockEnableFailed() ||
+          EventView_QuickUnlockDisabled() ||
+          EventView_QuickUnlockFailed():
         break;
     }
   }
@@ -223,26 +217,17 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  Future<void> _create(
-    String reference,
-    String path,
-    String name,
-    String master,
-  ) async {
+  Future<void> _create(String name, String master) async {
     setState(() {
       _creatingBusy = true;
       _createError = null;
     });
-    await widget.host.run(
-      createVault(reference: reference, path: path, name: name, master: master),
-    );
-  }
-
-  @override
-  void didUpdateWidget(AppShell oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.closeAuthentication != widget.closeAuthentication) {
-      _view = accessView();
+    try {
+      await widget.host.run(createVault(name: name, master: master));
+    } finally {
+      if (mounted && _creatingBusy) {
+        setState(() => _creatingBusy = false);
+      }
     }
   }
 
@@ -276,17 +261,8 @@ class _AppShellState extends State<AppShell> {
         host: widget.host,
         onLock: () => widget.host.run(lock()),
       );
-    } else if (_credentialRecovery case final recovery?) {
-      page = _CredentialRecoveryRoute(
-        key: _unlockForm,
-        challenge: recovery,
-        vaultName: _view.target?.label ?? '密码库',
-        host: widget.host,
-        onCancel: widget.closeAuthentication?.onCancel,
-      );
-    } else if (_creating && widget.closeAuthentication == null) {
+    } else if (_creating) {
       page = CreateVaultForm(
-        platform: widget.platform,
         busy: _creatingBusy,
         error: _createError,
         onSubmit: _create,
@@ -296,7 +272,6 @@ class _AppShellState extends State<AppShell> {
       page = UnlockPage(
         key: _unlockForm,
         view: _view,
-        closeAuthentication: widget.closeAuthentication,
         onIntent: (intent) => widget.host.run(submitAccess(intent: intent)),
         onCreate: () => setState(() {
           _creating = true;
@@ -311,11 +286,7 @@ class _AppShellState extends State<AppShell> {
           fit: StackFit.expand,
           children: [
             page,
-            if (ui.touch &&
-                !_creating &&
-                !unlocked &&
-                _credentialRecovery == null &&
-                widget.closeAuthentication == null)
+            if (ui.touch && !_creating && !unlocked)
               Align(
                 alignment: Alignment.topRight,
                 child: KIconAction(

@@ -1,13 +1,7 @@
 //! Keep the original system close request pending while a save runs.
-use super::{Core, LockReason, Reply, State, Token, save, workspace};
+use super::{CloseScope as Scope, Core, Event, LockReason, Reply, State, Token, workspace};
 
 const MAX_COMPLETED_REQUESTS: usize = 32;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Scope {
-    Window,
-    Process,
-}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Decision {
@@ -19,11 +13,8 @@ pub enum Decision {
 pub enum CloseReply {
     Allow(Reply),
     Cancel,
-    // Reserved for existing facade bindings; close no longer requests authentication.
-    CancelAuthentication(Reply),
     Confirm { can_save: bool },
-    Authenticate(Reply),
-    StartSave(save::Reply),
+    StartSave(Reply),
     WaitForSave,
 }
 
@@ -80,10 +71,10 @@ impl PendingClose {
         completed.push_back(self.request);
     }
 
-    fn allow(self, state: &mut State) -> CloseReply {
+    fn allow(self, core: &Core, state: &mut State) -> CloseReply {
         let mut reply = Reply::default();
         if self.scope == Scope::Window {
-            state.lock(&mut reply, LockReason::Manual);
+            core.lock_state(state, &mut reply, LockReason::Manual);
         }
         self.finish(state);
         CloseReply::Allow(reply)
@@ -116,18 +107,6 @@ impl Core {
         self.with(|state| {
             if state.access.stopped || state.completed_close_requests.contains(&request) {
                 return CloseReply::Cancel;
-            }
-            if let Some(conflict) = &state.external_modification {
-                let allow = conflict.exit_accepted && scope == Scope::Process;
-                if let Some(pending) = state.close_request.take() {
-                    pending.finish(state);
-                }
-                let close = PendingClose::new(request, scope, state.epoch);
-                return if allow {
-                    close.allow(state)
-                } else {
-                    close.cancel(state)
-                };
             }
             let close = match state.close_request.take() {
                 Some(close) if close.request == request && close.scope == scope => close,
@@ -172,10 +151,7 @@ impl Core {
                 state.close_request = Some(close);
                 return CloseReply::Cancel;
             }
-            if close.epoch != state.epoch
-                || state.external_modification.is_some()
-                || decision == Decision::Continue
-            {
+            if close.epoch != state.epoch || decision == Decision::Continue {
                 return close.cancel(state);
             }
             if !matches!(close.phase, Phase::Confirm) {
@@ -200,8 +176,8 @@ impl Core {
             return CloseReply::WaitForSave;
         }
         match then {
-            AfterSave::Confirm => Self::confirm_close(state, close),
-            AfterSave::Discard => Self::discard_close(state, close),
+            AfterSave::Confirm => self.confirm_close(state, close),
+            AfterSave::Discard => self.discard_close(state, close),
             AfterSave::Save => self.save_close(state, close),
         }
     }
@@ -217,34 +193,37 @@ impl Core {
         )
     }
 
-    fn confirm_close(state: &mut State, mut close: PendingClose) -> CloseReply {
+    fn confirm_close(&self, state: &mut State, mut close: PendingClose) -> CloseReply {
         let Some(unlocked) = state.unlocked.as_ref() else {
-            return close.allow(state);
+            return close.allow(self, state);
         };
         if !unlocked.drafts.has_dirty() {
-            return close.allow(state);
+            return close.allow(self, state);
         }
-        let can_save = workspace::write_restriction(state, unlocked).is_none();
+        let can_save = state.active_save_block().is_none()
+            && workspace::write_restriction(state, unlocked).is_none();
         close.phase = Phase::Confirm;
         state.close_request = Some(close);
         CloseReply::Confirm { can_save }
     }
 
-    fn discard_close(state: &mut State, close: PendingClose) -> CloseReply {
+    fn discard_close(&self, state: &mut State, close: PendingClose) -> CloseReply {
         if let Some(unlocked) = state.unlocked.as_mut() {
             unlocked.drafts.clear();
         }
-        close.allow(state)
+        close.allow(self, state)
     }
 
     fn save_close(&self, state: &mut State, close: PendingClose) -> CloseReply {
         let Some(unlocked) = state.unlocked.as_ref() else {
-            return close.allow(state);
+            return close.allow(self, state);
         };
         let Some(revision) = unlocked.drafts.close_revision(&unlocked.workspace) else {
-            return close.allow(state);
+            return close.allow(self, state);
         };
-        if workspace::write_restriction(state, unlocked).is_some() {
+        if state.active_save_block().is_some()
+            || workspace::write_restriction(state, unlocked).is_some()
+        {
             return close.cancel(state);
         }
         let session = unlocked.workspace.clone();
@@ -252,9 +231,9 @@ impl Core {
             Ok(reply) => reply,
             Err(error) => {
                 close.finish(state);
-                return CloseReply::StartSave(save::Reply {
+                return CloseReply::StartSave(Reply {
                     effects: Vec::new(),
-                    events: vec![save::Event::Failed(error)],
+                    events: vec![Event::Save(super::save::Event::Failed(error))],
                 });
             }
         };
@@ -278,7 +257,7 @@ mod tests {
 
     fn opened_core() -> (Core, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
-        let core = Core::with_conditional_publication();
+        let core = Core::with_safe_save();
         core.start(dir.path().to_owned());
         unlock_fixture(&core, dir.path(), &fixture(), PASSWORD, 0);
         (core, dir)

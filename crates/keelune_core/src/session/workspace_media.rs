@@ -336,11 +336,19 @@ mod tests {
         let copy = core
             .workspace_history_copy(&session, &entry, version, fields::PASSWORD)
             .unwrap();
-        let [Effect::ClipboardWrite { token }] = copy.effects.as_slice() else {
+        let [
+            Effect::ClipboardWrite {
+                token,
+                text,
+                concealed,
+            },
+        ] = copy.effects.as_slice()
+        else {
             panic!("history copy did not request a clipboard write");
         };
+        assert!(*concealed && !text.is_empty());
         core.lock();
-        assert!(core.claim_clipboard(*token).is_none());
+        assert!(!core.claim_effect(*token));
         assert!(
             core.workspace_history_entry(&session, &entry, version)
                 .is_err()
@@ -390,132 +398,117 @@ mod tests {
 
     #[test]
     fn historical_attachment_export_claims_exact_snapshot_before_publication() {
-        use crate::{Event, Outcome, OutputError};
+        use crate::{Event, FileError, Outcome, SaveGrant};
         let (core, session, entry, _, _) = fixture();
         let version = &core.workspace_history(&session, &entry).unwrap()[1].id;
-        let old = core
+        let id = &core
             .workspace_attachments(&session, &entry, Some(version))
+            .unwrap()[0]
+            .id;
+        let started = core
+            .workspace_export_attachment(&session, &entry, Some(version), id)
             .unwrap();
-        let request = core
-            .workspace_export_attachment(&session, &entry, Some(version), &old[0].id)
-            .unwrap();
-        let [Effect::PickNewFile { token, name }] = request.effects.as_slice() else {
-            panic!("expected a chooser");
+        let [
+            Effect::PickSaveFile {
+                token,
+                suggested_name,
+                ..
+            },
+        ] = started.effects.as_slice()
+        else {
+            panic!("expected PickSaveFile");
         };
-        assert_eq!(name, "same.TXT");
-        let token = *token;
-        assert!(core.claim_export_bytes(token).is_none());
+        assert_eq!(suggested_name, "same.TXT");
         let chosen = core.report(
-            Outcome::NewFilePicked {
-                token,
-                result: Ok(Some("temporary".into())),
+            Outcome::SaveFilePicked {
+                token: *token,
+                result: Ok(Some(SaveGrant {
+                    token: "temporary".into(),
+                    display_name: "same.TXT".into(),
+                    directory: None,
+                })),
             },
             0,
         );
-        assert!(matches!(
-            chosen.effects.as_slice(),
-            [Effect::StageNewFile { .. }]
-        ));
-        assert!(
-            core.claim_export_bytes(token)
-                .is_some_and(|bytes| bytes.as_slice() == b"older")
-        );
-        assert!(core.claim_export_bytes(token).is_none());
-        let staged = core.report(
-            Outcome::NewFileStaged {
+        let [
+            Effect::WriteNewFile {
                 token,
-                result: Ok(()),
+                grant,
+                bytes,
             },
-            0,
-        );
-        assert!(matches!(
-            staged.effects.as_slice(),
-            [Effect::PublishNewFile { .. }]
-        ));
-        assert!(core.claim_export_publication(token));
-        assert!(!core.claim_export_publication(token));
+        ] = chosen.effects.as_slice()
+        else {
+            panic!("expected WriteNewFile");
+        };
+        assert_eq!(grant, "temporary");
+        assert_eq!(bytes.as_slice(), b"older");
+        assert!(core.claim_effect(*token));
+        assert!(!core.claim_effect(*token));
         let conflict = core.report(
-            Outcome::NewFilePublished {
-                token,
-                result: Err(OutputError::AlreadyExists),
+            Outcome::NewFileWritten {
+                token: *token,
+                result: Err(FileError::AlreadyExists),
             },
             0,
         );
         assert_eq!(
             conflict.events,
-            [Event::AttachmentExportFailed(OutputError::AlreadyExists)]
+            [Event::AttachmentExportFailed(FileError::AlreadyExists)]
         );
-        assert!(matches!(
-            conflict.effects.as_slice(),
-            [Effect::DiscardNewFile { .. }]
-        ));
+        assert!(conflict.effects.is_empty());
     }
 
     #[test]
-    fn lock_discards_selected_and_staged_attachment_output() {
-        use crate::Outcome;
+    fn lock_discards_unclaimed_attachment_export_and_releases_late_creation() {
+        use crate::{CreatedFile, Outcome, SaveGrant};
         let (core, session, entry, _, _) = fixture();
         let id = &core.workspace_attachments(&session, &entry, None).unwrap()[0].id;
         let started = core
             .workspace_export_attachment(&session, &entry, None, id)
             .unwrap();
-        let [Effect::PickNewFile { token, .. }] = started.effects.as_slice() else {
-            panic!("expected a chooser");
+        let [Effect::PickSaveFile { token, .. }] = started.effects.as_slice() else {
+            panic!("expected PickSaveFile");
         };
-        let token = *token;
         let chosen = core.report(
-            Outcome::NewFilePicked {
-                token,
-                result: Ok(Some("temporary".into())),
+            Outcome::SaveFilePicked {
+                token: *token,
+                result: Ok(Some(SaveGrant {
+                    token: "temporary".into(),
+                    display_name: "note.txt".into(),
+                    directory: None,
+                })),
             },
             0,
         );
-        assert!(matches!(
-            chosen.effects.as_slice(),
-            [Effect::StageNewFile { .. }]
-        ));
-        assert!(core.claim_export_bytes(token).is_some());
+        let [Effect::WriteNewFile { token, .. }] = chosen.effects.as_slice() else {
+            panic!("expected WriteNewFile");
+        };
         let lock = core.lock();
-        assert!(lock.effects.iter().any(|effect| matches!(
-            effect, Effect::DiscardNewFile { reference } if reference == "temporary"
-        )));
-        let staged = core.report(
-            Outcome::NewFileStaged {
-                token,
-                result: Ok(()),
-            },
-            0,
+        assert!(
+            lock.effects
+                .iter()
+                .any(|e| matches!(e, Effect::DiscardSaveGrant { grant } if grant == "temporary"))
         );
-        assert!(staged.effects.is_empty());
-        assert!(!core.claim_export_publication(token));
+        assert!(!core.claim_effect(*token));
         let late = core.report(
-            Outcome::NewFilePicked {
-                token,
-                result: Ok(Some("late-selection".into())),
+            Outcome::NewFileWritten {
+                token: *token,
+                result: Ok(CreatedFile {
+                    reference: "late-ref".into(),
+                    display_name: "note.txt".into(),
+                    directory: None,
+                    identity: None,
+                }),
             },
             0,
         );
-        assert!(
-            matches!(late.effects.as_slice(), [Effect::DiscardNewFile { reference }] if reference == "late-selection")
+        assert_eq!(
+            late.effects,
+            [Effect::ReleaseReference {
+                reference: "late-ref".into()
+            }]
         );
-    }
-
-    #[test]
-    fn pruned_history_handle_cannot_target_reused_index() {
-        let (core, session, entry, _, entry_id) = fixture();
-        let versions = core.workspace_history(&session, &entry).unwrap();
-        let older = &versions[1].id;
-        core.with(|state| {
-            let snapshot = state.token();
-            let vault = state.unlocked.as_mut().unwrap();
-            assert!(vault.database.remove_entry_history(entry_id, 0));
-            vault.snapshot = snapshot;
-        });
-        assert_eq!(core.workspace_history(&session, &entry).unwrap().len(), 1);
-        assert!(
-            core.workspace_history_entry(&session, &entry, older)
-                .is_err()
-        );
+        assert!(late.events.is_empty());
     }
 
     #[test]

@@ -595,10 +595,13 @@ impl Core {
             let token = s.token();
             unlocked_mut(s, session)?.pending_url = Some(PendingUrl {
                 token,
-                address: Some(zeroize::Zeroizing::new(address.into())),
+                claimed: false,
             });
             Ok(Reply {
-                effects: vec![Effect::OpenUrl { token }],
+                effects: vec![Effect::OpenUrl {
+                    token,
+                    url: address.into(),
+                }],
                 events: vec![],
             })
         })

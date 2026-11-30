@@ -208,12 +208,6 @@ pub fn app_settings() -> AppSettingsView {
     }
 }
 
-/// 当前配色风格。主窗口与设置窗口共用同一个 Core，各自读取。
-#[flutter_rust_bridge::frb(sync)]
-pub fn color_style() -> ColorStyleView {
-    core().color_style().into()
-}
-
 /// 修改配色风格并保存；保存失败返回 false（本次运行仍生效）。
 #[flutter_rust_bridge::frb(sync)]
 pub fn set_color_style(style: ColorStyleView) -> bool {

@@ -117,21 +117,21 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
 
   void _onEvent(EventView e) {
     final method = biometricName(_access.biometric);
-    switch (e.kind) {
-      case EventKind.quickUnlockEnabled:
+    switch (e) {
+      case EventView_QuickUnlockEnabled():
         _busy = false;
         _toast(method == null ? '已开启快速解锁。' : '已开启 $method 解锁。');
-      case EventKind.quickUnlockEnableFailed:
+      case EventView_QuickUnlockEnableFailed(:final error):
         _busy = false;
-        _toast(switch (e.quickError) {
+        _toast(switch (error) {
           QuickUnlockErrorView.unavailable =>
             method == null ? '此设备不能使用快速解锁。' : '此设备不能使用 $method。',
           QuickUnlockErrorView.notAvailable => '请先用主密码解锁。',
           _ => '未能开启快速解锁。',
         });
-      case EventKind.quickUnlockDisabled:
+      case EventView_QuickUnlockDisabled():
         _busy = false;
-      case EventKind.unlocked || EventKind.locked || EventKind.created:
+      case EventView_Unlocked() || EventView_Locked() || EventView_Created():
         break;
       default:
         return;

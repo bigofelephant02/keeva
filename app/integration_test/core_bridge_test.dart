@@ -8,15 +8,13 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show listEquals;
-import 'package:flutter/services.dart'
-    show LogicalKeyboardKey, PlatformException;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show ExternalLibrary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/main.dart';
-import 'package:keelune/platform/platform_channel.dart';
 
 import 'support/synthetic_platform.dart';
 import 'support/actions.dart';
@@ -87,19 +85,6 @@ void main() {
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle(t);
     expect(card, findsNothing);
-    await expectLater(
-      const PlatformChannel().planSiblingStage(
-        'synthetic-reference',
-        operationId: '7290a837-8dc1-4270-9afe-346bba18fd0d',
-      ),
-      throwsA(
-        isA<PlatformException>().having(
-          (error) => error.code,
-          'code',
-          'unsupported',
-        ),
-      ),
-    );
     final work = start.groups.children.singleWhere(
       (group) => group.name == 'Work',
     );

@@ -1,16 +1,12 @@
 //! Workspace editing interfaces. Draft revisions retain their issuing session.
 use keelune_core::{
-    FileError, FileResult, FileSelection, Reply, Zeroizing,
+    Zeroizing,
     draft::{
-        self, AttachmentPickerReply, AttachmentPickerStatus, Change, Error, Revision,
-        StandardField, Target, Template,
+        self, AttachmentPickerStatus, Change, Error, Revision, StandardField, Target, Template,
     },
 };
 
-use super::session::{
-    EffectView, FileErrorView, OutcomeKind, OutcomeView, ReplyView, adopt_open_file, core,
-    file_error,
-};
+use super::session::{FileErrorView, ReplyView, core};
 
 #[derive(Clone, Copy)]
 pub enum DraftTemplateView {
@@ -396,54 +392,35 @@ pub fn workspace_fill_draft_password(
     Ok(DraftView::project(&session, value))
 }
 
-pub struct DraftAttachmentDecisionView {
-    pub token: u64,
-    pub name: String,
+pub enum DraftAttachmentStatusView {
+    Accepted { draft: DraftView },
+    ConfirmReplacement { token: u64, name: String },
+    Rejected { issue: DraftIssueView },
+    ReadFailed { error: FileErrorView },
 }
 
-pub struct DraftAttachmentReplyView {
-    pub effects: Vec<EffectView>,
-    pub draft: Option<DraftView>,
-    pub decision: Option<DraftAttachmentDecisionView>,
-    pub issue: Option<DraftIssueView>,
-    pub file_error: Option<FileErrorView>,
-}
-
-impl From<AttachmentPickerReply> for DraftAttachmentReplyView {
-    fn from(reply: AttachmentPickerReply) -> Self {
-        let mut view = Self {
-            effects: ReplyView::from(Reply {
-                effects: reply.effects,
-                events: Vec::new(),
-            })
-            .effects,
-            draft: None,
-            decision: None,
-            issue: None,
-            file_error: None,
-        };
-        match reply.status {
-            Some(AttachmentPickerStatus::Accepted(draft)) => {
+impl From<AttachmentPickerStatus> for DraftAttachmentStatusView {
+    fn from(status: AttachmentPickerStatus) -> Self {
+        match status {
+            AttachmentPickerStatus::Accepted(draft) => {
                 let session = draft.revision.session().to_owned();
-                view.draft = Some(DraftView::project(&session, *draft));
+                Self::Accepted {
+                    draft: DraftView::project(&session, *draft),
+                }
             }
-            Some(AttachmentPickerStatus::ConfirmReplacement { token, name }) => {
-                view.decision = Some(DraftAttachmentDecisionView {
+            AttachmentPickerStatus::ConfirmReplacement { token, name } => {
+                Self::ConfirmReplacement {
                     token,
                     name: name.to_string(),
-                });
+                }
             }
-            Some(AttachmentPickerStatus::Rejected(error)) => view.issue = Some(error.into()),
-            Some(AttachmentPickerStatus::ReadFailed(error)) => {
-                view.file_error = Some(match error {
-                    FileError::NotFound => FileErrorView::NotFound,
-                    FileError::PermissionDenied => FileErrorView::PermissionDenied,
-                    FileError::Io => FileErrorView::Io,
-                });
-            }
-            None => {}
+            AttachmentPickerStatus::Rejected(issue) => Self::Rejected {
+                issue: issue.into(),
+            },
+            AttachmentPickerStatus::ReadFailed(error) => Self::ReadFailed {
+                error: error.into(),
+            },
         }
-        view
     }
 }
 
@@ -452,7 +429,7 @@ pub fn workspace_pick_draft_attachment(
     session: String,
     revision: String,
     operation: u64,
-) -> Result<DraftAttachmentReplyView, DraftIssueView> {
+) -> Result<ReplyView, DraftIssueView> {
     let revision = Revision::from_reference(&revision).ok_or(Error::StaleRevision)?;
     Ok(core()
         .pick_draft_attachment(&session, &revision, operation)?
@@ -460,28 +437,6 @@ pub fn workspace_pick_draft_attachment(
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn workspace_decide_draft_attachment(token: u64, replace: bool) -> DraftAttachmentReplyView {
+pub fn workspace_decide_draft_attachment(token: u64, replace: bool) -> ReplyView {
     core().decide_draft_attachment(token, replace).into()
-}
-
-/// A file-open receipt transfers the owned descriptor to Rust for bounded reading.
-/// This runs on FRB's asynchronous executor and never returns attachment bytes.
-pub fn workspace_report_draft_attachment(outcome: OutcomeView) -> DraftAttachmentReplyView {
-    let result = match outcome.kind {
-        OutcomeKind::FileSelected => {
-            FileResult::Selected(outcome.selection.map(|file| FileSelection {
-                reference: file.reference,
-                file_name: file.file_name,
-                directory: None,
-                writable: None,
-            }))
-        }
-        OutcomeKind::AccessLease => outcome
-            .lease
-            .map_or(FileResult::Failed(FileError::Io), FileResult::Lease),
-        OutcomeKind::FileOpened => adopt_open_file(outcome.fd, None),
-        OutcomeKind::AccessFailed => FileResult::Failed(file_error(outcome.error)),
-        _ => FileResult::Failed(FileError::Io),
-    };
-    core().report_draft_attachment(outcome.token, result).into()
 }

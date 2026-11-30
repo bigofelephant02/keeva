@@ -47,7 +47,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate {
       channel.requestClose(id: request.uuidString, scope: scope) { approved in
         guard let terminate = self.closeRequests.finish(request) else { return }
         if approved { allow() }
-        if terminate { self.requestApplicationTermination(NSApp) }
+        if approved && terminate { self.requestApplicationTermination(NSApp) }
       }
     }
   }

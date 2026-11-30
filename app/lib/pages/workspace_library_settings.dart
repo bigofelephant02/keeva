@@ -124,7 +124,7 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
       _issue = null;
     });
     try {
-      final result = await widget.host.runDraftSave(
+      final result = await widget.host.runSave(
         workspaceSaveLibrarySettings(
           session: widget.session,
           reference: preview.reference,
@@ -132,8 +132,8 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
         ),
       );
       if (!mounted) return;
-      if (result?.kind != DraftSaveEventKindView.librarySettingsSaved) {
-        throw result?.issue ?? DraftSaveIssueView.readbackUnavailable;
+      if (_saveResult(result) is! SaveEventView_LibrarySettingsSaved) {
+        throw _saveIssue(result);
       }
       widget.onSaved();
     } on DraftSaveIssueView catch (issue) {
@@ -149,23 +149,32 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
   }
 
   Future<_LibraryKeyFile?> _pickCredentialKeyFile() async {
-    final reply = await widget.host.runCredentialKeyFile(
+    final events = await widget.host.run(
       workspacePickCredentialKeyFile(session: widget.session),
     );
-    if (reply.issue case final issue?) throw issue;
-    final file = reply.selection;
-    return file == null
-        ? null
-        : (name: file.displayName, reference: file.reference);
+    return switch (_saveResult(events)) {
+      SaveEventView_CredentialKeyFilePicked(:final selection) => (
+        name: selection.displayName,
+        reference: selection.reference,
+      ),
+      SaveEventView_CredentialKeyFileFailed(:final issue) => throw issue,
+      _ => null,
+    };
   }
 
   Future<void> _releaseCredentialKeyFile(BigInt reference) async {
-    await widget.host.runCredentialKeyFile(
-      workspaceClearCredentialKeyFile(
-        session: widget.session,
-        reference: reference,
-      ),
-    );
+    try {
+      await widget.host.run(
+        workspaceClearCredentialKeyFile(
+          session: widget.session,
+          reference: reference,
+        ),
+      );
+    } on DraftSaveIssueView catch (issue) {
+      if (mounted && issue != DraftSaveIssueView.expired) {
+        showToast(context, draftSaveIssueText(issue));
+      }
+    }
   }
 
   void _setCredentialReference(BigInt? reference) {
@@ -216,13 +225,13 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
   }
 
   Future<_CredentialSaveResult> _finishCredentialSave(
-    Future<DraftSaveReplyView> request,
+    Future<ReplyView> request,
   ) async {
     DraftSaveIssueView? issue;
     try {
-      final event = await widget.host.runDraftSave(request);
-      if (event?.kind != DraftSaveEventKindView.credentialsSaved) {
-        issue = event?.issue ?? DraftSaveIssueView.readbackUnavailable;
+      final events = await widget.host.runSave(request);
+      if (_saveResult(events) is! SaveEventView_CredentialsSaved) {
+        issue = _saveIssue(events);
       }
     } on DraftSaveIssueView catch (failure) {
       issue = failure;

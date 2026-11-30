@@ -906,6 +906,7 @@ dependencies = [
  "getrandom",
  "hex",
  "hmac",
+ "keelune_platform",
  "keepass",
  "pinyin",
  "quick-xml",

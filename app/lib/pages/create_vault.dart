@@ -6,17 +6,13 @@ part of 'unlock_page.dart';
 class CreateVaultForm extends StatefulWidget {
   const CreateVaultForm({
     super.key,
-    required this.platform,
     required this.onSubmit,
     required this.onCancel,
     this.busy = false,
     this.error,
   });
 
-  final PlatformChannel platform;
-
-  /// 选好位置后调用：引用、显示路径、库名、主密码。
-  final Future<void> Function(String, String, String, String) onSubmit;
+  final Future<void> Function(String, String) onSubmit;
   final VoidCallback onCancel;
   final bool busy;
   final String? error;
@@ -49,13 +45,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
       _revealMaster = false;
       _revealConfirm = false;
     });
-    final name = _name.text.trim();
-    final picked = await widget.platform.pickSaveFile(
-      '${name.isEmpty ? '密码库' : name}.kdbx',
-      const ['kdbx'],
-    );
-    if (picked == null || !mounted) return;
-    await widget.onSubmit(picked.reference, picked.path, name, _master.text);
+    await widget.onSubmit(_name.text.trim(), _master.text);
   }
 
   @override

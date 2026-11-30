@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_draft.dart';
@@ -7,19 +5,13 @@ import 'package:keelune/src/rust/api/workspace_save.dart';
 
 import 'reader_media_fixture.dart';
 
-EffectView attachmentEffect(
-  EffectKind kind,
-  int token, {
-  String reference = '',
-}) => EffectView(
-  kind: kind,
-  reference: reference,
-  token: BigInt.from(token),
-  atMs: BigInt.zero,
-  owner: '',
-  account: '',
-  policy: '',
-  bytes: Uint8List(0),
+ReplyView attachmentReply({
+  List<EffectView> effects = const [],
+  DraftAttachmentStatusView? status,
+}) => ReplyView(
+  changed: false,
+  effects: effects,
+  events: [if (status != null) EventView.attachmentPicker(status: status)],
 );
 
 class WorkspaceDraftFixture extends ReaderMediaFixture {
@@ -32,12 +24,12 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   final saved = <String>[];
   final attachmentPicks = <(String, BigInt)>[];
   final attachmentDecisions = <(BigInt, bool)>[];
-  final attachmentReceipts = <OutcomeView>[];
-  DraftAttachmentReplyView Function()? attachmentRequest;
-  DraftAttachmentReplyView Function(bool)? attachmentDecision;
-  DraftAttachmentReplyView Function(OutcomeView)? attachmentReceipt;
+  final attachmentReceipts = <OutcomeInput>[];
+  ReplyView Function()? attachmentRequest;
+  ReplyView Function(bool)? attachmentDecision;
+  ReplyView Function(OutcomeInput)? attachmentReceipt;
   List<DraftAttachmentView> initialAttachments = const [];
-  Future<DraftSaveReplyView> Function(String revision)? saveReply;
+  Future<ReplyView> Function(String revision)? saveReply;
   List<DraftStandardFieldView> initialStandardFields = const [];
   DraftView Function(DraftView, DraftView, DraftChangeView)? projectUpdate;
   bool rejectNext = false;
@@ -62,6 +54,8 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
     attachmentReceipt = null;
     initialAttachments = const [];
     saveReply = null;
+    saveBlock = null;
+    reloaded.clear();
     initialStandardFields = const [];
     projectUpdate = null;
     workspaceQueries.clear();
@@ -70,7 +64,7 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   }
 
   @override
-  DraftAttachmentReplyView crateApiWorkspaceDraftWorkspacePickDraftAttachment({
+  ReplyView crateApiWorkspaceDraftWorkspacePickDraftAttachment({
     required String session,
     required String revision,
     required BigInt operation,
@@ -80,8 +74,7 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   }
 
   @override
-  DraftAttachmentReplyView
-  crateApiWorkspaceDraftWorkspaceDecideDraftAttachment({
+  ReplyView crateApiWorkspaceDraftWorkspaceDecideDraftAttachment({
     required BigInt token,
     required bool replace,
   }) {
@@ -90,12 +83,16 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   }
 
   @override
-  Future<DraftAttachmentReplyView>
-  crateApiWorkspaceDraftWorkspaceReportDraftAttachment({
-    required OutcomeView outcome,
+  Future<ReplyView> crateApiSessionReportEffect({
+    required OutcomeInput outcome,
+    required BigInt nowMs,
   }) async {
+    final receipt = attachmentReceipt;
+    if (receipt == null) {
+      return super.crateApiSessionReportEffect(outcome: outcome, nowMs: nowMs);
+    }
     attachmentReceipts.add(outcome);
-    return attachmentReceipt!(outcome);
+    return receipt(outcome);
   }
 
   DraftView attachmentView(DraftAttachmentView file) {
@@ -119,7 +116,7 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   }
 
   @override
-  Future<DraftSaveReplyView> crateApiWorkspaceSaveWorkspaceSaveDraft({
+  Future<ReplyView> crateApiWorkspaceSaveWorkspaceSaveDraft({
     required String session,
     required String revision,
   }) async {
@@ -132,7 +129,6 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   bool crateApiWorkspaceSaveDraftSaveIssueRetryable({
     required DraftSaveIssueView issue,
   }) => switch (issue) {
-    DraftSaveIssueView.stageFailed ||
     DraftSaveIssueView.writeFailed ||
     DraftSaveIssueView.readFailed ||
     DraftSaveIssueView.readbackUnavailable => true,
@@ -144,7 +140,8 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
     required DraftSaveIssueView issue,
   }) =>
       issue == DraftSaveIssueView.externalModification ||
-      issue == DraftSaveIssueView.conflict;
+      issue == DraftSaveIssueView.conflict ||
+      issue == DraftSaveIssueView.outcomeUncertain;
 
   @override
   DraftView? crateApiWorkspaceDraftWorkspaceResumeDraft({

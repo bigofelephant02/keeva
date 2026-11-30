@@ -4,7 +4,7 @@ use uuid::Uuid;
 
 use super::super::Unlocked;
 use super::*;
-use crate::kdbx::writer::CertifiedSource;
+use crate::kdbx::writer::{CertifiedSource, PreparedCandidate};
 
 #[derive(Clone)]
 pub(super) enum Operation {
@@ -17,19 +17,12 @@ pub(super) enum Operation {
     Replay(structure::Replay),
     Settings(SettingsPreview),
     Credentials(Credentials),
-    Recovery(Recovery),
 }
 
 impl Operation {
     pub(super) fn new_key_file_reference(&self) -> Option<&str> {
         match self {
             Self::Credentials(credentials) => credentials.new_key_file_reference(),
-            Self::Recovery(recovery) => recovery.challenge.as_ref().and_then(|challenge| {
-                challenge
-                    .submitted_key
-                    .as_ref()
-                    .map(|file| file.reference.as_str())
-            }),
             _ => None,
         }
     }
@@ -58,7 +51,6 @@ impl Operation {
             Self::Replay(replay) => vault.snapshot == replay.reference,
             Self::Settings(settings) => vault.snapshot == settings.snapshot,
             Self::Credentials(credentials) => vault.snapshot == credentials.snapshot,
-            Self::Recovery(_) => false,
         }
     }
 
@@ -71,7 +63,7 @@ impl Operation {
         published: &FileVersion,
     ) {
         match self {
-            Self::Draft { .. } | Self::Recovery(_) => history.clear(),
+            Self::Draft { .. } => history.clear(),
             Self::DeleteHistory(_) | Self::Settings(_) | Self::Credentials(_) => {
                 history.advance(original.digest, published.digest)
             }
@@ -93,6 +85,8 @@ impl Operation {
             vault
                 .drafts
                 .complete_saved(revision, &original.identity, original.digest);
+        } else if let Self::Credentials(_) = self {
+            vault.credential_picker.clear_selected_without_release();
         }
     }
 
@@ -116,7 +110,6 @@ impl Operation {
                     group,
                 })
             }
-            Self::Recovery(_) => None,
             Self::Settings(settings) => Some(Event::LibrarySettingsSaved {
                 reference: settings.reference,
             }),
@@ -193,7 +186,7 @@ impl Core {
                 Operation::Replay(replay) => replay.apply(database),
                 Operation::DeleteHistory(deletion) => return deletion.apply(database),
                 Operation::Settings(settings) => return settings.plan.apply(database),
-                Operation::Draft { .. } | Operation::Credentials(_) | Operation::Recovery(_) => {
+                Operation::Draft { .. } | Operation::Credentials(_) => {
                     unreachable!("these operations prepare their own authenticated candidates")
                 }
             };

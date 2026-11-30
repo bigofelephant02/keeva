@@ -1,3 +1,4 @@
+import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 
 import 'structure_fixture.dart';
@@ -21,40 +22,49 @@ class CredentialsFixture extends WorkspaceStructureFixture {
     nextPickerIssue = null;
   }
 
-  DraftSaveReplyView _outcome(DraftSaveIssueView? issue) => DraftSaveReplyView(
+  ReplyView _outcome(DraftSaveIssueView? issue) => ReplyView(
+    changed: false,
     effects: const [],
     events: [
-      DraftSaveEventView(
-        kind: issue == null
-            ? DraftSaveEventKindView.credentialsSaved
-            : DraftSaveEventKindView.failed,
-        issue: issue,
+      EventView.save(
+        event: issue == null
+            ? SaveEventView.credentialsSaved(reference: submission)
+            : SaveEventView.failed(issue: issue),
       ),
     ],
   );
 
   @override
-  CredentialPickerReplyView
-  crateApiWorkspaceSaveWorkspacePickCredentialKeyFile({
+  ReplyView crateApiWorkspaceSaveWorkspacePickCredentialKeyFile({
     required String session,
   }) {
     final issue = nextPickerIssue;
     nextPickerIssue = null;
-    return CredentialPickerReplyView(
+    return ReplyView(
+      changed: false,
       effects: const [],
-      selection: issue == null && picks.isNotEmpty ? picks.removeAt(0) : null,
-      issue: issue,
+      events: [
+        if (issue != null)
+          EventView.save(
+            event: SaveEventView.credentialKeyFileFailed(issue: issue),
+          )
+        else if (picks.isNotEmpty)
+          EventView.save(
+            event: SaveEventView.credentialKeyFilePicked(
+              selection: picks.removeAt(0),
+            ),
+          ),
+      ],
     );
   }
 
   @override
-  CredentialPickerReplyView
-  crateApiWorkspaceSaveWorkspaceClearCredentialKeyFile({
+  ReplyView crateApiWorkspaceSaveWorkspaceClearCredentialKeyFile({
     required String session,
     required BigInt reference,
   }) {
     released.add(reference);
-    return const CredentialPickerReplyView(effects: []);
+    return const ReplyView(changed: false, effects: [], events: []);
   }
 
   @override
@@ -80,8 +90,7 @@ class CredentialsFixture extends WorkspaceStructureFixture {
   }
 
   @override
-  Future<DraftSaveReplyView>
-  crateApiWorkspaceSaveWorkspaceRetryCredentialsReadback({
+  Future<ReplyView> crateApiWorkspaceSaveWorkspaceRetryCredentialsReadback({
     required String session,
     required BigInt reference,
   }) async {

@@ -423,7 +423,7 @@ void main() {
   });
 
   testWidgets('等待实际保存回执，重复快捷键不提交，失败时保留输入', (t) async {
-    final request = Completer<DraftSaveReplyView>();
+    final request = Completer<ReplyView>();
     api.saveReply = (_) => request.future;
     await mountWorkspace(t, api);
     await tapWorkspace(t, 'entry-synthetic');
@@ -448,11 +448,11 @@ void main() {
     expect(api.saved, ['fixture-revision-1']);
     expect(t.widget<EditableText>(title).readOnly, isTrue);
     request.complete(
-      const DraftSaveReplyView(
+      const ReplyView(
+        changed: false,
         events: [
-          DraftSaveEventView(
-            kind: DraftSaveEventKindView.failed,
-            issue: DraftSaveIssueView.writeFailed,
+          EventView.save(
+            event: SaveEventView.failed(issue: DraftSaveIssueView.writeFailed),
           ),
         ],
         effects: [],
@@ -472,12 +472,12 @@ void main() {
   });
 
   testWidgets('必填标题在原位显示错误，并把焦点交回标题', (t) async {
-    api.saveReply = (_) async => const DraftSaveReplyView(
+    api.saveReply = (_) async => const ReplyView(
+      changed: false,
       effects: [],
       events: [
-        DraftSaveEventView(
-          kind: DraftSaveEventKindView.failed,
-          issue: DraftSaveIssueView.titleRequired,
+        EventView.save(
+          event: SaveEventView.failed(issue: DraftSaveIssueView.titleRequired),
         ),
       ],
     );
@@ -500,12 +500,11 @@ void main() {
   });
 
   testWidgets('手机新建保存成功后打开最终分组，清空原查询', (t) async {
-    api.saveReply = (_) async => const DraftSaveReplyView(
+    api.saveReply = (_) async => const ReplyView(
+      changed: false,
       events: [
-        DraftSaveEventView(
-          kind: DraftSaveEventKindView.saved,
-          entryId: 'synthetic',
-          groupId: 'work',
+        EventView.save(
+          event: SaveEventView.saved(entryId: 'synthetic', groupId: 'work'),
         ),
       ],
       effects: [],
@@ -528,13 +527,12 @@ void main() {
   });
 
   testWidgets('保存后用 Rust 所选页，长列表也将新条目滚入视野', (t) async {
-    api.saveReply = (_) async => const DraftSaveReplyView(
+    api.saveReply = (_) async => const ReplyView(
+      changed: false,
       effects: [],
       events: [
-        DraftSaveEventView(
-          kind: DraftSaveEventKindView.saved,
-          entryId: 'synthetic',
-          groupId: 'work',
+        EventView.save(
+          event: SaveEventView.saved(entryId: 'synthetic', groupId: 'work'),
         ),
       ],
     );

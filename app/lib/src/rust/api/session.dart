@@ -7,12 +7,15 @@ import '../frb_generated.dart';
 import 'access.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
+import 'workspace_draft.dart';
 import 'workspace_save.dart';
 import 'workspace_structure.dart';
+part 'session.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `adopt_open_file`, `core`, `file_error`, `output_error`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `core`, `now_ms_i64`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 CloseReplyView requestClose({
   required String requestId,
@@ -30,30 +33,21 @@ CloseReplyView decideClose({
   decision: decision,
 );
 
-ReplyView lock() => RustLib.instance.api.crateApiSessionLock();
+Future<ReplyView> createVault({required String name, required String master}) =>
+    RustLib.instance.api.crateApiSessionCreateVault(name: name, master: master);
 
-/// 新建密码库（§2.1）。reference 来自 pickSaveFile。返回 WriteFile 效果；
-/// 写盘与读回校验经 report_effect 交回后发出 Created 或 CreateFailed。KDF 在这里计算，不是 sync。
-Future<ReplyView> createVault({
-  required String reference,
-  required String path,
-  required String name,
-  required String master,
-}) => RustLib.instance.api.crateApiSessionCreateVault(
-  reference: reference,
-  path: path,
-  name: name,
-  master: master,
-);
-
-/// 宿主把平台结果原样交回。KDF 在这里计算，所以不是 sync。
 Future<ReplyView> reportEffect({
-  required OutcomeView outcome,
+  required OutcomeInput outcome,
   required BigInt nowMs,
 }) => RustLib.instance.api.crateApiSessionReportEffect(
   outcome: outcome,
   nowMs: nowMs,
 );
+
+bool claimEffect({required BigInt token}) =>
+    RustLib.instance.api.crateApiSessionClaimEffect(token: token);
+
+ReplyView lock() => RustLib.instance.api.crateApiSessionLock();
 
 ReplyView reportActivity({required BigInt nowMs}) =>
     RustLib.instance.api.crateApiSessionReportActivity(nowMs: nowMs);
@@ -62,249 +56,224 @@ ReplyView reportActivity({required BigInt nowMs}) =>
 ReplyView reportSystemEvent({required SystemEventView event}) =>
     RustLib.instance.api.crateApiSessionReportSystemEvent(event: event);
 
-Uint8List? claimExportBytes({required BigInt token}) =>
-    RustLib.instance.api.crateApiSessionClaimExportBytes(token: token);
-
-bool claimExportPublication({required BigInt token}) =>
-    RustLib.instance.api.crateApiSessionClaimExportPublication(token: token);
-
-String? claimOpenUrl({required BigInt token}) =>
-    RustLib.instance.api.crateApiSessionClaimOpenUrl(token: token);
-
-String? claimClipboard({required BigInt token}) =>
-    RustLib.instance.api.crateApiSessionClaimClipboard(token: token);
-
 enum CloseDecisionView { continueEditing, discard, save }
 
-class CloseReplyView {
-  final CloseStatusView status;
-  final ReplyView? reply;
-  final bool canSave;
-  final DraftSaveReplyView? save;
+@freezed
+sealed class CloseReplyView with _$CloseReplyView {
+  const CloseReplyView._();
 
-  const CloseReplyView({
-    required this.status,
-    this.reply,
-    required this.canSave,
-    this.save,
-  });
-
-  @override
-  int get hashCode =>
-      status.hashCode ^ reply.hashCode ^ canSave.hashCode ^ save.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is CloseReplyView &&
-          runtimeType == other.runtimeType &&
-          status == other.status &&
-          reply == other.reply &&
-          canSave == other.canSave &&
-          save == other.save;
+  const factory CloseReplyView.allow({required ReplyView reply}) =
+      CloseReplyView_Allow;
+  const factory CloseReplyView.cancel() = CloseReplyView_Cancel;
+  const factory CloseReplyView.confirm({required bool canSave}) =
+      CloseReplyView_Confirm;
+  const factory CloseReplyView.startSave({required ReplyView reply}) =
+      CloseReplyView_StartSave;
+  const factory CloseReplyView.waitForSave() = CloseReplyView_WaitForSave;
 }
 
 enum CloseScopeView { window, process }
 
-enum CloseStatusView {
-  allow,
-  cancel,
-  confirm,
-  authenticate,
-  startSave,
-  waitForSave,
-}
-
-/// 宿主要执行的单项平台操作。token 原样带回，不比较。
-enum EffectKind {
-  continueSave,
-  biometricCapability,
-  pickOpenFile,
-  createReference,
-  beginAccess,
-  openFile,
-  endAccess,
-  releaseDrop,
-  clipboardWrite,
-  clipboardClearIfOwner,
-  wakeAt,
-  releaseReference,
-
-  /// 原子替换写入：用 reference/bytes/token。
-  writeFile,
-
-  /// 打开系统 URL：宿主用 token 领取地址。
-  openUrl,
-  pickNewFile,
-  stageNewFile,
-  publishNewFile,
-  discardNewFile,
-
-  /// 在系统文件管理器中显示：用 reference。
-  revealInFileManager,
-
-  /// 写入 Keychain：用 account/bytes/token。
-  keychainPut,
-
-  /// 读取 Keychain（系统弹出 Touch ID）：用 account/token。
-  keychainGet,
-
-  /// 删除 Keychain 条目：用 account。成功无回执，失败回报 KeychainDeleteFailed。
-  keychainDelete,
-
-  /// 列出本应用 Keychain account：用 token。
-  keychainList,
-}
-
-/// 字段按 kind 取用：ReleaseReference 用 reference，ClipboardWrite 用 token，
-/// ClipboardClearIfOwner 用 owner，WakeAt 用 at_ms。
-class EffectView {
-  final DraftSaveEffectView? saveEffect;
-  final String? name;
-  final List<String>? extensions;
-  final EffectKind? kind;
+class CreatedFileView {
   final String reference;
-  final String owner;
-  final BigInt token;
-  final BigInt atMs;
+  final String displayName;
+  final String? directory;
+  final FileIdentityView? identity;
 
-  /// 仅 WriteFile、KeychainPut 有值。
-  final Uint8List bytes;
-
-  /// 仅 Keychain 效果有值。
-  final String account;
-
-  /// 仅 KeychainPut 有值：访问策略标识，平台只映射为系统选项。
-  final String policy;
-
-  const EffectView({
-    this.saveEffect,
-    this.name,
-    this.extensions,
-    this.kind,
+  const CreatedFileView({
     required this.reference,
-    required this.owner,
-    required this.token,
-    required this.atMs,
-    required this.bytes,
-    required this.account,
-    required this.policy,
+    required this.displayName,
+    this.directory,
+    this.identity,
   });
-
-  static Future<EffectView> default_() =>
-      RustLib.instance.api.crateApiSessionEffectViewDefault();
 
   @override
   int get hashCode =>
-      saveEffect.hashCode ^
-      name.hashCode ^
-      extensions.hashCode ^
-      kind.hashCode ^
       reference.hashCode ^
-      owner.hashCode ^
-      token.hashCode ^
-      atMs.hashCode ^
-      bytes.hashCode ^
-      account.hashCode ^
-      policy.hashCode;
+      displayName.hashCode ^
+      directory.hashCode ^
+      identity.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is EffectView &&
+      other is CreatedFileView &&
           runtimeType == other.runtimeType &&
-          saveEffect == other.saveEffect &&
-          name == other.name &&
-          extensions == other.extensions &&
-          kind == other.kind &&
           reference == other.reference &&
-          owner == other.owner &&
-          token == other.token &&
-          atMs == other.atMs &&
-          bytes == other.bytes &&
-          account == other.account &&
-          policy == other.policy;
+          displayName == other.displayName &&
+          directory == other.directory &&
+          identity == other.identity;
 }
 
-enum EventKind {
-  unlocked,
-  locked,
-  clipboardCleared,
-  clipboardCopied,
-  clipboardCopyFailed,
-  websiteOpenFailed,
-  attachmentExported,
-  attachmentExportFailed,
-  recentSaveFailed,
-  created,
-  createFailed,
-  quickUnlockEnabled,
-  quickUnlockEnableFailed,
-  quickUnlockDisabled,
-  quickUnlockFailed,
+@freezed
+sealed class EffectView with _$EffectView {
+  const EffectView._();
+
+  const factory EffectView.pickOpenFile({
+    required BigInt token,
+    required List<String> extensions,
+  }) = EffectView_PickOpenFile;
+  const factory EffectView.pickSaveFile({
+    required BigInt token,
+    required String suggestedName,
+    required List<String> extensions,
+  }) = EffectView_PickSaveFile;
+  const factory EffectView.createReference({
+    required BigInt token,
+    required String handle,
+  }) = EffectView_CreateReference;
+  const factory EffectView.releaseReference({required String reference}) =
+      EffectView_ReleaseReference;
+  const factory EffectView.discardHandle({required String handle}) =
+      EffectView_DiscardHandle;
+  const factory EffectView.readFile({
+    required BigInt token,
+    required String reference,
+    required BigInt maxBytes,
+  }) = EffectView_ReadFile;
+  const factory EffectView.atomicReplace({
+    required BigInt token,
+    required String reference,
+    required Uint8List bytes,
+  }) = EffectView_AtomicReplace;
+  const factory EffectView.writeNewFile({
+    required BigInt token,
+    required String grant,
+    required Uint8List bytes,
+  }) = EffectView_WriteNewFile;
+  const factory EffectView.discardSaveGrant({required String grant}) =
+      EffectView_DiscardSaveGrant;
+  const factory EffectView.keychainPut({
+    required BigInt token,
+    required String account,
+    required String policy,
+    required Uint8List bytes,
+  }) = EffectView_KeychainPut;
+  const factory EffectView.keychainGet({
+    required BigInt token,
+    required String account,
+    required String prompt,
+  }) = EffectView_KeychainGet;
+  const factory EffectView.keychainDelete({
+    required BigInt token,
+    required String account,
+  }) = EffectView_KeychainDelete;
+  const factory EffectView.keychainList({required BigInt token}) =
+      EffectView_KeychainList;
+  const factory EffectView.biometricCapability({required BigInt token}) =
+      EffectView_BiometricCapability;
+  const factory EffectView.clipboardWrite({
+    required BigInt token,
+    required String text,
+    required bool concealed,
+  }) = EffectView_ClipboardWrite;
+  const factory EffectView.clipboardClearIfToken({
+    required String clipboardToken,
+  }) = EffectView_ClipboardClearIfToken;
+  const factory EffectView.openUrl({
+    required BigInt token,
+    required String url,
+  }) = EffectView_OpenUrl;
+  const factory EffectView.revealInFileManager({required String reference}) =
+      EffectView_RevealInFileManager;
+  const factory EffectView.setMenuItems({required List<MenuItemView> items}) =
+      EffectView_SetMenuItems;
+  const factory EffectView.requestApplicationTermination() =
+      EffectView_RequestApplicationTermination;
+  const factory EffectView.wakeAt({required BigInt atMs}) = EffectView_WakeAt;
 }
 
-class EventView {
-  final EventKind kind;
+@freezed
+sealed class EventView with _$EventView {
+  const EventView._();
 
-  /// 仅 Locked 有值。
-  final LockReasonView? lockReason;
-  final OutputErrorView? outputError;
-
-  /// 仅 CreateFailed 有值。
-  final OpenErrorView? error;
-
-  /// 仅 QuickUnlockEnableFailed、QuickUnlockFailed 有值。
-  final QuickUnlockErrorView? quickError;
-
-  const EventView({
-    required this.kind,
-    this.lockReason,
-    this.outputError,
-    this.error,
-    this.quickError,
-  });
-
-  @override
-  int get hashCode =>
-      kind.hashCode ^
-      lockReason.hashCode ^
-      outputError.hashCode ^
-      error.hashCode ^
-      quickError.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is EventView &&
-          runtimeType == other.runtimeType &&
-          kind == other.kind &&
-          lockReason == other.lockReason &&
-          outputError == other.outputError &&
-          error == other.error &&
-          quickError == other.quickError;
+  const factory EventView.unlocked() = EventView_Unlocked;
+  const factory EventView.locked({required LockReasonView reason}) =
+      EventView_Locked;
+  const factory EventView.clipboardCleared() = EventView_ClipboardCleared;
+  const factory EventView.clipboardCopied() = EventView_ClipboardCopied;
+  const factory EventView.clipboardCopyFailed() = EventView_ClipboardCopyFailed;
+  const factory EventView.websiteOpenFailed() = EventView_WebsiteOpenFailed;
+  const factory EventView.attachmentExported() = EventView_AttachmentExported;
+  const factory EventView.attachmentExportFailed({
+    required FileErrorView error,
+  }) = EventView_AttachmentExportFailed;
+  const factory EventView.attachmentPicker({
+    required DraftAttachmentStatusView status,
+  }) = EventView_AttachmentPicker;
+  const factory EventView.save({required SaveEventView event}) = EventView_Save;
+  const factory EventView.recentSaveFailed() = EventView_RecentSaveFailed;
+  const factory EventView.created() = EventView_Created;
+  const factory EventView.createFailed({required OpenErrorView error}) =
+      EventView_CreateFailed;
+  const factory EventView.quickUnlockEnabled() = EventView_QuickUnlockEnabled;
+  const factory EventView.quickUnlockEnableFailed({
+    required QuickUnlockErrorView error,
+  }) = EventView_QuickUnlockEnableFailed;
+  const factory EventView.quickUnlockDisabled() = EventView_QuickUnlockDisabled;
+  const factory EventView.quickUnlockFailed({
+    required QuickUnlockErrorView error,
+  }) = EventView_QuickUnlockFailed;
 }
 
-/// 平台读文件的失败代码，与 platform_channel.dart 的 PlatformException.code 对应。
 enum FileErrorView {
+  invalidReference,
   notFound,
   permissionDenied,
-  io,
   tooLarge,
   alreadyExists,
+  outcomeUncertain,
   unsupported,
+  io,
 }
 
-/// 系统选择器返回的候选文件。引用只在宿主和 Rust 间传递。
+class FileIdentityView {
+  final String scope;
+  final String value;
+
+  const FileIdentityView({required this.scope, required this.value});
+
+  @override
+  int get hashCode => scope.hashCode ^ value.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FileIdentityView &&
+          runtimeType == other.runtimeType &&
+          scope == other.scope &&
+          value == other.value;
+}
+
+class FileReadView {
+  final Uint8List bytes;
+  final FileIdentityView? identity;
+  final bool? writable;
+
+  const FileReadView({required this.bytes, this.identity, this.writable});
+
+  @override
+  int get hashCode => bytes.hashCode ^ identity.hashCode ^ writable.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FileReadView &&
+          runtimeType == other.runtimeType &&
+          bytes == other.bytes &&
+          identity == other.identity &&
+          writable == other.writable;
+}
+
 class FileSelectionView {
   final String reference;
-  final String fileName;
+  final String displayName;
   final String? directory;
   final bool? writable;
 
   const FileSelectionView({
     required this.reference,
-    required this.fileName,
+    required this.displayName,
     this.directory,
     this.writable,
   });
@@ -312,7 +281,7 @@ class FileSelectionView {
   @override
   int get hashCode =>
       reference.hashCode ^
-      fileName.hashCode ^
+      displayName.hashCode ^
       directory.hashCode ^
       writable.hashCode;
 
@@ -322,7 +291,7 @@ class FileSelectionView {
       other is FileSelectionView &&
           runtimeType == other.runtimeType &&
           reference == other.reference &&
-          fileName == other.fileName &&
+          displayName == other.displayName &&
           directory == other.directory &&
           writable == other.writable;
 }
@@ -332,6 +301,24 @@ enum KeychainErrorView { cancelled, notFound, unavailable, failed }
 
 /// 锁定原因。
 enum LockReasonView { manual, idle, screenLocked, sleep, switched }
+
+class MenuItemView {
+  final String id;
+  final bool enabled;
+
+  const MenuItemView({required this.id, required this.enabled});
+
+  @override
+  int get hashCode => id.hashCode ^ enabled.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MenuItemView &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          enabled == other.enabled;
+}
 
 /// 打开或解锁失败的分类。UI 按它选择文案。
 enum OpenErrorView {
@@ -357,122 +344,77 @@ enum OpenErrorView {
   /// 新建时主密码为空。
   emptyPassword,
   invalidWebsite,
+  alreadyExists,
+  unsupported,
+  outcomeUncertain,
 }
 
-enum OutcomeKind {
-  biometricCapability,
-  fileSelected,
-  accessLease,
-  fileOpened,
-  accessFailed,
-  keychainListFailed,
-  clipboardWritten,
-  urlOpened,
-  urlOpenFailed,
-  newFilePicked,
-  newFilePickFailed,
-  newFileStaged,
-  newFileStageFailed,
-  newFilePublished,
-  newFilePublishFailed,
-  woke,
-  fileWritten,
-  fileWriteFailed,
+@freezed
+sealed class OutcomeInput with _$OutcomeInput {
+  const OutcomeInput._();
 
-  /// KeychainPut 成功：用 token。
-  keychainStored,
-
-  /// KeychainPut 失败：用 token/keychain_error。
-  keychainStoreFailed,
-
-  /// KeychainGet 成功：用 token/bytes。
-  keychainRead,
-
-  /// KeychainGet 失败（含用户取消）：用 token/keychain_error。
-  keychainReadFailed,
-
-  /// KeychainList 结果：用 token/accounts。
-  keychainListed,
-
-  /// KeychainDelete 失败：用 account/keychain_error。成功不回执。
-  keychainDeleteFailed,
+  const factory OutcomeInput.openFilePicked({
+    required BigInt token,
+    FileSelectionView? file,
+    FileErrorView? error,
+  }) = OutcomeInput_OpenFilePicked;
+  const factory OutcomeInput.saveFilePicked({
+    required BigInt token,
+    SaveGrantView? grant,
+    FileErrorView? error,
+  }) = OutcomeInput_SaveFilePicked;
+  const factory OutcomeInput.referenceCreated({
+    required BigInt token,
+    FileSelectionView? file,
+    FileErrorView? error,
+  }) = OutcomeInput_ReferenceCreated;
+  const factory OutcomeInput.fileRead({
+    required BigInt token,
+    FileReadView? read,
+    FileErrorView? error,
+  }) = OutcomeInput_FileRead;
+  const factory OutcomeInput.fileReplaced({
+    required BigInt token,
+    FileIdentityView? identity,
+    FileErrorView? error,
+  }) = OutcomeInput_FileReplaced;
+  const factory OutcomeInput.newFileWritten({
+    required BigInt token,
+    CreatedFileView? created,
+    FileErrorView? error,
+  }) = OutcomeInput_NewFileWritten;
+  const factory OutcomeInput.keychainStored({
+    required BigInt token,
+    KeychainErrorView? error,
+  }) = OutcomeInput_KeychainStored;
+  const factory OutcomeInput.keychainRead({
+    required BigInt token,
+    Uint8List? bytes,
+    KeychainErrorView? error,
+  }) = OutcomeInput_KeychainRead;
+  const factory OutcomeInput.keychainDeleted({
+    required BigInt token,
+    KeychainErrorView? error,
+  }) = OutcomeInput_KeychainDeleted;
+  const factory OutcomeInput.keychainListed({
+    required BigInt token,
+    List<String>? accounts,
+    KeychainErrorView? error,
+  }) = OutcomeInput_KeychainListed;
+  const factory OutcomeInput.biometricCapability({
+    required BigInt token,
+    BiometricMethod? method,
+  }) = OutcomeInput_BiometricCapability;
+  const factory OutcomeInput.clipboardWritten({
+    required BigInt token,
+    String? clipboardToken,
+  }) = OutcomeInput_ClipboardWritten;
+  const factory OutcomeInput.urlOpened({
+    required BigInt token,
+    required bool opened,
+  }) = OutcomeInput_UrlOpened;
+  const factory OutcomeInput.woke() = OutcomeInput_Woke;
 }
-
-/// 每次回执使用发起请求的操作号。FileOpened 转交同一打开文件的所有权与身份。
-class OutcomeView {
-  final BiometricMethod? biometric;
-  final FileSelectionView? selection;
-  final String? lease;
-  final int? fd;
-  final String? identityScope;
-  final String? identityValue;
-  final OutcomeKind kind;
-  final BigInt token;
-  final Uint8List bytes;
-  final FileErrorView? error;
-  final String? owner;
-  final KeychainErrorView? keychainError;
-  final List<String> accounts;
-
-  /// 仅 KeychainDeleteFailed 有值：删除失败的 account。
-  final String? account;
-
-  const OutcomeView({
-    this.biometric,
-    this.selection,
-    this.lease,
-    this.fd,
-    this.identityScope,
-    this.identityValue,
-    required this.kind,
-    required this.token,
-    required this.bytes,
-    this.error,
-    this.owner,
-    this.keychainError,
-    required this.accounts,
-    this.account,
-  });
-
-  @override
-  int get hashCode =>
-      biometric.hashCode ^
-      selection.hashCode ^
-      lease.hashCode ^
-      fd.hashCode ^
-      identityScope.hashCode ^
-      identityValue.hashCode ^
-      kind.hashCode ^
-      token.hashCode ^
-      bytes.hashCode ^
-      error.hashCode ^
-      owner.hashCode ^
-      keychainError.hashCode ^
-      accounts.hashCode ^
-      account.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is OutcomeView &&
-          runtimeType == other.runtimeType &&
-          biometric == other.biometric &&
-          selection == other.selection &&
-          lease == other.lease &&
-          fd == other.fd &&
-          identityScope == other.identityScope &&
-          identityValue == other.identityValue &&
-          kind == other.kind &&
-          token == other.token &&
-          bytes == other.bytes &&
-          error == other.error &&
-          owner == other.owner &&
-          keychainError == other.keychainError &&
-          accounts == other.accounts &&
-          account == other.account;
-}
-
-enum OutputErrorView { alreadyExists, unsupported, io }
 
 /// 快速解锁失败的分类，UI 按它选择文案（§2.5）。
 enum QuickUnlockErrorView {
@@ -501,9 +443,6 @@ class ReplyView {
     required this.events,
   });
 
-  static Future<ReplyView> default_() =>
-      RustLib.instance.api.crateApiSessionReplyViewDefault();
-
   @override
   int get hashCode => changed.hashCode ^ effects.hashCode ^ events.hashCode;
 
@@ -517,5 +456,36 @@ class ReplyView {
           events == other.events;
 }
 
+class SaveGrantView {
+  final String token;
+  final String displayName;
+  final String? directory;
+
+  const SaveGrantView({
+    required this.token,
+    required this.displayName,
+    this.directory,
+  });
+
+  @override
+  int get hashCode =>
+      token.hashCode ^ displayName.hashCode ^ directory.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SaveGrantView &&
+          runtimeType == other.runtimeType &&
+          token == other.token &&
+          displayName == other.displayName &&
+          directory == other.directory;
+}
+
 /// 平台上报的系统事件，与 platform_channel.dart 的事件名对应。
-enum SystemEventView { screenLocked, willSleep, appActivated, appDeactivated }
+enum SystemEventView {
+  screenLocked,
+  willSleep,
+  didWake,
+  appActivated,
+  appDeactivated,
+}

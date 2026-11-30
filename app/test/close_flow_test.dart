@@ -1,7 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/host/close_flow.dart';
-import 'package:keelune/pages/unlock_page.dart' show CloseAuthentication;
+import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
@@ -11,165 +12,137 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/access_fixture.dart';
 
+class _Platform extends PlatformChannel {
+  final cancelled = StreamController<String>.broadcast();
+  @override
+  Stream<String> closeRequestCancellations() => cancelled.stream;
+}
+
 void main() {
   final api = _CloseFixture();
   RustLib.initMock(api: api);
+  late _Platform platform;
   late EffectHost host;
   late GlobalKey<NavigatorState> navigator;
-  late ValueNotifier<CloseAuthentication?> authentication;
+  setUp(api.reset);
 
-  setUp(() {
-    host = EffectHost(const PlatformChannel(), observeSystemEvents: false);
+  Future<void> buildApp(WidgetTester t) async {
+    platform = _Platform();
+    host = EffectHost(platform, observeSystemEvents: false);
     navigator = GlobalKey<NavigatorState>();
-    authentication = ValueNotifier(null);
-    api.reset();
-  });
+    addTearDown(() {
+      host.dispose();
+      unawaited(platform.cancelled.close());
+    });
+    await t.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigator,
+        theme: keeluneTheme(brightness: Brightness.light),
+        home: const Scaffold(body: Text('原窗口')),
+      ),
+    );
+  }
 
-  tearDown(() {
-    authentication.dispose();
-    host.dispose();
-  });
+  Future<bool> request({CloseScopeView scope = CloseScopeView.window}) =>
+      handleCloseRequest(host, navigator, platform, 'close-id', scope);
 
-  Future<void> buildApp(WidgetTester t) => t.pumpWidget(
-    MaterialApp(
-      navigatorKey: navigator,
-      theme: keeluneTheme(brightness: Brightness.light),
-      home: const Scaffold(body: Text('原窗口')),
-    ),
-  );
-
-  testWidgets('启动保存后显示失败原因，原窗口仍在', (t) async {
-    api.save = const CloseReplyView(
-      status: CloseStatusView.startSave,
-      canSave: false,
-      save: DraftSaveReplyView(
+  testWidgets('保存失败后保留原窗口并显示原因', (t) async {
+    api.save = const CloseReplyView.startSave(
+      reply: ReplyView(
+        changed: false,
         effects: [],
         events: [
-          DraftSaveEventView(
-            kind: DraftSaveEventKindView.failed,
-            issue: DraftSaveIssueView.stageFailed,
+          EventView.save(
+            event: SaveEventView.failed(issue: DraftSaveIssueView.writeFailed),
           ),
         ],
       ),
     );
     await buildApp(t);
-    final request = handleCloseRequest(
-      host,
-      navigator,
-      authentication,
-      'actual-close-id',
-      CloseScopeView.window,
-    );
+    final pending = request();
     await t.pumpAndSettle();
     await t.tap(find.text('保存并关闭'));
     await t.pumpAndSettle();
-    expect(await request, isFalse);
+    expect(await pending, isFalse);
     expect(find.text('原窗口'), findsOneWidget);
     expect(find.byKey(const Key('k-toast')), findsOneWidget);
-    expect(api.decisions, [('actual-close-id', CloseDecisionView.save)]);
-    expect(api.requests.toSet(), {'actual-close-id'});
+    expect(api.decisions, [('close-id', CloseDecisionView.save)]);
     await t.pump(const Duration(seconds: 4));
-    await t.pumpAndSettle();
   });
 
-  testWidgets('锁态认证取消时交回准确的退出请求并保留窗口', (t) async {
-    api.save = const CloseReplyView(
-      status: CloseStatusView.authenticate,
-      canSave: false,
-      reply: changed,
-    );
+  testWidgets('系统超时只撤销同一个关闭请求', (t) async {
     await buildApp(t);
-    bool? finished;
-    handleCloseRequest(
-      host,
-      navigator,
-      authentication,
-      'actual-quit-id',
-      CloseScopeView.process,
-    ).then((value) => finished = value);
+    final pending = request(scope: CloseScopeView.process);
     await t.pumpAndSettle();
-    await t.tap(find.text('保存并退出'));
+    platform.cancelled.add('other-id');
     await t.pumpAndSettle();
-    expect(authentication.value?.cancel, '取消退出');
-    authentication.value!.onCancel();
-    await t.pump();
+    expect(find.text('保存并退出'), findsOneWidget);
+    expect(api.decisions, isEmpty);
+    platform.cancelled.add('close-id');
     await t.pumpAndSettle();
-    expect(api.decisions, [
-      ('actual-quit-id', CloseDecisionView.save),
-      ('actual-quit-id', CloseDecisionView.continueEditing),
-    ]);
-    expect(authentication.value, isNull);
-    expect(finished, isFalse);
+    expect(await pending, isFalse);
+    expect(api.decisions, [('close-id', CloseDecisionView.continueEditing)]);
+    expect(find.text('保存并退出'), findsNothing);
     expect(find.text('原窗口'), findsOneWidget);
-    expect(api.requests.toSet(), {'actual-quit-id'});
   });
 
-  testWidgets('认证通过后执行一次保存，收到放行才关闭窗口', (t) async {
-    api.save = const CloseReplyView(
-      status: CloseStatusView.authenticate,
-      canSave: false,
-      reply: changed,
-    );
-    await buildApp(t);
-    bool? finished;
-    handleCloseRequest(
-      host,
-      navigator,
-      authentication,
-      'authenticated-close',
-      CloseScopeView.window,
-    ).then((value) => finished = value);
-    await t.pumpAndSettle();
-    await t.tap(find.text('保存并关闭'));
-    await t.pumpAndSettle();
-    expect(finished, isNull);
-
-    api.status = const CloseReplyView(
-      status: CloseStatusView.startSave,
-      canSave: false,
-      save: DraftSaveReplyView(
+  testWidgets('保存一次，收到放行后才关闭窗口', (t) async {
+    api.save = const CloseReplyView.startSave(
+      reply: ReplyView(
+        changed: true,
         effects: [],
-        events: [DraftSaveEventView(kind: DraftSaveEventKindView.saved)],
+        events: [
+          EventView.save(
+            event: SaveEventView.saved(entryId: 'entry', groupId: 'group'),
+          ),
+        ],
       ),
     );
-    api.afterSave = const CloseReplyView(
-      status: CloseStatusView.allow,
-      canSave: false,
-    );
-    await host.notifyChanged();
+    api.afterSave = const CloseReplyView.allow(reply: unchanged);
+    await buildApp(t);
+    bool? finished;
+    final pending = request().then((value) => finished = value);
     await t.pumpAndSettle();
-    expect(finished, isTrue);
-    expect(authentication.value, isNull);
-    expect(api.savedStarts, 1);
-    expect(api.decisions, [('authenticated-close', CloseDecisionView.save)]);
+    expect(finished, isNull);
+    await t.tap(find.text('保存并关闭'));
+    await t.pumpAndSettle();
+    expect(await pending, isTrue);
+    expect(api.decisions, [('close-id', CloseDecisionView.save)]);
+    expect(api.requests, ['close-id', 'close-id']);
+  });
+
+  testWidgets('保存受阻时可放弃草稿退出，但不能保存', (t) async {
+    api.status = const CloseReplyView.confirm(canSave: false);
+    await buildApp(t);
+    final pending = request(scope: CloseScopeView.process);
+    await t.pumpAndSettle();
+    expect(find.text('保存并退出'), findsNothing);
+    await t.tap(find.text('放弃并退出'));
+    await t.pumpAndSettle();
+    expect(await pending, isTrue);
+    expect(api.decisions, [('close-id', CloseDecisionView.discard)]);
   });
 }
 
 class _CloseFixture extends AccessFixture {
-  static const cancel = CloseReplyView(
-    status: CloseStatusView.cancel,
-    canSave: false,
-  );
-  late CloseReplyView save;
-  CloseReplyView afterSave = cancel;
-  int savedStarts = 0;
-  var status = const CloseReplyView(
-    status: CloseStatusView.confirm,
-    canSave: true,
-  );
+  var status = const CloseReplyView.confirm(canSave: true);
+  var save = const CloseReplyView.cancel();
+  var afterSave = const CloseReplyView.cancel();
   final requests = <String>[];
   final decisions = <(String, CloseDecisionView)>[];
 
   void reset() {
+    status = const CloseReplyView.confirm(canSave: true);
+    save = const CloseReplyView.cancel();
+    afterSave = const CloseReplyView.cancel();
     requests.clear();
     decisions.clear();
-    savedStarts = 0;
-    afterSave = cancel;
-    status = const CloseReplyView(
-      status: CloseStatusView.confirm,
-      canSave: true,
-    );
   }
+
+  @override
+  bool crateApiWorkspaceSaveDraftSaveIssueBlocksSave({
+    required DraftSaveIssueView issue,
+  }) => false;
 
   @override
   CloseReplyView crateApiSessionRequestClose({
@@ -177,12 +150,7 @@ class _CloseFixture extends AccessFixture {
     required CloseScopeView scope,
   }) {
     requests.add(requestId);
-    final result = status;
-    if (result.status == CloseStatusView.startSave) {
-      savedStarts++;
-      status = afterSave;
-    }
-    return result;
+    return status;
   }
 
   @override
@@ -191,8 +159,13 @@ class _CloseFixture extends AccessFixture {
     required CloseDecisionView decision,
   }) {
     decisions.add((requestId, decision));
-    if (decision != CloseDecisionView.save) return status = cancel;
-    status = save.status == CloseStatusView.authenticate ? save : cancel;
-    return save;
+    return switch (decision) {
+      CloseDecisionView.continueEditing => const CloseReplyView.cancel(),
+      CloseDecisionView.discard => const CloseReplyView.allow(reply: unchanged),
+      CloseDecisionView.save => () {
+        status = afterSave;
+        return save;
+      }(),
+    };
   }
 }

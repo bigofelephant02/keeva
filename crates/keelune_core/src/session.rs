@@ -4,7 +4,6 @@
 
 pub(crate) mod access;
 pub mod close;
-mod commit_recovery;
 pub mod draft;
 mod export;
 pub mod generator;
@@ -14,8 +13,11 @@ pub mod totp;
 pub mod workspace;
 pub mod workspace_media;
 use access::*;
+use keelune_platform::*;
 
-use std::path::{Path, PathBuf};
+#[cfg(test)]
+use std::path::Path;
+use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
 use keepass::Database;
@@ -28,7 +30,11 @@ fn file_error(e: FileError) -> OpenError {
     match e {
         FileError::NotFound => OpenError::NotFound,
         FileError::PermissionDenied => OpenError::PermissionDenied,
-        FileError::Io => OpenError::Io,
+        FileError::TooLarge => OpenError::Read(ReadError::TooLarge),
+        FileError::OutcomeUncertain => OpenError::OutcomeUncertain,
+        FileError::AlreadyExists => OpenError::AlreadyExists,
+        FileError::Unsupported => OpenError::Unsupported,
+        FileError::InvalidReference | FileError::Io => OpenError::Io,
     }
 }
 
@@ -71,6 +77,7 @@ enum PendingQuick {
         token: Token,
         id: String,
         quick: QuickUnlock,
+        claimed: bool,
     },
     Unlock {
         token: Token,
@@ -93,150 +100,6 @@ pub const DEFAULT_IDLE_MS: u64 = crate::IdleTimeout::FiveMinutes.as_ms();
 /// 剪贴板清除的默认时长。
 pub const DEFAULT_CLIPBOARD_MS: u64 = crate::ClipboardTimeout::ThirtySeconds.as_ms();
 
-/// 不透明 token。平台与 UI 只原样带回。
-pub type Token = u64;
-
-/// Rust 请求宿主执行的单项平台操作。
-#[derive(PartialEq, Eq)]
-pub enum Effect {
-    ContinueSave(save::Effect),
-    BiometricCapability {
-        token: Token,
-    },
-    Access {
-        token: Token,
-        request: FileRequest,
-    },
-    EndAccess {
-        lease: String,
-    },
-    ReleaseDrop {
-        handle: String,
-    },
-    /// 写入剪贴板；宿主返回系统的所有权标识。
-    ClipboardWrite {
-        token: Token,
-    },
-    /// 仅当剪贴板仍属于 `owner` 时清除。
-    ClipboardClearIfOwner {
-        owner: String,
-    },
-    /// 在该时刻调用 `report(Outcome::Woke)`。
-    WakeAt {
-        at_ms: u64,
-    },
-    PickNewFile {
-        token: Token,
-        name: String,
-    },
-    StageNewFile {
-        token: Token,
-        reference: String,
-    },
-    PublishNewFile {
-        token: Token,
-        reference: String,
-    },
-    DiscardNewFile {
-        reference: String,
-    },
-    /// 领取后交给系统打开，平台回报是否受理。
-    OpenUrl {
-        token: Token,
-    },
-    /// 在系统文件管理器中显示并选中文件；无回执。
-    RevealInFileManager {
-        reference: String,
-    },
-    /// 释放平台签发的文件引用；无回执。
-    ReleaseReference {
-        reference: String,
-    },
-    /// 原子替换写入文件引用（平台 atomicReplace）。
-    WriteFile {
-        reference: String,
-        bytes: Zeroizing<Vec<u8>>,
-        token: Token,
-    },
-    /// 写入 Keychain（本机，访问策略由 `policy` 指定，同 account 覆盖），§2.5。
-    KeychainPut {
-        account: String,
-        policy: KeychainPolicy,
-        secret: Zeroizing<Vec<u8>>,
-        token: Token,
-    },
-    /// 读取 Keychain；系统据访问控制弹出 Touch ID，读取即验证。
-    KeychainGet {
-        account: String,
-        token: Token,
-    },
-    /// 删除 Keychain 条目；不存在也算成功，成功无回执，失败回报 `KeychainDeleteFailed`。
-    KeychainDelete {
-        account: String,
-    },
-    /// 列出本应用的全部 Keychain account（不读内容、不弹验证），用于清理孤立条目。
-    KeychainList {
-        token: Token,
-    },
-}
-
-// Effects can carry decrypted clipboard text, key material and file grants.
-impl std::fmt::Debug for Effect {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::ContinueSave(_) => "ContinueSave",
-            Self::BiometricCapability { .. } => "BiometricCapability",
-            Self::Access { .. } => "Access",
-            Self::EndAccess { .. } => "EndAccess",
-            Self::ReleaseDrop { .. } => "ReleaseDrop",
-            Self::ClipboardWrite { .. } => "ClipboardWrite",
-            Self::ClipboardClearIfOwner { .. } => "ClipboardClearIfOwner",
-            Self::WakeAt { .. } => "WakeAt",
-            Self::PickNewFile { .. } => "PickNewFile",
-            Self::StageNewFile { .. } => "StageNewFile",
-            Self::PublishNewFile { .. } => "PublishNewFile",
-            Self::DiscardNewFile { .. } => "DiscardNewFile",
-            Self::OpenUrl { .. } => "OpenUrl",
-            Self::RevealInFileManager { .. } => "RevealInFileManager",
-            Self::ReleaseReference { .. } => "ReleaseReference",
-            Self::WriteFile { .. } => "WriteFile",
-            Self::KeychainPut { .. } => "KeychainPut",
-            Self::KeychainGet { .. } => "KeychainGet",
-            Self::KeychainDelete { .. } => "KeychainDelete",
-            Self::KeychainList { .. } => "KeychainList",
-        })
-    }
-}
-
-/// Keychain 写入的访问策略。由 Rust 指定，平台只映射为系统选项，不自行选定。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum KeychainPolicy {
-    /// 仅当前已登记的生物识别可读，增删指纹后条目失效。
-    BiometryCurrentSet,
-}
-
-impl KeychainPolicy {
-    /// 跨 FFI 与平台通道传递的标识。
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::BiometryCurrentSet => "biometryCurrentSet",
-        }
-    }
-}
-
-/// Keychain 操作的结构化失败。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum KeychainError {
-    /// 用户取消了 Touch ID。
-    Cancelled,
-    /// 条目不存在；增删指纹后 `biometryCurrentSet` 条目同样读作不存在。
-    NotFound,
-    /// 设备不具备能力（无 Touch ID、未设置密码、签名不允许）。
-    Unavailable,
-    /// 认证失败次数过多或其他系统错误。
-    Failed,
-}
-
 /// 快速解锁流程的失败，UI 据此选择文案。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QuickUnlockError {
@@ -247,91 +110,6 @@ pub enum QuickUnlockError {
     Invalidated,
     /// 已有操作进行中。
     Busy,
-}
-
-/// 宿主交回的平台结果。
-pub enum Outcome {
-    BiometricCapability {
-        token: Token,
-        method: Option<BiometricMethod>,
-    },
-    Access {
-        token: Token,
-        result: FileResult,
-    },
-    KeychainListFailed {
-        token: Token,
-        error: KeychainError,
-    },
-    ClipboardWritten {
-        token: Token,
-        owner: Option<String>,
-    },
-    NewFilePicked {
-        token: Token,
-        result: Result<Option<String>, OutputError>,
-    },
-    NewFileStaged {
-        token: Token,
-        result: Result<(), OutputError>,
-    },
-    NewFilePublished {
-        token: Token,
-        result: Result<(), OutputError>,
-    },
-    UrlOpened {
-        token: Token,
-        opened: bool,
-    },
-    FileWritten {
-        token: Token,
-        result: Result<(), FileError>,
-    },
-    Woke,
-    /// `KeychainPut` 的结果。
-    KeychainStored {
-        token: Token,
-        result: Result<(), KeychainError>,
-    },
-    /// `KeychainGet` 的结果；成功时为条目原始字节。
-    KeychainRead {
-        token: Token,
-        result: Result<Zeroizing<Vec<u8>>, KeychainError>,
-    },
-    /// `KeychainList` 的结果。
-    KeychainListed {
-        token: Token,
-        accounts: Vec<String>,
-    },
-    /// `KeychainDelete` 失败。平台如实回报，是否重试由 Rust 决定。
-    KeychainDeleteFailed {
-        account: String,
-        error: KeychainError,
-    },
-}
-
-/// 平台上报的系统事件。是否锁定由 Rust 按设置判定。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SystemEvent {
-    ScreenLocked,
-    WillSleep,
-    AppActivated,
-    AppDeactivated,
-}
-
-/// 平台读文件的结构化失败。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FileError {
-    NotFound,
-    PermissionDenied,
-    Io,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum OutputError {
-    AlreadyExists,
-    Unsupported,
-    Io,
 }
 
 /// 打开或解锁失败的分类，UI 据此选择文案。
@@ -351,6 +129,9 @@ pub enum OpenError {
     InvalidWebsite,
     /// 新建时主密码为空。
     EmptyPassword,
+    AlreadyExists,
+    Unsupported,
+    OutcomeUncertain,
 }
 
 /// 锁定的原因（解锁页据此显示提示，如「闲置后已自动锁定」）。
@@ -365,7 +146,7 @@ pub enum LockReason {
 }
 
 /// 状态变化通知，UI 据此刷新。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum Event {
     AccessChanged,
     Unlocked,
@@ -375,7 +156,9 @@ pub enum Event {
     ClipboardCopyFailed,
     WebsiteOpenFailed,
     AttachmentExported,
-    AttachmentExportFailed(OutputError),
+    AttachmentExportFailed(FileError),
+    AttachmentPicker(draft::AttachmentPickerStatus),
+    Save(save::Event),
     /// 最近记录或设备登记持久化失败。
     RecentSaveFailed,
     /// 新建的库已写盘并读回校验，已进入最近列表。
@@ -399,27 +182,48 @@ pub struct Reply {
 
 impl Reply {
     pub fn changed(&self) -> bool {
-        !self.events.is_empty()
+        self.events.iter().any(|event| match event {
+            Event::Save(save) => save.changes_visible_state(),
+            Event::AttachmentPicker(_) => false,
+            _ => true,
+        })
     }
 }
 
-/// 新建：写盘后读回校验，两步都成功才进入最近列表（§2.1）。
+/// Creation is not registered until an authenticated readback.
 struct PendingCreate {
     epoch: u64,
     token: Token,
-    reference: String,
-    path: String,
     name: String,
-    digest: Option<Zeroizing<[u8; 32]>>,
+    phase: CreatePhase,
+}
+
+enum CreatePhase {
+    Picking {
+        bytes: Zeroizing<Vec<u8>>,
+        digest: Zeroizing<[u8; 32]>,
+    },
+    Writing {
+        grant: String,
+        digest: Zeroizing<[u8; 32]>,
+        claimed: bool,
+    },
+    Reading {
+        created: CreatedFile,
+        digest: Zeroizing<[u8; 32]>,
+    },
+    Verifying {
+        reference: String,
+    },
 }
 
 struct PendingUrl {
     token: Token,
-    address: Option<Zeroizing<String>>,
+    claimed: bool,
 }
 
 struct Clip {
-    pending: Option<Zeroizing<String>>,
+    claimed: bool,
     acknowledged: bool,
     token: Token,
     owner: Option<String>,
@@ -435,6 +239,7 @@ struct Unlocked {
     structure_history: structure::Ledger,
     drafts: draft::Store,
     draft_picker: Option<draft::attachment_picker::PendingPicker>,
+    credential_picker: save::credential_picker::CredentialPicker,
     settings_preview: Option<save::SettingsPreview>,
     pending_url: Option<PendingUrl>,
     pending_export: Option<export::PendingExport>,
@@ -457,8 +262,7 @@ struct State {
     create: Option<PendingCreate>,
     unlocked: Option<Unlocked>,
     pending_save: Option<save::Pending>,
-    external_modification: Option<save::ExternalModification>,
-    credential_picker: save::credential_picker::CredentialPicker,
+    save_block: Option<save::SaveBlock>,
     close_request: Option<close::PendingClose>,
     completed_close_requests: std::collections::VecDeque<String>,
     clip: Option<Clip>,
@@ -508,38 +312,44 @@ impl State {
     }
 
     fn revoke_quick(&mut self) {
-        if let Some(PendingQuick::Enable { token, quick, .. }) = self.quick.take() {
+        if let Some(PendingQuick::Enable {
+            token,
+            quick,
+            claimed: true,
+            ..
+        }) = self.quick.take()
+        {
             self.retired_writes.insert(token, quick.account);
         }
     }
 
-    fn lock(&mut self, reply: &mut Reply, reason: LockReason) {
+    fn lock(&mut self, reply: &mut Reply, reason: LockReason) -> Vec<String> {
         self.epoch += 1;
         self.revoke_access();
-        if let Some(create) = &mut self.create {
-            create.digest = None;
-        }
+        let mut refs: Vec<_> = self.revoke_creation(reply).into_iter().collect();
+        self.save_block = None;
         self.revoke_quick();
         let unlocked = self.unlocked.take();
         let was_unlocked = unlocked.is_some();
         if let Some(mut unlocked) = unlocked {
             if let Some(picker) = unlocked.draft_picker.take() {
-                reply.effects.extend(picker.cleanup());
+                refs.extend(picker.cleanup());
             }
             unlocked.discard_export(reply);
+            refs.extend(unlocked.credential_picker.cleanup());
         }
-        if let Some(save) = &mut self.pending_save {
-            save.revoke_secrets();
-        }
-        self.clear_credential_picker_on_lock(reply);
+        self.revoke_save(reply);
         if let Some(clip) = self.clip.take()
             && let Some(owner) = clip.owner
         {
-            reply.effects.push(Effect::ClipboardClearIfOwner { owner });
+            reply.effects.push(Effect::ClipboardClearIfToken {
+                clipboard_token: owner,
+            });
         }
         if was_unlocked || (reason != LockReason::Switched && self.access.target.is_some()) {
             reply.events.push(Event::Locked(reason));
         }
+        refs
     }
 }
 
@@ -548,7 +358,6 @@ struct LocalData {
     recent: RecentVaults,
     recent_corrupt: bool,
     settings: crate::AppSettings,
-    recovery: commit_recovery::Store,
 }
 
 /// 单库会话主机。所有方法线程安全。
@@ -566,16 +375,16 @@ impl Default for Core {
 
 impl Core {
     pub fn new() -> Self {
-        Self::with_safe_save(false)
+        Self::initialize(false)
     }
 
-    /// For a host that can conditionally publish changes to the same file.
+    /// For a host whose atomic replacement path has passed acceptance.
     /// A writable file descriptor alone does not provide this capability.
-    pub fn with_conditional_publication() -> Self {
-        Self::with_safe_save(true)
+    pub fn with_safe_save() -> Self {
+        Self::initialize(true)
     }
 
-    fn with_safe_save(supports_safe_save: bool) -> Self {
+    fn initialize(supports_safe_save: bool) -> Self {
         Self {
             state: Mutex::new(State {
                 idle_ms: DEFAULT_IDLE_MS,
@@ -595,7 +404,6 @@ impl Core {
             .get_or_init(|| {
                 let settings = crate::AppSettings::load(app_data_dir.clone());
                 let workspace = workspace::WorkspaceMetadata::load(app_data_dir.clone());
-                let recovery = commit_recovery::Store::new(app_data_dir.clone());
                 let (recent, corrupted) = RecentVaults::load(app_data_dir);
                 let stored = settings.snapshot();
                 self.with(|s| {
@@ -607,7 +415,6 @@ impl Core {
                     workspace,
                     recent,
                     settings,
-                    recovery,
                     recent_corrupt: corrupted,
                 }
             })
@@ -715,19 +522,20 @@ impl Core {
         reply.effects.push(Effect::KeychainPut {
             account: quick.account.clone(),
             policy: KeychainPolicy::BiometryCurrentSet,
-            secret: encode_quick(quick.version, &digest),
+            bytes: encode_quick(quick.version, &digest),
             token,
         });
         s.quick = Some(PendingQuick::Enable {
             token,
             id: vault.id.clone(),
             quick,
+            claimed: false,
         });
     }
 
     fn disable_enrollment(&self, s: &mut State, vault: &RecentVault, reply: &mut Reply) {
         s.revoke_quick();
-        s.cancel_quick_file(reply);
+        self.cancel_quick_file(s, reply);
         let Some(recent) = self.recent() else { return };
         if let Some(q) = recent.registration(&vault.id) {
             if recent.register(vault, None).is_err() {
@@ -739,9 +547,10 @@ impl Core {
             }
             s.access.suspended.remove(&vault.id);
             s.access.invalidated.remove(&vault.id);
-            reply
-                .effects
-                .push(Effect::KeychainDelete { account: q.account });
+            reply.effects.push(Effect::KeychainDelete {
+                token: s.token(),
+                account: q.account,
+            });
             reply.events.push(Event::QuickUnlockDisabled);
         }
     }
@@ -768,11 +577,15 @@ impl Core {
             let mut reply = Reply::default();
             if let Some(account) = s.retired_writes.remove(&token) {
                 if result.is_ok() {
-                    reply.effects.push(Effect::KeychainDelete { account });
+                    reply.effects.push(Effect::KeychainDelete {
+                        token: s.token(),
+                        account,
+                    });
                 }
                 return reply;
             }
-            if !matches!(&s.quick,Some(PendingQuick::Enable{token:t,..}) if *t==token) {
+            if !matches!(&s.quick,Some(PendingQuick::Enable{token:t,claimed:true,..}) if *t==token)
+            {
                 return reply;
             }
             let Some(PendingQuick::Enable { id, quick, .. }) = s.quick.take() else {
@@ -792,6 +605,7 @@ impl Core {
             let vault = s.access.target.as_ref().filter(|v| v.id == id).cloned();
             let Some(vault) = vault else {
                 reply.effects.push(Effect::KeychainDelete {
+                    token: s.token(),
                     account: quick.account,
                 });
                 return reply;
@@ -808,6 +622,7 @@ impl Core {
                         && old.account != quick.account
                     {
                         reply.effects.push(Effect::KeychainDelete {
+                            token: s.token(),
                             account: old.account,
                         });
                     }
@@ -815,6 +630,7 @@ impl Core {
                 }
                 Err(_) => {
                     reply.effects.push(Effect::KeychainDelete {
+                        token: s.token(),
                         account: quick.account,
                     });
                     reply.events.push(Event::RecentSaveFailed);
@@ -871,6 +687,7 @@ impl Core {
                         return reply;
                     }
                     reply.effects.push(Effect::KeychainDelete {
+                        token: s.token(),
                         account: quick.account,
                     });
                 }
@@ -887,13 +704,14 @@ impl Core {
         })
     }
 
-    fn finish_sweep(&self, token: Token, accounts: Vec<String>) -> Reply {
+    fn finish_sweep(&self, token: Token, result: Result<Vec<String>, KeychainError>) -> Reply {
         self.with(|s| {
             let mut reply = Reply::default();
             if s.sweep != Some(token) || s.access.stopped {
                 return reply;
             }
             s.sweep = None;
+            let Ok(accounts) = result else { return reply };
             if let Some(recent) = self.recent() {
                 let mut keep: std::collections::HashSet<String> =
                     recent.quick_unlock_accounts().into_iter().collect();
@@ -902,7 +720,10 @@ impl Core {
                 }
                 for account in accounts {
                     if !keep.contains(&account) {
-                        reply.effects.push(Effect::KeychainDelete { account });
+                        reply.effects.push(Effect::KeychainDelete {
+                            token: s.token(),
+                            account,
+                        });
                     }
                 }
             }
@@ -910,89 +731,164 @@ impl Core {
         })
     }
 
-    /// 新建密码库。`reference` 是平台 pickSaveFile 签发的引用，`path` 用于显示。
-    /// 返回 WriteFile 效果；写盘与读回都成功后发出 Created。
-    pub fn create_vault(&self, reference: &str, path: &str, name: &str, password: &str) -> Reply {
-        let mut reply = Reply::default();
-        let owner = self.with(|s| {
-            if !s.access.started
-                || s.access.stopped
-                || s.create.is_some()
-                || !matches!(s.phase(), AccessPhase::Locked | AccessPhase::Welcome)
-            {
+    /// Encode before asking for a destination. The picker does not create a file.
+    pub fn create_vault(&self, name: &str, password: &str) -> Reply {
+        self.track_access(|| {
+            let mut reply = Reply::default();
+            let Some(epoch) = self.with(|state| {
+                (state.access.started
+                    && !state.access.stopped
+                    && state.create.is_none()
+                    && matches!(state.phase(), AccessPhase::Locked | AccessPhase::Welcome))
+                .then_some(state.epoch)
+            }) else {
                 reply.events.push(Event::CreateFailed(OpenError::Busy));
-                self.release_access_refs(s, vec![reference.to_owned()], &mut reply);
-                return None;
-            }
-            let token = s.token();
-            s.create = Some(PendingCreate {
-                epoch: s.epoch,
-                token,
-                reference: reference.to_owned(),
-                path: path.to_owned(),
-                name: name.trim().to_owned(),
-                digest: None,
-            });
-            Some(s.epoch)
-        });
-        let Some(epoch) = owner else {
-            return reply;
-        };
-        let encoded = kdbx::create(name, password);
-        self.with(|s| {
-            let mut cancel = s.epoch != epoch || s.access.stopped;
-            if !cancel {
-                match encoded {
-                    Ok(bytes) => {
-                        let p = s
-                            .create
-                            .as_mut()
-                            .expect("reservation survives until encoding finishes");
-                        p.digest = Some(password_digest(password));
-                        reply.effects.push(Effect::WriteFile {
-                            reference: reference.to_owned(),
-                            bytes: Zeroizing::new(bytes),
-                            token: p.token,
-                        });
-                        reply.events.push(Event::AccessChanged);
-                    }
-                    Err(e) => {
-                        cancel = true;
-                        let error = match e {
-                            kdbx::CreateError::EmptyPassword => OpenError::EmptyPassword,
-                            kdbx::CreateError::PasswordTooLong => {
-                                OpenError::Read(ReadError::PasswordTooLong)
-                            }
-                            kdbx::CreateError::Encode => OpenError::Io,
-                        };
-                        reply.events.push(Event::CreateFailed(error));
-                    }
+                return reply;
+            };
+            let bytes = match kdbx::create(name, password) {
+                Ok(bytes) => Zeroizing::new(bytes),
+                Err(error) => {
+                    reply.events.push(Event::CreateFailed(match error {
+                        kdbx::CreateError::EmptyPassword => OpenError::EmptyPassword,
+                        kdbx::CreateError::PasswordTooLong => {
+                            OpenError::Read(ReadError::PasswordTooLong)
+                        }
+                        kdbx::CreateError::Encode => OpenError::Io,
+                    }));
+                    return reply;
                 }
-            }
-            if cancel {
-                s.create = None;
-                self.release_access_refs(s, vec![reference.to_owned()], &mut reply);
-            }
-        });
-        reply
+            };
+            self.with(|state| {
+                if state.epoch != epoch || state.access.stopped {
+                    return;
+                }
+                if state.create.is_some()
+                    || !matches!(state.phase(), AccessPhase::Locked | AccessPhase::Welcome)
+                {
+                    reply.events.push(Event::CreateFailed(OpenError::Busy));
+                    return;
+                }
+                let token = state.token();
+                let name = name.trim().to_owned();
+                let suggested_name = if name.is_empty() {
+                    "密码库.kdbx".into()
+                } else {
+                    format!("{name}.kdbx")
+                };
+                state.create = Some(PendingCreate {
+                    epoch,
+                    token,
+                    name,
+                    phase: CreatePhase::Picking {
+                        bytes,
+                        digest: password_digest(password),
+                    },
+                });
+                reply.effects.push(Effect::PickSaveFile {
+                    token,
+                    suggested_name,
+                    extensions: vec!["kdbx".into()],
+                });
+            });
+            reply
+        })
     }
 
-    fn finish_write(&self, token: Token, result: Result<(), FileError>) -> Reply {
+    fn report_creation(&self, outcome: Outcome, now_ms: u64) -> Reply {
         let mut reply = Reply::default();
-        self.with(|s| {
-            if s.create.as_ref().is_none_or(|p| p.token != token) {
-                return;
+        let readback = self.with(|state| {
+            let token = match &outcome {
+                Outcome::SaveFilePicked { token, .. } | Outcome::NewFileWritten { token, .. } | Outcome::FileRead { token, .. } => *token,
+                _ => return None,
+            };
+            let ready = state.create.as_ref().is_some_and(|create| {
+                create.token == token && create.epoch == state.epoch && matches!((&create.phase, &outcome),
+                    (CreatePhase::Picking { .. }, Outcome::SaveFilePicked { .. })
+                    | (CreatePhase::Writing { claimed: true, .. }, Outcome::NewFileWritten { .. })
+                    | (CreatePhase::Reading { .. }, Outcome::FileRead { .. }))
+            });
+            if !ready {
+                match outcome {
+                    Outcome::SaveFilePicked { result: Ok(Some(grant)), .. } => {
+                        if !state.create.as_ref().is_some_and(|c| matches!(&c.phase, CreatePhase::Writing { grant: live, .. } if live == &grant.token))
+                            && !state.unlocked.as_ref().and_then(|vault| vault.pending_export.as_ref()).is_some_and(|export| export.uses_grant(&grant.token)) {
+                            reply.effects.push(Effect::DiscardSaveGrant { grant: grant.token });
+                        }
+                    }
+                    Outcome::NewFileWritten { result: Ok(created), .. } => self.release_access_refs(state, vec![created.reference], &mut reply),
+                    _ => {}
+                }
+                return None;
             }
-            let p = s.create.take().expect("checked above");
-            if s.epoch != p.epoch || s.access.stopped {
-                self.release_access_refs(s, vec![p.reference], &mut reply);
-            } else if let Err(e) = result {
-                reply.events.push(Event::CreateFailed(file_error(e)));
-                self.release_access_refs(s, vec![p.reference], &mut reply);
-            } else {
-                s.check_created(p, &mut reply);
+            let mut create = state.create.take().expect("validated creation");
+            match (create.phase, outcome) {
+                (CreatePhase::Picking { bytes, digest }, Outcome::SaveFilePicked { result: Ok(Some(grant)), .. }) => {
+                    create.token = state.token();
+                    create.phase = CreatePhase::Writing { grant: grant.token.clone(), digest, claimed: false };
+                    reply.effects.push(Effect::WriteNewFile { token: create.token, grant: grant.token, bytes });
+                    state.create = Some(create);
+                }
+                (CreatePhase::Writing { digest, .. }, Outcome::NewFileWritten { result: Ok(created), .. }) => {
+                    create.token = state.token();
+                    reply.effects.push(Effect::ReadFile { token: create.token, reference: created.reference.clone(), max_bytes: kdbx::MAX_DATABASE_BYTES as u64 });
+                    create.phase = CreatePhase::Reading { created, digest };
+                    state.create = Some(create);
+                }
+                (CreatePhase::Reading { created, digest }, Outcome::FileRead { result: Ok(read), .. }) => {
+                    create.phase = CreatePhase::Verifying { reference: created.reference.clone() };
+                    state.create = Some(create);
+                    return Some((token, created, digest, read));
+                }
+                (CreatePhase::Reading { created, .. }, Outcome::FileRead { result: Err(error), .. }) => {
+                    self.release_access_refs(state, vec![created.reference], &mut reply);
+                    reply.events.push(Event::CreateFailed(file_error(error)));
+                }
+                (_, Outcome::SaveFilePicked { result: Err(error), .. } | Outcome::NewFileWritten { result: Err(error), .. }) => {
+                    reply.events.push(Event::CreateFailed(file_error(error)));
+                }
+                _ => {}
             }
+            None
         });
+        if let Some((token, created, digest, read)) = readback {
+            let verified = (|| {
+                if created.identity.is_some() && created.identity != read.identity {
+                    return Err(OpenError::OutcomeUncertain);
+                }
+                kdbx::read_with_factors(&read.bytes, &digest, None).map_err(OpenError::Read)?;
+                Ok((
+                    kdbx::inspect_header(&read.bytes).map_err(OpenError::Read)?,
+                    kdbx::inspect_kdf(&read.bytes).map_err(OpenError::Read)?,
+                ))
+            })();
+            self.with(|state| {
+                if let Some(create) = state.create.take_if(|create| {
+                    create.token == token && matches!(create.phase, CreatePhase::Verifying { .. })
+                }) {
+                    match verified {
+                        Ok((minor, kdf)) => self.record_created(
+                            state,
+                            &FileSelection {
+                                reference: created.reference.clone(),
+                                display_name: created.display_name,
+                                directory: created.directory,
+                                writable: read.writable,
+                            },
+                            CheckedHeader {
+                                identity: read.identity,
+                                minor,
+                                kdf: Some(kdf),
+                                name: Some(create.name),
+                            },
+                            now_ms,
+                            &mut reply,
+                        ),
+                        Err(error) => reply.events.push(Event::CreateFailed(error)),
+                    }
+                }
+                self.release_access_refs(state, vec![created.reference], &mut reply);
+            });
+        }
         reply
     }
 
@@ -1017,12 +913,19 @@ impl Core {
 
     /// 平台上报系统事件。锁屏、睡眠按设置锁定；激活与失活不改变会话。
     pub fn system_event(&self, event: SystemEvent) -> Reply {
-        self.track_access(|| self.system_event_inner(event))
+        self.track_access(|| {
+            let mut reply = self.system_event_inner(event);
+            if event == SystemEvent::DidWake {
+                reply.effects.extend(self.with(|state| state.wake()));
+            }
+            reply
+        })
     }
     fn system_event_inner(&self, event: SystemEvent) -> Reply {
         self.with(|s| {
             let mut reply = Reply::default();
-            if event == SystemEvent::AppActivated && s.access.started {
+            if matches!(event, SystemEvent::AppActivated | SystemEvent::DidWake) && s.access.started
+            {
                 s.refresh_capability(&mut reply);
             }
             let locks = matches!(event, SystemEvent::ScreenLocked | SystemEvent::WillSleep);
@@ -1031,7 +934,7 @@ impl Core {
                     SystemEvent::WillSleep => LockReason::Sleep,
                     _ => LockReason::ScreenLocked,
                 };
-                s.lock(&mut reply, reason);
+                self.lock_state(s, &mut reply, reason);
             }
             reply
         })
@@ -1048,10 +951,17 @@ impl Core {
     pub fn lock(&self) -> Reply {
         self.track_access(|| self.lock_inner())
     }
+    fn lock_state(&self, state: &mut State, reply: &mut Reply, reason: LockReason) {
+        let refs = state.lock(reply, reason);
+        if !refs.is_empty() {
+            self.release_access_refs(state, refs, reply);
+        }
+    }
+
     fn lock_inner(&self) -> Reply {
         self.with(|s| {
             let mut reply = Reply::default();
-            s.lock(&mut reply, LockReason::Manual);
+            self.lock_state(s, &mut reply, LockReason::Manual);
             reply
         })
     }
@@ -1071,15 +981,84 @@ impl Core {
         })
     }
 
-    /// 宿主交回平台结果。过期 token 的结果被丢弃。
+    /// Route the receipt to the operation that issued its token.
     pub fn report(&self, outcome: Outcome, now_ms: u64) -> Reply {
-        if let Outcome::Access { token, result } = outcome {
-            return self.report_access(token, result, now_ms);
-        }
         self.track_access(|| self.report_inner(outcome, now_ms))
     }
 
     fn report_inner(&self, outcome: Outcome, now_ms: u64) -> Reply {
+        enum Receiver {
+            Access,
+            Create,
+            Export,
+            Attachment,
+            Credential,
+            Save,
+        }
+        let route = match &outcome {
+            Outcome::FileRead { token, .. } | Outcome::OpenFilePicked { token, .. } => {
+                Some(self.with(|state| {
+                    if matches!(outcome, Outcome::FileRead { .. }) {
+                        if state
+                            .create
+                            .as_ref()
+                            .is_some_and(|create| create.token == *token)
+                        {
+                            return Receiver::Create;
+                        }
+                        if state
+                            .pending_save
+                            .as_ref()
+                            .is_some_and(|save| save.receipt_token() == *token)
+                        {
+                            return Receiver::Save;
+                        }
+                    }
+                    if let Some(vault) = &state.unlocked {
+                        if vault
+                            .draft_picker
+                            .as_ref()
+                            .and_then(|picker| picker.receipt_token())
+                            == Some(*token)
+                        {
+                            return Receiver::Attachment;
+                        }
+                        if vault.credential_picker.owns_token(*token) {
+                            return Receiver::Credential;
+                        }
+                    }
+                    Receiver::Access
+                }))
+            }
+            Outcome::ReferenceCreated { .. } => Some(Receiver::Access),
+            Outcome::FileReplaced { .. } => Some(Receiver::Save),
+            Outcome::SaveFilePicked { token, .. } | Outcome::NewFileWritten { token, .. } => {
+                Some(self.with(|state| {
+                    if state
+                        .unlocked
+                        .as_ref()
+                        .and_then(|vault| vault.pending_export.as_ref())
+                        .is_some_and(|export| export.receipt_token() == *token)
+                    {
+                        Receiver::Export
+                    } else {
+                        Receiver::Create
+                    }
+                }))
+            }
+            _ => None,
+        };
+        match route {
+            Some(Receiver::Access) => return self.report_access_receipt(outcome, now_ms),
+            Some(Receiver::Create) => return self.report_creation(outcome, now_ms),
+            Some(Receiver::Export) => return self.report_export_receipt(outcome),
+            Some(Receiver::Attachment) => return self.report_attachment_receipt(outcome),
+            Some(Receiver::Credential) => {
+                return self.with(|state| self.receive_credential_picker(state, outcome));
+            }
+            Some(Receiver::Save) => return self.report_save_receipt(outcome),
+            None => {}
+        }
         let mut reply = Reply::default();
         match outcome {
             Outcome::BiometricCapability { token, method } => self.with(|s| {
@@ -1088,117 +1067,138 @@ impl Core {
                     s.access.biometric = method;
                 }
             }),
-            Outcome::Access { .. } => unreachable!("file reads use a split transaction"),
-            Outcome::KeychainListFailed { token, .. } => {
-                self.with(|s| {
-                    if s.sweep == Some(token) {
-                        s.sweep = None;
-                    }
-                });
-            }
-            // 删除失败不立即重试，否则持续失败会循环。该条目没有登记，快速解锁用不到它，
-            // 下次启动的清扫会再次删除。
-            Outcome::KeychainDeleteFailed { .. } => {}
-            Outcome::FileWritten { token, result } => {
-                return self.finish_write(token, result);
-            }
-            Outcome::ClipboardWritten { token, owner } => self.with(|s| {
-                let clipboard_ms = s.clipboard_ms;
-                let unlocked = s.unlocked.is_some();
-                match s.clip.as_mut() {
-                    Some(c)
-                        if c.token == token
-                            && unlocked
-                            && c.pending.is_none()
-                            && !c.acknowledged =>
-                    {
-                        c.acknowledged = true;
-                        if owner.is_some() {
-                            reply.events.push(Event::ClipboardCopied);
-                        } else {
-                            reply.events.push(Event::ClipboardCopyFailed);
-                        }
-                        c.owner = owner;
-                        c.written_at_ms = now_ms;
-                        c.clear_at_ms = now_ms.saturating_add(clipboard_ms);
-                    }
-                    Some(c) if c.token == token => {}
-                    // 锁定或被新复制替换后才回来的写入：立即清除。
-                    _ => {
-                        if let Some(owner) = owner {
-                            reply.effects.push(Effect::ClipboardClearIfOwner { owner });
-                        }
-                    }
-                }
-                reply.effects.extend(s.wake());
-            }),
-            Outcome::NewFilePicked { token, result } => {
-                self.export_picked(token, result, &mut reply)
-            }
-            Outcome::NewFileStaged { token, result } => {
-                self.export_staged(token, result, &mut reply)
-            }
-            Outcome::NewFilePublished { token, result } => {
-                self.export_published(token, result, &mut reply)
-            }
-            Outcome::UrlOpened { token, opened } => self.with(|s| {
-                if let Some(unlocked) = s.unlocked.as_mut()
-                    && unlocked
-                        .pending_url
-                        .take_if(|pending| pending.token == token && pending.address.is_none())
-                        .is_some()
-                    && !opened
-                {
-                    reply.events.push(Event::WebsiteOpenFailed);
-                }
-            }),
+            Outcome::KeychainDeleted { .. } => {} // A failed orphan cleanup is retried at the next sweep.
             Outcome::KeychainStored { token, result } => {
                 return self.finish_quick_store(token, result);
             }
             Outcome::KeychainRead { token, result } => {
                 return self.finish_quick_read(token, result);
             }
-            Outcome::KeychainListed { token, accounts } => {
-                return self.finish_sweep(token, accounts);
-            }
+            Outcome::KeychainListed { token, result } => return self.finish_sweep(token, result),
+            Outcome::ClipboardWritten {
+                token,
+                clipboard_token,
+            } => self.with(|s| {
+                match s.clip.as_mut() {
+                    Some(clip) if clip.token == token && clip.claimed && !clip.acknowledged => {
+                        clip.acknowledged = true;
+                        reply.events.push(if clipboard_token.is_some() {
+                            Event::ClipboardCopied
+                        } else {
+                            Event::ClipboardCopyFailed
+                        });
+                        clip.owner = clipboard_token;
+                        clip.written_at_ms = now_ms;
+                        clip.clear_at_ms = now_ms.saturating_add(s.clipboard_ms);
+                    }
+                    Some(clip) if clip.token == token && clip.acknowledged => {}
+                    _ => {
+                        if let Some(clipboard_token) = clipboard_token {
+                            reply
+                                .effects
+                                .push(Effect::ClipboardClearIfToken { clipboard_token });
+                        }
+                    }
+                }
+                reply.effects.extend(s.wake());
+            }),
+            Outcome::UrlOpened { token, opened } => self.with(|s| {
+                if let Some(vault) = s.unlocked.as_mut()
+                    && vault
+                        .pending_url
+                        .take_if(|url| url.token == token && url.claimed)
+                        .is_some()
+                    && !opened
+                {
+                    reply.events.push(Event::WebsiteOpenFailed);
+                }
+            }),
             Outcome::Woke => self.with(|s| {
                 if s.unlocked.as_ref().is_some_and(|u| now_ms >= u.lock_at_ms) {
-                    s.lock(&mut reply, LockReason::Idle);
+                    self.lock_state(s, &mut reply, LockReason::Idle);
                 }
                 if s.clip
                     .as_ref()
                     .is_some_and(|c| c.owner.is_some() && now_ms >= c.clear_at_ms)
-                    && let Some(owner) = s.clip.take().and_then(|c| c.owner)
+                    && let Some(clipboard_token) = s.clip.take().and_then(|c| c.owner)
                 {
-                    reply.effects.push(Effect::ClipboardClearIfOwner { owner });
+                    reply
+                        .effects
+                        .push(Effect::ClipboardClearIfToken { clipboard_token });
                     reply.events.push(Event::ClipboardCleared);
                 }
                 reply.effects.extend(s.wake());
             }),
+            _ => unreachable!("file receipts use the owning operation"),
         }
         reply
     }
 
-    /// Return an authorized URL to the host once, immediately before it asks the OS to open it.
-    pub fn claim_open_url(&self, token: Token) -> Option<Zeroizing<String>> {
-        self.with(|s| {
-            s.unlocked
-                .as_mut()?
-                .pending_url
+    /// Claim one live irreversible effect immediately before dispatch to the OS.
+    pub fn claim_effect(&self, token: Token) -> bool {
+        self.with(|state| {
+            if state.access.stopped {
+                return false;
+            }
+            if let Some(clip) = state.clip.as_mut().filter(|clip| clip.token == token) {
+                return !std::mem::replace(&mut clip.claimed, true);
+            }
+            if let Some(url) = state
+                .unlocked
                 .as_mut()
-                .filter(|p| p.token == token)?
-                .address
-                .take()
+                .and_then(|vault| vault.pending_url.as_mut())
+                .filter(|url| url.token == token)
+            {
+                return !std::mem::replace(&mut url.claimed, true);
+            }
+            if let Some(PendingQuick::Enable {
+                token: active,
+                claimed,
+                ..
+            }) = &mut state.quick
+                && *active == token
+            {
+                return !std::mem::replace(claimed, true);
+            }
+            if let Some(create) = state
+                .create
+                .as_mut()
+                .filter(|create| create.token == token && create.epoch == state.epoch)
+                && let CreatePhase::Writing { claimed, .. } = &mut create.phase
+            {
+                return !std::mem::replace(claimed, true);
+            }
+            state.claim_save_effect(token) || state.claim_export_effect(token)
         })
-    }
-
-    /// Atomically hand the current clipboard effect to the host, at most once.
-    pub fn claim_clipboard(&self, token: Token) -> Option<Zeroizing<String>> {
-        self.with(|s| s.clip.as_mut().filter(|c| c.token == token)?.pending.take())
     }
 }
 
 impl State {
+    fn creation_retains(&self, reference: &str) -> bool {
+        self.create
+            .as_ref()
+            .is_some_and(|create| match &create.phase {
+                CreatePhase::Reading { created, .. } => created.reference == reference,
+                CreatePhase::Verifying { reference: active } => active == reference,
+                _ => false,
+            })
+    }
+
+    fn revoke_creation(&mut self, reply: &mut Reply) -> Option<String> {
+        match self.create.take()?.phase {
+            CreatePhase::Writing {
+                grant,
+                claimed: false,
+                ..
+            } => {
+                reply.effects.push(Effect::DiscardSaveGrant { grant });
+                None
+            }
+            CreatePhase::Reading { created, .. } => Some(created.reference),
+            _ => None,
+        }
+    }
+
     fn copy_text(&mut self, text: Zeroizing<String>) -> Result<Reply, OpenError> {
         if self.unlocked.is_none() {
             return Err(OpenError::StaleSession);
@@ -1206,17 +1206,23 @@ impl State {
         let token = self.token();
         let mut effects = vec![];
         if let Some(owner) = self.clip.take().and_then(|c| c.owner) {
-            effects.push(Effect::ClipboardClearIfOwner { owner });
+            effects.push(Effect::ClipboardClearIfToken {
+                clipboard_token: owner,
+            });
         }
         self.clip = Some(Clip {
             token,
-            pending: Some(text),
+            claimed: false,
             acknowledged: false,
             owner: None,
             written_at_ms: 0,
             clear_at_ms: u64::MAX,
         });
-        effects.push(Effect::ClipboardWrite { token });
+        effects.push(Effect::ClipboardWrite {
+            token,
+            text,
+            concealed: true,
+        });
         Ok(Reply {
             effects,
             events: vec![],
@@ -1249,8 +1255,9 @@ pub(crate) mod tests {
 
     fn copy_for_test(core: &Core) -> Result<Reply, OpenError> {
         let reply = core.with(|s| s.copy_text(Zeroizing::new("s".into())))?;
-        if let Some(Effect::ClipboardWrite { token }) = reply.effects.last() {
-            assert!(core.claim_clipboard(*token).is_some());
+        if let Some(Effect::ClipboardWrite { token, .. }) = reply.effects.last() {
+            assert!(core.claim_effect(*token));
+            assert!(!core.claim_effect(*token));
         }
         Ok(reply)
     }
@@ -1271,44 +1278,45 @@ pub(crate) mod tests {
     ) -> Reply {
         let file = dir.join("fixture.kdbx");
         std::fs::write(&file, bytes).unwrap();
-        let token = |r: Reply| {
-            r.effects
+        let read = |reply: Reply| {
+            let token = reply
+                .effects
                 .into_iter()
                 .find_map(|e| match e {
-                    Effect::Access { token, .. } => Some(token),
+                    Effect::ReadFile { token, .. } => Some(token),
                     _ => None,
                 })
-                .unwrap()
-        };
-        let read = |begin: Reply| {
-            let open = core.report(
-                Outcome::Access {
-                    token: token(begin),
-                    result: FileResult::Lease("s".into()),
-                },
-                now,
-            );
+                .unwrap();
             core.report(
-                Outcome::Access {
-                    token: token(open),
-                    result: FileResult::Opened {
-                        file: std::fs::File::open(&file).unwrap(),
+                Outcome::FileRead {
+                    token,
+                    result: Ok(FileRead {
+                        bytes: Zeroizing::new(std::fs::read(&file).unwrap()),
                         identity: Some(FileIdentity {
                             scope: "test".into(),
                             value: "fixture".into(),
                         }),
-                    },
+                        writable: Some(true),
+                    }),
                 },
                 now,
             )
         };
         let opened = core.submit_access(AccessIntent::OpenFile);
+        let token = opened
+            .effects
+            .into_iter()
+            .find_map(|e| match e {
+                Effect::PickOpenFile { token, .. } => Some(token),
+                _ => None,
+            })
+            .unwrap();
         let picked = core.report(
-            Outcome::Access {
-                token: token(opened),
-                result: FileResult::Selected(Some(FileSelection {
+            Outcome::OpenFilePicked {
+                token,
+                result: Ok(Some(FileSelection {
                     reference: "test-ref".into(),
-                    file_name: "fixture.kdbx".into(),
+                    display_name: "fixture.kdbx".into(),
                     directory: None,
                     writable: Some(true),
                 })),
@@ -1368,7 +1376,7 @@ pub(crate) mod tests {
         let reply = reloaded.report(
             Outcome::ClipboardWritten {
                 token,
-                owner: Some("copy".into()),
+                clipboard_token: Some("copy".into()),
             },
             4000,
         );
@@ -1399,7 +1407,7 @@ pub(crate) mod tests {
         let copied = core.report(
             Outcome::ClipboardWritten {
                 token,
-                owner: Some("synthetic-copy".into()),
+                clipboard_token: Some("synthetic-copy".into()),
             },
             1000,
         );
@@ -1420,7 +1428,7 @@ pub(crate) mod tests {
         core.report(
             Outcome::ClipboardWritten {
                 token,
-                owner: Some("copy".into()),
+                clipboard_token: Some("copy".into()),
             },
             1000,
         );
@@ -1438,8 +1446,8 @@ pub(crate) mod tests {
         assert_eq!(
             reply.effects,
             vec![
-                Effect::ClipboardClearIfOwner {
-                    owner: "copy".into()
+                Effect::ClipboardClearIfToken {
+                    clipboard_token: "copy".into()
                 },
                 Effect::WakeAt { at_ms: 69_000 },
             ]
@@ -1458,29 +1466,30 @@ pub(crate) mod tests {
         core.report(
             Outcome::ClipboardWritten {
                 token,
-                owner: Some("c1".into()),
+                clipboard_token: Some("c1".into()),
             },
             0,
         );
         let r = core.report(Outcome::Woke, DEFAULT_CLIPBOARD_MS);
-        assert!(
-            r.effects
-                .contains(&Effect::ClipboardClearIfOwner { owner: "c1".into() })
-        );
+        assert!(r.effects.contains(&Effect::ClipboardClearIfToken {
+            clipboard_token: "c1".into()
+        }));
         assert_eq!(r.events, vec![Event::ClipboardCleared]);
 
         let token = write_token(copy_for_test(&core).unwrap());
         core.report(
             Outcome::ClipboardWritten {
                 token,
-                owner: Some("c2".into()),
+                clipboard_token: Some("c2".into()),
             },
             0,
         );
         let r = core.lock();
         assert_eq!(
             r.effects,
-            vec![Effect::ClipboardClearIfOwner { owner: "c2".into() }]
+            vec![Effect::ClipboardClearIfToken {
+                clipboard_token: "c2".into()
+            }]
         );
     }
 
@@ -1492,13 +1501,15 @@ pub(crate) mod tests {
         let r = core.report(
             Outcome::ClipboardWritten {
                 token,
-                owner: Some("c3".into()),
+                clipboard_token: Some("c3".into()),
             },
             0,
         );
         assert_eq!(
             r.effects,
-            vec![Effect::ClipboardClearIfOwner { owner: "c3".into() }]
+            vec![Effect::ClipboardClearIfToken {
+                clipboard_token: "c3".into()
+            }]
         );
         assert!(copy_for_test(&core).is_err());
     }

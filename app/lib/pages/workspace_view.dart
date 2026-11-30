@@ -63,6 +63,8 @@ class _WorkspaceState extends State<Workspace> {
   LibrarySettingsView? _librarySettings;
   BigInt? _credentialReadback;
   StreamSubscription<String>? _menus;
+  late final StreamSubscription<void> _saveBlockUpdates;
+  SaveBlockKindView? _saveBlock;
   bool _undoBusy = false;
   Object _readerRefresh = Object();
   final _editorKey = GlobalKey<_WorkspaceDraftEditorState>();
@@ -81,6 +83,12 @@ class _WorkspaceState extends State<Workspace> {
   void initState() {
     super.initState();
     _initialize();
+    _saveBlock = saveBlockKind();
+    _saveBlockUpdates = widget.host.changes.listen((_) {
+      if (!mounted) return;
+      final block = saveBlockKind();
+      if (block != _saveBlock) setState(() => _saveBlock = block);
+    });
     _menus = widget.menuSelections?.listen((item) {
       if (mounted && item == 'librarySettings') _openLibrarySettings();
     });
@@ -567,7 +575,7 @@ class _WorkspaceState extends State<Workspace> {
     _undoBusy = true;
     widget.onEditMenuChanged?.call();
     try {
-      final response = await widget.host.runDraftSave(
+      final response = await widget.host.runSave(
         workspaceUndoStructure(
           session: _start!.session,
           reference: reference,
@@ -575,20 +583,30 @@ class _WorkspaceState extends State<Workspace> {
         ),
       );
       if (!mounted) return;
-      final action = response?.action;
-      if (response?.kind != DraftSaveEventKindView.structureSaved ||
-          action == null) {
-        throw response?.issue ?? DraftSaveIssueView.readbackUnavailable;
-      }
+      final result = _saveResult(response);
+      if (result is! SaveEventView_StructureSaved) throw _saveIssue(response);
+      final action = result.action;
       _refreshSnapshot();
       showToast(context, _structureSuccessText(action));
     } on DraftSaveIssueView catch (issue) {
-      if (mounted && issue != DraftSaveIssueView.externalModification) {
+      if (mounted && !_isSaveBlock(issue)) {
         showToast(context, draftSaveIssueText(issue));
       }
     } finally {
       _undoBusy = false;
       if (mounted) widget.onEditMenuChanged?.call();
+    }
+  }
+
+  Future<void> _reloadLatest() async {
+    final start = _start;
+    if (start == null) return;
+    try {
+      await widget.host.run(
+        workspaceReloadAfterSaveBlock(session: start.session),
+      );
+    } on DraftSaveIssueView catch (issue) {
+      if (mounted) showToast(context, draftSaveIssueText(issue));
     }
   }
 
@@ -612,18 +630,14 @@ class _WorkspaceState extends State<Workspace> {
 
   Future<void> _saveDraft(DraftView draft) async {
     final start = _start!;
-    final result = await widget.host.runDraftSave(
+    final result = await widget.host.runSave(
       workspaceSaveDraft(session: start.session, revision: draft.revision),
     );
     if (!mounted) return;
-    if (result?.kind != DraftSaveEventKindView.saved) {
-      throw result?.issue ?? DraftSaveIssueView.readbackUnavailable;
-    }
-    final entry = result!.entryId;
-    final group = result.groupId;
-    if (entry == null || group == null) {
-      throw DraftSaveIssueView.readbackUnavailable;
-    }
+    final saved = _saveResult(result);
+    if (saved is! SaveEventView_Saved) throw _saveIssue(result);
+    final entry = saved.entryId;
+    final group = saved.groupId;
     final newlyCreated = draft.entryId == null;
     final changedGroup = _selected != null && _selected!.groupId != group;
     final openDestination = newlyCreated || changedGroup;
@@ -700,6 +714,7 @@ class _WorkspaceState extends State<Workspace> {
   @override
   void dispose() {
     _menus?.cancel();
+    _saveBlockUpdates.cancel();
     _debounce?.cancel();
     _searchFocus.dispose();
     _drawerFocus.dispose();
@@ -791,197 +806,230 @@ class _WorkspaceState extends State<Workspace> {
                 _back();
               }
             },
-            child: Stack(
-              fit: StackFit.expand,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ExcludeFocus(
-                  excluding: _hasPanel,
-                  child: ExcludeSemantics(
-                    excluding: _hasPanel,
-                    child: Scaffold(
-                      key: _scaffold,
-                      backgroundColor: ui.colors.surface,
-                      onDrawerChanged: (opened) {
-                        if (!opened) _closeVaultInfo();
-                      },
-                      drawer: compact
-                          ? Drawer(
-                              width: (width - ui.metrics.target).clamp(
-                                0,
-                                KLayout.entryList,
-                              ),
-                              backgroundColor: ui.colors.container,
-                              child: SafeArea(
-                                child: _navigation(
-                                  context,
-                                  rail: false,
-                                  drawer: true,
-                                ),
-                              ),
-                            )
-                          : null,
-                      body: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (!compact) ...[
-                            SizedBox(
-                              width: rail ? KLayout.rail : KLayout.sidebar,
-                              child: _pauseBrowse(
-                                _navigation(context, rail: rail, drawer: false),
-                              ),
+                if (_saveBlock case final block? when draft == null)
+                  _SaveBlockBanner(kind: block, onReload: _reloadLatest),
+                Expanded(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ExcludeFocus(
+                        excluding: _hasPanel,
+                        child: ExcludeSemantics(
+                          excluding: _hasPanel,
+                          child: Scaffold(
+                            key: _scaffold,
+                            backgroundColor: ui.colors.surface,
+                            onDrawerChanged: (opened) {
+                              if (!opened) _closeVaultInfo();
+                            },
+                            drawer: compact
+                                ? Drawer(
+                                    width: (width - ui.metrics.target).clamp(
+                                      0,
+                                      KLayout.entryList,
+                                    ),
+                                    backgroundColor: ui.colors.container,
+                                    child: SafeArea(
+                                      child: _navigation(
+                                        context,
+                                        rail: false,
+                                        drawer: true,
+                                      ),
+                                    ),
+                                  )
+                                : null,
+                            body: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (!compact) ...[
+                                  SizedBox(
+                                    width: rail
+                                        ? KLayout.rail
+                                        : KLayout.sidebar,
+                                    child: _pauseBrowse(
+                                      _navigation(
+                                        context,
+                                        rail: rail,
+                                        drawer: false,
+                                      ),
+                                    ),
+                                  ),
+                                  VerticalDivider(
+                                    width: KStroke.border,
+                                    color: ui.colors.outline,
+                                  ),
+                                ],
+                                if (showList)
+                                  if (single)
+                                    Expanded(
+                                      child: _pauseBrowse(
+                                        _list(
+                                          context,
+                                          compact: compact,
+                                          rail: rail,
+                                        ),
+                                      ),
+                                    )
+                                  else ...[
+                                    SizedBox(
+                                      width: KLayout.entryList,
+                                      child: _pauseBrowse(
+                                        _list(
+                                          context,
+                                          compact: compact,
+                                          rail: rail,
+                                        ),
+                                      ),
+                                    ),
+                                    VerticalDivider(
+                                      width: KStroke.border,
+                                      color: ui.colors.outline,
+                                    ),
+                                  ],
+                                if (draft != null)
+                                  Expanded(
+                                    child: _WorkspaceDraftEditor(
+                                      key: _editorKey,
+                                      session: _start!.session,
+                                      host: widget.host,
+                                      draft: draft,
+                                      root: _start!.groups,
+                                      tags: _start!.tags,
+                                      entry: _selected?.id == draft.entryId
+                                          ? _selected
+                                          : null,
+                                      compact: compact,
+                                      onClose: _closeDraft,
+                                      onSave: _saveDraft,
+                                      saveBlock: _saveBlock,
+                                      onReloadLatest: _reloadLatest,
+                                      onOpenGenerator: _openDraftGenerator,
+                                      onHistoryChanged:
+                                          widget.onEditMenuChanged,
+                                    ),
+                                  )
+                                else if (!single || !showList)
+                                  Expanded(child: reader),
+                              ],
                             ),
-                            VerticalDivider(
-                              width: KStroke.border,
-                              color: ui.colors.outline,
-                            ),
-                          ],
-                          if (showList)
-                            if (single)
-                              Expanded(
-                                child: _pauseBrowse(
-                                  _list(context, compact: compact, rail: rail),
-                                ),
-                              )
-                            else ...[
-                              SizedBox(
-                                width: KLayout.entryList,
-                                child: _pauseBrowse(
-                                  _list(context, compact: compact, rail: rail),
-                                ),
-                              ),
-                              VerticalDivider(
-                                width: KStroke.border,
-                                color: ui.colors.outline,
-                              ),
-                            ],
-                          if (draft != null)
-                            Expanded(
-                              child: _WorkspaceDraftEditor(
-                                key: _editorKey,
-                                session: _start!.session,
-                                host: widget.host,
-                                draft: draft,
-                                root: _start!.groups,
-                                tags: _start!.tags,
-                                entry: _selected?.id == draft.entryId
-                                    ? _selected
-                                    : null,
-                                compact: compact,
-                                onClose: _closeDraft,
-                                onSave: _saveDraft,
-                                onOpenGenerator: _openDraftGenerator,
-                                onHistoryChanged: widget.onEditMenuChanged,
-                              ),
-                            )
-                          else if (!single || !showList)
-                            Expanded(child: reader),
-                        ],
+                          ),
+                        ),
                       ),
-                    ),
+                      if (readerMedia != null) ...[
+                        ModalBarrier(
+                          dismissible: true,
+                          semanticsLabel: '关闭阅读面板',
+                          color: ui.colors.scrim,
+                          onDismiss: _closeReaderMedia,
+                        ),
+                        switch (readerMedia) {
+                          _ReadHistoryRequest request => _WorkspaceHistoryPanel(
+                            key: _historyPanelKey,
+                            request: request,
+                            session: _start!.session,
+                            compact: compact,
+                            host: widget.host,
+                            onClose: _closeReaderMedia,
+                            canDelete:
+                                _canWrite && _selected?.recycled == false,
+                            onDeleted: _refreshSnapshot,
+                          ),
+                          _ReadAttachmentRequest request =>
+                            _WorkspaceAttachmentPreview(
+                              request: request,
+                              session: _start!.session,
+                              compact: compact,
+                              onClose: _closeReaderMedia,
+                            ),
+                        },
+                      ],
+                      if (structure != null) ...[
+                        ModalBarrier(
+                          color: ui.colors.scrim,
+                          dismissible: false,
+                        ),
+                        FocusScope(
+                          child: _WorkspaceStructureTask(
+                            key: _structureKey,
+                            request: structure,
+                            session: _start!.session,
+                            compact: compact,
+                            host: widget.host,
+                            onClose: _closeStructure,
+                            onSaved: _structureSaved,
+                          ),
+                        ),
+                      ],
+                      if (librarySettings != null) ...[
+                        ModalBarrier(
+                          color: ui.colors.scrim,
+                          dismissible: false,
+                        ),
+                        FocusScope(
+                          child: _LibrarySettingsPanel(
+                            key: _librarySettingsKey,
+                            session: _start!.session,
+                            original: librarySettings,
+                            keyFileName: widget.target?.keyFileName,
+                            pendingCredential: _credentialReadback,
+                            onCredentialReadback: (reference) =>
+                                _credentialReadback = reference,
+                            compact: compact,
+                            host: widget.host,
+                            onClose: _closeLibrarySettings,
+                            onSaved: _librarySettingsSaved,
+                          ),
+                        ),
+                      ],
+                      if (_generatorOpen) ...[
+                        ModalBarrier(
+                          dismissible: true,
+                          semanticsLabel: '关闭密码生成器',
+                          color: ui.colors.scrim,
+                          onDismiss: () => _closeGenerator(compact: compact),
+                        ),
+                        PasswordGeneratorPanel(
+                          session: _start!.session,
+                          host: widget.host,
+                          compact: compact,
+                          onClose: () => _closeGenerator(compact: compact),
+                          onUse: draft == null
+                              ? null
+                              : (candidate) {
+                                  if (_editorKey.currentState?.fillPassword(
+                                        candidate,
+                                      ) ??
+                                      false) {
+                                    _closeGenerator(compact: compact);
+                                  }
+                                },
+                        ),
+                      ],
+                      if (_tagSheet) ...[
+                        ModalBarrier(
+                          dismissible: true,
+                          semanticsLabel: '关闭标签筛选',
+                          color: ui.colors.scrim,
+                          onDismiss: _closeTagSheet,
+                        ),
+                        SafeArea(
+                          minimum: const EdgeInsets.all(KSpace.lg),
+                          child: Center(
+                            child: _TagSheet(
+                              tags: _start?.tags ?? [],
+                              scope: _scope,
+                              onClose: _closeTagSheet,
+                              onPick: _tag,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-                if (readerMedia != null) ...[
-                  ModalBarrier(
-                    dismissible: true,
-                    semanticsLabel: '关闭阅读面板',
-                    color: ui.colors.scrim,
-                    onDismiss: _closeReaderMedia,
-                  ),
-                  switch (readerMedia) {
-                    _ReadHistoryRequest request => _WorkspaceHistoryPanel(
-                      key: _historyPanelKey,
-                      request: request,
-                      session: _start!.session,
-                      compact: compact,
-                      host: widget.host,
-                      onClose: _closeReaderMedia,
-                      canDelete: _canWrite && _selected?.recycled == false,
-                      onDeleted: _refreshSnapshot,
-                    ),
-                    _ReadAttachmentRequest request =>
-                      _WorkspaceAttachmentPreview(
-                        request: request,
-                        session: _start!.session,
-                        compact: compact,
-                        onClose: _closeReaderMedia,
-                      ),
-                  },
-                ],
-                if (structure != null) ...[
-                  ModalBarrier(color: ui.colors.scrim, dismissible: false),
-                  FocusScope(
-                    child: _WorkspaceStructureTask(
-                      key: _structureKey,
-                      request: structure,
-                      session: _start!.session,
-                      compact: compact,
-                      host: widget.host,
-                      onClose: _closeStructure,
-                      onSaved: _structureSaved,
-                    ),
-                  ),
-                ],
-                if (librarySettings != null) ...[
-                  ModalBarrier(color: ui.colors.scrim, dismissible: false),
-                  FocusScope(
-                    child: _LibrarySettingsPanel(
-                      key: _librarySettingsKey,
-                      session: _start!.session,
-                      original: librarySettings,
-                      keyFileName: widget.target?.keyFileName,
-                      pendingCredential: _credentialReadback,
-                      onCredentialReadback: (reference) =>
-                          _credentialReadback = reference,
-                      compact: compact,
-                      host: widget.host,
-                      onClose: _closeLibrarySettings,
-                      onSaved: _librarySettingsSaved,
-                    ),
-                  ),
-                ],
-                if (_generatorOpen) ...[
-                  ModalBarrier(
-                    dismissible: true,
-                    semanticsLabel: '关闭密码生成器',
-                    color: ui.colors.scrim,
-                    onDismiss: () => _closeGenerator(compact: compact),
-                  ),
-                  PasswordGeneratorPanel(
-                    session: _start!.session,
-                    host: widget.host,
-                    compact: compact,
-                    onClose: () => _closeGenerator(compact: compact),
-                    onUse: draft == null
-                        ? null
-                        : (candidate) {
-                            if (_editorKey.currentState?.fillPassword(
-                                  candidate,
-                                ) ??
-                                false) {
-                              _closeGenerator(compact: compact);
-                            }
-                          },
-                  ),
-                ],
-                if (_tagSheet) ...[
-                  ModalBarrier(
-                    dismissible: true,
-                    semanticsLabel: '关闭标签筛选',
-                    color: ui.colors.scrim,
-                    onDismiss: _closeTagSheet,
-                  ),
-                  SafeArea(
-                    minimum: const EdgeInsets.all(KSpace.lg),
-                    child: Center(
-                      child: _TagSheet(
-                        tags: _start?.tags ?? [],
-                        scope: _scope,
-                        onClose: _closeTagSheet,
-                        onPick: _tag,
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
@@ -1016,6 +1064,87 @@ class _WorkspaceMessage extends StatelessWidget {
             const SizedBox(height: KSpace.sm),
             KButton('重试', onPressed: retry),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+SaveEventView? _saveResult(List<EventView> events) => events
+    .whereType<EventView_Save>()
+    .map((event) => event.event)
+    .where((event) => event is! SaveEventView_RecentSaveFailed)
+    .lastOrNull;
+
+DraftSaveIssueView _saveIssue(List<EventView> events) =>
+    switch (_saveResult(events)) {
+      SaveEventView_Failed(:final issue) => issue,
+      _ => DraftSaveIssueView.readbackUnavailable,
+    };
+
+bool _isSaveBlock(DraftSaveIssueView issue) =>
+    issue == DraftSaveIssueView.externalModification ||
+    issue == DraftSaveIssueView.outcomeUncertain;
+
+class _SaveBlockBanner extends StatelessWidget {
+  const _SaveBlockBanner({
+    required this.kind,
+    required this.onReload,
+    this.onDiscard,
+    this.busy = false,
+  });
+
+  final SaveBlockKindView kind;
+  final VoidCallback onReload;
+  final VoidCallback? onDiscard;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final message = switch ((kind, onDiscard != null)) {
+      (SaveBlockKindView.externalModification, true) => '密码库已被其他应用修改。密码库未被覆盖。',
+      (SaveBlockKindView.outcomeUncertain, true) => '无法确认本次保存是否写入文件。草稿已保留。',
+      (SaveBlockKindView.externalModification, false) =>
+        '密码库已被其他应用修改。应用已暂停保存。重新加载后可继续。',
+      (SaveBlockKindView.outcomeUncertain, false) => '无法确认上次保存结果。请重新加载最新库。',
+    };
+    return Container(
+      key: const Key('workspace-save-block'),
+      padding: const EdgeInsets.all(KSpace.sm),
+      decoration: BoxDecoration(
+        color: ui.colors.container,
+        borderRadius: BorderRadius.circular(KRadius.control),
+        border: Border.all(color: ui.colors.outline, width: KStroke.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: KSpace.sm,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              onDiscard == null ? message : '$message 可先复制当前内容。重新加载会放弃当前草稿。',
+              style: ui.style(ui.type.body),
+            ),
+          ),
+          Wrap(
+            spacing: KSpace.sm,
+            runSpacing: KSpace.sm,
+            children: [
+              KButton(
+                '重新加载最新库',
+                kind: KButtonKind.tonal,
+                onPressed: busy ? null : onReload,
+              ),
+              if (onDiscard != null)
+                KButton(
+                  '放弃修改',
+                  kind: KButtonKind.quiet,
+                  onPressed: busy ? null : onDiscard,
+                ),
+            ],
+          ),
         ],
       ),
     );

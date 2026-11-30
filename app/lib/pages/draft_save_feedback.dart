@@ -13,12 +13,10 @@ String draftSaveIssueText(DraftSaveIssueView issue) => switch (issue) {
   DraftSaveIssueView.permissionDenied => '没有保存文件的权限',
   DraftSaveIssueView.limit => '修改超出大小限制',
   DraftSaveIssueView.candidate => '无法生成可安全保存的文件',
-  DraftSaveIssueView.stageFailed ||
   DraftSaveIssueView.writeFailed => '无法写入文件，修改尚未保存',
   DraftSaveIssueView.readFailed => '无法读取密码库文件',
   DraftSaveIssueView.readbackUnavailable => '暂时无法确认保存结果',
-  DraftSaveIssueView.recoveryPending => '上次保存仍待核对',
-  DraftSaveIssueView.recoveryStorage => '无法保留保存记录，修改尚未保存',
+  DraftSaveIssueView.outcomeUncertain => '无法确认本次保存结果，草稿已保留',
   DraftSaveIssueView.invalidLibraryName => '请输入有效的库名',
   DraftSaveIssueView.invalidHistoryLimit => '请输入有效的历史上限',
   DraftSaveIssueView.confirmationRequired => '请确认删除历史版本',

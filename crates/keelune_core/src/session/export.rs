@@ -1,6 +1,6 @@
-//! Attachment export validates the original snapshot at selection, staging and publication.
+//! Attachment export shares the exclusive save-grant flow and checks the active snapshot.
 use super::{
-    Core, Effect, Event, OpenError, OutputError, Reply, Token, Unlocked, workspace::unlocked,
+    Core, Effect, Event, OpenError, Outcome, Reply, State, Token, Unlocked, workspace::unlocked,
     workspace_media::resolve_attachment,
 };
 use zeroize::Zeroizing;
@@ -16,13 +16,16 @@ pub(super) struct PendingExport {
 
 enum Phase {
     Choosing,
-    Staging { reference: String, claimed: bool },
-    Publishing { reference: String, claimed: bool },
+    Writing { grant: String, claimed: bool },
 }
 
 impl PendingExport {
-    fn valid(&self, vault: &Unlocked) -> bool {
-        self.bytes(vault).is_ok()
+    pub(super) fn receipt_token(&self) -> Token {
+        self.token
+    }
+
+    pub(super) fn uses_grant(&self, grant: &str) -> bool {
+        matches!(&self.phase, Phase::Writing { grant: live, .. } if live == grant)
     }
 
     fn bytes<'a>(&self, vault: &'a Unlocked) -> Result<&'a [u8], OpenError> {
@@ -35,7 +38,7 @@ impl PendingExport {
             self.version.as_deref(),
             &self.attachment,
         )
-        .map(|source| source.bytes)
+        .map(|s| s.bytes)
     }
 }
 
@@ -63,11 +66,40 @@ fn suggested_name(name: &str) -> String {
 impl Unlocked {
     pub(super) fn discard_export(&mut self, reply: &mut Reply) {
         if let Some(PendingExport {
-            phase: Phase::Staging { reference, .. } | Phase::Publishing { reference, .. },
+            phase:
+                Phase::Writing {
+                    grant,
+                    claimed: false,
+                },
             ..
         }) = self.pending_export.take()
         {
-            reply.effects.push(Effect::DiscardNewFile { reference });
+            reply.effects.push(Effect::DiscardSaveGrant { grant });
+        }
+    }
+}
+
+impl State {
+    pub(super) fn claim_export_effect(&mut self, token: Token) -> bool {
+        let Some(vault) = self.unlocked.as_mut() else {
+            return false;
+        };
+        let Some(export) = vault.pending_export.as_ref() else {
+            return false;
+        };
+        if export.token != token || export.bytes(vault).is_err() {
+            return false;
+        }
+        match vault
+            .pending_export
+            .as_mut()
+            .map(|export| &mut export.phase)
+        {
+            Some(Phase::Writing { claimed, .. }) if !*claimed => {
+                *claimed = true;
+                true
+            }
+            _ => false,
         }
     }
 }
@@ -86,7 +118,7 @@ impl Core {
             if vault.pending_export.is_some() {
                 return Err(OpenError::Busy);
             }
-            let name = suggested_name(&source.name);
+            let suggested_name = suggested_name(&source.name);
             let token = state.token();
             let vault = state.unlocked.as_mut().ok_or(OpenError::StaleSession)?;
             vault.pending_export = Some(PendingExport {
@@ -98,176 +130,92 @@ impl Core {
                 phase: Phase::Choosing,
             });
             Ok(Reply {
-                effects: vec![Effect::PickNewFile { token, name }],
+                effects: vec![Effect::PickSaveFile {
+                    token,
+                    suggested_name,
+                    extensions: vec![],
+                }],
                 events: vec![],
             })
         })
     }
 
-    /// The host takes the bytes just before staging, once per in-flight export.
-    pub fn claim_export_bytes(&self, token: Token) -> Option<Zeroizing<Vec<u8>>> {
-        self.with(|state| {
-            let vault = state.unlocked.as_mut()?;
-            let export = vault.pending_export.as_ref()?;
-            if export.token != token
-                || !matches!(export.phase, Phase::Staging { claimed: false, .. })
-            {
-                return None;
-            }
-            let bytes = Zeroizing::new(export.bytes(vault).ok()?.to_vec());
-            if let Phase::Staging { claimed, .. } = &mut vault.pending_export.as_mut()?.phase {
-                *claimed = true;
-            }
-            Some(bytes)
-        })
-    }
-
-    /// A granted final publication must use this same prepared reference.
-    pub fn claim_export_publication(&self, token: Token) -> bool {
+    pub(super) fn report_export_receipt(&self, outcome: Outcome) -> Reply {
+        let mut reply = Reply::default();
         self.with(|state| {
             let Some(vault) = state.unlocked.as_mut() else {
-                return false;
-            };
-            let Some(export) = vault.pending_export.as_ref() else {
-                return false;
-            };
-            if export.token != token || !export.valid(vault) {
-                return false;
-            }
-            match vault
-                .pending_export
-                .as_mut()
-                .map(|export| &mut export.phase)
-            {
-                Some(Phase::Publishing { claimed, .. }) if !*claimed => {
-                    *claimed = true;
-                    true
-                }
-                _ => false,
-            }
-        })
-    }
-
-    pub(super) fn export_picked(
-        &self,
-        token: Token,
-        result: Result<Option<String>, OutputError>,
-        reply: &mut Reply,
-    ) {
-        self.with(|state| {
-            let vault = state.unlocked.as_mut();
-            let pending = vault
-                .as_deref()
-                .and_then(|vault| vault.pending_export.as_ref());
-            let current = pending.is_some_and(|export| {
-                export.token == token && matches!(export.phase, Phase::Choosing)
-            });
-            if !current {
-                if let Ok(Some(reference)) = result {
-                    let is_active = pending.is_some_and(|export| {
-                        matches!(
-                            &export.phase,
-                            Phase::Staging { reference: active, .. }
-                                | Phase::Publishing { reference: active, .. }
-                                if active == &reference
-                        )
-                    });
-                    if !is_active {
-                        reply.effects.push(Effect::DiscardNewFile { reference });
-                    }
-                }
-                return;
-            }
-            let Some(vault) = vault else {
                 return;
             };
-            let Some(mut export) = vault.pending_export.take() else {
-                return;
-            };
-            match result {
-                Ok(Some(reference)) if export.valid(vault) => {
-                    reply.effects.push(Effect::StageNewFile {
-                        token,
-                        reference: reference.clone(),
-                    });
-                    export.phase = Phase::Staging {
-                        reference,
-                        claimed: false,
+            match outcome {
+                Outcome::SaveFilePicked { token, result } => {
+                    let Some(mut export) = vault
+                        .pending_export
+                        .take_if(|e| e.token == token && matches!(e.phase, Phase::Choosing))
+                    else {
+                        if let Ok(Some(grant)) = result
+                            && !vault
+                                .pending_export
+                                .as_ref()
+                                .is_some_and(|e| e.uses_grant(&grant.token))
+                        {
+                            reply
+                                .effects
+                                .push(Effect::DiscardSaveGrant { grant: grant.token });
+                        }
+                        return;
                     };
-                    vault.pending_export = Some(export);
-                }
-                Ok(Some(reference)) => reply.effects.push(Effect::DiscardNewFile { reference }),
-                Ok(None) => {}
-                Err(error) => reply.events.push(Event::AttachmentExportFailed(error)),
-            }
-        });
-    }
-
-    pub(super) fn export_staged(
-        &self,
-        token: Token,
-        result: Result<(), OutputError>,
-        reply: &mut Reply,
-    ) {
-        self.with(|state| {
-            let Some(vault) = state.unlocked.as_mut() else {
-                return;
-            };
-            let Some(export) = vault.pending_export.as_ref() else {
-                return;
-            };
-            let Phase::Staging { reference, claimed } = &export.phase else {
-                return;
-            };
-            if export.token != token || !claimed {
-                return;
-            }
-            if !export.valid(vault) {
-                vault.discard_export(reply);
-                return;
-            }
-            match result {
-                Ok(()) => {
-                    let reference = reference.clone();
-                    reply.effects.push(Effect::PublishNewFile {
-                        token,
-                        reference: reference.clone(),
-                    });
-                    if let Some(export) = &mut vault.pending_export {
-                        export.phase = Phase::Publishing {
-                            reference,
-                            claimed: false,
-                        };
+                    match result {
+                        Ok(Some(grant)) => match export.bytes(vault) {
+                            Ok(bytes) => {
+                                let payload = Zeroizing::new(bytes.to_vec());
+                                let next = state.token();
+                                let vault = state.unlocked.as_mut().expect("active vault");
+                                export.token = next;
+                                export.phase = Phase::Writing {
+                                    grant: grant.token.clone(),
+                                    claimed: false,
+                                };
+                                vault.pending_export = Some(export);
+                                reply.effects.push(Effect::WriteNewFile {
+                                    token: next,
+                                    grant: grant.token,
+                                    bytes: payload,
+                                });
+                            }
+                            Err(_) => reply
+                                .effects
+                                .push(Effect::DiscardSaveGrant { grant: grant.token }),
+                        },
+                        Ok(None) => {}
+                        Err(error) => reply.events.push(Event::AttachmentExportFailed(error)),
                     }
                 }
-                Err(error) => {
-                    vault.discard_export(reply);
-                    reply.events.push(Event::AttachmentExportFailed(error));
+                Outcome::NewFileWritten { token, result } => {
+                    let matched = vault
+                        .pending_export
+                        .take_if(|e| {
+                            e.token == token
+                                && matches!(e.phase, Phase::Writing { claimed: true, .. })
+                        })
+                        .is_some();
+                    match result {
+                        Ok(created) => {
+                            reply.effects.push(Effect::ReleaseReference {
+                                reference: created.reference,
+                            });
+                            if matched {
+                                reply.events.push(Event::AttachmentExported);
+                            }
+                        }
+                        Err(error) if matched => {
+                            reply.events.push(Event::AttachmentExportFailed(error))
+                        }
+                        Err(_) => {}
+                    }
                 }
+                _ => {}
             }
         });
-    }
-
-    pub(super) fn export_published(
-        &self,
-        token: Token,
-        result: Result<(), OutputError>,
-        reply: &mut Reply,
-    ) {
-        self.with(|state| {
-            let Some(vault) = state.unlocked.as_mut() else {
-                return;
-            };
-            if vault.pending_export.as_ref().is_some_and(|export| {
-                export.token == token
-                    && matches!(export.phase, Phase::Publishing { claimed: true, .. })
-            }) {
-                vault.discard_export(reply);
-                reply.events.push(match result {
-                    Ok(()) => Event::AttachmentExported,
-                    Err(error) => Event::AttachmentExportFailed(error),
-                });
-            }
-        });
+        reply
     }
 }

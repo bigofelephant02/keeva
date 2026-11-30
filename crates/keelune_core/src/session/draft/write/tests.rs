@@ -55,6 +55,7 @@ impl Fixture {
                 generator: None,
                 drafts: Default::default(),
                 draft_picker: None,
+                credential_picker: Default::default(),
                 structure_command: None,
                 structure_history: Default::default(),
                 settings_preview: None,

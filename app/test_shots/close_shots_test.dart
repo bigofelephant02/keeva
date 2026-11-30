@@ -1,3 +1,5 @@
+import 'package:keelune/src/rust/api/session.dart';
+
 // Component review of the production confirmation over a synthetic draft.
 // The close-flow tests cover close requests and save outcomes with fixtures.
 import 'dart:async';
@@ -5,8 +7,6 @@ import 'dart:io';
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/close_flow.dart'
-    show showExternalModificationConflict;
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
@@ -32,11 +32,10 @@ void main() {
     matching: find.byType(EditableText),
   );
 
-  DraftSaveReplyView failedWith(DraftSaveIssueView issue) => DraftSaveReplyView(
+  ReplyView failedWith(DraftSaveIssueView issue) => ReplyView(
+    changed: false,
     effects: const [],
-    events: [
-      DraftSaveEventView(kind: DraftSaveEventKindView.failed, issue: issue),
-    ],
+    events: [EventView.save(event: SaveEventView.failed(issue: issue))],
   );
 
   Future<GlobalKey> mountDirtyDraft(
@@ -76,13 +75,19 @@ void main() {
         await t.sendKeyEvent(LogicalKeyboardKey.escape);
         await t.pumpAndSettle();
 
-        unawaited(
-          showExternalModificationConflict(
-            t.element(find.byType(AppShell)),
-            acknowledge: () => false,
-            requestTermination: () async {},
-          ),
+        api.saveBlock = SaveBlockKindView.externalModification;
+        api.saveReply = (_) async => ReplyView(
+          changed: true,
+          effects: const [],
+          events: const [
+            EventView.save(
+              event: SaveEventView.failed(
+                issue: DraftSaveIssueView.externalModification,
+              ),
+            ),
+          ],
         );
+        await tapWorkspace(t, 'workspace-draft-save');
         await t.pumpAndSettle();
         await capture(t, boundary, 'external-modification-$surface-$name');
         await t.pumpWidget(const SizedBox.shrink());

@@ -1,7 +1,5 @@
 //! File grants, checked identity and decryption flow.
 use super::*;
-use crate::session::commit_recovery::{self, Record};
-use std::io::Read;
 
 impl Core {
     pub(super) fn change_key(&self, s: &mut State, new: Option<FileSelection>, reply: &mut Reply) {
@@ -43,78 +41,84 @@ impl Core {
         self.release_access_refs(s, retired, reply);
     }
 
-    fn end_file(&self, s: &State, job: &mut Job, reply: &mut Reply) {
-        if let Some(lease) = job.lease.take() {
-            reply.effects.push(Effect::EndAccess { lease });
+    pub(in crate::session) fn report_access_receipt(&self, outcome: Outcome, now_ms: u64) -> Reply {
+        enum Receipt {
+            Selection(Result<Option<FileSelection>, FileError>),
+            Read(Result<FileRead, FileError>),
         }
-        if let Some(f) = &job.file
-            && !job.borrowed_reference
-        {
-            self.release_access_refs(s, vec![f.reference.clone()], reply);
-        }
-    }
-
-    pub(in crate::session) fn report_access(
-        &self,
-        token: Token,
-        result: FileResult,
-        now_ms: u64,
-    ) -> Reply {
+        let (token, kind, receipt) = match outcome {
+            Outcome::OpenFilePicked { token, result } => {
+                (token, ReceiptKind::Pick, Receipt::Selection(result))
+            }
+            Outcome::ReferenceCreated { token, result } => (
+                token,
+                ReceiptKind::Drop,
+                Receipt::Selection(result.map(Some)),
+            ),
+            Outcome::FileRead { token, result } => {
+                (token, ReceiptKind::Read, Receipt::Read(result))
+            }
+            _ => return Reply::default(),
+        };
         let mut reply = Reply::default();
         let opened = self.edit_access(&mut reply, |s, reply| {
-            let mut job = s.access.inflight.remove(&token)?;
-            if let FileResult::Selected(Some(f)) = &result {
-                job.file = Some(f.clone());
-            }
-            if let FileResult::Lease(lease) = &result {
-                job.lease = Some(lease.clone());
-            }
+            let accepted = s
+                .access
+                .inflight
+                .get(&token)
+                .is_some_and(|job| job.kind == kind);
+            let job = accepted.then(|| s.access.inflight.remove(&token)).flatten();
+            let Some(mut job) = job else {
+                if let Receipt::Selection(Ok(Some(file))) = receipt {
+                    self.release_access_refs(s, vec![file.reference], reply);
+                }
+                return None;
+            };
             if s.epoch != job.epoch || s.access.stopped {
-                drop(result);
-                self.end_file(s, &mut job, reply);
+                let mut refs = job
+                    .file
+                    .into_iter()
+                    .map(|file| file.reference)
+                    .collect::<Vec<_>>();
+                if let Receipt::Selection(Ok(Some(file))) = receipt {
+                    refs.push(file.reference);
+                }
+                self.release_access_refs(s, refs, reply);
                 return None;
             }
-            match result {
-                FileResult::Selected(Some(f)) => {
-                    if matches!(job.task, Task::ChooseKey) {
-                        self.change_key(s, Some(f), reply);
-                        self.end_file(s, &mut job, reply);
-                    } else {
-                        s.begin(job, f, reply);
-                    }
+            let error = match receipt {
+                Receipt::Selection(Ok(Some(file))) if matches!(job.task, Task::ChooseKey) => {
+                    let reference = file.reference.clone();
+                    self.change_key(s, Some(file), reply);
+                    self.release_access_refs(s, vec![reference], reply);
+                    return None;
                 }
-                FileResult::Selected(None) => self.end_file(s, &mut job, reply),
-                FileResult::Failed(e) => {
-                    self.file_failure(s, &job.task, file_error(e), reply);
-                    self.end_file(s, &mut job, reply);
+                Receipt::Selection(Ok(Some(file))) => {
+                    s.begin(job, file, reply);
+                    return None;
                 }
-                FileResult::Lease(lease) => s.queue(job, FileRequest::OpenFile { lease }, reply),
-                FileResult::Opened { file, identity } => {
-                    let Some(selection) = job.file.as_ref() else {
-                        drop(file);
-                        self.end_file(s, &mut job, reply);
-                        return None;
-                    };
-                    let identity = identity.filter(|i| !i.scope.is_empty() && !i.value.is_empty());
+                Receipt::Selection(Ok(None)) => return None,
+                Receipt::Selection(Err(error)) | Receipt::Read(Err(error)) => file_error(error),
+                Receipt::Read(Ok(mut read)) => {
+                    let selection = job.file.as_mut()?;
+                    selection.writable = read.writable;
+                    read.identity = read
+                        .identity
+                        .filter(|id| !id.scope.is_empty() && !id.value.is_empty());
                     let expected = s.access.target.as_ref().and_then(|v| v.identity.as_ref());
-                    let mismatch = matches!(job.task, Task::Inspect(Inspect::Reauthorize))
-                        && (expected.is_none() || expected != identity.as_ref())
+                    let reauthorize = matches!(job.task, Task::Inspect(Inspect::Reauthorize));
+                    let compare = reauthorize
                         || matches!(
                             job.task,
                             Task::Inspect(Inspect::Retry | Inspect::Restore) | Task::Unlock { .. }
-                        ) && expected.is_some()
-                            && expected != identity.as_ref()
-                            && !job.borrowed_reference;
-                    if mismatch {
-                        drop(file);
-                        if !matches!(job.task, Task::Inspect(Inspect::Reauthorize))
-                            && let Some(v) = &mut s.access.target
-                        {
+                        ) && expected.is_some();
+                    if compare && (expected.is_none() || expected != read.identity.as_ref()) {
+                        if !reauthorize && let Some(v) = &mut s.access.target {
                             v.unavailable_reason = Some(crate::UnavailableReason::Unreadable);
                             self.mark_recent(&v.id, v.unavailable_reason, reply);
                         }
                         s.issue(AccessIssueKind::DifferentFile);
-                        self.end_file(s, &mut job, reply);
+                        self.release_access_refs(s, vec![selection.reference.clone()], reply);
                         return None;
                     }
                     s.access.reading.insert(
@@ -126,39 +130,27 @@ impl Core {
                             quick: job.task.is_quick(),
                         },
                     );
-                    return Some((job, file, identity));
+                    return Some((job, read));
                 }
+            };
+            self.file_failure(s, &job.task, error, reply);
+            if let Some(file) = job.file {
+                self.release_access_refs(s, vec![file.reference], reply);
             }
             None
         });
-        let Some((job, file, identity)) = opened else {
+        let Some((job, read)) = opened else {
             return reply;
         };
-        let safe_writable = self.supports_safe_save
-            && job
-                .file
-                .as_ref()
-                .is_some_and(|file| file.writable == Some(true));
-        let result = job.task.read(file, identity, safe_writable);
+        let result = job.task.read(read, self.supports_safe_save);
         self.edit_access(&mut reply, |s, reply| {
             s.access.reading.remove(&token);
-            let selected = job.file.expect("opened file has a grant");
-            if let Some(lease) = job.lease {
-                reply.effects.push(Effect::EndAccess { lease });
-            }
+            let selected = job.file.expect("read jobs have a file reference");
             if s.epoch == job.epoch && !s.access.stopped {
                 match result {
-                    Err(e) => self.file_failure(s, &job.task, e, reply),
+                    Err(error) => self.file_failure(s, &job.task, error, reply),
                     Ok(Decoded::Header { mode, header }) => {
-                        let created = header.name.is_some();
                         self.checked(s, mode, &selected, header, now_ms, reply);
-                        if created {
-                            reply.events.push(if s.access.issue.is_none() {
-                                Event::Created
-                            } else {
-                                Event::CreateFailed(OpenError::Io)
-                            });
-                        }
                     }
                     Ok(Decoded::NeedKey { file, task }) => {
                         s.begin(Job::new(s.epoch, task), file, reply)
@@ -166,14 +158,27 @@ impl Core {
                     Ok(Decoded::Unlocked(unlocked)) => {
                         self.publish_unlock(s, unlocked, now_ms, reply)
                     }
-                    Ok(Decoded::RecoveryHeld(hold)) => s.hold_commit_recovery(hold),
                 }
             }
-            if !job.borrowed_reference {
-                self.release_access_refs(s, vec![selected.reference], reply);
-            }
+            self.release_access_refs(s, vec![selected.reference], reply);
         });
         reply
+    }
+
+    pub(in crate::session) fn record_created(
+        &self,
+        state: &mut State,
+        file: &FileSelection,
+        header: CheckedHeader,
+        now: u64,
+        reply: &mut Reply,
+    ) {
+        self.checked(state, Inspect::Open, file, header, now, reply);
+        reply.events.push(if state.access.issue.is_none() {
+            Event::Created
+        } else {
+            Event::CreateFailed(OpenError::Io)
+        });
     }
 
     fn checked(
@@ -208,6 +213,8 @@ impl Core {
         } else {
             s.access.target.clone()
         };
+        let reload_changed_identity = mode == Inspect::Reload
+            && identity.as_ref() != old.as_ref().and_then(|v| v.identity.as_ref());
         let mut v = old.unwrap_or_else(|| RecentVault {
             id: crate::recent::new_vault_id(),
             identity: None,
@@ -224,11 +231,14 @@ impl Core {
             quick_unlock: None,
         });
         v.quick_unlock = recent.registration(&v.id);
+        if reload_changed_identity && let Some(q) = &mut v.quick_unlock {
+            q.requires_password = true;
+        }
         if let Some(name) = created_name {
             v.display_name = (!name.is_empty()).then_some(name);
         }
         v.reference = file.reference.clone();
-        v.file_name = file.file_name.clone();
+        v.file_name = file.display_name.clone();
         v.directory = file.directory.clone().unwrap_or_default();
         v.read_only = file.writable == Some(false);
         v.identity = identity;
@@ -258,7 +268,7 @@ impl Core {
     fn file_failure(&self, s: &mut State, task: &Task, error: OpenError, reply: &mut Reply) {
         match task {
             Task::Revoked => unreachable!("revoked requests never publish failures"),
-            Task::Inspect(Inspect::Restore | Inspect::Retry) => {
+            Task::Inspect(Inspect::Restore | Inspect::Retry | Inspect::Reload) => {
                 if let Some(v) = &mut s.access.target {
                     let reason = unavailable_reason(error);
                     v.unavailable_reason = Some(reason);
@@ -317,52 +327,22 @@ impl Core {
                 s.issue(issue);
             }
             Task::ChooseKey => s.issue(AccessIssueKind::KeyFile),
-            Task::Created { .. } => {
-                s.issue(AccessIssueKind::Open(error));
-                reply.events.push(Event::CreateFailed(error));
-            }
         }
     }
 
     fn publish_unlock(
         &self,
         s: &mut State,
-        mut unlocked: AuthenticatedRead,
+        unlocked: AuthenticatedRead,
         now: u64,
         reply: &mut Reply,
     ) {
-        if let Some(login) = unlocked.recovery.take() {
-            if let Evidence::Prepared(record) = &login.evidence
-                && login.target == record.staged
-            {
-                let adopted = self.adopt_published_record(s, record, &unlocked.database, reply);
-                if let Err(hold) = adopted {
-                    s.hold_commit_recovery(hold);
-                    return;
-                }
-            } else {
-                let Some(auth) = unlocked.draft_auth.as_ref() else {
-                    s.hold_commit_recovery(save::RecoveryHold::Unavailable);
-                    return;
-                };
-                match self.begin_commit_recovery(s, login.evidence, unlocked.digest, auth, now) {
-                    Ok(recovery) => {
-                        reply
-                            .effects
-                            .extend(recovery.effects.into_iter().map(Effect::ContinueSave));
-                        reply.events.push(Event::AccessChanged);
-                    }
-                    Err(hold) => s.hold_commit_recovery(hold),
-                }
-                return;
-            }
-        }
         let AuthenticatedRead {
             database,
             digest,
             quick,
             draft_auth,
-            recovery: _,
+            writable,
         } = unlocked;
         let lock_at_ms = now.saturating_add(s.idle_ms);
         let snapshot = s.token();
@@ -374,6 +354,7 @@ impl Core {
             structure_history: Default::default(),
             drafts: Default::default(),
             draft_picker: None,
+            credential_picker: Default::default(),
             settings_preview: None,
             pending_url: None,
             pending_export: None,
@@ -386,17 +367,18 @@ impl Core {
         s.access.issue = None;
         reply.events.push(Event::Unlocked);
         reply.effects.extend(s.wake());
-        if quick {
-            return;
-        }
         let Some(mut v) = s.access.target.clone() else {
             return;
         };
         let Some(r) = self.recent() else { return };
         v.quick_unlock = r.registration(&v.id);
-        let old = v.key_file.take();
-        v.key_file = s.access.key.clone();
-        if old != v.key_file {
+        let old = v.key_file.clone();
+        let read_only = writable.map_or(v.read_only, |value| !value);
+        if !quick {
+            v.key_file = s.access.key.clone();
+        }
+        if old != v.key_file || read_only != v.read_only {
+            v.read_only = read_only;
             if r.store_entry(v.clone(), false).is_err() {
                 s.issue(AccessIssueKind::SaveFailed);
                 return;
@@ -406,7 +388,8 @@ impl Core {
                 self.release_access_refs(s, vec![old.reference], reply);
             }
         }
-        if s.access.biometric.is_some()
+        if !quick
+            && s.access.biometric.is_some()
             && v.identity.is_some()
             && !s.access.invalidated.contains(&v.id)
             && v.quick_unlock
@@ -416,112 +399,13 @@ impl Core {
             self.begin_enrollment(s, &v, reply);
         }
     }
-
-    fn adopt_published_record(
-        &self,
-        state: &mut State,
-        record: &Record,
-        database: &Database,
-        reply: &mut Reply,
-    ) -> Result<(), save::RecoveryHold> {
-        use save::RecoveryHold as Hold;
-        if record.discarding {
-            return Err(Hold::TargetConflict);
-        }
-        let store = &self.local_data.get().ok_or(Hold::Storage)?.recovery;
-        let _execution = store
-            .acquire_execution(&record.library)
-            .map_err(|error| match error {
-                commit_recovery::Error::Busy => Hold::Busy,
-                _ => Hold::Storage,
-            })?;
-        if store
-            .evidence(&record.library)
-            .map_err(|_| Hold::Storage)?
-            .as_ref()
-            != Some(&Evidence::Prepared(record.clone()))
-        {
-            return Err(Hold::Storage);
-        }
-        store.settle_promotion(record).map_err(|_| Hold::Storage)?;
-        self.persist_recovered_target(state, record, &record.staged, database, reply)?;
-        store.clear(record).map_err(|_| Hold::Storage)?;
-        self.release_access_refs(state, vec![record.staged_reference.clone()], reply);
-        Ok(())
-    }
-
-    pub(in crate::session) fn persist_recovered_target(
-        &self,
-        state: &mut State,
-        record: &Record,
-        version: &save::FileVersion,
-        database: &Database,
-        reply: &mut Reply,
-    ) -> Result<(), save::RecoveryHold> {
-        use save::RecoveryHold as Hold;
-        let data = self.local_data.get().ok_or(Hold::Storage)?;
-        let mut target = state
-            .access
-            .target
-            .clone()
-            .filter(|target| target.id == record.library)
-            .ok_or(Hold::Unavailable)?;
-        let mut previous = vec![std::mem::replace(
-            &mut target.reference,
-            record.location_reference.clone(),
-        )];
-        if let Some(old) = std::mem::replace(&mut target.key_file, state.access.key.clone()) {
-            previous.push(old.reference);
-        }
-        target.identity = Some(version.identity.clone());
-        if record.changes_credentials
-            && let Some(quick) = &mut target.quick_unlock
-        {
-            quick.requires_password = true;
-        }
-        target.display_name = database
-            .meta
-            .database_name
-            .clone()
-            .filter(|name| !name.is_empty())
-            .or(target.display_name);
-        target.unavailable_reason = None;
-        let released = data
-            .recent
-            .store_entry(target.clone(), false)
-            .map_err(|_| Hold::Storage)?;
-        state.access.target = Some(target);
-        self.release_access_refs(state, released.into_iter().chain(previous).collect(), reply);
-        Ok(())
-    }
-
-    pub(in crate::session) fn publish_recovered_unlock(
-        &self,
-        state: &mut State,
-        model: save::VerifiedModel,
-        now: u64,
-        reply: &mut Reply,
-    ) {
-        self.publish_unlock(
-            state,
-            AuthenticatedRead {
-                database: Box::new(model.database),
-                digest: model.digest,
-                quick: false,
-                draft_auth: model.draft_auth,
-                recovery: None,
-            },
-            now,
-            reply,
-        );
-    }
 }
 
-struct CheckedHeader {
-    identity: Option<FileIdentity>,
-    minor: u16,
-    kdf: Option<crate::KdfKind>,
-    name: Option<String>,
+pub(in crate::session) struct CheckedHeader {
+    pub(in crate::session) identity: Option<FileIdentity>,
+    pub(in crate::session) minor: u16,
+    pub(in crate::session) kdf: Option<crate::KdfKind>,
+    pub(in crate::session) name: Option<String>,
 }
 
 enum Decoded {
@@ -534,7 +418,6 @@ enum Decoded {
         task: Task,
     },
     Unlocked(AuthenticatedRead),
-    RecoveryHeld(save::RecoveryHold),
 }
 
 struct AuthenticatedRead {
@@ -542,74 +425,39 @@ struct AuthenticatedRead {
     digest: Zeroizing<[u8; 32]>,
     quick: bool,
     draft_auth: Option<draft::Authenticated>,
-    recovery: Option<Box<RecoveryLogin>>,
+    writable: Option<bool>,
 }
 
 impl Task {
-    fn read(
-        &self,
-        file: std::fs::File,
-        identity: Option<FileIdentity>,
-        safe_writable: bool,
-    ) -> Result<Decoded, OpenError> {
-        // Close the same descriptor used for identity before returning its lease to the host.
-        let (limit, too_large) = match self {
-            Self::KeyForUnlock { .. } => (kdbx::MAX_KEYFILE_BYTES, ReadError::InvalidKeyFile),
-            _ => (kdbx::MAX_DATABASE_BYTES, ReadError::TooLarge),
-        };
-        let mut bytes = Zeroizing::new(Vec::new());
-        file.take(limit as u64 + 1)
-            .read_to_end(&mut bytes)
-            .map_err(|_| OpenError::Io)?;
-        if bytes.len() > limit {
-            return Err(OpenError::Read(too_large));
+    pub(super) fn limit(&self) -> usize {
+        if matches!(self, Self::KeyForUnlock { .. }) {
+            kdbx::MAX_KEYFILE_BYTES
+        } else {
+            kdbx::MAX_DATABASE_BYTES
         }
-        let recovery = match self {
-            Self::Unlock {
-                recovery: Some(evidence),
-                ..
-            } => {
-                let Some(identity) = identity.clone() else {
-                    return Ok(Decoded::RecoveryHeld(save::RecoveryHold::Unavailable));
-                };
-                let observed = save::FileVersion::observed(identity, &bytes);
-                let is_prepared =
-                    matches!(&**evidence, Evidence::Prepared(record) if observed == record.staged);
-                if &observed != evidence.original() && !is_prepared {
-                    return Ok(Decoded::RecoveryHeld(save::RecoveryHold::TargetConflict));
-                }
-                Some(Box::new(RecoveryLogin {
-                    evidence: (**evidence).clone(),
-                    target: observed,
-                }))
-            }
-            Self::KeyForUnlock { recovery, .. } => recovery.as_ref().map(|proof| {
-                Box::new(RecoveryLogin {
-                    evidence: proof.evidence.clone(),
-                    target: proof.target.clone(),
-                })
-            }),
-            _ => None,
-        };
-        let draft_identity = identity.as_ref().filter(|_| safe_writable).cloned();
-        let header = |mode, name| -> Result<Decoded, OpenError> {
-            Ok(Decoded::Header {
-                mode,
-                header: CheckedHeader {
-                    identity,
-                    minor: kdbx::inspect_header(&bytes).map_err(OpenError::Read)?,
-                    kdf: Some(kdbx::inspect_kdf(&bytes).map_err(OpenError::Read)?),
-                    name,
+    }
+
+    fn read(&self, read: FileRead, supports_safe_save: bool) -> Result<Decoded, OpenError> {
+        let FileRead {
+            bytes,
+            identity,
+            writable,
+        } = read;
+        if bytes.len() > self.limit() {
+            return Err(OpenError::Read(
+                if matches!(self, Self::KeyForUnlock { .. }) {
+                    ReadError::InvalidKeyFile
+                } else {
+                    ReadError::TooLarge
                 },
-            })
-        };
+            ));
+        }
         let decrypt = |db: &[u8],
                        digest: &Zeroizing<[u8; 32]>,
                        key: Option<&[u8]>,
-                       quick: bool,
-                       identity: Option<FileIdentity>,
-                       recovery: Option<Box<RecoveryLogin>>|
-         -> Result<Decoded, OpenError> {
+                       quick,
+                       identity,
+                       writable| {
             let canonical = key
                 .map(kdbx::canonical_keyfile)
                 .transpose()
@@ -617,56 +465,63 @@ impl Task {
             let canonical = canonical.as_deref().map(String::as_str);
             let database = kdbx::read_with_canonical_factors(db, digest, canonical)
                 .map_err(OpenError::Read)?;
-            let draft_auth = identity
-                .and_then(|identity| draft::Authenticated::new(identity, db, digest, canonical));
+            let draft_auth = if supports_safe_save && writable == Some(true) {
+                Option::<FileIdentity>::and_then(identity, |identity| {
+                    draft::Authenticated::new(identity, db, digest, canonical)
+                })
+            } else {
+                None
+            };
             Ok(Decoded::Unlocked(AuthenticatedRead {
                 database: Box::new(database),
                 digest: digest.clone(),
                 quick,
                 draft_auth,
-                recovery,
+                writable,
             }))
         };
         match self {
-            Self::Inspect(mode) => header(*mode, None),
-            Self::Created { name, digest } => {
-                kdbx::read_with_factors(&bytes, digest, None).map_err(OpenError::Read)?;
-                header(Inspect::Open, Some(name.clone()))
-            }
+            Self::Inspect(mode) => Ok(Decoded::Header {
+                mode: *mode,
+                header: CheckedHeader {
+                    identity,
+                    minor: kdbx::inspect_header(&bytes).map_err(OpenError::Read)?,
+                    kdf: Some(kdbx::inspect_kdf(&bytes).map_err(OpenError::Read)?),
+                    name: None,
+                },
+            }),
             Self::Unlock {
                 digest,
                 quick,
-                key: Some(key),
-                ..
+                key: Some(file),
             } => Ok(Decoded::NeedKey {
-                file: key.clone(),
+                file: file.clone(),
                 task: Self::KeyForUnlock {
                     digest: digest.clone(),
                     quick: *quick,
-                    database: std::mem::take(&mut *bytes),
-                    draft_identity,
-                    recovery,
+                    database: bytes,
+                    draft_identity: identity,
+                    writable,
                 },
             }),
             Self::Unlock {
                 digest,
                 quick,
                 key: None,
-                ..
-            } => decrypt(&bytes, digest, None, *quick, draft_identity, recovery),
+            } => decrypt(&bytes, digest, None, *quick, identity, writable),
             Self::KeyForUnlock {
                 database,
                 digest,
                 quick,
                 draft_identity,
-                ..
+                writable,
             } => decrypt(
                 database,
                 digest,
                 Some(&bytes),
                 *quick,
                 draft_identity.clone(),
-                recovery,
+                *writable,
             ),
             Self::ChooseKey | Self::Revoked => Err(OpenError::StaleSession),
         }

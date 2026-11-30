@@ -18,6 +18,4 @@ app/lib/pages/workspace_draft_fields.dart
 app/lib/pages/workspace_draft_panels.dart
 app/lib/pages/workspace_library_settings.dart
 app/lib/pages/workspace_library_credentials.dart
-app/lib/pages/candidate_authentication.dart
-app/lib/pages/credential_recovery.dart
 app/lib/pages/create_vault.dart

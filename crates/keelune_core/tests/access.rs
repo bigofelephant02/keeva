@@ -1,4 +1,4 @@
-use keelune_core::{AccessIntent, AccessPhase, Core, Effect, FileRequest};
+use keelune_core::{AccessIntent, AccessPhase, Core, Effect};
 
 #[test]
 fn opening_from_welcome_requests_one_picker_and_never_selects_a_target_in_advance() {
@@ -7,10 +7,7 @@ fn opening_from_welcome_requests_one_picker_and_never_selects_a_target_in_advanc
     let reply = core.submit_access(AccessIntent::OpenFile);
     assert!(matches!(
         reply.effects.as_slice(),
-        [Effect::Access {
-            request: FileRequest::PickOpenFile { .. },
-            ..
-        }]
+        [Effect::PickOpenFile { .. }]
     ));
     assert_eq!(core.access_view().phase, AccessPhase::Checking);
     assert!(core.access_view().target.is_none());
@@ -22,8 +19,8 @@ fn opening_from_welcome_requests_one_picker_and_never_selects_a_target_in_advanc
 }
 
 use keelune_core::{
-    AccessActionKind, AccessIssueKind, FileIdentity, FileResult, FileSelection, Outcome, Reply,
-    Zeroizing,
+    AccessActionKind, AccessIssueKind, CreatedFile, FileIdentity, FileRead, FileSelection, Outcome,
+    Reply, SaveGrant, Zeroizing,
 };
 use keepass::{Database, DatabaseKey, config::KdfConfig};
 use std::{fs, path::PathBuf};
@@ -55,39 +52,41 @@ impl Fixture {
     }
     fn selected(&self, c: &Core, reply: Reply, reference: &str) -> Reply {
         let token = access_token(&reply);
-        c.report(
-            Outcome::Access {
+        let file = FileSelection {
+            reference: reference.into(),
+            display_name: "Vault.kdbx".into(),
+            directory: None,
+            writable: None,
+        };
+        let outcome = if reply
+            .effects
+            .iter()
+            .any(|e| matches!(e, Effect::CreateReference { .. }))
+        {
+            Outcome::ReferenceCreated {
                 token,
-                result: FileResult::Selected(Some(FileSelection {
-                    reference: reference.into(),
-                    file_name: "Vault.kdbx".into(),
-                    directory: None,
-                    writable: None,
-                })),
-            },
-            10,
-        )
+                result: Ok(file),
+            }
+        } else {
+            Outcome::OpenFilePicked {
+                token,
+                result: Ok(Some(file)),
+            }
+        };
+        c.report(outcome, 10)
     }
     fn read(&self, c: &Core, reply: Reply, name: &str, identity: &str) -> Reply {
-        let token = access_token(&reply);
-        let next = c.report(
-            Outcome::Access {
-                token,
-                result: FileResult::Lease("scope".into()),
-            },
-            11,
-        );
-        let token = access_token(&next);
         c.report(
-            Outcome::Access {
-                token,
-                result: FileResult::Opened {
-                    file: fs::File::open(self.dir.join(name)).unwrap(),
+            Outcome::FileRead {
+                token: access_token(&reply),
+                result: Ok(FileRead {
+                    bytes: Zeroizing::new(fs::read(self.dir.join(name)).unwrap()),
                     identity: Some(FileIdentity {
                         scope: "test".into(),
                         value: identity.into(),
                     }),
-                },
+                    writable: Some(true),
+                }),
             },
             12,
         )
@@ -104,18 +103,19 @@ impl Fixture {
             .into_iter()
             .find_map(|e| match e {
                 Effect::KeychainPut {
-                    secret,
+                    bytes,
                     token,
                     policy,
                     ..
                 } => {
                     // 访问策略由 Rust 指定，平台不自行选定（architecture.md 安全存储）。
                     assert_eq!(policy, keelune_core::KeychainPolicy::BiometryCurrentSet);
-                    Some((secret, token))
+                    Some((bytes, token))
                 }
                 _ => None,
             })
             .unwrap();
+        assert!(c.claim_effect(token));
         c.report(
             Outcome::KeychainStored {
                 token,
@@ -175,7 +175,10 @@ fn access_token(r: &Reply) -> u64 {
     r.effects
         .iter()
         .find_map(|e| match e {
-            Effect::Access { token, .. } => Some(*token),
+            Effect::PickOpenFile { token, .. }
+            | Effect::CreateReference { token, .. }
+            | Effect::ReadFile { token, .. }
+            | Effect::PickSaveFile { token, .. } => Some(*token),
             _ => None,
         })
         .expect("missing file operation")
@@ -202,9 +205,9 @@ fn reauthorization_keeps_the_original_binding_until_identity_and_disk_commit_suc
     let a = f.open(&c, "a", "old", "same");
     let r = f.unlock(&c, &a, PASSWORD);
     c.report(
-        Outcome::Access {
+        Outcome::FileRead {
             token: access_token(&r),
-            result: FileResult::Failed(keelune_core::FileError::PermissionDenied),
+            result: Err(keelune_core::FileError::PermissionDenied),
         },
         13,
     );
@@ -275,6 +278,7 @@ fn quick_failure_is_per_vault_durable_and_repaired_only_after_valid_material_is_
             _ => None,
         })
         .unwrap();
+    assert!(restarted.claim_effect(token));
     restarted.report(
         Outcome::KeychainStored {
             token,
@@ -297,28 +301,20 @@ fn lock_during_a_file_operation_discards_late_data_and_releases_owned_grants() {
     f.vault("a", PASSWORD);
     let c = f.start();
     let r = f.selected(&c, c.submit_access(AccessIntent::OpenFile), "stale");
-    let r = c.report(
-        Outcome::Access {
-            token: access_token(&r),
-            result: FileResult::Lease("lease".into()),
-        },
-        0,
-    );
+
     c.lock();
     let r = c.report(
-        Outcome::Access {
+        Outcome::FileRead {
             token: access_token(&r),
-            result: FileResult::Opened {
-                file: fs::File::open(f.dir.join("a")).unwrap(),
+            result: Ok(FileRead {
+                bytes: Zeroizing::new(fs::read(f.dir.join("a")).unwrap()),
                 identity: None,
-            },
+                writable: Some(true),
+            }),
         },
         1,
     );
-    assert!(matches!(
-        &r.effects[..],
-        [Effect::EndAccess { .. }, Effect::ReleaseReference { .. }]
-    ));
+    assert!(matches!(&r.effects[..], [Effect::ReleaseReference { .. }]));
     assert!(c.access_view().target.is_none());
 }
 #[test]
@@ -329,9 +325,9 @@ fn losing_the_directory_during_reauthorization_retains_the_old_target_and_grant(
     let a = f.open(&c, "a", "old", "same");
     let r = f.unlock(&c, &a, PASSWORD);
     c.report(
-        Outcome::Access {
+        Outcome::FileRead {
             token: access_token(&r),
-            result: FileResult::Failed(keelune_core::FileError::PermissionDenied),
+            result: Err(keelune_core::FileError::PermissionDenied),
         },
         11,
     );
@@ -358,7 +354,12 @@ fn losing_the_directory_during_reauthorization_retains_the_old_target_and_grant(
     fs::rename(f.dir.join("saved"), f.dir.join("state")).unwrap();
     let restarted = Core::new();
     let restore = restarted.start(f.dir.join("state"));
-    assert!(restore.effects.iter().any(|effect|matches!(effect,Effect::Access{request:FileRequest::BeginAccess{reference},..} if reference=="old")));
+    assert!(
+        restore
+            .effects
+            .iter()
+            .any(|effect| matches!(effect,Effect::ReadFile{reference,..} if reference=="old"))
+    );
 }
 
 #[test]
@@ -367,21 +368,39 @@ fn create_selects_exactly_the_new_verified_file_and_returns_to_locked() {
     f.vault("a", PASSWORD);
     let c = f.start();
     let original = f.open(&c, "a", "old-ref", "a");
-    let r = c.create_vault("created-ref", "/synthetic/New.kdbx", "Created", PASSWORD);
-    assert!(r.changed(), "other windows must see the new checking phase");
-    let (token, bytes) = r
-        .effects
-        .into_iter()
-        .find_map(|e| match e {
-            Effect::WriteFile { token, bytes, .. } => Some((token, bytes)),
-            _ => None,
-        })
-        .unwrap();
+    let picker = c.create_vault("Created", PASSWORD);
+    assert!(
+        picker.changed(),
+        "other windows must see the new checking phase"
+    );
+    let r = c.report(
+        Outcome::SaveFilePicked {
+            token: access_token(&picker),
+            result: Ok(Some(SaveGrant {
+                token: "grant".into(),
+                display_name: "New.kdbx".into(),
+                directory: None,
+            })),
+        },
+        10,
+    );
+    let [Effect::WriteNewFile { token, bytes, .. }] = r.effects.as_slice() else {
+        panic!("expected exclusive file write");
+    };
+    assert!(c.claim_effect(*token));
     fs::write(f.dir.join("new"), bytes.as_slice()).unwrap();
     let r = c.report(
-        Outcome::FileWritten {
-            token,
-            result: Ok(()),
+        Outcome::NewFileWritten {
+            token: *token,
+            result: Ok(CreatedFile {
+                reference: "created-ref".into(),
+                display_name: "New.kdbx".into(),
+                directory: None,
+                identity: Some(FileIdentity {
+                    scope: "test".into(),
+                    value: "new-identity".into(),
+                }),
+            }),
         },
         11,
     );
@@ -411,6 +430,7 @@ fn enrollment_write_finishing_after_lock_only_releases_the_orphan() {
             _ => None,
         })
         .unwrap();
+    assert!(c.claim_effect(token));
     c.lock();
     let reply = c.report(
         Outcome::KeychainStored {
@@ -419,7 +439,9 @@ fn enrollment_write_finishing_after_lock_only_releases_the_orphan() {
         },
         10,
     );
-    assert_eq!(reply.effects, vec![Effect::KeychainDelete { account }]);
+    assert!(
+        matches!(reply.effects.as_slice(), [Effect::KeychainDelete { account: actual, .. }] if actual == &account)
+    );
     assert!(
         !c.access_view()
             .actions
@@ -446,11 +468,11 @@ fn compound_credentials_remember_only_the_last_successful_key_file() {
     let a = f.open(&c, "a", "a", "a");
     let choose = c.submit_access(AccessIntent::ChooseKeyFile(a.clone()));
     c.report(
-        Outcome::Access {
+        Outcome::OpenFilePicked {
             token: access_token(&choose),
-            result: FileResult::Selected(Some(FileSelection {
+            result: Ok(Some(FileSelection {
                 reference: "key".into(),
-                file_name: "Synthetic.keyx".into(),
+                display_name: "Synthetic.keyx".into(),
                 directory: None,
                 writable: Some(false),
             })),
@@ -469,9 +491,9 @@ fn compound_credentials_remember_only_the_last_successful_key_file() {
     );
     let pending = f.read(&c, f.unlock(&c, &a, PASSWORD), "a", "a");
     c.report(
-        Outcome::Access {
+        Outcome::FileRead {
             token: access_token(&pending),
-            result: FileResult::Failed(keelune_core::FileError::NotFound),
+            result: Err(keelune_core::FileError::NotFound),
         },
         0,
     );
@@ -481,9 +503,9 @@ fn compound_credentials_remember_only_the_last_successful_key_file() {
     );
     let cancel = c.submit_access(AccessIntent::ChooseKeyFile(a.clone()));
     c.report(
-        Outcome::Access {
+        Outcome::OpenFilePicked {
             token: access_token(&cancel),
-            result: FileResult::Selected(None),
+            result: Ok(None),
         },
         0,
     );
@@ -517,6 +539,7 @@ fn different_file_reusing_a_reference_never_inherits_the_old_identity_or_registr
             _ => None,
         })
         .unwrap();
+    assert!(c.claim_effect(token));
     c.report(
         Outcome::KeychainStored {
             token,
@@ -563,9 +586,9 @@ fn corrupt_registry_or_failed_enumeration_never_deletes_secure_storage() {
         })
         .unwrap();
     let r = c.report(
-        Outcome::KeychainListFailed {
+        Outcome::KeychainListed {
             token,
-            error: keelune_core::KeychainError::Failed,
+            result: Err(keelune_core::KeychainError::Failed),
         },
         0,
     );
@@ -574,7 +597,7 @@ fn corrupt_registry_or_failed_enumeration_never_deletes_secure_storage() {
         c.report(
             Outcome::KeychainListed {
                 token,
-                accounts: vec!["unverified".into()]
+                result: Ok(vec!["unverified".into()])
             },
             0
         )
@@ -591,9 +614,9 @@ fn failed_keychain_delete_is_reported_without_retry_or_state_change() {
     f.open(&c, "v", "v", "v");
     let before = c.access_view();
     let r = c.report(
-        Outcome::KeychainDeleteFailed {
-            account: "orphan".into(),
-            error: keelune_core::KeychainError::Failed,
+        Outcome::KeychainDeleted {
+            token: 0,
+            result: Err(keelune_core::KeychainError::Failed),
         },
         0,
     );
@@ -644,9 +667,9 @@ fn candidate_error_and_cancel_keep_the_old_target_and_same_names_remain_distinct
     assert_eq!(c.access_view().recent.len(), 1);
     let r = c.submit_access(AccessIntent::OpenFile);
     c.report(
-        Outcome::Access {
+        Outcome::OpenFilePicked {
             token: access_token(&r),
-            result: FileResult::Selected(None),
+            result: Ok(None),
         },
         1,
     );
@@ -708,7 +731,12 @@ fn startup_refuses_replaced_file_and_retry_remains_bound_to_the_original_grant()
     assert!(target.unavailable_reason.is_some());
     assert!(f.unlock(&restarted, &id, PASSWORD).effects.is_empty());
     let retry = restarted.submit_access(AccessIntent::Retry(id.clone()));
-    assert!(retry.effects.iter().any(|e| matches!(e, Effect::Access {request: FileRequest::BeginAccess{reference}, ..} if reference=="original")));
+    assert!(
+        retry
+            .effects
+            .iter()
+            .any(|e| matches!(e, Effect::ReadFile {reference, ..} if reference=="original"))
+    );
     f.read(&restarted, retry, "v", "inode-a");
     assert!(
         restarted
@@ -728,9 +756,9 @@ fn reauthorization_rejects_missing_identity_and_other_identity_namespaces() {
     let id = f.open(&c, "v", "original", "a");
     let r = f.unlock(&c, &id, PASSWORD);
     c.report(
-        Outcome::Access {
+        Outcome::FileRead {
             token: access_token(&r),
-            result: FileResult::Failed(keelune_core::FileError::PermissionDenied),
+            result: Err(keelune_core::FileError::PermissionDenied),
         },
         0,
     );
@@ -746,33 +774,23 @@ fn reauthorization_rejects_missing_identity_and_other_identity_namespaces() {
             c.submit_access(AccessIntent::Reauthorize(id.clone())),
             "candidate",
         );
-        let open = c.report(
-            Outcome::Access {
-                token: access_token(&chosen),
-                result: FileResult::Lease("owned".into()),
-            },
-            0,
-        );
+        let open = chosen;
         let reply = c.report(
-            Outcome::Access {
+            Outcome::FileRead {
                 token: access_token(&open),
-                result: FileResult::Opened {
-                    file: fs::File::open(f.dir.join("v")).unwrap(),
+                result: Ok(FileRead {
+                    bytes: Zeroizing::new(fs::read(f.dir.join("v")).unwrap()),
                     identity,
-                },
+                    writable: Some(true),
+                }),
             },
             0,
         );
         assert_eq!(
             reply.effects,
-            vec![
-                Effect::EndAccess {
-                    lease: "owned".into()
-                },
-                Effect::ReleaseReference {
-                    reference: "candidate".into()
-                }
-            ]
+            vec![Effect::ReleaseReference {
+                reference: "candidate".into()
+            }]
         );
         assert_eq!(
             c.access_view().issue.unwrap().kind,
@@ -835,53 +853,14 @@ fn actual_screen_lock_notifies_the_locked_form_but_deactivation_keeps_its_draft(
 #[cfg(unix)]
 #[test]
 fn late_read_finishes_without_broadcasting_another_windows_lock() {
-    use std::io::Write;
-    use std::os::{fd::OwnedFd, unix::net::UnixStream};
-    use std::sync::Arc;
     let f = Fixture::new();
     f.vault("v", PASSWORD);
-    let c = Arc::new(f.start());
+    let c = f.start();
     let id = f.open(&c, "v", "v", "v");
-    let r = f.unlock(&c, &id, PASSWORD);
-    let open = c.report(
-        Outcome::Access {
-            token: access_token(&r),
-            result: FileResult::Lease("lease".into()),
-        },
-        0,
-    );
-    let token = access_token(&open);
-    let (mut writer, reader) = UnixStream::pair().unwrap();
-    writer
-        .set_write_timeout(Some(std::time::Duration::from_secs(5)))
-        .unwrap();
-    let worker = Arc::clone(&c);
-    let blocked = std::thread::spawn(move || {
-        worker.report(
-            Outcome::Access {
-                token,
-                result: FileResult::Opened {
-                    file: fs::File::from(OwnedFd::from(reader)),
-                    identity: Some(FileIdentity {
-                        scope: "test".into(),
-                        value: "v".into(),
-                    }),
-                },
-            },
-            1,
-        )
-    });
-    // Exceed the socket buffer so the worker must already be reading outside the session lock.
-    writer.write_all(&vec![0; 4 * 1024 * 1024]).unwrap();
+    let pending = f.unlock(&c, &id, PASSWORD);
     assert!(c.lock().changed());
-    drop(writer);
-    let late = blocked.join().unwrap();
-    assert_eq!(
-        late.effects,
-        vec![Effect::EndAccess {
-            lease: "lease".into()
-        }]
-    );
+    let late = f.read(&c, pending, "v", "v");
+    assert!(late.effects.is_empty());
     assert!(!late.changed());
     assert_eq!(c.access_view().phase, AccessPhase::Locked);
 }
@@ -895,35 +874,25 @@ fn disabling_quick_unlock_while_the_authenticated_file_is_opening_revokes_it() {
     f.read(&c, f.unlock(&c, &id, PASSWORD), "v", "v");
     let secret = f.enable_and_lock(&c, &id);
     let file = f.authenticate(&c, &id, secret);
-    let open = c.report(
-        Outcome::Access {
-            token: access_token(&file),
-            result: FileResult::Lease("owned".into()),
-        },
-        0,
-    );
+    let open = file;
     c.set_quick_unlock(&id, false, 1);
     let late = c.report(
-        Outcome::Access {
+        Outcome::FileRead {
             token: access_token(&open),
-            result: FileResult::Opened {
-                file: fs::File::open(f.dir.join("v")).unwrap(),
+            result: Ok(FileRead {
+                bytes: Zeroizing::new(fs::read(f.dir.join("v")).unwrap()),
                 identity: Some(FileIdentity {
                     scope: "test".into(),
                     value: "v".into(),
                 }),
-            },
+                writable: Some(true),
+            }),
         },
         2,
     );
     assert_eq!(c.access_view().phase, AccessPhase::Locked);
     assert!(!late.changed());
-    assert_eq!(
-        late.effects,
-        vec![Effect::EndAccess {
-            lease: "owned".into()
-        }]
-    );
+    assert!(late.effects.is_empty());
 }
 
 #[test]
@@ -933,14 +902,14 @@ fn valid_drop_selects_the_checked_file_and_a_busy_drop_returns_only_its_handle()
     let c = f.start();
 
     let drop = c.file_dropped("first".into());
-    assert!(matches!(drop.effects.as_slice(), [Effect::Access {
-        request: FileRequest::CreateReference {handle}, ..
-    }] if handle == "first"));
+    assert!(
+        matches!(drop.effects.as_slice(), [Effect::CreateReference {handle, ..}] if handle == "first")
+    );
     assert!(c.access_view().target.is_none());
     let extra = c.file_dropped("second".into());
     assert_eq!(
         extra.effects,
-        vec![Effect::ReleaseDrop {
+        vec![Effect::DiscardHandle {
             handle: "second".into()
         }]
     );
@@ -958,7 +927,7 @@ fn valid_drop_selects_the_checked_file_and_a_busy_drop_returns_only_its_handle()
     let extra = c.file_dropped("workspace".into());
     assert_eq!(
         extra.effects,
-        vec![Effect::ReleaseDrop {
+        vec![Effect::DiscardHandle {
             handle: "workspace".into()
         }]
     );
@@ -992,6 +961,7 @@ fn protected_storage_update_failure_preserves_the_unlocked_session_and_durable_p
             _ => None,
         })
         .unwrap();
+    assert!(c.claim_effect(token));
     let failed = c.report(
         Outcome::KeychainStored {
             token,

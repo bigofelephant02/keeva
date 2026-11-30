@@ -196,10 +196,7 @@ pub fn workspace_reveal(
     id: String,
     key: String,
 ) -> Result<RevealedFieldView, OpenErrorView> {
-    let now_ms = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_err(|_| OpenErrorView::Io)?
-        .as_millis() as i64;
+    let now_ms = super::session::now_ms_i64()?;
     let (value, deadline_ms) = core().workspace_reveal(&session, &id, &key, now_ms)?;
     Ok(RevealedFieldView {
         value: value.as_str().to_owned(),
