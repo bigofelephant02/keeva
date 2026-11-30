@@ -1,4 +1,4 @@
-//! One draft-bound file picker flow. Only Rust reads and encrypts the selected descriptor.
+//! One draft-bound file picker flow. Only Rust reads and stages the selected descriptor.
 
 use std::{fs::File, io::Read};
 
@@ -81,11 +81,19 @@ impl PendingPicker {
         self.phase = phase;
         self.token = state.token();
         let token = self.token;
-        state.draft_picker = Some(self);
+        self.park(state);
         AttachmentPickerReply {
             effects: vec![Effect::Access { token, request }],
             status: None,
         }
+    }
+
+    fn park(self, state: &mut State) {
+        state
+            .unlocked
+            .as_mut()
+            .expect("validated picker has an unlocked workspace")
+            .draft_picker = Some(self);
     }
 
     fn validate(&self, state: &State) -> Result<(), Error> {
@@ -95,7 +103,10 @@ impl PendingPicker {
         let session = &self.revision.session;
         state.ensure_draft_idle(session)?;
         let unlocked = super::authorized(state.unlocked.as_ref(), session)?;
-        state.drafts.current_record(unlocked, &self.revision)?;
+        let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+        unlocked
+            .drafts
+            .current_record(session, auth, &self.revision)?;
         Ok(())
     }
 }
@@ -127,7 +138,11 @@ impl Core {
         operation: u64,
     ) -> Result<AttachmentPickerReply, Error> {
         self.with(|state| {
-            if state.draft_picker.is_some() {
+            if state
+                .unlocked
+                .as_ref()
+                .is_some_and(|unlocked| unlocked.draft_picker.is_some())
+            {
                 return Err(Error::Busy);
             }
             let pending = PendingPicker {
@@ -153,10 +168,11 @@ impl Core {
 
     pub fn decide_draft_attachment(&self, token: Token, replace: bool) -> AttachmentPickerReply {
         self.with(|state| {
-            let Some(mut pending) = state
-                .draft_picker
-                .take_if(|pending| pending.token == token && pending.phase == Phase::Confirm)
-            else {
+            let Some(mut pending) = state.unlocked.as_mut().and_then(|unlocked| {
+                unlocked
+                    .draft_picker
+                    .take_if(|pending| pending.token == token && pending.phase == Phase::Confirm)
+            }) else {
                 return AttachmentPickerReply::default();
             };
             if !replace {
@@ -189,9 +205,11 @@ impl Core {
         token: Token,
         result: FileResult,
     ) -> Transition {
-        let Some(mut pending) = state.draft_picker.take_if(|pending| {
-            pending.token == token
-                && matches!(pending.phase, Phase::Choose | Phase::Access | Phase::Open)
+        let Some(mut pending) = state.unlocked.as_mut().and_then(|unlocked| {
+            unlocked.draft_picker.take_if(|pending| {
+                pending.token == token
+                    && matches!(pending.phase, Phase::Choose | Phase::Access | Phase::Open)
+            })
         }) else {
             return self.release_attachment_receipt(state, result).into();
         };
@@ -215,9 +233,12 @@ impl Core {
                     validate_name(&source.name)?;
                     let unlocked =
                         super::authorized(state.unlocked.as_ref(), &pending.revision.session)?;
-                    let (record, auth) =
-                        state.drafts.current_record(unlocked, &pending.revision)?;
-                    let form = record.open(auth)?.form;
+                    let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+                    let form = &unlocked
+                        .drafts
+                        .current_record(&pending.revision.session, auth, &pending.revision)?
+                        .payload
+                        .form;
                     Ok(form.attachments.iter().any(|file| file.name == source.name))
                 })();
                 match same_name {
@@ -226,7 +247,7 @@ impl Core {
                         pending.phase = Phase::Confirm;
                         pending.token = state.token();
                         let token = pending.token;
-                        state.draft_picker = Some(pending);
+                        pending.park(state);
                         AttachmentPickerReply {
                             effects: vec![],
                             status: Some(AttachmentPickerStatus::ConfirmReplacement {
@@ -262,7 +283,7 @@ impl Core {
                     file,
                 };
                 pending.phase = Phase::Read;
-                state.draft_picker = Some(pending);
+                pending.park(state);
                 Transition::Read(task)
             }
             (_, FileResult::Failed(error)) => pending
@@ -291,8 +312,9 @@ impl Core {
             }
             FileResult::Lease(lease)
                 if state
-                    .draft_picker
+                    .unlocked
                     .as_ref()
+                    .and_then(|unlocked| unlocked.draft_picker.as_ref())
                     .and_then(|pending| pending.lease.as_ref())
                     != Some(&lease) =>
             {
@@ -311,22 +333,28 @@ impl Core {
         let staged = self.stage_attachment(&mut task, &mut upload);
         drop(task.file);
         self.with(|state| {
-            let Some(pending) = state
-                .draft_picker
-                .take_if(|pending| pending.token == task.token && pending.phase == Phase::Read)
-            else {
+            let Some(pending) = state.unlocked.as_mut().and_then(|unlocked| {
+                unlocked
+                    .draft_picker
+                    .take_if(|pending| pending.token == task.token && pending.phase == Phase::Read)
+            }) else {
                 return AttachmentPickerReply::default();
             };
             let result = staged.and_then(|()| {
                 pending
                     .validate(state)
                     .map_err(AttachmentPickerStatus::Rejected)?;
-                let unlocked = super::authorized(state.unlocked.as_ref(), &task.session)
+                let unlocked = super::authorized_mut(state.unlocked.as_mut(), &task.session)
                     .map_err(AttachmentPickerStatus::Rejected)?;
-                state
+                let auth = unlocked
+                    .draft_auth
+                    .as_ref()
+                    .ok_or(AttachmentPickerStatus::Rejected(Error::Unavailable))?;
+                unlocked
                     .drafts
                     .finish_attachment(
-                        unlocked,
+                        &task.session,
+                        auth,
                         upload.as_ref().expect("staged attachment has an upload"),
                         pending.operation,
                     )
@@ -335,8 +363,9 @@ impl Core {
             });
             if result.is_err()
                 && let Some(upload) = upload.as_ref()
+                && let Ok(unlocked) = super::authorized_mut(state.unlocked.as_mut(), &task.session)
             {
-                state.drafts.cancel_attachment_upload(upload);
+                unlocked.drafts.cancel_attachment_upload(upload);
             }
             match result {
                 Ok(status) | Err(status) => pending.finish(Some(status)),
@@ -361,14 +390,17 @@ impl Core {
         let grant = self
             .with(|state| {
                 let pending = state
-                    .draft_picker
+                    .unlocked
                     .as_ref()
+                    .and_then(|unlocked| unlocked.draft_picker.as_ref())
                     .filter(|pending| pending.token == task.token && pending.phase == Phase::Read)
                     .ok_or(Error::AttachmentExpired)?;
                 pending.validate(state)?;
-                let unlocked = super::authorized(state.unlocked.as_ref(), &task.session)?;
-                state.drafts.begin_attachment(
-                    unlocked,
+                let unlocked = super::authorized_mut(state.unlocked.as_mut(), &task.session)?;
+                let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+                unlocked.drafts.begin_attachment(
+                    &task.session,
+                    auth,
                     &task.revision,
                     task.source.name.clone(),
                     size,

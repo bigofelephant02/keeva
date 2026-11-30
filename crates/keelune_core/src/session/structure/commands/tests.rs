@@ -365,5 +365,12 @@ fn read_only_vault_cannot_hold_a_structural_preview() {
             WriteRestriction::FilePermission
         ))
     );
-    core.with(|state| assert!(state.structure_command.is_none()));
+    core.with(|state| {
+        assert!(
+            unlocked(state, &session)
+                .unwrap()
+                .structure_command
+                .is_none()
+        )
+    });
 }

@@ -136,15 +136,11 @@ impl Core {
         let digest = &factors.digest;
         let database = kdbx::read_with_canonical_factors(encrypted, digest, key_file)
             .map_err(|_| Error::ReadbackUnavailable)?;
-        let draft_auth = self.draft_salt.as_ref().and_then(|salt| {
-            draft::Authenticated::derive(
-                salt,
-                observed.identity.clone(),
-                encrypted,
-                digest,
-                key_file,
-            )
-        });
+        let draft_auth = if self.supports_safe_save {
+            draft::Authenticated::new(observed.identity.clone(), encrypted, digest, key_file)
+        } else {
+            None
+        };
         Ok(VerifiedModel {
             database,
             draft_auth,
@@ -198,27 +194,31 @@ impl Core {
                 let current = save.epoch == state.epoch;
                 let (keep_reference, recent_saved) =
                     self.record_published_identity(state, &save, &version, reply);
-                save.operation.complete(state, &save.original);
-                if let Some(model) = model.filter(|_| current) {
-                    let event = save.operation.event(&model.database, &save.session);
-                    let snapshot = state.token();
-                    if let (Some(event), Some(live)) = (event, state.unlocked.as_mut()) {
-                        save.operation.update_history(
-                            &mut state.structure_history,
-                            &live.database,
-                            &model.database,
-                            &save.original,
-                            &version,
-                        );
-                        live.database = model.database;
-                        live.draft_auth = model.draft_auth;
-                        live.digest = model.digest;
-                        live.snapshot = snapshot;
-                        state.structure_command = None;
-                        state.settings_preview = None;
-                        reply.events.push(event);
-                        if !recent_saved {
-                            reply.events.push(Event::RecentSaveFailed);
+                if current {
+                    let snapshot = model.as_ref().map(|_| state.token());
+                    if let Ok(live) = workspace::unlocked_mut(state, &save.session) {
+                        save.operation.complete(live, &save.original);
+                        if let Some((model, snapshot)) = model.zip(snapshot)
+                            && let Some(event) =
+                                save.operation.event(&model.database, &save.session)
+                        {
+                            save.operation.update_history(
+                                &mut live.structure_history,
+                                &live.database,
+                                &model.database,
+                                &save.original,
+                                &version,
+                            );
+                            live.database = model.database;
+                            live.draft_auth = model.draft_auth;
+                            live.digest = model.digest;
+                            live.snapshot = snapshot;
+                            live.structure_command = None;
+                            live.settings_preview = None;
+                            reply.events.push(event);
+                            if !recent_saved {
+                                reply.events.push(Event::RecentSaveFailed);
+                            }
                         }
                     }
                 }

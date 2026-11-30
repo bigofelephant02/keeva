@@ -230,6 +230,16 @@ pub(super) fn unlocked<'a>(s: &'a State, session: &str) -> Result<&'a Unlocked, 
         .ok_or(OpenError::StaleSession)
 }
 
+pub(super) fn unlocked_mut<'a>(
+    s: &'a mut State,
+    session: &str,
+) -> Result<&'a mut Unlocked, OpenError> {
+    s.unlocked
+        .as_mut()
+        .filter(|u| u.workspace == session)
+        .ok_or(OpenError::StaleSession)
+}
+
 pub(super) fn write_restriction(state: &State, vault: &Unlocked) -> Option<WriteRestriction> {
     if state
         .access
@@ -573,6 +583,9 @@ impl Core {
     pub fn workspace_open_website(&self, session: &str, id: &str) -> Result<Reply, OpenError> {
         self.with(|s| {
             let u = unlocked(s, session)?;
+            if u.pending_url.is_some() {
+                return Err(OpenError::Busy);
+            }
             let entry = entry_ref(u, id)?;
             if trash_groups(&u.database).contains(&entry.parent().id()) {
                 return Err(OpenError::NoSuchItem);
@@ -580,7 +593,7 @@ impl Core {
             let address = field_text(&entry, fields::URL).map_err(|_| OpenError::InvalidWebsite)?;
             let address = website_address(&address)?;
             let token = s.token();
-            s.pending_url = Some(PendingUrl {
+            unlocked_mut(s, session)?.pending_url = Some(PendingUrl {
                 token,
                 address: Some(zeroize::Zeroizing::new(address.into())),
             });

@@ -7,7 +7,7 @@ use super::{
 };
 use crate::session::{
     Core, OpenError, State, Token, Unlocked,
-    workspace::{WriteRestriction, entry_ref, group_id, unlocked, write_restriction},
+    workspace::{WriteRestriction, entry_ref, group_id, unlocked, unlocked_mut, write_restriction},
 };
 
 pub enum ObjectRef<'a> {
@@ -459,7 +459,7 @@ fn pending<'a>(
     reference: Token,
 ) -> Result<(&'a Database, &'a Pending), CommandError> {
     let vault = writable(state, session)?;
-    let pending = state
+    let pending = vault
         .structure_command
         .as_ref()
         .filter(|pending| pending.reference == reference && pending.snapshot == vault.snapshot)
@@ -514,20 +514,24 @@ impl Core {
         intent: Intent<'_>,
     ) -> Result<Preview, CommandError> {
         self.with(|state| {
-            unlocked(state, session).map_err(CommandError::Access)?;
             // Even a rejected new selection supersedes the old menu.
-            state.structure_command = None;
+            unlocked_mut(state, session)
+                .map_err(CommandError::Access)?
+                .structure_command = None;
             let reference = state.token();
             let vault = writable(state, session)?;
             let source_version = source_version(vault)?;
             let plan = Plan::new(vault, source_version, intent)?;
             let preview = plan.preview(&vault.database, reference)?;
-            state.structure_command = Some(Pending {
+            let pending = Pending {
                 reference,
                 snapshot: vault.snapshot,
                 source_version,
                 plan,
-            });
+            };
+            unlocked_mut(state, session)
+                .map_err(CommandError::Access)?
+                .structure_command = Some(pending);
             Ok(preview)
         })
     }
@@ -539,15 +543,15 @@ impl Core {
         reference: Token,
     ) -> Result<(), CommandError> {
         self.with(|state| {
-            unlocked(state, session).map_err(CommandError::Access)?;
-            if state
+            let vault = unlocked_mut(state, session).map_err(CommandError::Access)?;
+            if vault
                 .structure_command
                 .as_ref()
                 .is_none_or(|pending| pending.reference != reference)
             {
                 return Err(CommandError::Expired);
             }
-            state.structure_command = None;
+            vault.structure_command = None;
             Ok(())
         })
     }

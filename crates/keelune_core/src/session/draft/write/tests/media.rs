@@ -152,7 +152,7 @@ fn replacing_and_removing_attachments_writes_one_history_snapshot() {
 }
 
 #[test]
-fn locking_discards_partial_bytes_and_recovers_accepted_attachment() {
+fn locking_discards_draft_and_all_staged_attachments() {
     let fixture = Fixture::new(&source());
     let core = &fixture.core;
     let empty = core
@@ -189,35 +189,34 @@ fn locking_discards_partial_bytes_and_recovers_accepted_attachment() {
     );
     let reopened = "synthetic-reopened-workspace";
     fixture.authenticate(reopened);
-    let edit = core.resume_draft(reopened).unwrap().unwrap();
-    assert_eq!(edit.form.attachments.len(), 1);
-    assert!(edit.form.attachments[0].name.as_str() == "kept.bin");
-    assert_eq!(edit.form.attachments[0].state, AttachmentState::Added);
+    assert!(core.resume_draft(reopened).unwrap().is_none());
     assert_eq!(
         core.finish_draft_attachment(reopened, &partial, 3).err(),
         Some(Error::StaleSession)
     );
-    let now_allowed = core
-        .begin_draft_attachment(reopened, &edit.revision, text("partial.bin"), 0, false)
-        .unwrap();
-    core.cancel_draft_attachment(reopened, &now_allowed)
-        .unwrap();
-    let candidate = core
-        .prepare_draft_candidate(reopened, &edit.revision, &fixture.identity, &fixture.bytes)
-        .unwrap();
-    let saved = fixture.read_candidate(&candidate);
-    let entry = saved
-        .entry(EntryId::from_uuid(edit.revision.draft))
-        .unwrap();
-    assert!(entry.attachment_by_name("partial.bin").is_none());
+    let draft = accepted.revision.draft;
+    let blob = accepted.form.attachments[0].blob.unwrap();
+    core.with(|state| {
+        let unlocked = state.unlocked.as_ref().unwrap();
+        assert!(!unlocked.drafts.has_draft());
+        assert!(!unlocked.drafts.uploads.has_pending(draft));
+        assert!(unlocked.drafts.uploads.open_chunk(draft, blob, 0).is_err());
+        assert!(!unlocked.database.iter_all_entries().any(|entry| {
+            entry
+                .fields
+                .get(fields::TITLE)
+                .is_some_and(|title| title.get() == "New synthetic record")
+        }));
+    });
     assert!(
-        entry
-            .attachment_by_name("kept.bin")
-            .unwrap()
-            .data
-            .get()
-            .as_slice()
-            == [1, 3]
+        core.begin_draft(
+            reopened,
+            Target::New {
+                template: Template::Login,
+                group: None
+            }
+        )
+        .is_ok()
     );
 }
 
@@ -244,17 +243,13 @@ fn branching_from_undo_releases_an_attachment_kept_only_for_redo() {
     let blob = edit.form.attachments[0].blob.unwrap();
     let retained = || {
         core.with(|state| {
-            let auth = state
+            state
                 .unlocked
                 .as_ref()
                 .unwrap()
-                .draft_auth
-                .as_ref()
-                .unwrap();
-            state
                 .drafts
                 .uploads
-                .open_chunk(auth, draft, blob, 0)
+                .open_chunk(draft, blob, 0)
                 .is_ok()
         })
     };

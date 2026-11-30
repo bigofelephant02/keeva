@@ -47,9 +47,12 @@ impl Operation {
         }
     }
 
-    pub(super) fn is_current(&self, state: &State, vault: &Unlocked) -> bool {
+    pub(super) fn is_current(&self, vault: &Unlocked) -> bool {
         match self {
-            Self::Draft { revision, .. } => state.drafts.is_current(vault, revision),
+            Self::Draft { revision, .. } => vault
+                .draft_auth
+                .as_ref()
+                .is_some_and(|auth| vault.drafts.is_current(&vault.workspace, auth, revision)),
             Self::Structure(command) => vault.snapshot == command.snapshot,
             Self::DeleteHistory(deletion) => vault.snapshot == deletion.snapshot,
             Self::Replay(replay) => vault.snapshot == replay.reference,
@@ -85,9 +88,9 @@ impl Operation {
         }
     }
 
-    pub(super) fn complete(&self, state: &mut State, original: &FileVersion) {
+    pub(super) fn complete(&self, vault: &mut Unlocked, original: &FileVersion) {
         if let Self::Draft { revision, .. } = self {
-            state
+            vault
                 .drafts
                 .complete_saved(revision, &original.identity, original.digest);
         }
@@ -168,7 +171,7 @@ impl Core {
         }
         let factors = self.with(|state| {
             let vault = save_workspace(state, session)?;
-            if !operation.is_current(state, vault) {
+            if !operation.is_current(vault) {
                 return Err(Error::Stale);
             }
             source_factors(vault, observed)

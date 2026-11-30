@@ -46,22 +46,19 @@ impl Core {
         let base: [u8; 32] = Sha256::digest(encrypted).into();
         let (binding, payload, digest, key_file) = self.with(|state| {
             let unlocked = authorized(state.unlocked.as_ref(), session)?;
-            let (auth, index) = state.drafts.check(unlocked, revision)?;
-            let record = &state.drafts.sealed[index];
-            if record.binding.version != revision.version {
-                return Err(Error::StaleRevision.into());
-            }
+            let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+            let record = unlocked.drafts.current_record(session, auth, revision)?;
             let key_file = auth.authorized_source_factor(identity, &base)?;
             if !record.binding.dirty {
                 return Err(CandidateError::NoChanges);
             }
-            let payload = record.open(auth)?;
+            let payload = &record.payload;
             if payload.form.title_required() {
                 return Err(Error::TitleRequired.into());
             }
             Ok((
                 record.binding.clone(),
-                payload,
+                payload.clone(),
                 unlocked.digest.clone(),
                 key_file,
             ))
@@ -77,10 +74,8 @@ impl Core {
             source.prepare(|database| apply(database, &binding, &payload, &additions))?;
         self.with(|state| {
             let unlocked = authorized(state.unlocked.as_ref(), session)?;
-            let (_, index) = state.drafts.check(unlocked, revision)?;
-            if state.drafts.sealed[index].binding.version != revision.version {
-                return Err(Error::StaleRevision.into());
-            }
+            let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+            unlocked.drafts.current_record(session, auth, revision)?;
             Ok(candidate)
         })
     }
@@ -102,11 +97,12 @@ impl Core {
                 // Fetch a bounded slice so a system lock never waits on the complete file.
                 let chunk = self.with(|state| {
                     let unlocked = authorized(state.unlocked.as_ref(), session)?;
-                    let (_, auth) = state.drafts.current_record(unlocked, revision)?;
-                    state
+                    let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+                    unlocked.drafts.current_record(session, auth, revision)?;
+                    unlocked
                         .drafts
                         .uploads
-                        .open_chunk(auth, revision.draft, id, index)
+                        .open_chunk(revision.draft, id, index)
                 })?;
                 if chunk.len() > attachment.size.saturating_sub(bytes.len()) {
                     return Err(Error::ProtectionFailed);

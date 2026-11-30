@@ -5,7 +5,12 @@ use uuid::Uuid;
 use zeroize::Zeroizing;
 
 use super::{Error, attachments::Attachment, digest};
-use crate::session::totp;
+use crate::{
+    session::totp,
+    template::{STANDARD_LABELS, STANDARD_NAMES},
+};
+
+pub use crate::template::{StandardField, Template};
 
 const MAX_FIELD_BYTES: usize = 8192;
 const MAX_NAME_BYTES: usize = 4096;
@@ -13,107 +18,6 @@ const MAX_FIELDS: usize = 128;
 const MAX_ENTRY_TAGS: usize = 64;
 const MAX_TAG_BYTES: usize = 128;
 const MAX_TAG_PAYLOAD: usize = 2048;
-
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub enum Template {
-    Login,
-    SecureNote,
-    BankCard,
-    Identity,
-    Server,
-}
-
-const STANDARD_NAMES: [&str; 5] = [
-    fields::TITLE,
-    fields::USERNAME,
-    fields::PASSWORD,
-    fields::URL,
-    fields::NOTES,
-];
-// Reserve the standard labels for new custom keys. Imported keys keep their
-// spelling and remain editable by their exact stored name.
-const STANDARD_LABELS: [&str; 5] = ["标题", "用户名", "密码", "网址", "备注"];
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
-pub enum StandardField {
-    Username,
-    Password,
-    Url,
-    Notes,
-}
-
-impl StandardField {
-    const ALL: [Self; 4] = [Self::Username, Self::Password, Self::Url, Self::Notes];
-
-    fn name(self) -> &'static str {
-        match self {
-            Self::Username => fields::USERNAME,
-            Self::Password => fields::PASSWORD,
-            Self::Url => fields::URL,
-            Self::Notes => fields::NOTES,
-        }
-    }
-}
-
-impl Template {
-    pub(super) fn key(self) -> &'static str {
-        match self {
-            Self::Login => "login",
-            Self::SecureNote => "secureNote",
-            Self::BankCard => "bankCard",
-            Self::Identity => "identity",
-            Self::Server => "server",
-        }
-    }
-
-    fn fields(self) -> &'static [(&'static str, bool)] {
-        match self {
-            Self::Login => &[
-                (fields::TITLE, false),
-                (fields::USERNAME, false),
-                (fields::PASSWORD, true),
-                (fields::URL, false),
-                (fields::NOTES, false),
-            ],
-            Self::SecureNote => &[(fields::TITLE, false), (fields::NOTES, false)],
-            Self::BankCard => &[
-                (fields::TITLE, false),
-                ("持卡人", false),
-                ("卡号", true),
-                ("有效期", false),
-                ("安全码", true),
-                (fields::NOTES, false),
-            ],
-            Self::Identity => &[
-                (fields::TITLE, false),
-                ("姓名", false),
-                ("证件号码", true),
-                ("出生日期", false),
-                (fields::NOTES, false),
-            ],
-            Self::Server => &[
-                (fields::TITLE, false),
-                (fields::USERNAME, false),
-                (fields::PASSWORD, true),
-                ("主机", false),
-                ("端口", false),
-                ("私钥", true),
-                (fields::NOTES, false),
-            ],
-        }
-    }
-
-    fn from_existing(entry: &EntryRef<'_>) -> Option<Self> {
-        match entry.fields.get("Keeplune.Type")?.get().as_str() {
-            "login" => Some(Self::Login),
-            "secureNote" => Some(Self::SecureNote),
-            "bankCard" => Some(Self::BankCard),
-            "identity" => Some(Self::Identity),
-            "server" => Some(Self::Server),
-            _ => None,
-        }
-    }
-}
 
 #[derive(Clone, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Field {
@@ -236,7 +140,10 @@ impl Form {
     }
 
     pub(super) fn existing(entry: &EntryRef<'_>, max_bytes: usize) -> Result<Self, Error> {
-        let template = Template::from_existing(entry);
+        let template = entry
+            .fields
+            .get("Keeplune.Type")
+            .and_then(|value| Template::from_key(value.get().as_str()));
         let mut fields = Vec::new();
         let mut bytes = 0_usize;
         for (name, value) in &entry.fields {

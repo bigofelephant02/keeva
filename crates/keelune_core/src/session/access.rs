@@ -256,7 +256,7 @@ impl State {
 }
 impl Core {
     fn commit_record(&self, library: &str) -> Result<Option<Evidence>, save::RecoveryHold> {
-        if self.draft_salt.is_none() {
+        if !self.supports_safe_save {
             return Ok(None);
         }
         let Some(data) = self.local_data.get() else {
@@ -374,24 +374,6 @@ impl Core {
                 );
             }
         }
-        if let Some(original) = s
-            .close_request
-            .as_ref()
-            .and_then(close::PendingClose::authentication_target)
-        {
-            actions.retain(|action| {
-                action.id.as_deref() == Some(original)
-                    && matches!(
-                        action.kind,
-                        A::Retry
-                            | A::Reauthorize
-                            | A::ChooseKeyFile
-                            | A::ClearKeyFile
-                            | A::UnlockWithPassword
-                            | A::QuickUnlock
-                    )
-            });
-        }
         AccessView {
             biometric: s.access.biometric,
             phase,
@@ -479,7 +461,6 @@ impl Core {
             s.access.capability_query = None;
             s.sweep = None;
             s.lock(&mut reply, LockReason::Manual);
-            s.drafts.clear();
             s.close_request = None;
             let refs = self.take_selection(s);
             self.release_access_refs(s, refs, &mut reply);
@@ -549,8 +530,9 @@ impl Core {
         for reference in refs {
             if !seen.insert(reference.clone())
                 || s.create.as_ref().is_some_and(|p| p.reference == reference)
-                || s.draft_picker
+                || s.unlocked
                     .as_ref()
+                    .and_then(|vault| vault.draft_picker.as_ref())
                     .is_some_and(|picker| picker.retains(&reference))
                 || s.credential_picker.retains(&reference)
                 || s.pending_save
@@ -585,12 +567,7 @@ impl Core {
     fn dropped_inner(&self, handle: String) -> Reply {
         self.with(|s| {
             let mut reply = Reply::default();
-            if s.access.stopped
-                || !matches!(s.phase(), AccessPhase::Welcome | AccessPhase::Locked)
-                || s.close_request
-                    .as_ref()
-                    .and_then(close::PendingClose::authentication_target)
-                    .is_some()
+            if s.access.stopped || !matches!(s.phase(), AccessPhase::Welcome | AccessPhase::Locked)
             {
                 reply.effects.push(Effect::ReleaseDrop { handle });
             } else {

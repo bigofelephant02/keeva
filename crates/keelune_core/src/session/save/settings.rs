@@ -67,7 +67,9 @@ impl Core {
     ) -> Result<LibrarySettingsPreview, Error> {
         self.with(|state| {
             save_workspace(state, session)?;
-            state.settings_preview = None;
+            workspace::unlocked_mut(state, session)
+                .map_err(|_| Error::Stale)?
+                .settings_preview = None;
             if state.pending_save.is_some() {
                 return Err(Error::Busy);
             }
@@ -86,7 +88,9 @@ impl Core {
             )?;
             let impact = plan.impact();
             let reference = state.token();
-            state.settings_preview = Some(SettingsPreview {
+            workspace::unlocked_mut(state, session)
+                .map_err(|_| Error::Stale)?
+                .settings_preview = Some(SettingsPreview {
                 reference,
                 snapshot,
                 plan: Arc::new(plan),
@@ -105,15 +109,15 @@ impl Core {
         reference: Token,
     ) -> Result<(), Error> {
         self.with(|state| {
-            workspace::unlocked(state, session).map_err(|_| Error::Stale)?;
-            if state
+            let vault = workspace::unlocked_mut(state, session).map_err(|_| Error::Stale)?;
+            if vault
                 .settings_preview
                 .as_ref()
                 .is_none_or(|preview| preview.reference != reference)
             {
                 return Err(Error::SettingsExpired);
             }
-            state.settings_preview = None;
+            vault.settings_preview = None;
             Ok(())
         })
     }
@@ -132,12 +136,15 @@ impl Core {
                 return Ok(reply);
             }
             let original = state.non_draft_source(session)?;
-            let preview = state.settings_preview.as_ref()
+            let vault = save_workspace(state, session)?;
+            let preview = vault.settings_preview.as_ref()
                 .filter(|preview| preview.snapshot == snapshot && preview.reference == reference)
                 .ok_or(Error::SettingsExpired)?;
             preview.plan.authorize(original.digest, confirmed)?;
             let reply = self.start_save(state, session, Operation::Settings(preview.clone()), original)?;
-            state.settings_preview = None;
+            workspace::unlocked_mut(state, session)
+                .map_err(|_| Error::Stale)?
+                .settings_preview = None;
             Ok(reply)
         })
     }

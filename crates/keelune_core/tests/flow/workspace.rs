@@ -524,7 +524,10 @@ fn website_failure_only_reports_the_active_claimed_request() {
         opened: false,
     };
     assert!(fixture.core.report(outcome(), 0).events.is_empty());
+    let request_again = || fixture.core.workspace_open_website(session, &entry.id);
+    assert_eq!(request_again().err(), Some(OpenError::Busy));
     assert!(fixture.core.claim_open_url(token).is_some());
+    assert_eq!(request_again().err(), Some(OpenError::Busy));
     assert!(fixture.core.claim_open_url(token).is_none());
     assert_eq!(
         fixture.core.report(outcome(), 0).events,

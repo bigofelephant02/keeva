@@ -272,7 +272,7 @@ impl Pending {
             || (self.epoch == state.epoch
                 && workspace::unlocked(state, &self.session).is_ok_and(|vault| {
                     workspace::write_restriction(state, vault).is_none()
-                        && self.operation.is_current(state, vault)
+                        && self.operation.is_current(vault)
                 }))
     }
 
@@ -376,7 +376,8 @@ impl Core {
             return Ok(reply);
         }
         let vault = save_workspace(state, session)?;
-        let (identity, digest, entry) = state.drafts.save_source(vault, revision)?;
+        let auth = vault.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+        let (identity, digest, entry) = vault.drafts.save_source(session, auth, revision)?;
         self.start_save(
             state,
             session,
@@ -405,7 +406,9 @@ impl Core {
             let command = structure::approve(state, session, reference, decision)
                 .map_err(Error::Structure)?;
             let reply = self.start_save(state, session, Operation::Structure(command), original)?;
-            state.structure_command = None;
+            workspace::unlocked_mut(state, session)
+                .map_err(|_| Error::Stale)?
+                .structure_command = None;
             Ok(reply)
         })
     }
@@ -439,13 +442,13 @@ impl Core {
             let vault = workspace::unlocked(state, session).map_err(|_| Error::Stale)?;
             let writable = workspace::write_restriction(state, vault).is_none()
                 && state.pending_save.is_none()
-                && !state.drafts.has_draft_for(vault);
+                && !vault.drafts.has_draft();
             let version = vault
                 .draft_auth
                 .as_ref()
                 .filter(|_| writable)
                 .map(|auth| auth.source_version());
-            Ok(state.structure_history.state(vault.snapshot, version))
+            Ok(vault.structure_history.state(vault.snapshot, version))
         })
     }
 
@@ -466,10 +469,13 @@ impl Core {
                 return Ok(reply);
             }
             let original = state.non_draft_source(session)?;
-            let replay = state.structure_history.plan(reference, original.digest, direction)
+            let vault = save_workspace(state, session)?;
+            let replay = vault.structure_history.plan(reference, original.digest, direction)
                 .ok_or(Error::NoChanges)?;
             let reply = self.start_save(state, session, Operation::Replay(replay), original)?;
-            state.structure_command = None;
+            workspace::unlocked_mut(state, session)
+                .map_err(|_| Error::Stale)?
+                .structure_command = None;
             Ok(reply)
         })
     }
@@ -729,7 +735,7 @@ impl State {
 
     fn non_draft_source(&self, session: &str) -> Result<FileVersion, Error> {
         let vault = save_workspace(self, session)?;
-        if self.drafts.has_draft_for(vault) {
+        if vault.drafts.has_draft() {
             return Err(Error::Busy);
         }
         let auth = vault.draft_auth.as_ref().ok_or(Error::Unavailable)?;

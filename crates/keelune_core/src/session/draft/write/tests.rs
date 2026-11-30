@@ -42,8 +42,7 @@ impl Fixture {
         let unlocked_database =
             crate::kdbx::read_with_canonical_factors(&self.bytes, &digest, Some(&self.key_file))
                 .unwrap();
-        let authenticated = Authenticated::derive(
-            &[1; 32],
+        let authenticated = Authenticated::new(
             self.identity.clone(),
             &self.bytes,
             &digest,
@@ -54,6 +53,13 @@ impl Fixture {
             state.unlocked = Some(Unlocked {
                 workspace: session.into(),
                 generator: None,
+                drafts: Default::default(),
+                draft_picker: None,
+                structure_command: None,
+                structure_history: Default::default(),
+                settings_preview: None,
+                pending_url: None,
+                pending_export: None,
                 draft_auth: Some(authenticated),
                 snapshot: 1,
                 database: unlocked_database,

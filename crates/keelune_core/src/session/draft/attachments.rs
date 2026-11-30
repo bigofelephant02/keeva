@@ -1,4 +1,4 @@
-//! Bounded, encrypted attachment staging for one draft revision.
+//! Bounded attachment staging for one unlocked workspace.
 use keepass::db::EntryRef;
 
 use super::*;
@@ -6,10 +6,6 @@ use super::*;
 pub const CHUNK_BYTES: usize = 64 * 1024;
 const TOTAL_BYTES: usize = crate::kdbx::MAX_DATABASE_BYTES;
 const MAX_ATTACHMENTS: usize = 1024;
-const ATTACHMENT_DOMAIN: &str = "Keelune draft attachment chunk v1";
-const NONCE_BYTES: usize = 24;
-const TAG_BYTES: usize = 16;
-const HEADER_BYTES: usize = NONCE_BYTES + TAG_BYTES;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum AttachmentState {
@@ -63,68 +59,39 @@ struct Blob {
     draft: Uuid,
     id: Uuid,
     size: usize,
-    received: usize,
-    chunks: Vec<Box<[u8]>>,
+    bytes: Zeroizing<Vec<u8>>,
 }
 
 impl Blob {
-    fn aad(&self, auth: &Authenticated, offset: usize) -> Result<Vec<u8>, Error> {
-        serde_json::to_vec(&(
-            ATTACHMENT_DOMAIN,
-            &auth.identity,
-            auth.base,
-            self.draft,
-            self.id,
-            self.size,
-            offset,
-        ))
-        .map_err(|_| Error::ProtectionFailed)
+    fn new(draft: Uuid, id: Uuid, size: usize) -> Result<Self, Error> {
+        let mut bytes = Zeroizing::new(Vec::new());
+        // Reserve before copying plaintext so appending never reallocates it.
+        bytes.try_reserve_exact(size).map_err(|_| Error::Limit)?;
+        Ok(Self {
+            draft,
+            id,
+            size,
+            bytes,
+        })
     }
 
-    fn append(
-        &mut self,
-        auth: &Authenticated,
-        offset: usize,
-        mut bytes: Zeroizing<Vec<u8>>,
-    ) -> Result<(), Error> {
-        let expected = (self.size - self.received).min(CHUNK_BYTES);
-        if offset != self.received || bytes.len() != expected || expected == 0 {
+    fn append(&mut self, offset: usize, bytes: &[u8]) -> Result<(), Error> {
+        let expected = (self.size - self.bytes.len()).min(CHUNK_BYTES);
+        if offset != self.bytes.len() || bytes.len() != expected || expected == 0 {
             return Err(Error::InvalidAttachmentChunk);
         }
-        let mut nonce = [0; NONCE_BYTES];
-        getrandom::fill(&mut nonce).map_err(|_| Error::ProtectionFailed)?;
-        let tag = auth
-            .cipher()
-            .encrypt_in_place_detached((&nonce).into(), &self.aad(auth, offset)?, &mut bytes)
-            .map_err(|_| Error::ProtectionFailed)?;
-        let mut chunk = Vec::with_capacity(HEADER_BYTES + expected);
-        chunk.extend_from_slice(&nonce);
-        chunk.extend_from_slice(&tag);
-        chunk.extend_from_slice(&bytes);
-        self.chunks.push(chunk.into_boxed_slice());
-        self.received += expected;
+        self.bytes.extend_from_slice(bytes);
         Ok(())
     }
 
-    fn open_chunk(&self, auth: &Authenticated, index: usize) -> Result<Zeroizing<Vec<u8>>, Error> {
-        let chunk = self.chunks.get(index).ok_or(Error::ProtectionFailed)?;
-        let offset = index * CHUNK_BYTES;
-        let expected = self.size.saturating_sub(offset).min(CHUNK_BYTES);
-        if chunk.len() != HEADER_BYTES + expected || expected == 0 {
-            return Err(Error::ProtectionFailed);
-        }
-        let (header, ciphertext) = chunk.split_at(HEADER_BYTES);
-        let (nonce, tag) = header.split_at(NONCE_BYTES);
-        let mut bytes = Zeroizing::new(ciphertext.to_vec());
-        auth.cipher()
-            .decrypt_in_place_detached(
-                XNonce::from_slice(nonce),
-                &self.aad(auth, offset)?,
-                &mut bytes,
-                chacha20poly1305::Tag::from_slice(tag),
-            )
-            .map_err(|_| Error::ProtectionFailed)?;
-        Ok(bytes)
+    fn open_chunk(&self, index: usize) -> Result<Zeroizing<Vec<u8>>, Error> {
+        let offset = index
+            .checked_mul(CHUNK_BYTES)
+            .filter(|&offset| offset < self.size)
+            .ok_or(Error::ProtectionFailed)?;
+        let end = offset + (self.size - offset).min(CHUNK_BYTES);
+        let chunk = self.bytes.get(offset..end).ok_or(Error::ProtectionFailed)?;
+        Ok(Zeroizing::new(chunk.to_vec()))
     }
 }
 
@@ -161,24 +128,12 @@ impl Uploads {
         }
     }
 
-    pub(super) fn discard(&mut self, draft: Uuid) {
-        self.accepted.retain(|blob| blob.draft != draft);
-        if self
-            .pending
-            .as_ref()
-            .is_some_and(|pending| pending.blob.draft == draft)
-        {
-            self.cancel_pending();
-        }
-    }
-
     pub(super) fn cancel_pending(&mut self) {
         self.pending = None;
     }
 
     pub(super) fn open_chunk(
         &self,
-        auth: &Authenticated,
         draft: Uuid,
         id: Uuid,
         index: usize,
@@ -187,7 +142,7 @@ impl Uploads {
             .iter()
             .find(|blob| blob.draft == draft && blob.id == id)
             .ok_or(Error::ProtectionFailed)?
-            .open_chunk(auth, index)
+            .open_chunk(index)
     }
 }
 
@@ -215,30 +170,17 @@ impl Store {
         }
     }
 
-    pub(super) fn current_record<'a>(
-        &'a self,
-        unlocked: &'a Unlocked,
-        revision: &Revision,
-    ) -> Result<(&'a Sealed, &'a Authenticated), Error> {
-        let (auth, index) = self.check(unlocked, revision)?;
-        let record = &self.sealed[index];
-        if record.binding.version != revision.version {
-            return Err(Error::StaleRevision);
-        }
-        Ok((record, auth))
-    }
-
     pub(super) fn begin_attachment(
         &mut self,
-        unlocked: &Unlocked,
+        session: &str,
+        auth: &Authenticated,
         revision: &Revision,
         name: Zeroizing<String>,
         size: usize,
         replace: bool,
     ) -> Result<Upload, Error> {
-        let (record, auth) = self.current_record(unlocked, revision)?;
+        let form = &self.current_record(session, auth, revision)?.payload.form;
         validate_name(&name)?;
-        let form = record.open(auth)?.form;
         let exists = form.attachments.iter().any(|item| item.name == name);
         match (exists, replace) {
             (true, false) => return Err(Error::AttachmentReplacementRequired),
@@ -260,37 +202,33 @@ impl Store {
             upload: upload.clone(),
             name,
             replacement: exists,
-            blob: Blob {
-                draft: revision.draft,
-                id: upload.blob,
-                size,
-                received: 0,
-                chunks: Vec::with_capacity(size.div_ceil(CHUNK_BYTES)),
-            },
+            blob: Blob::new(revision.draft, upload.blob, size)?,
         });
         Ok(upload)
     }
 
     fn append_attachment_chunk(
         &mut self,
-        unlocked: &Unlocked,
+        session: &str,
+        auth: &Authenticated,
         upload: &Upload,
         offset: usize,
         bytes: Zeroizing<Vec<u8>>,
     ) -> Result<(), Error> {
-        let (auth, _) = self.check(unlocked, &upload.revision)?;
+        self.check(session, auth, &upload.revision)?;
         let pending = self
             .uploads
             .pending
             .as_mut()
             .filter(|item| item.upload == *upload)
             .ok_or(Error::AttachmentExpired)?;
-        pending.blob.append(auth, offset, bytes)
+        pending.blob.append(offset, &bytes)
     }
 
     pub(super) fn finish_attachment(
         &mut self,
-        unlocked: &Unlocked,
+        session: &str,
+        auth: &Authenticated,
         upload: &Upload,
         operation: u64,
     ) -> Result<View, Error> {
@@ -300,7 +238,7 @@ impl Store {
             .as_ref()
             .filter(|pending| pending.upload == *upload)
             .map(|pending| {
-                if pending.blob.received != pending.blob.size {
+                if pending.blob.bytes.len() != pending.blob.size {
                     return Err(Error::InvalidAttachmentChunk);
                 }
                 Ok(Attachment {
@@ -323,7 +261,8 @@ impl Store {
         }
         let fingerprint = digest(&("attachment", upload.blob))?;
         let view = self.accept(
-            unlocked,
+            session,
+            auth,
             &upload.revision,
             operation,
             fingerprint,
@@ -371,13 +310,11 @@ impl Core {
     ) -> Result<Upload, Error> {
         self.with(|state| {
             state.ensure_draft_idle(session)?;
-            state.drafts.begin_attachment(
-                authorized(state.unlocked.as_ref(), session)?,
-                revision,
-                name,
-                size,
-                replace,
-            )
+            let unlocked = authorized_mut(state.unlocked.as_mut(), session)?;
+            let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+            unlocked
+                .drafts
+                .begin_attachment(session, auth, revision, name, size, replace)
         })
     }
 
@@ -389,12 +326,11 @@ impl Core {
         bytes: Zeroizing<Vec<u8>>,
     ) -> Result<(), Error> {
         self.with(|state| {
-            state.drafts.append_attachment_chunk(
-                authorized(state.unlocked.as_ref(), session)?,
-                upload,
-                offset,
-                bytes,
-            )
+            let unlocked = authorized_mut(state.unlocked.as_mut(), session)?;
+            let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+            unlocked
+                .drafts
+                .append_attachment_chunk(session, auth, upload, offset, bytes)
         })
     }
 
@@ -406,20 +342,21 @@ impl Core {
     ) -> Result<View, Error> {
         self.with(|state| {
             state.ensure_draft_idle(session)?;
-            state.drafts.finish_attachment(
-                authorized(state.unlocked.as_ref(), session)?,
-                upload,
-                operation,
-            )
+            let unlocked = authorized_mut(state.unlocked.as_mut(), session)?;
+            let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+            unlocked
+                .drafts
+                .finish_attachment(session, auth, upload, operation)
         })
     }
 
     pub fn cancel_draft_attachment(&self, session: &str, upload: &Upload) -> Result<(), Error> {
         self.with(|state| {
-            let unlocked = authorized(state.unlocked.as_ref(), session)?;
-            state.drafts.current_record(unlocked, &upload.revision)?;
-            if state
-                .drafts
+            let unlocked = authorized_mut(state.unlocked.as_mut(), session)?;
+            let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+            let drafts = &mut unlocked.drafts;
+            drafts.current_record(session, auth, &upload.revision)?;
+            if drafts
                 .uploads
                 .pending
                 .as_ref()
@@ -427,7 +364,7 @@ impl Core {
             {
                 return Err(Error::AttachmentExpired);
             }
-            state.drafts.uploads.cancel_pending();
+            drafts.cancel_attachment_upload(upload);
             Ok(())
         })
     }
@@ -438,43 +375,42 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_chunk_cannot_be_read_at_a_different_offset_or_document() {
-        let mut auth = Authenticated {
-            identity: FileIdentity {
-                scope: "fixture".into(),
-                value: "attachment".into(),
-            },
-            base: [3; 32],
-            key: Zeroizing::new([5; 32]),
-            key_file: None,
-        };
-        let mut blob = Blob {
-            draft: Uuid::new_v4(),
-            id: Uuid::new_v4(),
-            size: CHUNK_BYTES * 2,
-            received: 0,
-            chunks: Vec::new(),
-        };
-        blob.append(&auth, 0, Zeroizing::new(vec![1; CHUNK_BYTES]))
-            .unwrap();
-        blob.append(&auth, CHUNK_BYTES, Zeroizing::new(vec![2; CHUNK_BYTES]))
-            .unwrap();
-        assert!(
-            blob.open_chunk(&auth, 0)
-                .unwrap()
-                .iter()
-                .all(|&byte| byte == 1)
-        );
-        blob.chunks.swap(0, 1);
+    fn attachment_chunks_preserve_bytes_and_enforce_order_and_bounds() {
+        let draft = Uuid::new_v4();
+        let id = Uuid::new_v4();
+        let mut blob = Blob::new(draft, id, CHUNK_BYTES + 3).unwrap();
+        let first = Zeroizing::new(vec![1; CHUNK_BYTES]);
+        let last = Zeroizing::new([2, 3, 4]);
         assert_eq!(
-            blob.open_chunk(&auth, 0).err(),
-            Some(Error::ProtectionFailed)
+            blob.append(CHUNK_BYTES, &last[..]),
+            Err(Error::InvalidAttachmentChunk)
         );
-        blob.chunks.swap(0, 1);
-        auth.base[0] ^= 1;
         assert_eq!(
-            blob.open_chunk(&auth, 0).err(),
-            Some(Error::ProtectionFailed)
+            blob.append(0, &last[..]),
+            Err(Error::InvalidAttachmentChunk)
         );
+        blob.append(0, &first).unwrap();
+        assert_eq!(blob.open_chunk(1).err(), Some(Error::ProtectionFailed));
+        blob.append(CHUNK_BYTES, &last[..]).unwrap();
+        assert_eq!(
+            blob.append(CHUNK_BYTES + 3, &[]),
+            Err(Error::InvalidAttachmentChunk)
+        );
+        let uploads = Uploads {
+            accepted: vec![blob],
+            pending: None,
+        };
+        assert!(uploads.open_chunk(draft, id, 0).unwrap()[..] == first[..]);
+        assert!(uploads.open_chunk(draft, id, 1).unwrap()[..] == last[..]);
+        for (draft, id, index) in [
+            (Uuid::nil(), id, 0),
+            (draft, id, 2),
+            (draft, id, usize::MAX),
+        ] {
+            assert_eq!(
+                uploads.open_chunk(draft, id, index).err(),
+                Some(Error::ProtectionFailed)
+            );
+        }
     }
 }

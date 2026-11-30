@@ -431,6 +431,13 @@ struct Unlocked {
     workspace: String,
     generator: Option<generator::Candidate>,
     draft_auth: Option<draft::Authenticated>,
+    structure_command: Option<structure::Pending>,
+    structure_history: structure::Ledger,
+    drafts: draft::Store,
+    draft_picker: Option<draft::attachment_picker::PendingPicker>,
+    settings_preview: Option<save::SettingsPreview>,
+    pending_url: Option<PendingUrl>,
+    pending_export: Option<export::PendingExport>,
     /// Identifies this immutable read model. If writes are added, they must advance
     /// the token under the state lock before replacing the visible KDBX snapshot.
     snapshot: Token,
@@ -449,19 +456,12 @@ struct State {
 
     create: Option<PendingCreate>,
     unlocked: Option<Unlocked>,
-    structure_command: Option<structure::Pending>,
-    structure_history: structure::Ledger,
-    drafts: draft::Store,
-    draft_picker: Option<draft::attachment_picker::PendingPicker>,
     pending_save: Option<save::Pending>,
     external_modification: Option<save::ExternalModification>,
     credential_picker: save::credential_picker::CredentialPicker,
-    settings_preview: Option<save::SettingsPreview>,
     close_request: Option<close::PendingClose>,
-    completed_close_requests: std::collections::HashSet<String>,
+    completed_close_requests: std::collections::VecDeque<String>,
     clip: Option<Clip>,
-    pending_url: Option<PendingUrl>,
-    pending_export: Option<export::PendingExport>,
     idle_ms: u64,
     clipboard_ms: u64,
     /// 锁屏或睡眠时锁定（应用设置，默认开启）。
@@ -520,20 +520,18 @@ impl State {
             create.digest = None;
         }
         self.revoke_quick();
-        let was_unlocked = self.unlocked.take().is_some();
-        self.structure_command = None;
-        self.structure_history.clear();
-        self.settings_preview = None;
+        let unlocked = self.unlocked.take();
+        let was_unlocked = unlocked.is_some();
+        if let Some(mut unlocked) = unlocked {
+            if let Some(picker) = unlocked.draft_picker.take() {
+                reply.effects.extend(picker.cleanup());
+            }
+            unlocked.discard_export(reply);
+        }
         if let Some(save) = &mut self.pending_save {
             save.revoke_secrets();
         }
-        self.drafts.on_lock();
         self.clear_credential_picker_on_lock(reply);
-        if let Some(picker) = self.draft_picker.take() {
-            reply.effects.extend(picker.cleanup());
-        }
-        self.pending_url = None;
-        self.discard_export(reply);
         if let Some(clip) = self.clip.take()
             && let Some(owner) = clip.owner
         {
@@ -557,7 +555,7 @@ struct LocalData {
 pub struct Core {
     state: Mutex<State>,
     local_data: OnceLock<LocalData>,
-    draft_salt: Option<[u8; 32]>,
+    supports_safe_save: bool,
 }
 
 impl Default for Core {
@@ -568,16 +566,16 @@ impl Default for Core {
 
 impl Core {
     pub fn new() -> Self {
-        Self::with_draft_salt(None)
+        Self::with_safe_save(false)
     }
 
     /// For a host that can conditionally publish changes to the same file.
     /// A writable file descriptor alone does not provide this capability.
     pub fn with_conditional_publication() -> Self {
-        Self::with_draft_salt(draft::new_salt())
+        Self::with_safe_save(true)
     }
 
-    fn with_draft_salt(draft_salt: Option<[u8; 32]>) -> Self {
+    fn with_safe_save(supports_safe_save: bool) -> Self {
         Self {
             state: Mutex::new(State {
                 idle_ms: DEFAULT_IDLE_MS,
@@ -586,7 +584,7 @@ impl Core {
                 ..State::default()
             }),
             local_data: OnceLock::new(),
-            draft_salt,
+            supports_safe_save,
         }
     }
 
@@ -846,9 +844,7 @@ impl Core {
                 Ok(bytes) => decode_quick(&bytes, quick.version),
                 Err(KeychainError::NotFound) => None,
                 Err(e) => {
-                    if e == KeychainError::Cancelled {
-                        s.close_authentication_cancelled(&id);
-                    } else if s.access.started {
+                    if e != KeychainError::Cancelled && s.access.started {
                         s.issue(AccessIssueKind::Quick(QuickUnlockError::Keychain(e)));
                     }
                     reply
@@ -1146,14 +1142,14 @@ impl Core {
                 self.export_published(token, result, &mut reply)
             }
             Outcome::UrlOpened { token, opened } => self.with(|s| {
-                if s.pending_url
-                    .as_ref()
-                    .is_some_and(|pending| pending.token == token && pending.address.is_none())
+                if let Some(unlocked) = s.unlocked.as_mut()
+                    && unlocked
+                        .pending_url
+                        .take_if(|pending| pending.token == token && pending.address.is_none())
+                        .is_some()
+                    && !opened
                 {
-                    s.pending_url = None;
-                    if !opened {
-                        reply.events.push(Event::WebsiteOpenFailed);
-                    }
+                    reply.events.push(Event::WebsiteOpenFailed);
                 }
             }),
             Outcome::KeychainStored { token, result } => {
@@ -1186,7 +1182,9 @@ impl Core {
     /// Return an authorized URL to the host once, immediately before it asks the OS to open it.
     pub fn claim_open_url(&self, token: Token) -> Option<Zeroizing<String>> {
         self.with(|s| {
-            s.pending_url
+            s.unlocked
+                .as_mut()?
+                .pending_url
                 .as_mut()
                 .filter(|p| p.token == token)?
                 .address

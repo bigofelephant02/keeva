@@ -1,4 +1,4 @@
-//! Process-local, authenticated editing drafts. This module has no KDBX write path.
+//! One memory-only editing draft per unlocked workspace.
 pub(super) mod attachment_picker;
 mod attachments;
 mod model;
@@ -10,10 +10,6 @@ pub use model::{Change, Field, Form, RemovedField, StandardField, Template};
 
 use std::collections::{HashSet, VecDeque};
 
-use chacha20poly1305::{
-    XChaCha20Poly1305, XNonce,
-    aead::{AeadInPlace, KeyInit},
-};
 use keepass::{
     Database,
     db::{GroupId, fields},
@@ -28,14 +24,10 @@ use crate::view::bin;
 use attachments::Uploads;
 use model::TotpEdit;
 
-static DRAFT_KDF_GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-const MAX_DRAFTS: usize = 8;
 const MAX_DRAFT_BYTES: usize = 1024 * 1024;
 // Leave room for the active form and its nearest history steps.
-const MAX_SEALED_BYTES: usize = 3 * MAX_DRAFT_BYTES + 4096;
+const MAX_PAYLOAD_BYTES: usize = 3 * MAX_DRAFT_BYTES + 4096;
 const MAX_HISTORY: usize = 32;
-const DOMAIN: &str = "Keelune authenticated process draft v1";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Error {
@@ -126,25 +118,16 @@ pub struct View {
     retained_attachments: HashSet<Uuid>,
 }
 
-/// Generated at most once for a Core. This salt survives lock. It is not a key.
-pub(super) fn new_salt() -> Option<[u8; 32]> {
-    let mut salt = [0; 32];
-    getrandom::fill(&mut salt).ok()?;
-    Some(salt)
-}
-
 /// The file identity comes from the same descriptor as the authenticated bytes.
 /// This object belongs only to the unlocked state and is dropped on lock.
 pub(super) struct Authenticated {
     identity: FileIdentity,
     base: [u8; 32],
-    key: Zeroizing<[u8; 32]>,
     key_file: Option<Zeroizing<String>>,
 }
 
 impl Authenticated {
-    pub(super) fn derive(
-        salt: &[u8; 32],
+    pub(super) fn new(
         identity: FileIdentity,
         encrypted: &[u8],
         password_digest: &[u8; 32],
@@ -156,45 +139,9 @@ impl Authenticated {
         {
             return None;
         }
-        let key_file_len = key_file.map_or(0, str::len);
-        let mut factors = Zeroizing::new(Vec::with_capacity(33 + key_file_len));
-        factors.extend_from_slice(password_digest);
-        // The optional factor is the same canonical 32-byte KDBX factor, in hex.
-        // The discriminator keeps password-only and two-factor input domains apart.
-        factors.push(u8::from(key_file.is_some()));
-        if let Some(key_file) = key_file {
-            factors.extend_from_slice(key_file.as_bytes());
-        }
-        let mut separated = Sha256::new();
-        separated.update(DOMAIN.as_bytes());
-        separated.update(salt);
-        for name in [&identity.scope, &identity.value] {
-            separated.update((name.len() as u64).to_be_bytes());
-            separated.update(name.as_bytes());
-        }
-        let salt = separated.finalize();
-        let params = argon2_kdf::Params::new(64 * 1024, 3, 2, Some(32)).ok()?;
-        let blocks = params.block_count();
-        let kdf = argon2_kdf::Argon2::new(
-            argon2_kdf::Algorithm::Argon2id,
-            argon2_kdf::Version::V0x13,
-            params,
-        );
-        // The authenticated read runs outside the session lock. Bound memory
-        // across overlapping reads without delaying a lock on the main state.
-        let _permit = DRAFT_KDF_GATE
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        let mut memory = Zeroizing::new(Vec::new());
-        memory.try_reserve_exact(blocks).ok()?;
-        memory.resize(blocks, argon2_kdf::Block::default());
-        let mut key = Zeroizing::new([0; 32]);
-        kdf.hash_password_into_with_memory(&factors, &salt, &mut *key, &mut *memory)
-            .ok()?;
         Some(Self {
             identity,
             base: Sha256::digest(encrypted).into(),
-            key,
             key_file: key_file.map(|factor| Zeroizing::new(factor.to_owned())),
         })
     }
@@ -213,13 +160,9 @@ impl Authenticated {
         }
         Ok(self.key_file.clone())
     }
-
-    fn cipher(&self) -> XChaCha20Poly1305 {
-        XChaCha20Poly1305::new((&*self.key).into())
-    }
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone)]
 struct Binding {
     identity: FileIdentity,
     base: [u8; 32],
@@ -230,10 +173,6 @@ struct Binding {
 }
 
 impl Binding {
-    fn aad(&self) -> Result<Vec<u8>, Error> {
-        serde_json::to_vec(&(DOMAIN, self)).map_err(|_| Error::ProtectionFailed)
-    }
-
     fn revision(&self, session: &str) -> Revision {
         Revision {
             session: session.to_owned(),
@@ -243,14 +182,14 @@ impl Binding {
     }
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Serialize)]
 struct Accepted {
     previous_version: u64,
     operation: u64,
     fingerprint: [u8; 32],
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Serialize)]
 struct Payload {
     initial_form: [u8; 32],
     form: Form,
@@ -272,7 +211,7 @@ impl Payload {
         })
     }
 
-    fn view(mut self, binding: &Binding, session: &str) -> View {
+    fn view(&self, binding: &Binding, session: &str) -> View {
         let retained_attachments = std::iter::once(&self.form)
             .chain(
                 self.history
@@ -283,15 +222,17 @@ impl Payload {
             )
             .flat_map(|form| form.attachments.iter().filter_map(|item| item.blob))
             .collect();
+        let mut form = self.form.clone();
+        let removed_fields = form.take_removed_fields();
         View {
             revision: binding.revision(session),
             entry: binding.entry,
             dirty: binding.dirty,
             can_undo: !self.history.undo.is_empty(),
             can_redo: !self.history.redo.is_empty(),
-            available_standard_fields: self.form.available_standard_fields(),
-            removed_fields: self.form.take_removed_fields(),
-            form: self.form,
+            available_standard_fields: form.available_standard_fields(),
+            removed_fields,
+            form,
             retained_attachments,
         }
     }
@@ -366,13 +307,13 @@ impl Payload {
     }
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Serialize)]
 struct Snapshot {
     form: Form,
     totp: TotpEdit,
 }
 
-#[derive(Default, Deserialize, Serialize)]
+#[derive(Clone, Default, Serialize)]
 struct History {
     undo: VecDeque<Snapshot>,
     redo: VecDeque<Snapshot>,
@@ -385,7 +326,7 @@ enum InputKind {
     Name,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Serialize)]
 struct InputGroup {
     session: String,
     id: u64,
@@ -436,45 +377,9 @@ impl From<&Change> for Transition {
     }
 }
 
-struct Sealed {
+struct Record {
     binding: Binding,
-    nonce: [u8; 24],
-    tag: [u8; 16],
-    ciphertext: Vec<u8>,
-}
-
-impl Sealed {
-    fn seal(auth: &Authenticated, binding: Binding, payload: &Payload) -> Result<Self, Error> {
-        let mut protected = encode_bounded(payload, MAX_SEALED_BYTES)?;
-        let mut nonce = [0; 24];
-        getrandom::fill(&mut nonce).map_err(|_| Error::ProtectionFailed)?;
-        let tag = auth
-            .cipher()
-            .encrypt_in_place_detached((&nonce).into(), &binding.aad()?, &mut protected)
-            .map_err(|_| Error::ProtectionFailed)?;
-        Ok(Self {
-            binding,
-            nonce,
-            tag: tag.into(),
-            ciphertext: std::mem::take(&mut *protected),
-        })
-    }
-
-    fn open(&self, auth: &Authenticated) -> Result<Payload, Error> {
-        if self.binding.identity != auth.identity || self.binding.base != auth.base {
-            return Err(Error::BaseChanged);
-        }
-        let mut plaintext = Zeroizing::new(self.ciphertext.clone());
-        auth.cipher()
-            .decrypt_in_place_detached(
-                XNonce::from_slice(&self.nonce),
-                &self.binding.aad()?,
-                &mut plaintext,
-                (&self.tag).into(),
-            )
-            .map_err(|_| Error::ProtectionFailed)?;
-        serde_json::from_slice(&plaintext).map_err(|_| Error::ProtectionFailed)
-    }
+    payload: Payload,
 }
 
 fn encode(value: &impl Serialize) -> Result<Zeroizing<Vec<u8>>, Error> {
@@ -529,73 +434,54 @@ fn digest(value: &impl Serialize) -> Result<[u8; 32], Error> {
     Ok(Sha256::digest(&*encode(value)?).into())
 }
 
-/// Owns encrypted records only. At most one active draft per authenticated file.
+/// Owns only this workspace's draft and staged attachments.
 #[derive(Default)]
 pub(super) struct Store {
-    sealed: Vec<Sealed>,
+    record: Option<Record>,
     uploads: Uploads,
 }
 
-pub(super) struct CloseDraft(Binding);
-
-impl CloseDraft {
-    pub(super) fn identity(&self) -> &FileIdentity {
-        &self.0.identity
-    }
-}
-
 impl Store {
-    pub(super) fn has_draft_for(&self, unlocked: &Unlocked) -> bool {
-        unlocked
-            .draft_auth
+    pub(super) fn has_draft(&self) -> bool {
+        self.record.is_some()
+    }
+
+    pub(super) fn has_dirty(&self) -> bool {
+        self.record
             .as_ref()
-            .and_then(|auth| self.position(auth))
-            .is_some()
+            .is_some_and(|record| record.binding.dirty)
     }
 
-    pub(super) fn next_to_close(&self, preferred: Option<&FileIdentity>) -> Option<CloseDraft> {
-        let dirty = || {
-            self.sealed
-                .iter()
-                .map(|record| &record.binding)
-                .filter(|binding| binding.dirty)
-        };
-        let binding = dirty()
-            .find(|binding| Some(&binding.identity) == preferred)
-            .or_else(|| dirty().next())?;
-        Some(CloseDraft(binding.clone()))
+    pub(super) fn close_revision(&self, session: &str) -> Option<Revision> {
+        self.record
+            .as_ref()
+            .filter(|record| record.binding.dirty)
+            .map(|record| record.binding.revision(session))
     }
 
-    pub(super) fn close_revision(
+    pub(super) fn is_current(
         &self,
-        draft: &CloseDraft,
-        unlocked: &Unlocked,
-    ) -> Option<Revision> {
-        let auth = unlocked.draft_auth.as_ref()?;
-        let binding = &draft.0;
-        if auth.identity != binding.identity || auth.base != binding.base {
-            return None;
-        }
-        let revision = binding.revision(&unlocked.workspace);
-        self.is_current(unlocked, &revision).then_some(revision)
-    }
-    pub(super) fn is_current(&self, unlocked: &Unlocked, revision: &Revision) -> bool {
-        self.current_record(unlocked, revision).is_ok()
+        session: &str,
+        auth: &Authenticated,
+        revision: &Revision,
+    ) -> bool {
+        self.current_record(session, auth, revision).is_ok()
     }
 
     pub(super) fn save_source(
         &self,
-        unlocked: &Unlocked,
+        session: &str,
+        auth: &Authenticated,
         revision: &Revision,
     ) -> Result<(FileIdentity, [u8; 32], Uuid), write::CandidateError> {
-        let (record, auth) = self.current_record(unlocked, revision)?;
+        let record = self.current_record(session, auth, revision)?;
         if self.uploads.has_pending(revision.draft) {
             return Err(Error::Busy.into());
         }
         if !record.binding.dirty {
             return Err(write::CandidateError::NoChanges);
         }
-        if record.open(auth)?.form.title_required() {
+        if record.payload.form.title_required() {
             return Err(Error::TitleRequired.into());
         }
         Ok((
@@ -611,31 +497,21 @@ impl Store {
         identity: &FileIdentity,
         digest: [u8; 32],
     ) {
-        if let Some(index) = self.sealed.iter().position(|record| {
+        if self.record.as_ref().is_some_and(|record| {
             let binding = &record.binding;
             binding.draft == revision.draft
                 && binding.version == revision.version
                 && &binding.identity == identity
                 && binding.base == digest
         }) {
-            self.sealed.swap_remove(index);
-            self.uploads.discard(revision.draft);
+            self.clear();
         }
     }
 
-    fn position(&self, auth: &Authenticated) -> Option<usize> {
-        self.sealed
-            .iter()
-            .position(|record| record.binding.identity == auth.identity)
-    }
-
-    fn start(&mut self, unlocked: &Unlocked, target: Target) -> Result<View, Error> {
+    fn start(unlocked: &mut Unlocked, target: Target) -> Result<View, Error> {
         let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
-        if self.position(auth).is_some() {
+        if unlocked.drafts.has_draft() {
             return Err(Error::AlreadyOpen);
-        }
-        if self.sealed.len() >= MAX_DRAFTS {
-            return Err(Error::Limit);
         }
         let (entry, form) = match target {
             Target::New { template, group } => {
@@ -671,36 +547,37 @@ impl Store {
             version: 0,
             dirty: false,
         };
-        let record = Sealed::seal(auth, binding, &payload)?;
-        let view = payload.view(&record.binding, &unlocked.workspace);
-        self.sealed.push(record);
+        let view = payload.view(&binding, &unlocked.workspace);
+        unlocked.drafts.record = Some(Record { binding, payload });
         Ok(view)
     }
 
     fn resume(&self, unlocked: &Unlocked) -> Result<Option<View>, Error> {
-        let Some(auth) = unlocked.draft_auth.as_ref() else {
+        let Some(record) = &self.record else {
             return Ok(None);
         };
-        let Some(index) = self.position(auth) else {
-            return Ok(None);
-        };
-        let record = &self.sealed[index];
-        record
-            .open(auth)
-            .map(|payload| Some(payload.view(&record.binding, &unlocked.workspace)))
+        let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+        let revision = record.binding.revision(&unlocked.workspace);
+        let record = self.current_record(&unlocked.workspace, auth, &revision)?;
+        Ok(Some(
+            record.payload.view(&record.binding, &unlocked.workspace),
+        ))
     }
 
     fn update(
-        &mut self,
-        unlocked: &Unlocked,
+        unlocked: &mut Unlocked,
         revision: &Revision,
         operation: u64,
         change: Change,
     ) -> Result<View, Error> {
+        let session = &unlocked.workspace;
+        let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+        let database = &unlocked.database;
         let fingerprint = digest(&("change", &change))?;
         let transition = Transition::from(&change);
-        let view = self.accept(
-            unlocked,
+        let view = unlocked.drafts.accept(
+            session,
+            auth,
             revision,
             operation,
             fingerprint,
@@ -710,34 +587,31 @@ impl Store {
                     change,
                     &mut payload.totp,
                     is_new,
-                    |group| editable_group(&unlocked.database, group),
-                    || {
-                        super::workspace::tags(&unlocked.database)
-                            .into_iter()
-                            .collect()
-                    },
+                    |group| editable_group(database, group),
+                    || super::workspace::tags(database).into_iter().collect(),
                 )
             },
         )?;
-        self.uploads.reconcile(&view);
+        unlocked.drafts.uploads.reconcile(&view);
         Ok(view)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn accept(
         &mut self,
-        unlocked: &Unlocked,
+        session: &str,
+        auth: &Authenticated,
         revision: &Revision,
         operation: u64,
         fingerprint: [u8; 32],
         transition: Transition,
         apply: impl FnOnce(&mut Payload, bool) -> Result<(), Error>,
     ) -> Result<View, Error> {
-        let (auth, index) = self.check(unlocked, revision)?;
-        let record = &self.sealed[index];
-        let mut payload = record.open(auth)?;
+        let record = self.check(session, auth, revision)?;
 
         if record.binding.version != revision.version {
-            let last = payload
+            let last = record
+                .payload
                 .accepted
                 .as_ref()
                 .filter(|last| {
@@ -747,16 +621,17 @@ impl Store {
             if last.fingerprint != fingerprint {
                 return Err(Error::ConflictingRetry);
             }
-            return Ok(payload.view(&record.binding, &unlocked.workspace));
+            return Ok(record.payload.view(&record.binding, session));
         }
 
+        let mut payload = record.payload.clone();
         match transition {
             Transition::Undo => payload.step_history(true)?,
             Transition::Redo => payload.step_history(false)?,
             Transition::Edit(input) => {
                 let before = payload.snapshot();
                 apply(&mut payload, record.binding.entry.is_none())?;
-                payload.record_edit(before, input, &unlocked.workspace)?;
+                payload.record_edit(before, input, session)?;
             }
         }
         payload.accepted = Some(Accepted {
@@ -770,58 +645,66 @@ impl Store {
             dirty: payload.form.fingerprint(&payload.totp)? != payload.initial_form,
             ..record.binding.clone()
         };
-        let replacement = loop {
-            match Sealed::seal(auth, binding.clone(), &payload) {
+        loop {
+            match encode_bounded(&payload, MAX_PAYLOAD_BYTES) {
                 Err(Error::Limit) if payload.trim_history() => continue,
-                result => break result?,
+                result => {
+                    result?;
+                    break;
+                }
             }
-        };
-        let view = payload.view(&replacement.binding, &unlocked.workspace);
-        self.sealed[index] = replacement;
+        }
+        let view = payload.view(&binding, session);
+        self.record = Some(Record { binding, payload });
         Ok(view)
     }
 
-    fn discard(&mut self, unlocked: &Unlocked, revision: &Revision) -> Result<(), Error> {
-        let (_, index) = self.check(unlocked, revision)?;
-        if self.sealed[index].binding.version != revision.version {
-            return Err(Error::StaleRevision);
-        }
-        self.sealed.swap_remove(index);
-        self.uploads.discard(revision.draft);
+    fn discard(
+        &mut self,
+        session: &str,
+        auth: &Authenticated,
+        revision: &Revision,
+    ) -> Result<(), Error> {
+        self.current_record(session, auth, revision)?;
+        self.clear();
         Ok(())
     }
 
-    fn check<'a>(
+    fn check(
         &self,
-        unlocked: &'a Unlocked,
+        session: &str,
+        auth: &Authenticated,
         revision: &Revision,
-    ) -> Result<(&'a Authenticated, usize), Error> {
-        if revision.session != unlocked.workspace {
+    ) -> Result<&Record, Error> {
+        if revision.session != session {
             return Err(Error::StaleSession);
         }
-        let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
-        let index = self.position(auth).ok_or(Error::NoDraft)?;
-        let record = &self.sealed[index];
-        if record.binding.draft != revision.draft {
-            return Err(Error::NoDraft);
-        }
-        if record.binding.base != auth.base {
+        let record = self
+            .record
+            .as_ref()
+            .filter(|r| r.binding.draft == revision.draft)
+            .ok_or(Error::NoDraft)?;
+        if record.binding.identity != auth.identity || record.binding.base != auth.base {
             return Err(Error::BaseChanged);
         }
-        Ok((auth, index))
+        Ok(record)
     }
 
-    pub(super) fn has_dirty(&self) -> bool {
-        self.sealed.iter().any(|record| record.binding.dirty)
+    fn current_record(
+        &self,
+        session: &str,
+        auth: &Authenticated,
+        revision: &Revision,
+    ) -> Result<&Record, Error> {
+        let record = self.check(session, auth, revision)?;
+        if record.binding.version != revision.version {
+            return Err(Error::StaleRevision);
+        }
+        Ok(record)
     }
 
     pub(super) fn clear(&mut self) {
-        self.sealed.clear();
-        self.uploads = Uploads::default();
-    }
-
-    pub(super) fn on_lock(&mut self) {
-        self.uploads.cancel_pending();
+        *self = Self::default();
     }
 }
 
@@ -844,17 +727,28 @@ fn authorized<'a>(unlocked: Option<&'a Unlocked>, session: &str) -> Result<&'a U
         .ok_or(Error::StaleSession)
 }
 
+fn authorized_mut<'a>(
+    unlocked: Option<&'a mut Unlocked>,
+    session: &str,
+) -> Result<&'a mut Unlocked, Error> {
+    unlocked
+        .filter(|state| state.workspace == session)
+        .ok_or(Error::StaleSession)
+}
+
 impl Core {
     pub fn begin_draft(&self, session: &str, target: Target) -> Result<View, Error> {
         self.with(|s| {
             s.ensure_draft_idle(session)?;
-            s.drafts
-                .start(authorized(s.unlocked.as_ref(), session)?, target)
+            Store::start(authorized_mut(s.unlocked.as_mut(), session)?, target)
         })
     }
 
     pub fn resume_draft(&self, session: &str) -> Result<Option<View>, Error> {
-        self.with(|s| s.drafts.resume(authorized(s.unlocked.as_ref(), session)?))
+        self.with(|s| {
+            let unlocked = authorized(s.unlocked.as_ref(), session)?;
+            unlocked.drafts.resume(unlocked)
+        })
     }
 
     pub fn update_draft(
@@ -866,16 +760,21 @@ impl Core {
     ) -> Result<View, Error> {
         self.with(|s| {
             s.ensure_draft_idle(session)?;
-            let unlocked = authorized(s.unlocked.as_ref(), session)?;
-            s.drafts.update(unlocked, revision, operation, change)
+            Store::update(
+                authorized_mut(s.unlocked.as_mut(), session)?,
+                revision,
+                operation,
+                change,
+            )
         })
     }
 
     pub fn discard_draft(&self, session: &str, revision: &Revision) -> Result<(), Error> {
         self.with(|s| {
             s.ensure_draft_idle(session)?;
-            s.drafts
-                .discard(authorized(s.unlocked.as_ref(), session)?, revision)
+            let unlocked = authorized_mut(s.unlocked.as_mut(), session)?;
+            let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+            unlocked.drafts.discard(session, auth, revision)
         })
     }
 
@@ -888,19 +787,17 @@ impl Core {
     ) -> Result<View, Error> {
         self.with(|state| {
             state.ensure_draft_idle(session)?;
-            let unlocked = state
-                .unlocked
-                .as_mut()
-                .filter(|item| item.workspace == session)
-                .ok_or(Error::StaleSession)?;
+            let unlocked = authorized_mut(state.unlocked.as_mut(), session)?;
+            let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
             let current = unlocked
                 .generator
                 .as_ref()
                 .filter(|item| item.id == candidate);
             let value = current.map(|item| item.value.clone());
             let fingerprint = digest(&("generated password", candidate))?;
-            let view = state.drafts.accept(
-                unlocked,
+            let view = unlocked.drafts.accept(
+                session,
+                auth,
                 revision,
                 operation,
                 fingerprint,
@@ -913,7 +810,7 @@ impl Core {
             if current.is_some() {
                 unlocked.generator = None;
             }
-            state.drafts.uploads.reconcile(&view);
+            unlocked.drafts.uploads.reconcile(&view);
             Ok(view)
         })
     }
@@ -964,36 +861,91 @@ mod tests {
     }
 
     #[test]
-    fn authenticated_draft_rejects_tampered_metadata_and_ciphertext() {
-        let identity = FileIdentity {
-            scope: "fixture".into(),
-            value: "draft-file".into(),
-        };
+    fn oversized_draft_edit_preserves_current_revision() {
         let auth = Authenticated {
-            identity: identity.clone(),
+            identity: FileIdentity {
+                scope: "fixture".into(),
+                value: "draft-file".into(),
+            },
             base: [7; 32],
-            key: Zeroizing::new([9; 32]),
             key_file: None,
         };
         let binding = Binding {
-            identity,
+            identity: auth.identity.clone(),
             base: auth.base,
             entry: None,
-            draft: Uuid::nil(),
-            version: 1,
+            draft: Uuid::new_v4(),
+            version: 0,
             dirty: false,
         };
-        let form = Form::new(Template::Login, Uuid::nil());
-        let payload = Payload::new(form).unwrap();
-        let mut record = Sealed::seal(&auth, binding, &payload).unwrap();
-        assert!(record.open(&auth).is_ok());
-        record.binding.version = 2;
-        assert_eq!(record.open(&auth).err(), Some(Error::ProtectionFailed));
-        record.binding.version = 1;
-        record.binding.dirty = true;
-        assert_eq!(record.open(&auth).err(), Some(Error::ProtectionFailed));
-        record.binding.dirty = false;
-        record.ciphertext[0] ^= 1;
-        assert_eq!(record.open(&auth).err(), Some(Error::ProtectionFailed));
+        let revision = binding.revision("session");
+        let mut store = Store {
+            record: Some(Record {
+                binding,
+                payload: Payload::new(Form::new(Template::Login, Uuid::nil())).unwrap(),
+            }),
+            ..Store::default()
+        };
+        let result = store.accept(
+            "session",
+            &auth,
+            &revision,
+            1,
+            [0; 32],
+            Transition::Edit(None),
+            |payload, _| {
+                payload.form.fields[0].value = Zeroizing::new("x".repeat(MAX_DRAFT_BYTES));
+                Ok(())
+            },
+        );
+        assert_eq!(result.err(), Some(Error::Limit));
+        let record = store.current_record("session", &auth, &revision).unwrap();
+        assert!(!record.binding.dirty);
+        assert!(record.payload.form.fields[0].value.is_empty());
+        assert!(record.payload.history.undo.is_empty());
+    }
+
+    #[test]
+    fn memory_draft_checks_session_version_and_base() {
+        let mut auth = Authenticated {
+            identity: FileIdentity {
+                scope: "fixture".into(),
+                value: "draft-file".into(),
+            },
+            base: [7; 32],
+            key_file: None,
+        };
+        let binding = Binding {
+            identity: auth.identity.clone(),
+            base: auth.base,
+            entry: None,
+            draft: Uuid::new_v4(),
+            version: 1,
+            dirty: true,
+        };
+        let mut revision = binding.revision("session");
+        let store = Store {
+            record: Some(Record {
+                binding,
+                payload: Payload::new(Form::new(Template::Login, Uuid::nil())).unwrap(),
+            }),
+            ..Store::default()
+        };
+        assert!(store.is_current("session", &auth, &revision));
+        assert_eq!(
+            store.current_record("other", &auth, &revision).err(),
+            Some(Error::StaleSession)
+        );
+        revision.version -= 1;
+        assert_eq!(
+            store.current_record("session", &auth, &revision).err(),
+            Some(Error::StaleRevision)
+        );
+        revision.version += 1;
+        auth.base[0] ^= 1;
+        assert_eq!(
+            store.current_record("session", &auth, &revision).err(),
+            Some(Error::BaseChanged)
+        );
     }
 }

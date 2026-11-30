@@ -134,13 +134,12 @@ impl Core {
         let Some((job, file, identity)) = opened else {
             return reply;
         };
-        let writable = job
-            .file
-            .as_ref()
-            .is_some_and(|file| file.writable == Some(true));
-        let result = job
-            .task
-            .read(file, identity, writable, self.draft_salt.as_ref());
+        let safe_writable = self.supports_safe_save
+            && job
+                .file
+                .as_ref()
+                .is_some_and(|file| file.writable == Some(true));
+        let result = job.task.read(file, identity, safe_writable);
         self.edit_access(&mut reply, |s, reply| {
             s.access.reading.remove(&token);
             let selected = job.file.expect("opened file has a grant");
@@ -371,6 +370,13 @@ impl Core {
             workspace: uuid::Uuid::new_v4().to_string(),
             generator: None,
             draft_auth,
+            structure_command: None,
+            structure_history: Default::default(),
+            drafts: Default::default(),
+            draft_picker: None,
+            settings_preview: None,
+            pending_url: None,
+            pending_export: None,
             snapshot,
             database: *database,
             digest: digest.clone(),
@@ -544,8 +550,7 @@ impl Task {
         &self,
         file: std::fs::File,
         identity: Option<FileIdentity>,
-        writable: bool,
-        draft_salt: Option<&[u8; 32]>,
+        safe_writable: bool,
     ) -> Result<Decoded, OpenError> {
         // Close the same descriptor used for identity before returning its lease to the host.
         let (limit, too_large) = match self {
@@ -586,7 +591,7 @@ impl Task {
             }),
             _ => None,
         };
-        let draft_identity = identity.as_ref().filter(|_| writable).cloned();
+        let draft_identity = identity.as_ref().filter(|_| safe_writable).cloned();
         let header = |mode, name| -> Result<Decoded, OpenError> {
             Ok(Decoded::Header {
                 mode,
@@ -612,9 +617,8 @@ impl Task {
             let canonical = canonical.as_deref().map(String::as_str);
             let database = kdbx::read_with_canonical_factors(db, digest, canonical)
                 .map_err(OpenError::Read)?;
-            let draft_auth = identity.zip(draft_salt).and_then(|(identity, salt)| {
-                draft::Authenticated::derive(salt, identity, db, digest, canonical)
-            });
+            let draft_auth = identity
+                .and_then(|identity| draft::Authenticated::new(identity, db, digest, canonical));
             Ok(Decoded::Unlocked(AuthenticatedRead {
                 database: Box::new(database),
                 digest: digest.clone(),

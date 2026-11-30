@@ -9,6 +9,7 @@ mod session;
 mod settings;
 mod storage;
 mod strength;
+mod template;
 mod totp;
 mod url;
 mod view;

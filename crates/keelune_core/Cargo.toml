@@ -9,11 +9,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-argon2-kdf = { version = "=0.5.3", package = "argon2", default-features = false, features = ["zeroize"] }
 getrandom = "0.4"
 pinyin = { version = "0.11", default-features = false, features = ["plain"] }
 base64 = "0.22"
-chacha20poly1305 = { version = "=0.10.1", default-features = false }
 hex = "0.4"
 hmac = { version = "0.13", features = ["zeroize"] }
 keepass = { workspace = true, features = ["save_kdbx4"] }

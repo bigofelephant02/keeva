@@ -1,6 +1,7 @@
-//! Keep the original system close request pending through authentication and save.
-use super::{Core, Event, LockReason, Reply, State, Token, draft, save};
-use crate::recent::RecentVault;
+//! Keep the original system close request pending while a save runs.
+use super::{Core, LockReason, Reply, State, Token, save, workspace};
+
+const MAX_COMPLETED_REQUESTS: usize = 32;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope {
@@ -18,6 +19,7 @@ pub enum Decision {
 pub enum CloseReply {
     Allow(Reply),
     Cancel,
+    // Reserved for existing facade bindings; close no longer requests authentication.
     CancelAuthentication(Reply),
     Confirm { can_save: bool },
     Authenticate(Reply),
@@ -28,40 +30,54 @@ pub enum CloseReply {
 pub(super) struct PendingClose {
     request: String,
     scope: Scope,
+    epoch: u64,
     phase: Phase,
 }
 
 enum Phase {
     Confirm,
-    Authenticate {
-        draft: draft::CloseDraft,
-        target: String,
-    },
     WaitForSave {
         id: Token,
-        chose_save: bool,
+        then: AfterSave,
         finished: Option<bool>,
     },
 }
 
+#[derive(Clone, Copy)]
+enum AfterSave {
+    Confirm,
+    Discard,
+    Save,
+}
+
 impl PendingClose {
-    pub(super) fn authentication_target(&self) -> Option<&str> {
-        match &self.phase {
-            Phase::Authenticate { target, .. } => Some(target),
-            _ => None,
+    fn new(request: String, scope: Scope, epoch: u64) -> Self {
+        Self {
+            request,
+            scope,
+            epoch,
+            phase: Phase::Confirm,
         }
     }
 
-    fn wait_for_save(&mut self, id: Token, chose_save: bool) {
+    fn wait_for_save(mut self, id: Token, then: AfterSave, state: &mut State) {
         self.phase = Phase::WaitForSave {
             id,
-            chose_save,
+            then,
             finished: None,
         };
+        state.close_request = Some(self);
     }
 
     fn finish(self, state: &mut State) {
-        state.completed_close_requests.insert(self.request);
+        let completed = &mut state.completed_close_requests;
+        if completed.contains(&self.request) {
+            return;
+        }
+        if completed.len() == MAX_COMPLETED_REQUESTS {
+            completed.pop_front();
+        }
+        completed.push_back(self.request);
     }
 
     fn allow(self, state: &mut State) -> CloseReply {
@@ -74,16 +90,8 @@ impl PendingClose {
     }
 
     fn cancel(self, state: &mut State) -> CloseReply {
-        if matches!(self.phase, Phase::Authenticate { .. }) {
-            let mut reply = Reply::default();
-            state.lock(&mut reply, LockReason::Manual);
-            reply.events.push(Event::AccessChanged);
-            self.finish(state);
-            CloseReply::CancelAuthentication(reply)
-        } else {
-            self.finish(state);
-            CloseReply::Cancel
-        }
+        self.finish(state);
+        CloseReply::Cancel
     }
 }
 
@@ -101,18 +109,6 @@ impl State {
             *finished = Some(success);
         }
     }
-
-    pub(super) fn close_authentication_cancelled(&mut self, id: &str) {
-        if self
-            .close_request
-            .as_ref()
-            .and_then(PendingClose::authentication_target)
-            == Some(id)
-            && let Some(close) = self.close_request.take()
-        {
-            close.finish(self);
-        }
-    }
 }
 
 impl Core {
@@ -126,93 +122,88 @@ impl Core {
                 if let Some(pending) = state.close_request.take() {
                     pending.finish(state);
                 }
-                let close = PendingClose {
-                    request,
-                    scope,
-                    phase: Phase::Confirm,
-                };
+                let close = PendingClose::new(request, scope, state.epoch);
                 return if allow {
                     close.allow(state)
                 } else {
                     close.cancel(state)
                 };
             }
-            let mut close = match state.close_request.take() {
+            let close = match state.close_request.take() {
                 Some(close) if close.request == request && close.scope == scope => close,
                 Some(close) => {
                     state.close_request = Some(close);
                     return CloseReply::Cancel;
                 }
-                None => PendingClose {
-                    request,
-                    scope,
-                    phase: Phase::Confirm,
-                },
+                None => PendingClose::new(request, scope, state.epoch),
             };
-            if let Some(save) = &state.pending_save {
-                if !save.can_wait_for_result() {
-                    return close.cancel(state);
-                }
-                if matches!(close.phase, Phase::Confirm) {
-                    close.wait_for_save(save.id(), false);
-                }
+            // A waited save may finish while locked, but must not close a different session.
+            if close.epoch != state.epoch
+                && (matches!(close.phase, Phase::Confirm) || state.unlocked.is_some())
+            {
+                return close.cancel(state);
             }
-            match close.phase {
-                Phase::Authenticate { .. } => self.continue_close_authentication(state, close),
+            let then = match close.phase {
+                Phase::Confirm => AfterSave::Confirm,
                 Phase::WaitForSave {
                     finished: Some(false),
                     ..
-                } => close.cancel(state),
+                } => return close.cancel(state),
                 Phase::WaitForSave {
                     finished: Some(true),
-                    chose_save: true,
+                    then,
                     ..
-                } => self.save_remaining_drafts(state, close),
+                } => then,
                 Phase::WaitForSave { finished: None, .. } => {
                     state.close_request = Some(close);
-                    CloseReply::WaitForSave
+                    return CloseReply::WaitForSave;
                 }
-                _ => self.confirm_close(state, close),
-            }
+            };
+            self.advance_close(state, close, then)
         })
     }
 
     pub fn choose_close(&self, request: &str, decision: Decision) -> CloseReply {
         self.with(|state| {
-            let Some(mut close) = state.close_request.take() else {
+            let Some(close) = state.close_request.take() else {
                 return CloseReply::Cancel;
             };
             if close.request != request {
                 state.close_request = Some(close);
                 return CloseReply::Cancel;
             }
-            if state.external_modification.is_some() {
-                return close.cancel(state);
-            }
-            if decision == Decision::Continue {
+            if close.epoch != state.epoch
+                || state.external_modification.is_some()
+                || decision == Decision::Continue
+            {
                 return close.cancel(state);
             }
             if !matches!(close.phase, Phase::Confirm) {
                 state.close_request = Some(close);
                 return CloseReply::Cancel;
             }
-            if let Some(save) = &state.pending_save {
-                if !save.can_wait_for_result() {
-                    return close.cancel(state);
-                }
-                close.wait_for_save(save.id(), decision == Decision::Save);
-                state.close_request = Some(close);
-                return CloseReply::WaitForSave;
-            }
-            match decision {
+            let then = match decision {
                 Decision::Continue => unreachable!(),
-                Decision::Discard => {
-                    state.drafts.clear();
-                    close.allow(state)
-                }
-                Decision::Save => self.save_remaining_drafts(state, close),
-            }
+                Decision::Discard => AfterSave::Discard,
+                Decision::Save => AfterSave::Save,
+            };
+            self.advance_close(state, close, then)
         })
+    }
+
+    fn advance_close(&self, state: &mut State, close: PendingClose, then: AfterSave) -> CloseReply {
+        if let Some(save) = &state.pending_save {
+            if !save.can_wait_for_result() {
+                return close.cancel(state);
+            }
+            close.wait_for_save(save.id(), then, state);
+            return CloseReply::WaitForSave;
+        }
+        match then {
+            AfterSave::Confirm => Self::confirm_close(state, close),
+            AfterSave::Discard => Self::discard_close(state, close),
+            AfterSave::Save => self.save_close(state, close),
+        }
     }
 
     pub fn decide_close(&self, request: &str, discard: bool) -> CloseReply {
@@ -226,120 +217,37 @@ impl Core {
         )
     }
 
-    fn confirm_close(&self, state: &mut State, mut close: PendingClose) -> CloseReply {
-        if !state.drafts.has_dirty() {
+    fn confirm_close(state: &mut State, mut close: PendingClose) -> CloseReply {
+        let Some(unlocked) = state.unlocked.as_ref() else {
+            return close.allow(state);
+        };
+        if !unlocked.drafts.has_dirty() {
             return close.allow(state);
         }
-        let can_save = self.close_plan(state).is_some();
+        let can_save = workspace::write_restriction(state, unlocked).is_none();
         close.phase = Phase::Confirm;
         state.close_request = Some(close);
         CloseReply::Confirm { can_save }
     }
 
-    fn close_plan(&self, state: &State) -> Option<(draft::CloseDraft, RecentVault)> {
-        self.draft_salt.as_ref()?;
-        let current = state.access.target.as_ref();
-        let draft = state
-            .drafts
-            .next_to_close(current.and_then(|target| target.identity.as_ref()))?;
-        let matches = |target: &RecentVault| target.identity.as_ref() == Some(draft.identity());
-        let target = current
-            .filter(|target| matches(target))
-            .cloned()
-            .or_else(|| {
-                self.recent()
-                    .and_then(|recent| recent.all_entries().into_iter().find(matches))
-            })?;
-        if target.read_only
-            || target.unavailable_reason.is_some_and(|reason| {
-                reason
-                    .actions()
-                    .iter()
-                    .all(|action| matches!(action, crate::recent::RecoveryAction::ChooseOther))
-            })
-        {
-            return None;
+    fn discard_close(state: &mut State, close: PendingClose) -> CloseReply {
+        if let Some(unlocked) = state.unlocked.as_mut() {
+            unlocked.drafts.clear();
         }
-        if current.is_some_and(|selected| selected.id == target.id)
-            && state
-                .unlocked
-                .as_ref()
-                .is_some_and(|unlocked| state.drafts.close_revision(&draft, unlocked).is_none())
-        {
-            return None;
-        }
-        Some((draft, target))
+        close.allow(state)
     }
 
-    fn save_remaining_drafts(&self, state: &mut State, mut close: PendingClose) -> CloseReply {
-        if !state.drafts.has_dirty() {
-            return close.allow(state);
-        }
-        let Some((draft, target)) = self.close_plan(state) else {
-            return close.cancel(state);
-        };
-        if let Some(revision) = state
-            .unlocked
-            .as_ref()
-            .and_then(|unlocked| state.drafts.close_revision(&draft, unlocked))
-        {
-            return self.start_close_save(state, close, revision);
-        }
-        let selected = state
-            .access
-            .target
-            .as_ref()
-            .map(|current| current.id.as_str());
-        let mut reply = Reply::default();
-        close.phase = Phase::Authenticate {
-            draft,
-            target: target.id.clone(),
-        };
-        if selected != Some(target.id.as_str()) {
-            self.select(state, target, &mut reply);
-        }
-        if reply.events.is_empty() {
-            reply.events.push(Event::AccessChanged);
-        }
-        state.close_request = Some(close);
-        CloseReply::Authenticate(reply)
-    }
-
-    fn continue_close_authentication(&self, state: &mut State, close: PendingClose) -> CloseReply {
-        let Phase::Authenticate { draft, target } = &close.phase else {
-            return close.cancel(state);
-        };
-        if state
-            .access
-            .target
-            .as_ref()
-            .is_none_or(|selected| &selected.id != target)
-        {
-            return close.cancel(state);
-        }
+    fn save_close(&self, state: &mut State, close: PendingClose) -> CloseReply {
         let Some(unlocked) = state.unlocked.as_ref() else {
-            state.close_request = Some(close);
-            return CloseReply::Authenticate(Reply::default());
+            return close.allow(state);
         };
-        let Some(revision) = state.drafts.close_revision(draft, unlocked) else {
+        let Some(revision) = unlocked.drafts.close_revision(&unlocked.workspace) else {
+            return close.allow(state);
+        };
+        if workspace::write_restriction(state, unlocked).is_some() {
             return close.cancel(state);
-        };
-        self.start_close_save(state, close, revision)
-    }
-
-    fn start_close_save(
-        &self,
-        state: &mut State,
-        mut close: PendingClose,
-        revision: draft::Revision,
-    ) -> CloseReply {
-        let Some(session) = state
-            .unlocked
-            .as_ref()
-            .map(|unlocked| unlocked.workspace.clone())
-        else {
-            return close.cancel(state);
-        };
+        }
+        let session = unlocked.workspace.clone();
         let reply = match self.start_draft_save(state, &session, &revision) {
             Ok(reply) => reply,
             Err(error) => {
@@ -353,8 +261,109 @@ impl Core {
         let Some(save) = state.pending_save.as_ref() else {
             return close.cancel(state);
         };
-        close.wait_for_save(save.id(), true);
-        state.close_request = Some(close);
+        close.wait_for_save(save.id(), AfterSave::Save, state);
         CloseReply::StartSave(reply)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::session::{
+        draft,
+        tests::{PASSWORD, fixture, unlock_fixture},
+    };
+    use keepass::db::fields;
+    use zeroize::Zeroizing;
+
+    fn opened_core() -> (Core, tempfile::TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let core = Core::with_conditional_publication();
+        core.start(dir.path().to_owned());
+        unlock_fixture(&core, dir.path(), &fixture(), PASSWORD, 0);
+        (core, dir)
+    }
+
+    fn dirty_draft(core: &Core, session: &str) -> draft::Revision {
+        let draft = core
+            .begin_draft(
+                session,
+                draft::Target::New {
+                    template: draft::Template::Login,
+                    group: None,
+                },
+            )
+            .unwrap();
+        core.update_draft(
+            session,
+            &draft.revision,
+            1,
+            draft::Change::SetValue {
+                field: fields::TITLE.into(),
+                value: Zeroizing::new("Synthetic change".into()),
+                edit_group: None,
+            },
+        )
+        .unwrap()
+        .revision
+    }
+
+    #[test]
+    fn discard_does_not_confirm_again_when_a_waited_save_succeeds() {
+        let (core, _dir) = opened_core();
+        let session = core.workspace_start(1).unwrap().session;
+        let revision = dirty_draft(&core, &session);
+        let request = || core.request_close("close".into(), Scope::Process);
+        assert!(matches!(request(), CloseReply::Confirm { can_save: true }));
+        core.request_draft_save(&session, &revision).unwrap();
+        assert!(matches!(
+            core.choose_close("close", Decision::Discard),
+            CloseReply::WaitForSave
+        ));
+
+        // Simulate a save completion that leaves a dirty draft for close to discard.
+        core.with(|state| {
+            let save = state.pending_save.take().unwrap();
+            state.close_save_finished(save.id(), true);
+        });
+
+        assert!(matches!(request(), CloseReply::Allow(_)));
+        assert!(core.resume_draft(&session).unwrap().is_none());
+    }
+
+    #[test]
+    fn closing_while_locked_does_not_confirm_or_authenticate() {
+        let (core, _dir) = opened_core();
+        let session = core.workspace_start(1).unwrap().session;
+        dirty_draft(&core, &session);
+        core.lock();
+
+        assert!(matches!(
+            core.request_close("close".into(), Scope::Process),
+            CloseReply::Allow(_)
+        ));
+    }
+
+    #[test]
+    fn stale_confirmation_cannot_discard_a_new_session_draft() {
+        let (core, dir) = opened_core();
+        let session = core.workspace_start(1).unwrap().session;
+        dirty_draft(&core, &session);
+        let request = || core.request_close("close".into(), Scope::Process);
+        assert!(matches!(request(), CloseReply::Confirm { .. }));
+
+        core.lock();
+        unlock_fixture(&core, dir.path(), &fixture(), PASSWORD, 2);
+        let session = core.workspace_start(3).unwrap().session;
+        let new_revision = dirty_draft(&core, &session);
+        assert!(matches!(
+            core.choose_close("close", Decision::Discard),
+            CloseReply::Cancel
+        ));
+        assert!(matches!(request(), CloseReply::Cancel));
+        assert_eq!(
+            core.resume_draft(&session).unwrap().unwrap().revision,
+            new_revision
+        );
     }
 }

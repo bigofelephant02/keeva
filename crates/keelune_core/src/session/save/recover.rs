@@ -48,7 +48,7 @@ impl Core {
                     && !target.read_only
             })
             .ok_or(RecoveryHold::Unavailable)?;
-        if state.access.stopped || self.draft_salt.is_none() {
+        if state.access.stopped || !self.supports_safe_save {
             return Err(RecoveryHold::Unavailable);
         }
         let store = self.recovery().ok_or(RecoveryHold::Storage)?;
