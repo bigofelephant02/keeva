@@ -1,5 +1,7 @@
 # 第一原则与架构边界
 
+本文定义重构目标。阶段 2 至 6 逐步接通。当前状态见[产品清单](product.md#1-功能清单)。
+
 产品范围见 [产品清单](product.md)。界面规范见 [UI 标准](ui.md)。设计如何落实到每次提交，见 [规范索引](index.md)。
 
 欢迎与解锁的目标接口见[解锁页接口设计](unlock-interface.md)。
@@ -20,7 +22,7 @@ UI 可以管理页面导航、弹窗开合、焦点、未提交输入等交互�
 | 层 | 负责 |
 | --- | --- |
 | Flutter | 一套产品页面、语义组件、响应式布局、导航与用户交互。维护焦点、加载、选择和未提交草稿，发起类型化请求并呈现结果。 |
-| Rust | 跨平台业务规则、业务状态和应用数据持久化。拥有授权判定、校验、密码库读写、保存中断接续、事务和会话生命周期。排序、去重、上限、重试与清理规则各有一个执行点。 |
+| Rust | 跨平台业务规则、业务状态和应用数据持久化。拥有授权判定、校验、密码库读写、保存验证和会话生命周期。排序、去重、上限、重试与清理规则各有一个执行点。 |
 | 平台适配 | 只执行下方“平台原子能力”清单中的单项系统操作，持有完成该操作所需的系统句柄，并如实返回事实或类型化回执。句柄何时打开、何时释放、是否仍有效，由 Rust 决定。 |
 | 平台通道（Dart，迁入时登记目录） | 能力清单的带类型薄代理：编解码参数、转发调用与事件。不含分支、重试、状态或流程顺序，按能力命名，不按业务流程命名。 |
 
@@ -50,29 +52,26 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 
 | 能力组 | 原子操作 |
 | --- | --- |
-| 文件选择 | pickOpenFile、pickSaveFile、pickDirectory、pickNewFile（选择目标并发放临时引用，不创建文件）。回执附带系统显示名 displayName，宿主和 UI 不从路径字符串解析文件名。 |
-| 应用目录 | applicationSupportDirectory（当前应用的系统支持目录） |
-| 文件引用与授权 | createReference（为系统拖入句柄签发引用）、resolveReference、releaseReference、beginAccess、endAccess、discardHandle（归还未消费的拖入句柄） |
-| 文件读写 | openFd(mode)、fileIdentity(借用已打开的 fd)、closeFd（移交 Rust 前由宿主收尾）、atomicReplace。stageNewFile、publishNewFile、discardNewFile 管理同卷暂存和仅在目标不存在时发布。原件替换使用 `planSiblingStage` 确定同卷暂存槽，`stageSiblingFile` 写入并同步，`inspectSiblingStage` 确认槽内对象，`discardSiblingStage` 清除槽并确认。发布使用 `publishFileIfUnchanged(target, expected, prepared)`。macOS 原件替换尚不受支持。 |
-| 安全存储 | keychainPut、keychainGet、keychainDelete（可附带生物识别访问策略）、keychainList（只列出本应用条目的 account，不读内容、不触发验证）。访问策略由 Rust 作为参数传入，平台只映射为系统选项，不自行选定。操作失败如实回报，宿主不吞错误。 |
-| 身份验证 | authenticateUser（系统生物识别或设备密码）、biometricCapability（查询当前可用的生物识别方式，不发起验证） |
-| 剪贴板 | clipboardWrite（返回 token）、clipboardClearIfToken |
-| 安全输入 | secureField：focus、blur、replace、上报 changed/submitted/key 事件 |
-| 窗口与菜单 | openWindow（桌面可选能力，按 Dart 入口打开或聚焦窗口，同一 id 只开一个）。stateChanged 向其他窗口发无负载刷新通知。宿主上报 menuSelected、菜单打开及快捷键。`setMenuItems` 接收菜单项标识和可用状态。宿主应用该状态。`requestClose(requestId, scope)` 上报系统请求，同一调用的回执完成该请求。`requestApplicationTermination` 向系统提交退出请求，沿用该关闭协议。已有关闭请求等待回执时，宿主在回执完成后提交退出请求。 |
-| 系统事件 | 上报锁屏、睡眠、唤醒、应用激活/失活；文件拖入（fileDropped：只传不透明句柄，只保留最近一次） |
-| 外部打开 | openURL（交给系统浏览器，回报系统是否受理）、revealInFileManager（在系统文件管理器中显示并选中文件） |
+| 文件选择 | `pickOpenFile` 返回文件引用。`pickSaveFile` 返回临时保存授权，不创建文件。回执提供系统显示名 `displayName`。宿主和界面不从路径解析显示名。 |
+| 应用目录 | `applicationSupportDirectory` 返回应用的系统支持目录。 |
+| 文件引用与拖入 | `createReference` 为拖入句柄签发引用。`releaseReference` 释放引用。`discardHandle` 归还未消费的拖入句柄。 |
+| 文件读写 | `readFile(ref, maxBytes)` 在同一打开对象上限量读取并取得文件身份。回执包含字节、身份和可写状态。平台在返回前关闭文件并结束访问。`atomicReplace(ref, bytes)` 在同卷暂存、同步并原子替换，保留原权限。同步父目录后返回新文件身份。macOS 对候选执行 `F_FULLFSYNC`。 |
+| 新文件 | `writeNewFile(grant, bytes)` 使用临时授权原子创建并同步文件。目标已存在时拒绝写入。成功后返回持久引用、身份和显示名。新建库和导出附件共用此操作。`discardSaveGrant(grant)` 释放未消费的授权。 |
+| 安全存储 | `keychainPut` 按传入的访问策略存储字节。重新登记失效条目时，按需先删后写。`keychainGet` 按系统策略读取，并使用调用方传入的提示语。`keychainDelete` 删除指定条目。`keychainList` 只列出本应用条目的键，不读内容或触发验证。 |
+| 身份验证 | `biometricCapability` 查询当前可用方式，不发起验证。 |
+| 剪贴板 | `clipboardWrite(text, concealed)` 返回 token。敏感写入只留在本机。`clipboardClearIfToken(token)` 只清除同一 token 的内容。 |
+| 窗口与菜单 | 应用只有一个主窗口。`setMenuItems` 应用 Rust 返回的菜单状态。宿主上报 `menuSelected`、菜单打开、快捷键和 `requestClose(requestId, scope)`。`requestApplicationTermination` 向系统提交退出请求。 |
+| 系统事件 | 宿主上报锁屏、睡眠、唤醒、激活和失活。`fileDropped` 只上报文件的不透明句柄，不接收目录。 |
+| 外部打开 | `openURL` 只接受 `http` 和 `https`。`revealInFileManager` 显示并选中文件。引用解析在后台执行。 |
 
-新增能力要先更新本清单，再写代码。已接入的端口与 Swift 通道通过 `keelune_platform` 的清单一致性测试核对。
+新增能力要先更新本清单。双向核对清单、Swift 和 Dart 的通道方法。
 
-**条件发布。** Rust 提供目标、预期状态和同卷已同步的候选文件。预期状态可以是「目标不存在」，也可以是「原文件身份和原内容版本均相符」。两项依据须来自读取同一原件的快照。目标条件必须在文件真正发布时成立。另一个进程在此之前创建目标、在原处改写内容或将同路径换成另一文件时，条件发布失败，保留其内容。路径、大小和修改时间不足以证明原内容相同。
+**保存合同。** Rust 在替换前通过 `readFile` 核对原件身份和内容哈希。核对一致才请求 `atomicReplace`。Rust 读回并验证候选后才报告成功。核对发现外改时停止写入，并保留草稿。用户可复制修改，再选择重新加载或放弃。
 
-适配器回报已发布、条件不成立、不支持或系统错误。错误须区分确定未发布与结果未明。发布回执提供指向实际目标位置的引用。若结果不明且未取得该位置引用，Rust 保留待核对状态。实现该操作须证明文件系统能保护最后核对至替换的整个区间，覆盖独立写入进程。进程内互斥和先读后调用 `atomicReplace` 均留有间隙。macOS 已接入目标不存在时的排他发布。目标已存在且需要核对原件时，当前实现返回不支持。[条件发布平台接口](../../crates/keelune_platform/src/conditional.rs)
+> [!WARNING]
+> 核对与替换不是同一个原子操作。其他进程若在两步之间写入，Keelune 可能覆盖其修改。读回验证不能发现已被覆盖的写入。
 
-`planSiblingStage` 接收目标引用和唯一标识，发放可跨进程重开的槽引用与目标位置引用。此时槽内没有文件。目标位置引用绑定选定目录中的原名称。`stageSiblingFile` 只在该槽独占创建文件，同步文件与目录，返回身份与两个引用。`inspectSiblingStage` 核对槽归属，返回该槽已同步的文件身份或确认缺失。两种引用均可由 `beginAccess` 和 `openFd` 使用。发布只消费指定暂存对象。槽引用不会跟随已发布的对象。`discardSiblingStage` 只清除自有槽内对象，确认缺失已持久化后返回成功。暂存文件不存在或不匹配属于确定未发布。仅原目标前提不符返回条件失败。
-
-**暂存前中断的合同。** Rust 先同步操作标识、原件版本、候选摘要和两个引用，再允许创建暂存文件。核对完整候选后写入待核对记录。该记录持久化后才清除预登记。需丢弃候选时，Rust 先记录清理决定，再等待平台确认清理。跨进程处理同一库的槽需先取得排他执行权。平台的条件发布仍须覆盖其他客户端的并发写入。
-
-**关闭与退出。** AppKit 在关闭主窗口或退出进程前发出 `requestClose`。宿主保留请求标识并保持事件循环可用。Rust 决定放行或收集用户选择。Flutter 用同一调用回执转发已定结果。取消会保留窗口、引擎和会话。放行只完成对应范围的关闭。同一标识至多执行一次。目标范围为主窗口时锁定当前库。退出进程前执行 `shutdown` 并收尾子窗口。关闭设置窗口只收尾该引擎。可写库选择保存时，Rust 等待验证读回。失败时保留窗口和草稿。[macOS 退出接线](../../app/macos/Runner/AppDelegate.swift)
+**关闭与退出。** Rust 根据请求范围、草稿与在途保存返回 `Allow`、`Confirm` 或 `Saving`。用户选择继续编辑或保存失败时，宿主回报取消。保存须等待读回验证。宿主按原请求标识完成系统回执。同一请求只完成一次。回复故障或超时应取消本次请求，不得把未知结果当成放行。放行关闭时锁定当前库。仅在批准退出后执行 `shutdown`。
 
 ### 禁止出现在平台层的内容
 
@@ -111,6 +110,12 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 
 ## 目录结构
 
+生产依赖方向：`keelune_facade` → `keelune_core` → `keelune_platform`。
+
+`keelune_platform` 定义能力清单、`Platform` trait 及统一 `Effect` / `Outcome`。假平台与合约验证只用于测试。
+
+`keelune_core` 管理统一的业务状态转换。不依赖 FRB，不含平台专属代码或 `unsafe`。`keelune_facade` 只做 FRB 适配。
+
 所有平台共用一个 Flutter 应用。加平台只增加 `app/<平台>/` 下的原子能力实现和能力清单条目，不复制流程，`crates/` 不按平台拆分。
 
 ```
@@ -119,7 +124,7 @@ keelune/
 ├── crates/
 │   ├── keelune_core/      # 业务规则、KDBX 读写、会话、epoch/generation
 │   ├── keelune_facade/    # UI 唯一入口（FRB），编为静态库
-│   └── keelune_platform/  # 能力清单、Platform trait、假平台、一致性测试（仅测试）
+│   └── keelune_platform/  # 底层平台契约与能力清单
 ├── app/                   # 唯一的 Flutter 应用
 │   ├── lib/               # 共享 UI；lib/src/rust 为 FRB 生成代码
 │   ├── macos/Runner/      # Swift 原子能力

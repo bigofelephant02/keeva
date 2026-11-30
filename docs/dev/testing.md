@@ -74,7 +74,7 @@
 ## 6. 已定事项
 
 - 第一原则静态检查：暂不重建，由代码审查把关。增加第二个平台或实际发现越界时再评估。
-- 原子能力合约测试、假平台与平台清单一致性：放在 Rust 的 `crates/keelune_platform`。TODO：随第一个平台能力迁入；旧版在 `legacy/crates/vault_platform_contract`。旧说明：包含 `Platform` trait、通用执行器 `drive`、只实现能力清单的 `FakePlatform`；清单一致性测试（2026-11-26）比对 Swift 通道方法 ↔ `config/first-principle-platform-ports.toml`、`keeplune.h` ↔ C 导出，`kl_acceptance_probe_*` 仅测试 feature 导出，按前缀豁免。
+- `keelune_platform` 定义底层契约：能力清单、`Platform` trait 及统一 `Effect` / `Outcome`。假平台与合约验证只用于测试。目标检查双向核对 Swift、Dart 和能力清单。
 - Rust 假平台验证完整业务流程。Dart 单测验证自身转发和展示逻辑；Widget 测试验证页面交互。报告分别统计 `test` 与 `testWidgets`。截图通过 `make shots` 单独运行。`make test-ui` 在 macOS Runner 内从正式 Flutter 界面调用 Rust。用例覆盖打开与解锁、最近记录、重新授权、复合凭据和锁定撤销。报告标明注入的文件选取或系统能力。原生文件面板和 Touch ID 单独在隔离 Release 验收。
 - Swift 的 `PlatformContracts` scheme 使用独立无窗口测试宿主，编译与正式应用相同的文件和安全存储适配器。宿主使用本地开发签名、专用测试钥匙串访问组和临时合成文件。默认结果写入 `target/native-tests/`；交付时用 `make test-swift SWIFT_TEST_RESULT=<尚不存在的绝对路径>.xcresult` 指定报告目录。构建成功但未发现用例时门禁失败。
 - 提交说明：不强制“Rust 决定点 / 失败场景”格式，写清行为变化和实际跑过的检查即可。
@@ -84,7 +84,7 @@
 - 设计规范检查（2026-11-27 用户确认）：防的是「同一个尺寸在页面里另写一份，与 token 来源分叉」，属于第 1 节之外、经用户确认的例外。两项内容：
   - 静态检查：页面代码不写尺寸数字，只允许 0、1、2，放进 `make check`。
   - 静态检查：`app/lib/pages/` 不直接使用 Material 交互组件（按钮、输入、菜单、下拉、列表行、对话框等），只用 `app/lib/ui/` 的共享组件，放进 `make check`。
-  - 开启方式（2026-11-27 用户确认）：两项静态检查只检查 `config/ui-migrated-pages.txt` 里列出的页面。每迁移完一个页面就加进清单，顺序为解锁页、新建库、Dashboard。清单只能加不能删。全部迁移完以后删掉清单，改成检查整个 `app/lib/pages/`。
+  - 当前只检查 `config/ui-migrated-pages.txt` 登记的页面。阶段 6 清理旧工作区预览后，删除该清单。届时 `tools/check_ui.py` 默认检查整个 `app/lib/pages/`。
   - 布局关系测试：放在 Flutter 交互测试中，只断言控件之间的关系，例如等宽、对齐、居中，以及最小窗口和 1.3 倍字号下不裁切、不溢出。不断言具体数值，调整 token 不需要改测试。
 
 ## 7. 本地 Release 与用户测试
