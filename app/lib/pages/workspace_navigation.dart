@@ -122,8 +122,13 @@ extension on _WorkspaceState {
             focusNode: _generatorFocus,
             onTap: _openGenerator,
           );
-    if (!drawer && generator != null) rows.add(generator);
-    if (start != null && (start.groups.children.isNotEmpty || _canWrite)) {
+    if (!drawer && generator != null) {
+      rows.add(Divider(color: c.outline, height: KSpace.lg));
+      rows.add(generator);
+    }
+    final hasGroupsSection =
+        start != null && (start.groups.children.isNotEmpty || _canWrite);
+    if (hasGroupsSection) {
       rows.add(Divider(color: c.outline, height: KSpace.xl));
       final addGroup = _canWrite
           ? KIconAction(
@@ -165,6 +170,9 @@ extension on _WorkspaceState {
         );
       }
       addGroups(start.groups.children, 0);
+      rows.add(const SizedBox(height: KSpace.sm));
+    } else if (drawer || generator == null) {
+      rows.add(Divider(color: c.outline, height: KSpace.lg));
     }
     if (drawer && generator != null) rows.add(generator);
     addScope(
@@ -283,7 +291,7 @@ extension on _WorkspaceState {
             },
           );
     if (rail) {
-      return Column(children: [mark, ?info]);
+      return Column(spacing: KSpace.xs, children: [mark, ?info]);
     }
     return Row(
       children: [

@@ -4877,8 +4877,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   OutcomeView dco_decode_outcome_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 13)
-      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
+    if (arr.length != 14)
+      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
     return OutcomeView(
       biometric: dco_decode_opt_box_autoadd_biometric_method(arr[0]),
       selection: dco_decode_opt_box_autoadd_file_selection_view(arr[1]),
@@ -4893,6 +4893,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       owner: dco_decode_opt_String(arr[10]),
       keychainError: dco_decode_opt_box_autoadd_keychain_error_view(arr[11]),
       accounts: dco_decode_list_String(arr[12]),
+      account: dco_decode_opt_String(arr[13]),
     );
   }
 
@@ -7605,6 +7606,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       deserializer,
     );
     var var_accounts = sse_decode_list_String(deserializer);
+    var var_account = sse_decode_opt_String(deserializer);
     return OutcomeView(
       biometric: var_biometric,
       selection: var_selection,
@@ -7619,6 +7621,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       owner: var_owner,
       keychainError: var_keychainError,
       accounts: var_accounts,
+      account: var_account,
     );
   }
 
@@ -10182,6 +10185,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       serializer,
     );
     sse_encode_list_String(self.accounts, serializer);
+    sse_encode_opt_String(self.account, serializer);
   }
 
   @protected

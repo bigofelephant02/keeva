@@ -18,7 +18,23 @@ class KFocusVisibility extends StatefulWidget {
 }
 
 class _KFocusVisibilityState extends State<KFocusVisibility> {
-  bool _keyboard = true;
+  static final _navigationKeys = <LogicalKeyboardKey>{
+    LogicalKeyboardKey.tab,
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.arrowDown,
+    LogicalKeyboardKey.arrowLeft,
+    LogicalKeyboardKey.arrowRight,
+    LogicalKeyboardKey.home,
+    LogicalKeyboardKey.end,
+    LogicalKeyboardKey.pageUp,
+    LogicalKeyboardKey.pageDown,
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.space,
+    LogicalKeyboardKey.escape,
+  };
+
+  bool _keyboard = false;
 
   void _pointer(PointerEvent event) {
     if (event is PointerDownEvent && _keyboard) {
@@ -28,7 +44,14 @@ class _KFocusVisibilityState extends State<KFocusVisibility> {
 
   bool _key(KeyEvent event) {
     if (event is KeyDownEvent && !_keyboard) {
-      setState(() => _keyboard = true);
+      final hardware = HardwareKeyboard.instance;
+      final shortcut =
+          hardware.isMetaPressed ||
+          hardware.isControlPressed ||
+          hardware.isAltPressed;
+      if (!shortcut && _navigationKeys.contains(event.logicalKey)) {
+        setState(() => _keyboard = true);
+      }
     }
     return false;
   }

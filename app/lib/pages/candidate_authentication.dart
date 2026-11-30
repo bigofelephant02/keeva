@@ -36,6 +36,7 @@ class _CandidateAuthenticationState extends State<CandidateAuthentication> {
   final _passwordFocus = FocusNode();
   final _keyFileFocus = FocusNode();
   bool _editedAfterError = false;
+  bool _revealPassword = false;
 
   @override
   void didUpdateWidget(CandidateAuthentication oldWidget) {
@@ -51,6 +52,7 @@ class _CandidateAuthenticationState extends State<CandidateAuthentication> {
     if (widget.busy) return;
     final password = _password.text;
     _password.clear();
+    setState(() => _revealPassword = false);
     widget.onSubmit(password);
   }
 
@@ -58,6 +60,7 @@ class _CandidateAuthenticationState extends State<CandidateAuthentication> {
     final cancel = widget.onCancel;
     if (cancel == null) return;
     _password.clear();
+    setState(() => _revealPassword = false);
     cancel();
   }
 
@@ -104,16 +107,27 @@ class _CandidateAuthenticationState extends State<CandidateAuthentication> {
                 fieldKey: const Key('candidate-password'),
                 controller: _password,
                 focusNode: _passwordFocus,
-                obscure: true,
+                obscure: !_revealPassword || widget.busy,
                 autofocus: true,
                 enabled: !widget.busy,
                 error: error,
+                trailing: KIconAction(
+                  key: const Key('toggle-candidate-password-visibility'),
+                  glyph: _revealPassword && !widget.busy
+                      ? Glyph.eyeOff
+                      : Glyph.eye,
+                  label: _revealPassword && !widget.busy ? '隐藏新主密码' : '显示新主密码',
+                  onPressed: widget.busy
+                      ? null
+                      : () =>
+                            setState(() => _revealPassword = !_revealPassword),
+                ),
                 onChanged: (_) {
                   if (error != null) setState(() => _editedAfterError = true);
                 },
                 onSubmitted: (_) => _submit(),
               ),
-              if (keyFile != null)
+              if (keyFile != null) ...[
                 _AccessKeyFile(
                   name: keyFile.name,
                   focusNode: _keyFileFocus,
@@ -123,7 +137,9 @@ class _CandidateAuthenticationState extends State<CandidateAuthentication> {
                   error: keyFile.error,
                   reserveError: true,
                 ),
-              const SizedBox(height: KSpace.md),
+                const SizedBox(height: KSpace.sectionGap),
+              ] else
+                const SizedBox(height: KSpace.md),
               KButton(
                 widget.busy ? '正在验证' : '继续保存',
                 key: const Key('verify-candidate'),

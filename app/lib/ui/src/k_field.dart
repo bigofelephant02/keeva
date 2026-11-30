@@ -110,8 +110,11 @@ class _KInputSurfaceState extends State<KInputSurface> {
         border: Border.all(color: color, width: width),
       ),
       // 描边加粗时内边距减掉多出的宽度，文字位置不跳。
-      padding: EdgeInsets.symmetric(
-        horizontal: m.fieldPadH - (width - KStroke.border),
+      padding: EdgeInsetsDirectional.only(
+        start: m.fieldPadH - (width - KStroke.border),
+        end:
+            (widget.trailing != null ? KSpace.xs : m.fieldPadH) -
+            (width - KStroke.border),
       ),
       child: Row(
         children: [
@@ -248,7 +251,7 @@ class KField extends StatelessWidget {
           onSubmitted: onSubmitted,
           semanticLabel: label,
         ),
-        const SizedBox(height: KSpace.labelField),
+        const SizedBox(height: KSpace.xs),
         // 校验行固定占一行，错误和说明可同时出现（错误在上）。
         ConstrainedBox(
           constraints: BoxConstraints(minHeight: ui.line(caption)),

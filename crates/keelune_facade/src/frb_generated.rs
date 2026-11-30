@@ -5298,6 +5298,7 @@ impl SseDecode for crate::api::session::OutcomeKind {
             20 => crate::api::session::OutcomeKind::KeychainRead,
             21 => crate::api::session::OutcomeKind::KeychainReadFailed,
             22 => crate::api::session::OutcomeKind::KeychainListed,
+            23 => crate::api::session::OutcomeKind::KeychainDeleteFailed,
             _ => unreachable!("Invalid variant for OutcomeKind: {}", inner),
         };
     }
@@ -5322,6 +5323,7 @@ impl SseDecode for crate::api::session::OutcomeView {
         let mut var_keychainError =
             <Option<crate::api::session::KeychainErrorView>>::sse_decode(deserializer);
         let mut var_accounts = <Vec<String>>::sse_decode(deserializer);
+        let mut var_account = <Option<String>>::sse_decode(deserializer);
         return crate::api::session::OutcomeView {
             biometric: var_biometric,
             selection: var_selection,
@@ -5336,6 +5338,7 @@ impl SseDecode for crate::api::session::OutcomeView {
             owner: var_owner,
             keychain_error: var_keychainError,
             accounts: var_accounts,
+            account: var_account,
         };
     }
 }
@@ -8029,6 +8032,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::OutcomeKind {
             Self::KeychainRead => 20.into_dart(),
             Self::KeychainReadFailed => 21.into_dart(),
             Self::KeychainListed => 22.into_dart(),
+            Self::KeychainDeleteFailed => 23.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -8061,6 +8065,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::OutcomeView {
             self.owner.into_into_dart().into_dart(),
             self.keychain_error.into_into_dart().into_dart(),
             self.accounts.into_into_dart().into_dart(),
+            self.account.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -10758,6 +10763,7 @@ impl SseEncode for crate::api::session::OutcomeKind {
                 crate::api::session::OutcomeKind::KeychainRead => 20,
                 crate::api::session::OutcomeKind::KeychainReadFailed => 21,
                 crate::api::session::OutcomeKind::KeychainListed => 22,
+                crate::api::session::OutcomeKind::KeychainDeleteFailed => 23,
                 _ => {
                     unimplemented!("");
                 }
@@ -10786,6 +10792,7 @@ impl SseEncode for crate::api::session::OutcomeView {
             serializer,
         );
         <Vec<String>>::sse_encode(self.accounts, serializer);
+        <Option<String>>::sse_encode(self.account, serializer);
     }
 }
 

@@ -50,11 +50,11 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 
 | 能力组 | 原子操作 |
 | --- | --- |
-| 文件选择 | pickOpenFile、pickSaveFile、pickDirectory、pickNewFile（选择目标并发放临时引用，不创建文件） |
+| 文件选择 | pickOpenFile、pickSaveFile、pickDirectory、pickNewFile（选择目标并发放临时引用，不创建文件）。回执附带系统显示名 displayName，宿主和 UI 不从路径字符串解析文件名。 |
 | 应用目录 | applicationSupportDirectory（当前应用的系统支持目录） |
 | 文件引用与授权 | createReference（为系统拖入句柄签发引用）、resolveReference、releaseReference、beginAccess、endAccess、discardHandle（归还未消费的拖入句柄） |
 | 文件读写 | openFd(mode)、fileIdentity(借用已打开的 fd)、closeFd（移交 Rust 前由宿主收尾）、atomicReplace。stageNewFile、publishNewFile、discardNewFile 管理同卷暂存和仅在目标不存在时发布。原件替换使用 `planSiblingStage` 确定同卷暂存槽，`stageSiblingFile` 写入并同步，`inspectSiblingStage` 确认槽内对象，`discardSiblingStage` 清除槽并确认。发布使用 `publishFileIfUnchanged(target, expected, prepared)`。macOS 原件替换尚不受支持。 |
-| 安全存储 | keychainPut、keychainGet、keychainDelete（可附带生物识别访问策略）、keychainList（只列出本应用条目的 account，不读内容、不触发验证） |
+| 安全存储 | keychainPut、keychainGet、keychainDelete（可附带生物识别访问策略）、keychainList（只列出本应用条目的 account，不读内容、不触发验证）。访问策略由 Rust 作为参数传入，平台只映射为系统选项，不自行选定。操作失败如实回报，宿主不吞错误。 |
 | 身份验证 | authenticateUser（系统生物识别或设备密码）、biometricCapability（查询当前可用的生物识别方式，不发起验证） |
 | 剪贴板 | clipboardWrite（返回 token）、clipboardClearIfToken |
 | 安全输入 | secureField：focus、blur、replace、上报 changed/submitted/key 事件 |

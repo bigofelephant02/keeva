@@ -223,6 +223,7 @@ class VaultInfoPanel extends StatelessWidget {
         anchor: anchor,
         beside: beside,
         alignLeft: alignLeft,
+        panelWidth: width,
         inset: inset,
         gap: gap,
       ),
@@ -271,26 +272,41 @@ class _InfoLayout extends SingleChildLayoutDelegate {
     required this.anchor,
     required this.beside,
     required this.alignLeft,
+    required this.panelWidth,
     required this.inset,
     required this.gap,
   });
   final Rect anchor;
   final double? beside;
   final double? alignLeft;
-  final double inset, gap;
+  final double panelWidth, inset, gap;
 
   @override
-  BoxConstraints getConstraintsForChild(BoxConstraints c) =>
-      BoxConstraints.loose(c.biggest).deflate(EdgeInsets.all(inset));
+  BoxConstraints getConstraintsForChild(BoxConstraints c) {
+    final loose = BoxConstraints.loose(c.biggest)
+        .deflate(EdgeInsets.all(inset));
+    final side = beside == null ? null : beside! + gap;
+    final fitsBeside = side != null && side + panelWidth <= c.maxWidth - inset;
+    if (fitsBeside) return loose;
+    final below = c.maxHeight - inset - (anchor.bottom + gap);
+    final above = anchor.top - gap - inset;
+    final vertical = (below > above ? below : above).clamp(
+      0.0,
+      loose.maxHeight,
+    );
+    return loose.copyWith(maxHeight: vertical);
+  }
 
   @override
   Offset getPositionForChild(Size size, Size child) {
     final side = beside == null ? null : beside! + gap;
     final fits = side != null && side + child.width <= size.width - inset;
     final left = fits ? side : alignLeft ?? anchor.right - child.width;
+    final below = size.height - inset - (anchor.bottom + gap);
+    final above = anchor.top - gap - inset;
     final top = fits
         ? anchor.top
-        : anchor.bottom + gap + child.height <= size.height - inset
+        : below >= child.height || below >= above
         ? anchor.bottom + gap
         : anchor.top - child.height - gap;
     double clamp(double v, double max) =>
@@ -305,5 +321,6 @@ class _InfoLayout extends SingleChildLayoutDelegate {
   bool shouldRelayout(_InfoLayout old) =>
       old.anchor != anchor ||
       old.beside != beside ||
-      old.alignLeft != alignLeft;
+      old.alignLeft != alignLeft ||
+      old.panelWidth != panelWidth;
 }

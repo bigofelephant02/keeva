@@ -177,6 +177,11 @@ class _ReaderFieldsState extends State<_ReaderFields>
                     onToggle: () =>
                         setState(() => _expandedNotes = !_expandedNotes),
                   )
+                else if (f.protected && !visible)
+                  _PasswordMask(
+                    lineHeight: ui.line(ui.type.body),
+                    color: c.onSurface,
+                  )
                 else if (f.protected)
                   Text(value, style: ui.style(ui.type.body))
                 else
@@ -215,6 +220,41 @@ class _ReaderFieldsState extends State<_ReaderFields>
             onPressed: () => widget.onCopy(f.key),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 垂直居中的密码掩码圆点，避免中文字体下 `•` 基线偏低。
+class _PasswordMask extends StatelessWidget {
+  const _PasswordMask({required this.lineHeight, required this.color});
+
+  static const _dotCount = 8;
+
+  final double lineHeight;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final dots = List.generate(
+      _dotCount,
+      (_) => DecoratedBox(
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        child: const SizedBox.square(dimension: KIconSize.passwordDot),
+      ),
+    );
+    return Semantics(
+      label: '已隐藏',
+      child: ExcludeSemantics(
+        child: SizedBox(
+          key: const Key('password-mask'),
+          height: lineHeight,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: KSpace.xs,
+            children: dots,
+          ),
+        ),
       ),
     );
   }

@@ -1,6 +1,6 @@
 part of 'unlock_page.dart';
 
-// 新建密码库（产品清单 §2.1）：库名、主密码与确认、确认无法找回，再用系统面板选位置。
+// 新建密码库（产品清单 §2.1）：库名、主密码与确认，界面静态提示无法找回，再用系统面板选位置。
 // Flutter 只校验未提交输入是否齐全；创建、写盘、读回校验和最近列表由 Rust 负责。
 
 class CreateVaultForm extends StatefulWidget {
@@ -29,7 +29,8 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
   final _name = TextEditingController();
   final _master = TextEditingController();
   final _confirm = TextEditingController();
-  bool _ack = false;
+  bool _revealMaster = false;
+  bool _revealConfirm = false;
   String? _mismatch;
 
   Future<void> _submit() async {
@@ -42,11 +43,12 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
       setState(() => _mismatch = '两次输入的主密码不一致。');
       return;
     }
-    if (!_ack) {
-      setState(() => _mismatch = '请确认已了解主密码无法找回。');
-      return;
-    }
-    setState(() => _mismatch = null);
+    // 提交后恢复隐藏，忙碌结束时密码不会重新以明文出现。
+    setState(() {
+      _mismatch = null;
+      _revealMaster = false;
+      _revealConfirm = false;
+    });
     final name = _name.text.trim();
     final picked = await widget.platform.pickSaveFile(
       '${name.isEmpty ? '密码库' : name}.kdbx',
@@ -59,6 +61,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
   @override
   Widget build(BuildContext context) {
     final error = _mismatch ?? widget.error;
+    final ui = KUi.of(context);
     return _AccessCard(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -77,23 +80,38 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
             label: '主密码',
             fieldKey: const Key('create-password'),
             controller: _master,
-            obscure: true,
+            obscure: !_revealMaster || widget.busy,
             enabled: !widget.busy,
+            trailing: KIconAction(
+              key: const Key('toggle-create-password-visibility'),
+              glyph: _revealMaster && !widget.busy ? Glyph.eyeOff : Glyph.eye,
+              label: _revealMaster && !widget.busy ? '隐藏主密码' : '显示主密码',
+              onPressed: widget.busy
+                  ? null
+                  : () => setState(() => _revealMaster = !_revealMaster),
+            ),
           ),
           KField(
             label: '确认主密码',
             fieldKey: const Key('create-confirm'),
             controller: _confirm,
-            obscure: true,
+            obscure: !_revealConfirm || widget.busy,
             enabled: !widget.busy,
+            trailing: KIconAction(
+              key: const Key('toggle-create-confirm-visibility'),
+              glyph: _revealConfirm && !widget.busy ? Glyph.eyeOff : Glyph.eye,
+              label: _revealConfirm && !widget.busy ? '隐藏确认主密码' : '显示确认主密码',
+              onPressed: widget.busy
+                  ? null
+                  : () => setState(() => _revealConfirm = !_revealConfirm),
+            ),
             onSubmitted: (_) => _submit(),
             error: error,
           ),
-          KCheckChoice(
-            key: const Key('create-ack'),
-            label: '我已了解主密码无法找回',
-            value: _ack,
-            onChanged: widget.busy ? null : (v) => setState(() => _ack = v),
+          Text(
+            '主密码无法找回，忘记后将无法打开这个密码库。',
+            key: const Key('create-notice'),
+            style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
           ),
           const SizedBox(height: KSpace.lg),
           KButton(

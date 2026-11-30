@@ -584,6 +584,26 @@ fn corrupt_registry_or_failed_enumeration_never_deletes_secure_storage() {
 }
 
 #[test]
+fn failed_keychain_delete_is_reported_without_retry_or_state_change() {
+    let f = Fixture::new();
+    f.vault("v", PASSWORD);
+    let c = f.start();
+    f.open(&c, "v", "v", "v");
+    let before = c.access_view();
+    let r = c.report(
+        Outcome::KeychainDeleteFailed {
+            account: "orphan".into(),
+            error: keelune_core::KeychainError::Failed,
+        },
+        0,
+    );
+    // 持续失败时不得再发删除或清扫，否则会循环。
+    assert!(r.effects.is_empty());
+    assert!(r.events.is_empty());
+    assert_eq!(before.recent, c.access_view().recent);
+}
+
+#[test]
 fn failed_sixth_open_and_failed_forget_preserve_every_durable_reference() {
     let f = Fixture::new();
     f.vault("v", PASSWORD);

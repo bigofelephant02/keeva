@@ -104,4 +104,19 @@ void main() {
     expect(exported.version, 'newer');
     expect(versionField('workspace-attachment-preview'), findsNothing);
   });
+
+  testWidgets('0 个历史版本时不显示进入箭头，且点击不打开历史面板', (t) async {
+    api.showMedia = false;
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'entry-synthetic');
+    final history = workspaceKey('workspace-history');
+    expect(history, findsOneWidget);
+    expect(
+      find.descendant(of: history, matching: find.byType(RotatedBox)),
+      findsNothing,
+    );
+    await tapWorkspace(t, 'workspace-history');
+    expect(workspaceKey('workspace-history-detail'), findsNothing);
+    expect(find.text('暂无历史版本'), findsNothing);
+  });
 }

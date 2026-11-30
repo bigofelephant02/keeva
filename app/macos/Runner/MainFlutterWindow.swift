@@ -402,7 +402,8 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
   private static func describeReference(to url: URL) throws -> [String: Any] {
     let file = try files.createReference(to: url)
     var fields: [String: Any] = ["reference": file.data.base64EncodedString(),
-                                 "path": url.path, "displayName": url.lastPathComponent]
+                                 "path": url.path, "displayName": url.lastPathComponent,
+                                 "directory": url.deletingLastPathComponent().path]
     if let writable = file.writable { fields["writable"] = writable }
     return fields
   }
@@ -466,7 +467,9 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
       do {
         let data = try url.bookmarkData(
           options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil)
-        result(["reference": data.base64EncodedString(), "path": url.path])
+        result(["reference": data.base64EncodedString(), "path": url.path,
+                "displayName": url.lastPathComponent,
+                "directory": url.deletingLastPathComponent().path])
       } catch {
         result(FlutterError(code: "permissionDenied", message: nil, details: nil))
       }

@@ -1,6 +1,5 @@
 // 系统请求只由发起意图的宿主执行。其他窗口收到通知后重读 Rust 视图。
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
@@ -126,6 +125,7 @@ class EffectHost {
       FileErrorView? error,
       KeychainErrorView? keychainError,
       List<String> accounts = const [],
+      String? account,
     }) => OutcomeView(
       kind: kind,
       token: e.token,
@@ -140,6 +140,7 @@ class EffectHost {
       owner: owner,
       error: error,
       keychainError: keychainError,
+      account: account,
     );
     try {
       switch (e.kind) {
@@ -149,19 +150,15 @@ class EffectHost {
           final file = e.kind == EffectKind.pickOpenFile
               ? await _platform.pickOpenFile(e.extensions ?? const [])
               : await _platform.createReference(e.reference);
-          // macOS 提供路径；其他平台可只提供显示名。
-          final path = file?.path ?? '';
-          final name =
-              file?.displayName ??
-              (path.isEmpty ? '' : File(path).uri.pathSegments.last);
+          // 显示名和目录由平台回执给出，宿主只转发。
           return result(
             OutcomeKind.fileSelected,
             selection: file == null
                 ? null
                 : FileSelectionView(
                     reference: file.reference,
-                    fileName: name,
-                    directory: path.isEmpty ? null : File(path).parent.path,
+                    fileName: file.displayName ?? '',
+                    directory: file.directory,
                     writable: file.writable,
                   ),
           );
@@ -306,6 +303,11 @@ class EffectHost {
         ),
         EffectKind.keychainList => result(
           OutcomeKind.keychainListFailed,
+          keychainError: keychain,
+        ),
+        EffectKind.keychainDelete => result(
+          OutcomeKind.keychainDeleteFailed,
+          account: e.account,
           keychainError: keychain,
         ),
         EffectKind.clipboardWrite => result(OutcomeKind.clipboardWritten),

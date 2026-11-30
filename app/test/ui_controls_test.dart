@@ -195,7 +195,7 @@ void main() {
     await mouse.removePointer();
   });
 
-  testWidgets('键盘聚焦显示焦点描边，鼠标按下不显示', (t) async {
+  testWidgets('键盘聚焦显示焦点描边，鼠标按下、修饰键和快捷键不显示', (t) async {
     bool ring() =>
         t.widgetList(find.byKey(const Key('k-focus-ring'))).isNotEmpty;
     await t.pumpWidget(
@@ -204,6 +204,13 @@ void main() {
     await t.tap(find.byKey(const Key('a')));
     await t.pump();
     expect(ring(), isFalse, reason: '鼠标点击不显示焦点');
+    await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.digit4);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await t.pump();
+    expect(ring(), isFalse, reason: '系统快捷键和修饰键不显示焦点');
     await t.sendKeyEvent(LogicalKeyboardKey.tab);
     await t.pump();
     expect(ring(), isTrue, reason: '键盘聚焦显示焦点');

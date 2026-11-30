@@ -590,9 +590,14 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: fill,
-        borderRadius: BorderRadius.circular(KRadius.tag),
+        borderRadius: BorderRadius.circular(KRadius.entryDetail),
       ),
-      child: EntryArtIcon(art, size: KIconSize.lg, color: ink, cutout: fill),
+      child: EntryArtIcon(
+        art,
+        size: KIconSize.entryArtDetail,
+        color: ink,
+        cutout: fill,
+      ),
     );
   }
 

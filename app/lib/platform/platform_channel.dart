@@ -9,12 +9,14 @@ class PickedFile {
     this.path, {
     this.writable,
     this.displayName,
+    this.directory,
   });
   factory PickedFile.fromMap(Map<String, Object?> value) => PickedFile(
     value['reference']! as String,
     value['path'] as String? ?? '',
     writable: value['writable'] as bool?,
     displayName: value['displayName'] as String?,
+    directory: value['directory'] as String?,
   );
   final String reference;
   final String path;
@@ -22,6 +24,9 @@ class PickedFile {
   /// 选中时系统报告的可写性（§2.2 只读标记）。
   final bool? writable;
   final String? displayName;
+
+  /// 系统报告的所在目录；宿主和 UI 不从路径字符串解析。
+  final String? directory;
 }
 
 class ResolvedReference {
@@ -304,9 +309,7 @@ class PlatformChannel {
       'suggestedName': suggestedName,
       'allowedExtensions': allowedExtensions,
     });
-    return r == null
-        ? null
-        : PickedFile(r['reference']! as String, r['path']! as String);
+    return r == null ? null : PickedFile.fromMap(r);
   }
 
   /// 原子替换写入。失败时返回文件系统错误。

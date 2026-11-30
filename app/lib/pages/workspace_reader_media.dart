@@ -107,45 +107,90 @@ class _WorkspaceReaderMediaState extends State<_WorkspaceReaderMedia> {
                     )
                   : null,
             ),
-          KListAction(
-            key: const Key('workspace-history'),
-            label: '条目历史，$count',
-            focusNode: _historyFocus,
-            onPressed: () => widget.onOpen(
-              _ReadHistoryRequest(
-                widget.entry.id,
-                _historyFocus,
-                widget.entry.title,
-                _versions,
+          if (_versions.isEmpty)
+            Semantics(
+              key: const Key('workspace-history'),
+              label: '条目历史，$count',
+              child: ExcludeSemantics(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: ui.actionExtent),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
+                    child: Row(
+                      spacing: KSpace.sm,
+                      children: [
+                        GlyphIcon(
+                          Glyph.versions,
+                          size: KIconSize.md,
+                          color: c.onSurfaceVariant,
+                        ),
+                        Expanded(
+                          child: Text(
+                            '条目历史',
+                            style: ui.style(
+                              ui.type.body,
+                              color: c.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          count,
+                          style: ui.style(
+                            ui.type.caption,
+                            color: c.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
-              child: Row(
-                spacing: KSpace.sm,
-                children: [
-                  GlyphIcon(
-                    Glyph.versions,
-                    size: KIconSize.md,
-                    color: c.onSurfaceVariant,
-                  ),
-                  Expanded(child: Text('条目历史', style: ui.style(ui.type.body))),
-                  Text(
-                    count,
-                    style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
-                  ),
-                  RotatedBox(
-                    quarterTurns: 2,
-                    child: GlyphIcon(
-                      Glyph.back,
+            )
+          else
+            KListAction(
+              key: const Key('workspace-history'),
+              label: '条目历史，$count',
+              focusNode: _historyFocus,
+              onPressed: () => widget.onOpen(
+                _ReadHistoryRequest(
+                  widget.entry.id,
+                  _historyFocus,
+                  widget.entry.title,
+                  _versions,
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
+                child: Row(
+                  spacing: KSpace.sm,
+                  children: [
+                    GlyphIcon(
+                      Glyph.versions,
                       size: KIconSize.md,
                       color: c.onSurfaceVariant,
                     ),
-                  ),
-                ],
+                    Expanded(
+                      child: Text('条目历史', style: ui.style(ui.type.body)),
+                    ),
+                    Text(
+                      count,
+                      style: ui.style(
+                        ui.type.caption,
+                        color: c.onSurfaceVariant,
+                      ),
+                    ),
+                    RotatedBox(
+                      quarterTurns: 2,
+                      child: GlyphIcon(
+                        Glyph.back,
+                        size: KIconSize.md,
+                        color: c.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

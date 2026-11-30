@@ -149,7 +149,7 @@ enum EffectKind {
   /// 读取 Keychain（系统弹出 Touch ID）：用 account/token。
   keychainGet,
 
-  /// 删除 Keychain 条目：用 account，无回执。
+  /// 删除 Keychain 条目：用 account。成功无回执，失败回报 KeychainDeleteFailed。
   keychainDelete,
 
   /// 列出本应用 Keychain account：用 token。
@@ -393,6 +393,9 @@ enum OutcomeKind {
 
   /// KeychainList 结果：用 token/accounts。
   keychainListed,
+
+  /// KeychainDelete 失败：用 account/keychain_error。成功不回执。
+  keychainDeleteFailed,
 }
 
 /// 每次回执使用发起请求的操作号。FileOpened 转交同一打开文件的所有权与身份。
@@ -411,6 +414,9 @@ class OutcomeView {
   final KeychainErrorView? keychainError;
   final List<String> accounts;
 
+  /// 仅 KeychainDeleteFailed 有值：删除失败的 account。
+  final String? account;
+
   const OutcomeView({
     this.biometric,
     this.selection,
@@ -425,6 +431,7 @@ class OutcomeView {
     this.owner,
     this.keychainError,
     required this.accounts,
+    this.account,
   });
 
   @override
@@ -441,7 +448,8 @@ class OutcomeView {
       error.hashCode ^
       owner.hashCode ^
       keychainError.hashCode ^
-      accounts.hashCode;
+      accounts.hashCode ^
+      account.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -460,7 +468,8 @@ class OutcomeView {
           error == other.error &&
           owner == other.owner &&
           keychainError == other.keychainError &&
-          accounts == other.accounts;
+          accounts == other.accounts &&
+          account == other.account;
 }
 
 enum OutputErrorView { alreadyExists, unsupported, io }

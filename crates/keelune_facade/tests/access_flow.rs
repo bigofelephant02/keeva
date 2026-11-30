@@ -45,6 +45,7 @@ impl Host {
                 identity_scope: None,
                 identity_value: None,
                 biometric: None,
+                account: None,
             };
             match effect.kind.expect("typed host request") {
                 EffectKind::KeychainList => result.kind = OutcomeKind::KeychainListed,

@@ -210,7 +210,6 @@ void main() {
   Future<void> fillCreate(
     WidgetTester tester, {
     String confirm = 'pw',
-    bool acknowledge = true,
     bool open = true,
   }) async {
     if (open) {
@@ -220,19 +219,18 @@ void main() {
     await tester.enterText(find.byKey(const Key('create-name')), 'New');
     await tester.enterText(find.byKey(const Key('create-password')), 'pw');
     await tester.enterText(find.byKey(const Key('create-confirm')), confirm);
-    if (acknowledge) await tester.tap(find.byKey(const Key('create-ack')));
     await tester.tap(find.byKey(const Key('create-submit')));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('新建：两次密码不一致或未确认无法找回时不提交', (tester) async {
+  testWidgets('新建：两次密码不一致时不提交，更正后可提交', (tester) async {
     await pump(tester, const []);
     stubSavePanel(tester, '/s/New.kdbx');
     await fillCreate(tester, confirm: 'other');
     expect(api.created, isEmpty);
-    // 表单仍在，第一次已勾选「无法找回」；再点一次取消勾选，只改正确认密码。
-    await fillCreate(tester, acknowledge: true, open: false);
-    expect(api.created, isEmpty);
+    // 表单仍在，输入保留；只更正确认密码即可提交。
+    await fillCreate(tester, open: false);
+    expect(api.created, [('ref-new', '/s/New.kdbx', 'New')]);
   });
 
   testWidgets('新建：取消保存面板不提交', (tester) async {
@@ -240,6 +238,32 @@ void main() {
     stubSavePanel(tester, null);
     await fillCreate(tester);
     expect(api.created, isEmpty);
+  });
+
+  testWidgets('新建：显示明文后提交，主密码与确认重新隐藏', (tester) async {
+    await pump(tester, const []);
+    stubSavePanel(tester, null);
+    await tester.tap(find.byKey(const Key('create')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const Key('toggle-create-password-visibility')),
+    );
+    await tester.tap(find.byKey(const Key('toggle-create-confirm-visibility')));
+    await tester.pumpAndSettle();
+    bool obscured(String key) => tester
+        .widget<TextField>(
+          find.descendant(
+            of: find.byKey(Key(key)),
+            matching: find.byType(TextField),
+          ),
+        )
+        .obscureText;
+    expect(obscured('create-password'), isFalse);
+    expect(obscured('create-confirm'), isFalse);
+
+    await fillCreate(tester, open: false);
+    expect(obscured('create-password'), isTrue);
+    expect(obscured('create-confirm'), isTrue);
   });
 
   testWidgets('手机新建库显示校验反馈时保留输入与提交位置', (tester) async {
@@ -271,7 +295,7 @@ void main() {
     expect(tester.getRect(submit), submitBefore);
   });
 
-  testWidgets('手机窄屏放大文字时确认说明可换行，仍可取消新建', (tester) async {
+  testWidgets('手机窄屏放大文字时无法找回提示可换行，仍可取消新建', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     tester.view.devicePixelRatio = 1;
@@ -283,11 +307,10 @@ void main() {
     await tester.tap(find.byKey(const Key('create')));
     await tester.pumpAndSettle();
 
-    final confirm = find.byKey(const Key('create-ack'));
-    await tester.ensureVisible(confirm);
+    final notice = find.byKey(const Key('create-notice'));
+    await tester.ensureVisible(notice);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.tap(confirm);
     final cancel = find.byKey(const Key('create-cancel'));
     await tester.ensureVisible(cancel);
     await tester.pumpAndSettle();

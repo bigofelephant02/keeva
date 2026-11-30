@@ -44,6 +44,7 @@ class UnlockPage extends StatefulWidget {
 class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   final _password = TextEditingController();
   BigInt? _editedSinceIssue;
+  bool _revealPassword = false;
 
   String? get _selected => widget.view.target?.id;
   List<VaultSummary> get _recent => widget.view.recent;
@@ -78,6 +79,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     if (changedTarget) {
       _password.clear();
       _editedSinceIssue = null;
+      _revealPassword = false;
     }
     final nextIssue =
         issue != null && oldWidget.view.issue?.serial != issue.serial;
@@ -143,6 +145,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     }
     final text = _password.text;
     _password.clear();
+    setState(() => _revealPassword = false);
     _send(AccessIntentKind.unlockWithPassword, id: _selected, secret: text);
   }
 
@@ -537,10 +540,20 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               fieldKey: const Key('password'),
               controller: _password,
               focusNode: _passwordFocus,
-              obscure: true,
+              obscure: !_revealPassword || !acceptsPassword,
               autofocus: true,
               enabled: acceptsPassword,
               error: passwordError,
+              trailing: KIconAction(
+                key: const Key('toggle-password-visibility'),
+                glyph: _revealPassword && acceptsPassword
+                    ? Glyph.eyeOff
+                    : Glyph.eye,
+                label: _revealPassword && acceptsPassword ? '隐藏主密码' : '显示主密码',
+                onPressed: acceptsPassword
+                    ? () => setState(() => _revealPassword = !_revealPassword)
+                    : null,
+              ),
               onSubmitted: (_) => _unlock(),
               onChanged: (_) {
                 if (passwordError != null) {
@@ -549,9 +562,11 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               },
             ),
             if (_action(AccessIntentKind.chooseKeyFile, current.id)
-                case final action?)
+                case final action?) ...[
               _keyFile(current, action, issue),
-            const SizedBox(height: KSpace.md),
+              const SizedBox(height: KSpace.sectionGap),
+            ] else
+              const SizedBox(height: KSpace.md),
             KButton(
               _busy ? '正在解锁' : '解锁',
               key: const Key('unlock'),

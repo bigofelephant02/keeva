@@ -221,7 +221,7 @@ pub enum EffectKind {
     KeychainPut,
     /// 读取 Keychain（系统弹出 Touch ID）：用 account/token。
     KeychainGet,
-    /// 删除 Keychain 条目：用 account，无回执。
+    /// 删除 Keychain 条目：用 account。成功无回执，失败回报 KeychainDeleteFailed。
     KeychainDelete,
     /// 列出本应用 Keychain account：用 token。
     KeychainList,
@@ -567,6 +567,8 @@ pub enum OutcomeKind {
     KeychainReadFailed,
     /// KeychainList 结果：用 token/accounts。
     KeychainListed,
+    /// KeychainDelete 失败：用 account/keychain_error。成功不回执。
+    KeychainDeleteFailed,
 }
 
 /// 系统选择器返回的候选文件。引用只在宿主和 Rust 间传递。
@@ -592,6 +594,8 @@ pub struct OutcomeView {
     pub owner: Option<String>,
     pub keychain_error: Option<KeychainErrorView>,
     pub accounts: Vec<String>,
+    /// 仅 KeychainDeleteFailed 有值：删除失败的 account。
+    pub account: Option<String>,
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -672,6 +676,7 @@ pub fn report_effect(outcome: OutcomeView, now_ms: u64) -> ReplyView {
         identity_scope,
         identity_value,
         biometric,
+        account,
     } = outcome;
     let keychain = || keychain_error.unwrap_or(KeychainErrorView::Failed).into();
     let outcome = match kind {
@@ -771,6 +776,10 @@ pub fn report_effect(outcome: OutcomeView, now_ms: u64) -> ReplyView {
             result: Err(keychain()),
         },
         OutcomeKind::KeychainListed => Outcome::KeychainListed { token, accounts },
+        OutcomeKind::KeychainDeleteFailed => Outcome::KeychainDeleteFailed {
+            account: account.unwrap_or_default(),
+            error: keychain(),
+        },
     };
     core().report(outcome, now_ms).into()
 }

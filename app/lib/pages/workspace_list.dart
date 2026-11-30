@@ -227,6 +227,7 @@ extension on _WorkspaceState {
                 : ListView.builder(
                     key: PageStorageKey(_scope),
                     controller: _listScroll,
+                    padding: const EdgeInsets.only(bottom: KSpace.sm),
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     itemCount: page.groups.length + page.entries.length,
@@ -347,41 +348,60 @@ extension on _WorkspaceState {
                     },
                   ),
           ),
-          if (page != null && _error == null)
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    [
-                      if (page.groups.isNotEmpty) '${page.groups.length} 个分组',
-                      '${page.total} 个条目',
-                    ].join(' · '),
-                    style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
-                  ),
-                ),
-                if (page.pages > 1) ...[
-                  KIconAction(
-                    label: '上一页',
-                    glyph: Glyph.back,
-                    onPressed: _page > 0 ? () => _turnPage(_page - 1) : null,
-                  ),
-                  Text(
-                    '${_page + 1} / ${page.pages}',
-                    style: ui.style(ui.type.caption),
-                  ),
-                  RotatedBox(
-                    quarterTurns: 2,
-                    child: KIconAction(
-                      label: '下一页',
-                      glyph: Glyph.back,
-                      onPressed: _page + 1 < page.pages
-                          ? () => _turnPage(_page + 1)
-                          : null,
+          if (page != null && _error == null) ...[
+            Divider(height: KStroke.border, color: c.outline),
+            Padding(
+              padding: const EdgeInsets.only(top: KSpace.xs),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: ui.metrics.target),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: KSpace.xs,
+                        ),
+                        child: Text(
+                          [
+                            if (page.groups.isNotEmpty)
+                              '${page.groups.length} 个分组',
+                            '${page.total} 个条目',
+                          ].join(' · '),
+                          style: ui.style(
+                            ui.type.caption,
+                            color: c.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ],
-              ],
+                    if (page.pages > 1) ...[
+                      KIconAction(
+                        label: '上一页',
+                        glyph: Glyph.back,
+                        onPressed: _page > 0
+                            ? () => _turnPage(_page - 1)
+                            : null,
+                      ),
+                      Text(
+                        '${_page + 1} / ${page.pages}',
+                        style: ui.style(ui.type.caption),
+                      ),
+                      RotatedBox(
+                        quarterTurns: 2,
+                        child: KIconAction(
+                          label: '下一页',
+                          glyph: Glyph.back,
+                          onPressed: _page + 1 < page.pages
+                              ? () => _turnPage(_page + 1)
+                              : null,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
+          ],
         ],
       ),
     );
@@ -658,10 +678,13 @@ class _EntryBadgeState extends State<_EntryBadge> {
             37 || 66 => (EntryArt.card, c.onRoseC, c.roseC),
             8 || 12 || 35 => (EntryArt.wifi, c.onTealC, c.tealC),
             19 || 25 || 40 => (EntryArt.key, c.onOrangeC, c.orangeC),
-            _ => (EntryArt.key, c.onRoseC, c.roseC),
+            _ => switch (_entryTone(c, widget.entry.id)) {
+              (final ink, final fill) => (EntryArt.key, ink, fill),
+            },
           };
     final slot = widget.large ? KIconSize.entrySlotDetail : KIconSize.entrySlot;
-    final mark = widget.large ? KIconSize.lg : KIconSize.md;
+    final mark = widget.large ? KIconSize.entryArtDetail : KIconSize.md;
+    final radius = widget.large ? KRadius.entryDetail : KRadius.control;
     final fallback =
         !widget.entry.safeNote && (id == 19 || id == 25 || id == 40)
         ? Icon(Icons.email_outlined, size: mark, color: ink)
@@ -673,7 +696,7 @@ class _EntryBadgeState extends State<_EntryBadge> {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: fill,
-        borderRadius: BorderRadius.circular(KRadius.tag),
+        borderRadius: BorderRadius.circular(radius),
       ),
       child: _image == null
           ? fallback
@@ -687,4 +710,17 @@ class _EntryBadgeState extends State<_EntryBadge> {
             ),
     );
   }
+}
+
+/// 按条目身份稳定分配三组配色（珊瑚粉、湖水青、杏橙），与 ui.md 一致。
+(Color, Color) _entryTone(KColors c, String entryId) {
+  var hash = 0;
+  for (final unit in entryId.codeUnits) {
+    hash = (hash * 31 + unit) & 0x7fffffff;
+  }
+  return switch (hash % 3) {
+    0 => (c.onRoseC, c.roseC),
+    1 => (c.onTealC, c.tealC),
+    _ => (c.onOrangeC, c.orangeC),
+  };
 }

@@ -93,13 +93,16 @@ class _Platform extends PlatformChannel {
   @override
   Future<List<String>> keychainList() async =>
       throw PlatformException(code: 'failed');
+  @override
+  Future<void> keychainDelete(String account) async =>
+      throw PlatformException(code: 'failed');
 }
 
 void main() {
   final reports = _Reports();
   RustLib.initMock(api: reports);
   final token = BigInt.from(93);
-  ReplyView request(EffectKind kind) => ReplyView(
+  ReplyView request(EffectKind kind, {String account = ''}) => ReplyView(
     changed: false,
     events: const [],
     effects: [
@@ -110,7 +113,7 @@ void main() {
         token: token,
         atMs: BigInt.zero,
         bytes: Uint8List(0),
-        account: '',
+        account: account,
         policy: '',
         extensions: const ['kdbx'],
       ),
@@ -222,6 +225,15 @@ void main() {
     final host = EffectHost(_Platform(), observeSystemEvents: false);
     await host.run(request(EffectKind.keychainList));
     expect(reports.outcomes.single.kind, OutcomeKind.keychainListFailed);
+    host.dispose();
+  });
+  test('钥匙串删除失败如实回报并带上原 account，不吞错误', () async {
+    final host = EffectHost(_Platform(), observeSystemEvents: false);
+    await host.run(request(EffectKind.keychainDelete, account: 'orphan'));
+    final outcome = reports.outcomes.single;
+    expect(outcome.kind, OutcomeKind.keychainDeleteFailed);
+    expect(outcome.account, 'orphan');
+    expect(outcome.keychainError, KeychainErrorView.failed);
     host.dispose();
   });
 }

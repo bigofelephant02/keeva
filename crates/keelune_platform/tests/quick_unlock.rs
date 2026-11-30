@@ -126,3 +126,31 @@ fn startup_sweep_requires_valid_registration_and_successful_enumeration() {
         "an unreadable inventory must never authorize deletion"
     );
 }
+
+#[test]
+fn failed_sweep_delete_keeps_the_orphan_without_looping_and_next_start_removes_it() {
+    let mut f = Fixture::new();
+    enrolled(&mut f);
+    f.platform.keychain.insert("orphan".into(), vec![]);
+    f.platform.delete_error = Some(KeychainError::Failed);
+    f.restart();
+    assert_eq!(f.platform.keychain.len(), 2);
+    assert!(f.platform.keychain.contains_key("orphan"));
+    f.platform.delete_error = None;
+    f.restart();
+    assert_eq!(f.platform.keychain.len(), 1);
+    assert!(!f.platform.keychain.contains_key("orphan"));
+}
+
+#[test]
+fn disabling_quick_unlock_drops_the_registration_even_when_the_item_cannot_be_deleted() {
+    let mut f = Fixture::new();
+    let id = enrolled(&mut f);
+    f.platform.delete_error = Some(KeychainError::Failed);
+    f.run(f.core.set_quick_unlock(&id, false, 0));
+    assert!(!configured(&f, &id));
+    assert_eq!(f.platform.keychain.len(), 1);
+    f.platform.delete_error = None;
+    f.restart();
+    assert!(f.platform.keychain.is_empty());
+}

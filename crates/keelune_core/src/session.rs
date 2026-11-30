@@ -170,7 +170,7 @@ pub enum Effect {
         account: String,
         token: Token,
     },
-    /// 删除 Keychain 条目；不存在也算成功，无回执。
+    /// 删除 Keychain 条目；不存在也算成功，成功无回执，失败回报 `KeychainDeleteFailed`。
     KeychainDelete {
         account: String,
     },
@@ -302,6 +302,11 @@ pub enum Outcome {
     KeychainListed {
         token: Token,
         accounts: Vec<String>,
+    },
+    /// `KeychainDelete` 失败。平台如实回报，是否重试由 Rust 决定。
+    KeychainDeleteFailed {
+        account: String,
+        error: KeychainError,
     },
 }
 
@@ -1087,6 +1092,9 @@ impl Core {
                     }
                 });
             }
+            // 删除失败不立即重试，否则持续失败会循环。该条目没有登记，快速解锁用不到它，
+            // 下次启动的清扫会再次删除。
+            Outcome::KeychainDeleteFailed { .. } => {}
             Outcome::FileWritten { token, result } => {
                 return self.finish_write(token, result);
             }

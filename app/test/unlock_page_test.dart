@@ -515,4 +515,60 @@ void main() {
       (AccessIntentKind.clearKeyFile, 'a', true),
     ]);
   });
+
+  testWidgets('主密码可切换显示状态且提交后恢复隐藏，密钥文件与解锁按钮分组明确', (t) async {
+    final intents = <AccessIntent>[];
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: UnlockPage(
+            view: const AccessView(
+              phase: AccessPhase.locked,
+              target: target,
+              recent: [target],
+              actions: [
+                password,
+                AccessAction(
+                  kind: AccessIntentKind.chooseKeyFile,
+                  id: 'a',
+                  enabled: true,
+                ),
+              ],
+            ),
+            onIntent: intents.add,
+            onCreate: () {},
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    final fieldRect = t.getRect(find.byKey(const Key('password')));
+    final keyFileRect = t.getRect(find.byKey(const Key('choose-key-file')));
+    final unlockRect = t.getRect(find.byKey(const Key('unlock')));
+    expect(
+      unlockRect.top - keyFileRect.bottom,
+      greaterThan(keyFileRect.top - fieldRect.bottom),
+      reason: '密钥文件应更靠近输入框而非解锁按钮',
+    );
+
+    TextField passwordField() => t.widget<TextField>(
+      find.descendant(
+        of: find.byKey(const Key('password')),
+        matching: find.byType(TextField),
+      ),
+    );
+
+    expect(passwordField().obscureText, isTrue);
+    await t.enterText(find.byKey(const Key('password')), 'synthetic');
+    await t.tap(find.byKey(const Key('toggle-password-visibility')));
+    await t.pump();
+    expect(passwordField().obscureText, isFalse);
+
+    await t.tap(find.byKey(const Key('unlock')));
+    await t.pump();
+    expect(intents.single.kind, AccessIntentKind.unlockWithPassword);
+    expect(passwordField().obscureText, isTrue);
+  });
 }

@@ -114,8 +114,8 @@ pub trait Platform {
     ) -> Result<(), KeychainError>;
     /// 读取；系统按访问策略要求生物识别。
     fn keychain_get(&mut self, account: &str) -> Result<Vec<u8>, KeychainError>;
-    /// 删除；不存在也算成功。
-    fn keychain_delete(&mut self, account: &str);
+    /// 删除；不存在也算成功。失败如实返回，不重试。
+    fn keychain_delete(&mut self, account: &str) -> Result<(), KeychainError>;
     /// 列出本应用条目的 account，不读内容、不触发验证。
     fn keychain_list(&mut self) -> Result<Vec<String>, KeychainError>;
     fn biometric_capability(&self) -> Option<keelune_core::BiometricMethod>;
@@ -249,7 +249,13 @@ pub fn drive(
                     let result = platform.keychain_get(&account).map(zeroize::Zeroizing::new);
                     queue.push(core.report(Outcome::KeychainRead { token, result }, now_ms));
                 }
-                Effect::KeychainDelete { account } => platform.keychain_delete(&account),
+                Effect::KeychainDelete { account } => {
+                    if let Err(error) = platform.keychain_delete(&account) {
+                        queue.push(
+                            core.report(Outcome::KeychainDeleteFailed { account, error }, now_ms),
+                        );
+                    }
+                }
                 Effect::KeychainList { token } => {
                     let outcome = match platform.keychain_list() {
                         Ok(accounts) => Outcome::KeychainListed { token, accounts },
@@ -270,6 +276,8 @@ pub struct FakePlatform {
     pub leases: HashMap<String, String>,
     pub identities: HashMap<String, FileIdentity>,
     pub list_error: Option<KeychainError>,
+    /// 为 Some 时 keychain_delete 返回该错误，不删除。
+    pub delete_error: Option<KeychainError>,
     /// 路径 → 文件字节。
     pub files: HashMap<String, Vec<u8>>,
     /// 下一次 pick_open_file 返回的路径。
@@ -532,8 +540,12 @@ impl Platform for FakePlatform {
             .ok_or(KeychainError::NotFound)
     }
 
-    fn keychain_delete(&mut self, account: &str) {
+    fn keychain_delete(&mut self, account: &str) -> Result<(), KeychainError> {
+        if let Some(error) = self.delete_error {
+            return Err(error);
+        }
         self.keychain.remove(account);
+        Ok(())
     }
 
     fn biometric_capability(&self) -> Option<keelune_core::BiometricMethod> {

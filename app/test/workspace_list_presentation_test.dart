@@ -207,4 +207,57 @@ void main() {
     expect(touchRow, greaterThan(pointerRow));
     expect(touchRow, greaterThanOrEqualTo(KControlMetrics.touch.row));
   });
+
+  testWidgets('默认条目按身份稳定分配三组配色，详情图标采用 56 dp，分页栏有顶部分隔线', (t) async {
+    final entries = [
+      workspaceRows.first,
+      for (final id in ['e-0', 'e-1', 'e-2', 'e-3', 'e-4'])
+        BrowseEntryView(
+          id: id,
+          iconId: 0,
+          title: '条目 $id',
+          username: 'user@example.com',
+          groupId: 'root',
+          groupName: '根群组',
+          favorite: false,
+          recycled: false,
+          safeNote: false,
+          titleSection: 'T',
+        ),
+    ];
+    api.browseReply = (_) => workspacePage(entries: entries);
+    await mountWorkspace(t, api, readOnly: true, size: const Size(1120, 760));
+    final ctx = t.element(workspaceKey('entry-e-0'));
+    final c = KeeluneTokens.of(ctx).colors;
+    final palette = {c.roseC, c.tealC, c.orangeC};
+    final used = <Color>{};
+    for (final entry in entries) {
+      final box = t.widget<Container>(
+        find
+            .descendant(
+              of: workspaceKey('entry-${entry.id}'),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      final color = (box.decoration! as BoxDecoration).color;
+      expect(palette, contains(color));
+      used.add(color!);
+    }
+    expect(used.length, greaterThan(1), reason: '默认登录条目应跨多组配色分布');
+
+    final listRect = t.getRect(find.byType(ListView).last);
+    final footerRect = t.getRect(find.textContaining('个条目'));
+    expect(footerRect.top, greaterThanOrEqualTo(listRect.bottom));
+
+    await tapWorkspace(t, 'entry-synthetic');
+    final detailSlot = find.byWidgetPredicate(
+      (w) =>
+          w is Container &&
+          w.constraints?.minWidth == KIconSize.entrySlotDetail &&
+          w.constraints?.minHeight == KIconSize.entrySlotDetail,
+    );
+    expect(detailSlot, findsOneWidget);
+    expect(workspaceKey('password-mask'), findsOneWidget);
+  });
 }
