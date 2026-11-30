@@ -1,0 +1,206 @@
+use crate::{
+    BiometricMethod, CreatedFile, FileError, FileIdentity, FileRead, FileSelection, KeychainError,
+    KeychainPolicy, MenuItemState, SaveGrant, Token,
+};
+use std::fmt;
+use zeroize::Zeroizing;
+
+/// A host request. Platform implementations do not interpret the token.
+#[derive(PartialEq, Eq)]
+pub enum Effect {
+    PickOpenFile {
+        token: Token,
+        extensions: Vec<String>,
+    },
+    PickSaveFile {
+        token: Token,
+        suggested_name: String,
+        extensions: Vec<String>,
+    },
+    CreateReference {
+        token: Token,
+        handle: String,
+    },
+    ReleaseReference {
+        reference: String,
+    },
+    DiscardHandle {
+        handle: String,
+    },
+    ReadFile {
+        token: Token,
+        reference: String,
+        max_bytes: u64,
+    },
+    AtomicReplace {
+        token: Token,
+        reference: String,
+        bytes: Zeroizing<Vec<u8>>,
+    },
+    WriteNewFile {
+        token: Token,
+        grant: String,
+        bytes: Zeroizing<Vec<u8>>,
+    },
+    DiscardSaveGrant {
+        grant: String,
+    },
+    KeychainPut {
+        token: Token,
+        account: String,
+        policy: KeychainPolicy,
+        bytes: Zeroizing<Vec<u8>>,
+    },
+    KeychainGet {
+        token: Token,
+        account: String,
+        prompt: String,
+    },
+    KeychainDelete {
+        token: Token,
+        account: String,
+    },
+    KeychainList {
+        token: Token,
+    },
+    BiometricCapability {
+        token: Token,
+    },
+    ClipboardWrite {
+        token: Token,
+        text: Zeroizing<String>,
+        concealed: bool,
+    },
+    ClipboardClearIfToken {
+        clipboard_token: String,
+    },
+    OpenUrl {
+        token: Token,
+        url: String,
+    },
+    RevealInFileManager {
+        reference: String,
+    },
+    SetMenuItems {
+        items: Vec<MenuItemState>,
+    },
+    RequestApplicationTermination,
+    WakeAt {
+        at_ms: u64,
+    },
+}
+
+impl Effect {
+    pub fn capability_name(&self) -> Option<&'static str> {
+        Some(match self {
+            Self::PickOpenFile { .. } => "pickOpenFile",
+            Self::PickSaveFile { .. } => "pickSaveFile",
+            Self::CreateReference { .. } => "createReference",
+            Self::ReleaseReference { .. } => "releaseReference",
+            Self::DiscardHandle { .. } => "discardHandle",
+            Self::ReadFile { .. } => "readFile",
+            Self::AtomicReplace { .. } => "atomicReplace",
+            Self::WriteNewFile { .. } => "writeNewFile",
+            Self::DiscardSaveGrant { .. } => "discardSaveGrant",
+            Self::KeychainPut { .. } => "keychainPut",
+            Self::KeychainGet { .. } => "keychainGet",
+            Self::KeychainDelete { .. } => "keychainDelete",
+            Self::KeychainList { .. } => "keychainList",
+            Self::BiometricCapability { .. } => "biometricCapability",
+            Self::ClipboardWrite { .. } => "clipboardWrite",
+            Self::ClipboardClearIfToken { .. } => "clipboardClearIfToken",
+            Self::OpenUrl { .. } => "openURL",
+            Self::RevealInFileManager { .. } => "revealInFileManager",
+            Self::SetMenuItems { .. } => "setMenuItems",
+            Self::RequestApplicationTermination => "requestApplicationTermination",
+            Self::WakeAt { .. } => return None,
+        })
+    }
+}
+
+impl fmt::Debug for Effect {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("Effect")
+            .field(&self.capability_name().unwrap_or("WakeAt"))
+            .finish()
+    }
+}
+
+/// A host receipt. Failure and cancellation are distinct where provided by the OS.
+#[derive(PartialEq, Eq)]
+pub enum Outcome {
+    OpenFilePicked {
+        token: Token,
+        result: Result<Option<FileSelection>, FileError>,
+    },
+    SaveFilePicked {
+        token: Token,
+        result: Result<Option<SaveGrant>, FileError>,
+    },
+    ReferenceCreated {
+        token: Token,
+        result: Result<FileSelection, FileError>,
+    },
+    FileRead {
+        token: Token,
+        result: Result<FileRead, FileError>,
+    },
+    FileReplaced {
+        token: Token,
+        result: Result<Option<FileIdentity>, FileError>,
+    },
+    NewFileWritten {
+        token: Token,
+        result: Result<CreatedFile, FileError>,
+    },
+    KeychainStored {
+        token: Token,
+        result: Result<(), KeychainError>,
+    },
+    KeychainRead {
+        token: Token,
+        result: Result<Zeroizing<Vec<u8>>, KeychainError>,
+    },
+    KeychainDeleted {
+        token: Token,
+        result: Result<(), KeychainError>,
+    },
+    KeychainListed {
+        token: Token,
+        result: Result<Vec<String>, KeychainError>,
+    },
+    BiometricCapability {
+        token: Token,
+        method: Option<BiometricMethod>,
+    },
+    ClipboardWritten {
+        token: Token,
+        clipboard_token: Option<String>,
+    },
+    UrlOpened {
+        token: Token,
+        opened: bool,
+    },
+    Woke,
+}
+
+impl fmt::Debug for Outcome {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::OpenFilePicked { .. } => "OpenFilePicked",
+            Self::SaveFilePicked { .. } => "SaveFilePicked",
+            Self::ReferenceCreated { .. } => "ReferenceCreated",
+            Self::FileRead { .. } => "FileRead",
+            Self::FileReplaced { .. } => "FileReplaced",
+            Self::NewFileWritten { .. } => "NewFileWritten",
+            Self::KeychainStored { .. } => "KeychainStored",
+            Self::KeychainRead { .. } => "KeychainRead",
+            Self::KeychainDeleted { .. } => "KeychainDeleted",
+            Self::KeychainListed { .. } => "KeychainListed",
+            Self::BiometricCapability { .. } => "BiometricCapability",
+            Self::ClipboardWritten { .. } => "ClipboardWritten",
+            Self::UrlOpened { .. } => "UrlOpened",
+            Self::Woke => "Woke",
+        })
+    }
+}

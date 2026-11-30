@@ -30,3 +30,4 @@ url = "=2.5.8"
 
 [dev-dependencies]
 keepass = { workspace = true, features = ["save_kdbx4"] }
+tempfile = "3"

@@ -1,7 +1,10 @@
 use keelune_core::{AccessIntent, AccessPhase, Core, Event, Reply, Zeroizing};
-use keelune_platform::{FakePlatform, drive};
 use keepass::{Database, DatabaseKey, config::KdfConfig, db::fields};
 use tempfile::TempDir;
+
+mod legacy_platform;
+use legacy_platform::FakePlatform;
+pub use legacy_platform::drive;
 
 pub const PASSWORD: &str = "synthetic-fixture-only";
 pub const SENTINEL: &str = "SYNTHETIC_SENTINEL";
@@ -30,20 +33,14 @@ pub struct Fixture {
     pub core: Core,
     pub platform: FakePlatform,
     pub dir: TempDir,
-    make_core: fn() -> Core,
 }
 
 impl Fixture {
     pub fn new() -> Self {
-        Self::with_core(Core::new)
-    }
-
-    pub fn with_core(make_core: fn() -> Core) -> Self {
         let mut fixture = Self {
-            core: make_core(),
+            core: Core::new(),
             platform: FakePlatform::default(),
             dir: tempfile::tempdir().unwrap(),
-            make_core,
         };
         fixture
             .platform
@@ -57,7 +54,7 @@ impl Fixture {
         fixture
     }
     pub fn restart(&mut self) {
-        self.core = (self.make_core)();
+        self.core = Core::new();
         self.run(self.core.start(self.dir.path().into()));
     }
     pub fn run(&mut self, reply: Reply) -> (Vec<Event>, Option<u64>) {

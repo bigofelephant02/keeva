@@ -1007,6 +1007,7 @@ dependencies = [
  "serde_json",
  "sha1",
  "sha2",
+ "tempfile",
  "url",
  "uuid",
  "zeroize",
@@ -1028,9 +1029,8 @@ dependencies = [
 name = "keelune_platform"
 version = "0.1.0"
 dependencies = [
- "keelune_core",
  "keepass",
- "tempfile",
+ "serde",
  "zeroize",
 ]
 

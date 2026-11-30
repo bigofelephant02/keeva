@@ -1,8 +1,8 @@
 //! Device enrollment, cancellation and recovery through the same intents as the UI.
-mod support;
+
+use super::support::{self, Fixture, PASSWORD, SENTINEL};
 use keelune_core::{AccessActionKind, AccessIntent, AccessPhase, FileIdentity, KeychainError};
 use keepass::db::fields;
-use support::{Fixture, PASSWORD, SENTINEL};
 
 fn enrolled(f: &mut Fixture) -> String {
     let id = f.open("/syn/a.kdbx");

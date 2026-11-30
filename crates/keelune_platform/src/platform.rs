@@ -1,0 +1,195 @@
+use crate::{
+    BiometricMethod, CreatedFile, Effect, FileError, FileIdentity, FileRead, FileSelection,
+    KeychainError, KeychainPolicy, MenuItemState, Outcome, SaveGrant,
+};
+use std::collections::VecDeque;
+use zeroize::Zeroizing;
+
+/// Atomic OS operations. Implementations report facts without business rules.
+pub trait Platform {
+    fn pick_open_file(&mut self, extensions: &[String])
+    -> Result<Option<FileSelection>, FileError>;
+    fn pick_save_file(
+        &mut self,
+        suggested_name: &str,
+        extensions: &[String],
+    ) -> Result<Option<SaveGrant>, FileError>;
+    fn application_support_directory(&mut self) -> Result<String, FileError>;
+    fn create_reference(&mut self, handle: &str) -> Result<FileSelection, FileError>;
+    fn release_reference(&mut self, reference: &str);
+    fn discard_handle(&mut self, handle: &str);
+    fn read_file(&mut self, reference: &str, max_bytes: u64) -> Result<FileRead, FileError>;
+    fn atomic_replace(
+        &mut self,
+        reference: &str,
+        bytes: &[u8],
+    ) -> Result<Option<FileIdentity>, FileError>;
+    fn write_new_file(&mut self, grant: &str, bytes: &[u8]) -> Result<CreatedFile, FileError>;
+    fn discard_save_grant(&mut self, grant: &str);
+    fn keychain_put(
+        &mut self,
+        account: &str,
+        bytes: &[u8],
+        policy: KeychainPolicy,
+    ) -> Result<(), KeychainError>;
+    fn keychain_get(
+        &mut self,
+        account: &str,
+        prompt: &str,
+    ) -> Result<Zeroizing<Vec<u8>>, KeychainError>;
+    fn keychain_delete(&mut self, account: &str) -> Result<(), KeychainError>;
+    fn keychain_list(&mut self) -> Result<Vec<String>, KeychainError>;
+    fn biometric_capability(&mut self) -> Option<BiometricMethod>;
+    fn clipboard_write(&mut self, text: &str, concealed: bool) -> Option<String>;
+    fn clipboard_clear_if_token(&mut self, token: &str) -> bool;
+    fn set_menu_items(&mut self, items: &[MenuItemState]);
+    fn request_application_termination(&mut self);
+    fn open_url(&mut self, url: &str) -> bool;
+    fn reveal_in_file_manager(&mut self, reference: &str);
+}
+
+pub fn execute_effect(
+    platform: &mut impl Platform,
+    effect: Effect,
+) -> (Option<Outcome>, Option<u64>) {
+    let outcome = match effect {
+        Effect::PickOpenFile { token, extensions } => Outcome::OpenFilePicked {
+            token,
+            result: platform.pick_open_file(&extensions),
+        },
+        Effect::PickSaveFile {
+            token,
+            suggested_name,
+            extensions,
+        } => Outcome::SaveFilePicked {
+            token,
+            result: platform.pick_save_file(&suggested_name, &extensions),
+        },
+        Effect::CreateReference { token, handle } => Outcome::ReferenceCreated {
+            token,
+            result: platform.create_reference(&handle),
+        },
+        Effect::ReleaseReference { reference } => {
+            platform.release_reference(&reference);
+            return (None, None);
+        }
+        Effect::DiscardHandle { handle } => {
+            platform.discard_handle(&handle);
+            return (None, None);
+        }
+        Effect::ReadFile {
+            token,
+            reference,
+            max_bytes,
+        } => Outcome::FileRead {
+            token,
+            result: platform.read_file(&reference, max_bytes),
+        },
+        Effect::AtomicReplace {
+            token,
+            reference,
+            bytes,
+        } => Outcome::FileReplaced {
+            token,
+            result: platform.atomic_replace(&reference, &bytes),
+        },
+        Effect::WriteNewFile {
+            token,
+            grant,
+            bytes,
+        } => Outcome::NewFileWritten {
+            token,
+            result: platform.write_new_file(&grant, &bytes),
+        },
+        Effect::DiscardSaveGrant { grant } => {
+            platform.discard_save_grant(&grant);
+            return (None, None);
+        }
+        Effect::KeychainPut {
+            token,
+            account,
+            policy,
+            bytes,
+        } => Outcome::KeychainStored {
+            token,
+            result: platform.keychain_put(&account, &bytes, policy),
+        },
+        Effect::KeychainGet {
+            token,
+            account,
+            prompt,
+        } => Outcome::KeychainRead {
+            token,
+            result: platform.keychain_get(&account, &prompt),
+        },
+        Effect::KeychainDelete { token, account } => Outcome::KeychainDeleted {
+            token,
+            result: platform.keychain_delete(&account),
+        },
+        Effect::KeychainList { token } => Outcome::KeychainListed {
+            token,
+            result: platform.keychain_list(),
+        },
+        Effect::BiometricCapability { token } => Outcome::BiometricCapability {
+            token,
+            method: platform.biometric_capability(),
+        },
+        Effect::ClipboardWrite {
+            token,
+            text,
+            concealed,
+        } => Outcome::ClipboardWritten {
+            token,
+            clipboard_token: platform.clipboard_write(&text, concealed),
+        },
+        Effect::ClipboardClearIfToken { clipboard_token } => {
+            let _ = platform.clipboard_clear_if_token(&clipboard_token);
+            return (None, None);
+        }
+        Effect::OpenUrl { token, url } => Outcome::UrlOpened {
+            token,
+            opened: platform.open_url(&url),
+        },
+        Effect::RevealInFileManager { reference } => {
+            platform.reveal_in_file_manager(&reference);
+            return (None, None);
+        }
+        Effect::SetMenuItems { items } => {
+            platform.set_menu_items(&items);
+            return (None, None);
+        }
+        Effect::RequestApplicationTermination => {
+            platform.request_application_termination();
+            return (None, None);
+        }
+        Effect::WakeAt { at_ms } => return (None, Some(at_ms)),
+    };
+    (Some(outcome), None)
+}
+
+/// Runs queued effects in FIFO order until none remain, returning all events and
+/// the latest requested wake deadline.
+pub fn drive_effects<E, F>(
+    platform: &mut impl Platform,
+    initial_effects: Vec<Effect>,
+    mut on_outcome: F,
+) -> (Vec<E>, Option<u64>)
+where
+    F: FnMut(Outcome) -> (Vec<Effect>, Vec<E>),
+{
+    let mut events = Vec::new();
+    let mut wake = None;
+    let mut queue = VecDeque::from(initial_effects);
+    while let Some(effect) = queue.pop_front() {
+        let (outcome, next_wake) = execute_effect(platform, effect);
+        if next_wake.is_some() {
+            wake = next_wake;
+        }
+        if let Some(outcome) = outcome {
+            let (more_effects, more_events) = on_outcome(outcome);
+            events.extend(more_events);
+            queue.extend(more_effects);
+        }
+    }
+    (events, wake)
+}

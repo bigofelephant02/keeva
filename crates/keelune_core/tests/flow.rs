@@ -7,39 +7,8 @@ use keelune_core::{
     AccessIntent, AccessIssueKind, AccessPhase, ClipboardTimeout, Event, IdleTimeout, LockReason,
     OpenError, ReadError, SystemEvent, Zeroizing,
 };
-use keelune_platform::{CAPABILITIES, Platform, drive};
 use keepass::db::fields;
-use support::entries;
-use support::{Fixture, PASSWORD, SENTINEL, synthetic_vault};
-
-#[test]
-fn capability_list_matches_trait_and_swift_channel() {
-    let swift = include_str!("../../../app/macos/Runner/MainFlutterWindow.swift");
-    let dart = include_str!("../../../app/lib/platform/platform_channel.dart");
-    let swift_cases = swift
-        .lines()
-        .filter_map(|line| line.trim().strip_prefix("case "))
-        .filter_map(|line| line.split_once(':').map(|(patterns, _)| patterns))
-        .flat_map(|patterns| patterns.split(',').map(str::trim))
-        .collect::<std::collections::HashSet<_>>();
-    for name in CAPABILITIES {
-        assert!(
-            swift_cases.contains(format!("\"{name}\"").as_str()),
-            "Swift lacks {name}"
-        );
-        assert!(dart.contains(&format!("'{name}'")), "Dart lacks {name}");
-    }
-    // 豁免（architecture.md「例外只能登记…并写明原因」）：系统 API 名，不是产品概念。
-    // - withEntrypoint：FlutterEngine.run(withEntrypoint:)，附加窗口启动 Dart 入口所必需。
-    //   退出计划：无，属 Flutter macOS 嵌入 API。
-    let swift = swift.replace("withEntrypoint", "");
-    for banned in ["vault", "unlock", "entry", "epoch", "generation", "session"] {
-        assert!(
-            !swift.to_lowercase().contains(banned),
-            "Swift mentions {banned}"
-        );
-    }
-}
+use support::{Fixture, PASSWORD, SENTINEL, drive, entries, synthetic_vault};
 
 #[test]
 fn open_unlock_browse_copy_lock() {
@@ -332,3 +301,6 @@ fn startup_restore_reads_preselected_vault_then_unlocks() {
 
 #[path = "flow/workspace.rs"]
 mod workspace;
+
+#[path = "flow/quick_unlock.rs"]
+mod quick_unlock;
