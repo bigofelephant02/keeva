@@ -249,3 +249,53 @@ pub struct Reply {
     pub effects: Vec<Effect>,
     pub events: Vec<Event>,
 }
+
+impl Reply {
+    /// 本次回执是否改变了其他窗口可见的状态，需要通知它们刷新。
+    /// 保存成功、待核对记录、外部修改冲突会改变可见状态。其余失败和收尾事件不会。
+    pub fn changed(&self) -> bool {
+        self.events.iter().any(|event| {
+            matches!(
+                event,
+                Event::Saved { .. }
+                    | Event::StructureSaved { .. }
+                    | Event::HistoryDeleted { .. }
+                    | Event::LibrarySettingsSaved { .. }
+                    | Event::CredentialsSaved { .. }
+                    | Event::RecoveryHeld(_)
+                    | Event::Failed(Error::ExternalModification)
+            )
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn reply(events: Vec<Event>) -> Reply {
+        Reply {
+            effects: Vec::new(),
+            events,
+        }
+    }
+
+    #[test]
+    fn saved_results_and_external_change_notify_other_windows() {
+        assert!(
+            reply(vec![Event::Saved {
+                entry: "e".into(),
+                group: "g".into(),
+            }])
+            .changed()
+        );
+        assert!(reply(vec![Event::Failed(Error::ExternalModification)]).changed());
+    }
+
+    #[test]
+    fn ordinary_failures_and_empty_replies_do_not_notify() {
+        assert!(!reply(Vec::new()).changed());
+        assert!(!reply(vec![Event::Failed(Error::Busy)]).changed());
+        assert!(!reply(vec![Event::RecentSaveFailed]).changed());
+    }
+}

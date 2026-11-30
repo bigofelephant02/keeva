@@ -141,6 +141,7 @@ class _RecoveryFixture extends AccessFixture {
     return const DraftSaveReplyView(
       effects: [],
       events: [DraftSaveEventView(kind: DraftSaveEventKindView.recoveryHeld)],
+      changed: true,
     );
   }
 

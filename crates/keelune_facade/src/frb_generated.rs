@@ -3933,9 +3933,11 @@ impl SseDecode for crate::api::workspace_save::DraftSaveReplyView {
             <Vec<crate::api::workspace_save::DraftSaveEffectView>>::sse_decode(deserializer);
         let mut var_events =
             <Vec<crate::api::workspace_save::DraftSaveEventView>>::sse_decode(deserializer);
+        let mut var_changed = <bool>::sse_decode(deserializer);
         return crate::api::workspace_save::DraftSaveReplyView {
             effects: var_effects,
             events: var_events,
+            changed: var_changed,
         };
     }
 }
@@ -7322,6 +7324,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace_save::DraftSaveRepl
         [
             self.effects.into_into_dart().into_dart(),
             self.events.into_into_dart().into_dart(),
+            self.changed.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -9599,6 +9602,7 @@ impl SseEncode for crate::api::workspace_save::DraftSaveReplyView {
             serializer,
         );
         <Vec<crate::api::workspace_save::DraftSaveEventView>>::sse_encode(self.events, serializer);
+        <bool>::sse_encode(self.changed, serializer);
     }
 }
 

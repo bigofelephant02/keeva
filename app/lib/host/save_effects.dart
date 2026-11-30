@@ -44,21 +44,7 @@ extension DraftSaveHost on EffectHost {
     for (final event in reply.events) {
       if (event.access case final access?) await _drive(access);
     }
-    if (reply.events.any(
-      (event) => switch (event.kind) {
-        DraftSaveEventKindView.saved ||
-        DraftSaveEventKindView.structureSaved ||
-        DraftSaveEventKindView.historyDeleted ||
-        DraftSaveEventKindView.librarySettingsSaved ||
-        DraftSaveEventKindView.credentialsSaved ||
-        DraftSaveEventKindView.recoveryHeld => true,
-        DraftSaveEventKindView.failed =>
-          event.issue == DraftSaveIssueView.externalModification,
-        _ => false,
-      },
-    )) {
-      await notifyChanged();
-    }
+    if (reply.changed) await notifyChanged();
     return result;
   }
 

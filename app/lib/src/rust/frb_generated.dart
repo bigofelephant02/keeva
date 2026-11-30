@@ -4063,11 +4063,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   DraftSaveReplyView dco_decode_draft_save_reply_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
     return DraftSaveReplyView(
       effects: dco_decode_list_draft_save_effect_view(arr[0]),
       events: dco_decode_list_draft_save_event_view(arr[1]),
+      changed: dco_decode_bool(arr[2]),
     );
   }
 
@@ -6332,7 +6333,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_effects = sse_decode_list_draft_save_effect_view(deserializer);
     var var_events = sse_decode_list_draft_save_event_view(deserializer);
-    return DraftSaveReplyView(effects: var_effects, events: var_events);
+    var var_changed = sse_decode_bool(deserializer);
+    return DraftSaveReplyView(
+      effects: var_effects,
+      events: var_events,
+      changed: var_changed,
+    );
   }
 
   @protected
@@ -9036,6 +9042,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_draft_save_effect_view(self.effects, serializer);
     sse_encode_list_draft_save_event_view(self.events, serializer);
+    sse_encode_bool(self.changed, serializer);
   }
 
   @protected

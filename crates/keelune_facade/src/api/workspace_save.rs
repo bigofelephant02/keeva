@@ -387,14 +387,19 @@ impl From<save::Event> for DraftSaveEventView {
     }
 }
 
+#[flutter_rust_bridge::frb]
 pub struct DraftSaveReplyView {
     pub effects: Vec<DraftSaveEffectView>,
     pub events: Vec<DraftSaveEventView>,
+    /// 由 Rust 判定：为 true 时宿主通知其他窗口刷新。
+    #[frb(default = "false")]
+    pub changed: bool,
 }
 
 impl From<save::Reply> for DraftSaveReplyView {
     fn from(reply: save::Reply) -> Self {
         Self {
+            changed: reply.changed(),
             effects: reply.effects.into_iter().map(Into::into).collect(),
             events: reply.events.into_iter().map(Into::into).collect(),
         }
@@ -455,7 +460,10 @@ impl From<DraftSaveOutcomeView> for save::Outcome {
             Kind::AccessFailed => access(FileResult::Failed(error())),
             Kind::StagePlanned => Self::StagePlanned {
                 token,
-                result: value.slot.map(Into::into).ok_or_else(error),
+                result: value.error.map_or_else(
+                    || value.slot.map(Into::into).ok_or(FileError::Io),
+                    |_| Err(error()),
+                ),
             },
             Kind::FileStaged => Self::Staged {
                 token,

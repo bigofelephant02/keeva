@@ -555,10 +555,17 @@ class DraftSaveReplyView {
   final List<DraftSaveEffectView> effects;
   final List<DraftSaveEventView> events;
 
-  const DraftSaveReplyView({required this.effects, required this.events});
+  /// 由 Rust 判定：为 true 时宿主通知其他窗口刷新。
+  final bool changed;
+
+  const DraftSaveReplyView({
+    required this.effects,
+    required this.events,
+    this.changed = false,
+  });
 
   @override
-  int get hashCode => effects.hashCode ^ events.hashCode;
+  int get hashCode => effects.hashCode ^ events.hashCode ^ changed.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -566,7 +573,8 @@ class DraftSaveReplyView {
       other is DraftSaveReplyView &&
           runtimeType == other.runtimeType &&
           effects == other.effects &&
-          events == other.events;
+          events == other.events &&
+          changed == other.changed;
 }
 
 class DraftSaveSlotView {
