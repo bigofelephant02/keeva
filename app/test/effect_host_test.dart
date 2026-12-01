@@ -262,6 +262,119 @@ void main() {
     }
   }
 
+  for (final (method, native, effect, expected) in [
+    (
+      'readFile',
+      {
+        'bytes': Uint8List.fromList([7]),
+        'writable': true,
+      },
+      EffectView.readFile(
+        token: token,
+        reference: 'file',
+        maxBytes: BigInt.one,
+      ),
+      OutcomeInput.fileRead(
+        token: token,
+        read: FileReadView(bytes: Uint8List.fromList([7]), writable: true),
+      ),
+    ),
+    (
+      'keychainGet',
+      Uint8List.fromList([7]),
+      EffectView.keychainGet(token: token, account: 'test', prompt: 'test'),
+      OutcomeInput.keychainRead(token: token, bytes: Uint8List.fromList([7])),
+    ),
+    (
+      'readFile',
+      {
+        'bytes': Uint8List.fromList([7]),
+        'identity': 3,
+      },
+      EffectView.readFile(
+        token: token,
+        reference: 'file',
+        maxBytes: BigInt.one,
+      ),
+      OutcomeInput.fileRead(token: token, error: FileErrorView.io),
+    ),
+  ]) {
+    test(
+      '$method 的只读通道回包仍交付后续事件：${expected is OutcomeInput_FileRead && expected.read == null ? '无效' : '有效'}',
+      () async {
+        const codec = StandardMethodCodec();
+        messenger.setMockMessageHandler(channel.name, (message) async {
+          expect(codec.decodeMethodCall(message).method, method);
+          return codec.encodeSuccessEnvelope(native).asUnmodifiableView();
+        });
+        const event = EventView.clipboardCleared();
+        api.next = (outcome) {
+          if (expected is OutcomeInput_FileRead && expected.read != null) {
+            expect(
+              outcome,
+              isA<OutcomeInput_FileRead>()
+                  .having((value) => value.token, 'token', token)
+                  .having((value) => value.error, 'error', isNull)
+                  .having((value) => value.read?.bytes, 'bytes', [7])
+                  .having((value) => value.read?.writable, 'writable', isTrue)
+                  .having((value) => value.read?.identity, 'identity', isNull),
+            );
+          } else {
+            expect(outcome, expected);
+          }
+          return const ReplyView(changed: true, effects: [], events: [event]);
+        };
+        expect(await host().run(reply([effect])), [event]);
+        expect(api.outcomes, hasLength(1));
+      },
+    );
+  }
+
+  for (final method in ['atomicReplace', 'writeNewFile', 'keychainPut']) {
+    test('$method 的只读指令字节不阻断回执', () async {
+      final bytes = Uint8List.fromList([7]).asUnmodifiableView();
+      api.available.add(token);
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, method);
+        expect((call.arguments as Map)['bytes'], [7]);
+        return method == 'writeNewFile'
+            ? {'reference': 'new', 'displayName': 'Synthetic'}
+            : null;
+      });
+      final (effect, expected) = switch (method) {
+        'atomicReplace' => (
+          EffectView.atomicReplace(
+            token: token,
+            reference: 'file',
+            bytes: bytes,
+          ),
+          OutcomeInput.fileReplaced(token: token),
+        ),
+        'writeNewFile' => (
+          EffectView.writeNewFile(token: token, grant: 'grant', bytes: bytes),
+          OutcomeInput.newFileWritten(
+            token: token,
+            created: const CreatedFileView(
+              reference: 'new',
+              displayName: 'Synthetic',
+            ),
+          ),
+        ),
+        _ => (
+          EffectView.keychainPut(
+            token: token,
+            account: 'test',
+            policy: 'biometryCurrentSet',
+            bytes: bytes,
+          ),
+          OutcomeInput.keychainStored(token: token),
+        ),
+      };
+      await host().run(reply([effect]));
+      expect(api.outcomes, [expected]);
+    });
+  }
+
   test('读取通道丢失时报告读取失败', () async {
     messenger.setMockMethodCallHandler(
       channel,

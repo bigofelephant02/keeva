@@ -44,8 +44,6 @@ FileSelectionView? _selection(PickedFile? value) => value == null
         writable: value.writable,
       );
 
-void _wipe(Uint8List? bytes) => bytes?.fillRange(0, bytes.length, 0);
-
 class EffectHost {
   EffectHost(this._platform, {bool observeSystemEvents = true}) {
     if (observeSystemEvents) {
@@ -140,7 +138,7 @@ class EffectHost {
       try {
         reply = await reportEffect(outcome: outcome, nowMs: _now());
       } finally {
-        _wipe(bytes);
+        wipeBytes(bytes);
       }
       await accept(reply);
     }
@@ -211,7 +209,7 @@ class EffectHost {
               identity: _identity(identity),
             );
           } finally {
-            _wipe(bytes);
+            wipeBytes(bytes);
           }
         case EffectView_WriteNewFile(:final token, :final grant, :final bytes):
           try {
@@ -227,7 +225,7 @@ class EffectHost {
               ),
             );
           } finally {
-            _wipe(bytes);
+            wipeBytes(bytes);
           }
         case EffectView_DiscardSaveGrant(:final grant):
           await _platform.discardSaveGrant(grant);
@@ -242,7 +240,7 @@ class EffectHost {
             await _platform.keychainPut(account, bytes, policy);
             return OutcomeInput.keychainStored(token: token);
           } finally {
-            _wipe(bytes);
+            wipeBytes(bytes);
           }
         case EffectView_KeychainGet(
           :final token,
