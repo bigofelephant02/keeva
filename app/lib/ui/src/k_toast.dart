@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/theme.dart';
+import '../glyphs.dart';
 import 'k_action.dart';
 import 'k_context.dart';
 
@@ -85,8 +86,8 @@ class KStatusToast extends StatelessWidget {
             SizedBox(
               height: ui.line(ui.type.body),
               child: Center(
-                child: Icon(
-                  Icons.info_outline,
+                child: GlyphIcon(
+                  Glyph.info,
                   key: const Key('k-toast-icon'),
                   size: KIconSize.md,
                   color: c.onInverse,

@@ -109,7 +109,7 @@ def shared_glyphs(html):
              'back', 'empty', 'undo', 'redo', 'password-generate', 'check', 'close', 'chevron',
              'info', 'identity', 'globe', 'note', 'timer', 'paperclip', 'versions', 'download')
     identity = ('vault', 'star', 'tag', 'password-generate', 'folder', 'trash', 'lock',
-                'identity', 'globe', 'note', 'paperclip', 'key', 'card', 'wifi', 'terminal')
+                'identity', 'globe', 'note', 'paperclip', 'key', 'card', 'wifi', 'terminal', 'palette', 'clipboard')
     lines = ["// Generated from Keelune H5 symbols. Run make tokens to update.",
              "part of 'glyphs.dart';"]
     for prefix, enum, mapping, family in (('icon', 'Glyph', '_glyphs', names),
@@ -135,7 +135,8 @@ def glyph_family(html, prefix, enum, mapping, names):
                 shape = "_R(" + ", ".join(attrs.pop(k) for k in ('x', 'y', 'width', 'height', 'rx'))
             else:
                 raise ValueError(f"Unsupported element in {name}: {node.tag}")
-            stroke = attrs.pop('stroke', 'currentColor')
+            # Commands inherit a line stroke. Solid G2 marks inherit no stroke.
+            stroke = attrs.pop('stroke', 'none' if prefix == 'g2' else 'currentColor')
             fill = attrs.pop('fill', 'none')
             width = attrs.pop('stroke-width', None)
             opacity = attrs.pop('fill-opacity', None)

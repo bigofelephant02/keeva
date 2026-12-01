@@ -33,11 +33,7 @@ class KChoice extends StatelessWidget {
     final text = Text(label, style: ui.style(ui.type.control, color: ink));
     final content = Row(
       children: [
-        Icon(
-          selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-          size: ui.metrics.buttonIcon,
-          color: radioInk,
-        ),
+        _RadioMark(selected: selected, color: radioInk),
         const SizedBox(width: KSpace.iconLabel),
         Expanded(child: text),
       ],
@@ -76,8 +72,8 @@ class KChoice extends StatelessWidget {
                     content,
                     if (subtitle != null)
                       Padding(
-                        padding: EdgeInsetsDirectional.only(
-                          start: ui.metrics.buttonIcon + KSpace.iconLabel,
+                        padding: const EdgeInsetsDirectional.only(
+                          start: KControlShared.checkBox + KSpace.iconLabel,
                         ),
                         child: Text(
                           subtitle!,
@@ -98,22 +94,50 @@ class KChoice extends StatelessWidget {
   }
 }
 
+class _RadioMark extends StatelessWidget {
+  const _RadioMark({required this.selected, required this.color});
+
+  final bool selected;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: KControlShared.checkBox,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: color, width: KStroke.progress),
+      ),
+      child: selected
+          ? Padding(
+              padding: const EdgeInsets.all(KSpace.xs),
+              child: DecoratedBox(
+                decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+              ),
+            )
+          : null,
+    ),
+  );
+}
+
 /// 分类入口：单栏点击后进入详情，双栏原地切换详情。
 class KNavigationItem extends StatelessWidget {
   const KNavigationItem({
     super.key,
     required this.label,
-    required this.icon,
+    this.glyph,
+    this.icon,
     required this.iconFill,
     required this.iconInk,
     required this.onPressed,
     this.selected = false,
     this.drillIn = false,
     this.focusNode,
-  });
+  }) : assert((glyph == null) != (icon == null));
 
   final String label;
-  final IconData icon;
+  final IdentityGlyph? glyph;
+  final IconData? icon;
   final Color iconFill, iconInk;
   final VoidCallback onPressed;
   final bool selected, drillIn;
@@ -128,7 +152,11 @@ class KNavigationItem extends StatelessWidget {
       dimension: KIconSize.lg,
       child: DecoratedBox(
         decoration: BoxDecoration(shape: BoxShape.circle, color: iconFill),
-        child: Icon(icon, size: ui.metrics.icon, color: iconInk),
+        child: Center(
+          child: glyph != null
+              ? IdentityGlyphIcon(glyph!, size: ui.metrics.icon, color: iconInk)
+              : Icon(icon, size: ui.metrics.icon, color: iconInk),
+        ),
       ),
     );
     final content = Row(
@@ -145,10 +173,13 @@ class KNavigationItem extends StatelessWidget {
         ),
         if (drillIn) ...[
           const SizedBox(width: KSpace.sm),
-          Icon(
-            Icons.chevron_right,
-            size: ui.metrics.buttonIcon,
-            color: c.onSurfaceVariant,
+          RotatedBox(
+            quarterTurns: 3,
+            child: GlyphIcon(
+              Glyph.chevron,
+              size: ui.metrics.buttonIcon,
+              color: c.onSurfaceVariant,
+            ),
           ),
         ],
       ],

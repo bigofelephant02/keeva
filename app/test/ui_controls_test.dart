@@ -8,6 +8,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/theme/theme.dart';
+import 'package:keelune/ui/glyphs.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -141,6 +142,98 @@ void main() {
       after.dx - before.dx,
       KControlShared.switchTrackWidth - KControlShared.switchTrackHeight,
     );
+  });
+
+  testWidgets('单选标记按状态绘制圆点，键盘选中后读屏报告状态', (t) async {
+    var selected = false;
+    await t.pumpWidget(
+      _host(
+        StatefulBuilder(
+          builder: (_, set) => KChoice(
+            label: '浅色',
+            subtitle: '背景',
+            selected: selected,
+            onPressed: () => set(() => selected = true),
+          ),
+        ),
+      ),
+    );
+    final circles = find.descendant(
+      of: find.byType(KChoice),
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is DecoratedBox &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).shape == BoxShape.circle,
+      ),
+    );
+    final semantics = find.semantics.byLabel('浅色，背景');
+    expect(circles, findsOneWidget);
+    final ring = t.getRect(circles);
+    expect(ring.size, const Size.square(KControlShared.checkBox));
+    expect(t.getTopLeft(find.text('浅色')).dx, t.getTopLeft(find.text('背景')).dx);
+    expect(
+      semantics.evaluate().single.flagsCollection.isChecked,
+      CheckedState.isFalse,
+    );
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    await t.sendKeyEvent(LogicalKeyboardKey.space);
+    await t.pump();
+    final flags = semantics.evaluate().single.flagsCollection;
+    expect(flags.isInMutuallyExclusiveGroup, isTrue);
+    expect(flags.isChecked, CheckedState.isTrue);
+    expect(circles, findsNWidgets(2));
+    expect(t.getRect(circles.first), ring);
+    expect(t.getRect(circles.last), ring.deflate(KSpace.xs));
+  });
+
+  testWidgets('导航、菜单和提示使用指定图形，箭头反映方向', (t) async {
+    Finder glyph(Glyph g) =>
+        find.byWidgetPredicate((w) => w is GlyphIcon && w.glyph == g);
+    for (final open in [false, true]) {
+      await t.pumpWidget(
+        _host(
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              KNavigationItem(
+                label: '外观',
+                glyph: IdentityGlyph.palette,
+                iconFill: Colors.white,
+                iconInk: Colors.black,
+                drillIn: true,
+                onPressed: () {},
+              ),
+              KSelectionTrigger(label: '时长', open: open, onPressed: () {}),
+              KMenuRow(label: '5 分钟', selected: open, onPressed: () {}),
+              const KStatusToast(message: '已保存'),
+            ],
+          ),
+        ),
+      );
+      expect(
+        t.widget<IdentityGlyphIcon>(find.byType(IdentityGlyphIcon)).glyph,
+        IdentityGlyph.palette,
+      );
+      int turns(Type type) => t
+          .widget<RotatedBox>(
+            find.descendant(
+              of: find.byType(type),
+              matching: find.byWidgetPredicate(
+                (w) =>
+                    w is RotatedBox &&
+                    w.child is GlyphIcon &&
+                    (w.child as GlyphIcon).glyph == Glyph.chevron,
+              ),
+            ),
+          )
+          .quarterTurns;
+      expect(turns(KNavigationItem), 3);
+      expect(turns(KSelectionTrigger), open ? 2 : 0);
+      expect(glyph(Glyph.check), open ? findsOneWidget : findsNothing);
+      expect(glyph(Glyph.info), findsOneWidget);
+    }
   });
 
   testWidgets('复选项点标签可切换，读屏报告勾选状态', (t) async {

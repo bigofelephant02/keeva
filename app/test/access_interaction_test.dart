@@ -57,6 +57,8 @@ VaultSummary _v(
 );
 
 void main() {
+  Finder commandGlyph(Glyph glyph) =>
+      find.byWidgetPredicate((w) => w is GlyphIcon && w.glyph == glyph);
   final api = AccessFixture();
   RustLib.initMock(api: api);
 
@@ -169,7 +171,7 @@ void main() {
     await pump(tester, [_v('a'), _v('b')]);
     Finder check(String ref) => find.descendant(
       of: find.byKey(Key('recent-$ref')),
-      matching: find.byIcon(Icons.check),
+      matching: commandGlyph(Glyph.check),
     );
     await tester.tap(find.byKey(const Key('vault-trigger')));
     await tester.pumpAndSettle();
@@ -648,7 +650,7 @@ void main() {
     await tester.pump();
     final bar = find.byType(KStatusToast);
     expect(
-      find.descendant(of: bar, matching: find.byIcon(Icons.info_outline)),
+      find.descendant(of: bar, matching: commandGlyph(Glyph.info)),
       findsOneWidget,
     );
     expect(
@@ -1182,7 +1184,7 @@ void main() {
     final row = find.byKey(const Key("recent-a"));
     expect(find.descendant(of: row, matching: find.text("只读")), findsOneWidget);
     expect(
-      find.descendant(of: row, matching: find.byIcon(Icons.check)),
+      find.descendant(of: row, matching: commandGlyph(Glyph.check)),
       findsOneWidget,
     );
   });
@@ -1197,7 +1199,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: row, matching: find.byIcon(Icons.check)),
+      find.descendant(of: row, matching: commandGlyph(Glyph.check)),
       findsOneWidget,
     );
   });

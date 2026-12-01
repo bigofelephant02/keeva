@@ -12,6 +12,7 @@ import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
+import 'package:keelune/ui/glyphs.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -138,10 +139,15 @@ void main() {
     WidgetTester tester,
     String category,
     String label,
-    IconData icon,
+    IdentityGlyph glyph,
   ) {
     final item = keyed('settings-category-$category');
-    final mark = find.descendant(of: item, matching: find.byIcon(icon));
+    final mark = find.descendant(
+      of: item,
+      matching: find.byWidgetPredicate(
+        (w) => w is IdentityGlyphIcon && w.glyph == glyph,
+      ),
+    );
     final name = find.descendant(of: item, matching: find.text(label));
     expect(tester.getTopRight(mark).dx, lessThan(tester.getTopLeft(name).dx));
     expect(tester.getCenter(mark).dy, tester.getCenter(name).dy);
@@ -335,12 +341,7 @@ void main() {
     await pump(tester, size: size);
     expect(keyed('settings-detail-appearance'), findsOneWidget);
     expect(keyed('settings-category-sidebar'), findsOneWidget);
-    expectHorizontalCategory(
-      tester,
-      'appearance',
-      '外观',
-      Icons.palette_outlined,
-    );
+    expectHorizontalCategory(tester, 'appearance', '外观', IdentityGlyph.palette);
     expect(
       tester.getBottomRight(keyed('settings-category-clipboard')).dy,
       lessThanOrEqualTo(size.height),
@@ -384,12 +385,7 @@ void main() {
       textScale: 2,
     );
     expect(keyed('settings-category-sidebar'), findsOneWidget);
-    expectHorizontalCategory(
-      tester,
-      'appearance',
-      '外观',
-      Icons.palette_outlined,
-    );
+    expectHorizontalCategory(tester, 'appearance', '外观', IdentityGlyph.palette);
     await select(tester, 'clipboard');
     expect(keyed('settings-detail-clipboard'), findsOneWidget);
     expect(keyed('settings-category-clipboard'), findsOneWidget);

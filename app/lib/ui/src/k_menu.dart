@@ -201,8 +201,8 @@ class KMenuRow extends StatelessWidget {
                 ],
                 if (selected) ...[
                   const SizedBox(width: KSpace.sm),
-                  Icon(
-                    Icons.check,
+                  GlyphIcon(
+                    Glyph.check,
                     size: ui.metrics.buttonIcon,
                     color: c.onPrimaryContainer,
                   ),
@@ -378,10 +378,13 @@ class KSelectionTrigger extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: KSpace.xs),
-                    Icon(
-                      open ? Icons.expand_less : Icons.expand_more,
-                      size: ui.metrics.buttonIcon,
-                      color: chevronInk,
+                    RotatedBox(
+                      quarterTurns: open ? 2 : 0,
+                      child: GlyphIcon(
+                        Glyph.chevron,
+                        size: ui.metrics.buttonIcon,
+                        color: chevronInk,
+                      ),
                     ),
                   ],
                 ),

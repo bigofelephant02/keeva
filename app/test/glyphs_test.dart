@@ -45,7 +45,10 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(IdentityGlyphIcon), findsNWidgets(15));
+    expect(
+      find.byType(IdentityGlyphIcon),
+      findsNWidgets(IdentityGlyph.values.length),
+    );
     expect(tester.takeException(), isNull);
   });
 }

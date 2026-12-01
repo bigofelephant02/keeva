@@ -10,6 +10,7 @@ import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart';
 import '../src/rust/api/vault.dart';
 import '../theme/theme.dart';
+import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
 
@@ -23,14 +24,14 @@ class AppSettingsPage extends StatefulWidget {
 }
 
 enum _Category {
-  appearance('外观', Icons.palette_outlined),
-  security('安全', Icons.lock_outline),
-  clipboard('剪贴板', Icons.content_paste_outlined);
+  appearance('外观', IdentityGlyph.palette),
+  security('安全', IdentityGlyph.lock),
+  clipboard('剪贴板', IdentityGlyph.clipboard);
 
-  const _Category(this.title, this.icon);
+  const _Category(this.title, this.glyph);
 
   final String title;
-  final IconData icon;
+  final IdentityGlyph glyph;
 
   (Color, Color) mark(KColors c) => switch (this) {
     appearance => (c.blueC, c.onBlueC),
@@ -294,7 +295,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
               child: KIconAction(
                 key: const Key('settings-return'),
                 label: '返回',
-                icon: Icons.arrow_back,
+                glyph: Glyph.back,
                 onPressed: () => Navigator.maybePop(context),
               ),
             ),
@@ -346,7 +347,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
       key: Key('settings-category-${category.name}'),
       label: category.title,
       drillIn: compact,
-      icon: category.icon,
+      glyph: category.glyph,
       iconFill: fill,
       iconInk: ink,
       selected: !compact && category == _selected,
@@ -376,7 +377,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                   if (showBack) ...[
                     KIconAction(
                       key: const Key('settings-back'),
-                      icon: Icons.arrow_back,
+                      glyph: Glyph.back,
                       label: '返回设置',
                       focusNode: _backFocus,
                       onPressed: _returnToCategories,
