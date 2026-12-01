@@ -614,6 +614,7 @@ abstract final class KSpace {
 /// 圆角。
 abstract final class KRadius {
   static const double control = 10.0;
+  static const double navigationMark = 9.0;
   static const double row = 12.0;
   static const double notice = 12.0;
   static const double popover = 12.0;
@@ -764,6 +765,7 @@ abstract final class KControlShared {
   static const double switchThumb = 20.0;
   static const double switchPad = 2.0;
   static const double checkBox = 18.0;
+  static const double previewCheck = 20.0;
   static const double sliderTrack = 6.0;
   static const double sliderThumb = 18.0;
   static const double strengthBarHeight = 4.0;

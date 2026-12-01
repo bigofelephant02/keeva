@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show CheckedState;
 // 应用设置页交互测试（product.md §11、§2.5）。
 // 验证布局变化与焦点，以及 Rust 设置状态在界面中的呈现。
 
@@ -242,6 +243,56 @@ void main() {
       ..saved.clear(),
   );
 
+  for (final compact in [false, true]) {
+    testWidgets('六套主题卡片对齐且深浅色保持同一行（窄屏 $compact）', (tester) async {
+      await pump(
+        tester,
+        size: compact ? const Size(390, 650) : const Size(640, 480),
+        platform: compact ? TargetPlatform.android : TargetPlatform.macOS,
+        textScale: 1.3,
+      );
+      if (compact) await select(tester, 'appearance');
+
+      final cards = [
+        for (final style in ColorStyleView.values)
+          tester.getRect(keyed('settings-palette-${style.name}')),
+      ];
+      final columns = compact ? 2 : 3;
+      for (final (index, card) in cards.indexed) {
+        final firstInRow = cards[index - index % columns];
+        expect(card.top, firstInRow.top);
+        expect(card.left, closeTo(cards[index % columns].left, 0.01));
+        expect(card.size.width, closeTo(cards.first.width, 0.01));
+        expect(card.size.height, closeTo(cards.first.height, 0.01));
+        if (index >= columns) {
+          expect(card.top, greaterThan(cards[index - columns].bottom));
+        }
+      }
+      expect(find.text('配色主题'), findsOneWidget);
+      final modeRow = [
+        for (final mode in AppearanceModeView.values)
+          tester.getRect(keyed('settings-mode-${mode.name}')),
+      ];
+      for (final segment in modeRow) {
+        expect(segment.top, closeTo(modeRow.first.top, 0.01));
+      }
+      expect(modeRow.first.top, greaterThan(cards.last.bottom));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('桌面返回与详情和分类共用标题带', (tester) async {
+    await pump(tester, pushSettings: true);
+    final back = keyed('settings-return');
+    final heading = keyed('settings-detail-appearance');
+    final category = keyed('settings-category-appearance');
+    expect(tester.getCenter(back).dy, tester.getCenter(heading).dy);
+    expect(tester.getCenter(back).dy, tester.getCenter(category).dy);
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+    expect(find.byType(AppSettingsPage), findsNothing);
+  });
+
   testWidgets('配色与深浅色各自保存并通知窗口', (tester) async {
     api.style = ColorStyleView.violet;
     var notified = 0;
@@ -267,7 +318,10 @@ void main() {
     final dark = keyed('settings-mode-dark');
     await tester.tap(dark);
     await tester.pump();
-    expect(tester.widget<KChoice>(dark).selected, isTrue);
+    expect(
+      tester.getSemantics(dark).flagsCollection.isChecked,
+      CheckedState.isTrue,
+    );
     expect(find.text('未能保存设置，本次运行仍然生效。'), findsOneWidget);
     expect(notified, 1);
   });

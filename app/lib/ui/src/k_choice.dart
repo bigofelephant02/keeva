@@ -21,22 +21,61 @@ class KChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    final fill = selected && preview == null ? c.primaryContainer : c.surface;
-    final ink = selected && preview == null
-        ? c.onPrimaryContainer
-        : c.onSurface;
-    final radioInk = !selected
-        ? c.onSurfaceVariant
-        : preview == null
-        ? c.onPrimaryContainer
-        : c.primary;
+    final preview = this.preview;
+    final hasPreview = preview != null;
+    final fill = selected
+        ? c.primaryContainer
+        : hasPreview
+        ? c.container
+        : c.surface;
+    final ink = selected ? c.onPrimaryContainer : c.onSurface;
     final text = Text(label, style: ui.style(ui.type.control, color: ink));
-    final content = Row(
-      children: [
-        _RadioMark(selected: selected, color: radioInk),
-        const SizedBox(width: KSpace.iconLabel),
-        Expanded(child: text),
-      ],
+    final content = hasPreview
+        ? text
+        : Row(
+            children: [
+              _RadioMark(
+                selected: selected,
+                color: selected ? c.onPrimaryContainer : c.onSurfaceVariant,
+              ),
+              const SizedBox(width: KSpace.iconLabel),
+              Expanded(child: text),
+            ],
+          );
+    final body = ConstrainedBox(
+      constraints: BoxConstraints(minHeight: ui.fieldExtent),
+      child: Padding(
+        padding: hasPreview
+            ? const EdgeInsets.all(KSpace.sm)
+            : const EdgeInsets.symmetric(
+                horizontal: KSpace.md,
+                vertical: KSpace.sm,
+              ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (preview != null) ...[
+              preview,
+              const SizedBox(height: KSpace.sm),
+            ],
+            content,
+            if (subtitle != null)
+              Padding(
+                padding: hasPreview
+                    ? EdgeInsets.zero
+                    : const EdgeInsetsDirectional.only(
+                        start: KControlShared.checkBox + KSpace.iconLabel,
+                      ),
+                child: Text(
+                  subtitle!,
+                  style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
     return Semantics(
       checked: selected,
@@ -51,42 +90,42 @@ class KChoice extends StatelessWidget {
           hovered: hovered,
           pressed: pressed,
           focusRing: ring,
-          side: BorderSide(color: selected ? c.primary : c.outline),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: ui.fieldExtent),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: KSpace.md,
-                vertical: preview == null ? KSpace.sm : KSpace.md,
-              ),
-              child: ExcludeSemantics(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (preview != null) ...[
-                      preview!,
-                      const SizedBox(height: KSpace.md),
-                    ],
-                    content,
-                    if (subtitle != null)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(
-                          start: KControlShared.checkBox + KSpace.iconLabel,
-                        ),
-                        child: Text(
-                          subtitle!,
-                          style: ui.style(
-                            ui.type.caption,
-                            color: c.onSurfaceVariant,
+          cornerRadius: hasPreview ? KRadius.row : KRadius.control,
+          side: selected
+              ? BorderSide(color: c.primary)
+              : hasPreview
+              ? BorderSide.none
+              : BorderSide(color: c.outline),
+          child: ExcludeSemantics(
+            child: hasPreview
+                ? Stack(
+                    fit: StackFit.passthrough,
+                    children: [
+                      body,
+                      if (selected)
+                        PositionedDirectional(
+                          top: KSpace.sm,
+                          end: KSpace.sm,
+                          child: SizedBox.square(
+                            dimension: KControlShared.previewCheck,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: c.primary,
+                              ),
+                              child: Center(
+                                child: GlyphIcon(
+                                  Glyph.check,
+                                  size: KIconSize.sm,
+                                  color: c.onPrimary,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
+                    ],
+                  )
+                : body,
           ),
         ),
       ),
@@ -151,7 +190,10 @@ class KNavigationItem extends StatelessWidget {
     final mark = SizedBox.square(
       dimension: KIconSize.lg,
       child: DecoratedBox(
-        decoration: BoxDecoration(shape: BoxShape.circle, color: iconFill),
+        decoration: BoxDecoration(
+          color: iconFill,
+          borderRadius: BorderRadius.circular(KRadius.navigationMark),
+        ),
         child: Center(
           child: glyph != null
               ? IdentityGlyphIcon(glyph!, size: ui.metrics.icon, color: iconInk)

@@ -256,7 +256,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                         offstage: !showDetail,
                         child: ExcludeFocus(
                           excluding: !showDetail,
-                          child: _detail(ui, detailOnly),
+                          child: _detail(ui, compact, detailOnly),
                         ),
                       ),
                     ),
@@ -308,7 +308,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
           vertical: ui.touch ? KSpace.xl : KSpace.lg,
         ),
         children: [
-          if (Navigator.canPop(context)) ...[
+          if (compact && Navigator.canPop(context)) ...[
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: KIconAction(
@@ -357,8 +357,9 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     );
   }
 
-  Widget _detail(KUi ui, bool showBack) {
+  Widget _detail(KUi ui, bool compact, bool showBack) {
     final inset = ui.touch ? ui.metrics.pageInset : KSpace.lg;
+    final routeBack = !compact && Navigator.canPop(context);
     return Align(
       alignment: AlignmentDirectional.topStart,
       child: ConstrainedBox(
@@ -369,48 +370,57 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
             Padding(
               padding: EdgeInsetsDirectional.fromSTEB(
                 inset,
-                showBack ? KSpace.sm : inset,
+                showBack ? KSpace.sm : (ui.touch ? KSpace.xl : KSpace.lg),
                 inset,
                 KSpace.sm,
               ),
-              child: Row(
-                children: [
-                  if (showBack) ...[
-                    KIconAction(
-                      key: const Key('settings-back'),
-                      glyph: Glyph.back,
-                      label: '返回设置',
-                      focusNode: _backFocus,
-                      onPressed: _returnToCategories,
-                    ),
-                    const SizedBox(width: KSpace.sm),
-                  ],
-                  Expanded(
-                    child: Focus(
-                      focusNode: _detailHeading,
-                      child: Semantics(
-                        key: Key('settings-detail-${_selected.name}'),
-                        header: true,
-                        child: Text(
-                          _selected.title,
-                          style: ui.style(
-                            ui.touch ? ui.type.title : KTypeTokens.dialogTitle,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: ui.actionExtent),
+                child: Row(
+                  children: [
+                    if (showBack || routeBack) ...[
+                      KIconAction(
+                        key: Key(
+                          showBack ? 'settings-back' : 'settings-return',
+                        ),
+                        glyph: Glyph.back,
+                        label: showBack ? '返回设置' : '返回',
+                        focusNode: showBack ? _backFocus : null,
+                        onPressed: showBack
+                            ? _returnToCategories
+                            : () => Navigator.maybePop(context),
+                      ),
+                      const SizedBox(width: KSpace.sm),
+                    ],
+                    Expanded(
+                      child: Focus(
+                        focusNode: _detailHeading,
+                        child: Semantics(
+                          key: Key('settings-detail-${_selected.name}'),
+                          header: true,
+                          child: Text(
+                            _selected.title,
+                            style: ui.style(
+                              ui.touch
+                                  ? ui.type.title
+                                  : KTypeTokens.dialogTitle,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             Expanded(
               child: ListView(
                 key: PageStorageKey('settings-detail-scroll-${_selected.name}'),
                 primary: false,
-                padding: EdgeInsets.fromLTRB(inset, KSpace.sm, inset, inset),
+                padding: EdgeInsets.fromLTRB(inset, KSpace.xs, inset, inset),
                 children: [
                   switch (_selected) {
-                    _Category.appearance => _appearance(ui),
+                    _Category.appearance => _appearance(ui, compact),
                     _Category.security => _security(ui),
                     _Category.clipboard => _clipboard(),
                   },
@@ -423,14 +433,15 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     );
   }
 
-  Widget _appearance(KUi ui) {
+  Widget _appearance(KUi ui, bool compact) {
     final brightness = Theme.of(context).brightness;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SettingsSection(
-          title: '配色',
-          child: _ChoiceGroup(
+          title: '配色主题',
+          child: _PaletteGrid(
+            compact: compact,
             children: [
               for (final style in ColorStyleView.values)
                 KChoice(
@@ -474,23 +485,22 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
             style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
           ),
         ],
-        SizedBox(height: ui.touch ? KSpace.sectionGap : KSpace.lg),
+        SizedBox(height: ui.touch ? KSpace.xl : KSpace.lg),
         _SettingsSection(
           title: '深浅色',
-          child: _ChoiceGroup(
-            children: [
+          child: KSegmentedChoice(
+            options: _modeLabels,
+            optionKeys: {
               for (final mode in AppearanceModeView.values)
-                KChoice(
-                  key: Key('settings-mode-${mode.name}'),
-                  label: _modeLabels[mode]!,
-                  selected: _settings.appearanceMode == mode,
-                  onPressed: () {
-                    if (_settings.appearanceMode != mode) {
-                      _saved(setAppearanceMode(mode: mode));
-                    }
-                  },
-                ),
-            ],
+                mode: Key('settings-mode-${mode.name}'),
+            },
+            selected: _settings.appearanceMode,
+            settingsStyle: true,
+            onSelected: (mode) {
+              if (_settings.appearanceMode != mode) {
+                _saved(setAppearanceMode(mode: mode));
+              }
+            },
           ),
         ),
       ],
@@ -501,7 +511,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       _SettingsSection(title: '快速解锁', child: _quickUnlock()),
-      SizedBox(height: ui.touch ? KSpace.sectionGap : KSpace.lg),
+      SizedBox(height: ui.touch ? KSpace.xl : KSpace.lg),
       _SettingsSection(
         title: '自动锁定',
         child: _SettingsRows(
@@ -591,9 +601,14 @@ class _SettingsSection extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: Text(title, style: ui.style(ui.type.section)),
+          child: Text(
+            title,
+            style: ui
+                .style(ui.type.fieldLabel, color: ui.colors.onSurfaceVariant)
+                .copyWith(fontWeight: FontWeight.w600),
+          ),
         ),
-        const SizedBox(height: KSpace.related),
+        const SizedBox(height: KSpace.sm),
         child,
       ],
     );
@@ -656,34 +671,30 @@ class _SettingsNote extends StatelessWidget {
   }
 }
 
-class _ChoiceGroup extends StatelessWidget {
-  const _ChoiceGroup({required this.children});
+class _PaletteGrid extends StatelessWidget {
+  const _PaletteGrid({required this.compact, required this.children});
 
+  final bool compact;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    final ui = KUi.of(context);
-    final size = ui.type.control.size;
-    final scale = MediaQuery.textScalerOf(context).scale(size) / size;
-    const maxColumns = 3;
-    final minWidth = KLayout.settingsAppearanceNarrow * scale / maxColumns;
-    return LayoutBuilder(
-      builder: (context, box) {
-        const gap = KSpace.sm;
-        final count = ((box.maxWidth + gap) / (minWidth + gap)).floor().clamp(
-          1,
-          maxColumns,
-        );
-        final width = (box.maxWidth - (count - 1) * gap) / count;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final child in children) SizedBox(width: width, child: child),
-          ],
-        );
-      },
+    final columns = compact ? 2 : 3;
+    return Column(
+      spacing: KSpace.sm,
+      children: [
+        for (var start = 0; start < children.length; start += columns)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: KSpace.sm,
+              children: [
+                for (final child in children.skip(start).take(columns))
+                  Expanded(child: child),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

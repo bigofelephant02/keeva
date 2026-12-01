@@ -188,6 +188,126 @@ void main() {
     expect(t.getRect(circles.last), ring.deflate(KSpace.xs));
   });
 
+  testWidgets('预览卡仅在选中时显示勾，键盘与读屏可以切换', (t) async {
+    var selected = 0;
+    await t.pumpWidget(
+      _host(
+        StatefulBuilder(
+          builder: (_, set) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (index, label) in ['甲', '乙'].indexed)
+                KChoice(
+                  label: label,
+                  selected: index == selected,
+                  onPressed: () => set(() => selected = index),
+                  preview: Semantics(
+                    label: '预览图',
+                    child: const SizedBox(height: KSpace.xxl),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final first = find.semantics.byLabel('甲');
+    final second = find.semantics.byLabel('乙');
+    expect(find.semantics.byLabel('预览图'), findsNothing);
+    expect(
+      first.evaluate().single.flagsCollection.isChecked,
+      CheckedState.isTrue,
+    );
+    final secondFlags = second.evaluate().single.flagsCollection;
+    expect(secondFlags.isInMutuallyExclusiveGroup, isTrue);
+    expect(secondFlags.isChecked, CheckedState.isFalse);
+
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    expect(second.evaluate().single.flagsCollection.isFocused, Tristate.isTrue);
+    await t.sendKeyEvent(LogicalKeyboardKey.space);
+    await t.pump();
+    expect(selected, 1);
+    expect(
+      first.evaluate().single.flagsCollection.isChecked,
+      CheckedState.isFalse,
+    );
+    expect(
+      second.evaluate().single.flagsCollection.isChecked,
+      CheckedState.isTrue,
+    );
+    final mark = find.byWidgetPredicate(
+      (w) => w is GlyphIcon && w.glyph == Glyph.check,
+    );
+    expect(mark, findsOneWidget);
+    final label = t.getRect(find.text('乙'));
+    final check = t.getRect(mark);
+    expect(check.bottom, lessThan(label.top));
+    expect(check.center.dx, greaterThan(label.center.dx));
+
+    t.semantics.tap(first);
+    await t.pump();
+    expect(selected, 0);
+  });
+
+  testWidgets('设置分段用各项键定位读屏节点，键盘保留等宽热区', (t) async {
+    const light = Key('light-option');
+    const dark = Key('dark-option');
+    var selected = 0;
+    await t.pumpWidget(
+      _host(
+        StatefulBuilder(
+          builder: (_, set) => KSegmentedChoice<int>(
+            options: const {0: '浅色', 1: '深色'},
+            optionKeys: const {0: light, 1: dark},
+            settingsStyle: true,
+            selected: selected,
+            onSelected: (value) => set(() => selected = value),
+          ),
+        ),
+        platform: TargetPlatform.iOS,
+        scale: 1.3,
+      ),
+    );
+    final lightOption = find.byKey(light);
+    final darkOption = find.byKey(dark);
+    final readDark = find.semantics.byLabel('深色');
+    expect(t.getSemantics(darkOption), readDark.evaluate().single);
+    expect(t.getSize(lightOption), t.getSize(darkOption));
+    final ui = KUi.of(t.element(darkOption));
+    expect(
+      t.getSize(darkOption).height,
+      greaterThanOrEqualTo(ui.metrics.target),
+    );
+    final flags = t.getSemantics(darkOption).flagsCollection;
+    expect(flags.isInMutuallyExclusiveGroup, isTrue);
+    expect(flags.isChecked, CheckedState.isFalse);
+
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    expect(
+      t.getSemantics(darkOption).flagsCollection.isFocused,
+      Tristate.isTrue,
+    );
+    await t.sendKeyEvent(LogicalKeyboardKey.space);
+    await t.pump();
+    expect(selected, 1);
+    expect(
+      t.getSemantics(darkOption).flagsCollection.isChecked,
+      CheckedState.isTrue,
+    );
+    expect(
+      t.getSemantics(lightOption).flagsCollection.isChecked,
+      CheckedState.isFalse,
+    );
+
+    t.semantics.tap(find.semantics.byLabel('浅色'));
+    await t.pump();
+    expect(selected, 0);
+  });
+
   testWidgets('导航、菜单和提示使用指定图形，箭头反映方向', (t) async {
     Finder glyph(Glyph g) =>
         find.byWidgetPredicate((w) => w is GlyphIcon && w.glyph == g);

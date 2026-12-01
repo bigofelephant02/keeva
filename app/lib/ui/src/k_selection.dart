@@ -91,11 +91,15 @@ class KSegmentedChoice<T extends Object> extends StatelessWidget {
     required this.options,
     required this.selected,
     required this.onSelected,
+    this.optionKeys = const {},
+    this.settingsStyle = false,
   });
 
   final Map<T, String> options;
   final T selected;
   final ValueChanged<T> onSelected;
+  final Map<T, Key> optionKeys;
+  final bool settingsStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +107,7 @@ class KSegmentedChoice<T extends Object> extends StatelessWidget {
     final c = ui.colors;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: c.containerHigh,
+        color: settingsStyle ? c.container : c.containerHigh,
         borderRadius: BorderRadius.circular(KRadius.control),
       ),
       child: Padding(
@@ -112,41 +116,47 @@ class KSegmentedChoice<T extends Object> extends StatelessWidget {
           spacing: KSpace.xs,
           children: [
             for (final option in options.entries)
-              Expanded(
-                child: Semantics(
-                  checked: option.key == selected,
-                  inMutuallyExclusiveGroup: true,
-                  child: _KPressable(
-                    onPressed: () => onSelected(option.key),
-                    builder: (_, hovered, pressed, ring) => _surface(
-                      ui: ui,
-                      fill: option.key == selected
-                          ? c.surface
-                          : Colors.transparent,
-                      foreground: c.onSurface,
-                      hovered: hovered,
-                      pressed: pressed,
-                      focusRing: ring,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(minHeight: ui.actionExtent),
-                        child: Center(
-                          child: Text(
-                            option.value,
-                            textAlign: TextAlign.center,
-                            style: ui.style(
-                              ui.type.control,
-                              color: option.key == selected
-                                  ? c.onSurface
-                                  : c.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              Expanded(child: _option(ui, option)),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _option(KUi ui, MapEntry<T, String> option) {
+    final c = ui.colors;
+    final checked = option.key == selected;
+    final emphasized = settingsStyle && checked;
+    final ink = emphasized ? c.primary : c.onSurface;
+    final style = ui.style(
+      ui.type.control,
+      color: checked ? ink : c.onSurfaceVariant,
+    );
+    return Semantics(
+      key: optionKeys[option.key],
+      checked: checked,
+      inMutuallyExclusiveGroup: true,
+      child: _KPressable(
+        onPressed: () => onSelected(option.key),
+        builder: (_, hovered, pressed, ring) => _surface(
+          ui: ui,
+          fill: checked ? c.surface : Colors.transparent,
+          foreground: ink,
+          hovered: hovered,
+          pressed: pressed,
+          focusRing: ring,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: ui.actionExtent),
+            child: Center(
+              child: Text(
+                option.value,
+                textAlign: TextAlign.center,
+                style: emphasized
+                    ? style.copyWith(fontWeight: FontWeight.w600)
+                    : style,
+              ),
+            ),
+          ),
         ),
       ),
     );
