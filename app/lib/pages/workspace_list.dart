@@ -238,7 +238,7 @@ extension on _WorkspaceState {
                           key: Key('workspace-child-${g.id}'),
                           title: g.name,
                           leading: _WorkspaceBadge(
-                            glyph: Glyph.folder,
+                            icon: const IdentityGlyphIcon(IdentityGlyph.folder),
                             fill: c.tealC,
                             ink: c.onTealC,
                           ),
@@ -293,12 +293,12 @@ extension on _WorkspaceState {
                           selected: _selected?.id == entry.id,
                           leading: _EntryBadge(
                             entry: entry,
+                            visibleTitle: entry.title,
                             session: _start!.session,
                           ),
                           trailing: entry.favorite
-                              ? GlyphIcon(
-                                  Glyph.star,
-                                  filled: true,
+                              ? IdentityGlyphIcon(
+                                  IdentityGlyph.star,
                                   size: KIconSize.sm,
                                   color: c.favorite,
                                 )
@@ -323,6 +323,7 @@ extension on _WorkspaceState {
                               ),
                               child: Text(
                                 section,
+                                key: ValueKey('workspace-section-$section'),
                                 style: ui.style(
                                   ui.type.caption,
                                   color: c.onSurfaceVariant,
@@ -581,11 +582,11 @@ class _SummaryLine extends StatelessWidget {
 
 class _WorkspaceBadge extends StatelessWidget {
   const _WorkspaceBadge({
-    required this.glyph,
+    required this.icon,
     required this.fill,
     required this.ink,
   });
-  final Glyph glyph;
+  final Widget icon;
   final Color fill, ink;
   @override
   Widget build(BuildContext context) => Container(
@@ -596,19 +597,36 @@ class _WorkspaceBadge extends StatelessWidget {
       borderRadius: BorderRadius.circular(KRadius.chip),
     ),
     alignment: Alignment.center,
-    child: GlyphIcon(glyph, size: KIconSize.md, color: ink),
+    child: IconTheme.merge(
+      data: IconThemeData(size: KIconSize.md, color: ink),
+      child: icon,
+    ),
   );
 }
 
 class _EntryBadge extends StatefulWidget {
-  const _EntryBadge({
-    required this.entry,
+  _EntryBadge({
+    required BrowseEntryView? entry,
+    required this.visibleTitle,
     required this.session,
+    DraftView? draft,
     this.large = false,
-  });
-  final BrowseEntryView entry;
-  final String session;
+  }) : assert(entry != null || draft != null),
+       identity = entry?.id ?? draft?.entryId ?? draft!.draftId,
+       glyph = _entryGlyph(entry, draft?.template),
+       customIconId = entry?.customIconId,
+       // A resumed draft need not be on the current browse page.
+       imageEntry = entry == null
+           ? draft?.entryId
+           : entry.customIconId == null
+           ? null
+           : entry.id;
+
+  final String identity, session;
+  final String? visibleTitle, imageEntry, customIconId;
+  final IdentityGlyph glyph;
   final bool large;
+
   @override
   State<_EntryBadge> createState() => _EntryBadgeState();
 }
@@ -625,8 +643,8 @@ class _EntryBadgeState extends State<_EntryBadge> {
   @override
   void didUpdateWidget(_EntryBadge old) {
     super.didUpdateWidget(old);
-    if (old.entry.id != widget.entry.id ||
-        old.entry.customIconId != widget.entry.customIconId ||
+    if (old.imageEntry != widget.imageEntry ||
+        old.customIconId != widget.customIconId ||
         old.session != widget.session) {
       _release();
       _load();
@@ -634,9 +652,10 @@ class _EntryBadgeState extends State<_EntryBadge> {
   }
 
   void _load() {
-    if (widget.entry.customIconId == null) return;
+    final id = widget.imageEntry;
+    if (id == null) return;
     try {
-      final bytes = workspaceIcon(session: widget.session, id: widget.entry.id);
+      final bytes = workspaceIcon(session: widget.session, id: id);
       if (bytes != null && bytes.isNotEmpty) _image = MemoryImage(bytes);
     } on OpenErrorView {
       // The row may disappear or the session may lock before the icon is read.
@@ -657,39 +676,47 @@ class _EntryBadgeState extends State<_EntryBadge> {
 
   @override
   Widget build(BuildContext context) {
-    final c = KUi.of(context).colors;
-    // KeePass PwIcon values describe artwork only. Reading behavior follows the Rust projection.
-    final id = widget.entry.iconId;
-    final (art, ink, fill) = widget.entry.safeNote
-        ? (EntryArt.note, c.onOrangeC, c.orangeC)
-        : switch (id) {
-            3 ||
-            18 ||
-            23 ||
-            29 ||
-            30 => (EntryArt.terminal, c.onRoseC, c.roseC),
-            5 || 9 || 58 => (EntryArt.identity, c.onBlueC, c.blueC),
-            7 ||
-            10 ||
-            22 ||
-            41 ||
-            44 ||
-            56 => (EntryArt.note, c.onOrangeC, c.orangeC),
-            37 || 66 => (EntryArt.card, c.onRoseC, c.roseC),
-            8 || 12 || 35 => (EntryArt.wifi, c.onTealC, c.tealC),
-            19 || 25 || 40 => (EntryArt.key, c.onOrangeC, c.orangeC),
-            _ => switch (_entryTone(c, widget.entry.id)) {
-              (final ink, final fill) => (EntryArt.key, ink, fill),
-            },
-          };
+    final ui = KUi.of(context);
+    final glyph = widget.glyph;
+    final c = ui.colors;
+    final (ink, fill) = switch (glyph) {
+      IdentityGlyph.terminal || IdentityGlyph.card => (c.onRoseC, c.roseC),
+      IdentityGlyph.identity => (c.onBlueC, c.blueC),
+      IdentityGlyph.note => (c.onOrangeC, c.orangeC),
+      IdentityGlyph.wifi => (c.onTealC, c.tealC),
+      _ => _entryTone(c, widget.identity),
+    };
     final slot = widget.large ? KIconSize.entrySlotDetail : KIconSize.entrySlot;
     final mark = widget.large ? KIconSize.entryArtDetail : KIconSize.md;
     final radius = widget.large ? KRadius.entryDetail : KRadius.control;
-    final fallback =
-        !widget.entry.safeNote && (id == 19 || id == 25 || id == 40)
-        ? Icon(Icons.email_outlined, size: mark, color: ink)
-        : EntryArtIcon(art, size: mark, color: ink, cutout: fill);
+    Widget fallback() {
+      final initial = glyph == IdentityGlyph.key
+          ? entryMonogram(widget.visibleTitle ?? '')
+          : '';
+      if (initial.isEmpty) {
+        return IdentityGlyphIcon(glyph, size: mark, color: ink);
+      }
+      return ExcludeSemantics(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            initial,
+            maxLines: 1,
+            style: ui
+                .style(
+                  widget.large
+                      ? KTypeTokens.workspaceEntryHeading
+                      : KTypeTokens.workspaceHeading,
+                  color: ink,
+                )
+                .copyWith(fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
+    }
+
     return Container(
+      key: const Key('entry-identity'),
       width: slot,
       height: slot,
       alignment: Alignment.center,
@@ -699,23 +726,52 @@ class _EntryBadgeState extends State<_EntryBadge> {
         borderRadius: BorderRadius.circular(radius),
       ),
       child: _image == null
-          ? fallback
+          ? fallback()
           : Image(
               image: _image!,
               width: slot,
               height: slot,
               fit: BoxFit.contain,
               excludeFromSemantics: true,
-              errorBuilder: (_, _, _) => fallback,
+              errorBuilder: (_, _, _) => fallback(),
             ),
     );
   }
 }
 
+// KeePass standard icon indexes describe artwork only, not reading or editing behavior.
+IdentityGlyph _entryGlyph(
+  BrowseEntryView? entry,
+  DraftTemplateView? draftTemplate,
+) {
+  final template = entry?.template ?? draftTemplate;
+  if (template != null) {
+    return switch (template) {
+      DraftTemplateView.secureNote => IdentityGlyph.note,
+      DraftTemplateView.bankCard => IdentityGlyph.card,
+      DraftTemplateView.identity => IdentityGlyph.identity,
+      DraftTemplateView.server => IdentityGlyph.terminal,
+      DraftTemplateView.login => IdentityGlyph.key,
+    };
+  }
+  if (entry?.safeNote == true) return IdentityGlyph.note;
+  return switch (entry?.iconId) {
+    3 || 18 || 23 || 29 || 30 => IdentityGlyph.terminal,
+    5 || 9 || 58 => IdentityGlyph.identity,
+    7 || 10 || 22 || 41 || 44 || 56 => IdentityGlyph.note,
+    37 || 66 => IdentityGlyph.card,
+    8 || 12 || 35 => IdentityGlyph.wifi,
+    _ => IdentityGlyph.key,
+  };
+}
+
 /// 按条目身份稳定分配三组配色（珊瑚粉、湖水青、杏橙），与 ui.md 一致。
 (Color, Color) _entryTone(KColors c, String entryId) {
   var hash = 0;
-  for (final unit in entryId.codeUnits) {
+  // Browse IDs include a transient session prefix. Hash only the entry UUID;
+  // new drafts already use their future entry UUID. Commands keep the full ID.
+  final uuid = entryId.substring(entryId.lastIndexOf('/') + 1);
+  for (final unit in uuid.codeUnits) {
     hash = (hash * 31 + unit) & 0x7fffffff;
   }
   return switch (hash % 3) {

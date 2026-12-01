@@ -12,7 +12,7 @@ bool get _focusedDraftText =>
             ?.findAncestorWidgetOfExactType<_DraftText>() !=
         null;
 
-String _draftFieldLabel(String name) => switch (name) {
+String _fieldLabel(String name) => switch (name) {
   'Title' => '标题',
   'UserName' => '用户名',
   'Password' => '密码',
@@ -29,19 +29,16 @@ int _draftFieldRank(String name) => switch (name) {
   _ => 3,
 };
 
-Widget _draftFieldBadge(KUi ui, String name) {
+Widget _fieldBadge(KUi ui, String name) {
   final c = ui.colors;
   final (glyph, ink, fill) = switch (name) {
-    'Password' => (Glyph.lock, c.onRoseC, c.roseC),
-    'UserName' => (Glyph.identity, c.onBlueC, c.blueC),
-    'URL' => (Glyph.globe, c.onTealC, c.tealC),
-    'Notes' => (Glyph.note, c.onOrangeC, c.orangeC),
-    _ => (Glyph.note, c.onNeutralC, c.neutralC),
+    'Password' => (IdentityGlyph.lock, c.onRoseC, c.roseC),
+    'UserName' => (IdentityGlyph.identity, c.onBlueC, c.blueC),
+    'URL' => (IdentityGlyph.globe, c.onTealC, c.tealC),
+    'Notes' => (IdentityGlyph.note, c.onOrangeC, c.orangeC),
+    _ => (IdentityGlyph.note, c.onNeutralC, c.neutralC),
   };
-  return Padding(
-    padding: const EdgeInsets.only(top: KSpace.xs),
-    child: _WorkspaceBadge(glyph: glyph, fill: fill, ink: ink),
-  );
+  return _WorkspaceBadge(icon: IdentityGlyphIcon(glyph), fill: fill, ink: ink);
 }
 
 class _DraftText extends StatefulWidget {
@@ -221,7 +218,7 @@ class _DraftFieldRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final name = field.name;
-    final label = _draftFieldLabel(name);
+    final label = _fieldLabel(name);
     final secret = field.isProtected || name == 'Password';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: KSpace.sm),
@@ -229,7 +226,10 @@ class _DraftFieldRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: KSpace.sm,
         children: [
-          _draftFieldBadge(ui, name),
+          Padding(
+            padding: const EdgeInsets.only(top: KSpace.xs),
+            child: _fieldBadge(ui, name),
+          ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

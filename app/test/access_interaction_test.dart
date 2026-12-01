@@ -18,6 +18,7 @@ import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/main.dart' show KeeluneApp;
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/ui/ui.dart';
+import 'package:keelune/ui/glyphs.dart';
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/access.dart';
@@ -703,7 +704,12 @@ void main() {
 
   testWidgets('ⓘ 打开库信息浮层：文件、目录、版本，可关闭', (tester) async {
     await pump(tester, [_v('a'), _v('b')]);
-    await tester.tap(find.byKey(const Key('vault-trigger')));
+    final vaultMark = find.byWidgetPredicate(
+      (w) => w is IdentityGlyphIcon && w.glyph == IdentityGlyph.vault,
+    );
+    final trigger = find.byKey(const Key('vault-trigger'));
+    expect(find.descendant(of: trigger, matching: vaultMark), findsOneWidget);
+    await tester.tap(trigger);
     await tester.pumpAndSettle();
     expect(
       find.byWidgetPredicate(
@@ -716,7 +722,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('info-a')));
     await tester.pumpAndSettle();
-    expect(panel, findsOneWidget);
+    expect(find.descendant(of: panel, matching: vaultMark), findsOneWidget);
     for (final t in ['a.kdbx', '~/Documents', 'KDBX 4.1']) {
       expect(
         find.descendant(of: panel, matching: find.text(t)),

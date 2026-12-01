@@ -418,7 +418,7 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
             KMenuRow(
               key: Key('workspace-structure-target-${group.id}'),
               label: group.name,
-              leading: const GlyphIcon(Glyph.folder),
+              leading: const IdentityGlyphIcon(IdentityGlyph.folder),
               status: group.hasChildren ? const GlyphIcon(Glyph.chevron) : null,
               onPressed: _saving ? null : () => _loadTargets(group.id),
             ),

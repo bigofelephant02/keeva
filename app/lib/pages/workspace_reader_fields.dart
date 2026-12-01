@@ -136,14 +136,7 @@ class _ReaderFieldsState extends State<_ReaderFields>
   Widget _field(BuildContext context, FieldViewDto f) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    final (label, icon, ink, fill) = switch (f.key) {
-      'Password' => ('密码', Glyph.lock, c.onRoseC, c.roseC),
-      'UserName' => ('用户名', Glyph.identity, c.onBlueC, c.blueC),
-      'URL' => ('网址', Glyph.globe, c.onTealC, c.tealC),
-      'Notes' => ('备注', Glyph.note, c.onOrangeC, c.orangeC),
-      'Title' => ('标题', Glyph.note, c.onNeutralC, c.neutralC),
-      _ => (f.key, Glyph.note, c.onNeutralC, c.neutralC),
-    };
+    final label = _fieldLabel(f.key);
     final grant = _reveals[f.key];
     final visible =
         grant != null && DateTime.now().millisecondsSinceEpoch < grant.deadline;
@@ -156,7 +149,7 @@ class _ReaderFieldsState extends State<_ReaderFields>
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _WorkspaceBadge(glyph: icon, fill: fill, ink: ink),
+          _fieldBadge(ui, f.key),
           const SizedBox(width: KSpace.sm),
           Expanded(
             child: Column(

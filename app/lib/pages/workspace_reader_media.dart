@@ -257,7 +257,7 @@ class _AttachmentRowState extends State<_AttachmentRow> {
           spacing: KSpace.sm,
           children: [
             _WorkspaceBadge(
-              glyph: Glyph.paperclip,
+              icon: const IdentityGlyphIcon(IdentityGlyph.paperclip),
               fill: c.orangeC,
               ink: c.onOrangeC,
             ),
@@ -350,7 +350,7 @@ class _AttachmentName extends StatelessWidget {
 class _ReaderMediaPanel extends StatelessWidget {
   const _ReaderMediaPanel({
     required this.title,
-    required this.glyph,
+    required this.icon,
     required this.onClose,
     required this.compact,
     required this.width,
@@ -361,7 +361,7 @@ class _ReaderMediaPanel extends StatelessWidget {
 
   final String title;
   final String? subtitle;
-  final Glyph glyph;
+  final Widget icon;
   final VoidCallback onClose;
   final bool compact;
   final double width, height;
@@ -403,7 +403,7 @@ class _ReaderMediaPanel extends StatelessWidget {
                         spacing: KSpace.sm,
                         children: [
                           _WorkspaceBadge(
-                            glyph: glyph,
+                            icon: icon,
                             fill: c.blueC,
                             ink: c.onBlueC,
                           ),
@@ -630,7 +630,7 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
     final panel = _ReaderMediaPanel(
       title: '条目历史',
       subtitle: widget.request.title,
-      glyph: Glyph.versions,
+      icon: const GlyphIcon(Glyph.versions),
       compact: compact,
       width: KReadMedia.historyWidth,
       height: KReadMedia.historyHeight,
@@ -938,7 +938,7 @@ class _WorkspaceAttachmentPreviewState
     return _ReaderMediaPanel(
       title: '附件预览',
       subtitle: widget.request.attachment.name,
-      glyph: Glyph.paperclip,
+      icon: const IdentityGlyphIcon(IdentityGlyph.paperclip),
       compact: widget.compact,
       width: KReadMedia.historyWidth,
       height: KReadMedia.historyHeight,

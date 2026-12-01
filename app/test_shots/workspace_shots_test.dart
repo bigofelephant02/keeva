@@ -146,8 +146,8 @@ void main() {
         await capture(t, boundary, 'shared-info-$surface-$name');
         await tapWorkspace(t, 'vault-info-close');
         await tapWorkspace(t, 'group-work');
-        expect(find.text('A'), findsNothing);
-        expect(find.text('B'), findsNothing);
+        expect(workspaceKey('workspace-section-A'), findsNothing);
+        expect(workspaceKey('workspace-section-B'), findsNothing);
         await capture(t, boundary, 'group-no-sections-$surface-$name');
         await t.pumpWidget(const SizedBox());
         await t.pumpAndSettle();

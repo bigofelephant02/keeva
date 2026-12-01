@@ -11,6 +11,7 @@ import 'package:keelune/src/rust/api/workspace_draft.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/ui/ui.dart';
+import 'package:keelune/ui/glyphs.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/draft_fixture.dart';
@@ -26,6 +27,144 @@ void main() {
     of: workspaceKey(name),
     matching: find.byType(EditableText),
   );
+
+  Finder inside(Finder parent, Finder child) =>
+      find.descendant(of: parent, matching: child);
+  Finder mark(Finder parent) => inside(parent, workspaceKey('entry-identity'));
+  Finder glyph(IdentityGlyph glyph) =>
+      find.byWidgetPredicate((w) => w is IdentityGlyphIcon && w.glyph == glyph);
+
+  testWidgets('登录条目在列表、阅读和编辑使用同一首字', (t) async {
+    await mountWorkspace(t, api);
+    final row = workspaceKey('entry-synthetic');
+    expect(inside(mark(row), find.text('A')), findsOneWidget);
+    await tapWorkspace(t, 'entry-synthetic');
+    final reader = find.byKey(const PageStorageKey('reader-synthetic'));
+    expect(inside(mark(reader), find.text('A')), findsOneWidget);
+    await tapWorkspace(t, 'workspace-edit-entry');
+    final editor = mark(workspaceKey('workspace-draft-editor'));
+    expect(inside(editor, find.text('A')), findsOneWidget);
+    await t.enterText(field('workspace-draft-title'), '「海图」');
+    await t.pump();
+    expect(inside(editor, find.text('海')), findsOneWidget);
+    expect(inside(mark(row), find.text('A')), findsOneWidget);
+  });
+
+  testWidgets('自定义图在列表、阅读和编辑保留原色', (t) async {
+    final image = find.byWidgetPredicate(
+      (w) => w is Image && w.image is MemoryImage,
+    );
+    await mountWorkspace(t, api);
+    final row = mark(workspaceKey('entry-aurora'));
+    final original = t.widget<Image>(inside(row, image));
+    expect(original.color, isNull);
+    await tapWorkspace(t, 'entry-aurora');
+    final reader = mark(find.byKey(const PageStorageKey('reader-aurora')));
+    final reading = t.widget<Image>(inside(reader, image));
+    expect(reading.image, original.image);
+    expect(reading.color, isNull);
+    await tapWorkspace(t, 'workspace-edit-entry');
+    await t.enterText(field('workspace-draft-title'), '自定义标题');
+    await t.pump();
+    final editor = mark(workspaceKey('workspace-draft-editor'));
+    final editing = t.widget<Image>(inside(editor, image));
+    expect(editing.image, original.image);
+    expect(editing.color, isNull);
+    expect(inside(editor, find.text('自')), findsNothing);
+  });
+
+  testWidgets('新建草稿用当前标题首字，空标题不使用模板名称', (t) async {
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'workspace-new-entry');
+    final editor = mark(workspaceKey('workspace-draft-editor'));
+    final title = field('workspace-draft-title');
+    expect(inside(editor, glyph(IdentityGlyph.key)), findsOneWidget);
+    expect(inside(editor, find.byType(Text)), findsNothing);
+    await t.enterText(title, '  (a)');
+    await t.pump();
+    expect(inside(editor, find.text('A')), findsOneWidget);
+    await t.enterText(title, '「」');
+    await t.pump();
+    expect(inside(editor, glyph(IdentityGlyph.key)), findsOneWidget);
+    await t.tap(find.widgetWithText(KButton, '登录账号'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('银行卡'));
+    await t.pumpAndSettle();
+    expect(inside(editor, glyph(IdentityGlyph.card)), findsOneWidget);
+    await t.enterText(title, '测试卡');
+    await t.pump();
+    expect(inside(editor, glyph(IdentityGlyph.card)), findsOneWidget);
+    expect(inside(editor, find.byType(Text)), findsNothing);
+  });
+
+  testWidgets('新建登录条目保存或换会话后保留草稿色组', (t) async {
+    const phone = Size(390, 844);
+    String? id;
+    api.browseReply = (call) => workspacePage(
+      entries: [
+        if (id != null)
+          BrowseEntryView(
+            id: id!,
+            title: '测试',
+            template: DraftTemplateView.login,
+            groupId: 'root',
+            groupName: '根分组',
+            favorite: false,
+            safeNote: false,
+            recycled: false,
+            titleSection: 'C',
+          ),
+      ],
+      selectedMatches: id != null && call.selectedId == id,
+    );
+    api.saveReply = (_) async {
+      id = 'old-session/${api.current!.draftId}';
+      api.current = null;
+      return ReplyView(
+        changed: false,
+        effects: const [],
+        events: [
+          EventView.save(
+            event: SaveEventView.saved(entryId: id!, groupId: 'root'),
+          ),
+        ],
+      );
+    };
+    Color? tone(Finder scope) =>
+        (t.widget<Container>(mark(scope)).decoration! as BoxDecoration).color;
+    await mountWorkspace(t, api, size: phone);
+    await tapWorkspace(t, 'workspace-new-entry');
+    final uuid = api.current!.draftId;
+    await t.enterText(field('workspace-draft-title'), '测试');
+    await t.pumpAndSettle();
+    final draftTone = tone(workspaceKey('workspace-draft-editor'));
+    expect(draftTone, isNotNull);
+    await tapWorkspace(t, 'workspace-draft-save');
+    expect(tone(workspaceKey('entry-$id')), draftTone);
+    await t.pumpWidget(const SizedBox());
+    id = 'new-session/$uuid';
+    await mountWorkspace(t, api, size: phone);
+    expect(tone(workspaceKey('entry-$id')), draftTone);
+  });
+
+  testWidgets('受保护的草稿标题不产生可见首字', (t) async {
+    final draft = api.crateApiWorkspaceDraftWorkspaceBeginDraft(
+      session: 'session',
+      entryId: 'synthetic',
+    );
+    api.current = draftProjection(
+      draft,
+      fields: [draftField('Title', '合成标题', secret: true)],
+    );
+    await mountWorkspace(t, api);
+    final editor = mark(workspaceKey('workspace-draft-editor'));
+    expect(inside(editor, glyph(IdentityGlyph.key)), findsOneWidget);
+    expect(inside(editor, find.byType(Text)), findsNothing);
+    await t.enterText(field('workspace-draft-title'), '新的合成标题');
+    await t.pump();
+    expect(inside(editor, glyph(IdentityGlyph.key)), findsOneWidget);
+    expect(inside(editor, find.byType(Text)), findsNothing);
+  });
 
   testWidgets('草稿先显示历史工具，无缺少字段时直接展开自定义字段', (t) async {
     await mountWorkspace(t, api);

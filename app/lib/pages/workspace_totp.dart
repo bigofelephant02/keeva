@@ -114,7 +114,7 @@ class _WorkspaceTotpState extends State<_WorkspaceTotp>
           child: Row(
             children: [
               _WorkspaceBadge(
-                glyph: Glyph.timer,
+                icon: const GlyphIcon(Glyph.timer),
                 fill: colors.tealC,
                 ink: colors.onTealC,
               ),

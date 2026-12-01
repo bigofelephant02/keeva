@@ -241,8 +241,8 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
             child: DecoratedBox(
               decoration: BoxDecoration(color: c.tealC, shape: BoxShape.circle),
               child: Center(
-                child: GlyphIcon(
-                  Glyph.passwordGenerate,
+                child: IdentityGlyphIcon(
+                  IdentityGlyph.passwordGenerate,
                   size: KIconSize.md,
                   color: c.onTealC,
                 ),

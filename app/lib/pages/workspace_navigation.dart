@@ -15,7 +15,7 @@ extension on _WorkspaceState {
       Key key,
       BrowseScopeView scope,
       String label,
-      Glyph glyph,
+      IdentityGlyph glyph,
       Color fill,
       Color ink, {
       int depth = 0,
@@ -25,7 +25,7 @@ extension on _WorkspaceState {
         _NavigationRow(
           key: key,
           label: label,
-          glyph: glyph,
+          icon: IdentityGlyphIcon(glyph),
           fill: fill,
           ink: ink,
           rail: rail,
@@ -43,7 +43,7 @@ extension on _WorkspaceState {
           Key('group-${group.id}'),
           BrowseScopeView(kind: ScopeKindView.group, value: group.id),
           group.name,
-          Glyph.folder,
+          IdentityGlyph.folder,
           depth.isEven ? c.blueC : c.tealC,
           depth.isEven ? c.onBlueC : c.onTealC,
           depth: depth,
@@ -56,7 +56,7 @@ extension on _WorkspaceState {
       const Key('group-all'),
       const BrowseScopeView(kind: ScopeKindView.all),
       '全部',
-      Glyph.vault,
+      IdentityGlyph.vault,
       c.blue,
       c.surface,
       count: results?.totalEntries ?? start?.totalEntries,
@@ -65,7 +65,7 @@ extension on _WorkspaceState {
       const Key('workspace-favorites'),
       const BrowseScopeView(kind: ScopeKindView.favorites),
       '收藏',
-      Glyph.star,
+      IdentityGlyph.star,
       c.rose,
       c.surface,
       count: results?.favoriteEntries ?? start?.favoriteEntries,
@@ -74,7 +74,7 @@ extension on _WorkspaceState {
     Widget tagRow(VoidCallback press) => _NavigationRow(
       key: const Key('workspace-tags'),
       label: '标签',
-      glyph: Glyph.tag,
+      icon: const IdentityGlyphIcon(IdentityGlyph.tag),
       fill: c.teal,
       ink: c.surface,
       rail: rail,
@@ -115,7 +115,7 @@ extension on _WorkspaceState {
         : _NavigationRow(
             key: const Key('workspace-generator'),
             label: '生成密码',
-            glyph: Glyph.passwordGenerate,
+            icon: const IdentityGlyphIcon(IdentityGlyph.passwordGenerate),
             fill: c.tealC,
             ink: c.onTealC,
             rail: rail,
@@ -179,7 +179,7 @@ extension on _WorkspaceState {
       const Key('workspace-recycle'),
       const BrowseScopeView(kind: ScopeKindView.recycle),
       '回收站',
-      Glyph.trash,
+      IdentityGlyph.trash,
       c.roseC,
       c.onRoseC,
     );
@@ -205,7 +205,7 @@ extension on _WorkspaceState {
               _NavigationRow(
                 key: const Key('workspace-settings'),
                 label: '设置',
-                glyph: null,
+                icon: const Icon(Icons.settings_outlined),
                 fill: c.neutralC,
                 ink: c.onNeutralC,
                 rail: rail,
@@ -217,7 +217,7 @@ extension on _WorkspaceState {
             _NavigationRow(
               key: const Key('lock'),
               label: '锁定密码库',
-              glyph: Glyph.lock,
+              icon: const GlyphIcon(Glyph.lock),
               fill: c.blueC,
               ink: c.onBlueC,
               rail: rail,
@@ -266,8 +266,8 @@ extension on _WorkspaceState {
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(KSpace.xs / 2),
-                    child: GlyphIcon(
-                      Glyph.lock,
+                    child: IdentityGlyphIcon(
+                      IdentityGlyph.lock,
                       key: const Key('workspace-vault-read-only'),
                       size: KIconSize.sm,
                       color: c.onBlueC,
@@ -374,7 +374,7 @@ class _NavigationRow extends StatelessWidget {
   const _NavigationRow({
     super.key,
     required this.label,
-    required this.glyph,
+    required this.icon,
     required this.fill,
     required this.ink,
     required this.rail,
@@ -385,7 +385,7 @@ class _NavigationRow extends StatelessWidget {
     this.focusNode,
   });
   final String label;
-  final Glyph? glyph;
+  final Widget icon;
   final Color fill, ink;
   final bool rail, selected;
   final int depth;
@@ -395,14 +395,15 @@ class _NavigationRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    final icon = Container(
+    final mark = Container(
       width: KIconSize.lg,
       height: KIconSize.lg,
       alignment: Alignment.center,
       decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
-      child: glyph == null
-          ? Icon(Icons.settings_outlined, size: KIconSize.md, color: ink)
-          : GlyphIcon(glyph!, size: KIconSize.md, color: ink),
+      child: IconTheme.merge(
+        data: IconThemeData(size: KIconSize.md, color: ink),
+        child: icon,
+      ),
     );
     final row = KListAction(
       label: count == null ? label : '$label，$count 个条目',
@@ -410,7 +411,7 @@ class _NavigationRow extends StatelessWidget {
       onPressed: onTap,
       focusNode: focusNode,
       child: rail
-          ? Center(child: icon)
+          ? Center(child: mark)
           : Padding(
               padding: EdgeInsetsDirectional.only(
                 start: KSpace.sm + depth * KSpace.md,
@@ -418,7 +419,7 @@ class _NavigationRow extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  icon,
+                  mark,
                   const SizedBox(width: KSpace.md),
                   Expanded(
                     child: Text(
@@ -515,7 +516,7 @@ class _TagSheet extends StatelessWidget {
                     if (scope.kind == ScopeKindView.tag)
                       _NavigationRow(
                         label: '取消筛选',
-                        glyph: Glyph.vault,
+                        icon: const GlyphIcon(Glyph.close),
                         ink: ui.colors.onBlueC,
                         fill: ui.colors.blueC,
                         rail: false,
@@ -532,7 +533,7 @@ class _TagSheet extends StatelessWidget {
                       _NavigationRow(
                         key: Key('workspace-tag-$tag'),
                         label: tag,
-                        glyph: Glyph.tag,
+                        icon: const IdentityGlyphIcon(IdentityGlyph.tag),
                         ink: ui.colors.onTealC,
                         fill: ui.colors.tealC,
                         rail: false,

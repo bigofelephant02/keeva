@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
+import 'package:keelune/src/rust/api/workspace_draft.dart';
+import 'package:keelune/ui/glyphs.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
 import 'package:keelune/ui/ui.dart';
@@ -29,11 +31,11 @@ void main() {
           )
         : workspacePage(entries: [workspaceRows.first, workspaceRows[2]]);
     await mountWorkspace(t, api);
-    expect(find.text('A'), findsOneWidget);
-    expect(find.text('B'), findsOneWidget);
+    expect(workspaceKey('workspace-section-A'), findsOneWidget);
+    expect(workspaceKey('workspace-section-B'), findsOneWidget);
     await tapWorkspace(t, 'group-work');
-    expect(find.text('A'), findsNothing);
-    expect(find.text('B'), findsNothing);
+    expect(workspaceKey('workspace-section-A'), findsNothing);
+    expect(workspaceKey('workspace-section-B'), findsNothing);
     final folder = workspaceKey('workspace-child-ops');
     final first = workspaceKey('entry-beacon');
     final second = workspaceKey('entry-synthetic');
@@ -206,6 +208,54 @@ void main() {
     final touchRow = t.getSize(note).height;
     expect(touchRow, greaterThan(pointerRow));
     expect(touchRow, greaterThanOrEqualTo(KControlMetrics.touch.row));
+  });
+
+  testWidgets('模板优先于标准索引；旧条目保留类型图，无标题登录用钥匙', (t) async {
+    final cases = <(DraftTemplateView?, int?, String?, IdentityGlyph)>[
+      (DraftTemplateView.bankCard, 0, '银行卡', IdentityGlyph.card),
+      (DraftTemplateView.server, null, '服务器', IdentityGlyph.terminal),
+      (DraftTemplateView.identity, 44, '身份', IdentityGlyph.identity),
+      (DraftTemplateView.secureNote, null, '笔记', IdentityGlyph.note),
+      (null, 8, '无线网络', IdentityGlyph.wifi),
+      (DraftTemplateView.login, null, null, IdentityGlyph.key),
+    ];
+    api.browseReply = (_) => workspacePage(
+      entries: [
+        for (final (i, sample) in cases.indexed)
+          BrowseEntryView(
+            id: 'sample-$i',
+            title: sample.$3,
+            groupId: 'work',
+            groupName: '工作',
+            favorite: false,
+            safeNote: false,
+            recycled: false,
+            iconId: sample.$2,
+            template: sample.$1,
+            titleSection: '#',
+          ),
+      ],
+    );
+    await mountWorkspace(t, api);
+    for (final (i, sample) in cases.indexed) {
+      final mark = find.descendant(
+        of: workspaceKey('entry-sample-$i'),
+        matching: workspaceKey('entry-identity'),
+      );
+      expect(
+        find.descendant(
+          of: mark,
+          matching: find.byWidgetPredicate(
+            (w) => w is IdentityGlyphIcon && w.glyph == sample.$4,
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: mark, matching: find.byType(Text)),
+        findsNothing,
+      );
+    }
   });
 
   testWidgets('默认条目按身份稳定分配三组配色，详情图标采用 56 dp，分页栏有顶部分隔线', (t) async {

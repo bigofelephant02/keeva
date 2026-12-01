@@ -115,8 +115,8 @@ class VaultInfoPanel extends StatelessWidget {
                       color: colors.blueC,
                       shape: BoxShape.circle,
                     ),
-                    child: GlyphIcon(
-                      Glyph.lock,
+                    child: IdentityGlyphIcon(
+                      IdentityGlyph.vault,
                       size: KIconSize.md,
                       color: colors.onBlueC,
                     ),

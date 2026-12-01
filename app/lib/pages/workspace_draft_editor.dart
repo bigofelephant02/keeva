@@ -464,7 +464,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
     _openPrompt(
       (close) => KConfirmation(
         title: '更换模板？',
-        detail: names.map(_draftFieldLabel).join('、'),
+        detail: names.map(_fieldLabel).join('、'),
         cancel: '取消',
         action: '更换',
         onCancel: close,
@@ -520,10 +520,13 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: KSpace.md,
       children: [
-        if (entry != null)
-          _EntryBadge(entry: entry, session: widget.session, large: true)
-        else
-          _templateBadge(ui),
+        _EntryBadge(
+          entry: entry,
+          draft: _draft,
+          visibleTitle: title.isProtected ? null : title.value,
+          session: widget.session,
+          large: true,
+        ),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -590,33 +593,6 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
             onPressed: history.redo,
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _templateBadge(KUi ui) {
-    final c = ui.colors;
-    final (art, ink, fill) = switch (_draft.template ??
-        DraftTemplateView.login) {
-      DraftTemplateView.login => (EntryArt.key, c.onRoseC, c.roseC),
-      DraftTemplateView.secureNote => (EntryArt.note, c.onOrangeC, c.orangeC),
-      DraftTemplateView.bankCard => (EntryArt.card, c.onTealC, c.tealC),
-      DraftTemplateView.identity => (EntryArt.identity, c.onTealC, c.tealC),
-      DraftTemplateView.server => (EntryArt.terminal, c.onRoseC, c.roseC),
-    };
-    return Container(
-      height: KIconSize.entrySlotDetail,
-      width: KIconSize.entrySlotDetail,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: BorderRadius.circular(KRadius.entryDetail),
-      ),
-      child: EntryArtIcon(
-        art,
-        size: KIconSize.entryArtDetail,
-        color: ink,
-        cutout: fill,
       ),
     );
   }

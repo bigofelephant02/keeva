@@ -121,6 +121,7 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
                       children: [
                         _EntryBadge(
                           entry: entry,
+                          visibleTitle: entry.title,
                           session: widget.session,
                           large: true,
                         ),
@@ -146,8 +147,8 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
                                           WidgetSpan(
                                             alignment:
                                                 PlaceholderAlignment.middle,
-                                            child: GlyphIcon(
-                                              Glyph.folder,
+                                            child: IdentityGlyphIcon(
+                                              IdentityGlyph.folder,
                                               size: KIconSize.sm,
                                               color: c.onSurfaceVariant,
                                             ),

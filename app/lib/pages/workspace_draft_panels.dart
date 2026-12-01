@@ -57,7 +57,7 @@ extension on _WorkspaceDraftEditorState {
         for (final field in _draft.availableStandardFields)
           KMenuRow(
             key: Key('draft-add-${_standardDraftFieldName(field)}'),
-            label: _draftFieldLabel(_standardDraftFieldName(field)),
+            label: _fieldLabel(_standardDraftFieldName(field)),
             leading: const GlyphIcon(Glyph.plus),
             onPressed: () => _addStandardField(field),
           ),
@@ -123,14 +123,17 @@ extension on _WorkspaceDraftEditorState {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: KSpace.sm,
         children: [
-          _draftFieldBadge(ui, field.name),
+          Padding(
+            padding: const EdgeInsets.only(top: KSpace.xs),
+            child: _fieldBadge(ui, field.name),
+          ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: KSpace.xs,
               children: [
                 Text(
-                  _draftFieldLabel(field.name),
+                  _fieldLabel(field.name),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: ui.style(ui.type.fieldLabel),
@@ -191,7 +194,7 @@ extension on _WorkspaceDraftEditorState {
         if (template == DraftTemplateView.login || _draft.hasTotp)
           _DraftRelatedRow(
             title: '一次性验证码',
-            glyph: Glyph.timer,
+            icon: const GlyphIcon(Glyph.timer),
             fill: c.tealC,
             ink: c.onTealC,
             trailing: [
@@ -213,7 +216,7 @@ extension on _WorkspaceDraftEditorState {
           ),
         _DraftRelatedRow(
           title: '附件',
-          glyph: Glyph.paperclip,
+          icon: const IdentityGlyphIcon(IdentityGlyph.paperclip),
           fill: c.orangeC,
           ink: c.onOrangeC,
           detail: _draft.attachments.isEmpty
@@ -234,7 +237,7 @@ extension on _WorkspaceDraftEditorState {
         for (final file in _draft.attachments)
           _DraftRelatedRow(
             title: file.name,
-            glyph: Glyph.paperclip,
+            icon: const IdentityGlyphIcon(IdentityGlyph.paperclip),
             fill: c.orangeC,
             ink: c.onOrangeC,
             detail: file.state == DraftAttachmentStateView.replacement
@@ -355,7 +358,7 @@ class _DraftCustomFieldState extends State<_DraftCustomField> {
 class _DraftRelatedRow extends StatelessWidget {
   const _DraftRelatedRow({
     required this.title,
-    required this.glyph,
+    required this.icon,
     required this.fill,
     required this.ink,
     required this.trailing,
@@ -364,7 +367,7 @@ class _DraftRelatedRow extends StatelessWidget {
 
   final String title;
   final String? detail;
-  final Glyph glyph;
+  final Widget icon;
   final Color fill, ink;
   final List<Widget> trailing;
 
@@ -383,7 +386,7 @@ class _DraftRelatedRow extends StatelessWidget {
       child: Row(
         spacing: KSpace.sm,
         children: [
-          _WorkspaceBadge(glyph: glyph, fill: fill, ink: ink),
+          _WorkspaceBadge(icon: icon, fill: fill, ink: ink),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -764,7 +767,7 @@ class _DraftGroupPickerState extends State<_DraftGroupPicker> {
         for (final child in _children ?? const <GroupNodeView>[])
           _WorkspaceItem(
             title: child.name,
-            leading: const GlyphIcon(Glyph.folder),
+            leading: const IdentityGlyphIcon(IdentityGlyph.folder),
             trailing: const RotatedBox(
               quarterTurns: 3,
               child: GlyphIcon(Glyph.chevron),

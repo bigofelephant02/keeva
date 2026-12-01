@@ -6,7 +6,7 @@ import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart' show OpenErrorView;
 import '../src/rust/api/vault.dart' show UnavailableReasonView;
 import '../theme/theme.dart';
-import '../ui/glyphs.dart' show EntryArt, Glyph, GlyphIcon;
+import '../ui/glyphs.dart' show EntryArt, Glyph, GlyphIcon, IdentityGlyph;
 import '../ui/ui.dart';
 import 'access_feedback.dart';
 import 'vault_info_panel.dart';
@@ -756,7 +756,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         labelKey: const Key('selected-vault'),
         focusNode: _triggerFocus,
         open: controller.isOpen,
-        leadingGlyph: Glyph.vault,
+        leadingGlyph: IdentityGlyph.vault,
         leadingTone: switch (current) {
           VaultSummary(needsFileAccess: true) => KStatusTone.warning,
           VaultSummary(unavailable: true) => KStatusTone.error,

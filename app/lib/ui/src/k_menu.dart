@@ -280,7 +280,7 @@ class KSelectionTrigger extends StatelessWidget {
   final String? semanticLabel;
   final VoidCallback? onPressed;
   final bool open, muted, field, wrapLabel;
-  final Glyph? leadingGlyph;
+  final IdentityGlyph? leadingGlyph;
   final KStatusTone? leadingTone;
 
   /// 关闭菜单后焦点回到触发器。
@@ -352,7 +352,7 @@ class KSelectionTrigger extends StatelessWidget {
                             borderRadius: BorderRadius.circular(KRadius.chip),
                           ),
                           child: Center(
-                            child: GlyphIcon(
+                            child: IdentityGlyphIcon(
                               glyph,
                               size: KIconSize.sm,
                               color: badgeInk,
