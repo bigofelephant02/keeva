@@ -83,7 +83,7 @@ ThemeData _theme(
   Brightness b,
   bool hc, {
   bool harmony = false,
-  KColorStyle style = KColorStyle.standard,
+  KColorStyle style = KColorStyle.ocean,
 }) => keeluneTheme(
   brightness: b,
   highContrast: hc,
@@ -157,12 +157,12 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     for (final (variant, b, hc, harmony, style) in const [
-      ('light', Brightness.light, false, false, KColorStyle.standard),
-      ('dark', Brightness.dark, false, false, KColorStyle.standard),
-      ('hc-light', Brightness.light, true, false, KColorStyle.standard),
-      ('harmony-light', Brightness.light, false, true, KColorStyle.standard),
-      ('vibrant-light', Brightness.light, false, false, KColorStyle.vibrant),
-      ('vibrant-dark', Brightness.dark, false, false, KColorStyle.vibrant),
+      ('light', Brightness.light, false, false, KColorStyle.ocean),
+      ('dark', Brightness.dark, false, false, KColorStyle.ocean),
+      ('hc-light', Brightness.light, true, false, KColorStyle.ocean),
+      ('harmony-light', Brightness.light, false, true, KColorStyle.ocean),
+      ('violet-light', Brightness.light, false, false, KColorStyle.violet),
+      ('violet-dark', Brightness.dark, false, false, KColorStyle.violet),
     ]) {
       api.recent = recent;
       api.startup = recent.isEmpty ? null : recent.first.id;
@@ -265,11 +265,11 @@ void main() {
     }
 
     for (final (name, brightness, style, mobile) in [
-      ('standard-light', Brightness.light, KColorStyle.standard, false),
-      ('standard-dark', Brightness.dark, KColorStyle.standard, false),
-      ('vibrant-light', Brightness.light, KColorStyle.vibrant, false),
-      ('vibrant-dark', Brightness.dark, KColorStyle.vibrant, false),
-      ('phone-keyboard-130', Brightness.light, KColorStyle.standard, true),
+      ('ocean-light', Brightness.light, KColorStyle.ocean, false),
+      ('ocean-dark', Brightness.dark, KColorStyle.ocean, false),
+      ('violet-light', Brightness.light, KColorStyle.violet, false),
+      ('violet-dark', Brightness.dark, KColorStyle.violet, false),
+      ('phone-keyboard-130', Brightness.light, KColorStyle.ocean, true),
     ]) {
       final size = mobile ? const Size(390, 844) : const Size(700, 600);
       t.view.devicePixelRatio = 1;
@@ -346,7 +346,7 @@ void main() {
         t.getRect(find.byKey(const Key('unlock'))),
       ]);
       await _capture(t, key, 'unlock-keyfile-long-$name');
-      if (name == 'standard-light') {
+      if (name == 'ocean-light') {
         model.value = state(
           issue: AccessIssue(
             serial: BigInt.one,
@@ -387,7 +387,7 @@ void main() {
         t.getRect(toggle),
         t.getRect(find.byKey(const Key('unlock'))),
       ]);
-      if (name == 'standard-light') {
+      if (name == 'ocean-light') {
         await _capture(t, key, 'contract-08-toast-expired-$name');
       }
       model.value = recovery();
@@ -395,7 +395,7 @@ void main() {
       expect(find.text('选择原文件…'), findsOneWidget);
       expect(field, findsNothing);
       await _capture(t, key, 'unlock-permission-denied-$name');
-      if (name == 'standard-light') {
+      if (name == 'ocean-light') {
         model.value = recovery(
           issue: AccessIssue(
             serial: BigInt.from(3),
@@ -446,7 +446,7 @@ void main() {
       Size size, {
       String? category,
       Brightness brightness = Brightness.light,
-      KColorStyle style = KColorStyle.standard,
+      KColorStyle style = KColorStyle.ocean,
       bool highContrast = false,
       double textScale = 1,
       TargetPlatform platform = TargetPlatform.macOS,
@@ -460,8 +460,12 @@ void main() {
           ? BiometricMethod.faceId
           : BiometricMethod.touchId;
       api.settingsStyle = switch (style) {
-        KColorStyle.standard => ColorStyleView.standard,
-        KColorStyle.vibrant => ColorStyleView.vibrant,
+        KColorStyle.ocean => ColorStyleView.ocean,
+        KColorStyle.violet => ColorStyleView.violet,
+        KColorStyle.emerald => ColorStyleView.emerald,
+        KColorStyle.terracotta => ColorStyleView.terracotta,
+        KColorStyle.amber => ColorStyleView.amber,
+        KColorStyle.berry => ColorStyleView.berry,
       };
       final key = GlobalKey();
       await tester.pumpWidget(
@@ -534,16 +538,16 @@ void main() {
       const Size(768, 1024),
       category: 'security',
       brightness: Brightness.dark,
-      style: KColorStyle.vibrant,
+      style: KColorStyle.violet,
       platform: TargetPlatform.iOS,
     );
     for (final (name, brightness, style, highContrast) in const [
-      ('standard-light', Brightness.light, KColorStyle.standard, false),
-      ('standard-dark', Brightness.dark, KColorStyle.standard, false),
-      ('vibrant-light', Brightness.light, KColorStyle.vibrant, false),
-      ('vibrant-dark', Brightness.dark, KColorStyle.vibrant, false),
-      ('hc-light', Brightness.light, KColorStyle.standard, true),
-      ('hc-dark', Brightness.dark, KColorStyle.standard, true),
+      ('ocean-light', Brightness.light, KColorStyle.ocean, false),
+      ('ocean-dark', Brightness.dark, KColorStyle.ocean, false),
+      ('violet-light', Brightness.light, KColorStyle.violet, false),
+      ('violet-dark', Brightness.dark, KColorStyle.violet, false),
+      ('hc-light', Brightness.light, KColorStyle.ocean, true),
+      ('hc-dark', Brightness.dark, KColorStyle.ocean, true),
     ]) {
       await settingsShot(
         'wide-$name',

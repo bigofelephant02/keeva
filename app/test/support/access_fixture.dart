@@ -29,7 +29,7 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   bool paused = false;
   int reschedules = 0;
   OpenErrorView? unlockError = OpenErrorView.wrongPassword;
-  ColorStyleView settingsStyle = ColorStyleView.standard;
+  ColorStyleView settingsStyle = ColorStyleView.ocean;
   AppearanceModeView settingsMode = AppearanceModeView.system;
   List<AccessIntentKind> recovery = [AccessIntentKind.retry];
   int _serial = 0;

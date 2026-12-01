@@ -125,15 +125,23 @@ impl From<keelune_core::KdfKind> for KdfKindView {
 
 /// 配色风格（product.md §11 外观）。
 pub enum ColorStyleView {
-    Standard,
-    Vibrant,
+    Ocean,
+    Violet,
+    Emerald,
+    Terracotta,
+    Amber,
+    Berry,
 }
 
-impl From<keelune_core::ColorStyle> for ColorStyleView {
+impl From<ColorStyle> for ColorStyleView {
     fn from(s: ColorStyle) -> Self {
         match s {
-            ColorStyle::Standard => Self::Standard,
-            ColorStyle::Vibrant => Self::Vibrant,
+            ColorStyle::Ocean => Self::Ocean,
+            ColorStyle::Violet => Self::Violet,
+            ColorStyle::Emerald => Self::Emerald,
+            ColorStyle::Terracotta => Self::Terracotta,
+            ColorStyle::Amber => Self::Amber,
+            ColorStyle::Berry => Self::Berry,
         }
     }
 }
@@ -208,12 +216,16 @@ pub fn app_settings() -> AppSettingsView {
     }
 }
 
-/// 修改配色风格并保存；保存失败返回 false（本次运行仍生效）。
+/// 修改配色风格并保存。未初始化或保存失败时返回 false，保留原配色。
 #[flutter_rust_bridge::frb(sync)]
 pub fn set_color_style(style: ColorStyleView) -> bool {
     core().set_color_style(match style {
-        ColorStyleView::Standard => ColorStyle::Standard,
-        ColorStyleView::Vibrant => ColorStyle::Vibrant,
+        ColorStyleView::Ocean => ColorStyle::Ocean,
+        ColorStyleView::Violet => ColorStyle::Violet,
+        ColorStyleView::Emerald => ColorStyle::Emerald,
+        ColorStyleView::Terracotta => ColorStyle::Terracotta,
+        ColorStyleView::Amber => ColorStyle::Amber,
+        ColorStyleView::Berry => ColorStyle::Berry,
     })
 }
 

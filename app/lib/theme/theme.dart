@@ -68,26 +68,28 @@ class KeeluneTokens extends ThemeExtension<KeeluneTokens> {
       t < .5 ? this : (other ?? this);
 }
 
-/// 配色风格（design/tokens.json styles）。高对比时不区分风格。
-enum KColorStyle {
-  /// 默认：Tailwind 色板，白底，色相拉开。
-  standard,
-
-  /// MD3 Vibrant：表面带主色调。
-  vibrant,
-}
+/// 配色主题（design/tokens.json）。增强对比不随主题改变。
+enum KColorStyle { ocean, violet, emerald, terracotta, amber, berry }
 
 KColors keeluneColors({
   required Brightness brightness,
   required bool highContrast,
-  KColorStyle style = KColorStyle.standard,
+  KColorStyle style = KColorStyle.ocean,
 }) => switch ((brightness, highContrast, style)) {
   (Brightness.light, true, _) => KColors.highContrastLight,
   (Brightness.dark, true, _) => KColors.highContrastDark,
-  (Brightness.light, false, KColorStyle.standard) => KColors.light,
-  (Brightness.dark, false, KColorStyle.standard) => KColors.dark,
-  (Brightness.light, false, KColorStyle.vibrant) => KColors.vibrantLight,
-  (Brightness.dark, false, KColorStyle.vibrant) => KColors.vibrantDark,
+  (Brightness.light, false, KColorStyle.ocean) => KColors.light,
+  (Brightness.dark, false, KColorStyle.ocean) => KColors.dark,
+  (Brightness.light, false, KColorStyle.violet) => KColors.violetLight,
+  (Brightness.dark, false, KColorStyle.violet) => KColors.violetDark,
+  (Brightness.light, false, KColorStyle.emerald) => KColors.emeraldLight,
+  (Brightness.dark, false, KColorStyle.emerald) => KColors.emeraldDark,
+  (Brightness.light, false, KColorStyle.terracotta) => KColors.terracottaLight,
+  (Brightness.dark, false, KColorStyle.terracotta) => KColors.terracottaDark,
+  (Brightness.light, false, KColorStyle.amber) => KColors.amberLight,
+  (Brightness.dark, false, KColorStyle.amber) => KColors.amberDark,
+  (Brightness.light, false, KColorStyle.berry) => KColors.berryLight,
+  (Brightness.dark, false, KColorStyle.berry) => KColors.berryDark,
 };
 
 /// 非 Apple 平台随包的 HarmonyOS Sans SC 3500 字版（400/500/700）。
@@ -113,7 +115,7 @@ void registerFontLicenses() => LicenseRegistry.addLicense(() async* {
 ThemeData keeluneTheme({
   required Brightness brightness,
   bool highContrast = false,
-  KColorStyle style = KColorStyle.standard,
+  KColorStyle style = KColorStyle.ocean,
   // 字体族：null 用平台默认（Apple 系统字体）。按平台选择由调用方决定。
   String? fontFamily,
   List<String>? fontFamilyFallback,
@@ -132,7 +134,7 @@ ThemeData keeluneTheme({
     secondary: c.primary,
     onSecondary: c.onPrimary,
     error: c.error,
-    onError: c.onPrimary,
+    onError: c.onError,
     errorContainer: c.errorContainer,
     onErrorContainer: c.onErrorContainer,
     surface: c.surface,

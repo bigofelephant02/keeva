@@ -40,39 +40,77 @@ void main() {
   });
 
   const variants = {
-    'standard-light': (
+    'ocean-light': (Brightness.light, KColorStyle.ocean, false, KColors.light),
+    'ocean-dark': (Brightness.dark, KColorStyle.ocean, false, KColors.dark),
+    'violet-light': (
       Brightness.light,
-      KColorStyle.standard,
+      KColorStyle.violet,
       false,
-      KColors.light,
+      KColors.violetLight,
     ),
-    'standard-dark': (
+    'violet-dark': (
       Brightness.dark,
-      KColorStyle.standard,
+      KColorStyle.violet,
       false,
-      KColors.dark,
+      KColors.violetDark,
     ),
-    'vibrant-light': (
+    'emerald-light': (
       Brightness.light,
-      KColorStyle.vibrant,
+      KColorStyle.emerald,
       false,
-      KColors.vibrantLight,
+      KColors.emeraldLight,
     ),
-    'vibrant-dark': (
+    'emerald-dark': (
       Brightness.dark,
-      KColorStyle.vibrant,
+      KColorStyle.emerald,
       false,
-      KColors.vibrantDark,
+      KColors.emeraldDark,
+    ),
+    'terracotta-light': (
+      Brightness.light,
+      KColorStyle.terracotta,
+      false,
+      KColors.terracottaLight,
+    ),
+    'terracotta-dark': (
+      Brightness.dark,
+      KColorStyle.terracotta,
+      false,
+      KColors.terracottaDark,
+    ),
+    'amber-light': (
+      Brightness.light,
+      KColorStyle.amber,
+      false,
+      KColors.amberLight,
+    ),
+    'amber-dark': (
+      Brightness.dark,
+      KColorStyle.amber,
+      false,
+      KColors.amberDark,
+    ),
+    'berry-light': (
+      Brightness.light,
+      KColorStyle.berry,
+      false,
+      KColors.berryLight,
+    ),
+    'berry-dark': (
+      Brightness.dark,
+      KColorStyle.berry,
+      false,
+      KColors.berryDark,
     ),
     'hc-light': (
       Brightness.light,
-      KColorStyle.standard,
+      KColorStyle.ocean,
       true,
       KColors.highContrastLight,
     ),
     'hc-dark': (
       Brightness.dark,
-      KColorStyle.standard,
+      KColorStyle.ocean,
       true,
       KColors.highContrastDark,
     ),
@@ -157,14 +195,17 @@ void main() {
   test('系统增强对比配色与当前配色风格独立', () {
     for (final brightness in Brightness.values) {
       final colors = keeluneColors(brightness: brightness, highContrast: true);
-      expect(
-        keeluneColors(
-          brightness: brightness,
-          highContrast: true,
-          style: KColorStyle.vibrant,
-        ),
-        same(colors),
-      );
+      for (final style in KColorStyle.values) {
+        expect(
+          keeluneColors(
+            brightness: brightness,
+            highContrast: true,
+            style: style,
+          ),
+          same(colors),
+          reason: style.name,
+        );
+      }
       expect(colors.outlineStrong, colors.outline);
     }
   });

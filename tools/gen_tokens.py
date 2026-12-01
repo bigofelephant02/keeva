@@ -10,6 +10,8 @@ OUT = ROOT / 'app/lib/theme/tokens.g.dart'
 SETTINGS_SWIFT = ROOT / 'app/macos/Runner/SettingsWindowTokens.g.swift'
 H5 = ROOT / 'docs/design/reference/keelune-review.html'
 H5_START, H5_END = '/* ===== Keelune unified tokens', '/* map legacy names'
+PRESETS_START = '/* ===== Keelune preset colors (GENERATED) ===== */'
+PRESETS_END = '/* ===== End Keelune preset colors ===== */'
 SETTINGS_H5 = ROOT / 'docs/design/settings-mockup.html'
 SETTINGS_START = '/* ===== Keelune settings tokens (GENERATED from design/tokens.json) ===== */'
 SETTINGS_END = '/* ===== End Keelune settings tokens ===== */'
@@ -53,7 +55,7 @@ def color_variants(t):
 def dart(t, variants):
     names = sorted(variants['light'])
     o = [HEAD, '', "import 'dart:ui' show Color, FontWeight;", '',
-         '/// 配对颜色角色（两种配色各分浅色和深色，共用两套增强对比配色）。', 'class KColors {',
+         '/// 配对颜色角色（六种配色各分浅色和深色，共用两套增强对比配色）。', 'class KColors {',
          '  const KColors({' + ' '.join(f'required this.{camel(n)},' for n in names) + '});']
     o += [f'  final Color {camel(n)};' for n in names]
     for label, d in variants.items():
@@ -212,9 +214,42 @@ def css(t):
         '[data-contrast=high]{ ' + decl(col['highContrastLight']) + ' }',
         '[data-theme=dark][data-contrast=high]{ ' + decl(col['highContrastDark']) + ' }', '', ''])
 
-def h5_text(t):
+def theme_palettes(t, variants):
+    return {'ocean': {mode: variants[mode] for mode in ('light', 'dark')}, **{
+        style: {mode: variants[style + mode.capitalize()] for mode in ('light', 'dark')}
+        for style in t['styles'] if not style.startswith('_')
+    }}
+
+
+def h5_text(t, variants):
     s = H5.read_text(encoding='utf-8'); a = s.index(H5_START); b = s.index(H5_END)
-    return s[:a] + css(t) + s[b:]
+    s = s[:a] + css(t) + s[b:]
+    palettes = theme_palettes(t, variants)
+    lines = [PRESETS_START]
+    roots = ':where(body,#access-view,#standards-view,#settings-view,#vault-settings-view)'
+    for style, modes in palettes.items():
+        for mode, colors in modes.items():
+            attributes = f'[data-theme-preset="{style}"][data-theme="{mode}"]:not([data-contrast="high"])'
+            lines.append(roots + attributes + ',\n#dashboard-view' + attributes + ' {')
+            declarations = [f'--k-{role}:{value};' for role, value in colors.items()]
+            lines.extend('  ' + ' '.join(declarations[i:i + 3]) for i in range(0, len(declarations), 3))
+            lines.append('}')
+    s = s[:s.index(PRESETS_START)] + '\n'.join(lines) + '\n' + s[s.index(PRESETS_END):]
+    for style, modes in palettes.items():
+        pattern = rf"(\['{style}','[^']+',)'#[0-9a-f]+','#[0-9a-f]+'(\],)"
+        swatches = f"'{modes['light']['primary']}','{modes['dark']['primary']}'"
+        s, count = re.subn(pattern, lambda m: m[1] + swatches + m[2], s)
+        assert count == 1, style
+
+        samples = []
+        for mode, title in (('light', '浅色'), ('dark', '深色')):
+            colors = modes[mode]
+            samples.append(f'<span style="--sample-bg:{colors["primary-container"]};'
+                           f'--sample-fg:{colors["on-primary-container"]}">{title}</span>')
+        pattern = rf'(<figure class="standard-theme" data-sample="{style}"><figcaption>[^<]+</figcaption>).*?(</figure>)'
+        s, count = re.subn(pattern, lambda m: m[1] + ''.join(samples) + m[2], s)
+        assert count == 1, style
+    return s
 
 def settings_h5_text(t, variants):
     root = '#keelune-settings-preview'
@@ -239,25 +274,21 @@ def settings_h5_text(t, variants):
     })
     geometry = {key: f'{value}px' for key, value in measures.items()}
     geometry['appearance-narrow'] = f"{t['layout']['settingsAppearanceNarrow'] / 16:g}rem"
-    body_roles = ('surface', 'container', 'on-surface', 'on-surface-variant', 'outline',
-                  'outline-strong', 'primary', 'on-primary', 'primary-container',
-                  'on-primary-container', 'blue-c', 'on-blue-c', 'teal-c', 'on-teal-c',
-                  'rose-c', 'on-rose-c', 'orange-c', 'on-orange-c')
-    sample_roles = {'surface': 'surface', 'container': 'container', 'line': 'outline',
-                    'primary': 'primary', 'blue': 'blue-c', 'teal': 'teal-c',
-                    'rose': 'rose-c', 'orange': 'orange-c'}
+    sample_roles = {'s': 'surface', 'c': 'container', 'l': 'outline',
+                    'p': 'primary', 'b': 'blue-c', 't': 'teal-c',
+                    'r': 'rose-c', 'o': 'orange-c'}
+    palettes = theme_palettes(t, variants)
     lines = [SETTINGS_START, rule(root, 's', geometry)]
     for mode in ('light', 'dark'):
         mode_selector = f'{shell}[data-theme="{mode}"]'
-        for style, name in (('standard', mode), ('vibrant', 'vibrant' + mode.capitalize())):
-            colors = variants[name]
-            lines.append(rule(f'{mode_selector}[data-palette="{style}"]', 's',
-                              {key: colors[key] for key in body_roles}, f' color-scheme: {mode};'))
-            lines.append(rule(f'{mode_selector} [data-sample="{style}"]', 'sample',
-                              {key: colors[role] for key, role in sample_roles.items()}))
+        for style, modes in palettes.items():
+            colors = modes[mode]
+            lines.append(rule(f'{mode_selector}[data-palette="{style}"]', 's', colors,
+                              f' color-scheme: {mode};'))
+            sample = ' '.join(f'--{key}: {colors[role]};' for key, role in sample_roles.items())
+            lines.append(f'{mode_selector} [data-sample="{style}"] {{ {sample} }}')
         contrast = variants['highContrast' + mode.capitalize()]
-        lines.append(rule(f'{mode_selector}[data-palette][data-contrast="more"]', 's',
-                          {key: contrast[key] for key in body_roles}))
+        lines.append(rule(f'{mode_selector}[data-palette][data-contrast="more"]', 's', contrast))
     s = SETTINGS_H5.read_text(encoding='utf-8')
     return s[:s.index(SETTINGS_START)] + '\n'.join(lines) + '\n' + s[s.index(SETTINGS_END):]
 
@@ -265,7 +296,7 @@ t = json.loads(SRC.read_text(encoding='utf-8'))
 variants = color_variants(t)
 text, n = dart(t, variants)
 outputs = ((ROOT / 'app/lib/ui/glyphs.g.dart', shared_glyphs(H5.read_text(encoding='utf-8'))),
-           (OUT, text), (SETTINGS_SWIFT, settings_window_swift(t)), (H5, h5_text(t)),
+           (OUT, text), (SETTINGS_SWIFT, settings_window_swift(t)), (H5, h5_text(t, variants)),
            (SETTINGS_H5, settings_h5_text(t, variants)))
 if '--check' in sys.argv:
     stale = [str(p.relative_to(ROOT)) for p, v in outputs if not p.exists() or p.read_text(encoding='utf-8') != v]

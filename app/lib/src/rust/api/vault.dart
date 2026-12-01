@@ -21,7 +21,7 @@ StrengthView passwordStrength({required String password}) =>
 AppSettingsView appSettings() =>
     RustLib.instance.api.crateApiVaultAppSettings();
 
-/// 修改配色风格并保存；保存失败返回 false（本次运行仍生效）。
+/// 修改配色风格并保存。未初始化或保存失败时返回 false，保留原配色。
 bool setColorStyle({required ColorStyleView style}) =>
     RustLib.instance.api.crateApiVaultSetColorStyle(style: style);
 
@@ -82,7 +82,7 @@ enum AppearanceModeView { system, light, dark }
 enum ClipboardTimeoutView { fifteenSeconds, thirtySeconds, oneMinute }
 
 /// 配色风格（product.md §11 外观）。
-enum ColorStyleView { standard, vibrant }
+enum ColorStyleView { ocean, violet, emerald, terracotta, amber, berry }
 
 class EntryDetailView {
   final String id;

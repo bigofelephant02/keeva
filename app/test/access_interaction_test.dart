@@ -470,7 +470,7 @@ void main() {
     final appHost = EffectHost(platform);
     addTearDown(appHost.dispose);
     addTearDown(() {
-      api.settingsStyle = ColorStyleView.standard;
+      api.settingsStyle = ColorStyleView.ocean;
       api.settingsMode = AppearanceModeView.system;
       api.quick = false;
     });
@@ -489,13 +489,27 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    api.settingsStyle = ColorStyleView.vibrant;
+    const darkPalettes = {
+      ColorStyleView.ocean: KColors.dark,
+      ColorStyleView.violet: KColors.violetDark,
+      ColorStyleView.emerald: KColors.emeraldDark,
+      ColorStyleView.terracotta: KColors.terracottaDark,
+      ColorStyleView.amber: KColors.amberDark,
+      ColorStyleView.berry: KColors.berryDark,
+    };
     api.settingsMode = AppearanceModeView.dark;
-    await notify();
+    for (final MapEntry(key: style, value: colors) in darkPalettes.entries) {
+      api.settingsStyle = style;
+      await notify();
 
-    final context = tester.element(find.byType(Scaffold).first);
-    expect(Theme.of(context).brightness, Brightness.dark);
-    expect(KeeluneTokens.of(context).colors, same(KColors.vibrantDark));
+      final context = tester.element(find.byType(Scaffold).first);
+      expect(Theme.of(context).brightness, Brightness.dark);
+      expect(
+        KeeluneTokens.of(context).colors,
+        same(colors),
+        reason: style.name,
+      );
+    }
     expect(api.reschedules, before);
     expect(find.byKey(const Key('quick-unlock')), findsNothing);
 

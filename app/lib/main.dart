@@ -77,8 +77,12 @@ Future<void> settingsMain() async {
   final settings = vault.appSettings();
   return (
     style: switch (settings.colorStyle) {
-      vault.ColorStyleView.standard => KColorStyle.standard,
-      vault.ColorStyleView.vibrant => KColorStyle.vibrant,
+      vault.ColorStyleView.ocean => KColorStyle.ocean,
+      vault.ColorStyleView.violet => KColorStyle.violet,
+      vault.ColorStyleView.emerald => KColorStyle.emerald,
+      vault.ColorStyleView.terracotta => KColorStyle.terracotta,
+      vault.ColorStyleView.amber => KColorStyle.amber,
+      vault.ColorStyleView.berry => KColorStyle.berry,
     },
     mode: switch (settings.appearanceMode) {
       vault.AppearanceModeView.system => ThemeMode.system,

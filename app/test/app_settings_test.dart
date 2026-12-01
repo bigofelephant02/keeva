@@ -17,7 +17,7 @@ import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _FakeApi implements RustLibApi {
-  ColorStyleView style = ColorStyleView.standard;
+  ColorStyleView style = ColorStyleView.ocean;
   AppearanceModeView mode = AppearanceModeView.system;
   bool screenLock = true, writeSucceeds = true;
   IdleTimeoutView idle = IdleTimeoutView.fiveMinutes;
@@ -233,7 +233,7 @@ void main() {
 
   setUp(
     () => api
-      ..style = ColorStyleView.standard
+      ..style = ColorStyleView.ocean
       ..mode = AppearanceModeView.system
       ..screenLock = true
       ..writeSucceeds = true
@@ -243,20 +243,20 @@ void main() {
   );
 
   testWidgets('配色与深浅色各自保存并通知窗口', (tester) async {
-    api.style = ColorStyleView.vibrant;
+    api.style = ColorStyleView.violet;
     var notified = 0;
     await pump(tester, onSettingsChanged: () => notified++);
-    final vibrant = keyed('settings-palette-vibrant');
-    final standard = keyed('settings-palette-standard');
-    expect(tester.widget<KChoice>(vibrant).selected, isTrue);
-    await tester.tap(standard);
+    final violet = keyed('settings-palette-violet');
+    final ocean = keyed('settings-palette-ocean');
+    expect(tester.widget<KChoice>(violet).selected, isTrue);
+    await tester.tap(ocean);
     await tester.pumpAndSettle();
-    expect(api.saved, [ColorStyleView.standard]);
-    expect(tester.widget<KChoice>(standard).selected, isTrue);
+    expect(api.saved, [ColorStyleView.ocean]);
+    expect(tester.widget<KChoice>(ocean).selected, isTrue);
     await tester.tap(keyed('settings-mode-dark'));
     await tester.pumpAndSettle();
     expect(api.mode, AppearanceModeView.dark);
-    expect(tester.widget<KChoice>(standard).selected, isTrue);
+    expect(tester.widget<KChoice>(ocean).selected, isTrue);
     expect(notified, 2);
   });
 
@@ -369,7 +369,7 @@ void main() {
     await pump(tester);
     double firstCardTop(String key) => tester.getTopLeft(keyed(key)).dy;
 
-    final appearanceTop = firstCardTop('settings-palette-standard');
+    final appearanceTop = firstCardTop('settings-palette-ocean');
     await select(tester, 'security');
     expect(firstCardTop('quick-unlock-switch'), appearanceTop);
 

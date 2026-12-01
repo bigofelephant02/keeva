@@ -15,11 +15,13 @@ const FILE_NAME: &str = "settings.json";
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ColorStyle {
-    /// 默认：Tailwind 色板。
     #[default]
-    Standard,
-    /// MD3 Vibrant：表面带主色调。
-    Vibrant,
+    Ocean,
+    Violet,
+    Emerald,
+    Terracotta,
+    Amber,
+    Berry,
 }
 
 /// 应用亮度偏好。跟随系统时由宿主提供当前亮度。
@@ -77,11 +79,21 @@ impl ClipboardTimeout {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SettingsSnapshot {
+    #[serde(deserialize_with = "deserialize_color_style")]
     pub color_style: ColorStyle,
     pub appearance_mode: AppearanceMode,
     pub idle_timeout: IdleTimeout,
     pub lock_on_screen_sleep: bool,
     pub clipboard_timeout: ClipboardTimeout,
+}
+
+// Read the whole field before applying the fallback so other settings survive.
+fn deserialize_color_style<'de, D>(deserializer: D) -> Result<ColorStyle, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(ColorStyle::deserialize(value).unwrap_or_default())
 }
 
 impl Default for SettingsSnapshot {
@@ -155,61 +167,99 @@ impl AppSettings {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::recent::tests::temp_dir;
+    #[test]
+    fn defaults_to_ocean_when_missing() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(
+            AppSettings::load(dir.path().to_owned()).color_style(),
+            ColorStyle::Ocean
+        );
+    }
 
     #[test]
-    fn defaults_when_missing_and_persists_changes() {
-        let dir = temp_dir();
-        let s = AppSettings::load(dir.clone());
-        assert_eq!(s.snapshot(), SettingsSnapshot::default());
-        s.set_color_style(ColorStyle::Vibrant).unwrap();
-        s.update(|s| s.appearance_mode = AppearanceMode::Dark)
-            .unwrap();
-        let reloaded = AppSettings::load(dir.clone()).snapshot();
-        assert_eq!(reloaded.color_style, ColorStyle::Vibrant);
-        assert_eq!(reloaded.appearance_mode, AppearanceMode::Dark);
-        fs::remove_dir_all(dir).unwrap();
+    fn color_styles_persist_and_reload_without_changing_appearance() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(FILE_NAME);
+        fs::write(&path, br#"{"appearance_mode":"dark"}"#).unwrap();
+        let settings = AppSettings::load(dir.path().to_owned());
+        assert_eq!(settings.color_style(), ColorStyle::Ocean);
+
+        for (style, name) in [
+            (ColorStyle::Violet, "violet"),
+            (ColorStyle::Emerald, "emerald"),
+            (ColorStyle::Terracotta, "terracotta"),
+            (ColorStyle::Amber, "amber"),
+            (ColorStyle::Berry, "berry"),
+            (ColorStyle::Ocean, "ocean"),
+        ] {
+            settings.set_color_style(style).unwrap();
+
+            let saved: serde_json::Value =
+                serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+            assert_eq!(saved["color_style"], name);
+            assert_eq!(
+                AppSettings::load(dir.path().to_owned()).snapshot(),
+                SettingsSnapshot {
+                    color_style: style,
+                    appearance_mode: AppearanceMode::Dark,
+                    ..SettingsSnapshot::default()
+                },
+                "color {name} should reload without changing appearance"
+            );
+        }
     }
 
     #[test]
     fn failed_settings_write_keeps_published_value_and_unrelated_temp_file() {
         let dir = tempfile::tempdir().unwrap();
         let settings = AppSettings::load(dir.path().to_owned());
-        settings.set_color_style(ColorStyle::Vibrant).unwrap();
+        settings.set_color_style(ColorStyle::Violet).unwrap();
         let destination = dir.path().join(FILE_NAME);
         fs::remove_file(&destination).unwrap();
         fs::create_dir(&destination).unwrap();
         let unrelated = dir.path().join("settings.json.tmp");
         fs::write(&unrelated, b"unrelated fixture").unwrap();
 
-        assert!(settings.set_color_style(ColorStyle::Standard).is_err());
-        assert_eq!(settings.color_style(), ColorStyle::Vibrant);
+        assert!(settings.set_color_style(ColorStyle::Ocean).is_err());
+        assert_eq!(settings.color_style(), ColorStyle::Violet);
         assert_eq!(fs::read(unrelated).unwrap(), b"unrelated fixture");
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
     }
 
     #[test]
-    fn corrupted_or_unknown_falls_back_to_default() {
-        let dir = temp_dir();
-        fs::create_dir_all(&dir).unwrap();
-        fs::write(dir.join(FILE_NAME), b"{not json").unwrap();
+    fn unsupported_color_preserves_other_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        for color in ["standard", "vibrant", "neon"] {
+            let json = serde_json::json!({
+                "color_style": color,
+                "appearance_mode": "dark",
+                "idle_timeout": "fifteen_minutes",
+                "lock_on_screen_sleep": false,
+                "clipboard_timeout": "one_minute",
+            });
+            fs::write(dir.path().join(FILE_NAME), json.to_string()).unwrap();
+
+            assert_eq!(
+                AppSettings::load(dir.path().to_owned()).snapshot(),
+                SettingsSnapshot {
+                    color_style: ColorStyle::default(),
+                    appearance_mode: AppearanceMode::Dark,
+                    idle_timeout: IdleTimeout::FifteenMinutes,
+                    lock_on_screen_sleep: false,
+                    clipboard_timeout: ClipboardTimeout::OneMinute,
+                },
+                "unsupported color {color} should only reset the color style"
+            );
+        }
+    }
+
+    #[test]
+    fn corrupted_file_falls_back_to_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join(FILE_NAME), b"{not json").unwrap();
         assert_eq!(
-            AppSettings::load(dir.clone()).color_style(),
-            ColorStyle::Standard
+            AppSettings::load(dir.path().to_owned()).snapshot(),
+            SettingsSnapshot::default()
         );
-        fs::write(dir.join(FILE_NAME), br#"{"color_style":"neon","x":1}"#).unwrap();
-        assert_eq!(
-            AppSettings::load(dir.clone()).color_style(),
-            ColorStyle::Standard
-        );
-        fs::write(dir.join(FILE_NAME), br#"{"color_style":"vibrant","x":1}"#).unwrap();
-        assert_eq!(
-            AppSettings::load(dir.clone()).snapshot(),
-            SettingsSnapshot {
-                color_style: ColorStyle::Vibrant,
-                ..SettingsSnapshot::default()
-            }
-        );
-        fs::remove_dir_all(dir).unwrap();
     }
 }

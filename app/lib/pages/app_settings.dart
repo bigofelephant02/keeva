@@ -435,7 +435,14 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
               for (final style in ColorStyleView.values)
                 KChoice(
                   key: Key('settings-palette-${style.name}'),
-                  label: style == ColorStyleView.standard ? '标准' : '鲜艳',
+                  label: switch (style) {
+                    ColorStyleView.ocean => '蔚蓝星海',
+                    ColorStyleView.violet => '暮光鸢尾',
+                    ColorStyleView.emerald => '翡翠森境',
+                    ColorStyleView.terracotta => '落日陶红',
+                    ColorStyleView.amber => '琥珀流金',
+                    ColorStyleView.berry => '浆果玫瑰',
+                  },
                   selected: _settings.colorStyle == style,
                   onPressed: () {
                     if (_settings.colorStyle != style) {
@@ -446,9 +453,14 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                     colors: keeluneColors(
                       brightness: brightness,
                       highContrast: false,
-                      style: style == ColorStyleView.standard
-                          ? KColorStyle.standard
-                          : KColorStyle.vibrant,
+                      style: switch (style) {
+                        ColorStyleView.ocean => KColorStyle.ocean,
+                        ColorStyleView.violet => KColorStyle.violet,
+                        ColorStyleView.emerald => KColorStyle.emerald,
+                        ColorStyleView.terracotta => KColorStyle.terracotta,
+                        ColorStyleView.amber => KColorStyle.amber,
+                        ColorStyleView.berry => KColorStyle.berry,
+                      },
                     ),
                   ),
                 ),
@@ -654,13 +666,14 @@ class _ChoiceGroup extends StatelessWidget {
     final ui = KUi.of(context);
     final size = ui.type.control.size;
     final scale = MediaQuery.textScalerOf(context).scale(size) / size;
-    final minWidth = KLayout.settingsAppearanceNarrow * scale / children.length;
+    const maxColumns = 3;
+    final minWidth = KLayout.settingsAppearanceNarrow * scale / maxColumns;
     return LayoutBuilder(
       builder: (context, box) {
         const gap = KSpace.sm;
         final count = ((box.maxWidth + gap) / (minWidth + gap)).floor().clamp(
           1,
-          children.length,
+          maxColumns,
         );
         final width = (box.maxWidth - (count - 1) * gap) / count;
         return Wrap(

@@ -2872,8 +2872,12 @@ impl SseDecode for crate::api::vault::ColorStyleView {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <i32>::sse_decode(deserializer);
         return match inner {
-            0 => crate::api::vault::ColorStyleView::Standard,
-            1 => crate::api::vault::ColorStyleView::Vibrant,
+            0 => crate::api::vault::ColorStyleView::Ocean,
+            1 => crate::api::vault::ColorStyleView::Violet,
+            2 => crate::api::vault::ColorStyleView::Emerald,
+            3 => crate::api::vault::ColorStyleView::Terracotta,
+            4 => crate::api::vault::ColorStyleView::Amber,
+            5 => crate::api::vault::ColorStyleView::Berry,
             _ => unreachable!("Invalid variant for ColorStyleView: {}", inner),
         };
     }
@@ -5899,8 +5903,12 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::session::CloseScopeView>
 impl flutter_rust_bridge::IntoDart for crate::api::vault::ColorStyleView {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
-            Self::Standard => 0.into_dart(),
-            Self::Vibrant => 1.into_dart(),
+            Self::Ocean => 0.into_dart(),
+            Self::Violet => 1.into_dart(),
+            Self::Emerald => 2.into_dart(),
+            Self::Terracotta => 3.into_dart(),
+            Self::Amber => 4.into_dart(),
+            Self::Berry => 5.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -8307,8 +8315,12 @@ impl SseEncode for crate::api::vault::ColorStyleView {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(
             match self {
-                crate::api::vault::ColorStyleView::Standard => 0,
-                crate::api::vault::ColorStyleView::Vibrant => 1,
+                crate::api::vault::ColorStyleView::Ocean => 0,
+                crate::api::vault::ColorStyleView::Violet => 1,
+                crate::api::vault::ColorStyleView::Emerald => 2,
+                crate::api::vault::ColorStyleView::Terracotta => 3,
+                crate::api::vault::ColorStyleView::Amber => 4,
+                crate::api::vault::ColorStyleView::Berry => 5,
                 _ => {
                     unimplemented!("");
                 }

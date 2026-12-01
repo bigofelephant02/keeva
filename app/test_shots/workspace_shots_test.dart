@@ -25,12 +25,12 @@ import '../test/support/workspace_harness.dart';
 
 const destination = String.fromEnvironment('SHOTS_DIR');
 const variants = [
-  ('light', Brightness.light, false, KColorStyle.standard),
-  ('dark', Brightness.dark, false, KColorStyle.standard),
-  ('vibrant-light', Brightness.light, false, KColorStyle.vibrant),
-  ('vibrant-dark', Brightness.dark, false, KColorStyle.vibrant),
-  ('hc-light', Brightness.light, true, KColorStyle.standard),
-  ('hc-dark', Brightness.dark, true, KColorStyle.standard),
+  ('light', Brightness.light, false, KColorStyle.ocean),
+  ('dark', Brightness.dark, false, KColorStyle.ocean),
+  ('violet-light', Brightness.light, false, KColorStyle.violet),
+  ('violet-dark', Brightness.dark, false, KColorStyle.violet),
+  ('hc-light', Brightness.light, true, KColorStyle.ocean),
+  ('hc-dark', Brightness.dark, true, KColorStyle.ocean),
 ];
 
 Future<void> loadFonts() async {
@@ -134,7 +134,7 @@ void main() {
           api,
           size: size,
           theme: appearance(brightness, contrast, style),
-          inputPlatform: surface == 'phone' && name == 'vibrant-dark'
+          inputPlatform: surface == 'phone' && name == 'violet-dark'
               ? TargetPlatform.android
               : null,
         );
@@ -413,7 +413,7 @@ void main() {
         t,
         api,
         size: size,
-        theme: appearance(Brightness.light, false, KColorStyle.standard),
+        theme: appearance(Brightness.light, false, KColorStyle.ocean),
       );
       await tapWorkspace(t, 'entry-synthetic');
       await t.ensureVisible(workspaceKey('workspace-copy-totp'));
@@ -432,7 +432,7 @@ void main() {
         t,
         api,
         size: size,
-        theme: appearance(Brightness.light, false, KColorStyle.standard),
+        theme: appearance(Brightness.light, false, KColorStyle.ocean),
         textScale: 1.3,
       );
       await tapWorkspace(t, 'entry-synthetic');
@@ -442,7 +442,7 @@ void main() {
 
   testWidgets('正式工作区空库、读取失败、搜索、只读', (t) async {
     await t.runAsync(loadFonts);
-    final theme = appearance(Brightness.light, false, KColorStyle.standard);
+    final theme = appearance(Brightness.light, false, KColorStyle.ocean);
     for (final (surface, size) in const [
       ('desktop', Size(1280, 800)),
       ('phone', Size(390, 844)),
@@ -488,7 +488,7 @@ void main() {
   });
   testWidgets('分组下钻、标签、收藏及回收站阅读', (t) async {
     await t.runAsync(loadFonts);
-    final theme = appearance(Brightness.light, false, KColorStyle.standard);
+    final theme = appearance(Brightness.light, false, KColorStyle.ocean);
     final prod = workspaceRoot.children.first.children.first.children.first;
     const cases = [
       ('group', BrowseScopeView(kind: ScopeKindView.group, value: 'prod')),
