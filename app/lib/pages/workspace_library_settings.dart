@@ -6,6 +6,8 @@ class _LibrarySettingsPanel extends StatefulWidget {
     required this.session,
     required this.original,
     this.keyFileName,
+    this.pendingSettings,
+    required this.onSettingsReadback,
     this.pendingCredential,
     required this.onCredentialReadback,
     required this.compact,
@@ -17,6 +19,8 @@ class _LibrarySettingsPanel extends StatefulWidget {
   final String session;
   final LibrarySettingsView original;
   final String? keyFileName;
+  final BigInt? pendingSettings;
+  final ValueChanged<BigInt?> onSettingsReadback;
   final BigInt? pendingCredential;
   final ValueChanged<BigInt?> onCredentialReadback;
   final bool compact;
@@ -35,11 +39,17 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
   late final _size = TextEditingController(
     text: _limitText(widget.original.historyMaxSize),
   );
+  final _countFocus = FocusNode();
+  final _sizeFocus = FocusNode();
+  final _saveFocus = FocusNode();
   late bool _recycle = widget.original.recycleEnabled;
   LibrarySettingsPreviewView? _preview;
-  DraftSaveIssueView? _issue;
+  late DraftSaveIssueView? _issue = widget.pendingSettings == null
+      ? null
+      : DraftSaveIssueView.readbackUnavailable;
   bool _saving = false;
-  bool _verify = false;
+  late BigInt? _readback = widget.pendingSettings;
+  bool _confirmDiscard = false;
   final _credentialsKey = GlobalKey<_LibraryCredentialsFormState>();
   late bool _credentialsOpen = widget.pendingCredential != null;
   late BigInt? _credentialReference = widget.pendingCredential;
@@ -79,7 +89,7 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
         ),
       );
       if (preview.removedVersions == BigInt.zero) {
-        unawaited(_save(preview, confirmed: false));
+        unawaited(_save(preview.reference, confirmed: false));
       } else {
         FocusManager.instance.primaryFocus?.unfocus();
         setState(() => _preview = preview);
@@ -94,10 +104,22 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
       _credentialsKey.currentState?.back();
       return;
     }
-    if (_saving || _verify) return;
+    if (_saving) return;
+    if (_readback != null) {
+      widget.onClose();
+      return;
+    }
+    if (_confirmDiscard) {
+      setState(() => _confirmDiscard = false);
+      return;
+    }
     final preview = _preview;
     if (preview == null) {
-      widget.onClose();
+      if (_changed) {
+        setState(() => _confirmDiscard = true);
+      } else {
+        widget.onClose();
+      }
       return;
     }
     try {
@@ -114,20 +136,18 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
     setState(() => _preview = null);
   }
 
-  Future<void> _save(
-    LibrarySettingsPreviewView preview, {
-    required bool confirmed,
-  }) async {
+  Future<void> _save(BigInt reference, {required bool confirmed}) async {
     if (_saving) return;
     setState(() {
       _saving = true;
+      _preview = null;
       _issue = null;
     });
     try {
       final result = await widget.host.runSave(
         workspaceSaveLibrarySettings(
           session: widget.session,
-          reference: preview.reference,
+          reference: reference,
           confirmed: confirmed,
         ),
       );
@@ -135,13 +155,19 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
       if (_saveResult(result) is! SaveEventView_LibrarySettingsSaved) {
         throw _saveIssue(result);
       }
+      widget.onSettingsReadback(null);
       widget.onSaved();
     } on DraftSaveIssueView catch (issue) {
       if (!mounted) return;
+      final readback = switch (issue) {
+        DraftSaveIssueView.readbackUnavailable => reference,
+        DraftSaveIssueView.busy => _readback,
+        _ => null,
+      };
+      widget.onSettingsReadback(readback);
       setState(() {
         _issue = issue;
-        _verify = issue == DraftSaveIssueView.readbackUnavailable;
-        _preview = _verify ? preview : null;
+        _readback = readback;
       });
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -249,6 +275,9 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
     _name.dispose();
     _count.dispose();
     _size.dispose();
+    _countFocus.dispose();
+    _sizeFocus.dispose();
+    _saveFocus.dispose();
     super.dispose();
   }
 
@@ -272,8 +301,18 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
         onVerify: _verifyCredential,
       );
     }
+    if (_confirmDiscard) {
+      return KConfirmation(
+        title: '放弃修改？',
+        cancel: '继续编辑',
+        action: '放弃修改',
+        danger: true,
+        onCancel: back,
+        onAction: widget.onClose,
+      );
+    }
     final preview = _preview;
-    if (preview != null && !_saving && !_verify) {
+    if (preview != null) {
       return KConfirmation(
         title: '缩减条目历史？',
         detail:
@@ -283,14 +322,18 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
         action: '删除并保存',
         danger: true,
         onCancel: back,
-        onAction: () => unawaited(_save(preview, confirmed: true)),
+        onAction: () => unawaited(_save(preview.reference, confirmed: true)),
       );
     }
-    final enabled = !_saving && !_verify;
+    final readback = _readback;
+    final enabled = !_saving && readback == null;
     Widget input(
       String label,
       TextEditingController controller, {
-      Key? key,
+      required Key key,
+      FocusNode? focusNode,
+      FocusNode? nextFocus,
+      bool autofocus = false,
       bool number = false,
     }) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -300,28 +343,39 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
         KInputSurface(
           key: key,
           controller: controller,
+          focusNode: focusNode,
+          autofocus: autofocus && enabled,
           semanticLabel: label,
           enabled: enabled,
           hint: number ? '不限' : null,
           keyboardType: number ? TextInputType.number : null,
           onChanged: (_) => _edit(),
+          onSubmitted: nextFocus == null
+              ? null
+              : (_) => nextFocus.requestFocus(),
         ),
       ],
     );
     return _DraftTaskPanel(
       title: '当前库设置',
       compact: widget.compact,
-      onClose: back,
+      onClose: _saving ? null : back,
       actions: [
-        KButton('取消', onPressed: enabled ? back : null),
         KButton(
-          _verify ? '重新核对' : '保存',
+          readback == null ? '取消' : '关闭',
+          onPressed: _saving ? null : back,
+        ),
+        KButton(
+          readback == null ? '保存' : '重新核对',
           key: const Key('library-settings-save'),
           kind: KButtonKind.primary,
+          busy: _saving,
+          focusNode: _saveFocus,
+          autofocus: readback != null,
           onPressed: _saving
               ? null
-              : _verify && preview != null
-              ? () => unawaited(_save(preview, confirmed: true))
+              : readback != null
+              ? () => unawaited(_save(readback, confirmed: true))
               : _changed
               ? _review
               : null,
@@ -331,14 +385,29 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: KSpace.sm,
         children: [
-          input('库名', _name, key: const Key('library-settings-name')),
+          input(
+            '库名',
+            _name,
+            key: const Key('library-settings-name'),
+            autofocus: true,
+            nextFocus: _countFocus,
+          ),
           input(
             '历史版本上限',
             _count,
             key: const Key('library-settings-history-count'),
+            focusNode: _countFocus,
+            nextFocus: _sizeFocus,
             number: true,
           ),
-          input('历史大小上限（字节）', _size, number: true),
+          input(
+            '历史大小上限（字节）',
+            _size,
+            key: const Key('library-settings-history-size'),
+            focusNode: _sizeFocus,
+            nextFocus: _changed ? _saveFocus : null,
+            number: true,
+          ),
           KSwitchRow(
             title: '启用回收站',
             value: _recycle,
@@ -360,9 +429,12 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
             ),
           ),
           if (_issue case final issue?)
-            Text(
-              draftSaveIssueText(issue),
-              style: ui.style(ui.type.caption, color: ui.colors.error),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                draftSaveIssueText(issue),
+                style: ui.style(ui.type.caption, color: ui.colors.error),
+              ),
             ),
         ],
       ),

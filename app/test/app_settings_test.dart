@@ -167,6 +167,7 @@ void main() {
     WidgetTester tester, {
     VoidCallback? onSettingsChanged,
     bool openSecurity = false,
+    bool pushSettings = false,
     Size size = const Size(900, 600),
     String? quickUnlockMethod = 'Touch ID',
     TargetPlatform platform = TargetPlatform.macOS,
@@ -190,8 +191,11 @@ void main() {
     if (onSettingsChanged != null) {
       host.changes.listen((_) => onSettingsChanged());
     }
+    final settings = AppSettingsPage(host: host);
+    final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MaterialApp(
+        navigatorKey: navigator,
         theme: keeluneTheme(brightness: Brightness.light)
             .copyWith(platform: platform),
         builder: (context, child) => KFocusVisibility(
@@ -201,9 +205,16 @@ void main() {
             child: child!,
           ),
         ),
-        home: AppSettingsPage(host: host),
+        home: pushSettings ? const SizedBox.shrink() : settings,
       ),
     );
+    if (pushSettings) {
+      unawaited(
+        navigator.currentState!.push<void>(
+          MaterialPageRoute<void>(builder: (_) => settings),
+        ),
+      );
+    }
     await tester.pumpAndSettle();
     if (openSecurity) await select(tester, 'security');
   }
@@ -353,6 +364,19 @@ void main() {
     );
   });
 
+  testWidgets('切换外观、安全和剪贴板时，首张卡片顶部对齐', (tester) async {
+    api.unlocked = true;
+    await pump(tester);
+    double firstCardTop(String key) => tester.getTopLeft(keyed(key)).dy;
+
+    final appearanceTop = firstCardTop('settings-palette-standard');
+    await select(tester, 'security');
+    expect(firstCardTop('quick-unlock-switch'), appearanceTop);
+
+    await select(tester, 'clipboard');
+    expect(firstCardTop('settings-clipboard-time'), appearanceTop);
+  });
+
   testWidgets('手机横屏仍逐级返回，旋转保留分类', (tester) async {
     await pump(
       tester,
@@ -445,6 +469,27 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(keyed('settings-category-list'), findsOneWidget);
+  });
+
+  testWidgets('桌面设置中的 Esc 先关闭下拉菜单，再关闭设置', (tester) async {
+    var notified = 0;
+    await pump(tester, pushSettings: true, onSettingsChanged: () => notified++);
+    await select(tester, 'clipboard');
+    await tester.tap(find.text('30 秒后'));
+    await tester.pumpAndSettle();
+    final option = find.text('15 秒后');
+    expect(option.hitTestable(), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(option, findsNothing);
+    expect(keyed('settings-clipboard-time').hitTestable(), findsOneWidget);
+    expect(api.clipboard, ClipboardTimeoutView.thirtySeconds);
+    expect(notified, 0);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(AppSettingsPage), findsNothing);
   });
 
   testWidgets('没有会话：不给开关，只给说明', (tester) async {

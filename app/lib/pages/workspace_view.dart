@@ -61,6 +61,7 @@ class _WorkspaceState extends State<Workspace> {
   FocusNode? _structureOrigin;
   final _librarySettingsKey = GlobalKey<_LibrarySettingsPanelState>();
   LibrarySettingsView? _librarySettings;
+  BigInt? _librarySettingsReadback;
   BigInt? _credentialReadback;
   StreamSubscription<String>? _menus;
   late final StreamSubscription<void> _saveBlockUpdates;
@@ -969,11 +970,15 @@ class _WorkspaceState extends State<Workspace> {
                           dismissible: false,
                         ),
                         FocusScope(
+                          autofocus: true,
                           child: _LibrarySettingsPanel(
                             key: _librarySettingsKey,
                             session: _start!.session,
                             original: librarySettings,
                             keyFileName: widget.target?.keyFileName,
+                            pendingSettings: _librarySettingsReadback,
+                            onSettingsReadback: (reference) =>
+                                _librarySettingsReadback = reference,
                             pendingCredential: _credentialReadback,
                             onCredentialReadback: (reference) =>
                                 _credentialReadback = reference,

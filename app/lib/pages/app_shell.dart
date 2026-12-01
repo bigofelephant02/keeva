@@ -308,12 +308,15 @@ class _AppShellState extends State<AppShell> {
             page,
             if (ui.touch && !_creating && !unlocked)
               Align(
-                alignment: Alignment.topRight,
-                child: KIconAction(
-                  key: const Key('app-settings'),
-                  label: '设置',
-                  glyph: Glyph.settings,
-                  onPressed: _settings,
+                alignment: AlignmentDirectional.topEnd,
+                child: Padding(
+                  padding: const EdgeInsets.all(KSpace.sm),
+                  child: KIconAction(
+                    key: const Key('app-settings'),
+                    label: '设置',
+                    glyph: Glyph.settings,
+                    onPressed: _settings,
+                  ),
                 ),
               ),
           ],

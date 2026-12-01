@@ -45,6 +45,8 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
   final _current = TextEditingController();
   final _new = TextEditingController();
   final _confirmation = TextEditingController();
+  final _newFocus = FocusNode();
+  final _confirmationFocus = FocusNode();
   final _keyFileFocus = FocusNode();
   var _policy = _LibraryKeyFilePolicy.keep;
   _LibraryKeyFile? _picked;
@@ -64,42 +66,56 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
       _confirmation.text.isNotEmpty &&
       (_policy != _LibraryKeyFilePolicy.replace || _picked != null);
 
-  KField _passwordField({
+  Widget _passwordField({
     required String label,
     required String key,
     required TextEditingController controller,
+    FocusNode? focusNode,
     bool autofocus = false,
     ValueChanged<String>? onSubmitted,
+    Widget? supporting,
   }) {
+    final ui = KUi.of(context);
     final visible = _editable && _visible.contains(controller);
-    return KField(
-      label: label,
-      fieldKey: Key(key),
-      controller: controller,
-      enabled: _editable,
-      obscure: !visible,
-      autofocus: autofocus,
-      trailing: KIconAction(
-        key: Key('toggle-$key-visibility'),
-        glyph: visible ? Glyph.eyeOff : Glyph.eye,
-        label: '${visible ? '隐藏' : '显示'}$label',
-        onPressed: !_editable
-            ? null
-            : () => setState(() {
-                if (visible) {
-                  _visible.remove(controller);
-                } else {
-                  _visible.add(controller);
-                }
-              }),
-      ),
-      onChanged: (value) => setState(() {
-        _issue = null;
-        if (controller == _new) {
-          _score = value.isEmpty ? 0 : passwordStrength(password: value).score;
-        }
-      }),
-      onSubmitted: onSubmitted,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: KSpace.labelField,
+      children: [
+        Text(label, style: ui.style(ui.type.fieldLabel)),
+        KInputSurface(
+          key: Key(key),
+          semanticLabel: label,
+          controller: controller,
+          focusNode: focusNode,
+          enabled: _editable,
+          obscure: !visible,
+          autofocus: autofocus,
+          trailing: KIconAction(
+            key: Key('toggle-$key-visibility'),
+            glyph: visible ? Glyph.eyeOff : Glyph.eye,
+            label: '${visible ? '隐藏' : '显示'}$label',
+            onPressed: !_editable
+                ? null
+                : () => setState(() {
+                    if (visible) {
+                      _visible.remove(controller);
+                    } else {
+                      _visible.add(controller);
+                    }
+                  }),
+          ),
+          onChanged: (value) => setState(() {
+            _issue = null;
+            if (controller == _new) {
+              _score = value.isEmpty
+                  ? 0
+                  : passwordStrength(password: value).score;
+            }
+          }),
+          onSubmitted: onSubmitted,
+        ),
+        ?supporting,
+      ],
     );
   }
 
@@ -213,6 +229,8 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
     _current.dispose();
     _new.dispose();
     _confirmation.dispose();
+    _newFocus.dispose();
+    _confirmationFocus.dispose();
     _keyFileFocus.dispose();
     super.dispose();
   }
@@ -225,7 +243,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
     return _DraftTaskPanel(
       title: '修改主密码',
       compact: widget.compact,
-      onClose: back,
+      onClose: _busy ? null : back,
       actions: [
         KButton(_verify ? '关闭' : '取消', onPressed: _busy ? null : back),
         KButton(
@@ -246,20 +264,34 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
               key: 'library-current-password',
               controller: _current,
               autofocus: true,
+              onSubmitted: (_) => _newFocus.requestFocus(),
             ),
             _passwordField(
               label: '新主密码',
               key: 'library-new-password',
               controller: _new,
+              focusNode: _newFocus,
+              onSubmitted: (_) => _confirmationFocus.requestFocus(),
+              supporting: KStrengthMeter(
+                empty: _new.text.isEmpty,
+                score: _score,
+              ),
             ),
-            KStrengthMeter(empty: _new.text.isEmpty, score: _score),
             _passwordField(
               label: '确认新主密码',
               key: 'library-confirm-password',
               controller: _confirmation,
-              onSubmitted: (_) => _submit(),
+              focusNode: _confirmationFocus,
+              onSubmitted: (_) {
+                if (_policy == _LibraryKeyFilePolicy.replace &&
+                    _picked == null) {
+                  _keyFileFocus.requestFocus();
+                } else {
+                  unawaited(_submit());
+                }
+              },
             ),
-            Text('密钥文件', style: ui.style(ui.type.body)),
+            Text('密钥文件', style: ui.style(ui.type.fieldLabel)),
             ExcludeFocus(
               excluding: !_editable,
               child: IgnorePointer(
@@ -280,7 +312,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
             if (_policy == _LibraryKeyFilePolicy.replace)
               KFileButton(
                 key: const Key('library-credentials-key-file'),
-                label: picked?.name ?? '密钥文件',
+                label: picked?.name ?? '选择密钥文件',
                 actionLabel: picked == null
                     ? '选择密钥文件'
                     : '更换密钥文件 · ${picked.name}',
@@ -300,9 +332,12 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
               ),
           ],
           if ((_issue ?? (_verify ? '暂时无法确认保存结果' : null)) case final issue?)
-            Text(
-              issue,
-              style: ui.style(ui.type.caption, color: ui.colors.error),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                issue,
+                style: ui.style(ui.type.caption, color: ui.colors.error),
+              ),
             ),
         ],
       ),

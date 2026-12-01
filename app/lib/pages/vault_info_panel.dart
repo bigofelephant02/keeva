@@ -7,8 +7,7 @@ import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
 
-/// H5 vault-info-panel：库信息浮层。宽 320、内边距 16、圆角 14；
-/// 放得下时贴菜单右侧 8，否则在 ⓘ 下方或上方，距窗口边至少 12。
+/// 库信息浮层。优先贴菜单右侧，否则放在触发按钮下方或上方。
 class VaultInfoPanel extends StatelessWidget {
   const VaultInfoPanel({
     super.key,
@@ -36,42 +35,38 @@ class VaultInfoPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final colors = KUi.of(context).colors;
+    final ui = KUi.of(context);
+    final colors = ui.colors;
     final size = MediaQuery.sizeOf(context);
     const inset = KPopover.edgeInset, gap = KPopover.anchorGap;
     final width = (size.width - inset * 2).clamp(0.0, KPopover.infoWidth);
     final minor = vault.kdbxMinor;
+    final muted = ui.style(ui.type.caption, color: colors.onSurfaceVariant);
+    // KButton 已内置此间距。字段正文与 Finder 图标共用阅读轴。
+    final fieldPadding = EdgeInsets.symmetric(
+      horizontal: ui.metrics.buttonPadH,
+      vertical: KSpace.sm,
+    );
+    final divider = Divider(
+      height: KStroke.border,
+      thickness: KStroke.border,
+      color: colors.outline,
+    );
 
-    Widget field(String label, Widget value) => Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: KSpace.md,
-        vertical: KSpace.sm,
-      ),
+    Widget field(String label, String value) => Padding(
+      padding: fieldPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
+          Text(label, style: muted),
           const SizedBox(height: KSpace.xs),
-          value,
+          Text(value, style: ui.style(ui.type.body)),
         ],
       ),
     );
 
     final version = minor == null
-        ? Text(
-            '未知',
-            key: const Key('vault-info-version-unknown'),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          )
+        ? Text('未知', key: const Key('vault-info-version-unknown'), style: muted)
         : Container(
             padding: const EdgeInsets.symmetric(
               horizontal: KControlShared.chipPadH,
@@ -83,20 +78,18 @@ class VaultInfoPanel extends StatelessWidget {
             ),
             child: Text(
               'KDBX 4.$minor',
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: colors.onTealC,
-              ),
+              style: ui
+                  .style(ui.type.caption, color: colors.onTealC)
+                  .copyWith(fontWeight: FontWeight.w600),
             ),
           );
 
     final card = Material(
       key: const Key('vault-info-panel'),
-      color: scheme.surface,
-      elevation: 0,
+      color: colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(KRadius.popover),
-        side: BorderSide(color: scheme.outlineVariant),
+        side: BorderSide(color: colors.outline, width: KStroke.border),
       ),
       child: SizedBox(
         width: width,
@@ -115,19 +108,19 @@ class VaultInfoPanel extends StatelessWidget {
                       color: colors.blueC,
                       shape: BoxShape.circle,
                     ),
-                    child: IdentityGlyphIcon(
-                      IdentityGlyph.vault,
-                      size: KIconSize.md,
-                      color: colors.onBlueC,
+                    child: Center(
+                      child: IdentityGlyphIcon(
+                        IdentityGlyph.vault,
+                        size: ui.metrics.icon,
+                        color: colors.onBlueC,
+                      ),
                     ),
                   ),
                   const SizedBox(width: KSpace.sm),
                   Expanded(
                     child: Text(
                       vault.label,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: ui.style(KTypeTokens.workspaceVaultTitle),
                     ),
                   ),
                   KIconAction(
@@ -142,20 +135,18 @@ class VaultInfoPanel extends StatelessWidget {
               const SizedBox(height: KSpace.md),
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLow,
+                  color: colors.container,
                   borderRadius: BorderRadius.circular(KRadius.control),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    field('文件名', Text(vault.fileName)),
-                    Divider(height: 1, color: scheme.outlineVariant),
-                    field('所在目录', Text(vault.directory)),
+                    field('文件名', vault.fileName),
+                    divider,
+                    field('所在目录', vault.directory),
                     if (showReveal)
                       Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: KSpace.md,
-                        ),
+                        padding: const EdgeInsets.only(bottom: KSpace.sm),
                         child: Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: KButton(
@@ -169,22 +160,12 @@ class VaultInfoPanel extends StatelessWidget {
                           ),
                         ),
                       ),
-                    Divider(height: 1, color: scheme.outlineVariant),
+                    divider,
                     Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: KSpace.md,
-                        vertical: KSpace.sm,
-                      ),
+                      padding: fieldPadding,
                       child: Row(
                         children: [
-                          Expanded(
-                            child: Text(
-                              '格式版本',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
+                          Expanded(child: Text('格式版本', style: muted)),
                           version,
                         ],
                       ),
@@ -194,12 +175,7 @@ class VaultInfoPanel extends StatelessWidget {
               ),
               if (status case final reason?) ...[
                 const SizedBox(height: KSpace.sm),
-                Text(
-                  reason,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
+                Text(reason, style: muted),
               ],
               if (onSettings case final openSettings?) ...[
                 const SizedBox(height: KSpace.sm),
@@ -243,23 +219,7 @@ class VaultInfoPanel extends StatelessWidget {
                 },
               ),
             },
-            // H5 .vault-info-panel：box-shadow 0 8px 26px #20283d25，大模糊、低不透明度。
-            child: FocusScope(
-              autofocus: true,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(KRadius.popover),
-                  boxShadow: const [
-                    BoxShadow(
-                      offset: Offset(0, KPopover.shadowY),
-                      blurRadius: KPopover.shadowBlur,
-                      color: Color(0x2520283D),
-                    ),
-                  ],
-                ),
-                child: card,
-              ),
-            ),
+            child: FocusScope(autofocus: true, child: card),
           ),
         ),
       ),

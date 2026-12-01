@@ -7,13 +7,30 @@ import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'support/generator_fixture.dart';
+import 'support/draft_fixture.dart';
 import 'support/workspace_harness.dart';
 
 void main() {
-  final api = GeneratorFixture();
+  final api = WorkspaceDraftFixture();
   RustLib.initMock(api: api);
-  setUp(api.resetGenerator);
+  setUp(api.resetDraft);
+
+  testWidgets('打开生成器即聚焦关闭按钮，可直接按 Escape 返回', (t) async {
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'workspace-generator');
+    expect(
+      FocusManager.instance.primaryFocus?.rect,
+      t.getRect(workspaceKey('generator-close')),
+    );
+
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(workspaceKey('password-generator'), findsNothing);
+    expect(
+      FocusManager.instance.primaryFocus?.rect,
+      t.getRect(workspaceKey('workspace-generator')),
+    );
+  });
 
   testWidgets('随机生成转发 Rust 选项，复制只交回最新候选引用', (t) async {
     await mountWorkspace(t, api);
@@ -35,14 +52,27 @@ void main() {
     await t.pumpAndSettle();
     expect(workspaceKey('password-generator'), findsNothing);
     expect(api.discards.single, (api.random.first.session, candidate));
-    final navigation = find.descendant(
-      of: workspaceKey('workspace-generator'),
-      matching: find.byType(FocusableActionDetector),
-    );
-    expect(
-      t.widget<FocusableActionDetector>(navigation).focusNode?.hasFocus,
-      isTrue,
-    );
+  });
+
+  testWidgets('填入草稿只提交当前候选引用，不请求复制', (t) async {
+    await mountWorkspace(t, api, size: const Size(700, 600), textScale: 1.3);
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-edit-entry');
+    await tapWorkspace(t, 'draft-generate-password');
+    final previous = api.currentCandidate;
+    await tapWorkspace(t, 'generator-regenerate');
+    final candidate = api.currentCandidate;
+    expect(candidate, isNot(previous));
+    final fill = workspaceKey('generator-use');
+    final regenerate = workspaceKey('generator-regenerate');
+    expect(t.getSize(fill), t.getSize(regenerate));
+    expect(fill.hitTestable(), findsOneWidget);
+    await tapWorkspace(t, 'generator-use');
+    expect(api.filled.single, candidate);
+    expect(api.copies, isEmpty);
+    expect(workspaceKey('password-generator'), findsNothing);
+    expect(workspaceKey('workspace-draft-editor'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('输入排除项后采用 Rust 的无效范围反馈，保留操作位置', (t) async {
@@ -64,6 +94,29 @@ void main() {
     expect(find.textContaining('请保留至少一类可用字符'), findsOneWidget);
     expect(t.widget<KButton>(workspaceKey('generator-copy')).onPressed, isNull);
     expect(t.getRect(workspaceKey('generator-copy')), position);
+  });
+
+  testWidgets('窄屏放大文字后完整显示反馈，底部操作仍可用', (t) async {
+    await mountWorkspace(t, api, size: const Size(390, 600), textScale: 1.3);
+    await tapWorkspace(t, 'workspace-drawer');
+    await tapWorkspace(t, 'workspace-generator');
+
+    api.refuseOptions = true;
+    await tapWorkspace(t, 'generator-regenerate');
+    final feedback = find.textContaining('请保留至少一类可用字符');
+    await t.ensureVisible(feedback);
+    await t.pumpAndSettle();
+    expect(feedback.hitTestable(at: const Alignment(0, -.8)), findsOneWidget);
+    expect(feedback.hitTestable(at: const Alignment(0, .8)), findsOneWidget);
+    expect(workspaceKey('generator-close').hitTestable(), findsOneWidget);
+    expect(workspaceKey('generator-regenerate').hitTestable(), findsOneWidget);
+
+    api.refuseOptions = false;
+    await tapWorkspace(t, 'generator-regenerate');
+    expect(workspaceKey('generator-copy').hitTestable(), findsOneWidget);
+    await tapWorkspace(t, 'generator-copy');
+    expect(api.copies.single.$2, api.currentCandidate);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('窄屏回到原列表，词数及分隔符交由 Rust 生成', (t) async {

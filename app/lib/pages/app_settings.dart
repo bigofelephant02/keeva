@@ -272,6 +272,25 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
 
   Widget _categories(KUi ui, bool compact) {
     final c = ui.colors;
+    final categories = Semantics(
+      key: Key(
+        compact ? 'settings-category-list' : 'settings-category-sidebar',
+      ),
+      container: true,
+      explicitChildNodes: true,
+      label: '设置分类',
+      child: Column(
+        children: [
+          for (final category in _Category.values) ...[
+            if (category != _Category.values.first)
+              compact
+                  ? Divider(height: KStroke.border, color: c.outline)
+                  : const SizedBox(height: KSpace.xs),
+            _categoryItem(ui, category, compact),
+          ],
+        ],
+      ),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: compact ? c.surface : c.container,
@@ -289,7 +308,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
           vertical: ui.touch ? KSpace.xl : KSpace.lg,
         ),
         children: [
-          if (Navigator.canPop(context))
+          if (Navigator.canPop(context)) ...[
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: KIconAction(
@@ -299,6 +318,8 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                 onPressed: () => Navigator.maybePop(context),
               ),
             ),
+            const SizedBox(height: KSpace.sm),
+          ],
           if (compact) ...[
             Semantics(
               header: true,
@@ -310,32 +331,12 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
               ),
             ),
             SizedBox(height: ui.touch ? KSpace.xl : KSpace.md),
-          ],
-          DecoratedBox(
-            key: Key(
-              compact ? 'settings-category-list' : 'settings-category-sidebar',
-            ),
-            decoration: BoxDecoration(
-              color: compact ? c.container : Colors.transparent,
+            ClipRRect(
               borderRadius: BorderRadius.circular(KRadius.row),
+              child: ColoredBox(color: c.container, child: categories),
             ),
-            child: Semantics(
-              container: true,
-              explicitChildNodes: true,
-              label: '设置分类',
-              child: Column(
-                children: [
-                  for (final category in _Category.values) ...[
-                    if (category != _Category.values.first)
-                      compact
-                          ? Divider(height: KStroke.border, color: c.outline)
-                          : const SizedBox(height: KSpace.xs),
-                    _categoryItem(ui, category, compact),
-                  ],
-                ],
-              ),
-            ),
-          ),
+          ] else
+            categories,
         ],
       ),
     );
@@ -548,16 +549,19 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     );
   }
 
-  Widget _clipboard() => KSelectRow(
-    key: const Key('settings-clipboard-time'),
-    title: '清除从本应用复制的敏感内容',
-    value: _settings.clipboardTimeout,
-    options: _clipboardOptions,
-    onChanged: (timeout) {
-      if (_settings.clipboardTimeout != timeout) {
-        _saved(setClipboardTimeout(timeout: timeout));
-      }
-    },
+  Widget _clipboard() => _SettingsSection(
+    title: '自动清除',
+    child: KSelectRow(
+      key: const Key('settings-clipboard-time'),
+      title: '清除从本应用复制的敏感内容',
+      value: _settings.clipboardTimeout,
+      options: _clipboardOptions,
+      onChanged: (timeout) {
+        if (_settings.clipboardTimeout != timeout) {
+          _saved(setClipboardTimeout(timeout: timeout));
+        }
+      },
+    ),
   );
 }
 
@@ -592,19 +596,19 @@ class _SettingsRows extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = KUi.of(context).colors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(KRadius.row),
+      child: ColoredBox(
         color: c.container,
-        borderRadius: BorderRadius.circular(KRadius.row),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (index, child) in children.indexed) ...[
-            if (index != 0) Divider(height: KStroke.border, color: c.outline),
-            child,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (index, child) in children.indexed) ...[
+              if (index != 0) Divider(height: KStroke.border, color: c.outline),
+              child,
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

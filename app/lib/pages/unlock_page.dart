@@ -450,7 +450,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               kind: KButtonKind.tonal,
               glyph: Glyph.plus,
               form: true,
-              onPressed: _startCreate,
+              onPressed: _busy ? null : _startCreate,
             ),
           ] else if (current.unavailable) ...[
             const SizedBox(height: KSpace.md),
@@ -773,8 +773,16 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                 if (controller.isOpen) return controller.close();
                 final box = context.findRenderObject()! as RenderBox;
                 final bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
+                // Scaffold and SafeArea consume insets before laying out the form.
+                // The menu is positioned in the full-window overlay.
+                final view = MediaQueryData.fromView(View.of(context));
                 final space =
-                    MediaQuery.sizeOf(context).height - bottom - KSpace.lg;
+                    view.size.height -
+                    view.viewInsets.bottom -
+                    view.padding.bottom -
+                    bottom -
+                    KSpace.lg;
+                _passwordFocus.unfocus();
                 setState(
                   () => _menuMax = space.clamp(
                     KPopover.menuMin,

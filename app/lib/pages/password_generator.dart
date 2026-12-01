@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
@@ -300,6 +302,17 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
 
   Widget _result(KUi ui) {
     final c = ui.colors;
+    final candidateLine = ui.line(ui.type.body);
+    final candidateMin = max(KGenerator.candidateHeight, 2 * candidateLine);
+    // Reserve two lines and retain an internal scroll area for long candidates.
+    final candidateMax = max(
+      candidateMin,
+      KGenerator.candidateHeight * (candidateLine / ui.type.body.line),
+    );
+    final feedbackMin = max(
+      KGenerator.feedbackHeight,
+      2 * ui.line(ui.type.caption),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: c.container,
@@ -316,8 +329,11 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
               '候选密码',
               style: ui.style(ui.type.fieldLabel, color: c.onSurfaceVariant),
             ),
-            SizedBox(
-              height: KGenerator.candidateHeight,
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: candidateMin,
+                maxHeight: candidateMax,
+              ),
               child: SingleChildScrollView(
                 key: const Key('generator-candidate'),
                 primary: false,
@@ -328,18 +344,15 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
                 ),
               ),
             ),
-            SizedBox(
-              height: KGenerator.feedbackHeight,
-              child: SingleChildScrollView(
-                primary: false,
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    _status,
-                    style: ui.style(
-                      ui.type.caption,
-                      color: _invalid ? c.error : c.onSurfaceVariant,
-                    ),
+            ConstrainedBox(
+              constraints: BoxConstraints(minHeight: feedbackMin),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  _status,
+                  style: ui.style(
+                    ui.type.caption,
+                    color: _invalid ? c.error : c.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -486,6 +499,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
 
   Widget _footer() {
     final ui = KUi.of(context);
+    final useCandidate = widget.onUse;
     final buttons = [
       KButton(
         '重新生成',
@@ -495,18 +509,37 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
         onPressed: () => setState(_generate),
       ),
       KButton(
-        widget.onUse == null ? '复制密码' : '使用密码',
-        key: Key(widget.onUse == null ? 'generator-copy' : 'generator-use'),
+        useCandidate == null ? '复制密码' : '使用密码',
+        key: Key(useCandidate == null ? 'generator-copy' : 'generator-use'),
         kind: KButtonKind.primary,
-        glyph: Glyph.copy,
+        glyph: useCandidate == null ? Glyph.copy : null,
         onPressed: _candidate == null || _dragging
             ? null
-            : widget.onUse == null
+            : useCandidate == null
             ? _copy
-            : () => widget.onUse!(_candidate!.id),
+            : () => useCandidate(_candidate!.id),
         busy: _copying,
       ),
     ];
+    final actions = IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: KSpace.sm,
+        children: [
+          for (final button in buttons)
+            Expanded(
+              child: widget.compact
+                  ? button
+                  : ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: KGenerator.actionWidth,
+                      ),
+                      child: button,
+                    ),
+            ),
+        ],
+      ),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: ui.colors.outline)),
@@ -516,20 +549,12 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
           horizontal: KSpace.lg,
           vertical: KSpace.md,
         ),
-        child: IntrinsicHeight(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: KSpace.sm,
-            children: [
-              for (final button in buttons)
-                if (widget.compact)
-                  Expanded(child: button)
-                else
-                  SizedBox(width: KGenerator.actionWidth, child: button),
-            ],
-          ),
-        ),
+        child: widget.compact
+            ? actions
+            : Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: IntrinsicWidth(child: actions),
+              ),
       ),
     );
   }

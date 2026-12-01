@@ -422,7 +422,7 @@ class _DraftTaskPanel extends StatelessWidget {
 
   final String title;
   final bool compact;
-  final VoidCallback onClose;
+  final VoidCallback? onClose;
   final Widget child;
   final List<Widget> actions;
   final double maxWidth;

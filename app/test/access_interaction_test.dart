@@ -12,7 +12,8 @@ import 'package:flutter/services.dart'
         LogicalKeyboardKey,
         MethodChannel,
         MethodCall,
-        StandardMethodCodec;
+        StandardMethodCodec,
+        TextInputAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/main.dart' show KeeluneApp;
@@ -372,6 +373,56 @@ void main() {
     expect(find.byKey(const Key('create')), findsOneWidget);
     expect(api.created, isEmpty);
   });
+
+  for (final systemBack in [false, true]) {
+    final action = systemBack ? '系统返回' : 'Escape';
+    testWidgets('新建：$action 返回欢迎页，再打开时没有上次输入', (tester) async {
+      if (systemBack) {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      }
+      await pump(tester, const []);
+      final create = find.byKey(const Key('create'));
+      const name = Key('create-name');
+      const master = Key('create-password');
+      const confirmation = Key('create-confirm');
+      await tester.tap(create);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(name), '合成库');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(focused(tester, master), isTrue);
+      await tester.enterText(find.byKey(master), 'synthetic creation fixture');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(focused(tester, confirmation), isTrue);
+      await tester.enterText(
+        find.byKey(confirmation),
+        'synthetic creation fixture',
+      );
+      if (systemBack) {
+        await tester.binding.handlePopRoute();
+      } else {
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      }
+      await tester.pumpAndSettle();
+      expect(create.hitTestable(), findsOneWidget);
+      expect(api.created, isEmpty);
+
+      await tester.tap(create);
+      await tester.pumpAndSettle();
+      for (final field in [name, master, confirmation]) {
+        final input = find.descendant(
+          of: find.byKey(field),
+          matching: find.byType(EditableText),
+        );
+        expect(
+          tester.widget<EditableText>(input).controller.text.isEmpty,
+          isTrue,
+        );
+      }
+    });
+  }
 
   testWidgets('新建：选好位置后提交，成功后回到解锁并预选新库', (tester) async {
     await pump(tester, const []);
