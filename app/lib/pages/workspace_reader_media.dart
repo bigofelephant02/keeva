@@ -238,60 +238,74 @@ class _AttachmentRowState extends State<_AttachmentRow> {
     final ui = KUi.of(context);
     final c = ui.colors;
     final file = widget.attachment;
-    final size = file.size;
-    final bytes = size < BigInt.from(1024)
-        ? '$size B'
-        : '${(size.toDouble() / 1024).toStringAsFixed(1)} KB';
+    return _WorkspaceRelatedCard(
+      child: Row(
+        spacing: KSpace.sm,
+        children: [
+          _WorkspaceBadge(
+            icon: const IdentityGlyphIcon(IdentityGlyph.paperclip),
+            fill: c.orangeC,
+            ink: c.onOrangeC,
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _AttachmentName(name: file.name),
+                Text(
+                  _formatAttachmentSize(file.size),
+                  style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+          if (widget.onPreview case final preview?)
+            KIconAction(
+              key: const Key('workspace-attachment-preview'),
+              label: '预览 ${file.name}',
+              glyph: Glyph.eye,
+              focusNode: _previewFocus,
+              onPressed: () => preview(_previewFocus),
+            ),
+          if (widget.onExport != null)
+            KIconAction(
+              key: const Key('workspace-attachment-export'),
+              label: '保存到本机 ${file.name}',
+              glyph: Glyph.download,
+              preventRepeat: true,
+              onPressed: _exporting ? null : _export,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+String _formatAttachmentSize(BigInt size) {
+  const kilobyte = 1024;
+  const megabyte = kilobyte * kilobyte;
+  if (size < BigInt.from(kilobyte)) return '$size B';
+  if (size < BigInt.from(megabyte)) {
+    return '${(size.toDouble() / kilobyte).toStringAsFixed(1)} KB';
+  }
+  return '${(size.toDouble() / megabyte).toStringAsFixed(1)} MB';
+}
+
+class _WorkspaceRelatedCard extends StatelessWidget {
+  const _WorkspaceRelatedCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KUi.of(context).colors;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: c.surface,
         border: Border.all(color: c.outline),
-        borderRadius: BorderRadius.circular(KRadius.control),
+        borderRadius: BorderRadius.circular(KRadius.row),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: KSpace.md,
-          vertical: KSpace.sm,
-        ),
-        child: Row(
-          spacing: KSpace.sm,
-          children: [
-            _WorkspaceBadge(
-              icon: const IdentityGlyphIcon(IdentityGlyph.paperclip),
-              fill: c.orangeC,
-              ink: c.onOrangeC,
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _AttachmentName(name: file.name),
-                  Text(
-                    bytes,
-                    style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
-                  ),
-                ],
-              ),
-            ),
-            if (widget.onPreview case final preview?)
-              KIconAction(
-                key: const Key('workspace-attachment-preview'),
-                label: '预览 ${file.name}',
-                glyph: Glyph.eye,
-                focusNode: _previewFocus,
-                onPressed: () => preview(_previewFocus),
-              ),
-            if (widget.onExport != null)
-              KIconAction(
-                key: const Key('workspace-attachment-export'),
-                label: '保存到本机 ${file.name}',
-                glyph: Glyph.download,
-                preventRepeat: true,
-                onPressed: _exporting ? null : _export,
-              ),
-          ],
-        ),
-      ),
+      child: Padding(padding: const EdgeInsets.all(KSpace.md), child: child),
     );
   }
 }
@@ -371,9 +385,11 @@ class _ReaderMediaPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    final edge = compact ? KSpace.md : KSpace.lg;
     return Center(
       child: Padding(
-        padding: EdgeInsets.all(compact ? KSpace.md : KSpace.lg),
+        padding: EdgeInsets.fromLTRB(edge, edge, edge, edge + inset),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: width, maxHeight: height),
           child: Semantics(

@@ -9,6 +9,7 @@ import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/access_fixture.dart';
+import 'support/structure_fixture.dart';
 import 'support/workspace_fixture.dart';
 import 'support/workspace_harness.dart';
 
@@ -62,6 +63,51 @@ void main() {
     await searchWorkspace(t, '');
     expect(api.workspaceQueries.last.query, isEmpty);
     expect(api.workspaceQueries.last.scope.kind, ScopeKindView.tag);
+  });
+
+  testWidgets('收起侧栏只显示顶层分组首字，展开恢复子分组和组名', (t) async {
+    await mountWorkspace(t, api);
+    final work = workspaceKey('group-work');
+    final fullName = find.descendant(of: work, matching: find.text('工作'));
+    final initial = find.descendant(of: work, matching: find.text('工'));
+    expect(fullName, findsOneWidget);
+    expect(workspaceKey('group-ops'), findsOneWidget);
+
+    await tapWorkspace(t, 'workspace-drawer');
+    expect(
+      [
+        initial.evaluate().length,
+        fullName.evaluate().length,
+        workspaceKey('group-ops').evaluate().length,
+        workspaceKey('group-prod').evaluate().length,
+      ],
+      [1, 0, 0, 0],
+    );
+
+    await tapWorkspace(t, 'workspace-drawer');
+    expect(initial, findsNothing);
+    expect(fullName, findsOneWidget);
+    expect(workspaceKey('group-ops'), findsOneWidget);
+  });
+
+  testWidgets('移动目标打开时获得焦点，Escape 取消预览', (t) async {
+    final structureApi = WorkspaceStructureFixture()..resetStructure();
+    RustLib.dispose();
+    RustLib.initMock(api: structureApi);
+    addTearDown(() {
+      RustLib.dispose();
+      RustLib.initMock(api: api);
+    });
+    await mountWorkspace(t, structureApi);
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-entry-actions');
+    await tapWorkspace(t, 'workspace-entry-move');
+    final cancel = workspaceKey('workspace-structure-cancel');
+    expect(FocusScope.of(t.element(cancel)).hasFocus, isTrue);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(cancel, findsNothing);
+    expect(structureApi.cancelled, [BigInt.from(27)]);
   });
 
   testWidgets('侧栏到第三层，内容区可下钻和返回真实上级', (t) async {

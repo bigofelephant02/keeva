@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_draft.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
@@ -18,8 +19,62 @@ import 'support/draft_fixture.dart';
 import 'support/workspace_fixture.dart';
 import 'support/workspace_harness.dart';
 
+class _OrderedFieldsFixture extends WorkspaceDraftFixture {
+  bool scrambleFields = false;
+
+  @override
+  void resetDraft() {
+    super.resetDraft();
+    scrambleFields = false;
+  }
+
+  @override
+  EntryDetailView crateApiWorkspaceWorkspaceEntry({
+    required String session,
+    required String id,
+  }) {
+    final detail = super.crateApiWorkspaceWorkspaceEntry(
+      session: session,
+      id: id,
+    );
+    if (!scrambleFields) return detail;
+    return EntryDetailView(
+      id: detail.id,
+      fields: [
+        const FieldViewDto(key: 'Zulu', protected: false, value: '合成字段二'),
+        ...detail.fields.reversed,
+        const FieldViewDto(key: 'Alpha', protected: false, value: '合成字段一'),
+      ],
+      notes: detail.notes,
+      tags: detail.tags,
+    );
+  }
+
+  @override
+  DraftView crateApiWorkspaceDraftWorkspaceBeginDraft({
+    required String session,
+    String? entryId,
+    String? groupId,
+  }) {
+    final draft = super.crateApiWorkspaceDraftWorkspaceBeginDraft(
+      session: session,
+      entryId: entryId,
+      groupId: groupId,
+    );
+    if (!scrambleFields) return draft;
+    return current = draftProjection(
+      draft,
+      fields: [
+        draftField('Zulu', '合成字段二', fixed: false),
+        ...draft.fields.reversed.where((field) => field.fixedName),
+        draftField('Alpha', '合成字段一', fixed: false),
+      ],
+    );
+  }
+}
+
 void main() {
-  final api = WorkspaceDraftFixture();
+  final api = _OrderedFieldsFixture();
   RustLib.initMock(api: api);
   setUp(api.resetDraft);
 
@@ -75,6 +130,149 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('阅读和编辑按相同顺序显示字段，备注最后', (t) async {
+    api.scrambleFields = true;
+    await mountWorkspace(t, api, size: const Size(1280, 1500));
+    await tapWorkspace(t, 'entry-synthetic');
+    const order = ['UserName', 'Password', 'URL', 'Alpha', 'Zulu', 'Notes'];
+    void expectOrder(String prefix) {
+      final positions = [
+        for (final name in order)
+          t.getTopLeft(workspaceKey('$prefix-$name')).dy,
+      ];
+      expect(positions, orderedEquals([...positions]..sort()));
+    }
+
+    expectOrder('field');
+    await tapWorkspace(t, 'workspace-edit-entry');
+    expectOrder('draft-field');
+  });
+
+  testWidgets('窄屏阅读把返回、编辑和收藏放在标题上方', (t) async {
+    await mountWorkspace(t, api, size: const Size(320, 844), textScale: 1.3);
+    await tapWorkspace(t, 'entry-synthetic');
+    final reader = find.byKey(const PageStorageKey('reader-synthetic'));
+    final top = t.getTopLeft(mark(reader)).dy;
+    final back = t.getCenter(workspaceKey('workspace-back'));
+    for (final key in [
+      'workspace-edit-entry',
+      'workspace-favorite',
+      'workspace-entry-actions',
+    ]) {
+      final action = workspaceKey(key);
+      expect(t.getRect(action).bottom, lessThanOrEqualTo(top));
+      expect(t.getCenter(action).dy, back.dy);
+    }
+    await tapWorkspace(t, 'workspace-favorite');
+    expect(api.favoriteRequests.single, ('synthetic', false));
+    await tapWorkspace(t, 'workspace-entry-actions');
+    expect(workspaceKey('workspace-entry-remove'), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    await tapWorkspace(t, 'workspace-edit-entry');
+    expect(workspaceKey('workspace-draft-editor'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('分组和标签面板获焦，Escape 只关闭面板并归还焦点', (t) async {
+    await mountWorkspace(t, api, size: const Size(1280, 1200));
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-edit-entry');
+    await t.enterText(field('workspace-draft-title'), '合成修改');
+    await t.pump();
+    for (final (trigger, panelAction) in [
+      ('workspace-draft-group', '选定此分组'),
+      ('workspace-draft-tags', '完成'),
+    ]) {
+      await tapWorkspace(t, trigger);
+      final label = find.widgetWithText(KButton, panelAction);
+      expect(label, findsOneWidget);
+      final focused = FocusManager.instance.primaryFocus?.context;
+      expect(
+        focused?.findAncestorWidgetOfExactType<KIconAction>()?.label,
+        '关闭',
+      );
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(label, findsNothing);
+      expect(find.text('放弃修改？'), findsNothing);
+      expect(workspaceKey('workspace-draft-editor'), findsOneWidget);
+      final returned = FocusManager.instance.primaryFocus?.context;
+      expect(
+        returned?.findAncestorWidgetOfExactType<KButton>()?.key,
+        Key(trigger),
+      );
+    }
+    expect(api.discarded, isEmpty);
+  });
+
+  testWidgets('窄屏任务面板的输入和动作避让键盘', (t) async {
+    const size = Size(390, 844);
+    const keyboard = 300.0;
+    await mountWorkspace(t, api, size: size, textScale: 1.3);
+    await tapWorkspace(t, 'entry-synthetic');
+    await t.scrollUntilVisible(
+      workspaceKey('workspace-attachment-preview'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tapWorkspace(t, 'workspace-attachment-preview');
+    final mediaClose = workspaceKey('workspace-media-close');
+    final mediaContent = workspaceKey('workspace-attachment-content');
+    t.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+    await t.pumpAndSettle();
+    expect(t.getBottomRight(mediaContent).dy, lessThan(size.height - keyboard));
+    expect(mediaClose.hitTestable(), findsOneWidget);
+    t.view.resetViewInsets();
+    await tapWorkspace(t, 'workspace-media-close');
+
+    await tapWorkspace(t, 'workspace-edit-entry');
+    await t.scrollUntilVisible(
+      workspaceKey('workspace-draft-totp'),
+      180,
+      scrollable: inside(
+        workspaceKey('workspace-draft-editor'),
+        find.byType(Scrollable),
+      ).first,
+    );
+    await tapWorkspace(t, 'workspace-draft-totp');
+    final input = field('workspace-draft-prompt-input');
+    expect(t.widget<EditableText>(input).focusNode.hasFocus, isTrue);
+    t.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+    await t.pumpAndSettle();
+    final done = find.widgetWithText(KButton, '完成');
+    expect(t.getBottomRight(input).dy, lessThan(size.height - keyboard));
+    expect(t.getBottomRight(done).dy, lessThan(size.height - keyboard));
+    expect(t.getBottomRight(done).dy, greaterThan(size.height - 2 * keyboard));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('非保护标题和备注随内容增高', (t) async {
+    await mountWorkspace(t, api, size: const Size(390, 844), textScale: 1.3);
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-edit-entry');
+    final title = field('workspace-draft-title');
+    final titleHeight = t.getSize(title).height;
+    await t.enterText(title, List.filled(4, '合成条目长标题').join());
+    await t.pumpAndSettle();
+    expect(t.getSize(title).height, greaterThan(titleHeight));
+
+    final notes = field('draft-field-Notes');
+    await t.scrollUntilVisible(
+      notes,
+      180,
+      scrollable: inside(
+        workspaceKey('workspace-draft-editor'),
+        find.byType(Scrollable),
+      ).first,
+    );
+    final notesHeight = t.getSize(notes).height;
+    await t.enterText(notes, List.filled(6, '合成备注长内容').join('\n'));
+    await t.pumpAndSettle();
+    expect(t.getSize(notes).height, greaterThan(notesHeight));
+    expect(t.takeException(), isNull);
+  });
 
   testWidgets('登录条目在列表、阅读和编辑使用同一首字', (t) async {
     await mountWorkspace(t, api);

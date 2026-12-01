@@ -184,6 +184,8 @@ void main() {
         await t.pumpAndSettle();
         await t.tap(find.text('取消'));
         await t.pumpAndSettle();
+        await t.tap(find.text('放弃修改'));
+        await t.pumpAndSettle();
         await tapWorkspace(t, 'entry-synthetic');
         if (surface == 'desktop' && name == 'light') {
           await t.tap(

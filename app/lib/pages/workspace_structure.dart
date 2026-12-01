@@ -256,11 +256,11 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
   @override
   void initState() {
     super.initState();
-    if (widget.request.nameTitle == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _prepare();
-      });
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      FocusScope.of(context).requestFocus();
+      if (widget.request.nameTitle == null) _prepare();
+    });
   }
 
   void _prepare() {
@@ -419,7 +419,12 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
               key: Key('workspace-structure-target-${group.id}'),
               label: group.name,
               leading: const IdentityGlyphIcon(IdentityGlyph.folder),
-              status: group.hasChildren ? const GlyphIcon(Glyph.chevron) : null,
+              status: group.hasChildren
+                  ? const RotatedBox(
+                      quarterTurns: 3,
+                      child: GlyphIcon(Glyph.chevron),
+                    )
+                  : null,
               onPressed: _saving ? null : () => _loadTargets(group.id),
             ),
           if (_issue case final message?) Text(message),

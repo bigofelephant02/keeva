@@ -9,6 +9,7 @@ String _standardDraftFieldName(DraftStandardFieldView field) => switch (field) {
 
 extension on _WorkspaceDraftEditorState {
   void _pickGroup() => _openPrompt(
+    origin: _groupFocus,
     (close) => _DraftGroupPicker(
       session: widget.session,
       root: widget.root,
@@ -26,6 +27,7 @@ extension on _WorkspaceDraftEditorState {
   );
 
   void _pickTags() => _openPrompt(
+    origin: _tagFocus,
     (close) => _DraftTagPicker(
       initial: _draft.tags,
       available: widget.tags,
@@ -186,6 +188,7 @@ extension on _WorkspaceDraftEditorState {
           child: KButton(
             _draft.tags.isEmpty ? '标签' : '标签 · ${_draft.tags.join('、')}',
             key: const Key('workspace-draft-tags'),
+            focusNode: _tagFocus,
             kind: KButtonKind.tonal,
             glyph: Glyph.tag,
             onPressed: _pickTags,
@@ -201,7 +204,7 @@ extension on _WorkspaceDraftEditorState {
               KButton(
                 _draft.hasTotp ? '更换' : '设置',
                 key: const Key('workspace-draft-totp'),
-                kind: KButtonKind.tonal,
+                kind: KButtonKind.tealTonal,
                 onPressed: _setTotp,
               ),
               if (_draft.hasTotp)
@@ -227,7 +230,7 @@ extension on _WorkspaceDraftEditorState {
               '添加附件',
               key: const Key('workspace-draft-add-attachment'),
               focusNode: _attachmentFocus,
-              kind: KButtonKind.tonal,
+              kind: KButtonKind.orangeTonal,
               glyph: Glyph.plus,
               busy: _addingAttachment && _attachmentDecision == null,
               onPressed: _busy ? null : _pickAttachment,
@@ -237,12 +240,13 @@ extension on _WorkspaceDraftEditorState {
         for (final file in _draft.attachments)
           _DraftRelatedRow(
             title: file.name,
+            attachmentName: true,
             icon: const IdentityGlyphIcon(IdentityGlyph.paperclip),
             fill: c.orangeC,
             ink: c.onOrangeC,
             detail: file.state == DraftAttachmentStateView.replacement
-                ? '${file.size} B · 待替换'
-                : '${file.size} B',
+                ? '${_formatAttachmentSize(file.size)} · 待替换'
+                : _formatAttachmentSize(file.size),
             trailing: [
               KIconAction(
                 glyph: Glyph.removeCircle,
@@ -363,9 +367,11 @@ class _DraftRelatedRow extends StatelessWidget {
     required this.ink,
     required this.trailing,
     this.detail,
+    this.attachmentName = false,
   });
 
   final String title;
+  final bool attachmentName;
   final String? detail;
   final Widget icon;
   final Color fill, ink;
@@ -374,15 +380,7 @@ class _DraftRelatedRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: KSpace.sm,
-        vertical: KSpace.xs,
-      ),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(KRadius.control),
-        border: Border.all(color: ui.colors.outline),
-      ),
+    return _WorkspaceRelatedCard(
       child: Row(
         spacing: KSpace.sm,
         children: [
@@ -391,7 +389,10 @@ class _DraftRelatedRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _AttachmentName(name: title),
+                if (attachmentName)
+                  _AttachmentName(name: title)
+                else
+                  Text(title, style: ui.style(ui.type.rowTitle)),
                 if (detail case final text?)
                   Text(
                     text,
@@ -418,6 +419,7 @@ class _DraftTaskPanel extends StatelessWidget {
     required this.child,
     this.actions = const [],
     this.maxWidth = KLayout.dialogMax,
+    this.focusClose = false,
   });
 
   final String title;
@@ -426,14 +428,17 @@ class _DraftTaskPanel extends StatelessWidget {
   final Widget child;
   final List<Widget> actions;
   final double maxWidth;
+  final bool focusClose;
 
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    final edge = compact ? 0.0 : KSpace.md;
     return Align(
       alignment: compact ? Alignment.bottomCenter : Alignment.center,
       child: Padding(
-        padding: EdgeInsets.all(compact ? 0 : KSpace.md),
+        padding: EdgeInsets.fromLTRB(edge, edge, edge, edge + inset),
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxWidth: maxWidth,
@@ -475,6 +480,7 @@ class _DraftTaskPanel extends StatelessWidget {
                           KIconAction(
                             label: '关闭',
                             glyph: Glyph.close,
+                            autofocus: focusClose,
                             onPressed: onClose,
                           ),
                         ],
@@ -596,6 +602,8 @@ class _DraftTagPicker extends StatefulWidget {
 class _DraftTagPickerState extends State<_DraftTagPicker> {
   late var _selected = widget.initial;
   final _tag = TextEditingController();
+  final _createFocus = FocusNode();
+  final _inputFocus = FocusNode();
   bool _creating = false;
   bool _error = false;
 
@@ -613,11 +621,14 @@ class _DraftTagPickerState extends State<_DraftTagPicker> {
     if (!_error) {
       _tag.clear();
       setState(() => _creating = false);
+      _createFocus.requestFocus();
     }
   }
 
   @override
   void dispose() {
+    _createFocus.dispose();
+    _inputFocus.dispose();
     _tag.dispose();
     super.dispose();
   }
@@ -627,6 +638,7 @@ class _DraftTagPickerState extends State<_DraftTagPicker> {
     final options = {...widget.available, ..._selected};
     return _DraftTaskPanel(
       title: '标签',
+      focusClose: true,
       compact: widget.compact,
       onClose: widget.onClose,
       actions: [
@@ -639,7 +651,7 @@ class _DraftTagPickerState extends State<_DraftTagPicker> {
             KField(
               label: '新建标签',
               controller: _tag,
-              autofocus: true,
+              focusNode: _inputFocus,
               error: _error ? '标签名称无效' : null,
               onSubmitted: (_) => _add(),
               trailing: KIconAction(
@@ -655,7 +667,11 @@ class _DraftTagPickerState extends State<_DraftTagPicker> {
                 '新建标签',
                 glyph: Glyph.plus,
                 kind: KButtonKind.quiet,
-                onPressed: () => setState(() => _creating = true),
+                focusNode: _createFocus,
+                onPressed: () {
+                  setState(() => _creating = true);
+                  _inputFocus.requestFocus();
+                },
               ),
             ),
           for (final tag in options)
@@ -733,6 +749,7 @@ class _DraftGroupPickerState extends State<_DraftGroupPicker> {
   @override
   Widget build(BuildContext context) => _DraftTaskPanel(
     title: '所属分组',
+    focusClose: true,
     compact: widget.compact,
     onClose: widget.onClose,
     actions: [

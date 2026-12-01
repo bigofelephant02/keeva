@@ -83,20 +83,58 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
         : DateTime.fromMillisecondsSinceEpoch(
             modified.toInt() * Duration.millisecondsPerSecond,
           );
+    final single = widget.onBack != null;
+    final actions = <Widget>[
+      if (!entry.recycled)
+        KIconAction(
+          key: const Key('workspace-favorite'),
+          label: widget.favorite ? '取消收藏' : '收藏条目',
+          glyph: Glyph.star,
+          selected: widget.favorite,
+          onPressed: widget.onFavorite,
+        ),
+      if (widget.onEdit != null)
+        KButton(
+          '编辑',
+          key: const Key('workspace-edit-entry'),
+          focusNode: widget.editFocus,
+          kind: KButtonKind.tonal,
+          onPressed: widget.onEdit,
+        ),
+      if (widget.onStructure case final submit?) ...[
+        if (entry.recycled)
+          KButton(
+            '恢复',
+            key: const Key('workspace-entry-restore'),
+            kind: KButtonKind.tonal,
+            onPressed: () => submit(
+              _StructureRequest.entry(
+                StructureIntentKindView.restore,
+                entry.id,
+              ),
+            ),
+          ),
+        _EntryStructureMenu(entry: entry, onOpen: submit),
+      ],
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.onBack != null)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(start: KSpace.sm),
-              child: KIconAction(
-                key: const Key('workspace-back'),
-                label: '返回',
-                glyph: Glyph.back,
-                onPressed: widget.onBack,
-              ),
+        if (widget.onBack case final back?)
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: ui.metrics.pageInset),
+            child: Row(
+              spacing: KSpace.xs,
+              children: [
+                KIconAction(
+                  key: const Key('workspace-back'),
+                  label: '返回',
+                  glyph: Glyph.back,
+                  onPressed: back,
+                ),
+                const Spacer(),
+                if (d != null) ...actions,
+              ],
             ),
           ),
         if (d == null)
@@ -188,37 +226,7 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
                             ],
                           ),
                         ),
-                        if (!entry.recycled)
-                          KIconAction(
-                            key: const Key('workspace-favorite'),
-                            label: widget.favorite ? '取消收藏' : '收藏条目',
-                            glyph: Glyph.star,
-                            selected: widget.favorite,
-                            onPressed: widget.onFavorite,
-                          ),
-                        if (widget.onEdit != null)
-                          KButton(
-                            '编辑',
-                            key: const Key('workspace-edit-entry'),
-                            focusNode: widget.editFocus,
-                            kind: KButtonKind.tonal,
-                            onPressed: widget.onEdit,
-                          ),
-                        if (widget.onStructure case final submit?) ...[
-                          if (entry.recycled)
-                            KButton(
-                              '恢复',
-                              key: const Key('workspace-entry-restore'),
-                              kind: KButtonKind.tonal,
-                              onPressed: () => submit(
-                                _StructureRequest.entry(
-                                  StructureIntentKindView.restore,
-                                  entry.id,
-                                ),
-                              ),
-                            ),
-                          _EntryStructureMenu(entry: entry, onOpen: submit),
-                        ],
+                        if (!single) ...actions,
                       ],
                     ),
                     const SizedBox(height: KSpace.xl),

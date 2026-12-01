@@ -762,6 +762,9 @@ class _WorkspaceState extends State<Workspace> {
       final readerMedia = _readerMedia;
       final structure = _structureRequest;
       final librarySettings = _librarySettings;
+      final keyboardPadding = EdgeInsets.only(
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      );
       return CallbackShortcuts(
         bindings: {
           if (_hasPanel || draft != null)
@@ -823,6 +826,7 @@ class _WorkspaceState extends State<Workspace> {
                           child: Scaffold(
                             key: _scaffold,
                             backgroundColor: ui.colors.surface,
+                            drawerScrimColor: ui.colors.scrim,
                             onDrawerChanged: (opened) {
                               if (!opened) _closeVaultInfo();
                             },
@@ -833,6 +837,19 @@ class _WorkspaceState extends State<Workspace> {
                                       KLayout.entryList,
                                     ),
                                     backgroundColor: ui.colors.container,
+                                    elevation: 0,
+                                    shadowColor: Colors.transparent,
+                                    surfaceTintColor: Colors.transparent,
+                                    shape: const RoundedRectangleBorder(
+                                      borderRadius:
+                                          BorderRadiusDirectional.horizontal(
+                                            end: Radius.circular(
+                                              KRadius.dialog,
+                                            ),
+                                          ),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    semanticLabel: '导航菜单',
                                     child: SafeArea(
                                       child: _navigation(
                                         context,
@@ -996,21 +1013,24 @@ class _WorkspaceState extends State<Workspace> {
                           color: ui.colors.scrim,
                           onDismiss: () => _closeGenerator(compact: compact),
                         ),
-                        PasswordGeneratorPanel(
-                          session: _start!.session,
-                          host: widget.host,
-                          compact: compact,
-                          onClose: () => _closeGenerator(compact: compact),
-                          onUse: draft == null
-                              ? null
-                              : (candidate) {
-                                  if (_editorKey.currentState?.fillPassword(
-                                        candidate,
-                                      ) ??
-                                      false) {
-                                    _closeGenerator(compact: compact);
-                                  }
-                                },
+                        Padding(
+                          padding: keyboardPadding,
+                          child: PasswordGeneratorPanel(
+                            session: _start!.session,
+                            host: widget.host,
+                            compact: compact,
+                            onClose: () => _closeGenerator(compact: compact),
+                            onUse: draft == null
+                                ? null
+                                : (candidate) {
+                                    if (_editorKey.currentState?.fillPassword(
+                                          candidate,
+                                        ) ??
+                                        false) {
+                                      _closeGenerator(compact: compact);
+                                    }
+                                  },
+                          ),
                         ),
                       ],
                       if (_tagSheet) ...[
@@ -1020,14 +1040,17 @@ class _WorkspaceState extends State<Workspace> {
                           color: ui.colors.scrim,
                           onDismiss: _closeTagSheet,
                         ),
-                        SafeArea(
-                          minimum: const EdgeInsets.all(KSpace.lg),
-                          child: Center(
-                            child: _TagSheet(
-                              tags: _start?.tags ?? [],
-                              scope: _scope,
-                              onClose: _closeTagSheet,
-                              onPick: _tag,
+                        Padding(
+                          padding: keyboardPadding,
+                          child: SafeArea(
+                            minimum: const EdgeInsets.all(KSpace.lg),
+                            child: Center(
+                              child: _TagSheet(
+                                tags: _start?.tags ?? [],
+                                scope: _scope,
+                                onClose: _closeTagSheet,
+                                onPick: _tag,
+                              ),
                             ),
                           ),
                         ),

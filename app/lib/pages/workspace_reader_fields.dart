@@ -101,16 +101,7 @@ class _ReaderFieldsState extends State<_ReaderFields>
               (f.protected || (f.value?.isNotEmpty ?? false)),
         )
         .toList();
-    const order = ['Title', 'UserName', 'Password', 'URL', 'Notes'];
-    int rank(String key) {
-      final i = order.indexOf(key);
-      return i < 0 ? order.length : i;
-    }
-
-    allFields.sort((a, b) {
-      final position = rank(a.key).compareTo(rank(b.key));
-      return position == 0 ? a.key.compareTo(b.key) : position;
-    });
+    allFields.sort((a, b) => _compareWorkspaceFields(a.key, b.key));
     if (allFields.isEmpty) return const SizedBox.shrink();
     return _WorkspaceFieldCard(
       rows: [for (final f in allFields) _field(context, f)],

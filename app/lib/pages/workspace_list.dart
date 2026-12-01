@@ -722,7 +722,7 @@ class _EntryBadgeState extends State<_EntryBadge> {
       alignment: Alignment.center,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: fill,
+        color: _image == null ? fill : c.neutralC,
         borderRadius: BorderRadius.circular(radius),
       ),
       child: _image == null

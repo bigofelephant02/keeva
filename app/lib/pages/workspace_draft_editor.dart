@@ -71,6 +71,9 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   final _attachmentFocus = FocusNode();
   final _addFieldFocus = FocusNode();
   final _restoreFocus = FocusNode();
+  final _groupFocus = FocusNode();
+  final _tagFocus = FocusNode();
+  final _templateFocus = FocusNode();
   final _identities = <String, GlobalKey>{};
   final _unaccepted = <Object>{};
   final _groupNames = <String, String>{};
@@ -124,6 +127,9 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
     _attachmentFocus.dispose();
     _addFieldFocus.dispose();
     _restoreFocus.dispose();
+    _groupFocus.dispose();
+    _tagFocus.dispose();
+    _templateFocus.dispose();
     super.dispose();
   }
 
@@ -153,7 +159,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
 
   bool _apply(
     DraftChangeView change, {
-    bool showTemplateConflict = false,
+    FocusNode? templateOrigin,
     ValueChanged<String>? onIssue,
   }) {
     if (_busy) return false;
@@ -177,9 +183,9 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
       });
       return true;
     } on DraftIssueView catch (error) {
-      if (showTemplateConflict &&
+      if (templateOrigin != null &&
           error.kind == DraftIssueKindView.templateWouldRemoveFields) {
-        _confirmTemplate(change.template!, error.fields);
+        _confirmTemplate(change.template!, error.fields, templateOrigin);
       } else if (onIssue != null) {
         onIssue(_draftIssueText(error.kind));
       } else {
@@ -352,9 +358,9 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
     }
   }
 
-  void _openPrompt(Widget Function(VoidCallback) builder) {
+  void _openPrompt(Widget Function(VoidCallback) builder, {FocusNode? origin}) {
     if (_prompt != null || (_busy && _attachmentDecision == null)) return;
-    _promptOrigin = FocusManager.instance.primaryFocus;
+    _promptOrigin = origin ?? FocusManager.instance.primaryFocus;
     setState(() {
       _visibleField = null;
       _prompt = builder;
@@ -392,6 +398,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
     _openPrompt(
       (close) => KConfirmation(
         title: '放弃修改？',
+        detail: '未保存的修改将丢失。',
         cancel: '继续编辑',
         action: '放弃修改',
         danger: true,
@@ -460,11 +467,18 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
     }
   }
 
-  void _confirmTemplate(DraftTemplateView choice, List<String> names) {
+  void _confirmTemplate(
+    DraftTemplateView choice,
+    List<String> names,
+    FocusNode origin,
+  ) {
     _openPrompt(
+      origin: origin,
       (close) => KConfirmation(
         title: '更换模板？',
-        detail: names.map(_fieldLabel).join('、'),
+        detail:
+            '更换为${_draftTemplates[choice]}会移除已填字段：'
+            '${names.map(_fieldLabel).join('、')}。',
         cancel: '取消',
         action: '更换',
         onCancel: close,
@@ -540,6 +554,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                 label: '条目标题',
                 focus: _titleFocus,
                 obscure: title.isProtected,
+                grow: !title.isProtected,
                 invalid: _titleIssue != null,
                 unaccepted: _localInput,
                 nextEditGroup: _nextEditGroup,
@@ -610,12 +625,14 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                 : null) ??
             '所属分组',
         key: const Key('workspace-draft-group'),
+        focusNode: _groupFocus,
         kind: KButtonKind.quiet,
         glyph: Glyph.folder,
         onPressed: _pickGroup,
       ),
       if (_draft.template case final template? when _draft.entryId == null)
         KMenuAnchor(
+          childFocusNode: _templateFocus,
           menuChildren: [
             for (final option in _draftTemplates.entries)
               KMenuRow(
@@ -626,12 +643,13 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                     kind: DraftChangeKindView.setTemplate,
                     template: option.key,
                   ),
-                  showTemplateConflict: true,
+                  templateOrigin: _templateFocus,
                 ),
               ),
           ],
           builder: (_, menu) => KButton(
             _draftTemplates[template]!,
+            focusNode: _templateFocus,
             kind: KButtonKind.quiet,
             glyph: Glyph.chevron,
             onPressed: menu.open,
@@ -641,22 +659,12 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   );
 
   Widget _fields(KUi ui) {
-    final rows = <(String, Widget?)>[
+    final fields = <(String, Widget)>[
       for (final field in _draft.fields)
-        (field.name, field.name == 'Title' ? null : _buildField(field)),
-    ];
-    for (final removed in _draft.removedFields) {
-      rows.insert(removed.index, (removed.name, _removedField(removed)));
-    }
-    final fields =
-        [
-          for (final (index, (name, child)) in rows.indexed)
-            if (child != null)
-              (index: index, rank: _draftFieldRank(name), child: child),
-        ]..sort((a, b) {
-          final order = a.rank.compareTo(b.rank);
-          return order == 0 ? a.index.compareTo(b.index) : order;
-        });
+        if (field.name != 'Title') (field.name, _buildField(field)),
+      for (final field in _draft.removedFields)
+        (field.name, _removedField(field)),
+    ]..sort((a, b) => _compareWorkspaceFields(a.$1, b.$1));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: KSpace.sm,
@@ -669,7 +677,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
           ],
         ),
         if (fields.isNotEmpty)
-          _WorkspaceFieldCard(rows: [for (final row in fields) row.child]),
+          _WorkspaceFieldCard(rows: [for (final (_, child) in fields) child]),
         if (_customField)
           _DraftCustomField(
             key: const Key('workspace-draft-custom-field'),
@@ -784,15 +792,22 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                     ),
                   ),
                   if (_issue case final issue?)
-                    Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: ui.metrics.pageInset,
-                      ),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          issue,
-                          style: ui.style(ui.type.caption, color: c.error),
+                    SafeArea(
+                      top: false,
+                      bottom: widget.compact,
+                      child: Padding(
+                        padding: EdgeInsetsDirectional.fromSTEB(
+                          ui.metrics.pageInset,
+                          0,
+                          ui.metrics.pageInset,
+                          widget.compact ? KSpace.sm : 0,
+                        ),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            issue,
+                            style: ui.style(ui.type.caption, color: c.error),
+                          ),
                         ),
                       ),
                     ),
@@ -807,7 +822,12 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
         ),
         if (prompt != null) ...[
           ModalBarrier(color: c.scrim, dismissible: false),
-          FocusScope(child: prompt(_closePrompt)),
+          CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): cancel,
+            },
+            child: FocusScope(child: prompt(_closePrompt)),
+          ),
         ],
       ],
     );

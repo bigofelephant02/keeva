@@ -103,53 +103,45 @@ class _WorkspaceTotpState extends State<_WorkspaceTotp>
 
     return Padding(
       padding: const EdgeInsets.only(top: KSpace.md),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.surface,
-          border: Border.all(color: colors.outline),
-          borderRadius: BorderRadius.circular(KRadius.row),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(KSpace.md),
-          child: Row(
-            children: [
-              _WorkspaceBadge(
-                icon: const GlyphIcon(Glyph.timer),
-                fill: colors.tealC,
-                ink: colors.onTealC,
-              ),
-              const SizedBox(width: KSpace.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('一次性验证码', style: labelStyle),
-                    Text(display, style: codeStyle),
-                  ],
-                ),
-              ),
-              const SizedBox(width: KSpace.xs),
-              Stack(
-                alignment: AlignmentDirectional.centerEnd,
+      child: _WorkspaceRelatedCard(
+        child: Row(
+          children: [
+            _WorkspaceBadge(
+              icon: const GlyphIcon(Glyph.timer),
+              fill: colors.tealC,
+              ink: colors.onTealC,
+            ),
+            const SizedBox(width: KSpace.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ExcludeSemantics(
-                    child: Opacity(
-                      opacity: 0,
-                      child: Text('剩 000 秒', style: timerStyle),
-                    ),
-                  ),
-                  Text('剩 $amount 秒', style: timerStyle),
+                  Text('一次性验证码', style: labelStyle),
+                  Text(display, style: codeStyle),
                 ],
               ),
-              KIconAction(
-                key: const Key('workspace-copy-totp'),
-                label: '复制验证码',
-                glyph: Glyph.copy,
-                preventRepeat: true,
-                onPressed: _copy,
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: KSpace.xs),
+            Stack(
+              alignment: AlignmentDirectional.centerEnd,
+              children: [
+                ExcludeSemantics(
+                  child: Opacity(
+                    opacity: 0,
+                    child: Text('剩 000 秒', style: timerStyle),
+                  ),
+                ),
+                Text('剩 $amount 秒', style: timerStyle),
+              ],
+            ),
+            KIconAction(
+              key: const Key('workspace-copy-totp'),
+              label: '复制验证码',
+              glyph: Glyph.copy,
+              preventRepeat: true,
+              onPressed: _copy,
+            ),
+          ],
         ),
       ),
     );

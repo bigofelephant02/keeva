@@ -21,13 +21,19 @@ String _fieldLabel(String name) => switch (name) {
   _ => name,
 };
 
-int _draftFieldRank(String name) => switch (name) {
-  'UserName' => 0,
-  'Password' => 1,
-  'URL' => 2,
-  'Notes' => 4,
-  _ => 3,
+int _workspaceFieldRank(String name) => switch (name) {
+  'Title' => 0,
+  'UserName' => 1,
+  'Password' => 2,
+  'URL' => 3,
+  'Notes' => 5,
+  _ => 4,
 };
+
+int _compareWorkspaceFields(String a, String b) {
+  final rank = _workspaceFieldRank(a).compareTo(_workspaceFieldRank(b));
+  return rank == 0 ? a.compareTo(b) : rank;
+}
 
 Widget _fieldBadge(KUi ui, String name) {
   final c = ui.colors;
@@ -54,6 +60,7 @@ class _DraftText extends StatefulWidget {
     this.focus,
     this.obscure = false,
     this.multiline = false,
+    this.grow = false,
     this.readOnly = false,
     this.invalid = false,
     this.trailing,
@@ -61,7 +68,7 @@ class _DraftText extends StatefulWidget {
 
   final Object identity;
   final String accepted, label;
-  final bool obscure, multiline, readOnly, invalid;
+  final bool obscure, multiline, grow, readOnly, invalid;
   final bool Function(String, BigInt) onInput;
   final void Function(Object, bool) unaccepted;
   final BigInt Function() nextEditGroup;
@@ -178,6 +185,7 @@ class _DraftTextState extends State<_DraftText> {
     obscure: widget.obscure,
     readOnly: widget.readOnly,
     lines: widget.multiline && !widget.obscure ? 3 : 1,
+    grow: widget.grow,
     semanticLabel: widget.label,
     hint: widget.label,
     error: _rejected || widget.invalid,
@@ -286,6 +294,7 @@ class _DraftFieldRow extends StatelessWidget {
                   readOnly: readOnly,
                   obscure: secret && !revealed,
                   multiline: name == 'Notes',
+                  grow: name == 'Notes' && !secret,
                   unaccepted: onLocalInput,
                   nextEditGroup: nextEditGroup,
                   history: history,

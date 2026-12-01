@@ -15,7 +15,7 @@ extension on _WorkspaceState {
       Key key,
       BrowseScopeView scope,
       String label,
-      IdentityGlyph glyph,
+      Widget icon,
       Color fill,
       Color ink, {
       int depth = 0,
@@ -25,7 +25,7 @@ extension on _WorkspaceState {
         _NavigationRow(
           key: key,
           label: label,
-          icon: IdentityGlyphIcon(glyph),
+          icon: icon,
           fill: fill,
           ink: ink,
           rail: rail,
@@ -39,16 +39,31 @@ extension on _WorkspaceState {
 
     void addGroups(List<GroupNodeView> groups, int depth) {
       for (final group in groups) {
+        final ink = depth.isEven ? c.onBlueC : c.onTealC;
+        final initial = rail ? entryMonogram(group.name) : '';
         addScope(
           Key('group-${group.id}'),
           BrowseScopeView(kind: ScopeKindView.group, value: group.id),
           group.name,
-          IdentityGlyph.folder,
+          initial.isEmpty
+              ? const IdentityGlyphIcon(IdentityGlyph.folder)
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    initial,
+                    maxLines: 1,
+                    style: ui
+                        .style(ui.type.navigation, color: ink)
+                        .copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
           depth.isEven ? c.blueC : c.tealC,
-          depth.isEven ? c.onBlueC : c.onTealC,
+          ink,
           depth: depth,
         );
-        if (!drawer && depth < 2) addGroups(group.children, depth + 1);
+        if (!rail && !drawer && depth < 2) {
+          addGroups(group.children, depth + 1);
+        }
       }
     }
 
@@ -56,16 +71,16 @@ extension on _WorkspaceState {
       const Key('group-all'),
       const BrowseScopeView(kind: ScopeKindView.all),
       '全部',
-      IdentityGlyph.vault,
-      c.blue,
-      c.surface,
+      const IdentityGlyphIcon(IdentityGlyph.vault),
+      c.primary,
+      c.onPrimary,
       count: results?.totalEntries ?? start?.totalEntries,
     );
     addScope(
       const Key('workspace-favorites'),
       const BrowseScopeView(kind: ScopeKindView.favorites),
       '收藏',
-      IdentityGlyph.star,
+      const IdentityGlyphIcon(IdentityGlyph.star),
       c.rose,
       c.surface,
       count: results?.favoriteEntries ?? start?.favoriteEntries,
@@ -179,7 +194,7 @@ extension on _WorkspaceState {
       const Key('workspace-recycle'),
       const BrowseScopeView(kind: ScopeKindView.recycle),
       '回收站',
-      IdentityGlyph.trash,
+      const IdentityGlyphIcon(IdentityGlyph.trash),
       c.roseC,
       c.onRoseC,
     );
@@ -218,9 +233,10 @@ extension on _WorkspaceState {
               key: const Key('lock'),
               label: '锁定密码库',
               icon: const GlyphIcon(Glyph.lock),
-              fill: c.blueC,
-              ink: c.onBlueC,
+              fill: c.primaryContainer,
+              ink: c.onPrimaryContainer,
               rail: rail,
+              tonalCommand: true,
               onTap: widget.onLock,
             ),
           ],
@@ -382,12 +398,13 @@ class _NavigationRow extends StatelessWidget {
     this.depth = 0,
     this.count,
     this.selected = false,
+    this.tonalCommand = false,
     this.focusNode,
   });
   final String label;
   final Widget icon;
   final Color fill, ink;
-  final bool rail, selected;
+  final bool rail, selected, tonalCommand;
   final int depth;
   final int? count;
   final VoidCallback onTap;
@@ -395,17 +412,20 @@ class _NavigationRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
+    final artwork = IconTheme.merge(
+      data: IconThemeData(size: KIconSize.md, color: ink),
+      child: icon,
+    );
     final mark = Container(
       width: KIconSize.lg,
       height: KIconSize.lg,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
-      child: IconTheme.merge(
-        data: IconThemeData(size: KIconSize.md, color: ink),
-        child: icon,
-      ),
+      decoration: tonalCommand
+          ? null
+          : BoxDecoration(color: fill, shape: BoxShape.circle),
+      child: artwork,
     );
-    final row = KListAction(
+    Widget row = KListAction(
       label: count == null ? label : '$label，$count 个条目',
       selected: selected,
       onPressed: onTap,
@@ -428,7 +448,9 @@ class _NavigationRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: ui.style(
                         ui.type.navigation,
-                        color: selected
+                        color: tonalCommand
+                            ? ink
+                            : selected
                             ? ui.colors.onPrimaryContainer
                             : ui.colors.onSurface,
                       ),
@@ -448,7 +470,18 @@ class _NavigationRow extends StatelessWidget {
               ),
             ),
     );
-    return rail ? Tooltip(message: label, child: row) : row;
+    if (tonalCommand) {
+      row = DecoratedBox(
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: BorderRadius.circular(KRadius.control),
+        ),
+        child: row,
+      );
+    }
+    return rail || tonalCommand
+        ? KTooltip(message: label, excludeFromSemantics: true, child: row)
+        : row;
   }
 }
 
