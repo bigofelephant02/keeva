@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
@@ -76,6 +78,47 @@ void main() {
       (CredentialKeyFileChangeView.replace, second, true),
     ]);
     expect(api.released, [first]);
+  });
+
+  testWidgets('改密使用桥接评分，三栏独立显示，提交后不恢复明文', (t) async {
+    await _openCredentials(t, api);
+    final meter = find.byType(KStrengthMeter);
+    expect(t.widget<KStrengthMeter>(meter).empty, isTrue);
+    api.strengthScore = 0;
+    addTearDown(() => api.strengthScore = 2);
+    await _fill(t);
+    expect(t.widget<KStrengthMeter>(meter).empty, isFalse);
+    expect(t.widget<KStrengthMeter>(meter).score, 0);
+    const fields = ['current', 'new', 'confirm'];
+    bool obscured(String name) =>
+        t.widget<KInputSurface>(workspaceKey('library-$name-password')).obscure;
+    for (final (i, name) in fields.indexed) {
+      await tapWorkspace(t, 'toggle-library-$name-password-visibility');
+      for (final (j, other) in fields.indexed) {
+        expect(obscured(other), j > i);
+      }
+    }
+    final pending = Completer<void>();
+    api.saveBarrier = pending.future;
+    api.nextSaveIssue = DraftSaveIssueView.currentCredentialRejected;
+    await t.tap(workspaceKey('library-credentials-save'));
+    await t.pump();
+    for (final name in fields) {
+      expect(obscured(name), isTrue);
+      expect(
+        t
+            .widget<KIconAction>(
+              workspaceKey('toggle-library-$name-password-visibility'),
+            )
+            .onPressed,
+        isNull,
+      );
+    }
+    pending.complete();
+    await t.pumpAndSettle();
+    for (final name in fields) {
+      expect(obscured(name), isTrue);
+    }
   });
 
   testWidgets('手机大字号仍可编辑；保存未定后重开只核对已有请求', (t) async {

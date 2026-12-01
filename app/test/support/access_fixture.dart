@@ -46,6 +46,13 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
     paused = false;
   }
 
+  // A bridge projection, not a second implementation of the strength estimator.
+  int strengthScore = 2;
+
+  @override
+  StrengthView crateApiVaultPasswordStrength({required String password}) =>
+      StrengthView(score: strengthScore, guessesLog10: 0);
+
   @override
   AccessView crateApiAccessAccessView() {
     final vault = target;

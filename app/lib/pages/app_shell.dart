@@ -69,7 +69,8 @@ class _AppShellState extends State<AppShell> {
   (String?, Key)? _workspaceIdentity;
   bool _menuUpdateQueued = false;
   (bool, bool)? _lastMenuItems;
-  // Locking also discards the form behind the mobile settings route.
+  MaterialPageRoute<void>? _settingsRoute;
+  // Locking also discards any form behind settings.
   Key _unlockForm = UniqueKey();
   bool _creating = false;
   bool _creatingBusy = false;
@@ -79,7 +80,12 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     _updates = widget.host.changes.listen((_) {
-      if (mounted) setState(_readAccess);
+      if (!mounted) return;
+      final wasUnlocked = _view.phase == AccessPhase.unlocked;
+      setState(_readAccess);
+      if (wasUnlocked && _view.phase != AccessPhase.unlocked) {
+        _dismissSettings();
+      }
     });
     _events = widget.host.events.listen(_onEvent);
     _menus = widget.platform.menuSelections().listen(_onMenu);
@@ -92,7 +98,9 @@ class _AppShellState extends State<AppShell> {
   bool get _hasNativeEditMenu => defaultTargetPlatform == TargetPlatform.macOS;
 
   _WorkspaceState? get _activeWorkspace =>
-      _view.phase == AccessPhase.unlocked ? _workspaceKey.currentState : null;
+      _settingsRoute == null && _view.phase == AccessPhase.unlocked
+      ? _workspaceKey.currentState
+      : null;
 
   void _onMenu(String item) {
     if (!mounted) return;
@@ -165,7 +173,11 @@ class _AppShellState extends State<AppShell> {
         });
       case EventView_Locked(:final reason):
         KStatusToast.dismiss(context);
-        setState(() => _unlockForm = UniqueKey());
+        _dismissSettings();
+        setState(() {
+          _creating = false;
+          _unlockForm = UniqueKey();
+        });
         final message = lockReasonText(reason);
         if (message != null) {
           KStatusToast.show(context, message);
@@ -202,19 +214,25 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _settings() async {
-    if (!KUi.of(context).touch) {
-      await widget.platform.openWindow(
-        'settingsMain',
-        'appSettings',
-        title: '设置',
-      );
+    if (_settingsRoute != null || ModalRoute.of(context)?.isCurrent != true) {
       return;
     }
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => AppSettingsPage(host: widget.host),
-      ),
+    final route = MaterialPageRoute<void>(
+      builder: (_) => AppSettingsPage(host: widget.host),
     );
+    _settingsRoute = route;
+    _queueMenuItems();
+    try {
+      await Navigator.of(context).push(route);
+    } finally {
+      _settingsRoute = null;
+      if (mounted) _queueMenuItems();
+    }
+  }
+
+  void _dismissSettings() {
+    final route = _settingsRoute;
+    if (route != null && route.isActive) route.navigator?.removeRoute(route);
   }
 
   Future<void> _create(String name, String master) async {
@@ -256,7 +274,9 @@ class _AppShellState extends State<AppShell> {
         key: _workspaceKey,
         target: _view.target,
         onSettings: _settings,
-        menuSelections: widget.platform.menuSelections(),
+        menuSelections: widget.platform.menuSelections().where(
+          (_) => _settingsRoute == null,
+        ),
         onEditMenuChanged: _hasNativeEditMenu ? _queueMenuItems : null,
         host: widget.host,
         onLock: () => widget.host.run(lock()),

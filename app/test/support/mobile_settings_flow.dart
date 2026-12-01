@@ -73,9 +73,7 @@ Future<void> checkMobileSettingsReturn(
   api.phase = AccessPhase.locked;
   await host.run(changed);
   await tester.pumpAndSettle();
-  expect(key('settings-return'), findsOneWidget);
-  await tester.binding.handlePopRoute();
-  await tester.pumpAndSettle();
+  expect(key('settings-return'), findsNothing);
   expect(key('password'), findsOneWidget);
   expect(key('entry-synthetic'), findsNothing);
   expect(key('group-all'), findsNothing);

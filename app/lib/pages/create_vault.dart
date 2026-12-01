@@ -25,32 +25,50 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
   final _name = TextEditingController();
   final _master = TextEditingController();
   final _confirm = TextEditingController();
+  final _nameFocus = FocusNode();
+  final _masterFocus = FocusNode();
+  final _confirmFocus = FocusNode();
+  int _score = 0;
   bool _revealMaster = false;
   bool _revealConfirm = false;
-  String? _mismatch;
+  bool _submitted = false;
+
+  String? get _nameError => _name.text.trim().isEmpty ? '请输入库名。' : null;
+  String? get _masterError => _master.text.isEmpty ? '请输入主密码。' : null;
+  String? get _confirmError {
+    if (_confirm.text.isEmpty) return '请确认主密码。';
+    return _confirm.text != _master.text ? '两次输入的主密码不同。' : null;
+  }
+
+  void _updateStrength(String value) {
+    setState(
+      () =>
+          _score = value.isEmpty ? 0 : passwordStrength(password: value).score,
+    );
+  }
 
   Future<void> _submit() async {
     if (widget.busy) return;
-    if (_master.text.isEmpty) {
-      setState(() => _mismatch = '请输入主密码。');
-      return;
-    }
-    if (_master.text != _confirm.text) {
-      setState(() => _mismatch = '两次输入的主密码不一致。');
-      return;
-    }
-    // 提交后恢复隐藏，忙碌结束时密码不会重新以明文出现。
     setState(() {
-      _mismatch = null;
       _revealMaster = false;
       _revealConfirm = false;
+      _submitted = true;
     });
+    for (final (issue, focus) in [
+      (_nameError, _nameFocus),
+      (_masterError, _masterFocus),
+      (_confirmError, _confirmFocus),
+    ]) {
+      if (issue != null) {
+        focus.requestFocus();
+        return;
+      }
+    }
     await widget.onSubmit(_name.text.trim(), _master.text);
   }
 
   @override
   Widget build(BuildContext context) {
-    final error = _mismatch ?? widget.error;
     final ui = KUi.of(context);
     return _AccessCard(
       child: Column(
@@ -63,6 +81,11 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
             label: '库名',
             fieldKey: const Key('create-name'),
             controller: _name,
+            focusNode: _nameFocus,
+            error: _submitted ? _nameError : null,
+            onChanged: (_) {
+              if (_submitted) setState(() {});
+            },
             autofocus: true,
             enabled: !widget.busy,
           ),
@@ -70,6 +93,9 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
             label: '主密码',
             fieldKey: const Key('create-password'),
             controller: _master,
+            focusNode: _masterFocus,
+            error: _submitted ? _masterError : null,
+            onChanged: _updateStrength,
             obscure: !_revealMaster || widget.busy,
             enabled: !widget.busy,
             trailing: KIconAction(
@@ -81,10 +107,17 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                   : () => setState(() => _revealMaster = !_revealMaster),
             ),
           ),
+          KStrengthMeter(empty: _master.text.isEmpty, score: _score),
+          const SizedBox(height: KSpace.md),
           KField(
             label: '确认主密码',
             fieldKey: const Key('create-confirm'),
             controller: _confirm,
+            focusNode: _confirmFocus,
+            error: _submitted ? _confirmError : null,
+            onChanged: (_) {
+              if (_submitted) setState(() {});
+            },
             obscure: !_revealConfirm || widget.busy,
             enabled: !widget.busy,
             trailing: KIconAction(
@@ -96,7 +129,6 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                   : () => setState(() => _revealConfirm = !_revealConfirm),
             ),
             onSubmitted: (_) => _submit(),
-            error: error,
           ),
           const SizedBox(height: KSpace.md),
           Text(
@@ -104,6 +136,14 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
             key: const Key('create-notice'),
             style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
           ),
+          if (widget.error case final error?)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                error,
+                style: ui.style(ui.type.caption, color: ui.colors.error),
+              ),
+            ),
           const SizedBox(height: KSpace.xl),
           KButton(
             widget.busy ? '正在创建…' : '选择位置并创建',
@@ -128,6 +168,9 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
 
   @override
   void dispose() {
+    _nameFocus.dispose();
+    _masterFocus.dispose();
+    _confirmFocus.dispose();
     _name.dispose();
     _master.dispose();
     _confirm.dispose();

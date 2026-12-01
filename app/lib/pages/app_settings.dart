@@ -1,4 +1,4 @@
-// 应用设置（product.md §11）。窗口和移动页面共用同一套设置内容。
+// 应用设置（product.md §11）。桌面和手机共用应用内页面。
 
 import 'dart:async';
 
@@ -221,12 +221,12 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                 if (!popped && detailOnly) _returnToCategories();
               },
               child: CallbackShortcuts(
-                bindings: detailOnly
-                    ? {
-                        const SingleActivator(LogicalKeyboardKey.escape):
-                            _returnToCategories,
-                      }
-                    : const {},
+                bindings: {
+                  if (detailOnly || Navigator.canPop(context))
+                    const SingleActivator(LogicalKeyboardKey.escape): detailOnly
+                        ? _returnToCategories
+                        : () => Navigator.maybePop(context),
+                },
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -288,17 +288,17 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
           vertical: ui.touch ? KSpace.xl : KSpace.lg,
         ),
         children: [
-          if (compact) ...[
-            if (Navigator.canPop(context))
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: KIconAction(
-                  key: const Key('settings-return'),
-                  label: '返回',
-                  icon: Icons.arrow_back,
-                  onPressed: () => Navigator.maybePop(context),
-                ),
+          if (Navigator.canPop(context))
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: KIconAction(
+                key: const Key('settings-return'),
+                label: '返回',
+                icon: Icons.arrow_back,
+                onPressed: () => Navigator.maybePop(context),
               ),
+            ),
+          if (compact) ...[
             Semantics(
               header: true,
               child: Text(

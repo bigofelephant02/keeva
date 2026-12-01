@@ -100,7 +100,7 @@ H5 设计稿随浏览器可用宽高重排，正式 Flutter 使用真实窗口�
 
 ### 应用设置
 
-- [应用设置](../design/reference/keelune-review.html#settings)的目标是应用内页面。桌面用 `⌘,` 打开。当前 Flutter 仍使用独立窗口。当前库设置与应用设置分开。
+- [应用设置](../design/reference/keelune-review.html#settings)使用应用内页面。桌面用 `⌘,` 打开。再次使用此快捷键不会叠加页面。锁定后直接返回解锁页。当前库设置与应用设置分开。
 - 外观、安全、剪贴板共用分类与详情布局。同一窗口切换分类时，三类详情的标题和首张卡片分别从同一高度起排。
 - 可用宽度小于 600 dp 时使用单栏。触屏视口短边小于 600 dp 时也使用单栏。手机横屏仍逐级导航。
 - 单栏先显示分类列表。选择分类后进入详情。返回时恢复该分类的焦点。
@@ -379,5 +379,5 @@ Dashboard 侧栏在收起时保留导航配色与选中底色。条目行使用 
 | KDialog、KAlertDialog | controls/overlays | 19 | 弹窗、确认 | 待迁（第一个弹窗） |
 | KEntryIcon、KEntryListItem | components | 3 | 条目列表 | 待迁（条目页） |
 | KDetailPane、KDetailField | entry_detail | 8 | 条目详情 | 待迁（条目页） |
-| KStrengthMeter | 无（老版只在生成器显示熵位数文字） | — | 新建与修改主密码的强度条 | H5 已补齐，待写 token 与迁入 |
+| KStrengthMeter | ui/src/k_strength_meter.dart | — | 新建与修改主密码的强度条 | 已接入 Rust 强度评分 |
 | KSecondaryAction、KCheckbox、KConfirmDialog、KListRow、KContentState、KCategoryIcon、KNameAvatar、KEditorField | 各文件 | 0 | — | 不迁 |

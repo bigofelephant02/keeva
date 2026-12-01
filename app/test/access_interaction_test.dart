@@ -241,6 +241,56 @@ void main() {
     expect(api.created, isEmpty);
   });
 
+  testWidgets('新建逐项提示，焦点指向首个无效字段，强度取自桥接', (t) async {
+    await pump(t, const []);
+    await t.tap(find.byKey(const Key('create')));
+    await t.pumpAndSettle();
+    Finder field(String name) => find.byKey(Key('create-$name'));
+    KStrengthMeter meter() =>
+        t.widget<KStrengthMeter>(find.byType(KStrengthMeter));
+    bool obscured(String name) => t.widget<KInputSurface>(field(name)).obscure;
+    Future<void> submit() async {
+      await t.ensureVisible(field('submit'));
+      await t.tap(field('submit'));
+      await t.pumpAndSettle();
+    }
+
+    expect(meter().empty, isTrue);
+    await t.enterText(field('name'), '  ');
+    await submit();
+    expect(find.text('请输入库名。'), findsOneWidget);
+    expect(find.text('请输入主密码。'), findsOneWidget);
+    expect(find.text('请确认主密码。'), findsOneWidget);
+    expect(focused(t, const Key('create-name')), isTrue);
+
+    await t.enterText(field('name'), '合成库');
+    await submit();
+    expect(focused(t, const Key('create-password')), isTrue);
+    api.strengthScore = 4;
+    addTearDown(() => api.strengthScore = 2);
+    await t.enterText(field('password'), 'x');
+    await t.pumpAndSettle();
+    expect(meter().empty, isFalse);
+    expect(meter().score, 4);
+    await t.enterText(field('confirm'), 'y');
+    for (final name in ['password', 'confirm']) {
+      await t.tap(find.byKey(Key('toggle-create-$name-visibility')));
+      await t.pump();
+    }
+    await submit();
+    expect(find.text('两次输入的主密码不同。'), findsOneWidget);
+    expect(focused(t, const Key('create-confirm')), isTrue);
+    expect(obscured('password'), isTrue);
+    expect(obscured('confirm'), isTrue);
+    expect(api.created, isEmpty);
+    await t.enterText(field('confirm'), 'x');
+    await t.pump();
+    expect(find.text('两次输入的主密码不同。'), findsNothing);
+    await t.enterText(field('password'), '');
+    await t.pump();
+    expect(meter().empty, isTrue);
+  });
+
   testWidgets('新建：显示明文后提交，主密码与确认重新隐藏', (tester) async {
     await pump(tester, const []);
     stubSavePanel(tester, null);
@@ -1052,10 +1102,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      if (inSettings) {
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-      }
+      expect(find.byKey(const Key('settings-return')), findsNothing);
       final editable = tester.widget<EditableText>(
         find.descendant(of: field, matching: find.byType(EditableText)),
       );

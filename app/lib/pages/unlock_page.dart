@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart' show OpenErrorView;
-import '../src/rust/api/vault.dart' show UnavailableReasonView;
+import '../src/rust/api/vault.dart'
+    show UnavailableReasonView, passwordStrength;
 import '../theme/theme.dart';
 import '../ui/glyphs.dart' show EntryArt, Glyph, GlyphIcon, IdentityGlyph;
 import '../ui/ui.dart';

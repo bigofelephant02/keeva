@@ -8,6 +8,7 @@ class CredentialsFixture extends WorkspaceStructureFixture {
   final released = <BigInt>[];
   final submissions = <(CredentialKeyFileChangeView, BigInt?, bool)>[];
   final verifications = <BigInt>[];
+  Future<void>? saveBarrier;
   DraftSaveIssueView? nextSaveIssue;
   DraftSaveIssueView? nextPickerIssue;
   final submission = BigInt.from(905);
@@ -17,6 +18,7 @@ class CredentialsFixture extends WorkspaceStructureFixture {
     picks.clear();
     released.clear();
     submissions.clear();
+    saveBarrier = null;
     verifications.clear();
     nextSaveIssue = null;
     nextPickerIssue = null;
@@ -81,6 +83,7 @@ class CredentialsFixture extends WorkspaceStructureFixture {
           change.newPassword.isNotEmpty &&
           change.confirmation == change.newPassword,
     ));
+    await saveBarrier;
     final issue = nextSaveIssue;
     nextSaveIssue = null;
     return CredentialSaveRequestView(

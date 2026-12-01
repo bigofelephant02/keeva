@@ -16,7 +16,6 @@ import 'package:flutter/services.dart'
         rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/app_settings.dart';
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/pages/unlock_page.dart';
 import 'package:keelune/platform/platform_channel.dart';
@@ -424,9 +423,14 @@ void main() {
 
   testWidgets('settings layouts and palettes', (tester) async {
     await tester.runAsync(_loadFonts);
+    late MockStreamHandlerEventSink menu;
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
       const EventChannel('keelune/platform/events'),
-      MockStreamHandler.inline(onListen: (_, _) {}),
+      MockStreamHandler.inline(
+        onListen: (_, events) {
+          menu = events;
+        },
+      ),
     );
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
@@ -477,11 +481,14 @@ void main() {
                   .copyWith(textScaler: TextScaler.linear(textScale)),
               child: KFocusVisibility(child: child!),
             ),
-            home: AppSettingsPage(host: host),
+            home: AppShell(host: host, platform: const PlatformChannel()),
           ),
         ),
       );
       await tester.pumpAndSettle();
+      menu.success({'event': 'menuSelected', 'item': 'appSettings'});
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('settings-return')), findsOneWidget);
       if (category != null) {
         await tester.tap(find.byKey(Key('settings-category-$category')));
         await tester.pumpAndSettle();
@@ -895,6 +902,26 @@ void main() {
       ),
     );
   }
+
+  testWidgets(
+    'create-strength-validation',
+    (t) => shot(
+      t,
+      'create-strength-validation',
+      recent: [],
+      act: (t) async {
+        await t.tap(find.byKey(const Key('create')));
+        await t.pumpAndSettle();
+        await t.enterText(
+          find.byKey(const Key('create-password')),
+          'synthetic',
+        );
+        await t.tap(find.byKey(const Key('create-submit')));
+        await t.pumpAndSettle();
+        expect(find.text('请确认主密码。'), findsOneWidget);
+      },
+    ),
+  );
 
   testWidgets(
     'unlock',

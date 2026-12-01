@@ -49,6 +49,8 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
   var _policy = _LibraryKeyFilePolicy.keep;
   _LibraryKeyFile? _picked;
   String? _issue;
+  final _visible = <TextEditingController>{};
+  int _score = 0;
   bool _picking = false;
   bool _saving = false;
   late bool _verify = widget.verifying;
@@ -62,7 +64,44 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
       _confirmation.text.isNotEmpty &&
       (_policy != _LibraryKeyFilePolicy.replace || _picked != null);
 
-  void _edit() => setState(() => _issue = null);
+  KField _passwordField({
+    required String label,
+    required String key,
+    required TextEditingController controller,
+    bool autofocus = false,
+    ValueChanged<String>? onSubmitted,
+  }) {
+    final visible = _editable && _visible.contains(controller);
+    return KField(
+      label: label,
+      fieldKey: Key(key),
+      controller: controller,
+      enabled: _editable,
+      obscure: !visible,
+      autofocus: autofocus,
+      trailing: KIconAction(
+        key: Key('toggle-$key-visibility'),
+        glyph: visible ? Glyph.eyeOff : Glyph.eye,
+        label: '${visible ? '隐藏' : '显示'}$label',
+        onPressed: !_editable
+            ? null
+            : () => setState(() {
+                if (visible) {
+                  _visible.remove(controller);
+                } else {
+                  _visible.add(controller);
+                }
+              }),
+      ),
+      onChanged: (value) => setState(() {
+        _issue = null;
+        if (controller == _new) {
+          _score = value.isEmpty ? 0 : passwordStrength(password: value).score;
+        }
+      }),
+      onSubmitted: onSubmitted,
+    );
+  }
 
   void _release(_LibraryKeyFile? file) {
     if (file != null) unawaited(widget.onReleaseKeyFile(file.reference));
@@ -81,7 +120,10 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
 
   Future<void> _pickKeyFile() async {
     if (!_editable) return;
-    setState(() => _picking = true);
+    setState(() {
+      _visible.clear();
+      _picking = true;
+    });
     final pick = widget.onPickKeyFile;
     final release = widget.onReleaseKeyFile;
     try {
@@ -112,7 +154,10 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
 
   Future<void> _submit() async {
     if (_busy || (!_verify && !_canSubmit)) return;
-    setState(() => _saving = true);
+    setState(() {
+      _visible.clear();
+      _saving = true;
+    });
     final picked = _picked;
     final release = widget.onReleaseKeyFile;
     _CredentialSaveResult result;
@@ -196,30 +241,22 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
         spacing: KSpace.sm,
         children: [
           if (!_verify) ...[
-            KField(
+            _passwordField(
               label: '当前主密码',
-              fieldKey: const Key('library-current-password'),
+              key: 'library-current-password',
               controller: _current,
-              enabled: _editable,
-              obscure: true,
               autofocus: true,
-              onChanged: (_) => _edit(),
             ),
-            KField(
+            _passwordField(
               label: '新主密码',
-              fieldKey: const Key('library-new-password'),
+              key: 'library-new-password',
               controller: _new,
-              enabled: _editable,
-              obscure: true,
-              onChanged: (_) => _edit(),
             ),
-            KField(
+            KStrengthMeter(empty: _new.text.isEmpty, score: _score),
+            _passwordField(
               label: '确认新主密码',
-              fieldKey: const Key('library-confirm-password'),
+              key: 'library-confirm-password',
               controller: _confirmation,
-              enabled: _editable,
-              obscure: true,
-              onChanged: (_) => _edit(),
               onSubmitted: (_) => _submit(),
             ),
             Text('密钥文件', style: ui.style(ui.type.body)),
