@@ -23,6 +23,7 @@ import 'package:keelune/src/rust/api/access.dart' as access;
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart' show KDurations;
+import 'package:keelune/ui/glyphs.dart' show IdentityGlyph, IdentityGlyphIcon;
 
 const vaultB64 = String.fromEnvironment('SYNTHETIC_VAULT_B64');
 
@@ -119,6 +120,62 @@ void main() {
     await t.tap(find.byKey(const Key('copy-Password')));
     await settle(t);
     expect(platform.clipboard == 'SYNTHETIC_SENTINEL', isTrue);
+
+    final fieldCard = find.byKey(const Key('workspace-field-card'));
+    await t.ensureVisible(fieldCard);
+    await settle(t);
+    final readerRect = t.getRect(fieldCard);
+    const badges = {
+      'UserName': IdentityGlyph.identity,
+      'Password': IdentityGlyph.lock,
+    };
+    double badgeLeft(String prefix, String field, IdentityGlyph glyph) => t
+        .getTopLeft(
+          find.descendant(
+            of: find.byKey(Key('$prefix$field')),
+            matching: find.byWidgetPredicate(
+              (widget) => widget is IdentityGlyphIcon && widget.glyph == glyph,
+            ),
+          ),
+        )
+        .dx;
+    final readerBadgeLeft = {
+      for (final badge in badges.entries)
+        badge.key: badgeLeft('field-', badge.key, badge.value),
+    };
+    final edit = find.byKey(const Key('workspace-edit-entry'));
+    await t.ensureVisible(edit);
+    await t.tap(edit);
+    await settle(t);
+    final editor = find.byKey(const Key('workspace-draft-editor'));
+    expect(editor, findsOneWidget);
+    // Only the horizontal coordinates matter. Do not scroll the taller card
+    // into view: that can unmount the title in a short window.
+    final editorRect = t.getRect(fieldCard);
+    expect(editorRect.left, readerRect.left, reason: '字段卡左边缘');
+    expect(editorRect.right, readerRect.right, reason: '字段卡右边缘');
+    for (final badge in badges.entries) {
+      expect(
+        badgeLeft('draft-field-', badge.key, badge.value),
+        readerBadgeLeft[badge.key],
+        reason: '${badge.key} 图标左边缘',
+      );
+    }
+
+    final titleInput = find.descendant(
+      of: find.byKey(const Key('workspace-draft-title')),
+      matching: find.byType(EditableText),
+    );
+    await t.ensureVisible(titleInput);
+    await t.tap(titleInput);
+    await settle(t);
+    expect(t.widget<EditableText>(titleInput).focusNode.hasFocus, isTrue);
+    final cancel = find.byKey(const Key('workspace-draft-cancel'));
+    await t.ensureVisible(cancel);
+    await t.tap(cancel);
+    await settle(t);
+    expect(editor, findsNothing);
+    expect(edit, findsOneWidget);
 
     final history = find.byKey(const Key('workspace-history'));
     await t.ensureVisible(history);
