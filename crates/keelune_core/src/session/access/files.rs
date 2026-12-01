@@ -142,7 +142,7 @@ impl Core {
         let Some((job, read)) = opened else {
             return reply;
         };
-        let result = job.task.read(read, self.supports_safe_save);
+        let result = job.task.read(read);
         self.edit_access(&mut reply, |s, reply| {
             s.access.reading.remove(&token);
             let selected = job.file.expect("read jobs have a file reference");
@@ -437,7 +437,7 @@ impl Task {
         }
     }
 
-    fn read(&self, read: FileRead, supports_safe_save: bool) -> Result<Decoded, OpenError> {
+    fn read(&self, read: FileRead) -> Result<Decoded, OpenError> {
         let FileRead {
             bytes,
             identity,
@@ -465,7 +465,7 @@ impl Task {
             let canonical = canonical.as_deref().map(String::as_str);
             let database = kdbx::read_with_canonical_factors(db, digest, canonical)
                 .map_err(OpenError::Read)?;
-            let draft_auth = if supports_safe_save && writable == Some(true) {
+            let draft_auth = if writable == Some(true) {
                 Option::<FileIdentity>::and_then(identity, |identity| {
                     draft::Authenticated::new(identity, db, digest, canonical)
                 })

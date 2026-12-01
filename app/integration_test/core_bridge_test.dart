@@ -61,18 +61,14 @@ void main() {
     expect(access.accessView().phase, access.AccessPhase.unlocked);
     expect(access.accessView().target?.kdbxMinor, 1);
     final start = workspaceStart();
-    expect(
-      start.writeRestriction,
-      WriteRestrictionView.safePublicationUnavailable,
-    );
-    expect(find.byKey(const Key('workspace-new-entry')), findsNothing);
-    final readOnlyMark = find.byKey(const Key('workspace-vault-read-only'));
-    if (readOnlyMark.evaluate().isEmpty) {
+    expect(start.writeRestriction, isNull);
+    expect(find.byKey(const Key('workspace-new-entry')), findsOneWidget);
+    expect(find.byKey(const Key('workspace-vault-read-only')), findsNothing);
+    final info = find.byKey(const Key('workspace-library-info'));
+    if (info.hitTestable().evaluate().isEmpty) {
       await t.tap(find.byKey(const Key('workspace-drawer')));
       await settle(t);
     }
-    expect(readOnlyMark, findsOneWidget);
-    final info = find.byKey(const Key('workspace-library-info'));
     expect(info.hitTestable(), findsOneWidget);
     await t.tap(info);
     await settle(t);
@@ -80,6 +76,13 @@ void main() {
     expect(card, findsOneWidget);
     expect(
       find.descendant(of: card, matching: find.text('此位置无法安全写入')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.byKey(const Key('workspace-library-settings')),
+      ),
       findsOneWidget,
     );
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -107,7 +110,7 @@ void main() {
 
     await t.tap(find.text('Synthetic mail'));
     await settle(t);
-    expect(find.byKey(const Key('workspace-edit-entry')), findsNothing);
+    expect(find.byKey(const Key('workspace-edit-entry')), findsOneWidget);
     expect(find.text('SYNTHETIC_SENTINEL'), findsNothing);
     expect(find.byKey(const Key('field-otp')), findsNothing);
     await t.tap(find.byKey(const Key('reveal-Password')));

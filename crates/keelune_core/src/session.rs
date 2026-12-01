@@ -364,7 +364,6 @@ struct LocalData {
 pub struct Core {
     state: Mutex<State>,
     local_data: OnceLock<LocalData>,
-    supports_safe_save: bool,
 }
 
 impl Default for Core {
@@ -375,16 +374,6 @@ impl Default for Core {
 
 impl Core {
     pub fn new() -> Self {
-        Self::initialize(false)
-    }
-
-    /// For a host whose atomic replacement path has passed acceptance.
-    /// A writable file descriptor alone does not provide this capability.
-    pub fn with_safe_save() -> Self {
-        Self::initialize(true)
-    }
-
-    fn initialize(supports_safe_save: bool) -> Self {
         Self {
             state: Mutex::new(State {
                 idle_ms: DEFAULT_IDLE_MS,
@@ -393,7 +382,6 @@ impl Core {
                 ..State::default()
             }),
             local_data: OnceLock::new(),
-            supports_safe_save,
         }
     }
 

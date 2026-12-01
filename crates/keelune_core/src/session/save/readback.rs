@@ -133,8 +133,7 @@ impl Core {
                     let key = factors.key_file.as_deref().map(String::as_str);
                     let database = kdbx::read_with_canonical_factors(&bytes, &factors.digest, key)
                         .map_err(|_| Error::ReadbackUnavailable)?;
-                    let draft_auth = self
-                        .supports_safe_save
+                    let draft_auth = (writable == Some(true))
                         .then(|| {
                             draft::Authenticated::new(
                                 version.identity.clone(),

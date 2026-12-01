@@ -144,6 +144,92 @@ final class RunnerTests: XCTestCase {
     }
   }
 
+  func testAtomicReplacementRejectsReadOnlyFileWithoutChangingIt() throws {
+    try withSyntheticDirectory { directory in
+      let source = directory.appendingPathComponent("synthetic.bin")
+      let originalBytes = Data([1])
+      try originalBytes.write(to: source)
+      let files = ScopedFiles()
+      let reference = try files.createReference(to: source)
+      let original = try XCTUnwrap(files.readFile(reference.data, maxBytes: 1).identity)
+      let manager = FileManager.default
+      let mode = try XCTUnwrap(manager.attributesOfItem(atPath: source.path)[.posixPermissions])
+      try manager.setAttributes([.posixPermissions: 0o400], ofItemAtPath: source.path)
+      defer { XCTAssertNoThrow(try manager.setAttributes([.posixPermissions: mode], ofItemAtPath: source.path)) }
+
+      XCTAssertThrowsError(try files.atomicReplace(reference.data, bytes: Data([2]))) {
+        XCTAssertEqual($0 as? FileOperationError, .permissionDenied)
+      }
+      let result = try files.readFile(reference.data, maxBytes: 1)
+      XCTAssertEqual(result.bytes, originalBytes)
+      XCTAssertEqual(result.identity, original)
+    }
+  }
+
+  func testAtomicReplacementRejectsReadOnlyDirectoryWithoutChangingFile() throws {
+    try withSyntheticDirectory { directory in
+      let source = directory.appendingPathComponent("synthetic.bin")
+      let originalBytes = Data([1])
+      try originalBytes.write(to: source)
+      let files = ScopedFiles()
+      let reference = try files.createReference(to: source)
+      let original = try XCTUnwrap(files.readFile(reference.data, maxBytes: 1).identity)
+      let manager = FileManager.default
+      let mode = try XCTUnwrap(manager.attributesOfItem(atPath: directory.path)[.posixPermissions])
+      try manager.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
+      defer { XCTAssertNoThrow(try manager.setAttributes([.posixPermissions: mode], ofItemAtPath: directory.path)) }
+
+      XCTAssertThrowsError(try files.atomicReplace(reference.data, bytes: Data([2]))) {
+        XCTAssertEqual($0 as? FileOperationError, .permissionDenied)
+      }
+      let result = try files.readFile(reference.data, maxBytes: 1)
+      XCTAssertEqual(result.bytes, originalBytes)
+      XCTAssertEqual(result.identity, original)
+    }
+  }
+
+  func testAtomicReplacementDoesNotRecreateRemovedFile() throws {
+    try withSyntheticDirectory { directory in
+      let source = directory.appendingPathComponent("synthetic.bin")
+      try Data([1]).write(to: source)
+      let files = ScopedFiles()
+      let reference = try files.createReference(to: source)
+      try FileManager.default.removeItem(at: source)
+
+      XCTAssertThrowsError(try files.atomicReplace(reference.data, bytes: Data([2]))) {
+        let failure = $0 as? FileOperationError
+        XCTAssertTrue(failure == .notFound || failure == .invalidReference, "Unexpected failure: \($0)")
+      }
+      var info = stat()
+      let status = lstat(source.path, &info)
+      let failure = errno
+      XCTAssertEqual(status, -1)
+      XCTAssertEqual(failure, ENOENT)
+    }
+  }
+
+  func testAtomicReplacementDoesNotFollowOrOverwriteSubstitutedSymlink() throws {
+    try withSyntheticDirectory { directory in
+      let source = directory.appendingPathComponent("synthetic.bin")
+      let target = directory.appendingPathComponent("target.bin")
+      try Data([1]).write(to: source)
+      let targetBytes = Data([3])
+      try targetBytes.write(to: target)
+      let files = ScopedFiles()
+      let reference = try files.createReference(to: source)
+      let manager = FileManager.default
+      try manager.removeItem(at: source)
+      try manager.createSymbolicLink(atPath: source.path, withDestinationPath: target.lastPathComponent)
+
+      XCTAssertThrowsError(try files.atomicReplace(reference.data, bytes: Data([2]))) {
+        let failure = $0 as? FileOperationError
+        XCTAssertTrue(failure == .notFound || failure == .invalidReference, "Unexpected failure: \($0)")
+      }
+      XCTAssertEqual(try manager.destinationOfSymbolicLink(atPath: source.path), target.lastPathComponent)
+      XCTAssertEqual(try Data(contentsOf: target), targetBytes)
+    }
+  }
+
   func testDiscardingAnEarlierDropPreservesItsReplacement() throws {
     try withSyntheticDirectory { directory in
       let firstURL = directory.appendingPathComponent("synthetic-A")
@@ -263,7 +349,15 @@ final class RunnerTests: XCTestCase {
     read[kSecUseAuthenticationContext as String] = context
     read[kSecReturnData as String] = true
     var data: CFTypeRef?
-    XCTAssertEqual(SecItemCopyMatching(read as CFDictionary, &data), errSecInteractionNotAllowed)
+    let biometricsAvailable = LAContext().canEvaluatePolicy(
+      .deviceOwnerAuthenticationWithBiometrics, error: nil)
+    let status = SecItemCopyMatching(read as CFDictionary, &data)
+    if biometricsAvailable {
+      XCTAssertEqual(status, errSecInteractionNotAllowed)
+    } else {
+      XCTAssertTrue(status == errSecInteractionNotAllowed || status == errSecAuthFailed,
+                    "Unexpected Keychain status: \(status)")
+    }
     XCTAssertNil(data)
   }
 

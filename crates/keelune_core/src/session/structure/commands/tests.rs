@@ -9,16 +9,15 @@ fn fixture(db: &Database, writable: bool) -> (Core, String) {
     database
         .save(&mut encrypted, DatabaseKey::new().with_password(PASSWORD))
         .unwrap();
-    let core = if writable {
-        Core::with_safe_save()
-    } else {
-        Core::new()
-    };
+    let core = Core::new();
     let dir = crate::recent::tests::temp_dir();
     core.start(dir.clone());
     unlock_fixture(&core, &dir, &encrypted, PASSWORD, 0);
     std::fs::remove_dir_all(dir).unwrap();
     let session = core.workspace_start(1).unwrap().session;
+    if !writable {
+        core.with(|state| unlocked_mut(state, &session).unwrap().draft_auth = None);
+    }
     (core, session)
 }
 

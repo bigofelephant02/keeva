@@ -181,13 +181,8 @@ fn reauthorize_preserves_file_identity_and_compound_unlock_survives_history_remo
     host.submit(I::UnlockWithPassword, id, Some(password));
     assert_eq!(access_view().phase, AccessPhase::Unlocked);
     let workspace = workspace_start(None).unwrap();
-    assert!(workspace.write_restriction.is_some());
-    assert_eq!(
-        workspace_begin_draft(workspace.session, None, None)
-            .err()
-            .map(|issue| issue.kind),
-        Some(DraftIssueKindView::Unavailable)
-    );
+    assert!(workspace.write_restriction.is_none());
+    assert!(workspace_begin_draft(workspace.session, None, None).is_ok());
     assert!(
         access_view().recent.is_empty(),
         "unlock must not reinsert a removed record"

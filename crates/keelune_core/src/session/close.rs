@@ -257,7 +257,7 @@ mod tests {
 
     fn opened_core() -> (Core, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
-        let core = Core::with_safe_save();
+        let core = Core::new();
         core.start(dir.path().to_owned());
         unlock_fixture(&core, dir.path(), &fixture(), PASSWORD, 0);
         (core, dir)

@@ -16,7 +16,6 @@ const PATH: &str = "/syn/save.kdbx";
 
 fn fixture(minor: u16) -> (Fixture, String) {
     let mut f = Fixture::new();
-    f.core = Core::with_safe_save();
     f.run(f.core.start(f.dir.path().into()));
     let mut db = Database::new();
     db.config.version = DatabaseVersion::KDB4(minor);

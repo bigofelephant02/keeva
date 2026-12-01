@@ -31,7 +31,7 @@ fn exact_version_is_removed_and_a_stale_plan_cannot_remove_the_next_version() {
     db.save(&mut encrypted, DatabaseKey::new().with_password(PASSWORD))
         .unwrap();
     let dir = crate::recent::tests::temp_dir();
-    let core = Core::with_safe_save();
+    let core = Core::new();
     core.start(dir.clone());
     unlock_fixture(&core, &dir, &encrypted, PASSWORD, 0);
     std::fs::remove_dir_all(dir).unwrap();
