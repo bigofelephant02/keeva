@@ -1,6 +1,7 @@
 //! Typed inputs and projections for the unlocked workspace.
 use super::session::{OpenErrorView, ReplyView, core};
 use super::vault::{EntryDetailView, GroupNodeView};
+use super::workspace_draft::DraftTemplateView;
 use keelune_core::workspace::{Order, Query, Row, Scope, WriteRestriction};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,6 +71,7 @@ pub struct BrowseEntryView {
     pub group_name: String,
     pub favorite: bool,
     pub safe_note: bool,
+    pub template: Option<DraftTemplateView>,
     pub recycled: bool,
     pub icon_id: Option<u32>,
     pub custom_icon_id: Option<String>,
@@ -87,6 +89,7 @@ impl From<Row> for BrowseEntryView {
             group_name: r.group_name,
             favorite: r.favorite,
             safe_note: r.safe_note,
+            template: r.template.map(Into::into),
             recycled: r.recycled,
             icon_id: r.icon_id,
             custom_icon_id: r.custom_icon_id,

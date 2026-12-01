@@ -1,6 +1,7 @@
 //! Session-bound reading and device-local library navigation.
 use super::{Core, Effect, OpenError, PendingUrl, Reply, State, Unlocked};
 use crate::storage::write_json;
+use crate::template::Template;
 use crate::url::website_address;
 use crate::view::{bin, entry_detail, field_text, plain};
 use crate::{EntryDetail, GroupNode};
@@ -113,6 +114,7 @@ pub struct Row {
     pub group_name: String,
     pub favorite: bool,
     pub safe_note: bool,
+    pub template: Option<Template>,
     pub recycled: bool,
     pub icon_id: Option<u32>,
     pub custom_icon_id: Option<String>,
@@ -204,12 +206,6 @@ fn title_key(text: &str) -> String {
         }
     }
     result
-}
-
-fn note(e: &EntryRef<'_>) -> bool {
-    e.fields
-        .get("Keeplune.Type")
-        .is_some_and(|v| !v.is_protected() && v.get() == "secureNote")
 }
 
 pub(super) fn entry_ref<'a>(u: &'a Unlocked, source: &str) -> Result<EntryRef<'a>, OpenError> {
@@ -351,6 +347,7 @@ fn browse(u: &Unlocked, prefs: &Library, q: Query<'_>) -> Result<Page, OpenError
             .filter(char::is_ascii_uppercase)
             .unwrap_or('#')
             .to_string();
+        let template = Template::from_entry(&e);
         rows.push((
             key,
             Row {
@@ -358,7 +355,8 @@ fn browse(u: &Unlocked, prefs: &Library, q: Query<'_>) -> Result<Page, OpenError
                 title,
                 username,
                 favorite,
-                safe_note: note(&e),
+                safe_note: template == Some(Template::SecureNote),
+                template,
                 recycled: in_trash,
                 custom_icon_id: match e.icon() {
                     Some(keepass::db::Icon::Custom(id)) => Some(id.uuid().to_string()),

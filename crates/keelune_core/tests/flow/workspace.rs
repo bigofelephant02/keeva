@@ -79,6 +79,43 @@ fn open(f: &mut Fixture, db: &Database, path: &str) -> keelune_core::workspace::
 }
 
 #[test]
+fn browse_exposes_only_known_unprotected_templates() {
+    use keelune_core::draft::Template;
+    let cases = [
+        (Some("login"), false, Some(Template::Login)),
+        (Some("bankCard"), false, Some(Template::BankCard)),
+        (Some("secureNote"), false, Some(Template::SecureNote)),
+        (Some("server"), false, Some(Template::Server)),
+        (Some("identity"), false, Some(Template::Identity)),
+        (None, false, None),
+        (Some("external"), false, None),
+        (Some("secureNote"), true, None),
+    ];
+    let mut f = Fixture::new();
+    let mut db = Database::new();
+    db.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+    for (index, (key, protected, _)) in cases.iter().enumerate() {
+        let mut root = db.root_mut();
+        let mut entry = root.add_entry();
+        entry.set_unprotected(fields::TITLE, index.to_string());
+        if let Some(value) = key {
+            if *protected {
+                entry.set_protected("Keeplune.Type", *value);
+            } else {
+                entry.set_unprotected("Keeplune.Type", *value);
+            }
+        }
+    }
+    let start = open(&mut f, &db, "/syn/templates.kdbx");
+    let rows = read(&f.core, &start.session, &Scope::All, "").entries;
+    assert_eq!(rows.len(), cases.len());
+    for (row, (_, _, expected)) in rows.iter().zip(cases) {
+        assert_eq!(row.template, expected);
+        assert_eq!(row.safe_note, expected == Some(Template::SecureNote));
+    }
+}
+
+#[test]
 fn navigate_and_search_the_actual_tree_with_mutually_exclusive_scopes() {
     let mut f = Fixture::new();
     let start = open(&mut f, &model(), "/syn/a.kdbx");

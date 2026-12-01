@@ -102,6 +102,7 @@ class BrowseEntryView {
   final String groupName;
   final bool favorite;
   final bool safeNote;
+  final DraftTemplateView? template;
   final bool recycled;
   final int? iconId;
   final String? customIconId;
@@ -117,6 +118,7 @@ class BrowseEntryView {
     required this.groupName,
     required this.favorite,
     required this.safeNote,
+    this.template,
     required this.recycled,
     this.iconId,
     this.customIconId,
@@ -134,6 +136,7 @@ class BrowseEntryView {
       groupName.hashCode ^
       favorite.hashCode ^
       safeNote.hashCode ^
+      template.hashCode ^
       recycled.hashCode ^
       iconId.hashCode ^
       customIconId.hashCode ^
@@ -153,6 +156,7 @@ class BrowseEntryView {
           groupName == other.groupName &&
           favorite == other.favorite &&
           safeNote == other.safeNote &&
+          template == other.template &&
           recycled == other.recycled &&
           iconId == other.iconId &&
           customIconId == other.customIconId &&

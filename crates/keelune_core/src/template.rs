@@ -1,4 +1,4 @@
-use keepass::db::fields;
+use keepass::db::{EntryRef, fields};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -21,7 +21,16 @@ impl Template {
         }
     }
 
-    pub(crate) fn from_key(key: &str) -> Option<Self> {
+    /// Protected type metadata must never affect public entry projections.
+    pub(crate) fn from_entry(entry: &EntryRef<'_>) -> Option<Self> {
+        let value = entry.fields.get("Keeplune.Type")?;
+        if value.is_protected() {
+            return None;
+        }
+        Self::from_key(value.get().as_str())
+    }
+
+    fn from_key(key: &str) -> Option<Self> {
         [
             Self::Login,
             Self::SecureNote,

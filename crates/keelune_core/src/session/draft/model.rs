@@ -141,10 +141,7 @@ impl Form {
     }
 
     pub(super) fn existing(entry: &EntryRef<'_>, max_bytes: usize) -> Result<Self, Error> {
-        let template = entry
-            .fields
-            .get("Keeplune.Type")
-            .and_then(|value| Template::from_key(value.get().as_str()));
+        let template = Template::from_entry(entry);
         let mut fields = Vec::new();
         let mut bytes = 0_usize;
         for (name, value) in &entry.fields {

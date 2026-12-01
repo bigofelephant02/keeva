@@ -3020,8 +3020,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BrowseEntryView dco_decode_browse_entry_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 13)
-      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
+    if (arr.length != 14)
+      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
     return BrowseEntryView(
       id: dco_decode_String(arr[0]),
       title: dco_decode_opt_String(arr[1]),
@@ -3030,12 +3030,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       groupName: dco_decode_String(arr[4]),
       favorite: dco_decode_bool(arr[5]),
       safeNote: dco_decode_bool(arr[6]),
-      recycled: dco_decode_bool(arr[7]),
-      iconId: dco_decode_opt_box_autoadd_u_32(arr[8]),
-      customIconId: dco_decode_opt_String(arr[9]),
-      createdAt: dco_decode_opt_box_autoadd_i_64(arr[10]),
-      modifiedAt: dco_decode_opt_box_autoadd_i_64(arr[11]),
-      titleSection: dco_decode_String(arr[12]),
+      template: dco_decode_opt_box_autoadd_draft_template_view(arr[7]),
+      recycled: dco_decode_bool(arr[8]),
+      iconId: dco_decode_opt_box_autoadd_u_32(arr[9]),
+      customIconId: dco_decode_opt_String(arr[10]),
+      createdAt: dco_decode_opt_box_autoadd_i_64(arr[11]),
+      modifiedAt: dco_decode_opt_box_autoadd_i_64(arr[12]),
+      titleSection: dco_decode_String(arr[13]),
     );
   }
 
@@ -5060,6 +5061,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_groupName = sse_decode_String(deserializer);
     var var_favorite = sse_decode_bool(deserializer);
     var var_safeNote = sse_decode_bool(deserializer);
+    var var_template = sse_decode_opt_box_autoadd_draft_template_view(
+      deserializer,
+    );
     var var_recycled = sse_decode_bool(deserializer);
     var var_iconId = sse_decode_opt_box_autoadd_u_32(deserializer);
     var var_customIconId = sse_decode_opt_String(deserializer);
@@ -5074,6 +5078,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       groupName: var_groupName,
       favorite: var_favorite,
       safeNote: var_safeNote,
+      template: var_template,
       recycled: var_recycled,
       iconId: var_iconId,
       customIconId: var_customIconId,
@@ -7652,6 +7657,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.groupName, serializer);
     sse_encode_bool(self.favorite, serializer);
     sse_encode_bool(self.safeNote, serializer);
+    sse_encode_opt_box_autoadd_draft_template_view(self.template, serializer);
     sse_encode_bool(self.recycled, serializer);
     sse_encode_opt_box_autoadd_u_32(self.iconId, serializer);
     sse_encode_opt_String(self.customIconId, serializer);

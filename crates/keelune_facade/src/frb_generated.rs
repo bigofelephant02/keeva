@@ -2711,6 +2711,8 @@ impl SseDecode for crate::api::workspace::BrowseEntryView {
         let mut var_groupName = <String>::sse_decode(deserializer);
         let mut var_favorite = <bool>::sse_decode(deserializer);
         let mut var_safeNote = <bool>::sse_decode(deserializer);
+        let mut var_template =
+            <Option<crate::api::workspace_draft::DraftTemplateView>>::sse_decode(deserializer);
         let mut var_recycled = <bool>::sse_decode(deserializer);
         let mut var_iconId = <Option<u32>>::sse_decode(deserializer);
         let mut var_customIconId = <Option<String>>::sse_decode(deserializer);
@@ -2725,6 +2727,7 @@ impl SseDecode for crate::api::workspace::BrowseEntryView {
             group_name: var_groupName,
             favorite: var_favorite,
             safe_note: var_safeNote,
+            template: var_template,
             recycled: var_recycled,
             icon_id: var_iconId,
             custom_icon_id: var_customIconId,
@@ -5699,6 +5702,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace::BrowseEntryView {
             self.group_name.into_into_dart().into_dart(),
             self.favorite.into_into_dart().into_dart(),
             self.safe_note.into_into_dart().into_dart(),
+            self.template.into_into_dart().into_dart(),
             self.recycled.into_into_dart().into_dart(),
             self.icon_id.into_into_dart().into_dart(),
             self.custom_icon_id.into_into_dart().into_dart(),
@@ -8163,6 +8167,10 @@ impl SseEncode for crate::api::workspace::BrowseEntryView {
         <String>::sse_encode(self.group_name, serializer);
         <bool>::sse_encode(self.favorite, serializer);
         <bool>::sse_encode(self.safe_note, serializer);
+        <Option<crate::api::workspace_draft::DraftTemplateView>>::sse_encode(
+            self.template,
+            serializer,
+        );
         <bool>::sse_encode(self.recycled, serializer);
         <Option<u32>>::sse_encode(self.icon_id, serializer);
         <Option<String>>::sse_encode(self.custom_icon_id, serializer);
