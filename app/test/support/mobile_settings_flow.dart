@@ -5,6 +5,7 @@ import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/access.dart';
+import 'package:keelune/ui/glyphs.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'access_fixture.dart';
@@ -56,6 +57,20 @@ Future<void> checkMobileSettingsReturn(
 
   expect(key('entry-synthetic'), findsOneWidget);
   await tap('workspace-drawer');
+  final settings = key('workspace-settings');
+  expect(
+    find.descendant(
+      of: settings,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is GlyphIcon && widget.glyph == Glyph.settings,
+      ),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(of: settings, matching: find.byType(Icon)),
+    findsNothing,
+  );
   await tester.tap(find.text('设置'));
   await tester.pumpAndSettle();
   await tap('settings-category-security');

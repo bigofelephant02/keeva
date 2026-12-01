@@ -107,7 +107,8 @@ def shared_glyphs(html):
     names = ('vault', 'star', 'tag', 'folder', 'folder-add', 'lock', 'menu', 'sidebar', 'search', 'sort', 'move',
              'plus', 'copy', 'open-website', 'eye', 'eye-off', 'remove-circle', 'trash', 'more',
              'back', 'empty', 'undo', 'redo', 'password-generate', 'check', 'close', 'chevron',
-             'info', 'identity', 'globe', 'note', 'timer', 'paperclip', 'versions', 'download')
+             'info', 'identity', 'globe', 'note', 'timer', 'paperclip', 'versions', 'download',
+             'settings', 'fingerprint')
     identity = ('vault', 'star', 'tag', 'password-generate', 'folder', 'trash', 'lock',
                 'identity', 'globe', 'note', 'paperclip', 'key', 'card', 'wifi', 'terminal', 'palette', 'clipboard')
     lines = ["// Generated from Keelune H5 symbols. Run make tokens to update.",

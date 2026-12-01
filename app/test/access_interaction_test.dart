@@ -976,9 +976,20 @@ void main() {
       api.quick = false;
     });
     await pump(tester, [_v('a')]);
-    expect(find.byKey(const Key('quick-unlock')), findsOneWidget);
+    final quickUnlock = find.byKey(const Key('quick-unlock'));
+    expect(
+      find.descendant(
+        of: quickUnlock,
+        matching: commandGlyph(Glyph.fingerprint),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: quickUnlock, matching: find.byType(Icon)),
+      findsNothing,
+    );
     expect(find.byKey(const Key('password')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('quick-unlock')));
+    await tester.tap(quickUnlock);
     // 解锁中转圈持续到 Rust 交回事件；假 API 不交回，只推进一帧。
     await tester.pump();
     // 不走主密码解锁；读 Keychain 与解锁由 Rust 决定。
@@ -1093,7 +1104,16 @@ void main() {
       final field = find.byKey(const Key('password'));
       await tester.enterText(field, 'local draft');
       if (inSettings) {
-        await tester.tap(find.byKey(const Key('app-settings')));
+        final settings = find.byKey(const Key('app-settings'));
+        expect(
+          find.descendant(of: settings, matching: commandGlyph(Glyph.settings)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: settings, matching: find.byType(Icon)),
+          findsNothing,
+        );
+        await tester.tap(settings);
         await tester.pumpAndSettle();
       }
       await host.run(

@@ -1744,6 +1744,8 @@ body:has(> #vault-settings-view:not([hidden])) > .review-pages {flex:none}
         <figure><span class="standard-slot group" aria-hidden="true">工</span><figcaption>收栏分组</figcaption></figure>
         <figure class="standard-command"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-copy"></use></svg><figcaption>复制</figcaption></figure>
         <figure class="standard-command"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-eye"></use></svg><figcaption>显示密码</figcaption></figure>
+        <figure class="standard-command"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-settings"></use></svg><figcaption>设置</figcaption></figure>
+        <figure class="standard-command"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#icon-fingerprint"></use></svg><figcaption>快速解锁</figcaption></figure>
       </div>
     </article>
     <article>
@@ -1827,6 +1829,8 @@ body:has(> #vault-settings-view:not([hidden])) > .review-pages {flex:none}
 <symbol id="icon-identity" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="2"/><path d="M5.5 16a3 3 0 0 1 6 0m3-6h4m-4 4h4"/></symbol>
 <symbol id="icon-move" viewBox="0 0 24 24"><path d="M3 9V6.5A1.5 1.5 0 0 1 4.5 5H10l2.2 2.5h6.3A1.5 1.5 0 0 1 20 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 3 17.5V16" stroke-width="1.9"/><path d="M2 12.7h11.5m-3.4-3.3 3.6 3.3-3.6 3.4" stroke-width="2.2"/></symbol>
 <symbol id="icon-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M9.5 5.9a12 12 0 0 1 2.5-.3c6.2 0 9.8 6.4 9.8 6.4a18 18 0 0 1-3.2 3.9M6 7.6a19 19 0 0 0-3.8 4.4s3.6 6.4 9.8 6.4a12 12 0 0 0 4.5-.9"/></symbol>
+<symbol id="icon-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="icon-fingerprint" viewBox="0 0 24 24"><path d="M3.8 7.8a9 9 0 0 1 16.4 0M4.6 17.6c.9-1.8 1.4-3.8 1.4-6.1a6 6 0 0 1 12 0v4.1M7.6 19.6c.9-2.2 1.4-4.9 1.4-8.1a3 3 0 0 1 6 0v2.6c0 2-.2 3.8-.6 5.5M12 11.5v2.8c0 2.3-.4 4.5-1.1 6.4"/></symbol>
 </defs></svg>
         <section id="vault-info-panel" class="vault-info-panel" popover="manual" aria-labelledby="vault-info-title" tabindex="-1">
           <header>
@@ -2064,7 +2068,7 @@ const vaultInfo = (() => {
         </div>
         <p class="field-error" role="status" id="keyfile-error" hidden></p>
         <button class="primary" type="submit" id="unlock">解锁</button>
-        <button class="secondary" type="button" id="quick-unlock" hidden>使用 Touch ID 解锁</button>
+        <button class="secondary" type="button" id="quick-unlock" hidden><svg class="ico" aria-hidden="true"><use href="#icon-fingerprint"/></svg>使用 Touch ID 解锁</button>
         <button class="neutral" type="button" id="cancel-candidate" data-action="cancel-candidate" hidden>取消</button>
       </form>
       <div class="welcome-actions" id="welcome" hidden>

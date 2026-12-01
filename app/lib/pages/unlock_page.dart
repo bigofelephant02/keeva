@@ -522,7 +522,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                 key: quick == null ? null : const Key('quick-unlock'),
                 kind: KButtonKind.tonal,
                 form: true,
-                icon: Icons.fingerprint,
+                glyph: Glyph.fingerprint,
                 onPressed: quick?.enabled == true && !_busy
                     ? () => _send(AccessIntentKind.quickUnlock, id: current.id)
                     : null,

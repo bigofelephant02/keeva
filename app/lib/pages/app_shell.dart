@@ -312,7 +312,7 @@ class _AppShellState extends State<AppShell> {
                 child: KIconAction(
                   key: const Key('app-settings'),
                   label: '设置',
-                  icon: Icons.settings_outlined,
+                  glyph: Glyph.settings,
                   onPressed: _settings,
                 ),
               ),

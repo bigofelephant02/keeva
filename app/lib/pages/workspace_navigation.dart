@@ -205,7 +205,7 @@ extension on _WorkspaceState {
               _NavigationRow(
                 key: const Key('workspace-settings'),
                 label: '设置',
-                icon: const Icon(Icons.settings_outlined),
+                icon: const GlyphIcon(Glyph.settings),
                 fill: c.neutralC,
                 ink: c.onNeutralC,
                 rail: rail,
