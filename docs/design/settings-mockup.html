@@ -3,278 +3,333 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Keelune 应用设置 · 响应式设计稿</title>
+<title>Keelune · 应用设置</title>
 <style>
-:root { color-scheme: light dark; }
-body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
-#keelune-settings-preview { max-inline-size: 1200px; margin-inline: auto; }
-#keelune-settings-preview .preview-tools :is(.form-label, .text-small) { font-size: .8125rem; }
-#keelune-settings-preview .preview-tools .form-select {
-  min-block-size: 36px; padding-inline: 6px; border: 1px solid ButtonBorder; border-radius: 6px;
-  color: CanvasText; background: Canvas; font: inherit;
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  color: var(--on-surface);
+  background: var(--container);
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
 }
-#keelune-settings-preview .preview-stage { background: transparent; }
-#keelune-settings-preview .preview-size { font-size: .8125rem; }
-#keelune-settings-preview .cursor-interaction { cursor: pointer; }
-@media (pointer: coarse) {
-  #keelune-settings-preview .preview-tools .form-select { min-block-size: 44px; }
-}
-@media (max-width: 480px) { body { padding: 8px; } }
-</style>
-</head>
-<body>
-<!-- Responsive review prototype. All settings use temporary state and a synthetic vault. -->
-<style>
-#keelune-settings-preview {
-  --preview-canvas: var(--muted, Canvas);
-  --preview-text: var(--foreground, CanvasText);
-  color: var(--preview-text);
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-}
-#keelune-settings-preview *, #keelune-settings-preview *::before, #keelune-settings-preview *::after { box-sizing: border-box; }
-#keelune-settings-preview [hidden] { display: none !important; }
-#keelune-settings-preview .preview-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-block-end: 16px; }
-#keelune-settings-preview .preview-tools .form-label { display: flex; align-items: center; gap: 8px; margin: 0; }
-#keelune-settings-preview .preview-tools select { inline-size: auto; min-inline-size: 0; }
-#keelune-settings-preview .preview-size { padding-inline: 2px; font-variant-numeric: tabular-nums; }
-#keelune-settings-preview .preview-stage { background: var(--preview-canvas); display: grid; justify-items: center; }
-#keelune-settings-preview .settings-shell {
-  --surface: var(--s-surface);
-  --canvas: var(--s-container);
-  --ink: var(--s-on-surface);
-  --quiet: var(--s-on-surface-variant);
-  --line: var(--s-outline);
-  --highlight: var(--s-primary);
-  --selected: var(--s-primary-container);
-  --selected-ink: var(--s-on-primary-container);
-  --target: var(--s-target-pointer);
-  --field: var(--s-field-pointer);
-  --nav-row: var(--s-settingsRow-pointer);
-  --switch-width: var(--s-switchWidth-pointer);
-  --group-gap: var(--s-space-lg);
-  --row-pad: var(--s-space-xs);
-  --row-inset: var(--s-space-md);
-  --page-pad: var(--s-space-lg);
-  --nav-icon: var(--s-icon-pointer);
-  --control-radius: var(--s-radius-control);
-  --row-radius: var(--s-radius-row);
-  --nav-width: var(--s-sidebar);
-  --pane-width: var(--s-editor);
-  width: min(100%, var(--sample-width, var(--s-settings-width)));
-  display: grid;
-  grid-template-columns: var(--nav-width) minmax(0, 1fr);
-  block-size: var(--sample-height, var(--s-settings-height));
-  grid-template-rows: minmax(0, 1fr);
-  background: var(--surface);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: var(--row-radius);
-  overflow: clip;
-  min-inline-size: 0;
-  line-height: 1.45;
-}
-#keelune-settings-preview .settings-shell[data-input="touch"] {
-  --page-pad: var(--s-compact-inset);
-  --target: var(--s-target-touch);
-  --field: var(--s-field-touch);
-  --nav-row: var(--s-settingsRow-touch);
-  --switch-width: var(--s-switchWidth-touch);
-  --group-gap: var(--s-space-xxl);
-  --row-pad: var(--s-space-sm);
-  --row-inset: var(--s-space-lg);
-  --nav-icon: var(--s-icon-touch);
-}
-#keelune-settings-preview .settings-shell[data-layout="single"] {
-  grid-template-columns: minmax(0, 1fr);
-}
-#keelune-settings-preview .settings-shell button,
-#keelune-settings-preview .settings-shell select { font: inherit; color: inherit; }
-#keelune-settings-preview .settings-shell :is(button, select, input, label):focus-visible,
-#keelune-settings-preview .settings-shell label:has(input:focus-visible) {
-  outline: 2px solid var(--highlight);
+button, select, input { font: inherit; color: inherit; }
+button, select { cursor: pointer; }
+button { border: 0; background: transparent; }
+button:focus-visible, select:focus-visible {
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
-#keelune-settings-preview .settings-nav {
-  min-inline-size: 0;
-  padding: var(--page-pad) var(--s-space-md);
-  overflow-y: auto;
-  background: var(--canvas);
-  border-inline-end: 1px solid var(--line);
-}
-#keelune-settings-preview .settings-shell[data-layout="single"] .settings-nav {
-  padding: var(--page-pad);
-  border: 0;
-  background: var(--surface);
-}
-#keelune-settings-preview .nav-inner { max-inline-size: var(--pane-width); margin-inline: auto; }
-#keelune-settings-preview .settings-shell h1, #keelune-settings-preview .settings-shell h2, #keelune-settings-preview .settings-shell h3, #keelune-settings-preview .settings-shell p { margin: 0; }
-#keelune-settings-preview .settings-nav h1 { margin: 0 8px var(--group-gap); font-size: 1.25rem; font-weight: 600; }
-#keelune-settings-preview .settings-shell:not([data-layout="single"]) .settings-nav h1 { display: none; }
-#keelune-settings-preview .settings-shell[data-layout="single"] .settings-nav h1 { margin-inline: 0; font-size: 1.25rem; }
-#keelune-settings-preview .settings-nav nav { display: grid; gap: var(--s-space-xs); }
-#keelune-settings-preview .settings-shell[data-layout="single"] .settings-nav nav { gap: 0; }
-#keelune-settings-preview .nav-item {
+h1, h2, h3, h4, p { margin: 0; }
+.glyph { display: block; flex: none; width: 18px; height: 18px; }
+/* The native select owns sizing, the popup and keyboard focus. Its transparent
+   face covers a single painted value and arrow. Native and painted glyphs cannot overlap. */
+.toolbar {
   position: relative;
   display: flex;
-  align-items: center;
-  gap: var(--s-space-md);
-  min-inline-size: 0;
-  min-block-size: var(--target);
-  text-align: start;
-  border: 0;
-  padding: 4px 8px;
-  background: transparent;
-  border-radius: var(--control-radius);
-}
-#keelune-settings-preview .nav-item:hover, #keelune-settings-preview .back-button:hover { background: color-mix(in srgb, var(--ink) 2.5%, transparent); }
-#keelune-settings-preview .nav-item:active, #keelune-settings-preview .back-button:active { background: color-mix(in srgb, var(--ink) 12%, transparent); }
-#keelune-settings-preview .nav-item[aria-current="true"] { background: var(--selected); color: var(--selected-ink); }
-#keelune-settings-preview .nav-mark {
-  inline-size: 28px; block-size: 28px;
-  display: grid; place-items: center;
-  border-radius: 50%;
-  flex: none;
-  background: var(--mark-fill);
-  color: var(--mark-ink);
-}
-#keelune-settings-preview .nav-mark > :is(svg,i) { inline-size: var(--nav-icon); block-size: var(--nav-icon); }
-#keelune-settings-preview [data-category="appearance"] { --mark-fill: var(--s-blue-c); --mark-ink: var(--s-on-blue-c); }
-#keelune-settings-preview [data-category="security"] { --mark-fill: var(--s-teal-c); --mark-ink: var(--s-on-teal-c); }
-#keelune-settings-preview [data-category="clipboard"] { --mark-fill: var(--s-rose-c); --mark-ink: var(--s-on-rose-c); }
-#keelune-settings-preview .nav-label { min-inline-size: 0; font-weight: 600; overflow-wrap: anywhere; }
-#keelune-settings-preview .nav-arrow { display: none; margin-inline-start: auto; flex: none; color: var(--quiet); width: 16px; }
-#keelune-settings-preview .settings-shell[data-layout="single"] .nav-item {
-  padding: var(--row-pad) var(--row-inset);
-  background: var(--canvas);
-  border-radius: 0;
-  min-block-size: var(--nav-row);
-}
-#keelune-settings-preview .settings-shell[data-layout="single"] .nav-item:first-child { border-start-start-radius: var(--row-radius); border-start-end-radius: var(--row-radius); }
-#keelune-settings-preview .settings-shell[data-layout="single"] .nav-item:last-child { border-end-start-radius: var(--row-radius); border-end-end-radius: var(--row-radius); }
-#keelune-settings-preview .settings-shell[data-layout="single"] .nav-item + .nav-item { border-block-start: 1px solid var(--line); }
-#keelune-settings-preview .settings-shell[data-layout="single"] .nav-item:is(:hover,:active) { background: color-mix(in srgb, var(--ink) 2.5%, var(--canvas)); }
-#keelune-settings-preview .settings-shell[data-layout="single"] .nav-arrow { display: block; }
-#keelune-settings-preview .row-note { color: var(--quiet); font-size: .8125rem; font-weight: 400; overflow-wrap: anywhere; }
-#keelune-settings-preview .settings-content {
-  min-inline-size: 0; min-block-size: 0; max-inline-size: var(--pane-width);
-  display: flex; flex-direction: column; padding-inline: var(--page-pad);
-}
-#keelune-settings-preview .detail-heading {
-  display: flex; flex: none; align-items: center; gap: var(--s-space-sm);
-  padding-block: var(--s-space-sm);
-}
-#keelune-settings-preview .settings-shell[data-input="touch"][data-layout="single"] .settings-nav h1 { font-size: 1.75rem; }
-#keelune-settings-preview .detail-heading h2 { font-size: 1.25rem; line-height: 1.3; overflow-wrap: anywhere; }
-#keelune-settings-preview .settings-pane { overflow-y: auto; padding-block: var(--s-space-sm) var(--page-pad); }
-#keelune-settings-preview .back-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-block-size: var(--target);
-  min-inline-size: var(--target);
-  justify-content: center;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--control-radius);
-  background: transparent;
-  color: var(--highlight);
-}
-#keelune-settings-preview .back-button svg { inline-size: 18px; block-size: 18px; }
-#keelune-settings-preview .settings-group { display: grid; gap: var(--s-space-sm); }
-#keelune-settings-preview .settings-group + .settings-group { margin-block-start: var(--group-gap); }
-#keelune-settings-preview .settings-group h3 { font-size: 1rem; font-weight: 600; }
-#keelune-settings-preview .settings-rows {
-  background: var(--canvas);
-  border-radius: var(--row-radius);
-}
-#keelune-settings-preview .settings-row {
-  display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
   align-items: center;
-  gap: var(--s-space-sm) var(--s-space-lg);
-  min-block-size: var(--nav-row);
-  padding: var(--row-pad) var(--row-inset);
-}
-#keelune-settings-preview .settings-row + .settings-row { border-block-start: 1px solid var(--line); }
-#keelune-settings-preview .row-copy { flex: 1 1 10rem; min-inline-size: 0; display: grid; gap: 4px; }
-#keelune-settings-preview .row-label { font-size: .9375rem; font-weight: 600; }
-#keelune-settings-preview .row-note { display: block; }
-#keelune-settings-preview .settings-row > select {
-  block-size: auto; min-block-size: var(--field); max-inline-size: 100%;
-  padding-inline: 8px;
+  gap: 8px 16px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 12px;
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--control-radius);
-  font-size: .875rem;
 }
-#keelune-settings-preview .toggle-row { flex-wrap: nowrap; }
-#keelune-settings-preview .toggle-row .row-copy { flex-basis: auto; }
-#keelune-settings-preview .toggle-row:has(input:not(:disabled)) { border-radius: var(--control-radius); }
-#keelune-settings-preview .toggle-row:has(input:not(:disabled)):hover { background: color-mix(in srgb, var(--ink) 2.5%, transparent); }
-#keelune-settings-preview .toggle-hit { flex: none; display: grid; place-items: center; min-inline-size: var(--target); min-block-size: var(--target); }
-#keelune-settings-preview .toggle-hit input {
-  position: absolute; inline-size: 1px; block-size: 1px; opacity: 0;
+.toolbar label { display: flex; align-items: center; gap: 6px; }
+.review-select {
+  display: inline-grid;
+  position: relative;
+  isolation: isolate;
+  border-radius: 8px;
+  background: var(--container);
 }
-#keelune-settings-preview .switch-mark {
-  inline-size: var(--switch-width); aspect-ratio: 17 / 10;
-  border-radius: 999px;
-  border: 1px solid var(--s-outline-strong);
-  background: var(--surface);
-  display: flex; align-items: center;
-  padding: 2px;
+.review-select select {
+  z-index: 1;
+  grid-area: 1/1;
+  appearance: none;
+  -webkit-appearance: none;
+  opacity: 0;
+  width: auto;
+  min-height: 36px;
+  padding: 3px 30px 3px 10px;
+  border: 0;
+  border-radius: inherit;
 }
-#keelune-settings-preview .switch-mark::before { content: ""; block-size: 80%; aspect-ratio: 1; border-radius: 50%; background: var(--quiet); }
-#keelune-settings-preview .toggle-hit input:checked + .switch-mark { justify-content: end; background: var(--highlight); border-color: var(--highlight); }
-#keelune-settings-preview .toggle-hit input:checked + .switch-mark::before { background: var(--s-on-primary); }
-#keelune-settings-preview .toggle-hit input:disabled + .switch-mark { opacity: .45; }
-#keelune-settings-preview .palette-options, #keelune-settings-preview .theme-options { display: grid; gap: var(--s-space-sm); }
-#keelune-settings-preview .palette-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc((var(--s-appearance-narrow) - var(--s-space-sm)) / 2)), 1fr)); }
-#keelune-settings-preview .palette-option {
+.review-select:has(select:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.review-value {
+  grid-area: 1/1;
+  align-self: center;
+  padding: 0 30px 0 10px;
+  pointer-events: none;
+}
+.review-select > svg {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  color: var(--on-surface-variant);
+}
+/* Device bounds are also the coordinate space for each time menu. */
+.device {
+  /* One content axis and one canvas for each category. Groups sit above it
+     by fill, not by stacked outlines. Only the active theme has a key line. */
+  --content-inset: 20px;
+  --canvas: color-mix(in srgb, var(--surface) 65%, var(--container));
+  --group: var(--surface);
+  --rule: color-mix(in srgb, var(--outline) 72%, var(--surface));
+  --target: var(--s-target-pointer);
+  --mode-height: 34px;
+  --menu-row: 36px;
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
-  min-inline-size: 0;
-  gap: var(--s-space-md);
-  border: 1px solid var(--line);
-  border-radius: var(--row-radius);
-  padding: var(--s-space-md);
-  background: var(--surface);
-}
-#keelune-settings-preview .palette-option:has(input:checked) { border-color: var(--highlight); box-shadow: inset 0 0 0 1px var(--highlight); }
-#keelune-settings-preview .palette-head, #keelune-settings-preview .theme-option {
-  display: flex; align-items: center; gap: 6px; font-size: .875rem; font-weight: 600;
-}
-#keelune-settings-preview .settings-shell input[type="radio"] { flex: none; accent-color: var(--highlight); inline-size: 16px; block-size: 16px; margin: 0; }
-#keelune-settings-preview .mini-window {
-  display: grid; grid-template-columns: 24% minmax(0, 1fr);
-  min-block-size: var(--s-palette-preview-height);
+  width: min(100%,var(--sample-width,720px));
+  height: var(--sample-height,480px);
+  border-radius: 15px;
   overflow: hidden;
-  background: var(--sample-surface, var(--canvas));
-  border: 1px solid var(--sample-line, var(--line));
-  border-radius: 7px;
+  border: 1px solid var(--outline);
+  background: var(--canvas);
+  box-shadow: 0 4px 18px color-mix(in srgb,var(--on-surface) 5%,transparent);
 }
-#keelune-settings-preview .mini-rail, #keelune-settings-preview .mini-content { padding: 10px 8px; display: grid; align-content: center; gap: 5px; }
-#keelune-settings-preview .mini-rail { background: var(--sample-container, var(--surface)); }
-#keelune-settings-preview .mini-rail span { block-size: 5px; border-radius: 2px; background: var(--sample-line, var(--line)); }
-#keelune-settings-preview .mini-rail span:first-child { background: var(--sample-primary, var(--highlight)); }
-#keelune-settings-preview .mini-colors { display: flex; gap: 4px; }
-#keelune-settings-preview .mini-colors span { flex: 1; min-inline-size: 0; block-size: 18px; border-radius: 4px; background: var(--swatch, var(--selected)); }
-#keelune-settings-preview .mini-colors span:nth-child(1) { --swatch: var(--sample-blue); }
-#keelune-settings-preview .mini-colors span:nth-child(2) { --swatch: var(--sample-teal); }
-#keelune-settings-preview .mini-colors span:nth-child(3) { --swatch: var(--sample-rose); }
-#keelune-settings-preview .mini-colors span:nth-child(4) { --swatch: var(--sample-orange); }
-#keelune-settings-preview .mini-line { block-size: 4px; inline-size: 45%; background: var(--sample-line, var(--line)); border-radius: 2px; }
-#keelune-settings-preview .mini-line:last-child { inline-size: 68%; }
-#keelune-settings-preview .theme-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr)); }
-#keelune-settings-preview .theme-option {
-  min-block-size: var(--field);
+.chrome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: 12px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--canvas);
+  font-size: 12px;
+  font-weight: 600;
+}
+[data-input="touch"] .chrome { padding: 0 22px; border: 0; }
+.dots { display: flex; gap: 5px; }
+.dots i { width: 10px; height: 10px; border-radius: 50%; background: #ed655c; }
+.dots i:nth-child(2) { background: #edb947; }
+.dots i:nth-child(3) { background: #42b96a; }
+.signal { width: 18px; height: 14px; }
+.safe-area { display: grid; place-items: center; flex: none; height: 24px; }
+.home-indicator { width: 92px; height: 4px; border-radius: 2px; background: var(--on-surface); opacity: .55; }
+.shell { display: grid; grid-template-columns: 212px minmax(0,1fr); flex: 1; min-height: 0; }
+[data-layout="single"] .shell { display: flex; flex-direction: column; }
+.side {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 12px 8px;
+  border-inline-end: 1px solid var(--rule);
+  background: var(--container);
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  text-align: start;
+  font-weight: 600;
+}
+.nav-item:hover, .back:hover { background: var(--hover); }
+.nav-item[aria-current=page] { color: var(--on-primary-container); background: var(--primary-container); }
+.mark { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; flex: none; }
+.mark[data-cat=appearance] { background: var(--blue-c); color: var(--on-blue-c); }
+.mark[data-cat=security] { background: var(--teal-c); color: var(--on-teal-c); }
+.mark[data-cat=clipboard] { background: var(--rose-c); color: var(--on-rose-c); }
+.home { min-height: 0; overflow: auto; padding: 12px 16px 20px; }
+.home h3 { margin: 0 0 16px; font-size: 24px; }
+.home nav { overflow: hidden; border-radius: 14px; background: var(--group); }
+.home .nav-item { position: relative; min-height: 64px; padding: 12px 14px; border-radius: 0; }
+.home .nav-item + .nav-item::before {
+  position: absolute;
+  inset: 0 14px auto 52px;
+  height: 1px;
+  background: var(--rule);
+  content: '';
+}
+.home .nav-item:focus-visible { outline-offset: -3px; }
+.nav-end { margin-inline-start: auto; color: var(--on-surface-variant); }
+.nav-end .glyph { width: 16px; height: 16px; }
+.detail { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; }
+.detail-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: 56px;
+  gap: 10px;
+  padding: 10px var(--content-inset) 6px;
+}
+.detail-head h3 { font-size: 21px; line-height: 28px; font-weight: 650; }
+[data-layout="single"] .detail-head { padding: 4px var(--content-inset) 8px; }
+.back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 2px 8px 2px 4px; border-radius: 8px; color: var(--primary); }
+.scroll { flex: 1; min-height: 0; overflow: auto; padding: 2px var(--content-inset) 16px; }
+.scroll, .home, .time-menu { scrollbar-width: thin; scrollbar-color: var(--outline) transparent; }
+.scroll::-webkit-scrollbar, .home::-webkit-scrollbar, .time-menu::-webkit-scrollbar { width: 5px; }
+.scroll::-webkit-scrollbar-thumb, .home::-webkit-scrollbar-thumb, .time-menu::-webkit-scrollbar-thumb { border-radius: 9px; background: var(--outline); }
+.scroll h4 { margin: 18px 0 7px; color: var(--on-surface-variant); font-size: 13px; line-height: 18px; font-weight: 650; }
+.scroll h4:first-child { margin-top: 0; }
+/* The thumbnail is the colored object. Selection and focus have separate marks. */
+.choices { display: grid; gap: 8px; }
+.choices.cards { grid-template-columns: repeat(3,minmax(0,1fr)); }
+[data-layout="single"] .choices.cards { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.pick {
+  display: flex;
+  position: relative;
+  min-width: 0;
+  min-height: var(--target);
+  align-items: center;
+  gap: 6px;
   padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--control-radius);
-  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--group);
+  text-align: start;
 }
-#keelune-settings-preview .theme-option:has(input:checked) { border-color: var(--highlight); background: var(--selected); color: var(--selected-ink); }
-#keelune-settings-preview .palette-option, #keelune-settings-preview .theme-option { overflow-wrap: anywhere; }
+.pick:hover { background: var(--hover); }
+.pick[aria-pressed=true] { border-color: var(--primary); background: color-mix(in srgb,var(--primary-container) 65%,var(--group)); color: var(--on-primary-container); }
+.pick-name { display: grid; min-width: 0; font-size: 13px; }
+.pick-name small { color: var(--on-surface-variant); font-size: 12px; }
+.tick { display: grid; flex: none; place-items: center; width: 15px; height: 15px; margin-inline-start: auto; color: var(--primary); }
+.tick .glyph { width: 15px; height: 15px; }
+.cards .pick { flex-direction: column; align-items: stretch; gap: 7px; }
+.cards .tick {
+  position: absolute;
+  inset: 6px 6px auto auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.cards .tick .glyph { width: 20px; height: 20px; padding: 3px; }
+.cards .pick-name { padding-inline: 2px; }
+.mini {
+  display: grid;
+  grid-template-columns: 28% minmax(0,1fr);
+  overflow: hidden;
+  height: 55px;
+  border-radius: 7px;
+  background: var(--s);
+}
+.rail, .sheet { display: grid; align-content: center; gap: 4px; padding: 5px; }
+.rail { background: var(--c); }
+.rail i, .sheet > i { display: block; height: 4px; border-radius: 2px; background: var(--l); }
+.rail i:first-child { background: var(--p); }
+.sheet > i { width: 65%; }
+.chips4 { display: flex; gap: 2px; }
+.chips4 b { flex: 1; height: 13px; border-radius: 4px; }
+.chips4 b:nth-child(1) { background: var(--b); }
+.chips4 b:nth-child(2) { background: var(--t); }
+.chips4 b:nth-child(3) { background: var(--r); }
+.chips4 b:nth-child(4) { background: var(--o); }
+/* Segments keep independent hit boxes. Their painted track is shorter. */
+.modes { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding-inline: 2px; }
+.modes::before, .mode-option::before {
+  position: absolute;
+  z-index: -1;
+  inset: calc((var(--target) - var(--mode-height)) / 2) 0;
+  border-radius: 9px;
+  background: var(--container);
+  content: '';
+}
+.mode-option { position: relative; isolation: isolate; min-height: var(--target); padding: 3px 0; border-radius: 8px; }
+.mode-option::before { inset: calc((var(--target) - var(--mode-height)) / 2 + 2px) 1px; border-radius: 7px; background: transparent; }
+.mode-option:hover::before { background: var(--hover); }
+.mode-option[aria-pressed=true] { color: var(--primary); font-weight: 650; }
+.mode-option[aria-pressed=true]::before { background: var(--surface); }
+/* Each switch is the only button in its row. Time pickers have a 32px face. */
+.rows { border-radius: 12px; background: var(--group); }
+.row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 50px; padding: 3px 12px; text-align: start; }
+[data-input="touch"] .row { min-height: 64px; }
+.row:first-child { border-start-start-radius: 12px; border-start-end-radius: 12px; }
+.row:last-child { border-end-start-radius: 12px; border-end-end-radius: 12px; }
+.row + .row::before {
+  position: absolute;
+  inset: 0 12px auto;
+  height: 1px;
+  background: var(--rule);
+  pointer-events: none;
+  content: '';
+}
+.copy { display: grid; min-width: 0; }
+.copy small { color: var(--on-surface-variant); font-size: 12px; }
+.switch-row:hover { background: var(--hover); }
+.switch-track { display: flex; flex: none; align-items: center; width: 44px; height: 26px; padding: 3px; border-radius: 13px; background: var(--container-high); }
+.switch-track::after { width: 20px; height: 20px; border-radius: 50%; background: var(--on-surface-variant); content: ''; }
+.switch-row[aria-checked=true] .switch-track { justify-content: flex-end; background: var(--primary); }
+.switch-row[aria-checked=true] .switch-track::after { background: var(--on-primary); }
+.time-trigger { display: grid; flex: none; align-items: center; min-height: 44px; min-width: 44px; padding: 0; border-radius: 8px; }
+.time-face {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  min-height: 32px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: var(--container);
+  font-size: 13px;
+  font-weight: 600;
+}
+.time-face .glyph { width: 14px; height: 14px; color: var(--on-surface-variant); }
+.time-trigger:hover .time-face { background: var(--hover); }
+.time-trigger[aria-expanded=true] .time-face { background: var(--primary-container); color: var(--on-primary-container); }
+.time-trigger[aria-expanded=true] .glyph { transform: rotate(180deg); color: currentColor; }
+.time-menu {
+  position: absolute;
+  z-index: 2;
+  width: max-content;
+  min-width: min(116px,100% - 16px);
+  max-width: calc(100% - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  border: 1px solid var(--outline);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px color-mix(in srgb,var(--on-surface) 12%,transparent);
+}
+.time-option { display: flex; width: 100%; min-height: var(--menu-row); align-items: center; justify-content: space-between; gap: 12px; padding: 4px 8px; border-radius: 6px; text-align: start; }
+.time-option[aria-checked=true] { background: var(--primary-container); color: var(--on-primary-container); }
+.time-option:hover:not([aria-checked=true]) { background: var(--hover); }
+.time-option:focus-visible { outline-offset: -2px; }
+.time-option .glyph { width: 16px; height: 16px; }
+
+/* One real device container. Profile width chooses the layout; input chooses hit size. */
+body { padding: 12px; }
+#keelune-settings-preview { max-width: 1200px; margin: auto; }
+.preview-stage { display: grid; grid-template-columns: minmax(0,1fr); justify-items: center; }
+.preview-size { margin-inline-start: auto; color: var(--on-surface-variant); font-size: 13px; font-variant-numeric: tabular-nums; }
+.settings-shell[data-layout="single"] { --content-inset: 16px; }
+.settings-shell[data-input="touch"] { --target: var(--s-target-touch); --mode-height: 36px; --menu-row: 44px; }
+.settings-shell[data-layout="single"][data-input="touch"] { border-radius: 28px; }
+.detail { width: 100%; max-width: var(--s-editor); }
+.switch-row:disabled { cursor: default; }
+.switch-row:disabled:hover { background: transparent; }
+.switch-row:disabled .switch-track { opacity: .5; }
+.toolbar option { background: var(--surface); color: var(--on-surface); }
+/* Preserve the compact macOS sample without cropping a complete theme card. */
+.settings-shell[data-short="true"] .detail-head { min-height: 37px; padding-block: 3px; }
+.settings-shell[data-short="true"] .detail-head h3 { font-size: 19px; }
+.settings-shell[data-short="true"] .mini { height: 32px; }
+.settings-shell[data-short="true"] .cards .pick { gap: 3px; padding: 4px; }
+.settings-shell[data-short="true"] .choices { gap: 4px; }
+.settings-shell[data-short="true"] .scroll h4 { margin-block: 6px 3px; }
+.settings-shell[data-short="true"] .scroll h4:first-child { margin-top: 0; }
+.settings-shell[data-short="true"] .scroll { padding-bottom: 8px; }
+.settings-shell[data-short="true"] .chrome { min-height: 26px; }
+.settings-shell[data-short="true"] .rail, .settings-shell[data-short="true"] .sheet { gap: 2px; padding: 3px; }
+.settings-shell[data-short="true"] .chips4 b { height: 8px; }
+.settings-shell[data-contrast="more"] { --rule: var(--outline); }
+@media (max-width: 580px) { body { padding: 8px; } .preview-size { margin-inline-start: 0; } }
+@media (pointer: coarse) { .review-select select { min-height: 44px; } }
 /* ===== Keelune settings tokens (GENERATED from design/tokens.json) ===== */
 #keelune-settings-preview { --s-space-xs: 4px; --s-space-sm: 8px; --s-space-md: 12px; --s-space-lg: 16px; --s-space-xl: 24px; --s-space-xxl: 32px; --s-radius-control: 10px; --s-radius-row: 12px; --s-target-pointer: 36px; --s-field-pointer: 40px; --s-row-pointer: 60px; --s-settingsRow-pointer: 48px; --s-switchWidth-pointer: 34px; --s-icon-pointer: 18px; --s-target-touch: 44px; --s-field-touch: 48px; --s-row-touch: 64px; --s-settingsRow-touch: 64px; --s-switchWidth-touch: 52px; --s-icon-touch: 22px; --s-settings-width: 640px; --s-settings-height: 320px; --s-sidebar: 220px; --s-editor: 720px; --s-compact-inset: 20px; --s-palette-preview-height: 56px; --s-breakpoint-medium: 600px; --s-appearance-narrow: 20rem; }
 #keelune-settings-preview .settings-shell[data-theme="light"][data-palette="standard"] { --s-surface: #ffffff; --s-container: #f8fafc; --s-on-surface: #242424; --s-on-surface-variant: #666666; --s-outline: #e2e8f0; --s-outline-strong: #858585; --s-primary: #1d4ed8; --s-on-primary: #ffffff; --s-primary-container: #dbeafe; --s-on-primary-container: #1e3a8a; --s-blue-c: #e0f2fe; --s-on-blue-c: #0c4a6e; --s-teal-c: #d1fae5; --s-on-teal-c: #064e3b; --s-rose-c: #ffe4e6; --s-on-rose-c: #881337; --s-orange-c: #fef3c7; --s-on-orange-c: #78350f; color-scheme: light; }
@@ -289,265 +344,364 @@ body { margin: 0; padding: 16px; background: Canvas; color: CanvasText; }
 #keelune-settings-preview .settings-shell[data-theme="dark"][data-palette][data-contrast="more"] { --s-surface: #0f172a; --s-container: #1e293b; --s-on-surface: #ffffff; --s-on-surface-variant: #cccccc; --s-outline: #b0b0b0; --s-outline-strong: #b0b0b0; --s-primary: #cfe0ff; --s-on-primary: #0a2350; --s-primary-container: #1e3a8a; --s-on-primary-container: #ffffff; --s-blue-c: #0c4a6e; --s-on-blue-c: #e0f2fe; --s-teal-c: #064e3b; --s-on-teal-c: #d1fae5; --s-rose-c: #881337; --s-on-rose-c: #ffe4e6; --s-orange-c: #78350f; --s-on-orange-c: #fef3c7; }
 /* ===== End Keelune settings tokens ===== */
 </style>
-
-<div id="keelune-settings-preview">
-  <div class="preview-tools" role="group" aria-label="原型预览">
-    <strong class="text-small">原型预览</strong>
-    <label class="form-label">预览设备
-      <select class="form-select" data-preview="viewport">
-        <option value="desktop" selected>桌面设置窗口</option>
-        <option value="phone">手机竖屏</option>
-        <option value="phone-landscape">手机横屏</option>
-        <option value="tablet">平板</option>
-        <option value="tablet-split">平板分屏</option>
-        <option value="auto">当前视口</option>
-      </select>
-    </label>
-    <label class="form-label">快速解锁
-      <select class="form-select" data-preview="device">
-        <option value="touch-id">Touch ID</option>
-        <option value="face-id">Face ID</option>
-        <option value="hello">Windows Hello</option>
-        <option value="device">设备验证</option>
-        <option value="unavailable">设备不支持</option>
-      </select>
-    </label>
-    <label class="form-label">密码库
-      <select class="form-select" data-preview="vault">
-        <option value="unlocked">已解锁</option>
-        <option value="locked">已锁定</option>
-        <option value="none">未打开</option>
-      </select>
-    </label>
-    <output class="preview-size text-small" aria-label="当前布局" data-preview-size></output>
-  </div>
-
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute;overflow:hidden"><defs><symbol id="g2-lock" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M6.7 9.9V8.1a5.3 5.3 0 0 1 10.6 0v1.8q2.7.6 2.7 3.2v5.1q0 3.1-3.1 3.1H7.1q-3.1 0-3.1-3.1v-5.1q0-2.6 2.7-3.2Zm2.7-.2h5.2V8.1a2.6 2.6 0 0 0-5.2 0Zm1.65 6.6-.2 1q-.1.7.6.7h1.1q.7 0 .6-.7l-.2-1a1.9 1.9 0 1 0-1.9 0Z"/></symbol><symbol id="g2-palette" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12.1 2.4a9.7 9.7 0 0 0-9.7 9.7c0 5.9 4.6 9.4 9.5 9.4 2.4 0 3.6-1.3 3-3.1l-.5-1.4c-.3-1 .2-1.8 1.5-1.8h1.5c2.7 0 4.2-1.7 4.2-4.1 0-4.6-4.1-8.7-9.5-8.7ZM6.8 10.4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm2.3-4.1a1.45 1.45 0 1 0 0 2.9 1.45 1.45 0 0 0 0-2.9Zm5.1-.6a1.45 1.45 0 1 0 0 2.9 1.45 1.45 0 0 0 0-2.9Zm3.4 3.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Z"/></symbol><symbol id="g2-clipboard" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M9.9 2h4.2c1.1 0 1.8.7 2 1.8h1.4c1.9 0 3 1.1 3 3v12c0 2-1.2 3.1-3.1 3.1H6.6c-1.9 0-3.1-1.1-3.1-3.1v-12c0-1.9 1.1-3 3-3h1.4c.2-1.1.9-1.8 2-1.8Zm-.8 3.3v1c0 .6.4 1 1 1h3.8c.6 0 1-.4 1-1v-1H9.1ZM8.5 11a1 1 0 0 0 0 2h7a1 1 0 0 0 0-2h-7Zm0 4a1 1 0 0 0 0 2h4.6a1 1 0 0 0 0-2H8.5Z"/></symbol><symbol id="g2-down" viewBox="0 0 24 24"><path d="m5.5 8.5 6.5 6.5 6.5-6.5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="g2-forward" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="g2-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="g2-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="g2-signal" viewBox="0 0 24 24"><path fill="currentColor" d="M2 17h3v4H2zm5-5h3v9H7zm5-4h3v13h-3zm5-5h3v18h-3z"/></symbol></defs></svg>
+<main id="keelune-settings-preview">
+  <section class="toolbar preview-tools" aria-label="设置预览控制">
+    <label>预览设备<span class="review-select"><select data-preview="viewport"><option value="review">桌面评审窗口</option><option value="desktop">桌面设置窗口</option><option value="phone">手机竖屏</option><option value="phone-landscape">手机横屏</option><option value="tablet">平板</option><option value="tablet-split">平板分屏</option><option value="auto">当前视口</option></select><span class="review-value" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g2-down"/></svg></span></label>
+    <label>快速解锁<span class="review-select"><select data-preview="device"><option value="touch-id">Touch ID</option><option value="face-id">Face ID</option><option value="hello">Windows Hello</option><option value="device">设备验证</option><option value="unavailable">设备不支持</option></select><span class="review-value" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g2-down"/></svg></span></label>
+    <label>密码库<span class="review-select"><select data-preview="vault"><option value="unlocked">已解锁</option><option value="locked">已锁定</option><option value="none">未打开</option></select><span class="review-value" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g2-down"/></svg></span></label>
+    <label>对比度<span class="review-select"><select data-preview="contrast"><option value="system">跟随系统</option><option value="standard">标准</option><option value="high">增强</option></select><span class="review-value" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g2-down"/></svg></span></label>
+    <output class="preview-size" data-preview-size aria-label="当前布局"></output>
+  </section>
   <div class="preview-stage">
-    <div class="settings-shell" data-layout="single" data-input="pointer" data-theme="light" data-palette="standard" aria-label="Keelune 应用设置设计稿">
-      <aside class="settings-nav">
-        <div class="nav-inner">
-          <h1>设置</h1>
-          <nav aria-label="设置分类">
-            <button class="nav-item cursor-interaction" type="button" data-category="appearance" aria-label="外观" aria-controls="settings-appearance">
-              <span class="nav-mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1.5a1.8 1.8 0 0 0 1.4-2.9 1.7 1.7 0 0 1 1.4-2.8h1.4A3.3 3.3 0 0 0 21 12a9 9 0 0 0-9-9Z"/><path d="M7.5 13h.01M8.5 8.5h.01M13 7h.01m4 3h.01"/></svg></span>
-              <span class="nav-label">外观</span>
-              <svg class="nav-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-            </button>
-            <button class="nav-item cursor-interaction" type="button" data-category="security" aria-label="安全" aria-controls="settings-security">
-              <span class="nav-mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 1 1 8 0v4m-4 4v2"/></svg></span>
-              <span class="nav-label">安全</span>
-              <svg class="nav-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-            </button>
-            <button class="nav-item cursor-interaction" type="button" data-category="clipboard" aria-label="剪贴板" aria-controls="settings-clipboard">
-              <span class="nav-mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2m1 7h6m-6 4h6"/></svg></span>
-              <span class="nav-label">剪贴板</span>
-              <svg class="nav-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-            </button>
-          </nav>
-        </div>
-      </aside>
-
-      <main class="settings-content" hidden>
-        <header class="detail-heading">
-          <button type="button" class="back-button cursor-interaction" data-back aria-label="返回设置" title="返回设置">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-          </button>
-          <h2 tabindex="-1" id="settings-detail-title">外观</h2>
-        </header>
-        <section class="settings-pane" id="settings-appearance" data-pane="appearance" aria-labelledby="settings-detail-title">
-          <div class="settings-group" role="group" aria-labelledby="palette-heading">
-            <h3 id="palette-heading">配色</h3>
-            <div class="palette-options">
-              <label class="palette-option cursor-interaction" data-sample="standard">
-                <span class="mini-window" aria-hidden="true"><span class="mini-rail"><span></span><span></span><span></span></span><span class="mini-content"><span class="mini-line"></span><span class="mini-colors"><span></span><span></span><span></span><span></span></span><span class="mini-line"></span></span></span>
-                <span class="palette-head"><input type="radio" name="keelune-palette" value="standard" checked>标准</span>
-              </label>
-              <label class="palette-option cursor-interaction" data-sample="vibrant">
-                <span class="mini-window" aria-hidden="true"><span class="mini-rail"><span></span><span></span><span></span></span><span class="mini-content"><span class="mini-line"></span><span class="mini-colors"><span></span><span></span><span></span><span></span></span><span class="mini-line"></span></span></span>
-                <span class="palette-head"><input type="radio" name="keelune-palette" value="vibrant">鲜艳</span>
-              </label>
-            </div>
-          </div>
-          <div class="settings-group" role="group" aria-labelledby="theme-heading">
-            <h3 id="theme-heading">深浅色</h3>
-            <div class="theme-options">
-              <label class="theme-option cursor-interaction"><input type="radio" name="keelune-theme" value="system" checked>跟随系统</label>
-              <label class="theme-option cursor-interaction"><input type="radio" name="keelune-theme" value="light">浅色</label>
-              <label class="theme-option cursor-interaction"><input type="radio" name="keelune-theme" value="dark">深色</label>
-            </div>
-          </div>
-        </section>
-
-        <section class="settings-pane" id="settings-security" data-pane="security" aria-labelledby="settings-detail-title" hidden>
-          <div class="settings-group">
-            <h3>快速解锁</h3>
-            <div class="settings-rows">
-              <label class="settings-row toggle-row">
-                <span class="row-copy">
-                  <span class="row-label" id="quick-unlock-label" data-quick-name>使用 Touch ID</span>
-                  <span class="row-note" id="quick-unlock-note" data-quick-note>演示密码库</span>
-                </span>
-                <span class="toggle-hit">
-                  <input type="checkbox" role="switch" aria-labelledby="quick-unlock-label" aria-describedby="quick-unlock-note" data-quick-toggle>
-                  <span class="switch-mark" aria-hidden="true"></span>
-                </span>
-              </label>
-            </div>
-          </div>
-          <div class="settings-group">
-            <h3>自动锁定</h3>
-            <div class="settings-rows">
-              <div class="settings-row"><label class="row-label" for="settings-idle">闲置后锁定</label>
-                <select id="settings-idle"><option>1 分钟</option><option selected>5 分钟</option><option>15 分钟</option><option>30 分钟</option></select>
-              </div>
-              <label class="settings-row toggle-row">
-                <span class="row-copy"><span class="row-label">锁屏或睡眠时锁定</span></span>
-                <span class="toggle-hit"><input type="checkbox" role="switch" checked><span class="switch-mark" aria-hidden="true"></span></span>
-              </label>
-            </div>
-          </div>
-        </section>
-
-        <section class="settings-pane" id="settings-clipboard" data-pane="clipboard" aria-labelledby="settings-detail-title" hidden>
-          <div class="settings-rows">
-            <div class="settings-row">
-              <div class="row-copy"><label class="row-label" for="settings-clear-time">清除从本应用复制的敏感内容</label></div>
-              <select id="settings-clear-time"><option>15 秒后</option><option selected>30 秒后</option><option>1 分钟后</option></select>
-            </div>
-          </div>
-        </section>
-
-      </main>
-    </div>
+    <div class="settings-shell device" data-layout="sidebar" data-input="pointer" data-theme="light" data-palette="standard" aria-label="应用设置"></div>
   </div>
-</div>
-
+  <noscript>请启用脚本以使用设置预览。</noscript>
+</main>
 <script>
 (() => {
-  const root = document.getElementById('keelune-settings-preview');
-  const shell = root.querySelector('.settings-shell');
-  const navigation = root.querySelector('.settings-nav');
-  const content = root.querySelector('.settings-content');
-  const back = root.querySelector('[data-back]');
-  const heading = root.querySelector('#settings-detail-title');
-  const buttons = [...navigation.querySelectorAll('[data-category]')];
-  const panes = [...content.querySelectorAll('[data-pane]')];
-  const controls = Object.fromEntries([...root.querySelectorAll('[data-preview]')].map(control => [control.dataset.preview, control]));
-  const touchPointer = matchMedia('(pointer: coarse)');
-  const systemDark = matchMedia('(prefers-color-scheme: dark)');
-  const systemContrast = matchMedia('(prefers-contrast: more)');
-  const tokens = getComputedStyle(root);
-  const compactLimit = Number.parseFloat(tokens.getPropertyValue('--s-breakpoint-medium'));
-  let selected = 'appearance';
-  let inCategory = false;
-  let layout;
-
-  function showPage(focus) {
-    const single = layout === 'single';
-    navigation.hidden = single && inCategory;
-    content.hidden = single && !inCategory;
-    back.hidden = !single;
-    for (const button of buttons) {
-      if (!single && button.dataset.category === selected) button.setAttribute('aria-current', 'true');
-      else button.removeAttribute('aria-current');
+'use strict';
+const palette={"ocean":{"light":{"surface":"#ffffff","container":"#eef4fc","container-high":"#e1ebf9","hover":"#e7f0fb","on-surface":"#141c2b","on-surface-variant":"#4d5c75","outline":"#d2dff2","primary":"#1a62e8","on-primary":"#ffffff","primary-container":"#d6e6ff","on-primary-container":"#0c337d","blue":"#1a62e8","blue-c":"#d6e6ff","on-blue-c":"#0c337d","teal":"#00857c","teal-c":"#ccf4ee","on-teal-c":"#004742","rose":"#d93864","rose-c":"#ffdbe5","on-rose-c":"#7d1132","orange":"#d46b08","orange-c":"#ffe9cc","on-orange-c":"#6e3300","favorite":"#cf8a00","favorite-container":"#ffefc2","neutral-c":"#e5edf8","on-neutral-c":"#3c4c66"},"dark":{"surface":"#141c2c","container":"#0d1320","container-high":"#1f2b42","hover":"#1b263b","on-surface":"#eaf1ff","on-surface-variant":"#9eb0cf","outline":"#2a3a57","primary":"#7cb2ff","on-primary":"#06255c","primary-container":"#18428f","on-primary-container":"#d8e8ff","blue":"#7cb2ff","blue-c":"#18428f","on-blue-c":"#d8e8ff","teal":"#4fe3d4","teal-c":"#0b4a45","on-teal-c":"#bff7f0","rose":"#ff85a6","rose-c":"#6b1935","on-rose-c":"#ffd9e4","orange":"#ffb35c","orange-c":"#5e3108","on-orange-c":"#ffe6c7","favorite":"#ffd059","favorite-container":"#573d08","neutral-c":"#222e44","on-neutral-c":"#c7d5ec"}},"violet":{"light":{"surface":"#fffdff","container":"#f3effc","container-high":"#e8e1f8","hover":"#ede7fa","on-surface":"#1d182b","on-surface-variant":"#5e5575","outline":"#dfd6f2","primary":"#6747e6","on-primary":"#ffffff","primary-container":"#e6deff","on-primary-container":"#2c1380","blue":"#3b68e8","blue-c":"#dce6ff","on-blue-c":"#143282","teal":"#0b8780","teal-c":"#cef4f0","on-teal-c":"#004a45","rose":"#d13884","rose-c":"#ffd9ec","on-rose-c":"#750f44","orange":"#d46a19","orange-c":"#ffe8d1","on-orange-c":"#6e3104","favorite":"#cc8800","favorite-container":"#ffefc2","neutral-c":"#ebe6f6","on-neutral-c":"#4c4363"},"dark":{"surface":"#1b1729","container":"#120f1d","container-high":"#2a2440","hover":"#241f38","on-surface":"#f2edff","on-surface-variant":"#b3a8cf","outline":"#393154","primary":"#b8a3ff","on-primary":"#250b73","primary-container":"#4529a8","on-primary-container":"#eae3ff","blue":"#8cb2ff","blue-c":"#1c3b8c","on-blue-c":"#dee9ff","teal":"#57e3d6","teal-c":"#0b4a46","on-teal-c":"#c4f7f2","rose":"#ff8cc6","rose-c":"#691746","on-rose-c":"#ffd9ec","orange":"#ffb470","orange-c":"#5e2f0a","on-orange-c":"#ffe7cf","favorite":"#ffd059","favorite-container":"#573d08","neutral-c":"#2b253f","on-neutral-c":"#d3c9eb"}},"emerald":{"light":{"surface":"#fcfffe","container":"#ebf5f0","container-high":"#dcece4","hover":"#e3f1ea","on-surface":"#12241c","on-surface-variant":"#466356","outline":"#cce2d7","primary":"#0f8a5f","on-primary":"#ffffff","primary-container":"#c9f4e2","on-primary-container":"#00472e","blue":"#1870c9","blue-c":"#d6ebff","on-blue-c":"#0a3c70","teal":"#0f8a5f","teal-c":"#c9f4e2","on-teal-c":"#00472e","rose":"#cf3d58","rose-c":"#ffdce3","on-rose-c":"#751529","orange":"#cf6e12","orange-c":"#ffead1","on-orange-c":"#6b3400","favorite":"#c78b00","favorite-container":"#fff0c2","neutral-c":"#e2eee8","on-neutral-c":"#385245"},"dark":{"surface":"#12211b","container":"#0b1612","container-high":"#1d332a","hover":"#182b23","on-surface":"#e6f7ef","on-surface-variant":"#97baa9","outline":"#284539","primary":"#5ce3b0","on-primary":"#003823","primary-container":"#08593c","on-primary-container":"#c7f7e3","blue":"#7abaff","blue-c":"#13447a","on-blue-c":"#d6ecff","teal":"#5ce3b0","teal-c":"#08593c","on-teal-c":"#c7f7e3","rose":"#ff8ca1","rose-c":"#691b2d","on-rose-c":"#ffdce3","orange":"#ffb766","orange-c":"#5c3208","on-orange-c":"#ffe8cc","favorite":"#ffd159","favorite-container":"#543e08","neutral-c":"#1f332a","on-neutral-c":"#c1dbce"}},"terracotta":{"light":{"surface":"#fffdfb","container":"#fbf0eb","container-high":"#f5e3da","hover":"#f8eae2","on-surface":"#291814","on-surface-variant":"#73544b","outline":"#edd5c9","primary":"#cf4a2b","on-primary":"#ffffff","primary-container":"#ffddd4","on-primary-container":"#731d0a","blue":"#2e67bd","blue-c":"#dceaff","on-blue-c":"#12366e","teal":"#148078","teal-c":"#cff2ee","on-teal-c":"#044742","rose":"#cf4a2b","rose-c":"#ffddd4","on-rose-c":"#731d0a","orange":"#cc730e","orange-c":"#ffeacc","on-orange-c":"#693600","favorite":"#c78600","favorite-container":"#ffefc2","neutral-c":"#f2e4dd","on-neutral-c":"#5e443c"},"dark":{"surface":"#241815","container":"#19100e","container-high":"#362520","hover":"#2e1f1b","on-surface":"#fceee9","on-surface-variant":"#c7a59b","outline":"#4a332d","primary":"#ff9c82","on-primary":"#5e1505","primary-container":"#8a2c16","on-primary-container":"#ffe0d6","blue":"#8cbaff","blue-c":"#1b4078","on-blue-c":"#dcebff","teal":"#5cd9cf","teal-c":"#0d4a45","on-teal-c":"#caf5f1","rose":"#ff9c82","rose-c":"#8a2c16","on-rose-c":"#ffe0d6","orange":"#ffbc66","orange-c":"#5e3508","on-orange-c":"#ffe9cc","favorite":"#ffd159","favorite-container":"#573e08","neutral-c":"#362621","on-neutral-c":"#e0c5bc"}},"amber":{"light":{"surface":"#fffef9","container":"#f9f3e6","container-high":"#f2e7d0","hover":"#f5ecda","on-surface":"#261e10","on-surface-variant":"#6e5f45","outline":"#e8dabf","primary":"#b86e00","on-primary":"#ffffff","primary-container":"#ffe6b8","on-primary-container":"#5c3400","blue":"#236bc4","blue-c":"#d9ebff","on-blue-c":"#0d3a73","teal":"#1b8268","teal-c":"#cff2e7","on-teal-c":"#064737","rose":"#cc3b52","rose-c":"#ffdbe1","on-rose-c":"#731325","orange":"#b86e00","orange-c":"#ffe6b8","on-orange-c":"#5c3400","favorite":"#b87c00","favorite-container":"#ffedb8","neutral-c":"#efe6d5","on-neutral-c":"#594b34"},"dark":{"surface":"#221c12","container":"#17130b","container-high":"#332a1b","hover":"#2c2417","on-surface":"#faf2e3","on-surface-variant":"#c2b193","outline":"#473b26","primary":"#ffbe55","on-primary":"#4a2800","primary-container":"#704200","on-primary-container":"#ffebc7","blue":"#85bcff","blue-c":"#164178","on-blue-c":"#d9ecff","teal":"#5cdcb8","teal-c":"#0d4a3a","on-teal-c":"#c9f5e8","rose":"#ff8c9e","rose-c":"#6b1a2b","on-rose-c":"#ffdbe1","orange":"#ffbe55","orange-c":"#704200","on-orange-c":"#ffebc7","favorite":"#ffd259","favorite-container":"#594008","neutral-c":"#332b1d","on-neutral-c":"#ddd0b8"}},"berry":{"light":{"surface":"#fffcfe","container":"#faf0f5","container-high":"#f2e1eb","hover":"#f6e8f0","on-surface":"#291622","on-surface-variant":"#705164","outline":"#ebd2e0","primary":"#c42b74","on-primary":"#ffffff","primary-container":"#ffd9ea","on-primary-container":"#6e0c3c","blue":"#445ce0","blue-c":"#dee4ff","on-blue-c":"#192b82","teal":"#0e857a","teal-c":"#ccf4ef","on-teal-c":"#004740","rose":"#c42b74","rose-c":"#ffd9ea","on-rose-c":"#6e0c3c","orange":"#d46b14","orange-c":"#ffe8d1","on-orange-c":"#6e3100","favorite":"#cc8500","favorite-container":"#ffefc2","neutral-c":"#f0e3ea","on-neutral-c":"#5c4050"},"dark":{"surface":"#241620","container":"#180e15","container-high":"#362230","hover":"#2e1c29","on-surface":"#fceef6","on-surface-variant":"#c49fb5","outline":"#4a3041","primary":"#ff8ac4","on-primary":"#590831","primary-container":"#80184d","on-primary-container":"#ffdceb","blue":"#96adff","blue-c":"#223587","on-blue-c":"#e0e6ff","teal":"#57e0d3","teal-c":"#0b4a44","on-teal-c":"#c4f5f0","rose":"#ff8ac4","rose-c":"#80184d","on-rose-c":"#ffdceb","orange":"#ffb66b","orange-c":"#5e3008","on-orange-c":"#ffe7cf","favorite":"#ffd059","favorite-container":"#573d08","neutral-c":"#362330","on-neutral-c":"#dfc2d4"}}};
+const names={ocean:'蔚蓝星海',violet:'暮光鸢尾',emerald:'翡翠森境',terracotta:'落日陶红',amber:'琥珀流金',berry:'浆果玫瑰'};
+const cats={appearance:['外观','palette'],security:['安全','lock'],clipboard:['剪贴板','clipboard']};
+const modes={system:'跟随系统',light:'浅色',dark:'深色'};
+const profiles={
+  review:['720px','480px','pointer'], desktop:['var(--s-settings-width)','var(--s-settings-height)','pointer'],
+  phone:['390px','844px','touch'], 'phone-landscape':['844px','390px','touch'],
+  tablet:['768px','1024px','touch'], 'tablet-split':['512px','768px','touch'],
+};
+const state={preset:'ocean',mode:'system',category:'appearance',inCategory:false,idle:'5',clear:'30',sleep:true};
+const capabilities={'touch-id':'Touch ID','face-id':'Face ID',hello:'Windows Hello',device:'设备验证'};
+// The three vault preview states describe one synthetic vault, not three identities.
+const demoVault={name:'演示密码库',quickUnlockRegistered:false};
+const root=document.getElementById('keelune-settings-preview');
+const shell=root.querySelector('.settings-shell');
+const controls=Object.fromEntries([...root.querySelectorAll('[data-preview]')].map(el=>[el.dataset.preview,el]));
+const systemDark=matchMedia('(prefers-color-scheme: dark)');
+const highContrast=matchMedia('(prefers-contrast: more)');
+const coarse=matchMedia('(pointer: coarse)');
+const limit=Number.parseFloat(getComputedStyle(root).getPropertyValue('--s-breakpoint-medium'));
+let layout='';
+// The parent only transmits effective values. They are presentation inputs,
+// never evidence that the user changed the local 'follow system' preference.
+let incomingTheme=null, incomingContrast=null, lastSnapshot='';
+const localTheme=()=>state.mode==='system'?(systemDark.matches?'dark':'light'):state.mode;
+const effectiveTheme=()=>incomingTheme ?? localTheme();
+const effectiveContrast=()=>highContrast.matches?'high':(incomingContrast ?? (controls.contrast.value==='high'?'high':'standard'));
+const origin=location.origin;
+const embedded=parent!==window && origin!=='null';
+function snapshot() {
+  return {type:'keelune-review-theme',preset:state.preset,theme:effectiveTheme(),contrast:effectiveContrast()};
+}
+function publish() {
+  const value=snapshot(), key=JSON.stringify(value);
+  if (embedded && key!==lastSnapshot) parent.postMessage(value,origin);
+  lastSnapshot=key;
+}
+function receive(event) {
+  if (!embedded || event.origin!==origin || event.source!==parent) return;
+  const value=event.data;
+  if (!value || typeof value!=='object' || value.type!=='keelune-review-theme' ||
+      typeof value.preset!=='string' || !Object.hasOwn(palette,value.preset) ||
+      !['light','dark'].includes(value.theme) || !['standard','high'].includes(value.contrast)) return;
+  const before=JSON.stringify(snapshot());
+  state.preset=value.preset;
+  // A parent mode change may preview a different value. The next local mode
+  // selection, or a system change while following it, resumes local ownership.
+  if (state.mode!=='system') state.mode=value.theme;
+  incomingTheme=value.theme;
+  if (controls.contrast.value!=='system') controls.contrast.value=value.contrast;
+  incomingContrast=value.contrast;
+  lastSnapshot=JSON.stringify(snapshot());
+  if (lastSnapshot!==before) render(); // Applying an inbound update must never publish it back.
+}
+// Only these four bounded, non-sensitive settings cross the frame boundary.
+const prefsType='keelune-review-prefs';
+const prefsRequestType='keelune-review-prefs-request';
+let lastPrefs='';
+function prefsSnapshot() {
+  return {type:prefsType, clipboardClearSeconds:Number(state.clear), idleLockMinutes:Number(state.idle),
+    lockOnSleep:state.sleep, quickUnlockEnabled:demoVault.quickUnlockRegistered};
+}
+function publishPrefs(force=false) {
+  if (!embedded) return;
+  const data=prefsSnapshot(), key=JSON.stringify(data);
+  if (force || key!==lastPrefs) parent.postMessage(data,origin);
+  lastPrefs=key;
+}
+function receivePrefs(event) {
+  if (!embedded || event.origin!==origin || event.source!==parent) return;
+  const data=event.data;
+  if (!data || typeof data!=='object' || Array.isArray(data)) return;
+  if (data.type===prefsRequestType && Object.keys(data).length===1) { publishPrefs(true); return; }
+  if (data.type!==prefsType || Object.keys(data).length!==5 ||
+      ![15,30,60].includes(data.clipboardClearSeconds) || ![1,5,15,30].includes(data.idleLockMinutes) ||
+      typeof data.lockOnSleep!=='boolean' || typeof data.quickUnlockEnabled!=='boolean') return;
+  const before=JSON.stringify(prefsSnapshot());
+  state.clear=String(data.clipboardClearSeconds);
+  state.idle=String(data.idleLockMinutes);
+  state.sleep=data.lockOnSleep;
+  demoVault.quickUnlockRegistered=data.quickUnlockEnabled;
+  lastPrefs=JSON.stringify(prefsSnapshot());
+  if (before!==lastPrefs) render(); // Apply a remote snapshot without echoing it.
+}
+function applyColors() {
+  const theme=effectiveTheme(), high=effectiveContrast()==='high';
+  shell.dataset.theme=theme;
+  shell.dataset.preset=state.preset;
+  shell.dataset.contrast=high?'more':'normal';
+  // The checked-in generated block supplies the shared enhanced-contrast roles.
+  // The semantic preview roles supply the six standard palettes.
+  const resolved=getComputedStyle(shell);
+  const values={...palette[state.preset][theme]};
+  if (high) {
+    for (const role of Object.keys(values)) {
+      const contrast=resolved.getPropertyValue('--s-'+role).trim();
+      if (contrast) values[role]=contrast;
     }
-    for (const pane of panes) pane.hidden = pane.dataset.pane !== selected;
-    heading.textContent = buttons.find(button => button.dataset.category === selected).getAttribute('aria-label');
-    if (focus === 'detail') heading.focus();
-    if (focus === 'category') buttons.find(button => button.dataset.category === selected).focus();
+    values['container-high']=values.container;
+    values.hover=values['primary-container'];
   }
-
-  function fit(previewChanged = false) {
-    const {width, height} = shell.getBoundingClientRect();
-    const phone = shell.dataset.input === 'touch' && Math.min(width, height) < compactLimit;
-    const nextLayout = width < compactLimit || phone ? 'single' : 'sidebar';
-    if (nextLayout !== layout) {
-      const focusWasInNav = navigation.contains(document.activeElement);
-      const focusWasOnBack = document.activeElement === back;
-      if (nextLayout === 'single' && layout && !previewChanged) inCategory = true;
-      layout = nextLayout;
-      shell.dataset.layout = layout;
-      if (layout === 'single' && inCategory && focusWasInNav) showPage('detail');
-      else if (layout === 'sidebar' && focusWasOnBack) showPage('category');
-      else showPage();
+  for (const [role,value] of Object.entries(values)) document.documentElement.style.setProperty('--'+role,value);
+  document.documentElement.style.colorScheme=theme;
+}
+const icon=k=>`<svg class="glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#g2-${k}"/></svg>`;
+const badge=k=>`<span class="mark" data-cat="${k}">${icon(cats[k][1])}</span>`;
+function tokens(id){const p=palette[id][effectiveTheme()];return Object.entries({p:p.primary,s:p.surface,c:p.container,l:p.outline,b:p['blue-c'],t:p['teal-c'],r:p['rose-c'],o:p['orange-c']}).map(([k,v])=>`--${k}:${v}`).join(';')}
+function attr(key,val){return `data-${key}="${val}" data-focus="${key}-${val}"`}
+function button(k,v,label,cls,current=''){return `<button type="button" class="${cls}" ${attr(k,v)} ${current}>${label}</button>`}
+function selected(is){return `aria-pressed="${is}"`}
+function navigation(phoneHome) {
+  return Object.entries(cats).map(([id,[title]]) => {
+    const arrow = phoneHome ? `<span class="nav-end">${icon('forward')}</span>` : '';
+    const current = !phoneHome && state.category===id ? 'aria-current="page"' : '';
+    return button('category',id,`${badge(id)}<span>${title}</span>${arrow}`,'nav-item',current);
+  }).join('');
+}
+function modeGroup() {
+  const segments = Object.entries(modes).map(([id,label]) => button('mode',id,label,'mode-option',selected(state.mode===id)));
+  return `<h4>深浅色</h4><div class="modes" role="group" aria-label="深浅色">${segments.join('')}</div>`;
+}
+const mini = '<span class="mini" aria-hidden="true"><span class="rail"><i></i><i></i><i></i></span><span class="sheet"><i></i><span class="chips4"><b></b><b></b><b></b><b></b></span><i></i></span></span>';
+function appearance() {
+  const cards=Object.entries(names).map(([id,name])=>{
+    const current=id===state.preset;
+    const mark=current?`<span class="tick" aria-hidden="true">${icon('check')}</span>`:'';
+    return `<button type="button" class="pick" ${attr('preset',id)} style="${tokens(id)}" ${selected(current)}>${mini}<span class="pick-name"><b>${name}</b></span>${mark}</button>`;
+  });
+  return `<h4>配色主题</h4><div class="choices cards" role="group" aria-label="配色主题">${cards.join('')}</div>${modeGroup()}`;
+}
+function quickUnlock() {
+  const name=capabilities[controls.device.value], vaultState=controls.vault.value;
+  const vault=vaultState==='none'?null:demoVault;
+  const active=vault?.quickUnlockRegistered ?? false;
+  const canEnroll=Boolean(name) && vaultState==='unlocked';
+  const disabled=!active && !canEnroll;
+  const label=name?`使用 ${name}`:'快速解锁';
+  let note;
+  if (!name) note=active?'设备验证不可用。仍可关闭快速解锁。':'此设备不支持快速解锁。';
+  else if (!vault) note='打开并解锁密码库后可设置。';
+  else if (disabled) note=`请先用主密码解锁「${vault.name}」。`;
+  else note=vault.name;
+  return {vault,active,disabled,label,note};
+}
+function switchRow(key,label,enabled,note='',disabled=false) {
+  return `<button type="button" class="row switch-row" role="switch" aria-checked="${enabled}" aria-label="${label}" ${note?`aria-describedby="${key}-note"`:''} ${attr('switch',key)} ${disabled?'disabled':''}><span class="copy"><b>${label}</b>${note?`<small id="${key}-note">${note}</small>`:''}</span><span class="switch-track" aria-hidden="true"></span></button>`;
+}
+function detail() {
+  if (state.category==='appearance') return appearance();
+  if (state.category==='clipboard') return `<h4>自动清除</h4><div class="rows">${timeRow('clear')}</div>`;
+  const quick=quickUnlock();
+  return `<h4>快速解锁</h4><div class="rows">${switchRow('quick',quick.label,quick.active,quick.note,quick.disabled)}</div><h4>自动锁定</h4><div class="rows">${timeRow('idle')}${switchRow('sleep','锁屏或睡眠时锁定',state.sleep)}</div>`;
+}
+function frameContents() {
+  const single=layout==='single', home=single && !state.inCategory;
+  const mobile=single && shell.dataset.input==='touch';
+  const chrome=mobile?`<div class="chrome" aria-hidden="true"><b>9:41</b>${icon('signal')}</div>`:'<div class="chrome"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>设置</span></div>';
+  const nav=single?'':`<nav class="side" aria-label="设置分类">${navigation(false)}</nav>`;
+  const page=home?`<section class="home"><h3>设置</h3><nav aria-label="设置分类">${navigation(true)}</nav></section>`:`<section class="detail" aria-labelledby="settings-detail-title"><header class="detail-head">${single?button('page','home',icon('back')+'返回设置','back'):''}<h3 id="settings-detail-title">${cats[state.category][0]}</h3></header><div class="scroll">${detail()}</div></section>`;
+  const safe=mobile?'<div class="safe-area" aria-hidden="true"><span class="home-indicator"></span></div>':'';
+  return chrome+`<div class="shell">${nav}${page}</div>`+safe;
+}
+function render({focus,reset=false}={}) {
+  const target=focus ?? open?.trigger.dataset.focus ?? document.activeElement?.closest('[data-focus]')?.dataset.focus;
+  const y=reset?0:shell.querySelector('.scroll')?.scrollTop || 0;
+  closeMenu(false);
+  applyColors();
+  for (const el of Object.values(controls)) el.parentElement.querySelector('.review-value').textContent=el.selectedOptions[0].textContent;
+  shell.innerHTML=frameContents();
+  const scroll=shell.querySelector('.scroll');
+  if (scroll) scroll.scrollTop=y;
+  if (target) shell.querySelector(`[data-focus="${target}"]`)?.focus({preventScroll:true});
+}
+function fit(changedProfile=false) {
+  const {width,height}=shell.getBoundingClientRect(), touch=shell.dataset.input==='touch';
+  const next=width<limit || (touch && Math.min(width,height)<limit)?'single':'sidebar';
+  shell.dataset.short=String(!touch && height<=340);
+  root.querySelector('[data-preview-size]').textContent=`${Math.round(width)} × ${Math.round(height)} px · ${next==='single'?'单栏':'双栏'}`;
+  if (next!==layout || changedProfile) {
+    if (changedProfile) state.inCategory=false;
+    else if (layout==='sidebar' && next==='single') state.inCategory=true;
+    let focus=document.activeElement?.closest('[data-focus]')?.dataset.focus;
+    if (next==='sidebar' && focus==='page-home') focus='category-'+state.category;
+    if (next==='single' && state.inCategory && focus?.startsWith('category-')) focus='page-home';
+    layout=next;
+    shell.dataset.layout=next;
+    render({focus});
+  } else positionMenu();
+}
+function setViewport() {
+  const [width,height,input]=profiles[controls.viewport.value] ?? ['100%','100dvh',coarse.matches?'touch':'pointer'];
+  shell.style.setProperty('--sample-width',width);
+  shell.style.setProperty('--sample-height',height);
+  shell.dataset.input=input;
+  fit(true);
+}
+const times = {
+  idle: { label:'闲置后锁定', values:[['1','1 分钟'],['5','5 分钟'],['15','15 分钟'],['30','30 分钟']] },
+  clear: { label:'清除从本应用复制的敏感内容', values:[['15','15 秒后'],['30','30 秒后'],['60','1 分钟后']] },
+};
+function timeRow(key) {
+  const {label,values}=times[key];
+  const value=values.find(([id])=>id===state[key])[1];
+  return `<div class="row"><span class="copy"><b>${label}</b></span><button class="time-trigger" type="button" ${attr('time',key)} aria-haspopup="menu" aria-expanded="false" aria-label="${label}：${value}"><span class="time-face">${value}${icon('down')}</span></button></div>`;
+}
+// A menu is a direct child of its device, outside every scrolling settings card.
+let open = null;
+function closeMenu(restore=true) {
+  if (!open) return;
+  const {trigger,menu}=open;
+  open=null;
+  menu.remove();
+  trigger.setAttribute('aria-expanded','false');
+  trigger.removeAttribute('aria-controls');
+  if (restore && trigger.isConnected) trigger.focus({preventScroll:true});
+}
+function positionMenu() {
+  if (!open) return;
+  const {box,trigger,menu}=open;
+  const base=box.getBoundingClientRect(), anchor=trigger.querySelector('.time-face').getBoundingClientRect();
+  const pane=trigger.closest('.scroll').getBoundingClientRect();
+  if (anchor.bottom<=pane.top || anchor.top>=pane.bottom) { closeMenu(); return; }
+  // Work in inner-device coordinates. Reserve space for the chrome and home bar.
+  const ox=base.left+box.clientLeft, oy=base.top+box.clientTop;
+  const edge=8, gap=4, safe=box.querySelector('.safe-area')?.offsetHeight || 0;
+  const topLimit=box.querySelector('.chrome').offsetHeight+edge;
+  const lowLimit=box.clientHeight-safe-edge;
+  const upper=anchor.top-oy-gap, lower=anchor.bottom-oy+gap;
+  const above=Math.max(0,upper-topLimit), below=Math.max(0,lowLimit-lower);
+  menu.style.maxHeight='none';
+  const wanted=menu.offsetHeight;
+  const up=below<wanted && above>below;
+  menu.style.maxHeight=`${Math.min(wanted,up?above:below)}px`;
+  const x=Math.max(edge,Math.min(anchor.right-ox-menu.offsetWidth,box.clientWidth-menu.offsetWidth-edge));
+  const y=Math.max(topLimit,Math.min(up?upper-menu.offsetHeight:lower,lowLimit-menu.offsetHeight));
+  menu.style.left=`${x}px`;
+  menu.style.top=`${y}px`;
+}
+function focusOption(index) {
+  const {menu}=open, options=[...menu.querySelectorAll('[data-value]')];
+  const next=options[(index+options.length)%options.length];
+  options.forEach(opt=>opt.tabIndex=opt===next ? 0 : -1);
+  next.focus({preventScroll:true});
+  // Reveal the item within the menu only, never scroll the surrounding review.
+  const y=next.offsetTop;
+  if (y<menu.scrollTop) menu.scrollTop=y;
+  else if (y+next.offsetHeight>menu.scrollTop+menu.clientHeight) menu.scrollTop=y+next.offsetHeight-menu.clientHeight;
+}
+function showMenu(trigger) {
+  if (open?.trigger===trigger) { closeMenu(); return; }
+  closeMenu(false);
+  const box=trigger.closest('.device'), key=trigger.dataset.time, {label,values}=times[key];
+  const menu=document.createElement('div');
+  menu.className='time-menu';
+  menu.id=`settings-time-menu-${key}`;
+  menu.setAttribute('role','menu');
+  menu.setAttribute('aria-label',label);
+  menu.innerHTML=values.map(([id,title])=>`<button type="button" class="time-option" role="menuitemradio" aria-checked="${id===state[key]}" tabindex="-1" data-value="${id}"><span>${title}</span>${id===state[key]?icon('check'):''}</button>`).join('');
+  box.append(menu);
+  open={box,key,trigger,menu};
+  trigger.setAttribute('aria-controls',menu.id);
+  trigger.setAttribute('aria-expanded','true');
+  positionMenu();
+  if (open) focusOption(values.findIndex(([id])=>id===state[key]));
+}
+document.addEventListener('click',event=>{
+  if (open && !open.menu.contains(event.target) && !open.trigger.contains(event.target)) {
+    closeMenu(!event.target.closest('button,select,label,a,input,[tabindex]'));
+  }
+  const el=event.target.closest('.settings-shell button');
+  if (!el || el.disabled) return;
+  let focus=el.dataset.focus, reset=false, themeChange=false, prefsChange=false;
+  if (el.dataset.time) { showMenu(el); return; }
+  if (el.dataset.value && open?.menu.contains(el)) {
+    state[open.key]=el.dataset.value;
+    focus=open.trigger.dataset.focus;
+    prefsChange=true;
+  } else if (el.dataset.switch==='quick') {
+    const quick=quickUnlock();
+    if (quick.disabled) return;
+    quick.vault.quickUnlockRegistered=!quick.active;
+    prefsChange=true;
+  } else if (el.dataset.switch==='sleep') {
+    state.sleep=!state.sleep;
+    prefsChange=true;
+  } else if (el.dataset.category) {
+    state.category=el.dataset.category;
+    state.inCategory=true;
+    if (layout==='single') focus='page-home';
+    reset=true;
+  } else if (el.dataset.page==='home') {
+    state.inCategory=false;
+    focus='category-'+state.category;
+    reset=true;
+  } else if (el.dataset.preset) {
+    state.preset=el.dataset.preset;
+    themeChange=true;
+  } else if (el.dataset.mode) {
+    state.mode=el.dataset.mode;
+    incomingTheme=null;
+    themeChange=true;
+  } else return;
+  render({focus,reset});
+  if (themeChange) publish();
+  if (prefsChange) publishPrefs();
+});
+document.addEventListener('keydown',event=>{
+  if (!open) {
+    const trigger=event.target.closest('.time-trigger');
+    if (trigger && ['ArrowDown','ArrowUp'].includes(event.key)) { event.preventDefault(); showMenu(trigger); }
+    else if (event.key==='Escape' && shell.contains(event.target) && layout==='single' && state.inCategory) {
+      event.preventDefault(); shell.querySelector('[data-page="home"]').click();
     }
-    const label = layout === 'single' ? '单栏' : '双栏';
-    root.querySelector('[data-preview-size]').textContent = `${Math.round(width)} × ${Math.round(height)} px · ${label}`;
+    return;
   }
-
-  for (const button of buttons) button.addEventListener('click', () => {
-    selected = button.dataset.category;
-    inCategory = true;
-    showPage(layout === 'single' ? 'detail' : undefined);
-  });
-  back.addEventListener('click', () => {
-    inCategory = false;
-    showPage('category');
-  });
-  shell.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && layout === 'single' && inCategory) {
-      event.preventDefault();
-      back.click();
-    }
-  });
-  const samples = {
-    desktop: ['var(--s-settings-width)', 'var(--s-settings-height)', 'pointer'],
-    phone: ['390px', '844px', 'touch'],
-    'phone-landscape': ['844px', '390px', 'touch'],
-    tablet: ['768px', '1024px', 'touch'],
-    'tablet-split': ['512px', '768px', 'touch'],
-  };
-  function setViewport() {
-    const sample = samples[controls.viewport.value] ?? ['100%', '100dvh', touchPointer.matches ? 'touch' : 'pointer'];
-    const [width, height, input] = sample;
-    shell.style.setProperty('--sample-width', width);
-    shell.style.setProperty('--sample-height', height);
-    shell.dataset.input = input;
-    fit(true);
-  }
-  controls.viewport.addEventListener('change', setViewport);
-  touchPointer.addEventListener('change', setViewport);
-  new ResizeObserver(() => fit()).observe(shell);
-
-  function setAppearance() {
-    const theme = root.querySelector('[name=keelune-theme]:checked').value;
-    shell.dataset.theme = theme === 'system' ? (systemDark.matches ? 'dark' : 'light') : theme;
-    shell.dataset.palette = root.querySelector('[name=keelune-palette]:checked').value;
-    shell.dataset.contrast = systemContrast.matches ? 'more' : 'normal';
-  }
-  root.querySelectorAll('[name=keelune-theme], [name=keelune-palette]').forEach(option => option.addEventListener('change', setAppearance));
-  systemDark.addEventListener('change', setAppearance);
-  systemContrast.addEventListener('change', setAppearance);
-
-  const deviceNames = {'touch-id':'Touch ID', 'face-id':'Face ID', hello:'Windows Hello', device:'设备验证'};
-  const quickToggle = root.querySelector('[data-quick-toggle]');
-  const quickName = root.querySelector('[data-quick-name]');
-  const quickNote = root.querySelector('[data-quick-note]');
-  const enabledDevices = new Set();
-  function setQuickUnlock() {
-    const device = deviceNames[controls.device.value];
-    const vault = controls.vault.value;
-    const available = Boolean(device) && vault !== 'none';
-    const quickEnabled = enabledDevices.has(controls.device.value);
-    quickToggle.checked = available && quickEnabled;
-    quickToggle.disabled = !available || (vault === 'locked' && !quickEnabled);
-    quickName.textContent = device ? `使用 ${device}` : '快速解锁';
-    quickNote.textContent = !device ? '此设备不支持快速解锁。'
-      : vault === 'none' ? '打开并解锁密码库后可设置。'
-      : vault === 'locked' && !quickEnabled ? '请先用主密码解锁「演示密码库」。'
-      : '演示密码库';
-  }
-  quickToggle.addEventListener('change', () => {
-    if (quickToggle.checked) enabledDevices.add(controls.device.value);
-    else enabledDevices.delete(controls.device.value);
-    setQuickUnlock();
-  });
-  controls.device.addEventListener('change', setQuickUnlock);
-  controls.vault.addEventListener('change', setQuickUnlock);
-
-  setViewport();
-  setAppearance();
-  setQuickUnlock();
+  if (event.key==='Escape') { event.preventDefault(); closeMenu(); return; }
+  if (event.key==='Tab') { closeMenu(); return; }
+  if (!open.menu.contains(event.target)) return;
+  const options=[...open.menu.querySelectorAll('[data-value]')], index=options.indexOf(event.target);
+  const targets={ArrowDown:index+1,ArrowUp:index-1,Home:0,End:options.length-1};
+  if (Object.hasOwn(targets,event.key)) { event.preventDefault(); focusOption(targets[event.key]); }
+});
+document.addEventListener('focusin',event=>{
+  if (open && !open.menu.contains(event.target) && !open.trigger.contains(event.target)) closeMenu(false);
+});
+document.addEventListener('scroll',event=>{ if (open && event.target!==open.menu) positionMenu(); },true);
+controls.viewport.addEventListener('change',setViewport);
+controls.device.addEventListener('change',()=>render());
+controls.vault.addEventListener('change',()=>render());
+controls.contrast.addEventListener('change',()=>{ incomingContrast=null; render(); publish(); });
+coarse.addEventListener('change',()=>{ if (controls.viewport.value==='auto') setViewport(); });
+systemDark.addEventListener('change',()=>{ if (state.mode==='system') { incomingTheme=null; render(); publish(); } });
+highContrast.addEventListener('change',()=>{ render(); publish(); });
+window.addEventListener('message',receive);
+window.addEventListener('message',receivePrefs);
+new ResizeObserver(()=>fit()).observe(shell);
+setViewport();
+if (embedded) parent.postMessage({type:'keelune-review-theme-request'},origin);
+publishPrefs();
 })();
 </script>
 </body>
