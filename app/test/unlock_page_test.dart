@@ -243,6 +243,57 @@ void main() {
     });
   }
 
+  testWidgets('窄屏放大文字：恢复按钮等宽等高且可操作', (t) async {
+    t.view.physicalSize = const Size(320, 640);
+    t.view.devicePixelRatio = 1;
+    t.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    const unavailable = VaultSummary(
+      id: 'a',
+      fileName: 'A.kdbx',
+      directory: '',
+      readOnly: false,
+      unavailableReason: UnavailableReasonView.unreadable,
+    );
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light)
+            .copyWith(platform: TargetPlatform.iOS),
+        home: Scaffold(
+          body: UnlockPage(
+            view: const AccessView(
+              phase: AccessPhase.locked,
+              target: unavailable,
+              recent: [unavailable],
+              actions: [
+                AccessAction(
+                  kind: AccessIntentKind.retry,
+                  id: 'a',
+                  enabled: true,
+                ),
+                AccessAction(kind: AccessIntentKind.openFile, enabled: true),
+              ],
+            ),
+            onIntent: (_) {},
+            onCreate: () {},
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    final retry = find.byKey(const Key('retry'));
+    final reselect = find.byKey(const Key('reselect'));
+    expect(t.getSize(retry), t.getSize(reselect));
+    expect(t.getRect(retry).bottom, lessThan(t.getRect(reselect).top));
+    expect(t.getRect(retry).left, t.getRect(reselect).left);
+    expect(t.widget<KButton>(retry).kind, KButtonKind.primary);
+    expect(t.widget<KButton>(reselect).kind, KButtonKind.tonal);
+    expect(retry.hitTestable(), findsOneWidget);
+    expect(reselect.hitTestable(), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('同名库重新授权带原目标；普通打开不指定目标', (t) async {
     const filename = 'synthetic-file-number-one-with-a-long-recovery-name.kdbx';
     const row = VaultSummary(

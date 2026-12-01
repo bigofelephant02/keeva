@@ -42,11 +42,25 @@ String? lockReasonText(LockReasonView? r) => switch (r) {
   LockReasonView.manual || LockReasonView.switched || null => null,
 };
 
-/// 当前库失效的说明；原因来自 Rust 的最近记录。
-String unavailableText(UnavailableReasonView? r) => switch (r) {
-  UnavailableReasonView.notFound => '找不到这个文件。',
-  UnavailableReasonView.permissionDenied => '没有访问这个文件的权限。',
-  UnavailableReasonView.unreadable || null => '当前文件无法读取。',
+/// 当前库的恢复文案；可执行的动作来自 Rust。
+({String heading, String title, String description}) unavailableCopy(
+  UnavailableReasonView? reason,
+) => switch (reason) {
+  UnavailableReasonView.permissionDenied => (
+    heading: '需要文件访问权限',
+    title: '需要重新授权此文件',
+    description: '选择原密码库文件以恢复访问权限。',
+  ),
+  UnavailableReasonView.notFound => (
+    heading: '找不到密码库文件',
+    title: '找不到这个文件',
+    description: '原文件可能已移动或删除，可重试或重选。',
+  ),
+  UnavailableReasonView.unreadable || null => (
+    heading: '无法读取密码库',
+    title: '当前文件无法读取',
+    description: '检查磁盘或同步状态后重试，或重新选择。',
+  ),
 };
 
 String? accessToastText(AccessIssue issue, String? biometricName) =>

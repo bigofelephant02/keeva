@@ -105,7 +105,11 @@ class _KInputSurfaceState extends State<KInputSurface> {
       key: const Key('k-input-surface'),
       height: ui.fieldExtent + (widget.lines - 1) * ui.line(ui.type.body),
       decoration: BoxDecoration(
-        color: widget.enabled ? c.container : c.containerHigh,
+        color: focused
+            ? c.surface
+            : widget.enabled
+            ? c.container
+            : c.containerHigh,
         borderRadius: BorderRadius.circular(KRadius.control),
         border: Border.all(color: color, width: width),
       ),

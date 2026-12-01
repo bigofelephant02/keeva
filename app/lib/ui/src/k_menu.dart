@@ -259,7 +259,7 @@ class KStatusChip extends StatelessWidget {
   }
 }
 
-/// 居中的下拉触发器：默认次级文字和箭头，悬停或展开时出现浅色底。
+/// 居中的下拉触发器。非字段触发器可在标签前显示图标徽标。
 class KSelectionTrigger extends StatelessWidget {
   const KSelectionTrigger({
     super.key,
@@ -270,6 +270,8 @@ class KSelectionTrigger extends StatelessWidget {
     this.field = false,
     this.wrapLabel = false,
     this.semanticLabel,
+    this.leadingGlyph,
+    this.leadingTone,
     this.focusNode,
     this.labelKey,
   });
@@ -278,6 +280,8 @@ class KSelectionTrigger extends StatelessWidget {
   final String? semanticLabel;
   final VoidCallback? onPressed;
   final bool open, muted, field, wrapLabel;
+  final Glyph? leadingGlyph;
+  final KStatusTone? leadingTone;
 
   /// 关闭菜单后焦点回到触发器。
   final FocusNode? focusNode;
@@ -291,9 +295,20 @@ class KSelectionTrigger extends StatelessWidget {
     final c = ui.colors;
     final ink = muted
         ? ui.disabled
-        : field
-        ? c.onSurface
-        : c.onSurfaceVariant;
+        : !field && open
+        ? c.onPrimaryContainer
+        : c.onSurface;
+    final chevronInk = field || open || muted ? ink : c.onSurfaceVariant;
+    final fill = field
+        ? (open ? c.containerHigh : c.surface)
+        : (open ? c.primaryContainer : c.containerHigh);
+    final glyph = field ? null : leadingGlyph;
+    final (badgeFill, badgeInk) = switch (leadingTone) {
+      KStatusTone.error => (c.errorContainer, c.onErrorContainer),
+      KStatusTone.warning => (c.orangeC, c.onOrangeC),
+      null => (c.primaryContainer, c.onPrimaryContainer),
+    };
+    final padH = ui.metrics.buttonPadH;
     return Center(
       widthFactor: field ? 1 : null,
       child: ConstrainedBox(
@@ -306,11 +321,7 @@ class KSelectionTrigger extends StatelessWidget {
           onPressed: onPressed,
           builder: (context, hovered, pressed, ring) => _surface(
             ui: ui,
-            fill: open
-                ? c.containerHigh
-                : field
-                ? c.surface
-                : c.surface.withValues(alpha: 0),
+            fill: fill,
             foreground: ink,
             hovered: hovered,
             pressed: pressed,
@@ -321,12 +332,36 @@ class KSelectionTrigger extends StatelessWidget {
                 minHeight: field ? ui.fieldExtent : ui.actionExtent,
               ),
               child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: ui.metrics.buttonPadH,
-                ),
+                padding: field
+                    ? EdgeInsets.symmetric(horizontal: padH)
+                    : EdgeInsetsDirectional.fromSTEB(
+                        glyph == null ? padH : KSpace.iconLabel,
+                        KSpace.xs,
+                        padH,
+                        KSpace.xs,
+                      ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (glyph != null) ...[
+                      SizedBox.square(
+                        dimension: KSpace.xl,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: badgeFill,
+                            borderRadius: BorderRadius.circular(KRadius.chip),
+                          ),
+                          child: Center(
+                            child: GlyphIcon(
+                              glyph,
+                              size: KIconSize.sm,
+                              color: badgeInk,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: KSpace.sm),
+                    ],
                     Flexible(
                       child: ExcludeSemantics(
                         excluding: semanticLabel != null,
@@ -346,7 +381,7 @@ class KSelectionTrigger extends StatelessWidget {
                     Icon(
                       open ? Icons.expand_less : Icons.expand_more,
                       size: ui.metrics.buttonIcon,
-                      color: ink,
+                      color: chevronInk,
                     ),
                   ],
                 ),

@@ -606,16 +606,18 @@ void main() {
     );
   });
 
-  testWidgets('库切换按钮文字为次要色（H5 .current-vault .chooser-trigger --secondary）', (
-    tester,
-  ) async {
+  testWidgets('选库按钮收起和展开使用配对颜色', (tester) async {
     await pump(tester, [_v('a')]);
-    final context = tester.element(find.byKey(const Key('vault-trigger')));
-    final color = tester
+    final trigger = find.byKey(const Key('vault-trigger'));
+    final colors = KeeluneTokens.of(tester.element(trigger)).colors;
+    Color? ink() => tester
         .widget<Text>(find.byKey(const Key('selected-vault')))
         .style
         ?.color;
-    expect(color, KeeluneTokens.of(context).colors.onSurfaceVariant);
+    expect(ink(), colors.onSurface);
+    await tester.tap(trigger);
+    await tester.pumpAndSettle();
+    expect(ink(), colors.onPrimaryContainer);
   });
 
   testWidgets('库多时菜单只滚动列表，底部操作始终可见（H5 .recent-list / .menu-actions）', (
@@ -940,16 +942,32 @@ void main() {
     expect(api.submitted(AccessIntentKind.retry), ['a']);
   });
 
-  testWidgets('当前库失效：Rust 给出重新选择时显示，解锁不可用', (tester) async {
+  void expectUnlockFormHidden() {
+    for (final key in [
+      'password',
+      'unlock',
+      'choose-key-file',
+      'quick-unlock',
+    ]) {
+      expect(find.byKey(Key(key)), findsNothing);
+    }
+  }
+
+  testWidgets('当前库失效且没有重试动作：重新选择是主按钮', (tester) async {
     api.recovery = const [];
     addTearDown(() => api.recovery = const [AccessIntentKind.retry]);
     await pump(tester, [_v('a', unavailable: true)]);
-    expect(find.byKey(const Key('reselect')), findsOneWidget);
-    final unlock = tester.widget<KButton>(find.byKey(const Key('unlock')));
-    expect(unlock.onPressed, isNull);
+    expectUnlockFormHidden();
+    final reselect = find.byKey(const Key('reselect'));
+    expect(tester.widget<KButton>(reselect).kind, KButtonKind.primary);
+    await tester.tap(reselect);
+    await tester.pumpAndSettle();
+    expect(api.intents.map((intent) => (intent.kind, intent.id)), [
+      (AccessIntentKind.openFile, null),
+    ]);
   });
 
-  // 按钮按 Rust 返回顺序：比较各按钮的横向位置。
+  // 比较恢复按钮的纵向位置。
   List<String> recoveryOrder(WidgetTester tester) {
     final keys = ['retry', 'reauthorize', 'reselect'];
     final shown = [
@@ -959,8 +977,8 @@ void main() {
     shown.sort(
       (a, b) => tester
           .getRect(find.byKey(Key(a)))
-          .left
-          .compareTo(tester.getRect(find.byKey(Key(b))).left),
+          .top
+          .compareTo(tester.getRect(find.byKey(Key(b))).top),
     );
     return shown;
   }
@@ -975,11 +993,10 @@ void main() {
       _v('b'),
     ]);
     expect(find.text('需要文件访问权限'), findsOneWidget);
+    expect(find.text('需要重新授权此文件'), findsOneWidget);
+    expect(find.text('选择原密码库文件以恢复访问权限。'), findsOneWidget);
     expect(find.text('a.kdbx'), findsOneWidget);
-    expect(find.byKey(const Key('password')), findsNothing);
-    expect(find.byKey(const Key('unlock')), findsNothing);
-    expect(find.byKey(const Key('choose-key-file')), findsNothing);
-    expect(find.byKey(const Key('quick-unlock')), findsNothing);
+    expectUnlockFormHidden();
     expect(recoveryOrder(tester), ['reauthorize']);
     await tester.tap(find.byKey(const Key('vault-trigger')));
     await tester.pumpAndSettle();
@@ -998,12 +1015,18 @@ void main() {
     ]);
     expect(find.byKey(const Key('reauthorize')), findsNothing);
     expect(recoveryOrder(tester), ['retry', 'reselect']);
-    expect(find.text('找不到这个文件。'), findsOneWidget);
+    expect(find.text('找不到密码库文件'), findsOneWidget);
+    expect(find.text('找不到这个文件'), findsOneWidget);
+    expect(find.text('原文件可能已移动或删除，可重试或重选。'), findsOneWidget);
+    expectUnlockFormHidden();
   });
 
-  testWidgets('失效原因未知：说明为无法读取', (tester) async {
+  testWidgets('文件无法读取：显示原因和恢复操作，不显示解锁表单', (tester) async {
     await pump(tester, [_v('a', unavailable: true)]);
-    expect(find.text('当前文件无法读取。'), findsOneWidget);
+    expect(find.text('无法读取密码库'), findsOneWidget);
+    expect(find.text('当前文件无法读取'), findsOneWidget);
+    expect(find.text('检查磁盘或同步状态后重试，或重新选择。'), findsOneWidget);
+    expectUnlockFormHidden();
   });
 
   for (final inSettings in [false, true]) {

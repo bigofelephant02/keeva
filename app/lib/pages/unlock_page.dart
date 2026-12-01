@@ -6,7 +6,7 @@ import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart' show OpenErrorView;
 import '../src/rust/api/vault.dart' show UnavailableReasonView;
 import '../theme/theme.dart';
-import '../ui/glyphs.dart' show EntryArt, Glyph;
+import '../ui/glyphs.dart' show EntryArt, Glyph, GlyphIcon;
 import '../ui/ui.dart';
 import 'access_feedback.dart';
 import 'vault_info_panel.dart';
@@ -81,8 +81,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         oldWidget.view.phase == AccessPhase.unlocking &&
         widget.view.phase == AccessPhase.locked;
     final changedAccess =
-        oldWidget.view.target?.needsFileAccess !=
-        widget.view.target?.needsFileAccess;
+        oldWidget.view.target?.unavailable != widget.view.target?.unavailable;
     if (!changedTarget && !nextIssue && !finished && !changedAccess) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -227,8 +226,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(
                           KBrand.markRadiusSplash -
-                              (KBrand.markRadiusSplash -
-                                      KBrand.markRadiusForm) *
+                              (KBrand.markRadiusSplash - KRadius.entryDetail) *
                                   fly,
                         ),
                         child: Image.asset(
@@ -251,7 +249,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   final _keyFileFocus = FocusNode();
 
   void _focusCurrentTarget() {
-    final node = widget.view.target?.needsFileAccess == true
+    final node = widget.view.target?.unavailable == true
         ? _triggerFocus
         : _passwordFocus;
     node.requestFocus();
@@ -409,12 +407,12 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     final acceptsPassword = canUnlock && !_busy;
     final title = switch (current) {
       null => 'Keelune',
-      VaultSummary(needsFileAccess: true) => '需要文件访问权限',
+      VaultSummary(unavailable: true) => unavailableCopy(
+        current.unavailableReason,
+      ).heading,
       _ => '解锁密码库',
     };
     final secondary = ui.style(ui.type.body, color: c.onSurfaceVariant);
-    Widget target(VaultSummary current, {double? width}) =>
-        _vaultMenu(context, current, width: width);
     return _AccessCard(
       reserveKeyboardToast: true,
       child: Column(
@@ -440,7 +438,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               '打开密码库',
               key: const Key('open'),
               kind: KButtonKind.primary,
-              icon: Icons.folder_open_outlined,
+              glyph: Glyph.folder,
               form: true,
               onPressed: _enabled(AccessIntentKind.openFile) ? _open : null,
             ),
@@ -448,67 +446,24 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             KButton(
               '新建密码库',
               key: const Key('create'),
-              kind: KButtonKind.quiet,
-              icon: Icons.add,
+              kind: KButtonKind.tonal,
+              glyph: Glyph.plus,
+              form: true,
               onPressed: _startCreate,
             ),
-          ] else if (current.needsFileAccess) ...[
-            const SizedBox(height: KSpace.sm),
-            target(current),
+          ] else if (current.unavailable) ...[
+            const SizedBox(height: KSpace.md),
+            _vaultMenu(context, current),
             const SizedBox(height: KSpace.xl),
-            KButton(
-              '选择原文件…',
-              key: const Key('reauthorize'),
-              kind: KButtonKind.primary,
-              form: true,
-              onPressed: _enabled(AccessIntentKind.reauthorize, current.id)
-                  ? () => _send(AccessIntentKind.reauthorize, id: current.id)
-                  : null,
+            _RecoveryCard(
+              key: const Key('unavailable-reason'),
+              reason: current.unavailableReason,
             ),
+            const SizedBox(height: KSpace.lg),
+            ..._recoveryActions(current),
           ] else ...[
-            const SizedBox(height: KSpace.sm),
-            // 菜单宽度取整行表单宽度：Flexible 插槽只有触发器那么宽，在里面量会把菜单压窄。
-            LayoutBuilder(
-              builder: (context, form) => Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Flexible(
-                    child: target(
-                      current,
-                      width: form.maxWidth.isFinite ? form.maxWidth : null,
-                    ),
-                  ),
-                  if (current.unavailable) ...[
-                    const SizedBox(width: KSpace.xs),
-                    if (_action(AccessIntentKind.retry, current.id)
-                        case final retry?)
-                      KButton(
-                        '重试',
-                        key: const Key('retry'),
-                        kind: KButtonKind.quiet,
-                        onPressed: retry.enabled
-                            ? () => _send(retry.kind, id: current.id)
-                            : null,
-                      ),
-                    KButton(
-                      '重新选择…',
-                      key: const Key('reselect'),
-                      kind: KButtonKind.quiet,
-                      onPressed: _enabled(AccessIntentKind.openFile)
-                          ? _open
-                          : null,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (current.unavailable)
-              Text(
-                unavailableText(current.unavailableReason),
-                key: const Key('unavailable-reason'),
-                textAlign: TextAlign.center,
-                style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
-              ),
+            const SizedBox(height: KSpace.md),
+            _vaultMenu(context, current),
             const SizedBox(height: KSpace.xl),
             KField(
               // Flutter #196761: a field that also clears its value must not
@@ -564,6 +519,8 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               child: KButton(
                 '使用 ${biometricName(widget.view.biometric) ?? '设备验证'} 解锁',
                 key: quick == null ? null : const Key('quick-unlock'),
+                kind: KButtonKind.tonal,
+                form: true,
                 icon: Icons.fingerprint,
                 onPressed: quick?.enabled == true && !_busy
                     ? () => _send(AccessIntentKind.quickUnlock, id: current.id)
@@ -574,6 +531,46 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         ],
       ),
     );
+  }
+
+  List<Widget> _recoveryActions(VaultSummary current) {
+    if (current.needsFileAccess) {
+      return [
+        KButton(
+          '选择原文件…',
+          key: const Key('reauthorize'),
+          kind: KButtonKind.primary,
+          glyph: Glyph.folder,
+          form: true,
+          onPressed: _enabled(AccessIntentKind.reauthorize, current.id)
+              ? () => _send(AccessIntentKind.reauthorize, id: current.id)
+              : null,
+        ),
+      ];
+    }
+    final retry = _action(AccessIntentKind.retry, current.id);
+    return [
+      if (retry != null) ...[
+        KButton(
+          '重试',
+          key: const Key('retry'),
+          kind: KButtonKind.primary,
+          form: true,
+          onPressed: retry.enabled
+              ? () => _send(retry.kind, id: current.id)
+              : null,
+        ),
+        const SizedBox(height: KSpace.md),
+      ],
+      KButton(
+        '重新选择…',
+        key: const Key('reselect'),
+        kind: retry == null ? KButtonKind.primary : KButtonKind.tonal,
+        glyph: Glyph.folder,
+        form: true,
+        onPressed: _enabled(AccessIntentKind.openFile) ? _open : null,
+      ),
+    ];
   }
 
   Widget _keyFile(
@@ -611,13 +608,8 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     return [c.roseC, c.tealC, c.orangeC][h];
   }
 
-  Widget _vaultMenu(
-    BuildContext context,
-    VaultSummary? current, {
-    double? width,
-  }) {
-    // H5 .popover left:0;right:0：菜单与表单同宽，否则下方「解锁」按钮会从右缘露出。
-    if (width != null) return _vaultMenuAnchor(context, current, width);
+  Widget _vaultMenu(BuildContext context, VaultSummary? current) {
+    // H5 .popover left:0;right:0：菜单与表单同宽。
     return LayoutBuilder(
       builder: (context, box) => _vaultMenuAnchor(
         context,
@@ -764,6 +756,12 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         labelKey: const Key('selected-vault'),
         focusNode: _triggerFocus,
         open: controller.isOpen,
+        leadingGlyph: Glyph.vault,
+        leadingTone: switch (current) {
+          VaultSummary(needsFileAccess: true) => KStatusTone.warning,
+          VaultSummary(unavailable: true) => KStatusTone.error,
+          _ => null,
+        },
         label: current?.needsFileAccess == true
             ? current!.fileName
             : current?.label ?? '选择密码库',
@@ -860,7 +858,7 @@ class _AccessHeading extends StatelessWidget {
         opacity: showMark ? 1 : 0,
         child: ClipRRect(
           key: markKey,
-          borderRadius: BorderRadius.circular(KBrand.markRadiusForm),
+          borderRadius: BorderRadius.circular(KRadius.entryDetail),
           child: Image.asset(
             'assets/branding/keelune-mark.png',
             width: KBrand.markForm,
@@ -868,7 +866,7 @@ class _AccessHeading extends StatelessWidget {
           ),
         ),
       ),
-      const SizedBox(height: KSpace.xl),
+      const SizedBox(height: KSpace.lg),
       Text(
         title,
         textAlign: TextAlign.center,
@@ -876,6 +874,72 @@ class _AccessHeading extends StatelessWidget {
       ),
     ],
   );
+}
+
+class _RecoveryCard extends StatelessWidget {
+  const _RecoveryCard({super.key, required this.reason});
+
+  final UnavailableReasonView? reason;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final c = ui.colors;
+    final copy = unavailableCopy(reason);
+    final (
+      fill,
+      ink,
+      accent,
+      glyph,
+    ) = reason == UnavailableReasonView.permissionDenied
+        ? (c.orangeC, c.onOrangeC, c.orange, Glyph.lock)
+        : (c.errorContainer, c.onErrorContainer, c.error, Glyph.info);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(KRadius.notice),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(KSpace.lg),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox.square(
+              dimension: KIconSize.entrySlot,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color.lerp(fill, accent, KStateOpacity.pressed),
+                  borderRadius: BorderRadius.circular(KRadius.tag),
+                ),
+                child: Center(
+                  child: GlyphIcon(glyph, size: KIconSize.md, color: accent),
+                ),
+              ),
+            ),
+            const SizedBox(width: KSpace.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    copy.title,
+                    style: ui
+                        .style(ui.type.control, color: ink)
+                        .copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    copy.description,
+                    style: ui.style(ui.type.caption, color: ink),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _AccessKeyFile extends StatelessWidget {

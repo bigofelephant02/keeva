@@ -749,6 +749,67 @@ fn startup_refuses_replaced_file_and_retry_remains_bound_to_the_original_grant()
 }
 
 #[test]
+fn unavailable_target_rejects_password_and_key_file_actions() {
+    use AccessActionKind as A;
+    let f = Fixture::new();
+    f.vault("v", PASSWORD);
+    let c = f.start();
+    let id = f.open(&c, "v", "vault-grant", "inode");
+    let choose = c.submit_access(AccessIntent::ChooseKeyFile(id.clone()));
+    c.report(
+        Outcome::OpenFilePicked {
+            token: access_token(&choose),
+            result: Ok(Some(FileSelection {
+                reference: "key-grant".into(),
+                display_name: "Synthetic.keyx".into(),
+                directory: None,
+                writable: None,
+            })),
+        },
+        0,
+    );
+    let unlock = f.unlock(&c, &id, PASSWORD);
+    c.report(
+        Outcome::FileRead {
+            token: access_token(&unlock),
+            result: Err(keelune_core::FileError::PermissionDenied),
+        },
+        0,
+    );
+
+    let unavailable = c.access_view();
+    assert_eq!(unavailable.phase, AccessPhase::Locked);
+    let target = unavailable.target.as_ref().unwrap();
+    assert_eq!(
+        target.unavailable_reason,
+        Some(keelune_core::UnavailableReason::PermissionDenied)
+    );
+    assert_eq!(target.key_file_name.as_deref(), Some("Synthetic.keyx"));
+    for kind in [A::UnlockWithPassword, A::ChooseKeyFile, A::ClearKeyFile] {
+        assert_eq!(
+            unavailable
+                .actions
+                .iter()
+                .find(|a| a.kind == kind && a.id.as_deref() == Some(id.as_str()))
+                .map(|a| a.enabled),
+            Some(false),
+            "{kind:?} must be disabled for an unavailable target"
+        );
+    }
+    for reply in [
+        f.unlock(&c, &id, PASSWORD),
+        c.submit_access(AccessIntent::ChooseKeyFile(id.clone())),
+        c.submit_access(AccessIntent::ClearKeyFile(id)),
+    ] {
+        assert!(reply.effects.is_empty());
+        assert!(!reply.changed());
+    }
+    let after = c.access_view();
+    assert!(after.target == unavailable.target);
+    assert_eq!(after.issue, unavailable.issue);
+}
+
+#[test]
 fn reauthorization_rejects_missing_identity_and_other_identity_namespaces() {
     let f = Fixture::new();
     f.vault("v", PASSWORD);

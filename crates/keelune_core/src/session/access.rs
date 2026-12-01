@@ -314,14 +314,11 @@ impl Core {
                     }
                 }
             }
-            add(
-                A::UnlockWithPassword,
-                id,
-                sign_in_available && v.unavailable_reason.is_none(),
-            );
-            add(A::ChooseKeyFile, id, sign_in_available);
+            let usable = sign_in_available && v.unavailable_reason.is_none();
+            add(A::UnlockWithPassword, id, usable);
+            add(A::ChooseKeyFile, id, usable);
             if s.access.key.is_some() {
-                add(A::ClearKeyFile, id, sign_in_available);
+                add(A::ClearKeyFile, id, usable);
             }
             if !s.access.invalidated.contains(&v.id)
                 && let Some(q) = self.recent().and_then(|r| r.registration(&v.id))
