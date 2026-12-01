@@ -24,7 +24,14 @@ class KSwitchRow extends StatefulWidget {
 }
 
 class _KSwitchRowState extends State<KSwitchRow> {
+  final _states = WidgetStatesController();
   bool _focused = false;
+
+  @override
+  void dispose() {
+    _states.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -55,43 +62,57 @@ class _KSwitchRowState extends State<KSwitchRow> {
           child: InkWell(
             onTap: enabled ? () => widget.onChanged!(!widget.value) : null,
             onFocusChange: (focused) => setState(() => _focused = focused),
+            statesController: _states,
             splashFactory: NoSplash.splashFactory,
-            focusColor: Colors.transparent,
-            hoverColor: c.hover,
-            child: ExcludeSemantics(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
-                child: Padding(
-                  padding: ui.settingsRowPadding,
-                  child: Row(
-                    spacing: KSpace.md,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              widget.title,
-                              style: ui.style(ui.type.rowTitle, color: fg),
-                            ),
-                            if (widget.subtitle != null) ...[
-                              const SizedBox(height: KSpace.xs),
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+            child: ValueListenableBuilder(
+              valueListenable: _states,
+              builder: (_, states, child) => ColoredBox(
+                color: ui.overlay(
+                  c.container,
+                  c.onSurface,
+                  hovered: enabled && states.contains(WidgetState.hovered),
+                  pressed: enabled && states.contains(WidgetState.pressed),
+                ),
+                child: child,
+              ),
+              child: ExcludeSemantics(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: ui.metrics.settingsRow,
+                  ),
+                  child: Padding(
+                    padding: ui.settingsRowPadding,
+                    child: Row(
+                      spacing: KSpace.md,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
                               Text(
-                                widget.subtitle!,
-                                style: ui.style(
-                                  ui.type.rowSubtitle,
-                                  color: enabled
-                                      ? c.onSurfaceVariant
-                                      : ui.disabled,
-                                ),
+                                widget.title,
+                                style: ui.style(ui.type.rowTitle, color: fg),
                               ),
+                              if (widget.subtitle != null) ...[
+                                const SizedBox(height: KSpace.xs),
+                                Text(
+                                  widget.subtitle!,
+                                  style: ui.style(
+                                    ui.type.rowSubtitle,
+                                    color: enabled
+                                        ? c.onSurfaceVariant
+                                        : ui.disabled,
+                                  ),
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                      ),
-                      _SwitchTrack(value: widget.value, enabled: enabled),
-                    ],
+                        _SwitchTrack(value: widget.value, enabled: enabled),
+                      ],
+                    ),
                   ),
                 ),
               ),

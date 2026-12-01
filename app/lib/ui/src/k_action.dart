@@ -19,6 +19,8 @@ part 'k_selection.dart';
 enum KButtonKind {
   primary,
   tonal,
+  tealTonal,
+  orangeTonal,
   secondary,
   neutral,
   quiet,
@@ -222,6 +224,16 @@ class KButton extends StatelessWidget {
         disabled ? ui.disabled : c.onPrimaryContainer,
         BorderSide.none,
       ),
+      KButtonKind.tealTonal => (
+        disabled ? c.containerHigh : c.tealC,
+        disabled ? ui.disabled : c.onTealC,
+        BorderSide.none,
+      ),
+      KButtonKind.orangeTonal => (
+        disabled ? c.containerHigh : c.orangeC,
+        disabled ? ui.disabled : c.onOrangeC,
+        BorderSide.none,
+      ),
       KButtonKind.secondary => (
         disabled ? c.containerHigh : c.surface,
         disabled ? ui.disabled : c.onSurface,
@@ -253,11 +265,13 @@ class KButton extends StatelessWidget {
         BorderSide(color: c.onInverse),
       ),
     };
+    final tinted =
+        kind == KButtonKind.tealTonal || kind == KButtonKind.orangeTonal;
     final role = confirmation ? ui.type.confirmAction : ui.type.control;
     final textStyle = ui
         .style(role, color: ink)
         .copyWith(
-          fontWeight: !confirmation && kind == KButtonKind.primary
+          fontWeight: tinted || (!confirmation && kind == KButtonKind.primary)
               ? FontWeight.w500
               : null,
         );
@@ -324,6 +338,7 @@ class KButton extends StatelessWidget {
         pressed: pressed,
         focusRing: ring,
         side: side,
+        cornerRadius: tinted ? KRadius.tag : KRadius.control,
         child: ConstrainedBox(
           constraints: BoxConstraints(
             minWidth: confirmation

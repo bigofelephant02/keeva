@@ -170,14 +170,14 @@ class KToggleChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    final ink = value ? c.onTealC : c.onSurface;
+    final ink = value ? c.onPrimaryContainer : c.onSurface;
     return Semantics(
       checked: value,
       child: _KPressable(
         onPressed: () => onChanged(!value),
         builder: (_, hovered, pressed, ring) => _surface(
           ui: ui,
-          fill: value ? c.tealC : c.container,
+          fill: value ? c.primaryContainer : c.container,
           foreground: ink,
           hovered: hovered,
           pressed: pressed,

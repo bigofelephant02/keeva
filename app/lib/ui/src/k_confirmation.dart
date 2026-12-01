@@ -139,7 +139,10 @@ class KConfirmation extends StatelessWidget {
     );
     return Dialog(
       backgroundColor: ui.colors.surface,
+      elevation: 0,
+      shadowColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(KRadius.dialog),
         side: BorderSide(color: ui.colors.outline, width: KStroke.border),

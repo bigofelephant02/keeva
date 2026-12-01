@@ -27,6 +27,7 @@ class KInputSurface extends StatefulWidget {
     this.semanticLabel,
     this.keyboardType,
     this.lines = 1,
+    this.grow = false,
     this.readOnly = false,
     this.contextMenuBuilder,
   });
@@ -39,6 +40,9 @@ class KInputSurface extends StatefulWidget {
   final Widget? leading, trailing;
   final ValueChanged<String>? onChanged, onSubmitted;
   final int lines;
+
+  /// 非遮挡字段随内容增高，最少显示 [lines] 行。
+  final bool grow;
   final EditableTextContextMenuBuilder? contextMenuBuilder;
 
   @override
@@ -101,9 +105,13 @@ class _KInputSurfaceState extends State<KInputSurface> {
       ui.type.body,
       color: widget.enabled ? c.onSurface : ui.disabled,
     );
+    final growing = widget.grow && !widget.obscure;
+    final extent = ui.fieldExtent + (widget.lines - 1) * ui.line(ui.type.body);
+    final borderExtra = width - KStroke.border;
     return Container(
       key: const Key('k-input-surface'),
-      height: ui.fieldExtent + (widget.lines - 1) * ui.line(ui.type.body),
+      height: growing ? null : extent,
+      constraints: growing ? BoxConstraints(minHeight: extent) : null,
       decoration: BoxDecoration(
         color: focused
             ? c.surface
@@ -115,12 +123,15 @@ class _KInputSurfaceState extends State<KInputSurface> {
       ),
       // 描边加粗时内边距减掉多出的宽度，文字位置不跳。
       padding: EdgeInsetsDirectional.only(
-        start: m.fieldPadH - (width - KStroke.border),
-        end:
-            (widget.trailing != null ? KSpace.xs : m.fieldPadH) -
-            (width - KStroke.border),
+        start: m.fieldPadH - borderExtra,
+        top: growing ? m.fieldPadV - borderExtra : 0,
+        end: (widget.trailing != null ? KSpace.xs : m.fieldPadH) - borderExtra,
+        bottom: growing ? m.fieldPadV - borderExtra : 0,
       ),
       child: Row(
+        crossAxisAlignment: growing
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
         children: [
           if (widget.leading != null) ...[
             widget.leading!,
@@ -128,7 +139,9 @@ class _KInputSurfaceState extends State<KInputSurface> {
           ],
           Expanded(
             child: Stack(
-              alignment: AlignmentDirectional.centerStart,
+              alignment: growing
+                  ? AlignmentDirectional.topStart
+                  : AlignmentDirectional.centerStart,
               children: [
                 if (widget.hint != null)
                   ValueListenableBuilder<TextEditingValue>(
@@ -154,7 +167,10 @@ class _KInputSurfaceState extends State<KInputSurface> {
                     undoController: _history,
                     obscureText: widget.obscure,
                     readOnly: widget.readOnly,
-                    maxLines: widget.obscure ? 1 : widget.lines,
+                    minLines: growing ? widget.lines : null,
+                    maxLines: growing
+                        ? null
+                        : (widget.obscure ? 1 : widget.lines),
                     enabled: widget.enabled,
                     autofocus: widget.autofocus,
                     onChanged: widget.onChanged,
@@ -162,7 +178,9 @@ class _KInputSurfaceState extends State<KInputSurface> {
                     keyboardType: widget.keyboardType,
                     style: body,
                     cursorColor: c.primary,
-                    textAlignVertical: TextAlignVertical.center,
+                    textAlignVertical: growing
+                        ? TextAlignVertical.top
+                        : TextAlignVertical.center,
                     autocorrect: false,
                     enableSuggestions: !widget.obscure,
                     enableIMEPersonalizedLearning: false,

@@ -155,7 +155,11 @@ class KMenuRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    final ink = onPressed == null || muted ? c.onSurfaceVariant : c.onSurface;
+    final ink = onPressed == null || muted
+        ? c.onSurfaceVariant
+        : selected
+        ? c.onPrimaryContainer
+        : c.onSurface;
     final fill = selected
         ? c.primaryContainer
         : this.fill ?? c.surface.withValues(alpha: 0);

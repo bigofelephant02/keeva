@@ -350,6 +350,42 @@ void main() {
     }
   });
 
+  testWidgets('下拉菜单先处理 Escape，关闭后可从原触发器再次打开', (t) async {
+    var pageEscape = 0;
+    await t.pumpWidget(
+      _host(
+        CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.escape): () =>
+                pageEscape++,
+          },
+          child: KSelectRow(
+            title: '清除时长',
+            value: 1,
+            options: const {1: '一分钟', 5: '五分钟'},
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('一分钟'));
+    await t.pumpAndSettle();
+    expect(find.text('五分钟').hitTestable(), findsOneWidget);
+
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(pageEscape, 0);
+    expect(find.text('五分钟'), findsNothing);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(find.text('五分钟').hitTestable(), findsOneWidget);
+
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(pageEscape, 1);
+  });
+
   testWidgets('指针设置行比条目列表紧凑，触屏保留完整命中区', (t) async {
     final toggle = KSwitchRow(title: '启用', value: false, onChanged: (_) {});
     final select = KSelectRow(
@@ -377,6 +413,36 @@ void main() {
         }
       }
     }
+  });
+
+  testWidgets('多行输入随内容增高，保持同一阅读轴', (t) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await t.pumpWidget(
+      _host(
+        KInputSurface(controller: controller, grow: true),
+        platform: TargetPlatform.iOS,
+        scale: 1.3,
+      ),
+    );
+    final surface = find.byKey(const Key('k-input-surface'));
+    final input = find.byType(EditableText);
+    await t.enterText(input, '合成备注');
+    await t.pumpAndSettle();
+    final singleLine = t.getRect(surface);
+    final origin = t.getTopLeft(input);
+
+    await t.enterText(input, '合成备注\n第二行\n第三行\n第四行');
+    await t.pumpAndSettle();
+    final multipleLines = t.getRect(surface);
+    expect(multipleLines.height, greaterThan(singleLine.height));
+    expect(multipleLines.width, singleLine.width);
+    expect(t.getTopLeft(input).dx, origin.dx);
+    expect(
+      t.getTopLeft(input).dy - multipleLines.top,
+      origin.dy - singleLine.top,
+    );
+    expect(t.takeException(), isNull);
   });
 
   for (final platform in [TargetPlatform.macOS, TargetPlatform.iOS]) {
