@@ -108,13 +108,22 @@ def shared_glyphs(html):
              'plus', 'copy', 'open-website', 'eye', 'eye-off', 'remove-circle', 'trash', 'more',
              'back', 'empty', 'undo', 'redo', 'password-generate', 'check', 'close', 'chevron',
              'info', 'identity', 'globe', 'note', 'timer', 'paperclip', 'versions', 'download')
+    identity = ('vault', 'star', 'tag', 'password-generate', 'folder', 'trash', 'lock',
+                'identity', 'globe', 'note', 'paperclip', 'key', 'card', 'wifi', 'terminal')
     lines = ["// Generated from Keelune H5 symbols. Run make tokens to update.",
-             "part of 'glyphs.dart';", "enum Glyph {" + ", ".join(camel(n) for n in names) + ",}",
-             "const Map<Glyph, _GlyphDef> _glyphs = {"]
+             "part of 'glyphs.dart';"]
+    for prefix, enum, mapping, family in (('icon', 'Glyph', '_glyphs', names),
+                                          ('g2', 'IdentityGlyph', '_identityGlyphs', identity)):
+        lines.extend(glyph_family(html, prefix, enum, mapping, family))
+    return format_dart('\n'.join(lines))
+
+def glyph_family(html, prefix, enum, mapping, names):
+    lines = [f"enum {enum} {{" + ", ".join(camel(n) for n in names) + ",}",
+             f"const Map<{enum}, _GlyphDef> {mapping} = {{"]
     for name in names:
-        matches = re.findall(fr'<symbol\s+id="icon-{name}"[^>]*>.*?</symbol>', html, re.S)
+        matches = re.findall(fr'<symbol\s+id="{prefix}-{name}"[^>]*>.*?</symbol>', html, re.S)
         if len(matches) != 1:
-            raise ValueError(f"Expected one icon-{name} symbol, found {len(matches)}")
+            raise ValueError(f"Expected one {prefix}-{name} symbol, found {len(matches)}")
         strokes, fills = [], []
         for node in ET.fromstring(matches[0]):
             attrs = node.attrib.copy()
@@ -138,8 +147,8 @@ def shared_glyphs(html):
             if fill == 'currentColor':
                 paint = (f", opacity: {opacity}" if opacity else "") + (", evenOdd: true" if rule == 'evenodd' else "")
                 fills.append(shape + paint + ")")
-        lines.append(f"Glyph.{camel(name)}: (stroke: [{', '.join(strokes)}], fill: [{', '.join(fills)}]),")
-    return format_dart('\n'.join(lines + ['};']))
+        lines.append(f"{enum}.{camel(name)}: (stroke: [{', '.join(strokes)}], fill: [{', '.join(fills)}]),")
+    return lines + ['};']
 
 def settings_window_swift(t):
     window = t['window']
@@ -170,7 +179,8 @@ def css(t):
             **{f'icon-{k}': (str(v) if k == 'stroke' else f'{v}px') for k, v in t['icon'].items()},
             **{f'generator-{k}': f'{v}px' for k, v in t['generator'].items()},
             **{f'readMedia-{k}': f'{v}px' for k, v in t['readMedia'].items()},
-            **{f'control-{k}': f'{v}px' for k, v in t['control']['pointer'].items()}}
+            **{f'control-{k}': f'{v}px' for k, v in t['control']['pointer'].items()},
+            **{f'control-{k}': f'{v}px' for k, v in t['control'].items() if not isinstance(v, dict)}}
     confirm = t['confirm']
     pointer, touch = t['control']['pointer'], t['control']['touch']
     size.update({

@@ -79,6 +79,34 @@ class GlyphIcon extends StatelessWidget {
   }
 }
 
+/// 对象身份使用经确认的 G2 母图。操作图标由 GlyphIcon 单独绘制。
+class IdentityGlyphIcon extends StatelessWidget {
+  const IdentityGlyphIcon(this.glyph, {super.key, this.size, this.color});
+  final IdentityGlyph glyph;
+  final double? size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = IconTheme.of(context);
+    return SizedBox.square(
+      dimension: size ?? theme.size ?? KIconSize.md,
+      child: CustomPaint(
+        painter: _GlyphPainter(
+          _identityGlyphs[glyph]!,
+          color ?? theme.color ?? KColors.light.onSurface,
+        ),
+      ),
+    );
+  }
+}
+
+final _letterOrNumber = RegExp(r'[\p{L}\p{N}]\p{M}*', unicode: true);
+
+/// 取标题里首个字母或数字及其组合音标；不取标点或表情。
+String entryMonogram(String title) =>
+    _letterOrNumber.firstMatch(title)?.group(0)?.toUpperCase() ?? '';
+
 class _GlyphPainter extends CustomPainter {
   _GlyphPainter(this.def, this.color, {this.filled = false});
   final _GlyphDef def;
@@ -244,11 +272,11 @@ class _ArtPainter extends CustomPainter {
 // ---------- 最小 SVG path 解析 ----------
 
 final _token = RegExp(
-  r'[MmLlHhVvAaZzCcSsQq]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?',
+  r'[MmLlHhVvAaZzCcSsQqTt]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?',
 );
 final _isCmd = RegExp(r'^[A-Za-z]$');
 
-/// 解析 H5 用到的 SVG path 子集：M L H V A C S Q Z（含相对形式）。
+/// 解析 H5 用到的 SVG path 子集：M L H V A C S Q T Z（含相对形式）。
 Path parseSvgPath(String d) {
   final tokens = _token.allMatches(d).map((m) => m.group(0)!).toList();
   final path = Path();
@@ -256,31 +284,30 @@ Path parseSvgPath(String d) {
   var cmd = '';
   var cur = Offset.zero;
   var start = Offset.zero;
-  Offset? lastCtrl;
+  Offset? cubicCtrl, quadCtrl;
   double n() => double.parse(tokens[i++]);
   while (i < tokens.length) {
     if (_isCmd.hasMatch(tokens[i])) cmd = tokens[i++];
     final rel = cmd == cmd.toLowerCase();
     final base = rel ? cur : Offset.zero;
-    switch (cmd.toUpperCase()) {
+    final op = cmd.toUpperCase();
+    if (op != 'C' && op != 'S') cubicCtrl = null;
+    if (op != 'Q' && op != 'T') quadCtrl = null;
+    switch (op) {
       case 'M':
         cur = base + Offset(n(), n());
         start = cur;
         path.moveTo(cur.dx, cur.dy);
         cmd = rel ? 'l' : 'L';
-        lastCtrl = null;
       case 'L':
         cur = base + Offset(n(), n());
         path.lineTo(cur.dx, cur.dy);
-        lastCtrl = null;
       case 'H':
         cur = Offset((rel ? cur.dx : 0) + n(), cur.dy);
         path.lineTo(cur.dx, cur.dy);
-        lastCtrl = null;
       case 'V':
         cur = Offset(cur.dx, (rel ? cur.dy : 0) + n());
         path.lineTo(cur.dx, cur.dy);
-        lastCtrl = null;
       case 'A':
         final rx = n(), ry = n(), rot = n();
         final large = n() != 0, sweep = n() != 0;
@@ -292,28 +319,31 @@ Path parseSvgPath(String d) {
           largeArc: large,
           clockwise: sweep,
         );
-        lastCtrl = null;
       case 'C':
         final c1 = base + Offset(n(), n());
         final c2 = base + Offset(n(), n());
         cur = base + Offset(n(), n());
         path.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, cur.dx, cur.dy);
-        lastCtrl = c2;
+        cubicCtrl = c2;
       case 'S':
-        final c1 = lastCtrl == null ? cur : cur * 2 - lastCtrl;
+        final c1 = cubicCtrl == null ? cur : cur * 2 - cubicCtrl;
         final c2 = base + Offset(n(), n());
         cur = base + Offset(n(), n());
         path.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, cur.dx, cur.dy);
-        lastCtrl = c2;
+        cubicCtrl = c2;
       case 'Q':
         final c = base + Offset(n(), n());
         cur = base + Offset(n(), n());
         path.quadraticBezierTo(c.dx, c.dy, cur.dx, cur.dy);
-        lastCtrl = null;
+        quadCtrl = c;
+      case 'T':
+        final c = quadCtrl == null ? cur : cur * 2 - quadCtrl;
+        cur = base + Offset(n(), n());
+        path.quadraticBezierTo(c.dx, c.dy, cur.dx, cur.dy);
+        quadCtrl = c;
       case 'Z':
         path.close();
         cur = start;
-        lastCtrl = null;
       default:
         throw FormatException('不支持的 SVG 命令：$cmd', d);
     }
