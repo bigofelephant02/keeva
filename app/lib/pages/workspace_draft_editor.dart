@@ -71,7 +71,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   final _attachmentFocus = FocusNode();
   final _addFieldFocus = FocusNode();
   final _restoreFocus = FocusNode();
-  final _identities = <String, Object>{};
+  final _identities = <String, GlobalKey>{};
   final _unaccepted = <Object>{};
   final _groupNames = <String, String>{};
   BigInt _operation = BigInt.zero;
@@ -641,7 +641,6 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   );
 
   Widget _fields(KUi ui) {
-    final c = ui.colors;
     final rows = <(String, Widget?)>[
       for (final field in _draft.fields)
         (field.name, field.name == 'Title' ? null : _buildField(field)),
@@ -670,24 +669,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
           ],
         ),
         if (fields.isNotEmpty)
-          Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(KRadius.control),
-              border: Border.all(color: c.outline),
-              color: c.surface,
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (index, row) in fields.indexed) ...[
-                  if (index > 0)
-                    Divider(color: c.outline, height: KStroke.border),
-                  row.child,
-                ],
-              ],
-            ),
-          ),
+          _WorkspaceFieldCard(rows: [for (final row in fields) row.child]),
         if (_customField)
           _DraftCustomField(
             key: const Key('workspace-draft-custom-field'),
@@ -699,9 +681,9 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
   }
 
   Widget _buildField(DraftFieldView field) {
-    final identity = _identities.putIfAbsent(field.name, Object.new);
+    final identity = _identities.putIfAbsent(field.name, GlobalKey.new);
     return _DraftFieldRow(
-      key: ObjectKey(identity),
+      key: Key('draft-field-${field.name}'),
       field: field,
       identity: identity,
       onApply: _apply,
@@ -791,7 +773,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                                 const SizedBox(height: KSpace.lg),
                               ],
                               _identity(ui),
-                              const SizedBox(height: KSpace.lg),
+                              const SizedBox(height: KSpace.xl),
                               _fields(ui),
                               const SizedBox(height: KSpace.lg),
                               _details(ui),

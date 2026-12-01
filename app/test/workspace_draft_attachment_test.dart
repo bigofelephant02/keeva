@@ -42,6 +42,20 @@ void main() {
 
   final button = workspaceKey('workspace-draft-add-attachment');
 
+  Future<void> scrollTo(WidgetTester t, Finder target) async {
+    await t.scrollUntilVisible(
+      target,
+      280,
+      scrollable: find
+          .descendant(
+            of: workspaceKey('workspace-draft-editor'),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await t.pumpAndSettle();
+  }
+
   Future<void> edit(WidgetTester t, {bool phone = false}) async {
     await mountWorkspace(
       t,
@@ -96,6 +110,7 @@ void main() {
       _ => throw StateError('Unexpected file receipt'),
     };
     await edit(t);
+    await scrollTo(t, button);
     await tapWorkspace(t, 'workspace-draft-add-attachment');
     expect(api.attachmentPicks.single, ('fixture-revision-0', BigInt.one));
     expect(calls, ['pickOpenFile', 'readFile', 'releaseReference']);
@@ -139,16 +154,7 @@ void main() {
           : null,
     );
     await edit(t, phone: true);
-    await t.scrollUntilVisible(
-      button,
-      280,
-      scrollable: find
-          .descendant(
-            of: workspaceKey('workspace-draft-editor'),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
+    await scrollTo(t, button);
     await tapWorkspace(t, 'workspace-draft-add-attachment');
     expect(find.text('替换同名附件？'), findsOneWidget);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -156,6 +162,7 @@ void main() {
     expect(api.attachmentDecisions.single, (BigInt.from(89), false));
     expect(api.current!.revision, 'fixture-revision-0');
     expect(api.current!.attachments.single.size, BigInt.from(148));
+    await scrollTo(t, button);
     await tapWorkspace(t, 'workspace-draft-add-attachment');
     await t.tap(find.text('替换'));
     await t.pumpAndSettle();
@@ -190,6 +197,7 @@ void main() {
     );
     await t.enterText(title, '合成修改仍保留');
     await t.pumpAndSettle();
+    await scrollTo(t, button);
     await tapWorkspace(t, 'workspace-draft-add-attachment');
     expect(
       (api.attachmentReceipts.last as OutcomeInput_FileRead).error,
@@ -220,8 +228,7 @@ void main() {
       ],
     );
     await edit(t);
-    await t.ensureVisible(button);
-    await t.pumpAndSettle();
+    await scrollTo(t, button);
     await t.tap(button);
     await t.pump();
     final host = t.widget<AppShell>(find.byType(AppShell)).host;

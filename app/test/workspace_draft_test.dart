@@ -34,6 +34,48 @@ void main() {
   Finder glyph(IdentityGlyph glyph) =>
       find.byWidgetPredicate((w) => w is IdentityGlyphIcon && w.glyph == glyph);
 
+  for (final (layout, size, scale) in [
+    ('窄屏', const Size(390, 844), 1.3),
+    ('桌面', const Size(1280, 800), 1.0),
+  ]) {
+    testWidgets('$layout从阅读切换到编辑时保留字段卡和徽标的对齐', (t) async {
+      await mountWorkspace(t, api, size: size, textScale: scale);
+      await tapWorkspace(t, 'entry-synthetic');
+      final reader = find.byKey(const PageStorageKey('reader-synthetic'));
+      final card = workspaceKey('workspace-field-card');
+      final readingCard = t.getRect(inside(reader, card));
+      final readingBadge = t.getTopLeft(mark(reader));
+      const icons = {
+        'UserName': IdentityGlyph.identity,
+        'Password': IdentityGlyph.lock,
+      };
+      double fieldAxis(String row, IdentityGlyph icon) =>
+          t.getTopLeft(inside(workspaceKey(row), glyph(icon))).dx;
+      final readingAxes = {
+        for (final entry in icons.entries)
+          entry.key: fieldAxis('field-${entry.key}', entry.value),
+      };
+
+      await t.tap(workspaceKey('workspace-edit-entry'));
+      await t.pumpAndSettle();
+      final editor = workspaceKey('workspace-draft-editor');
+      final editingCard = t.getRect(inside(editor, card));
+      expect(editingCard.left, readingCard.left, reason: '字段卡左边缘');
+      expect(editingCard.right, readingCard.right, reason: '字段卡右边缘');
+      for (final entry in icons.entries) {
+        expect(
+          fieldAxis('draft-field-${entry.key}', entry.value),
+          readingAxes[entry.key],
+          reason: '${entry.key} 徽标左边缘',
+        );
+      }
+      if (layout == '桌面') {
+        expect(t.getTopLeft(mark(editor)), readingBadge, reason: '桌面标题徽标左上角');
+      }
+      expect(t.takeException(), isNull);
+    });
+  }
+
   testWidgets('登录条目在列表、阅读和编辑使用同一首字', (t) async {
     await mountWorkspace(t, api);
     final row = workspaceKey('entry-synthetic');
@@ -518,6 +560,14 @@ void main() {
     await tapWorkspace(t, 'group-work');
     await tapWorkspace(t, 'workspace-new-entry');
     expect(api.began.single.groupId, 'work');
+    await t.scrollUntilVisible(
+      workspaceKey('workspace-draft-tags'),
+      280,
+      scrollable: inside(
+        workspaceKey('workspace-draft-editor'),
+        find.byType(Scrollable),
+      ).first,
+    );
     await tapWorkspace(t, 'workspace-draft-tags');
     await tapWorkspace(t, 'draft-tag-工作');
     expect(api.updates.single.change.tags, ['团队', '工作']);

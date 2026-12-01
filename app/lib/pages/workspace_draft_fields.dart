@@ -204,7 +204,7 @@ class _DraftFieldRow extends StatelessWidget {
   });
 
   final DraftFieldView field;
-  final Object identity;
+  final GlobalKey identity;
   final bool Function(DraftChangeView) onApply;
   final void Function(Object, bool) onLocalInput;
   final BigInt Function() nextEditGroup;
@@ -221,15 +221,14 @@ class _DraftFieldRow extends StatelessWidget {
     final label = _fieldLabel(name);
     final secret = field.isProtected || name == 'Password';
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: KSpace.sm),
+      // The row name can change while the custom name input has focus.
+      key: field.fixedName ? null : identity,
+      padding: const EdgeInsets.symmetric(vertical: KSpace.md),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: KSpace.sm,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(top: KSpace.xs),
-            child: _fieldBadge(ui, name),
-          ),
+          _fieldBadge(ui, name),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -239,7 +238,13 @@ class _DraftFieldRow extends StatelessWidget {
                   children: [
                     Expanded(
                       child: field.fixedName
-                          ? Text(label, style: ui.style(ui.type.fieldLabel))
+                          ? Text(
+                              label,
+                              style: ui.style(
+                                ui.type.fieldLabel,
+                                color: ui.colors.onSurfaceVariant,
+                              ),
+                            )
                           : _DraftText(
                               identity: (identity, true),
                               label: '字段名称',

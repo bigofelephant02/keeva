@@ -94,7 +94,6 @@ class _ReaderFieldsState extends State<_ReaderFields>
 
   @override
   Widget build(BuildContext context) {
-    final c = KUi.of(context).colors;
     final allFields = widget.fields
         .where(
           (f) =>
@@ -113,23 +112,8 @@ class _ReaderFieldsState extends State<_ReaderFields>
       return position == 0 ? a.key.compareTo(b.key) : position;
     });
     if (allFields.isEmpty) return const SizedBox.shrink();
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.outline),
-        borderRadius: BorderRadius.circular(KRadius.row),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
-        child: Column(
-          children: [
-            for (final (index, f) in allFields.indexed) ...[
-              if (index > 0) Divider(height: KStroke.border, color: c.outline),
-              _field(context, f),
-            ],
-          ],
-        ),
-      ),
+    return _WorkspaceFieldCard(
+      rows: [for (final f in allFields) _field(context, f)],
     );
   }
 
@@ -213,6 +197,38 @@ class _ReaderFieldsState extends State<_ReaderFields>
             onPressed: () => widget.onCopy(f.key),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Reading and editing use the same frame. The painted border takes no space.
+class _WorkspaceFieldCard extends StatelessWidget {
+  const _WorkspaceFieldCard({required this.rows});
+
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = KUi.of(context).colors;
+    return DecoratedBox(
+      key: const Key('workspace-field-card'),
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border.all(color: c.outline),
+        borderRadius: BorderRadius.circular(KRadius.row),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (index, row) in rows.indexed) ...[
+              if (index > 0) Divider(height: KStroke.border, color: c.outline),
+              row,
+            ],
+          ],
+        ),
       ),
     );
   }
