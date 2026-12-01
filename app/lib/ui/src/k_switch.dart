@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/tokens.g.dart';
 import 'k_context.dart';
+import 'k_focus.dart';
 
-/// 设置行：标题、说明与开关（docs/dev/ui.md 组件清单 KSwitchRow）。
-/// 整行可点切换；onChanged 为 null 时整行不可用。尺寸、颜色来自 token，调用方不能覆盖。
-class KSwitchRow extends StatelessWidget {
+/// 设置开关。整行提供唯一的命中区、键盘焦点和读屏操作。
+class KSwitchRow extends StatefulWidget {
   const KSwitchRow({
     super.key,
     required this.title,
@@ -20,77 +20,127 @@ class KSwitchRow extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
 
   @override
+  State<KSwitchRow> createState() => _KSwitchRowState();
+}
+
+class _KSwitchRowState extends State<KSwitchRow> {
+  bool _focused = false;
+
+  @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    final enabled = onChanged != null;
-    final fg = enabled ? c.onSurface : c.onSurfaceVariant;
+    final enabled = widget.onChanged != null;
+    final fg = enabled ? c.onSurface : ui.disabled;
+    final radius = BorderRadius.circular(KRadius.row);
+    final showRing =
+        KFocusVisibility.keyboardOf(context) && _focused && enabled;
     return Semantics(
-      toggled: value,
+      toggled: widget.value,
       enabled: enabled,
-      label: title,
-      child: Material(
-        color: c.container,
-        borderRadius: BorderRadius.circular(KRadius.row),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: enabled ? () => onChanged!(!value) : null,
-          hoverColor: c.hover,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
-            child: Padding(
-              padding: ui.settingsRowPadding,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          title,
-                          style: ui.style(ui.type.rowTitle, color: fg),
-                        ),
-                        if (subtitle != null) ...[
-                          const SizedBox(height: KSpace.xs),
-                          Text(
-                            subtitle!,
-                            style: ui.style(
-                              ui.type.rowSubtitle,
-                              color: c.onSurfaceVariant,
+      label: widget.title,
+      hint: widget.subtitle,
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          border: showRing
+              ? Border.all(color: c.primary, width: KStroke.focus)
+              : null,
+        ),
+        child: Material(
+          color: c.container,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: enabled ? () => widget.onChanged!(!widget.value) : null,
+            onFocusChange: (focused) => setState(() => _focused = focused),
+            splashFactory: NoSplash.splashFactory,
+            focusColor: Colors.transparent,
+            hoverColor: c.hover,
+            child: ExcludeSemantics(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
+                child: Padding(
+                  padding: ui.settingsRowPadding,
+                  child: Row(
+                    spacing: KSpace.md,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              widget.title,
+                              style: ui.style(ui.type.rowTitle, color: fg),
                             ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: KSpace.md),
-                  ExcludeSemantics(
-                    child: ExcludeFocus(
-                      child: SizedBox(
-                        width: ui.metrics.switchWidth,
-                        child: FittedBox(
-                          child: Switch(
-                            padding: EdgeInsets.zero,
-                            value: value,
-                            onChanged: onChanged,
-                            activeTrackColor: c.primary,
-                            activeThumbColor: c.onPrimary,
-                            inactiveTrackColor: c.containerHigh,
-                            trackOutlineColor: WidgetStateProperty.resolveWith(
-                              (s) => s.contains(WidgetState.selected)
-                                  ? null
-                                  : c.outlineStrong,
-                            ),
-                          ),
+                            if (widget.subtitle != null) ...[
+                              const SizedBox(height: KSpace.xs),
+                              Text(
+                                widget.subtitle!,
+                                style: ui.style(
+                                  ui.type.rowSubtitle,
+                                  color: enabled
+                                      ? c.onSurfaceVariant
+                                      : ui.disabled,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
-                    ),
+                      _SwitchTrack(value: widget.value, enabled: enabled),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SwitchTrack extends StatelessWidget {
+  const _SwitchTrack({required this.value, required this.enabled});
+
+  final bool value, enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final c = ui.colors;
+    final active = enabled ? c.primary : ui.disabled;
+    final inactive = enabled ? c.onSurfaceVariant : ui.disabled;
+    return Container(
+      width: KControlShared.switchTrackWidth,
+      height: KControlShared.switchTrackHeight,
+      decoration: ShapeDecoration(
+        color: value ? active : c.containerHigh,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: value ? active : inactive,
+            width: KStroke.border,
+          ),
+        ),
+      ),
+      padding: const EdgeInsets.all(KControlShared.switchPad),
+      child: AnimatedAlign(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : KDurations.feedback,
+        curve: Curves.ease,
+        alignment: value
+            ? AlignmentDirectional.centerEnd
+            : AlignmentDirectional.centerStart,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: value ? c.onPrimary : inactive,
+            shape: BoxShape.circle,
+          ),
+          child: const SizedBox.square(dimension: KControlShared.switchThumb),
         ),
       ),
     );

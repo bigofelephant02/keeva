@@ -2,6 +2,8 @@
 // 只断言控件之间的关系：等高、命中区下限、文字放大不溢出、焦点只随键盘显示。
 // 不断言具体数值，调整 design/tokens.json 不需要改这里。
 
+import 'dart:ui' show CheckedState, SemanticsAction, Tristate;
+
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,6 +53,210 @@ Widget _form() => Column(
 );
 
 void main() {
+  testWidgets('开关支持整行、键盘及读屏切换；禁用时不提供切换操作', (t) async {
+    bool on = false;
+    Widget toggle({bool enabled = true}) => _host(
+      StatefulBuilder(
+        builder: (_, set) => KSwitchRow(
+          title: '选项',
+          subtitle: '说明',
+          value: on,
+          onChanged: enabled ? (value) => set(() => on = value) : null,
+        ),
+      ),
+    );
+    final semantics = find.semantics.byLabel('选项');
+    await t.pumpWidget(toggle());
+    expect(semantics, findsOne);
+    expect(semantics.evaluate().single.hint, '说明');
+    await t.tap(find.text('说明'));
+    await t.pumpAndSettle();
+    expect(on, isTrue);
+    // 标签外的轨道端也属于这一个控件。
+    final row = t.getRect(find.byType(KSwitchRow));
+    await t.tapAt(Offset(row.right - KSpace.md, row.center.dy));
+    await t.pumpAndSettle();
+    expect(on, isFalse);
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    expect(
+      semantics.evaluate().single.flagsCollection.isFocused,
+      Tristate.isTrue,
+    );
+    await t.sendKeyEvent(LogicalKeyboardKey.space);
+    await t.pumpAndSettle();
+    expect(
+      semantics.evaluate().single.flagsCollection.isToggled,
+      Tristate.isTrue,
+    );
+    t.semantics.tap(semantics);
+    await t.pumpAndSettle();
+    expect(on, isFalse);
+    await t.pumpWidget(toggle(enabled: false));
+    await t.pumpAndSettle();
+    expect(
+      semantics.evaluate().single.flagsCollection.isEnabled,
+      Tristate.isFalse,
+    );
+    expect(
+      semantics.evaluate().single.getSemanticsData().hasAction(
+        SemanticsAction.tap,
+      ),
+      isFalse,
+    );
+    await t.tap(find.text('选项'));
+    await t.sendKeyEvent(LogicalKeyboardKey.space);
+    expect(on, isFalse);
+  });
+
+  testWidgets('开关在减少动效时立即移动旋钮', (t) async {
+    var on = false;
+    await t.pumpWidget(
+      _host(
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: StatefulBuilder(
+              builder: (_, set) => KSwitchRow(
+                title: '选项',
+                value: on,
+                onChanged: (value) => set(() => on = value),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final thumb = find.byWidgetPredicate(
+      (w) =>
+          w is SizedBox &&
+          w.width == KControlShared.switchThumb &&
+          w.height == KControlShared.switchThumb,
+    );
+    final before = t.getCenter(thumb);
+    await t.tap(find.text('选项'));
+    await t.pump();
+    final after = t.getCenter(thumb);
+    expect(
+      after.dx - before.dx,
+      KControlShared.switchTrackWidth - KControlShared.switchTrackHeight,
+    );
+  });
+
+  testWidgets('复选项点标签可切换，读屏报告勾选状态', (t) async {
+    for (final tile in [false, true]) {
+      var checked = false;
+      await t.pumpWidget(
+        _host(
+          StatefulBuilder(
+            builder: (_, set) {
+              void change(bool value) => set(() => checked = value);
+              return tile
+                  ? KToggleChoice(
+                      label: '选项',
+                      value: checked,
+                      onChanged: change,
+                    )
+                  : KCheckChoice(
+                      label: '选项',
+                      value: checked,
+                      onChanged: change,
+                    );
+            },
+          ),
+        ),
+      );
+      final semantics = find.semantics.byLabel('选项');
+      expect(
+        semantics.evaluate().single.flagsCollection.isChecked,
+        CheckedState.isFalse,
+      );
+      await t.tap(find.text('选项'));
+      await t.pump();
+      expect(
+        semantics.evaluate().single.flagsCollection.isChecked,
+        CheckedState.isTrue,
+      );
+      t.semantics.tap(semantics);
+      await t.pump();
+      expect(checked, isFalse);
+    }
+  });
+
+  testWidgets('滑块报告整数读数，键盘与读屏按一步调整，拖动停在范围内', (t) async {
+    var value = 3, starts = 0;
+    final commits = <int>[];
+    await t.pumpWidget(
+      _host(
+        StatefulBuilder(
+          builder: (_, set) => KSlider(
+            label: '长度',
+            valueText: (n) => '$n 位',
+            value: value,
+            min: 2,
+            max: 5,
+            onChanged: (n) => set(() => value = n),
+            onDragStart: () => starts++,
+            onDragEnd: commits.add,
+          ),
+        ),
+      ),
+    );
+    final semantics = find.semantics.byLabel('长度');
+    expect(semantics.evaluate().single.value, '3 位');
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await t.pumpAndSettle();
+    expect(value, 4);
+    t.semantics.increase(semantics);
+    await t.pumpAndSettle();
+    expect(semantics.evaluate().single.value, '5 位');
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await t.pump();
+    expect(value, 5);
+    final rect = t.getRect(find.byType(KSlider));
+    final startCount = starts;
+    await t.dragFrom(
+      rect.centerRight - Offset(KControlShared.sliderThumb / 2, 0),
+      Offset(-rect.width, 0),
+    );
+    await t.pumpAndSettle();
+    expect(starts, startCount + 1);
+    expect(commits.last, 2);
+    expect(semantics.evaluate().single.value, '2 位');
+  });
+
+  testWidgets('强度条区分空输入及五档分值，以一个状态供读屏读取', (t) async {
+    for (final (empty, score, level) in const [
+      (true, 0, '尚未输入'),
+      (false, 0, '很弱'),
+      (false, 1, '较弱'),
+      (false, 2, '一般'),
+      (false, 3, '较强'),
+      (false, 4, '强'),
+    ]) {
+      await t.pumpWidget(_host(KStrengthMeter(empty: empty, score: score)));
+      expect(find.text(level), findsOneWidget);
+      final nodes = find.semantics.byLabel('强度预览');
+      expect(nodes, findsOne);
+      expect(nodes.evaluate().single.value, level);
+      expect(nodes.evaluate().single.flagsCollection.isLiveRegion, isTrue);
+      final meter = find.byType(KStrengthMeter);
+      final colors = KUi.of(t.element(meter)).colors;
+      final segments = t
+          .widgetList<DecoratedBox>(
+            find.descendant(of: meter, matching: find.byType(DecoratedBox)),
+          )
+          .map((s) => (s.decoration as ShapeDecoration).color);
+      final active = empty ? 0 : score + 1;
+      expect(segments, [
+        ...List.filled(active, colors.primary),
+        ...List.filled(5 - active, colors.containerHigh),
+      ]);
+    }
+  });
+
   testWidgets('指针设置行比条目列表紧凑，触屏保留完整命中区', (t) async {
     final toggle = KSwitchRow(title: '启用', value: false, onChanged: (_) {});
     final select = KSelectRow(

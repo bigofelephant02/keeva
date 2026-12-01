@@ -11,4 +11,5 @@ export 'src/k_confirmation.dart';
 export 'src/k_field.dart';
 export 'src/k_tooltip.dart';
 export 'src/k_switch.dart';
+export 'src/k_strength_meter.dart';
 export 'src/k_toast.dart';

@@ -21,25 +21,7 @@ class KCheckChoice extends StatelessWidget {
     final ui = KUi.of(context);
     final colors = ui.colors;
     final ink = onChanged == null ? ui.disabled : colors.onSurfaceVariant;
-    final mark = SizedBox.square(
-      dimension: ui.metrics.buttonIcon,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: value ? colors.primary : colors.surface,
-          border: Border.all(
-            color: value ? colors.primary : colors.outlineStrong,
-          ),
-          borderRadius: BorderRadius.circular(KRadius.check),
-        ),
-        child: value
-            ? GlyphIcon(
-                Glyph.check,
-                size: KIconSize.sm,
-                color: colors.onPrimary,
-              )
-            : null,
-      ),
-    );
+    final mark = _CheckMark(value: value, enabled: onChanged != null);
     final title = Text(label, style: ui.style(ui.type.caption, color: ink));
     return Semantics(
       checked: value,
@@ -69,6 +51,34 @@ class KCheckChoice extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _CheckMark extends StatelessWidget {
+  const _CheckMark({required this.value, this.enabled = true});
+
+  final bool value, enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final c = ui.colors;
+    final stroke = enabled
+        ? (value ? c.primary : c.onSurfaceVariant)
+        : ui.disabled;
+    return SizedBox.square(
+      dimension: KControlShared.checkBox,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: value ? stroke : c.surface,
+          border: Border.all(color: stroke, width: KStroke.progress),
+          borderRadius: BorderRadius.circular(KRadius.check),
+        ),
+        child: value
+            ? GlyphIcon(Glyph.check, size: KIconSize.sm, color: c.onPrimary)
+            : null,
       ),
     );
   }
@@ -179,25 +189,7 @@ class KToggleChoice extends StatelessWidget {
               child: Row(
                 spacing: KSpace.sm,
                 children: [
-                  SizedBox.square(
-                    dimension: ui.metrics.buttonIcon,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: value ? ink : Colors.transparent,
-                        border: Border.all(
-                          color: value ? ink : c.outlineStrong,
-                        ),
-                        borderRadius: BorderRadius.circular(KRadius.check),
-                      ),
-                      child: value
-                          ? GlyphIcon(
-                              Glyph.check,
-                              size: KIconSize.sm,
-                              color: c.tealC,
-                            )
-                          : null,
-                    ),
-                  ),
+                  _CheckMark(value: value),
                   Expanded(
                     child: Text(
                       label,
@@ -251,16 +243,32 @@ class _KSliderState extends State<KSlider> {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    return Semantics(
-      label: widget.label,
+    final keyboard = KFocusVisibility.keyboardOf(context);
+    return ListenableBuilder(
+      listenable: _focus,
+      builder: (context, slider) => DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(KRadius.control),
+          border: keyboard && _focus.hasFocus
+              ? Border.all(color: c.primary, width: KStroke.focus)
+              : null,
+        ),
+        child: slider!,
+      ),
       child: SizedBox(
         height: ui.actionExtent,
         child: SliderTheme(
           data: SliderTheme.of(context).copyWith(
-            trackHeight: KStroke.focus,
+            showValueIndicator: ShowValueIndicator.never,
+            trackHeight: KControlShared.sliderTrack,
+            trackShape: _SliderTrack(c.outline),
+            thumbShape: _SliderThumb(c.surface, c.primary),
+            overlayShape: SliderComponentShape.noOverlay,
             tickMarkShape: SliderTickMarkShape.noTickMark,
           ),
           child: Slider(
+            label: widget.label,
             focusNode: _focus,
             value: widget.value.toDouble(),
             min: widget.min.toDouble(),
@@ -279,6 +287,92 @@ class _KSliderState extends State<KSlider> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 共用轨道几何来绘制背景与进度，也让 Slider 按同一边界计算输入。
+class _SliderTrack extends SliderTrackShape with BaseSliderTrackShape {
+  const _SliderTrack(this.outline);
+
+  final Color outline;
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset, {
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required Animation<double> enableAnimation,
+    required TextDirection textDirection,
+    required Offset thumbCenter,
+    Offset? secondaryOffset,
+    bool isDiscrete = false,
+    bool isEnabled = false,
+  }) {
+    final bounds = getPreferredRect(
+      parentBox: parentBox,
+      offset: offset,
+      sliderTheme: sliderTheme,
+      isEnabled: isEnabled,
+      isDiscrete: isDiscrete,
+    );
+    final track = RRect.fromRectAndRadius(
+      bounds,
+      Radius.circular(bounds.height / 2),
+    );
+    final (start, end) = textDirection == TextDirection.ltr
+        ? (bounds.left, thumbCenter.dx)
+        : (thumbCenter.dx, bounds.right);
+    final canvas = context.canvas;
+    canvas.drawRRect(track, Paint()..color = sliderTheme.inactiveTrackColor!);
+    canvas.save();
+    canvas.clipRRect(track);
+    canvas.drawRect(
+      Rect.fromLTRB(start, bounds.top, end, bounds.bottom),
+      Paint()..color = sliderTheme.activeTrackColor!,
+    );
+    canvas.restore();
+    canvas.drawRRect(
+      track.deflate(KStroke.border / 2),
+      Paint()
+        ..color = outline
+        ..strokeWidth = KStroke.border
+        ..style = PaintingStyle.stroke,
+    );
+  }
+}
+
+class _SliderThumb extends SliderComponentShape {
+  const _SliderThumb(this.fill, this.outline);
+
+  final Color fill, outline;
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) =>
+      const Size.square(KControlShared.sliderThumb);
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
+  }) {
+    const radius = KControlShared.sliderThumb / 2;
+    context.canvas.drawCircle(center, radius, Paint()..color = outline);
+    context.canvas.drawCircle(
+      center,
+      radius - KStroke.focus,
+      Paint()..color = fill,
     );
   }
 }
