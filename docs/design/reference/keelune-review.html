@@ -285,7 +285,6 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .navigation .mint { --nav-icon-fill:var(--icon-teal); }
 .vault-tools { flex:none; margin-top:8px; }
 .vault-tools .nav-item { min-height:44px; }
-.vault-tools .nav-label { font-weight:600; }
 .count { margin-left:auto; color:var(--secondary); font-size:13px; }
 .group-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:38px; margin-top:8px; padding:4px 0 4px 8px; border-top:1px solid var(--line); flex:none; }
 .group-heading-title { margin:0; color:var(--ink); font-size:13px; font-weight:600; }
@@ -1563,7 +1562,6 @@ body:has(> #vault-settings-view:not([hidden])) > .review-shell {flex:none}
  .vs-heading h1 {margin:0;font-size:1.375rem;line-height:1.35}
  .vs-context {display:flex;align-items:center;flex-wrap:wrap;gap:var(--k-space-related);font-size:.8125rem;color:var(--k-on-surface-variant)}
  #vs-title,#vs-file {overflow-wrap:anywhere}
- #vs-state {padding:0 var(--k-space-sm);border-radius:var(--k-radius-chip);background:var(--k-container-high);color:var(--k-on-surface)}
  .vs-actions {grid-area:actions;justify-content:flex-end;border-top:var(--k-stroke-border) solid var(--k-outline)}
  .vs-shell :is(.primary,.secondary,.neutral) {width:auto;min-height:max(var(--k-control-field),var(--review-hit));cursor:pointer}
  .vs-shell :is(.primary,.secondary,.neutral):disabled {cursor:default}
@@ -1783,9 +1781,7 @@ body[data-liquid=high]:not([data-contrast=high]) :is(#notice,#clipboard-toast) {
   }
 }
 
-body[data-icons] :is(#standards-view,#access-view,#dashboard-view,#vault-settings-view,#generator,#vault-info-panel) svg:has(use) {
-  stroke:none;fill:currentColor;
-}
+
 
 /* Scrollports reserve the outside of a focus ring. Only fields use the soft ring. */
 body :is(#editor-dialog,#group-dialog) .group-dialog-actions,
@@ -2325,6 +2321,482 @@ h1, h2, h3, h4, p { margin: 0; }
 #keelune-settings-preview .settings-shell[data-theme="dark"] [data-sample="berry"] { --s: #241620; --c: #180e15; --l: #4a3041; --p: #ff8ac4; --b: #223587; --t: #0b4a44; --r: #80184d; --o: #5e3008; }
 #keelune-settings-preview .settings-shell[data-theme="dark"][data-palette][data-contrast="more"] { --s-surface: #141c2c; --s-container: #0d1320; --s-container-high: #1f2b42; --s-hover: #1b263b; --s-on-surface: #ffffff; --s-on-surface-variant: #cccccc; --s-outline: #b0b0b0; --s-outline-strong: #b0b0b0; --s-primary: #cfe0ff; --s-on-primary: #0a2350; --s-primary-container: #18428f; --s-on-primary-container: #ffffff; --s-error: #ffb3bd; --s-error-container: #5a2834; --s-on-error-container: #ffd9de; --s-inverse: #e7e7e7; --s-on-inverse: #242424; --s-favorite: #ffe1a0; --s-favorite-container: #573d08; --s-teal: #4fe3d4; --s-teal-c: #0b4a45; --s-on-teal-c: #bff7f0; --s-rose: #ff85a6; --s-rose-c: #6b1935; --s-on-rose-c: #ffd9e4; --s-orange: #ffb35c; --s-orange-c: #5e3108; --s-on-orange-c: #ffe6c7; --s-blue: #7cb2ff; --s-blue-c: #18428f; --s-on-blue-c: #d8e8ff; --s-neutral-c: #222e44; --s-on-neutral-c: #c7d5ec; --s-on-error: #410013; --s-scrim: #00000080; }
 /* ===== End Keelune settings tokens ===== */
+
+/* Theme-driven macOS Liquid Glass unification (adapts to all 6 themes, light/dark, liquid/standard, high contrast) */
+.field-head-actions { display:inline-flex; align-items:center; gap:6px; flex:none; }
+#dashboard-view .field-head-remove {
+  display:inline-grid; place-items:center; width:28px; height:28px; min-width:28px; min-height:28px;
+  border-radius:999px; color:color-mix(in srgb, var(--k-on-surface-variant) 68%, transparent);
+  transition:background .15s ease, color .15s ease;
+}
+#dashboard-view .field-head-remove svg { width:15px; height:15px; }
+#dashboard-view .field-head-remove:is(:hover,:focus-visible):enabled { background:var(--danger-container); color:var(--danger); }
+#dashboard-view .unified-remove-btn {
+  display:inline-grid; place-items:center; width:30px; height:30px; min-width:30px; min-height:30px;
+  padding:0; border-radius:999px; background:transparent;
+  color:color-mix(in srgb, var(--k-on-surface-variant) 68%, transparent);
+  transition:background .15s ease, color .15s ease;
+}
+#dashboard-view .unified-remove-btn svg { width:15.5px; height:15.5px; }
+#dashboard-view .unified-remove-btn:is(:hover,:focus-visible):enabled { background:var(--danger-container); color:var(--danger); }
+
+/* Unified comfortable control dimensions */
+#dashboard-view #new-entry:enabled {
+  height:32px; min-height:32px; padding:0 13px; gap:5px; font-size:13px; font-weight:600;
+}
+#dashboard-view #new-entry svg { width:14.5px; height:14.5px; }
+#dashboard-view .search-box { height:36px; font-size:13.5px; }
+#dashboard-view .sort-trigger { width:36px; height:36px; min-width:36px; min-height:36px; border-radius:999px; }
+#dashboard-view .sidebar .lock { min-height:36px; height:36px; font-size:13.5px; font-weight:550; }
+#dashboard-view .tinted-action { min-height:32px; height:32px; padding:0 13px; gap:5px; font-size:13px; font-weight:550; }
+#dashboard-view .tinted-action svg { width:14px; height:14px; }
+#dashboard-view .editor-footer { padding-block:11px; gap:8px; }
+#dashboard-view .editor-footer button { min-height:34px; height:34px; padding:0 18px; font-size:13.5px; font-weight:550; }
+
+/* Unified linear field & reader action icons (remove independent green on password wand) */
+#dashboard-view .entry-shell .editor-icon:not(.field-head-remove):not(.unified-remove-btn) {
+  border-radius:999px; color:color-mix(in srgb, var(--k-on-surface-variant) 82%, transparent);
+  transition:background .15s ease, color .15s ease;
+}
+#dashboard-view .entry-shell .editor-icon:not(.field-head-remove):not(.unified-remove-btn) svg { width:17px; height:17px; }
+#dashboard-view .entry-shell .editor-icon:not(.field-head-remove):not(.unified-remove-btn):is(:hover,:focus-visible):enabled,
+#dashboard-view .entry-shell .editor-icon:not(.field-head-remove):not(.unified-remove-btn):any-link:is(:hover,:focus-visible) {
+  background:color-mix(in srgb, var(--k-primary-container) 75%, transparent); color:var(--k-primary);
+}
+#dashboard-view .entry-shell .editor-icon[data-action="generate"] {
+  color:color-mix(in srgb, var(--k-on-surface-variant) 82%, transparent);
+}
+#dashboard-view .entry-shell .editor-icon[data-action="generate"]:is(:hover,[aria-expanded="true"]) {
+  background:color-mix(in srgb, var(--k-primary-container) 78%, transparent); color:var(--k-primary);
+}
+
+/* Precision macOS toggle switch for field protection (replaces square checkbox inside pill) */
+body #dashboard-view .field-protection {
+  display:inline-flex; flex-direction:row-reverse; align-items:center; gap:7px;
+  min-height:28px; padding:0 2px; border:0; border-radius:999px;
+  background:transparent; box-shadow:none;
+  color:var(--k-on-surface-variant); font-size:12.5px; font-weight:500;
+}
+body #dashboard-view .field-protection:has(input:checked) {
+  background:transparent; color:var(--k-on-surface); font-weight:600;
+}
+body #dashboard-view .field-protection input[type="checkbox"][role="switch"] {
+  appearance:none; -webkit-appearance:none;
+  position:relative; display:inline-flex; align-items:center;
+  justify-content:flex-start; place-content:center flex-start;
+  box-sizing:border-box; width:36px; height:20px; min-width:36px;
+  margin:0; padding:2px; border:0; border-radius:999px;
+  background:color-mix(in srgb, var(--k-on-surface) 18%, var(--k-container-high));
+  box-shadow:inset 0 1px 2px color-mix(in srgb, var(--k-on-surface) 20%, transparent);
+  cursor:pointer; transition:background .16s ease, box-shadow .16s ease;
+}
+body #dashboard-view .field-protection input[type="checkbox"][role="switch"]::before { content:none; }
+body #dashboard-view .field-protection input[type="checkbox"][role="switch"]::after {
+  content:""; position:static; display:block; flex:none; margin:0; padding:0;
+  width:16px; height:16px; border:0; border-radius:50%;
+  background:var(--k-on-primary);
+  box-shadow:0 1.5px 4px color-mix(in srgb, var(--k-on-surface) 26%, transparent);
+  transform:translateX(0); transition:transform 155ms cubic-bezier(.2,1.25,.4,1);
+}
+body #dashboard-view .field-protection input[type="checkbox"][role="switch"]:checked {
+  background:var(--k-primary);
+}
+body #dashboard-view .field-protection input[type="checkbox"][role="switch"]:checked::after {
+  transform:translateX(16px);
+}
+body #dashboard-view .field-protection input[type="checkbox"][role="switch"]:focus-visible {
+  outline:var(--k-stroke-focus) solid var(--k-primary); outline-offset:2px;
+}
+
+/* Unified lower editor cards, squircle badges & attachment list */
+#dashboard-view .editor-select { border-radius:13px; min-height:44px; padding:0 12px; background:var(--k-surface); border-color:var(--k-outline); }
+#dashboard-view .editor-select[data-action="tags"] > i:first-child {
+  display:grid; place-items:center; width:28px; height:28px; border-radius:8px;
+  background:var(--k-primary-container); color:var(--k-primary);
+}
+#dashboard-view .editor-select[data-action="tags"] > i:first-child svg { color:currentColor; width:15px; height:15px; }
+#dashboard-view .editor-associated .nav-icon { width:28px; height:28px; border-radius:8px; }
+#dashboard-view .editor-section[aria-label="验证码与附件"] {
+  background:var(--k-surface); border:1px solid var(--k-outline); border-radius:16px; padding:4px 12px;
+}
+#dashboard-view .editor-section[aria-label="验证码与附件"] .editor-associated { border:0; border-radius:0; padding:10px 0; margin-top:0; }
+#dashboard-view .editor-section[aria-label="验证码与附件"] .editor-associated:not([hidden]) + .editor-associated {
+  border-top:1px solid color-mix(in srgb, var(--k-outline) 75%, transparent); margin-top:0;
+}
+#dashboard-view .editor-files { margin:2px 0 6px; padding:0; border-top:1px solid color-mix(in srgb, var(--k-outline) 65%, transparent); }
+#dashboard-view .editor-files li { display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 0 6px 2px; font-size:13.5px; }
+#dashboard-view .editor-files li + li { border-top:1px solid color-mix(in srgb, var(--k-outline) 55%, transparent); }
+#dashboard-view .editor-files .file-row-mark {
+  display:grid; place-items:center; flex:none; width:26px; height:26px; border-radius:7px;
+  background:var(--k-container); color:var(--k-on-surface-variant);
+}
+#dashboard-view .editor-files .file-row-mark svg { width:15px; height:15px; }
+#dashboard-view .editor-files li > small { margin-left:auto; font-size:12px; color:var(--k-on-surface-variant); }
+
+/* Clear Cancel / Save hierarchy across both standard and liquid */
+#dashboard-view .editor-footer .editor-cancel {
+  background:var(--k-surface); color:var(--k-on-surface); border:1px solid var(--k-outline); box-shadow:none;
+}
+#dashboard-view .editor-footer .editor-cancel:hover { background:var(--k-container-high); }
+
+/* Theme-driven Vibrant macOS Liquid Glass polish (only when liquid=high and contrast!=high; dark-mode safe via tokens!) */
+#dashboard-view[data-liquid="high"]:not([data-contrast="high"]) #new-entry:enabled {
+  background:linear-gradient(165deg,
+    color-mix(in srgb, var(--k-primary-container) 78%, var(--k-primary) 22%),
+    color-mix(in srgb, var(--k-primary-container) 66%, var(--k-primary) 34%));
+  color:var(--k-on-primary-container);
+  border:1px solid color-mix(in srgb, var(--k-primary) 28%, var(--liquid-rim));
+  box-shadow:inset 0 1px var(--liquid-sheen), 0 4px 12px -6px color-mix(in srgb, var(--k-primary) 65%, transparent);
+}
+#dashboard-view[data-liquid="high"]:not([data-contrast="high"]) #new-entry:enabled svg { color:var(--k-primary); }
+#dashboard-view[data-liquid="high"]:not([data-contrast="high"]) #new-entry:enabled:hover {
+  background:linear-gradient(165deg, color-mix(in srgb, var(--k-primary) 88%, var(--k-on-primary)), var(--k-primary));
+  color:var(--k-on-primary); border-color:var(--k-primary);
+  box-shadow:inset 0 1px var(--liquid-sheen), 0 6px 16px -6px var(--k-primary);
+}
+#dashboard-view[data-liquid="high"]:not([data-contrast="high"]) #new-entry:enabled:hover svg { color:var(--k-on-primary); }
+
+#dashboard-view[data-liquid="high"]:not([data-contrast="high"]) .sort-trigger {
+  background:linear-gradient(180deg,
+    color-mix(in srgb, var(--k-primary-container) 65%, var(--k-surface)),
+    color-mix(in srgb, var(--k-primary-container) 88%, var(--k-surface)));
+  color:var(--k-on-primary-container);
+  border:1px solid color-mix(in srgb, var(--k-primary) 18%, var(--liquid-rim));
+  box-shadow:inset 0 1px var(--liquid-sheen), 0 2px 6px -4px var(--k-primary);
+}
+#dashboard-view[data-liquid="high"]:not([data-contrast="high"]) :is(.tinted-action, .sidebar .lock) {
+  background:linear-gradient(165deg,
+    color-mix(in srgb, var(--k-primary-container) 88%, var(--k-surface)),
+    color-mix(in srgb, var(--k-primary-container) 80%, var(--k-primary) 20%));
+  color:var(--k-on-primary-container);
+  border:1px solid color-mix(in srgb, var(--k-primary) 22%, var(--liquid-rim));
+  box-shadow:inset 0 1px var(--liquid-sheen), 0 3px 10px -6px color-mix(in srgb, var(--k-primary) 55%, transparent);
+}
+#dashboard-view[data-liquid="high"]:not([data-contrast="high"]) :is(.tinted-action, .sidebar .lock) svg { color:var(--k-primary); }
+#dashboard-view[data-liquid="high"]:not([data-contrast="high"]) :is(.tinted-action:hover:enabled, .sidebar .lock:hover) {
+  background:linear-gradient(165deg,
+    color-mix(in srgb, var(--k-primary-container) 74%, var(--k-primary) 26%),
+    color-mix(in srgb, var(--k-primary-container) 66%, var(--k-primary) 34%));
+}
+#dashboard-view[data-liquid="high"]:not([data-contrast="high"]) .tinted-action:is(.mint,.amber) {
+  background:linear-gradient(165deg,
+    color-mix(in srgb, var(--icon-container) 90%, var(--k-surface)),
+    color-mix(in srgb, var(--icon-container) 84%, var(--icon-ink) 14%));
+  color:var(--icon-ink);
+  border:1px solid color-mix(in srgb, var(--icon-ink) 18%, var(--liquid-rim));
+  box-shadow:inset 0 1px var(--liquid-sheen), 0 3px 10px -6px color-mix(in srgb, var(--icon-ink) 45%, transparent);
+}
+#dashboard-view[data-liquid="high"]:not([data-contrast="high"]) .tinted-action:is(.mint,.amber) svg { color:var(--icon-ink); }
+#dashboard-view[data-liquid="high"]:not([data-contrast="high"]) .sidebar .nav-item[aria-pressed="true"],
+#dashboard-view[data-liquid="high"]:not([data-contrast="high"]) .row[aria-pressed="true"] {
+  background:linear-gradient(160deg,
+    color-mix(in srgb, var(--k-primary-container) 92%, var(--k-surface)),
+    color-mix(in srgb, var(--k-primary-container) 84%, var(--k-primary) 16%));
+  box-shadow:inset 0 1px var(--liquid-rim), 0 6px 14px -10px color-mix(in srgb, var(--k-primary) 65%, transparent);
+}
+#dashboard-view[data-liquid="high"]:not([data-contrast="high"]) .field-protection input[type="checkbox"][role="switch"]:checked {
+  background:linear-gradient(180deg, color-mix(in srgb, var(--k-primary) 88%, var(--k-on-primary)), var(--k-primary));
+  box-shadow:inset 0 1px var(--liquid-sheen), 0 4px 10px -5px var(--k-primary);
+}
+#dashboard-view[data-liquid="high"]:not([data-contrast="high"]) .editor-select {
+  background:color-mix(in srgb, var(--k-surface) 92%, transparent);
+  border-color:var(--liquid-rim);
+  box-shadow:inset 0 1px var(--liquid-sheen), 0 4px 14px -12px var(--k-primary);
+}
+#dashboard-view[data-liquid="high"]:not([data-contrast="high"]) .editor-section[aria-label="验证码与附件"] {
+  background:color-mix(in srgb, var(--k-surface) 92%, transparent);
+  border-color:var(--liquid-rim);
+  box-shadow:inset 0 1px var(--liquid-sheen), 0 10px 24px -20px var(--k-primary);
+}
+#dashboard-view[data-liquid="high"]:not([data-contrast="high"]) .editor-footer .editor-cancel {
+  background:linear-gradient(180deg, color-mix(in srgb, var(--k-surface) 96%, transparent), color-mix(in srgb, var(--k-surface) 84%, var(--k-container)));
+  border-color:color-mix(in srgb, var(--k-on-surface) 12%, var(--liquid-rim));
+  box-shadow:inset 0 1px var(--liquid-sheen), 0 1.5px 4px color-mix(in srgb, var(--k-on-surface) 10%, transparent);
+}
+#dashboard-view[data-liquid="high"]:not([data-contrast="high"]) .editor-footer .editor-save:enabled {
+  background:linear-gradient(180deg, color-mix(in srgb, var(--k-primary) 88%, var(--k-on-primary)), var(--k-primary));
+  box-shadow:inset 0 1px var(--liquid-sheen), 0 4px 12px -4px var(--k-primary);
+}
+
+/* Mobile (compact / phone 390px) full-width inputs, sleek switch & circular liquid topbar */
+#dashboard-view .workspace[data-width="compact"] .detail:is(.entry-view,.editing) { padding:12px 12px 0; }
+#dashboard-view .workspace[data-width="compact"] .editor-scroll { scrollbar-width:thin; padding-right:2px; }
+#dashboard-view .workspace[data-width="compact"] .entry-topbar { margin-bottom:10px; }
+#dashboard-view .workspace[data-width="compact"] .entry-actions { gap:6px; }
+#dashboard-view .workspace[data-width="compact"] .entry-actions :is(.mobile-back,.mobile-editor-lock) {
+  width:38px; height:38px; min-width:38px; min-height:38px; border-radius:999px;
+}
+#dashboard-view[data-liquid="high"]:not([data-contrast="high"]) .workspace[data-width="compact"] .entry-actions :is(.mobile-back,.mobile-editor-lock) {
+  background:linear-gradient(180deg, color-mix(in srgb, var(--k-surface) 94%, transparent), color-mix(in srgb, var(--k-surface) 82%, var(--k-container)));
+  border:1px solid color-mix(in srgb, var(--k-on-surface) 10%, var(--liquid-rim));
+  box-shadow:inset 0 1px var(--liquid-sheen), 0 2px 8px -4px color-mix(in srgb, var(--k-on-surface) 22%, transparent);
+}
+#dashboard-view .workspace[data-width="compact"] .entry-actions .editor-save {
+  min-height:38px; height:38px; padding-inline:16px; border-radius:999px;
+}
+#dashboard-view .workspace[data-width="compact"] .entry-fields-card { padding:0 12px; border-radius:18px; }
+#dashboard-view .workspace[data-width="compact"] .entry-shell .editor-row {
+  grid-template-columns:26px minmax(0, 1fr);
+  grid-template-areas:"mark head" "ctrl ctrl";
+  column-gap:8px; row-gap:8px; padding:11px 0;
+}
+#dashboard-view .workspace[data-width="compact"] .entry-shell .editor-row > .field-mark {
+  grid-area:mark; align-self:center; margin-top:0; width:26px; height:26px; border-radius:7px;
+}
+#dashboard-view .workspace[data-width="compact"] .entry-shell .editor-row > .field-copy { display:contents; }
+#dashboard-view .workspace[data-width="compact"] .entry-shell .editor-row .field-heading { grid-area:head; min-height:32px; gap:6px; }
+#dashboard-view .workspace[data-width="compact"] .entry-shell .editor-row .editor-control { grid-area:ctrl; width:100%; }
+#dashboard-view .workspace[data-width="compact"] .field-head-actions { gap:4px; }
+#dashboard-view .workspace[data-width="compact"] .field-protection { min-height:34px; }
+#dashboard-view .workspace[data-width="compact"] .field-protection input[type="checkbox"][role="switch"] { width:38px; height:22px; min-width:38px; }
+#dashboard-view .workspace[data-width="compact"] .field-protection input[type="checkbox"][role="switch"]::after { width:18px; height:18px; }
+#dashboard-view .workspace[data-width="compact"] .field-protection input[type="checkbox"][role="switch"]:checked::after { transform:translateX(16px); }
+#dashboard-view .workspace[data-width="compact"] .field-head-remove { width:34px; height:34px; min-width:34px; min-height:34px; }
+#dashboard-view .workspace[data-width="compact"] .tinted-action { min-height:34px; height:34px; }
+@media(forced-colors:active) {
+  body #dashboard-view .field-protection input[type="checkbox"][role="switch"] {
+    forced-color-adjust:none; background:Canvas; border:1.5px solid CanvasText;
+  }
+  body #dashboard-view .field-protection input[type="checkbox"][role="switch"]::after { background:CanvasText; box-shadow:none; }
+  body #dashboard-view .field-protection input[type="checkbox"][role="switch"]:checked { background:Highlight; border-color:Highlight; }
+  body #dashboard-view .field-protection input[type="checkbox"][role="switch"]:checked::after { background:HighlightText; }
+}
+
+
+/* Full-row hover/focus & unified circular vault badge in #access-view recent list */
+#access-view .history-item { position:relative; border-radius:10px; transition:background .14s ease; }
+#access-view .history-item .vault-row:hover { background:transparent; }
+#access-view .history-item .vault-row[aria-current=true] { background:transparent; }
+#access-view .history-item .vault-row:focus-visible { outline:none; }
+#access-view .history-item:has(.vault-row:focus-visible) {
+  outline:var(--k-stroke-focus) solid var(--k-primary); outline-offset:-2px;
+}
+#access-view .history-item .badge { border-radius:50%; }
+#access-view .history-control { border-radius:999px; }
+#access-view .history-remove:hover, #access-view .history-remove:focus-visible {
+  background:var(--k-error-container, var(--rose)); color:var(--k-on-error-container, var(--on-rose));
+}
+
+/* Serene, unobtrusive empty detail state (no heavy gray box or tutorial copy) */
+#dashboard-view .detail-empty { gap:12px; padding:var(--k-space-xl); }
+#dashboard-view .detail-empty .empty-mark {
+  width:56px; height:56px; border-radius:18px;
+  background:color-mix(in srgb, var(--k-surface) 62%, transparent);
+  color:color-mix(in srgb, var(--k-on-surface-variant) 44%, transparent);
+  border:1px solid color-mix(in srgb, var(--k-outline) 48%, transparent);
+  box-shadow:inset 0 1px var(--liquid-sheen, rgba(255,255,255,.65)), 0 10px 26px -22px var(--k-primary);
+}
+#dashboard-view .detail-empty .empty-mark svg { width:26px; height:26px; }
+#dashboard-view .detail-empty .empty-caption {
+  font-size:13px; font-weight:450; letter-spacing:.02em;
+  color:color-mix(in srgb, var(--k-on-surface-variant) 68%, transparent);
+}
+
+
+/* ============================================================================
+   SITE-WIDE UNIFICATION: Mobile Drawer, All Switches, Vault Settings & All Dialogs
+   ============================================================================ */
+
+/* 1. Mobile drawer footer: transparent frosted seam (no stark white box behind 锁定密码库) */
+#dashboard-view .workspace[data-width="compact"].nav-open .footer {
+  background:transparent;
+  border-top:1px solid color-mix(in srgb, var(--k-outline) 52%, transparent);
+  padding:10px 12px 14px;
+}
+
+/* 2. Precision borderless macOS switch across ALL pages (#vault-settings-view, #access-view, #generator) */
+body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role="switch"] {
+  appearance:none; -webkit-appearance:none;
+  position:relative; display:inline-flex; align-items:center;
+  justify-content:flex-start; place-content:center flex-start;
+  box-sizing:border-box; flex:0 0 auto;
+  width:38px; height:22px; min-width:38px;
+  margin:0; padding:2px; border:0; border-radius:999px;
+  background:color-mix(in srgb, var(--k-on-surface) 18%, var(--k-container-high));
+  box-shadow:inset 0 1px 2px color-mix(in srgb, var(--k-on-surface) 20%, transparent);
+  cursor:pointer; transition:background .16s ease, box-shadow .16s ease;
+}
+body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role="switch"]::after {
+  content:""; position:static; display:block; flex:none; margin:0; padding:0;
+  width:18px; height:18px; border:0; border-radius:50%;
+  background:var(--k-on-primary);
+  box-shadow:0 1.5px 4px color-mix(in srgb, var(--k-on-surface) 26%, transparent);
+  transform:translateX(0); transition:transform 155ms cubic-bezier(.2,1.25,.4,1);
+}
+body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role="switch"]:checked {
+  background:var(--k-primary);
+}
+body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role="switch"]:checked::after {
+  transform:translateX(16px); background:var(--k-on-primary);
+}
+body[data-liquid="high"]:not([data-contrast="high"]) :is(#generator,#access-view,#vault-settings-view) input.k-switch[role="switch"]:checked {
+  background:linear-gradient(180deg, color-mix(in srgb, var(--k-primary) 88%, var(--k-on-primary)), var(--k-primary));
+  box-shadow:inset 0 1px var(--liquid-sheen), 0 4px 10px -5px var(--k-primary);
+}
+@media(forced-colors:active) {
+  body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role="switch"] {
+    forced-color-adjust:none; background:Canvas; border:1.5px solid CanvasText;
+  }
+  body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role="switch"]::after { background:CanvasText; box-shadow:none; }
+  body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role="switch"]:checked { background:Highlight; border-color:Highlight; }
+  body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role="switch"]:checked::after { background:HighlightText; }
+}
+
+/* 3. #vault-settings-view (当前库设置) Desktop & Phone unification */
+#vault-settings-view .vs-shell :is(.primary,.secondary,.neutral) {
+  min-height:34px; height:34px; padding:0 16px; border-radius:999px; font-size:13.5px; font-weight:550;
+}
+#vault-settings-view #vs-back {
+  min-height:32px; height:32px; padding:0 13px 0 9px; gap:4px; font-size:13px;
+}
+#vault-settings-view #vs-back svg { width:15px; height:15px; }
+#vault-settings-view .vs-card :is(input:not([type="checkbox"]), .k-select) {
+  background:color-mix(in srgb, var(--k-container) 78%, var(--k-surface));
+  border-color:color-mix(in srgb, var(--k-outline) 85%, transparent);
+  border-radius:12px;
+}
+#vault-settings-view[data-liquid="high"]:not([data-contrast="high"]) :is(#vs-back, #vs-cancel) {
+  background:linear-gradient(180deg, color-mix(in srgb, var(--k-surface) 96%, transparent), color-mix(in srgb, var(--k-surface) 84%, var(--k-container)));
+  color:var(--k-on-surface);
+  border:1px solid color-mix(in srgb, var(--k-on-surface) 11%, var(--liquid-rim));
+  box-shadow:inset 0 1px var(--liquid-sheen), 0 1.5px 4px color-mix(in srgb, var(--k-on-surface) 10%, transparent);
+}
+#vault-settings-view[data-liquid="high"]:not([data-contrast="high"]) :is(#vs-back, #vs-cancel):hover:enabled {
+  background:var(--k-surface);
+}
+#vault-settings-view[data-liquid="high"]:not([data-contrast="high"]) #vs-save:enabled {
+  background:linear-gradient(180deg, color-mix(in srgb, var(--k-primary) 88%, var(--k-on-primary)), var(--k-primary));
+  color:var(--k-on-primary); border:0;
+  box-shadow:inset 0 1px var(--liquid-sheen), 0 4px 12px -4px var(--k-primary);
+}
+#vault-settings-view[data-liquid="high"]:not([data-contrast="high"]) #vs-generate-key {
+  background:linear-gradient(165deg, color-mix(in srgb, var(--k-primary-container) 88%, var(--k-surface)), color-mix(in srgb, var(--k-primary-container) 80%, var(--k-primary) 20%));
+  color:var(--k-on-primary-container);
+  border:1px solid color-mix(in srgb, var(--k-primary) 22%, var(--liquid-rim));
+  box-shadow:inset 0 1px var(--liquid-sheen), 0 3px 10px -6px color-mix(in srgb, var(--k-primary) 55%, transparent);
+}
+/* Mobile #vault-settings-view topbar: match mobile editor (< circle + pill 保存, hide redundant 取消!) */
+body[data-device="phone"] #vault-settings-view #vs-cancel { display:none; }
+body[data-device="phone"] #vault-settings-view #vs-back {
+  width:38px; height:38px; min-width:38px; min-height:38px; padding:0; justify-content:center;
+}
+body[data-device="phone"] #vault-settings-view #vs-save {
+  min-width:0; min-height:38px; height:38px; padding:0 18px; white-space:nowrap;
+}
+body[data-device="phone"] #vault-settings-view .vs-actions { padding-inline:4px 12px; }
+@media(max-width:599px) {
+  #vault-settings-view #vs-cancel { display:none; }
+  #vault-settings-view #vs-back { width:38px; height:38px; min-width:38px; min-height:38px; padding:0; justify-content:center; }
+  #vault-settings-view #vs-save { min-width:0; min-height:38px; height:38px; padding:0 18px; white-space:nowrap; }
+}
+
+/* 4. Unify ALL Popovers & Dialogs (标签, 库信息, 条目历史, 生成器, 分组, 编辑, 确认弹窗) */
+body[data-liquid="high"]:not([data-contrast="high"]) :is(#vault-info-panel, #editor-dialog, #group-dialog, #generator, #reader-versions, #confirmation-dialog, #vault-settings-view .confirm-dialog, dialog#picker) {
+  border-radius:20px;
+  border:1px solid var(--liquid-rim);
+  background:linear-gradient(148deg, var(--liquid-sheen), transparent 44%), color-mix(in srgb, var(--k-surface) 90%, transparent);
+  -webkit-backdrop-filter:blur(28px) saturate(195%); backdrop-filter:blur(28px) saturate(195%);
+  box-shadow:inset 0 1px var(--liquid-rim), 0 20px 50px -16px color-mix(in srgb, var(--k-on-surface) 30%, transparent);
+}
+
+/* Unified circular frosted close button across ALL dialogs & popovers */
+body :is(.vault-info-close, .tag-filter-close, #gen-close, #reader-versions .icon-button[data-close-versions], #reader-versions header > button) {
+  width:32px; height:32px; min-width:32px; min-height:32px; border-radius:999px;
+  color:var(--k-on-surface-variant); background:color-mix(in srgb, var(--k-container-high) 70%, transparent);
+  transition:background .15s ease, color .15s ease;
+}
+body :is(.vault-info-close, .tag-filter-close, #gen-close, #reader-versions header > button):hover {
+  background:var(--k-container-high); color:var(--k-on-surface);
+}
+body .vault-info-mark { border-radius:10px; }
+
+/* 标签筛选弹窗: match 库信息浮窗 — rounded-square badges + grouped surface card with dividers */
+body .tag-filter-dialog .filter-tags {
+  margin:10px 0 0; padding:4px; border-radius:14px;
+  background:color-mix(in srgb, var(--k-container) 78%, var(--k-surface));
+  border:1px solid color-mix(in srgb, var(--k-outline) 60%, transparent);
+}
+body .tag-filter-dialog .filter-tags .nav-icon { border-radius:8px; width:28px; height:28px; }
+body .tag-filter-dialog .filter-tags button { border-radius:10px; min-height:42px; padding:6px 10px; }
+body .tag-filter-dialog .filter-tags button:hover { background:color-mix(in srgb, var(--k-primary-container) 55%, var(--k-surface)); }
+
+/* 条目历史弹窗空态: balanced height & centered serene emblem (no giant blank void) */
+#reader-versions:has(.version-empty) { min-height:0; height:auto; }
+#reader-versions .version-empty {
+  display:grid; place-items:center; align-content:center; gap:10px;
+  min-height:200px; padding:28px 16px;
+  font-size:13.5px; color:color-mix(in srgb, var(--k-on-surface-variant) 72%, transparent);
+}
+#reader-versions .version-empty .empty-mark {
+  display:grid; place-items:center; width:48px; height:48px; border-radius:15px;
+  background:color-mix(in srgb, var(--k-container) 82%, transparent);
+  color:color-mix(in srgb, var(--k-on-surface-variant) 50%, transparent);
+  border:1px solid color-mix(in srgb, var(--k-outline) 55%, transparent);
+}
+#reader-versions .version-empty .empty-mark svg { width:22px; height:22px; }
+
+/* Confirmation dialogs (#confirmation-dialog & #vault-settings-view .confirm-dialog):
+   Clean 1-row desktop layout (no broken 2+1 wrap!), unified 34px macOS Liquid Glass pills! */
+body .confirm-dialog { width:min(452px, calc(100% - 28px)); padding:22px 24px; }
+body .confirm-dialog h2 { font-size:17px; line-height:24px; }
+body .confirm-dialog .confirm-actions {
+  display:flex; flex-wrap:nowrap; align-items:center; justify-content:flex-end; gap:8px; margin-top:20px;
+}
+body .confirm-dialog .confirm-actions button {
+  flex:0 0 auto; min-width:0; min-height:34px; height:34px; padding:0 16px;
+  border-radius:999px; font-size:13.5px; font-weight:550; white-space:nowrap;
+}
+body .confirm-dialog .confirm-actions [value="cancel"] {
+  background:linear-gradient(180deg, color-mix(in srgb, var(--k-surface) 96%, transparent), color-mix(in srgb, var(--k-surface) 84%, var(--k-container)));
+  color:var(--k-on-surface);
+  border:1px solid color-mix(in srgb, var(--k-on-surface) 12%, var(--liquid-rim, var(--k-outline)));
+  box-shadow:inset 0 1px var(--liquid-sheen, rgba(255,255,255,.7)), 0 1.5px 4px color-mix(in srgb, var(--k-on-surface) 9%, transparent);
+}
+body .confirm-dialog .confirm-actions [value="cancel"]:hover { background:var(--k-surface); }
+body .confirm-dialog .confirm-actions [value="discard"] {
+  background:linear-gradient(165deg, color-mix(in srgb, var(--k-error-container) 90%, var(--k-surface)), var(--k-error-container));
+  color:var(--k-on-error-container);
+  border:1px solid color-mix(in srgb, var(--k-error) 22%, var(--liquid-rim, transparent));
+  box-shadow:inset 0 1px var(--liquid-sheen, rgba(255,255,255,.6));
+}
+body .confirm-dialog .confirm-actions [value="discard"]:hover {
+  background:color-mix(in srgb, var(--k-error-container) 78%, var(--k-error) 22%);
+}
+body .confirm-dialog .confirm-actions [value="apply"] {
+  background:linear-gradient(180deg, color-mix(in srgb, var(--k-primary) 88%, var(--k-on-primary)), var(--k-primary));
+  color:var(--k-on-primary); border:0;
+  box-shadow:inset 0 1px var(--liquid-sheen, rgba(255,255,255,.4)), 0 4px 12px -4px var(--k-primary);
+}
+body .confirm-dialog .confirm-actions [value="apply"].destructive {
+  background:linear-gradient(180deg, color-mix(in srgb, var(--k-error) 88%, var(--k-on-error)), var(--k-error));
+  color:var(--k-on-error); border:0;
+  box-shadow:inset 0 1px var(--liquid-sheen, rgba(255,255,255,.35)), 0 4px 12px -4px var(--k-error);
+}
+/* Stack 3-action confirmation cleanly on phone */
+body[data-device="phone"] .confirm-dialog .confirm-actions.triple { flex-direction:column; align-items:stretch; }
+body[data-device="phone"] .confirm-dialog .confirm-actions.triple button { width:100%; height:40px; min-height:40px; margin-inline-end:0; }
+@media(max-width:599px) {
+  body .confirm-dialog .confirm-actions.triple { flex-direction:column; align-items:stretch; }
+  body .confirm-dialog .confirm-actions.triple button { width:100%; height:40px; min-height:40px; margin-inline-end:0; }
+}
+
+/* Unified macOS glass buttons inside #editor-dialog, #group-dialog & #generator */
+body :is(#editor-dialog, #group-dialog) .group-dialog-actions button,
+body #generator .gen-actions button {
+  min-height:34px; height:34px; padding:0 16px; border-radius:999px; font-size:13.5px; font-weight:550;
+}
+body[data-liquid="high"]:not([data-contrast="high"]) :is(#editor-dialog .group-dialog-actions button:not(.solid), #group-dialog .group-dialog-actions button:not(.confirm), #generator .gen-actions .gen-secondary) {
+  background:linear-gradient(180deg, color-mix(in srgb, var(--k-surface) 96%, transparent), color-mix(in srgb, var(--k-surface) 84%, var(--k-container)));
+  color:var(--k-on-surface);
+  border:1px solid color-mix(in srgb, var(--k-on-surface) 11%, var(--liquid-rim));
+  box-shadow:inset 0 1px var(--liquid-sheen), 0 1.5px 4px color-mix(in srgb, var(--k-on-surface) 9%, transparent);
+}
+body[data-liquid="high"]:not([data-contrast="high"]) :is(#editor-dialog .solid:enabled, #group-dialog .confirm:enabled, #generator .gen-actions .gen-primary:enabled) {
+  background:linear-gradient(180deg, color-mix(in srgb, var(--k-primary) 88%, var(--k-on-primary)), var(--k-primary));
+  color:var(--k-on-primary); border:0;
+  box-shadow:inset 0 1px var(--liquid-sheen), 0 4px 12px -4px var(--k-primary);
+}
+
 </style>
 </head>
 <body>
@@ -2348,7 +2820,6 @@ h1, h2, h3, h4, p { margin: 0; }
     <div class="review-global-group" id="global-modes" role="group" aria-label="外观"><small>外观</small><button type="button" value="light" aria-pressed="true">浅色</button><button type="button" value="dark" aria-pressed="false">深色</button></div>
     <div class="review-global-group" role="group" aria-label="表面材质"><small>材质</small><button id="global-liquid-toggle" data-review-liquid type="button" aria-pressed="true">高通透液态</button></div>
     <div class="review-global-group" id="global-icon-packs" data-review-icons role="group" aria-label="图标风格"><small>图标</small></div>
-    <div class="review-global-group" role="group" aria-label="对比度"><button id="global-contrast-toggle" type="button" aria-pressed="false">增强对比</button></div>
   </div>
 </header>
 <section id="settings-view" hidden aria-label="应用设置设计稿">
@@ -2429,7 +2900,7 @@ Package: @iconify-json/hugeicons@1.2.36.
   <div class="vs-shell">
     <header class="vs-header">
       <button id="vs-back" class="neutral" type="button" aria-label="返回工作区"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-back"/></svg><span>返回工作区</span></button>
-      <div class="vs-heading"><h1 id="vs-heading" tabindex="-1">当前库设置</h1><div class="vs-context"><span id="vs-title">个人密码库</span><span id="vs-state" role="status">未修改</span></div></div>
+      <div class="vs-heading"><h1 id="vs-heading" tabindex="-1">当前库设置</h1><div class="vs-context"><span id="vs-title">个人密码库</span></div></div>
     </header>
     <div class="vs-scroll" tabindex="0" aria-label="当前库设置内容" role="region">
       <div class="vs-sections">
@@ -2441,7 +2912,7 @@ Package: @iconify-json/hugeicons@1.2.36.
           </div>
         </section>
         <section class="vs-section" aria-labelledby="vs-history-heading">
-          <h2 id="vs-history-heading"><span class="vs-slot vs-history-slot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-versions"/></svg></span>条目历史</h2>
+          <h2 id="vs-history-heading"><span class="vs-slot vs-history-slot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-timer"/></svg></span>条目历史</h2>
           <div class="vs-card">
             <div class="vs-pair">
               <div class="vs-field"><label for="vs-count">每个条目的版本上限</label><div class="field"><input type="number" id="vs-count" value="10" min="0" step="1" required aria-describedby="vs-history-note"></div></div>
@@ -2461,14 +2932,14 @@ Package: @iconify-json/hugeicons@1.2.36.
             <div class="vs-credential-body">
               <p class="vs-note">仅在修改凭据时验证当前主密码和密钥文件。</p>
               <div class="vs-field"><label for="vs-current">当前主密码</label><div class="field vs-password"><input id="vs-current" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="输入当前主密码"><button class="vs-eye" type="button" data-vs-reveal="vs-current" aria-controls="vs-current" aria-label="显示当前主密码" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-eye"/></svg></button></div></div>
-              <div class="vs-field"><label for="vs-current-key">当前密钥文件</label><span class="k-select"><select id="vs-current-key"><option value="none">无密钥文件</option><option value="fixture-a">示例 A.keyx</option><option value="fixture-b">示例 B.keyx</option><option value="generated" hidden>已生成的示例密钥.keyx</option></select><span class="k-select-value" aria-hidden="true">无密钥文件</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></div>
+              <div class="vs-field" id="vs-current-key-row" hidden><label for="vs-current-key">验证当前密钥文件</label><span class="k-select"><select id="vs-current-key"><option value="none">无密钥文件</option><option value="fixture-a">示例 A.keyx</option><option value="fixture-b">示例 B.keyx</option><option value="generated" hidden>已生成的示例密钥.keyx</option></select><span class="k-select-value" aria-hidden="true">无密钥文件</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></div>
               <div class="vs-group">
                 <div class="vs-field"><label for="vs-new">新主密码</label><div class="field vs-password"><input id="vs-new" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="留空保留当前主密码" aria-describedby="vs-strength vs-strength-note"><button class="vs-eye" type="button" data-vs-reveal="vs-new" aria-controls="vs-new" aria-label="显示新主密码" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-eye"/></svg></button></div></div>
-                <div class="create-strength"><span>强度预览</span><span id="vs-strength" role="status">尚未输入</span>
+                <div class="create-strength"><span>强度预览</span><span id="vs-strength" role="status"></span>
                   <div id="vs-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><small id="vs-strength-note">仅模拟输入长度，不评估密码安全性。</small></div>
                 <div class="vs-field"><label for="vs-confirm">确认新主密码</label><div class="field vs-password"><input id="vs-confirm" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="再次输入新主密码"><button class="vs-eye" type="button" data-vs-reveal="vs-confirm" aria-controls="vs-confirm" aria-label="显示确认新主密码" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-eye"/></svg></button></div></div>
               </div>
-              <div class="vs-field"><label for="vs-key-mode">保存后的密钥文件</label><span class="k-select"><select id="vs-key-mode"><option value="keep">保留当前设置</option><option value="remove">移除密钥文件</option><option value="replace">更换密钥文件</option><option value="generate">生成新密钥文件</option></select><span class="k-select-value" aria-hidden="true">保留当前设置</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></div>
+              <div class="vs-field"><label for="vs-key-mode">密钥文件</label><span class="k-select"><select id="vs-key-mode"><option value="keep">保持不变</option><option value="replace">更换密钥文件</option><option value="generate">生成新密钥文件</option><option value="remove">移除密钥文件</option></select><span class="k-select-value" aria-hidden="true">保持不变</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></div>
               <div class="vs-field" id="vs-next-key-row" hidden><label for="vs-next-key">选择新密钥文件</label><span class="k-select"><select id="vs-next-key"><option value="">选择示例密钥文件</option><option value="fixture-a">示例 A.keyx</option><option value="fixture-b">示例 B.keyx</option></select><span class="k-select-value" aria-hidden="true">选择示例密钥文件</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></div>
               <div class="vs-field" id="vs-generate-row" hidden>
                 <button class="secondary" type="button" id="vs-generate-key" aria-describedby="vs-generate-flow vs-generate-care vs-generate-demo">模拟生成密钥文件</button>
@@ -2608,6 +3079,8 @@ Package: @iconify-json/hugeicons@1.2.36.
 <symbol id="icon-open-website" viewBox="0 0 24 24"><path d="M11 5H5v14h14v-6m-5-8h5v5m0-5-8 8"/></symbol>
 <symbol id="icon-eye" viewBox="0 0 24 24"><path d="M2.2 12s3.4-6.5 9.8-6.5 9.8 6.5 9.8 6.5-3.4 6.5-9.8 6.5S2.2 12 2.2 12Z"/><circle cx="12" cy="12" r="2.7" fill="currentColor" stroke="none"/></symbol>
 <symbol id="icon-remove-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4" fill="currentColor" fill-opacity=".12" stroke-width="2.1"/><path d="M7.8 12h8.4" stroke-width="2.5"/></symbol>
+<symbol id="icon-remove-item" viewBox="0 0 24 24"></symbol>
+<symbol id="icon-generate-action" viewBox="0 0 24 24"></symbol>
 <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></symbol>
 <symbol id="icon-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r=".8"/><circle cx="12" cy="12" r=".8"/><circle cx="19" cy="12" r=".8"/></symbol>
 <symbol id="icon-back" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></symbol>
@@ -2669,11 +3142,15 @@ const reviewTheme = window.KeeluneReviewTheme = (() => {
     const systemHigh = media.some(query => query.matches);
     return Object.freeze({...requested,contrast:systemHigh?'high':requested.contrast,requestedContrast:requested.contrast,systemHigh});
   };
+  const purePlus = [0,0,24,24,'<rect x="11" y="4.75" width="2" height="14.5" rx="1" fill="currentColor"/><rect x="4.75" y="11" width="14.5" height="2" rx="1" fill="currentColor"/>'];
+  const linearActions = new Set(['eye','eye-off','copy','open-website','close','back','chevron','versions','search','sort','sidebar','more','info','download']);
   let painted;
   function paintIcons(id) {
     // Wait until the workspace sprite has been parsed; access can use the shared sprite earlier.
     if (painted === id) return;
-    for (const [name, [left,top,w,h,geometry]] of Object.entries(packs[id])) {
+    for (const [name, original] of Object.entries(packs[id])) {
+      const chosen = name === 'plus' ? purePlus : (linearActions.has(name) && packs.hugeicons[name] ? packs.hugeicons[name] : original);
+      const [left,top,w,h,geometry] = chosen;
       const target = name === 'key-file' ? 32 : 24;
       const scale = target / Math.max(w,h);
       const x = (target - w * scale) / 2, y = (target - h * scale) / 2;
@@ -2681,6 +3158,15 @@ const reviewTheme = window.KeeluneReviewTheme = (() => {
       for (const prefix of ['icon-', 'workspace-glyph-']) {
         const node = document.getElementById(prefix + name);
         if (node) node.innerHTML = glyph;
+      }
+    }
+    for (const [symId, srcKey] of [['icon-remove-item','trash'], ['icon-generate-action','password-generate']]) {
+      const node = document.getElementById(symId);
+      if (node && packs.hugeicons?.[srcKey]) {
+        const [left,top,w,h,geometry] = packs.hugeicons[srcKey];
+        const scale = 24 / Math.max(w,h);
+        const x = (24 - w * scale) / 2, y = (24 - h * scale) / 2;
+        node.innerHTML = `<g transform="translate(${x} ${y}) scale(${scale}) translate(${-left} ${-top})">${geometry}</g>`;
       }
     }
     if (document.readyState !== 'loading') painted = id;
@@ -2901,7 +3387,7 @@ const vaultInfo = (() => {
           <div class="field"><input id="create-password" type="password" required aria-invalid="false" aria-describedby="create-password-error" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="create-eye" data-create-eye="create-password" aria-label="显示主密码" aria-controls="create-password" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#icon-eye"/></svg></button></div>
           <div class="create-feedback"><span aria-hidden="true">请输入主密码。</span><span id="create-password-error" aria-live="polite"></span></div>
         </div>
-        <div class="create-strength"><span>强度预览</span><span id="create-strength-text" role="status">尚未输入</span>
+        <div class="create-strength"><span>强度预览</span><span id="create-strength-text" role="status"></span>
           <div id="create-segments" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><small>仅模拟输入长度，不评估密码安全性。</small></div>
         <div class="create-field"><label for="create-confirm">确认主密码</label>
           <div class="field"><input id="create-confirm" type="password" required aria-invalid="false" aria-describedby="create-confirm-error" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="create-eye" data-create-eye="create-confirm" aria-label="显示确认主密码" aria-controls="create-confirm" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#icon-eye"/></svg></button></div>
@@ -3042,7 +3528,7 @@ function historyItem(entry) {
   remove.className = 'history-control history-remove';
   remove.title = '从最近打开中移除';
   remove.setAttribute('aria-label','从最近打开中移除' + entry.name);
-  remove.innerHTML = icon('remove-circle');
+  remove.innerHTML = icon('remove-item');
   remove.onclick = event => {
     event.stopPropagation();
     removeRecent(entry.id, item);
@@ -3053,7 +3539,7 @@ function historyItem(entry) {
 function badge(entry) {
   const el = document.createElement('span');
   el.className = 'badge ' + (entry.color || '');
-  el.innerHTML = identityIcon('lock');
+  el.innerHTML = identityIcon('vault');
   return el;
 }
 function row(entry, isCandidate = false) {
@@ -3136,7 +3622,7 @@ const createIds = ['create-name','create-password','create-confirm'];
 window.reviewPasswordStrength = value => {
   const n = [...value].length;
   const score = n < 5 ? 0 : n < 9 ? 1 : n < 13 ? 2 : n < 17 ? 3 : 4;
-  return {score, label: n ? ['很弱','较弱','一般','较强','强'][score] : '尚未输入'};
+  return {score, label: n ? ['很弱','较弱','一般','较强','强'][score] : ''};
 };
 function createVisibility(input,visible) {
   const trigger = createForm.querySelector('[data-create-eye="'+input.id+'"]');
@@ -3925,10 +4411,7 @@ reset(scenarioSelect.value);
           <p class="editor-error" id="editor-title-error" hidden>请输入条目标题。</p>
           <small class="location"><span data-icon="folder"></span><span id="editor-location"></span></small>
         </div>
-        <div class="entry-actions"><button type="button" class="icon-button mobile-back" data-action="cancel" aria-label="返回详情" data-icon="back"></button><div class="editor-history" role="group" aria-label="草稿撤销与重做">
-          <button type="button" class="icon-button" data-action="undo" aria-label="撤销" title="撤销" data-icon="undo" disabled></button>
-          <button type="button" class="icon-button" data-action="redo" aria-label="重做" title="重做" data-icon="redo" disabled></button>
-        </div></div>
+        <div class="entry-actions"><button type="button" class="icon-button mobile-back" data-action="cancel" aria-label="返回详情" data-icon="back"></button></div>
       </header>
       <section class="editor-section" aria-labelledby="editor-fields-label">
         <div class="editor-section-head">
@@ -4738,6 +5221,11 @@ function vsCredentials(onChange) {
     if (record.key.startsWith('generated-') && ![...currentKey.options].some(o => o.value === record.key)) {
       currentKey.add(new Option(keyLabel(record.key), record.key));
     }
+    const hasKey = record.key !== 'none';
+    el('current-key-row').hidden = !hasKey;
+    if (!hasKey && currentKey.value !== 'none') currentKey.value = 'none';
+    const rmOpt = mode.querySelector('option[value="remove"]');
+    if (rmOpt) { rmOpt.hidden = !hasKey; if (!hasKey && mode.value === 'remove') mode.value = 'keep'; }
     for (const node of [...passwords, currentKey, mode]) node.disabled = readOnly;
     nextKey.disabled = readOnly || mode.value !== 'replace';
     generate.disabled = readOnly || mode.value !== 'generate';
@@ -4924,7 +5412,7 @@ function openVersionHistory(entry) {
       escapeText(version.date) + '</strong>' +
       (version.files.length ? '<small>' + version.files.length + ' 个附件</small>' : '') + '</button>').join('');
     if (!selected) {
-      content.innerHTML = '<div class="version-empty">暂无历史版本</div>';
+      content.innerHTML = '<div class="version-empty"><span class="empty-mark" aria-hidden="true">' + svg('versions') + '</span><span>暂无历史版本</span></div>';
       sheet.classList.add('version-empty-state');
       return;
     }
@@ -4994,7 +5482,7 @@ function renderDetail() {
   const detail = $('#detail');
   detail.classList.remove('entry-view');
   if (!entry) {
-    detail.innerHTML = `<div class="empty detail-empty"><span class="empty-mark" aria-hidden="true">${svg('note')}</span><strong>选择条目</strong><p>从列表选择条目查看详情。</p></div>`;
+    detail.innerHTML = `<div class="empty detail-empty"><span class="empty-mark" aria-hidden="true">${svg('vault')}</span><span class="empty-caption">尚未选择条目</span></div>`;
     return;
   }
   const form = $('#entry-editor-template').content.firstElementChild.cloneNode(true);
@@ -5440,7 +5928,7 @@ function editSelectedEntry(template) {
   mobileLock.title = '锁定密码库';
   mobileLock.innerHTML = svg('lock');
   mobileLock.onclick = () => window.reviewWorkspace.command('lock');
-  find('.editor-history').after(mobileLock);
+  find('.entry-actions').append(mobileLock);
   const groupTrigger = document.createElement('button');
   groupTrigger.type = 'button';
   groupTrigger.className = 'editor-group-trigger';
@@ -5494,21 +5982,20 @@ function editSelectedEntry(template) {
     const icon = (action,description,name) => entryAction(description,name,'data-action="' + action + '" data-index="' + index + '"');
     if (field.removed) return entryFieldRow(field,'<span>已移除</span>',fieldAction(field,'restore-field','撤销'));
     const actions = (masked ? icon('reveal',(visible.has(field.key) ? '隐藏' : '显示') + field.label,visible.has(field.key) ? 'eye-off' : 'eye') : '') +
-      (field.key === 'password' ? entryAction('生成密码','password-generate',
-        'data-action="generate" data-index="' + index + '" aria-haspopup="dialog" aria-controls="generator" aria-expanded="false"') : '') +
-      fieldAction(field,'remove-field','移除');
+      (field.key === 'password' ? entryAction('生成密码','generate-action',
+        'data-action="generate" data-index="' + index + '" aria-haspopup="dialog" aria-controls="generator" aria-expanded="false"') : '');
     const fixed = field.fixedName || Object.hasOwn(standardFields,field.key);
     const name = fixed ? '<label class="editor-label" for="' + id + '">' + escapeText(field.label) + '</label>'
       : '<input class="custom-field-name" data-name-index="' + index + '" aria-label="自定义字段名称" value="' + escapeText(field.label) + '">';
-    const heading = '<div class="field-heading">' + name + '<label class="field-protection"><input type="checkbox" ' +
+    const headRemove = '<button type="button" class="editor-icon field-head-remove" data-action="remove-field" data-index="' + index +
+      '" aria-label="移除' + escapeText(field.label) + '" title="移除' + escapeText(field.label) + '">' + svg('remove-item') + '</button>';
+    const heading = '<div class="field-heading">' + name + '<div class="field-head-actions"><label class="field-protection"><input type="checkbox" role="switch" ' +
       'data-protect-index="' + index + '" aria-label="保护' + escapeText(field.label) + '"' +
-      (field.protected ? ' checked' : '') + '>保护</label></div>';
+      (field.protected ? ' checked' : '') + '><span>保护</span></label>' + headRemove + '</div></div>';
     return entryFieldRow(field,control,actions,id,heading);
   };
   function update() {
     find('#editor-save').disabled = Boolean(checking) || (!writeBarrier && !dirty());
-    find('[data-action=undo]').disabled = !undo.length;
-    find('[data-action=redo]').disabled = !redo.length;
     groupTrigger.querySelector('strong').textContent = locationName(current.group);
     groupTrigger.setAttribute('aria-label','所属分组：' + locationName(current.group));
     if (titleField().value.trim()) {
@@ -5537,15 +6024,15 @@ function editSelectedEntry(template) {
       '</span><div class="editor-item-copy"><strong>一次性验证码</strong>' +
       (current.otp ? '<small>已设置</small>' : '') + '</div>' +
       draftButton('otp',current.otp ? '更换' : '设置','tinted-action mint') +
-      (current.otp ? draftButton('remove-otp','移除','editor-quiet danger') : '');
+      (current.otp ? '<button type="button" class="editor-icon unified-remove-btn" data-action="remove-otp" aria-label="移除一次性验证码" title="移除">' + svg('remove-item') + '</button>' : '');
     const count = find('#editor-file-count');
     count.hidden = !current.files.length;
     count.textContent = current.files.length + ' 个附件';
-    find('#editor-files').innerHTML = current.files.map((file,index) => '<li>' + svg('note') +
+    find('#editor-files').innerHTML = current.files.map((file,index) => '<li><span class="file-row-mark" aria-hidden="true">' + svg('note') + '</span>' +
       attachmentFilename(file.name) + '<small>' + reviewSizeNote(file) +
       (file.pendingReplacement ? ' · 待替换' : '') +
-      '</small><button type="button" class="editor-quiet" data-action="remove-file" data-index="' + index +
-      '" aria-label="移除附件 ' + escapeText(file.name) + '">移除</button></li>').join('');
+      '</small><button type="button" class="editor-icon unified-remove-btn" data-action="remove-file" data-index="' + index +
+      '" aria-label="移除附件 ' + escapeText(file.name) + '" title="移除">' + svg('remove-item') + '</button></li>').join('');
     update();
   }
   function change(edit, key = null) {
@@ -6721,7 +7208,6 @@ window.reviewVaultSettings = (() => {
     if (!active) return;
     const ro = readOnly(), modified = dirty(), blocked = fault === 'external' || fault === 'unknown';
     el('title').textContent = vsSettings().name;
-    el('state').textContent = ro ? '只读' : busy ? '正在保存' : modified ? '有未保存的修改' : '无未保存的修改';
     el('save').disabled = ro || busy || !modified || blocked || fault === 'space' || fault === 'permission';
     el('cancel').disabled = busy || ro || !(modified || credentials.sensitive());
     for (const key of ['name','count','size','recycle']) el(key).disabled = ro || busy;
@@ -6760,7 +7246,7 @@ window.reviewVaultSettings = (() => {
       credentials.reset(); say();
       // The hidden settings view must not keep the abandoned draft or stale file context.
       for (const key of ['name','count','size']) el(key).value='';
-      el('recycle').checked=false; el('file').textContent=el('title').textContent=el('state').textContent='';
+      el('recycle').checked=false; el('file').textContent=el('title').textContent='';
       view.querySelector('.vs-session').open=false;
     }
     next?.();
@@ -7126,11 +7612,6 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
   });
   const modeButtons = [...document.querySelectorAll('#global-modes button')];
   for (const button of modeButtons) button.addEventListener('click',() => reviewTheme.set({mode:button.value}));
-  const contrastButton = document.getElementById('global-contrast-toggle');
-  contrastButton.addEventListener('click',() => {
-    const {requestedContrast} = reviewTheme.read();
-    reviewTheme.set({contrast:requestedContrast === 'high' ? 'standard' : 'high'});
-  });
   const materialButtons = [...document.querySelectorAll('[data-review-liquid]')];
   const iconButtons = [...document.querySelectorAll('[data-review-icons]')].flatMap(group =>
     reviewTheme.iconPacks.map(([id,label]) => {
@@ -7145,12 +7626,9 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
     const {material} = reviewTheme.read();
     reviewTheme.set({material:material === 'liquid' ? 'standard' : 'liquid'});
   });
-  reviewTheme.subscribe(({preset,mode,material,icons,contrast,systemHigh}) => {
+  reviewTheme.subscribe(({preset,mode,material,icons,contrast}) => {
     for (const button of presetButtons) button.setAttribute('aria-pressed',String(button.value === preset));
     for (const button of modeButtons) button.setAttribute('aria-pressed',String(button.value === mode));
-    contrastButton.setAttribute('aria-pressed',String(contrast === 'high'));
-    contrastButton.disabled = systemHigh;
-    contrastButton.title = systemHigh ? '系统已启用增强对比' : '';
     for (const button of materialButtons) {
       button.setAttribute('aria-pressed',String(material === 'liquid'));
       button.title = contrast === 'high' ? '增强对比时显示标准材质' : '';
