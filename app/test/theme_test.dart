@@ -210,32 +210,37 @@ void main() {
     }
   });
 
-  test('字号、字重、圆角只用刻度值', () {
+  test('默认排版和控件使用生成的设计令牌', () {
     final theme = keeluneTheme(brightness: Brightness.light);
-    final sizes = {
-      KH5Type.caption,
-      KH5Type.secondary,
-      KH5Type.body,
-      KH5Type.subtitle,
-      KH5Type.title,
-      KH5Type.display,
-    };
-    final weights = {KH5Type.regular, KH5Type.medium, KH5Type.semibold};
+    const type = KTypeScale.pointer;
     final t = theme.textTheme;
-    for (final style in [
-      t.displaySmall,
-      t.headlineSmall,
-      t.titleMedium,
-      t.titleSmall,
-      t.bodyLarge,
-      t.bodyMedium,
-      t.bodySmall,
-      t.labelLarge,
-      t.labelMedium,
-      t.labelSmall,
+    for (final (style, role) in [
+      (t.displaySmall!, KTypeTokens.pageTitle),
+      (t.headlineSmall!, KTypeTokens.dialogTitle),
+      (t.titleMedium!, KTypeTokens.workspaceHeading),
+      (t.titleSmall!, KTypeTokens.workspaceVaultTitle),
+      (t.bodyLarge!, type.body),
+      (t.bodyMedium!, type.body),
+      (t.bodySmall!, type.caption),
+      (t.labelLarge!, KTypeTokens.confirmSubject),
+      (t.labelMedium!, type.control),
+      (t.labelSmall!, type.fieldLabel),
     ]) {
-      expect(sizes, contains(style!.fontSize));
-      expect(weights, contains(style.fontWeight));
+      expect(style.fontSize, role.size);
+      expect(style.fontWeight, role.weight);
+      expect(style.height, role.line / role.size);
     }
+    final input = theme.inputDecorationTheme;
+    expect(
+      (input.border! as OutlineInputBorder).borderRadius,
+      BorderRadius.circular(KRadius.control),
+    );
+    expect(input.focusedBorder!.borderSide.width, KStroke.focus);
+    final button = theme.filledButtonTheme.style!;
+    expect(
+      button.minimumSize!.resolve({})!.height,
+      KControlMetrics.pointer.target,
+    );
+    expect(theme.iconTheme.size, KIconSize.md);
   });
 }

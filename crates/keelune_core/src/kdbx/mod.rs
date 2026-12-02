@@ -22,7 +22,9 @@ pub const MAX_DATABASE_BYTES: usize = 32 * 1024 * 1024;
 pub const MAX_PASSWORD_BYTES: usize = 4096;
 
 /// 单次解析（XML 模型 + 附件）的内存上限，与 legacy parse_budget::IMAGE_BYTES 相同。
-/// TODO：常驻模型预算与并发解析预算随编辑与多会话迁入。
+/// 当前只保留一个已解锁会话，`DECODE_GATE` 串行限制解码。
+/// 草稿与附件另有限额。本上限不计量进程常驻内存。
+/// TODO：扩展至多会话前，补全局常驻模型预算并复核并发解析。
 pub(crate) const MAX_PARSE_BYTES: usize = 768 * 1024 * 1024;
 
 /// 新建库默认 KDF：Argon2id 64 MiB、3 轮、2 线程（KeePassXC 默认量级）。

@@ -15,7 +15,7 @@ Keelune 是 macOS 优先的 KeePass（KDBX 4.0/4.1）密码库客户端。Rust w
 - Flutter：导航、选择、焦点、忙碌状态、未提交输入。Rust：业务规则、状态机、校验、持久化、epoch/generation 撤销。平台：只做 [能力清单](docs/dev/architecture.md) 里的原子操作。
 - 替换消费者测试：换掉当前 UI 或加一个平台后这段代码仍然需要，它就不属于 UI 或平台，应放进 Rust。
 - 换 UI 不重写业务，加平台不复制流程。审查沿完整调用链回答这两点，“用了 Rust API” 不算证据。
-- 新增平台能力：先改 [架构边界](docs/dev/architecture.md) 能力清单，再改代码。TODO：端口清单与 inventory 一致性测试随第一个平台能力迁入 `keelune_platform`（旧版见 `legacy/config/`、`legacy/crates/vault_platform_contract`）。
+- 新增平台能力：先改 [架构边界](docs/dev/architecture.md) 能力清单，再改代码。更新[平台合约测试](crates/keelune_platform/tests/contract.rs)。测试双向核对 Swift、Dart 端口与能力清单。
 - 用户删除或暂不做的功能，连同入口、专用代码、绑定、清单条目和测试一起删除。
 - 缺失的平台能力在接入点标 TODO 并明确报错，不切换实现、不伪造成功。
 
