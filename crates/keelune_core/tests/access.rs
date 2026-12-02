@@ -368,7 +368,7 @@ fn create_selects_exactly_the_new_verified_file_and_returns_to_locked() {
     f.vault("a", PASSWORD);
     let c = f.start();
     let original = f.open(&c, "a", "old-ref", "a");
-    let picker = c.create_vault("Created", PASSWORD);
+    let picker = c.create_vault("Created", PASSWORD, false);
     assert!(
         picker.changed(),
         "other windows must see the new checking phase"

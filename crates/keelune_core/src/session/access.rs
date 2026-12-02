@@ -1,7 +1,7 @@
 //! Unlocking is addressed by vault ID. System references never appear in an access view.
 use super::*;
 mod files;
-pub(super) use files::CheckedHeader;
+pub(super) use files::{CheckedHeader, CreatedMetadata};
 mod types;
 pub use types::*;
 

@@ -458,9 +458,12 @@ fn uncertain_new_file_is_not_registered() {
     let mut f = Fixture::new();
     f.platform.next_save = Some("/syn/uncertain.kdbx".into());
     f.platform.write_uncertain = true;
-    let reply = f.core.create_vault("Synthetic", PASSWORD);
+    let reply = f.core.create_vault("Synthetic", PASSWORD, false);
     let (events, _) = f.run(reply);
-    assert!(events.contains(&Event::CreateFailed(OpenError::OutcomeUncertain)));
+    assert!(events.contains(&Event::CreateFailed {
+        error: OpenError::OutcomeUncertain,
+        key_file: None
+    }));
     assert!(!events.contains(&Event::Created));
     assert!(f.core.access_view().recent.is_empty());
     assert!(f.platform.file_bytes("/syn/uncertain.kdbx").is_some());

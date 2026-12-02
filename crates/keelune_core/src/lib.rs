@@ -30,8 +30,8 @@ pub use session::access::{
     AccessView, VaultSummary,
 };
 pub use session::{
-    Core, DEFAULT_CLIPBOARD_MS, DEFAULT_IDLE_MS, Event, LockReason, OpenError, QuickUnlockError,
-    Reply,
+    Core, CreatedKeyFileState, DEFAULT_CLIPBOARD_MS, DEFAULT_IDLE_MS, Event, LockReason, OpenError,
+    QuickUnlockError, Reply,
 };
 pub use session::{close, draft, generator, save, structure, workspace, workspace_media};
 pub use settings::{

@@ -159,11 +159,15 @@ fn wire__crate__api__session__create_vault_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_name = <String>::sse_decode(&mut deserializer);
             let api_master = <String>::sse_decode(&mut deserializer);
+            let api_generate_key_file = <bool>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, ()>((move || {
-                    let output_ok =
-                        Ok::<_, ()>(crate::api::session::create_vault(api_name, api_master))?;
+                    let output_ok = Ok::<_, ()>(crate::api::session::create_vault(
+                        api_name,
+                        api_master,
+                        api_generate_key_file,
+                    ))?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -2900,6 +2904,30 @@ impl SseDecode for crate::api::session::CreatedFileView {
     }
 }
 
+impl SseDecode for crate::api::session::CreatedKeyFileStateView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                let mut var_displayName = <String>::sse_decode(deserializer);
+                return crate::api::session::CreatedKeyFileStateView::Saved {
+                    display_name: var_displayName,
+                };
+            }
+            1 => {
+                let mut var_displayName = <String>::sse_decode(deserializer);
+                return crate::api::session::CreatedKeyFileStateView::Uncertain {
+                    display_name: var_displayName,
+                };
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
 impl SseDecode for crate::api::workspace_save::CredentialChangeView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3480,7 +3508,14 @@ impl SseDecode for crate::api::session::EventView {
             }
             12 => {
                 let mut var_error = <crate::api::session::OpenErrorView>::sse_decode(deserializer);
-                return crate::api::session::EventView::CreateFailed { error: var_error };
+                let mut var_keyFile =
+                    <Option<crate::api::session::CreatedKeyFileStateView>>::sse_decode(
+                        deserializer,
+                    );
+                return crate::api::session::EventView::CreateFailed {
+                    error: var_error,
+                    key_file: var_keyFile,
+                };
             }
             13 => {
                 return crate::api::session::EventView::QuickUnlockEnabled;
@@ -4120,6 +4155,19 @@ impl SseDecode for Option<crate::api::session::CreatedFileView> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::session::CreatedFileView>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::session::CreatedKeyFileStateView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::session::CreatedKeyFileStateView>::sse_decode(
                 deserializer,
             ));
         } else {
@@ -5948,6 +5996,33 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::session::CreatedFileView>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::session::CreatedKeyFileStateView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            crate::api::session::CreatedKeyFileStateView::Saved { display_name } => {
+                [0.into_dart(), display_name.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::session::CreatedKeyFileStateView::Uncertain { display_name } => {
+                [1.into_dart(), display_name.into_into_dart().into_dart()].into_dart()
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::session::CreatedKeyFileStateView
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::session::CreatedKeyFileStateView>
+    for crate::api::session::CreatedKeyFileStateView
+{
+    fn into_into_dart(self) -> crate::api::session::CreatedKeyFileStateView {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::workspace_save::CredentialChangeView {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -6606,9 +6681,12 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::EventView {
             }
             crate::api::session::EventView::RecentSaveFailed => [10.into_dart()].into_dart(),
             crate::api::session::EventView::Created => [11.into_dart()].into_dart(),
-            crate::api::session::EventView::CreateFailed { error } => {
-                [12.into_dart(), error.into_into_dart().into_dart()].into_dart()
-            }
+            crate::api::session::EventView::CreateFailed { error, key_file } => [
+                12.into_dart(),
+                error.into_into_dart().into_dart(),
+                key_file.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             crate::api::session::EventView::QuickUnlockEnabled => [13.into_dart()].into_dart(),
             crate::api::session::EventView::QuickUnlockEnableFailed { error } => {
                 [14.into_dart(), error.into_into_dart().into_dart()].into_dart()
@@ -8340,6 +8418,25 @@ impl SseEncode for crate::api::session::CreatedFileView {
     }
 }
 
+impl SseEncode for crate::api::session::CreatedKeyFileStateView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            crate::api::session::CreatedKeyFileStateView::Saved { display_name } => {
+                <i32>::sse_encode(0, serializer);
+                <String>::sse_encode(display_name, serializer);
+            }
+            crate::api::session::CreatedKeyFileStateView::Uncertain { display_name } => {
+                <i32>::sse_encode(1, serializer);
+                <String>::sse_encode(display_name, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
 impl SseEncode for crate::api::workspace_save::CredentialChangeView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -8859,9 +8956,12 @@ impl SseEncode for crate::api::session::EventView {
             crate::api::session::EventView::Created => {
                 <i32>::sse_encode(11, serializer);
             }
-            crate::api::session::EventView::CreateFailed { error } => {
+            crate::api::session::EventView::CreateFailed { error, key_file } => {
                 <i32>::sse_encode(12, serializer);
                 <crate::api::session::OpenErrorView>::sse_encode(error, serializer);
+                <Option<crate::api::session::CreatedKeyFileStateView>>::sse_encode(
+                    key_file, serializer,
+                );
             }
             crate::api::session::EventView::QuickUnlockEnabled => {
                 <i32>::sse_encode(13, serializer);
@@ -9408,6 +9508,16 @@ impl SseEncode for Option<crate::api::session::CreatedFileView> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::session::CreatedFileView>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::session::CreatedKeyFileStateView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::session::CreatedKeyFileStateView>::sse_encode(value, serializer);
         }
     }
 }

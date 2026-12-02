@@ -452,6 +452,329 @@ String toString() {
 
 
 /// @nodoc
+mixin _$CreatedKeyFileStateView {
+
+ String get displayName;
+/// Create a copy of CreatedKeyFileStateView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CreatedKeyFileStateViewCopyWith<CreatedKeyFileStateView> get copyWith => _$CreatedKeyFileStateViewCopyWithImpl<CreatedKeyFileStateView>(this as CreatedKeyFileStateView, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CreatedKeyFileStateView&&(identical(other.displayName, displayName) || other.displayName == displayName));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,displayName);
+
+@override
+String toString() {
+  return 'CreatedKeyFileStateView(displayName: $displayName)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CreatedKeyFileStateViewCopyWith<$Res>  {
+  factory $CreatedKeyFileStateViewCopyWith(CreatedKeyFileStateView value, $Res Function(CreatedKeyFileStateView) _then) = _$CreatedKeyFileStateViewCopyWithImpl;
+@useResult
+$Res call({
+ String displayName
+});
+
+
+
+
+}
+/// @nodoc
+class _$CreatedKeyFileStateViewCopyWithImpl<$Res>
+    implements $CreatedKeyFileStateViewCopyWith<$Res> {
+  _$CreatedKeyFileStateViewCopyWithImpl(this._self, this._then);
+
+  final CreatedKeyFileStateView _self;
+  final $Res Function(CreatedKeyFileStateView) _then;
+
+/// Create a copy of CreatedKeyFileStateView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? displayName = null,}) {
+  return _then(_self.copyWith(
+displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [CreatedKeyFileStateView].
+extension CreatedKeyFileStateViewPatterns on CreatedKeyFileStateView {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( CreatedKeyFileStateView_Saved value)?  saved,TResult Function( CreatedKeyFileStateView_Uncertain value)?  uncertain,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case CreatedKeyFileStateView_Saved() when saved != null:
+return saved(_that);case CreatedKeyFileStateView_Uncertain() when uncertain != null:
+return uncertain(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( CreatedKeyFileStateView_Saved value)  saved,required TResult Function( CreatedKeyFileStateView_Uncertain value)  uncertain,}){
+final _that = this;
+switch (_that) {
+case CreatedKeyFileStateView_Saved():
+return saved(_that);case CreatedKeyFileStateView_Uncertain():
+return uncertain(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( CreatedKeyFileStateView_Saved value)?  saved,TResult? Function( CreatedKeyFileStateView_Uncertain value)?  uncertain,}){
+final _that = this;
+switch (_that) {
+case CreatedKeyFileStateView_Saved() when saved != null:
+return saved(_that);case CreatedKeyFileStateView_Uncertain() when uncertain != null:
+return uncertain(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String displayName)?  saved,TResult Function( String displayName)?  uncertain,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case CreatedKeyFileStateView_Saved() when saved != null:
+return saved(_that.displayName);case CreatedKeyFileStateView_Uncertain() when uncertain != null:
+return uncertain(_that.displayName);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String displayName)  saved,required TResult Function( String displayName)  uncertain,}) {final _that = this;
+switch (_that) {
+case CreatedKeyFileStateView_Saved():
+return saved(_that.displayName);case CreatedKeyFileStateView_Uncertain():
+return uncertain(_that.displayName);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String displayName)?  saved,TResult? Function( String displayName)?  uncertain,}) {final _that = this;
+switch (_that) {
+case CreatedKeyFileStateView_Saved() when saved != null:
+return saved(_that.displayName);case CreatedKeyFileStateView_Uncertain() when uncertain != null:
+return uncertain(_that.displayName);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class CreatedKeyFileStateView_Saved extends CreatedKeyFileStateView {
+  const CreatedKeyFileStateView_Saved({required this.displayName}): super._();
+
+
+@override final  String displayName;
+
+/// Create a copy of CreatedKeyFileStateView
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CreatedKeyFileStateView_SavedCopyWith<CreatedKeyFileStateView_Saved> get copyWith => _$CreatedKeyFileStateView_SavedCopyWithImpl<CreatedKeyFileStateView_Saved>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CreatedKeyFileStateView_Saved&&(identical(other.displayName, displayName) || other.displayName == displayName));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,displayName);
+
+@override
+String toString() {
+  return 'CreatedKeyFileStateView.saved(displayName: $displayName)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CreatedKeyFileStateView_SavedCopyWith<$Res> implements $CreatedKeyFileStateViewCopyWith<$Res> {
+  factory $CreatedKeyFileStateView_SavedCopyWith(CreatedKeyFileStateView_Saved value, $Res Function(CreatedKeyFileStateView_Saved) _then) = _$CreatedKeyFileStateView_SavedCopyWithImpl;
+@override @useResult
+$Res call({
+ String displayName
+});
+
+
+
+
+}
+/// @nodoc
+class _$CreatedKeyFileStateView_SavedCopyWithImpl<$Res>
+    implements $CreatedKeyFileStateView_SavedCopyWith<$Res> {
+  _$CreatedKeyFileStateView_SavedCopyWithImpl(this._self, this._then);
+
+  final CreatedKeyFileStateView_Saved _self;
+  final $Res Function(CreatedKeyFileStateView_Saved) _then;
+
+/// Create a copy of CreatedKeyFileStateView
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? displayName = null,}) {
+  return _then(CreatedKeyFileStateView_Saved(
+displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class CreatedKeyFileStateView_Uncertain extends CreatedKeyFileStateView {
+  const CreatedKeyFileStateView_Uncertain({required this.displayName}): super._();
+
+
+@override final  String displayName;
+
+/// Create a copy of CreatedKeyFileStateView
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CreatedKeyFileStateView_UncertainCopyWith<CreatedKeyFileStateView_Uncertain> get copyWith => _$CreatedKeyFileStateView_UncertainCopyWithImpl<CreatedKeyFileStateView_Uncertain>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CreatedKeyFileStateView_Uncertain&&(identical(other.displayName, displayName) || other.displayName == displayName));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,displayName);
+
+@override
+String toString() {
+  return 'CreatedKeyFileStateView.uncertain(displayName: $displayName)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CreatedKeyFileStateView_UncertainCopyWith<$Res> implements $CreatedKeyFileStateViewCopyWith<$Res> {
+  factory $CreatedKeyFileStateView_UncertainCopyWith(CreatedKeyFileStateView_Uncertain value, $Res Function(CreatedKeyFileStateView_Uncertain) _then) = _$CreatedKeyFileStateView_UncertainCopyWithImpl;
+@override @useResult
+$Res call({
+ String displayName
+});
+
+
+
+
+}
+/// @nodoc
+class _$CreatedKeyFileStateView_UncertainCopyWithImpl<$Res>
+    implements $CreatedKeyFileStateView_UncertainCopyWith<$Res> {
+  _$CreatedKeyFileStateView_UncertainCopyWithImpl(this._self, this._then);
+
+  final CreatedKeyFileStateView_Uncertain _self;
+  final $Res Function(CreatedKeyFileStateView_Uncertain) _then;
+
+/// Create a copy of CreatedKeyFileStateView
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? displayName = null,}) {
+  return _then(CreatedKeyFileStateView_Uncertain(
+displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
 mixin _$EffectView {
 
 
@@ -2286,7 +2609,7 @@ return quickUnlockFailed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  unlocked,TResult Function( LockReasonView reason)?  locked,TResult Function()?  clipboardCleared,TResult Function()?  clipboardCopied,TResult Function()?  clipboardCopyFailed,TResult Function()?  websiteOpenFailed,TResult Function()?  attachmentExported,TResult Function( FileErrorView error)?  attachmentExportFailed,TResult Function( DraftAttachmentStatusView status)?  attachmentPicker,TResult Function( SaveEventView event)?  save,TResult Function()?  recentSaveFailed,TResult Function()?  created,TResult Function( OpenErrorView error)?  createFailed,TResult Function()?  quickUnlockEnabled,TResult Function( QuickUnlockErrorView error)?  quickUnlockEnableFailed,TResult Function()?  quickUnlockDisabled,TResult Function( QuickUnlockErrorView error)?  quickUnlockFailed,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  unlocked,TResult Function( LockReasonView reason)?  locked,TResult Function()?  clipboardCleared,TResult Function()?  clipboardCopied,TResult Function()?  clipboardCopyFailed,TResult Function()?  websiteOpenFailed,TResult Function()?  attachmentExported,TResult Function( FileErrorView error)?  attachmentExportFailed,TResult Function( DraftAttachmentStatusView status)?  attachmentPicker,TResult Function( SaveEventView event)?  save,TResult Function()?  recentSaveFailed,TResult Function()?  created,TResult Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)?  createFailed,TResult Function()?  quickUnlockEnabled,TResult Function( QuickUnlockErrorView error)?  quickUnlockEnableFailed,TResult Function()?  quickUnlockDisabled,TResult Function( QuickUnlockErrorView error)?  quickUnlockFailed,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case EventView_Unlocked() when unlocked != null:
 return unlocked();case EventView_Locked() when locked != null:
@@ -2301,7 +2624,7 @@ return attachmentPicker(_that.status);case EventView_Save() when save != null:
 return save(_that.event);case EventView_RecentSaveFailed() when recentSaveFailed != null:
 return recentSaveFailed();case EventView_Created() when created != null:
 return created();case EventView_CreateFailed() when createFailed != null:
-return createFailed(_that.error);case EventView_QuickUnlockEnabled() when quickUnlockEnabled != null:
+return createFailed(_that.error,_that.keyFile);case EventView_QuickUnlockEnabled() when quickUnlockEnabled != null:
 return quickUnlockEnabled();case EventView_QuickUnlockEnableFailed() when quickUnlockEnableFailed != null:
 return quickUnlockEnableFailed(_that.error);case EventView_QuickUnlockDisabled() when quickUnlockDisabled != null:
 return quickUnlockDisabled();case EventView_QuickUnlockFailed() when quickUnlockFailed != null:
@@ -2323,7 +2646,7 @@ return quickUnlockFailed(_that.error);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  unlocked,required TResult Function( LockReasonView reason)  locked,required TResult Function()  clipboardCleared,required TResult Function()  clipboardCopied,required TResult Function()  clipboardCopyFailed,required TResult Function()  websiteOpenFailed,required TResult Function()  attachmentExported,required TResult Function( FileErrorView error)  attachmentExportFailed,required TResult Function( DraftAttachmentStatusView status)  attachmentPicker,required TResult Function( SaveEventView event)  save,required TResult Function()  recentSaveFailed,required TResult Function()  created,required TResult Function( OpenErrorView error)  createFailed,required TResult Function()  quickUnlockEnabled,required TResult Function( QuickUnlockErrorView error)  quickUnlockEnableFailed,required TResult Function()  quickUnlockDisabled,required TResult Function( QuickUnlockErrorView error)  quickUnlockFailed,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  unlocked,required TResult Function( LockReasonView reason)  locked,required TResult Function()  clipboardCleared,required TResult Function()  clipboardCopied,required TResult Function()  clipboardCopyFailed,required TResult Function()  websiteOpenFailed,required TResult Function()  attachmentExported,required TResult Function( FileErrorView error)  attachmentExportFailed,required TResult Function( DraftAttachmentStatusView status)  attachmentPicker,required TResult Function( SaveEventView event)  save,required TResult Function()  recentSaveFailed,required TResult Function()  created,required TResult Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)  createFailed,required TResult Function()  quickUnlockEnabled,required TResult Function( QuickUnlockErrorView error)  quickUnlockEnableFailed,required TResult Function()  quickUnlockDisabled,required TResult Function( QuickUnlockErrorView error)  quickUnlockFailed,}) {final _that = this;
 switch (_that) {
 case EventView_Unlocked():
 return unlocked();case EventView_Locked():
@@ -2338,7 +2661,7 @@ return attachmentPicker(_that.status);case EventView_Save():
 return save(_that.event);case EventView_RecentSaveFailed():
 return recentSaveFailed();case EventView_Created():
 return created();case EventView_CreateFailed():
-return createFailed(_that.error);case EventView_QuickUnlockEnabled():
+return createFailed(_that.error,_that.keyFile);case EventView_QuickUnlockEnabled():
 return quickUnlockEnabled();case EventView_QuickUnlockEnableFailed():
 return quickUnlockEnableFailed(_that.error);case EventView_QuickUnlockDisabled():
 return quickUnlockDisabled();case EventView_QuickUnlockFailed():
@@ -2356,7 +2679,7 @@ return quickUnlockFailed(_that.error);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  unlocked,TResult? Function( LockReasonView reason)?  locked,TResult? Function()?  clipboardCleared,TResult? Function()?  clipboardCopied,TResult? Function()?  clipboardCopyFailed,TResult? Function()?  websiteOpenFailed,TResult? Function()?  attachmentExported,TResult? Function( FileErrorView error)?  attachmentExportFailed,TResult? Function( DraftAttachmentStatusView status)?  attachmentPicker,TResult? Function( SaveEventView event)?  save,TResult? Function()?  recentSaveFailed,TResult? Function()?  created,TResult? Function( OpenErrorView error)?  createFailed,TResult? Function()?  quickUnlockEnabled,TResult? Function( QuickUnlockErrorView error)?  quickUnlockEnableFailed,TResult? Function()?  quickUnlockDisabled,TResult? Function( QuickUnlockErrorView error)?  quickUnlockFailed,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  unlocked,TResult? Function( LockReasonView reason)?  locked,TResult? Function()?  clipboardCleared,TResult? Function()?  clipboardCopied,TResult? Function()?  clipboardCopyFailed,TResult? Function()?  websiteOpenFailed,TResult? Function()?  attachmentExported,TResult? Function( FileErrorView error)?  attachmentExportFailed,TResult? Function( DraftAttachmentStatusView status)?  attachmentPicker,TResult? Function( SaveEventView event)?  save,TResult? Function()?  recentSaveFailed,TResult? Function()?  created,TResult? Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)?  createFailed,TResult? Function()?  quickUnlockEnabled,TResult? Function( QuickUnlockErrorView error)?  quickUnlockEnableFailed,TResult? Function()?  quickUnlockDisabled,TResult? Function( QuickUnlockErrorView error)?  quickUnlockFailed,}) {final _that = this;
 switch (_that) {
 case EventView_Unlocked() when unlocked != null:
 return unlocked();case EventView_Locked() when locked != null:
@@ -2371,7 +2694,7 @@ return attachmentPicker(_that.status);case EventView_Save() when save != null:
 return save(_that.event);case EventView_RecentSaveFailed() when recentSaveFailed != null:
 return recentSaveFailed();case EventView_Created() when created != null:
 return created();case EventView_CreateFailed() when createFailed != null:
-return createFailed(_that.error);case EventView_QuickUnlockEnabled() when quickUnlockEnabled != null:
+return createFailed(_that.error,_that.keyFile);case EventView_QuickUnlockEnabled() when quickUnlockEnabled != null:
 return quickUnlockEnabled();case EventView_QuickUnlockEnableFailed() when quickUnlockEnableFailed != null:
 return quickUnlockEnableFailed(_that.error);case EventView_QuickUnlockDisabled() when quickUnlockDisabled != null:
 return quickUnlockDisabled();case EventView_QuickUnlockFailed() when quickUnlockFailed != null:
@@ -2925,10 +3248,11 @@ String toString() {
 
 
 class EventView_CreateFailed extends EventView {
-  const EventView_CreateFailed({required this.error}): super._();
+  const EventView_CreateFailed({required this.error, this.keyFile}): super._();
 
 
  final  OpenErrorView error;
+ final  CreatedKeyFileStateView? keyFile;
 
 /// Create a copy of EventView
 /// with the given fields replaced by the non-null parameter values.
@@ -2940,16 +3264,16 @@ $EventView_CreateFailedCopyWith<EventView_CreateFailed> get copyWith => _$EventV
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventView_CreateFailed&&(identical(other.error, error) || other.error == error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventView_CreateFailed&&(identical(other.error, error) || other.error == error)&&(identical(other.keyFile, keyFile) || other.keyFile == keyFile));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,error);
+int get hashCode => Object.hash(runtimeType,error,keyFile);
 
 @override
 String toString() {
-  return 'EventView.createFailed(error: $error)';
+  return 'EventView.createFailed(error: $error, keyFile: $keyFile)';
 }
 
 
@@ -2960,11 +3284,11 @@ abstract mixin class $EventView_CreateFailedCopyWith<$Res> implements $EventView
   factory $EventView_CreateFailedCopyWith(EventView_CreateFailed value, $Res Function(EventView_CreateFailed) _then) = _$EventView_CreateFailedCopyWithImpl;
 @useResult
 $Res call({
- OpenErrorView error
+ OpenErrorView error, CreatedKeyFileStateView? keyFile
 });
 
 
-
+$CreatedKeyFileStateViewCopyWith<$Res>? get keyFile;
 
 }
 /// @nodoc
@@ -2977,14 +3301,27 @@ class _$EventView_CreateFailedCopyWithImpl<$Res>
 
 /// Create a copy of EventView
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? error = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? error = null,Object? keyFile = freezed,}) {
   return _then(EventView_CreateFailed(
 error: null == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as OpenErrorView,
+as OpenErrorView,keyFile: freezed == keyFile ? _self.keyFile : keyFile // ignore: cast_nullable_to_non_nullable
+as CreatedKeyFileStateView?,
   ));
 }
 
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$CreatedKeyFileStateViewCopyWith<$Res>? get keyFile {
+    if (_self.keyFile == null) {
+    return null;
+  }
 
+  return $CreatedKeyFileStateViewCopyWith<$Res>(_self.keyFile!, (value) {
+    return _then(_self.copyWith(keyFile: value));
+  });
+}
 }
 
 /// @nodoc

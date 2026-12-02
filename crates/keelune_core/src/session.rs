@@ -4,6 +4,7 @@
 
 pub(crate) mod access;
 pub mod close;
+mod create;
 pub mod draft;
 mod export;
 pub mod generator;
@@ -13,6 +14,8 @@ pub mod totp;
 pub mod workspace;
 pub mod workspace_media;
 use access::*;
+pub use create::CreatedKeyFileState;
+use create::PendingCreate;
 use keelune_platform::*;
 
 #[cfg(test)]
@@ -163,7 +166,10 @@ pub enum Event {
     RecentSaveFailed,
     /// 新建的库已写盘并读回校验，已进入最近列表。
     Created,
-    CreateFailed(OpenError),
+    CreateFailed {
+        error: OpenError,
+        key_file: Option<CreatedKeyFileState>,
+    },
     /// 快速解锁已开启（Keychain 写入成功并已登记）。
     QuickUnlockEnabled,
     QuickUnlockEnableFailed(QuickUnlockError),
@@ -188,33 +194,6 @@ impl Reply {
             _ => true,
         })
     }
-}
-
-/// Creation is not registered until an authenticated readback.
-struct PendingCreate {
-    epoch: u64,
-    token: Token,
-    name: String,
-    phase: CreatePhase,
-}
-
-enum CreatePhase {
-    Picking {
-        bytes: Zeroizing<Vec<u8>>,
-        digest: Zeroizing<[u8; 32]>,
-    },
-    Writing {
-        grant: String,
-        digest: Zeroizing<[u8; 32]>,
-        claimed: bool,
-    },
-    Reading {
-        created: CreatedFile,
-        digest: Zeroizing<[u8; 32]>,
-    },
-    Verifying {
-        reference: String,
-    },
 }
 
 struct PendingUrl {
@@ -260,6 +239,7 @@ struct State {
     next_token: Token,
 
     create: Option<PendingCreate>,
+    retired_creation_writes: std::collections::HashMap<Token, String>,
     unlocked: Option<Unlocked>,
     pending_save: Option<save::Pending>,
     save_block: Option<save::SaveBlock>,
@@ -326,7 +306,7 @@ impl State {
     fn lock(&mut self, reply: &mut Reply, reason: LockReason) -> Vec<String> {
         self.epoch += 1;
         self.revoke_access();
-        let mut refs: Vec<_> = self.revoke_creation(reply).into_iter().collect();
+        let mut refs = self.revoke_creation(reply);
         self.save_block = None;
         self.revoke_quick();
         let unlocked = self.unlocked.take();
@@ -719,167 +699,6 @@ impl Core {
         })
     }
 
-    /// Encode before asking for a destination. The picker does not create a file.
-    pub fn create_vault(&self, name: &str, password: &str) -> Reply {
-        self.track_access(|| {
-            let mut reply = Reply::default();
-            let Some(epoch) = self.with(|state| {
-                (state.access.started
-                    && !state.access.stopped
-                    && state.create.is_none()
-                    && matches!(state.phase(), AccessPhase::Locked | AccessPhase::Welcome))
-                .then_some(state.epoch)
-            }) else {
-                reply.events.push(Event::CreateFailed(OpenError::Busy));
-                return reply;
-            };
-            let bytes = match kdbx::create(name, password) {
-                Ok(bytes) => Zeroizing::new(bytes),
-                Err(error) => {
-                    reply.events.push(Event::CreateFailed(match error {
-                        kdbx::CreateError::EmptyPassword => OpenError::EmptyPassword,
-                        kdbx::CreateError::PasswordTooLong => {
-                            OpenError::Read(ReadError::PasswordTooLong)
-                        }
-                        kdbx::CreateError::Encode => OpenError::Io,
-                    }));
-                    return reply;
-                }
-            };
-            self.with(|state| {
-                if state.epoch != epoch || state.access.stopped {
-                    return;
-                }
-                if state.create.is_some()
-                    || !matches!(state.phase(), AccessPhase::Locked | AccessPhase::Welcome)
-                {
-                    reply.events.push(Event::CreateFailed(OpenError::Busy));
-                    return;
-                }
-                let token = state.token();
-                let name = name.trim().to_owned();
-                let suggested_name = if name.is_empty() {
-                    "密码库.kdbx".into()
-                } else {
-                    format!("{name}.kdbx")
-                };
-                state.create = Some(PendingCreate {
-                    epoch,
-                    token,
-                    name,
-                    phase: CreatePhase::Picking {
-                        bytes,
-                        digest: password_digest(password),
-                    },
-                });
-                reply.effects.push(Effect::PickSaveFile {
-                    token,
-                    suggested_name,
-                    extensions: vec!["kdbx".into()],
-                });
-            });
-            reply
-        })
-    }
-
-    fn report_creation(&self, outcome: Outcome, now_ms: u64) -> Reply {
-        let mut reply = Reply::default();
-        let readback = self.with(|state| {
-            let token = match &outcome {
-                Outcome::SaveFilePicked { token, .. } | Outcome::NewFileWritten { token, .. } | Outcome::FileRead { token, .. } => *token,
-                _ => return None,
-            };
-            let ready = state.create.as_ref().is_some_and(|create| {
-                create.token == token && create.epoch == state.epoch && matches!((&create.phase, &outcome),
-                    (CreatePhase::Picking { .. }, Outcome::SaveFilePicked { .. })
-                    | (CreatePhase::Writing { claimed: true, .. }, Outcome::NewFileWritten { .. })
-                    | (CreatePhase::Reading { .. }, Outcome::FileRead { .. }))
-            });
-            if !ready {
-                match outcome {
-                    Outcome::SaveFilePicked { result: Ok(Some(grant)), .. } => {
-                        if !state.create.as_ref().is_some_and(|c| matches!(&c.phase, CreatePhase::Writing { grant: live, .. } if live == &grant.token))
-                            && !state.unlocked.as_ref().and_then(|vault| vault.pending_export.as_ref()).is_some_and(|export| export.uses_grant(&grant.token)) {
-                            reply.effects.push(Effect::DiscardSaveGrant { grant: grant.token });
-                        }
-                    }
-                    Outcome::NewFileWritten { result: Ok(created), .. } => self.release_access_refs(state, vec![created.reference], &mut reply),
-                    _ => {}
-                }
-                return None;
-            }
-            let mut create = state.create.take().expect("validated creation");
-            match (create.phase, outcome) {
-                (CreatePhase::Picking { bytes, digest }, Outcome::SaveFilePicked { result: Ok(Some(grant)), .. }) => {
-                    create.token = state.token();
-                    create.phase = CreatePhase::Writing { grant: grant.token.clone(), digest, claimed: false };
-                    reply.effects.push(Effect::WriteNewFile { token: create.token, grant: grant.token, bytes });
-                    state.create = Some(create);
-                }
-                (CreatePhase::Writing { digest, .. }, Outcome::NewFileWritten { result: Ok(created), .. }) => {
-                    create.token = state.token();
-                    reply.effects.push(Effect::ReadFile { token: create.token, reference: created.reference.clone(), max_bytes: kdbx::MAX_DATABASE_BYTES as u64 });
-                    create.phase = CreatePhase::Reading { created, digest };
-                    state.create = Some(create);
-                }
-                (CreatePhase::Reading { created, digest }, Outcome::FileRead { result: Ok(read), .. }) => {
-                    create.phase = CreatePhase::Verifying { reference: created.reference.clone() };
-                    state.create = Some(create);
-                    return Some((token, created, digest, read));
-                }
-                (CreatePhase::Reading { created, .. }, Outcome::FileRead { result: Err(error), .. }) => {
-                    self.release_access_refs(state, vec![created.reference], &mut reply);
-                    reply.events.push(Event::CreateFailed(file_error(error)));
-                }
-                (_, Outcome::SaveFilePicked { result: Err(error), .. } | Outcome::NewFileWritten { result: Err(error), .. }) => {
-                    reply.events.push(Event::CreateFailed(file_error(error)));
-                }
-                _ => {}
-            }
-            None
-        });
-        if let Some((token, created, digest, read)) = readback {
-            let verified = (|| {
-                if created.identity.is_some() && created.identity != read.identity {
-                    return Err(OpenError::OutcomeUncertain);
-                }
-                kdbx::read_with_factors(&read.bytes, &digest, None).map_err(OpenError::Read)?;
-                Ok((
-                    kdbx::inspect_header(&read.bytes).map_err(OpenError::Read)?,
-                    kdbx::inspect_kdf(&read.bytes).map_err(OpenError::Read)?,
-                ))
-            })();
-            self.with(|state| {
-                if let Some(create) = state.create.take_if(|create| {
-                    create.token == token && matches!(create.phase, CreatePhase::Verifying { .. })
-                }) {
-                    match verified {
-                        Ok((minor, kdf)) => self.record_created(
-                            state,
-                            &FileSelection {
-                                reference: created.reference.clone(),
-                                display_name: created.display_name,
-                                directory: created.directory,
-                                writable: read.writable,
-                            },
-                            CheckedHeader {
-                                identity: read.identity,
-                                minor,
-                                kdf: Some(kdf),
-                                name: Some(create.name),
-                            },
-                            now_ms,
-                            &mut reply,
-                        ),
-                        Err(error) => reply.events.push(Event::CreateFailed(error)),
-                    }
-                }
-                self.release_access_refs(state, vec![created.reference], &mut reply);
-            });
-        }
-        reply
-    }
-
     fn mark_recent(&self, id: &str, reason: Option<crate::UnavailableReason>, reply: &mut Reply) {
         if let Some(recent) = self.recent()
             && recent.mark_unavailable(id, reason).is_err()
@@ -1148,45 +967,14 @@ impl Core {
             {
                 return !std::mem::replace(claimed, true);
             }
-            if let Some(create) = state
-                .create
-                .as_mut()
-                .filter(|create| create.token == token && create.epoch == state.epoch)
-                && let CreatePhase::Writing { claimed, .. } = &mut create.phase
-            {
-                return !std::mem::replace(claimed, true);
-            }
-            state.claim_save_effect(token) || state.claim_export_effect(token)
+            state.claim_creation_effect(token)
+                || state.claim_save_effect(token)
+                || state.claim_export_effect(token)
         })
     }
 }
 
 impl State {
-    fn creation_retains(&self, reference: &str) -> bool {
-        self.create
-            .as_ref()
-            .is_some_and(|create| match &create.phase {
-                CreatePhase::Reading { created, .. } => created.reference == reference,
-                CreatePhase::Verifying { reference: active } => active == reference,
-                _ => false,
-            })
-    }
-
-    fn revoke_creation(&mut self, reply: &mut Reply) -> Option<String> {
-        match self.create.take()?.phase {
-            CreatePhase::Writing {
-                grant,
-                claimed: false,
-                ..
-            } => {
-                reply.effects.push(Effect::DiscardSaveGrant { grant });
-                None
-            }
-            CreatePhase::Reading { created, .. } => Some(created.reference),
-            _ => None,
-        }
-    }
-
     fn copy_text(&mut self, text: Zeroizing<String>) -> Result<Reply, OpenError> {
         if self.unlocked.is_none() {
             return Err(OpenError::StaleSession);

@@ -5,6 +5,25 @@ import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/src/rust/api/session.dart';
 
 void main() {
+  test('新建失败时按 Rust 给出的密钥文件状态报告保存结果', () {
+    const error = OpenErrorView.alreadyExists;
+    const name = 'Synthetic.keyx';
+    expect(createFailureText(error, null), errorText(error));
+    expect(
+      createFailureText(
+        error,
+        const CreatedKeyFileStateView.saved(displayName: name),
+      ),
+      '${errorText(error)}\n密钥文件「Synthetic.keyx」已保存。应用未自动删除此文件。',
+    );
+    expect(
+      createFailureText(
+        error,
+        const CreatedKeyFileStateView.uncertain(displayName: name),
+      ),
+      '${errorText(error)}\n密钥文件「Synthetic.keyx」可能存在。请检查所选目录。',
+    );
+  });
   test('打开失败的浮动提示与 H5 一致', () {
     expect(errorText(OpenErrorView.permissionDenied), '没有权限读取所选密码库。');
     expect(errorText(OpenErrorView.notKdbx), '所选文件不是可读取的密码库。');

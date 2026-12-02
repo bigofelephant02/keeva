@@ -35,6 +35,10 @@ impl FakePlatform {
         &self.references
     }
 
+    pub fn save_grants_are_empty(&self) -> bool {
+        self.save_grants.is_empty()
+    }
+
     pub fn keychain(&self) -> &BTreeMap<String, Zeroizing<Vec<u8>>> {
         &self.keychain
     }

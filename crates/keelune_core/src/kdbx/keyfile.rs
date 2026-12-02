@@ -1,12 +1,52 @@
 //! Normalize key files in the adapter; never forward unvalidated XML to the codec.
-use super::ReadError;
+use super::{CreateError, ReadError};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use quick_xml::{Reader, events::Event};
 use sha2::{Digest, Sha256};
+use std::io::Write;
 use zeroize::Zeroizing;
 
 pub(crate) const MAX_KEYFILE_BYTES: usize = 1024 * 1024;
 const MAX_XML_BYTES: usize = 64 * 1024;
+
+pub(crate) struct GeneratedKeyFile {
+    pub(crate) xml: Zeroizing<Vec<u8>>,
+    pub(crate) canonical: Zeroizing<String>,
+}
+
+impl GeneratedKeyFile {
+    pub(crate) fn generate() -> Result<Self, CreateError> {
+        let mut key = Zeroizing::new([0; 32]);
+        getrandom::fill(key.as_mut()).map_err(|_| CreateError::Encode)?;
+        let xml = encode_v2(&key)?;
+        let canonical = canonical(&xml).map_err(|_| CreateError::Encode)?;
+        Ok(Self { xml, canonical })
+    }
+}
+
+fn encode_v2(key: &[u8; 32]) -> Result<Zeroizing<Vec<u8>>, CreateError> {
+    let hash = Zeroizing::new(hex::encode_upper(&Sha256::digest(key)[..4]));
+    let mut data = Zeroizing::new([0; 64]);
+    hex::encode_to_slice(key, data.as_mut()).map_err(|_| CreateError::Encode)?;
+    data.make_ascii_uppercase();
+    let mut xml = Zeroizing::new(Vec::with_capacity(256));
+    write!(
+        &mut *xml,
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<KeyFile>\n\t<Meta>\n\t\t<Version>2.0</Version>\n\t</Meta>\n\t<Key>\n\t\t<Data Hash=\"{}\">\n\t\t\t",
+        &*hash,
+    )
+    .map_err(|_| CreateError::Encode)?;
+    for (i, group) in data.chunks_exact(8).enumerate() {
+        if i == 4 {
+            xml.extend_from_slice(b"\n\t\t\t");
+        } else if i != 0 {
+            xml.push(b' ');
+        }
+        xml.extend_from_slice(group);
+    }
+    xml.extend_from_slice(b"\n\t\t</Data>\n\t</Key>\n</KeyFile>\n");
+    Ok(xml)
+}
 
 /// Canonical hex prevents the upstream parser from reinterpreting 32 raw key bytes as XML.
 pub(super) fn canonical(input: &[u8]) -> Result<Zeroizing<String>, ReadError> {
@@ -206,6 +246,25 @@ mod tests {
 
     fn xml_key(version: &str, data: &str, hash: &str) -> Vec<u8> {
         format!("<?xml version=\"1.0\" encoding=\"utf-8\"?><KeyFile><Meta><Version>{version}</Version></Meta><Key><Data{hash}>{data}</Data></Key></KeyFile>").into_bytes()
+    }
+
+    #[test]
+    fn keyfile_v2_has_the_expected_checksum_and_groups_for_known_bytes() {
+        let key: [u8; 32] = std::array::from_fn(|i| i as u8);
+        let xml = encode_v2(&key).unwrap();
+        let text = std::str::from_utf8(&xml).unwrap();
+        assert!(text.contains("<Version>2.0</Version>"));
+        assert!(text.contains("<Data Hash=\"630DCD29\">"));
+        assert!(text.contains(
+            "00010203 04050607 08090A0B 0C0D0E0F\n\t\t\t10111213 14151617 18191A1B 1C1D1E1F"
+        ));
+        assert!(canonical(&xml).is_ok_and(|value| value.as_str()
+            == "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"));
+        let broken = Zeroizing::new(text.replace("630DCD29", "630DCD20"));
+        assert_eq!(
+            canonical(broken.as_bytes()).err(),
+            Some(ReadError::InvalidKeyFile)
+        );
     }
 
     #[test]

@@ -15,7 +15,7 @@ import 'workspace_structure.dart';
 part 'session.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `core`, `now_ms_i64`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 CloseReplyView requestClose({
   required String requestId,
@@ -33,8 +33,15 @@ CloseReplyView decideClose({
   decision: decision,
 );
 
-Future<ReplyView> createVault({required String name, required String master}) =>
-    RustLib.instance.api.crateApiSessionCreateVault(name: name, master: master);
+Future<ReplyView> createVault({
+  required String name,
+  required String master,
+  required bool generateKeyFile,
+}) => RustLib.instance.api.crateApiSessionCreateVault(
+  name: name,
+  master: master,
+  generateKeyFile: generateKeyFile,
+);
 
 Future<ReplyView> reportEffect({
   required OutcomeInput outcome,
@@ -103,6 +110,17 @@ class CreatedFileView {
           displayName == other.displayName &&
           directory == other.directory &&
           identity == other.identity;
+}
+
+@freezed
+sealed class CreatedKeyFileStateView with _$CreatedKeyFileStateView {
+  const CreatedKeyFileStateView._();
+
+  const factory CreatedKeyFileStateView.saved({required String displayName}) =
+      CreatedKeyFileStateView_Saved;
+  const factory CreatedKeyFileStateView.uncertain({
+    required String displayName,
+  }) = CreatedKeyFileStateView_Uncertain;
 }
 
 @freezed
@@ -204,8 +222,10 @@ sealed class EventView with _$EventView {
   const factory EventView.save({required SaveEventView event}) = EventView_Save;
   const factory EventView.recentSaveFailed() = EventView_RecentSaveFailed;
   const factory EventView.created() = EventView_Created;
-  const factory EventView.createFailed({required OpenErrorView error}) =
-      EventView_CreateFailed;
+  const factory EventView.createFailed({
+    required OpenErrorView error,
+    CreatedKeyFileStateView? keyFile,
+  }) = EventView_CreateFailed;
   const factory EventView.quickUnlockEnabled() = EventView_QuickUnlockEnabled;
   const factory EventView.quickUnlockEnableFailed({
     required QuickUnlockErrorView error,

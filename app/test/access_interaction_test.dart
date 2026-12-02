@@ -86,6 +86,7 @@ void main() {
       ..startup = recent.isEmpty ? null : recent.first.id
       ..intents.clear()
       ..drops.clear()
+      ..createRequests.clear()
       ..created.clear();
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
       const EventChannel('keelune/platform/events'),
@@ -223,7 +224,9 @@ void main() {
     await tester.enterText(find.byKey(const Key('create-name')), 'New');
     await tester.enterText(find.byKey(const Key('create-password')), 'pw');
     await tester.enterText(find.byKey(const Key('create-confirm')), confirm);
-    await tester.tap(find.byKey(const Key('create-submit')));
+    final submit = find.byKey(const Key('create-submit'));
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
     await tester.pumpAndSettle();
   }
 
@@ -232,8 +235,10 @@ void main() {
     stubSavePanel(tester, '/s/New.kdbx');
     await fillCreate(tester, confirm: 'other');
     expect(api.created, isEmpty);
+    expect(api.createRequests, isEmpty);
     // 表单仍在，输入保留；只更正确认密码即可提交。
     await fillCreate(tester, open: false);
+    expect(api.createRequests, [(name: 'New', generateKeyFile: false)]);
     expect(api.created, [('grant-new', 'New')]);
   });
 
@@ -242,6 +247,56 @@ void main() {
     stubSavePanel(tester, null);
     await fillCreate(tester);
     expect(api.created, isEmpty);
+  });
+
+  testWidgets('新建等待保存面板时禁用密钥文件开关和取消', (tester) async {
+    await pump(tester, const []);
+    final panel = Completer<Object?>();
+    var panelRequests = 0;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('keelune/platform'),
+      (call) async {
+        if (call.method != 'pickSaveFile') return null;
+        panelRequests++;
+        return panel.future;
+      },
+    );
+    final create = find.byKey(const Key('create'));
+    final keyFile = find.byKey(const Key('create-key-file'));
+    final cancel = find.byKey(const Key('create-cancel'));
+    final submit = find.byKey(const Key('create-submit'));
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(keyFile);
+    await tester.tap(keyFile);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('create-name')), 'New');
+    await tester.enterText(find.byKey(const Key('create-password')), 'pw');
+    await tester.enterText(find.byKey(const Key('create-confirm')), 'pw');
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pump();
+
+    expect(panelRequests, 1);
+    expect(api.createRequests, [(name: 'New', generateKeyFile: true)]);
+    expect(tester.widget<KSwitchRow>(keyFile).onChanged, isNull);
+    expect(tester.widget<KButton>(cancel).onPressed, isNull);
+    await tester.ensureVisible(keyFile);
+    await tester.tap(keyFile);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(tester.widget<KSwitchRow>(keyFile).value, isTrue);
+    expect(create, findsNothing);
+
+    panel.complete(null);
+    await tester.pumpAndSettle();
+    expect(tester.widget<KSwitchRow>(keyFile).onChanged, isNotNull);
+    expect(tester.widget<KSwitchRow>(keyFile).value, isTrue);
+    expect(api.created, isEmpty);
+    await tester.ensureVisible(cancel);
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    expect(create.hitTestable(), findsOneWidget);
   });
 
   testWidgets('新建逐项提示，焦点指向首个无效字段，强度取自桥接', (t) async {
@@ -371,6 +426,42 @@ void main() {
     await tester.tap(cancel);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('create')), findsOneWidget);
+    expect(api.created, isEmpty);
+  });
+
+  testWidgets('手机窄屏放大文字时可开启密钥文件并取消新建', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 740);
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pump(tester, const []);
+    final create = find.byKey(const Key('create'));
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+
+    final keyFile = find.byKey(const Key('create-key-file'));
+    final note = find.byKey(const Key('create-key-file-note'));
+    expect(tester.widget<KSwitchRow>(keyFile).value, isFalse);
+    expect(note, findsNothing);
+    await tester.ensureVisible(keyFile);
+    await tester.tap(keyFile);
+    await tester.pumpAndSettle();
+    expect(tester.widget<KSwitchRow>(keyFile).value, isTrue);
+    await tester.ensureVisible(note);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final cancel = find.byKey(const Key('create-cancel'));
+    await tester.ensureVisible(cancel);
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    expect(tester.widget<KSwitchRow>(keyFile).value, isFalse);
+    expect(note, findsNothing);
     expect(api.created, isEmpty);
   });
 

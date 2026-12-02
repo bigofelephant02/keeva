@@ -898,9 +898,11 @@ void main() {
     ),
   );
 
-  for (final (name, size, textScale) in const [
-    ('create', Size(1036, 690), 1.0),
-    ('create-phone-text130', Size(390, 844), 1.3),
+  for (final (name, size, textScale, keyFile) in const [
+    ('create', Size(1036, 690), 1.0, false),
+    ('create-phone-text130', Size(390, 844), 1.3, false),
+    ('create-key-file', Size(1036, 690), 1.0, true),
+    ('create-key-file-phone-text130', Size(390, 844), 1.3, true),
   ]) {
     testWidgets(
       name,
@@ -913,6 +915,12 @@ void main() {
         act: (t) async {
           await t.tap(find.byKey(const Key('create')));
           await t.pumpAndSettle();
+          if (keyFile) {
+            final toggle = find.byKey(const Key('create-key-file'));
+            await t.ensureVisible(toggle);
+            await t.tap(toggle);
+            await t.pumpAndSettle();
+          }
         },
       ),
     );

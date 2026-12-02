@@ -166,10 +166,10 @@ class _AppShellState extends State<AppShell> {
           _createError = null;
           _view = accessView();
         });
-      case EventView_CreateFailed(:final error):
+      case EventView_CreateFailed(:final error, :final keyFile):
         setState(() {
           _creatingBusy = false;
-          _createError = errorText(error);
+          _createError = createFailureText(error, keyFile);
         });
       case EventView_Locked(:final reason):
         KStatusToast.dismiss(context);
@@ -235,13 +235,19 @@ class _AppShellState extends State<AppShell> {
     if (route != null && route.isActive) route.navigator?.removeRoute(route);
   }
 
-  Future<void> _create(String name, String master) async {
+  Future<void> _create(String name, String master, bool generateKeyFile) async {
     setState(() {
       _creatingBusy = true;
       _createError = null;
     });
     try {
-      await widget.host.run(createVault(name: name, master: master));
+      await widget.host.run(
+        createVault(
+          name: name,
+          master: master,
+          generateKeyFile: generateKeyFile,
+        ),
+      );
     } finally {
       if (mounted && _creatingBusy) {
         setState(() => _creatingBusy = false);

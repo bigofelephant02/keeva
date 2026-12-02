@@ -97,6 +97,7 @@ abstract class RustLibApi extends BaseApi {
   Future<ReplyView> crateApiSessionCreateVault({
     required String name,
     required String master,
+    required bool generateKeyFile,
   });
 
   CloseReplyView crateApiSessionDecideClose({
@@ -500,6 +501,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Future<ReplyView> crateApiSessionCreateVault({
     required String name,
     required String master,
+    required bool generateKeyFile,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -507,6 +509,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(name, serializer);
           sse_encode_String(master, serializer);
+          sse_encode_bool(generateKeyFile, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -519,7 +522,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: null,
         ),
         constMeta: kCrateApiSessionCreateVaultConstMeta,
-        argValues: [name, master],
+        argValues: [name, master, generateKeyFile],
         apiImpl: this,
       ),
     );
@@ -527,7 +530,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiSessionCreateVaultConstMeta => const TaskConstMeta(
     debugName: "create_vault",
-    argNames: ["name", "master"],
+    argNames: ["name", "master", "generateKeyFile"],
   );
 
   @override
@@ -2777,6 +2780,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  CreatedKeyFileStateView dco_decode_box_autoadd_created_key_file_state_view(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_created_key_file_state_view(raw);
+  }
+
+  @protected
   CredentialChangeView dco_decode_box_autoadd_credential_change_view(
     dynamic raw,
   ) {
@@ -3139,6 +3150,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       directory: dco_decode_opt_String(arr[2]),
       identity: dco_decode_opt_box_autoadd_file_identity_view(arr[3]),
     );
+  }
+
+  @protected
+  CreatedKeyFileStateView dco_decode_created_key_file_state_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return CreatedKeyFileStateView_Saved(
+          displayName: dco_decode_String(raw[1]),
+        );
+      case 1:
+        return CreatedKeyFileStateView_Uncertain(
+          displayName: dco_decode_String(raw[1]),
+        );
+      default:
+        throw Exception("unreachable");
+    }
   }
 
   @protected
@@ -3507,6 +3535,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 12:
         return EventView_CreateFailed(
           error: dco_decode_open_error_view(raw[1]),
+          keyFile: dco_decode_opt_box_autoadd_created_key_file_state_view(
+            raw[2],
+          ),
         );
       case 13:
         return EventView_QuickUnlockEnabled();
@@ -3901,6 +3932,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   CreatedFileView? dco_decode_opt_box_autoadd_created_file_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_created_file_view(raw);
+  }
+
+  @protected
+  CreatedKeyFileStateView?
+  dco_decode_opt_box_autoadd_created_key_file_state_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_created_key_file_state_view(raw);
   }
 
   @protected
@@ -4776,6 +4816,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  CreatedKeyFileStateView sse_decode_box_autoadd_created_key_file_state_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_created_key_file_state_view(deserializer));
+  }
+
+  @protected
   CredentialChangeView sse_decode_box_autoadd_credential_change_view(
     SseDeserializer deserializer,
   ) {
@@ -5207,6 +5255,25 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       directory: var_directory,
       identity: var_identity,
     );
+  }
+
+  @protected
+  CreatedKeyFileStateView sse_decode_created_key_file_state_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_displayName = sse_decode_String(deserializer);
+        return CreatedKeyFileStateView_Saved(displayName: var_displayName);
+      case 1:
+        var var_displayName = sse_decode_String(deserializer);
+        return CreatedKeyFileStateView_Uncertain(displayName: var_displayName);
+      default:
+        throw UnimplementedError('');
+    }
   }
 
   @protected
@@ -5652,7 +5719,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         return EventView_Created();
       case 12:
         var var_error = sse_decode_open_error_view(deserializer);
-        return EventView_CreateFailed(error: var_error);
+        var var_keyFile =
+            sse_decode_opt_box_autoadd_created_key_file_state_view(
+              deserializer,
+            );
+        return EventView_CreateFailed(error: var_error, keyFile: var_keyFile);
       case 13:
         return EventView_QuickUnlockEnabled();
       case 14:
@@ -6213,6 +6284,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_created_file_view(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  CreatedKeyFileStateView?
+  sse_decode_opt_box_autoadd_created_key_file_state_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_created_key_file_state_view(deserializer));
     } else {
       return null;
     }
@@ -7333,6 +7418,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_created_key_file_state_view(
+    CreatedKeyFileStateView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_created_key_file_state_view(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_credential_change_view(
     CredentialChangeView self,
     SseSerializer serializer,
@@ -7777,6 +7871,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_created_key_file_state_view(
+    CreatedKeyFileStateView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case CreatedKeyFileStateView_Saved(displayName: final displayName):
+        sse_encode_i_32(0, serializer);
+        sse_encode_String(displayName, serializer);
+      case CreatedKeyFileStateView_Uncertain(displayName: final displayName):
+        sse_encode_i_32(1, serializer);
+        sse_encode_String(displayName, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_credential_change_view(
     CredentialChangeView self,
     SseSerializer serializer,
@@ -8154,9 +8264,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_i_32(10, serializer);
       case EventView_Created():
         sse_encode_i_32(11, serializer);
-      case EventView_CreateFailed(error: final error):
+      case EventView_CreateFailed(error: final error, keyFile: final keyFile):
         sse_encode_i_32(12, serializer);
         sse_encode_open_error_view(error, serializer);
+        sse_encode_opt_box_autoadd_created_key_file_state_view(
+          keyFile,
+          serializer,
+        );
       case EventView_QuickUnlockEnabled():
         sse_encode_i_32(13, serializer);
       case EventView_QuickUnlockEnableFailed(error: final error):
@@ -8646,6 +8760,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_created_file_view(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_created_key_file_state_view(
+    CreatedKeyFileStateView? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_created_key_file_state_view(self, serializer);
     }
   }
 

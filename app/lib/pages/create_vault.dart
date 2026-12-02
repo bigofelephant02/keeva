@@ -1,7 +1,6 @@
 part of 'unlock_page.dart';
 
-// 新建密码库（产品清单 §2.1）：库名、主密码与确认，界面静态提示无法找回，再用系统面板选位置。
-// Flutter 只校验未提交输入是否齐全；创建、写盘、读回校验和最近列表由 Rust 负责。
+// Flutter 只管理未提交输入；创建与保存结果由 Rust 负责.
 
 class CreateVaultForm extends StatefulWidget {
   const CreateVaultForm({
@@ -12,7 +11,8 @@ class CreateVaultForm extends StatefulWidget {
     this.error,
   });
 
-  final Future<void> Function(String, String) onSubmit;
+  final Future<void> Function(String name, String master, bool generateKeyFile)
+  onSubmit;
   final VoidCallback onCancel;
   final bool busy;
   final String? error;
@@ -32,6 +32,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
   bool _revealMaster = false;
   bool _revealConfirm = false;
   bool _submitted = false;
+  bool _generateKeyFile = false;
 
   String? get _nameError => _name.text.trim().isEmpty ? '请输入库名。' : null;
   String? get _masterError => _master.text.isEmpty ? '请输入主密码。' : null;
@@ -64,7 +65,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
         return;
       }
     }
-    await widget.onSubmit(_name.text.trim(), _master.text);
+    await widget.onSubmit(_name.text.trim(), _master.text, _generateKeyFile);
   }
 
   void _clearPasswords() {
@@ -75,6 +76,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
   void _cancel() {
     if (widget.busy) return;
     _clearPasswords();
+    setState(() => _generateKeyFile = false);
     widget.onCancel();
   }
 
@@ -155,8 +157,37 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                 onSubmitted: (_) => _submit(),
               ),
               const SizedBox(height: KSpace.md),
+              KSwitchRow(
+                key: const Key('create-key-file'),
+                title: '生成密钥文件',
+                value: _generateKeyFile,
+                onChanged: widget.busy
+                    ? null
+                    : (value) => setState(() => _generateKeyFile = value),
+              ),
+              if (_generateKeyFile) ...[
+                const SizedBox(height: KSpace.sm),
+                Container(
+                  key: const Key('create-key-file-note'),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: KSpace.sm,
+                    horizontal: KSpace.md,
+                  ),
+                  decoration: BoxDecoration(
+                    color: ui.colors.tealC,
+                    borderRadius: BorderRadius.circular(KRadius.row),
+                  ),
+                  child: Text(
+                    '先选择密钥文件的位置，再选择密码库的位置。请分开保管这两个文件。',
+                    style: ui.style(ui.type.caption, color: ui.colors.onTealC),
+                  ),
+                ),
+              ],
+              const SizedBox(height: KSpace.md),
               Text(
-                '主密码无法找回，忘记后将无法打开这个密码库。',
+                _generateKeyFile
+                    ? '主密码无法找回。丢失主密码或密钥文件后，无法打开密码库。'
+                    : '主密码无法找回，忘记后将无法打开这个密码库。',
                 key: const Key('create-notice'),
                 style: ui.style(
                   ui.type.caption,

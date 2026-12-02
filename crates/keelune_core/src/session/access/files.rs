@@ -172,13 +172,9 @@ impl Core {
         header: CheckedHeader,
         now: u64,
         reply: &mut Reply,
-    ) {
+    ) -> bool {
         self.checked(state, Inspect::Open, file, header, now, reply);
-        reply.events.push(if state.access.issue.is_none() {
-            Event::Created
-        } else {
-            Event::CreateFailed(OpenError::Io)
-        });
+        state.access.issue.is_none()
     }
 
     fn checked(
@@ -194,7 +190,7 @@ impl Core {
             identity,
             minor,
             kdf,
-            name: created_name,
+            created,
         } = header;
         let Some(recent) = self.recent() else {
             s.issue(AccessIssueKind::SaveFailed);
@@ -234,8 +230,9 @@ impl Core {
         if reload_changed_identity && let Some(q) = &mut v.quick_unlock {
             q.requires_password = true;
         }
-        if let Some(name) = created_name {
-            v.display_name = (!name.is_empty()).then_some(name);
+        if let Some(created) = created {
+            v.display_name = Some(created.name);
+            v.key_file = created.key_file;
         }
         v.reference = file.reference.clone();
         v.file_name = file.display_name.clone();
@@ -405,7 +402,12 @@ pub(in crate::session) struct CheckedHeader {
     pub(in crate::session) identity: Option<FileIdentity>,
     pub(in crate::session) minor: u16,
     pub(in crate::session) kdf: Option<crate::KdfKind>,
-    pub(in crate::session) name: Option<String>,
+    pub(in crate::session) created: Option<CreatedMetadata>,
+}
+
+pub(in crate::session) struct CreatedMetadata {
+    pub(in crate::session) name: String,
+    pub(in crate::session) key_file: Option<FileSelection>,
 }
 
 enum Decoded {
@@ -487,7 +489,7 @@ impl Task {
                     identity,
                     minor: kdbx::inspect_header(&bytes).map_err(OpenError::Read)?,
                     kdf: Some(kdbx::inspect_kdf(&bytes).map_err(OpenError::Read)?),
-                    name: None,
+                    created: None,
                 },
             }),
             Self::Unlock {

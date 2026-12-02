@@ -34,6 +34,21 @@ String errorText(OpenErrorView? e) => switch (e) {
   OpenErrorView.io || null => '读取失败。',
 };
 
+/// 部分发布的状态由 Rust 提供；界面只映射为反馈。
+String createFailureText(
+  OpenErrorView error,
+  CreatedKeyFileStateView? keyFile,
+) {
+  final detail = switch (keyFile) {
+    CreatedKeyFileStateView_Saved(:final displayName) =>
+      '密钥文件「$displayName」已保存。应用未自动删除此文件。',
+    CreatedKeyFileStateView_Uncertain(:final displayName) =>
+      '密钥文件「$displayName」可能存在。请检查所选目录。',
+    null => null,
+  };
+  return detail == null ? errorText(error) : '${errorText(error)}\n$detail';
+}
+
 /// 锁定原因的浮动提示；null 表示不提示。
 String? lockReasonText(LockReasonView? r) => switch (r) {
   LockReasonView.idle => '闲置后已自动锁定。',

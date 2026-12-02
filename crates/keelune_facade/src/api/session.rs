@@ -7,9 +7,9 @@ use std::{
 };
 
 use keelune_core::{
-    Core, CreatedFile, Effect, Event, FileError, FileIdentity, FileRead, FileSelection,
-    KeychainError, LockReason, OpenError, Outcome, QuickUnlockError, ReadError, Reply, SaveGrant,
-    SystemEvent, Zeroizing, close,
+    Core, CreatedFile, CreatedKeyFileState, Effect, Event, FileError, FileIdentity, FileRead,
+    FileSelection, KeychainError, LockReason, OpenError, Outcome, QuickUnlockError, ReadError,
+    Reply, SaveGrant, SystemEvent, Zeroizing, close,
 };
 
 use super::{
@@ -697,24 +697,53 @@ impl From<OutcomeInput> for Outcome {
     }
 }
 
+pub enum CreatedKeyFileStateView {
+    Saved { display_name: String },
+    Uncertain { display_name: String },
+}
+
+impl From<CreatedKeyFileState> for CreatedKeyFileStateView {
+    fn from(value: CreatedKeyFileState) -> Self {
+        match value {
+            CreatedKeyFileState::Saved { display_name } => Self::Saved { display_name },
+            CreatedKeyFileState::Uncertain { display_name } => Self::Uncertain { display_name },
+        }
+    }
+}
+
 pub enum EventView {
     Unlocked,
-    Locked { reason: LockReasonView },
+    Locked {
+        reason: LockReasonView,
+    },
     ClipboardCleared,
     ClipboardCopied,
     ClipboardCopyFailed,
     WebsiteOpenFailed,
     AttachmentExported,
-    AttachmentExportFailed { error: FileErrorView },
-    AttachmentPicker { status: DraftAttachmentStatusView },
-    Save { event: SaveEventView },
+    AttachmentExportFailed {
+        error: FileErrorView,
+    },
+    AttachmentPicker {
+        status: DraftAttachmentStatusView,
+    },
+    Save {
+        event: SaveEventView,
+    },
     RecentSaveFailed,
     Created,
-    CreateFailed { error: OpenErrorView },
+    CreateFailed {
+        error: OpenErrorView,
+        key_file: Option<CreatedKeyFileStateView>,
+    },
     QuickUnlockEnabled,
-    QuickUnlockEnableFailed { error: QuickUnlockErrorView },
+    QuickUnlockEnableFailed {
+        error: QuickUnlockErrorView,
+    },
     QuickUnlockDisabled,
-    QuickUnlockFailed { error: QuickUnlockErrorView },
+    QuickUnlockFailed {
+        error: QuickUnlockErrorView,
+    },
 }
 
 pub struct ReplyView {
@@ -754,8 +783,9 @@ impl From<Reply> for ReplyView {
                         },
                         Event::RecentSaveFailed => EventView::RecentSaveFailed,
                         Event::Created => EventView::Created,
-                        Event::CreateFailed(error) => EventView::CreateFailed {
+                        Event::CreateFailed { error, key_file } => EventView::CreateFailed {
                             error: error.into(),
+                            key_file: key_file.map(Into::into),
                         },
                         Event::QuickUnlockEnabled => EventView::QuickUnlockEnabled,
                         Event::QuickUnlockEnableFailed(error) => {
@@ -783,8 +813,10 @@ pub(super) fn now_ms_i64() -> Result<i64, OpenErrorView> {
         .map_err(|_| OpenErrorView::Io)
 }
 
-pub fn create_vault(name: String, master: String) -> ReplyView {
-    core().create_vault(&name, &Zeroizing::new(master)).into()
+pub fn create_vault(name: String, master: String, generate_key_file: bool) -> ReplyView {
+    core()
+        .create_vault(&name, &Zeroizing::new(master), generate_key_file)
+        .into()
 }
 
 pub fn report_effect(outcome: OutcomeInput, now_ms: u64) -> ReplyView {

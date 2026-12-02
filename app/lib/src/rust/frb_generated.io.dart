@@ -85,6 +85,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CreatedFileView dco_decode_box_autoadd_created_file_view(dynamic raw);
 
   @protected
+  CreatedKeyFileStateView dco_decode_box_autoadd_created_key_file_state_view(
+    dynamic raw,
+  );
+
+  @protected
   CredentialChangeView dco_decode_box_autoadd_credential_change_view(
     dynamic raw,
   );
@@ -239,6 +244,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CreatedFileView dco_decode_created_file_view(dynamic raw);
+
+  @protected
+  CreatedKeyFileStateView dco_decode_created_key_file_state_view(dynamic raw);
 
   @protected
   CredentialChangeView dco_decode_credential_change_view(dynamic raw);
@@ -452,6 +460,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CreatedFileView? dco_decode_opt_box_autoadd_created_file_view(dynamic raw);
+
+  @protected
+  CreatedKeyFileStateView?
+  dco_decode_opt_box_autoadd_created_key_file_state_view(dynamic raw);
 
   @protected
   DraftStandardFieldView? dco_decode_opt_box_autoadd_draft_standard_field_view(
@@ -741,6 +753,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  CreatedKeyFileStateView sse_decode_box_autoadd_created_key_file_state_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   CredentialChangeView sse_decode_box_autoadd_credential_change_view(
     SseDeserializer deserializer,
   );
@@ -941,6 +958,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CreatedFileView sse_decode_created_file_view(SseDeserializer deserializer);
+
+  @protected
+  CreatedKeyFileStateView sse_decode_created_key_file_state_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   CredentialChangeView sse_decode_credential_change_view(
@@ -1212,6 +1234,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CreatedFileView? sse_decode_opt_box_autoadd_created_file_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CreatedKeyFileStateView?
+  sse_decode_opt_box_autoadd_created_key_file_state_view(
     SseDeserializer deserializer,
   );
 
@@ -1579,6 +1607,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_created_key_file_state_view(
+    CreatedKeyFileStateView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_credential_change_view(
     CredentialChangeView self,
     SseSerializer serializer,
@@ -1839,6 +1873,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_created_file_view(
     CreatedFileView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_created_key_file_state_view(
+    CreatedKeyFileStateView self,
     SseSerializer serializer,
   );
 
@@ -2181,6 +2221,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_created_file_view(
     CreatedFileView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_created_key_file_state_view(
+    CreatedKeyFileStateView? self,
     SseSerializer serializer,
   );
 

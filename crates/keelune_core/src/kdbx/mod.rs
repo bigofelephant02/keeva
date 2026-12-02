@@ -3,7 +3,7 @@
 //! preflight.rs / payload.rs 自 legacy/crates/vault_kdbx 原样迁入（仅替换错误类型）。
 
 mod keyfile;
-pub(crate) use keyfile::MAX_KEYFILE_BYTES;
+pub(crate) use keyfile::{GeneratedKeyFile, MAX_KEYFILE_BYTES};
 mod payload;
 mod preflight;
 pub(crate) mod writer;
@@ -49,12 +49,21 @@ pub enum CreateError {
 
 /// 新建空库（KDBX 4.1），返回加密字节。调用方负责写盘并读回校验（§2.1）。
 pub fn create(name: &str, password: &str) -> Result<Vec<u8>, CreateError> {
-    create_with(name, password, default_kdf())
+    create_with_keyfile(name, password, None)
 }
 
-pub(crate) fn create_with(
+pub(crate) fn create_with_keyfile(
     name: &str,
     password: &str,
+    canonical: Option<&str>,
+) -> Result<Vec<u8>, CreateError> {
+    create_with(name, password, canonical, default_kdf())
+}
+
+fn create_with(
+    name: &str,
+    password: &str,
+    canonical: Option<&str>,
     kdf: KdfConfig,
 ) -> Result<Vec<u8>, CreateError> {
     if password.is_empty() {
@@ -70,10 +79,12 @@ pub(crate) fn create_with(
     database.meta.database_name = Some(name.to_owned());
     database.meta.history_max_items = Some(10);
     database.meta.history_max_size = Some(6 * 1024 * 1024);
+    let key = add_keyfile(DatabaseKey::new().with_password(password), canonical)
+        .map_err(|_| CreateError::Encode)?;
     let mut out = vec![];
     let _permit = DECODE_GATE.lock().unwrap_or_else(|e| e.into_inner());
     database
-        .save(&mut out, DatabaseKey::new().with_password(password))
+        .save(&mut out, key)
         .map_err(|_| CreateError::Encode)?;
     Ok(out)
 }
@@ -136,7 +147,8 @@ pub fn read(encrypted: &[u8], password: &str) -> Result<Database, ReadError> {
     read_with_key(encrypted, DatabaseKey::new().with_password(password))
 }
 
-pub(crate) fn read_with_factors(
+#[cfg(test)]
+fn read_with_factors(
     encrypted: &[u8],
     digest: &[u8; 32],
     keyfile: Option<&[u8]>,
@@ -161,7 +173,10 @@ pub(crate) fn read_with_canonical_factors(
 }
 
 fn key_with_factors(digest: &[u8; 32], keyfile: Option<&str>) -> Result<DatabaseKey, ReadError> {
-    let mut key = DatabaseKey::new().with_password_digest(*digest);
+    add_keyfile(DatabaseKey::new().with_password_digest(*digest), keyfile)
+}
+
+fn add_keyfile(mut key: DatabaseKey, keyfile: Option<&str>) -> Result<DatabaseKey, ReadError> {
     if let Some(canonical) = keyfile {
         key = key
             .with_keyfile(&mut canonical.as_bytes())
@@ -256,13 +271,13 @@ mod tests {
     #[test]
     fn create_round_trips_with_name_and_rejects_empty_password() {
         let cheap = KdfConfig::Aes { rounds: 10 };
-        let bytes = create_with("Synthetic", PASSWORD, cheap.clone()).unwrap();
+        let bytes = create_with("Synthetic", PASSWORD, None, cheap.clone()).unwrap();
         assert_eq!(inspect_header(&bytes), Ok(1));
         let db = read(&bytes, PASSWORD).unwrap();
         assert_eq!(db.meta.database_name.as_deref(), Some("Synthetic"));
         assert_eq!(read(&bytes, "other").err(), Some(ReadError::WrongPassword));
         assert_eq!(
-            create_with("Synthetic", "", cheap).err(),
+            create_with("Synthetic", "", None, cheap).err(),
             Some(CreateError::EmptyPassword)
         );
     }
@@ -271,13 +286,47 @@ mod tests {
     fn creation_validates_trimmed_names_and_sets_history_defaults() {
         let cheap = KdfConfig::Aes { rounds: 10 };
         for invalid in [" \t ", "a\nb", &"界".repeat(1366)] {
-            assert!(create_with(invalid, PASSWORD, cheap.clone()).is_err());
+            assert!(create_with(invalid, PASSWORD, None, cheap.clone()).is_err());
         }
-        let bytes = create_with("  Synthetic  ", PASSWORD, cheap).unwrap();
+        let bytes = create_with("  Synthetic  ", PASSWORD, None, cheap).unwrap();
         let db = read(&bytes, PASSWORD).unwrap();
         assert_eq!(db.meta.database_name.as_deref(), Some("Synthetic"));
         assert_eq!(db.meta.history_max_items, Some(10));
         assert_eq!(db.meta.history_max_size, Some(6 * 1024 * 1024));
+    }
+
+    #[test]
+    fn generated_keyfile_is_a_required_separate_factor_in_the_encoded_vault() {
+        use sha2::{Digest, Sha256};
+        use zeroize::Zeroizing;
+
+        let key = GeneratedKeyFile::generate().unwrap();
+        let other = GeneratedKeyFile::generate().unwrap();
+        assert!(key.xml != other.xml);
+        assert!(key.canonical != other.canonical);
+        let encrypted = create_with(
+            "Synthetic",
+            PASSWORD,
+            Some(&key.canonical),
+            KdfConfig::Aes { rounds: 10 },
+        )
+        .unwrap();
+        assert_eq!(inspect_header(&encrypted), Ok(1));
+        let digest = Zeroizing::new(Sha256::digest(PASSWORD).into());
+        assert!(read_with_factors(&encrypted, &digest, Some(&key.xml)).is_ok());
+        assert_eq!(
+            read_with_factors(&encrypted, &digest, Some(&other.xml)).err(),
+            Some(ReadError::WrongPassword)
+        );
+        assert_eq!(
+            read(&encrypted, PASSWORD).err(),
+            Some(ReadError::WrongPassword)
+        );
+        let from_xml = DatabaseKey::new()
+            .with_password(PASSWORD)
+            .with_keyfile(&mut key.xml.as_slice())
+            .unwrap();
+        assert!(Database::open(&mut encrypted.as_slice(), from_xml).is_ok());
     }
 
     /// 默认 KDF 必须通过自己的读取预检，否则新建的库打不开。

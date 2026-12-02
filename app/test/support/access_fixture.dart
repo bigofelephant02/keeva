@@ -19,6 +19,7 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   final intents = <AccessIntent>[];
   final drops = <String>[];
   final created = <(String, String)>[];
+  final createRequests = <({String name, bool generateKeyFile})>[];
   String? _pendingCreateName;
   SaveBlockKindView? saveBlock;
   final reloaded = <String>[];
@@ -206,7 +207,9 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   Future<ReplyView> crateApiSessionCreateVault({
     required String name,
     required String master,
+    required bool generateKeyFile,
   }) async {
+    createRequests.add((name: name, generateKeyFile: generateKeyFile));
     _pendingCreateName = name;
     return ReplyView(
       changed: false,

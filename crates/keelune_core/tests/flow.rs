@@ -260,7 +260,7 @@ fn missing_file_marks_recent_unavailable_and_lock_revokes_in_flight_unlock() {
 fn create_writes_file_lists_it_and_unlocks_with_same_password() {
     let mut f = Fixture::new();
     f.platform.next_save = Some("/synthetic/New.kdbx".into());
-    let (events, _) = f.run(f.core.create_vault("New", PASSWORD));
+    let (events, _) = f.run(f.core.create_vault("New", PASSWORD, false));
     assert!(events.contains(&Event::Created));
     assert!(f.platform.file_bytes("/synthetic/New.kdbx").is_some());
     let target = f.core.access_view().target.unwrap();
@@ -276,7 +276,7 @@ fn create_write_failure_leaves_no_file_and_no_recent() {
     let (events, _) = support::drive_with(
         &f.core,
         &mut f.platform,
-        f.core.create_vault("New", PASSWORD),
+        f.core.create_vault("New", PASSWORD, false),
         0,
         |effect| {
             let keelune_core::Effect::WriteNewFile { token, .. } = effect else {
@@ -289,7 +289,10 @@ fn create_write_failure_leaves_no_file_and_no_recent() {
             })
         },
     );
-    assert!(events.contains(&Event::CreateFailed(OpenError::PermissionDenied)));
+    assert!(events.contains(&Event::CreateFailed {
+        error: OpenError::PermissionDenied,
+        key_file: None
+    }));
     assert!(f.platform.file_bytes("/synthetic/New.kdbx").is_none());
     assert!(f.core.access_view().recent.is_empty());
 }
@@ -323,3 +326,6 @@ mod quick_unlock;
 
 #[path = "flow/save.rs"]
 mod save;
+
+#[path = "flow/create.rs"]
+mod create;
