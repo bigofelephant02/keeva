@@ -364,7 +364,17 @@ void main() {
     expect(api.submissions, [(CredentialKeyFileChangeView.keep, null, true)]);
     expect(settingsKey('library-new-password'), findsNothing);
     await t.pumpWidget(const SizedBox.shrink());
-    await _openCredentials(t, api, phone: true);
+    await mountLibrarySettings(
+      t,
+      api,
+      size: const Size(390, 844),
+      textScale: 1.3,
+    );
+    expect(find.text('上次更新的解锁凭据仍待核对。'), findsOneWidget);
+    await tapSettings(t, 'library-settings-open-credentials-readback');
+    expect(api.verifications, isEmpty);
+    expect(settingsKey('settings-detail-credentials'), findsOneWidget);
+
     expect(settingsKey('library-current-password'), findsNothing);
     api.retryBusy = true;
     await tapSettings(t, 'library-credentials-save');

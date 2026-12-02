@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as drawing;
 
 import 'package:material_ui/material_ui.dart';
@@ -5,14 +6,25 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/theme.dart';
 import 'k_context.dart';
 
-/// 打开与解锁页的窗口背景。
+/// 统一设计稿中的窗口背景。
 class KAmbientCanvas extends StatelessWidget {
-  const KAmbientCanvas({super.key, required this.child});
+  const KAmbientCanvas({super.key, required this.child}) : _settings = false;
+  const KAmbientCanvas.settings({super.key, required this.child})
+    : _settings = true;
+  final bool _settings;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
+    if (_settings) {
+      return CustomPaint(
+        painter: ui.liquid
+            ? _AmbientPainter(ui.colors, ui.liquidTone, settings: true)
+            : null,
+        child: child,
+      );
+    }
     if (!ui.liquid) return ColoredBox(color: ui.colors.container, child: child);
     return CustomPaint(
       painter: _AmbientPainter(ui.colors, ui.liquidTone),
@@ -22,7 +34,8 @@ class KAmbientCanvas extends StatelessWidget {
 }
 
 class _AmbientPainter extends CustomPainter {
-  const _AmbientPainter(this.colors, this.tone);
+  const _AmbientPainter(this.colors, this.tone, {this.settings = false});
+  final bool settings;
   final KColors colors;
   final KLiquidTone tone;
 
@@ -32,7 +45,10 @@ class _AmbientPainter extends CustomPainter {
     final bounds = Offset.zero & size;
     canvas.save();
     canvas.clipRect(bounds);
-    canvas.drawRect(bounds, Paint()..color = colors.containerHigh);
+    final base = settings
+        ? Color.lerp(colors.container, colors.surface, .65)!
+        : colors.containerHigh;
+    canvas.drawRect(bounds, Paint()..color = base);
     canvas.scale(size.width, size.height);
 
     // 按 H5 的窗口比例绘制椭圆。第一层主色最后绘制。
@@ -49,36 +65,53 @@ class _AmbientPainter extends CustomPainter {
       canvas.restore();
     }
 
-    ellipse(
-      const Offset(.92, .83),
-      const Size(.55, .66),
-      colors.orange.withValues(alpha: tone.secondary),
-      .75,
-    );
-    ellipse(
-      const Offset(.42, .89),
-      const Size(.68, .69),
-      colors.rose.withValues(alpha: tone.secondary),
-      .77,
-    );
-    ellipse(
-      const Offset(.77, .34),
-      const Size(.63, .70),
-      colors.teal.withValues(alpha: tone.secondary),
-      .80,
-    );
-    ellipse(
-      const Offset(.22, .18),
-      const Size(.69, .83),
-      colors.primary.withValues(alpha: tone.ambient),
-      .76,
-    );
+    if (settings) {
+      // H5 设置窗的三层椭圆按 CSS farthest-corner 取半径。
+      void wash(double x, double y, double stop, Color color) {
+        final radii = Size(
+          math.max(x, 1 - x) * math.sqrt2,
+          math.max(y, 1 - y) * math.sqrt2,
+        );
+        ellipse(Offset(x, y), radii, color, stop);
+      }
+
+      wash(.18, 1, .58, colors.tealC);
+      wash(.92, .18, .52, colors.roseC);
+      wash(.06, 0, .62, colors.primaryContainer);
+    } else {
+      ellipse(
+        const Offset(.92, .83),
+        const Size(.55, .66),
+        colors.orange.withValues(alpha: tone.secondary),
+        .75,
+      );
+      ellipse(
+        const Offset(.42, .89),
+        const Size(.68, .69),
+        colors.rose.withValues(alpha: tone.secondary),
+        .77,
+      );
+      ellipse(
+        const Offset(.77, .34),
+        const Size(.63, .70),
+        colors.teal.withValues(alpha: tone.secondary),
+        .80,
+      );
+      ellipse(
+        const Offset(.22, .18),
+        const Size(.69, .83),
+        colors.primary.withValues(alpha: tone.ambient),
+        .76,
+      );
+    }
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(_AmbientPainter oldDelegate) =>
-      colors != oldDelegate.colors || tone != oldDelegate.tone;
+      colors != oldDelegate.colors ||
+      tone != oldDelegate.tone ||
+      settings != oldDelegate.settings;
 }
 
 enum KGlassKind { card, menu, toast }
@@ -89,6 +122,29 @@ class KGlassSurface extends StatelessWidget {
   final KGlassKind kind;
   final Widget child;
   static const double _standardCardRadius = 24;
+
+  /// 设置侧栏的裁剪区域不随材质切换，保留导航焦点与滚动位置。
+  static Widget sidebar(KUi ui, {required Widget child}) => ClipRect(
+    child: _blurredFill(
+      blur: 20,
+      enabled: ui.liquid,
+      fill: ui.liquid
+          ? ui.colors.surface.withValues(alpha: .52)
+          : ui.colors.container,
+      child: child,
+    ),
+  );
+
+  static Widget _blurredFill({
+    required double blur,
+    required Color fill,
+    required Widget child,
+    bool enabled = true,
+  }) => BackdropFilter(
+    enabled: enabled,
+    filter: drawing.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+    child: ColoredBox(color: fill, child: child),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -159,32 +215,27 @@ class KGlassSurface extends StatelessWidget {
       decoration: BoxDecoration(borderRadius: radius, boxShadow: [shadow]),
       child: ClipRRect(
         borderRadius: radius,
-        child: BackdropFilter(
-          filter: drawing.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-          child: ColoredBox(
-            color: base.withValues(alpha: opacity),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: kind == KGlassKind.toast
-                    ? null
-                    : LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: kind == KGlassKind.card
-                            ? [sheen, clear, clear, sheen]
-                            : [sheen, clear],
-                        stops: kind == KGlassKind.card
-                            ? const [0, .34, .70, 1]
-                            : const [0, .4],
-                      ),
-                borderRadius: radius,
-                border: Border.all(
-                  color: ui.liquidRim,
-                  width: KLiquid.rimStroke,
-                ),
-              ),
-              child: child,
+        child: _blurredFill(
+          blur: blur,
+          fill: base.withValues(alpha: opacity),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: kind == KGlassKind.toast
+                  ? null
+                  : LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: kind == KGlassKind.card
+                          ? [sheen, clear, clear, sheen]
+                          : [sheen, clear],
+                      stops: kind == KGlassKind.card
+                          ? const [0, .34, .70, 1]
+                          : const [0, .4],
+                    ),
+              borderRadius: radius,
+              border: Border.all(color: ui.liquidRim, width: KLiquid.rimStroke),
             ),
+            child: child,
           ),
         ),
       ),

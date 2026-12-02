@@ -6,8 +6,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../test/support/credentials_fixture.dart';
 import '../test/support/workspace_harness.dart';
+import 'settings_harness.dart';
 import 'workspace_shots_test.dart'
-    show appearance, capture, destination, loadFonts, variants;
+    show capture, destination, loadFonts, variants;
 
 void main() {
   final api = CredentialsFixture();
@@ -20,26 +21,27 @@ void main() {
     testWidgets('改密强度反馈 / $name', (t) async {
       await t.runAsync(loadFonts);
       for (final (surface, size) in const [
-        ('desktop', Size(1280, 800)),
+        ('desktop', settingsWindowSize),
         ('phone', Size(390, 844)),
       ]) {
         api.resetCredentials();
-        final boundary = await mountWorkspace(
+        final boundary = await mountSettingsShot(
           t,
           api,
           size: size,
-          theme: appearance(brightness, contrast, style),
+          mobile: surface == 'phone',
+          brightness: brightness,
+          highContrast: contrast,
+          style: style,
         );
-        if (surface == 'phone') await tapWorkspace(t, 'workspace-drawer');
-        await tapWorkspace(t, 'workspace-library-info');
-        await tapWorkspace(t, 'workspace-library-settings');
-        await tapWorkspace(t, 'library-credentials-open');
+        await selectSettingsCategory(t, 'credentials');
+        await t.ensureVisible(workspaceKey('library-new-password'));
         await t.enterText(workspaceKey('library-new-password'), 'synthetic');
         await t.pumpAndSettle();
         await capture(t, boundary, 'credential-strength-$surface-$name');
         await t.pumpWidget(const SizedBox());
         await t.pumpAndSettle();
       }
-    });
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
   }
 }

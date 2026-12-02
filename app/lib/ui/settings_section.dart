@@ -38,11 +38,17 @@ class SettingsRows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = KUi.of(context).colors;
+    final ui = KUi.of(context);
+    final c = ui.colors;
     return ClipRRect(
       borderRadius: BorderRadius.circular(KRadius.row),
-      child: ColoredBox(
-        color: c.container,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: ui.liquid ? c.surface.withValues(alpha: .90) : c.container,
+          border: ui.liquid
+              ? Border(top: BorderSide(color: c.surface.withValues(alpha: .60)))
+              : null,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

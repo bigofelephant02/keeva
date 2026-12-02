@@ -73,7 +73,15 @@ KeeluneApp bindSettingsWindow(EffectHost host, PlatformChannel platform) {
   platform.setCloseHandler(
     'windowWillClose',
     () async {
-      runApp(const SizedBox.shrink());
+      // 隐藏窗口可能不再绘制。同步拆卸，以便登记所有资源归还任务。
+      final binding = WidgetsBinding.instance;
+      final root = binding.rootElement;
+      if (root != null) {
+        binding.attachToBuildOwner(const RootWidget());
+        root.owner!
+          ..buildScope(root)
+          ..finalizeTree();
+      }
       await host.drain();
       host.dispose();
     },

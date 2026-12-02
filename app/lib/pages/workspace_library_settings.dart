@@ -33,6 +33,7 @@ class LibrarySettingsDetail extends StatefulWidget {
     required this.keyFileName,
     required this.onRefresh,
     this.onBusyChanged,
+    this.onOpenCredentials,
     required this.fileName,
     this.saveBlock,
     this.active = true,
@@ -47,6 +48,7 @@ class LibrarySettingsDetail extends StatefulWidget {
   final String fileName;
   final SaveBlockKindView? saveBlock;
   final VoidCallback onRefresh;
+  final VoidCallback? onOpenCredentials;
   final ValueChanged<bool>? onBusyChanged;
 
   @override
@@ -546,6 +548,20 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
           ),
           const SizedBox(height: KSpace.md),
         ],
+        if (!showCredentials &&
+            settings.pendingCredentialsReadback != null) ...[
+          _librarySaveFeedback(ui, '上次更新的解锁凭据仍待核对。'),
+          if (widget.onOpenCredentials case final open?)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: KButton(
+                '前往核对解锁凭据',
+                key: const Key('library-settings-open-credentials-readback'),
+                onPressed: _busy ? null : open,
+              ),
+            ),
+          const SizedBox(height: KSpace.md),
+        ],
         if (pending != null || _issue != null) ...[
           _librarySaveFeedback(
             ui,
@@ -597,6 +613,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
               children: [
                 KSwitchRow(
                   key: const Key('library-settings-recycle'),
+                  fill: Colors.transparent,
                   title: '启用回收站',
                   value: settings.recycleEnabled,
                   onChanged: _editable
@@ -658,6 +675,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
           node: _historySwitch,
           child: KSwitchRow(
             key: const Key('library-settings-history-enabled'),
+            fill: Colors.transparent,
             title: '保留条目历史',
             value: enabled,
             onChanged: _editable

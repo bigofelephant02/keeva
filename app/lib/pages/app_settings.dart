@@ -310,76 +310,82 @@ class AppSettingsPageState extends State<AppSettingsPage> {
     final ui = KUi.of(context);
     return Scaffold(
       backgroundColor: ui.colors.surface,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final phone =
-                ui.touch &&
-                MediaQuery.sizeOf(context).shortestSide < KBreakpoint.medium;
-            final compact = phone || box.maxWidth < KBreakpoint.medium;
-            _syncLayout(compact);
-            final detailOnly = compact && _compactDetail;
-            final showDetail = !compact || detailOnly;
-            final navWidth = compact ? box.maxWidth : KLayout.settingsSidebar;
-            return PopScope<Object?>(
-              canPop: !detailOnly && !_busy && _librarySection == null,
-              onPopInvokedWithResult: (popped, _) {
-                if (popped) return;
-                if (detailOnly) {
-                  _returnToCategories();
-                } else {
-                  unawaited(_leaveRoute());
-                }
-              },
-              child: CallbackShortcuts(
-                bindings: {
-                  if (widget.standaloneWindow)
-                    const SingleActivator(LogicalKeyboardKey.escape):
-                        _closeWindow
-                  else if (!_libraryBusy &&
-                      (detailOnly || Navigator.canPop(context)))
-                    const SingleActivator(LogicalKeyboardKey.escape): detailOnly
-                        ? _returnToCategories
-                        : _leaveRoute,
+      body: KAmbientCanvas.settings(
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final phone =
+                  ui.touch &&
+                  MediaQuery.sizeOf(context).shortestSide < KBreakpoint.medium;
+              final compact = phone || box.maxWidth < KBreakpoint.medium;
+              _syncLayout(compact);
+              final detailOnly = compact && _compactDetail;
+              final showDetail = !compact || detailOnly;
+              final navWidth = compact ? box.maxWidth : KLayout.settingsSidebar;
+              return PopScope<Object?>(
+                canPop: !detailOnly && !_busy && _librarySection == null,
+                onPopInvokedWithResult: (popped, _) {
+                  if (popped) return;
+                  if (detailOnly) {
+                    _returnToCategories();
+                  } else {
+                    unawaited(_leaveRoute());
+                  }
                 },
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    PositionedDirectional(
-                      start: 0,
-                      top: 0,
-                      bottom: 0,
-                      width: navWidth,
-                      child: Offstage(
-                        offstage: detailOnly,
-                        child: ExcludeFocus(
-                          excluding: detailOnly,
-                          child: FocusScope(
-                            node: _navScope,
-                            autofocus: widget.standaloneWindow,
-                            child: _categories(ui, compact),
+                child: CallbackShortcuts(
+                  bindings: {
+                    if (widget.standaloneWindow)
+                      const SingleActivator(LogicalKeyboardKey.escape):
+                          _closeWindow
+                    else if (!_libraryBusy &&
+                        (detailOnly || Navigator.canPop(context)))
+                      const SingleActivator(LogicalKeyboardKey.escape):
+                          detailOnly ? _returnToCategories : _leaveRoute,
+                  },
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      PositionedDirectional(
+                        start: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: navWidth,
+                        child: Offstage(
+                          offstage: detailOnly,
+                          child: ExcludeFocus(
+                            excluding: detailOnly,
+                            child: FocusScope(
+                              node: _navScope,
+                              autofocus: widget.standaloneWindow,
+                              child: _categories(ui, compact),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    PositionedDirectional(
-                      start: compact ? 0 : navWidth,
-                      end: 0,
-                      top: 0,
-                      bottom: 0,
-                      child: Offstage(
-                        offstage: !showDetail,
-                        child: ExcludeFocus(
-                          excluding: !showDetail,
-                          child: _detail(ui, compact, detailOnly),
+                      PositionedDirectional(
+                        start: compact ? 0 : navWidth,
+                        end: 0,
+                        top: 0,
+                        bottom: 0,
+                        child: Offstage(
+                          offstage: !showDetail,
+                          child: ExcludeFocus(
+                            excluding: !showDetail,
+                            child: ColoredBox(
+                              color: ui.liquid
+                                  ? ui.colors.surface.withValues(alpha: .28)
+                                  : ui.colors.surface,
+                              child: _detail(ui, compact, detailOnly),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
@@ -415,52 +421,59 @@ class AppSettingsPageState extends State<AppSettingsPage> {
         ],
       ),
     );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: compact ? c.surface : c.container,
-        border: compact
-            ? null
-            : BorderDirectional(end: BorderSide(color: c.outline)),
+    final list = ListView(
+      key: const PageStorageKey('settings-category-scroll'),
+      primary: false,
+      padding: EdgeInsets.symmetric(
+        horizontal: compact
+            ? (ui.touch ? ui.metrics.pageInset : KSpace.lg)
+            : KSpace.md,
+        vertical: ui.touch ? KSpace.xl : KSpace.lg,
       ),
-      child: ListView(
-        key: const PageStorageKey('settings-category-scroll'),
-        primary: false,
-        padding: EdgeInsets.symmetric(
-          horizontal: compact
-              ? (ui.touch ? ui.metrics.pageInset : KSpace.lg)
-              : KSpace.md,
-          vertical: ui.touch ? KSpace.xl : KSpace.lg,
-        ),
-        children: [
-          if (compact) ...[
-            Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      '设置',
-                      style: ui.style(
-                        ui.touch
-                            ? KTypeTokens.pageTitle
-                            : KTypeTokens.dialogTitle,
-                      ),
+      children: [
+        if (compact) ...[
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    '设置',
+                    style: ui.style(
+                      ui.touch
+                          ? KTypeTokens.pageTitle
+                          : KTypeTokens.dialogTitle,
                     ),
                   ),
                 ),
-                if (Navigator.canPop(context))
-                  KIconAction(
-                    key: const Key('settings-return'),
-                    label: '关闭设置',
-                    glyph: Glyph.close,
-                    onPressed: _leaveRoute,
-                  ),
-              ],
-            ),
-            SizedBox(height: ui.touch ? KSpace.xl : KSpace.md),
-          ],
-          categories,
+              ),
+              if (Navigator.canPop(context))
+                KIconAction(
+                  key: const Key('settings-return'),
+                  label: '关闭设置',
+                  glyph: Glyph.close,
+                  onPressed: _leaveRoute,
+                ),
+            ],
+          ),
+          SizedBox(height: ui.touch ? KSpace.xl : KSpace.md),
         ],
+        categories,
+      ],
+    );
+    if (compact) {
+      return ColoredBox(
+        color: ui.liquid ? Colors.transparent : c.surface,
+        child: list,
+      );
+    }
+    return KGlassSurface.sidebar(
+      ui,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: BorderDirectional(end: BorderSide(color: c.outline)),
+        ),
+        child: list,
       ),
     );
   }
@@ -524,12 +537,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
             ),
           ),
         ),
-        compact
-            ? ClipRRect(
-                borderRadius: BorderRadius.circular(KRadius.row),
-                child: ColoredBox(color: ui.colors.container, child: rows),
-              )
-            : rows,
+        compact ? SettingsRows(children: [rows]) : rows,
       ],
     );
   }
@@ -657,6 +665,8 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                             fileName: _access.target!.fileName,
                             keyFileName: _access.target!.keyFileName,
                             onRefresh: _refresh,
+                            onOpenCredentials: () =>
+                                _openCategory(_Category.credentials),
                             onBusyChanged: (busy) =>
                                 setState(() => _libraryBusy = busy),
                           ),
@@ -829,7 +839,10 @@ class AppSettingsPageState extends State<AppSettingsPage> {
   Widget _security(KUi ui) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      SettingsSection(title: '快速解锁', child: _quickUnlock()),
+      SettingsSection(
+        title: '快速解锁',
+        child: SettingsRows(children: [_quickUnlock()]),
+      ),
       SizedBox(height: ui.touch ? KSpace.xl : KSpace.lg),
       SettingsSection(
         title: '自动锁定',
@@ -837,6 +850,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
           children: [
             KSelectRow(
               key: const Key('settings-idle'),
+              fill: Colors.transparent,
               title: '闲置后锁定',
               value: _settings.idleTimeout,
               options: _idleOptions,
@@ -848,6 +862,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
             ),
             KSwitchRow(
               key: const Key('settings-lock-on-screen-sleep'),
+              fill: Colors.transparent,
               title: '锁屏或睡眠时锁定',
               value: _settings.lockOnScreenSleep,
               onChanged: (on) => _saved(setLockOnScreenSleep(enabled: on)),
@@ -883,6 +898,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
     final subtitle = !_configured && !unlocked ? '请先用主密码解锁「$name」。' : name;
     return KSwitchRow(
       key: const Key('quick-unlock-switch'),
+      fill: Colors.transparent,
       title: method == null ? '快速解锁' : '使用 $method',
       subtitle: subtitle,
       value: _configured,
@@ -892,16 +908,21 @@ class AppSettingsPageState extends State<AppSettingsPage> {
 
   Widget _clipboard() => SettingsSection(
     title: '自动清除',
-    child: KSelectRow(
-      key: const Key('settings-clipboard-time'),
-      title: '清除从本应用复制的敏感内容',
-      value: _settings.clipboardTimeout,
-      options: _clipboardOptions,
-      onChanged: (timeout) {
-        if (_settings.clipboardTimeout != timeout) {
-          _saved(setClipboardTimeout(timeout: timeout));
-        }
-      },
+    child: SettingsRows(
+      children: [
+        KSelectRow(
+          key: const Key('settings-clipboard-time'),
+          fill: Colors.transparent,
+          title: '清除从本应用复制的敏感内容',
+          value: _settings.clipboardTimeout,
+          options: _clipboardOptions,
+          onChanged: (timeout) {
+            if (_settings.clipboardTimeout != timeout) {
+              _saved(setClipboardTimeout(timeout: timeout));
+            }
+          },
+        ),
+      ],
     ),
   );
 }
@@ -914,21 +935,15 @@ class _SettingsNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: ui.colors.container,
-        borderRadius: BorderRadius.circular(KRadius.row),
-      ),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
-        child: Padding(
-          padding: ui.settingsRowPadding,
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              text,
-              style: ui.style(ui.type.body, color: ui.colors.onSurfaceVariant),
-            ),
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
+      child: Padding(
+        padding: ui.settingsRowPadding,
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            text,
+            style: ui.style(ui.type.body, color: ui.colors.onSurfaceVariant),
           ),
         ),
       ),

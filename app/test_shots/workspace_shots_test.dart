@@ -22,6 +22,7 @@ import '../test/support/draft_fixture.dart';
 import '../test/support/credentials_fixture.dart';
 import '../test/support/workspace_fixture.dart';
 import '../test/support/workspace_harness.dart';
+import 'settings_harness.dart';
 
 const destination = String.fromEnvironment('SHOTS_DIR');
 const variants = [
@@ -52,8 +53,9 @@ Future<void> loadFonts() async {
 Future<void> capture(
   WidgetTester tester,
   GlobalKey boundary,
-  String name,
-) async {
+  String name, {
+  String prefix = 'workspace-',
+}) async {
   await tester.runAsync(() async {
     for (final element in find.byType(Image).evaluate()) {
       await precacheImage((element.widget as Image).image, element);
@@ -66,7 +68,7 @@ Future<void> capture(
     final image = await render.toImage(pixelRatio: 2);
     try {
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
-      await File('$destination/workspace-$name.png')
+      await File('$destination/$prefix$name.png')
           .writeAsBytes(png!.buffer.asUint8List());
     } finally {
       image.dispose();
@@ -164,34 +166,33 @@ void main() {
       ]) {
         api.resetStructure();
         api.showMedia = true;
-        final boundary = await mountWorkspace(t, api, size: size, theme: theme);
-        if (surface == 'phone') await tapWorkspace(t, 'workspace-drawer');
-        await tapWorkspace(t, 'workspace-library-info');
-        await tapWorkspace(t, 'workspace-library-settings');
-        await capture(t, boundary, 'library-settings-$surface-$name');
-        await tapWorkspace(t, 'library-credentials-open');
+        final mobile = surface == 'phone';
+        final settings = await mountSettingsShot(
+          t,
+          api,
+          mobile: mobile,
+          size: mobile ? size : settingsWindowSize,
+          brightness: brightness,
+          highContrast: contrast,
+          style: style,
+        );
+        await selectSettingsCategory(t, 'general');
+        await capture(t, settings, 'library-settings-$surface-$name');
+        await selectSettingsCategory(t, 'credentials');
         await t.ensureVisible(workspaceKey('library-credentials-save'));
         await t.pumpAndSettle();
-        await capture(t, boundary, 'credentials-$surface-$name');
-        await tapWorkspace(t, 'library-credentials-cancel');
+        await capture(t, settings, 'credentials-$surface-$name');
+        await selectSettingsCategory(t, 'history');
         final count = find.descendant(
           of: workspaceKey('library-settings-history-count'),
           matching: find.byType(EditableText),
         );
         await t.ensureVisible(count);
         await t.enterText(count, '1');
-        await tapWorkspace(t, 'library-settings-save');
-        await capture(t, boundary, 'history-prune-$surface-$name');
-        await t.tap(find.text('取消').hitTestable());
+        await t.testTextInput.receiveAction(TextInputAction.done);
         await t.pumpAndSettle();
-        await tapWorkspace(
-          t,
-          surface == 'phone'
-              ? 'library-settings-back'
-              : 'library-settings-cancel',
-        );
-        await t.tap(find.text('放弃修改'));
-        await t.pumpAndSettle();
+        await capture(t, settings, 'history-prune-$surface-$name');
+        final boundary = await mountWorkspace(t, api, size: size, theme: theme);
         await tapWorkspace(t, 'entry-synthetic');
         if (surface == 'desktop' && name == 'light') {
           await t.tap(
@@ -223,7 +224,7 @@ void main() {
         await t.pumpWidget(const SizedBox());
         await t.pumpAndSettle();
       }
-    });
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
     testWidgets('正式编辑器附件替换桌面和手机 / $name', (t) async {
       await t.runAsync(loadFonts);

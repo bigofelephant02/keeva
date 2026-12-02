@@ -25,7 +25,12 @@ class KChoice extends StatelessWidget {
     final c = ui.colors;
     final preview = this.preview;
     final hasPreview = preview != null;
-    final fill = selected
+    final glass = ui.liquid && hasPreview;
+    final fill = glass
+        ? (selected
+              ? Color.lerp(c.surface, c.primaryContainer, .78)!
+              : c.surface.withValues(alpha: .90))
+        : selected
         ? c.primaryContainer
         : hasPreview
         ? c.container
@@ -99,6 +104,7 @@ class KChoice extends StatelessWidget {
           hovered: hovered,
           pressed: pressed,
           focusRing: ring,
+          sheen: glass,
           cornerRadius: hasPreview ? KRadius.row : KRadius.control,
           side: selected
               ? BorderSide(color: c.primary)
@@ -283,8 +289,10 @@ class KSelectRow<T extends Object> extends StatefulWidget {
     required this.options,
     required this.onChanged,
     this.subtitle,
+    this.fill,
   });
 
+  final Color? fill;
   final String title;
   final String? subtitle;
   final T value;
@@ -334,7 +342,7 @@ class _KSelectRowState<T extends Object> extends State<KSelectRow<T>> {
         );
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: ui.colors.container,
+        color: widget.fill ?? ui.colors.container,
         borderRadius: BorderRadius.circular(KRadius.row),
       ),
       child: ConstrainedBox(
