@@ -75,15 +75,6 @@ body[data-device="phone"] #dashboard-view .workspace { width:min(100%,390px); he
 body[data-device="phone"] #dashboard-view .list-heading h1 { font-size:22px; }
 body[data-device="phone"] :is(#editor-dialog,#group-dialog,#generator,#reader-versions,#confirmation-dialog) { width:min(366px,calc(100vw - 24px)); }
 body[data-device="tablet"] #dashboard-view .workspace { width:min(100%,768px); height:min(100%,1024px); max-height:1024px; margin-inline:auto; border-radius:22px; }
-body[data-device="phone"] #vault-settings-view .vs-shell { width:min(100%,390px); max-height:844px; margin-inline:auto; border-radius:32px; grid-template:'head actions' auto 'body body' minmax(0,1fr) 'feedback feedback' auto / minmax(0,1fr) auto; box-shadow:0 20px 54px -18px color-mix(in srgb,var(--k-on-surface) 28%,transparent); }
-body[data-device="phone"] #vault-settings-view :is(.vs-header,.vs-actions) { padding:var(--k-space-xs) var(--k-space-sm); gap:var(--k-space-xs); border:0; border-bottom:var(--k-stroke-border) solid var(--k-outline); }
-body[data-device="phone"] #vault-settings-view .vs-header .neutral { padding:0; width:var(--review-hit); }
-body[data-device="phone"] #vault-settings-view .vs-header .neutral span { display:none; }
-body[data-device="phone"] #vault-settings-view .vs-heading h1 { font-size:1rem; }
-body[data-device="phone"] #vault-settings-view .vs-context { gap:var(--k-space-xs); }
-body[data-device="phone"] #vault-settings-view .vs-actions button { min-width:var(--review-hit); padding-inline:var(--k-space-sm); }
-body[data-device="phone"] #vault-settings-view .vs-switch-row { min-height:max(var(--review-hit),var(--k-control-settingsRow)); }
-body[data-device="tablet"] #vault-settings-view .vs-shell { width:min(100%,768px); margin-inline:auto; border-radius:22px; }
 .vault-info-panel{box-sizing:border-box;position:fixed;inset:auto;margin:0;width:min(320px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text,var(--ink));box-shadow:0 8px 26px #20283d25}
 .vault-info-panel header{display:flex;align-items:center;gap:8px}
 .vault-info-mark{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:var(--icon-blue-container);color:var(--icon-on-blue-container)}
@@ -101,7 +92,7 @@ body[data-device="tablet"] #vault-settings-view .vs-shell { width:min(100%,768px
 .vault-info-close{display:grid;place-items:center;flex:none;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted,var(--secondary));cursor:pointer}
 .vault-info-close:hover{background:var(--canvas,var(--bg))}
 .vault-info-field.version dd[data-unknown]{background:transparent;color:var(--muted,var(--secondary))}
-@scope (:is(#access-view,#vault-settings-view)) {
+@scope (:is(#access-view,.vs-panel,#vs-feedback)) {
 .field{position:relative}
 .field input{width:100%;height:var(--k-control-field);background:var(--k-container);color:var(--k-on-surface);border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-control);padding:0 var(--k-control-fieldPadH)}
 .field input:disabled{background:var(--k-container-high)}
@@ -1458,7 +1449,7 @@ body[data-theme=dark] {color-scheme:dark}
 /* Shared native semantics / painted controls. Labels hold the larger pointer and touch targets. */
 body .k-select {position:relative;isolation:isolate;display:inline-grid;min-width:0;max-width:100%;align-items:center;border:1px solid var(--k-outline);border-radius:10px;background:var(--k-container);color:var(--k-on-surface);vertical-align:middle}
 body .k-select > select,body .k-select > :is(.k-select-value,.review-value) {grid-area:1/1}
-body :is(#dashboard-view,#generator,#access-view,#vault-settings-view) .k-select > select {z-index:1;align-self:stretch;justify-self:stretch;min-height:var(--review-hit);width:auto;min-width:0;max-width:100%;margin:0;padding:4px 28px 4px 10px;border:0;opacity:0;appearance:none;-webkit-appearance:none;cursor:pointer;font:inherit}
+body :is(#dashboard-view,#generator,#access-view,.vs-panel,#vs-preview-tools) .k-select > select {z-index:1;align-self:stretch;justify-self:stretch;min-height:var(--review-hit);width:auto;min-width:0;max-width:100%;margin:0;padding:4px 28px 4px 10px;border:0;opacity:0;appearance:none;-webkit-appearance:none;cursor:pointer;font:inherit}
 body .k-select .k-select-value {align-self:center;padding:4px 28px 4px 10px;min-width:0;text-align:start;pointer-events:none;overflow-wrap:anywhere;white-space:normal}
 body .k-select .k-select-arrow {position:absolute;inset-inline-end:8px;top:50%;transform:translateY(-50%);width:14px;height:14px;pointer-events:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;color:var(--k-on-surface-variant)}
 body .k-select:has(select:focus-visible){outline:2px solid var(--k-primary);outline-offset:2px}
@@ -1470,10 +1461,10 @@ body :is(#dashboard-view,#generator) :is(.field-protection,.editor-check,.tag-op
 body :is(#dashboard-view,#generator) input[type=checkbox]:not([role=switch]) {appearance:none;-webkit-appearance:none;display:inline-grid;place-content:center;flex:none;box-sizing:border-box;width:18px;height:18px;margin:0;padding:0;border:1.5px solid var(--k-on-surface-variant);border-radius:5px;background:var(--k-surface);color:var(--k-on-primary);cursor:pointer}
 body :is(#dashboard-view,#generator) input[type=checkbox]:not([role=switch]):checked {background:var(--k-primary);border-color:var(--k-primary)}
 body :is(#dashboard-view,#generator) input[type=checkbox]:not([role=switch]):checked::after {content:"";width:8px;height:4px;border:solid var(--k-on-primary);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
-body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role=switch] {appearance:none;-webkit-appearance:none;box-sizing:border-box;display:inline-block;flex:0 0 auto;width:44px;height:26px;min-width:44px;margin:0;padding:2px;border:1px solid var(--k-on-surface-variant);border-radius:13px;background:var(--k-container-high);color:var(--k-on-surface-variant);cursor:pointer}
-body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role=switch]::after {content:"";display:block;width:20px;height:20px;border-radius:50%;background:currentColor;transition:transform 120ms ease}
-body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role=switch]:checked {border-color:var(--k-primary);background:var(--k-primary);color:var(--k-on-primary)}
-body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role=switch]:checked::after {transform:translateX(18px)}
+body :is(#generator,#access-view,.vs-panel) input.k-switch[role=switch] {appearance:none;-webkit-appearance:none;box-sizing:border-box;display:inline-block;flex:0 0 auto;width:44px;height:26px;min-width:44px;margin:0;padding:2px;border:1px solid var(--k-on-surface-variant);border-radius:13px;background:var(--k-container-high);color:var(--k-on-surface-variant);cursor:pointer}
+body :is(#generator,#access-view,.vs-panel) input.k-switch[role=switch]::after {content:"";display:block;width:20px;height:20px;border-radius:50%;background:currentColor;transition:transform 120ms ease}
+body :is(#generator,#access-view,.vs-panel) input.k-switch[role=switch]:checked {border-color:var(--k-primary);background:var(--k-primary);color:var(--k-on-primary)}
+body :is(#generator,#access-view,.vs-panel) input.k-switch[role=switch]:checked::after {transform:translateX(18px)}
 body :is(#generator,#access-view,#dashboard-view) :is(input[type=checkbox],input[type=range]):focus-visible {outline:2px solid var(--k-primary);outline-offset:2px}
 body :is(#generator,#access-view,#dashboard-view) input[type=checkbox]:disabled {opacity:.6;cursor:not-allowed}
 #generator #gen-length {display:block;appearance:none;-webkit-appearance:none;width:100%;height:var(--review-hit);min-height:var(--review-hit);margin:0;padding:0;background:transparent;cursor:pointer}
@@ -1492,8 +1483,8 @@ body :is(#generator,#access-view,#dashboard-view) input[type=checkbox]:disabled 
 #create-form .create-feedback {display:grid;min-width:0;font-size:13px;line-height:1.4;color:var(--k-error);overflow-wrap:anywhere}
 #create-form .create-feedback>span {grid-area:1/1}
 #create-form .create-feedback>[aria-hidden=true] {visibility:hidden;user-select:none}
-:is(#create-form,#vault-settings-view) .create-strength {display:grid;grid-template-columns:1fr auto;gap:4px 8px;font-size:13px;color:var(--k-on-surface-variant)}
-:is(#create-form,#vault-settings-view) .create-strength small {grid-column:1/-1;font-size:12px}
+:is(#create-form,.vs-panel) .create-strength {display:grid;grid-template-columns:1fr auto;gap:4px 8px;font-size:13px;color:var(--k-on-surface-variant)}
+:is(#create-form,.vs-panel) .create-strength small {grid-column:1/-1;font-size:12px}
 :is(#create-strength-text,#vs-strength) {color:var(--k-on-surface);font-weight:550}
 :is(#create-segments,#vs-meter) {display:grid;grid-template-columns:repeat(5,1fr);gap:4px;grid-column:1/-1}
 :is(#create-segments,#vs-meter) i {height:5px;border-radius:3px;background:var(--k-container-high)}
@@ -1504,11 +1495,11 @@ body :is(#generator,#access-view,#dashboard-view) input[type=checkbox]:disabled 
 #create-form .create-notice {margin:2px 0 4px;padding:0 4px;border-radius:0;color:var(--k-on-surface-variant);font-size:12px;line-height:1.5;text-align:center}
 #create-form :is(.primary,.neutral) {margin:0}
 @media(forced-colors:active) {
-  body :is(#access-view,#generator,#dashboard-view,#vault-settings-view) input[type=checkbox] {forced-color-adjust:none;border-color:ButtonText;background:Canvas;color:ButtonText}
-  body :is(#access-view,#generator,#dashboard-view,#vault-settings-view) input[type=checkbox]:checked {border-color:Highlight;background:Highlight;color:HighlightText}
+  body :is(#access-view,#generator,#dashboard-view,.vs-panel) input[type=checkbox] {forced-color-adjust:none;border-color:ButtonText;background:Canvas;color:ButtonText}
+  body :is(#access-view,#generator,#dashboard-view,.vs-panel) input[type=checkbox]:checked {border-color:Highlight;background:Highlight;color:HighlightText}
   body :is(#dashboard-view,#generator) input[type=checkbox]:not([role=switch]):checked::after {border-color:HighlightText}
-  body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role=switch] {forced-color-adjust:none;background:Canvas;color:CanvasText;border-color:CanvasText}
-  body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role=switch]:checked {background:Highlight;border-color:Highlight;color:HighlightText}
+  body :is(#generator,#access-view,.vs-panel) input.k-switch[role=switch] {forced-color-adjust:none;background:Canvas;color:CanvasText;border-color:CanvasText}
+  body :is(#generator,#access-view,.vs-panel) input.k-switch[role=switch]:checked {background:Highlight;border-color:Highlight;color:HighlightText}
   body :is(#dashboard-view,#generator) input[type=checkbox]:not([role=switch]) {forced-color-adjust:none;background:Canvas;border-color:CanvasText;color:CanvasText}
   body :is(#dashboard-view,#generator) input[type=checkbox]:not([role=switch]):checked {background:Highlight;border-color:Highlight}
   #gen-length::-webkit-slider-runnable-track {forced-color-adjust:none;outline:1px solid CanvasText;background:linear-gradient(to right,Highlight 0 var(--range-progress),Canvas var(--range-progress) 100%)}
@@ -1517,7 +1508,7 @@ body :is(#generator,#access-view,#dashboard-view) input[type=checkbox]:disabled 
   #gen-length::-webkit-slider-thumb {background:Canvas;border-color:CanvasText}
   :is(#create-segments,#vs-meter) i {border:1px solid CanvasText}:is(#create-segments,#vs-meter) i[data-on] {forced-color-adjust:none;background:Highlight}
 }
-@media(prefers-reduced-motion:reduce) {body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role=switch]::after {transition:none}}
+@media(prefers-reduced-motion:reduce) {body :is(#generator,#access-view,.vs-panel) input.k-switch[role=switch]::after {transition:none}}
 /* access-viewport-r2. This status lives outside the scrollable and clipped review stage. */
 #access-view > #toast {position:fixed;inset:auto auto calc(max(var(--phone-safe-bottom,env(safe-area-inset-bottom,0px)),var(--keyboard-inset,0px)) + 12px) 50%;z-index:8;margin:0;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:min(var(--k-layout-toast-max),calc(100vw - 28px));overflow-wrap:anywhere;pointer-events:none}
 #access-review-tools {min-width:0;max-width:100%}
@@ -1550,105 +1541,7 @@ body.recovery-presentation #access-view .window {border:0;border-radius:0;box-sh
 @media(max-width:599px) {body.recovery-presentation #access-view .window {min-height:0}}
 </style>
 <style>
-/* Current-vault settings use the same controls and palette as the access form. */
-body:has(> #vault-settings-view:not([hidden])) {display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:auto}
-body:has(> #vault-settings-view:not([hidden])) > .review-shell {flex:none}
-@scope (#vault-settings-view) {
- :scope {--vs-gutter:var(--k-control-pageInset);display:flex;flex:1 1 0;flex-direction:column;min-height:0;min-width:0;gap:var(--k-space-sm);padding:var(--k-space-sm) var(--vs-gutter) max(var(--k-space-md),env(safe-area-inset-bottom));color:var(--k-on-surface)}
- :scope,:scope * {box-sizing:border-box}
- .vs-preview,.vs-shell {width:min(100%,68rem);align-self:center}
- .vs-preview {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--k-space-xs) var(--k-space-md);color:var(--k-on-surface-variant)}
- .vs-preview label {display:inline-flex;align-items:center;gap:var(--k-space-sm)}
- .vs-session {position:relative;color:var(--k-on-surface);z-index:2}
- .vs-session summary,.vs-session button {min-height:var(--review-hit);padding:var(--k-space-xs) var(--k-space-sm);align-content:center;cursor:pointer;font:inherit;border-radius:var(--k-radius-control)}
- .vs-session div {position:absolute;inset:100% 0 auto auto;width:max-content;max-width:calc(100vw - 2rem);max-height:55dvh;overflow:auto;padding:var(--k-space-xs);background:var(--k-surface);border:1px solid var(--k-outline);border-radius:var(--k-radius-popover);box-shadow:var(--k-shadow)}
- .vs-session button {display:block;width:100%;text-align:start;background:transparent;border:0;color:inherit}.vs-session button:hover {background:var(--k-hover)}
- .vs-preview :is(label,small),.vs-note {font-size:.8125rem;line-height:1.5}
- .vs-preview small {overflow-wrap:anywhere}
- .vs-preview code {user-select:all}
- .vs-shell {--vs-canvas:color-mix(in srgb,var(--k-surface) 65%,var(--k-container));--vs-rule:color-mix(in srgb,var(--k-outline) 72%,var(--k-surface));container:vs-shell / inline-size;display:grid;grid-template:'head' auto 'body' minmax(0,1fr) 'feedback' auto 'actions' auto / minmax(0,1fr);flex:1;min-height:min(21rem,84dvh);overflow:hidden;border:var(--k-stroke-border) solid var(--k-outline);border-radius:16px;background:var(--vs-canvas)}
- .vs-header,.vs-actions {display:flex;align-items:center;gap:var(--k-space-md);padding:var(--k-space-md) var(--vs-gutter)}
- .vs-header {grid-area:head;border-bottom:var(--k-stroke-border) solid var(--k-outline)}
- .vs-header .neutral {flex:none}
- .vs-heading {min-width:0}
- .vs-heading h1 {margin:0;font-size:1.375rem;line-height:1.35}
- .vs-context {display:flex;align-items:center;flex-wrap:wrap;gap:var(--k-space-related);font-size:.8125rem;color:var(--k-on-surface-variant)}
- #vs-title,#vs-file {overflow-wrap:anywhere}
- .vs-actions {grid-area:actions;justify-content:flex-end;border-top:var(--k-stroke-border) solid var(--k-outline)}
- .vs-shell :is(.primary,.secondary,.neutral) {width:auto;min-height:max(var(--k-control-field),var(--review-hit));cursor:pointer}
- .vs-shell :is(.primary,.secondary,.neutral):disabled {cursor:default}
- .vs-shell :is(button,input,summary,select) {font-family:inherit}
- .vs-shell :is(button,summary,select):focus-visible,.vs-scroll:focus-visible {outline:var(--k-stroke-focus) solid var(--k-primary);outline-offset:-2px}
- .vs-body {grid-area:body;display:grid;grid-template-columns:212px minmax(0,1fr);min-height:0}
- .vs-side {display:grid;align-content:start;overflow:auto;gap:4px;padding:12px 8px;border-inline-end:1px solid var(--vs-rule);background:var(--k-container)}
- .vs-nav-item {position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 10px;border:0;border-radius:10px;background:transparent;color:var(--k-on-surface);font-size:14px;font-weight:600;line-height:1.4;text-align:start;cursor:pointer}
- .vs-nav-item:hover {background:var(--k-hover)}
- .vs-nav-item[aria-current="page"] {background:var(--k-primary-container);color:var(--k-on-primary-container)}
- .vs-nav-end,.vs-header .vs-cat-back {display:none}
- .vs-detail {display:flex;flex-direction:column;min-width:0;min-height:0}
- .vs-detail-head {display:flex;align-items:center;min-height:52px;padding:12px 24px 4px}
- #vs-cat-title {margin:0;font-size:20px;line-height:28px;font-weight:650}
- .vs-scroll {flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scroll-padding:var(--k-space-md);padding:6px 24px 24px}
- .vs-panel {display:grid;gap:12px;max-width:640px}
- .vs-slot {flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:var(--k-blue-c);color:var(--k-on-blue-c)}
- .vs-history-slot {background:var(--k-orange-c);color:var(--k-on-orange-c)}.vs-recycle-slot {background:var(--k-teal-c);color:var(--k-on-teal-c)}.vs-lock-slot {background:var(--k-rose-c);color:var(--k-on-rose-c)}
- .ico {width:var(--k-icon-md);height:var(--k-icon-md);display:block;flex:none;fill:none;stroke:currentColor;stroke-width:var(--k-icon-stroke);stroke-linecap:round;stroke-linejoin:round}
- .vs-card {display:grid;gap:var(--k-space-sm);min-width:0;padding:var(--k-space-lg);border:0;border-radius:14px;background:var(--k-surface)}
- :scope[data-contrast="high"] .vs-card {border:1px solid var(--k-outline)}
- .vs-field {display:grid;gap:var(--k-space-labelField);min-width:0}
- .vs-field>label,.vs-switch-row {font-weight:550;font-size:.9375rem}
- .field input {font:inherit;min-width:0;min-height:max(var(--review-hit),var(--k-control-field));height:auto;padding-block:var(--k-control-fieldPadV)}
- .vs-note {margin:0;color:var(--k-on-surface-variant);overflow-wrap:anywhere}
- .vs-key-note {display:grid;gap:var(--k-space-xs);padding:var(--k-space-sm) var(--k-space-md);border-radius:var(--k-radius-notice);background:var(--k-teal-c);color:var(--k-on-teal-c);overflow-wrap:anywhere}
- .vs-key-note p {margin:0}
- .vs-pair {display:grid;gap:var(--k-space-md);grid-template-columns:repeat(2,minmax(0,1fr))}
- .vs-switch-card {padding:0}
- .vs-switch-row {display:flex;align-items:center;justify-content:space-between;gap:var(--k-space-sm);min-height:var(--k-control-settingsRow);padding:var(--k-space-sm) var(--k-space-lg);border-radius:var(--k-radius-row);cursor:pointer}
- .vs-switch-row:has(input:disabled) {cursor:default}
- .vs-switch-row:not(:has(input:disabled)):hover {background:var(--k-hover)}
- .vs-credential-body,.vs-group {display:grid;gap:var(--k-space-md)}
- .vs-group {padding:var(--k-space-md) 0;border-block:var(--k-stroke-border) solid var(--k-outline)}
- .vs-password input {padding-inline-end:calc(var(--review-hit) + var(--k-space-sm))}
- .vs-eye {position:absolute;inset-inline-end:1px;top:50%;transform:translateY(-50%);display:grid;place-items:center;min-width:var(--review-hit);min-height:var(--review-hit);padding:0;border:0;border-radius:var(--k-radius-control);background:transparent;color:var(--k-on-surface-variant);cursor:pointer}
- .vs-eye:hover:enabled {background:var(--k-container-high)}.vs-eye:disabled {cursor:default}
- .vs-feedback {grid-area:feedback;min-width:0;max-height:35vh;max-height:35dvh;overflow:auto;overflow-wrap:anywhere}
- .vs-feedback p:not(:empty),.vs-recovery {margin:var(--k-space-sm) var(--vs-gutter);padding:var(--k-space-sm) var(--k-space-md);border-radius:var(--k-radius-notice)}
- .vs-feedback p:empty {display:none}#vs-error {background:var(--k-error-container);color:var(--k-on-error-container)}#vs-message {background:var(--k-container-high);color:var(--k-on-surface)}
- .vs-recovery {display:flex;flex-wrap:wrap;gap:var(--k-space-xs);padding:0}
- @media(min-width:600px) and (max-width:839px) {
-   :scope {--vs-gutter:var(--k-space-lg)}
- }
- @media(max-width:599px) {
-   :scope {--vs-gutter:var(--k-space-md);padding:var(--k-space-xs) var(--k-space-xs) max(var(--k-space-xs),env(safe-area-inset-bottom));gap:var(--k-space-xs)}
-   .vs-preview {padding-inline:var(--k-space-sm)}.vs-preview small {font-size:.75rem}
-   .vs-shell {grid-template:'head actions' auto 'body body' minmax(0,1fr) 'feedback feedback' auto / minmax(0,1fr) auto;border-radius:var(--k-radius-row)}
-   .vs-header,.vs-actions {padding:var(--k-space-xs);gap:var(--k-space-xs);border:0;border-bottom:var(--k-stroke-border) solid var(--k-outline)}
-   .vs-header .neutral {padding:0;width:var(--review-hit)}.vs-header .neutral span {display:none}
-   .vs-heading h1 {font-size:1rem}.vs-context {gap:var(--k-space-xs)}
-   .vs-actions button {min-width:var(--review-hit);padding-inline:var(--k-space-sm)}
-   .vs-switch-row {min-height:max(var(--review-hit),var(--k-control-settingsRow))}
- }
- @container vs-shell (max-width:599px) {
-   .vs-body {display:flex;flex-direction:column}
-   .vs-shell[data-vs-mobile="list"] .vs-detail,.vs-shell[data-vs-mobile="detail"] :is(.vs-side,#vs-back) {display:none}
-   .vs-shell[data-vs-mobile="detail"] .vs-cat-back {display:inline-flex;width:38px;height:38px;min-width:38px;padding:0;align-items:center;justify-content:center}
-   .vs-side {gap:0;margin:14px;padding:0;border:0;border-radius:14px;background:var(--k-surface)}
-   .vs-side .vs-nav-item {min-height:60px;padding:10px 14px;border-radius:0;color:var(--k-on-surface);background:transparent}
-   .vs-side .vs-nav-item:hover {background:var(--k-hover)}
-   .vs-nav-item+.vs-nav-item::before {content:"";position:absolute;inset:0 14px auto 52px;border-top:1px solid var(--vs-rule)}
-   .vs-nav-end {display:grid;margin-inline-start:auto;color:var(--k-on-surface-variant);transform:rotate(-90deg)}
-   .vs-detail {flex:1}
-   .vs-detail-head {padding:12px 16px 4px}
-   .vs-scroll {padding:6px 16px 20px}
-   .vs-pair {grid-template-columns:minmax(0,1fr)}
- }
- @media(pointer:coarse) {.vs-switch-row {min-height:4rem}}
-}
-@media(max-width:599px) {
- body:has(> #vault-settings-view:not([hidden])) .review-pages {flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
- body:has(> #vault-settings-view:not([hidden])) .review-pages a {display:inline-flex;align-items:center;flex:none;min-height:var(--review-hit);box-sizing:border-box}
-}
-@scope (#vault-settings-view) {
+@scope (#settings-view) {
 .confirm-dialog {
   box-sizing:border-box; margin:auto; width:min(var(--k-confirm-max),calc(100% - 2 * var(--k-confirm-edge)));
   max-width:none; max-height:calc(100dvh - var(--phone-safe-top,env(safe-area-inset-top)) - var(--phone-safe-bottom,env(safe-area-inset-bottom)) - 2 * var(--k-confirm-edge));
@@ -1821,12 +1714,12 @@ body :is(#editor-dialog,#reader-versions,#picker,#generator) :is(button,summary,
   outline:var(--k-stroke-focus) solid var(--k-primary);outline-offset:-2px;
 }
 body #editor-dialog #editor-dialog-content .editor-quiet:focus-visible {outline-offset:1px}
-body[data-contrast=standard] :is(#group-dialog,#editor-dialog,#generator,#vault-settings-view) input:is([type=text],[type=password],[type=number],[type=url],[type=email],:not([type])):focus-visible {
+body[data-contrast=standard] :is(#group-dialog,#editor-dialog,#generator,.vs-panel) input:is([type=text],[type=password],[type=number],[type=url],[type=email],:not([type])):focus-visible {
   --review-field-focus:var(--k-primary);
   outline:none;border-color:var(--review-field-focus);
   box-shadow:0 0 0 3px color-mix(in srgb,var(--review-field-focus) 22%,transparent);
 }
-body[data-contrast=standard] :is(#group-dialog,#editor-dialog,#generator,#vault-settings-view) input:is([type=text],[type=password],[type=number],[type=url],[type=email],:not([type]))[aria-invalid=true]:focus-visible {
+body[data-contrast=standard] :is(#group-dialog,#editor-dialog,#generator,.vs-panel) input:is([type=text],[type=password],[type=number],[type=url],[type=email],:not([type]))[aria-invalid=true]:focus-visible {
   --review-field-focus:var(--k-error);
 }
 /* The same native checkbox is used by tags, field protection and generation. */
@@ -1843,7 +1736,7 @@ body #dashboard-view .field-protection {
 body #dashboard-view .field-protection:has(input:checked) {
   background:var(--k-primary-container);color:var(--k-on-primary-container);
 }
-body :is(#access-view,#dashboard-view,#vault-settings-view,#generator) input[type=checkbox]:focus-visible {
+body :is(#access-view,#dashboard-view,.vs-panel,#generator) input[type=checkbox]:focus-visible {
   outline:var(--k-stroke-focus) solid var(--k-primary);outline-offset:2px;
 }
 body #editor-dialog.draft-tag-dialog #editor-dialog-cancel {
@@ -1866,28 +1759,6 @@ body #editor-dialog .editor-quiet {border-radius:999px}
     background:color-mix(in srgb,var(--k-surface) 94%,transparent);border-color:var(--liquid-rim);
     box-shadow:inset 0 1px var(--liquid-sheen),0 12px 24px -20px var(--k-primary);
   }
-  #vault-settings-view[data-liquid=high]:not([data-contrast=high]) .vs-shell {
-    background:radial-gradient(ellipse at 6% 0%,var(--k-primary-container),transparent 62%),
-      radial-gradient(ellipse at 92% 18%,var(--k-rose-c),transparent 52%),
-      radial-gradient(ellipse at 18% 100%,var(--k-teal-c),transparent 58%),var(--vs-canvas);
-  }
-  #vault-settings-view[data-liquid=high]:not([data-contrast=high]) .vs-detail {background:color-mix(in srgb,var(--k-surface) 28%,transparent)}
-  #vault-settings-view[data-liquid=high]:not([data-contrast=high]) .vs-side {
-    background:color-mix(in srgb,var(--k-surface) 52%,transparent);
-    -webkit-backdrop-filter:blur(20px) saturate(165%);backdrop-filter:blur(20px) saturate(165%);
-  }
-  #vault-settings-view[data-liquid=high]:not([data-contrast=high]) .vs-card {
-    background:color-mix(in srgb,var(--k-surface) 92%,transparent);box-shadow:inset 0 1px var(--liquid-sheen);
-  }
-  @container vs-shell (max-width:599px) {
-    #vault-settings-view[data-liquid=high]:not([data-contrast=high]) .vs-side {background:color-mix(in srgb,var(--k-surface) 92%,transparent)}
-  }
-  #vault-settings-view[data-liquid=high]:not([data-contrast=high]) #vs-back {border-radius:999px;box-shadow:inset 0 1px var(--liquid-rim)}
-  #vault-settings-view[data-liquid=high]:not([data-contrast=high]) :is(.vs-header,.vs-actions) {
-    -webkit-backdrop-filter:blur(22px) saturate(190%);backdrop-filter:blur(22px) saturate(190%);
-    background:linear-gradient(135deg,var(--liquid-sheen),transparent 56%),color-mix(in srgb,var(--k-surface) 80%,var(--k-container));
-    border-color:var(--liquid-rim);
-  }
   body[data-liquid=high]:not([data-contrast=high]) :is(#vault-info-panel,#file-menu,#entry-menu,#sort-menu,#field-popover,.preview-option-list,.vs-session div,.review-tool-panel) {
     background:linear-gradient(142deg,var(--liquid-sheen),transparent 43%),color-mix(in srgb,var(--k-surface) var(--glass-menu),transparent);
     -webkit-backdrop-filter:blur(28px) saturate(200%);backdrop-filter:blur(28px) saturate(200%);
@@ -1907,7 +1778,7 @@ body #editor-dialog .editor-quiet {border-radius:999px}
   @media(max-width:599px) {
     body[data-liquid=high]:not([data-contrast=high]) :is(#editor-dialog:is(.draft-tag-dialog,.destination-dialog),#generator) {border-radius:22px 22px 0 0}
   }
-  body[data-liquid=high]:not([data-contrast=high]) :is(.group-dialog-actions,.confirm-actions,.gen-actions,.editor-footer,.vs-actions) button,
+  body[data-liquid=high]:not([data-contrast=high]) :is(.group-dialog-actions,.confirm-actions,.gen-actions,.editor-footer) button,
   body[data-liquid=high]:not([data-contrast=high]) :is(.tinted-action,#editor-dialog .editor-quiet) {border-radius:999px}
   body[data-liquid=high]:not([data-contrast=high]) #editor-dialog.draft-tag-dialog #editor-dialog-cancel {box-shadow:inset 0 1px var(--liquid-rim)}
   body[data-liquid=high]:not([data-contrast=high]) :is(#editor-dialog .tag-option,#editor-dialog .editor-choice-list button,.version-list button,.gen-types label,#picker [data-pick]) {border-radius:12px}
@@ -1920,7 +1791,7 @@ body #editor-dialog .editor-quiet {border-radius:999px}
   body[data-liquid=high]:not([data-contrast=high]) #gen-length::-webkit-slider-thumb {box-shadow:0 2px 8px color-mix(in srgb,var(--k-primary) 32%,transparent)}
   body[data-liquid=high]:not([data-contrast=high]) #gen-length::-moz-range-thumb {box-shadow:0 2px 8px color-mix(in srgb,var(--k-primary) 32%,transparent)}
   body[data-liquid=high]:not([data-contrast=high]) :is(.k-select,.editor-control) {border-radius:12px;border-color:var(--liquid-rim)}
-  body[data-liquid=high]:not([data-contrast=high]) :is(#group-dialog,#editor-dialog,#generator,#vault-settings-view) input:is([type=text],[type=password],[type=number],[type=url],[type=email],:not([type])) {
+  body[data-liquid=high]:not([data-contrast=high]) :is(#group-dialog,#editor-dialog,#generator,.vs-panel) input:is([type=text],[type=password],[type=number],[type=url],[type=email],:not([type])) {
     border-radius:12px;background:color-mix(in srgb,var(--k-surface) 89%,transparent);
   }
   body[data-liquid=high]:not([data-contrast=high]) :is(#dashboard-view,#generator) input[type=checkbox]:not([role=switch]):not(:checked) {
@@ -1932,17 +1803,17 @@ body #editor-dialog .editor-quiet {border-radius:999px}
     background:linear-gradient(155deg,color-mix(in srgb,var(--k-primary) 90%,var(--k-on-primary)),var(--k-primary));
     border-color:transparent;box-shadow:inset 0 1px var(--liquid-sheen),0 3px 10px -4px var(--k-primary);
   }
-  body[data-liquid=high]:not([data-contrast=high]) :is(#generator,#access-view,#vault-settings-view) input.k-switch[role=switch] {
+  body[data-liquid=high]:not([data-contrast=high]) :is(#generator,#access-view,.vs-panel) input.k-switch[role=switch] {
     border-color:var(--liquid-rim);background:color-mix(in srgb,var(--k-on-surface) 20%,var(--k-container-high));
     box-shadow:inset 0 1px 2px color-mix(in srgb,var(--k-on-surface) 20%,transparent);
   }
-  body[data-liquid=high]:not([data-contrast=high]) :is(#generator,#access-view,#vault-settings-view) input.k-switch[role=switch]::after {
+  body[data-liquid=high]:not([data-contrast=high]) :is(#generator,#access-view,.vs-panel) input.k-switch[role=switch]::after {
     background:var(--k-surface);box-shadow:0 2px 6px color-mix(in srgb,var(--k-on-surface) 24%,transparent);
   }
-  body[data-liquid=high]:not([data-contrast=high]) :is(#generator,#access-view,#vault-settings-view) input.k-switch[role=switch]:checked {
+  body[data-liquid=high]:not([data-contrast=high]) :is(#generator,#access-view,.vs-panel) input.k-switch[role=switch]:checked {
     background:var(--k-primary);border-color:var(--k-primary);box-shadow:inset 0 1px var(--liquid-sheen);
   }
-  body[data-liquid=high]:not([data-contrast=high]) :is(#generator,#access-view,#vault-settings-view) input.k-switch[role=switch]:checked::after {background:var(--k-on-primary)}
+  body[data-liquid=high]:not([data-contrast=high]) :is(#generator,#access-view,.vs-panel) input.k-switch[role=switch]:checked::after {background:var(--k-on-primary)}
 }
 @scope (#settings-view) {
 * { box-sizing: border-box; }
@@ -2012,6 +1883,57 @@ h1, h2, h3, h4, p { margin: 0; }
   pointer-events: none;
   color: var(--on-surface-variant);
 }
+/* All vault form colors follow the settings window, including local preview themes. */
+:is(.vs-panel,#vs-feedback,#vs-preview-tools) {
+  --review-hit:var(--target,36px);
+  --k-container:var(--container); --k-container-high:var(--container-high); --k-surface:var(--surface);
+  --k-primary:var(--primary); --k-on-primary:var(--on-primary); --k-primary-container:var(--primary-container);
+  --k-on-primary-container:var(--on-primary-container); --k-on-surface:var(--on-surface);
+  --k-on-surface-variant:var(--on-surface-variant); --k-hover:var(--hover); --k-outline:var(--outline);
+}
+#vs-preview-tools { display:flex; flex-basis:100%; flex-wrap:wrap; align-items:center; gap:4px 16px; color:var(--on-surface-variant); }
+.vs-preview-hint { font-size:12px; overflow-wrap:anywhere; }
+.vs-preview-hint code { user-select:all; }
+.vs-session { position:relative; z-index:2; }
+.vs-session summary,.vs-session button { min-height:var(--review-hit); align-content:center; padding:4px 8px; border-radius:8px; cursor:pointer; }
+.vs-session div { position:absolute; top:100%; left:0; width:max-content; max-width:min(240px,80vw); max-height:55dvh; overflow:auto; padding:4px; border:1px solid var(--outline); border-radius:12px; background:var(--surface); box-shadow:var(--k-shadow); }
+.vs-session button { display:block; width:100%; text-align:start; }
+.vs-session button:hover { background:var(--hover); }
+.vs-panel { min-width:0; }
+.vs-panel input:not([type="checkbox"]) { min-width:0; min-height:var(--target); padding:5px 10px; border:1px solid var(--rule); border-radius:10px; background:var(--container); color:var(--on-surface); }
+.vs-panel input:focus-visible { outline:2px solid var(--primary); outline-offset:-1px; }
+.vs-input-row input { width:58%; max-width:300px; }
+.vs-panel .row > label { font-weight:600; }
+.vs-value,.vs-gen-chip { min-width:0; overflow-wrap:anywhere; }
+.vs-value { text-align:end; color:var(--on-surface-variant); }
+.vs-num-wrap { display:inline-flex; align-items:center; gap:6px; }
+.vs-num-wrap input { width:78px; text-align:end; }
+.vs-unit,.vs-quiet-caption { color:var(--on-surface-variant); font-size:12px; }
+.vs-switch-row { cursor:pointer; }
+.vs-switch-row:not(:has(:disabled)):hover { background:var(--hover); }
+.vs-cred-card { padding:14px; }
+.vs-credential-body,.vs-group,.vs-field { display:grid; min-width:0; gap:10px; }
+.vs-group { padding:12px 0; border-block:1px solid var(--rule); }
+.vs-field { gap:5px; }
+.vs-field > label { font-weight:600; }
+.vs-field .vs-password { position:relative; }
+.vs-panel .vs-password input { padding-inline-end:calc(var(--target) + 8px); }
+.vs-eye { position:absolute; inset-inline-end:1px; top:50%; transform:translateY(-50%); display:grid; place-items:center; width:var(--target); min-height:var(--target); padding:0; border-radius:8px; color:var(--on-surface-variant); }
+.vs-eye:hover:enabled { background:var(--hover); }
+.vs-eye .ico { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:var(--k-icon-stroke); stroke-linecap:round; stroke-linejoin:round; }
+.vs-gen-chip,.vs-quiet-caption { text-align:center; }
+.vs-gen-chip { padding:7px 10px; border-radius:8px; background:var(--container); font-size:13px; }
+.vs-cred-actions,.vs-recovery { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
+.vs-panel :is(.primary,.secondary),.vs-recovery button { width:auto; min-height:var(--target); padding:4px 16px; border-radius:999px; }
+#vs-feedback { min-width:0; max-height:36%; overflow:auto; padding:8px var(--content-inset,16px); }
+#vs-feedback p:not(:empty) { padding:7px 10px; border-radius:10px; background:var(--container-high); overflow-wrap:anywhere; }
+#vs-feedback #vs-error:not(:empty) { background:var(--s-error-container,var(--k-error-container)); color:var(--s-on-error-container,var(--k-on-error-container)); }
+#vs-feedback p:empty { display:none; }
+#vs-feedback .vs-recovery { margin-top:6px; }
+[data-layout="single"] .vs-input-row { align-items:stretch; flex-direction:column; gap:4px; padding-block:9px; }
+[data-layout="single"] .vs-input-row input,[data-layout="single"] #vs-cred-apply { width:100%; max-width:none; }
+[data-contrast="more"] .vs-panel .rows { border:1px solid var(--outline); }
+@media (pointer:coarse),(max-width:599px) { #vs-preview-tools { --review-hit:44px; } }
 /* Device bounds are also the coordinate space for each time menu. */
 .device {
   /* One content axis and one canvas for each category. Groups sit above it
@@ -2059,6 +1981,8 @@ h1, h2, h3, h4, p { margin: 0; }
 .shell { display: grid; grid-template-columns: 212px minmax(0,1fr); flex: 1; min-height: 0; }
 [data-layout="single"] .shell { display: flex; flex-direction: column; }
 .side {
+  min-height: 0;
+  overflow: auto;
   display: grid;
   align-content: start;
   gap: 4px;
@@ -2080,12 +2004,27 @@ h1, h2, h3, h4, p { margin: 0; }
 .nav-item:hover, .back:hover { background: var(--hover); }
 .nav-item[aria-current=page] { color: var(--on-primary-container); background: var(--primary-container); }
 .mark { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; flex: none; }
-.mark[data-cat=appearance] { background: var(--blue-c); color: var(--on-blue-c); }
+.mark:is([data-cat=appearance],[data-cat=vault-general]) { background: var(--blue-c); color: var(--on-blue-c); }
 .mark[data-cat=security] { background: var(--teal-c); color: var(--on-teal-c); }
-.mark[data-cat=clipboard] { background: var(--rose-c); color: var(--on-rose-c); }
+.mark:is([data-cat=clipboard],[data-cat=vault-credentials]) { background: var(--rose-c); color: var(--on-rose-c); }
+.mark[data-cat=vault-history] { background: var(--orange-c); color: var(--on-orange-c); }
 .home { min-height: 0; overflow: auto; padding: 12px 16px 20px; }
-.home h3 { margin: 0 0 16px; font-size: 24px; }
-.home nav { overflow: hidden; border-radius: 14px; background: var(--group); }
+.home-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 14px; }
+.home h3 { margin:0; font-size:24px; }
+.home-group + .home-group { margin-top:18px; }
+.nav-group-label,.home-group h4 { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px; color:var(--on-surface-variant); font-size:12px; font-weight:600; }
+.nav-group-label { padding:2px 10px; }
+.nav-group-label:not(:first-child) { margin-top:12px; }
+.home-group h4 { margin:0 0 7px 4px; padding:0; font-size:13px; }
+.vs-nav-vault-name { min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.nav-ro-badge { padding:1px 6px; border-radius:8px; background:var(--container-high); font-size:11px; }
+.chrome:has(.chrome-title) { display:grid; grid-template-columns:1fr auto 1fr; }
+.chrome-title { grid-column:2; text-align:center; }
+.settings-close { display:inline-grid; flex:none; place-items:center; justify-self:end; width:32px; height:32px; padding:0; border-radius:50%; color:var(--on-surface-variant); }
+.settings-close:hover { background:var(--hover); }
+.settings-close .glyph { width:16px; height:16px; }
+.home-head .settings-close,[data-input="touch"] .settings-close { width:44px; height:44px; }
+.home-group-items { overflow: hidden; border-radius: 14px; background: var(--group); }
 .home .nav-item { position: relative; min-height: 64px; padding: 12px 14px; border-radius: 0; }
 .home .nav-item + .nav-item::before {
   position: absolute;
@@ -2286,7 +2225,7 @@ h1, h2, h3, h4, p { margin: 0; }
       var(--canvas);
   }
   .settings-shell[data-material="liquid"][data-contrast="normal"] .detail { background:color-mix(in srgb,var(--surface) 28%,transparent); }
-  .settings-shell[data-material="liquid"][data-contrast="normal"] :is(.rows,.pick,.home nav) { background:color-mix(in srgb,var(--surface) 90%,transparent); box-shadow:inset 0 1px color-mix(in srgb,var(--surface) 60%,transparent); }
+  .settings-shell[data-material="liquid"][data-contrast="normal"] :is(.rows,.pick,.home-group-items) { background:color-mix(in srgb,var(--surface) 90%,transparent); box-shadow:inset 0 1px color-mix(in srgb,var(--surface) 60%,transparent); }
   .settings-shell[data-material="liquid"][data-contrast="normal"] .pick[aria-pressed=true] { border-color:var(--primary); background:color-mix(in srgb,var(--primary-container) 78%,var(--surface)); }
   .settings-shell[data-material="liquid"][data-contrast="normal"] :is(.side, .chrome) {
     background: color-mix(in srgb, var(--surface) 52%, transparent);
@@ -2313,7 +2252,7 @@ h1, h2, h3, h4, p { margin: 0; }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   .settings-shell[data-material="liquid"][data-contrast="normal"] { background: var(--canvas); }
   .settings-shell[data-material="liquid"][data-contrast="normal"] .detail { background:var(--canvas); }
-  .settings-shell[data-material="liquid"][data-contrast="normal"] :is(.rows,.pick,.home nav) { background:var(--group); box-shadow:none; }
+  .settings-shell[data-material="liquid"][data-contrast="normal"] :is(.rows,.pick,.home-group-items) { background:var(--group); box-shadow:none; }
   .settings-shell[data-material="liquid"][data-contrast="normal"] .pick[aria-pressed=true] { background:var(--primary-container); }
   .settings-shell[data-material="liquid"][data-contrast="normal"] .side { background: var(--container); }
   .settings-shell[data-material="liquid"][data-contrast="normal"] :is(.chrome, .time-menu) { background: var(--canvas); }
@@ -2647,8 +2586,8 @@ body #dashboard-view .field-protection input[type="checkbox"][role="switch"]:foc
   padding:10px 12px 14px;
 }
 
-/* 2. Precision borderless macOS switch across ALL pages (#vault-settings-view, #access-view, #generator) */
-body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role="switch"] {
+/* 2. Precision borderless macOS switch across ALL pages (.vs-panel, #access-view, #generator) */
+body :is(#generator,#access-view,.vs-panel) input.k-switch[role="switch"] {
   appearance:none; -webkit-appearance:none;
   position:relative; display:inline-flex; align-items:center;
   justify-content:flex-start; place-content:center flex-start;
@@ -2659,82 +2598,34 @@ body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role="swit
   box-shadow:inset 0 1px 2px color-mix(in srgb, var(--k-on-surface) 20%, transparent);
   cursor:pointer; transition:background .16s ease, box-shadow .16s ease;
 }
-body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role="switch"]::after {
+body :is(#generator,#access-view,.vs-panel) input.k-switch[role="switch"]::after {
   content:""; position:static; display:block; flex:none; margin:0; padding:0;
   width:18px; height:18px; border:0; border-radius:50%;
   background:var(--k-on-primary);
   box-shadow:0 1.5px 4px color-mix(in srgb, var(--k-on-surface) 26%, transparent);
   transform:translateX(0); transition:transform 155ms cubic-bezier(.2,1.25,.4,1);
 }
-body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role="switch"]:checked {
+body :is(#generator,#access-view,.vs-panel) input.k-switch[role="switch"]:checked {
   background:var(--k-primary);
 }
-body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role="switch"]:checked::after {
+body :is(#generator,#access-view,.vs-panel) input.k-switch[role="switch"]:checked::after {
   transform:translateX(16px); background:var(--k-on-primary);
 }
-body[data-liquid="high"]:not([data-contrast="high"]) :is(#generator,#access-view,#vault-settings-view) input.k-switch[role="switch"]:checked {
+body[data-liquid="high"]:not([data-contrast="high"]) :is(#generator,#access-view,.vs-panel) input.k-switch[role="switch"]:checked {
   background:linear-gradient(180deg, color-mix(in srgb, var(--k-primary) 88%, var(--k-on-primary)), var(--k-primary));
   box-shadow:inset 0 1px var(--liquid-sheen), 0 4px 10px -5px var(--k-primary);
 }
 @media(forced-colors:active) {
-  body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role="switch"] {
+  body :is(#generator,#access-view,.vs-panel) input.k-switch[role="switch"] {
     forced-color-adjust:none; background:Canvas; border:1.5px solid CanvasText;
   }
-  body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role="switch"]::after { background:CanvasText; box-shadow:none; }
-  body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role="switch"]:checked { background:Highlight; border-color:Highlight; }
-  body :is(#generator,#access-view,#vault-settings-view) input.k-switch[role="switch"]:checked::after { background:HighlightText; }
-}
-
-/* 3. #vault-settings-view (当前库设置) Desktop & Phone unification */
-#vault-settings-view .vs-shell :is(.primary,.secondary,.neutral) {
-  min-height:34px; height:34px; padding:0 16px; border-radius:999px; font-size:13.5px; font-weight:550;
-}
-#vault-settings-view #vs-back {
-  min-height:32px; height:32px; padding:0 13px 0 9px; gap:4px; font-size:13px;
-}
-#vault-settings-view :is(#vs-back,#vs-cat-back) svg { width:15px; height:15px; }
-#vault-settings-view .vs-card :is(input:not([type="checkbox"]), .k-select) {
-  background:color-mix(in srgb, var(--k-container) 78%, var(--k-surface));
-  border-color:color-mix(in srgb, var(--k-outline) 85%, transparent);
-  border-radius:12px;
-}
-#vault-settings-view[data-liquid="high"]:not([data-contrast="high"]) :is(#vs-back, #vs-cat-back, #vs-cancel) {
-  background:linear-gradient(180deg, color-mix(in srgb, var(--k-surface) 96%, transparent), color-mix(in srgb, var(--k-surface) 84%, var(--k-container)));
-  color:var(--k-on-surface);
-  border:1px solid color-mix(in srgb, var(--k-on-surface) 11%, var(--liquid-rim));
-  box-shadow:inset 0 1px var(--liquid-sheen), 0 1.5px 4px color-mix(in srgb, var(--k-on-surface) 10%, transparent);
-}
-#vault-settings-view[data-liquid="high"]:not([data-contrast="high"]) :is(#vs-back, #vs-cat-back, #vs-cancel):hover:enabled {
-  background:var(--k-surface);
-}
-#vault-settings-view[data-liquid="high"]:not([data-contrast="high"]) #vs-save:enabled {
-  background:linear-gradient(180deg, color-mix(in srgb, var(--k-primary) 88%, var(--k-on-primary)), var(--k-primary));
-  color:var(--k-on-primary); border:0;
-  box-shadow:inset 0 1px var(--liquid-sheen), 0 4px 12px -4px var(--k-primary);
-}
-#vault-settings-view[data-liquid="high"]:not([data-contrast="high"]) #vs-generate-key {
-  background:linear-gradient(165deg, color-mix(in srgb, var(--k-primary-container) 88%, var(--k-surface)), color-mix(in srgb, var(--k-primary-container) 80%, var(--k-primary) 20%));
-  color:var(--k-on-primary-container);
-  border:1px solid color-mix(in srgb, var(--k-primary) 22%, var(--liquid-rim));
-  box-shadow:inset 0 1px var(--liquid-sheen), 0 3px 10px -6px color-mix(in srgb, var(--k-primary) 55%, transparent);
-}
-/* Mobile #vault-settings-view topbar: match mobile editor (< circle + pill 保存, hide redundant 取消!) */
-body[data-device="phone"] #vault-settings-view #vs-cancel { display:none; }
-body[data-device="phone"] #vault-settings-view :is(#vs-back,#vs-cat-back) {
-  width:38px; height:38px; min-width:38px; min-height:38px; padding:0; justify-content:center;
-}
-body[data-device="phone"] #vault-settings-view #vs-save {
-  min-width:0; min-height:38px; height:38px; padding:0 18px; white-space:nowrap;
-}
-body[data-device="phone"] #vault-settings-view .vs-actions { padding-inline:4px 12px; }
-@media(max-width:599px) {
-  #vault-settings-view #vs-cancel { display:none; }
-  #vault-settings-view :is(#vs-back,#vs-cat-back) { width:38px; height:38px; min-width:38px; min-height:38px; padding:0; justify-content:center; }
-  #vault-settings-view #vs-save { min-width:0; min-height:38px; height:38px; padding:0 18px; white-space:nowrap; }
+  body :is(#generator,#access-view,.vs-panel) input.k-switch[role="switch"]::after { background:CanvasText; box-shadow:none; }
+  body :is(#generator,#access-view,.vs-panel) input.k-switch[role="switch"]:checked { background:Highlight; border-color:Highlight; }
+  body :is(#generator,#access-view,.vs-panel) input.k-switch[role="switch"]:checked::after { background:HighlightText; }
 }
 
 /* 4. Unify ALL Popovers & Dialogs (标签, 库信息, 条目历史, 生成器, 分组, 编辑, 确认弹窗) */
-body[data-liquid="high"]:not([data-contrast="high"]) :is(#vault-info-panel, #editor-dialog, #group-dialog, #generator, #reader-versions, #confirmation-dialog, #vault-settings-view .confirm-dialog, dialog#picker) {
+body[data-liquid="high"]:not([data-contrast="high"]) :is(#vault-info-panel, #editor-dialog, #group-dialog, #generator, #reader-versions, #confirmation-dialog, #settings-view .confirm-dialog, dialog#picker) {
   border-radius:20px;
   border:1px solid var(--liquid-rim);
   background:linear-gradient(148deg, var(--liquid-sheen), transparent 44%), color-mix(in srgb, var(--k-surface) 90%, transparent);
@@ -2774,7 +2665,7 @@ body .tag-filter-dialog .filter-tags button:hover { background:color-mix(in srgb
 }
 #reader-versions .version-empty .empty-mark svg { width:22px; height:22px; }
 
-/* Confirmation dialogs (#confirmation-dialog & #vault-settings-view .confirm-dialog):
+/* Confirmation dialogs (#confirmation-dialog & #settings-view .confirm-dialog):
    Clean 1-row desktop layout (no broken 2+1 wrap!), unified 34px macOS Liquid Glass pills! */
 body .confirm-dialog { width:min(452px, calc(100% - 28px)); padding:22px 24px; }
 body .confirm-dialog h2 { font-size:17px; line-height:24px; }
@@ -2845,8 +2736,7 @@ body[data-liquid="high"]:not([data-contrast="high"]) :is(#editor-dialog .solid:e
       <a href="#standards" data-review-page="standards">设计标准</a>
       <a href="#access" data-review-page="access">打开与解锁</a>
       <a href="#dashboard" data-review-page="dashboard">Dashboard 与条目编辑</a>
-      <a href="#settings" data-review-page="settings">应用设置</a>
-      <a href="#vault-settings" data-review-page="vault-settings">当前库设置</a>
+      <a href="#settings" data-review-page="settings">设置</a>
     </nav>
     <div class="review-device-switch" id="global-device" role="group" aria-label="预览设备尺寸">
       <button type="button" value="desktop" aria-pressed="true">桌面</button>
@@ -2861,7 +2751,7 @@ body[data-liquid="high"]:not([data-contrast="high"]) :is(#editor-dialog .solid:e
     <div class="review-global-group" id="global-icon-packs" data-review-icons role="group" aria-label="图标风格"><small>图标</small></div>
   </div>
 </header>
-<section id="settings-view" hidden aria-label="应用设置设计稿">
+<section id="settings-view" hidden aria-label="设置设计稿">
 <!-- Bundled icon sources. Paths are unchanged; preview sets their size and color.
 Solar: 480 Design, https://www.figma.com/community/file/1166831539721848736. CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/.
 Package: @iconify-json/solar@1.2.18.
@@ -2918,86 +2808,61 @@ Package: @iconify-json/hugeicons@1.2.36.
     <label>预览设备<span class="review-select"><select data-preview="viewport"><option value="review">桌面评审窗口</option><option value="desktop">桌面设置窗口</option><option value="phone">手机竖屏</option><option value="phone-landscape">手机横屏</option><option value="tablet">平板</option><option value="tablet-split">平板分屏</option><option value="auto">当前视口</option></select><span class="review-value" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#settings-mingcute-fill-down" width="24" height="24"/></svg></span></label>
     <label>快速解锁<span class="review-select"><select data-preview="device"><option value="touch-id">Touch ID</option><option value="face-id">Face ID</option><option value="hello">Windows Hello</option><option value="device">设备验证</option><option value="unavailable">设备不支持</option></select><span class="review-value" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#settings-mingcute-fill-down" width="24" height="24"/></svg></span></label>
     <label>密码库<span class="review-select"><select data-preview="vault"><option value="unlocked">已解锁</option><option value="locked">已锁定</option><option value="none">未打开</option></select><span class="review-value" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#settings-mingcute-fill-down" width="24" height="24"/></svg></span></label>
+    <aside id="vs-preview-tools" hidden aria-label="库设置评审工具">
+      <label for="vs-scenario">库写入状态 <span class="k-select"><select id="vs-scenario"><option value="ok">可编辑</option><option value="readonly">只读</option><option value="space">磁盘空间不足</option><option value="permission">文件访问权限失效</option><option value="external">外部修改</option><option value="unknown">写入结果未知</option></select><span class="k-select-value" aria-hidden="true">可编辑</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></label>
+      <details class="vs-session" id="vs-session"><summary>会话操作</summary><div>
+        <button type="button" data-vs-session="manual">锁定密码库</button><button type="button" data-vs-session="idle">达到空闲时限</button>
+        <button type="button" data-vs-session="screen-lock">模拟锁屏</button><button type="button" data-vs-session="sleep">模拟睡眠</button>
+        <button type="button" data-vs-session="close">模拟关闭窗口</button><button type="button" data-vs-session="quit">模拟退出应用</button>
+      </div></details>
+      <small class="vs-preview-hint">仅用虚构输入。不读写文件。<span id="vs-initial-hint">示例主密码：<code>Sample-Vault-42!</code>。无需密钥文件。</span></small>
+    </aside>
     <output class="preview-size" data-preview-size aria-label="当前布局"></output>
   </section>
   <div class="preview-stage">
-    <div class="settings-shell device" data-layout="sidebar" data-input="pointer" data-theme="light" data-palette="ocean" aria-label="应用设置"></div>
+    <div class="settings-shell device" data-layout="sidebar" data-input="pointer" data-theme="light" data-palette="ocean" aria-label="设置"></div>
   </div>
-  <noscript>请启用脚本以使用设置预览。</noscript>
-</div>
-</section>
-<section id="vault-settings-view" hidden aria-labelledby="vs-heading">
-  <aside class="vs-preview" aria-label="库设置评审工具">
-    <label for="vs-scenario">预览状态 <span class="k-select"><select id="vs-scenario"><option value="ok">可编辑</option><option value="readonly">只读</option><option value="space">磁盘空间不足</option><option value="permission">文件访问权限失效</option><option value="external">外部修改</option><option value="unknown">写入结果未知</option></select><span class="k-select-value" aria-hidden="true">可编辑</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></label>
-    <details class="vs-session"><summary>会话操作</summary><div>
-      <button type="button" data-vs-session="manual">锁定密码库</button><button type="button" data-vs-session="idle">达到空闲时限</button>
-      <button type="button" data-vs-session="screen-lock">模拟锁屏</button><button type="button" data-vs-session="sleep">模拟睡眠</button>
-      <button type="button" data-vs-session="close">模拟关闭窗口</button><button type="button" data-vs-session="quit">模拟退出应用</button>
-    </div></details>
-    <small>仅用虚构输入。不读写文件。<span id="vs-initial-hint">示例主密码：<code>Sample-Vault-42!</code>。无需密钥文件。</span></small>
-  </aside>
-  <div class="vs-shell" data-vs-mobile="list">
-    <header class="vs-header">
-      <button id="vs-back" class="neutral" type="button" aria-label="返回工作区"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-back"/></svg><span>返回工作区</span></button>
-      <button id="vs-cat-back" class="neutral vs-cat-back" type="button" aria-label="返回分类列表"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-back"/></svg></button>
-      <div class="vs-heading"><h1 id="vs-heading" tabindex="-1">当前库设置</h1><div class="vs-context"><span id="vs-title">个人密码库</span></div></div>
-    </header>
-    <div class="vs-body">
-      <nav class="vs-side" aria-label="当前库设置分类">
-        <button id="vs-nav-general" type="button" class="vs-nav-item" data-vs-cat="general" aria-controls="vs-panel-general" aria-current="page"><span class="vs-slot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-vault"/></svg></span>常规<span class="vs-nav-end" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></button>
-        <button id="vs-nav-history" type="button" class="vs-nav-item" data-vs-cat="history" aria-controls="vs-panel-history"><span class="vs-slot vs-history-slot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-timer"/></svg></span>条目历史<span class="vs-nav-end" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></button>
-        <button id="vs-nav-recycle" type="button" class="vs-nav-item" data-vs-cat="recycle" aria-controls="vs-panel-recycle"><span class="vs-slot vs-recycle-slot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-trash"/></svg></span>回收站<span class="vs-nav-end" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></button>
-        <button id="vs-nav-credentials" type="button" class="vs-nav-item" data-vs-cat="credentials" aria-controls="vs-panel-credentials"><span class="vs-slot vs-lock-slot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-lock"/></svg></span>解锁凭据<span class="vs-nav-end" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></button>
-      </nav>
-      <div class="vs-detail">
-        <div class="vs-detail-head"><h2 id="vs-cat-title" tabindex="-1">常规</h2></div>
-        <div class="vs-scroll" tabindex="0" aria-label="当前库设置内容" role="region">
-          <section class="vs-panel" id="vs-panel-general" data-vs-panel="general" aria-labelledby="vs-nav-general">
-            <div class="vs-card">
-              <div class="vs-field"><label for="vs-name">库名</label><div class="field"><input id="vs-name" type="text" value="个人密码库" autocomplete="off" required aria-describedby="vs-file-note"></div></div>
-              <p id="vs-file-note" class="vs-note">文件名：<bdi id="vs-file">Personal.kdbx</bdi>（更改库名不会重命名文件）</p>
-            </div>
-          </section>
-          <section class="vs-panel" id="vs-panel-history" data-vs-panel="history" aria-labelledby="vs-nav-history" hidden>
-            <div class="vs-card">
-              <div class="vs-pair">
-                <div class="vs-field"><label for="vs-count">每个条目的版本上限</label><div class="field"><input type="number" id="vs-count" value="10" min="0" step="1" required aria-describedby="vs-history-note"></div></div>
-                <div class="vs-field"><label for="vs-size">每个条目的大小上限（MiB）</label><div class="field"><input type="number" id="vs-size" value="6" min="0" step="any" required aria-describedby="vs-history-note"></div></div>
-              </div>
-              <p id="vs-history-note" class="vs-note">两项上限同时生效，任一项为 0 时不保留历史。</p>
-            </div>
-          </section>
-          <section class="vs-panel" id="vs-panel-recycle" data-vs-panel="recycle" aria-labelledby="vs-nav-recycle" hidden>
-            <div class="vs-card vs-switch-card"><label class="vs-switch-row" for="vs-recycle">启用回收站<input type="checkbox" id="vs-recycle" class="k-switch" role="switch" checked></label></div>
-          </section>
-          <section class="vs-panel" id="vs-panel-credentials" data-vs-panel="credentials" aria-labelledby="vs-nav-credentials" hidden>
-            <div class="vs-card" id="vs-credentials">
-              <div class="vs-credential-body">
-                <div class="vs-field"><label for="vs-current">当前主密码</label><div class="field vs-password"><input id="vs-current" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="输入当前主密码"><button class="vs-eye" type="button" data-vs-reveal="vs-current" aria-controls="vs-current" aria-label="显示当前主密码" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-eye"/></svg></button></div></div>
-                <div class="vs-field" id="vs-current-key-row" hidden><label for="vs-current-key">验证当前密钥文件</label><span class="k-select"><select id="vs-current-key"><option value="none">无密钥文件</option><option value="fixture-a">示例 A.keyx</option><option value="fixture-b">示例 B.keyx</option><option value="generated" hidden>已生成的示例密钥.keyx</option></select><span class="k-select-value" aria-hidden="true">无密钥文件</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></div>
-                <div class="vs-group">
-                  <div class="vs-field"><label for="vs-new">新主密码</label><div class="field vs-password"><input id="vs-new" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="留空保留当前主密码" aria-describedby="vs-strength"><button class="vs-eye" type="button" data-vs-reveal="vs-new" aria-controls="vs-new" aria-label="显示新主密码" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-eye"/></svg></button></div></div>
-                  <div class="create-strength"><span>强度预览</span><span id="vs-strength" role="status"></span>
-                    <div id="vs-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
-                  <div class="vs-field"><label for="vs-confirm">确认新主密码</label><div class="field vs-password"><input id="vs-confirm" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="再次输入新主密码"><button class="vs-eye" type="button" data-vs-reveal="vs-confirm" aria-controls="vs-confirm" aria-label="显示确认新主密码" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-eye"/></svg></button></div></div>
-                </div>
-                <div class="vs-field"><label for="vs-key-mode">密钥文件</label><span class="k-select"><select id="vs-key-mode"><option value="keep">保持不变</option><option value="replace">更换密钥文件</option><option value="generate">生成新密钥文件</option><option value="remove">移除密钥文件</option></select><span class="k-select-value" aria-hidden="true">保持不变</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></div>
-                <div class="vs-field" id="vs-next-key-row" hidden><label for="vs-next-key">选择新密钥文件</label><span class="k-select"><select id="vs-next-key"><option value="">选择示例密钥文件</option><option value="fixture-a">示例 A.keyx</option><option value="fixture-b">示例 B.keyx</option></select><span class="k-select-value" aria-hidden="true">选择示例密钥文件</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></div>
-                <div class="vs-field" id="vs-generate-row" hidden>
-                  <button class="secondary" type="button" id="vs-generate-key" aria-describedby="vs-generate-flow vs-generate-care">模拟生成密钥文件</button>
-                  <div class="vs-key-note">
-                    <p id="vs-generate-flow" role="status"></p>
-                    <p id="vs-generate-care">请将密钥文件与密码库分开保管。</p>
-                    <p id="vs-generate-retention" hidden>取消或保存失败不会自动删除密钥文件。</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
+  <div id="vs-panels-stash" hidden>
+    <section class="vs-panel" id="vs-panel-general" data-vs-panel="vault-general" aria-label="常规">
+      <div class="rows">
+        <div class="row vs-input-row"><label for="vs-name">库名</label><input id="vs-name" type="text" value="个人密码库" autocomplete="off" required></div>
+        <div class="row vs-info-row"><span class="copy"><b>文件名</b></span><bdi id="vs-file" class="vs-value">Personal.kdbx</bdi></div>
+      </div>
+      <h4>回收站</h4>
+      <div class="rows">
+        <label class="row vs-switch-row" for="vs-recycle"><span class="copy"><b>启用回收站</b></span><input type="checkbox" id="vs-recycle" class="k-switch" role="switch" checked></label>
+      </div>
+    </section>
+    <section class="vs-panel" id="vs-panel-history" data-vs-panel="vault-history" aria-label="条目历史">
+      <div class="rows">
+        <label class="row vs-switch-row" for="vs-history-enabled"><span class="copy"><b>保留条目历史</b></span><input type="checkbox" id="vs-history-enabled" class="k-switch" role="switch" checked></label>
+        <div class="row vs-num-row" id="vs-history-count-row"><label for="vs-count">每个条目最多保留</label><div class="vs-num-wrap"><input type="number" id="vs-count" value="10" min="1" step="1" required aria-describedby="vs-count-unit"><span class="vs-unit" id="vs-count-unit">个版本</span></div></div>
+        <div class="row vs-num-row" id="vs-history-size-row"><label for="vs-size">单个条目历史上限</label><div class="vs-num-wrap"><input type="number" id="vs-size" value="6" min="0" step="any" required aria-describedby="vs-size-unit"><span class="vs-unit" id="vs-size-unit">MiB</span></div></div>
+      </div>
+    </section>
+    <section class="vs-panel" id="vs-panel-credentials" data-vs-panel="vault-credentials" aria-label="解锁凭据">
+      <div class="rows vs-cred-card" id="vs-credentials">
+        <div class="vs-credential-body">
+          <div class="vs-field"><label for="vs-current">当前主密码</label><div class="field vs-password"><input id="vs-current" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="输入当前主密码"><button class="vs-eye" type="button" data-vs-reveal="vs-current" aria-controls="vs-current" aria-label="显示当前主密码" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-eye"/></svg></button></div></div>
+          <div class="vs-field" id="vs-current-key-row" hidden><label for="vs-current-key">当前密钥文件</label><span class="k-select"><select id="vs-current-key"><option value="none">无密钥文件</option><option value="fixture-a">A.keyx</option><option value="fixture-b">B.keyx</option><option value="generated" hidden>新密钥.keyx</option></select><span class="k-select-value" aria-hidden="true">无密钥文件</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></div>
+          <div class="vs-group">
+            <div class="vs-field"><label for="vs-new">新主密码</label><div class="field vs-password"><input id="vs-new" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="不修改可留空" aria-describedby="vs-strength"><button class="vs-eye" type="button" data-vs-reveal="vs-new" aria-controls="vs-new" aria-label="显示新主密码" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-eye"/></svg></button></div></div>
+            <div class="create-strength" id="vs-strength-row" hidden><span>密码强度</span><span id="vs-strength" role="status"></span>
+              <div id="vs-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
+            <div class="vs-field"><label for="vs-confirm">确认新主密码</label><div class="field vs-password"><input id="vs-confirm" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="再次输入新主密码"><button class="vs-eye" type="button" data-vs-reveal="vs-confirm" aria-controls="vs-confirm" aria-label="显示确认新主密码" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-eye"/></svg></button></div></div>
+          </div>
+          <div class="vs-field"><label for="vs-key-mode">密钥文件</label><span class="k-select"><select id="vs-key-mode"><option value="keep">保持不变</option><option value="replace">更换密钥文件</option><option value="generate">生成新密钥文件</option><option value="remove">移除密钥文件</option></select><span class="k-select-value" aria-hidden="true">保持不变</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></div>
+          <div class="vs-field" id="vs-next-key-row" hidden><label for="vs-next-key">新密钥文件</label><span class="k-select"><select id="vs-next-key"><option value="">未选择</option><option value="fixture-a">A.keyx</option><option value="fixture-b">B.keyx</option></select><span class="k-select-value" aria-hidden="true">未选择</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></div>
+          <div class="vs-field" id="vs-generate-row" hidden>
+            <button class="secondary" type="button" id="vs-generate-key">生成密钥文件…</button>
+            <p id="vs-generate-flow" class="vs-gen-chip" role="status" hidden></p>
+          </div>
+          <p id="vs-generate-care" class="vs-quiet-caption" hidden>请与密码库分开保管。</p>
+          <div class="vs-cred-actions"><button type="button" class="primary" id="vs-cred-apply" disabled>更新凭据</button></div>
         </div>
       </div>
-    </div>
-    <div class="vs-feedback" aria-label="保存反馈">
+    </section>
+    <div class="vs-feedback" id="vs-feedback" hidden aria-label="保存反馈">
       <p id="vs-error" role="alert" tabindex="-1"></p>
       <p id="vs-message" role="status" tabindex="-1"></p>
       <div class="vs-recovery" id="vs-recover" hidden>
@@ -3006,8 +2871,9 @@ Package: @iconify-json/hugeicons@1.2.36.
         <button id="vs-abandon" type="button" class="neutral" hidden>放弃修改</button>
       </div>
     </div>
-    <div class="vs-actions"><button type="button" class="neutral" id="vs-cancel">取消</button><button type="button" class="primary" id="vs-save" disabled>保存</button></div>
   </div>
+  <noscript>请启用脚本以使用设置预览。</noscript>
+</div>
 </section>
 <main id="standards-view" hidden aria-labelledby="standards-title">
   <header>
@@ -3015,7 +2881,7 @@ Package: @iconify-json/hugeicons@1.2.36.
     <h1 id="standards-title">界面设计标准</h1>
     <p class="standard-intro">用同一份合成密码库对照访问、工作区与设置。这里说明预览的设计选择，不代表正式客户端已实现。</p>
     <nav class="standard-links" aria-label="设计标准的参考页面">
-      <a href="#access">打开与解锁</a><a href="#dashboard">工作区与条目</a><a href="#settings">应用设置</a><a href="#vault-settings">当前库设置</a><a href="../../dev/ui.md">正式 UI 标准</a>
+      <a href="#access">打开与解锁</a><a href="#dashboard">工作区与条目</a><a href="#settings">设置</a><a href="../../dev/ui.md">正式 UI 标准</a>
     </nav>
   </header>
   <div class="standard-grid">
@@ -3062,7 +2928,7 @@ Package: @iconify-json/hugeicons@1.2.36.
       <h2>查看资料与选择动作</h2>
       <dl class="standard-rules">
         <div><dt>库信息</dt><dd>从独立的信息按钮查看文件名、位置和 KDBX 版本。最近库与工作区使用同一信息浮窗。</dd></div>
-        <div><dt>文件菜单</dt><dd>「当前库设置」只影响此库。「应用设置」管理外观、自动锁定和复制等偏好。</dd></div>
+        <div><dt>文件菜单</dt><dd>「设置」集中显示应用偏好。解锁后，设置中还会显示当前库的名称和选项。</dd></div>
         <div><dt>生成密码</dt><dd>独立工具的主动作是复制。编辑器的主动作是填入草稿。关闭面板不提交草稿。</dd></div>
         <div><dt>附件</dt><dd>在当前条目中预览受支持的文本和静态图片。长文本换行并滚动。图片居中，等比缩放。大附件仅显示大小提示和导出操作。H5 只模拟导出，不写入或下载文件。</dd></div>
         <div><dt>条目历史</dt><dd>先选版本，再查看字段。可以复制旧值或导出附件，不预览附件。删除版本须确认。历史不提供整条恢复。</dd></div>
@@ -3073,10 +2939,10 @@ Package: @iconify-json/hugeicons@1.2.36.
       <dl class="standard-rules">
         <div><dt>选择与调整</dt><dd>开关轨道 44 × 26，旋钮 20；复选框 18 × 18，点标签也能选。滑块显示进度，方向键可调。下拉只画一个箭头，保留原生键盘选择。</dd></div>
         <div><dt>新建与修改凭据</dt><dd>密码框各自控制显隐。提交先遮蔽。取消后清空。五档强度在此仅按长度演示。修改凭据时，留空可保留当前主密码。</dd></div>
-        <div><dt>生成密钥文件</dt><dd>先选择位置并生成密钥文件，再保存凭据。生成后显示文件名。保存成功后，新密钥文件才生效。请将密钥文件与密码库分开保管。取消或保存失败不会自动删除密钥文件。H5 只显示合成文件名，不写入文件。</dd></div>
-        <div><dt>保存当前库设置</dt><dd>只读库允许查看。下调历史上限且会移除版本时，才显示数量并请求确认。遇到外改就停止覆盖；结果未知时先核对，不直接重写。</dd></div>
-        <div><dt>跨页保持同一状态</dt><dd>解锁进入该库的工作区。从「文件」进入库设置或应用设置。输入区只撤销文字；工具菜单撤销结构操作。复制倒计时采用应用设置的时长。</dd></div>
-        <div><dt>窄屏先保留主操作</dt><dd>布局按 600、840、1200 的可用宽度分档。窄屏把返回与保存留在顶栏。长文本折行后纵向滚动，不横向撑开页面。</dd></div>
+        <div><dt>生成密钥文件</dt><dd>生成后显示文件名。选择「更新凭据」后，新密钥才生效。H5 使用合成文件。</dd></div>
+        <div><dt>当前库设置</dt><dd>切换开关或结束编辑即保存该项。会删除历史版本时，显示数量并请求确认。凭据作为一组更新。只读库可查看设置。</dd></div>
+        <div><dt>跨页保持同一状态</dt><dd>解锁进入该库的工作区。从「文件」菜单或通过 ⌘, 打开设置。输入区只撤销文字；工具菜单撤销结构操作。复制倒计时采用应用设置的时长。</dd></div>
+        <div><dt>窄屏先保留主操作</dt><dd>布局按 600、840、1200 的可用宽度分档。手机详情可返回原分类。手机首页可关闭设置。桌面可点关闭或按 Esc。编辑条目时，保存位于顶栏。长文本折行后纵向滚动，不横向撑开页面。</dd></div>
       </dl>
     </article>
     <article>
@@ -3431,7 +3297,7 @@ const vaultInfo = (() => {
           <div class="field"><input id="create-password" type="password" required aria-invalid="false" aria-describedby="create-password-error" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="create-eye" data-create-eye="create-password" aria-label="显示主密码" aria-controls="create-password" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#icon-eye"/></svg></button></div>
           <div class="create-feedback"><span aria-hidden="true">请输入主密码。</span><span id="create-password-error" aria-live="polite"></span></div>
         </div>
-        <div class="create-strength"><span>强度预览</span><span id="create-strength-text" role="status"></span>
+        <div class="create-strength"><span>密码强度</span><span id="create-strength-text" role="status"></span>
           <div id="create-segments" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
         <div class="create-field"><label for="create-confirm">确认主密码</label>
           <div class="field"><input id="create-confirm" type="password" required aria-invalid="false" aria-describedby="create-confirm-error" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="create-eye" data-create-eye="create-confirm" aria-label="显示确认主密码" aria-controls="create-confirm" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#icon-eye"/></svg></button></div>
@@ -4360,8 +4226,7 @@ reset(scenarioSelect.value);
     </details>
   </div>
   <div id="file-menu" class="entry-menu" popover role="menu" aria-label="文件">
-    <button type="button" role="menuitem" data-file-command="vault-settings">当前库设置…</button>
-    <button type="button" role="menuitem" data-file-command="settings">应用设置… <kbd>⌘,</kbd></button>
+    <button type="button" role="menuitem" data-file-command="settings">设置… <kbd>⌘,</kbd></button>
     <hr><button type="button" role="menuitem" id="structure-undo" disabled>撤销结构操作 <kbd>⌘Z</kbd></button>
     <button type="button" role="menuitem" id="structure-redo" disabled>重做结构操作 <kbd>⇧⌘Z</kbd></button>
     <button type="button" role="menuitem" id="structure-reload" disabled>重新加载最新库</button>
@@ -5227,8 +5092,7 @@ function vsHistoryLoss(settings, apply = false) {
 }
 let entryVersions = new Map();
 // Preview only: this digest compares synthetic inputs; it is not a KDBX KDF.
-function vsCredentials(onChange) {
-  const el = id => document.getElementById('vs-' + id);
+function vsCredentials(onChange, el) {
   const current = el('current'), next = el('new'), confirm = el('confirm');
   const currentKey = el('current-key'), mode = el('key-mode'), nextKey = el('next-key');
   const generate = el('generate-key'), section = el('credentials');
@@ -5258,7 +5122,7 @@ function vsCredentials(onChange) {
     syncScope();
     return Boolean(dirty() || current.value || currentKey.value !== 'none');
   }
-  function keyLabel(key) { return '生成样本 ' + key.slice('generated-'.length) + '.keyx'; }
+  function keyLabel(key) { return '新密钥 ' + key.slice('generated-'.length) + '.keyx'; }
   function render() {
     syncScope();
     const record = saved();
@@ -5280,9 +5144,9 @@ function vsCredentials(onChange) {
     el('next-key-row').hidden = mode.value !== 'replace';
     el('generate-row').hidden = mode.value !== 'generate';
     const flow = el('generate-flow');
-    const instructions = generated ? `合成文件名：${keyLabel(generated)}。保存凭据后才生效。` : '先选择位置并生成密钥文件。再保存凭据。';
-    if (flow.textContent !== instructions) flow.textContent = instructions;
-    el('generate-retention').hidden = !generated;
+    flow.hidden = !generated;
+    flow.textContent = generated ? keyLabel(generated) : '';
+    el('generate-care').hidden = mode.value !== 'generate' && mode.value !== 'replace';
     el('initial-hint').hidden = readOnly || record.hash !== initialHash || record.key !== 'none';
     for (const button of reveals) {
       const input = passwords.find(node => node.id === button.dataset.vsReveal);
@@ -5294,6 +5158,7 @@ function vsCredentials(onChange) {
       button.setAttribute('aria-pressed', String(shown));
       button.querySelector('use')?.setAttribute('href', shown ? '#icon-eye-off' : '#icon-eye');
     }
+    el('strength-row').hidden = !next.value;
     const strength = window.reviewPasswordStrength(next.value);
     el('meter').dataset.score = next.value ? String(strength.score) : '';
     [...el('meter').children].forEach((segment,i) => segment.toggleAttribute('data-on',i < (next.value ? strength.score + 1 : 0)));
@@ -5303,7 +5168,8 @@ function vsCredentials(onChange) {
   function reset() { scope = vaultId(); blank(); render(); }
   function readonly(on) {
     const value = Boolean(on);
-    if (value && !readOnly) blank();
+    if (value === readOnly) return;
+    if (value) blank();
     readOnly = value; render();
   }
   function changed() { ++generation; render(); onChange(); }
@@ -5346,16 +5212,17 @@ function vsCredentials(onChange) {
   function prepared(id, revision, hash, key) {
     // Retain only a digest, a public sample identifier and the draft revision.
     return {apply() {
-      if (id !== vaultId() || revision !== generation || readOnly) return;
+      if (id !== vaultId() || revision !== generation || readOnly) return false;
       records.set(id, {hash, key}); reset();
       window.dispatchEvent(new CustomEvent('review-credentials-change',{detail:{id}}));
+      return true;
     }};
   }
   async function prepare() {
     syncScope();
     if (readOnly) return {error:'当前密码库只读。'};
     const id = scope, revision = generation, record = saved();
-    if (!dirty()) return {apply() { if (id === vaultId() && revision === generation) reset(); }};
+    if (!dirty()) return problem('请先修改解锁凭据。', next);
     if (!current.value) return problem('请输入当前主密码。', current);
     if (next.value !== confirm.value) return problem('两次输入的新主密码不同。', confirm);
     let key = record.key;
@@ -7162,7 +7029,9 @@ function lockWorkspace(reason='manual') {
   const prefs=window.reviewVaultPrefs.read();
   if (['screen-lock','sleep'].includes(reason)&&!prefs.lockOnSleep) {
     const message='未锁定：锁屏与睡眠锁定已关闭。';
-    if (!$('#vault-settings-view').hidden) $('#vs-message').textContent=message;else deleteNotice(message);return;
+    if (window.reviewNavigation.page === 'settings') window.reviewVaultSettings.notify(message);
+    else deleteNotice(message);
+    return;
   }
   rememberVaultLocation();physicallyLocked=true;resetStructureHistory();
   window.reviewEntryDraft?.lock();window.reviewVaultSettings?.lock();window.clearReviewEntrySecrets?.();
@@ -7237,52 +7106,68 @@ document.addEventListener('toggle',syncStructureMenu,true);
 // The review route is installed before the first hash is resolved. The adjacent page may
 // not have been parsed yet, so its elements and credential controller are bound on entry.
 window.reviewVaultSettings = (() => {
-  let view, credentials, active = false, epoch = 0, busy = false, fault = '', nextOnRetry;
-  let confirmationHome, confirmationNext, shownScenario = 'ok';
-  const el = name => document.getElementById('vs-' + name);
+  let view, credentials, active = false, epoch = 0, busy = false, fault = '';
+  let retryField, pendingLeave, feedbackTimer, confirmationHome, confirmationNext, shownScenario = 'ok';
+  const fields = new Map();
+  const el = name => fields.get(name) || document.getElementById('vs-' + name);
   const readOnly = () => $('#access').value === 'read';
   const hasConflict = () => vsExternalSettings.has(vsVaultId()) || Boolean(window.reviewStructure?.blocked);
   const uncertain = () => vsUncertainVaults.has(vsVaultId()) || window.reviewStructure?.blocked === 'unknown';
-  const draft = () => ({name:el('name').value.trim(),count:el('count').valueAsNumber,
-    size:el('size').valueAsNumber,recycle:el('recycle').checked});
+  const historyOn = settings => settings.count > 0 && settings.size > 0;
   function dirty() {
-    const a = draft(), b = vsSettings();
-    return a.name !== b.name || a.count !== b.count || a.size !== b.size || a.recycle !== b.recycle || credentials.dirty();
+    const base = vsSettings(), enabled = el('history-enabled').checked;
+    return el('name').value !== base.name || enabled !== historyOn(base) ||
+      (enabled && (el('count').valueAsNumber !== base.count || el('size').valueAsNumber !== base.size)) ||
+      el('recycle').checked !== base.recycle || credentials.sensitive();
   }
-  function say(message = '', error = '') { el('message').textContent = message; el('error').textContent = error; }
+  function syncFeedback() {
+    el('feedback').hidden = !active || !(fault || el('message').textContent || el('error').textContent);
+  }
+  function say(message = '', error = '') {
+    clearTimeout(feedbackTimer);
+    el('message').textContent = message; el('error').textContent = error;
+    syncFeedback();
+    if (message) feedbackTimer = setTimeout(() => { el('message').textContent = ''; syncFeedback(); }, 1800);
+  }
   function update() {
     if (!active) return;
-    const ro = readOnly(), modified = dirty(), blocked = fault === 'external' || fault === 'unknown';
-    el('title').textContent = vsSettings().name;
-    el('save').disabled = ro || busy || !modified || blocked || fault === 'space' || fault === 'permission';
-    el('cancel').disabled = busy || ro || !(modified || credentials.sensitive());
-    for (const key of ['name','count','size','recycle']) el(key).disabled = ro || busy;
+    const ro = readOnly(), blocked = fault === 'external' || fault === 'unknown';
+    const disabled = ro || Boolean(fault);
+    window.reviewSettings?.syncVaultHeader(vsSettings().name, ro);
+    for (const key of ['name','count','size']) el(key).readOnly = disabled || busy;
+    for (const key of ['history-enabled','recycle']) el(key).disabled = disabled || busy;
+    const enabled = el('history-enabled').checked;
+    el('history-count-row').hidden = el('history-size-row').hidden = !enabled;
     el('credentials').inert = busy;
     credentials.readonly(ro);
+    el('cred-apply').disabled = disabled || busy || !credentials.dirty();
     el('recover').hidden = !fault;
     el('retry').hidden = !['space','permission'].includes(fault);
     el('retry').textContent = fault === 'permission' ? '选择原文件…' : '重试保存';
-    el('reload').hidden = !blocked; el('abandon').hidden = !blocked || !(modified || credentials.sensitive());
+    el('reload').hidden = !blocked; el('abandon').hidden = !blocked || !dirty();
     el('scenario').disabled = busy || sourceReadOnly;
+    syncFeedback();
   }
   function reportFault(kind) {
     fault = kind;
-    const text = {space:'磁盘空间不足。原库未改变。请释放空间后重试。',
-      permission:'文件访问权限已失效。请选择原文件以继续保存。',
-      external:'其他应用已修改原库。本次未覆盖原库。你可以先复制草稿。',
-      unknown:'已自动核对原库，仍无法确认保存结果。草稿已保留。请勿重复保存。'}[kind];
+    const text = {space:'空间不足。请释放空间后重试。',
+      permission:'文件访问权限已失效。请重新选择原文件。',
+      external:'其他应用已修改原库。本次修改未保存。',
+      unknown:'无法确认写入结果。请重新加载最新库。'}[kind];
     say('',text); update();
   }
   function loadDraft() {
-    ++epoch; busy = false; fault = ''; nextOnRetry = null;
+    ++epoch; busy = false; fault = ''; retryField = null; pendingLeave = null;
     const base = vsSettings();
-    el('name').value = base.name; el('count').value = base.count; el('size').value = base.size; el('recycle').checked = base.recycle;
+    el('name').value = base.name; el('recycle').checked = base.recycle;
+    syncHistory(base);
     el('file').textContent = vsFileName();
     credentials.reset(); say(); bindReviewSelects(view); update();
     if (uncertain()) reportFault('unknown'); else if (hasConflict()) reportFault('external');
   }
   function end(next) {
-    ++epoch; busy = false; active = false; nextOnRetry = null;
+    if (!active) { next?.(); return; }
+    ++epoch; busy = false; active = false; retryField = null; pendingLeave = null; fault = '';
     if (view) {
       if (confirmation.parentNode === view) {
         if (confirmation.open) confirmation.close();
@@ -7292,14 +7177,17 @@ window.reviewVaultSettings = (() => {
       credentials.reset(); say();
       // The hidden settings view must not keep the abandoned draft or stale file context.
       for (const key of ['name','count','size']) el(key).value='';
-      el('recycle').checked=false; el('file').textContent=el('title').textContent='';
+      el('history-enabled').checked = el('recycle').checked = false;
+      el('file').textContent = '';
       view.querySelector('.vs-session').open=false;
     }
     next?.();
   }
   function publish(settings) {
     vsSettingsByVault.set(vsVaultId(), settings);
-    if (window.reviewWorkspace) window.reviewWorkspace.rename(settings.name);
+    if (window.reviewWorkspace) {
+      if (settings.name !== vsVaultName()) window.reviewWorkspace.rename(settings.name);
+    }
     else { personalVault.name = settings.name; $('#vault .vault-name').textContent = settings.name; }
     const recycleControl = $('#recycle-setting');
     recycleControl.value = settings.recycle ? 'on' : 'off'; syncReviewSelect(recycleControl);
@@ -7318,7 +7206,7 @@ window.reviewVaultSettings = (() => {
     loadDraft(); say('已重新加载最新库。'); if (next) end(next);
   }
   function confirmReload(next) {
-    if (dirty() || credentials.sensitive()) {
+    if (dirty()) {
       openKeeluneConfirmation({title:'重新加载最新库？', subject:vsSettings().name,
         description:'重新加载会放弃此页未保存的修改。', cancel:'继续编辑', action:'重新加载最新库',
         destructive:true,onApply:() => reload(next)});
@@ -7328,23 +7216,14 @@ window.reviewVaultSettings = (() => {
     openKeeluneConfirmation({title:'放弃未保存的修改？',subject:vsSettings().name,
       cancel:'继续编辑',action:'放弃修改',destructive:true,onApply:() => discard(next)});
   }
-  function selectCategory(category, openDetail) {
-    const shell = view.querySelector('.vs-shell');
-    const button = view.querySelector(`[data-vs-cat="${category}"]`);
-    for (const item of view.querySelectorAll('[data-vs-cat]')) {
-      if (item === button) item.setAttribute('aria-current', 'page');
-      else item.removeAttribute('aria-current');
-    }
-    for (const panel of view.querySelectorAll('[data-vs-panel]')) panel.hidden = panel.dataset.vsPanel !== category;
-    el('cat-title').textContent = button.textContent.trim();
-    shell.dataset.vsMobile = openDetail ? 'detail' : 'list';
-    view.querySelector('.vs-scroll').scrollTop = 0;
+  function focusField(target) {
+    const panel = target?.closest('[data-vs-panel]');
+    if (panel) window.reviewSettings?.showCategory(panel.dataset.vsPanel);
+    target?.focus();
   }
   function validation(text, target) {
     busy = false;
-    const panel = target?.closest('[data-vs-panel]');
-    if (panel) selectCategory(panel.dataset.vsPanel, true);
-    say('', text); update(); target?.focus();
+    say('', text); update(); focusField(target);
   }
   function setScenario(value) { shownScenario = value; el('scenario').value = value; syncReviewSelect(el('scenario')); }
   function selectAccess(value) {
@@ -7359,106 +7238,154 @@ window.reviewVaultSettings = (() => {
     if (!vsExternalSettings.has(id)) vsExternalSettings.set(id,{...vsSettings(),name:vsSettings().name + '（外部更新）'});
     window.reviewStructure?.markConflict();
   }
-  async function save(next) {
-    if (!active || busy || confirmation.open || readOnly()) return;
+  function syncHistory(base) {
+    el('history-enabled').checked = historyOn(base);
+    el('count').value = base.count || base.lastCount || vsDefaults.count;
+    el('size').value = base.size || base.lastSize || vsDefaults.size;
+  }
+  function changeFor(field, base) {
+    const input = el(field);
+    if (field === 'name') {
+      const name = input.value.trim();
+      if (!name) return {error:'请输入密码库名称。'};
+      input.value = name;
+      return {name};
+    }
+    if (field === 'recycle') return {recycle:input.checked};
+    if (field === 'history-enabled') {
+      const lastCount = base.count || base.lastCount || vsDefaults.count;
+      const lastSize = base.size || base.lastSize || vsDefaults.size;
+      return {count:input.checked ? lastCount : 0, size:input.checked ? lastSize : 0, lastCount, lastSize};
+    }
+    const number = input.valueAsNumber;
+    if (field === 'count' && (!Number.isSafeInteger(number) || number < 1)) return {error:'请输入至少 1 个版本。'};
+    if (field === 'size' && (!Number.isFinite(number) || number <= 0 || number * 1048576 > Number.MAX_SAFE_INTEGER)) {
+      return {error:'请输入有效的正数容量。'};
+    }
+    return {[field]:number};
+  }
+  async function save(field) {
+    if (!active || busy || fault || confirmation.open || readOnly()) return;
     if (uncertain()) { reportFault('unknown'); return; }
     if (hasConflict()) { reportFault('external'); return; }
-    if (!dirty()) { if (next) end(next); return; }
-    const settings = draft(), outcome = el('scenario').value, id = vsVaultId();
-    if (!settings.name) { validation('请输入密码库名称。',el('name')); return; }
-    if (!Number.isSafeInteger(settings.count) || settings.count < 0) { validation('请输入不小于零的整数版本数。',el('count')); return; }
-    if (!Number.isFinite(settings.size) || settings.size < 0 || settings.size * 1048576 > Number.MAX_SAFE_INTEGER) {
-      validation('请输入有效的历史容量。',el('size')); return;
+    const credentialChange = field === 'cred-apply', base = vsSettings();
+    const patch = credentialChange ? {} : changeFor(field, base);
+    if (patch.error) { pendingLeave = null; validation(patch.error,el(field)); return; }
+    if (credentialChange ? !credentials.dirty() : Object.keys(patch).every(key => patch[key] === base[key])) {
+      retryField = null; update();
+      const next = pendingLeave; pendingLeave = null; next?.(); return;
     }
-    const ticket = ++epoch;
-    const valid = () => active && ticket === epoch && id === vsVaultId() && !readOnly();
+    const settings = {...base,...patch}, id = vsVaultId(), ticket = ++epoch;
+    const valid = () => active && ticket === epoch && id === vsVaultId() && !physicallyLocked && !readOnly();
+    const reducing = settings.count < base.count || settings.size < base.size;
+    const loss = reducing ? vsHistoryLoss(settings) : {lost:0};
+    const outcome = el('scenario').value;
     busy = true; say(); update();
-    const result = await credentials.prepare();
+    const result = credentialChange ? await credentials.prepare() : null;
     if (!valid()) return;
-    if (result.error) { validation(result.error,result.focus); return; }
-    const old = vsSettings(), reducing = settings.count < old.count || settings.size < old.size;
-    const loss = reducing ? vsHistoryLoss(settings) : {lost:0,affected:0};
+    if (result?.error) { pendingLeave = null; validation(result.error,result.focus || el(field)); return; }
+    function failed(kind) {
+      busy = false; retryField = field; reportFault(kind);
+      const next = pendingLeave; pendingLeave = null; next?.();
+    }
     async function perform() {
       if (!valid()) return;
       if (outcome === 'external') markExternal();
-      if (hasConflict()) { busy = false; reportFault('external'); return; }
-      if (window.reviewStructure && !window.reviewStructure.canWrite()) { busy = false; reportFault(uncertain() ? 'unknown' : 'external'); return; }
+      if (uncertain()) { failed('unknown'); return; }
+      if (hasConflict() || (window.reviewStructure && !window.reviewStructure.canWrite())) { failed('external'); return; }
       if (outcome === 'space' || outcome === 'permission') {
-        busy = false; nextOnRetry = next; setScenario('ok'); reportFault(outcome); return;
+        setScenario('ok'); failed(outcome); return;
       }
       const verified = await vsVerifyFixtureWrite(id, ticket, outcome);
       if (!valid()) return;
       if (!verified) {
-        vsUncertainVaults.add(id); window.reviewStructure?.markConflict('unknown');
-        busy = false; reportFault('unknown'); return;
+        vsUncertainVaults.add(id); window.reviewStructure?.markConflict('unknown'); failed('unknown'); return;
       }
-      if (reducing) vsHistoryLoss(settings,true);
-      result.apply(); publish(settings); loadDraft(); say('已保存库设置。');
-      if (typeof render === 'function') render();
-      if (next) end(next);
+      if (credentialChange) {
+        if (!result.apply()) { pendingLeave = null; validation('凭据输入已更改，请重新确认。',el(field)); return; }
+      } else {
+        if (loss.lost) vsHistoryLoss(settings,true);
+        publish(settings);
+        if (field === 'history-enabled') syncHistory(settings);
+      }
+      busy = false; retryField = null; update(); say(credentialChange ? '凭据已更新。' : '已保存。');
+      if (credentialChange) focusField(el('current'));
+      else render();
+      const next = pendingLeave; pendingLeave = null; next?.();
     }
-    if (loss.lost) {
-      openKeeluneConfirmation({title:'永久移除旧版本？',subject:vsSettings().name,
-        description:`此上限将从 ${loss.affected} 个条目移除 ${loss.lost} 个历史版本。此操作不可撤销，当前条目不变。`,
-        action:'移除旧版本并保存',destructive:true,onApply:perform,
-        onDismiss() { if (valid()) { busy = false; update(); el('save').focus(); } }});
-    } else perform();
+    if (!credentialChange && !loss.lost) { await perform(); return; }
+    openKeeluneConfirmation({title:credentialChange ? '更新解锁凭据？' : '永久移除旧版本？', subject:base.name,
+      description:credentialChange ? '下次解锁须使用更新后的凭据。' : `将从 ${loss.affected} 个条目移除 ${loss.lost} 个历史版本。此操作不可撤销。`,
+      action:credentialChange ? '更新凭据' : '移除旧版本', destructive:!credentialChange, onApply:perform,
+      onDismiss() {
+        if (!valid()) return;
+        busy = false; pendingLeave = null;
+        if (field === 'history-enabled') syncHistory(base);
+        else if (!credentialChange) el(field).value = base[field];
+        say(); update(); focusField(el(field));
+      }});
   }
   function leave(next, kind = 'navigate') {
     if (!active) { next?.(); return; }
-    if (busy || confirmation.open) return;
-    if (!dirty() && !credentials.sensitive()) { end(next); return; }
+    if (confirmation.open) return;
+    if (busy) { pendingLeave = () => leave(next,kind); return; }
+    if (!dirty()) { end(next); return; }
     const action = kind === 'close' ? '关闭' : kind === 'quit' ? '退出' : '离开';
     if (fault === 'external' || fault === 'unknown' || hasConflict() || uncertain()) {
-      openKeeluneConfirmation({title:`${action}前如何处理草稿？`,subject:vsSettings().name,
-        description:'此草稿不能直接写入。重新加载会放弃未保存的修改。',cancel:'继续编辑',
-        discard:'放弃修改并' + action,action:'重新加载最新库',onDiscard:() => discard(next),onApply:() => reload(next)}); return;
+      openKeeluneConfirmation({title:`${action}前如何处理修改？`,subject:vsSettings().name,
+        description:'重新加载会放弃未保存的修改。',cancel:'继续编辑',
+        discard:'放弃修改并' + action,action:'重新加载最新库',onDiscard:() => end(next),onApply:() => reload(next)}); return;
     }
-    openKeeluneConfirmation({title:`${action}前保存修改？`,subject:vsSettings().name,cancel:'继续编辑',
-      discard:'放弃修改并' + action,action:'保存并' + action,onDiscard:() => discard(next),onApply:() => {
-        if (fault === 'permission') { nextOnRetry = next; authorize(); }
-        else save(next);
-      }});
+    if (retryField && fault) {
+      openKeeluneConfirmation({title:`${action}前重试保存？`,subject:vsSettings().name,cancel:'继续编辑',
+        discard:'放弃修改并' + action,action:el('retry').textContent,onDiscard:() => end(next),onApply:() => retry(() => leave(next,kind))}); return;
+    }
+    openKeeluneConfirmation({title:`放弃未完成的修改并${action}？`,subject:vsSettings().name,
+      cancel:'继续编辑',action:'放弃修改并' + action,destructive:true,onApply:() => end(next)});
   }
-  function authorize() {
-    if (readOnly() || busy) return;
-    openKeeluneConfirmation({title:'选择原密码库文件',subject:vsFileName(),
-      description:'此预览仅模拟重新授权，不会访问本机文件。',action:'选择此原文件',onApply:() => { fault = ''; save(nextOnRetry); }});
+  function retry(next) {
+    if (readOnly() || busy || !retryField) return;
+    function apply() {
+      const field = retryField;
+      fault = ''; pendingLeave = next; update(); save(field);
+    }
+    if (fault === 'permission') openKeeluneConfirmation({title:'选择原密码库文件',subject:vsFileName(),
+      action:'选择此原文件',onApply:apply});
+    else if (fault === 'space') apply();
   }
   function changed() {
     if (!active) return;
-    nextOnRetry = null;
     if (!fault) say();
     update();
   }
   function bind() {
-    view = $('#vault-settings-view'); credentials = vsCredentials(changed);
+    view = $('#settings-view');
+    // The shared settings shell moves these same forms between its scroll area and stash.
+    for (const field of view.querySelectorAll('[data-vs-panel] [id^="vs-"]')) {
+      fields.set(field.id.slice(3), field);
+    }
+    credentials = vsCredentials(changed, el);
     confirmationHome = confirmation.parentNode; confirmationNext = confirmation.nextSibling;
-    for (const field of ['name','count','size']) el(field).addEventListener('input',changed);
-    el('recycle').addEventListener('change',changed);
-    el('back').addEventListener('click',() => window.reviewNavigation.go('dashboard'));
-    for (const button of view.querySelectorAll('[data-vs-cat]')) {
-      button.addEventListener('click', () => {
-        selectCategory(button.dataset.vsCat, true);
-        if (el('cat-back').getClientRects().length) el('cat-title').focus();
+    for (const field of ['name','count','size']) {
+      const input = el(field);
+      input.addEventListener('input',changed);
+      input.addEventListener('change',() => save(field));
+      input.addEventListener('keydown',event => {
+        if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); save(field); }
       });
     }
-    el('cat-back').addEventListener('click', () => {
-      view.querySelector('.vs-shell').dataset.vsMobile = 'list';
-      view.querySelector('[data-vs-cat][aria-current="page"]').focus();
-    });
+    for (const field of ['history-enabled','recycle']) el(field).addEventListener('change',() => save(field));
     for(const button of view.querySelectorAll('[data-vs-session]'))button.onclick=()=>{
       button.closest('details').open=false;const cmd=button.dataset.vsSession;
       if(cmd==='close'||cmd==='quit')fileCommand(cmd);else lockWorkspace(cmd);
     };
-    el('save').addEventListener('click',() => save());
-    el('cancel').addEventListener('click',() => confirmDiscard());
-    el('retry').addEventListener('click',() => { if (fault === 'permission') authorize(); else save(nextOnRetry); });
+    el('cred-apply').addEventListener('click',() => save('cred-apply'));
+    el('retry').addEventListener('click',() => retry());
     el('reload').addEventListener('click',() => confirmReload());
     el('abandon').addEventListener('click',() => confirmDiscard());
     el('scenario').addEventListener('change',() => {
       const value = el('scenario').value;
-      if (value === 'readonly' && (dirty() || credentials.sensitive())) {
+      if (value === 'readonly' && dirty()) {
         setScenario(shownScenario);
         openKeeluneConfirmation({title:'切换到只读预览？',description:'此操作会放弃未保存的修改。',
           cancel:'继续编辑',action:'放弃修改并切换',destructive:true,onApply:() => { selectAccess(value); loadDraft(); }});
@@ -7466,13 +7393,13 @@ window.reviewVaultSettings = (() => {
     });
   }
   function enter() {
-    if (active) return;
+    if (active || physicallyLocked) return;
     if (!view) bind();
     active = true;
     if (readOnly()) setScenario('readonly'); else if (shownScenario === 'readonly') setScenario('ok');
     const name = vsVaultName(), recycle = $('#recycle-setting').value !== 'off';
     vsSettingsByVault.set(vsVaultId(),{...vsSettings(),name,recycle});
-    view.append(confirmation); selectCategory('general', false); loadDraft();
+    view.append(confirmation); loadDraft();
   }
   // A verified workspace reload also resolves this page's per-vault write blocker.
   window.addEventListener('review-structure-reloaded',() => {
@@ -7481,7 +7408,9 @@ window.reviewVaultSettings = (() => {
     vsExternalSettings.delete(id); vsUncertainVaults.delete(id);
     if (active) loadDraft();
   });
-  return Object.freeze({enter,leave,lock:() => end()});
+  return Object.freeze({enter,leave,lock:() => end(),notify(message) {
+    if (active) say(message, el('error').textContent);
+  }});
 })();
 // Dashboard review fixtures only; they do not define the product's initial selection.
 if (options.get('nogroups') === '1') {
@@ -7694,7 +7623,7 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
 </script>
 <script>
 (() => {
-  const views = Object.fromEntries(['standards','access','dashboard','settings','vault-settings'].map(key=>[key,document.getElementById(key+'-view')]));
+  const views = Object.fromEntries(['standards','access','dashboard','settings'].map(key=>[key,document.getElementById(key+'-view')]));
   const links = document.querySelectorAll('[data-review-page]');
   const presetGroup = document.getElementById('global-presets');
   const presetButtons = reviewTheme.presets.map(([id,label,light,dark]) => {
@@ -7760,12 +7689,15 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
   'use strict';
   const colorRoles=["surface","container","container-high","hover","on-surface","on-surface-variant","outline","primary","on-primary","primary-container","on-primary-container","blue","blue-c","on-blue-c","teal","teal-c","on-teal-c","rose","rose-c","on-rose-c","orange","orange-c","on-orange-c","favorite","favorite-container","neutral-c","on-neutral-c"];
   const names=Object.fromEntries(reviewTheme.presets.map(([id,label])=>[id,label]));
-  const cats={appearance:['外观','palette'],security:['安全','lock'],clipboard:['剪贴板','clipboard']};
+  const appCats={appearance:['外观','palette'],security:['安全','lock'],clipboard:['剪贴板','clipboard']};
+  const vaultCats={'vault-general':['常规','vault'],'vault-history':['条目历史','timer'],'vault-credentials':['解锁凭据','lock']};
+  const cats={...appCats,...vaultCats};
+  const panelIds=['vs-panel-general','vs-panel-history','vs-panel-credentials','vs-feedback'];
   const modes={system:'跟随系统',light:'浅色',dark:'深色'};
   const materials={liquid:'高通透液态',standard:'标准材质'};
   const packs=Object.fromEntries(reviewTheme.iconPacks);
   const profiles={
-    review:['720px','480px','pointer'], desktop:['var(--s-settings-width)','var(--s-settings-height)','pointer'],
+    review:['760px','540px','pointer'], desktop:['var(--s-settings-width)','var(--s-settings-height)','pointer'],
     phone:['390px','844px','touch'], 'phone-landscape':['844px','390px','touch'],
     tablet:['768px','1024px','touch'], 'tablet-split':['512px','768px','touch'],
   };
@@ -7773,14 +7705,19 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
   const state={preset:initial.preset,material:initial.material,icons:initial.icons,mode:'system',category:'appearance',inCategory:false};
   const capabilities={'touch-id':'Touch ID','face-id':'Face ID',hello:'Windows Hello',device:'设备验证'};
   // The three vault preview states describe one synthetic vault, not three identities.
-  const demoVault={name:'演示密码库',quickUnlockRegistered:false};
+  const demoVault={quickUnlockRegistered:false};
   const root=document.getElementById('keelune-settings-preview');
   const shell=root.querySelector('.settings-shell');
   const controls=Object.fromEntries([...root.querySelectorAll('[data-preview]')].map(el=>[el.dataset.preview,el]));
   const systemDark=matchMedia('(prefers-color-scheme: dark)');
   const coarse=matchMedia('(pointer: coarse)');
   const limit=Number.parseFloat(getComputedStyle(root).getPropertyValue('--s-breakpoint-medium'))||600;
-  let layout='';
+  let layout='', fromAccess=false, homeScroll=0;
+  let vaultHeader={name:'',readOnly:false};
+  const vaultCategory=category=>Object.hasOwn(vaultCats,category);
+  const sessionUnlocked=()=>!fromAccess && window.reviewWorkspace?.locked===false;
+  const vaultPreviewState=()=>controls.vault.value==='none'?'none':sessionUnlocked()?controls.vault.value:'locked';
+  const vaultAvailable=()=>vaultPreviewState()==='unlocked';
   let incomingTheme=initial.mode, syncingTheme=false, syncingPrefs=false;
   const effectiveTheme=()=>incomingTheme ?? (state.mode==='system'?(systemDark.matches?'dark':'light'):state.mode);
   const effectiveContrast=()=>reviewTheme.read().contrast;
@@ -7818,18 +7755,37 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
     }
     root.style.colorScheme=theme;
   }
-  const symbol=(key,pack=state.icons)=>key==='signal'?'#settings-signal':`#settings-${pack}-${key}`;
-  const icon=(key,pack)=>`<svg class="glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="${symbol(key,pack)}" width="24" height="24"/></svg>`;
+  const sharedIcons={signal:'#settings-signal',timer:'#icon-timer',close:'#icon-close'};
+  const symbol=(key,pack=state.icons)=>sharedIcons[key] ?? `#settings-${pack}-${key}`;
+  const outlineGlyph='fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"';
+  const icon=(key,pack)=>`<svg class="glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" ${key==='timer'||key==='close'?outlineGlyph:''}><use href="${symbol(key,pack)}" width="24" height="24"/></svg>`;
   const badge=k=>`<span class="mark" data-cat="${k}">${icon(cats[k][1])}</span>`;
   function attr(key,val){return `data-${key}="${val}" data-focus="${key}-${val}"`}
   function button(k,v,label,cls,current=''){return `<button type="button" class="${cls}" ${attr(k,v)} ${current}>${label}</button>`}
   function selected(is){return `aria-pressed="${is}"`}
-  function navigation(phoneHome) {
-    return Object.entries(cats).map(([id,[title]]) => {
-      const arrow = phoneHome ? `<span class="nav-end">${icon('forward')}</span>` : '';
-      const current = !phoneHome && state.category===id ? 'aria-current="page"' : '';
-      return button('category',id,`${badge(id)}<span>${title}</span>${arrow}`,'nav-item',current);
-    }).join('');
+  function navigation(home) {
+    function group(label, categories) {
+      const buttons=Object.entries(categories).map(([id,[title]])=>{
+        const arrow=home?`<span class="nav-end">${icon('forward')}</span>`:'';
+        const current=!home && state.category===id?'aria-current="page"':'';
+        return button('category',id,`${badge(id)}<span>${title}</span>${arrow}`,'nav-item',current);
+      }).join('');
+      const heading=`<h4 class="nav-group-label">${label}</h4>`;
+      return home?`<div class="home-group">${heading}<div class="home-group-items">${buttons}</div></div>`:heading+buttons;
+    }
+    const app=group('应用',appCats);
+    if (!vaultAvailable()) return app;
+    return app+group('当前库 · <bdi class="vs-nav-vault-name"></bdi><span class="nav-ro-badge" hidden></span>',vaultCats);
+  }
+  function syncVaultHeader(name=vaultHeader.name,isReadOnly=vaultHeader.readOnly) {
+    vaultHeader={name,readOnly:Boolean(isReadOnly)};
+    for (const label of shell.querySelectorAll('.vs-nav-vault-name')) label.textContent=name;
+    for (const badge of shell.querySelectorAll('.nav-ro-badge')) {
+      badge.textContent='只读';
+      badge.hidden=!isReadOnly;
+    }
+    const note=shell.querySelector('#quick-note');
+    if (note) note.textContent=quickUnlock().note;
   }
   function segmentGroup(key,label,items) {
     const segments=Object.entries(items).map(([id,text])=>button(key,id,text,'mode-option',selected(state[key]===id)));
@@ -7854,7 +7810,7 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
     return `<h4>配色主题</h4><div class="choices cards" role="group" aria-label="配色主题">${cards.join('')}</div>${segmentGroup('mode','深浅色',modes)}${segmentGroup('material','表面材质',materials)}${iconGroup()}`;
   }
   function quickUnlock() {
-    const name=capabilities[controls.device.value], vaultState=controls.vault.value;
+    const name=capabilities[controls.device.value], vaultState=vaultPreviewState();
     const vault=vaultState==='none'?null:demoVault;
     const active=vault?.quickUnlockRegistered ?? false;
     const canEnroll=Boolean(name) && vaultState==='unlocked';
@@ -7863,14 +7819,15 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
     let note;
     if (!name) note=active?'设备验证不可用。仍可关闭快速解锁。':'此设备不支持快速解锁。';
     else if (!vault) note='打开并解锁密码库后可设置。';
-    else if (disabled) note=`请先用主密码解锁「${vault.name}」。`;
-    else note=vault.name;
+    else if (disabled) note=`请先用主密码解锁「${vaultHeader.name}」。`;
+    else note=vaultHeader.name;
     return {vault,active,disabled,label,note};
   }
   function switchRow(key,label,enabled,note='',disabled=false) {
-    return `<button type="button" class="row switch-row" role="switch" aria-checked="${enabled}" aria-label="${label}" ${note?`aria-describedby="${key}-note"`:''} ${attr('switch',key)} ${disabled?'disabled':''}><span class="copy"><b>${label}</b>${note?`<small id="${key}-note">${note}</small>`:''}</span><span class="switch-track" aria-hidden="true"></span></button>`;
+    return `<button type="button" class="row switch-row" role="switch" aria-checked="${enabled}" aria-label="${label}" ${note?`aria-describedby="${key}-note"`:''} ${attr('switch',key)} ${disabled?'disabled':''}><span class="copy"><b>${label}</b>${note?`<small id="${key}-note"></small>`:''}</span><span class="switch-track" aria-hidden="true"></span></button>`;
   }
   function detail() {
+    if (vaultCategory(state.category)) return '';
     if (state.category==='appearance') return appearance();
     if (state.category==='clipboard') return `<h4>自动清除</h4><div class="rows">${timeRow('clear')}</div>`;
     const quick=quickUnlock();
@@ -7879,46 +7836,126 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
   function frameContents() {
     const single=layout==='single', home=single && !state.inCategory;
     const mobile=single && shell.dataset.input==='touch';
-    const chrome=mobile?`<div class="chrome" aria-hidden="true"><b>9:41</b>${icon('signal')}</div>`:'<div class="chrome"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>设置</span></div>';
+    const close=`<button type="button" class="settings-close" data-settings-close data-focus="settings-close" aria-label="关闭设置">${icon('close')}</button>`;
+    const chrome=mobile?`<div class="chrome" aria-hidden="true"><b>9:41</b>${icon('signal')}</div>`:`<div class="chrome"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="chrome-title">设置</span>${close}</div>`;
     const nav=single?'':`<nav class="side" aria-label="设置分类">${navigation(false)}</nav>`;
-    const page=home?`<section class="home"><h3>设置</h3><nav aria-label="设置分类">${navigation(true)}</nav></section>`:`<section class="detail" aria-labelledby="settings-detail-title"><header class="detail-head">${single?button('page','home',icon('back')+'返回设置','back'):''}<h3 id="settings-detail-title">${cats[state.category][0]}</h3></header><div class="scroll">${detail()}</div></section>`;
+    const page=home?`<section class="home"><header class="home-head"><h3>设置</h3>${mobile?close:''}</header><nav aria-label="设置分类">${navigation(true)}</nav></section>`:`<section class="detail" aria-labelledby="settings-detail-title"><header class="detail-head">${single?button('page','home',icon('back')+'返回设置','back'):''}<h3 id="settings-detail-title" tabindex="-1">${cats[state.category][0]}</h3></header><div class="scroll">${detail()}</div></section>`;
     const safe=mobile?'<div class="safe-area" aria-hidden="true"><span class="home-indicator"></span></div>':'';
     return chrome+`<div class="shell">${nav}${page}</div>`+safe;
   }
-  function render({focus,reset=false}={}) {
-    const target=focus ?? open?.trigger.dataset.focus ?? (shell.contains(document.activeElement)?document.activeElement.closest('[data-focus]')?.dataset.focus:undefined);
+  function moveVaultNode(parent,node) {
+    if (parent.moveBefore) parent.moveBefore(node,null);
+    else parent.append(node);
+  }
+  function parkVaultPanels() {
+    const stash=document.getElementById('vs-panels-stash');
+    if (!stash) return;
+    for (const id of panelIds) {
+      const panel=document.getElementById(id);
+      if (panel && shell.contains(panel)) moveVaultNode(stash,panel);
+    }
+  }
+  function mountVaultPanel(scroll) {
+    if (!scroll || !vaultAvailable() || !vaultCategory(state.category)) return;
+    const panel=document.getElementById('vs-panel-'+state.category.slice(6));
+    if (panel) {
+      panel.hidden=false;
+      moveVaultNode(scroll,panel);
+    }
+    const feedback=document.getElementById('vs-feedback');
+    if (feedback) moveVaultNode(scroll.parentElement,feedback);
+  }
+  function render({focus,reset=false,resetHome=false}={}) {
+    if (!vaultAvailable() && vaultCategory(state.category)) {
+      state.category='appearance';
+      state.inCategory=false;
+      reset=resetHome=true;
+    }
+    const active=document.activeElement;
+    const target=focus ?? open?.trigger.dataset.focus ?? (shell.contains(active)?active.closest('[data-focus]')?.dataset.focus:undefined);
+    const preserve=active?.closest('#vs-panel-general,#vs-panel-history,#vs-panel-credentials,#vs-feedback');
+    const selection=preserve && typeof active.selectionStart==='number'
+      ? [active.selectionStart,active.selectionEnd,active.selectionDirection] : null;
     const y=reset?0:shell.querySelector('.scroll')?.scrollTop || 0;
+    const oldHome=shell.querySelector('.home');
+    if (resetHome) homeScroll=0;
+    else if (oldHome) homeScroll=oldHome.scrollTop;
     closeMenu(false);
+    parkVaultPanels();
     applyColors();
     for (const el of Object.values(controls)) el.parentElement.querySelector('.review-value').textContent=el.selectedOptions[0].textContent;
     shell.innerHTML=frameContents();
     const scroll=shell.querySelector('.scroll');
+    mountVaultPanel(scroll);
+    syncVaultHeader();
+    const previewTools=document.getElementById('vs-preview-tools');
+    if (previewTools) previewTools.hidden=!vaultAvailable();
     if (scroll) scroll.scrollTop=y;
-    if (target) shell.querySelector(`[data-focus="${target}"]`)?.focus({preventScroll:true});
+    const home=shell.querySelector('.home');
+    if (home) home.scrollTop=homeScroll;
+    const nextFocus=target?shell.querySelector(`[data-focus="${CSS.escape(target)}"]`):null;
+    if (nextFocus) {
+      nextFocus.focus({preventScroll:true});
+      if (home?.contains(nextFocus)) {
+        const bounds=home.getBoundingClientRect(), row=nextFocus.getBoundingClientRect();
+        if (row.bottom>bounds.bottom) home.scrollTop+=row.bottom-bounds.bottom+4;
+        else if (row.top<bounds.top) home.scrollTop-=bounds.top-row.top+4;
+      }
+    } else if (preserve && shell.contains(active)) {
+      active.focus({preventScroll:true});
+      if (selection) active.setSelectionRange(...selection);
+    }
   }
-  function fit(changedProfile=false) {
+  function fit({refresh=false,entering=false}={}) {
     const {width,height}=shell.getBoundingClientRect(), touch=shell.dataset.input==='touch';
     if (settingsView.hidden || !width || !height) return;
     const next=width<limit || (touch && Math.min(width,height)<limit)?'single':'sidebar';
     shell.dataset.short=String(!touch && height<=340);
     root.querySelector('[data-preview-size]').textContent=`${Math.round(width)} × ${Math.round(height)} px · ${next==='single'?'单栏':'双栏'}`;
-    if (next!==layout || changedProfile) {
-      if (changedProfile) state.inCategory=false;
-      else if (layout==='sidebar' && next==='single') state.inCategory=true;
-      let focus=(shell.contains(document.activeElement)?document.activeElement.closest('[data-focus]')?.dataset.focus:undefined);
-      if (next==='sidebar' && focus==='page-home') focus='category-'+state.category;
-      if (next==='single' && state.inCategory && focus?.startsWith('category-')) focus='page-home';
-      layout=next;
-      shell.dataset.layout=next;
-      render({focus});
-    } else positionMenu();
+    if (next===layout && !refresh) { positionMenu(); return; }
+    if (!entering && layout==='sidebar' && next==='single') state.inCategory=true;
+    const active=document.activeElement;
+    let focus=shell.contains(active)?active.closest('[data-focus]')?.dataset.focus:undefined;
+    if (next==='sidebar' && focus==='page-home') focus='category-'+state.category;
+    if (next==='single' && state.inCategory && (focus?.startsWith('category-') || (touch && focus==='settings-close'))) focus='page-home';
+    layout=next;
+    shell.dataset.layout=next;
+    render({focus,reset:entering,resetHome:entering});
   }
   function setViewport() {
     const [width,height,input]=profiles[controls.viewport.value] ?? ['100%','100dvh',coarse.matches?'touch':'pointer'];
     shell.style.setProperty('--sample-width',width);
     shell.style.setProperty('--sample-height',height);
     shell.dataset.input=input;
-    fit(true);
+    fit({refresh:true});
+  }
+  function resolveCategory(category) {
+    if (typeof category!=='string') return undefined;
+    if (Object.hasOwn(appCats,category)) return category;
+    const id=vaultCategory(category)?category:`vault-${category}`;
+    return vaultAvailable() && vaultCategory(id)?id:undefined;
+  }
+  function showCategory(category,{focusCategory=false}={}) {
+    const next=resolveCategory(category);
+    if (!next) return false;
+    const reset=!state.inCategory || state.category!==next;
+    state.category=next;
+    state.inCategory=true;
+    const focus=focusCategory ? (layout==='single'?'page-home':'category-'+next) : undefined;
+    render({focus,reset});
+    return true;
+  }
+  function showHome() {
+    state.inCategory=false;
+    render({focus:'category-'+state.category,reset:true});
+  }
+  function closeSettings() {
+    window.reviewNavigation?.closeSettings?.();
+  }
+  function syncVaultController() {
+    const controller=window.reviewVaultSettings;
+    if (vaultAvailable()) controller?.enter();
+    else controller?.lock();
   }
   const times = {
     idle: { label:'闲置后锁定', values:[['1','1 分钟'],['5','5 分钟'],['15','15 分钟'],['30','30 分钟']] },
@@ -7994,9 +8031,12 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
     if (open && !open.menu.contains(event.target) && !open.trigger.contains(event.target)) {
       closeMenu(!event.target.closest('button,select,label,a,input,[tabindex]'));
     }
-    const el=event.target.closest('.settings-shell button');
-    if (!el || el.disabled) return;
-    let focus=el.dataset.focus, reset=false, themeChange=false, prefsChange=false;
+    const el=event.target.closest('button');
+    if (!el || !shell.contains(el) || el.disabled) return;
+    if (el.hasAttribute('data-settings-close')) { closeSettings(); return; }
+    if (el.dataset.category) { showCategory(el.dataset.category,{focusCategory:true}); return; }
+    if (el.dataset.page==='home') { showHome(); return; }
+    let focus=el.dataset.focus, themeChange=false, prefsChange=false;
     if (el.dataset.time) { showMenu(el); return; }
     if (el.dataset.value && open?.menu.contains(el)) {
       state[open.key]=el.dataset.value;
@@ -8010,15 +8050,6 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
     } else if (el.dataset.switch==='sleep') {
       state.sleep=!state.sleep;
       prefsChange=true;
-    } else if (el.dataset.category) {
-      state.category=el.dataset.category;
-      state.inCategory=true;
-      if (layout==='single') focus='page-home';
-      reset=true;
-    } else if (el.dataset.page==='home') {
-      state.inCategory=false;
-      focus='category-'+state.category;
-      reset=true;
     } else if (el.dataset.preset) {
       state.preset=el.dataset.preset;
       themeChange=true;
@@ -8033,21 +8064,24 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
       state.icons=el.dataset.icons;
       themeChange=true;
     } else return;
-    render({focus,reset});
+    render({focus});
     if (themeChange) publish();
     if (prefsChange) publishPrefs();
   });
   document.addEventListener('keydown',event=>{
-    if (settingsView.hidden) return;
+    if (settingsView.hidden || event.defaultPrevented || document.querySelector('dialog[open]')) return;
+    if (event.key==='Escape') {
+      event.preventDefault();
+      if (open) closeMenu();
+      else if (layout==='single' && state.inCategory) showHome();
+      else closeSettings();
+      return;
+    }
     if (!open) {
       const trigger=event.target.closest('#keelune-settings-preview .time-trigger');
       if (trigger && ['ArrowDown','ArrowUp'].includes(event.key)) { event.preventDefault(); showMenu(trigger); }
-      else if (event.key==='Escape' && shell.contains(event.target) && layout==='single' && state.inCategory) {
-        event.preventDefault(); shell.querySelector('[data-page="home"]').click();
-      }
       return;
     }
-    if (event.key==='Escape') { event.preventDefault(); closeMenu(); return; }
     if (event.key==='Tab') { closeMenu(); return; }
     if (!open.menu.contains(event.target)) return;
     const options=[...open.menu.querySelectorAll('[data-value]')], index=options.indexOf(event.target);
@@ -8067,7 +8101,11 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
     window.reviewDevice?.set(profileToDevice(controls.viewport.value),{syncSettings:false});
   });
   controls.device.addEventListener('change',()=>render());
-  controls.vault.addEventListener('change',()=>render());
+  controls.vault.addEventListener('change',()=>{
+    if (controls.vault.value==='unlocked' && !sessionUnlocked()) controls.vault.value='locked';
+    syncVaultController();
+    render();
+  });
   coarse.addEventListener('change',()=>{ if (controls.viewport.value==='auto') setViewport(); });
   systemDark.addEventListener('change',()=>{ if (state.mode==='system') { incomingTheme=null; if (!settingsView.hidden) render(); publish(); } });
   syncPrefs();
@@ -8075,8 +8113,23 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
   window.addEventListener('review-prefs-change',()=>{ if (!syncingPrefs) { syncPrefs(); if (!settingsView.hidden) render(); } });
   new ResizeObserver(()=>fit()).observe(shell);
   window.reviewSettings=Object.freeze({
-    enter(){syncTheme(reviewTheme.read()); syncPrefs(); if (!layout) setViewport(); else {render(); fit();}},
-    leave(){closeMenu(false);},
+    enter(category, openedFromAccess=false){
+      fromAccess=openedFromAccess;
+      controls.vault.value=sessionUnlocked()?'unlocked':'locked';
+      const workspace=window.reviewWorkspace;
+      if (sessionUnlocked()) prefs.activate(workspace.id);
+      syncTheme(reviewTheme.read());
+      syncPrefs();
+      const target=resolveCategory(category);
+      state.category=target ?? 'appearance';
+      state.inCategory=Boolean(target);
+      syncVaultHeader(workspace?.name ?? '',workspace?.readOnly ?? (document.getElementById('access')?.value==='read'));
+      fit({refresh:true,entering:true});
+      syncVaultController();
+    },
+    leave(){closeMenu(false);parkVaultPanels();},
+    showCategory,
+    syncVaultHeader,
     setDevice(mode){
       const target=deviceToProfile[mode] ?? 'review';
       if (controls.viewport.value!==target) controls.viewport.value=target;
@@ -8087,49 +8140,86 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
   setViewport();
   })();
   const generator = document.getElementById('generator');
-  let shown=null;
-  const fallback=()=>['edit','workspace','history'].some(key=>new URLSearchParams(location.search).has(key))?'dashboard':'access';
-  const requested=()=>Object.hasOwn(views,location.hash.slice(1))?location.hash.slice(1):fallback();
-  function display(page) {
-    if ((page==='dashboard'||page==='vault-settings')&&window.reviewWorkspace.locked) page='access';
-    if (shown==='settings' && page!==shown) window.reviewSettings.leave();
-    if (shown==='dashboard' && page!==shown) window.dispatchEvent(new CustomEvent('review-workspace-leave',{detail:{to:page}}));
-    if (page!=='access'&&!views.access.hidden) views.access.dispatchEvent(new Event('access-preview-leave'));
-    if (page==='dashboard'||page==='vault-settings') window.reviewVaultPrefs.activate(window.reviewWorkspace.id);
-    else if (page==='access') views.access.dispatchEvent(new Event('access-preview-show'));
+  let shown = null, settingsOrigin = null, settingsOpener = null;
+  const fallback = () => ['edit','workspace','history'].some(key => new URLSearchParams(location.search).has(key)) ? 'dashboard' : 'access';
+  const known = page => page === 'vault-settings' || Object.hasOwn(views, page);
+  const requested = () => known(location.hash.slice(1)) ? location.hash.slice(1) : fallback();
+  function display(page, category) {
+    if (shown === 'settings' && page !== shown) window.reviewSettings.leave();
+    if (shown === 'dashboard' && page !== shown) window.dispatchEvent(new CustomEvent('review-workspace-leave',{detail:{to:page}}));
+    if (page === 'settings' && shown !== page) {
+      settingsOrigin = shown ?? (window.reviewWorkspace.locked ? 'access' : 'dashboard');
+      const focused = document.activeElement;
+      settingsOpener = focused?.closest('#file-menu') ? document.getElementById('file-commands') : focused;
+    }
+    if (page !== 'access' && !views.access.hidden) views.access.dispatchEvent(new Event('access-preview-leave'));
+    if (page === 'dashboard' || (page === 'settings' && settingsOrigin !== 'access' && !window.reviewWorkspace.locked)) window.reviewVaultPrefs.activate(window.reviewWorkspace.id);
+    else if (page === 'access') views.access.dispatchEvent(new Event('access-preview-show'));
     if (generator.open) generator.close();
-    for(const [name,view] of Object.entries(views)) if(view)view.hidden=name!==page;
-    for(const link of links) {if(link.dataset.reviewPage===page)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
-    if(page==='access'||page==='dashboard')views[page].append(generator);
-    shown=page;if(page==='vault-settings')window.reviewVaultSettings?.enter();
-    if(page==='settings')window.reviewSettings.enter();
-    if(page==='dashboard')window.reviewStructure?.sync();
+    for (const [name, view] of Object.entries(views)) view.hidden = name !== page;
+    for (const link of links) {
+      if (link.dataset.reviewPage === page) link.setAttribute('aria-current','page');
+      else link.removeAttribute('aria-current');
+    }
+    if (page === 'access' || page === 'dashboard') views[page].append(generator);
+    const leavingSettings = shown === 'settings' && page !== shown;
+    shown = page;
+    if (page === 'settings') window.reviewSettings.enter(category, settingsOrigin === 'access');
+    if (page === 'dashboard') window.reviewStructure?.sync();
     window.dispatchEvent(new Event('resize'));
+    if (leavingSettings) {
+      if (page === settingsOrigin && settingsOpener?.getClientRects().length) settingsOpener.focus({preventScroll:true});
+      settingsOpener = settingsOrigin = null;
+    }
   }
-  function leave(next,kind='navigate') {
-    const draft=shown==='vault-settings'?window.reviewVaultSettings:shown==='dashboard'?window.reviewEntryDraft:null;
-    if(draft?.leave)draft.leave(next,kind);else next();
+  function leave(next, kind = 'navigate') {
+    const draft = shown === 'settings' ? window.reviewVaultSettings : shown === 'dashboard' ? window.reviewEntryDraft : null;
+    if (draft?.leave) draft.leave(next,kind);
+    else next();
   }
-  function go(page,{unguarded=false,replace=false}={}) {
-    if(!Object.hasOwn(views,page)||(!unguarded&&document.querySelector('dialog[open]')))return;
-    if ((page==='dashboard'||page==='vault-settings')&&window.reviewWorkspace.locked) page='access';
-    const apply=()=>{if(location.hash!=='#'+page)history[replace?'replaceState':'pushState'](null,'','#'+page);display(page);};
-    if(shown===page&&!unguarded){if(replace&&location.hash!=='#'+page)history.replaceState(null,'','#'+page);return;}
-    if(unguarded||!shown)apply();else leave(apply);
+  function go(page, {unguarded=false,replace=false,category}={}) {
+    if (!known(page) || (!unguarded && document.querySelector('dialog[open]'))) return;
+    if (page === 'vault-settings') { page = 'settings'; category = 'vault-general'; }
+    if (page === 'dashboard' && window.reviewWorkspace.locked) page = 'access';
+    const setHash = () => {
+      if (location.hash !== '#' + page) history[replace ? 'replaceState' : 'pushState'](null,'','#'+page);
+    };
+    if (shown === page && !unguarded) {
+      setHash();
+      if (page === 'settings' && category) window.reviewSettings.showCategory(category);
+      return;
+    }
+    const apply = () => { setHash(); display(page,category); };
+    if (unguarded || !shown) apply();
+    else leave(apply);
   }
-  window.reviewNavigation=Object.freeze({go,leave,get page(){return shown;}});
+  function closeSettings() {
+    if (shown === 'settings') go(settingsOrigin ?? (window.reviewWorkspace.locked ? 'access' : 'dashboard'));
+  }
+  window.reviewNavigation = Object.freeze({go,leave,closeSettings,get page(){return shown;}});
   document.addEventListener('click',event=>{
-    const link=event.target.closest('a[href^="#"]');if(!link||event.defaultPrevented||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
-    const to=link.getAttribute('href').slice(1);if(!Object.hasOwn(views,to))return;
-    event.preventDefault();go(to);
+    const link = event.target.closest('a[href^="#"]');
+    if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const to = link.getAttribute('href').slice(1);
+    if (known(to)) { event.preventDefault(); go(to); }
   });
-  window.addEventListener('hashchange',()=>{const to=requested();if(to===shown)return;
-    if(shown)history.replaceState(null,'','#'+shown);go(to,{replace:true});});
-  window.addEventListener('keydown',event=>{if(event.defaultPrevented||document.querySelector('dialog[open]')||!(event.metaKey||event.ctrlKey))return;
-    if(!['dashboard','vault-settings'].includes(shown))return;
-    const cmd={',':'settings',w:'close',q:'quit'}[event.key.toLowerCase()];if(cmd){event.preventDefault();window.reviewWorkspace.command(cmd);}
+  window.addEventListener('hashchange',()=>{
+    const to = requested();
+    if (to === shown) return;
+    if (shown) history.replaceState(null,'','#'+shown);
+    go(to,{replace:true});
   });
-  display(requested());
+  window.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || event.isComposing || document.querySelector('dialog[open]') || !(event.metaKey || event.ctrlKey)) return;
+    const key = event.key.toLowerCase();
+    if (key === ',' && ['access','dashboard','settings'].includes(shown)) { event.preventDefault(); go('settings'); return; }
+    if (shown === 'settings' && key === 'w') { event.preventDefault(); closeSettings(); return; }
+    if (['dashboard','settings'].includes(shown) && ['w','q'].includes(key)) {
+      event.preventDefault(); window.reviewWorkspace.command(key === 'w' ? 'close' : 'quit');
+    }
+  });
+  if (requested() === 'vault-settings') go('vault-settings',{replace:true});
+  else display(requested() === 'dashboard' && window.reviewWorkspace.locked ? 'access' : requested());
 
 })();
 </script>
