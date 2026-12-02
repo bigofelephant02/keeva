@@ -75,20 +75,15 @@ body[data-device="phone"] #dashboard-view .workspace { width:min(100%,390px); he
 body[data-device="phone"] #dashboard-view .list-heading h1 { font-size:22px; }
 body[data-device="phone"] :is(#editor-dialog,#group-dialog,#generator,#reader-versions,#confirmation-dialog) { width:min(366px,calc(100vw - 24px)); }
 body[data-device="tablet"] #dashboard-view .workspace { width:min(100%,768px); height:min(100%,1024px); max-height:1024px; margin-inline:auto; border-radius:22px; }
-body[data-device="phone"] #vault-settings-view .vs-shell { width:min(100%,390px); max-height:844px; margin-inline:auto; border-radius:32px; grid-template:'head actions' auto 'scroll scroll' minmax(0,1fr) 'feedback feedback' auto / minmax(0,1fr) auto; box-shadow:0 20px 54px -18px color-mix(in srgb,var(--k-on-surface) 28%,transparent); }
+body[data-device="phone"] #vault-settings-view .vs-shell { width:min(100%,390px); max-height:844px; margin-inline:auto; border-radius:32px; grid-template:'head actions' auto 'body body' minmax(0,1fr) 'feedback feedback' auto / minmax(0,1fr) auto; box-shadow:0 20px 54px -18px color-mix(in srgb,var(--k-on-surface) 28%,transparent); }
 body[data-device="phone"] #vault-settings-view :is(.vs-header,.vs-actions) { padding:var(--k-space-xs) var(--k-space-sm); gap:var(--k-space-xs); border:0; border-bottom:var(--k-stroke-border) solid var(--k-outline); }
 body[data-device="phone"] #vault-settings-view .vs-header .neutral { padding:0; width:var(--review-hit); }
 body[data-device="phone"] #vault-settings-view .vs-header .neutral span { display:none; }
 body[data-device="phone"] #vault-settings-view .vs-heading h1 { font-size:1rem; }
 body[data-device="phone"] #vault-settings-view .vs-context { gap:var(--k-space-xs); }
 body[data-device="phone"] #vault-settings-view .vs-actions button { min-width:var(--review-hit); padding-inline:var(--k-space-sm); }
-body[data-device="phone"] #vault-settings-view :is(.vs-section,.vs-pair) { grid-template-columns:minmax(0,1fr); gap:var(--k-space-sm); }
-body[data-device="phone"] #vault-settings-view .vs-section h2 { margin:0; }
-body[data-device="phone"] #vault-settings-view .vs-sections { gap:var(--k-space-md); padding:var(--k-space-md); }
-body[data-device="phone"] #vault-settings-view :is(.vs-switch-row,#vs-credentials>summary) { min-height:max(var(--review-hit),var(--k-control-settingsRow)); }
+body[data-device="phone"] #vault-settings-view .vs-switch-row { min-height:max(var(--review-hit),var(--k-control-settingsRow)); }
 body[data-device="tablet"] #vault-settings-view .vs-shell { width:min(100%,768px); margin-inline:auto; border-radius:22px; }
-body[data-device="tablet"] #vault-settings-view .vs-section { grid-template-columns:minmax(0,1fr); gap:var(--k-space-sm); }
-body[data-device="tablet"] #vault-settings-view .vs-section h2 { margin:0; }
 .vault-info-panel{box-sizing:border-box;position:fixed;inset:auto;margin:0;width:min(320px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text,var(--ink));box-shadow:0 8px 26px #20283d25}
 .vault-info-panel header{display:flex;align-items:center;gap:8px}
 .vault-info-mark{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:var(--icon-blue-container);color:var(--icon-on-blue-container)}
@@ -361,13 +356,10 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .clipboard-toast span:first-child { overflow-wrap:anywhere; }
 .clipboard-time { white-space:nowrap; font-variant-numeric:tabular-nums; }
 .filter-tags { max-height:min(45dvh,280px); overflow:auto; margin:8px 0 0; padding:4px; }
-.editor-dialog.tag-filter-dialog { width:min(320px,calc(100vw - 28px)); padding:16px; border-radius:14px; }
+#editor-dialog.tag-filter-dialog { width:min(240px,calc(100vw - 28px)); padding:6px; border-radius:16px; }
 .editor-dialog.tag-filter-dialog::backdrop { background:transparent; }
 .editor-dialog.tag-filter-dialog .group-dialog-actions { display:none; }
-.editor-dialog.tag-filter-dialog h2 { margin:0 0 8px; font-size:15px; }
-.tag-filter-dialog .tag-filter-close { position:absolute; top:9px; right:9px; width:32px; height:32px; display:grid; place-items:center; color:var(--secondary); border-radius:6px; }
-.tag-filter-dialog .tag-filter-close:hover { background:var(--action); }
-.tag-filter-dialog .tag-filter-close svg { width:var(--k-icon-md); height:var(--k-icon-md); }
+.editor-dialog.tag-filter-dialog h2 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; margin:0; }
 .tag-filter-dialog .filter-tags button { gap:12px; padding:4px 8px; }
 .tag-filter-dialog .filter-tags strong { overflow-wrap:anywhere; min-width:0; }
 .tag-filter-dialog .filter-tags button > svg { flex:none; }
@@ -381,8 +373,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .entry-shell .tag-values > .reading-tag { flex:0 1 auto; white-space:normal; display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; max-width:100%; padding:4px 8px; border-radius:6px; background:var(--icon-teal-container); color:var(--icon-on-teal-container); font-size:13px; overflow-wrap:anywhere; }
 @media(max-width:620px) {
   .editor-dialog.tag-filter-dialog::backdrop { background:#20283d33; }
-  .tag-filter-dialog .filter-tags button,.tag-filter-dialog .tag-filter-close { min-height:44px; }
-  .tag-filter-dialog .tag-filter-close { top:3px; right:6px; width:44px; }
+  .tag-filter-dialog .filter-tags button { min-height:44px; }
 }
 .entry-menu { position:fixed; inset:auto; margin:0; width:min(184px,calc(100vw - 24px)); box-sizing:border-box; padding:4px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink); box-shadow:0 6px 20px #20283d25; }
 .entry-menu button { width:100%; display:flex; align-items:center; gap:8px; min-height:38px; padding:4px 8px; border-radius:6px; text-align:start; }
@@ -683,12 +674,13 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
   --g-text:var(--ink,var(--text)); --g-muted:var(--secondary,var(--muted));
   --g-soft:var(--bg,var(--canvas)); --g-primary:var(--solid,var(--accent));
   --g-on-primary:var(--on-solid,var(--on-accent,#fff));
-  width:min(var(--k-generator-desktopWidth),calc(100% - 28px)); height:min(var(--k-generator-desktopHeight),calc(100dvh - 32px));
+  width:min(var(--k-generator-desktopWidth),calc(100% - 28px)); height:auto; max-height:min(var(--k-generator-desktopHeight),calc(100dvh - 32px));
   padding:0; overflow:hidden; border:1px solid var(--line); border-radius:14px;
   background:var(--surface); color:var(--g-text); box-shadow:0 14px 46px #20283d25;
 }
 .gen-dialog::backdrop { background:#20283d34; }
-.gen-layout { display:grid; grid-template-rows:auto minmax(0,1fr) auto; height:100%; }
+.gen-dialog[open] { display:flex; flex-direction:column; }
+.gen-layout { display:grid; grid-template-rows:auto minmax(0,1fr) auto; min-height:0; }
 .gen-head { display:flex; align-items:center; gap:12px; padding:12px 16px 12px; }
 .gen-head .nav-icon { width:32px; height:32px; border-radius:50%; }
 .gen-head h2 { flex:1; font-size:17px; line-height:24px; margin:0; font-weight:600; }
@@ -704,8 +696,20 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
 .gen-tabs button[aria-pressed=true] { background:var(--surface); color:var(--blue,var(--on-selection)); box-shadow:0 1px 3px #20283d15; }
 .gen-result { border:1px solid var(--line); background:var(--g-soft); border-radius:10px; padding:12px 12px; }
 .gen-label { display:block; color:var(--g-muted); font-size:13px; font-weight:600; }
-.gen-output { display:block; margin-top:4px; height:var(--k-generator-candidateHeight); overflow:auto; overflow-wrap:anywhere; font:15px/1.45 ui-monospace,monospace; user-select:all; }
-.gen-status { color:var(--g-muted); height:var(--k-generator-feedbackHeight); overflow:auto; margin:4px 0 0; font-size:13px; }
+.gen-result-head,.gen-result-actions { display:flex; align-items:center; }
+.gen-result-head { justify-content:space-between; gap:8px; }
+.gen-result-actions { gap:4px; }
+#generator .gen-result-btn { display:inline-grid; place-items:center; width:30px; height:30px; min-width:30px; min-height:30px; padding:0; border-radius:999px; color:var(--k-on-surface-variant); background:transparent; cursor:pointer; transition:background .15s ease,color .15s ease; }
+.gen-result-btn :is(svg,span) { display:block; width:16px; height:16px; }
+#generator .gen-result-btn:hover:enabled { background:color-mix(in srgb,var(--k-primary-container) 75%,transparent); color:var(--k-primary); }
+#generator .gen-result-btn:disabled { opacity:.4; cursor:default; }
+.gen-output { display:block; min-height:44px; max-height:92px; margin:6px -6px 0; padding:4px 6px; border-radius:8px; overflow:auto; overflow-wrap:anywhere; font:15px/1.45 ui-monospace,monospace; cursor:pointer; transition:background .14s ease; }
+.gen-output:hover:not([aria-disabled=true]) { background:color-mix(in srgb,var(--k-primary-container) 45%,transparent); }
+.gen-output[aria-disabled=true] { cursor:default; }
+.gen-status { margin:4px 0 0; color:var(--k-primary); font-size:12.5px; font-weight:550; }
+@media (pointer:coarse) {
+  #generator .gen-result-btn { width:44px; height:44px; }
+}
 .gen-status[data-error] { color:var(--danger); }
 .gen-options { display:grid; gap:12px; margin-top:16px; font-size:13px; }
 .gen-choice { display:grid; grid-template-columns:1fr minmax(0,1fr); gap:8px; align-items:center; }
@@ -715,8 +719,18 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
 .gen-length input { width:100%; min-width:0; min-height:28px; margin:0; accent-color:var(--g-primary); cursor:pointer; }
 .gen-types { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .gen-types label,.gen-switch { display:flex; align-items:center; gap:8px; min-height:36px; cursor:pointer; }
-.gen-types label { padding:4px 8px; border-radius:6px; background:var(--g-soft); }
-.gen-types label:has(input:checked) { background:var(--icon-teal-container); color:var(--icon-on-teal-container); }
+body #generator .gen-types label { position:relative; justify-content:center; gap:7px; min-height:max(38px,var(--review-hit)); padding:0 12px; border-radius:12px; font-weight:550; border:1px solid color-mix(in srgb,var(--k-outline) 70%,transparent); background:color-mix(in srgb,var(--k-container) 82%,var(--k-surface)); color:var(--k-on-surface-variant); }
+body #generator .gen-types input[type=checkbox] { position:absolute; width:1px; height:1px; min-width:0; min-height:0; margin:0; opacity:0; pointer-events:none; }
+body #generator .gen-types label:has(input:focus-visible) { outline:var(--k-stroke-focus) solid var(--k-primary); outline-offset:2px; }
+body #generator .gen-types label:has(input:checked) { border-color:color-mix(in srgb,var(--k-primary) 24%,var(--liquid-rim,var(--k-outline))); color:var(--k-on-primary-container); background:var(--k-primary-container); }
+body[data-liquid=high]:not([data-contrast=high]) #generator .gen-types label:has(input:checked) { background:linear-gradient(165deg,color-mix(in srgb,var(--k-primary-container) 92%,var(--k-surface)),color-mix(in srgb,var(--k-primary-container) 80%,var(--k-primary))); box-shadow:inset 0 1px var(--liquid-sheen,rgba(255,255,255,.5)); }
+.gen-pill-tick { display:none; width:10px; height:6px; border:solid currentColor; border-width:0 0 2px 2px; transform:translateY(-1px) rotate(-45deg); }
+.gen-types input:checked + .gen-pill-tick { display:block; }
+@media (forced-colors:active) {
+  body #generator .gen-types label { border-color:ButtonText; }
+  body #generator .gen-types label:has(input:checked) { border-color:Highlight; }
+  body #generator .gen-types label:has(input:focus-visible) { outline-color:Highlight; }
+}
 .gen-extra { border-top:1px solid var(--line); }
 .gen-extra summary { display:flex; align-items:center; justify-content:space-between; cursor:pointer; padding:8px 2px; min-height:36px; border-radius:6px; list-style:none; color:var(--g-muted); }
 .gen-extra summary::-webkit-details-marker { display:none; }
@@ -728,9 +742,7 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
 .gen-actions button { display:inline-flex; align-items:center; justify-content:center; gap:8px; width:min(var(--k-generator-actionWidth),100%); min-height:36px; padding:0 12px; background:var(--g-soft); }
 .gen-actions button:hover:not(:disabled) { box-shadow:inset 0 0 0 1px var(--line); }
 .gen-actions button:disabled { opacity:.5; }
-.gen-actions #gen-refresh { color:var(--blue,var(--on-selection)); background:var(--selection); }
-.gen-actions #gen-copy:not(.primary-gen) { color:var(--icon-on-teal-container); background:var(--icon-teal-container); }
-.gen-actions #gen-copy.primary-gen,.gen-actions #gen-use { color:var(--g-on-primary); background:var(--g-primary); }
+.gen-actions #gen-use { width:100%; color:var(--g-on-primary); background:var(--g-primary); }
 @media (max-width:620px) {
   .gen-dialog button,.gen-dialog select,.gen-types label,.gen-extra summary,.gen-extra input[type=text] { min-height:44px; }
   .gen-length input { min-height:44px; }
@@ -1224,7 +1236,7 @@ body{background:var(--k-container);color:var(--k-on-surface)}
  .empty [role=status]:focus {outline:none}
  .empty #retry-list {min-height:44px;padding-inline:22px;border-radius:8px;color:var(--blue);background:var(--selection)}
  @media(max-width:599px) {
-   .gen-dialog {inset:auto 0 0;margin:0;width:100%;max-width:100%;height:min(var(--k-generator-compactHeight),calc(100dvh - var(--phone-safe-top,env(safe-area-inset-top)) - 12px));max-height:none;border:0;border-radius:20px 20px 0 0;padding-bottom:var(--phone-safe-bottom,env(safe-area-inset-bottom))}
+   .gen-dialog {inset:auto 0 0;margin:0;width:100%;max-width:100%;height:auto;max-height:min(var(--k-generator-compactHeight),calc(100dvh - var(--phone-safe-top,env(safe-area-inset-top)) - 12px));border:0;border-radius:20px 20px 0 0;padding-bottom:var(--phone-safe-bottom,env(safe-area-inset-bottom))}
    .gen-dialog .gen-icon {min-width:44px}
    .gen-layout {grid-template-rows:auto minmax(0,1fr) auto}
    .gen-actions button {flex:1;min-height:44px}
@@ -1488,8 +1500,8 @@ body :is(#generator,#access-view,#dashboard-view) input[type=checkbox]:disabled 
 :is(#create-segments,#vs-meter) i[data-on] {background:var(--k-primary)}
 #create-form .create-key-row {display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:var(--review-hit);padding:4px 8px;margin:0;border-radius:10px;background:var(--k-container);color:var(--k-on-surface);cursor:pointer}
 #create-key-note,#create-form .create-notice {margin:0;padding:8px 10px;border-radius:10px;line-height:1.45;font-size:13px;overflow-wrap:anywhere}
-#create-key-note {background:var(--k-teal-c);color:var(--k-on-teal-c)}
-#create-form .create-notice {background:var(--k-orange-c);color:var(--k-on-orange-c)}
+#create-key-note {padding:7px 10px;font-size:12.5px;text-align:center;color:var(--k-on-surface-variant)}
+#create-form .create-notice {margin:2px 0 4px;padding:0 4px;border-radius:0;color:var(--k-on-surface-variant);font-size:12px;line-height:1.5;text-align:center}
 #create-form :is(.primary,.neutral) {margin:0}
 @media(forced-colors:active) {
   body :is(#access-view,#generator,#dashboard-view,#vault-settings-view) input[type=checkbox] {forced-color-adjust:none;border-color:ButtonText;background:Canvas;color:ButtonText}
@@ -1554,7 +1566,7 @@ body:has(> #vault-settings-view:not([hidden])) > .review-shell {flex:none}
  .vs-preview :is(label,small),.vs-note {font-size:.8125rem;line-height:1.5}
  .vs-preview small {overflow-wrap:anywhere}
  .vs-preview code {user-select:all}
- .vs-shell {display:grid;grid-template:'head' auto 'scroll' minmax(0,1fr) 'feedback' auto 'actions' auto / minmax(0,1fr);flex:1;min-height:min(21rem,84dvh);overflow:hidden;border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-dialog);background:var(--k-surface)}
+ .vs-shell {--vs-canvas:color-mix(in srgb,var(--k-surface) 65%,var(--k-container));--vs-rule:color-mix(in srgb,var(--k-outline) 72%,var(--k-surface));container:vs-shell / inline-size;display:grid;grid-template:'head' auto 'body' minmax(0,1fr) 'feedback' auto 'actions' auto / minmax(0,1fr);flex:1;min-height:min(21rem,84dvh);overflow:hidden;border:var(--k-stroke-border) solid var(--k-outline);border-radius:16px;background:var(--vs-canvas)}
  .vs-header,.vs-actions {display:flex;align-items:center;gap:var(--k-space-md);padding:var(--k-space-md) var(--vs-gutter)}
  .vs-header {grid-area:head;border-bottom:var(--k-stroke-border) solid var(--k-outline)}
  .vs-header .neutral {flex:none}
@@ -1567,30 +1579,35 @@ body:has(> #vault-settings-view:not([hidden])) > .review-shell {flex:none}
  .vs-shell :is(.primary,.secondary,.neutral):disabled {cursor:default}
  .vs-shell :is(button,input,summary,select) {font-family:inherit}
  .vs-shell :is(button,summary,select):focus-visible,.vs-scroll:focus-visible {outline:var(--k-stroke-focus) solid var(--k-primary);outline-offset:-2px}
- .vs-scroll {grid-area:scroll;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scroll-padding:var(--k-space-md);background:var(--k-container)}
- .vs-sections {width:min(100%,62rem);margin:auto;padding:var(--vs-gutter);display:grid;gap:var(--k-space-lg)}
- .vs-section {display:grid;grid-template-columns:minmax(9rem,1fr) minmax(0,3fr);align-items:start;gap:var(--k-space-lg)}
- .vs-section h2 {display:flex;align-items:center;gap:var(--k-space-sm);margin:var(--k-space-sm) 0 0;font-size:1rem;line-height:1.45}
- .vs-slot {flex:none;display:grid;place-items:center;width:var(--k-space-xxl);height:var(--k-space-xxl);background:var(--k-blue-c);color:var(--k-on-blue-c);border-radius:var(--k-radius-tag)}
+ .vs-body {grid-area:body;display:grid;grid-template-columns:212px minmax(0,1fr);min-height:0}
+ .vs-side {display:grid;align-content:start;overflow:auto;gap:4px;padding:12px 8px;border-inline-end:1px solid var(--vs-rule);background:var(--k-container)}
+ .vs-nav-item {position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 10px;border:0;border-radius:10px;background:transparent;color:var(--k-on-surface);font-size:14px;font-weight:600;line-height:1.4;text-align:start;cursor:pointer}
+ .vs-nav-item:hover {background:var(--k-hover)}
+ .vs-nav-item[aria-current="page"] {background:var(--k-primary-container);color:var(--k-on-primary-container)}
+ .vs-nav-end,.vs-header .vs-cat-back {display:none}
+ .vs-detail {display:flex;flex-direction:column;min-width:0;min-height:0}
+ .vs-detail-head {display:flex;align-items:center;min-height:52px;padding:12px 24px 4px}
+ #vs-cat-title {margin:0;font-size:20px;line-height:28px;font-weight:650}
+ .vs-scroll {flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scroll-padding:var(--k-space-md);padding:6px 24px 24px}
+ .vs-panel {display:grid;gap:12px;max-width:640px}
+ .vs-slot {flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:var(--k-blue-c);color:var(--k-on-blue-c)}
  .vs-history-slot {background:var(--k-orange-c);color:var(--k-on-orange-c)}.vs-recycle-slot {background:var(--k-teal-c);color:var(--k-on-teal-c)}.vs-lock-slot {background:var(--k-rose-c);color:var(--k-on-rose-c)}
  .ico {width:var(--k-icon-md);height:var(--k-icon-md);display:block;flex:none;fill:none;stroke:currentColor;stroke-width:var(--k-icon-stroke);stroke-linecap:round;stroke-linejoin:round}
- .vs-card {display:grid;gap:var(--k-space-sm);min-width:0;padding:var(--k-space-lg);border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-row);background:var(--k-surface)}
+ .vs-card {display:grid;gap:var(--k-space-sm);min-width:0;padding:var(--k-space-lg);border:0;border-radius:14px;background:var(--k-surface)}
+ :scope[data-contrast="high"] .vs-card {border:1px solid var(--k-outline)}
  .vs-field {display:grid;gap:var(--k-space-labelField);min-width:0}
- .vs-field>label,.vs-switch-row,#vs-credentials>summary {font-weight:550;font-size:.9375rem}
+ .vs-field>label,.vs-switch-row {font-weight:550;font-size:.9375rem}
  .field input {font:inherit;min-width:0;min-height:max(var(--review-hit),var(--k-control-field));height:auto;padding-block:var(--k-control-fieldPadV)}
  .vs-note {margin:0;color:var(--k-on-surface-variant);overflow-wrap:anywhere}
  .vs-key-note {display:grid;gap:var(--k-space-xs);padding:var(--k-space-sm) var(--k-space-md);border-radius:var(--k-radius-notice);background:var(--k-teal-c);color:var(--k-on-teal-c);overflow-wrap:anywhere}
  .vs-key-note p {margin:0}
  .vs-pair {display:grid;gap:var(--k-space-md);grid-template-columns:repeat(2,minmax(0,1fr))}
- .vs-switch-card,#vs-credentials {padding:0}
- .vs-switch-row,#vs-credentials>summary {display:flex;align-items:center;justify-content:space-between;gap:var(--k-space-sm);min-height:var(--k-control-settingsRow);padding:var(--k-space-sm) var(--k-space-lg);border-radius:var(--k-radius-row);cursor:pointer}
+ .vs-switch-card {padding:0}
+ .vs-switch-row {display:flex;align-items:center;justify-content:space-between;gap:var(--k-space-sm);min-height:var(--k-control-settingsRow);padding:var(--k-space-sm) var(--k-space-lg);border-radius:var(--k-radius-row);cursor:pointer}
  .vs-switch-row:has(input:disabled) {cursor:default}
- .vs-switch-row:not(:has(input:disabled)):hover,#vs-credentials>summary:hover {background:var(--k-hover)}
- #vs-credentials {display:block}
- #vs-credentials>summary {list-style:none}#vs-credentials>summary::-webkit-details-marker {display:none}
- #vs-credentials[open]>summary>.ico {transform:rotate(180deg)}
- .vs-credential-body,.vs-group {display:grid;gap:var(--k-space-md);padding:var(--k-space-lg);border-top:var(--k-stroke-border) solid var(--k-outline)}
- .vs-group {padding:var(--k-space-md) 0;border-bottom:var(--k-stroke-border) solid var(--k-outline)}
+ .vs-switch-row:not(:has(input:disabled)):hover {background:var(--k-hover)}
+ .vs-credential-body,.vs-group {display:grid;gap:var(--k-space-md)}
+ .vs-group {padding:var(--k-space-md) 0;border-block:var(--k-stroke-border) solid var(--k-outline)}
  .vs-password input {padding-inline-end:calc(var(--review-hit) + var(--k-space-sm))}
  .vs-eye {position:absolute;inset-inline-end:1px;top:50%;transform:translateY(-50%);display:grid;place-items:center;min-width:var(--review-hit);min-height:var(--review-hit);padding:0;border:0;border-radius:var(--k-radius-control);background:transparent;color:var(--k-on-surface-variant);cursor:pointer}
  .vs-eye:hover:enabled {background:var(--k-container-high)}.vs-eye:disabled {cursor:default}
@@ -1600,22 +1617,32 @@ body:has(> #vault-settings-view:not([hidden])) > .review-shell {flex:none}
  .vs-recovery {display:flex;flex-wrap:wrap;gap:var(--k-space-xs);padding:0}
  @media(min-width:600px) and (max-width:839px) {
    :scope {--vs-gutter:var(--k-space-lg)}
-   .vs-section {grid-template-columns:minmax(0,1fr);gap:var(--k-space-sm)}
-   .vs-section h2 {margin:0}
  }
  @media(max-width:599px) {
    :scope {--vs-gutter:var(--k-space-md);padding:var(--k-space-xs) var(--k-space-xs) max(var(--k-space-xs),env(safe-area-inset-bottom));gap:var(--k-space-xs)}
    .vs-preview {padding-inline:var(--k-space-sm)}.vs-preview small {font-size:.75rem}
-   .vs-shell {grid-template:'head actions' auto 'scroll scroll' minmax(0,1fr) 'feedback feedback' auto / minmax(0,1fr) auto;border-radius:var(--k-radius-row)}
+   .vs-shell {grid-template:'head actions' auto 'body body' minmax(0,1fr) 'feedback feedback' auto / minmax(0,1fr) auto;border-radius:var(--k-radius-row)}
    .vs-header,.vs-actions {padding:var(--k-space-xs);gap:var(--k-space-xs);border:0;border-bottom:var(--k-stroke-border) solid var(--k-outline)}
    .vs-header .neutral {padding:0;width:var(--review-hit)}.vs-header .neutral span {display:none}
    .vs-heading h1 {font-size:1rem}.vs-context {gap:var(--k-space-xs)}
    .vs-actions button {min-width:var(--review-hit);padding-inline:var(--k-space-sm)}
-   .vs-section,.vs-pair {grid-template-columns:minmax(0,1fr);gap:var(--k-space-sm)}.vs-section h2 {margin:0}
-   .vs-sections {gap:var(--k-space-md)}
-   .vs-switch-row,#vs-credentials>summary {min-height:max(var(--review-hit),var(--k-control-settingsRow))}
+   .vs-switch-row {min-height:max(var(--review-hit),var(--k-control-settingsRow))}
  }
- @media(pointer:coarse) {.vs-switch-row,#vs-credentials>summary {min-height:4rem}}
+ @container vs-shell (max-width:599px) {
+   .vs-body {display:flex;flex-direction:column}
+   .vs-shell[data-vs-mobile="list"] .vs-detail,.vs-shell[data-vs-mobile="detail"] :is(.vs-side,#vs-back) {display:none}
+   .vs-shell[data-vs-mobile="detail"] .vs-cat-back {display:inline-flex;width:38px;height:38px;min-width:38px;padding:0;align-items:center;justify-content:center}
+   .vs-side {gap:0;margin:14px;padding:0;border:0;border-radius:14px;background:var(--k-surface)}
+   .vs-side .vs-nav-item {min-height:60px;padding:10px 14px;border-radius:0;color:var(--k-on-surface);background:transparent}
+   .vs-side .vs-nav-item:hover {background:var(--k-hover)}
+   .vs-nav-item+.vs-nav-item::before {content:"";position:absolute;inset:0 14px auto 52px;border-top:1px solid var(--vs-rule)}
+   .vs-nav-end {display:grid;margin-inline-start:auto;color:var(--k-on-surface-variant);transform:rotate(-90deg)}
+   .vs-detail {flex:1}
+   .vs-detail-head {padding:12px 16px 4px}
+   .vs-scroll {padding:6px 16px 20px}
+   .vs-pair {grid-template-columns:minmax(0,1fr)}
+ }
+ @media(pointer:coarse) {.vs-switch-row {min-height:4rem}}
 }
 @media(max-width:599px) {
  body:has(> #vault-settings-view:not([hidden])) .review-pages {flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
@@ -1717,11 +1744,11 @@ body[data-liquid=high]:not([data-contrast=high]) :is(#notice,#clipboard-toast) {
 
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   #access-view[data-liquid=high]:not([data-contrast=high]) {
-    --liquid-main:48%;--liquid-trigger:64%;--liquid-menu:76%;--liquid-input:88%;--liquid-toast:85%;
+    --liquid-main:48%;--liquid-trigger:64%;--liquid-menu:91%;--liquid-input:88%;--liquid-toast:85%;
     --liquid-ambient:42%;--liquid-secondary:30%;--liquid-rim:rgb(255 255 255 / .85);--liquid-sheen:rgb(255 255 255 / .38);
   }
   #access-view[data-liquid=high][data-theme=dark]:not([data-contrast=high]) {
-    --liquid-main:40%;--liquid-trigger:52%;--liquid-menu:72%;--liquid-input:80%;--liquid-toast:88%;
+    --liquid-main:40%;--liquid-trigger:52%;--liquid-menu:90%;--liquid-input:80%;--liquid-toast:88%;
     --liquid-ambient:36%;--liquid-secondary:26%;--liquid-rim:rgb(255 255 255 / .28);--liquid-sheen:rgb(255 255 255 / .12);
   }
   #access-view[data-liquid=high]:not([data-contrast=high]) .window {
@@ -1831,15 +1858,29 @@ body #editor-dialog .editor-quiet {border-radius:999px}
   body[data-liquid=high]:not([data-contrast=high]) > .review-shell {
     background:linear-gradient(120deg,var(--liquid-sheen),transparent),color-mix(in srgb,var(--k-surface) 84%,var(--k-primary-container)) !important;
   }
-  #standards-view[data-liquid=high]:not([data-contrast=high]),
-  #vault-settings-view[data-liquid=high]:not([data-contrast=high]) .vs-scroll {
+  #standards-view[data-liquid=high]:not([data-contrast=high]) {
     background:radial-gradient(ellipse at 8% 5%,var(--liquid-orb-1),transparent 55%),
       radial-gradient(ellipse at 100% 63%,var(--liquid-orb-2),transparent 58%),var(--k-container);
   }
-  #standards-view[data-liquid=high]:not([data-contrast=high]) article,
-  #vault-settings-view[data-liquid=high]:not([data-contrast=high]) .vs-card {
+  #standards-view[data-liquid=high]:not([data-contrast=high]) article {
     background:color-mix(in srgb,var(--k-surface) 94%,transparent);border-color:var(--liquid-rim);
     box-shadow:inset 0 1px var(--liquid-sheen),0 12px 24px -20px var(--k-primary);
+  }
+  #vault-settings-view[data-liquid=high]:not([data-contrast=high]) .vs-shell {
+    background:radial-gradient(ellipse at 6% 0%,var(--k-primary-container),transparent 62%),
+      radial-gradient(ellipse at 92% 18%,var(--k-rose-c),transparent 52%),
+      radial-gradient(ellipse at 18% 100%,var(--k-teal-c),transparent 58%),var(--vs-canvas);
+  }
+  #vault-settings-view[data-liquid=high]:not([data-contrast=high]) .vs-detail {background:color-mix(in srgb,var(--k-surface) 28%,transparent)}
+  #vault-settings-view[data-liquid=high]:not([data-contrast=high]) .vs-side {
+    background:color-mix(in srgb,var(--k-surface) 52%,transparent);
+    -webkit-backdrop-filter:blur(20px) saturate(165%);backdrop-filter:blur(20px) saturate(165%);
+  }
+  #vault-settings-view[data-liquid=high]:not([data-contrast=high]) .vs-card {
+    background:color-mix(in srgb,var(--k-surface) 92%,transparent);box-shadow:inset 0 1px var(--liquid-sheen);
+  }
+  @container vs-shell (max-width:599px) {
+    #vault-settings-view[data-liquid=high]:not([data-contrast=high]) .vs-side {background:color-mix(in srgb,var(--k-surface) 92%,transparent)}
   }
   #vault-settings-view[data-liquid=high]:not([data-contrast=high]) #vs-back {border-radius:999px;box-shadow:inset 0 1px var(--liquid-rim)}
   #vault-settings-view[data-liquid=high]:not([data-contrast=high]) :is(.vs-header,.vs-actions) {
@@ -2564,6 +2605,8 @@ body #dashboard-view .field-protection input[type="checkbox"][role="switch"]:foc
 
 
 /* Full-row hover/focus & unified circular vault badge in #access-view recent list */
+#access-view .menu-actions:first-child,
+#access-view .recent-list:empty + .menu-actions { border-top:0; margin-top:0; padding-top:0; }
 #access-view .history-item { position:relative; border-radius:10px; transition:background .14s ease; }
 #access-view .history-item .vault-row:hover { background:transparent; }
 #access-view .history-item .vault-row[aria-current=true] { background:transparent; }
@@ -2649,19 +2692,19 @@ body[data-liquid="high"]:not([data-contrast="high"]) :is(#generator,#access-view
 #vault-settings-view #vs-back {
   min-height:32px; height:32px; padding:0 13px 0 9px; gap:4px; font-size:13px;
 }
-#vault-settings-view #vs-back svg { width:15px; height:15px; }
+#vault-settings-view :is(#vs-back,#vs-cat-back) svg { width:15px; height:15px; }
 #vault-settings-view .vs-card :is(input:not([type="checkbox"]), .k-select) {
   background:color-mix(in srgb, var(--k-container) 78%, var(--k-surface));
   border-color:color-mix(in srgb, var(--k-outline) 85%, transparent);
   border-radius:12px;
 }
-#vault-settings-view[data-liquid="high"]:not([data-contrast="high"]) :is(#vs-back, #vs-cancel) {
+#vault-settings-view[data-liquid="high"]:not([data-contrast="high"]) :is(#vs-back, #vs-cat-back, #vs-cancel) {
   background:linear-gradient(180deg, color-mix(in srgb, var(--k-surface) 96%, transparent), color-mix(in srgb, var(--k-surface) 84%, var(--k-container)));
   color:var(--k-on-surface);
   border:1px solid color-mix(in srgb, var(--k-on-surface) 11%, var(--liquid-rim));
   box-shadow:inset 0 1px var(--liquid-sheen), 0 1.5px 4px color-mix(in srgb, var(--k-on-surface) 10%, transparent);
 }
-#vault-settings-view[data-liquid="high"]:not([data-contrast="high"]) :is(#vs-back, #vs-cancel):hover:enabled {
+#vault-settings-view[data-liquid="high"]:not([data-contrast="high"]) :is(#vs-back, #vs-cat-back, #vs-cancel):hover:enabled {
   background:var(--k-surface);
 }
 #vault-settings-view[data-liquid="high"]:not([data-contrast="high"]) #vs-save:enabled {
@@ -2677,7 +2720,7 @@ body[data-liquid="high"]:not([data-contrast="high"]) :is(#generator,#access-view
 }
 /* Mobile #vault-settings-view topbar: match mobile editor (< circle + pill 保存, hide redundant 取消!) */
 body[data-device="phone"] #vault-settings-view #vs-cancel { display:none; }
-body[data-device="phone"] #vault-settings-view #vs-back {
+body[data-device="phone"] #vault-settings-view :is(#vs-back,#vs-cat-back) {
   width:38px; height:38px; min-width:38px; min-height:38px; padding:0; justify-content:center;
 }
 body[data-device="phone"] #vault-settings-view #vs-save {
@@ -2686,7 +2729,7 @@ body[data-device="phone"] #vault-settings-view #vs-save {
 body[data-device="phone"] #vault-settings-view .vs-actions { padding-inline:4px 12px; }
 @media(max-width:599px) {
   #vault-settings-view #vs-cancel { display:none; }
-  #vault-settings-view #vs-back { width:38px; height:38px; min-width:38px; min-height:38px; padding:0; justify-content:center; }
+  #vault-settings-view :is(#vs-back,#vs-cat-back) { width:38px; height:38px; min-width:38px; min-height:38px; padding:0; justify-content:center; }
   #vault-settings-view #vs-save { min-width:0; min-height:38px; height:38px; padding:0 18px; white-space:nowrap; }
 }
 
@@ -2700,22 +2743,18 @@ body[data-liquid="high"]:not([data-contrast="high"]) :is(#vault-info-panel, #edi
 }
 
 /* Unified circular frosted close button across ALL dialogs & popovers */
-body :is(.vault-info-close, .tag-filter-close, #gen-close, #reader-versions .icon-button[data-close-versions], #reader-versions header > button) {
+body :is(.vault-info-close, #gen-close, #reader-versions .icon-button[data-close-versions], #reader-versions header > button) {
   width:32px; height:32px; min-width:32px; min-height:32px; border-radius:999px;
   color:var(--k-on-surface-variant); background:color-mix(in srgb, var(--k-container-high) 70%, transparent);
   transition:background .15s ease, color .15s ease;
 }
-body :is(.vault-info-close, .tag-filter-close, #gen-close, #reader-versions header > button):hover {
+body :is(.vault-info-close, #gen-close, #reader-versions header > button):hover {
   background:var(--k-container-high); color:var(--k-on-surface);
 }
 body .vault-info-mark { border-radius:10px; }
 
-/* 标签筛选弹窗: match 库信息浮窗 — rounded-square badges + grouped surface card with dividers */
-body .tag-filter-dialog .filter-tags {
-  margin:10px 0 0; padding:4px; border-radius:14px;
-  background:color-mix(in srgb, var(--k-container) 78%, var(--k-surface));
-  border:1px solid color-mix(in srgb, var(--k-outline) 60%, transparent);
-}
+body #editor-dialog.tag-filter-dialog #editor-dialog-content { padding:0; margin:0; }
+body .tag-filter-dialog .filter-tags { margin:0; padding:0; border:0; background:transparent; }
 body .tag-filter-dialog .filter-tags .nav-icon { border-radius:8px; width:28px; height:28px; }
 body .tag-filter-dialog .filter-tags button { border-radius:10px; min-height:42px; padding:6px 10px; }
 body .tag-filter-dialog .filter-tags button:hover { background:color-mix(in srgb, var(--k-primary-container) 55%, var(--k-surface)); }
@@ -2897,62 +2936,65 @@ Package: @iconify-json/hugeicons@1.2.36.
     </div></details>
     <small>仅用虚构输入。不读写文件。<span id="vs-initial-hint">示例主密码：<code>Sample-Vault-42!</code>。无需密钥文件。</span></small>
   </aside>
-  <div class="vs-shell">
+  <div class="vs-shell" data-vs-mobile="list">
     <header class="vs-header">
       <button id="vs-back" class="neutral" type="button" aria-label="返回工作区"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-back"/></svg><span>返回工作区</span></button>
+      <button id="vs-cat-back" class="neutral vs-cat-back" type="button" aria-label="返回分类列表"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-back"/></svg></button>
       <div class="vs-heading"><h1 id="vs-heading" tabindex="-1">当前库设置</h1><div class="vs-context"><span id="vs-title">个人密码库</span></div></div>
     </header>
-    <div class="vs-scroll" tabindex="0" aria-label="当前库设置内容" role="region">
-      <div class="vs-sections">
-        <section class="vs-section" aria-labelledby="vs-general-heading">
-          <h2 id="vs-general-heading"><span class="vs-slot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-vault"/></svg></span>常规</h2>
-          <div class="vs-card">
-            <div class="vs-field"><label for="vs-name">库名</label><div class="field"><input id="vs-name" type="text" value="个人密码库" autocomplete="off" required aria-describedby="vs-file-note"></div></div>
-            <p id="vs-file-note" class="vs-note">文件名：<bdi id="vs-file">Personal.kdbx</bdi>。更改库名不会重命名文件。</p>
-          </div>
-        </section>
-        <section class="vs-section" aria-labelledby="vs-history-heading">
-          <h2 id="vs-history-heading"><span class="vs-slot vs-history-slot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-timer"/></svg></span>条目历史</h2>
-          <div class="vs-card">
-            <div class="vs-pair">
-              <div class="vs-field"><label for="vs-count">每个条目的版本上限</label><div class="field"><input type="number" id="vs-count" value="10" min="0" step="1" required aria-describedby="vs-history-note"></div></div>
-              <div class="vs-field"><label for="vs-size">每个条目的大小上限（MiB）</label><div class="field"><input type="number" id="vs-size" value="6" min="0" step="any" required aria-describedby="vs-history-note"></div></div>
+    <div class="vs-body">
+      <nav class="vs-side" aria-label="当前库设置分类">
+        <button id="vs-nav-general" type="button" class="vs-nav-item" data-vs-cat="general" aria-controls="vs-panel-general" aria-current="page"><span class="vs-slot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-vault"/></svg></span>常规<span class="vs-nav-end" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></button>
+        <button id="vs-nav-history" type="button" class="vs-nav-item" data-vs-cat="history" aria-controls="vs-panel-history"><span class="vs-slot vs-history-slot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-timer"/></svg></span>条目历史<span class="vs-nav-end" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></button>
+        <button id="vs-nav-recycle" type="button" class="vs-nav-item" data-vs-cat="recycle" aria-controls="vs-panel-recycle"><span class="vs-slot vs-recycle-slot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-trash"/></svg></span>回收站<span class="vs-nav-end" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></button>
+        <button id="vs-nav-credentials" type="button" class="vs-nav-item" data-vs-cat="credentials" aria-controls="vs-panel-credentials"><span class="vs-slot vs-lock-slot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-lock"/></svg></span>解锁凭据<span class="vs-nav-end" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></button>
+      </nav>
+      <div class="vs-detail">
+        <div class="vs-detail-head"><h2 id="vs-cat-title" tabindex="-1">常规</h2></div>
+        <div class="vs-scroll" tabindex="0" aria-label="当前库设置内容" role="region">
+          <section class="vs-panel" id="vs-panel-general" data-vs-panel="general" aria-labelledby="vs-nav-general">
+            <div class="vs-card">
+              <div class="vs-field"><label for="vs-name">库名</label><div class="field"><input id="vs-name" type="text" value="个人密码库" autocomplete="off" required aria-describedby="vs-file-note"></div></div>
+              <p id="vs-file-note" class="vs-note">文件名：<bdi id="vs-file">Personal.kdbx</bdi>（更改库名不会重命名文件）</p>
             </div>
-            <p id="vs-history-note" class="vs-note">两项上限同时生效。任一项为 0 时，不保留历史。</p>
-          </div>
-        </section>
-        <section class="vs-section" aria-labelledby="vs-recycle-heading">
-          <h2 id="vs-recycle-heading"><span class="vs-slot vs-recycle-slot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-trash"/></svg></span>回收站</h2>
-          <div class="vs-card vs-switch-card"><label class="vs-switch-row" for="vs-recycle">启用回收站<input type="checkbox" id="vs-recycle" class="k-switch" role="switch" checked></label></div>
-        </section>
-        <section class="vs-section" aria-labelledby="vs-credentials-heading">
-          <h2 id="vs-credentials-heading"><span class="vs-slot vs-lock-slot"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-lock"/></svg></span>解锁凭据</h2>
-          <details class="vs-card" id="vs-credentials">
-            <summary>修改主密码或密钥文件<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></summary>
-            <div class="vs-credential-body">
-              <p class="vs-note">仅在修改凭据时验证当前主密码和密钥文件。</p>
-              <div class="vs-field"><label for="vs-current">当前主密码</label><div class="field vs-password"><input id="vs-current" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="输入当前主密码"><button class="vs-eye" type="button" data-vs-reveal="vs-current" aria-controls="vs-current" aria-label="显示当前主密码" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-eye"/></svg></button></div></div>
-              <div class="vs-field" id="vs-current-key-row" hidden><label for="vs-current-key">验证当前密钥文件</label><span class="k-select"><select id="vs-current-key"><option value="none">无密钥文件</option><option value="fixture-a">示例 A.keyx</option><option value="fixture-b">示例 B.keyx</option><option value="generated" hidden>已生成的示例密钥.keyx</option></select><span class="k-select-value" aria-hidden="true">无密钥文件</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></div>
-              <div class="vs-group">
-                <div class="vs-field"><label for="vs-new">新主密码</label><div class="field vs-password"><input id="vs-new" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="留空保留当前主密码" aria-describedby="vs-strength vs-strength-note"><button class="vs-eye" type="button" data-vs-reveal="vs-new" aria-controls="vs-new" aria-label="显示新主密码" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-eye"/></svg></button></div></div>
-                <div class="create-strength"><span>强度预览</span><span id="vs-strength" role="status"></span>
-                  <div id="vs-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><small id="vs-strength-note">仅模拟输入长度，不评估密码安全性。</small></div>
-                <div class="vs-field"><label for="vs-confirm">确认新主密码</label><div class="field vs-password"><input id="vs-confirm" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="再次输入新主密码"><button class="vs-eye" type="button" data-vs-reveal="vs-confirm" aria-controls="vs-confirm" aria-label="显示确认新主密码" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-eye"/></svg></button></div></div>
+          </section>
+          <section class="vs-panel" id="vs-panel-history" data-vs-panel="history" aria-labelledby="vs-nav-history" hidden>
+            <div class="vs-card">
+              <div class="vs-pair">
+                <div class="vs-field"><label for="vs-count">每个条目的版本上限</label><div class="field"><input type="number" id="vs-count" value="10" min="0" step="1" required aria-describedby="vs-history-note"></div></div>
+                <div class="vs-field"><label for="vs-size">每个条目的大小上限（MiB）</label><div class="field"><input type="number" id="vs-size" value="6" min="0" step="any" required aria-describedby="vs-history-note"></div></div>
               </div>
-              <div class="vs-field"><label for="vs-key-mode">密钥文件</label><span class="k-select"><select id="vs-key-mode"><option value="keep">保持不变</option><option value="replace">更换密钥文件</option><option value="generate">生成新密钥文件</option><option value="remove">移除密钥文件</option></select><span class="k-select-value" aria-hidden="true">保持不变</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></div>
-              <div class="vs-field" id="vs-next-key-row" hidden><label for="vs-next-key">选择新密钥文件</label><span class="k-select"><select id="vs-next-key"><option value="">选择示例密钥文件</option><option value="fixture-a">示例 A.keyx</option><option value="fixture-b">示例 B.keyx</option></select><span class="k-select-value" aria-hidden="true">选择示例密钥文件</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></div>
-              <div class="vs-field" id="vs-generate-row" hidden>
-                <button class="secondary" type="button" id="vs-generate-key" aria-describedby="vs-generate-flow vs-generate-care vs-generate-demo">模拟生成密钥文件</button>
-                <div class="vs-key-note">
-                  <p id="vs-generate-flow" role="status"></p>
-                  <p id="vs-generate-care">请将密钥文件与密码库分开保管。</p>
-                  <p id="vs-generate-retention" hidden>取消或保存失败不会自动删除密钥文件。</p>
-                  <p id="vs-generate-demo">此预览不写入文件。</p>
+              <p id="vs-history-note" class="vs-note">两项上限同时生效，任一项为 0 时不保留历史。</p>
+            </div>
+          </section>
+          <section class="vs-panel" id="vs-panel-recycle" data-vs-panel="recycle" aria-labelledby="vs-nav-recycle" hidden>
+            <div class="vs-card vs-switch-card"><label class="vs-switch-row" for="vs-recycle">启用回收站<input type="checkbox" id="vs-recycle" class="k-switch" role="switch" checked></label></div>
+          </section>
+          <section class="vs-panel" id="vs-panel-credentials" data-vs-panel="credentials" aria-labelledby="vs-nav-credentials" hidden>
+            <div class="vs-card" id="vs-credentials">
+              <div class="vs-credential-body">
+                <div class="vs-field"><label for="vs-current">当前主密码</label><div class="field vs-password"><input id="vs-current" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="输入当前主密码"><button class="vs-eye" type="button" data-vs-reveal="vs-current" aria-controls="vs-current" aria-label="显示当前主密码" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-eye"/></svg></button></div></div>
+                <div class="vs-field" id="vs-current-key-row" hidden><label for="vs-current-key">验证当前密钥文件</label><span class="k-select"><select id="vs-current-key"><option value="none">无密钥文件</option><option value="fixture-a">示例 A.keyx</option><option value="fixture-b">示例 B.keyx</option><option value="generated" hidden>已生成的示例密钥.keyx</option></select><span class="k-select-value" aria-hidden="true">无密钥文件</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></div>
+                <div class="vs-group">
+                  <div class="vs-field"><label for="vs-new">新主密码</label><div class="field vs-password"><input id="vs-new" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="留空保留当前主密码" aria-describedby="vs-strength"><button class="vs-eye" type="button" data-vs-reveal="vs-new" aria-controls="vs-new" aria-label="显示新主密码" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-eye"/></svg></button></div></div>
+                  <div class="create-strength"><span>强度预览</span><span id="vs-strength" role="status"></span>
+                    <div id="vs-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
+                  <div class="vs-field"><label for="vs-confirm">确认新主密码</label><div class="field vs-password"><input id="vs-confirm" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="再次输入新主密码"><button class="vs-eye" type="button" data-vs-reveal="vs-confirm" aria-controls="vs-confirm" aria-label="显示确认新主密码" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-eye"/></svg></button></div></div>
+                </div>
+                <div class="vs-field"><label for="vs-key-mode">密钥文件</label><span class="k-select"><select id="vs-key-mode"><option value="keep">保持不变</option><option value="replace">更换密钥文件</option><option value="generate">生成新密钥文件</option><option value="remove">移除密钥文件</option></select><span class="k-select-value" aria-hidden="true">保持不变</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></div>
+                <div class="vs-field" id="vs-next-key-row" hidden><label for="vs-next-key">选择新密钥文件</label><span class="k-select"><select id="vs-next-key"><option value="">选择示例密钥文件</option><option value="fixture-a">示例 A.keyx</option><option value="fixture-b">示例 B.keyx</option></select><span class="k-select-value" aria-hidden="true">选择示例密钥文件</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></div>
+                <div class="vs-field" id="vs-generate-row" hidden>
+                  <button class="secondary" type="button" id="vs-generate-key" aria-describedby="vs-generate-flow vs-generate-care">模拟生成密钥文件</button>
+                  <div class="vs-key-note">
+                    <p id="vs-generate-flow" role="status"></p>
+                    <p id="vs-generate-care">请将密钥文件与密码库分开保管。</p>
+                    <p id="vs-generate-retention" hidden>取消或保存失败不会自动删除密钥文件。</p>
+                  </div>
                 </div>
               </div>
             </div>
-          </details>
-        </section>
+          </section>
+        </div>
       </div>
     </div>
     <div class="vs-feedback" aria-label="保存反馈">
@@ -3154,7 +3196,9 @@ const reviewTheme = window.KeeluneReviewTheme = (() => {
       const target = name === 'key-file' ? 32 : 24;
       const scale = target / Math.max(w,h);
       const x = (target - w * scale) / 2, y = (target - h * scale) / 2;
-      const glyph = `<g transform="translate(${x} ${y}) scale(${scale}) translate(${-left} ${-top})">${geometry}</g>`;
+      const paint = geometry.includes('stroke="currentColor"')
+        ? 'fill="none" stroke="currentColor"' : 'stroke="none" fill="currentColor"';
+      const glyph = `<g ${paint} transform="translate(${x} ${y}) scale(${scale}) translate(${-left} ${-top})">${geometry}</g>`;
       for (const prefix of ['icon-', 'workspace-glyph-']) {
         const node = document.getElementById(prefix + name);
         if (node) node.innerHTML = glyph;
@@ -3166,7 +3210,7 @@ const reviewTheme = window.KeeluneReviewTheme = (() => {
         const [left,top,w,h,geometry] = packs.hugeicons[srcKey];
         const scale = 24 / Math.max(w,h);
         const x = (24 - w * scale) / 2, y = (24 - h * scale) / 2;
-        node.innerHTML = `<g transform="translate(${x} ${y}) scale(${scale}) translate(${-left} ${-top})">${geometry}</g>`;
+        node.innerHTML = `<g fill="none" stroke="currentColor" transform="translate(${x} ${y}) scale(${scale}) translate(${-left} ${-top})">${geometry}</g>`;
       }
     }
     if (document.readyState !== 'loading') painted = id;
@@ -3388,14 +3432,14 @@ const vaultInfo = (() => {
           <div class="create-feedback"><span aria-hidden="true">请输入主密码。</span><span id="create-password-error" aria-live="polite"></span></div>
         </div>
         <div class="create-strength"><span>强度预览</span><span id="create-strength-text" role="status"></span>
-          <div id="create-segments" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><small>仅模拟输入长度，不评估密码安全性。</small></div>
+          <div id="create-segments" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
         <div class="create-field"><label for="create-confirm">确认主密码</label>
           <div class="field"><input id="create-confirm" type="password" required aria-invalid="false" aria-describedby="create-confirm-error" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="create-eye" data-create-eye="create-confirm" aria-label="显示确认主密码" aria-controls="create-confirm" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#icon-eye"/></svg></button></div>
           <div class="create-feedback"><span aria-hidden="true">两次输入的主密码不同。</span><span id="create-confirm-error" aria-live="polite"></span></div>
         </div>
         <label class="create-key-row" for="create-key"><span>生成密钥文件</span><input class="k-switch" type="checkbox" role="switch" aria-controls="create-key-note" id="create-key"></label>
-        <p id="create-key-note" hidden><strong>演示密钥.keyx</strong><br>请与密码库分开保管。此预览不会生成文件。</p>
-        <p class="create-notice">主密码无法找回。丢失主密码或所需的密钥文件将无法打开密码库。</p>
+        <p id="create-key-note" hidden>将同步生成 <strong>演示密钥.keyx</strong></p>
+        <p class="create-notice" id="create-notice">主密码无法找回，请妥善保管。</p>
         <button class="primary" type="submit">选择位置并创建</button>
         <button class="neutral" type="button" data-action="cancel-create">取消</button>
       </form>
@@ -3644,11 +3688,16 @@ function createProblem(id) {
   return id==='create-confirm' && input.value!==$('create-password').value ? '两次输入的主密码不同。' : '';
 }
 function createFeedback(id,message) {$(id).setAttribute('aria-invalid',String(Boolean(message)));$(id+'-error').textContent=message;}
+function syncCreateKeyNote() {
+  const withKey = $('create-key').checked;
+  $('create-key-note').hidden = !withKey;
+  $('create-notice').textContent = withKey ? '主密码无法找回，请将密钥文件分开保管。' : '主密码无法找回，请妥善保管。';
+}
 function clearCreateDraft() {
   createForm.reset();
   for (const id of createIds) {$(id).value='';createFeedback(id,'');}
   for (const id of createIds.slice(1)) createVisibility($(id),false);
-  $('create-key').checked=false; $('create-key-note').hidden=true; updateCreateStrength();
+  syncCreateKeyNote(); updateCreateStrength();
 }
 function exitCreate(created) {
   clearCreateDraft(); phase=current?'lock':'welcome'; render();
@@ -3658,7 +3707,7 @@ function exitCreate(created) {
 for (const button of createForm.querySelectorAll('[data-create-eye]')) button.onclick=()=>{
   const input=$(button.dataset.createEye);createVisibility(input,input.type==='password');
 };
-$('create-key').onchange=()=>{$('create-key-note').hidden=!$('create-key').checked;};
+$('create-key').onchange=syncCreateKeyNote;
 createForm.addEventListener('input',event=>{
   const id=event.target.id;if(!createIds.includes(id))return;
   if(id==='create-password')updateCreateStrength();
@@ -4090,8 +4139,8 @@ reset(scenarioSelect.value);
   <symbol id="g2-card" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M5.3 4.7h13.4q3.3 0 3.3 3.3v1H2V8q0-3.3 3.3-3.3ZM2 11.6h20V16q0 3.3-3.3 3.3H5.3Q2 19.3 2 16Zm4.1 2.8q-1 0-1 1t1 1h3.8q1 0 1-1t-1-1Z"/></symbol>
   <symbol id="g2-wifi" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2.2 8.2q9.8-8.5 19.6 0 1 .9.1 1.9-.8 1-1.9.1-8-6.7-16 0-1.1.9-1.9-.1-.9-1 .1-1.9Zm3.6 4q6.2-5.4 12.4 0 1 .9.1 1.9-.9.9-1.9.1-4.4-3.7-8.8 0-1 .8-1.9-.1-.9-1 .1-1.9Zm3.1 4.3q3.1-2.9 6.2 0 .6.6.1 1.2L12.9 20q-.9.9-1.8 0l-2.3-2.3q-.5-.6.1-1.2Z"/></symbol>
   <symbol id="g2-terminal" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3.4 6.7q1.1-1.4 2.6-.3l6.1 4.6q1.3 1 0 2l-6.1 4.6q-1.5 1.1-2.6-.3-1-1.4.4-2.5l3.9-2.8-3.9-2.8q-1.4-1.1-.4-2.5Zm10.7 8.4h5.7q1.7 0 1.7 1.7t-1.7 1.7h-5.7q-1.7 0-1.7-1.7t1.7-1.7Z"/></symbol>
-  <symbol id="g2-palette" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12.1 2.4a9.7 9.7 0 0 0-9.7 9.7c0 5.9 4.6 9.4 9.5 9.4 2.4 0 3.6-1.3 3-3.1l-.5-1.4c-.3-1 .2-1.8 1.5-1.8h1.5c2.7 0 4.2-1.7 4.2-4.1 0-4.6-4.1-8.7-9.5-8.7ZM6.8 10.4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm2.3-4.1a1.45 1.45 0 1 0 0 2.9 1.45 1.45 0 0 0 0-2.9Zm5.1-.6a1.45 1.45 0 1 0 0 2.9 1.45 1.45 0 0 0 0-2.9Zm3.4 3.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Z"/></symbol>
-  <symbol id="g2-clipboard" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M9.9 2h4.2c1.1 0 1.8.7 2 1.8h1.4c1.9 0 3 1.1 3 3v12c0 2-1.2 3.1-3.1 3.1H6.6c-1.9 0-3.1-1.1-3.1-3.1v-12c0-1.9 1.1-3 3-3h1.4c.2-1.1.9-1.8 2-1.8Zm-.8 3.3v1c0 .6.4 1 1 1h3.8c.6 0 1-.4 1-1v-1H9.1ZM8.5 11a1 1 0 0 0 0 2h7a1 1 0 0 0 0-2h-7Zm0 4a1 1 0 0 0 0 2h4.6a1 1 0 0 0 0-2H8.5Z"/></symbol>
+  <symbol id="g2-palette" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" fill-rule="evenodd" d="M12.1 2.4a9.7 9.7 0 0 0-9.7 9.7c0 5.9 4.6 9.4 9.5 9.4 2.4 0 3.6-1.3 3-3.1l-.5-1.4c-.3-1 .2-1.8 1.5-1.8h1.5c2.7 0 4.2-1.7 4.2-4.1 0-4.6-4.1-8.7-9.5-8.7ZM6.8 10.4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm2.3-4.1a1.45 1.45 0 1 0 0 2.9 1.45 1.45 0 0 0 0-2.9Zm5.1-.6a1.45 1.45 0 1 0 0 2.9 1.45 1.45 0 0 0 0-2.9Zm3.4 3.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Z"/></symbol>
+  <symbol id="g2-clipboard" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" fill-rule="evenodd" d="M9.9 2h4.2c1.1 0 1.8.7 2 1.8h1.4c1.9 0 3 1.1 3 3v12c0 2-1.2 3.1-3.1 3.1H6.6c-1.9 0-3.1-1.1-3.1-3.1v-12c0-1.9 1.1-3 3-3h1.4c.2-1.1.9-1.8 2-1.8Zm-.8 3.3v1c0 .6.4 1 1 1h3.8c.6 0 1-.4 1-1v-1H9.1ZM8.5 11a1 1 0 0 0 0 2h7a1 1 0 0 0 0-2h-7Zm0 4a1 1 0 0 0 0 2h4.6a1 1 0 0 0 0-2H8.5Z"/></symbol>
   <!-- G3 / outline-duo -->
   <symbol id="g3-vault" viewBox="0 0 24 24"><path d="M6.6 3.8h2.1v16.4H6.6c-2 0-3.1-1.1-3.1-3.1V6.9c0-2 1.1-3.1 3.1-3.1Z" fill="currentColor" stroke="none" fill-opacity="0.22"/><rect x="3.5" y="3.8" width="17" height="16.4" rx="3.1" fill="none" stroke="currentColor" stroke-width="1.85"/><path d="M8.7 4v16M17.2 12h3" fill="none" stroke="currentColor" stroke-width="1.85"/><circle cx="14" cy="12" r="2.95" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.85"/></symbol>
   <symbol id="g3-star" viewBox="0 0 24 24"><path d="M12 3.2v10.1l-5.3 6.2.8-5.7-4-4 5.6-.9Z" fill="currentColor" stroke="none" fill-opacity="0.22"/><path d="M11.2 3.6q.8-1.6 1.6 0l2.5 5 5.5.9q1.7.3.5 1.5l-4 3.9.9 5.5q.3 1.7-1.2.9L12 18.7l-5 2.6q-1.5.8-1.2-.9l.9-5.5-4-3.9q-1.2-1.2.5-1.5l5.5-.9Z" fill="none" stroke="currentColor" stroke-width="1.85"/></symbol>
@@ -4235,7 +4284,7 @@ reset(scenarioSelect.value);
   #reader-versions :is(button,summary),#empty-recycle,#entry-menu button,#field-popover button,#sort-menu button {
     min-height:var(--review-hit);border-radius:var(--k-radius-control);
   }
-  #reader-versions :is(.icon-button,.editor-icon),#gen-close,#editor-dialog .tag-filter-close {min-width:var(--review-hit);min-height:var(--review-hit)}
+  #reader-versions :is(.icon-button,.editor-icon),#gen-close {min-width:var(--review-hit);min-height:var(--review-hit)}
   #group-dialog input,#editor-otp-key,#draft-tag-input input {min-height:max(var(--review-hit),var(--k-control-field));border-radius:var(--k-radius-control)}
   #group-dialog :is(button,input):focus-visible,#editor-dialog :is(button,input,select):focus-visible,
   #reader-versions :is(button,summary):focus-visible,#generator :is(button,input,summary,select):focus-visible {outline:var(--k-stroke-focus) solid var(--k-primary);outline-offset:1px}
@@ -5197,7 +5246,6 @@ function vsCredentials(onChange) {
     ++generation;
     for (const input of passwords) { input.type = 'password'; input.value = ''; }
     currentKey.value = 'none'; mode.value = 'keep'; nextKey.value = ''; generated = '';
-    section.open = false;
   }
   function syncScope() {
     if (scope !== vaultId()) { scope = vaultId(); blank(); }
@@ -5294,7 +5342,7 @@ function vsCredentials(onChange) {
       return key?.startsWith('generated-') ? {key, name:keyLabel(key)} : null;
     },
   });
-  function problem(error, focus) { section.open = true; return {error, focus}; }
+  function problem(error, focus) { return {error, focus}; }
   function prepared(id, revision, hash, key) {
     // Retain only a digest, a public sample identifier and the draft revision.
     return {apply() {
@@ -5678,12 +5726,10 @@ function chooseTag() {
     .sort((a,b) => a.localeCompare(b,'zh-CN'));
   const current = state.section === 'tags' ? state.tag : null;
   editorPanel('标签',
-    '<button type="button" class="tag-filter-close" aria-label="关闭标签筛选">' + svg('close') + '</button>' +
     '<div class="editor-choice-list filter-tags" id="filter-tag-list" tabindex="-1"></div>', {
       onDismiss: () => (trigger.getClientRects().length ? trigger : $('#toggle')).focus({preventScroll:true}),
     });
   dialog.classList.add('tag-filter-dialog');
-  dialogContent.querySelector('.tag-filter-close').onclick = () => dialog.close();
   const list = $('#filter-tag-list');
   const row = (tag, selected) => '<button type="button" ' +
     (tag == null ? 'data-clear-tag' : 'data-filter-tag="' + escapeText(tag) + '"') +
@@ -7282,7 +7328,24 @@ window.reviewVaultSettings = (() => {
     openKeeluneConfirmation({title:'放弃未保存的修改？',subject:vsSettings().name,
       cancel:'继续编辑',action:'放弃修改',destructive:true,onApply:() => discard(next)});
   }
-  function validation(text, target) { busy = false; say('',text); update(); target?.focus(); }
+  function selectCategory(category, openDetail) {
+    const shell = view.querySelector('.vs-shell');
+    const button = view.querySelector(`[data-vs-cat="${category}"]`);
+    for (const item of view.querySelectorAll('[data-vs-cat]')) {
+      if (item === button) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
+    }
+    for (const panel of view.querySelectorAll('[data-vs-panel]')) panel.hidden = panel.dataset.vsPanel !== category;
+    el('cat-title').textContent = button.textContent.trim();
+    shell.dataset.vsMobile = openDetail ? 'detail' : 'list';
+    view.querySelector('.vs-scroll').scrollTop = 0;
+  }
+  function validation(text, target) {
+    busy = false;
+    const panel = target?.closest('[data-vs-panel]');
+    if (panel) selectCategory(panel.dataset.vsPanel, true);
+    say('', text); update(); target?.focus();
+  }
   function setScenario(value) { shownScenario = value; el('scenario').value = value; syncReviewSelect(el('scenario')); }
   function selectAccess(value) {
     if (sourceReadOnly) value = 'readonly';
@@ -7374,6 +7437,16 @@ window.reviewVaultSettings = (() => {
     for (const field of ['name','count','size']) el(field).addEventListener('input',changed);
     el('recycle').addEventListener('change',changed);
     el('back').addEventListener('click',() => window.reviewNavigation.go('dashboard'));
+    for (const button of view.querySelectorAll('[data-vs-cat]')) {
+      button.addEventListener('click', () => {
+        selectCategory(button.dataset.vsCat, true);
+        if (el('cat-back').getClientRects().length) el('cat-title').focus();
+      });
+    }
+    el('cat-back').addEventListener('click', () => {
+      view.querySelector('.vs-shell').dataset.vsMobile = 'list';
+      view.querySelector('[data-vs-cat][aria-current="page"]').focus();
+    });
     for(const button of view.querySelectorAll('[data-vs-session]'))button.onclick=()=>{
       button.closest('details').open=false;const cmd=button.dataset.vsSession;
       if(cmd==='close'||cmd==='quit')fileCommand(cmd);else lockWorkspace(cmd);
@@ -7399,7 +7472,7 @@ window.reviewVaultSettings = (() => {
     if (readOnly()) setScenario('readonly'); else if (shownScenario === 'readonly') setScenario('ok');
     const name = vsVaultName(), recycle = $('#recycle-setting').value !== 'off';
     vsSettingsByVault.set(vsVaultId(),{...vsSettings(),name,recycle});
-    view.append(confirmation); loadDraft();
+    view.append(confirmation); selectCategory('general', false); loadDraft();
   }
   // A verified workspace reload also resolves this page's per-vault write blocker.
   window.addEventListener('review-structure-reloaded',() => {
@@ -7440,9 +7513,15 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
         <button type="button" aria-pressed="false" data-gen-mode="phrase">易记密码短语</button>
       </div>
       <div class="gen-result">
-        <label class="gen-label" for="gen-output">候选密码</label>
-        <output id="gen-output" class="gen-output" dir="ltr" tabindex="0" aria-live="off"></output>
-        <p id="gen-status" class="gen-status" role="status"></p>
+        <div class="gen-result-head">
+          <label class="gen-label" for="gen-output">候选密码</label>
+          <div class="gen-result-actions">
+            <button type="button" id="gen-refresh" class="gen-result-btn" aria-label="重新生成" title="重新生成"><span data-gen-icon="generate-action" aria-hidden="true"></span></button>
+            <button type="button" id="gen-copy" class="gen-result-btn" aria-label="复制候选密码" title="复制候选密码"><span data-gen-icon="copy" aria-hidden="true"></span></button>
+          </div>
+        </div>
+        <output id="gen-output" class="gen-output" dir="ltr" role="button" tabindex="0" aria-live="off" aria-labelledby="gen-copy gen-output" title="点击复制候选密码"></output>
+        <p id="gen-status" class="gen-status" role="status" hidden></p>
       </div>
       <div class="gen-options" id="gen-random">
         <div class="gen-length">
@@ -7453,10 +7532,10 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
           <input type="range" id="gen-length" min="8" max="128" value="24" aria-valuetext="24 个字符">
         </div>
         <div class="gen-types" role="group" aria-label="字符类型">
-          <label><input type="checkbox" value="upper" checked>大写字母</label>
-          <label><input type="checkbox" value="lower" checked>小写字母</label>
-          <label><input type="checkbox" value="number" checked>数字</label>
-          <label><input type="checkbox" value="symbol" checked>符号</label>
+          <label><input type="checkbox" value="upper" checked><span class="gen-pill-tick" aria-hidden="true"></span><span>大写字母</span></label>
+          <label><input type="checkbox" value="lower" checked><span class="gen-pill-tick" aria-hidden="true"></span><span>小写字母</span></label>
+          <label><input type="checkbox" value="number" checked><span class="gen-pill-tick" aria-hidden="true"></span><span>数字</span></label>
+          <label><input type="checkbox" value="symbol" checked><span class="gen-pill-tick" aria-hidden="true"></span><span>符号</span></label>
         </div>
         <details class="gen-extra">
           <summary>字符排除 <span data-gen-icon="chevron" aria-hidden="true"></span></summary>
@@ -7472,10 +7551,8 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
         <label class="gen-choice" for="gen-separator">分隔符 <span class="k-select"><select id="gen-separator"><option value="-">连字符 -</option><option value=".">圆点 .</option><option value=" ">空格</option></select><span class="k-select-value" aria-hidden="true"></span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-chevron"/></svg></span></label>
       </div>
     </div>
-    <div class="gen-actions">
-      <button type="button" id="gen-refresh"><span data-gen-icon="password-generate" aria-hidden="true"></span>重新生成</button>
-      <button type="button" id="gen-copy"><span data-gen-icon="copy" aria-hidden="true"></span>复制密码</button>
-      <button type="button" id="gen-use" hidden>填入密码字段</button>
+    <div class="gen-actions" id="gen-actions" hidden>
+      <button type="button" id="gen-use" class="gen-primary">填入密码</button>
     </div>
   </div>
 </dialog>
@@ -7506,7 +7583,13 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
     upper:'ABCDEFGHIJKLMNOPQRSTUVWXYZ', lower:'abcdefghijklmnopqrstuvwxyz',
     number:'0123456789', symbol:'!@#$%^&*()-_=+[]{}:,.?',
   };
-  let mode, candidate, apply, origin;
+  let mode, candidate, apply, origin, copyTimer;
+  function clearStatus() {
+    clearTimeout(copyTimer);
+    status.hidden = true;
+    status.textContent = '';
+    status.removeAttribute('data-error');
+  }
   function pick(size) {
     const buffer = new Uint32Array(1);
     const limit = 2 ** 32 - (2 ** 32 % size);
@@ -7514,6 +7597,7 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
     return buffer[0] % size;
   }
   function generate() {
+    clearStatus();
     const length = Number(lengthSlider.value), count = Number(byId('gen-words').value);
     updateLength();
     const excluded = new Set(byId('gen-exclude').value +
@@ -7533,10 +7617,13 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
       candidate = password.join('');
     } else candidate = '';
     result.value = candidate || '—';
-    status.toggleAttribute('data-error', !candidate);
-    status.textContent = candidate
-      ? (mode === 'phrase' ? count + ' 个单词' : length + ' 个字符')
-      : '请保留至少一类可用字符。';
+    if (!candidate) {
+      status.setAttribute('data-error', '');
+      status.hidden = false;
+      status.textContent = '请保留至少一类可用字符。';
+    }
+    result.tabIndex = candidate ? 0 : -1;
+    result.setAttribute('aria-disabled', String(!candidate));
     copy.disabled = use.disabled = !candidate;
   }
   function setMode(next) {
@@ -7551,8 +7638,7 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
     if (panel.open || byId('dashboard-view').hidden) return;
     origin = returnFocus;
     apply = onUse;
-    use.hidden = !apply;
-    copy.classList.toggle('primary-gen', !apply);
+    byId('gen-actions').hidden = use.hidden = !apply;
     setMode('random');
     panel.showModal();
     if (trigger.hasAttribute('aria-expanded')) trigger.setAttribute('aria-expanded','true');
@@ -7565,11 +7651,21 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
     input.addEventListener(input.matches('select,[type=checkbox]') ? 'change' : 'input', generate));
   byId('gen-refresh').onclick = generate;
   byId('gen-close').onclick = () => panel.close();
-  copy.onclick = () => {
+  function copyCandidate() {
     if (!candidate || !panel.open) return;
     // The review never writes to or clears the system clipboard.
-    status.textContent = '已模拟复制。';
+    clearTimeout(copyTimer);
+    status.hidden = false;
+    status.textContent = '已复制';
+    copyTimer = setTimeout(clearStatus, 1800);
     window.dispatchEvent(new Event('review-generator-copy'));
+  }
+  copy.onclick = result.onclick = copyCandidate;
+  result.onkeydown = event => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (!event.repeat) copyCandidate();
+    }
   };
   use.onclick = () => {
     if (!apply || !candidate) return;
@@ -7580,14 +7676,15 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
     submit(password);
   };
   window.clearReviewGenerator = () => {
-    candidate = ''; result.value = ''; status.textContent = ''; apply = null;
+    clearStatus();
+    candidate = ''; result.value = ''; apply = null;
     if (origin?.hasAttribute('aria-expanded')) origin.setAttribute('aria-expanded','false');
     origin = null;
   };
   panel.onclose = () => {
     candidate = '';
     result.value = '';
-    status.textContent = '';
+    clearStatus();
     apply = null;
     if (origin?.hasAttribute('aria-expanded')) origin.setAttribute('aria-expanded','false');
     origin?.focus({preventScroll:true});
