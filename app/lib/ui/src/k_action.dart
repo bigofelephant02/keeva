@@ -143,6 +143,12 @@ class _KPressableState extends State<_KPressable> {
   }
 }
 
+LinearGradient _actionGradient(
+  Color top,
+  Color bottom, {
+  bool slanted = false,
+}) => KSurfaceGradient(slanted ? 165 : 180, colors: [top, bottom]);
+
 /// 表面与焦点描边。焦点用独立描边，不和选中色共用。
 Widget _surface({
   required KUi ui,
@@ -154,24 +160,46 @@ Widget _surface({
   BorderSide side = BorderSide.none,
   double cornerRadius = KRadius.control,
   bool sheen = false,
+  Color? sheenColor,
+  LinearGradient? gradient,
   List<BoxShadow>? shadow,
   required Widget child,
 }) {
   final radius = BorderRadius.circular(cornerRadius);
+  Color stateColor(Color color) =>
+      ui.overlay(color, foreground, hovered: hovered, pressed: pressed);
   Widget box = DecoratedBox(
     key: const Key('k-action-surface'),
     decoration: BoxDecoration(
-      color: ui.overlay(fill, foreground, hovered: hovered, pressed: pressed),
+      color: stateColor(fill),
+      gradient: gradient == null || (!hovered && !pressed)
+          ? gradient
+          : gradient is KSurfaceGradient
+          ? KSurfaceGradient(
+              gradient.degrees,
+              colors: gradient.colors.map(stateColor).toList(),
+              stops: gradient.stops,
+            )
+          : LinearGradient(
+              begin: gradient.begin,
+              end: gradient.end,
+              colors: gradient.colors.map(stateColor).toList(),
+              stops: gradient.stops,
+              tileMode: gradient.tileMode,
+              transform: gradient.transform,
+            ),
       borderRadius: radius,
       border: side == BorderSide.none ? null : Border.fromBorderSide(side),
       boxShadow: shadow,
     ),
-    child: sheen
+    child: sheen || sheenColor != null
         ? DecoratedBox(
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(
               borderRadius: radius,
-              border: Border(top: BorderSide(color: ui.liquidSheen)),
+              border: Border(
+                top: BorderSide(color: sheenColor ?? ui.liquidSheen),
+              ),
             ),
             child: child,
           )
@@ -209,6 +237,8 @@ class KButton extends StatelessWidget {
     this.busy = false,
     this.form = false,
     this.confirmation = false,
+    this.invertOnHover = false,
+    this.capsule = false,
     this.reserveLabel,
     this.autofocus = false,
     this.focusNode,
@@ -223,12 +253,8 @@ class KButton extends StatelessWidget {
   final IconData? icon;
   final Glyph? glyph, trailingGlyph;
   final FocusNode? focusNode;
-  final bool busy, form, confirmation, autofocus;
+  final bool busy, form, confirmation, autofocus, invertOnHover, capsule;
 
-  static const _tonalOpacity = .78;
-  static const _shadowOffset = Offset(0, 8);
-  static const _shadowBlur = 19.0;
-  static const _shadowSpread = -10.0;
   static const _pressedScale = .985;
   static const _pressDuration = Duration(milliseconds: 140);
 
@@ -236,7 +262,6 @@ class KButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    final m = ui.metrics;
     final enabled = onPressed != null && !busy;
     final disabled = onPressed == null && !busy;
     final (Color fill, Color ink, BorderSide side) = switch (kind) {
@@ -275,6 +300,13 @@ class KButton extends StatelessWidget {
         disabled ? ui.disabled : c.primary,
         BorderSide.none,
       ),
+      KButtonKind.danger when confirmation => (
+        disabled ? c.containerHigh : c.errorContainer,
+        disabled ? ui.disabled : c.onErrorContainer,
+        BorderSide(
+          color: ui.liquid ? c.error.withValues(alpha: .22) : c.outline,
+        ),
+      ),
       KButtonKind.danger => (
         c.surface.withValues(alpha: 0),
         disabled ? ui.disabled : c.error,
@@ -291,13 +323,138 @@ class KButton extends StatelessWidget {
         BorderSide(color: c.onInverse),
       ),
     };
-    final tinted =
-        kind == KButtonKind.tealTonal || kind == KButtonKind.orangeTonal;
+    final pill =
+        capsule ||
+        (ui.liquid &&
+            (confirmation ||
+                (kind != KButtonKind.quiet &&
+                    kind != KButtonKind.danger &&
+                    kind != KButtonKind.inverse)));
+    return _KPressable(
+      onPressed: enabled ? onPressed : null,
+      autofocus: autofocus,
+      focusNode: focusNode,
+      semanticLabel: busy ? '$label，正在处理' : null,
+      builder: (context, hovered, pressed, ring) {
+        final glass = ui.liquid && enabled;
+        final inverted =
+            glass && kind == KButtonKind.tonal && invertOnHover && hovered;
+        final face = glass ? _liquidFace(ui, fill, ink, inverted) : null;
+        final surface = _surface(
+          ui: ui,
+          fill: inverted ? c.primary : fill,
+          foreground: inverted ? c.onPrimary : ink,
+          hovered: hovered && !inverted,
+          pressed: pressed,
+          focusRing: ring,
+          side: face?.border?.top ?? side,
+          cornerRadius: pill
+              ? KRadius.pill
+              : _tinted
+              ? KRadius.tag
+              : KRadius.control,
+          gradient: face?.gradient as LinearGradient?,
+          sheenColor: face == null ? null : ui.workspaceSheen,
+          shadow: face?.boxShadow,
+          child: _body(context, ui, inverted ? c.onPrimary : ink),
+        );
+        if (!glass ||
+            !(kind == KButtonKind.primary ||
+                kind == KButtonKind.destructive ||
+                _tonal) ||
+            MediaQuery.disableAnimationsOf(context)) {
+          return surface;
+        }
+        return AnimatedScale(
+          scale: pressed ? _pressedScale : 1,
+          duration: _pressDuration,
+          curve: const Cubic(.2, 1.5, .4, 1),
+          child: surface,
+        );
+      },
+    );
+  }
+
+  bool get _tinted =>
+      kind == KButtonKind.tealTonal || kind == KButtonKind.orangeTonal;
+  bool get _tonal => kind == KButtonKind.tonal || _tinted;
+
+  BoxDecoration? _liquidFace(KUi ui, Color fill, Color ink, bool inverted) {
+    final c = ui.colors;
+    if (kind == KButtonKind.primary || kind == KButtonKind.destructive) {
+      return BoxDecoration(
+        gradient: _actionGradient(Color.lerp(fill, ink, .12)!, fill),
+        boxShadow: [
+          BoxShadow(
+            color: fill.withValues(alpha: ui.liquidTone.buttonShadowAlpha),
+            offset: const Offset(0, 4),
+            blurRadius: 12,
+            spreadRadius: -4,
+          ),
+        ],
+      );
+    }
+    if (_tonal) {
+      final accent = switch (kind) {
+        KButtonKind.tealTonal => c.teal,
+        KButtonKind.orangeTonal => c.orange,
+        _ => c.primary,
+      };
+      return BoxDecoration(
+        gradient: inverted
+            ? null
+            : _actionGradient(
+                invertOnHover
+                    ? Color.lerp(fill, accent, .22)!
+                    : Color.lerp(fill, c.surface, .12)!,
+                Color.lerp(fill, accent, invertOnHover ? .34 : .20)!,
+                slanted: true,
+              ),
+        border: Border.all(
+          color: inverted
+              ? c.primary
+              : Color.lerp(ui.workspaceRim, accent, .22)!,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: accent.withValues(alpha: .55),
+            offset: const Offset(0, 3),
+            blurRadius: 10,
+            spreadRadius: -6,
+          ),
+        ],
+      );
+    }
+    if (kind == KButtonKind.secondary || kind == KButtonKind.neutral) {
+      return BoxDecoration(
+        gradient: _actionGradient(
+          c.surface.withValues(alpha: .96),
+          Color.lerp(c.surface, c.container, .16)!,
+        ),
+        border: Border.all(
+          color: Color.lerp(ui.workspaceRim, c.onSurface, .12)!,
+        ),
+      );
+    }
+    if (kind == KButtonKind.danger && confirmation) {
+      return BoxDecoration(
+        gradient: _actionGradient(
+          Color.lerp(fill, c.surface, .10)!,
+          fill,
+          slanted: true,
+        ),
+      );
+    }
+    return null;
+  }
+
+  Widget _body(BuildContext context, KUi ui, Color ink) {
+    final m = ui.metrics;
     final role = confirmation ? ui.type.confirmAction : ui.type.control;
     final textStyle = ui
         .style(role, color: ink)
         .copyWith(
-          fontWeight: tinted || (!confirmation && kind == KButtonKind.primary)
+          fontWeight: _tinted || (!confirmation && kind == KButtonKind.primary)
               ? FontWeight.w500
               : null,
         );
@@ -355,7 +512,7 @@ class KButton extends StatelessWidget {
         ],
       ],
     );
-    final buttonBody = ConstrainedBox(
+    return ConstrainedBox(
       constraints: BoxConstraints(
         minWidth: confirmation
             ? KConfirm.actionMinWidth
@@ -397,63 +554,6 @@ class KButton extends StatelessWidget {
         ),
       ),
     );
-    final liquidPrimary = ui.liquid && enabled && kind == KButtonKind.primary;
-    final liquidTonal = ui.liquid && enabled && kind == KButtonKind.tonal;
-    final capsule =
-        ui.liquid &&
-        (confirmation ||
-            switch (kind) {
-              KButtonKind.quiet ||
-              KButtonKind.danger ||
-              KButtonKind.inverse => false,
-              _ => true,
-            });
-    return _KPressable(
-      onPressed: enabled ? onPressed : null,
-      autofocus: autofocus,
-      focusNode: focusNode,
-      semanticLabel: busy ? '$label，正在处理' : null,
-      builder: (context, hovered, pressed, ring) {
-        final tonalAtRest = liquidTonal && !hovered && !pressed;
-        final surface = _surface(
-          ui: ui,
-          fill: tonalAtRest ? fill.withValues(alpha: _tonalOpacity) : fill,
-          foreground: ink,
-          hovered: hovered,
-          pressed: pressed,
-          focusRing: ring,
-          side: side,
-          cornerRadius: capsule
-              ? KRadius.pill
-              : tinted
-              ? KRadius.tag
-              : KRadius.control,
-          sheen: liquidPrimary || tonalAtRest,
-          shadow: liquidPrimary
-              ? [
-                  BoxShadow(
-                    color: c.primary.withValues(
-                      alpha: ui.liquidTone.buttonShadowAlpha,
-                    ),
-                    offset: _shadowOffset,
-                    blurRadius: _shadowBlur,
-                    spreadRadius: _shadowSpread,
-                  ),
-                ]
-              : null,
-          child: buttonBody,
-        );
-        if (!liquidPrimary || MediaQuery.disableAnimationsOf(context)) {
-          return surface;
-        }
-        return AnimatedScale(
-          scale: pressed ? _pressedScale : 1,
-          duration: _pressDuration,
-          curve: const Cubic(.2, 1.5, .4, 1),
-          child: surface,
-        );
-      },
-    );
   }
 }
 
@@ -470,6 +570,8 @@ class _KCompactExtent extends InheritedWidget {
   bool updateShouldNotify(_KCompactExtent old) => extent != old.extent;
 }
 
+enum KIconActionStyle { standard, round, frostedClose, liquidToolbar }
+
 /// 图标按钮：命中区为输入方式的 target，提示文字同时作为读屏标签。
 /// 在菜单行内时命中区等于菜单行高。
 class KIconAction extends StatelessWidget {
@@ -478,6 +580,7 @@ class KIconAction extends StatelessWidget {
     this.icon,
     this.glyph,
     required this.label,
+    this.style = KIconActionStyle.standard,
     this.onPressed,
     this.selected = false,
     this.preventRepeat = false,
@@ -495,6 +598,7 @@ class KIconAction extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final bool selected;
+  final KIconActionStyle style;
 
   /// 复制、打开网址这类一次性操作：250ms 内只执行一次。
   final bool preventRepeat;
@@ -515,11 +619,14 @@ class KIconAction extends StatelessWidget {
         : selected
         ? c.onPrimaryContainer
         : c.onSurfaceVariant;
+    final toolbar = style == KIconActionStyle.liquidToolbar;
+    final close = style == KIconActionStyle.frostedClose;
+    final round = style == KIconActionStyle.round;
     final fill = starred
         ? c.favoriteContainer
         : selected
         ? c.primaryContainer
-        : menu
+        : menu || toolbar
         ? c.containerHigh
         : c.surface.withValues(alpha: 0);
     return KTooltip(
@@ -536,16 +643,73 @@ class KIconAction extends StatelessWidget {
               (glyph == Glyph.removeCircle || glyph == Glyph.removeItem) &&
               onPressed != null &&
               (hovered || pressed);
-          final foreground = removing ? c.onRoseC : ink;
+          final active = hovered || pressed || ring;
+          final highlight =
+              !removing &&
+              active &&
+              ((round && ui.liquid) || glyph == Glyph.generateAction);
+          final foreground = removing
+              ? c.onRoseC
+              : highlight
+              ? c.primary
+              : ink;
+          final frosted = toolbar && ui.liquid && onPressed != null;
+          final tinted = selected || glyph == Glyph.sort;
+          final background = removing
+              ? c.roseC
+              : highlight
+              ? c.primaryContainer.withValues(alpha: ui.liquid ? .75 : 1)
+              : close
+              ? c.containerHigh.withValues(
+                  alpha: active || !ui.liquid ? 1 : .70,
+                )
+              : fill;
           return _surface(
             ui: ui,
-            fill: removing ? c.roseC : fill,
+            fill: background,
             foreground: foreground,
-            hovered: hovered,
+            hovered: hovered && !highlight && !removing && !close,
             pressed: pressed,
             focusRing: ring,
+            cornerRadius: round || close || (toolbar && ui.liquid)
+                ? KRadius.pill
+                : KRadius.control,
+            gradient: frosted && !highlight && !removing
+                ? _actionGradient(
+                    tinted
+                        ? Color.lerp(c.surface, c.primaryContainer, .65)!
+                        : c.surface,
+                    tinted
+                        ? Color.lerp(c.surface, c.primaryContainer, .88)!
+                        : c.container,
+                  )
+                : null,
+            side: frosted
+                ? BorderSide(
+                    color: Color.lerp(
+                      ui.workspaceRim,
+                      tinted ? c.primary : c.onSurface,
+                      tinted ? .18 : .12,
+                    )!,
+                  )
+                : BorderSide.none,
+            sheenColor: frosted ? ui.workspaceSheen : null,
+            shadow: frosted
+                ? [
+                    BoxShadow(
+                      color: (tinted ? c.primary : c.onSurface).withValues(
+                        alpha: .32,
+                      ),
+                      offset: const Offset(0, 2),
+                      blurRadius: 6,
+                      spreadRadius: -4,
+                    ),
+                  ]
+                : null,
             child: SizedBox.square(
-              dimension: _KCompactExtent.of(context) ?? ui.metrics.target,
+              dimension: close
+                  ? (ui.touch ? ui.metrics.target : KIconSize.dialogClose)
+                  : _KCompactExtent.of(context) ?? ui.metrics.target,
               child: Center(
                 child: glyph == null
                     ? Icon(icon, size: ui.metrics.icon, color: foreground)

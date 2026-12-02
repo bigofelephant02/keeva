@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 import '../pages/draft_save_feedback.dart';
@@ -53,37 +52,29 @@ Future<bool> handleCloseRequest(
             return false;
           }
           final discard = window ? '放弃并关闭' : '放弃并退出';
-          void choose(CloseDecisionView decision) => nav.pop(decision);
-          final route = DialogRoute<CloseDecisionView>(
-            context: context,
-            barrierColor: KUi.of(context).colors.scrim,
-            barrierDismissible: false,
-            builder: (_) => CallbackShortcuts(
-              bindings: {
-                const SingleActivator(LogicalKeyboardKey.escape): () =>
-                    choose(CloseDecisionView.continueEditing),
+          final route = confirmationRoute<CloseDecisionView>(
+            context,
+            cancelled: CloseDecisionView.continueEditing,
+            builder: (choose) => KConfirmation(
+              title: switch ((window, canSave)) {
+                (true, true) => '关闭窗口前保存修改？',
+                (true, false) => '放弃修改并关闭窗口？',
+                (false, true) => '退出应用前保存修改？',
+                (false, false) => '放弃修改并退出应用？',
               },
-              child: KConfirmation(
-                title: switch ((window, canSave)) {
-                  (true, true) => '关闭窗口前保存修改？',
-                  (true, false) => '放弃修改并关闭窗口？',
-                  (false, true) => '退出应用前保存修改？',
-                  (false, false) => '放弃修改并退出应用？',
-                },
-                cancel: '继续编辑',
-                onCancel: () => choose(CloseDecisionView.continueEditing),
-                action: canSave ? (window ? '保存并关闭' : '保存并退出') : discard,
-                onAction: () => choose(
-                  canSave ? CloseDecisionView.save : CloseDecisionView.discard,
-                ),
-                danger: !canSave,
-                alternative: canSave
-                    ? (
-                        label: discard,
-                        onPressed: () => choose(CloseDecisionView.discard),
-                      )
-                    : null,
+              cancel: '继续编辑',
+              onCancel: () => choose(CloseDecisionView.continueEditing),
+              action: canSave ? (window ? '保存并关闭' : '保存并退出') : discard,
+              onAction: () => choose(
+                canSave ? CloseDecisionView.save : CloseDecisionView.discard,
               ),
+              danger: !canSave,
+              alternative: canSave
+                  ? (
+                      label: discard,
+                      onPressed: () => choose(CloseDecisionView.discard),
+                    )
+                  : null,
             ),
           );
           dialog = route;

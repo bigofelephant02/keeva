@@ -5,7 +5,7 @@ import 'k_context.dart';
 import 'k_focus.dart';
 
 /// 设置开关。整行提供唯一的命中区、键盘焦点和读屏操作。
-class KSwitchRow extends StatefulWidget {
+class KSwitchRow extends StatelessWidget {
   const KSwitchRow({
     super.key,
     required this.title,
@@ -24,10 +24,140 @@ class KSwitchRow extends StatefulWidget {
   final ValueChanged<bool>? onChanged;
 
   @override
-  State<KSwitchRow> createState() => _KSwitchRowState();
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    return _SwitchAction(
+      label: title,
+      hint: subtitle,
+      fill: fill ?? ui.colors.container,
+      value: value,
+      onChanged: onChanged,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
+        child: Padding(
+          padding: padding ?? ui.settingsRowPadding,
+          child: Row(
+            spacing: KSpace.md,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: ui.style(
+                        ui.type.rowTitle,
+                        color: onChanged == null
+                            ? ui.disabled
+                            : ui.colors.onSurface,
+                      ),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: KSpace.xs),
+                      Text(
+                        subtitle!,
+                        style: ui.style(
+                          ui.type.rowSubtitle,
+                          color: onChanged == null
+                              ? ui.disabled
+                              : ui.colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              _SwitchTrack(value: value, enabled: onChanged != null),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _KSwitchRowState extends State<KSwitchRow> {
+/// 标题行开关。标签和滑轨共享焦点与命中区。
+class KCompactSwitch extends StatelessWidget {
+  const KCompactSwitch({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.semanticLabel,
+  });
+
+  final String label;
+  final String? semanticLabel;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final ink = onChanged == null
+        ? ui.disabled
+        : value
+        ? ui.colors.onSurface
+        : ui.colors.onSurfaceVariant;
+    return _SwitchAction(
+      label: semanticLabel ?? label,
+      fill: Colors.transparent,
+      value: value,
+      onChanged: onChanged,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: ui.metrics.target),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: KSpace.xs),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: KSpace.iconLabel,
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  style: ui
+                      .style(ui.type.caption, color: ink)
+                      .copyWith(
+                        fontWeight: value ? FontWeight.w600 : FontWeight.w500,
+                      ),
+                ),
+              ),
+              _SwitchTrack(
+                value: value,
+                enabled: onChanged != null,
+                compact: true,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SwitchAction extends StatefulWidget {
+  const _SwitchAction({
+    required this.label,
+    this.hint,
+    required this.fill,
+    required this.value,
+    required this.onChanged,
+    required this.child,
+  });
+
+  final String label;
+  final String? hint;
+  final Color fill;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final Widget child;
+
+  @override
+  State<_SwitchAction> createState() => _SwitchActionState();
+}
+
+class _SwitchActionState extends State<_SwitchAction> {
   final _states = WidgetStatesController();
   bool _focused = false;
 
@@ -41,17 +171,16 @@ class _KSwitchRowState extends State<KSwitchRow> {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    final fill = widget.fill ?? c.container;
+    final fill = widget.fill;
     final enabled = widget.onChanged != null;
-    final fg = enabled ? c.onSurface : ui.disabled;
     final radius = BorderRadius.circular(KRadius.row);
     final showRing =
         KFocusVisibility.keyboardOf(context) && _focused && enabled;
     return Semantics(
       toggled: widget.value,
       enabled: enabled,
-      label: widget.title,
-      hint: widget.subtitle,
+      label: widget.label,
+      hint: widget.hint,
       child: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
@@ -81,46 +210,7 @@ class _KSwitchRowState extends State<KSwitchRow> {
                 ),
                 child: child,
               ),
-              child: ExcludeSemantics(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: ui.metrics.settingsRow,
-                  ),
-                  child: Padding(
-                    padding: widget.padding ?? ui.settingsRowPadding,
-                    child: Row(
-                      spacing: KSpace.md,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                widget.title,
-                                style: ui.style(ui.type.rowTitle, color: fg),
-                              ),
-                              if (widget.subtitle != null) ...[
-                                const SizedBox(height: KSpace.xs),
-                                Text(
-                                  widget.subtitle!,
-                                  style: ui.style(
-                                    ui.type.rowSubtitle,
-                                    color: enabled
-                                        ? c.onSurfaceVariant
-                                        : ui.disabled,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        _SwitchTrack(value: widget.value, enabled: enabled),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+              child: ExcludeSemantics(child: widget.child),
             ),
           ),
         ),
@@ -130,9 +220,13 @@ class _KSwitchRowState extends State<KSwitchRow> {
 }
 
 class _SwitchTrack extends StatelessWidget {
-  const _SwitchTrack({required this.value, required this.enabled});
+  const _SwitchTrack({
+    required this.value,
+    required this.enabled,
+    this.compact = false,
+  });
 
-  final bool value, enabled;
+  final bool value, enabled, compact;
 
   @override
   Widget build(BuildContext context) {
@@ -141,8 +235,19 @@ class _SwitchTrack extends StatelessWidget {
     final active = enabled ? c.primary : ui.disabled;
     final inactive = enabled ? c.onSurfaceVariant : ui.disabled;
     final liquid = ui.liquid;
-    final thumb = liquid ? KLiquid.switchThumb : KControlShared.switchThumb;
-    final pad = liquid ? KLiquid.switchPad : KControlShared.switchPad;
+    final compactGeometry = compact || liquid;
+    // 桌面字段标题用 36×20 的滑轨，触屏用 38×22。
+    final inset = compact && !ui.touch ? KLiquid.switchPad : 0.0;
+    final trackHeight = compactGeometry
+        ? KLiquid.switchTrackHeight - inset
+        : KControlShared.switchTrackHeight;
+    final trackWidth = compactGeometry
+        ? KLiquid.switchTrackWidth - inset
+        : KControlShared.switchTrackWidth;
+    final thumb = compactGeometry
+        ? KLiquid.switchThumb - inset
+        : KControlShared.switchThumb;
+    final pad = compactGeometry ? KLiquid.switchPad : KControlShared.switchPad;
     final offFill = liquid
         ? Color.lerp(c.containerHigh, c.onSurface, .18)!
         : c.containerHigh;
@@ -154,12 +259,8 @@ class _SwitchTrack extends StatelessWidget {
           )
         : null;
     return Container(
-      width: liquid
-          ? KLiquid.switchTrackWidth
-          : KControlShared.switchTrackWidth,
-      height: liquid
-          ? KLiquid.switchTrackHeight
-          : KControlShared.switchTrackHeight,
+      width: trackWidth,
+      height: trackHeight,
       decoration: ShapeDecoration(
         color: gradient == null ? (value ? active : offFill) : null,
         gradient: gradient,

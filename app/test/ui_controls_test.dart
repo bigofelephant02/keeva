@@ -54,6 +54,76 @@ Widget _form() => Column(
 );
 
 void main() {
+  testWidgets('键盘弹出后仍可滚动弹窗正文并操作底栏', (t) async {
+    var confirmed = false;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
+        home: MediaQuery(
+          data: const MediaQueryData(viewInsets: EdgeInsets.only(bottom: 180)),
+          child: Scaffold(
+            resizeToAvoidBottomInset: false,
+            body: KDialogShell(
+              compact: true,
+              maxWidth: 520,
+              maxHeight: 520,
+              showClose: false,
+              title: '选择分组',
+              onClose: () {},
+              footer: KButton('确定', onPressed: () => confirmed = true),
+              child: Column(
+                children: List.generate(
+                  30,
+                  (i) => SizedBox(height: 42, child: Text('分组 $i')),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final footer = find.text('确定');
+    final position = t.getCenter(footer);
+    expect(position.dy, lessThan(600 - 180));
+    await t.drag(find.byType(SingleChildScrollView), const Offset(0, -180));
+    await t.pumpAndSettle();
+    expect(t.getCenter(footer), position);
+    await t.tap(footer);
+    expect(confirmed, isTrue);
+  });
+
+  testWidgets('切换工作区高对比模式时保留输入和焦点', (t) async {
+    final node = FocusNode();
+    final controller = TextEditingController();
+    addTearDown(node.dispose);
+    addTearDown(controller.dispose);
+    Widget host(bool highContrast) => MaterialApp(
+      theme: keeluneTheme(
+        brightness: Brightness.dark,
+        highContrast: highContrast,
+      ),
+      themeAnimationDuration: Duration.zero,
+      home: Scaffold(
+        body: KAmbientCanvas.workspace(
+          child: Builder(
+            builder: (context) => KGlassSurface.workspaceSidebar(
+              KUi.of(context),
+              child: TextField(focusNode: node, controller: controller),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpWidget(host(false));
+    await t.enterText(find.byType(TextField), '测试分组');
+    await t.pumpWidget(host(true));
+    await t.pumpAndSettle();
+    expect(node.hasFocus, isTrue);
+    expect(controller.text, '测试分组');
+    expect(KUi.of(t.element(find.byType(TextField))).liquid, isFalse);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('开关支持整行、键盘及读屏切换；禁用时不提供切换操作', (t) async {
     bool on = false;
     Widget toggle({bool enabled = true}) => _host(

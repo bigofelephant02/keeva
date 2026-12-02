@@ -12,6 +12,7 @@ class KMenuAnchor extends StatelessWidget {
     this.width,
     this.maxHeight,
     this.alignEnd = false,
+    this.alignBeside = false,
     this.onOpen,
     this.onClose,
   });
@@ -21,7 +22,7 @@ class KMenuAnchor extends StatelessWidget {
   final MenuController? controller;
   final FocusNode? childFocusNode;
   final double? width, maxHeight;
-  final bool alignEnd;
+  final bool alignEnd, alignBeside;
   final VoidCallback? onOpen, onClose;
 
   @override
@@ -35,12 +36,15 @@ class KMenuAnchor extends StatelessWidget {
       childFocusNode: childFocusNode,
       onOpen: onOpen,
       onClose: onClose,
-      alignmentOffset: Offset(
-        alignEnd ? -(menuWidth + 2 * inset) : 0,
-        KSpace.xs,
-      ),
+      alignmentOffset: alignBeside
+          ? const Offset(KSpace.sm, 0)
+          : Offset(alignEnd ? -(menuWidth + 2 * inset) : 0, KSpace.xs),
       style: MenuStyle(
-        alignment: alignEnd ? AlignmentDirectional.bottomEnd : null,
+        alignment: alignBeside
+            ? AlignmentDirectional.topEnd
+            : alignEnd
+            ? AlignmentDirectional.bottomEnd
+            : null,
         backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         elevation: const WidgetStatePropertyAll(0),
@@ -130,6 +134,7 @@ class KMenuRow extends StatelessWidget {
     this.onPressed,
     this.selected = false,
     this.muted = false,
+    this.destructive = false,
     this.leading,
     this.status,
     this.trailingAction,
@@ -151,7 +156,7 @@ class KMenuRow extends StatelessWidget {
   final Color? fill;
   final String label;
   final VoidCallback? onPressed;
-  final bool selected, muted, closeOnPressed, settingsRow;
+  final bool selected, muted, destructive, closeOnPressed, settingsRow;
   final Widget? leading, status, trailingAction;
   final FocusNode? focusNode;
 
@@ -161,6 +166,8 @@ class KMenuRow extends StatelessWidget {
     final c = ui.colors;
     final ink = onPressed == null || muted
         ? c.onSurfaceVariant
+        : destructive
+        ? c.error
         : selected
         ? c.onPrimaryContainer
         : c.onSurface;
@@ -182,9 +189,9 @@ class KMenuRow extends StatelessWidget {
             },
       builder: (context, hovered, pressed, ring) => _surface(
         ui: ui,
-        fill: fill,
+        fill: destructive && (hovered || pressed) ? c.errorContainer : fill,
         foreground: ink,
-        hovered: hovered,
+        hovered: hovered && !destructive,
         pressed: pressed,
         focusRing: ring,
         cornerRadius: settingsRow ? KRadius.row : KRadius.control,
@@ -346,7 +353,7 @@ class KSelectionTrigger extends StatelessWidget {
     final c = ui.colors;
     final liquidTrigger = !field && ui.liquid;
     final side = field
-        ? BorderSide(color: c.outlineStrong)
+        ? BorderSide(color: ui.liquid ? ui.workspaceRim : c.outlineStrong)
         : liquidTrigger
         ? BorderSide(
             color: c.outline.withValues(alpha: KStateOpacity.tonalFill),
@@ -395,7 +402,11 @@ class KSelectionTrigger extends StatelessWidget {
               hovered: hovered && !liquidTrigger,
               pressed: pressed,
               focusRing: ring,
-              cornerRadius: liquidTrigger ? KRadius.pill : KRadius.control,
+              cornerRadius: liquidTrigger
+                  ? KRadius.pill
+                  : field && ui.liquid
+                  ? KRadius.liquidField
+                  : KRadius.control,
               side: side,
               sheen: liquidTrigger,
               child: ConstrainedBox(

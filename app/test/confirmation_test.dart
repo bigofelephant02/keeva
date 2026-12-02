@@ -18,6 +18,15 @@ void main() {
       t.widget<FocusableActionDetector>(cancellation).focusNode?.hasFocus,
       isTrue,
     );
+    final backdrop = find.byType(KModalScrim);
+    expect(t.widget<KModalScrim>(backdrop).dismissible, isFalse);
+    expect(
+      find.descendant(of: backdrop, matching: find.byType(BackdropFilter)),
+      findsOneWidget,
+    );
+    await t.tapAt(const Offset(4, 4));
+    await t.pumpAndSettle();
+    expect(discarded, isNull);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pumpAndSettle();
     expect(discarded, false);
@@ -76,11 +85,137 @@ void main() {
     final discard = find.widgetWithText(KButton, '放弃并关闭');
     final save = find.widgetWithText(KButton, '保存并关闭');
     final keep = find.widgetWithText(KButton, '继续编辑');
+    expect(t.getSize(save).width, t.getSize(discard).width);
+    expect(t.getSize(save).width, t.getSize(keep).width);
     expect(t.getTopLeft(save).dy, lessThan(t.getTopLeft(discard).dy));
     expect(t.getTopLeft(discard).dy, lessThan(t.getTopLeft(keep).dy));
     await t.tap(find.widgetWithText(KButton, '保存并关闭'));
     await t.pumpAndSettle();
     expect(decision, CloseConfirmationChoice.save);
+  });
+
+  for (final material in KSurfaceMaterial.values) {
+    for (final highContrast in [false, true]) {
+      testWidgets('${material.name} 增强对比=$highContrast：确认框和操作使用对应材质', (
+        t,
+      ) async {
+        final theme = keeluneTheme(
+          brightness: Brightness.light,
+          surfaceMaterial: material,
+          highContrast: highContrast,
+        );
+        await t.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => KButton(
+                  '关闭窗口',
+                  onPressed: () => confirmClose(
+                    context,
+                    title: '保存修改？',
+                    cancel: '继续编辑',
+                    discard: '放弃',
+                    save: '保存',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.tap(find.text('关闭窗口'));
+        await t.pumpAndSettle();
+        final glass = material == KSurfaceMaterial.liquid && !highContrast;
+        final scrim = find.byType(KModalScrim);
+        expect(
+          find.descendant(
+            of: scrim,
+            matching: find.byWidgetPredicate(
+              (w) => w is BackdropFilter && w.enabled,
+            ),
+          ),
+          glass ? findsOneWidget : findsNothing,
+        );
+        final c = KeeluneTokens.of(t.element(find.byType(KConfirmation)))
+            .colors;
+        for (final label in ['继续编辑', '放弃', '保存']) {
+          final finder = find.descendant(
+            of: find.widgetWithText(KButton, label),
+            matching: find.byKey(const Key('k-action-surface')),
+          );
+          final face =
+              t.widget<DecoratedBox>(finder).decoration as BoxDecoration;
+          expect(face.gradient != null, glass);
+          if (label == '放弃') {
+            expect(face.color, c.errorContainer);
+            expect(
+              t.widget<Text>(find.text(label)).style?.color,
+              c.onErrorContainer,
+            );
+          }
+        }
+      });
+    }
+  }
+
+  testWidgets('桌面三个操作分居两侧，字号增大时自动换行', (t) async {
+    const cancel = '继续编辑';
+    const discard = '放弃并关闭窗口';
+    const save = '保存并关闭窗口';
+    final theme = keeluneTheme(brightness: Brightness.light)
+        .copyWith(platform: TargetPlatform.macOS);
+    Future<void> show(double scale) async {
+      await t.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: KConfirmation(
+              title: '关闭窗口前保存修改？',
+              subject: '演示条目',
+              detail: '未保存的修改将丢失。',
+              action: save,
+              onAction: () {},
+              cancel: cancel,
+              onCancel: () {},
+              alternative: (label: discard, onPressed: () {}),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    }
+
+    Rect button(String text) => t.getRect(find.widgetWithText(KButton, text));
+    await show(1);
+    final subject = find.text('演示条目');
+    expect(
+      t.widget<Text>(subject).style?.fontWeight,
+      KTypeTokens.confirmSubject.weight,
+    );
+    expect(
+      t.getTopLeft(subject).dy,
+      greaterThan(t.getTopLeft(find.text('关闭窗口前保存修改？')).dy),
+    );
+    expect(
+      t.getTopLeft(subject).dy,
+      lessThan(t.getTopLeft(find.text('未保存的修改将丢失。')).dy),
+    );
+    expect(button(cancel).top, button(save).top);
+    expect(button(save).left - button(discard).right, KSpace.sm);
+    expect(button(discard).left - button(cancel).right, greaterThan(KSpace.sm));
+    await show(1.3);
+    expect(button(cancel).bottom, lessThan(button(discard).top));
+    expect(button(discard).top, button(save).top);
+    expect(
+      button(save).right,
+      lessThanOrEqualTo(t.getRect(find.byType(KGlassSurface)).right),
+    );
   });
 }
 

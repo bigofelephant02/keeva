@@ -114,6 +114,7 @@ void main() {
               KGlassKind.card => ui.liquidTone.main,
               KGlassKind.menu => ui.liquidTone.menu,
               KGlassKind.toast => ui.liquidTone.toast,
+              KGlassKind.dialog => ui.liquidTone.dialog,
             };
             expect(fill.color, base.withValues(alpha: alpha));
           } else {

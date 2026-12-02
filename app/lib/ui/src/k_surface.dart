@@ -4,38 +4,65 @@ import 'dart:ui' as drawing;
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/theme.dart';
+import '../glyphs.dart';
+import 'k_action.dart';
 import 'k_context.dart';
 
-/// 统一设计稿中的窗口背景。
+enum _CanvasKind { access, settings, workspace }
+
+/// CSS 以物理像素确定渐变角度。矩形宽高变化时，方向保持不变。
+class KSurfaceGradient extends LinearGradient {
+  const KSurfaceGradient(this.degrees, {required super.colors, super.stops});
+  final double degrees;
+
+  @override
+  drawing.Shader createShader(Rect rect, {TextDirection? textDirection}) {
+    final radians = degrees * math.pi / 180;
+    final direction = Offset(math.sin(radians), -math.cos(radians));
+    final extent =
+        direction.dx.abs() * rect.width + direction.dy.abs() * rect.height;
+    final half = direction * (extent / 2);
+    return drawing.Gradient.linear(
+      rect.center - half,
+      rect.center + half,
+      colors,
+      stops,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is KSurfaceGradient && other.degrees == degrees && super == other;
+
+  @override
+  int get hashCode => Object.hash(super.hashCode, degrees);
+}
+
+/// 统一设计稿中的窗口背景。切换材质时保留子树与输入焦点。
 class KAmbientCanvas extends StatelessWidget {
-  const KAmbientCanvas({super.key, required this.child}) : _settings = false;
+  const KAmbientCanvas({super.key, required this.child})
+    : _kind = _CanvasKind.access;
   const KAmbientCanvas.settings({super.key, required this.child})
-    : _settings = true;
-  final bool _settings;
+    : _kind = _CanvasKind.settings;
+  const KAmbientCanvas.workspace({super.key, required this.child})
+    : _kind = _CanvasKind.workspace;
+  final _CanvasKind _kind;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    if (_settings) {
-      return CustomPaint(
-        painter: ui.liquid
-            ? _AmbientPainter(ui.colors, ui.liquidTone, settings: true)
-            : null,
-        child: child,
-      );
-    }
-    if (!ui.liquid) return ColoredBox(color: ui.colors.container, child: child);
     return CustomPaint(
-      painter: _AmbientPainter(ui.colors, ui.liquidTone),
+      painter: _AmbientPainter(ui.colors, ui.liquidTone, _kind, ui.liquid),
       child: child,
     );
   }
 }
 
 class _AmbientPainter extends CustomPainter {
-  const _AmbientPainter(this.colors, this.tone, {this.settings = false});
-  final bool settings;
+  const _AmbientPainter(this.colors, this.tone, this.kind, this.liquid);
+  final _CanvasKind kind;
+  final bool liquid;
   final KColors colors;
   final KLiquidTone tone;
 
@@ -43,12 +70,27 @@ class _AmbientPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final bounds = Offset.zero & size;
+    if (!liquid) {
+      if (kind != _CanvasKind.settings) {
+        canvas.drawRect(bounds, Paint()..color = colors.container);
+      }
+      return;
+    }
     canvas.save();
     canvas.clipRect(bounds);
-    final base = settings
-        ? Color.lerp(colors.container, colors.surface, .65)!
-        : colors.containerHigh;
-    canvas.drawRect(bounds, Paint()..color = base);
+    final base = Paint();
+    switch (kind) {
+      case _CanvasKind.workspace:
+        base.shader = KSurfaceGradient(
+          138,
+          colors: [colors.surface, colors.container],
+        ).createShader(bounds);
+      case _CanvasKind.settings:
+        base.color = Color.lerp(colors.container, colors.surface, .65)!;
+      case _CanvasKind.access:
+        base.color = colors.containerHigh;
+    }
+    canvas.drawRect(bounds, base);
     canvas.scale(size.width, size.height);
 
     // 按 H5 的窗口比例绘制椭圆。第一层主色最后绘制。
@@ -65,16 +107,20 @@ class _AmbientPainter extends CustomPainter {
       canvas.restore();
     }
 
-    if (settings) {
-      // H5 设置窗的三层椭圆按 CSS farthest-corner 取半径。
-      void wash(double x, double y, double stop, Color color) {
-        final radii = Size(
-          math.max(x, 1 - x) * math.sqrt2,
-          math.max(y, 1 - y) * math.sqrt2,
-        );
-        ellipse(Offset(x, y), radii, color, stop);
-      }
+    // CSS 默认的 farthest-corner 椭圆穿过距离中心最远的角。
+    void wash(double x, double y, double stop, Color color) {
+      final radii = Size(
+        math.max(x, 1 - x) * math.sqrt2,
+        math.max(y, 1 - y) * math.sqrt2,
+      );
+      ellipse(Offset(x, y), radii, color, stop);
+    }
 
+    if (kind == _CanvasKind.workspace) {
+      wash(1, .09, .57, colors.rose.withValues(alpha: tone.orbRose));
+      wash(.27, 1.05, .53, colors.teal.withValues(alpha: tone.orbTeal));
+      wash(.01, .06, .43, colors.primary.withValues(alpha: tone.orbPrimary));
+    } else if (kind == _CanvasKind.settings) {
       wash(.18, 1, .58, colors.tealC);
       wash(.92, .18, .52, colors.roseC);
       wash(.06, 0, .62, colors.primaryContainer);
@@ -111,14 +157,21 @@ class _AmbientPainter extends CustomPainter {
   bool shouldRepaint(_AmbientPainter oldDelegate) =>
       colors != oldDelegate.colors ||
       tone != oldDelegate.tone ||
-      settings != oldDelegate.settings;
+      kind != oldDelegate.kind ||
+      liquid != oldDelegate.liquid;
 }
 
-enum KGlassKind { card, menu, toast }
+enum KGlassKind { card, menu, toast, dialog }
 
 /// 材质只裁剪和模糊自身区域。内容组件负责内边距。
 class KGlassSurface extends StatelessWidget {
-  const KGlassSurface({super.key, required this.kind, required this.child});
+  const KGlassSurface({
+    super.key,
+    required this.kind,
+    this.borderRadius,
+    required this.child,
+  });
+  final BorderRadiusGeometry? borderRadius;
   final KGlassKind kind;
   final Widget child;
   static const double _standardCardRadius = 24;
@@ -134,6 +187,113 @@ class KGlassSurface extends StatelessWidget {
       child: child,
     ),
   );
+
+  static Widget workspaceSidebar(
+    KUi ui, {
+    required Widget child,
+    bool drawer = false,
+  }) {
+    final radius = drawer
+        ? const BorderRadius.horizontal(right: Radius.circular(KRadius.dialog))
+        : BorderRadius.zero;
+    final sheen = ui.workspaceSheen;
+    return ClipRRect(
+      borderRadius: radius,
+      child: _blurredFill(
+        enabled: ui.liquid,
+        blur: KLiquid.sidebarBlur,
+        fill: ui.liquid
+            ? ui.colors.surface.withValues(alpha: ui.liquidTone.workspaceNav)
+            : ui.colors.container,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: ui.liquid
+                ? KSurfaceGradient(
+                    155,
+                    colors: [sheen, sheen.withValues(alpha: 0)],
+                    stops: const [0, .36],
+                  )
+                : null,
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  static Widget workspaceList(KUi ui, {required Widget child}) => ColoredBox(
+    color: ui.liquid
+        ? ui.colors.surface.withValues(alpha: ui.liquidTone.workspaceList)
+        : ui.colors.surface,
+    child: child,
+  );
+
+  static Widget workspaceStage(KUi ui, {required Widget child}) => ColoredBox(
+    color: ui.liquid
+        ? ui.colors.surface.withValues(alpha: ui.liquidTone.workspaceStage)
+        : ui.colors.container,
+    child: child,
+  );
+
+  static Widget fieldCard(
+    KUi ui, {
+    required Widget child,
+    bool compact = false,
+  }) {
+    final radius = BorderRadius.circular(
+      ui.liquid
+          ? (compact ? KRadius.liquidCardCompact : KRadius.liquidCard)
+          : KRadius.row,
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        color: ui.liquid
+            ? ui.colors.surface.withValues(alpha: ui.liquidTone.workspaceCard)
+            : ui.colors.surface,
+        boxShadow: ui.liquid
+            ? [
+                BoxShadow(
+                  color: ui.colors.primary.withValues(alpha: .45),
+                  offset: const Offset(0, 12),
+                  blurRadius: 30,
+                  spreadRadius: -22,
+                  blurStyle: BlurStyle.outer,
+                ),
+              ]
+            : null,
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border.all(
+              color: ui.liquid ? ui.workspaceRim : ui.colors.outline,
+            ),
+          ),
+          child: Stack(
+            alignment: Alignment.topLeft,
+            fit: StackFit.passthrough,
+            children: [
+              child,
+              if (ui.liquid)
+                Positioned(
+                  top: KStroke.border,
+                  left: 0,
+                  right: 0,
+                  height: KStroke.border,
+                  child: IgnorePointer(
+                    child: ColoredBox(color: ui.workspaceSheen),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   static Widget _blurredFill({
     required double blur,
@@ -152,20 +312,40 @@ class KGlassSurface extends StatelessWidget {
     final c = ui.colors;
     final base = kind == KGlassKind.toast ? c.inverse : c.surface;
     if (!ui.liquid) {
-      final radius = BorderRadius.circular(switch (kind) {
-        KGlassKind.card => _standardCardRadius,
-        KGlassKind.menu => KRadius.popover,
-        KGlassKind.toast => KRadius.notice,
-      });
+      final radius =
+          borderRadius ??
+          BorderRadius.circular(switch (kind) {
+            KGlassKind.card => _standardCardRadius,
+            KGlassKind.menu => KRadius.popover,
+            KGlassKind.toast => KRadius.notice,
+            KGlassKind.dialog => KRadius.dialog,
+          });
       return DecoratedBox(
         decoration: BoxDecoration(
           color: base,
+          boxShadow: kind == KGlassKind.dialog
+              ? [
+                  BoxShadow(
+                    color: c.onSurface.withValues(alpha: .12),
+                    offset: const Offset(0, 8),
+                    blurRadius: 24,
+                    spreadRadius: -8,
+                  ),
+                ]
+              : null,
           borderRadius: radius,
           border: kind == KGlassKind.toast
               ? null
               : Border.all(color: c.outline),
         ),
-        child: ClipRRect(borderRadius: radius, child: child),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: Stack(
+            alignment: Alignment.topLeft,
+            fit: StackFit.passthrough,
+            children: [child],
+          ),
+        ),
       );
     }
 
@@ -195,6 +375,18 @@ class KGlassSurface extends StatelessWidget {
           blurStyle: BlurStyle.outer,
         ),
       ),
+      KGlassKind.dialog => (
+        KRadius.liquidDialog,
+        KLiquid.dialogBlur,
+        tone.dialog,
+        BoxShadow(
+          color: c.onSurface.withValues(alpha: .30),
+          offset: const Offset(0, 20),
+          blurRadius: 50,
+          spreadRadius: -16,
+          blurStyle: BlurStyle.outer,
+        ),
+      ),
       KGlassKind.toast => (
         KRadius.pill,
         KLiquid.toastBlur,
@@ -208,34 +400,279 @@ class KGlassSurface extends StatelessWidget {
         ),
       ),
     };
-    final radius = BorderRadius.circular(corner);
-    final sheen = ui.liquidSheen;
+    final radius = borderRadius ?? BorderRadius.circular(corner);
+    final sheen = kind == KGlassKind.dialog
+        ? ui.workspaceSheen
+        : ui.liquidSheen;
     final clear = sheen.withValues(alpha: 0);
     return DecoratedBox(
       decoration: BoxDecoration(borderRadius: radius, boxShadow: [shadow]),
       child: ClipRRect(
         borderRadius: radius,
-        child: _blurredFill(
-          blur: blur,
-          fill: base.withValues(alpha: opacity),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: kind == KGlassKind.toast
-                  ? null
-                  : LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: kind == KGlassKind.card
-                          ? [sheen, clear, clear, sheen]
-                          : [sheen, clear],
-                      stops: kind == KGlassKind.card
-                          ? const [0, .34, .70, 1]
-                          : const [0, .4],
+        child: Stack(
+          alignment: Alignment.topLeft,
+          fit: StackFit.passthrough,
+          children: [
+            Positioned.fill(
+              child: _blurredFill(
+                blur: blur,
+                fill: base.withValues(alpha: opacity),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: kind == KGlassKind.toast
+                        ? null
+                        : kind == KGlassKind.dialog
+                        ? KSurfaceGradient(
+                            148,
+                            colors: [sheen, clear],
+                            stops: const [0, .44],
+                          )
+                        : LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: kind == KGlassKind.card
+                                ? [sheen, clear, clear, sheen]
+                                : [sheen, clear],
+                            stops: kind == KGlassKind.card
+                                ? const [0, .34, .70, 1]
+                                : const [0, .4],
+                          ),
+                    borderRadius: radius,
+                    border: Border.all(
+                      color: kind == KGlassKind.dialog
+                          ? ui.workspaceRim
+                          : ui.liquidRim,
+                      width: KLiquid.rimStroke,
                     ),
-              borderRadius: radius,
-              border: Border.all(color: ui.liquidRim, width: KLiquid.rimStroke),
+                  ),
+                  child: const SizedBox.expand(),
+                ),
+              ),
             ),
-            child: child,
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 工作区与弹窗共用的遮罩。裁剪只覆盖遮罩所在的视口。
+class KModalScrim extends StatelessWidget {
+  const KModalScrim({
+    super.key,
+    this.onDismiss,
+    this.dismissible = true,
+    this.color,
+    this.semanticsLabel,
+  });
+
+  final VoidCallback? onDismiss;
+  final bool dismissible;
+  final Color? color;
+  final String? semanticsLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    return ClipRect(
+      child: BackdropFilter(
+        enabled: ui.liquid,
+        filter: drawing.ImageFilter.blur(
+          sigmaX: KLiquid.backdropBlur,
+          sigmaY: KLiquid.backdropBlur,
+        ),
+        child: ModalBarrier(
+          dismissible: dismissible,
+          onDismiss: onDismiss,
+          color: color ?? ui.colors.scrim,
+          semanticsLabel: semanticsLabel,
+        ),
+      ),
+    );
+  }
+}
+
+/// 独立弹窗和底部抽屉共用标题、焦点范围、可滚动正文与底部操作。
+class KDialogShell extends StatelessWidget {
+  const KDialogShell({
+    super.key,
+    this.title,
+    this.subtitle,
+    this.semanticLabel,
+    this.leading,
+    this.trailing,
+    this.onClose,
+    this.closeKey,
+    this.closeLabel = '关闭',
+    this.focusClose = false,
+    this.showClose = true,
+    this.compact = false,
+    this.maxWidth = KLayout.dialogMax,
+    this.maxHeight = double.infinity,
+    this.scrollable = true,
+    this.expandBody = false,
+    this.footer,
+    this.bodyPadding,
+    required this.child,
+  });
+
+  final String? title, subtitle, semanticLabel;
+  final Widget? leading, trailing, footer;
+  final VoidCallback? onClose;
+  final Key? closeKey;
+  final String closeLabel;
+  final bool focusClose, showClose, compact, scrollable, expandBody;
+  final double maxWidth, maxHeight;
+  final EdgeInsetsGeometry? bodyPadding;
+  final Widget child;
+
+  Widget _header(KUi ui) => Padding(
+    padding: const EdgeInsets.fromLTRB(KSpace.lg, KSpace.md, KSpace.lg, 0),
+    child: Row(
+      spacing: KSpace.sm,
+      children: [
+        ?leading,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (title != null)
+                Text(title!, style: ui.style(KTypeTokens.dialogTitle)),
+              if (subtitle != null)
+                Text(
+                  subtitle!,
+                  style: ui.style(
+                    ui.type.caption,
+                    color: ui.colors.onSurfaceVariant,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        ?trailing,
+        if (showClose)
+          KIconAction(
+            key: closeKey,
+            label: closeLabel,
+            glyph: Glyph.close,
+            style: KIconActionStyle.frostedClose,
+            autofocus: focusClose,
+            onPressed: onClose,
+          ),
+      ],
+    ),
+  );
+
+  Widget _contents(BuildContext context, BoxConstraints constraints) {
+    final ui = KUi.of(context);
+    final hasHeader =
+        title != null ||
+        subtitle != null ||
+        leading != null ||
+        trailing != null ||
+        showClose;
+    final body = Padding(
+      padding: bodyPadding ?? const EdgeInsets.all(KSpace.lg),
+      child: child,
+    );
+    final panelFooter = footer == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(
+              KSpace.lg,
+              0,
+              KSpace.lg,
+              KSpace.lg,
+            ),
+            child: footer,
+          );
+    final heading = <Widget>[
+      if (compact)
+        Padding(
+          padding: const EdgeInsets.only(top: KSpace.sm),
+          child: Center(
+            child: Container(
+              width: 34,
+              height: KSpace.xs,
+              decoration: BoxDecoration(
+                color: ui.colors.outline,
+                borderRadius: BorderRadius.circular(KRadius.pill),
+              ),
+            ),
+          ),
+        ),
+      if (hasHeader) _header(ui),
+    ];
+    // 极矮视口容不下固定操作区时，整张短表单仍可滚动。
+    final controlsHeight =
+        (hasHeader ? ui.actionExtent + KSpace.md : 0.0) +
+        (panelFooter == null ? 0.0 : ui.actionExtent + KSpace.lg) +
+        (compact ? KSpace.sm + KSpace.xs : 0.0);
+    if (scrollable && constraints.maxHeight < controlsHeight + ui.fieldExtent) {
+      return SingleChildScrollView(
+        primary: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [...heading, body, ?panelFooter],
+        ),
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ...heading,
+        Flexible(
+          fit: expandBody ? FlexFit.tight : FlexFit.loose,
+          child: scrollable
+              ? SingleChildScrollView(primary: false, child: body)
+              : body,
+        ),
+        ?panelFooter,
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final radius = Radius.circular(
+      ui.liquid ? KRadius.liquidDialog : KRadius.dialog,
+    );
+    final edge = compact ? 0.0 : KSpace.lg;
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    final routeLabel = semanticLabel ?? title;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        edge,
+        compact ? KSpace.md : edge,
+        edge,
+        edge + inset,
+      ),
+      child: Align(
+        alignment: compact ? Alignment.bottomCenter : Alignment.center,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight),
+          child: KGlassSurface(
+            kind: KGlassKind.dialog,
+            borderRadius: compact
+                ? BorderRadius.vertical(top: radius)
+                : BorderRadius.all(radius),
+            child: Material(
+              type: MaterialType.transparency,
+              child: SafeArea(
+                top: false,
+                child: Semantics(
+                  scopesRoute: true,
+                  namesRoute: routeLabel != null,
+                  explicitChildNodes: true,
+                  label: routeLabel,
+                  child: FocusScope(child: LayoutBuilder(builder: _contents)),
+                ),
+              ),
+            ),
           ),
         ),
       ),

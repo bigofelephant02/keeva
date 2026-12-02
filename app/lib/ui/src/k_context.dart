@@ -34,6 +34,14 @@ class KUi {
   Color get liquidSheen =>
       Colors.white.withValues(alpha: liquidTone.sheenAlpha);
 
+  Color _workspaceHighlight(double alpha) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? Color.fromRGBO(220, 230, 255, alpha)
+      : Colors.white.withValues(alpha: alpha);
+  Color get workspaceRim => _workspaceHighlight(liquidTone.workspaceRimAlpha);
+  Color get workspaceSheen =>
+      _workspaceHighlight(liquidTone.workspaceSheenAlpha);
+
   bool get touch => input == KInput.touch;
   KControlMetrics get metrics =>
       touch ? KControlMetrics.touch : KControlMetrics.pointer;

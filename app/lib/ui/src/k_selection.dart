@@ -9,20 +9,28 @@ class KCheckChoice extends StatelessWidget {
     required this.onChanged,
     this.semanticLabel,
     this.trailing = false,
+    this.cardRow = false,
   });
 
   final String label;
   final String? semanticLabel;
-  final bool value, trailing;
+  final bool value, trailing, cardRow;
   final ValueChanged<bool>? onChanged;
 
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final colors = ui.colors;
-    final ink = onChanged == null ? ui.disabled : colors.onSurfaceVariant;
+    final ink = onChanged == null
+        ? ui.disabled
+        : cardRow
+        ? colors.onSurface
+        : colors.onSurfaceVariant;
     final mark = _CheckMark(value: value, enabled: onChanged != null);
-    final title = Text(label, style: ui.style(ui.type.caption, color: ink));
+    final title = Text(
+      label,
+      style: ui.style(cardRow ? ui.type.body : ui.type.caption, color: ink),
+    );
     return Semantics(
       checked: value,
       child: _KPressable(
@@ -30,7 +38,8 @@ class KCheckChoice extends StatelessWidget {
         onPressed: onChanged == null ? null : () => onChanged!(!value),
         builder: (_, hovered, pressed, ring) => _surface(
           ui: ui,
-          fill: Colors.transparent,
+          fill: cardRow && value ? colors.primaryContainer : Colors.transparent,
+          cornerRadius: cardRow ? KRadius.row : KRadius.control,
           foreground: ink,
           hovered: hovered,
           pressed: pressed,
@@ -42,7 +51,9 @@ class KCheckChoice extends StatelessWidget {
               child: ExcludeSemantics(
                 child: Row(
                   spacing: KSpace.iconLabel,
-                  mainAxisSize: trailing ? MainAxisSize.max : MainAxisSize.min,
+                  mainAxisSize: cardRow || trailing
+                      ? MainAxisSize.max
+                      : MainAxisSize.min,
                   children: trailing
                       ? [Expanded(child: title), mark]
                       : [mark, Flexible(child: title)],
@@ -69,12 +80,28 @@ class _CheckMark extends StatelessWidget {
         ? (value ? c.primary : c.onSurfaceVariant)
         : ui.disabled;
     return SizedBox.square(
-      dimension: KControlShared.checkBox,
+      dimension: ui.liquid
+          ? KControlShared.previewCheck
+          : KControlShared.checkBox,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: value ? stroke : c.surface,
-          border: Border.all(color: stroke, width: KStroke.progress),
-          borderRadius: BorderRadius.circular(KRadius.check),
+          color: value
+              ? stroke
+              : ui.liquid
+              ? Color.lerp(c.surface, c.primaryContainer, .28)
+              : c.surface,
+          gradient: ui.liquid && value && enabled
+              ? KSurfaceGradient(
+                  155,
+                  colors: [Color.lerp(stroke, c.onPrimary, .10)!, stroke],
+                )
+              : null,
+          border: ui.liquid && value && enabled
+              ? null
+              : Border.all(color: stroke, width: KStroke.progress),
+          borderRadius: BorderRadius.circular(
+            ui.liquid ? KRadius.liquidCheck : KRadius.check,
+          ),
         ),
         child: value
             ? GlyphIcon(Glyph.check, size: KIconSize.sm, color: c.onPrimary)
@@ -105,19 +132,33 @@ class KSegmentedChoice<T extends Object> extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
+    final glass = ui.liquid && !settingsStyle;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: settingsStyle ? c.container : c.containerHigh,
+        color: glass
+            ? c.surface.withValues(alpha: ui.liquidTone.workspaceCard)
+            : settingsStyle
+            ? c.container
+            : c.containerHigh,
+        border: glass ? Border.all(color: ui.workspaceRim) : null,
         borderRadius: BorderRadius.circular(KRadius.control),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(KControlShared.segmentInset),
-        child: Row(
-          spacing: KSpace.xs,
-          children: [
-            for (final option in options.entries)
-              Expanded(child: _option(ui, option)),
-          ],
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(KRadius.control),
+          border: glass
+              ? Border(top: BorderSide(color: ui.workspaceSheen))
+              : null,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(KControlShared.segmentInset),
+          child: Row(
+            spacing: KSpace.xs,
+            children: [
+              for (final option in options.entries)
+                Expanded(child: _option(ui, option)),
+            ],
+          ),
         ),
       ),
     );
@@ -127,7 +168,12 @@ class KSegmentedChoice<T extends Object> extends StatelessWidget {
     final c = ui.colors;
     final checked = option.key == selected;
     final emphasized = settingsStyle && checked;
-    final ink = emphasized ? c.primary : c.onSurface;
+    final glass = ui.liquid && !settingsStyle;
+    final ink = emphasized
+        ? c.primary
+        : glass && checked
+        ? c.onPrimaryContainer
+        : c.onSurface;
     final style = ui.style(
       ui.type.control,
       color: checked ? ink : c.onSurfaceVariant,
@@ -140,7 +186,10 @@ class KSegmentedChoice<T extends Object> extends StatelessWidget {
         onPressed: () => onSelected(option.key),
         builder: (_, hovered, pressed, ring) => _surface(
           ui: ui,
-          fill: checked ? c.surface : Colors.transparent,
+          fill: checked
+              ? (glass ? c.primaryContainer : c.surface)
+              : Colors.transparent,
+          cornerRadius: glass ? KRadius.pill : KRadius.control,
           foreground: ink,
           hovered: hovered,
           pressed: pressed,
@@ -180,14 +229,41 @@ class KToggleChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    final ink = value ? c.onPrimaryContainer : c.onSurface;
+    final ink = value ? c.onPrimaryContainer : c.onSurfaceVariant;
+    final glass = ui.liquid && value;
+    final contrast = MediaQuery.highContrastOf(context);
+    final border = value
+        ? contrast
+              ? c.primary
+              : Color.lerp(
+                  ui.liquid ? ui.workspaceRim : c.outline,
+                  c.primary,
+                  .24,
+                )!
+        : contrast
+        ? c.onSurface
+        : c.outline.withValues(alpha: .70);
     return Semantics(
       checked: value,
       child: _KPressable(
         onPressed: () => onChanged(!value),
         builder: (_, hovered, pressed, ring) => _surface(
           ui: ui,
-          fill: value ? c.primaryContainer : c.container,
+          fill: value
+              ? c.primaryContainer
+              : Color.lerp(c.container, c.surface, .18)!,
+          cornerRadius: KRadius.row,
+          side: BorderSide(color: border),
+          sheenColor: glass ? ui.workspaceSheen : null,
+          gradient: glass
+              ? KSurfaceGradient(
+                  165,
+                  colors: [
+                    Color.lerp(c.primaryContainer, c.surface, .08)!,
+                    Color.lerp(c.primaryContainer, c.primary, .20)!,
+                  ],
+                )
+              : null,
           foreground: ink,
           hovered: hovered,
           pressed: pressed,
@@ -198,11 +274,14 @@ class KToggleChoice extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
               child: Row(
                 spacing: KSpace.sm,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  _CheckMark(value: value),
-                  Expanded(
+                  if (value)
+                    GlyphIcon(Glyph.check, size: KIconSize.sm, color: ink),
+                  Flexible(
                     child: Text(
                       label,
+                      textAlign: TextAlign.center,
                       style: ui.style(ui.type.control, color: ink),
                     ),
                   ),
@@ -273,7 +352,7 @@ class _KSliderState extends State<KSlider> {
             showValueIndicator: ShowValueIndicator.never,
             trackHeight: KControlShared.sliderTrack,
             trackShape: _SliderTrack(c.outline),
-            thumbShape: _SliderThumb(c.surface, c.primary),
+            thumbShape: _SliderThumb(c.surface, c.primary, liquid: ui.liquid),
             overlayShape: SliderComponentShape.noOverlay,
             tickMarkShape: SliderTickMarkShape.noTickMark,
           ),
@@ -354,7 +433,9 @@ class _SliderTrack extends SliderTrackShape with BaseSliderTrackShape {
 }
 
 class _SliderThumb extends SliderComponentShape {
-  const _SliderThumb(this.fill, this.outline);
+  const _SliderThumb(this.fill, this.outline, {required this.liquid});
+
+  final bool liquid;
 
   final Color fill, outline;
 
@@ -378,6 +459,18 @@ class _SliderThumb extends SliderComponentShape {
     required Size sizeWithOverflow,
   }) {
     const radius = KControlShared.sliderThumb / 2;
+    if (liquid) {
+      final shadow = BoxShadow(
+        color: outline.withValues(alpha: .32),
+        offset: const Offset(0, 2),
+        blurRadius: 8,
+      );
+      context.canvas.drawCircle(
+        center + shadow.offset,
+        radius,
+        shadow.toPaint(),
+      );
+    }
     context.canvas.drawCircle(center, radius, Paint()..color = outline);
     context.canvas.drawCircle(
       center,

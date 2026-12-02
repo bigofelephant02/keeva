@@ -1,7 +1,10 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/theme.dart';
 import 'k_context.dart';
+import 'k_surface.dart' show KSurfaceGradient;
 
 /// 编辑中的输入框更新了撤销或重做状态。
 class KTextHistoryChanged extends Notification {
@@ -28,6 +31,7 @@ class KInputSurface extends StatefulWidget {
     this.keyboardType,
     this.lines = 1,
     this.grow = false,
+    this.pill = false,
     this.readOnly = false,
     this.inlineTextRole,
     this.contextMenuBuilder,
@@ -43,7 +47,7 @@ class KInputSurface extends StatefulWidget {
   final int lines;
 
   /// 非遮挡字段随内容增高，最少显示 [lines] 行。
-  final bool grow;
+  final bool grow, pill;
 
   /// 与显示文字共用行高，不给文字增加边框或内边距。
   final KTypeRole? inlineTextRole;
@@ -118,13 +122,19 @@ class _KInputSurfaceState extends State<KInputSurface> {
         : ui.fieldExtent + (widget.lines - 1) * line;
     final borderExtra = width - KStroke.border;
     final outline = Border.all(color: color, width: width);
+    final liquidPill = widget.pill && ui.liquid && !inline;
     final radius = BorderRadius.circular(
-      ui.liquid && !inline ? KRadius.liquidField : KRadius.control,
+      liquidPill
+          ? KRadius.pill
+          : ui.liquid && !inline
+          ? KRadius.liquidField
+          : KRadius.control,
     );
     final restingFill = ui.liquid
         ? Color.lerp(c.container, c.surface, ui.liquidTone.input)!
         : c.container;
-    return Container(
+    final searchFill = c.surface.withValues(alpha: ui.liquidTone.searchFill);
+    final field = Container(
       key: const Key('k-input-surface'),
       height: growing ? null : extent,
       constraints: growing ? BoxConstraints(minHeight: extent) : null,
@@ -137,7 +147,19 @@ class _KInputSurfaceState extends State<KInputSurface> {
       decoration: inline
           ? null
           : BoxDecoration(
-              color: focused
+              gradient: liquidPill && widget.enabled
+                  ? KSurfaceGradient(
+                      125,
+                      colors: [
+                        Color.alphaBlend(ui.workspaceSheen, searchFill),
+                        searchFill,
+                      ],
+                      stops: const [0, .60],
+                    )
+                  : null,
+              color: liquidPill && widget.enabled
+                  ? null
+                  : focused
                   ? c.surface
                   : widget.enabled
                   ? restingFill
@@ -226,6 +248,29 @@ class _KInputSurfaceState extends State<KInputSurface> {
           ?widget.trailing,
         ],
       ),
+    );
+    final surface = widget.pill && !inline
+        ? ClipRRect(
+            borderRadius: radius,
+            child: BackdropFilter(
+              enabled: liquidPill,
+              filter: ImageFilter.blur(
+                sigmaX: KLiquid.searchBlur,
+                sigmaY: KLiquid.searchBlur,
+              ),
+              child: field,
+            ),
+          )
+        : field;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: ui.liquid && !hc && focused
+            ? [BoxShadow(color: color.withValues(alpha: .22), spreadRadius: 3)]
+            : null,
+      ),
+      child: surface,
     );
   }
 

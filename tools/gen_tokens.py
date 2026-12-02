@@ -123,7 +123,7 @@ def shared_glyphs(html):
                'settings', 'fingerprint', 'remove-item', 'generate-action')
     identity = ('vault', 'star', 'tag', 'password-generate', 'folder', 'trash', 'lock',
                 'identity', 'globe', 'note', 'paperclip', 'key', 'card', 'wifi', 'terminal', 'palette', 'clipboard',
-                'key-file')
+                'key-file', 'timer')
     packs = json.loads(re.search(r'^  const packs = (.*);$', html, re.M)[1])
     pack_ids = {'mingcute-fill': 'mingcute', 'solar-duotone': 'solar',
                 'phosphor-duotone': 'phosphor', 'hugeicons': 'hugeicons'}

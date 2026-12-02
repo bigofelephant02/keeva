@@ -70,7 +70,8 @@ enum IdentityGlyph {
   terminal(Glyph.terminal),
   palette(Glyph.palette),
   clipboard(Glyph.clipboard),
-  keyFile(Glyph.keyFile);
+  keyFile(Glyph.keyFile),
+  timer(Glyph.timer);
 
   const IdentityGlyph(this.glyph);
   final Glyph glyph;

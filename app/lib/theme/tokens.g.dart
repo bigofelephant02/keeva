@@ -609,6 +609,7 @@ abstract final class KSpace {
   static const double related = 8.0;
   static const double fieldGap = 16.0;
   static const double sectionGap = 32.0;
+  static const double rowGap = 10.0;
 }
 
 /// 圆角。
@@ -628,6 +629,12 @@ abstract final class KRadius {
   static const double liquidMenu = 20.0;
   static const double liquidField = 12.0;
   static const double pill = 999.0;
+  static const double liquidRow = 14.0;
+  static const double liquidDialog = 20.0;
+  static const double liquidCard = 16.0;
+  static const double liquidCardCompact = 18.0;
+  static const double emptyMark = 18.0;
+  static const double liquidCheck = 7.0;
 }
 
 /// 玻璃材质几何。
@@ -644,6 +651,10 @@ abstract final class KLiquid {
   static const double switchTrackHeight = 22.0;
   static const double switchThumb = 18.0;
   static const double switchPad = 2.0;
+  static const double searchBlur = 12.0;
+  static const double backdropBlur = 4.0;
+  static const double dialogBlur = 28.0;
+  static const double sidebarBlur = 28.0;
 }
 
 /// 浅色和深色玻璃材质的不透明度。
@@ -662,6 +673,17 @@ class KLiquidTone {
     required this.menuShadowAlpha,
     required this.buttonShadowAlpha,
     required this.toastShadowAlpha,
+    required this.workspaceNav,
+    required this.workspaceList,
+    required this.workspaceStage,
+    required this.workspaceCard,
+    required this.dialog,
+    required this.searchFill,
+    required this.orbPrimary,
+    required this.orbTeal,
+    required this.orbRose,
+    required this.workspaceRimAlpha,
+    required this.workspaceSheenAlpha,
   });
   final double main;
   final double trigger;
@@ -676,6 +698,17 @@ class KLiquidTone {
   final double menuShadowAlpha;
   final double buttonShadowAlpha;
   final double toastShadowAlpha;
+  final double workspaceNav;
+  final double workspaceList;
+  final double workspaceStage;
+  final double workspaceCard;
+  final double dialog;
+  final double searchFill;
+  final double orbPrimary;
+  final double orbTeal;
+  final double orbRose;
+  final double workspaceRimAlpha;
+  final double workspaceSheenAlpha;
   static const light = KLiquidTone._(
     main: 0.48,
     trigger: 0.64,
@@ -690,6 +723,17 @@ class KLiquidTone {
     menuShadowAlpha: 0.18,
     buttonShadowAlpha: 0.34,
     toastShadowAlpha: 0.24,
+    workspaceNav: 0.37,
+    workspaceList: 0.65,
+    workspaceStage: 0.25,
+    workspaceCard: 0.92,
+    dialog: 0.9,
+    searchFill: 0.55,
+    orbPrimary: 0.33,
+    orbTeal: 0.28,
+    orbRose: 0.23,
+    workspaceRimAlpha: 0.75,
+    workspaceSheenAlpha: 0.46,
   );
   static const dark = KLiquidTone._(
     main: 0.4,
@@ -705,6 +749,17 @@ class KLiquidTone {
     menuShadowAlpha: 0.45,
     buttonShadowAlpha: 0.4,
     toastShadowAlpha: 0.48,
+    workspaceNav: 0.42,
+    workspaceList: 0.69,
+    workspaceStage: 0.36,
+    workspaceCard: 0.92,
+    dialog: 0.9,
+    searchFill: 0.55,
+    orbPrimary: 0.34,
+    orbTeal: 0.17,
+    orbRose: 0.19,
+    workspaceRimAlpha: 0.22,
+    workspaceSheenAlpha: 0.1,
   );
 }
 
@@ -725,6 +780,12 @@ abstract final class KIconSize {
   static const double entrySlotDetail = 56.0;
   static const double entryArtDetail = 34.0;
   static const double passwordDot = 6.0;
+  static const double navSlot = 26.0;
+  static const double fieldMark = 28.0;
+  static const double fieldMarkCompact = 26.0;
+  static const double entrySlotDetailCompact = 48.0;
+  static const double emptyMarkArt = 26.0;
+  static const double dialogClose = 32.0;
 }
 
 /// 控件底色与交互状态的叠加比例。
@@ -795,6 +856,7 @@ abstract final class KPopover {
   static const double menuMax = 407.0;
   static const double menuMin = 120.0;
   static const double listMin = 48.0;
+  static const double tagFilterWidth = 240.0;
 }
 
 /// 确认弹窗的专用几何。

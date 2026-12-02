@@ -4,12 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/theme.dart';
 import 'k_action.dart';
 import 'k_context.dart';
+import 'k_surface.dart';
 
 enum CloseConfirmationChoice { continueEditing, discard, save }
 
 Future<CloseConfirmationChoice> confirmClose(
   BuildContext context, {
   required String title,
+  String? subject,
+  String? detail,
   required String cancel,
   required String discard,
   required String? save,
@@ -18,6 +21,8 @@ Future<CloseConfirmationChoice> confirmClose(
     final confirmed = await confirmDiscard(
       context,
       title: title,
+      subject: subject,
+      detail: detail,
       cancel: cancel,
       discard: discard,
     );
@@ -30,6 +35,8 @@ Future<CloseConfirmationChoice> confirmClose(
     cancelled: CloseConfirmationChoice.continueEditing,
     builder: (close) => KConfirmation(
       title: title,
+      subject: subject,
+      detail: detail,
       cancel: cancel,
       action: save,
       onCancel: () => close(CloseConfirmationChoice.continueEditing),
@@ -45,6 +52,8 @@ Future<CloseConfirmationChoice> confirmClose(
 Future<bool> confirmDiscard(
   BuildContext context, {
   required String title,
+  String? subject,
+  String? detail,
   required String cancel,
   required String discard,
 }) => _showConfirmation(
@@ -52,6 +61,8 @@ Future<bool> confirmDiscard(
   cancelled: false,
   builder: (close) => KConfirmation(
     title: title,
+    subject: subject,
+    detail: detail,
     cancel: cancel,
     action: discard,
     danger: true,
@@ -65,24 +76,49 @@ Future<T> _showConfirmation<T>(
   required T cancelled,
   required Widget Function(ValueChanged<T>) builder,
 }) async {
-  final scrim = KUi.of(context).colors.scrim;
-  return await showDialog<T>(
-        context: context,
-        barrierColor: scrim,
-        barrierDismissible: false,
-        builder: (context) {
-          void close(T result) => Navigator.of(context).pop(result);
-          return CallbackShortcuts(
+  final route = confirmationRoute<T>(
+    context,
+    cancelled: cancelled,
+    builder: builder,
+  );
+  return await Navigator.of(context, rootNavigator: true).push(route) ??
+      cancelled;
+}
+
+/// Calls that must revoke a pending confirmation keep this route handle.
+DialogRoute<T> confirmationRoute<T>(
+  BuildContext context, {
+  required T cancelled,
+  required Widget Function(ValueChanged<T> close) builder,
+}) => DialogRoute<T>(
+  context: context,
+  themes: InheritedTheme.capture(
+    from: context,
+    to: Navigator.of(context, rootNavigator: true).context,
+  ),
+  useSafeArea: false,
+  barrierColor: Colors.transparent,
+  barrierDismissible: false,
+  traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+  builder: (context) {
+    void close(T result) => Navigator.of(context).pop(result);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const KModalScrim(dismissible: false),
+        SafeArea(
+          child: CallbackShortcuts(
             bindings: {
               const SingleActivator(LogicalKeyboardKey.escape): () =>
                   close(cancelled),
             },
             child: builder(close),
-          );
-        },
-      ) ??
-      cancelled;
-}
+          ),
+        ),
+      ],
+    );
+  },
+);
 
 /// Confirmation content can also be contained within a session-bound page.
 class KConfirmation extends StatelessWidget {
@@ -93,13 +129,14 @@ class KConfirmation extends StatelessWidget {
     required this.onAction,
     this.cancel,
     this.onCancel,
+    this.subject,
     this.detail,
     this.danger = false,
     this.alternative,
   }) : assert((cancel == null) == (onCancel == null));
 
   final String title, action;
-  final String? cancel, detail;
+  final String? cancel, subject, detail;
   final bool danger;
   final VoidCallback? onCancel, onAction;
   final ({String label, VoidCallback onPressed})? alternative;
@@ -138,47 +175,63 @@ class KConfirmation extends StatelessWidget {
       onPressed: onAction,
     );
     return Dialog(
-      backgroundColor: ui.colors.surface,
+      backgroundColor: Colors.transparent,
       elevation: 0,
       shadowColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(KRadius.dialog),
-        side: BorderSide(color: ui.colors.outline, width: KStroke.border),
-      ),
       insetPadding: EdgeInsets.all(inset),
       constraints: BoxConstraints(
         maxWidth: compact ? KConfirm.compactMax : KLayout.dialogMax,
       ),
-      child: SingleChildScrollView(
-        padding: EdgeInsets.all(inset),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(title, style: ui.style(KTypeTokens.dialogTitle)),
-            if (detail case final message?) ...[
-              const SizedBox(height: KSpace.sm),
-              Text(message, style: ui.style(ui.type.body)),
+      child: KGlassSurface(
+        kind: KGlassKind.dialog,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(inset),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title, style: ui.style(KTypeTokens.dialogTitle)),
+              if (subject case final subject?) ...[
+                const SizedBox(height: KSpace.sm),
+                Text(subject, style: ui.style(KTypeTokens.confirmSubject)),
+              ],
+              if (detail case final message?) ...[
+                const SizedBox(height: KSpace.sm),
+                Text(message, style: ui.style(ui.type.body)),
+              ],
+              const SizedBox(height: KSpace.lg),
+              if (triple && compact)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: KConfirm.stackGap,
+                  children: [actionButton, ?discardButton, ?cancelButton],
+                )
+              else if (triple)
+                OverflowBar(
+                  alignment: MainAxisAlignment.spaceBetween,
+                  spacing: KSpace.sm,
+                  overflowAlignment: OverflowBarAlignment.end,
+                  overflowSpacing: KConfirm.stackGap,
+                  children: [
+                    ?cancelButton,
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: KSpace.sm,
+                      runSpacing: KConfirm.stackGap,
+                      children: [?discardButton, actionButton],
+                    ),
+                  ],
+                )
+              else
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: KSpace.sm,
+                  runSpacing: KConfirm.stackGap,
+                  children: [?cancelButton, actionButton],
+                ),
             ],
-            const SizedBox(height: KSpace.lg),
-            if (triple && compact)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: KConfirm.stackGap,
-                children: [actionButton, ?discardButton, ?cancelButton],
-              )
-            else
-              Wrap(
-                alignment: triple
-                    ? WrapAlignment.spaceBetween
-                    : WrapAlignment.end,
-                spacing: KSpace.sm,
-                runSpacing: KConfirm.stackGap,
-                children: [?cancelButton, ?discardButton, actionButton],
-              ),
-          ],
+          ),
         ),
       ),
     );
