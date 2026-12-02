@@ -38,17 +38,57 @@ Package: @iconify-json/hugeicons@1.2.36.
 }
 body { margin:0; background:#f6f7fb; color:#20283d; font:15px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; }
 [hidden] { display:none!important; }
-.review-pages { min-height:52px; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:4px 16px; box-sizing:border-box; border-bottom:1px solid #dbe1ed; background:white; }
-.review-pages a { padding:8px 12px; border-radius:6px; color:inherit; text-decoration:none; }
-.review-pages a[aria-current=page] { color:#215779; background:#e2f3ff; font-weight:600; }
-.review-pages a:focus-visible { outline:2px solid #4d5ed2; outline-offset:2px; }
-/* The review tabs and toolbar can wrap. Give the dashboard the remaining viewport. */
+.review-shell { background:var(--k-surface); color:var(--k-on-surface); border-bottom:1px solid var(--k-outline); }
+.review-shell-top { min-height:46px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; padding:4px 16px; box-sizing:border-box; }
+.review-pages { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
+.review-pages a { padding:6px 11px; border-radius:8px; color:inherit; text-decoration:none; font-size:14px; }
+.review-pages a:hover { background:var(--k-hover); }
+.review-pages a[aria-current=page] { color:var(--k-on-primary-container); background:var(--k-primary-container); font-weight:600; }
+.review-pages a:focus-visible, .review-shell button:focus-visible { outline:2px solid var(--k-primary); outline-offset:2px; }
+.review-device-switch { display:inline-flex; align-items:center; gap:2px; padding:3px; border-radius:10px; background:var(--k-container); border:1px solid var(--k-outline); flex:none; }
+.review-device-switch button { min-height:30px; padding:0 11px; border:0; border-radius:7px; background:transparent; color:var(--k-on-surface-variant); font:inherit; font-size:13px; cursor:pointer; }
+.review-device-switch button:hover { background:var(--k-hover); color:var(--k-on-surface); }
+.review-device-switch button[aria-pressed=true] { background:var(--k-primary-container); color:var(--k-on-primary-container); font-weight:600; }
+.review-global-bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; padding:6px 16px; border-top:1px solid color-mix(in srgb,var(--k-outline) 65%,transparent); font-size:13px; }
+.review-global-group { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0; }
+.review-global-group small { color:var(--k-on-surface-variant); font-size:12px; margin-inline-end:2px; }
+.review-global-group button { display:inline-flex; align-items:center; gap:5px; min-height:30px; padding:0 9px; border:1px solid var(--k-outline); border-radius:8px; background:var(--k-surface); color:var(--k-on-surface-variant); font:inherit; font-size:12.5px; cursor:pointer; }
+.review-global-group button:hover:enabled { background:var(--k-hover); color:var(--k-on-surface); }
+.review-global-group button[aria-pressed=true] { background:var(--k-primary-container); color:var(--k-on-primary-container); border-color:var(--k-primary); font-weight:600; }
+.review-global-group button:disabled { opacity:.55; cursor:default; }
+.review-global-group .color-dot { width:9px; height:9px; border-radius:50%; background:var(--swatch-light); flex:none; }
+body[data-theme=dark] .review-global-group .color-dot { background:var(--swatch-dark); }
+/* The review shell can wrap. Give the dashboard and vault settings the remaining viewport. */
+body[data-theme=dark] { background:var(--k-container); color:var(--k-on-surface); }
 body:has(> #dashboard-view:not([hidden])) { display:flex; flex-direction:column; height:100dvh; }
-body:has(> #dashboard-view:not([hidden])) .review-pages { flex:none; }
+body:has(> #dashboard-view:not([hidden])) > .review-shell { flex:none; }
 #dashboard-view { flex:1; min-height:0; }
-body:has(#dashboard-view[data-theme=dark]:not([hidden])) { background:var(--k-container); color:var(--k-on-surface); }
-body:has(#dashboard-view[data-theme=dark]:not([hidden])) .review-pages { background:var(--k-surface); border-color:var(--k-outline); }
-body:has(#dashboard-view[data-theme=dark]:not([hidden])) .review-pages a[aria-current=page] { background:var(--k-primary-container); color:var(--k-on-primary-container); }
+/* Global device preview frames across desktop, tablet and phone. */
+body[data-device="phone"] { --review-hit:44px; --review-face:42px; }
+body[data-device="phone"] #access-view .window { width:min(100%,390px); min-height:min(844px,calc(100dvh - 200px)); margin-inline:auto; border-radius:32px; padding:28px 18px; box-shadow:0 20px 54px -18px color-mix(in srgb,var(--k-on-surface) 28%,transparent); }
+body[data-device="phone"] #access-view .auth { width:100%; padding:24px 18px; }
+body[data-device="phone"] #access-view :is(.primary,.secondary,.neutral,.menu-action,.chooser-trigger) { min-height:44px; }
+body[data-device="phone"] #access-view .field input { height:44px; }
+body[data-device="phone"] #access-view .vault-row { min-height:48px; }
+body[data-device="tablet"] #access-view .window { width:min(100%,768px); margin-inline:auto; border-radius:22px; }
+body[data-device="phone"] #dashboard-view .workspace { width:min(100%,390px); height:min(100%,844px); margin-inline:auto; border-radius:32px; box-shadow:0 20px 54px -18px color-mix(in srgb,var(--k-on-surface) 28%,transparent); }
+body[data-device="phone"] #dashboard-view .list-heading h1 { font-size:22px; }
+body[data-device="phone"] :is(#editor-dialog,#group-dialog,#generator,#reader-versions,#confirmation-dialog) { width:min(366px,calc(100vw - 24px)); }
+body[data-device="tablet"] #dashboard-view .workspace { width:min(100%,768px); height:min(100%,1024px); max-height:1024px; margin-inline:auto; border-radius:22px; }
+body[data-device="phone"] #vault-settings-view .vs-shell { width:min(100%,390px); max-height:844px; margin-inline:auto; border-radius:32px; grid-template:'head actions' auto 'scroll scroll' minmax(0,1fr) 'feedback feedback' auto / minmax(0,1fr) auto; box-shadow:0 20px 54px -18px color-mix(in srgb,var(--k-on-surface) 28%,transparent); }
+body[data-device="phone"] #vault-settings-view :is(.vs-header,.vs-actions) { padding:var(--k-space-xs) var(--k-space-sm); gap:var(--k-space-xs); border:0; border-bottom:var(--k-stroke-border) solid var(--k-outline); }
+body[data-device="phone"] #vault-settings-view .vs-header .neutral { padding:0; width:var(--review-hit); }
+body[data-device="phone"] #vault-settings-view .vs-header .neutral span { display:none; }
+body[data-device="phone"] #vault-settings-view .vs-heading h1 { font-size:1rem; }
+body[data-device="phone"] #vault-settings-view .vs-context { gap:var(--k-space-xs); }
+body[data-device="phone"] #vault-settings-view .vs-actions button { min-width:var(--review-hit); padding-inline:var(--k-space-sm); }
+body[data-device="phone"] #vault-settings-view :is(.vs-section,.vs-pair) { grid-template-columns:minmax(0,1fr); gap:var(--k-space-sm); }
+body[data-device="phone"] #vault-settings-view .vs-section h2 { margin:0; }
+body[data-device="phone"] #vault-settings-view .vs-sections { gap:var(--k-space-md); padding:var(--k-space-md); }
+body[data-device="phone"] #vault-settings-view :is(.vs-switch-row,#vs-credentials>summary) { min-height:max(var(--review-hit),var(--k-control-settingsRow)); }
+body[data-device="tablet"] #vault-settings-view .vs-shell { width:min(100%,768px); margin-inline:auto; border-radius:22px; }
+body[data-device="tablet"] #vault-settings-view .vs-section { grid-template-columns:minmax(0,1fr); gap:var(--k-space-sm); }
+body[data-device="tablet"] #vault-settings-view .vs-section h2 { margin:0; }
 .vault-info-panel{box-sizing:border-box;position:fixed;inset:auto;margin:0;width:min(320px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text,var(--ink));box-shadow:0 8px 26px #20283d25}
 .vault-info-panel header{display:flex;align-items:center;gap:8px}
 .vault-info-mark{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:var(--icon-blue-container);color:var(--icon-on-blue-container)}
@@ -1256,7 +1296,6 @@ body{background:var(--k-container);color:var(--k-on-surface)}
   .choice-strip button[aria-pressed=true] {color:var(--k-on-primary-container);background:var(--k-primary-container);border-color:var(--k-primary);font-weight:600}
   .choice-strip button:focus-visible {outline-offset:0}
   .choice-strip small {white-space:nowrap}
-  .choice-strip .color-dot {flex:none;width:var(--k-space-md);height:var(--k-space-md);border-radius:50%;background:linear-gradient(90deg,var(--swatch-light) 50%,var(--swatch-dark) 50%)}
   .dashboard-review-tools .preview-options {margin-inline-start:auto}
   .dashboard-review-tools .preview-options summary {white-space:nowrap}
   @media(max-width:740px) {
@@ -1312,7 +1351,7 @@ body{background:var(--k-container);color:var(--k-on-surface)}
 
 }
 
-body:has(#dashboard-view[data-presentation]:not([hidden])) .review-pages {display:none}
+body:has(#dashboard-view[data-presentation]:not([hidden])) .review-shell {display:none}
 
 </style>
 <style>
@@ -1378,11 +1417,6 @@ body[data-theme=dark] {color-scheme:dark}
   .history-item .badge {height:28px;width:28px;border-radius:9px}
   .vault-row[aria-current=true] .badge {background:var(--k-primary);color:var(--k-on-primary)}
   .review-controls {max-width:100%;gap:8px}.review-bar {align-items:center}
-  #access-presets {display:flex;flex-wrap:wrap;align-items:center;gap:4px}
-  #access-presets button,#theme {display:inline-flex;align-items:center;gap:5px;min-height:var(--review-hit);font-weight:500;padding:5px 9px;border-radius:8px;background:var(--k-surface);color:var(--k-on-surface-variant)}
-  #access-presets button::before {content:"";width:10px;height:10px;border-radius:50%;background:var(--light-dot)}
-  :scope[data-theme=dark] #access-presets button::before {background:var(--dark-dot)}
-  #access-presets [aria-pressed=true],#theme[aria-pressed=true] {background:var(--k-primary-container);color:var(--k-on-primary-container);border-color:var(--k-primary)}
   .review-select {display:inline-grid;position:relative;isolation:isolate;min-width:0;max-width:100%;border:1px solid var(--k-outline);border-radius:8px;background:var(--k-surface);font-size:13px}
   .review-select select {grid-area:1/1;z-index:1;min-width:0;width:auto;max-width:100%;align-self:stretch;justify-self:stretch;min-height:var(--review-hit);appearance:none;-webkit-appearance:none;opacity:0;border:0;padding:5px 29px 5px 10px;cursor:pointer}
   .review-select .review-value {align-self:center;grid-area:1/1;min-width:0;padding:5px 29px 5px 10px;overflow-wrap:anywhere;pointer-events:none}
@@ -1409,7 +1443,6 @@ body[data-theme=dark] {color-scheme:dark}
   #access-view .window {padding:26px 12px}
   #access-view .auth {padding:24px 18px}
   #access-view .review-controls {display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%}
-  #access-presets {grid-column:1/-1}
 }
 /* Shared native semantics / painted controls. Labels hold the larger pointer and touch targets. */
 body .k-select {position:relative;isolation:isolate;display:inline-grid;min-width:0;max-width:100%;align-items:center;border:1px solid var(--k-outline);border-radius:10px;background:var(--k-container);color:var(--k-on-surface);vertical-align:middle}
@@ -1500,7 +1533,7 @@ body :is(#generator,#access-view,#dashboard-view) input[type=checkbox]:disabled 
   #access-view .hero {margin-bottom:10px}
   #access-view .auth .form,#access-view .welcome-actions,#access-view .recovery-card {margin-top:16px}
 }
-body.recovery-presentation .review-pages,body.recovery-presentation #access-view :is(.review-bar,.review-notes,.fixture-warning){display:none}
+body.recovery-presentation .review-shell,body.recovery-presentation #access-view :is(.review-bar,.review-notes,.fixture-warning){display:none}
 body.recovery-presentation #access-view .review {max-width:none;padding:0}
 body.recovery-presentation #access-view .window {border:0;border-radius:0;box-shadow:none;min-height:100dvh}
 @media(max-width:599px) {body.recovery-presentation #access-view .window {min-height:0}}
@@ -1508,7 +1541,7 @@ body.recovery-presentation #access-view .window {border:0;border-radius:0;box-sh
 <style>
 /* Current-vault settings use the same controls and palette as the access form. */
 body:has(> #vault-settings-view:not([hidden])) {display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:auto}
-body:has(> #vault-settings-view:not([hidden])) > .review-pages {flex:none}
+body:has(> #vault-settings-view:not([hidden])) > .review-shell {flex:none}
 @scope (#vault-settings-view) {
  :scope {--vs-gutter:var(--k-control-pageInset);display:flex;flex:1 1 0;flex-direction:column;min-height:0;min-width:0;gap:var(--k-space-sm);padding:var(--k-space-sm) var(--vs-gutter) max(var(--k-space-md),env(safe-area-inset-bottom));color:var(--k-on-surface)}
  :scope,:scope * {box-sizing:border-box}
@@ -1587,8 +1620,8 @@ body:has(> #vault-settings-view:not([hidden])) > .review-pages {flex:none}
  @media(pointer:coarse) {.vs-switch-row,#vs-credentials>summary {min-height:4rem}}
 }
 @media(max-width:599px) {
- body:has(> #vault-settings-view:not([hidden])) > .review-pages {flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
- body:has(> #vault-settings-view:not([hidden])) > .review-pages a {display:inline-flex;align-items:center;flex:none;min-height:var(--review-hit);box-sizing:border-box}
+ body:has(> #vault-settings-view:not([hidden])) .review-pages {flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
+ body:has(> #vault-settings-view:not([hidden])) .review-pages a {display:inline-flex;align-items:center;flex:none;min-height:var(--review-hit);box-sizing:border-box}
 }
 @scope (#vault-settings-view) {
 .confirm-dialog {
@@ -1750,19 +1783,6 @@ body[data-liquid=high]:not([data-contrast=high]) :is(#notice,#clipboard-toast) {
   }
 }
 
-/* One set of preview controls, outside the product window. */
-.review-appearance,.review-icon-packs {display:flex;align-items:center;flex-wrap:wrap;gap:var(--k-space-xs);min-width:0}
-.review-appearance {gap:var(--k-space-sm)}
-#access-view .review-appearance {flex:1 0 100%}
-@media(max-width:599px) {#access-view .review-appearance {grid-column:1/-1}}
-body :is(#access-view,#vault-settings-view) :is([data-review-liquid],[data-review-icons] button) {
-  min-height:var(--review-hit);padding:0 var(--k-space-sm);border:var(--k-stroke-border) solid var(--k-outline);
-  border-radius:var(--k-radius-chip);background:var(--k-surface);color:var(--k-on-surface-variant);font:inherit;cursor:pointer;
-}
-body :is(#access-view,#vault-settings-view) :is([data-review-liquid],[data-review-icons] button)[aria-pressed=true] {
-  color:var(--k-on-primary-container);background:var(--k-primary-container);border-color:var(--k-primary);font-weight:600;
-}
-body :is([data-review-liquid],[data-review-icons] button):focus-visible {outline:var(--k-stroke-focus) solid var(--k-primary);outline-offset:-2px}
 body[data-icons] :is(#standards-view,#access-view,#dashboard-view,#vault-settings-view,#generator,#vault-info-panel) svg:has(use) {
   stroke:none;fill:currentColor;
 }
@@ -1812,7 +1832,7 @@ body #editor-dialog .editor-quiet {border-radius:999px}
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   body[data-liquid=high]:not([data-contrast=high]) {--glass-menu:83%;--glass-dialog:88%}
   body[data-liquid=high][data-theme=dark]:not([data-contrast=high]) {--glass-menu:86%;--glass-dialog:89%}
-  body[data-liquid=high]:not([data-contrast=high]) > .review-pages {
+  body[data-liquid=high]:not([data-contrast=high]) > .review-shell {
     background:linear-gradient(120deg,var(--liquid-sheen),transparent),color-mix(in srgb,var(--k-surface) 84%,var(--k-primary-container)) !important;
   }
   #standards-view[data-liquid=high]:not([data-contrast=high]),
@@ -1891,7 +1911,7 @@ body #editor-dialog .editor-quiet {border-radius:999px}
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 :scope {
-  min-height:calc(100dvh - 52px);
+  min-height:calc(100dvh - 92px);
   color: var(--k-on-surface);
   background: var(--k-container);
   font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
@@ -2308,13 +2328,29 @@ h1, h2, h3, h4, p { margin: 0; }
 </style>
 </head>
 <body>
-<nav class="review-pages" aria-label="设计稿页面">
-  <a href="#standards" data-review-page="standards">设计标准</a>
-  <a href="#access" data-review-page="access">打开与解锁</a>
-  <a href="#dashboard" data-review-page="dashboard">Dashboard 与条目编辑</a>
-  <a href="#settings" data-review-page="settings">应用设置</a>
-  <a href="#vault-settings" data-review-page="vault-settings">当前库设置</a>
-</nav>
+<header class="review-shell" aria-label="设计稿全局导航与预览控制">
+  <div class="review-shell-top">
+    <nav class="review-pages" aria-label="设计稿页面">
+      <a href="#standards" data-review-page="standards">设计标准</a>
+      <a href="#access" data-review-page="access">打开与解锁</a>
+      <a href="#dashboard" data-review-page="dashboard">Dashboard 与条目编辑</a>
+      <a href="#settings" data-review-page="settings">应用设置</a>
+      <a href="#vault-settings" data-review-page="vault-settings">当前库设置</a>
+    </nav>
+    <div class="review-device-switch" id="global-device" role="group" aria-label="预览设备尺寸">
+      <button type="button" value="desktop" aria-pressed="true">桌面</button>
+      <button type="button" value="tablet" aria-pressed="false">平板</button>
+      <button type="button" value="phone" aria-pressed="false">手机</button>
+    </div>
+  </div>
+  <div class="review-global-bar" aria-label="全局预览外观">
+    <div class="review-global-group" id="global-presets" role="group" aria-label="主题"><small>主题</small></div>
+    <div class="review-global-group" id="global-modes" role="group" aria-label="外观"><small>外观</small><button type="button" value="light" aria-pressed="true">浅色</button><button type="button" value="dark" aria-pressed="false">深色</button></div>
+    <div class="review-global-group" role="group" aria-label="表面材质"><small>材质</small><button id="global-liquid-toggle" data-review-liquid type="button" aria-pressed="true">高通透液态</button></div>
+    <div class="review-global-group" id="global-icon-packs" data-review-icons role="group" aria-label="图标风格"><small>图标</small></div>
+    <div class="review-global-group" role="group" aria-label="对比度"><button id="global-contrast-toggle" type="button" aria-pressed="false">增强对比</button></div>
+  </div>
+</header>
 <section id="settings-view" hidden aria-label="应用设置设计稿">
 <!-- Bundled icon sources. Paths are unchanged; preview sets their size and color.
 Solar: 480 Design, https://www.figma.com/community/file/1166831539721848736. CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/.
@@ -2372,7 +2408,6 @@ Package: @iconify-json/hugeicons@1.2.36.
     <label>预览设备<span class="review-select"><select data-preview="viewport"><option value="review">桌面评审窗口</option><option value="desktop">桌面设置窗口</option><option value="phone">手机竖屏</option><option value="phone-landscape">手机横屏</option><option value="tablet">平板</option><option value="tablet-split">平板分屏</option><option value="auto">当前视口</option></select><span class="review-value" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#settings-mingcute-fill-down" width="24" height="24"/></svg></span></label>
     <label>快速解锁<span class="review-select"><select data-preview="device"><option value="touch-id">Touch ID</option><option value="face-id">Face ID</option><option value="hello">Windows Hello</option><option value="device">设备验证</option><option value="unavailable">设备不支持</option></select><span class="review-value" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#settings-mingcute-fill-down" width="24" height="24"/></svg></span></label>
     <label>密码库<span class="review-select"><select data-preview="vault"><option value="unlocked">已解锁</option><option value="locked">已锁定</option><option value="none">未打开</option></select><span class="review-value" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#settings-mingcute-fill-down" width="24" height="24"/></svg></span></label>
-    <label>对比度<span class="review-select"><select data-preview="contrast"><option value="system">跟随系统</option><option value="standard">标准</option><option value="high">增强</option></select><span class="review-value" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#settings-mingcute-fill-down" width="24" height="24"/></svg></span></label>
     <output class="preview-size" data-preview-size aria-label="当前布局"></output>
   </section>
   <div class="preview-stage">
@@ -2384,10 +2419,6 @@ Package: @iconify-json/hugeicons@1.2.36.
 <section id="vault-settings-view" hidden aria-labelledby="vs-heading">
   <aside class="vs-preview" aria-label="库设置评审工具">
     <label for="vs-scenario">预览状态 <span class="k-select"><select id="vs-scenario"><option value="ok">可编辑</option><option value="readonly">只读</option><option value="space">磁盘空间不足</option><option value="permission">文件访问权限失效</option><option value="external">外部修改</option><option value="unknown">写入结果未知</option></select><span class="k-select-value" aria-hidden="true">可编辑</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></label>
-    <div class="review-appearance" role="group" aria-label="预览外观">
-      <button id="vs-liquid-toggle" data-review-liquid type="button" aria-pressed="true">高通透液态</button>
-      <label>图标风格 <span class="k-select"><select id="vs-icon-pack" data-review-icon-select></select><span class="k-select-value" aria-hidden="true"></span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-chevron"/></svg></span></label>
-    </div>
     <details class="vs-session"><summary>会话操作</summary><div>
       <button type="button" data-vs-session="manual">锁定密码库</button><button type="button" data-vs-session="idle">达到空闲时限</button>
       <button type="button" data-vs-session="screen-lock">模拟锁屏</button><button type="button" data-vs-session="sleep">模拟睡眠</button>
@@ -2769,7 +2800,6 @@ const vaultInfo = (() => {
       <summary>预览设置</summary>
       <div class="review-tool-panel">
       <div class="review-controls">
-      <div id="access-presets" role="group" aria-label="主题"></div>
       <span class="review-select k-select"><select id="scenario" aria-label="预览状态">
         <option value="unlock">解锁 · 最近使用的密码库</option>
         <option value="many">解锁 · 5 个密码库</option>
@@ -2797,11 +2827,6 @@ const vaultInfo = (() => {
         <option value="long">同名同文件名 · 长路径</option>
         <option value="opened">解锁成功 · 只读</option>
       </select><span class="review-value k-select-value" aria-hidden="true"></span><svg class="ico k-select-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-chevron"/></svg></span>
-      <button id="theme" type="button" aria-label="深色模式" aria-pressed="false">深色</button>
-      <div class="review-appearance" role="group" aria-label="预览外观">
-        <button id="access-liquid-toggle" data-review-liquid type="button" aria-pressed="true">高通透液态</button>
-        <div id="access-icon-packs" class="review-icon-packs" data-review-icons role="group" aria-label="图标风格"></div>
-      </div>
       </div>
       <div class="review-notes">
         <span>未修改凭据的正常样本可用任意非空输入解锁。换密后请使用新凭据。</span>
@@ -3367,16 +3392,6 @@ tools.addEventListener('keydown',event => {
 });
 document.addEventListener('pointerdown',event => {if (!tools.contains(event.target)) dismissTools(false);});
 $('scenario').addEventListener('change',event => {dismissTools(true);reset(event.target.value);});
-for (const [id,label,light,dark] of reviewTheme.presets) {
-  const button = document.createElement('button'); button.type = 'button'; button.value = id;
-  button.textContent = label; button.title = label; button.style.setProperty('--light-dot',light); button.style.setProperty('--dark-dot',dark);
-  button.onclick = () => reviewTheme.set({preset:id}); $('access-presets').append(button);
-}
-reviewTheme.subscribe(({preset,mode}) => {
-  for (const button of $('access-presets').children) button.setAttribute('aria-pressed',String(button.value === preset));
-  $('theme').setAttribute('aria-pressed',String(mode === 'dark'));
-});
-$('theme').onclick = () => reviewTheme.set({mode: reviewTheme.read().mode === 'dark' ? 'light' : 'dark'});
 $('recover-original').onclick = () => {
   pickerTrigger = $('recover-original');
   $('file-options').hidden = true;
@@ -3790,17 +3805,11 @@ reset(scenarioSelect.value);
   <div class="review-bar dashboard-review-tools">
     <div class="workspace-review-label"><button id="file-commands" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="file-menu">文件</button><strong>工作区选型</strong></div>
     <div class="review-choices">
-      <div class="choice-strip" id="choice-presets" role="group" aria-label="主题候选"><small>主题</small></div>
-      <div class="choice-strip" id="choice-liquid" role="group" aria-label="表面材质"><small>材质</small><button id="dashboard-liquid-toggle" data-review-liquid type="button" aria-pressed="true">高通透液态</button></div>
-      <div class="choice-strip" id="choice-icon-packs" data-review-icons role="group" aria-label="图标风格"><small>图标</small></div>
       <div class="choice-strip" id="choice-login" role="group" aria-label="登录标"><small>登录标</small></div>
-      <div class="choice-strip" id="choice-modes" role="group" aria-label="外观"></div>
     </div>
     <details class="preview-options">
       <summary>预览设置</summary>
       <div class="preview-option-list">
-        <label>外观 <span class="k-select"><select id="dashboard-theme"><option value="light">浅色</option><option value="dark">深色</option></select><span class="k-select-value" aria-hidden="true"></span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-chevron"/></svg></span></label>
-        <label>对比度 <span class="k-select"><select id="dashboard-contrast"><option value="standard">标准</option><option value="high">增强</option></select><span class="k-select-value" aria-hidden="true"></span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-chevron"/></svg></span></label>
         <label>访问状态 <span class="k-select"><select id="access"><option value="read">只读</option><option value="write" selected>可编辑</option></select><span class="k-select-value" aria-hidden="true"></span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-chevron"/></svg></span></label>
         <button type="button" id="preview-list-failure" class="text-action">模拟列表读取失败</button>
         <label>回收站 <span class="k-select"><select id="recycle-setting"><option value="on">启用</option><option value="off">停用</option></select><span class="k-select-value" aria-hidden="true"></span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-chevron"/></svg></span></label>
@@ -6385,11 +6394,7 @@ $('#preview-list-failure').onclick = () => {
 const dashboard = $('#dashboard-view');
 const options = new URLSearchParams(location.search);
 if (options.has('workspace')) dashboard.setAttribute('data-presentation','');
-const themeSelect = $('#dashboard-theme'), contrastSelect = $('#dashboard-contrast');
-themeSelect.onchange = () => reviewTheme.set({mode:themeSelect.value});
-contrastSelect.onchange = () => reviewTheme.set({contrast:contrastSelect.value});
 // These selectors are review controls, not saved application preferences.
-const presets = reviewTheme.presets;
 const loginIcons = [['key','钥匙'],['monogram','首字']];
 function reviewStrip(id, choices, active, change, labelFor, decorate) {
   const strip = $(id);
@@ -6408,23 +6413,9 @@ function reviewStrip(id, choices, active, change, labelFor, decorate) {
   return sync;
 }
 const proposed = (choices, key, fallback) => choices.some(([value]) => value === options.get(key)) ? options.get(key) : fallback;
-const usePreset = preset => reviewTheme.set({preset});
 dashboard.dataset.glyphs = 'solid';
 dashboard.dataset.loginIcon = proposed(loginIcons,'loginIcon','monogram');
-const syncPresets = reviewStrip('#choice-presets',presets,reviewTheme.read().preset,usePreset,choice => '主题：' + choice[1],(button,[,,light,dark]) => {
-  if (!light) return;
-  const dot = document.createElement('span'); dot.className = 'color-dot'; dot.setAttribute('aria-hidden','true');
-  dot.style.setProperty('--swatch-light',light); dot.style.setProperty('--swatch-dark',dark); button.prepend(dot);
-});
 reviewStrip('#choice-login',loginIcons,dashboard.dataset.loginIcon,value => { dashboard.dataset.loginIcon = value; },([,label]) => '登录标：' + label);
-const syncThemeStrip = reviewStrip('#choice-modes',[['light','浅色'],['dark','深色']],reviewTheme.read().mode,
-  mode => reviewTheme.set({mode}),choice => '外观：' + choice[1]);
-reviewTheme.subscribe(({preset,mode,contrast,systemHigh}) => {
-  syncPresets(preset); syncThemeStrip(mode); themeSelect.value = mode;
-  contrastSelect.value = contrast; contrastSelect.disabled = systemHigh;
-  syncReviewSelect(themeSelect);syncReviewSelect(contrastSelect);
-  contrastSelect.title = systemHigh ? '系统已启用增强对比' : '';
-});
 const reviewOptions = $('.preview-options');
 const reviewChoices = $('.review-choices');
 const phoneReview = matchMedia('(max-width:599px)');
@@ -6445,7 +6436,7 @@ reviewOptions.addEventListener('keydown',event => {
 });
 $('#vault-info-trigger').onclick = event => {
   const trigger = event.currentTarget;
-  const compact = $('#workspace').classList.contains('rail') || matchMedia('(max-width:620px)').matches;
+  const compact = $('#workspace').classList.contains('rail') || currentWidthClass === 'compact' || matchMedia('(max-width:620px)').matches;
   vaultInfo.toggle({id:activeVaultId,name:activeVaultName,file:activeVaultFile,path:activeVaultPath,version:activeVaultVersion}, trigger, {
     beside: compact ? $('.sidebar').getBoundingClientRect() : null,
     alignLeft: trigger.parentElement.getBoundingClientRect().left,
@@ -7122,6 +7113,24 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
 (() => {
   const views = Object.fromEntries(['standards','access','dashboard','settings','vault-settings'].map(key=>[key,document.getElementById(key+'-view')]));
   const links = document.querySelectorAll('[data-review-page]');
+  const presetGroup = document.getElementById('global-presets');
+  const presetButtons = reviewTheme.presets.map(([id,label,light,dark]) => {
+    const button = document.createElement('button');
+    button.type = 'button'; button.value = id; button.textContent = label; button.title = '主题：' + label;
+    const dot = document.createElement('span'); dot.className = 'color-dot'; dot.setAttribute('aria-hidden','true');
+    dot.style.setProperty('--swatch-light',light); dot.style.setProperty('--swatch-dark',dark);
+    button.prepend(dot);
+    button.addEventListener('click',() => reviewTheme.set({preset:id}));
+    presetGroup.append(button);
+    return button;
+  });
+  const modeButtons = [...document.querySelectorAll('#global-modes button')];
+  for (const button of modeButtons) button.addEventListener('click',() => reviewTheme.set({mode:button.value}));
+  const contrastButton = document.getElementById('global-contrast-toggle');
+  contrastButton.addEventListener('click',() => {
+    const {requestedContrast} = reviewTheme.read();
+    reviewTheme.set({contrast:requestedContrast === 'high' ? 'standard' : 'high'});
+  });
   const materialButtons = [...document.querySelectorAll('[data-review-liquid]')];
   const iconButtons = [...document.querySelectorAll('[data-review-icons]')].flatMap(group =>
     reviewTheme.iconPacks.map(([id,label]) => {
@@ -7132,22 +7141,36 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
       return button;
     })
   );
-  const iconSelect = document.querySelector('[data-review-icon-select]');
-  for (const [id,label] of reviewTheme.iconPacks) iconSelect.add(new Option(label,id));
-  iconSelect.addEventListener('change',() => reviewTheme.set({icons:iconSelect.value}));
   for (const button of materialButtons) button.addEventListener('click',() => {
     const {material} = reviewTheme.read();
     reviewTheme.set({material:material === 'liquid' ? 'standard' : 'liquid'});
   });
-  reviewTheme.subscribe(({material,icons,contrast}) => {
+  reviewTheme.subscribe(({preset,mode,material,icons,contrast,systemHigh}) => {
+    for (const button of presetButtons) button.setAttribute('aria-pressed',String(button.value === preset));
+    for (const button of modeButtons) button.setAttribute('aria-pressed',String(button.value === mode));
+    contrastButton.setAttribute('aria-pressed',String(contrast === 'high'));
+    contrastButton.disabled = systemHigh;
+    contrastButton.title = systemHigh ? '系统已启用增强对比' : '';
     for (const button of materialButtons) {
       button.setAttribute('aria-pressed',String(material === 'liquid'));
       button.title = contrast === 'high' ? '增强对比时显示标准材质' : '';
     }
     for (const button of iconButtons) button.setAttribute('aria-pressed',String(button.value === icons));
-    iconSelect.value = icons;
-    syncReviewSelect(iconSelect);
   });
+  const deviceButtons = [...document.querySelectorAll('#global-device button')];
+  const deviceParam = new URLSearchParams(location.search).get('device');
+  let activeDevice = ['desktop','tablet','phone'].includes(deviceParam) ? deviceParam : 'desktop';
+  function applyDevice(next, {syncSettings = true} = {}) {
+    if (!['desktop','tablet','phone'].includes(next)) return;
+    activeDevice = next;
+    document.body.dataset.device = next;
+    for (const button of deviceButtons) button.setAttribute('aria-pressed',String(button.value === next));
+    if (syncSettings) window.reviewSettings?.setDevice?.(next);
+    window.dispatchEvent(new Event('resize'));
+  }
+  for (const button of deviceButtons) button.addEventListener('click',() => applyDevice(button.value));
+  window.reviewDevice = Object.freeze({read:() => activeDevice, set:applyDevice});
+  applyDevice(activeDevice, {syncSettings:false});
   const viewport = window.visualViewport;
   if (viewport) {
     const positionFeedback = () => {
@@ -7191,11 +7214,10 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
     try { reviewTheme.set({preset:state.preset,mode:effectiveTheme(),material:state.material,icons:state.icons}); }
     finally { syncingTheme=false; }
   }
-  function syncTheme({preset,material,icons,mode,requestedContrast}) {
+  function syncTheme({preset,material,icons,mode}) {
     Object.assign(state,{preset,material,icons});
     if(state.mode!=='system') state.mode=mode;
     incomingTheme=mode;
-    if (requestedContrast==='high' || controls.contrast.value!=='system') controls.contrast.value=requestedContrast;
   }
   function syncPrefs() {
     const p=prefs.read();
@@ -7463,10 +7485,14 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
   });
   document.addEventListener('scroll',event=>{
     if (settingsView.hidden) return; if (open && event.target!==open.menu) positionMenu(); },true);
-  controls.viewport.addEventListener('change',setViewport);
+  const deviceToProfile={desktop:'review',tablet:'tablet',phone:'phone'};
+  const profileToDevice=value=>value.startsWith('phone')?'phone':value.startsWith('tablet')?'tablet':'desktop';
+  controls.viewport.addEventListener('change',()=>{
+    setViewport();
+    window.reviewDevice?.set(profileToDevice(controls.viewport.value),{syncSettings:false});
+  });
   controls.device.addEventListener('change',()=>render());
   controls.vault.addEventListener('change',()=>render());
-  controls.contrast.addEventListener('change',()=>{ reviewTheme.set({contrast:controls.contrast.value==='high'?'high':'standard'}); render(); });
   coarse.addEventListener('change',()=>{ if (controls.viewport.value==='auto') setViewport(); });
   systemDark.addEventListener('change',()=>{ if (state.mode==='system') { incomingTheme=null; if (!settingsView.hidden) render(); publish(); } });
   syncPrefs();
@@ -7475,8 +7501,14 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
   new ResizeObserver(()=>fit()).observe(shell);
   window.reviewSettings=Object.freeze({
     enter(){syncTheme(reviewTheme.read()); syncPrefs(); if (!layout) setViewport(); else {render(); fit();}},
-    leave(){closeMenu(false);}
+    leave(){closeMenu(false);},
+    setDevice(mode){
+      const target=deviceToProfile[mode] ?? 'review';
+      if (controls.viewport.value!==target) controls.viewport.value=target;
+      setViewport();
+    }
   });
+  if (deviceToProfile[window.reviewDevice?.read?.()]) controls.viewport.value=deviceToProfile[window.reviewDevice.read()];
   setViewport();
   })();
   const generator = document.getElementById('generator');
