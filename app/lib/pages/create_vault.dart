@@ -132,7 +132,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                 ),
               ),
               KStrengthMeter(empty: _master.text.isEmpty, score: _score),
-              const SizedBox(height: KSpace.md),
+              if (_master.text.isNotEmpty) const SizedBox(height: KSpace.md),
               KField(
                 label: '确认主密码',
                 fieldKey: const Key('create-confirm'),
@@ -165,30 +165,11 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                     ? null
                     : (value) => setState(() => _generateKeyFile = value),
               ),
-              if (_generateKeyFile) ...[
-                const SizedBox(height: KSpace.sm),
-                Container(
-                  key: const Key('create-key-file-note'),
-                  padding: const EdgeInsets.symmetric(
-                    vertical: KSpace.sm,
-                    horizontal: KSpace.md,
-                  ),
-                  decoration: BoxDecoration(
-                    color: ui.colors.tealC,
-                    borderRadius: BorderRadius.circular(KRadius.row),
-                  ),
-                  child: Text(
-                    '先选择密钥文件的位置，再选择密码库的位置。请分开保管这两个文件。',
-                    style: ui.style(ui.type.caption, color: ui.colors.onTealC),
-                  ),
-                ),
-              ],
               const SizedBox(height: KSpace.md),
               Text(
-                _generateKeyFile
-                    ? '主密码无法找回。丢失主密码或密钥文件后，无法打开密码库。'
-                    : '主密码无法找回，忘记后将无法打开这个密码库。',
+                _generateKeyFile ? '主密码无法找回，请将密钥文件分开保管。' : '主密码无法找回，请妥善保管。',
                 key: const Key('create-notice'),
+                textAlign: TextAlign.center,
                 style: ui.style(
                   ui.type.caption,
                   color: ui.colors.onSurfaceVariant,

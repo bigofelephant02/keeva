@@ -307,29 +307,29 @@ class _AppShellState extends State<AppShell> {
         }),
       );
     }
-    final scaffold = Scaffold(
-      backgroundColor: unlocked ? null : Theme.of(context).colorScheme.surface,
-      body: SafeArea(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            page,
-            if (ui.touch && !_creating && !unlocked)
-              Align(
-                alignment: AlignmentDirectional.topEnd,
-                child: Padding(
-                  padding: const EdgeInsets.all(KSpace.sm),
-                  child: KIconAction(
-                    key: const Key('app-settings'),
-                    label: '设置',
-                    glyph: Glyph.settings,
-                    onPressed: _settings,
-                  ),
+    final content = SafeArea(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          page,
+          if (ui.touch && !_creating && !unlocked)
+            Align(
+              alignment: AlignmentDirectional.topEnd,
+              child: Padding(
+                padding: const EdgeInsets.all(KSpace.sm),
+                child: KIconAction(
+                  key: const Key('app-settings'),
+                  label: '设置',
+                  glyph: Glyph.settings,
+                  onPressed: _settings,
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
+    );
+    final scaffold = Scaffold(
+      body: unlocked ? content : KAmbientCanvas(child: content),
     );
     if (!_hasNativeEditMenu) return scaffold;
     return NotificationListener<KTextHistoryChanged>(

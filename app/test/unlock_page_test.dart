@@ -6,7 +6,7 @@ import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/glyphs.dart' show EntryArtIcon;
+import 'package:keelune/ui/glyphs.dart' show IdentityGlyph, IdentityGlyphIcon;
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -429,7 +429,11 @@ void main() {
       final initial = positions();
       final icon = find.descendant(
         of: pick,
-        matching: find.byType(EntryArtIcon),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is IdentityGlyphIcon &&
+              widget.glyph == IdentityGlyph.keyFile,
+        ),
       );
       expect(icon.hitTestable(), findsOneWidget, reason: '图标应在文件选择入口内');
       final iconRect = t.getRect(icon);

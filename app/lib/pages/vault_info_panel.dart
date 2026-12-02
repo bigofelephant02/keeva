@@ -84,13 +84,8 @@ class VaultInfoPanel extends StatelessWidget {
             ),
           );
 
-    final card = Material(
-      key: const Key('vault-info-panel'),
-      color: colors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(KRadius.popover),
-        side: BorderSide(color: colors.outline, width: KStroke.border),
-      ),
+    final content = Material(
+      type: MaterialType.transparency,
       child: SizedBox(
         width: width,
         child: SingleChildScrollView(
@@ -135,7 +130,7 @@ class VaultInfoPanel extends StatelessWidget {
               const SizedBox(height: KSpace.md),
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: colors.container,
+                  color: ui.liquid ? ui.liquidSheen : colors.container,
                   borderRadius: BorderRadius.circular(KRadius.control),
                 ),
                 child: Column(
@@ -219,7 +214,14 @@ class VaultInfoPanel extends StatelessWidget {
                 },
               ),
             },
-            child: FocusScope(autofocus: true, child: card),
+            child: FocusScope(
+              autofocus: true,
+              child: KGlassSurface(
+                key: const Key('vault-info-panel'),
+                kind: KGlassKind.menu,
+                child: content,
+              ),
+            ),
           ),
         ),
       ),

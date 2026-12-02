@@ -224,6 +224,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('create-name')), 'New');
     await tester.enterText(find.byKey(const Key('create-password')), 'pw');
     await tester.enterText(find.byKey(const Key('create-confirm')), confirm);
+    await tester.pumpAndSettle();
     final submit = find.byKey(const Key('create-submit'));
     await tester.ensureVisible(submit);
     await tester.tap(submit);
@@ -443,14 +444,16 @@ void main() {
     await tester.pumpAndSettle();
 
     final keyFile = find.byKey(const Key('create-key-file'));
-    final note = find.byKey(const Key('create-key-file-note'));
+    final notice = find.byKey(const Key('create-notice'));
+    String? reminder() => tester.widget<Text>(notice).data;
     expect(tester.widget<KSwitchRow>(keyFile).value, isFalse);
-    expect(note, findsNothing);
+    expect(reminder(), '主密码无法找回，请妥善保管。');
     await tester.ensureVisible(keyFile);
     await tester.tap(keyFile);
     await tester.pumpAndSettle();
     expect(tester.widget<KSwitchRow>(keyFile).value, isTrue);
-    await tester.ensureVisible(note);
+    expect(reminder(), '主密码无法找回，请将密钥文件分开保管。');
+    await tester.ensureVisible(notice);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
@@ -461,7 +464,7 @@ void main() {
     await tester.tap(create);
     await tester.pumpAndSettle();
     expect(tester.widget<KSwitchRow>(keyFile).value, isFalse);
-    expect(note, findsNothing);
+    expect(reminder(), '主密码无法找回，请妥善保管。');
     expect(api.created, isEmpty);
   });
 
@@ -639,12 +642,17 @@ void main() {
     expect(api.systemReports, [SystemEventView.screenLocked]);
   });
 
-  testWidgets('欢迎/解锁页底色为 surface（H5 .window --surface）', (tester) async {
-    await pump(tester, const []);
-    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
-    final ctx = tester.element(find.byType(Scaffold).first);
-    expect(scaffold.backgroundColor, Theme.of(ctx).colorScheme.surface);
-  });
+  for (final hasRecent in [false, true]) {
+    final page = hasRecent ? '解锁' : '欢迎';
+    testWidgets('$page页使用未解锁背景', (tester) async {
+      await pump(tester, [if (hasRecent) _v('a')]);
+      final action = find.byKey(Key(hasRecent ? 'unlock' : 'create'));
+      expect(
+        find.ancestor(of: action, matching: find.byType(KAmbientCanvas)),
+        findsOneWidget,
+      );
+    });
+  }
 
   testWidgets('从共享菜单表面可选择最近的密码库', (tester) async {
     await pump(tester, [_v('a'), _v('b')]);
@@ -1408,86 +1416,58 @@ void main() {
     expect(340 - r.right, greaterThanOrEqualTo(16));
   });
 
-  testWidgets("最近行按 id 散列着色，当前库用选中色（H5 history-item --row-fill）", (
-    tester,
-  ) async {
-    await pump(tester, [_v("a"), _v("b"), _v("c")]);
-    await tester.tap(find.byKey(const Key("vault-trigger")));
-    await tester.pumpAndSettle();
-    final ctx = tester.element(find.byKey(const Key("recent-a")));
-    final c = KeeluneTokens.of(ctx).colors;
-    // H5：h = (h*31 + 码元) % 3 → rose / mint / apricot，与 surface 按 65% 混合。
-    Color tone(String id) {
-      var h = 0;
-      for (final u in id.codeUnits) {
-        h = (h * 31 + u) % 3;
-      }
-      final fill = [c.roseC, c.tealC, c.orangeC][h];
-      return Color.lerp(c.surface, fill, 1.0)!;
-    }
+  Color? recentRowColor(WidgetTester tester, String id) {
+    final surface = find
+        .descendant(
+          of: find.byKey(Key('recent-$id')),
+          matching: find.byKey(const Key('k-action-surface')),
+        )
+        .first;
+    final decoration = tester.widget<DecoratedBox>(surface).decoration;
+    return (decoration as BoxDecoration).color;
+  }
 
-    Color? bg(String id) =>
-        (tester
-                    .widget<DecoratedBox>(
-                      find
-                          .descendant(
-                            of: find.byKey(Key("recent-$id")),
-                            matching: find.byKey(const Key("k-action-surface")),
-                          )
-                          .first,
-                    )
-                    .decoration
-                as BoxDecoration)
-            .color;
-    expect(bg("a"), c.primaryContainer, reason: "当前库用选中色");
-    for (final id in ["b", "c"]) {
-      expect(bg(id), tone(id), reason: "$id 按 id 散列着色");
+  testWidgets('最近库仅徽标使用身份色，当前行保留选中色', (tester) async {
+    await pump(tester, [_v('a'), _v('b'), _v('c')]);
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    final colors = KeeluneTokens.of(
+      tester.element(find.byKey(const Key('recent-a'))),
+    ).colors;
+    KVaultBadge badge(String id) => tester.widget<KVaultBadge>(
+      find.descendant(
+        of: find.byKey(Key('recent-$id')),
+        matching: find.byType(KVaultBadge),
+      ),
+    );
+    expect(recentRowColor(tester, 'a'), colors.primaryContainer);
+    expect(
+      (badge('a').fill, badge('a').ink),
+      (colors.primary, colors.onPrimary),
+    );
+    expect(badge('b').fill, isNot(badge('c').fill));
+    expect(recentRowColor(tester, 'b'), recentRowColor(tester, 'c'));
+    for (final id in ['b', 'c']) {
+      expect(recentRowColor(tester, id), isNot(badge(id).fill));
     }
   });
 
-  testWidgets("最近行悬停加深为 88% 混合，当前库保持选中色（H5 history-item:hover）", (
-    tester,
-  ) async {
-    await pump(tester, [_v("a"), _v("b")]);
-    await tester.tap(find.byKey(const Key("vault-trigger")));
+  testWidgets('最近库整行悬停有反馈，移开后恢复', (tester) async {
+    await pump(tester, [_v('a'), _v('b')]);
+    await tester.tap(find.byKey(const Key('vault-trigger')));
     await tester.pumpAndSettle();
-    final ctx = tester.element(find.byKey(const Key("recent-b")));
-    final c = KeeluneTokens.of(ctx).colors;
-    final scheme = Theme.of(ctx).colorScheme;
-    Color tone(String id, double t) {
-      var h = 0;
-      for (final u in id.codeUnits) {
-        h = (h * 31 + u) % 3;
-      }
-      return Color.lerp(scheme.surface, [c.roseC, c.tealC, c.orangeC][h], t)!;
-    }
-
-    Color? bg(String id) =>
-        (tester
-                    .widget<DecoratedBox>(
-                      find
-                          .descendant(
-                            of: find.byKey(Key("recent-$id")),
-                            matching: find.byKey(const Key("k-action-surface")),
-                          )
-                          .first,
-                    )
-                    .decoration
-                as BoxDecoration)
-            .color;
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
     await mouse.addPointer(location: Offset.zero);
-    await mouse.moveTo(tester.getCenter(find.byKey(const Key("recent-b"))));
-    await tester.pumpAndSettle();
-    expect(bg("b"), isNot(tone("b", 1.0)), reason: "悬停有反馈（统一叠加前景色）");
-    await mouse.moveTo(tester.getCenter(find.byKey(const Key("recent-a"))));
-    await tester.pumpAndSettle();
-    expect(bg("b"), tone("b", 1.0), reason: "移开恢复");
-    final selected = bg("a");
-    await mouse.moveTo(tester.getCenter(find.byKey(const Key("recent-b"))));
-    await tester.pumpAndSettle();
-    expect(selected, isNot(bg("a")), reason: "当前库悬停也有反馈");
+    for (final id in ['b', 'a']) {
+      final restingColor = recentRowColor(tester, id);
+      await mouse.moveTo(tester.getCenter(find.byKey(Key('recent-$id'))));
+      await tester.pumpAndSettle();
+      expect(recentRowColor(tester, id), isNot(restingColor));
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      expect(recentRowColor(tester, id), restingColor);
+    }
   });
 
   testWidgets("最近菜单有无障碍标签「最近打开的密码库」（H5 aria-label）", (tester) async {

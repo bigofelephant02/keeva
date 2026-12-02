@@ -29,7 +29,7 @@ import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
 import 'package:keelune/ui/ui.dart'
-    show KFocusVisibility, KSelectionTrigger, KStatusToast;
+    show KAmbientCanvas, KFocusVisibility, KSelectionTrigger, KStatusToast;
 import 'package:material_ui/material_ui.dart';
 
 const _shotsDir = String.fromEnvironment('SHOTS_DIR');
@@ -295,12 +295,16 @@ void main() {
               child: child!,
             ),
             home: Scaffold(
-              backgroundColor: theme.colorScheme.surface,
-              body: SafeArea(
-                child: ValueListenableBuilder(
-                  valueListenable: model,
-                  builder: (context, view, _) =>
-                      UnlockPage(view: view, onIntent: (_) {}, onCreate: () {}),
+              body: KAmbientCanvas(
+                child: SafeArea(
+                  child: ValueListenableBuilder(
+                    valueListenable: model,
+                    builder: (context, view, _) => UnlockPage(
+                      view: view,
+                      onIntent: (_) {},
+                      onCreate: () {},
+                    ),
+                  ),
                 ),
               ),
             ),

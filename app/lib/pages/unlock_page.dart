@@ -7,7 +7,7 @@ import '../src/rust/api/session.dart' show OpenErrorView;
 import '../src/rust/api/vault.dart'
     show UnavailableReasonView, passwordStrength;
 import '../theme/theme.dart';
-import '../ui/glyphs.dart' show EntryArt, Glyph, GlyphIcon, IdentityGlyph;
+import '../ui/glyphs.dart' show Glyph, GlyphIcon, IdentityGlyph;
 import '../ui/ui.dart';
 import 'access_feedback.dart';
 import 'vault_info_panel.dart';
@@ -597,16 +597,20 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     );
   }
 
-  // H5 historyItem：按 id 散列取 rose / mint / apricot。H5 与 surface 按 65% 混合；
-  // 2026-11-28 换 Tailwind 配色后直接用浅底色（用户确认），不再冲淡。
-  // 当前库的选中色、悬停与按下反馈由 KMenuRow 统一处理。
-  Color _rowFill(BuildContext context, VaultSummary v) {
-    final c = KeeluneTokens.of(context).colors;
+  KVaultBadge _vaultBadge(KColors c, VaultSummary v) {
+    if (v.id == _selected) {
+      return KVaultBadge(fill: c.primary, ink: c.onPrimary);
+    }
     var h = 0;
     for (final u in v.id.codeUnits) {
       h = (h * 31 + u) % 3;
     }
-    return [c.roseC, c.tealC, c.orangeC][h];
+    final (fill, ink) = switch (h) {
+      0 => (c.roseC, c.onRoseC),
+      1 => (c.tealC, c.onTealC),
+      _ => (c.orangeC, c.onOrangeC),
+    };
+    return KVaultBadge(fill: fill, ink: ink);
   }
 
   Widget _vaultMenu(BuildContext context, VaultSummary? current) {
@@ -625,6 +629,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     VaultSummary? current,
     double width,
   ) {
+    final ui = KUi.of(context);
     return KMenuAnchor(
       controller: _menu,
       onOpen: () {
@@ -681,7 +686,8 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                               label: v.label,
                               muted: v.unavailable,
                               selected: v.id == _selected,
-                              fill: _rowFill(context, v),
+                              minHeight: ui.metrics.target,
+                              leading: _vaultBadge(ui.colors, v),
                               focusNode: _itemNode('recent-${v.id}'),
                               onPressed:
                                   _enabled(AccessIntentKind.selectRecent, v.id)
@@ -712,7 +718,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                                 KIconAction(
                                   key: Key('forget-${v.id}'),
                                   label: '从最近打开中移除',
-                                  glyph: Glyph.removeCircle,
+                                  glyph: Glyph.removeItem,
                                   onPressed:
                                       _enabled(
                                         AccessIntentKind.forgetRecent,
@@ -826,6 +832,11 @@ class _AccessCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
+    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    final cardPadding = EdgeInsets.symmetric(
+      horizontal: compact ? KLiquid.compactCardPadH : KLiquid.cardPadH,
+      vertical: compact ? KLiquid.compactCardPadV : KLiquid.cardPadV,
+    );
     // Reserve the same space before and after feedback to keep the form still.
     final keyboardToast =
         reserveKeyboardToast &&
@@ -837,10 +848,19 @@ class _AccessCard extends StatelessWidget {
       ),
       child: Center(
         child: SingleChildScrollView(
-          padding: EdgeInsets.all(ui.metrics.pageInset),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: KLayout.authMax),
-            child: child,
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? KSpace.sm : ui.metrics.pageInset,
+            vertical: ui.metrics.pageInset,
+          ),
+          child: KGlassSurface(
+            kind: KGlassKind.card,
+            child: Padding(
+              padding: cardPadding,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: KLayout.authMax),
+                child: child,
+              ),
+            ),
           ),
         ),
       ),
@@ -906,6 +926,19 @@ class _RecoveryCard extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: fill,
+        gradient: ui.liquid
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color.alphaBlend(ui.liquidSheen, fill), fill],
+                stops: const [0, .55],
+              )
+            : null,
+        border: ui.liquid
+            ? Border(
+                top: BorderSide(color: ui.liquidSheen, width: KStroke.border),
+              )
+            : null,
         borderRadius: BorderRadius.circular(KRadius.notice),
       ),
       child: Padding(
@@ -981,7 +1014,7 @@ class _AccessKeyFile extends StatelessWidget {
                 key: const Key('choose-key-file'),
                 label: name ?? '密钥文件',
                 actionLabel: name == null ? '选择密钥文件' : '更换密钥文件 · $name',
-                art: EntryArt.keyFile,
+                identityGlyph: IdentityGlyph.keyFile,
                 focusNode: focusNode,
                 onPressed: onChoose,
               ),
