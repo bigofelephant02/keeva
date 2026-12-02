@@ -8,6 +8,19 @@ import 'package:material_ui/material_ui.dart';
 import 'support/reader_media_fixture.dart';
 import 'support/workspace_harness.dart';
 
+Future<void> _openImagePreview(WidgetTester t, Finder ready) async {
+  await t.runAsync(() async {
+    await tapWorkspace(t, 'workspace-attachment-preview');
+    // The engine decodes outside the test clock.
+    final deadline = DateTime.now().add(const Duration(seconds: 2));
+    while (ready.evaluate().isEmpty && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+      await t.pump();
+    }
+  });
+  await t.pumpAndSettle();
+}
+
 void main() {
   final api = ReaderMediaFixture();
   RustLib.initMock(api: api);
@@ -89,6 +102,58 @@ void main() {
     await t.pumpAndSettle();
     expect(workspaceKey('workspace-attachment-content'), findsNothing);
     expect(workspaceKey('password'), findsOneWidget);
+  });
+
+  for (final lockPreview in [false, true]) {
+    testWidgets('图片预览显示首帧并在${lockPreview ? '锁定' : '关闭'}时释放', (t) async {
+      api.showPngPreview();
+      await mountWorkspace(t, api, readOnly: true);
+      await tapWorkspace(t, 'entry-synthetic');
+      final preview = workspaceKey('workspace-attachment-image');
+      // Finish loading the workspace's non-sensitive assets before sampling.
+      await t.runAsync(() async {
+        for (final element in find.byType(Image).evaluate()) {
+          await precacheImage((element.widget as Image).image, element);
+        }
+      });
+      await t.pumpAndSettle();
+      final cache = PaintingBinding.instance.imageCache;
+      final cachedBefore = (cache.currentSize, cache.liveImageCount);
+      await _openImagePreview(t, preview);
+      final image = t.widget<RawImage>(preview).image!;
+      expect((image.width, image.height), (2, 1));
+      expect(api.imagePreviewBytes, everyElement(0));
+      expect((cache.currentSize, cache.liveImageCount), cachedBefore);
+      if (lockPreview) {
+        final host = t.widget<AppShell>(find.byType(AppShell)).host;
+        await host.run(lock());
+        await t.pumpAndSettle();
+      } else {
+        await tapWorkspace(t, 'workspace-media-close');
+      }
+      expect(preview, findsNothing);
+      expect(image.debugDisposed, isTrue);
+      expect(image.debugGetOpenHandleStackTraces(), isEmpty);
+      expect(api.previewed.single.attachment, 'current-note');
+    });
+  }
+
+  testWidgets('损坏的图片不能解码，清理字节后仍可关闭', (t) async {
+    api.showPngPreview(damaged: true);
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'entry-synthetic');
+    final error = workspaceKey('workspace-attachment-decode-error');
+    await _openImagePreview(t, error);
+    expect(error, findsOneWidget);
+    expect(workspaceKey('workspace-attachment-image'), findsNothing);
+    expect(api.imagePreviewBytes, everyElement(0));
+    expect(t.takeException(), isNull);
+    await tapWorkspace(t, 'workspace-media-close');
+    expect(error, findsNothing);
+    expect(
+      workspaceKey('workspace-attachment-preview').hitTestable(),
+      findsOneWidget,
+    );
   });
 
   testWidgets('当前和历史同名附件保存到不同的版本引用', (t) async {

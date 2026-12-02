@@ -1,6 +1,6 @@
 part of 'app_shell.dart';
 
-enum _LibraryKeyFilePolicy { keep, remove, replace }
+enum _LibraryKeyFilePolicy { keep, remove, replace, generate }
 
 typedef _LibraryKeyFile = ({BigInt reference, String name});
 typedef _CredentialSaveResult = ({String? issue, bool verify});
@@ -13,6 +13,7 @@ class _LibraryCredentialsForm extends StatefulWidget {
     required this.onCancel,
     required this.onStateChanged,
     required this.onPickKeyFile,
+    required this.onGenerateKeyFile,
     required this.onReleaseKeyFile,
     required this.onSubmit,
     required this.onVerify,
@@ -24,7 +25,7 @@ class _LibraryCredentialsForm extends StatefulWidget {
   final bool verifying;
   final String? existingKeyFileName;
   final VoidCallback onCancel, onStateChanged, onSaved;
-  final Future<_LibraryKeyFile?> Function() onPickKeyFile;
+  final Future<_LibraryKeyFile?> Function() onPickKeyFile, onGenerateKeyFile;
   final Future<void> Function(BigInt reference) onReleaseKeyFile;
   final Future<_CredentialSaveResult> Function({
     required String currentPassword,
@@ -76,12 +77,22 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
     widget.onStateChanged();
   }
 
-  bool get _canSubmit =>
-      _editable &&
-      _current.text.isNotEmpty &&
-      _new.text.isNotEmpty &&
-      _confirmation.text.isNotEmpty &&
-      (_policy != _LibraryKeyFilePolicy.replace || _picked != null);
+  bool get _generatingKeyFile => _policy == _LibraryKeyFilePolicy.generate;
+  bool get _needsKeyFile =>
+      _policy == _LibraryKeyFilePolicy.replace || _generatingKeyFile;
+
+  bool get _canSubmit {
+    if (!_editable || _current.text.isEmpty) return false;
+    if (_new.text.isEmpty != _confirmation.text.isEmpty) return false;
+    if (_needsKeyFile && _picked == null) return false;
+    final changingKeyFile = switch (_policy) {
+      _LibraryKeyFilePolicy.keep => false,
+      _LibraryKeyFilePolicy.remove => widget.existingKeyFileName != null,
+      _LibraryKeyFilePolicy.replace ||
+      _LibraryKeyFilePolicy.generate => _picked != null,
+    };
+    return _new.text.isNotEmpty || changingKeyFile;
+  }
 
   Widget _passwordField({
     required String label,
@@ -91,6 +102,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
     bool autofocus = false,
     ValueChanged<String>? onSubmitted,
     Widget? supporting,
+    String? hint,
   }) {
     final ui = KUi.of(context);
     final visible = _editable && _visible.contains(controller);
@@ -102,6 +114,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
         KInputSurface(
           key: Key(key),
           semanticLabel: label,
+          hint: hint,
           controller: controller,
           focusNode: focusNode,
           enabled: _editable,
@@ -153,11 +166,14 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
 
   Future<void> _pickKeyFile() async {
     if (!_editable) return;
+    final generate = _generatingKeyFile;
+    const generationUncertain = '无法确认密钥文件是否已生成。请检查所选位置。';
     _change(() {
       _visible.clear();
       _picking = true;
+      _issue = null;
     });
-    final pick = widget.onPickKeyFile;
+    final pick = generate ? widget.onGenerateKeyFile : widget.onPickKeyFile;
     final release = widget.onReleaseKeyFile;
     try {
       final file = await pick();
@@ -174,9 +190,19 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
         _release(previous);
       }
     } on DraftSaveIssueView catch (issue) {
-      if (mounted) setState(() => _issue = draftSaveIssueText(issue));
+      if (mounted) {
+        setState(
+          () => _issue = switch (issue) {
+            DraftSaveIssueView.outcomeUncertain when generate =>
+              generationUncertain,
+            _ => draftSaveIssueText(issue),
+          },
+        );
+      }
     } on Exception {
-      if (mounted) setState(() => _issue = '无法读取密钥文件');
+      if (mounted) {
+        setState(() => _issue = generate ? generationUncertain : '无法读取密钥文件');
+      }
     } finally {
       if (mounted) {
         _change(() => _picking = false);
@@ -269,6 +295,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
           _passwordField(
             label: '新主密码',
             key: 'library-new-password',
+            hint: '留空保留当前主密码',
             controller: _new,
             focusNode: _newFocus,
             onSubmitted: (_) => _confirmationFocus.requestFocus(),
@@ -280,41 +307,65 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
             controller: _confirmation,
             focusNode: _confirmationFocus,
             onSubmitted: (_) {
-              if (_policy == _LibraryKeyFilePolicy.replace && _picked == null) {
+              if (_needsKeyFile && _picked == null) {
                 _keyFileFocus.requestFocus();
               } else {
                 unawaited(_submit());
               }
             },
           ),
-          Text('密钥文件', style: ui.style(ui.type.fieldLabel)),
           ExcludeFocus(
             excluding: !_editable,
             child: IgnorePointer(
               ignoring: !_editable,
-              child: KSegmentedChoice<_LibraryKeyFilePolicy>(
+              child: KSelectRow<_LibraryKeyFilePolicy>(
+                key: const Key('library-credentials-key-policy'),
+                title: '保存后的密钥文件',
                 options: {
-                  _LibraryKeyFilePolicy.keep: '保留',
-                  if (existing != null) _LibraryKeyFilePolicy.remove: '移除',
-                  _LibraryKeyFilePolicy.replace: existing == null ? '选择' : '更换',
+                  _LibraryKeyFilePolicy.keep: '保留当前设置',
+                  if (existing != null) _LibraryKeyFilePolicy.remove: '移除密钥文件',
+                  _LibraryKeyFilePolicy.replace: existing == null
+                      ? '选择密钥文件'
+                      : '更换密钥文件',
+                  _LibraryKeyFilePolicy.generate: '生成新密钥文件',
                 },
-                selected: _policy,
-                onSelected: _changePolicy,
+                value: _policy,
+                onChanged: _changePolicy,
               ),
             ),
           ),
-          if (_policy == _LibraryKeyFilePolicy.replace)
+          if (_needsKeyFile) ...[
             KFileButton(
-              key: const Key('library-credentials-key-file'),
-              label: picked?.name ?? '选择密钥文件',
-              actionLabel: picked == null
-                  ? '选择密钥文件'
-                  : '更换密钥文件 · ${picked.name}',
+              key: _generatingKeyFile
+                  ? const Key('library-credentials-generate-key-file')
+                  : const Key('library-credentials-key-file'),
+              label: picked?.name ?? (_generatingKeyFile ? '生成密钥文件' : '选择密钥文件'),
+              actionLabel: _generatingKeyFile
+                  ? (picked == null ? '生成密钥文件' : '重新生成密钥文件 · ${picked.name}')
+                  : (picked == null ? '选择密钥文件' : '更换密钥文件 · ${picked.name}'),
               art: EntryArt.keyFile,
               focusNode: _keyFileFocus,
               onPressed: _editable ? _pickKeyFile : null,
-            )
-          else if (_policy == _LibraryKeyFilePolicy.keep && existing != null)
+            ),
+            if (_generatingKeyFile)
+              Container(
+                key: const Key('library-credentials-generate-note'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: KSpace.md,
+                  vertical: KSpace.sm,
+                ),
+                decoration: BoxDecoration(
+                  color: ui.colors.tealC,
+                  borderRadius: BorderRadius.circular(KRadius.notice),
+                ),
+                child: Text(
+                  picked == null
+                      ? '先选择位置并生成密钥文件，再保存凭据。请分开保管密钥文件和密码库。'
+                      : '请保存凭据以使用此文件。放弃修改不会删除此文件。请分开保管密钥文件和密码库。',
+                  style: ui.style(ui.type.caption, color: ui.colors.onTealC),
+                ),
+              ),
+          ] else if (_policy == _LibraryKeyFilePolicy.keep && existing != null)
             Text(
               existing,
               maxLines: 1,

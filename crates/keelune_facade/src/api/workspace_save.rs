@@ -34,6 +34,7 @@ pub enum DraftSaveIssueView {
     CurrentCredentialRejected,
     CredentialKeyFileFailed,
     CredentialSameFile,
+    AlreadyExists,
 }
 
 impl From<save::Error> for DraftSaveIssueView {
@@ -49,6 +50,8 @@ impl From<save::Error> for DraftSaveIssueView {
             save::Error::Read(FileError::NotFound) | save::Error::Publish(FileError::NotFound) => {
                 Self::NotFound
             }
+            save::Error::Read(FileError::AlreadyExists)
+            | save::Error::Publish(FileError::AlreadyExists) => Self::AlreadyExists,
             save::Error::Read(FileError::PermissionDenied)
             | save::Error::Publish(FileError::PermissionDenied) => Self::PermissionDenied,
             save::Error::OutcomeUncertain
@@ -407,6 +410,13 @@ pub fn workspace_pick_credential_key_file(
 }
 
 #[flutter_rust_bridge::frb(sync)]
+pub fn workspace_generate_credential_key_file(
+    session: String,
+) -> Result<ReplyView, DraftSaveIssueView> {
+    Ok(core().generate_credential_key_file(&session)?.into())
+}
+
+#[flutter_rust_bridge::frb(sync)]
 pub fn workspace_clear_credential_key_file(
     session: String,
     reference: u64,
@@ -421,7 +431,7 @@ mod tests {
     use super::DraftSaveIssueView as Issue;
     use super::{draft_save_issue_blocks_save, draft_save_issue_retryable};
 
-    const ALL: [Issue; 25] = [
+    const ALL: [Issue; 26] = [
         Issue::Busy,
         Issue::Unavailable,
         Issue::Expired,
@@ -447,6 +457,7 @@ mod tests {
         Issue::CurrentCredentialRejected,
         Issue::CredentialKeyFileFailed,
         Issue::CredentialSameFile,
+        Issue::AlreadyExists,
     ];
 
     #[test]

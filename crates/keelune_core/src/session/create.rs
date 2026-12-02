@@ -289,7 +289,7 @@ impl State {
         if let Phase::WriteKey { write, .. } | Phase::WriteVault { write, .. } = &create.phase
             && write.claimed
         {
-            self.retired_creation_writes
+            self.retired_new_writes
                 .insert(create.token, write.grant.clone());
         }
         create.phase.revoke(reply)
@@ -311,19 +311,21 @@ impl State {
         }
     }
 
-    fn grant_is_owned(&self, grant: &str) -> bool {
-        self.retired_creation_writes
+    pub(super) fn grant_is_owned(&self, grant: &str) -> bool {
+        self.retired_new_writes
             .values()
             .any(|active| active == grant)
             || self
                 .create
                 .as_ref()
                 .is_some_and(|create| create.accepted_grants.iter().any(|active| active == grant))
-            || self
-                .unlocked
-                .as_ref()
-                .and_then(|vault| vault.pending_export.as_ref())
-                .is_some_and(|export| export.uses_grant(grant))
+            || self.unlocked.as_ref().is_some_and(|vault| {
+                vault.credential_picker.uses_grant(grant)
+                    || vault
+                        .pending_export
+                        .as_ref()
+                        .is_some_and(|export| export.uses_grant(grant))
+            })
     }
 }
 
@@ -463,7 +465,7 @@ impl Core {
                     ..
                 } if !state.grant_is_owned(&grant.token) => discard(grant.token, reply),
                 Outcome::NewFileWritten { token, result } => {
-                    state.retired_creation_writes.remove(&token);
+                    state.retired_new_writes.remove(&token);
                     if let Ok(file) = result {
                         self.release_access_refs(state, vec![file.reference], reply);
                     }

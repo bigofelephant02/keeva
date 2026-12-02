@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
@@ -23,6 +26,16 @@ class ReaderMediaFixture extends GeneratorFixture {
   static const attachName = '华东运维账号访问权限审核与交接清单_v2.txt';
 
   bool showMedia = true;
+  Uint8List? imagePreviewBytes;
+
+  void showPngPreview({bool damaged = false}) {
+    imagePreviewBytes = damaged
+        ? Uint8List.fromList([0x89, 0x50, 0x4e, 0x47])
+        : base64Decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGP4zwAE/wEHAAH/4iOeWQAAAABJRU5ErkJggg==',
+          );
+  }
+
   final previewed = <AttachmentCall>[];
   final exported = <AttachmentCall>[];
   final copied = <HistoryFieldCall>[];
@@ -31,6 +44,7 @@ class ReaderMediaFixture extends GeneratorFixture {
 
   void resetReaderMedia() {
     showMedia = true;
+    imagePreviewBytes = null;
     previewed.clear();
     exported.clear();
     copied.clear();
@@ -68,7 +82,9 @@ class ReaderMediaFixture extends GeneratorFixture {
     return [
       WorkspaceAttachmentView(
         id: versionId == null ? 'current-note' : 'old-note',
-        name: attachName,
+        name: versionId == null && imagePreviewBytes != null
+            ? '合成附件.png'
+            : attachName,
         size: BigInt.from(148),
         previewable: versionId == null,
       ),
@@ -136,7 +152,8 @@ class ReaderMediaFixture extends GeneratorFixture {
   }
 
   @override
-  String? crateApiWorkspaceMediaWorkspaceAttachmentPreview({
+  WorkspaceAttachmentPreviewView?
+  crateApiWorkspaceMediaWorkspaceAttachmentPreview({
     required String session,
     required String entryId,
     required String attachmentId,
@@ -147,7 +164,12 @@ class ReaderMediaFixture extends GeneratorFixture {
       version: null,
       attachment: attachmentId,
     ));
-    return '合成附件预览\n\n复核登录网址和访问权限。\n归档交接清单。';
+    final bytes = imagePreviewBytes;
+    return bytes == null
+        ? const WorkspaceAttachmentPreviewView.text(
+            content: '合成附件预览\n\n复核登录网址和访问权限。\n归档交接清单。',
+          )
+        : WorkspaceAttachmentPreviewView.image(bytes: bytes);
   }
 
   @override

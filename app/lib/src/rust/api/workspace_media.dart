@@ -6,6 +6,7 @@
 import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'session.dart';
 import 'vault.dart';
@@ -13,8 +14,9 @@ import 'workspace.dart';
 import 'workspace_draft.dart';
 import 'workspace_save.dart';
 import 'workspace_structure.dart';
+part 'workspace_media.freezed.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`
 
 List<WorkspaceHistoryVersionView> workspaceHistory({
   required String session,
@@ -68,7 +70,7 @@ List<WorkspaceAttachmentView> workspaceAttachments({
   versionId: versionId,
 );
 
-String? workspaceAttachmentPreview({
+WorkspaceAttachmentPreviewView? workspaceAttachmentPreview({
   required String session,
   required String entryId,
   required String attachmentId,
@@ -89,6 +91,18 @@ ReplyView workspaceExportAttachment({
   versionId: versionId,
   attachmentId: attachmentId,
 );
+
+@freezed
+sealed class WorkspaceAttachmentPreviewView
+    with _$WorkspaceAttachmentPreviewView {
+  const WorkspaceAttachmentPreviewView._();
+
+  const factory WorkspaceAttachmentPreviewView.text({required String content}) =
+      WorkspaceAttachmentPreviewView_Text;
+  const factory WorkspaceAttachmentPreviewView.image({
+    required Uint8List bytes,
+  }) = WorkspaceAttachmentPreviewView_Image;
+}
 
 class WorkspaceAttachmentView {
   final String id;

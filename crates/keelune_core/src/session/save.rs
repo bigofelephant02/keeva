@@ -519,7 +519,12 @@ impl Core {
         operation: Operation,
         original: FileVersion,
     ) -> Result<Reply, Error> {
-        if state.pending_save.is_some() {
+        if state.pending_save.is_some()
+            || state
+                .unlocked
+                .as_ref()
+                .is_some_and(|vault| vault.credential_picker.generating())
+        {
             return Err(Error::Busy);
         }
         let (reference, library) = {

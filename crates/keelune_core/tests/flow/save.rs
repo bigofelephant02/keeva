@@ -249,6 +249,467 @@ fn replace_credentials(f: &mut Fixture, session: &str, recent_store_fails: bool)
 }
 
 #[test]
+fn credential_removal_without_password_change_still_checks_for_no_changes() {
+    let (mut f, session) = fixture(1);
+    let request = f
+        .core
+        .request_credentials_save(
+            &session,
+            save::CredentialChange {
+                current_password: Zeroizing::new(PASSWORD.into()),
+                new_password: Zeroizing::new(String::new()),
+                confirmation: Zeroizing::new(String::new()),
+                key_file: save::CredentialKeyFileChange::Remove,
+            },
+        )
+        .expect("accept a retained password");
+    fail(&f.run(request.reply).0, save::Error::NoChanges);
+}
+
+#[test]
+fn generated_credential_factor_unlocks_with_retained_or_new_password() {
+    const KEY: &str = "/syn/generated.keyx";
+    for password in ["", "synthetic-new-password"] {
+        let (mut f, session) = fixture(1);
+        let pick = f.core.generate_credential_key_file(&session).unwrap();
+        assert!(matches!(pick.effects.as_slice(),
+            [Effect::PickSaveFile { suggested_name, extensions, .. }]
+            if suggested_name == "save.keyx" && extensions == &["keyx"]));
+        f.platform.next_save = Some(KEY.into());
+        let reference = f
+            .run(pick)
+            .0
+            .into_iter()
+            .find_map(|event| match event {
+                Event::Save(save::Event::CredentialKeyFilePicked(key))
+                    if key.display_name == "generated.keyx" =>
+                {
+                    Some(key.reference)
+                }
+                _ => None,
+            })
+            .expect("verified selection");
+        let save = f
+            .core
+            .request_credentials_save(
+                &session,
+                save::CredentialChange {
+                    current_password: Zeroizing::new(PASSWORD.into()),
+                    new_password: Zeroizing::new(password.into()),
+                    confirmation: Zeroizing::new(password.into()),
+                    key_file: save::CredentialKeyFileChange::Replace { reference },
+                },
+            )
+            .unwrap();
+        assert!(
+            f.run(save.reply)
+                .0
+                .contains(&Event::Save(save::Event::CredentialsSaved {
+                    reference: save.reference,
+                }))
+        );
+        let id = f.core.access_view().target.unwrap().id;
+        f.run(f.core.lock());
+        f.unlock(
+            &id,
+            if password.is_empty() {
+                PASSWORD
+            } else {
+                password
+            },
+        );
+        assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
+    }
+}
+
+const GENERATED_KEY: &str = "/syn/generated.keyx";
+
+fn credential_change(
+    current: &str,
+    key_file: save::CredentialKeyFileChange,
+) -> save::CredentialChange {
+    save::CredentialChange {
+        current_password: Zeroizing::new(current.into()),
+        new_password: Zeroizing::new(String::new()),
+        confirmation: Zeroizing::new(String::new()),
+        key_file,
+    }
+}
+
+fn picked_key(events: Vec<Event>) -> u64 {
+    events
+        .into_iter()
+        .find_map(|event| match event {
+            Event::Save(save::Event::CredentialKeyFilePicked(key)) => Some(key.reference),
+            _ => None,
+        })
+        .expect("verified selection")
+}
+
+fn assert_key_failure(events: &[Event], error: save::Error) {
+    assert!(events.contains(&Event::Save(save::Event::CredentialKeyFileFailed(error))));
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, Event::Save(save::Event::CredentialKeyFilePicked(_))))
+    );
+}
+
+fn credential_pick_receipt(f: &mut Fixture, reply: Reply) -> (u64, keelune_core::SaveGrant) {
+    f.platform.next_save = Some(GENERATED_KEY.into());
+    let [pick] = reply.effects.try_into().expect("one save picker");
+    let Some(Outcome::SaveFilePicked {
+        token,
+        result: Ok(Some(grant)),
+    }) = execute_effect(&mut f.platform, pick).0
+    else {
+        panic!("expected destination grant");
+    };
+    (token, grant)
+}
+
+fn report_credential_grant(f: &Fixture, token: u64, grant: &keelune_core::SaveGrant) -> Reply {
+    f.core.report(
+        Outcome::SaveFilePicked {
+            token,
+            result: Ok(Some(grant.clone())),
+        },
+        0,
+    )
+}
+
+#[test]
+fn retained_password_authenticates_replacement_and_removal_before_writing() {
+    let (mut f, session) = fixture(1);
+    f.platform.next_save = Some(GENERATED_KEY.into());
+    let generated = f.core.generate_credential_key_file(&session).unwrap();
+    let reference = picked_key(f.run(generated).0);
+    use save::CredentialKeyFileChange::{Keep, Remove, Replace};
+    let replace = Replace { reference };
+    let original = f.platform.file_bytes(PATH).unwrap().to_vec();
+    let wrong = f
+        .core
+        .request_credentials_save(&session, credential_change("incorrect", replace))
+        .unwrap();
+    fail(
+        &f.run(wrong.reply).0,
+        save::Error::CredentialCurrentRejected,
+    );
+    assert!(f.platform.file_bytes(PATH) == Some(original.as_slice()));
+
+    assert_eq!(
+        f.core
+            .request_credentials_save(&session, credential_change(PASSWORD, Keep))
+            .err(),
+        Some(save::Error::CredentialEmptyPassword)
+    );
+    let mut mismatch = credential_change(PASSWORD, Remove);
+    mismatch.confirmation.push('a');
+    assert_eq!(
+        f.core.request_credentials_save(&session, mismatch).err(),
+        Some(save::Error::CredentialConfirmationMismatch)
+    );
+    let mut too_long = credential_change(PASSWORD, Remove);
+    too_long.confirmation.extend(std::iter::repeat_n('a', 4097));
+    assert_eq!(
+        f.core.request_credentials_save(&session, too_long).err(),
+        Some(save::Error::CredentialPasswordTooLong)
+    );
+
+    let first = f
+        .core
+        .request_credentials_save(&session, credential_change(PASSWORD, replace))
+        .unwrap();
+    assert!(
+        f.run(first.reply)
+            .0
+            .contains(&Event::Save(save::Event::CredentialsSaved {
+                reference: first.reference
+            }))
+    );
+    f.platform.add_file("/syn/other.key", &[31; 32], false);
+    f.platform.next_open = Some("/syn/other.key".into());
+    let pick = f.core.pick_credential_key_file(&session).unwrap();
+    let reference = picked_key(f.run(pick).0);
+    let replace = f
+        .core
+        .request_credentials_save(&session, credential_change(PASSWORD, Replace { reference }))
+        .unwrap();
+    assert!(
+        f.run(replace.reply)
+            .0
+            .contains(&Event::Save(save::Event::CredentialsSaved {
+                reference: replace.reference
+            }))
+    );
+    assert_eq!(
+        f.core
+            .access_view()
+            .target
+            .as_ref()
+            .unwrap()
+            .key_file_name
+            .as_deref(),
+        Some("other.key")
+    );
+    let remove = f
+        .core
+        .request_credentials_save(&session, credential_change(PASSWORD, Remove))
+        .unwrap();
+    assert!(
+        f.run(remove.reply)
+            .0
+            .contains(&Event::Save(save::Event::CredentialsSaved {
+                reference: remove.reference
+            }))
+    );
+    let target = f.core.access_view().target.unwrap();
+    assert!(target.key_file_name.is_none());
+    f.run(f.core.lock());
+    f.unlock(&target.id, PASSWORD);
+    assert_eq!(f.core.access_view().phase, AccessPhase::Unlocked);
+}
+
+#[test]
+fn generator_cancel_existing_destination_and_uncertain_write_preserve_state() {
+    let (mut f, session) = fixture(1);
+    let generate = f.core.generate_credential_key_file(&session).unwrap();
+    assert!(f.run(generate).0.is_empty());
+    assert!(f.platform.save_grants_are_empty());
+    assert!(f.platform.file_bytes(GENERATED_KEY).is_none());
+
+    f.platform
+        .add_file(GENERATED_KEY, b"original synthetic key", false);
+    f.platform.next_save = Some(GENERATED_KEY.into());
+    let generate = f.core.generate_credential_key_file(&session).unwrap();
+    assert_key_failure(
+        &f.run(generate).0,
+        save::Error::Publish(FileError::AlreadyExists),
+    );
+    assert!(f.platform.file_bytes(GENERATED_KEY) == Some(b"original synthetic key"));
+
+    let uncertain = "/syn/uncertain.keyx";
+    f.platform.next_save = Some(uncertain.into());
+    f.platform.write_uncertain = true;
+    let generate = f.core.generate_credential_key_file(&session).unwrap();
+    assert_key_failure(&f.run(generate).0, save::Error::OutcomeUncertain);
+    assert!(f.platform.file_bytes(uncertain).is_some());
+    assert!(f.core.save_block_kind().is_none());
+    assert!(f.platform.save_grants_are_empty());
+}
+
+#[test]
+fn generated_file_readback_rejects_corruption_changed_identity_and_original_identity() {
+    for mutation in [
+        "contents",
+        "identity",
+        "missing-receipt-identity",
+        "original-identity",
+    ] {
+        let (mut f, session) = fixture(1);
+        let generate = f.core.generate_credential_key_file(&session).unwrap();
+        let (picker, grant) = credential_pick_receipt(&mut f, generate);
+        let write = report_credential_grant(&f, picker, &grant);
+        let [effect] = write.effects.try_into().expect("one new-file write");
+        let Effect::WriteNewFile { token, .. } = effect else {
+            panic!("new-file write");
+        };
+        assert!(f.core.claim_effect(token));
+        assert!(!f.core.claim_effect(token));
+        let Some(Outcome::NewFileWritten {
+            result: Ok(mut file),
+            ..
+        }) = execute_effect(&mut f.platform, effect).0
+        else {
+            panic!("written file receipt");
+        };
+        if mutation == "missing-receipt-identity" {
+            file.identity = None;
+        }
+        if mutation == "original-identity" {
+            use keelune_platform::Platform as _;
+            let source = f
+                .platform
+                .references()
+                .iter()
+                .find(|(_, path)| path.as_str() == PATH)
+                .unwrap()
+                .0
+                .clone();
+            file.identity = f.platform.read_file(&source, u64::MAX).unwrap().identity;
+        }
+        let read = f.core.report(
+            Outcome::NewFileWritten {
+                token,
+                result: Ok(file.clone()),
+            },
+            0,
+        );
+        if mutation == "contents" {
+            f.platform.rewrite(GENERATED_KEY, b"synthetic corruption");
+        }
+        if mutation == "identity" {
+            let same = f.platform.file_bytes(GENERATED_KEY).unwrap().to_vec();
+            f.platform.add_file(GENERATED_KEY, &same, true);
+        }
+        let events = if mutation == "original-identity" {
+            let [effect] = read.effects.try_into().expect("one key readback");
+            let Some(Outcome::FileRead {
+                token,
+                result: Ok(mut read),
+            }) = execute_effect(&mut f.platform, effect).0
+            else {
+                panic!("key read receipt");
+            };
+            read.identity = file.identity;
+            let reply = f.core.report(
+                Outcome::FileRead {
+                    token,
+                    result: Ok(read),
+                },
+                0,
+            );
+            f.run(reply).0
+        } else {
+            f.run(read).0
+        };
+        assert_key_failure(&events, save::Error::OutcomeUncertain);
+        assert!(f.platform.file_bytes(GENERATED_KEY).is_some());
+        assert!(!f.platform.references().values().any(|p| p == GENERATED_KEY));
+    }
+}
+
+#[test]
+fn choosing_existing_vault_as_key_rejects_same_file() {
+    let (mut f, session) = fixture(1);
+    f.platform.next_open = Some(PATH.into());
+    let pick = f.core.pick_credential_key_file(&session).unwrap();
+    assert_key_failure(&f.run(pick).0, save::Error::CredentialSameFile);
+    assert_eq!(
+        f.platform
+            .references()
+            .values()
+            .filter(|p| p.as_str() == PATH)
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn credential_generation_blocks_other_saves_until_verified_or_cancelled() {
+    let (mut f, session) = fixture(1);
+    let generate = f.core.generate_credential_key_file(&session).unwrap();
+    let check = |f: &Fixture| {
+        assert_eq!(
+            f.core
+                .request_credentials_save(
+                    &session,
+                    credential_change(PASSWORD, save::CredentialKeyFileChange::Remove)
+                )
+                .err(),
+            Some(save::Error::Busy)
+        );
+    };
+    check(&f);
+    let (picker, grant) = credential_pick_receipt(&mut f, generate);
+    let write = report_credential_grant(&f, picker, &grant);
+    check(&f);
+    let [effect] = write.effects.try_into().expect("one key write");
+    let receipt = super::support::run_effect(&f.core, &mut f.platform, effect)
+        .0
+        .unwrap();
+    let read = f.core.report(receipt, 0);
+    check(&f);
+    picked_key(f.run(read).0);
+    assert!(
+        f.core
+            .request_credentials_save(
+                &session,
+                credential_change(PASSWORD, save::CredentialKeyFileChange::Remove)
+            )
+            .is_ok()
+    );
+}
+
+#[test]
+fn lock_releases_unclaimed_generation_and_ignores_claimed_late_success() {
+    for claimed in [false, true] {
+        let (mut f, session) = fixture(1);
+        let generate = f.core.generate_credential_key_file(&session).unwrap();
+        let (picker, grant) = credential_pick_receipt(&mut f, generate);
+        let [write] = report_credential_grant(&f, picker, &grant)
+            .effects
+            .try_into()
+            .expect("one key write");
+        let Effect::WriteNewFile { token, .. } = write else {
+            panic!("expected key write");
+        };
+        let duplicate = report_credential_grant(&f, picker, &grant);
+        assert!(duplicate.effects.is_empty());
+        if claimed {
+            assert!(f.core.claim_effect(token));
+        }
+        let locked = f.core.lock();
+        assert_eq!(
+            locked.effects.contains(&Effect::DiscardSaveGrant {
+                grant: grant.token.clone()
+            }),
+            !claimed
+        );
+        f.run(locked);
+        assert!(!f.core.claim_effect(token));
+        if claimed {
+            assert!(
+                report_credential_grant(&f, picker, &grant)
+                    .effects
+                    .is_empty()
+            );
+            let receipt = execute_effect(&mut f.platform, write).0.unwrap();
+            let reply = f.core.report(receipt, 0);
+            assert!(reply.events.is_empty());
+            assert!(
+                reply
+                    .effects
+                    .iter()
+                    .any(|e| matches!(e, Effect::ReleaseReference { .. }))
+            );
+            f.run(reply);
+            assert!(f.platform.file_bytes(GENERATED_KEY).is_some());
+        } else {
+            assert!(f.platform.file_bytes(GENERATED_KEY).is_none());
+        }
+        assert!(f.platform.save_grants_are_empty());
+        assert!(!f.platform.references().values().any(|p| p == GENERATED_KEY));
+    }
+}
+
+#[test]
+fn lock_releases_written_key_reference_and_ignores_late_readback() {
+    let (mut f, session) = fixture(1);
+    let generate = f.core.generate_credential_key_file(&session).unwrap();
+    let (picker, grant) = credential_pick_receipt(&mut f, generate);
+    let [write] = report_credential_grant(&f, picker, &grant)
+        .effects
+        .try_into()
+        .expect("one key write");
+    let receipt = super::support::run_effect(&f.core, &mut f.platform, write)
+        .0
+        .unwrap();
+    let [read] = f
+        .core
+        .report(receipt, 0)
+        .effects
+        .try_into()
+        .expect("one key readback");
+    let receipt = execute_effect(&mut f.platform, read).0.unwrap();
+    f.run(f.core.lock());
+    assert!(!f.platform.references().values().any(|p| p == GENERATED_KEY));
+    let late = f.core.report(receipt, 0);
+    assert!(late.events.is_empty());
+    assert!(f.platform.file_bytes(GENERATED_KEY).is_some());
+}
+
+#[test]
 fn original_hash_or_identity_mismatch_does_not_replace() {
     for replace_identity in [false, true] {
         let (mut f, session) = fixture(1);

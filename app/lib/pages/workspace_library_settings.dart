@@ -272,10 +272,8 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
     }
   }
 
-  Future<_LibraryKeyFile?> _pickCredentialKeyFile() async {
-    final events = await widget.host.run(
-      workspacePickCredentialKeyFile(session: widget.session),
-    );
+  Future<_LibraryKeyFile?> _selectCredentialKeyFile(ReplyView reply) async {
+    final events = await widget.host.run(reply);
     return switch (_saveResult(events)) {
       SaveEventView_CredentialKeyFilePicked(:final selection) => (
         name: selection.displayName,
@@ -326,7 +324,7 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
           keyFile: switch (keyFilePolicy) {
             _LibraryKeyFilePolicy.keep => CredentialKeyFileChangeView.keep,
             _LibraryKeyFilePolicy.remove => CredentialKeyFileChangeView.remove,
-            _LibraryKeyFilePolicy.replace =>
+            _LibraryKeyFilePolicy.replace || _LibraryKeyFilePolicy.generate =>
               CredentialKeyFileChangeView.replace,
           },
           pickedReference: pickedReference,
@@ -794,14 +792,19 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
                       onCancel: _toggleCredentials,
                       onStateChanged: () => setState(() {}),
                       onSaved: () {
-                        showToast(context, '已修改主密码');
+                        showToast(context, '已保存凭据');
                         if (_changed || _readback != null) {
                           _collapseCredentials();
                         } else {
                           widget.onClose();
                         }
                       },
-                      onPickKeyFile: _pickCredentialKeyFile,
+                      onPickKeyFile: () => _selectCredentialKeyFile(
+                        workspacePickCredentialKeyFile(session: session),
+                      ),
+                      onGenerateKeyFile: () => _selectCredentialKeyFile(
+                        workspaceGenerateCredentialKeyFile(session: session),
+                      ),
                       onReleaseKeyFile: (reference) =>
                           _releaseCredentialKeyFile(host, session, reference),
                       onSubmit: _saveCredential,

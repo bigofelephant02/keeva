@@ -32,19 +32,36 @@ Future<void> _openCredentials(
   expect(workspaceKey('library-settings-name'), findsOneWidget);
 }
 
+Future<void> _chooseKeyPolicy(WidgetTester t, String label) async {
+  final trigger = find.descendant(
+    of: workspaceKey('library-credentials-key-policy'),
+    matching: find.byType(KSelectionTrigger),
+  );
+  await t.ensureVisible(trigger);
+  await t.pumpAndSettle();
+  await t.tap(trigger);
+  await t.pumpAndSettle();
+  await t.tap(find.text(label));
+  await t.pumpAndSettle();
+}
+
+Future<void> _typePassword(WidgetTester t, String name, String value) async {
+  final field = find.descendant(
+    of: workspaceKey('library-$name-password'),
+    matching: find.byType(EditableText),
+  );
+  await t.ensureVisible(field);
+  await t.enterText(field, value);
+  await t.pumpAndSettle();
+}
+
 Future<void> _fill(WidgetTester t) async {
   for (final (name, value) in const [
-    ('library-current-password', 'synthetic-current'),
-    ('library-new-password', 'synthetic-replacement'),
-    ('library-confirm-password', 'synthetic-replacement'),
+    ('current', 'synthetic-current'),
+    ('new', 'synthetic-replacement'),
+    ('confirm', 'synthetic-replacement'),
   ]) {
-    final field = find.descendant(
-      of: workspaceKey(name),
-      matching: find.byType(EditableText),
-    );
-    await t.ensureVisible(field);
-    await t.enterText(field, value);
-    await t.pumpAndSettle();
+    await _typePassword(t, name, value);
   }
 }
 
@@ -94,8 +111,7 @@ void main() {
     ]);
     await _openCredentials(t, api);
     await _fill(t);
-    await t.tap(find.text('选择'));
-    await t.pumpAndSettle();
+    await _chooseKeyPolicy(t, '选择密钥文件');
     expect(
       t.widget<KButton>(workspaceKey('library-credentials-save')).onPressed,
       isNull,
@@ -108,6 +124,99 @@ void main() {
       (CredentialKeyFileChangeView.replace, second, true),
     ]);
     expect(api.released, [first]);
+  });
+
+  testWidgets('仅更换密钥文件时，留空两个新密码框可保存', (t) async {
+    final reference = BigInt.from(53);
+    api.picks.add(
+      CredentialKeyFileSelectionView(
+        reference: reference,
+        displayName: '合成密钥.keyx',
+      ),
+    );
+    await _openCredentials(t, api);
+    await _typePassword(t, 'current', 'synthetic-current');
+    final save = workspaceKey('library-credentials-save');
+    expect(t.widget<KButton>(save).onPressed, isNull);
+    await _chooseKeyPolicy(t, '选择密钥文件');
+    expect(t.widget<KButton>(save).onPressed, isNull);
+    await tapWorkspace(t, 'library-credentials-key-file');
+    for (final field in ['new', 'confirm']) {
+      await _typePassword(t, field, 'synthetic-replacement');
+      expect(t.widget<KButton>(save).onPressed, isNull);
+      await _typePassword(t, field, '');
+    }
+    expect(t.widget<KButton>(save).onPressed, isNotNull);
+    await tapWorkspace(t, 'library-credentials-save');
+    expect(api.submissions, [
+      (CredentialKeyFileChangeView.replace, reference, false),
+    ]);
+    expect(api.preservedPasswords, [true]);
+  });
+
+  testWidgets('生成密钥文件后，保存转发实际文件的引用', (t) async {
+    final reference = BigInt.from(54);
+    const name = '新生成的合成密钥.keyx';
+    api.generated.add(
+      CredentialKeyFileSelectionView(reference: reference, displayName: name),
+    );
+    await _openCredentials(t, api, phone: true);
+    await _typePassword(t, 'current', 'synthetic-current');
+    await _chooseKeyPolicy(t, '生成新密钥文件');
+    final save = workspaceKey('library-credentials-save');
+    final generateKeyFile = workspaceKey(
+      'library-credentials-generate-key-file',
+    );
+    expect(t.widget<KButton>(save).onPressed, isNull);
+    expect(workspaceKey('library-credentials-generate-note'), findsOneWidget);
+    await tapWorkspace(t, 'library-credentials-generate-key-file');
+    expect(t.widget<KFileButton>(generateKeyFile).label, name);
+    expect(api.generationRequests, 1);
+    expect(api.submissions, isEmpty);
+    await tapWorkspace(t, 'library-credentials-save');
+    expect(api.submissions, [
+      (CredentialKeyFileChangeView.replace, reference, false),
+    ]);
+    expect(api.preservedPasswords, [true]);
+    expect(api.released, isEmpty);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('取消生成不产生密钥文件引用，取消再次生成保留现有引用', (t) async {
+    final reference = BigInt.from(55);
+    const name = '保留的合成密钥.keyx';
+    await _openCredentials(t, api);
+    await _typePassword(t, 'current', 'synthetic-current');
+    await _chooseKeyPolicy(t, '生成新密钥文件');
+    final save = workspaceKey('library-credentials-save');
+    final generateKeyFile = workspaceKey(
+      'library-credentials-generate-key-file',
+    );
+    await tapWorkspace(t, 'library-credentials-generate-key-file');
+    expect(t.widget<KButton>(save).onPressed, isNull);
+    expect(api.released, isEmpty);
+    for (final issue in [
+      DraftSaveIssueView.alreadyExists,
+      DraftSaveIssueView.outcomeUncertain,
+    ]) {
+      api.nextGenerationIssue = issue;
+      await tapWorkspace(t, 'library-credentials-generate-key-file');
+      expect(t.widget<KButton>(save).onPressed, isNull);
+      expect(api.released, isEmpty);
+    }
+    api.generated.add(
+      CredentialKeyFileSelectionView(reference: reference, displayName: name),
+    );
+    await tapWorkspace(t, 'library-credentials-generate-key-file');
+    await tapWorkspace(t, 'library-credentials-generate-key-file');
+    expect(t.widget<KFileButton>(generateKeyFile).label, name);
+    expect(api.released, isEmpty);
+    expect(api.submissions, isEmpty);
+    await tapWorkspace(t, 'library-credentials-cancel');
+    await t.tap(find.text('放弃修改'));
+    await t.pumpAndSettle();
+    expect(api.released, [reference]);
+    expect(api.submissions, isEmpty);
   });
 
   testWidgets('改密使用桥接评分，三栏独立显示，提交后不恢复明文', (t) async {
@@ -131,6 +240,8 @@ void main() {
     final pending = Completer<void>();
     api.saveBarrier = pending.future;
     api.nextSaveIssue = DraftSaveIssueView.currentCredentialRejected;
+    await t.ensureVisible(workspaceKey('library-credentials-save'));
+    await t.pumpAndSettle();
     await t.tap(workspaceKey('library-credentials-save'));
     await t.pump();
     for (final name in fields) {

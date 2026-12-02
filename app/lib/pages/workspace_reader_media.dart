@@ -925,7 +925,11 @@ class _WorkspaceAttachmentPreview extends StatefulWidget {
 class _WorkspaceAttachmentPreviewState
     extends State<_WorkspaceAttachmentPreview> {
   String? _text;
+  engine.Image? _image;
   OpenErrorView? _error;
+  bool _decoding = false;
+  bool _decodeFailed = false;
+  Object? _loadMarker;
 
   @override
   void initState() {
@@ -933,24 +937,118 @@ class _WorkspaceAttachmentPreviewState
     _load();
   }
 
+  @override
+  void didUpdateWidget(_WorkspaceAttachmentPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.request != widget.request ||
+        oldWidget.session != widget.session) {
+      _load();
+    }
+  }
+
   void _load() {
+    final marker = _loadMarker = Object();
+    _image?.dispose();
+    _image = null;
+    _text = null;
+    _error = null;
+    _decoding = false;
+    _decodeFailed = false;
     try {
-      _text = workspaceAttachmentPreview(
+      switch (workspaceAttachmentPreview(
         session: widget.session,
         entryId: widget.request.entryId,
         attachmentId: widget.request.attachment.id,
-      );
-      _error = null;
+      )) {
+        case WorkspaceAttachmentPreviewView_Text(:final content):
+          _text = content;
+        case WorkspaceAttachmentPreviewView_Image(:final bytes):
+          _decoding = true;
+          unawaited(_decode(bytes, marker));
+        case null:
+          break;
+      }
     } on OpenErrorView catch (error) {
-      _text = null;
       _error = error;
     }
   }
 
+  Future<void> _decode(Uint8List bytes, Object marker) async {
+    engine.Codec? codec;
+    engine.Image? image;
+    try {
+      codec = await engine.instantiateImageCodec(bytes);
+      if (mounted && identical(_loadMarker, marker)) {
+        image = (await codec.getNextFrame()).image;
+      }
+    } on Exception {
+      // A recognized image format can still contain damaged encoded data.
+    } finally {
+      codec?.dispose();
+      wipeBytes(bytes);
+    }
+    if (!mounted || !identical(_loadMarker, marker)) {
+      image?.dispose();
+      return;
+    }
+    setState(() {
+      _decoding = false;
+      _decodeFailed = image == null;
+      _image = image;
+    });
+  }
+
+  @override
+  void dispose() {
+    _loadMarker = null;
+    _image?.dispose();
+    super.dispose();
+  }
+
+  Widget _content(KUi ui) {
+    if (_image case final image?) {
+      return ColoredBox(
+        color: ui.colors.container,
+        child: Semantics(
+          image: true,
+          label: widget.request.attachment.name,
+          child: RawImage(
+            key: const Key('workspace-attachment-image'),
+            image: image,
+            fit: BoxFit.contain,
+          ),
+        ),
+      );
+    }
+    if (_text case final text?) {
+      return ColoredBox(
+        key: const Key('workspace-attachment-content'),
+        color: ui.colors.container,
+        child: SingleChildScrollView(
+          primary: false,
+          padding: const EdgeInsets.all(KSpace.lg),
+          child: SelectionArea(
+            child: Text(text, style: ui.monospace(ui.type.body)),
+          ),
+        ),
+      );
+    }
+    if (_decoding) return const _WorkspaceMessage('正在解码图片');
+    if (_decodeFailed) {
+      return const KeyedSubtree(
+        key: Key('workspace-attachment-decode-error'),
+        child: _WorkspaceMessage('无法解码此图片'),
+      );
+    }
+    final error = _error;
+    return _WorkspaceMessage(
+      error == null ? '此附件无法预览' : errorText(error),
+      retry: error == null ? null : () => setState(_load),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final ui = KUi.of(context);
-    final text = _text;
     return _ReaderMediaPanel(
       title: '附件预览',
       subtitle: widget.request.attachment.name,
@@ -959,22 +1057,7 @@ class _WorkspaceAttachmentPreviewState
       width: KReadMedia.historyWidth,
       height: KReadMedia.historyHeight,
       onClose: widget.onClose,
-      child: text == null
-          ? _WorkspaceMessage(
-              _error == null ? '此附件无法预览' : errorText(_error),
-              retry: _error == null ? null : () => setState(_load),
-            )
-          : ColoredBox(
-              key: const Key('workspace-attachment-content'),
-              color: ui.colors.container,
-              child: SingleChildScrollView(
-                primary: false,
-                padding: const EdgeInsets.all(KSpace.lg),
-                child: SelectionArea(
-                  child: Text(text, style: ui.monospace(ui.type.body)),
-                ),
-              ),
-            ),
+      child: _content(KUi.of(context)),
     );
   }
 }

@@ -146,9 +146,6 @@ impl Core {
         session: &str,
         change: CredentialChange,
     ) -> Result<CredentialSaveRequest, Error> {
-        if change.new_password.is_empty() {
-            return Err(Error::CredentialEmptyPassword);
-        }
         if change.current_password.len() > MAX_PASSWORD_BYTES
             || change.new_password.len() > MAX_PASSWORD_BYTES
             || change.confirmation.len() > MAX_PASSWORD_BYTES
@@ -158,8 +155,17 @@ impl Core {
         if change.new_password != change.confirmation {
             return Err(Error::CredentialConfirmationMismatch);
         }
+        if change.new_password.is_empty()
+            && matches!(change.key_file, CredentialKeyFileChange::Keep)
+        {
+            return Err(Error::CredentialEmptyPassword);
+        }
         let current = password_digest(&change.current_password);
-        let replacement = password_digest(&change.new_password);
+        let replacement = if change.new_password.is_empty() {
+            current.clone()
+        } else {
+            password_digest(&change.new_password)
+        };
         drop((
             change.current_password,
             change.new_password,

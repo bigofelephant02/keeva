@@ -1543,6 +1543,8 @@ body:has(> #vault-settings-view:not([hidden])) > .review-pages {flex:none}
  .vs-field>label,.vs-switch-row,#vs-credentials>summary {font-weight:550;font-size:.9375rem}
  .field input {font:inherit;min-width:0;min-height:max(var(--review-hit),var(--k-control-field));height:auto;padding-block:var(--k-control-fieldPadV)}
  .vs-note {margin:0;color:var(--k-on-surface-variant);overflow-wrap:anywhere}
+ .vs-key-note {display:grid;gap:var(--k-space-xs);padding:var(--k-space-sm) var(--k-space-md);border-radius:var(--k-radius-notice);background:var(--k-teal-c);color:var(--k-on-teal-c);overflow-wrap:anywhere}
+ .vs-key-note p {margin:0}
  .vs-pair {display:grid;gap:var(--k-space-md);grid-template-columns:repeat(2,minmax(0,1fr))}
  .vs-switch-card,#vs-credentials {padding:0}
  .vs-switch-row,#vs-credentials>summary {display:flex;align-items:center;justify-content:space-between;gap:var(--k-space-sm);min-height:var(--k-control-settingsRow);padding:var(--k-space-sm) var(--k-space-lg);border-radius:var(--k-radius-row);cursor:pointer}
@@ -1678,7 +1680,15 @@ body:has(> #vault-settings-view:not([hidden])) > .review-pages {flex:none}
               </div>
               <div class="vs-field"><label for="vs-key-mode">保存后的密钥文件</label><span class="k-select"><select id="vs-key-mode"><option value="keep">保留当前设置</option><option value="remove">移除密钥文件</option><option value="replace">更换密钥文件</option><option value="generate">生成新密钥文件</option></select><span class="k-select-value" aria-hidden="true">保留当前设置</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></div>
               <div class="vs-field" id="vs-next-key-row" hidden><label for="vs-next-key">选择新密钥文件</label><span class="k-select"><select id="vs-next-key"><option value="">选择示例密钥文件</option><option value="fixture-a">示例 A.keyx</option><option value="fixture-b">示例 B.keyx</option></select><span class="k-select-value" aria-hidden="true">选择示例密钥文件</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-chevron"/></svg></span></div>
-              <div class="vs-field" id="vs-generate-row" hidden><button class="secondary" type="button" id="vs-generate-key">模拟生成密钥文件</button><span class="vs-note" id="vs-generated-name" role="status"></span></div>
+              <div class="vs-field" id="vs-generate-row" hidden>
+                <button class="secondary" type="button" id="vs-generate-key" aria-describedby="vs-generate-flow vs-generate-care vs-generate-demo">模拟生成密钥文件</button>
+                <div class="vs-key-note">
+                  <p id="vs-generate-flow" role="status"></p>
+                  <p id="vs-generate-care">请将密钥文件与密码库分开保管。</p>
+                  <p id="vs-generate-retention" hidden>取消或保存失败不会自动删除密钥文件。</p>
+                  <p id="vs-generate-demo">此预览不写入文件。</p>
+                </div>
+              </div>
             </div>
           </details>
         </section>
@@ -1750,14 +1760,16 @@ body:has(> #vault-settings-view:not([hidden])) > .review-pages {flex:none}
         <div><dt>库信息</dt><dd>从独立的信息按钮查看文件名、位置和 KDBX 版本。最近库与工作区使用同一信息浮窗。</dd></div>
         <div><dt>文件菜单</dt><dd>「当前库设置」只影响此库。「应用设置」管理外观、自动锁定和复制等偏好。</dd></div>
         <div><dt>生成密码</dt><dd>独立工具的主动作是复制。编辑器的主动作是填入草稿。关闭面板不提交草稿。</dd></div>
-        <div><dt>条目历史</dt><dd>先选版本，再查看字段。可以复制旧值或导出附件。删除版本须确认；历史不提供整条恢复。</dd></div>
+        <div><dt>附件</dt><dd>在当前条目中预览受支持的文本和静态图片。长文本换行并滚动。图片居中，等比缩放。大附件仅显示大小提示和导出操作。H5 只模拟导出，不写入或下载文件。</dd></div>
+        <div><dt>条目历史</dt><dd>先选版本，再查看字段。可以复制旧值或导出附件，不预览附件。删除版本须确认。历史不提供整条恢复。</dd></div>
       </dl>
     </article>
     <article class="standard-wide">
       <h2>表单控件与页面联动</h2>
       <dl class="standard-rules">
         <div><dt>选择与调整</dt><dd>开关轨道 44 × 26，旋钮 20；复选框 18 × 18，点标签也能选。滑块显示进度，方向键可调。下拉只画一个箭头，保留原生键盘选择。</dd></div>
-        <div><dt>新建与修改凭据</dt><dd>两个密码框各自控制显隐。提交先遮蔽；取消后清空。五档强度在此仅按长度演示。生成密钥文件时说明如何保管；预览不创建文件。</dd></div>
+        <div><dt>新建与修改凭据</dt><dd>密码框各自控制显隐。提交先遮蔽。取消后清空。五档强度在此仅按长度演示。修改凭据时，留空可保留当前主密码。</dd></div>
+        <div><dt>生成密钥文件</dt><dd>先选择位置并生成密钥文件，再保存凭据。生成后显示文件名。保存成功后，新密钥文件才生效。请将密钥文件与密码库分开保管。取消或保存失败不会自动删除密钥文件。H5 只显示合成文件名，不写入文件。</dd></div>
         <div><dt>保存当前库设置</dt><dd>只读库允许查看。下调历史上限且会移除版本时，才显示数量并请求确认。遇到外改就停止覆盖；结果未知时先核对，不直接重写。</dd></div>
         <div><dt>跨页保持同一状态</dt><dd>解锁进入该库的工作区。从「文件」进入库设置或应用设置。输入区只撤销文字；工具菜单撤销结构操作。复制倒计时采用应用设置的时长。</dd></div>
         <div><dt>窄屏先保留主操作</dt><dd>布局按 600、840、1200 的可用宽度分档。窄屏把返回与保存留在顶栏。长文本折行后纵向滚动，不横向撑开页面。</dd></div>
@@ -2597,10 +2609,10 @@ $('clear-keyfile').onclick = () => {
 $('change-keyfile').onclick = () => {
   pickerTrigger = $('change-keyfile');
   // A generated sample is a public identifier, not file material.
-  const generated = window.reviewCredentialSamples?.generated(current.id) || '';
+  const generated = window.reviewCredentialSamples?.generated(current.id);
   const sample = $('access-generated-key');
-  sample.hidden = !generated; sample.dataset.keyId = generated;
-  sample.value = sample.textContent = generated ? '生成样本 ' + generated.slice('generated-'.length) : '';
+  sample.hidden = !generated; sample.dataset.keyId = generated?.key ?? '';
+  sample.value = sample.textContent = generated?.name ?? '';
   $('picker-title').textContent = '模拟选择密钥文件';
   $('keyfile-options').hidden = false;
   $('file-options').hidden = true;
@@ -2872,6 +2884,7 @@ reset(scenarioSelect.value);
   .reader-history-link svg { width:18px; height:18px; color:var(--secondary); }
   .reader-history-link svg:last-child { rotate:180deg; }
   .reader-file-preview { max-height:48dvh; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; background:var(--nav); color:var(--ink); border-radius:8px; padding:14px; font:14px/1.6 ui-monospace,monospace; }
+  .reader-image-preview { display:block; width:100%; height:min(var(--k-readMedia-historyHeight),48dvh); padding:var(--k-space-md); object-fit:contain; object-position:center; background:var(--k-container); border-radius:var(--k-radius-control); }
   #reader-versions { width:min(var(--k-readMedia-historyWidth),calc(100% - 32px)); height:min(var(--k-readMedia-historyHeight),calc(100dvh - 40px)); max-height:calc(100dvh - 24px); padding:0; overflow:hidden; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--ink); box-shadow:0 16px 64px #12172d24; }
   #reader-versions[open] { display:flex; flex-direction:column; }
   #reader-versions::backdrop { background:#16192545; }
@@ -3753,7 +3766,7 @@ window.addEventListener('hashchange', () => {
   const versions = $('#reader-versions');
   const preview = $('#editor-dialog');
   if (versions.open) versions.close();
-  if (preview.open && preview.querySelector('.reader-file-preview')) preview.close();
+  if (preview.open && preview.classList.contains('attachment-preview-dialog')) preview.close();
 });
 document.addEventListener('visibilitychange', () => { if(document.hidden) hideReadingValues(); });
 
@@ -3763,6 +3776,17 @@ function attachmentName(file) { return typeof file === 'string' ? file : file.na
 const longReviewAttachment = {name:'发布巡检记录.txt', text:Array.from({length:96}, (_,index) =>
   `第 ${String(index + 1).padStart(2,'0')} 项：核对演示环境中的服务状态。`).join('\n')};
 const largeReviewAttachment = {name:'培训资料样本.bin', size:12 * 1024 * 1024, syntheticBinary:true};
+// A static, synthetic color-block image. No external image or file is read.
+const imageReviewAttachment = {name:'几何图案样本.png', size:352,
+  image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAACICAMAAADu+pYMAAAAD1BMVEUjNFbs5c6Oy8HztXGzqeY6D9D6AAABDElEQVR42u3bQXKDUAxEQcj4/mf2PpXElEvf+Uj9DkDRWxgdhyRJkiRJOs5mAQMDAwMDAwMDAwMDAwMDXwR/lfTuK+d7rcH5ua7g/F5HcP6uGzivawVOasQ3AedqTcBJmfgW4KROfAdwUii+ATipFO8PTkrF24OTWjHwZuCkWLw5OKkWA28FTsrFwDuBk3ox8EbgZIEYGPjfwMkKMTAwMDAwMDAwMDAwMDAwsC8ewMC+SwP7twTs//Bc8LiNh9lSf/C4Jd68reW8Ne28vfS8Rfy8m4d5Vy3nvLulc9xl2gvy1Ue4LnU/vB78WBQwMDDwkoC7gz8aMDAwMDAwMDAwMDAw8FtgSZIkSZIG9ARjnol3qPIH+AAAAABJRU5ErkJggg=='};
+function attachmentPreviewKind(file) {
+  const name = attachmentName(file);
+  if (/\.(txt|md|csv|json|xml|ya?ml|ini|conf|log)$/i.test(name)) return 'text';
+  const extension = name.match(/\.(png|jpe?g|webp)$/i)?.[1].toLowerCase();
+  const mime = extension === 'jpg' ? 'jpeg' : extension;
+  const dataMime = file.image?.match(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/)?.[1];
+  return mime && mime === dataMime ? 'image' : null;
+}
 function reviewFileSize(file) {
   const bytes = file.size ?? new Blob([attachmentText(file)]).size;
   return bytes >= 1024 * 1024 ? `${+(bytes / (1024 * 1024)).toFixed(1)} MiB` :
@@ -3784,7 +3808,7 @@ function attachmentRow(file, index, canPreview) {
   const size = reviewSizeNote(file);
   return '<div class="reader-attachment"><span class="field-mark amber">' + svg('paperclip') +
     '</span><div class="reader-file-copy"><strong>' + attachmentFilename(name) + '</strong><small>' + size + '</small></div>' +
-    (canPreview && /\.(txt|md|csv|json)$/i.test(name) ? entryAction('预览 ' + name, 'eye', 'data-file-preview="' + index + '"') : '') +
+    (canPreview && attachmentPreviewKind(file) ? entryAction('预览 ' + name, 'eye', 'data-file-preview="' + index + '"') : '') +
     entryAction('保存到本机 ' + name, 'download', 'data-file-save="' + index + '"') + '</div>';
 }
 function bindAttachments(container, files) {
@@ -3795,8 +3819,18 @@ function bindAttachments(container, files) {
     const file = files[Number((preview || save).dataset[preview ? 'filePreview' : 'fileSave'])];
     if (!file) return;
     if (preview) {
-      editorPanel(attachmentName(file), '<pre class="reader-file-preview">' + escapeText(attachmentText(file)) + '</pre>', {
-        onDismiss:() => { dialogContent.replaceChildren(); preview.focus({preventScroll:true}); },
+      const kind = attachmentPreviewKind(file);
+      if (!kind) return;
+      const content = kind === 'image'
+        ? '<img class="reader-image-preview" src="' + escapeText(file.image) + '" alt="合成图片样本">'
+        : '<pre class="reader-file-preview">' + escapeText(attachmentText(file)) + '</pre>';
+      editorPanel(attachmentName(file), content, {
+        onDismiss:() => {
+          dialogContent.replaceChildren();
+          dialogContent.removeAttribute('tabindex');
+          dialog.classList.remove('attachment-preview-dialog');
+          preview.focus({preventScroll:true});
+        },
       });
       dialog.classList.add('attachment-preview-dialog');
       dialogContent.tabIndex = 0;
@@ -3891,7 +3925,7 @@ function vsCredentials(onChange) {
     syncScope();
     return Boolean(dirty() || current.value || currentKey.value !== 'none');
   }
-  function keyLabel(key) { return '生成样本 ' + key.slice('generated-'.length); }
+  function keyLabel(key) { return '生成样本 ' + key.slice('generated-'.length) + '.keyx'; }
   function render() {
     syncScope();
     const record = saved();
@@ -3907,7 +3941,10 @@ function vsCredentials(onChange) {
     generate.disabled = readOnly || mode.value !== 'generate';
     el('next-key-row').hidden = mode.value !== 'replace';
     el('generate-row').hidden = mode.value !== 'generate';
-    el('generated-name').textContent = generated ? keyLabel(generated) : '尚未生成';
+    const flow = el('generate-flow');
+    const instructions = generated ? `合成文件名：${keyLabel(generated)}。保存凭据后才生效。` : '先选择位置并生成密钥文件。再保存凭据。';
+    if (flow.textContent !== instructions) flow.textContent = instructions;
+    el('generate-retention').hidden = !generated;
     el('initial-hint').hidden = readOnly || record.hash !== initialHash || record.key !== 'none';
     for (const button of reveals) {
       const input = passwords.find(node => node.id === button.dataset.vsReveal);
@@ -3964,7 +4001,7 @@ function vsCredentials(onChange) {
     },
     generated(id) {
       const key = records.get(id)?.key;
-      return key?.startsWith('generated-') ? key : '';
+      return key?.startsWith('generated-') ? {key, name:keyLabel(key)} : null;
     },
   });
   function problem(error, focus) { section.open = true; return {error, focus}; }
@@ -4018,7 +4055,10 @@ function seedReadingFixtures() {
   entry.notes = notes;
   const memo = entries.find(item => item.id === 5);
   memo.fields = [makeField('notes',notes)];
-  entry.files = [{name, text:'交接清单\n\n维护登录网址和联系人。\n归档前复核账户访问权限。'},longReviewAttachment];
+  entry.files = [
+    {name, text:'交接清单\n\n维护登录网址和联系人。\n归档前复核账户访问权限。'},
+    longReviewAttachment, imageReviewAttachment,
+  ];
   recordHistoryVersion({...entry, username:'atlas-archive@example.invalid', password:'sample-v1', files:[]},'2026-11-08 09:15');
   recordHistoryVersion({...entry, username:'atlas-team@example.invalid', password:'sample-v2', files:[{name,text:'交接清单\n\n复核账户访问权限。'}]},'2026-11-10 16:40');
 }

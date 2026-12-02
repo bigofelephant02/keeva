@@ -1,4 +1,5 @@
 //! Read-only version and attachment access scoped to the unlocked KDBX snapshot.
+mod image_preview;
 mod write;
 pub(super) use write::Deletion;
 
@@ -15,6 +16,20 @@ pub struct HistoryVersion {
     pub id: String,
     pub modified_at: Option<i64>,
     pub attachment_count: u64,
+}
+
+pub enum AttachmentPreview {
+    Text(Zeroizing<String>),
+    Image(Zeroizing<Vec<u8>>),
+}
+
+impl std::fmt::Debug for AttachmentPreview {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Text(_) => "AttachmentPreview::Text(..)",
+            Self::Image(_) => "AttachmentPreview::Image(..)",
+        })
+    }
 }
 
 pub struct AttachmentView {
@@ -212,7 +227,9 @@ impl Core {
                         ),
                         name: name.to_owned(),
                         size: bytes.len() as u64,
-                        previewable: version_id.is_none() && text_preview(name, bytes).is_some(),
+                        previewable: version_id.is_none()
+                            && (text_preview(name, bytes).is_some()
+                                || image_preview::supported(name, bytes)),
                     }
                 })
                 .collect();
@@ -226,12 +243,17 @@ impl Core {
         session: &str,
         entry_id: &str,
         attachment_id: &str,
-    ) -> Result<Option<Zeroizing<String>>, OpenError> {
+    ) -> Result<Option<AttachmentPreview>, OpenError> {
         self.with(|state| {
             let vault = unlocked(state, session)?;
             let attachment = resolve_attachment(vault, entry_id, None, attachment_id)?;
-            Ok(text_preview(&attachment.name, attachment.bytes)
-                .map(|text| Zeroizing::new(text.to_owned())))
+            if let Some(text) = text_preview(&attachment.name, attachment.bytes) {
+                return Ok(Some(AttachmentPreview::Text(Zeroizing::new(
+                    text.to_owned(),
+                ))));
+            }
+            Ok(image_preview::supported(&attachment.name, attachment.bytes)
+                .then(|| AttachmentPreview::Image(Zeroizing::new(attachment.bytes.to_vec()))))
         })
     }
 }
@@ -356,6 +378,103 @@ mod tests {
     }
 
     #[test]
+    fn previews_only_supported_current_raster_attachments() {
+        use base64::Engine as _;
+
+        let decode = |encoded| {
+            base64::engine::general_purpose::STANDARD
+                .decode(encoded)
+                .unwrap()
+        };
+        // 1×1 synthetic images generated with Pillow, not vault data.
+        let images = [
+            ("pixel.PNG", "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNQztsHAAIHAVD1rgAqAAAAAElFTkSuQmCC"),
+            ("pixel.jpg", "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAABv/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AIABeMP/2Q=="),
+            ("pixel.webp", "UklGRjoAAABXRUJQVlA4IC4AAADQAQCdASoBAAEAAUAmJaACdLoB+AADsAD+7v+f/oSfgk/BJ/CZ/82BqizfLQAA"),
+            ("lossless.webp", "UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAdQt47Ut/+BiOh/AAA="),
+        ].map(|(name, encoded)| (name, decode(encoded)));
+        // The wide fixtures are only one pixel high. Every animation frame is 1×1.
+        let unsupported_images = [
+            ("too-wide.png", "iVBORw0KGgoAAAANSUhEUgAAEAEAAAABCAIAAAA+gZcVAAAAKElEQVR4nO3BQQEAAAQEsJNFPxFlU8NjW/VsAAAAAAAAAAAAAACAfHc1vAFRxog1eAAAAABJRU5ErkJggg=="),
+            ("too-wide.jpg", "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABEAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAb/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCAAr0wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/9k="),
+            ("too-wide.webp", "UklGRsAAAABXRUJQVlA4ILQAAABwEQCdASoBEAEAPm02mUmkIqKhICgAgA2JaW7hd2Ee3AfgAAAT2Ae+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ycfwAP7/p5v///M0THMftX///kF6t82ye91gAAAAAAAAAAA="),
+            ("too-wide-lossless.webp", "UklGRiQAAABXRUJQVlA4TBcAAAAvABAAAAdQt47Ut/8BICH8f69F9D/9AwA="),
+            ("animated.png", "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACGFjVEwAAAACAAAAAPONk3AAAAAaZmNUTAAAAAAAAAABAAAAAQAAAAAAAAAAAAAAAQAAa0r2gQAAAAxJREFUeJxjUM7bBwACBwFQ9a4AKgAAABpmY1RMAAAAAQAAAAEAAAABAAAAAAAAAAAAAAABAADwORxVAAAAEGZkQVQAAAACeJxjeKTlBAADQAFP0zPujgAAAABJRU5ErkJggg=="),
+            ("extended.webp", "UklGRlYAAABXRUJQVlA4WAoAAAAQAAAAAAAAAAAAQUxQSAIAAAAAeFZQOCAuAAAA0AEAnQEqAQABAAFAJiWgAnS6AfgAA7AA/u7/n/6En4JPwSfwmf/Ngaos3y0AAA=="),
+        ].map(|(name, encoded)| (name, decode(encoded)));
+        let unsafe_images = [
+            ("mislabeled.jpg", images[0].1.clone()),
+            ("truncated.png", images[0].1[..24].to_vec()),
+            (
+                "truncated.jpg",
+                images[1].1[..images[1].1.len() - 1].to_vec(),
+            ),
+            (
+                "truncated.webp",
+                images[2].1[..images[2].1.len() - 1].to_vec(),
+            ),
+            (
+                "truncated-lossless.webp",
+                images[3].1[..images[3].1.len() - 1].to_vec(),
+            ),
+            ("unrecognized.webp", b"not a webp".to_vec()),
+            ("oversize.webp", vec![0; 10 * 1024 * 1024 + 1]),
+            ("unsupported.gif", b"GIF89a".to_vec()),
+            ("unsupported.bmp", b"BM".to_vec()),
+            ("unsupported.svg", b"<svg/>".to_vec()),
+        ];
+        let mut db = Database::new();
+        db.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+        let entry_id = {
+            let mut root = db.root_mut();
+            let mut entry = root.add_entry();
+            for (name, bytes) in images
+                .iter()
+                .chain(&unsafe_images)
+                .chain(&unsupported_images)
+            {
+                entry.add_attachment(*name, Value::unprotected(bytes.clone()));
+            }
+            entry.id()
+        };
+        let mut bytes = Vec::new();
+        db.save(&mut bytes, DatabaseKey::new().with_password(PASSWORD))
+            .unwrap();
+        let core = Core::new();
+        let dir = tempfile::tempdir().unwrap();
+        core.start(dir.path().into());
+        unlock_fixture(&core, dir.path(), &bytes, PASSWORD, 0);
+        let session = core.workspace_start(0).unwrap().session;
+        let entry = format!("{session}/{}", entry_id.uuid());
+        let attachments = core.workspace_attachments(&session, &entry, None).unwrap();
+        for (name, expected) in &images {
+            let attachment = attachments.iter().find(|a| a.name == *name).unwrap();
+            assert!(attachment.previewable, "synthetic attachment {name}");
+            let preview = core
+                .workspace_attachment_preview(&session, &entry, &attachment.id)
+                .unwrap();
+            assert!(
+                matches!(preview, Some(AttachmentPreview::Image(bytes)) if *bytes == *expected)
+            );
+        }
+        for (name, _) in unsafe_images.iter().chain(&unsupported_images) {
+            let attachment = attachments.iter().find(|a| a.name == *name).unwrap();
+            assert!(!attachment.previewable, "synthetic attachment {name}");
+            assert!(
+                core.workspace_attachment_preview(&session, &entry, &attachment.id)
+                    .unwrap()
+                    .is_none()
+            );
+        }
+        let previewable = attachments.iter().find(|a| a.name == "pixel.PNG").unwrap();
+        core.lock();
+        assert!(
+            core.workspace_attachment_preview(&session, &entry, &previewable.id)
+                .is_err()
+        );
+    }
+
+    #[test]
     fn same_name_attachments_keep_their_distinct_version_and_bytes() {
         let (core, session, entry, _, _) = fixture();
         let versions = core.workspace_history(&session, &entry).unwrap();
@@ -374,7 +493,7 @@ mod tests {
             .workspace_attachment_preview(&session, &entry, &same.id)
             .unwrap()
             .unwrap();
-        assert!(preview.as_str() == "current");
+        assert!(matches!(preview, AttachmentPreview::Text(text) if text.as_str() == "current"));
         assert!(
             core.workspace_attachment_preview(&session, &entry, &old[0].id)
                 .is_err()

@@ -2,7 +2,7 @@
 use super::session::{OpenErrorView, ReplyView, core};
 use super::vault::EntryDetailView;
 use super::workspace::RevealedFieldView;
-use keelune_core::workspace_media::{AttachmentView, HistoryVersion};
+use keelune_core::workspace_media::{AttachmentPreview, AttachmentView, HistoryVersion};
 
 pub struct WorkspaceHistoryVersionView {
     pub id: String,
@@ -102,15 +102,33 @@ pub fn workspace_attachments(
         .collect())
 }
 
+pub enum WorkspaceAttachmentPreviewView {
+    Text { content: String },
+    Image { bytes: Vec<u8> },
+}
+
+impl From<AttachmentPreview> for WorkspaceAttachmentPreviewView {
+    fn from(preview: AttachmentPreview) -> Self {
+        match preview {
+            AttachmentPreview::Text(mut value) => Self::Text {
+                content: std::mem::take(&mut *value),
+            },
+            AttachmentPreview::Image(mut value) => Self::Image {
+                bytes: std::mem::take(&mut *value),
+            },
+        }
+    }
+}
+
 #[flutter_rust_bridge::frb(sync)]
 pub fn workspace_attachment_preview(
     session: String,
     entry_id: String,
     attachment_id: String,
-) -> Result<Option<String>, OpenErrorView> {
+) -> Result<Option<WorkspaceAttachmentPreviewView>, OpenErrorView> {
     Ok(core()
         .workspace_attachment_preview(&session, &entry_id, &attachment_id)?
-        .map(|text| text.as_str().to_owned()))
+        .map(Into::into))
 }
 
 #[flutter_rust_bridge::frb(sync)]

@@ -213,6 +213,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   VaultSummary dco_decode_box_autoadd_vault_summary(dynamic raw);
 
   @protected
+  WorkspaceAttachmentPreviewView
+  dco_decode_box_autoadd_workspace_attachment_preview_view(dynamic raw);
+
+  @protected
   WriteRestrictionView dco_decode_box_autoadd_write_restriction_view(
     dynamic raw,
   );
@@ -559,6 +563,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   VaultSummary? dco_decode_opt_box_autoadd_vault_summary(dynamic raw);
 
   @protected
+  WorkspaceAttachmentPreviewView?
+  dco_decode_opt_box_autoadd_workspace_attachment_preview_view(dynamic raw);
+
+  @protected
   WriteRestrictionView? dco_decode_opt_box_autoadd_write_restriction_view(
     dynamic raw,
   );
@@ -675,6 +683,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VaultSummary dco_decode_vault_summary(dynamic raw);
+
+  @protected
+  WorkspaceAttachmentPreviewView dco_decode_workspace_attachment_preview_view(
+    dynamic raw,
+  );
 
   @protected
   WorkspaceAttachmentView dco_decode_workspace_attachment_view(dynamic raw);
@@ -919,6 +932,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VaultSummary sse_decode_box_autoadd_vault_summary(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  WorkspaceAttachmentPreviewView
+  sse_decode_box_autoadd_workspace_attachment_preview_view(
     SseDeserializer deserializer,
   );
 
@@ -1357,6 +1376,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  WorkspaceAttachmentPreviewView?
+  sse_decode_opt_box_autoadd_workspace_attachment_preview_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   WriteRestrictionView? sse_decode_opt_box_autoadd_write_restriction_view(
     SseDeserializer deserializer,
   );
@@ -1503,6 +1528,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VaultSummary sse_decode_vault_summary(SseDeserializer deserializer);
+
+  @protected
+  WorkspaceAttachmentPreviewView sse_decode_workspace_attachment_preview_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   WorkspaceAttachmentView sse_decode_workspace_attachment_view(
@@ -1809,6 +1839,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_vault_summary(
     VaultSummary self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_workspace_attachment_preview_view(
+    WorkspaceAttachmentPreviewView self,
     SseSerializer serializer,
   );
 
@@ -2365,6 +2401,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_workspace_attachment_preview_view(
+    WorkspaceAttachmentPreviewView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_write_restriction_view(
     WriteRestrictionView? self,
     SseSerializer serializer,
@@ -2537,6 +2579,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_vault_summary(VaultSummary self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_workspace_attachment_preview_view(
+    WorkspaceAttachmentPreviewView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_workspace_attachment_view(

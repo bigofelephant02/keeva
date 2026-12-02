@@ -129,6 +129,12 @@ ReplyView workspacePickCredentialKeyFile({required String session}) => RustLib
     .api
     .crateApiWorkspaceSaveWorkspacePickCredentialKeyFile(session: session);
 
+ReplyView workspaceGenerateCredentialKeyFile({required String session}) =>
+    RustLib.instance.api
+        .crateApiWorkspaceSaveWorkspaceGenerateCredentialKeyFile(
+          session: session,
+        );
+
 ReplyView workspaceClearCredentialKeyFile({
   required String session,
   required BigInt reference,
@@ -242,6 +248,7 @@ enum DraftSaveIssueView {
   currentCredentialRejected,
   credentialKeyFileFailed,
   credentialSameFile,
+  alreadyExists,
 }
 
 class LibrarySettingsEditView {

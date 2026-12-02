@@ -239,7 +239,7 @@ struct State {
     next_token: Token,
 
     create: Option<PendingCreate>,
-    retired_creation_writes: std::collections::HashMap<Token, String>,
+    retired_new_writes: std::collections::HashMap<Token, String>,
     unlocked: Option<Unlocked>,
     pending_save: Option<save::Pending>,
     save_block: Option<save::SaveBlock>,
@@ -316,7 +316,11 @@ impl State {
                 refs.extend(picker.cleanup());
             }
             unlocked.discard_export(reply);
-            refs.extend(unlocked.credential_picker.cleanup());
+            refs.extend(
+                unlocked
+                    .credential_picker
+                    .cleanup(reply, &mut self.retired_new_writes),
+            );
         }
         self.revoke_save(reply);
         if let Some(clip) = self.clip.take()
@@ -848,6 +852,12 @@ impl Core {
                         .is_some_and(|export| export.receipt_token() == *token)
                     {
                         Receiver::Export
+                    } else if state
+                        .unlocked
+                        .as_ref()
+                        .is_some_and(|vault| vault.credential_picker.owns_token(*token))
+                    {
+                        Receiver::Credential
                     } else {
                         Receiver::Create
                     }
@@ -970,6 +980,7 @@ impl Core {
             state.claim_creation_effect(token)
                 || state.claim_save_effect(token)
                 || state.claim_export_effect(token)
+                || state.claim_credential_key_write(token)
         })
     }
 }

@@ -10,6 +10,7 @@ String draftSaveIssueText(DraftSaveIssueView issue) => switch (issue) {
   DraftSaveIssueView.conflict => '无法核对密码库版本',
   DraftSaveIssueView.externalModification => '密码库已被其他应用修改',
   DraftSaveIssueView.notFound => '密码库文件已不存在',
+  DraftSaveIssueView.alreadyExists => '所选位置已有同名文件',
   DraftSaveIssueView.permissionDenied => '没有保存文件的权限',
   DraftSaveIssueView.limit => '修改超出大小限制',
   DraftSaveIssueView.candidate => '无法生成可安全保存的文件',
