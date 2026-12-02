@@ -17,7 +17,7 @@ class _ReaderFields extends StatefulWidget {
   final List<FieldViewDto> fields;
   final Widget? heading;
   final RevealedFieldView Function(String) onReveal;
-  final ValueChanged<String> onCopy;
+  final Future<List<EventView>> Function(String) onCopy;
   final VoidCallback? onWebsite;
   final bool safeNote, hideRevealed, includeTitle;
 
@@ -175,27 +175,27 @@ class _ReaderFieldsState extends State<_ReaderFields>
               ],
             ),
           ),
-          if (f.protected)
-            KIconAction(
-              key: Key('reveal-${f.key}'),
-              glyph: visible ? Glyph.eyeOff : Glyph.eye,
-              label: '${visible ? '隐藏' : '显示'}$label',
-              onPressed: () => _toggle(f.key),
-            ),
           if (f.key == 'URL' && widget.onWebsite != null)
             KIconAction(
+              style: KIconActionStyle.round,
               key: const Key('workspace-open-website'),
               label: '打开网址',
               glyph: Glyph.openWebsite,
               preventRepeat: true,
               onPressed: f.protected && !visible ? null : widget.onWebsite,
             ),
-          KIconAction(
-            key: Key('copy-${f.key}'),
+          if (f.protected)
+            KIconAction(
+              style: KIconActionStyle.round,
+              key: Key('reveal-${f.key}'),
+              glyph: visible ? Glyph.eyeOff : Glyph.eye,
+              label: '${visible ? '隐藏' : '显示'}$label',
+              onPressed: () => _toggle(f.key),
+            ),
+          _ReaderCopyAction(
+            actionKey: Key('copy-${f.key}'),
             label: '复制$label',
-            glyph: Glyph.copy,
-            preventRepeat: true,
-            onPressed: () => widget.onCopy(f.key),
+            onCopy: () => widget.onCopy(f.key),
           ),
         ],
       ),
@@ -211,28 +211,114 @@ class _WorkspaceFieldCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = KUi.of(context).colors;
-    return DecoratedBox(
+    return KeyedSubtree(
       key: const Key('workspace-field-card'),
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.outline),
-        borderRadius: BorderRadius.circular(KRadius.row),
-      ),
+      child: _workspaceGlassRows(KUi.of(context), rows),
+    );
+  }
+}
+
+Widget _workspaceGlassRows(KUi ui, List<Widget> rows) =>
+    KGlassSurface.fieldCard(
+      ui,
+      compact: MediaQuery.sizeOf(ui.context).width < KBreakpoint.medium,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final (index, row) in rows.indexed) ...[
-              if (index > 0) Divider(height: KStroke.border, color: c.outline),
+              if (index > 0)
+                Divider(
+                  height: KStroke.border,
+                  thickness: KStroke.border,
+                  color: ui.liquid ? ui.workspaceRim : ui.colors.outline,
+                ),
               row,
             ],
           ],
         ),
       ),
     );
+
+Widget _workspaceFieldBadge(
+  Widget icon,
+  Color fill,
+  Color ink, {
+  bool compact = false,
+}) {
+  final size = compact ? KIconSize.fieldMarkCompact : KIconSize.fieldMark;
+  return Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: fill,
+      borderRadius: BorderRadius.circular(
+        compact ? KRadius.liquidCheck : KRadius.tag,
+      ),
+    ),
+    alignment: Alignment.center,
+    child: IconTheme.merge(
+      data: IconThemeData(size: KIconSize.md, color: ink),
+      child: icon,
+    ),
+  );
+}
+
+class _ReaderCopyAction extends StatefulWidget {
+  const _ReaderCopyAction({
+    required this.actionKey,
+    required this.label,
+    required this.onCopy,
+  });
+
+  final Key actionKey;
+  final String label;
+  final Future<List<EventView>> Function() onCopy;
+
+  @override
+  State<_ReaderCopyAction> createState() => _ReaderCopyActionState();
+}
+
+class _ReaderCopyActionState extends State<_ReaderCopyAction> {
+  Timer? _feedback;
+
+  Future<void> _copy() async {
+    try {
+      final events = await widget.onCopy();
+      if (!mounted) return;
+      _feedback?.cancel();
+      setState(() {
+        _feedback = events.any((event) => event is EventView_ClipboardCopied)
+            ? Timer(
+                KDurations.fieldCopied,
+                () => setState(() => _feedback = null),
+              )
+            : null;
+      });
+    } on OpenErrorView catch (error) {
+      if (!mounted) return;
+      _feedback?.cancel();
+      setState(() => _feedback = null);
+      showToast(context, errorText(error));
+    }
   }
+
+  @override
+  void dispose() {
+    _feedback?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => KIconAction(
+    key: widget.actionKey,
+    label: widget.label,
+    glyph: _feedback == null ? Glyph.copy : Glyph.check,
+    style: KIconActionStyle.round,
+    preventRepeat: true,
+    onPressed: _copy,
+  );
 }
 
 /// 垂直居中的密码掩码圆点，避免中文字体下 `•` 基线偏低。

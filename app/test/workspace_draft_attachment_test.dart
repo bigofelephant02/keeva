@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/workspace_draft.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
@@ -120,8 +119,12 @@ void main() {
     expect(receipt.read?.bytes, Uint8List(3));
     final remove = find.bySemanticsLabel('移除合成交接清单_v2.txt');
     expect(remove, findsOneWidget);
-    await t.ensureVisible(remove);
+    await scrollTo(t, remove);
     expect(find.text('148 B'), findsOneWidget);
+    await t.tap(remove);
+    await t.pumpAndSettle();
+    expect(api.updates.last.change.kind, DraftChangeKindView.removeAttachment);
+    expect(api.updates.last.change.text, '合成交接清单_v2.txt');
   });
 
   testWidgets('同名对话框只交回继续替换或取消，更新后显示待替换', (t) async {
@@ -227,12 +230,11 @@ void main() {
         ),
       ],
     );
-    await edit(t);
+    await edit(t, phone: true);
     await scrollTo(t, button);
     await t.tap(button);
     await t.pump();
-    final host = t.widget<AppShell>(find.byType(AppShell)).host;
-    await host.run(lock());
+    await t.tap(workspaceKey('workspace-draft-lock'));
     await t.pumpAndSettle();
     expect(workspaceKey('workspace-draft-editor'), findsNothing);
     selection.complete(selectedFile);

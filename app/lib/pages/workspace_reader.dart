@@ -63,16 +63,6 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
     }
   }
 
-  Future<void> _copy(String key) async {
-    try {
-      await widget.host.run(
-        workspaceCopy(session: widget.session, id: widget.entry.id, key: key),
-      );
-    } on OpenErrorView catch (error) {
-      if (mounted) showToast(context, errorText(error));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
@@ -88,14 +78,6 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
           );
     final single = widget.onBack != null;
     final actions = <Widget>[
-      if (!entry.recycled)
-        KIconAction(
-          key: const Key('workspace-favorite'),
-          label: widget.favorite ? '取消收藏' : '收藏条目',
-          glyph: Glyph.star,
-          selected: widget.favorite,
-          onPressed: widget.onFavorite,
-        ),
       if (widget.onEdit != null)
         KButton(
           '编辑',
@@ -104,25 +86,29 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
           kind: KButtonKind.tonal,
           onPressed: widget.onEdit,
         ),
-      if (widget.onStructure case final submit?) ...[
-        if (entry.recycled)
-          KButton(
-            '恢复',
-            key: const Key('workspace-entry-restore'),
-            kind: KButtonKind.tonal,
-            onPressed: () => submit(
-              _StructureRequest.entry(
-                StructureIntentKindView.restore,
-                entry.id,
-              ),
-            ),
+      if (widget.onStructure case final submit? when entry.recycled)
+        KButton(
+          '恢复',
+          key: const Key('workspace-entry-restore'),
+          kind: KButtonKind.tonal,
+          onPressed: () => submit(
+            _StructureRequest.entry(StructureIntentKindView.restore, entry.id),
           ),
+        ),
+      if (!entry.recycled)
+        KIconAction(
+          key: const Key('workspace-favorite'),
+          label: widget.favorite ? '取消收藏' : '收藏条目',
+          glyph: Glyph.star,
+          selected: widget.favorite,
+          onPressed: widget.onFavorite,
+        ),
+      if (widget.onStructure case final submit?)
         _EntryStructureMenu(
           entry: entry,
           recycleEnabled: widget.recycleEnabled,
           onOpen: submit,
         ),
-      ],
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -132,6 +118,7 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
             children: [
               KIconAction(
                 key: const Key('workspace-back'),
+                style: KIconActionStyle.liquidToolbar,
                 label: '返回',
                 glyph: Glyph.back,
                 onPressed: back,
@@ -163,6 +150,9 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
                         visibleTitle: entry.title,
                         session: widget.session,
                         large: true,
+                        compact:
+                            MediaQuery.sizeOf(context).width <
+                            KBreakpoint.medium,
                       ),
                       title: Text(
                         entry.title ?? '（无标题）',
@@ -193,14 +183,20 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
                         id: entry.id,
                         key: key,
                       ),
-                      onCopy: _copy,
+                      onCopy: (key) => widget.host.run(
+                        workspaceCopy(
+                          session: widget.session,
+                          id: entry.id,
+                          key: key,
+                        ),
+                      ),
                       onWebsite: entry.recycled ? null : _openWebsite,
                     ),
                     if (d.tags.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: KSpace.lg),
                         child: Wrap(
-                          spacing: KSpace.sm,
+                          spacing: KSpace.xs,
                           runSpacing: KSpace.xs,
                           children: [
                             for (final tag in d.tags)
@@ -226,12 +222,6 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
                           ],
                         ),
                       ),
-                    _WorkspaceTotp(
-                      key: ValueKey(widget.entry.id),
-                      session: widget.session,
-                      entryId: widget.entry.id,
-                      host: widget.host,
-                    ),
                     _WorkspaceReaderMedia(
                       session: widget.session,
                       entry: entry,
@@ -359,28 +349,20 @@ class _WorkspaceReadingLocation extends StatelessWidget {
       constraints: BoxConstraints(minHeight: ui.actionExtent),
       child: label.isEmpty
           ? const SizedBox.shrink()
-          : Padding(
-              padding: EdgeInsets.symmetric(horizontal: ui.metrics.buttonPadH),
-              child: Center(
-                widthFactor: 1,
-                heightFactor: 1,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: KSpace.iconLabel,
-                  children: [
-                    GlyphIcon(
-                      Glyph.folder,
-                      size: ui.metrics.buttonIcon,
-                      color: ink,
+          : Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: KSpace.iconLabel,
+                children: [
+                  GlyphIcon(Glyph.folder, size: KIconSize.sm, color: ink),
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: ui.style(ui.type.caption, color: ink),
                     ),
-                    Flexible(
-                      child: Text(
-                        label,
-                        style: ui.style(ui.type.control, color: ink),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
     );
@@ -388,12 +370,29 @@ class _WorkspaceReadingLocation extends StatelessWidget {
 }
 
 class _WorkspaceFieldsHeading extends StatelessWidget {
-  const _WorkspaceFieldsHeading();
+  const _WorkspaceFieldsHeading({this.trailing});
+
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    return Text('字段', style: ui.style(ui.type.rowTitle));
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: ui.actionExtent),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '字段',
+              style: ui
+                  .style(ui.type.control, color: ui.colors.onSurfaceVariant)
+                  .copyWith(fontWeight: FontWeight.w500),
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
   }
 }
 
@@ -433,10 +432,17 @@ class _ReaderNotes extends StatelessWidget {
           else
             SelectionArea(child: Text(text, style: style)),
           if (long)
-            KButton(
-              expanded ? '收起备注' : '展开备注',
-              kind: KButtonKind.quiet,
+            KListAction(
+              label: expanded ? '收起备注' : '展开备注',
               onPressed: onToggle,
+              child: Align(
+                widthFactor: 1,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  expanded ? '收起备注' : '展开备注',
+                  style: ui.style(ui.type.control, color: ui.colors.primary),
+                ),
+              ),
             ),
         ],
       );

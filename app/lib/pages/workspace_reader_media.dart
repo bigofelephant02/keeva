@@ -76,38 +76,45 @@ class _WorkspaceReaderMediaState extends State<_WorkspaceReaderMedia> {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    if (_error != null) {
-      return KButton('重试读取附件和历史', onPressed: () => setState(_load));
-    }
     final count = '${_versions.length} 个版本';
     return Padding(
       padding: const EdgeInsets.only(top: KSpace.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: KSpace.xs,
         children: [
-          for (final attachment in _attachments)
-            _AttachmentRow(
-              key: ValueKey(attachment.id),
-              attachment: attachment,
-              onExport: () => _exportAttachment(
-                context,
-                host: widget.host,
-                session: widget.session,
-                entryId: widget.entry.id,
-                attachmentId: attachment.id,
-              ),
-              onPreview: attachment.previewable
-                  ? (origin) => widget.onOpen(
-                      _ReadAttachmentRequest(
-                        widget.entry.id,
-                        origin,
-                        attachment,
-                      ),
-                    )
-                  : null,
-            ),
-          if (_versions.isEmpty)
+          _WorkspaceRelatedFields(
+            key: ValueKey(widget.entry.id),
+            session: widget.session,
+            entryId: widget.entry.id,
+            host: widget.host,
+            attachments: [
+              if (_error == null)
+                for (final attachment in _attachments)
+                  _AttachmentRow(
+                    key: ValueKey(attachment.id),
+                    attachment: attachment,
+                    onExport: () => _exportAttachment(
+                      context,
+                      host: widget.host,
+                      session: widget.session,
+                      entryId: widget.entry.id,
+                      attachmentId: attachment.id,
+                    ),
+                    onPreview: attachment.previewable
+                        ? (origin) => widget.onOpen(
+                            _ReadAttachmentRequest(
+                              widget.entry.id,
+                              origin,
+                              attachment,
+                            ),
+                          )
+                        : null,
+                  ),
+            ],
+          ),
+          if (_error != null)
+            KButton('重试读取附件和历史', onPressed: () => setState(_load))
+          else if (_versions.isEmpty)
             Semantics(
               key: const Key('workspace-history'),
               label: '条目历史，$count',
@@ -238,14 +245,16 @@ class _AttachmentRowState extends State<_AttachmentRow> {
     final ui = KUi.of(context);
     final c = ui.colors;
     final file = widget.attachment;
-    return _WorkspaceRelatedCard(
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: KSpace.md),
       child: Row(
         spacing: KSpace.sm,
         children: [
-          _WorkspaceBadge(
-            icon: const IdentityGlyphIcon(IdentityGlyph.paperclip),
-            fill: c.orangeC,
-            ink: c.onOrangeC,
+          _workspaceFieldBadge(
+            const IdentityGlyphIcon(IdentityGlyph.paperclip),
+            c.orangeC,
+            c.onOrangeC,
+            compact: MediaQuery.sizeOf(context).width < KBreakpoint.medium,
           ),
           Expanded(
             child: Column(
@@ -262,6 +271,7 @@ class _AttachmentRowState extends State<_AttachmentRow> {
           if (widget.onPreview case final preview?)
             KIconAction(
               key: const Key('workspace-attachment-preview'),
+              style: KIconActionStyle.round,
               label: '预览 ${file.name}',
               glyph: Glyph.eye,
               focusNode: _previewFocus,
@@ -270,6 +280,7 @@ class _AttachmentRowState extends State<_AttachmentRow> {
           if (widget.onExport != null)
             KIconAction(
               key: const Key('workspace-attachment-export'),
+              style: KIconActionStyle.round,
               label: '保存到本机 ${file.name}',
               glyph: Glyph.download,
               preventRepeat: true,
@@ -286,28 +297,10 @@ String _formatAttachmentSize(BigInt size) {
   const megabyte = kilobyte * kilobyte;
   if (size < BigInt.from(kilobyte)) return '$size B';
   if (size < BigInt.from(megabyte)) {
-    return '${(size.toDouble() / kilobyte).toStringAsFixed(1)} KB';
+    return '${(size.toDouble() / kilobyte).toStringAsFixed(1)} KiB';
   }
-  return '${(size.toDouble() / megabyte).toStringAsFixed(1)} MB';
-}
-
-class _WorkspaceRelatedCard extends StatelessWidget {
-  const _WorkspaceRelatedCard({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = KUi.of(context).colors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(color: c.outline),
-        borderRadius: BorderRadius.circular(KRadius.row),
-      ),
-      child: Padding(padding: const EdgeInsets.all(KSpace.md), child: child),
-    );
-  }
+  final amount = '${(size.toDouble() / megabyte).toStringAsFixed(1)} MiB';
+  return size >= BigInt.from(10 * megabyte) ? '$amount · 较大附件，保存可能较慢' : amount;
 }
 
 class _AttachmentName extends StatelessWidget {
@@ -354,112 +347,6 @@ class _AttachmentName extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ReaderMediaPanel extends StatelessWidget {
-  const _ReaderMediaPanel({
-    required this.title,
-    required this.icon,
-    required this.onClose,
-    required this.compact,
-    required this.width,
-    required this.height,
-    required this.child,
-    this.subtitle,
-  });
-
-  final String title;
-  final String? subtitle;
-  final Widget icon;
-  final VoidCallback onClose;
-  final bool compact;
-  final double width, height;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final ui = KUi.of(context);
-    final c = ui.colors;
-    final inset = MediaQuery.viewInsetsOf(context).bottom;
-    final edge = compact ? KSpace.md : KSpace.lg;
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(edge, edge, edge, edge + inset),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: width, maxHeight: height),
-          child: Semantics(
-            scopesRoute: true,
-            namesRoute: true,
-            explicitChildNodes: true,
-            label: title,
-            child: FocusScope(
-              child: Material(
-                color: c.surface,
-                shape: RoundedRectangleBorder(
-                  side: BorderSide(color: c.outline),
-                  borderRadius: BorderRadius.circular(KRadius.dialog),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        KSpace.lg,
-                        KSpace.md,
-                        KSpace.sm,
-                        KSpace.md,
-                      ),
-                      child: Row(
-                        spacing: KSpace.sm,
-                        children: [
-                          _WorkspaceBadge(
-                            icon: icon,
-                            fill: c.blueC,
-                            ink: c.onBlueC,
-                          ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  title,
-                                  style: ui.style(KTypeTokens.workspaceHeading),
-                                ),
-                                if (subtitle case final text?)
-                                  Text(
-                                    text,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: ui.style(
-                                      ui.type.caption,
-                                      color: c.onSurfaceVariant,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          KIconAction(
-                            key: const Key('workspace-media-close'),
-                            label: '关闭',
-                            glyph: Glyph.close,
-                            autofocus: true,
-                            onPressed: onClose,
-                          ),
-                        ],
-                      ),
-                    ),
-                    Divider(height: KStroke.border, color: c.outline),
-                    Expanded(child: child),
-                  ],
-                ),
-              ),
-            ),
           ),
         ),
       ),
@@ -570,9 +457,11 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
       });
       widget.onDeleted();
       showToast(context, '已删除历史版本');
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _versionFocus.requestFocus();
-      });
+      if (_versions.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _versionFocus.requestFocus();
+        });
+      }
     } on DraftSaveIssueView catch (error) {
       if (mounted) {
         setState(() => _confirmDelete = null);
@@ -599,7 +488,9 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
     final list = versions.isEmpty
         ? null
         : ColoredBox(
-            color: ui.colors.container,
+            color: ui.liquid && !compact
+                ? ui.colors.container.withValues(alpha: .62)
+                : ui.colors.container,
             child: ListView.builder(
               key: const PageStorageKey('workspace-history-version-list'),
               primary: false,
@@ -651,14 +542,24 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
                 ? () => setState(() => _confirmDelete = versions[_selected])
                 : null,
           );
-    final panel = _ReaderMediaPanel(
+    final panel = KDialogShell(
+      key: ValueKey(versions.isEmpty),
       title: '条目历史',
+      leading: _workspaceFieldBadge(
+        const GlyphIcon(Glyph.versions),
+        ui.colors.blueC,
+        ui.colors.onBlueC,
+      ),
       subtitle: widget.request.title,
-      icon: const GlyphIcon(Glyph.versions),
       compact: compact,
-      width: KReadMedia.historyWidth,
-      height: KReadMedia.historyHeight,
+      maxWidth: KReadMedia.historyWidth,
+      maxHeight: KReadMedia.historyHeight,
+      scrollable: false,
+      expandBody: versions.isNotEmpty,
+      bodyPadding: EdgeInsets.zero,
       onClose: widget.onClose,
+      closeKey: const Key('workspace-media-close'),
+      focusClose: true,
       child: PageStorage(
         bucket: _state,
         child: switch ((list, detail)) {
@@ -666,14 +567,47 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
             errorText(_reloadIssue),
             retry: () => setState(_reloadVersions),
           ),
-          (null, _) => const _WorkspaceMessage('暂无历史版本'),
+          (null, _) => Padding(
+            padding: const EdgeInsets.all(KSpace.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: KSpace.sm,
+              children: [
+                Container(
+                  width: KIconSize.entrySlotDetailCompact,
+                  height: KIconSize.entrySlotDetailCompact,
+                  decoration: BoxDecoration(
+                    color: ui.colors.container,
+                    borderRadius: BorderRadius.circular(KRadius.row),
+                  ),
+                  alignment: Alignment.center,
+                  child: GlyphIcon(
+                    Glyph.versions,
+                    size: KIconSize.emptyMarkArt,
+                    color: ui.colors.onSurfaceVariant,
+                  ),
+                ),
+                Text(
+                  '暂无历史版本',
+                  style: ui.style(
+                    ui.type.body,
+                    color: ui.colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
           (final list?, final _) when compact && !_showVersion => list,
           (_, final detail?) when compact => detail,
           (final list?, final detail?) => Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(width: KReadMedia.versionListWidth, child: list),
-              VerticalDivider(color: ui.colors.outline, width: KStroke.border),
+              VerticalDivider(
+                color: ui.liquid ? ui.workspaceRim : ui.colors.outline,
+                width: KStroke.border,
+                thickness: KStroke.border,
+              ),
               Expanded(child: detail),
             ],
           ),
@@ -687,11 +621,12 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
       fit: StackFit.expand,
       children: [
         ExcludeSemantics(child: ExcludeFocus(child: panel)),
-        ModalBarrier(color: ui.colors.scrim, dismissible: false),
+        const KModalScrim(dismissible: false),
         FocusScope(
           child: KConfirmation(
             title: '永久删除此历史版本？',
-            detail: '${_historyDate(confirmation)}。删除后无法恢复。',
+            subject: _historyDate(confirmation),
+            detail: '删除后无法恢复。',
             cancel: '取消',
             action: _deleting ? '正在删除…' : '永久删除',
             danger: true,
@@ -770,21 +705,6 @@ class _WorkspaceHistoryDetailState extends State<_WorkspaceHistoryDetail> {
     }
   }
 
-  Future<void> _copy(String key) async {
-    try {
-      await widget.host.run(
-        workspaceHistoryCopy(
-          session: widget.session,
-          entryId: widget.entryId,
-          versionId: widget.version.id,
-          key: key,
-        ),
-      );
-    } on OpenErrorView catch (error) {
-      if (mounted) showToast(context, errorText(error));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
@@ -820,6 +740,7 @@ class _WorkspaceHistoryDetailState extends State<_WorkspaceHistoryDetail> {
                     KMenuRow(
                       key: const Key('workspace-history-delete'),
                       label: '永久删除此版本…',
+                      destructive: true,
                       leading: const GlyphIcon(Glyph.trash),
                       onPressed: delete,
                     ),
@@ -861,26 +782,34 @@ class _WorkspaceHistoryDetailState extends State<_WorkspaceHistoryDetail> {
                     versionId: widget.version.id,
                     key: key,
                   ),
-                  onCopy: _copy,
+                  onCopy: (key) => widget.host.run(
+                    workspaceHistoryCopy(
+                      session: widget.session,
+                      entryId: widget.entryId,
+                      versionId: widget.version.id,
+                      key: key,
+                    ),
+                  ),
                 ),
                 if (_attachments.isNotEmpty) ...[
                   const SizedBox(height: KSpace.md),
                   Text('附件', style: ui.style(ui.type.section)),
-                  for (final file in _attachments) ...[
-                    const SizedBox(height: KSpace.xs),
-                    _AttachmentRow(
-                      key: ValueKey(file.id),
-                      attachment: file,
-                      onExport: () => _exportAttachment(
-                        context,
-                        host: widget.host,
-                        session: widget.session,
-                        entryId: widget.entryId,
-                        versionId: widget.version.id,
-                        attachmentId: file.id,
+                  const SizedBox(height: KSpace.xs),
+                  _workspaceGlassRows(ui, [
+                    for (final file in _attachments)
+                      _AttachmentRow(
+                        key: ValueKey(file.id),
+                        attachment: file,
+                        onExport: () => _exportAttachment(
+                          context,
+                          host: widget.host,
+                          session: widget.session,
+                          entryId: widget.entryId,
+                          versionId: widget.version.id,
+                          attachmentId: file.id,
+                        ),
                       ),
-                    ),
-                  ],
+                  ]),
                 ],
               ],
             ),
@@ -1015,29 +944,23 @@ class _WorkspaceAttachmentPreviewState
 
   Widget _content(KUi ui) {
     if (_image case final image?) {
-      return ColoredBox(
-        color: ui.colors.container,
-        child: Semantics(
-          image: true,
-          label: widget.request.attachment.name,
-          child: RawImage(
-            key: const Key('workspace-attachment-image'),
-            image: image,
-            fit: BoxFit.contain,
-          ),
+      return Semantics(
+        image: true,
+        label: widget.request.attachment.name,
+        child: RawImage(
+          key: const Key('workspace-attachment-image'),
+          image: image,
+          fit: BoxFit.contain,
         ),
       );
     }
     if (_text case final text?) {
-      return ColoredBox(
+      return SingleChildScrollView(
         key: const Key('workspace-attachment-content'),
-        color: ui.colors.container,
-        child: SingleChildScrollView(
-          primary: false,
-          padding: const EdgeInsets.all(KSpace.lg),
-          child: SelectionArea(
-            child: Text(text, style: ui.monospace(ui.type.body)),
-          ),
+        primary: false,
+        padding: const EdgeInsets.all(KSpace.lg),
+        child: SelectionArea(
+          child: Text(text, style: ui.monospace(ui.type.body)),
         ),
       );
     }
@@ -1057,15 +980,30 @@ class _WorkspaceAttachmentPreviewState
 
   @override
   Widget build(BuildContext context) {
-    return _ReaderMediaPanel(
-      title: '附件预览',
-      subtitle: widget.request.attachment.name,
-      icon: const IdentityGlyphIcon(IdentityGlyph.paperclip),
+    final ui = KUi.of(context);
+    return KDialogShell(
+      title: widget.request.attachment.name,
       compact: widget.compact,
-      width: KReadMedia.historyWidth,
-      height: KReadMedia.historyHeight,
-      onClose: widget.onClose,
-      child: _content(KUi.of(context)),
+      maxWidth: KReadMedia.historyWidth,
+      maxHeight: KReadMedia.historyHeight,
+      scrollable: false,
+      expandBody: true,
+      showClose: false,
+      footer: Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: KButton(
+          '关闭',
+          key: const Key('workspace-media-close'),
+          kind: KButtonKind.neutral,
+          capsule: true,
+          autofocus: true,
+          onPressed: widget.onClose,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(KRadius.row),
+        child: ColoredBox(color: ui.colors.container, child: _content(ui)),
+      ),
     );
   }
 }

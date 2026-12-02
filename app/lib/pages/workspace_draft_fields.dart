@@ -44,7 +44,12 @@ Widget _fieldBadge(KUi ui, String name) {
     'Notes' => (IdentityGlyph.note, c.onOrangeC, c.orangeC),
     _ => (IdentityGlyph.note, c.onNeutralC, c.neutralC),
   };
-  return _WorkspaceBadge(icon: IdentityGlyphIcon(glyph), fill: fill, ink: ink);
+  return _workspaceFieldBadge(
+    IdentityGlyphIcon(glyph),
+    fill,
+    ink,
+    compact: MediaQuery.sizeOf(ui.context).width < KBreakpoint.medium,
+  );
 }
 
 class _DraftText extends StatefulWidget {
@@ -230,116 +235,124 @@ class _DraftFieldRow extends StatelessWidget {
     final name = field.name;
     final label = _fieldLabel(name);
     final secret = field.isProtected || name == 'Password';
-    return Padding(
-      // The row name can change while the custom name input has focus.
-      key: field.fixedName ? null : identity,
-      padding: const EdgeInsets.symmetric(vertical: KSpace.md),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: KSpace.sm,
-        children: [
-          _fieldBadge(ui, name),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: KSpace.xs,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: field.fixedName
-                          ? Text(
-                              label,
-                              style: ui.style(
-                                ui.type.fieldLabel,
-                                color: ui.colors.onSurfaceVariant,
-                              ),
-                            )
-                          : _DraftText(
-                              identity: (identity, true),
-                              label: '字段名称',
-                              accepted: name,
-                              readOnly: readOnly,
-                              unaccepted: onLocalInput,
-                              nextEditGroup: nextEditGroup,
-                              history: history,
-                              onInput: (value, group) => onApply(
-                                DraftChangeView(
-                                  kind: DraftChangeKindView.renameField,
-                                  field: name,
-                                  text: value,
-                                  editGroup: group,
-                                ),
-                              ),
-                            ),
-                    ),
-                    KCheckChoice(
-                      key: Key('draft-protect-$name'),
-                      value: field.isProtected,
-                      label: '保护',
-                      semanticLabel: '保护$label',
-                      onChanged: (value) => onApply(
-                        DraftChangeView(
-                          kind: DraftChangeKindView.setProtection,
-                          field: name,
-                          flag: value,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                _DraftText(
-                  key: GlobalObjectKey<_DraftTextState>(identity),
-                  identity: (identity, false),
-                  label: label,
-                  accepted: field.value,
+    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    final badge = _fieldBadge(ui, name);
+    final header = Row(
+      children: [
+        if (compact) ...[badge, const SizedBox(width: KSpace.sm)],
+        Expanded(
+          child: field.fixedName
+              ? Text(
+                  label,
+                  style: ui.style(
+                    ui.type.fieldLabel,
+                    color: ui.colors.onSurfaceVariant,
+                  ),
+                )
+              : _DraftText(
+                  identity: (identity, true),
+                  label: '字段名称',
+                  accepted: name,
                   readOnly: readOnly,
-                  obscure: secret && !revealed,
-                  multiline: name == 'Notes',
-                  grow: name == 'Notes' && !secret,
                   unaccepted: onLocalInput,
                   nextEditGroup: nextEditGroup,
                   history: history,
                   onInput: (value, group) => onApply(
                     DraftChangeView(
-                      kind: DraftChangeKindView.setValue,
+                      kind: DraftChangeKindView.renameField,
                       field: name,
                       text: value,
                       editGroup: group,
                     ),
                   ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (secret)
-                        KIconAction(
-                          key: Key('draft-reveal-$name'),
-                          label: '${revealed ? '隐藏' : '显示'}$label',
-                          glyph: revealed ? Glyph.eyeOff : Glyph.eye,
-                          onPressed: onShow,
-                        ),
-                      if (onGenerate != null)
-                        KIconAction(
-                          key: const Key('draft-generate-password'),
-                          label: '生成密码',
-                          glyph: Glyph.passwordGenerate,
-                          focusNode: generatorFocus,
-                          onPressed: onGenerate,
-                        ),
-                      KIconAction(
-                        key: Key('draft-remove-$name'),
-                        label: '移除$label',
-                        glyph: Glyph.removeCircle,
-                        onPressed: readOnly ? null : onRemove,
-                      ),
-                    ],
+                ),
+        ),
+        KCompactSwitch(
+          key: Key('draft-protect-$name'),
+          value: field.isProtected,
+          label: '保护',
+          semanticLabel: '保护$label',
+          onChanged: readOnly
+              ? null
+              : (value) => onApply(
+                  DraftChangeView(
+                    kind: DraftChangeKindView.setProtection,
+                    field: name,
+                    flag: value,
                   ),
                 ),
-              ],
+        ),
+        KIconAction(
+          key: Key('draft-remove-$name'),
+          label: '移除$label',
+          glyph: Glyph.removeItem,
+          style: KIconActionStyle.round,
+          onPressed: readOnly ? null : onRemove,
+        ),
+      ],
+    );
+    final input = _DraftText(
+      key: GlobalObjectKey<_DraftTextState>(identity),
+      identity: (identity, false),
+      label: label,
+      accepted: field.value,
+      readOnly: readOnly,
+      obscure: secret && !revealed,
+      multiline: name == 'Notes',
+      grow: name == 'Notes' && !secret,
+      unaccepted: onLocalInput,
+      nextEditGroup: nextEditGroup,
+      history: history,
+      onInput: (value, group) => onApply(
+        DraftChangeView(
+          kind: DraftChangeKindView.setValue,
+          field: name,
+          text: value,
+          editGroup: group,
+        ),
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (secret)
+            KIconAction(
+              key: Key('draft-reveal-$name'),
+              label: '${revealed ? '隐藏' : '显示'}$label',
+              style: KIconActionStyle.round,
+              glyph: revealed ? Glyph.eyeOff : Glyph.eye,
+              onPressed: onShow,
             ),
-          ),
+          if (onGenerate != null)
+            KIconAction(
+              key: const Key('draft-generate-password'),
+              label: '生成密码',
+              glyph: Glyph.generateAction,
+              style: KIconActionStyle.round,
+              focusNode: generatorFocus,
+              onPressed: onGenerate,
+            ),
         ],
       ),
+    );
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: KSpace.xs,
+      children: [header, input],
+    );
+    return Padding(
+      // A custom name can change while its input has focus.
+      key: field.fixedName ? null : identity,
+      padding: const EdgeInsets.symmetric(vertical: KSpace.md),
+      child: compact
+          ? body
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: KSpace.sm,
+              children: [
+                badge,
+                Expanded(child: body),
+              ],
+            ),
     );
   }
 }

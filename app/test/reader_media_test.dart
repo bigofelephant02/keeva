@@ -2,10 +2,16 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/totp.dart';
+import 'package:keelune/src/rust/api/workspace_media.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keelune/theme/theme.dart';
+import 'package:keelune/ui/glyphs.dart';
+import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/reader_media_fixture.dart';
+import 'support/structure_fixture.dart';
 import 'support/workspace_harness.dart';
 
 Future<void> _openImagePreview(WidgetTester t, Finder ready) async {
@@ -21,10 +27,58 @@ Future<void> _openImagePreview(WidgetTester t, Finder ready) async {
   await t.pumpAndSettle();
 }
 
+class _ReaderFixture extends WorkspaceStructureFixture {
+  List<EventView> copyEvents = const [];
+  bool largeAttachment = false;
+
+  @override
+  ReplyView crateApiWorkspaceMediaWorkspaceHistoryCopy({
+    required String session,
+    required String entryId,
+    required String versionId,
+    required String key,
+  }) {
+    super.crateApiWorkspaceMediaWorkspaceHistoryCopy(
+      session: session,
+      entryId: entryId,
+      versionId: versionId,
+      key: key,
+    );
+    return ReplyView(changed: false, effects: const [], events: copyEvents);
+  }
+
+  @override
+  List<WorkspaceAttachmentView> crateApiWorkspaceMediaWorkspaceAttachments({
+    required String session,
+    required String entryId,
+    String? versionId,
+  }) => [
+    ...super.crateApiWorkspaceMediaWorkspaceAttachments(
+      session: session,
+      entryId: entryId,
+      versionId: versionId,
+    ),
+    if (largeAttachment)
+      WorkspaceAttachmentView(
+        id: 'large',
+        name: '合成大附件.bin',
+        size: BigInt.from(10 * 1024 * 1024),
+        previewable: false,
+      ),
+  ];
+}
+
 void main() {
-  final api = ReaderMediaFixture();
+  final api = _ReaderFixture();
   RustLib.initMock(api: api);
-  setUp(api.resetReaderMedia);
+  setUp(() {
+    api
+      ..resetStructure()
+      ..resetReaderMedia()
+      ..totpReply = null
+      ..largeAttachment = false
+      ..copyEvents = const [];
+  });
 
   Finder versionField(String control) => find.descendant(
     of: workspaceKey('workspace-history-detail'),
@@ -61,6 +115,81 @@ void main() {
       t.widget<FocusableActionDetector>(origin).focusNode?.hasFocus,
       isTrue,
     );
+  });
+
+  testWidgets('历史复制只在成功回执后显示对勾，并按时还原', (t) async {
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-history');
+    final copy = versionField('copy-Password');
+    await t.ensureVisible(copy);
+    await t.tap(copy);
+    await t.pump();
+    expect(t.widget<KIconAction>(copy).glyph, Glyph.copy);
+    await t.pump(KDurations.repeatGuard);
+    api.copyEvents = const [EventView.clipboardCopied()];
+    await t.tap(copy);
+    await t.pump();
+    expect(t.widget<KIconAction>(copy).glyph, Glyph.check);
+    expect(find.text('已复制'), findsOneWidget);
+    await t.pump(KDurations.fieldCopied - const Duration(milliseconds: 1));
+    expect(t.widget<KIconAction>(copy).glyph, Glyph.check);
+    await t.pump(const Duration(milliseconds: 1));
+    expect(t.widget<KIconAction>(copy).glyph, Glyph.copy);
+  });
+
+  testWidgets('验证码和附件同卡分行，大附件显示体积和保存提示', (t) async {
+    api.largeAttachment = true;
+    api.totpReply = (_) => TotpCodeView(
+      code: '12345678',
+      validUntilMs: DateTime.now().millisecondsSinceEpoch + 60000,
+    );
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'entry-synthetic');
+    final related = workspaceKey('workspace-related-card');
+    Finder inside(Finder item) => find.descendant(of: related, matching: item);
+    expect(inside(find.text('1234 5678')), findsOneWidget);
+    expect(
+      inside(workspaceKey('workspace-attachment-export')),
+      findsNWidgets(3),
+    );
+    expect(inside(find.byType(Divider)), findsNWidgets(3));
+    expect(inside(find.text('148 B')), findsOneWidget);
+    expect(inside(find.text('9.6 KiB')), findsOneWidget);
+    expect(inside(find.text('10.0 MiB · 较大附件，保存可能较慢')), findsOneWidget);
+  });
+
+  testWidgets('删除末个历史版本后收缩对话框并显示空态', (t) async {
+    api.deleted.add(('synthetic', 'older', true));
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-history');
+    final surface = find.descendant(
+      of: find.byType(KDialogShell),
+      matching: find.byType(KGlassSurface),
+    );
+    final fullHeight = t.getSize(surface).height;
+    await tapWorkspace(t, 'workspace-history-actions');
+    await tapWorkspace(t, 'workspace-history-delete');
+    expect(
+      t.widget<KConfirmation>(find.byType(KConfirmation)).subject,
+      isNotEmpty,
+    );
+    await t.tap(find.text('永久删除'));
+    await t.pumpAndSettle();
+    expect(find.text('暂无历史版本'), findsOneWidget);
+    expect(t.getSize(surface).height, lessThan(fullHeight));
+    final close = find.descendant(
+      of: workspaceKey('workspace-media-close'),
+      matching: find.byType(FocusableActionDetector),
+    );
+    expect(
+      t.widget<FocusableActionDetector>(close).focusNode?.hasFocus,
+      isTrue,
+    );
+    expect(workspaceKey('workspace-history-detail'), findsNothing);
+    await tapWorkspace(t, 'workspace-media-close');
+    expect(find.byType(KDialogShell), findsNothing);
   });
 
   testWidgets('手机先显示版本列表，返回版本列表仍能选择前一个版本', (t) async {
@@ -184,6 +313,7 @@ void main() {
     await tapWorkspace(t, 'entry-synthetic');
     final history = workspaceKey('workspace-history');
     expect(history, findsOneWidget);
+    expect(workspaceKey('workspace-related-card'), findsNothing);
     expect(
       find.descendant(of: history, matching: find.byType(RotatedBox)),
       findsNothing,

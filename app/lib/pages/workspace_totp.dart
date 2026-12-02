@@ -1,22 +1,25 @@
 part of 'app_shell.dart';
 
-class _WorkspaceTotp extends StatefulWidget {
-  const _WorkspaceTotp({
+class _WorkspaceRelatedFields extends StatefulWidget {
+  const _WorkspaceRelatedFields({
     super.key,
     required this.session,
     required this.entryId,
     required this.host,
+    required this.attachments,
   });
 
   final String session;
   final String entryId;
   final EffectHost host;
+  final List<Widget> attachments;
 
   @override
-  State<_WorkspaceTotp> createState() => _WorkspaceTotpState();
+  State<_WorkspaceRelatedFields> createState() =>
+      _WorkspaceRelatedFieldsState();
 }
 
-class _WorkspaceTotpState extends State<_WorkspaceTotp>
+class _WorkspaceRelatedFieldsState extends State<_WorkspaceRelatedFields>
     with WidgetsBindingObserver {
   TotpCodeView? _value;
   Timer? _timer;
@@ -62,16 +65,6 @@ class _WorkspaceTotpState extends State<_WorkspaceTotp>
     if (state == AppLifecycleState.resumed) setState(_read);
   }
 
-  Future<void> _copy() async {
-    try {
-      await widget.host.run(
-        workspaceCopyTotp(session: widget.session, id: widget.entryId),
-      );
-    } on OpenErrorView catch (error) {
-      if (mounted) showToast(context, errorText(error));
-    }
-  }
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -83,9 +76,21 @@ class _WorkspaceTotpState extends State<_WorkspaceTotp>
   @override
   Widget build(BuildContext context) {
     final value = _value;
-    if (value == null) return const SizedBox.shrink();
-
+    if (value == null && widget.attachments.isEmpty) {
+      return const SizedBox.shrink();
+    }
     final ui = KUi.of(context);
+    return Padding(
+      key: const Key('workspace-related-card'),
+      padding: const EdgeInsets.only(bottom: KSpace.xs),
+      child: _workspaceGlassRows(ui, [
+        if (value != null) _codeRow(ui, value),
+        ...widget.attachments,
+      ]),
+    );
+  }
+
+  Widget _codeRow(KUi ui, TotpCodeView value) {
     final colors = ui.colors;
     final remaining = _remainingMs;
     final amount = remaining > 0 ? (remaining + 999) ~/ 1000 : 0;
@@ -99,50 +104,50 @@ class _WorkspaceTotpState extends State<_WorkspaceTotp>
       color: colors.onSurfaceVariant,
     );
     final timerStyle = labelStyle.copyWith(fontFeatures: tabular);
-    final codeStyle = ui.style(ui.type.section).copyWith(fontFeatures: tabular);
+    final codeStyle = ui
+        .style(KTypeTokens.totpCode)
+        .copyWith(fontFeatures: tabular, letterSpacing: 1.5);
 
     return Padding(
-      padding: const EdgeInsets.only(top: KSpace.md),
-      child: _WorkspaceRelatedCard(
-        child: Row(
-          children: [
-            _WorkspaceBadge(
-              icon: const GlyphIcon(Glyph.timer),
-              fill: colors.tealC,
-              ink: colors.onTealC,
-            ),
-            const SizedBox(width: KSpace.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('一次性验证码', style: labelStyle),
-                  Text(display, style: codeStyle),
-                ],
-              ),
-            ),
-            const SizedBox(width: KSpace.xs),
-            Stack(
-              alignment: AlignmentDirectional.centerEnd,
+      padding: const EdgeInsets.symmetric(vertical: KSpace.md),
+      child: Row(
+        children: [
+          _workspaceFieldBadge(
+            const IdentityGlyphIcon(IdentityGlyph.timer),
+            colors.tealC,
+            colors.onTealC,
+          ),
+          const SizedBox(width: KSpace.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ExcludeSemantics(
-                  child: Opacity(
-                    opacity: 0,
-                    child: Text('剩 000 秒', style: timerStyle),
-                  ),
-                ),
-                Text('剩 $amount 秒', style: timerStyle),
+                Text('一次性验证码', style: labelStyle),
+                Text(display, style: codeStyle),
               ],
             ),
-            KIconAction(
-              key: const Key('workspace-copy-totp'),
-              label: '复制验证码',
-              glyph: Glyph.copy,
-              preventRepeat: true,
-              onPressed: _copy,
+          ),
+          const SizedBox(width: KSpace.xs),
+          Stack(
+            alignment: AlignmentDirectional.centerEnd,
+            children: [
+              ExcludeSemantics(
+                child: Opacity(
+                  opacity: 0,
+                  child: Text('剩 000 秒', style: timerStyle),
+                ),
+              ),
+              Text('剩 $amount 秒', style: timerStyle),
+            ],
+          ),
+          _ReaderCopyAction(
+            actionKey: const Key('workspace-copy-totp'),
+            label: '复制验证码',
+            onCopy: () => widget.host.run(
+              workspaceCopyTotp(session: widget.session, id: widget.entryId),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

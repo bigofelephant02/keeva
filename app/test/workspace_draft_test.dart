@@ -217,8 +217,9 @@ void main() {
       expect(label, findsOneWidget);
       final focused = FocusManager.instance.primaryFocus?.context;
       expect(
-        focused?.findAncestorWidgetOfExactType<KIconAction>()?.label,
-        '关闭',
+        focused?.findAncestorWidgetOfExactType<KIconAction>()?.label ??
+            focused?.findAncestorWidgetOfExactType<KButton>()?.label,
+        panelAction == '完成' ? '完成' : '关闭',
       );
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pumpAndSettle();
@@ -227,7 +228,7 @@ void main() {
       expect(workspaceKey('workspace-draft-editor'), findsOneWidget);
       final returned = FocusManager.instance.primaryFocus?.context;
       expect(
-        returned?.findAncestorWidgetOfExactType<KButton>()?.key,
+        returned?.findAncestorWidgetOfExactType<KListAction>()?.key,
         Key(trigger),
       );
     }
@@ -268,7 +269,7 @@ void main() {
     expect(t.widget<EditableText>(input).focusNode.hasFocus, isTrue);
     t.view.viewInsets = const FakeViewPadding(bottom: keyboard);
     await t.pumpAndSettle();
-    final done = find.widgetWithText(KButton, '完成');
+    final done = find.widgetWithText(KButton, '添加');
     expect(t.getBottomRight(input).dy, lessThan(size.height - keyboard));
     expect(t.getBottomRight(done).dy, lessThan(size.height - keyboard));
     expect(t.getBottomRight(done).dy, greaterThan(size.height - 2 * keyboard));
@@ -466,7 +467,7 @@ void main() {
     await tapWorkspace(t, 'workspace-draft-add-field');
     final custom = workspaceKey('workspace-draft-custom-field');
     expect(custom, findsOneWidget);
-    expect(t.getTopLeft(add).dy, greaterThan(t.getBottomLeft(card).dy));
+    expect(t.getBottomLeft(custom).dy, lessThan(t.getTopLeft(card).dy));
     expect(t.getTopLeft(custom).dy - t.getBottomLeft(add).dy, KSpace.sm);
     expect(workspaceKey('workspace-draft-editor'), findsOneWidget);
     expect(api.updates, isEmpty);
@@ -806,6 +807,43 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('所属分组从草稿当前组打开，返回后可改选同级组', (t) async {
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-edit-entry');
+    await tapWorkspace(t, 'workspace-draft-group');
+    final panel = find.byType(KDialogShell);
+    expect(api.workspaceQueries.last.scope.value, 'work');
+    await t.tap(inside(panel, find.bySemanticsLabel('返回')));
+    await t.pumpAndSettle();
+    await t.tap(inside(panel, find.text('个人')));
+    await t.pumpAndSettle();
+    await t.tap(inside(panel, find.text('选定此分组')));
+    await t.pumpAndSettle();
+    expect(api.updates.single.change.kind, DraftChangeKindView.setGroup);
+    expect(api.updates.single.change.text, 'home');
+    await tapWorkspace(t, 'workspace-draft-group');
+    expect(api.workspaceQueries.last.scope.value, 'home');
+  });
+
+  testWidgets('窄屏大字号输入期间可点击保存', (t) async {
+    api.saveReply = (_) async => throw DraftSaveIssueView.writeFailed;
+    await mountWorkspace(t, api, size: const Size(320, 740), textScale: 1.8);
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-edit-entry');
+    final title = field('workspace-draft-title');
+    await t.enterText(title, '合成修改');
+    t.view.viewInsets = const FakeViewPadding(bottom: 320);
+    await t.pumpAndSettle();
+    expect(t.widget<EditableText>(title).focusNode.hasFocus, isTrue);
+    final save = workspaceKey('workspace-draft-save');
+    expect(save.hitTestable(), findsOneWidget);
+    await t.tap(save);
+    await t.pumpAndSettle();
+    expect(api.saved, hasLength(1));
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('从分组新建携带预选，勾选标签立即更新草稿', (t) async {
     await mountWorkspace(t, api);
     await tapWorkspace(t, 'group-work');
@@ -822,12 +860,31 @@ void main() {
     await tapWorkspace(t, 'workspace-draft-tags');
     await tapWorkspace(t, 'draft-tag-工作');
     expect(api.updates.single.change.tags, ['团队', '工作']);
+    await t.tap(find.widgetWithText(KButton, '新建标签'));
+    await t.pumpAndSettle();
+    final input = inside(find.byType(KDialogShell), find.byType(EditableText));
+    expect(t.widget<EditableText>(input).focusNode.hasFocus, isTrue);
+    await t.enterText(input, '合成标签');
+    await t.pump();
+    await t.tap(inside(find.byType(KDialogShell), find.text('添加')));
+    await t.pumpAndSettle();
+    expect(api.updates.last.change.tags, ['团队', '工作', '合成标签']);
     await t.tap(find.text('完成'));
     await t.pumpAndSettle();
     expect(workspaceKey('workspace-draft-editor'), findsOneWidget);
   });
 
-  testWidgets('新建时按 Rust 返回的模板显示验证码设置', (t) async {
+  testWidgets('更换模板会移除字段时，只在确认后提交', (t) async {
+    api.projectUpdate = (_, reply, change) {
+      if (change.kind == DraftChangeKindView.setTemplate &&
+          change.flag != true) {
+        throw const DraftIssueView(
+          kind: DraftIssueKindView.templateWouldRemoveFields,
+          fields: ['UserName'],
+        );
+      }
+      return reply;
+    };
     await mountWorkspace(t, api, size: const Size(1280, 1200));
     await tapWorkspace(t, 'workspace-new-entry');
     final totp = workspaceKey('workspace-draft-totp');
@@ -837,6 +894,18 @@ void main() {
     await t.tap(find.text('安全笔记'));
     await t.pumpAndSettle();
     expect(api.updates.single.change.template, DraftTemplateView.secureNote);
+    expect(api.current!.template, DraftTemplateView.login);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(api.updates, hasLength(1));
+    expect(totp, findsOneWidget);
+    await tapWorkspace(t, 'workspace-draft-template');
+    await t.tap(find.text('安全笔记'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(KButton, '更换'));
+    await t.pumpAndSettle();
+    expect(api.updates.last.change.flag, isTrue);
+    expect(api.current!.template, DraftTemplateView.secureNote);
     expect(totp, findsNothing);
   });
 
@@ -859,7 +928,19 @@ void main() {
     );
     await mountWorkspace(t, api);
     await tapWorkspace(t, 'workspace-draft-totp');
-    expect(workspaceKey('workspace-draft-prompt-input'), findsOneWidget);
+    final input = field('workspace-draft-prompt-input');
+    await t.enterText(input, 'synthetic-replacement');
+    await t.pump();
+    await t.tap(
+      find.descendant(
+        of: find.byType(KDialogShell),
+        matching: find.widgetWithText(KButton, '更换'),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(api.updates.single.change.kind, DraftChangeKindView.setTotp);
+    expect(api.updates.single.change.text, 'synthetic-replacement');
+    expect(workspaceKey('workspace-draft-prompt-input'), findsNothing);
   });
 
   testWidgets('等待实际保存回执，重复快捷键不提交，失败时保留输入', (t) async {

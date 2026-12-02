@@ -13,13 +13,15 @@ extension on _WorkspaceDraftEditorState {
     (close) => _DraftGroupPicker(
       session: widget.session,
       root: widget.root,
+      groupId: _draft.groupId,
+      groupName: _currentGroupName,
       compact: widget.compact,
       onClose: close,
-      onSelect: (group) {
+      onSelect: (id, name) {
         if (_apply(
-          DraftChangeView(kind: DraftChangeKindView.setGroup, text: group.id),
+          DraftChangeView(kind: DraftChangeKindView.setGroup, text: id),
         )) {
-          _groupNames[group.id] = group.name;
+          _groupNames[id] = name;
           close();
         }
       },
@@ -163,10 +165,11 @@ extension on _WorkspaceDraftEditorState {
   }
 
   void _setTotp() => _openPrompt(
+    origin: _totpFocus,
     (close) => _DraftTextPrompt(
-      title: '一次性验证码',
+      title: _draft.hasTotp ? '更换验证码' : '设置验证码',
       field: '密钥或配置链接',
-      action: '完成',
+      action: _draft.hasTotp ? '更换' : '添加',
       obscure: true,
       compact: widget.compact,
       onClose: close,
@@ -179,87 +182,127 @@ extension on _WorkspaceDraftEditorState {
   Widget _details(KUi ui) {
     final c = ui.colors;
     final template = _draft.template ?? DraftTemplateView.login;
-    return Column(
-      spacing: KSpace.sm,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: KButton(
-            _draft.tags.isEmpty ? '标签' : '标签 · ${_draft.tags.join('、')}',
-            key: const Key('workspace-draft-tags'),
-            focusNode: _tagFocus,
-            kind: KButtonKind.tonal,
-            glyph: Glyph.tag,
-            onPressed: _pickTags,
-          ),
-        ),
-        if (template == DraftTemplateView.login || _draft.hasTotp)
-          _DraftRelatedRow(
-            title: '一次性验证码',
-            icon: const GlyphIcon(Glyph.timer),
-            fill: c.tealC,
-            ink: c.onTealC,
-            trailing: [
-              KButton(
-                _draft.hasTotp ? '更换' : '设置',
-                key: const Key('workspace-draft-totp'),
-                kind: KButtonKind.tealTonal,
-                onPressed: _setTotp,
-              ),
-              if (_draft.hasTotp)
-                KIconAction(
-                  glyph: Glyph.removeCircle,
-                  label: '移除一次性验证码',
-                  onPressed: () => _apply(
-                    const DraftChangeView(kind: DraftChangeKindView.removeTotp),
-                  ),
-                ),
-            ],
-          ),
+    final tags = _draft.tags.isEmpty ? '无标签' : _draft.tags.join('、');
+    final rows = <Widget>[
+      if (template == DraftTemplateView.login || _draft.hasTotp)
         _DraftRelatedRow(
-          title: '附件',
-          icon: const IdentityGlyphIcon(IdentityGlyph.paperclip),
-          fill: c.orangeC,
-          ink: c.onOrangeC,
-          detail: _draft.attachments.isEmpty
-              ? null
-              : '${_draft.attachments.length} 个附件',
+          title: '一次性验证码',
+          icon: const IdentityGlyphIcon(IdentityGlyph.timer),
+          detail: _draft.hasTotp ? '已设置' : null,
+          fill: c.tealC,
+          ink: c.onTealC,
           trailing: [
             KButton(
-              '添加附件',
-              key: const Key('workspace-draft-add-attachment'),
-              focusNode: _attachmentFocus,
-              kind: KButtonKind.orangeTonal,
-              glyph: Glyph.plus,
-              busy: _addingAttachment && _attachmentDecision == null,
-              onPressed: _busy ? null : _pickAttachment,
+              _draft.hasTotp ? '更换' : '设置',
+              key: const Key('workspace-draft-totp'),
+              focusNode: _totpFocus,
+              kind: KButtonKind.tealTonal,
+              onPressed: _setTotp,
+            ),
+            if (_draft.hasTotp)
+              KIconAction(
+                glyph: Glyph.removeItem,
+                style: KIconActionStyle.round,
+                label: '移除一次性验证码',
+                onPressed: () => _apply(
+                  const DraftChangeView(kind: DraftChangeKindView.removeTotp),
+                ),
+              ),
+          ],
+        ),
+      _DraftRelatedRow(
+        title: '附件',
+        icon: const IdentityGlyphIcon(IdentityGlyph.paperclip),
+        fill: c.orangeC,
+        ink: c.onOrangeC,
+        detail: _draft.attachments.isEmpty
+            ? null
+            : '${_draft.attachments.length} 个附件',
+        trailing: [
+          KButton(
+            '添加附件',
+            key: const Key('workspace-draft-add-attachment'),
+            focusNode: _attachmentFocus,
+            kind: KButtonKind.orangeTonal,
+            glyph: Glyph.plus,
+            busy: _addingAttachment && _attachmentDecision == null,
+            onPressed: _busy ? null : _pickAttachment,
+          ),
+        ],
+      ),
+      for (final file in _draft.attachments)
+        _DraftRelatedRow(
+          title: file.name,
+          attachmentName: true,
+          icon: const IdentityGlyphIcon(IdentityGlyph.note),
+          fill: c.container,
+          ink: c.onSurfaceVariant,
+          detail: file.state == DraftAttachmentStateView.replacement
+              ? '${_formatAttachmentSize(file.size)} · 待替换'
+              : _formatAttachmentSize(file.size),
+          trailing: [
+            KIconAction(
+              glyph: Glyph.removeItem,
+              style: KIconActionStyle.round,
+              label: '移除${file.name}',
+              onPressed: () => _apply(
+                DraftChangeView(
+                  kind: DraftChangeKindView.removeAttachment,
+                  text: file.name,
+                ),
+              ),
             ),
           ],
         ),
-        for (final file in _draft.attachments)
-          _DraftRelatedRow(
-            title: file.name,
-            attachmentName: true,
-            icon: const IdentityGlyphIcon(IdentityGlyph.paperclip),
-            fill: c.orangeC,
-            ink: c.onOrangeC,
-            detail: file.state == DraftAttachmentStateView.replacement
-                ? '${_formatAttachmentSize(file.size)} · 待替换'
-                : _formatAttachmentSize(file.size),
-            trailing: [
-              KIconAction(
-                glyph: Glyph.removeCircle,
-                label: '移除${file.name}',
-                onPressed: () => _apply(
-                  DraftChangeView(
-                    kind: DraftChangeKindView.removeAttachment,
-                    text: file.name,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: KSpace.sm,
+      children: [
+        KGlassSurface.fieldCard(
+          ui,
+          compact: widget.compact,
+          child: KListAction(
+            key: const Key('workspace-draft-tags'),
+            label: '标签，$tags',
+            focusNode: _tagFocus,
+            onPressed: _pickTags,
+            child: Padding(
+              padding: const EdgeInsets.all(KSpace.md),
+              child: Row(
+                spacing: KSpace.sm,
+                children: [
+                  _workspaceFieldBadge(
+                    const GlyphIcon(Glyph.tag),
+                    c.primaryContainer,
+                    c.onPrimaryContainer,
                   ),
-                ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('标签', style: ui.style(ui.type.rowTitle)),
+                        Text(
+                          tags,
+                          style: ui.style(
+                            ui.type.caption,
+                            color: c.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  GlyphIcon(
+                    Glyph.chevron,
+                    color: c.onSurfaceVariant,
+                    size: KIconSize.sm,
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
+        ),
+        _workspaceGlassRows(ui, rows),
       ],
     );
   }
@@ -380,11 +423,12 @@ class _DraftRelatedRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    return _WorkspaceRelatedCard(
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: KSpace.md),
       child: Row(
         spacing: KSpace.sm,
         children: [
-          _WorkspaceBadge(icon: icon, fill: fill, ink: ink),
+          _workspaceFieldBadge(icon, fill, ink),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -406,103 +450,6 @@ class _DraftRelatedRow extends StatelessWidget {
           ),
           ...trailing,
         ],
-      ),
-    );
-  }
-}
-
-class _DraftTaskPanel extends StatelessWidget {
-  const _DraftTaskPanel({
-    required this.title,
-    required this.compact,
-    required this.onClose,
-    required this.child,
-    this.actions = const [],
-    this.focusClose = false,
-  });
-
-  final String title;
-  final bool compact;
-  final VoidCallback? onClose;
-  final Widget child;
-  final List<Widget> actions;
-  final bool focusClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final ui = KUi.of(context);
-    final inset = MediaQuery.viewInsetsOf(context).bottom;
-    final edge = compact ? 0.0 : KSpace.md;
-    return Align(
-      alignment: compact ? Alignment.bottomCenter : Alignment.center,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(edge, edge, edge, edge + inset),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: KLayout.dialogMax,
-            maxHeight: KReadMedia.historyHeight,
-          ),
-          child: Material(
-            color: ui.colors.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: compact
-                  ? const BorderRadius.vertical(
-                      top: Radius.circular(KRadius.dialog),
-                    )
-                  : BorderRadius.circular(KRadius.dialog),
-              side: BorderSide(color: ui.colors.outline),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: SafeArea(
-              top: false,
-              child: Semantics(
-                namesRoute: true,
-                scopesRoute: true,
-                explicitChildNodes: true,
-                label: title,
-                child: Padding(
-                  padding: EdgeInsets.all(ui.metrics.pageInset),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: KSpace.sm,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              title,
-                              style: ui.style(KTypeTokens.dialogTitle),
-                            ),
-                          ),
-                          KIconAction(
-                            label: '关闭',
-                            glyph: Glyph.close,
-                            autofocus: focusClose,
-                            onPressed: onClose,
-                          ),
-                        ],
-                      ),
-                      Flexible(
-                        child: SingleChildScrollView(
-                          primary: false,
-                          child: child,
-                        ),
-                      ),
-                      if (actions.isNotEmpty)
-                        Wrap(
-                          alignment: WrapAlignment.end,
-                          spacing: KSpace.sm,
-                          runSpacing: KSpace.sm,
-                          children: actions,
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -548,24 +495,30 @@ class _DraftTextPromptState extends State<_DraftTextPrompt> {
   }
 
   @override
-  Widget build(BuildContext context) => _DraftTaskPanel(
+  Widget build(BuildContext context) => KDialogShell(
     title: widget.title,
     compact: widget.compact,
     onClose: widget.onClose,
-    actions: [
-      KButton('取消', onPressed: widget.onClose),
-      KButton(
-        widget.action,
-        kind: KButtonKind.primary,
-        onPressed: _input.text.trim().isEmpty ? null : _submit,
-      ),
-    ],
+    footer: Wrap(
+      alignment: WrapAlignment.end,
+      spacing: KSpace.sm,
+      runSpacing: KSpace.sm,
+      children: [
+        KButton('取消', capsule: true, onPressed: widget.onClose),
+        KButton(
+          widget.action,
+          kind: KButtonKind.primary,
+          onPressed: _input.text.trim().isEmpty ? null : _submit,
+        ),
+      ],
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: KSpace.sm,
       children: [
         KField(
           label: widget.field,
+          hint: '粘贴密钥或 otpauth 链接',
           fieldKey: const Key('workspace-draft-prompt-input'),
           controller: _input,
           autofocus: true,
@@ -634,29 +587,43 @@ class _DraftTagPickerState extends State<_DraftTagPicker> {
   @override
   Widget build(BuildContext context) {
     final options = {...widget.available, ..._selected};
-    return _DraftTaskPanel(
+    return KDialogShell(
       title: '标签',
-      focusClose: true,
+      showClose: false,
       compact: widget.compact,
       onClose: widget.onClose,
-      actions: [
-        KButton('完成', kind: KButtonKind.primary, onPressed: widget.onClose),
-      ],
+      trailing: KButton(
+        '完成',
+        capsule: true,
+        autofocus: true,
+        kind: KButtonKind.tonal,
+        onPressed: widget.onClose,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_creating)
-            KField(
-              label: '新建标签',
-              controller: _tag,
-              focusNode: _inputFocus,
-              error: _error ? '标签名称无效' : null,
-              onSubmitted: (_) => _add(),
-              trailing: KIconAction(
-                glyph: Glyph.plus,
-                label: '添加标签',
-                onPressed: _add,
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: KSpace.sm,
+              children: [
+                Expanded(
+                  child: KField(
+                    label: '新建标签',
+                    controller: _tag,
+                    focusNode: _inputFocus,
+                    error: _error ? '标签名称无效' : null,
+                    onSubmitted: (_) => _add(),
+                    onChanged: (_) => setState(() => _error = false),
+                  ),
+                ),
+                KButton(
+                  '添加',
+                  capsule: true,
+                  kind: KButtonKind.tonal,
+                  onPressed: _tag.text.trim().isEmpty ? null : _add,
+                ),
+              ],
             )
           else
             Align(
@@ -676,6 +643,7 @@ class _DraftTagPickerState extends State<_DraftTagPicker> {
             KCheckChoice(
               label: tag,
               key: Key('draft-tag-$tag'),
+              cardRow: true,
               trailing: true,
               value: _selected.contains(tag),
               onChanged: (selected) => _select(
@@ -694,6 +662,8 @@ class _DraftGroupPicker extends StatefulWidget {
   const _DraftGroupPicker({
     required this.session,
     required this.root,
+    required this.groupId,
+    required this.groupName,
     required this.compact,
     required this.onClose,
     required this.onSelect,
@@ -701,98 +671,126 @@ class _DraftGroupPicker extends StatefulWidget {
 
   final String session;
   final GroupNodeView root;
+  final String groupId, groupName;
   final bool compact;
   final VoidCallback onClose;
-  final ValueChanged<GroupNodeView> onSelect;
+  final void Function(String id, String name) onSelect;
 
   @override
   State<_DraftGroupPicker> createState() => _DraftGroupPickerState();
 }
 
 class _DraftGroupPickerState extends State<_DraftGroupPicker> {
-  late final _ancestors = [widget.root];
+  late String _id, _name;
+  String? _parent;
   List<GroupNodeView>? _children;
-  bool _failed = false;
 
-  GroupNodeView get _current => _ancestors.last;
-
-  void _read() {
-    if (_current.id == widget.root.id) {
+  void _read(String id, String name, {String? fromParent}) {
+    _id = id;
+    _name = name;
+    if (id == widget.root.id) {
+      _parent = null;
       _children = widget.root.children;
-      _failed = false;
       return;
     }
     try {
-      _children = workspaceBrowse(
+      final page = workspaceBrowse(
         session: widget.session,
-        scope: BrowseScopeView(kind: ScopeKindView.group, value: _current.id),
+        scope: BrowseScopeView(kind: ScopeKindView.group, value: id),
         query: '',
         order: BrowseOrderView.title,
         descending: false,
         page: 0,
-      ).groups;
-      _failed = false;
+      );
+      _name = page.scopeName ?? name;
+      _parent = page.parentScope?.value ?? widget.root.id;
+      _children = page.groups;
     } on OpenErrorView {
       _children = null;
-      _failed = true;
+      _parent = fromParent;
     }
   }
 
   @override
   void initState() {
     super.initState();
-    _read();
+    _read(widget.groupId, widget.groupName);
   }
 
   @override
-  Widget build(BuildContext context) => _DraftTaskPanel(
-    title: '所属分组',
-    focusClose: true,
-    compact: widget.compact,
-    onClose: widget.onClose,
-    actions: [
-      KButton('取消', onPressed: widget.onClose),
-      KButton(
-        '选定此分组',
-        kind: KButtonKind.primary,
-        onPressed: _failed ? null : () => widget.onSelect(_current),
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final select = KButton(
+      '选定此分组',
+      capsule: true,
+      kind: KButtonKind.primary,
+      onPressed: _children == null ? null : () => widget.onSelect(_id, _name),
+    );
+    return KDialogShell(
+      title: '所属分组',
+      focusClose: true,
+      compact: widget.compact,
+      onClose: widget.onClose,
+      footer: widget.compact
+          ? select
+          : Wrap(
+              alignment: WrapAlignment.end,
+              spacing: KSpace.sm,
+              runSpacing: KSpace.sm,
+              children: [
+                KButton('取消', capsule: true, onPressed: widget.onClose),
+                select,
+              ],
+            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: KSpace.xs,
+        children: [
+          Row(
+            spacing: KSpace.sm,
+            children: [
+              if (_parent case final parent?)
+                KIconAction(
+                  label: '返回',
+                  glyph: Glyph.back,
+                  style: KIconActionStyle.round,
+                  onPressed: () => setState(
+                    () => _read(
+                      parent,
+                      _groupName(widget.root, parent) ?? '所属分组',
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: Text(
+                  _name,
+                  style: ui.style(KTypeTokens.workspaceHeading),
+                ),
+              ),
+            ],
+          ),
+          if (_children == null)
+            KButton(
+              '重试',
+              onPressed: () =>
+                  setState(() => _read(_id, _name, fromParent: _parent)),
+            ),
+          for (final child in _children ?? const <GroupNodeView>[])
+            _WorkspaceItem(
+              title: child.name,
+              leading: IdentityGlyphIcon(
+                IdentityGlyph.folder,
+                color: ui.colors.primary,
+              ),
+              trailing: const RotatedBox(
+                quarterTurns: 3,
+                child: GlyphIcon(Glyph.chevron),
+              ),
+              onTap: () =>
+                  setState(() => _read(child.id, child.name, fromParent: _id)),
+            ),
+        ],
       ),
-    ],
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: KSpace.xs,
-      children: [
-        if (_ancestors.length > 1)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: KButton(
-              '返回',
-              glyph: Glyph.back,
-              onPressed: () => setState(() {
-                _ancestors.removeLast();
-                _read();
-              }),
-            ),
-          ),
-        Text(
-          _current.name,
-          style: KUi.of(context).style(KTypeTokens.workspaceHeading),
-        ),
-        if (_failed) KButton('重试', onPressed: () => setState(_read)),
-        for (final child in _children ?? const <GroupNodeView>[])
-          _WorkspaceItem(
-            title: child.name,
-            leading: const IdentityGlyphIcon(IdentityGlyph.folder),
-            trailing: const RotatedBox(
-              quarterTurns: 3,
-              child: GlyphIcon(Glyph.chevron),
-            ),
-            onTap: () => setState(() {
-              _ancestors.add(child);
-              _read();
-            }),
-          ),
-      ],
-    ),
-  );
+    );
+  }
 }
