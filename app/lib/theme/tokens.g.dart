@@ -624,6 +624,88 @@ abstract final class KRadius {
   static const double check = 4.0;
   static const double chip = 6.0;
   static const double entryDetail = 14.0;
+  static const double authCard = 32.0;
+  static const double liquidMenu = 20.0;
+  static const double liquidField = 12.0;
+  static const double pill = 999.0;
+}
+
+/// 玻璃材质几何。
+abstract final class KLiquid {
+  static const double cardBlur = 32.0;
+  static const double menuBlur = 28.0;
+  static const double toastBlur = 24.0;
+  static const double rimStroke = 1.0;
+  static const double cardPadH = 32.0;
+  static const double cardPadV = 32.0;
+  static const double compactCardPadH = 20.0;
+  static const double compactCardPadV = 24.0;
+  static const double switchTrackWidth = 38.0;
+  static const double switchTrackHeight = 22.0;
+  static const double switchThumb = 18.0;
+  static const double switchPad = 2.0;
+}
+
+/// 浅色和深色玻璃材质的不透明度。
+class KLiquidTone {
+  const KLiquidTone._({
+    required this.main,
+    required this.trigger,
+    required this.menu,
+    required this.input,
+    required this.toast,
+    required this.ambient,
+    required this.secondary,
+    required this.rimAlpha,
+    required this.sheenAlpha,
+    required this.cardShadowAlpha,
+    required this.menuShadowAlpha,
+    required this.buttonShadowAlpha,
+    required this.toastShadowAlpha,
+  });
+  final double main;
+  final double trigger;
+  final double menu;
+  final double input;
+  final double toast;
+  final double ambient;
+  final double secondary;
+  final double rimAlpha;
+  final double sheenAlpha;
+  final double cardShadowAlpha;
+  final double menuShadowAlpha;
+  final double buttonShadowAlpha;
+  final double toastShadowAlpha;
+  static const light = KLiquidTone._(
+    main: 0.48,
+    trigger: 0.64,
+    menu: 0.91,
+    input: 0.88,
+    toast: 0.85,
+    ambient: 0.42,
+    secondary: 0.3,
+    rimAlpha: 0.85,
+    sheenAlpha: 0.38,
+    cardShadowAlpha: 0.28,
+    menuShadowAlpha: 0.18,
+    buttonShadowAlpha: 0.34,
+    toastShadowAlpha: 0.24,
+  );
+  static const dark = KLiquidTone._(
+    main: 0.4,
+    trigger: 0.52,
+    menu: 0.9,
+    input: 0.8,
+    toast: 0.88,
+    ambient: 0.36,
+    secondary: 0.26,
+    rimAlpha: 0.28,
+    sheenAlpha: 0.12,
+    cardShadowAlpha: 0.42,
+    menuShadowAlpha: 0.45,
+    buttonShadowAlpha: 0.4,
+    toastShadowAlpha: 0.48,
+  );
 }
 
 /// 描边宽度。

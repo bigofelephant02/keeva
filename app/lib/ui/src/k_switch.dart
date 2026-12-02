@@ -140,19 +140,39 @@ class _SwitchTrack extends StatelessWidget {
     final c = ui.colors;
     final active = enabled ? c.primary : ui.disabled;
     final inactive = enabled ? c.onSurfaceVariant : ui.disabled;
+    final liquid = ui.liquid;
+    final thumb = liquid ? KLiquid.switchThumb : KControlShared.switchThumb;
+    final pad = liquid ? KLiquid.switchPad : KControlShared.switchPad;
+    final offFill = liquid
+        ? Color.lerp(c.containerHigh, c.onSurface, .18)!
+        : c.containerHigh;
+    final gradient = liquid && enabled && value
+        ? LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color.lerp(active, c.onPrimary, .12)!, active],
+          )
+        : null;
     return Container(
-      width: KControlShared.switchTrackWidth,
-      height: KControlShared.switchTrackHeight,
+      width: liquid
+          ? KLiquid.switchTrackWidth
+          : KControlShared.switchTrackWidth,
+      height: liquid
+          ? KLiquid.switchTrackHeight
+          : KControlShared.switchTrackHeight,
       decoration: ShapeDecoration(
-        color: value ? active : c.containerHigh,
+        color: gradient == null ? (value ? active : offFill) : null,
+        gradient: gradient,
         shape: StadiumBorder(
-          side: BorderSide(
-            color: value ? active : inactive,
-            width: KStroke.border,
-          ),
+          side: liquid
+              ? BorderSide.none
+              : BorderSide(
+                  color: value ? active : inactive,
+                  width: KStroke.border,
+                ),
         ),
       ),
-      padding: const EdgeInsets.all(KControlShared.switchPad),
+      padding: EdgeInsets.all(pad),
       child: AnimatedAlign(
         duration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
@@ -163,10 +183,19 @@ class _SwitchTrack extends StatelessWidget {
             : AlignmentDirectional.centerStart,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: value ? c.onPrimary : inactive,
+            color: value || liquid ? c.onPrimary : inactive,
+            boxShadow: liquid
+                ? [
+                    BoxShadow(
+                      color: c.onSurface.withValues(alpha: .26),
+                      offset: const Offset(0, 1.5),
+                      blurRadius: 4,
+                    ),
+                  ]
+                : null,
             shape: BoxShape.circle,
           ),
-          child: const SizedBox.square(dimension: KControlShared.switchThumb),
+          child: SizedBox.square(dimension: thumb),
         ),
       ),
     );

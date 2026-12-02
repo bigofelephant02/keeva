@@ -15,13 +15,14 @@ class KStrengthMeter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (empty) return const SizedBox.shrink();
     final ui = KUi.of(context);
     final c = ui.colors;
-    final level = empty ? '尚未输入' : _labels[score];
+    final level = _labels[score];
     return Semantics(
       container: true,
       liveRegion: true,
-      label: '强度预览',
+      label: '密码强度',
       value: level,
       excludeSemantics: true,
       child: Column(
@@ -34,7 +35,7 @@ class KStrengthMeter extends StatelessWidget {
             spacing: KSpace.sm,
             children: [
               Text(
-                '强度预览',
+                '密码强度',
                 style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
               ),
               Text(level, style: ui.style(ui.type.caption)),
@@ -50,9 +51,7 @@ class KStrengthMeter extends StatelessWidget {
                   Expanded(
                     child: DecoratedBox(
                       decoration: ShapeDecoration(
-                        color: !empty && index <= score
-                            ? c.primary
-                            : c.containerHigh,
+                        color: index <= score ? c.primary : c.containerHigh,
                         shape: const StadiumBorder(),
                       ),
                     ),

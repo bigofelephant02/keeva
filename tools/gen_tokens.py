@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """从 design/tokens.json（唯一 token 源）生成 Flutter tokens.g.dart 与 H5 的 --k-* CSS 变量。
 同时从 H5 母图生成 Flutter 图标。用法：python3 tools/gen_tokens.py [--check]"""
-import json, re, subprocess, sys
+import ast, json, re, subprocess, sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,6 +62,17 @@ def dart(t, variants):
     o.append('}')
     o += consts('KSpace', '间距刻度与语义间距。', t['space'])
     o += consts('KRadius', '圆角。', t['radius'])
+    liquid = t['liquid']
+    o += consts('KLiquid', '玻璃材质几何。', {k: v for k, v in liquid.items() if k not in ('light', 'dark')})
+    tone_roles = list(liquid['light'])
+    assert set(tone_roles) == set(liquid['dark'])
+    o += ['/// 浅色和深色玻璃材质的不透明度。', 'class KLiquidTone {',
+          '  const KLiquidTone._({' + ' '.join(f'required this.{role},' for role in tone_roles) + '});']
+    o += [f'  final double {role};' for role in tone_roles]
+    for mode in ('light', 'dark'):
+        fields = ' '.join(f'{role}: {num(liquid[mode][role])},' for role in tone_roles)
+        o.append(f'  static const {mode} = KLiquidTone._({fields});')
+    o.append('}')
     o += consts('KStroke', '描边宽度。', t['stroke'])
     o += consts('KIconSize', '图标尺寸与线宽。', t['icon'])
     o += consts('KStateOpacity', '控件底色与交互状态的叠加比例。', t['stateOpacity'])
@@ -104,54 +115,83 @@ def format_dart(raw):
                           check=True, cwd=OUT.parent).stdout
 
 def shared_glyphs(html):
-    # Export Flutter icons and the four approved Dashboard commands.
-    names = ('vault', 'star', 'tag', 'folder', 'folder-add', 'lock', 'menu', 'sidebar', 'search', 'sort', 'move',
-             'plus', 'copy', 'open-website', 'eye', 'eye-off', 'remove-circle', 'trash', 'more',
-             'back', 'empty', 'undo', 'redo', 'password-generate', 'check', 'close', 'chevron',
-             'info', 'identity', 'globe', 'note', 'timer', 'paperclip', 'versions', 'download',
-             'settings', 'fingerprint')
+    # Match the H5 paintIcons() defaults, including the command overrides.
+    actions = ('vault', 'star', 'tag', 'folder', 'folder-add', 'lock', 'menu', 'sidebar', 'search', 'sort', 'move',
+               'plus', 'copy', 'open-website', 'eye', 'eye-off', 'remove-circle', 'trash', 'more',
+               'back', 'empty', 'undo', 'redo', 'password-generate', 'check', 'close', 'chevron',
+               'info', 'identity', 'globe', 'note', 'timer', 'paperclip', 'versions', 'download',
+               'settings', 'fingerprint', 'remove-item', 'generate-action')
     identity = ('vault', 'star', 'tag', 'password-generate', 'folder', 'trash', 'lock',
-                'identity', 'globe', 'note', 'paperclip', 'key', 'card', 'wifi', 'terminal', 'palette', 'clipboard')
-    lines = ["// Generated from Keelune H5 symbols. Run make tokens to update.",
+                'identity', 'globe', 'note', 'paperclip', 'key', 'card', 'wifi', 'terminal', 'palette', 'clipboard',
+                'key-file')
+    packs = json.loads(re.search(r'^  const packs = (.*);$', html, re.M)[1])
+    solid = packs['mingcute-fill'].copy()
+    for name in ('palette', 'clipboard'):
+        symbol = re.search(fr'<symbol id="settings-mingcute-fill-{name}" viewBox="0 0 24 24">(.*?)</symbol>', html, re.S)
+        solid[name] = [0, 0, 24, 24, symbol[1]]
+
+    linear = packs['hugeicons']
+    linear_actions = ast.literal_eval(re.search(r'const linearActions = new Set\((.*?)\);', html)[1])
+    pure_plus = ast.literal_eval(re.search(r'const purePlus = (.*?);$', html, re.M)[1])
+    commands = {**solid, **{name: linear[name] for name in linear_actions},
+                'plus': pure_plus, 'remove-item': linear['trash'], 'generate-action': linear['password-generate']}
+    lines = ["// Generated from the default icon packs in Keelune H5. Run make tokens to update.",
+             "// MingCute Design (Apache-2.0) and Hugeicons (MIT). See the H5 source for credits.",
              "part of 'glyphs.dart';"]
-    for prefix, enum, mapping, family in (('icon', 'Glyph', '_glyphs', names),
-                                          ('g2', 'IdentityGlyph', '_identityGlyphs', identity)):
-        lines.extend(glyph_family(html, prefix, enum, mapping, family))
+    for enum, mapping, names, icons in (('Glyph', '_glyphs', actions, commands),
+                                         ('IdentityGlyph', '_identityGlyphs', identity, solid)):
+        lines.append(f"enum {enum} {{" + ", ".join(camel(n) for n in names) + ",}")
+        lines.append(f"const Map<{enum}, _GlyphDef> {mapping} = {{")
+        for name in names:
+            left, top, width, height, body = icons[name]
+            if (left, top, width, height) != (0, 0, 24, 24):
+                raise ValueError(f'Unsupported viewBox for {name}: {icons[name][:4]}')
+            strokes, fills = glyph_shapes(name, body)
+            lines.append(f"{enum}.{camel(name)}: (stroke: [{', '.join(strokes)}], fill: [{', '.join(fills)}]),")
+        lines.append('};')
     return format_dart('\n'.join(lines))
 
-def glyph_family(html, prefix, enum, mapping, names):
-    lines = [f"enum {enum} {{" + ", ".join(camel(n) for n in names) + ",}",
-             f"const Map<{enum}, _GlyphDef> {mapping} = {{"]
-    for name in names:
-        matches = re.findall(fr'<symbol\s+id="{prefix}-{name}"[^>]*>.*?</symbol>', html, re.S)
-        if len(matches) != 1:
-            raise ValueError(f"Expected one {prefix}-{name} symbol, found {len(matches)}")
-        strokes, fills = [], []
-        for node in ET.fromstring(matches[0]):
-            attrs = node.attrib.copy()
-            if node.tag == 'path':
-                shape = f"_P('{attrs.pop('d')}'"
-            elif node.tag == 'circle':
-                shape = "_C(" + ", ".join(attrs.pop(k) for k in ('cx', 'cy', 'r'))
-            elif node.tag == 'rect':
-                shape = "_R(" + ", ".join(attrs.pop(k) for k in ('x', 'y', 'width', 'height', 'rx'))
-            else:
-                raise ValueError(f"Unsupported element in {name}: {node.tag}")
-            # Commands inherit a line stroke. Solid G2 marks inherit no stroke.
-            stroke = attrs.pop('stroke', 'none' if prefix == 'g2' else 'currentColor')
-            fill = attrs.pop('fill', 'none')
-            width = attrs.pop('stroke-width', None)
-            opacity = attrs.pop('fill-opacity', None)
-            rule = attrs.pop('fill-rule', 'nonzero')
-            if attrs or {stroke, fill} - {'currentColor', 'none'} or rule not in ('nonzero', 'evenodd'):
-                raise ValueError(f"Unsupported paint in {name}: {node.attrib}")
-            if stroke == 'currentColor':
-                strokes.append(shape + (f", width: {width}" if width else "") + ")")
-            if fill == 'currentColor':
-                paint = (f", opacity: {opacity}" if opacity else "") + (", evenOdd: true" if rule == 'evenodd' else "")
-                fills.append(shape + paint + ")")
-        lines.append(f"{enum}.{camel(name)}: (stroke: [{', '.join(strokes)}], fill: [{', '.join(fills)}]),")
-    return lines + ['};']
+
+def glyph_shapes(name, body):
+    strokes, fills = [], []
+
+    def alpha(value):
+        return float(value[:-1]) / 100 if value.endswith('%') else float(value)
+
+    def visit(node, inherited, parent_alpha):
+        attrs = {**inherited, **node.attrib}
+        opacity = parent_alpha * alpha(attrs.pop('opacity', '1'))
+        if node.tag == 'g':
+            for child in node:
+                visit(child, attrs, opacity)
+            return
+        if node.tag == 'path':
+            shape = f"_P('{attrs.pop('d')}'"
+        elif node.tag == 'circle':
+            shape = '_C(' + ', '.join(attrs.pop(k) for k in ('cx', 'cy', 'r'))
+        elif node.tag == 'rect':
+            shape = '_R(' + ', '.join(attrs.pop(k) for k in ('x', 'y', 'width', 'height', 'rx'))
+        else:
+            raise ValueError(f'Unsupported element in {name}: {node.tag}')
+        fill = attrs.pop('fill', 'currentColor')
+        stroke = attrs.pop('stroke', 'none')
+        width = attrs.pop('stroke-width', None)
+        rule = attrs.pop('fill-rule', 'nonzero')
+        fill_alpha = opacity * alpha(attrs.pop('fill-opacity', '1'))
+        stroke_alpha = opacity * alpha(attrs.pop('stroke-opacity', '1'))
+        cap, join = attrs.pop('stroke-linecap', 'round'), attrs.pop('stroke-linejoin', 'round')
+        if (attrs or {fill, stroke} - {'currentColor', 'none'} or rule not in ('nonzero', 'evenodd')
+                or cap != 'round' or join != 'round'):
+            raise ValueError(f'Unsupported paint in {name}: {node.attrib}')
+        if stroke == 'currentColor':
+            line_width = f', width: {width}' if width else ''
+            strokes.append(f'{shape}{line_width}, opacity: {stroke_alpha:g})')
+        if fill == 'currentColor':
+            fill_rule = f", evenOdd: {str(rule == 'evenodd').lower()}" if node.tag == 'path' else ''
+            fills.append(f'{shape}{fill_rule}, opacity: {fill_alpha:g})')
+
+    visit(ET.fromstring(f'<g>{body}</g>'), {}, 1)
+    return strokes, fills
 
 def settings_window_swift(t):
     window = t['window']
@@ -171,7 +211,11 @@ def css(t):
         return {f'confirm-{role}Size': f'{size / 16:g}rem',
                 f'confirm-{role}Line': f'{line / size:g}',
                 f'confirm-{role}Weight': weight}
-    size = {'toast-duration-ms': t['motionMs']['toast'],
+    liquid = t['liquid']
+    def liquid_tone(mode):
+        return decl({f'liquid-{role}': f'{value:.0%}' for role, value in liquid[mode].items()})
+    size = {**{f'liquid-{k}': f'{v}px' for k, v in liquid.items() if k not in ('light', 'dark')},
+            'toast-duration-ms': t['motionMs']['toast'],
             'toast-action-duration-ms': t['motionMs']['actionToast'],
             'layout-toast-max': f"{t['layout']['toastMax']}px",
             'layout-group-dialog-max': f"{t['layout']['groupDialogMax']}px",
@@ -206,10 +250,10 @@ def css(t):
                     **confirm_type('action', t['type']['byInput']['touch']['confirmAction'])}
     return '\n'.join([
         H5_START + ' (GENERATED from design/tokens.json by tools/gen_tokens.py; do not edit) ===== */',
-        ':root{ ' + decl(col['light']) + ' ' + decl(size) + f" --k-shadow:{t['shadow']['light']}; }}",
+        ':root{ ' + decl(col['light']) + ' ' + decl(size) + ' ' + liquid_tone('light') + f" --k-shadow:{t['shadow']['light']}; }}",
         f"@media(width < {t['breakpoint']['medium']}px){{ :root{{ " + decl(compact) + ' } }',
         '@media(pointer:coarse){ :root{ ' + decl(touch_actions) + ' } }',
-        ':root:has([data-theme=dark]:not([hidden])), [data-theme=dark]{ ' + decl(col['dark']) + f" --k-shadow:{t['shadow']['dark']}; }}",
+        ':root:has([data-theme=dark]:not([hidden])), [data-theme=dark]{ ' + decl(col['dark']) + ' ' + liquid_tone('dark') + f" --k-shadow:{t['shadow']['dark']}; }}",
         '[data-contrast=high]{ ' + decl(col['highContrastLight']) + ' }',
         '[data-theme=dark][data-contrast=high]{ ' + decl(col['highContrastDark']) + ' }', '', ''])
 

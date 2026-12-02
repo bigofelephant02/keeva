@@ -128,20 +128,18 @@ void main() {
         ),
       ),
     );
-    final thumb = find.byWidgetPredicate(
-      (w) =>
-          w is SizedBox &&
-          w.width == KControlShared.switchThumb &&
-          w.height == KControlShared.switchThumb,
+    final track = find.descendant(
+      of: find.byType(KSwitchRow),
+      matching: find.byType(AnimatedAlign),
     );
-    final before = t.getCenter(thumb);
+    final thumb = find.descendant(
+      of: track,
+      matching: find.byType(DecoratedBox),
+    );
+    expect(t.getTopLeft(thumb), t.getTopLeft(track));
     await t.tap(find.text('选项'));
     await t.pump();
-    final after = t.getCenter(thumb);
-    expect(
-      after.dx - before.dx,
-      KControlShared.switchTrackWidth - KControlShared.switchTrackHeight,
-    );
+    expect(t.getTopRight(thumb), t.getTopRight(track));
   });
 
   testWidgets('单选标记按状态绘制圆点，键盘选中后读屏报告状态', (t) async {
@@ -440,29 +438,25 @@ void main() {
     expect(semantics.evaluate().single.value, '2 位');
   });
 
-  testWidgets('强度条区分空输入及五档分值，以一个状态供读屏读取', (t) async {
-    for (final (empty, score, level) in const [
-      (true, 0, '尚未输入'),
-      (false, 0, '很弱'),
-      (false, 1, '较弱'),
-      (false, 2, '一般'),
-      (false, 3, '较强'),
-      (false, 4, '强'),
-    ]) {
-      await t.pumpWidget(_host(KStrengthMeter(empty: empty, score: score)));
+  testWidgets('密码强度在空输入时隐藏，五档分值各提供一个读屏状态', (t) async {
+    final meter = find.byType(KStrengthMeter);
+    final nodes = find.semantics.byLabel('密码强度');
+    await t.pumpWidget(_host(const KStrengthMeter(empty: true, score: 0)));
+    expect(t.getSize(meter).height, isZero);
+    expect(nodes, findsNothing);
+    for (final (score, level) in ['很弱', '较弱', '一般', '较强', '强'].indexed) {
+      await t.pumpWidget(_host(KStrengthMeter(empty: false, score: score)));
       expect(find.text(level), findsOneWidget);
-      final nodes = find.semantics.byLabel('强度预览');
       expect(nodes, findsOne);
       expect(nodes.evaluate().single.value, level);
       expect(nodes.evaluate().single.flagsCollection.isLiveRegion, isTrue);
-      final meter = find.byType(KStrengthMeter);
       final colors = KUi.of(t.element(meter)).colors;
       final segments = t
           .widgetList<DecoratedBox>(
             find.descendant(of: meter, matching: find.byType(DecoratedBox)),
           )
           .map((s) => (s.decoration as ShapeDecoration).color);
-      final active = empty ? 0 : score + 1;
+      final active = score + 1;
       expect(segments, [
         ...List.filled(active, colors.primary),
         ...List.filled(5 - active, colors.containerHigh),

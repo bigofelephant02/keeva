@@ -118,7 +118,12 @@ class _KInputSurfaceState extends State<KInputSurface> {
         : ui.fieldExtent + (widget.lines - 1) * line;
     final borderExtra = width - KStroke.border;
     final outline = Border.all(color: color, width: width);
-    final radius = BorderRadius.circular(KRadius.control);
+    final radius = BorderRadius.circular(
+      ui.liquid && !inline ? KRadius.liquidField : KRadius.control,
+    );
+    final restingFill = ui.liquid
+        ? Color.lerp(c.container, c.surface, ui.liquidTone.input)!
+        : c.container;
     return Container(
       key: const Key('k-input-surface'),
       height: growing ? null : extent,
@@ -135,7 +140,7 @@ class _KInputSurfaceState extends State<KInputSurface> {
               color: focused
                   ? c.surface
                   : widget.enabled
-                  ? c.container
+                  ? restingFill
                   : c.containerHigh,
               borderRadius: radius,
               border: outline,

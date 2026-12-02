@@ -10,15 +10,29 @@ export 'tokens.g.dart';
 /// Material 组件之外的 Keelune 角色：分类色、收藏、反色提示等。
 @immutable
 class KeeluneTokens extends ThemeExtension<KeeluneTokens> {
-  const KeeluneTokens(this.colors);
+  const KeeluneTokens(
+    this.colors, {
+    this.surfaceMaterial = KSurfaceMaterial.liquid,
+    this.iconPack = KIconPack.mingcute,
+  });
+
   final KColors colors;
+  final KSurfaceMaterial surfaceMaterial;
+  final KIconPack iconPack;
 
   static KeeluneTokens of(BuildContext context) =>
       Theme.of(context).extension<KeeluneTokens>()!;
 
   @override
-  KeeluneTokens copyWith({KColors? colors}) =>
-      KeeluneTokens(colors ?? this.colors);
+  KeeluneTokens copyWith({
+    KColors? colors,
+    KSurfaceMaterial? surfaceMaterial,
+    KIconPack? iconPack,
+  }) => KeeluneTokens(
+    colors ?? this.colors,
+    surfaceMaterial: surfaceMaterial ?? this.surfaceMaterial,
+    iconPack: iconPack ?? this.iconPack,
+  );
 
   /// 主题切换不插值：token 是离散的配对值。
   @override
@@ -28,6 +42,11 @@ class KeeluneTokens extends ThemeExtension<KeeluneTokens> {
 
 /// 配色主题（design/tokens.json）。增强对比不随主题改变。
 enum KColorStyle { ocean, violet, emerald, terracotta, amber, berry }
+
+/// 表面材质与配色、身份图标分别选择。
+enum KSurfaceMaterial { liquid, standard }
+
+enum KIconPack { mingcute, solar, phosphor, hugeicons }
 
 KColors keeluneColors({
   required Brightness brightness,
@@ -74,6 +93,8 @@ ThemeData keeluneTheme({
   required Brightness brightness,
   bool highContrast = false,
   KColorStyle style = KColorStyle.ocean,
+  KSurfaceMaterial surfaceMaterial = KSurfaceMaterial.liquid,
+  KIconPack iconPack = KIconPack.mingcute,
   // 字体族：null 用平台默认（Apple 系统字体）。按平台选择由调用方决定。
   String? fontFamily,
   List<String>? fontFamilyFallback,
@@ -245,6 +266,14 @@ ThemeData keeluneTheme({
         borderRadius: BorderRadius.circular(KRadius.control),
       ),
     ),
-    extensions: [KeeluneTokens(c)],
+    extensions: [
+      KeeluneTokens(
+        c,
+        surfaceMaterial: highContrast
+            ? KSurfaceMaterial.standard
+            : surfaceMaterial,
+        iconPack: iconPack,
+      ),
+    ],
   );
 }

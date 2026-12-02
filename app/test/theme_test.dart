@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/theme/theme.dart';
+import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 double _contrast(Color a, Color b) {
@@ -36,6 +37,93 @@ void main() {
     for (final MapEntry(key: name, value: s) in styles.entries) {
       expect(s!.fontFamily, 'F', reason: name);
       expect(s.fontFamilyFallback, ['G'], reason: name);
+    }
+  });
+
+  test('默认使用液态材质和 MingCute 身份图标', () {
+    final tokens = keeluneTheme(brightness: Brightness.light)
+        .extension<KeeluneTokens>()!;
+    expect(tokens.surfaceMaterial, KSurfaceMaterial.liquid);
+    expect(tokens.iconPack, KIconPack.mingcute);
+    final changed = tokens.copyWith(
+      surfaceMaterial: KSurfaceMaterial.standard,
+      iconPack: KIconPack.solar,
+    );
+    expect(changed.colors, same(tokens.colors));
+    expect(changed.surfaceMaterial, KSurfaceMaterial.standard);
+    expect(changed.iconPack, KIconPack.solar);
+  });
+
+  testWidgets('液态表面只在圆角裁剪内模糊，标准材质与增强对比使用实色', (tester) async {
+    for (final brightness in Brightness.values) {
+      for (final (material, highContrast) in [
+        (KSurfaceMaterial.liquid, false),
+        (KSurfaceMaterial.standard, false),
+        (KSurfaceMaterial.liquid, true),
+      ]) {
+        final liquid = material == KSurfaceMaterial.liquid && !highContrast;
+        await tester.pumpWidget(
+          Theme(
+            data: keeluneTheme(
+              brightness: brightness,
+              highContrast: highContrast,
+              surfaceMaterial: material,
+              iconPack: KIconPack.phosphor,
+            ),
+            child: KAmbientCanvas(
+              child: Column(
+                children: [
+                  for (final kind in KGlassKind.values)
+                    KGlassSurface(
+                      kind: kind,
+                      child: const SizedBox(width: 100, height: 44),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+        final ui = KUi.of(tester.element(find.byType(KAmbientCanvas)));
+        expect(ui.liquid, liquid);
+        expect(ui.iconPack, KIconPack.phosphor);
+        expect(
+          ui.liquidTone,
+          brightness == Brightness.light ? KLiquidTone.light : KLiquidTone.dark,
+        );
+        for (final kind in KGlassKind.values) {
+          final surface = find.byWidgetPredicate(
+            (w) => w is KGlassSurface && w.kind == kind,
+          );
+          final clip = find.descendant(
+            of: surface,
+            matching: find.byType(ClipRRect),
+          );
+          expect(clip, findsOneWidget);
+          expect(
+            find.descendant(of: clip, matching: find.byType(BackdropFilter)),
+            liquid ? findsOneWidget : findsNothing,
+          );
+          final base = kind == KGlassKind.toast
+              ? ui.colors.inverse
+              : ui.colors.surface;
+          if (liquid) {
+            final fill = tester.widget<ColoredBox>(
+              find.descendant(of: clip, matching: find.byType(ColoredBox)),
+            );
+            final alpha = switch (kind) {
+              KGlassKind.card => ui.liquidTone.main,
+              KGlassKind.menu => ui.liquidTone.menu,
+              KGlassKind.toast => ui.liquidTone.toast,
+            };
+            expect(fill.color, base.withValues(alpha: alpha));
+          } else {
+            final fill = tester.widget<DecoratedBox>(
+              find.descendant(of: surface, matching: find.byType(DecoratedBox)),
+            );
+            expect((fill.decoration as BoxDecoration).color, base);
+          }
+        }
+      }
     }
   });
 

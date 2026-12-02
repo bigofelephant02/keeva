@@ -27,32 +27,25 @@ class KMenuAnchor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    final c = ui.colors;
     final menuWidth = width ?? ui.metrics.menuWidth;
+    const inset = KControlShared.menuInset;
     return MenuAnchor(
       controller: controller,
+      clipBehavior: Clip.none,
       childFocusNode: childFocusNode,
       onOpen: onOpen,
       onClose: onClose,
       alignmentOffset: Offset(
-        alignEnd ? -(menuWidth + 2 * KControlShared.menuInset) : 0,
+        alignEnd ? -(menuWidth + 2 * inset) : 0,
         KSpace.xs,
       ),
       style: MenuStyle(
         alignment: alignEnd ? AlignmentDirectional.bottomEnd : null,
-        backgroundColor: WidgetStatePropertyAll(c.surface),
-        surfaceTintColor: const WidgetStatePropertyAll(Color(0x00000000)),
+        backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         elevation: const WidgetStatePropertyAll(0),
-        shadowColor: const WidgetStatePropertyAll(Color(0x00000000)),
-        side: WidgetStatePropertyAll(BorderSide(color: c.outline)),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(KRadius.popover),
-          ),
-        ),
-        padding: const WidgetStatePropertyAll(
-          EdgeInsets.all(KControlShared.menuInset),
-        ),
+        side: const WidgetStatePropertyAll(BorderSide.none),
+        padding: const WidgetStatePropertyAll(EdgeInsets.zero),
         visualDensity: VisualDensity.standard,
         maximumSize: maxHeight == null
             ? null
@@ -60,11 +53,17 @@ class KMenuAnchor extends StatelessWidget {
       ),
       menuChildren: [
         SizedBox(
-          width: menuWidth,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: menuChildren,
+          width: menuWidth + 2 * inset,
+          child: KGlassSurface(
+            kind: KGlassKind.menu,
+            child: Padding(
+              padding: const EdgeInsets.all(inset),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: menuChildren,
+              ),
+            ),
           ),
         ),
       ],
@@ -139,7 +138,11 @@ class KMenuRow extends StatelessWidget {
     this.closeOnPressed = true,
     this.fill,
     this.settingsRow = false,
+    this.minHeight,
   });
+
+  /// 行与尾部按钮共同遵守的最小命中高度。
+  final double? minHeight;
 
   /// 多个尾部操作（如 ⓘ 与 ×）：并排贴右缘，命中区都等于行高。
   final List<Widget> trailingActions;
@@ -165,7 +168,10 @@ class KMenuRow extends StatelessWidget {
         ? c.primaryContainer
         : this.fill ?? c.surface.withValues(alpha: 0);
     final menu = MenuController.maybeOf(context);
-    final extent = settingsRow ? ui.metrics.settingsRow : ui.metrics.menuRow;
+    final extent = max(
+      settingsRow ? ui.metrics.settingsRow : ui.metrics.menuRow,
+      minHeight ?? 0.0,
+    );
     return _KPressable(
       focusNode: focusNode,
       onPressed: onPressed == null
@@ -274,6 +280,36 @@ class KStatusChip extends StatelessWidget {
   }
 }
 
+/// 密码库选择器和最近库行共用的圆形身份徽标。
+class KVaultBadge extends StatelessWidget {
+  const KVaultBadge({
+    super.key,
+    required this.fill,
+    required this.ink,
+    this.glyph = IdentityGlyph.vault,
+    this.compact = false,
+  });
+
+  final Color fill, ink;
+  final IdentityGlyph glyph;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: compact ? KSpace.xl : KIconSize.lg,
+    child: DecoratedBox(
+      decoration: BoxDecoration(shape: BoxShape.circle, color: fill),
+      child: Center(
+        child: IdentityGlyphIcon(
+          glyph,
+          size: compact ? KIconSize.sm : KIconSize.md,
+          color: ink,
+        ),
+      ),
+    ),
+  );
+}
+
 /// 居中的下拉触发器。非字段触发器可在标签前显示图标徽标。
 class KSelectionTrigger extends StatelessWidget {
   const KSelectionTrigger({
@@ -308,19 +344,19 @@ class KSelectionTrigger extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    final ink = muted
-        ? ui.disabled
-        : !field && open
-        ? c.onPrimaryContainer
-        : c.onSurface;
-    final chevronInk = field || open || muted ? ink : c.onSurfaceVariant;
-    final fill = field
-        ? (open ? c.containerHigh : c.surface)
-        : (open ? c.primaryContainer : c.containerHigh);
+    final liquidTrigger = !field && ui.liquid;
+    final side = field
+        ? BorderSide(color: c.outlineStrong)
+        : liquidTrigger
+        ? BorderSide(
+            color: c.outline.withValues(alpha: KStateOpacity.tonalFill),
+          )
+        : BorderSide.none;
     final glyph = field ? null : leadingGlyph;
     final (badgeFill, badgeInk) = switch (leadingTone) {
       KStatusTone.error => (c.errorContainer, c.onErrorContainer),
       KStatusTone.warning => (c.orangeC, c.onOrangeC),
+      null when liquidTrigger => (c.primary, c.onPrimary),
       null => (c.primaryContainer, c.onPrimaryContainer),
     };
     final padH = ui.metrics.buttonPadH;
@@ -334,78 +370,89 @@ class KSelectionTrigger extends StatelessWidget {
           focusNode: focusNode,
           semanticLabel: semanticLabel,
           onPressed: onPressed,
-          builder: (context, hovered, pressed, ring) => _surface(
-            ui: ui,
-            fill: fill,
-            foreground: ink,
-            hovered: hovered,
-            pressed: pressed,
-            focusRing: ring,
-            side: field ? BorderSide(color: c.outlineStrong) : BorderSide.none,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: field ? ui.fieldExtent : ui.actionExtent,
+          builder: (context, hovered, pressed, ring) {
+            final tinted = !field && (open || (liquidTrigger && hovered));
+            final ink = muted
+                ? ui.disabled
+                : tinted
+                ? c.onPrimaryContainer
+                : c.onSurface;
+            final chevronInk = field || tinted || muted
+                ? ink
+                : c.onSurfaceVariant;
+            final fill = switch ((field, tinted, liquidTrigger)) {
+              (true, _, _) => open ? c.containerHigh : c.surface,
+              (_, true, _) => c.primaryContainer,
+              (_, _, true) => c.surface.withValues(
+                alpha: ui.liquidTone.trigger,
               ),
-              child: Padding(
-                padding: field
-                    ? EdgeInsets.symmetric(horizontal: padH)
-                    : EdgeInsetsDirectional.fromSTEB(
-                        glyph == null ? padH : KSpace.iconLabel,
-                        KSpace.xs,
-                        padH,
-                        KSpace.xs,
-                      ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (glyph != null) ...[
-                      SizedBox.square(
-                        dimension: KSpace.xl,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: badgeFill,
-                            borderRadius: BorderRadius.circular(KRadius.chip),
-                          ),
-                          child: Center(
-                            child: IdentityGlyphIcon(
-                              glyph,
-                              size: KIconSize.sm,
-                              color: badgeInk,
-                            ),
+              _ => c.containerHigh,
+            };
+            return _surface(
+              ui: ui,
+              fill: fill,
+              foreground: ink,
+              hovered: hovered && !liquidTrigger,
+              pressed: pressed,
+              focusRing: ring,
+              cornerRadius: liquidTrigger ? KRadius.pill : KRadius.control,
+              side: side,
+              sheen: liquidTrigger,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: field ? ui.fieldExtent : ui.actionExtent,
+                ),
+                child: Padding(
+                  padding: field
+                      ? EdgeInsets.symmetric(horizontal: padH)
+                      : EdgeInsetsDirectional.fromSTEB(
+                          glyph == null ? padH : KSpace.iconLabel,
+                          KSpace.xs,
+                          padH,
+                          KSpace.xs,
+                        ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (glyph != null) ...[
+                        KVaultBadge(
+                          compact: true,
+                          glyph: glyph,
+                          fill: badgeFill,
+                          ink: badgeInk,
+                        ),
+                        const SizedBox(width: KSpace.sm),
+                      ],
+                      Flexible(
+                        child: ExcludeSemantics(
+                          excluding: semanticLabel != null,
+                          child: Text(
+                            label,
+                            key: labelKey,
+                            maxLines: field || wrapLabel ? null : 1,
+                            overflow: field || wrapLabel
+                                ? null
+                                : TextOverflow.ellipsis,
+                            textAlign: wrapLabel ? TextAlign.center : null,
+                            style: ui.style(ui.type.control, color: ink),
                           ),
                         ),
                       ),
-                      const SizedBox(width: KSpace.sm),
+                      const SizedBox(width: KSpace.xs),
+                      RotatedBox(
+                        quarterTurns: open ? 2 : 0,
+                        child: GlyphIcon(
+                          Glyph.chevron,
+                          size: ui.metrics.buttonIcon,
+                          color: chevronInk,
+                        ),
+                      ),
                     ],
-                    Flexible(
-                      child: ExcludeSemantics(
-                        excluding: semanticLabel != null,
-                        child: Text(
-                          label,
-                          key: labelKey,
-                          maxLines: field || wrapLabel ? null : 1,
-                          overflow: field || wrapLabel
-                              ? null
-                              : TextOverflow.ellipsis,
-                          textAlign: wrapLabel ? TextAlign.center : null,
-                          style: ui.style(ui.type.control, color: ink),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: KSpace.xs),
-                    RotatedBox(
-                      quarterTurns: open ? 2 : 0,
-                      child: GlyphIcon(
-                        Glyph.chevron,
-                        size: ui.metrics.buttonIcon,
-                        color: chevronInk,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );

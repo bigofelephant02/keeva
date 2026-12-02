@@ -6,13 +6,15 @@ class KFileButton extends StatelessWidget {
     super.key,
     required this.label,
     required this.actionLabel,
-    required this.art,
+    this.art,
+    this.identityGlyph,
     this.focusNode,
     this.onPressed,
-  });
+  }) : assert((art == null) != (identityGlyph == null));
 
   final String label, actionLabel;
-  final EntryArt art;
+  final EntryArt? art;
+  final IdentityGlyph? identityGlyph;
   final FocusNode? focusNode;
   final VoidCallback? onPressed;
 
@@ -50,7 +52,7 @@ class KFileButton extends StatelessWidget {
             hovered: false,
             pressed: pressed,
             focusRing: ring,
-            cornerRadius: KRadius.chip,
+            cornerRadius: ui.liquid ? KRadius.pill : KRadius.chip,
             child: ExcludeSemantics(
               child: ConstrainedBox(
                 constraints: BoxConstraints(
@@ -61,12 +63,15 @@ class KFileButton extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      EntryArtIcon(
-                        art,
-                        size: KIconSize.md,
-                        color: ink,
-                        cutout: fill,
-                      ),
+                      if (identityGlyph case final glyph?)
+                        IdentityGlyphIcon(glyph, size: KIconSize.md, color: ink)
+                      else
+                        EntryArtIcon(
+                          art!,
+                          size: KIconSize.md,
+                          color: ink,
+                          cutout: fill,
+                        ),
                       const SizedBox(width: KSpace.iconLabel),
                       Flexible(
                         child: LayoutBuilder(

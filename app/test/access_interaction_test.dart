@@ -646,16 +646,19 @@ void main() {
     expect(scaffold.backgroundColor, Theme.of(ctx).colorScheme.surface);
   });
 
-  testWidgets('最近菜单外框用共享菜单：outline 描边、popover 圆角、surface 底', (tester) async {
+  testWidgets('从共享菜单表面可选择最近的密码库', (tester) async {
     await pump(tester, [_v('a'), _v('b')]);
-    final anchor = tester.widget<MenuAnchor>(find.byType(MenuAnchor).first);
-    final ctx = tester.element(find.byType(MenuAnchor).first);
-    final c = KeeluneTokens.of(ctx).colors;
-    final style = anchor.style!;
-    final shape = style.shape!.resolve({})! as RoundedRectangleBorder;
-    expect(shape.borderRadius, BorderRadius.circular(KRadius.popover));
-    expect(style.side!.resolve({}), BorderSide(color: c.outline));
-    expect(style.backgroundColor!.resolve({}), c.surface);
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    final menu = find.byWidgetPredicate(
+      (w) => w is KGlassSurface && w.kind == KGlassKind.menu,
+    );
+    await tester.tap(
+      find.descendant(of: menu, matching: find.byKey(const Key('recent-b'))),
+    );
+    await tester.pumpAndSettle();
+    expect(api.submitted(AccessIntentKind.selectRecent), ['b']);
+    expect(menu, findsNothing);
   });
 
   testWidgets('启动恢复：读文件期间显示加载，不给解锁', (tester) async {

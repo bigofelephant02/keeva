@@ -17,7 +17,7 @@ sealed class _Shape {
 }
 
 class _P extends _Shape {
-  const _P(this.d, {super.width, this.evenOdd = false});
+  const _P(this.d, {super.width, super.opacity, this.evenOdd = false});
   final bool evenOdd;
   final String d;
   @override
@@ -35,7 +35,7 @@ class _C extends _Shape {
 }
 
 class _R extends _Shape {
-  const _R(this.x, this.y, this.w, this.h, this.rx);
+  const _R(this.x, this.y, this.w, this.h, this.rx, {super.opacity});
   final double x, y, w, h, rx;
   @override
   Path path() => Path()
@@ -46,7 +46,7 @@ class _R extends _Shape {
 
 typedef _GlyphDef = ({List<_Shape> stroke, List<_Shape> fill});
 
-/// 线性图标：描边 1.75（--k-icon-stroke），圆角端点；颜色默认取 IconTheme。
+/// 按 H5 母图的描边和填充绘制，默认颜色取自 IconTheme。
 class GlyphIcon extends StatelessWidget {
   const GlyphIcon(
     this.glyph, {
@@ -79,7 +79,7 @@ class GlyphIcon extends StatelessWidget {
   }
 }
 
-/// 对象身份使用经确认的 G2 母图。操作图标由 GlyphIcon 单独绘制。
+/// 对象身份使用统一 H5 的默认母图。
 class IdentityGlyphIcon extends StatelessWidget {
   const IdentityGlyphIcon(this.glyph, {super.key, this.size, this.color});
   final IdentityGlyph glyph;
@@ -119,13 +119,14 @@ class _GlyphPainter extends CustomPainter {
     final stroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = color;
-    final fill = Paint()..color = color;
+      ..strokeJoin = StrokeJoin.round;
+    final fill = Paint();
     for (final s in def.stroke) {
-      if (filled) canvas.drawPath(s.path(), fill);
+      final path = s.path();
+      stroke.color = color.withValues(alpha: color.a * s.opacity);
+      if (filled) canvas.drawPath(path, fill..color = stroke.color);
       stroke.strokeWidth = s.width ?? (filled ? 1.2 : KIconSize.stroke);
-      canvas.drawPath(s.path(), stroke);
+      canvas.drawPath(path, stroke);
     }
     for (final s in def.fill) {
       fill.color = color.withValues(alpha: color.a * s.opacity);
@@ -286,6 +287,21 @@ Path parseSvgPath(String d) {
   var start = Offset.zero;
   Offset? cubicCtrl, quadCtrl;
   double n() => double.parse(tokens[i++]);
+  bool flag() {
+    // SVG permits adjacent flags and coordinates, e.g. “0110” for “0 1 10”.
+    final token = tokens[i];
+    final value = token[0];
+    if (value != '0' && value != '1') {
+      throw FormatException('圆弧标志必须为 0 或 1', d);
+    }
+    if (token.length == 1) {
+      i++;
+    } else {
+      tokens[i] = token.substring(1);
+    }
+    return value == '1';
+  }
+
   while (i < tokens.length) {
     if (_isCmd.hasMatch(tokens[i])) cmd = tokens[i++];
     final rel = cmd == cmd.toLowerCase();
@@ -310,7 +326,7 @@ Path parseSvgPath(String d) {
         path.lineTo(cur.dx, cur.dy);
       case 'A':
         final rx = n(), ry = n(), rot = n();
-        final large = n() != 0, sweep = n() != 0;
+        final large = flag(), sweep = flag();
         cur = base + Offset(n(), n());
         path.arcToPoint(
           cur,

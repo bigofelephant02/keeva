@@ -7,6 +7,7 @@ import '../../theme/theme.dart';
 import '../glyphs.dart';
 import 'k_context.dart';
 import 'k_focus.dart';
+import 'k_surface.dart';
 import 'k_tooltip.dart';
 
 part 'k_file_button.dart';
@@ -152,6 +153,8 @@ Widget _surface({
   required bool focusRing,
   BorderSide side = BorderSide.none,
   double cornerRadius = KRadius.control,
+  bool sheen = false,
+  List<BoxShadow>? shadow,
   required Widget child,
 }) {
   final radius = BorderRadius.circular(cornerRadius);
@@ -161,8 +164,18 @@ Widget _surface({
       color: ui.overlay(fill, foreground, hovered: hovered, pressed: pressed),
       borderRadius: radius,
       border: side == BorderSide.none ? null : Border.fromBorderSide(side),
+      boxShadow: shadow,
     ),
-    child: child,
+    child: sheen
+        ? DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border(top: BorderSide(color: ui.liquidSheen)),
+            ),
+            child: child,
+          )
+        : child,
   );
   if (focusRing) {
     box = DecoratedBox(
@@ -170,7 +183,12 @@ Widget _surface({
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(
         borderRadius: radius,
-        border: Border.all(color: ui.colors.primary, width: KStroke.focus),
+        border: Border.all(
+          color: fill == ui.colors.primary
+              ? ui.colors.onPrimary
+              : ui.colors.primary,
+          width: KStroke.focus,
+        ),
       ),
       child: box,
     );
@@ -206,6 +224,13 @@ class KButton extends StatelessWidget {
   final Glyph? glyph, trailingGlyph;
   final FocusNode? focusNode;
   final bool busy, form, confirmation, autofocus;
+
+  static const _tonalOpacity = .78;
+  static const _shadowOffset = Offset(0, 8);
+  static const _shadowBlur = 19.0;
+  static const _shadowSpread = -10.0;
+  static const _pressedScale = .985;
+  static const _pressDuration = Duration(milliseconds: 140);
 
   @override
   Widget build(BuildContext context) {
@@ -330,63 +355,104 @@ class KButton extends StatelessWidget {
         ],
       ],
     );
+    final buttonBody = ConstrainedBox(
+      constraints: BoxConstraints(
+        minWidth: confirmation
+            ? KConfirm.actionMinWidth
+            : KControlShared.buttonMinWidth,
+        minHeight: form ? ui.fieldExtent : extent,
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: m.buttonPadH),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              // 忙碌时保留原文字的尺寸，按钮不变形。
+              Visibility(
+                visible: !busy,
+                maintainSize: true,
+                maintainAnimation: true,
+                maintainState: true,
+                child: content,
+              ),
+              if (busy)
+                ExcludeSemantics(
+                  child: SizedBox.square(
+                    dimension: m.buttonIcon,
+                    child: CircularProgressIndicator(
+                      strokeWidth: KStroke.progress,
+                      // 减少动态效果时静止为 3/4 圆环。
+                      value: MediaQuery.disableAnimationsOf(context)
+                          ? .75
+                          : null,
+                      color: ink,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final liquidPrimary = ui.liquid && enabled && kind == KButtonKind.primary;
+    final liquidTonal = ui.liquid && enabled && kind == KButtonKind.tonal;
+    final capsule =
+        ui.liquid &&
+        (confirmation ||
+            switch (kind) {
+              KButtonKind.quiet ||
+              KButtonKind.danger ||
+              KButtonKind.inverse => false,
+              _ => true,
+            });
     return _KPressable(
       onPressed: enabled ? onPressed : null,
       autofocus: autofocus,
       focusNode: focusNode,
       semanticLabel: busy ? '$label，正在处理' : null,
-      builder: (context, hovered, pressed, ring) => _surface(
-        ui: ui,
-        fill: fill,
-        foreground: ink,
-        hovered: hovered,
-        pressed: pressed,
-        focusRing: ring,
-        side: side,
-        cornerRadius: tinted ? KRadius.tag : KRadius.control,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minWidth: confirmation
-                ? KConfirm.actionMinWidth
-                : KControlShared.buttonMinWidth,
-            minHeight: form ? ui.fieldExtent : extent,
-          ),
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: m.buttonPadH),
-            child: Center(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // 忙碌时保留原文字的尺寸，按钮不变形。
-                  Visibility(
-                    visible: !busy,
-                    maintainSize: true,
-                    maintainAnimation: true,
-                    maintainState: true,
-                    child: content,
-                  ),
-                  if (busy)
-                    ExcludeSemantics(
-                      child: SizedBox.square(
-                        dimension: m.buttonIcon,
-                        child: CircularProgressIndicator(
-                          strokeWidth: KStroke.progress,
-                          // 减少动态效果时静止为 3/4 圆环。
-                          value: MediaQuery.disableAnimationsOf(context)
-                              ? .75
-                              : null,
-                          color: ink,
-                        ),
-                      ),
+      builder: (context, hovered, pressed, ring) {
+        final tonalAtRest = liquidTonal && !hovered && !pressed;
+        final surface = _surface(
+          ui: ui,
+          fill: tonalAtRest ? fill.withValues(alpha: _tonalOpacity) : fill,
+          foreground: ink,
+          hovered: hovered,
+          pressed: pressed,
+          focusRing: ring,
+          side: side,
+          cornerRadius: capsule
+              ? KRadius.pill
+              : tinted
+              ? KRadius.tag
+              : KRadius.control,
+          sheen: liquidPrimary || tonalAtRest,
+          shadow: liquidPrimary
+              ? [
+                  BoxShadow(
+                    color: c.primary.withValues(
+                      alpha: ui.liquidTone.buttonShadowAlpha,
                     ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+                    offset: _shadowOffset,
+                    blurRadius: _shadowBlur,
+                    spreadRadius: _shadowSpread,
+                  ),
+                ]
+              : null,
+          child: buttonBody,
+        );
+        if (!liquidPrimary || MediaQuery.disableAnimationsOf(context)) {
+          return surface;
+        }
+        return AnimatedScale(
+          scale: pressed ? _pressedScale : 1,
+          duration: _pressDuration,
+          curve: const Cubic(.2, 1.5, .4, 1),
+          child: surface,
+        );
+      },
     );
   }
 }
@@ -467,7 +533,7 @@ class KIconAction extends StatelessWidget {
         semanticLabel: label,
         builder: (context, hovered, pressed, ring) {
           final removing =
-              glyph == Glyph.removeCircle &&
+              (glyph == Glyph.removeCircle || glyph == Glyph.removeItem) &&
               onPressed != null &&
               (hovered || pressed);
           final foreground = removing ? c.onRoseC : ink;

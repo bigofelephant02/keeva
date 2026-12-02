@@ -6,6 +6,7 @@ import '../../theme/theme.dart';
 import '../glyphs.dart';
 import 'k_action.dart';
 import 'k_context.dart';
+import 'k_surface.dart';
 
 typedef KToastAction = ({String label, VoidCallback onPressed});
 
@@ -66,18 +67,16 @@ class KStatusToast extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    return DecoratedBox(
+    return KGlassSurface(
       key: const Key('k-toast'),
-      decoration: BoxDecoration(
-        color: c.inverse,
-        borderRadius: BorderRadius.circular(KRadius.notice),
-      ),
+      kind: KGlassKind.toast,
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: KControlShared.toastPadH,
           vertical: KControlShared.toastPadV,
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: action == null
               ? CrossAxisAlignment.start
               : CrossAxisAlignment.center,
@@ -95,7 +94,7 @@ class KStatusToast extends StatelessWidget {
               ),
             ),
             const SizedBox(width: KControlShared.toastGap),
-            Expanded(
+            Flexible(
               child: Text(
                 message,
                 key: const Key('k-toast-text'),
