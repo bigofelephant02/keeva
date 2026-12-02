@@ -18,6 +18,8 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
   final settingsCommits = <(BigInt, bool)>[];
   final settingsCancelled = <BigInt>[];
   DraftSaveIssueView? nextSettingsIssue;
+  BigInt? pendingSettingsReadback;
+  BigInt? pendingCredentialsReadback;
   StructureDestinationChoiceView? restoreDestination;
   bool undoAvailable = false;
 
@@ -31,6 +33,8 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
     undoRequests.clear();
     undoAvailable = false;
     settingsEdits.clear();
+    pendingSettingsReadback = null;
+    pendingCredentialsReadback = null;
     settingsCommits.clear();
     settingsCancelled.clear();
     nextSettingsIssue = null;
@@ -40,10 +44,13 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
   @override
   LibrarySettingsView crateApiWorkspaceSaveWorkspaceLibrarySettings({
     required String session,
-  }) => const LibrarySettingsView(
+  }) => LibrarySettingsView(
     name: '个人密码库',
+    historyEnabled: true,
     historyMaxItems: 10,
     recycleEnabled: true,
+    pendingSettingsReadback: pendingSettingsReadback,
+    pendingCredentialsReadback: pendingCredentialsReadback,
   );
 
   @override
@@ -75,6 +82,9 @@ class WorkspaceStructureFixture extends WorkspaceDraftFixture {
   }) async {
     settingsCommits.add((reference, confirmed));
     final issue = nextSettingsIssue;
+    pendingSettingsReadback = issue == DraftSaveIssueView.readbackUnavailable
+        ? reference
+        : null;
     nextSettingsIssue = null;
     return ReplyView(
       changed: false,

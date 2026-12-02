@@ -59,6 +59,8 @@ impl Fixture {
                 structure_command: None,
                 structure_history: Default::default(),
                 settings_preview: None,
+                last_positive_history_items: None,
+                last_positive_history_size: None,
                 pending_url: None,
                 pending_export: None,
                 draft_auth: Some(authenticated),

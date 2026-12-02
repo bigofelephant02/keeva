@@ -32,9 +32,12 @@ class _SettingsFixture extends WorkspaceStructureFixture {
     required String session,
   }) => LibrarySettingsView(
     name: '个人密码库',
+    historyEnabled: historyBytes != 0,
     historyMaxItems: 10,
     historyMaxSize: historyBytes,
     recycleEnabled: true,
+    pendingSettingsReadback: pendingSettingsReadback,
+    pendingCredentialsReadback: pendingCredentialsReadback,
   );
 
   @override

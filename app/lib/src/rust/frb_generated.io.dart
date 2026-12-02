@@ -360,6 +360,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
+  IconPackView dco_decode_icon_pack_view(dynamic raw);
+
+  @protected
   IdleTimeoutView dco_decode_idle_timeout_view(dynamic raw);
 
   @protected
@@ -654,6 +657,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StructureUndoStateView dco_decode_structure_undo_state_view(dynamic raw);
+
+  @protected
+  SurfaceMaterialView dco_decode_surface_material_view(dynamic raw);
 
   @protected
   SystemEventView dco_decode_system_event_view(dynamic raw);
@@ -1119,6 +1125,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
+  IconPackView sse_decode_icon_pack_view(SseDeserializer deserializer);
+
+  @protected
   IdleTimeoutView sse_decode_idle_timeout_view(SseDeserializer deserializer);
 
   @protected
@@ -1495,6 +1504,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StructureUndoStateView sse_decode_structure_undo_state_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SurfaceMaterialView sse_decode_surface_material_view(
     SseDeserializer deserializer,
   );
 
@@ -2087,6 +2101,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
+  void sse_encode_icon_pack_view(IconPackView self, SseSerializer serializer);
+
+  @protected
   void sse_encode_idle_timeout_view(
     IdleTimeoutView self,
     SseSerializer serializer,
@@ -2542,6 +2559,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_structure_undo_state_view(
     StructureUndoStateView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_surface_material_view(
+    SurfaceMaterialView self,
     SseSerializer serializer,
   );
 

@@ -115,7 +115,7 @@ def format_dart(raw):
                           check=True, cwd=OUT.parent).stdout
 
 def shared_glyphs(html):
-    # Match the H5 paintIcons() defaults, including the command overrides.
+    # Match the H5 paintIcons() selection, including the command overrides.
     actions = ('vault', 'star', 'tag', 'folder', 'folder-add', 'lock', 'menu', 'sidebar', 'search', 'sort', 'move',
                'plus', 'copy', 'open-website', 'eye', 'eye-off', 'remove-circle', 'trash', 'more',
                'back', 'empty', 'undo', 'redo', 'password-generate', 'check', 'close', 'chevron',
@@ -125,45 +125,64 @@ def shared_glyphs(html):
                 'identity', 'globe', 'note', 'paperclip', 'key', 'card', 'wifi', 'terminal', 'palette', 'clipboard',
                 'key-file')
     packs = json.loads(re.search(r'^  const packs = (.*);$', html, re.M)[1])
-    solid = packs['mingcute-fill'].copy()
-    for name in ('palette', 'clipboard'):
-        symbol = re.search(fr'<symbol id="settings-mingcute-fill-{name}" viewBox="0 0 24 24">(.*?)</symbol>', html, re.S)
-        solid[name] = [0, 0, 24, 24, symbol[1]]
-
+    pack_ids = {'mingcute-fill': 'mingcute', 'solar-duotone': 'solar',
+                'phosphor-duotone': 'phosphor', 'hugeicons': 'hugeicons'}
     linear = packs['hugeicons']
     linear_actions = ast.literal_eval(re.search(r'const linearActions = new Set\((.*?)\);', html)[1])
     pure_plus = ast.literal_eval(re.search(r'const purePlus = (.*?);$', html, re.M)[1])
-    commands = {**solid, **{name: linear[name] for name in linear_actions},
-                'plus': pure_plus, 'remove-item': linear['trash'], 'generate-action': linear['password-generate']}
-    lines = ["// Generated from the default icon packs in Keelune H5. Run make tokens to update.",
-             "// MingCute Design (Apache-2.0) and Hugeicons (MIT). See the H5 source for credits.",
-             "part of 'glyphs.dart';"]
-    for enum, mapping, names, icons in (('Glyph', '_glyphs', actions, commands),
-                                         ('IdentityGlyph', '_identityGlyphs', identity, solid)):
-        lines.append(f"enum {enum} {{" + ", ".join(camel(n) for n in names) + ",}")
-        lines.append(f"const Map<{enum}, _GlyphDef> {mapping} = {{")
-        for name in names:
-            left, top, width, height, body = icons[name]
-            if (left, top, width, height) != (0, 0, 24, 24):
-                raise ValueError(f'Unsupported viewBox for {name}: {icons[name][:4]}')
-            strokes, fills = glyph_shapes(name, body)
-            lines.append(f"{enum}.{camel(name)}: (stroke: [{', '.join(strokes)}], fill: [{', '.join(fills)}]),")
-        lines.append('};')
+    fixed = {**{name: linear[name] for name in linear_actions}, 'plus': pure_plus,
+             'remove-item': linear['trash'], 'generate-action': linear['password-generate']}
+    names = list(dict.fromkeys((*actions, *identity)))
+    lines = ["// Generated from the four icon packs in Keelune H5. Run make tokens to update.",
+             "// Solar (480 Design, CC BY 4.0), Phosphor (MIT), MingCute (Apache-2.0),",
+             "// Hugeicons (MIT). See docs/design/reference/keelune-review.html for credits and links.",
+             "part of 'glyphs.dart';",
+             "enum Glyph {" + ", ".join(camel(n) for n in names) + ",}",
+             "enum IdentityGlyph {" + ", ".join(f'{camel(n)}(Glyph.{camel(n)})' for n in identity)
+             + "; const IdentityGlyph(this.glyph); final Glyph glyph; }"]
+
+    def definition(name, icon):
+        left, top, width, height, body = icon
+        if left != 0 or top != 0 or width != height or width <= 0:
+            raise ValueError(f'Unsupported viewBox for {name}: {icon[:4]}')
+        strokes, fills = glyph_shapes(name, body)
+        return (f"Glyph.{camel(name)}: (viewBox: {width}, "
+                f"stroke: [{', '.join(strokes)}], fill: [{', '.join(fills)}]),")
+
+    lines.append('const Map<Glyph, _GlyphDef> _fixedGlyphs = {')
+    lines.extend(definition(name, icon) for name, icon in fixed.items())
+    lines.append('};')
+    lines.append('const Map<KIconPack, Map<Glyph, _GlyphDef>> _packGlyphs = {')
+    for pack, dart_name in pack_ids.items():
+        icons = packs[pack]
+        for name in ('palette', 'clipboard'):
+            symbol = re.search(fr'<symbol id="settings-{pack}-{name}" viewBox="([^"]+)">(.*?)</symbol>', html, re.S)
+            icons[name] = [*map(int, symbol[1].split()), symbol[2]]
+        lines.append(f'KIconPack.{dart_name}: {{')
+        lines.extend(definition(name, icons[name]) for name in names if name not in fixed or name in identity)
+        lines.append('},')
+    lines.append('};')
     return format_dart('\n'.join(lines))
 
 
 def glyph_shapes(name, body):
-    strokes, fills = [], []
-
     def alpha(value):
         return float(value[:-1]) / 100 if value.endswith('%') else float(value)
 
-    def visit(node, inherited, parent_alpha):
+    def visit(node, inherited, strokes, fills):
         attrs = {**inherited, **node.attrib}
-        opacity = parent_alpha * alpha(attrs.pop('opacity', '1'))
+        opacity = alpha(attrs.pop('opacity', '1'))
         if node.tag == 'g':
+            group_strokes, group_fills = [], []
             for child in node:
-                visit(child, attrs, opacity)
+                visit(child, attrs, group_strokes, group_fills)
+            if opacity == 1:
+                strokes.extend(group_strokes)
+                fills.extend(group_fills)
+            elif group_strokes:
+                raise ValueError(f'Unsupported translucent stroke group in {name}')
+            else:
+                fills.append(f"_FillGroup({opacity:g}, [{', '.join(group_fills)}])")
             return
         if node.tag == 'path':
             shape = f"_P('{attrs.pop('d')}'"
@@ -177,11 +196,13 @@ def glyph_shapes(name, body):
         stroke = attrs.pop('stroke', 'none')
         width = attrs.pop('stroke-width', None)
         rule = attrs.pop('fill-rule', 'nonzero')
+        # clip-rule applies only inside a clipPath. These paths are painted directly.
+        clip_rule = attrs.pop('clip-rule', 'nonzero')
         fill_alpha = opacity * alpha(attrs.pop('fill-opacity', '1'))
         stroke_alpha = opacity * alpha(attrs.pop('stroke-opacity', '1'))
         cap, join = attrs.pop('stroke-linecap', 'round'), attrs.pop('stroke-linejoin', 'round')
         if (attrs or {fill, stroke} - {'currentColor', 'none'} or rule not in ('nonzero', 'evenodd')
-                or cap != 'round' or join != 'round'):
+                or clip_rule not in ('nonzero', 'evenodd') or cap != 'round' or join != 'round'):
             raise ValueError(f'Unsupported paint in {name}: {node.attrib}')
         if stroke == 'currentColor':
             line_width = f', width: {width}' if width else ''
@@ -190,7 +211,8 @@ def glyph_shapes(name, body):
             fill_rule = f", evenOdd: {str(rule == 'evenodd').lower()}" if node.tag == 'path' else ''
             fills.append(f'{shape}{fill_rule}, opacity: {fill_alpha:g})')
 
-    visit(ET.fromstring(f'<g>{body}</g>'), {}, 1)
+    strokes, fills = [], []
+    visit(ET.fromstring(f'<g>{body}</g>'), {}, strokes, fills)
     return strokes, fills
 
 def settings_window_swift(t):
@@ -200,6 +222,7 @@ import Foundation
 
 enum SettingsWindowTokens {{
   static let initial = NSSize(width: {window['settingsWidth']}, height: {window['settingsHeight']})
+  static let minimum = NSSize(width: {window['settingsMinWidth']}, height: {window['settingsMinHeight']})
 }}
 """
 
@@ -309,7 +332,7 @@ def settings_h5_text(t, variants, s):
     measures.update({
         'settings-width': t['window']['settingsWidth'],
         'settings-height': t['window']['settingsHeight'],
-        'sidebar': t['layout']['sidebar'],
+        'sidebar': t['layout']['settingsSidebar'],
         'editor': t['layout']['editorMax'],
         'compact-inset': t['control']['touch']['pageInset'],
         'palette-preview-height': t['layout']['settingsPalettePreviewHeight'],

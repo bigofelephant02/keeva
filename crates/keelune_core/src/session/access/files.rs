@@ -343,7 +343,7 @@ impl Core {
         } = unlocked;
         let lock_at_ms = now.saturating_add(s.idle_ms);
         let snapshot = s.token();
-        s.unlocked = Some(Unlocked {
+        let mut live = Unlocked {
             workspace: uuid::Uuid::new_v4().to_string(),
             generator: None,
             draft_auth,
@@ -353,6 +353,8 @@ impl Core {
             draft_picker: None,
             credential_picker: Default::default(),
             settings_preview: None,
+            last_positive_history_items: None,
+            last_positive_history_size: None,
             pending_url: None,
             pending_export: None,
             snapshot,
@@ -360,7 +362,9 @@ impl Core {
             digest: digest.clone(),
             last_activity_ms: now,
             lock_at_ms,
-        });
+        };
+        live.remember_history_limits();
+        s.unlocked = Some(live);
         s.access.issue = None;
         reply.events.push(Event::Unlocked);
         reply.effects.extend(s.wake());

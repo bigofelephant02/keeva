@@ -1,19 +1,46 @@
-// H5 dashboard-view 的线性图标（glyphs，24 视窗）与条目实心图形（entryArt，32 视窗）。
+// 按统一 H5 的原始视窗绘制四套图标和条目图形。
 // pubspec 无 svg 包，用最小 SVG path 解析 + CustomPainter 绘制，不加依赖。
 
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/tokens.g.dart';
+import '../theme/theme.dart';
 
 part 'glyphs.g.dart';
 
-sealed class _Shape {
+sealed class _Fill {
+  const _Fill();
+  void drawFill(Canvas canvas, Paint paint, Color color);
+}
+
+/// SVG 组的不透明度在所有子路径合成后应用。
+class _FillGroup extends _Fill {
+  const _FillGroup(this.opacity, this.children);
+  final double opacity;
+  final List<_Fill> children;
+
+  @override
+  void drawFill(Canvas canvas, Paint paint, Color color) {
+    canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, opacity));
+    for (final child in children) {
+      child.drawFill(canvas, paint, color);
+    }
+    canvas.restore();
+  }
+}
+
+sealed class _Shape extends _Fill {
   const _Shape({this.width, this.opacity = 1});
   final double? width;
   final double opacity;
   Path path();
+
+  @override
+  void drawFill(Canvas canvas, Paint paint, Color color) {
+    paint.color = color.withValues(alpha: color.a * opacity);
+    canvas.drawPath(path(), paint);
+  }
 }
 
 class _P extends _Shape {
@@ -44,7 +71,11 @@ class _R extends _Shape {
     );
 }
 
-typedef _GlyphDef = ({List<_Shape> stroke, List<_Shape> fill});
+typedef _GlyphDef = ({double viewBox, List<_Shape> stroke, List<_Fill> fill});
+
+KIconPack _themePack(BuildContext context) =>
+    Theme.of(context).extension<KeeluneTokens>()?.iconPack ??
+    KIconPack.mingcute;
 
 /// 按 H5 母图的描边和填充绘制，默认颜色取自 IconTheme。
 class GlyphIcon extends StatelessWidget {
@@ -54,8 +85,10 @@ class GlyphIcon extends StatelessWidget {
     this.size,
     this.color,
     this.filled = false,
+    this.pack,
   });
   final Glyph glyph;
+  final KIconPack? pack;
 
   /// 描边路径同时填充（H5 .favorite[aria-pressed=true] svg：fill + stroke-width 1.2）。
   final bool filled;
@@ -70,7 +103,8 @@ class GlyphIcon extends StatelessWidget {
       dimension: s,
       child: CustomPaint(
         painter: _GlyphPainter(
-          _glyphs[glyph]!,
+          _fixedGlyphs[glyph] ??
+              _packGlyphs[pack ?? _themePack(context)]![glyph]!,
           color ?? theme.color ?? const Color(0xFF000000),
           filled: filled,
         ),
@@ -79,10 +113,17 @@ class GlyphIcon extends StatelessWidget {
   }
 }
 
-/// 对象身份使用统一 H5 的默认母图。
+/// 按所选图标包绘制对象身份。
 class IdentityGlyphIcon extends StatelessWidget {
-  const IdentityGlyphIcon(this.glyph, {super.key, this.size, this.color});
+  const IdentityGlyphIcon(
+    this.glyph, {
+    super.key,
+    this.size,
+    this.color,
+    this.pack,
+  });
   final IdentityGlyph glyph;
+  final KIconPack? pack;
   final double? size;
   final Color? color;
 
@@ -93,7 +134,7 @@ class IdentityGlyphIcon extends StatelessWidget {
       dimension: size ?? theme.size ?? KIconSize.md,
       child: CustomPaint(
         painter: _GlyphPainter(
-          _identityGlyphs[glyph]!,
+          _packGlyphs[pack ?? _themePack(context)]![glyph.glyph]!,
           color ?? theme.color ?? KColors.light.onSurface,
         ),
       ),
@@ -115,7 +156,7 @@ class _GlyphPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 24, size.height / 24);
+    canvas.scale(size.width / def.viewBox, size.height / def.viewBox);
     final stroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
@@ -128,9 +169,8 @@ class _GlyphPainter extends CustomPainter {
       stroke.strokeWidth = s.width ?? (filled ? 1.2 : KIconSize.stroke);
       canvas.drawPath(path, stroke);
     }
-    for (final s in def.fill) {
-      fill.color = color.withValues(alpha: color.a * s.opacity);
-      canvas.drawPath(s.path(), fill);
+    for (final shape in def.fill) {
+      shape.drawFill(canvas, fill, color);
     }
   }
 

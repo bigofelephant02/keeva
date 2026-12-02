@@ -751,6 +751,7 @@ abstract final class KLayout {
   static const double toastMax = 520.0;
   static const double selectionTriggerMax = 256.0;
   static const double sidebar = 220.0;
+  static const double settingsSidebar = 212.0;
   static const double rail = 80.0;
   static const double entryList = 312.0;
   static const double settingsPalettePreviewHeight = 56.0;
@@ -766,8 +767,10 @@ abstract final class KWindow {
   static const double height = 760.0;
   static const double minWidth = 700.0;
   static const double minHeight = 600.0;
-  static const double settingsWidth = 640.0;
-  static const double settingsHeight = 320.0;
+  static const double settingsWidth = 780.0;
+  static const double settingsHeight = 580.0;
+  static const double settingsMinWidth = 640.0;
+  static const double settingsMinHeight = 460.0;
 }
 
 /// 品牌标志尺寸与开场动画。

@@ -239,6 +239,7 @@ impl Core {
                                 &version,
                             );
                             live.database = model.database;
+                            live.remember_history_limits();
                             live.draft_auth = model.draft_auth;
                             live.digest = model.digest;
                             live.snapshot = snapshot;

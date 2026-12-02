@@ -15,6 +15,10 @@ use keepass::{
 const PATH: &str = "/syn/save.kdbx";
 
 fn fixture(minor: u16) -> (Fixture, String) {
+    fixture_with(minor, |_| {})
+}
+
+fn fixture_with(minor: u16, configure: impl FnOnce(&mut Database)) -> (Fixture, String) {
     let mut f = Fixture::new();
     f.run(f.core.start(f.dir.path().into()));
     let mut db = Database::new();
@@ -23,6 +27,7 @@ fn fixture(minor: u16) -> (Fixture, String) {
     db.root_mut()
         .add_entry()
         .set_unprotected(fields::TITLE, "Before");
+    configure(&mut db);
     let mut bytes = Vec::new();
     db.save(&mut bytes, DatabaseKey::new().with_password(PASSWORD))
         .unwrap();
@@ -174,6 +179,7 @@ fn operation_types_share_the_verified_save_path() {
             &session,
             save::LibrarySettingsEdit {
                 name: Some("Renamed synthetic library".into()),
+                history_enabled: None,
                 history_max_items: None,
                 history_max_size: None,
                 recycle_enabled: None,
@@ -880,6 +886,282 @@ fn uncertain_publication_distinguishes_original_candidate_and_third_state() {
     }
 }
 
+fn history_edit(
+    enabled: Option<bool>,
+    items: Option<i64>,
+    bytes: Option<i64>,
+) -> save::LibrarySettingsEdit {
+    save::LibrarySettingsEdit {
+        name: None,
+        history_enabled: enabled,
+        history_max_items: items,
+        history_max_size: bytes,
+        recycle_enabled: None,
+    }
+}
+
+fn apply_history_edit(f: &mut Fixture, session: &str, edit: save::LibrarySettingsEdit) {
+    let reference = f
+        .core
+        .preview_library_settings(session, edit)
+        .unwrap()
+        .reference;
+    let request = f
+        .core
+        .request_library_settings_save(session, reference, true)
+        .unwrap();
+    assert!(
+        f.run(request)
+            .0
+            .contains(&Event::Save(save::Event::LibrarySettingsSaved {
+                reference
+            }))
+    );
+}
+
+fn assert_history(
+    f: &Fixture,
+    session: &str,
+    enabled: bool,
+    items: Option<i64>,
+    bytes: Option<i64>,
+) {
+    let settings = f.core.library_settings(session).unwrap();
+    assert_eq!(
+        (
+            settings.history_enabled,
+            settings.history_max_items,
+            settings.history_max_size
+        ),
+        (enabled, items, bytes)
+    );
+}
+
+#[test]
+fn history_switch_remembers_only_committed_positive_limits_in_the_unlocked_session() {
+    let (mut f, session) = fixture_with(1, |db| {
+        db.meta.history_max_items = Some(23);
+        db.meta.history_max_size = Some(12345);
+    });
+    assert_history(&f, &session, true, Some(23), Some(12345));
+    let revision = edit(&f.core, &session);
+    f.run(f.core.request_draft_save(&session, &revision).unwrap());
+    let disable = f
+        .core
+        .preview_library_settings(&session, history_edit(Some(false), None, None))
+        .unwrap();
+    assert_eq!((disable.affected_entries, disable.removed_versions), (1, 1));
+    assert_eq!(
+        f.core
+            .request_library_settings_save(&session, disable.reference, false)
+            .err(),
+        Some(save::Error::SettingsConfirmationRequired)
+    );
+    let request = f
+        .core
+        .request_library_settings_save(&session, disable.reference, true)
+        .unwrap();
+    assert!(
+        f.run(request)
+            .0
+            .contains(&Event::Save(save::Event::LibrarySettingsSaved {
+                reference: disable.reference
+            }))
+    );
+    assert_history(&f, &session, false, Some(0), Some(0));
+    apply_history_edit(&mut f, &session, history_edit(Some(true), None, None));
+    assert_history(&f, &session, true, Some(23), Some(12345));
+    apply_history_edit(&mut f, &session, history_edit(None, Some(37), Some(54321)));
+    f.core
+        .preview_library_settings(&session, history_edit(None, Some(99), None))
+        .unwrap();
+    apply_history_edit(&mut f, &session, history_edit(Some(false), None, None));
+    apply_history_edit(&mut f, &session, history_edit(Some(true), None, None));
+    assert_history(&f, &session, true, Some(37), Some(54321));
+    apply_history_edit(&mut f, &session, history_edit(Some(false), None, None));
+    f.run(f.core.lock());
+    let id = f.open(PATH);
+    f.unlock(&id, PASSWORD);
+    let fresh = f.core.workspace_start(1).unwrap().session;
+    apply_history_edit(&mut f, &fresh, history_edit(Some(true), None, None));
+    assert_history(&f, &fresh, true, Some(10), Some(6 * 1024 * 1024));
+}
+
+#[test]
+fn enabling_history_repairs_only_zero_limits_and_preserves_unlimited_or_absent_values() {
+    for (items, bytes, expected_items, expected_bytes) in [
+        (Some(0), Some(-1), Some(10), Some(-1)),
+        (Some(-1), Some(0), Some(-1), Some(6 * 1024 * 1024)),
+        (None, Some(0), None, Some(6 * 1024 * 1024)),
+        (Some(0), Some(12345), Some(10), Some(12345)),
+    ] {
+        let (mut f, session) = fixture_with(1, |db| {
+            db.meta.history_max_items = items;
+            db.meta.history_max_size = bytes;
+        });
+        assert!(!f.core.library_settings(&session).unwrap().history_enabled);
+        apply_history_edit(&mut f, &session, history_edit(Some(true), None, None));
+        assert_history(&f, &session, true, expected_items, expected_bytes);
+    }
+    let (mut f, session) = fixture_with(1, |db| {
+        db.meta.history_max_items = Some(-1);
+        db.meta.history_max_size = Some(-1);
+    });
+    assert_history(&f, &session, true, Some(-1), Some(-1));
+    apply_history_edit(&mut f, &session, history_edit(Some(false), None, None));
+    apply_history_edit(&mut f, &session, history_edit(Some(true), None, None));
+    assert_history(&f, &session, true, Some(10), Some(6 * 1024 * 1024));
+}
+
+#[test]
+fn history_switch_rejects_explicit_limits_in_the_same_edit() {
+    let (f, session) = fixture(1);
+    for enabled in [true, false] {
+        for (items, bytes) in [(Some(0), None), (None, Some(200))] {
+            assert_eq!(
+                f.core
+                    .preview_library_settings(&session, history_edit(Some(enabled), items, bytes))
+                    .err(),
+                Some(save::Error::SettingsInvalidHistoryLimit)
+            );
+        }
+    }
+}
+
+fn fail_published_read(f: &mut Fixture, request: Reply) {
+    let [read] = request.effects.try_into().expect("one original read");
+    assert!(matches!(read, Effect::ReadFile { .. }));
+    let outcome = execute_effect(&mut f.platform, read).0.unwrap();
+    let [replace] = f
+        .core
+        .report(outcome, 0)
+        .effects
+        .try_into()
+        .expect("one replace");
+    assert!(f.core.claim_effect(token(&replace)));
+    let outcome = execute_effect(&mut f.platform, replace).0.unwrap();
+    let readback = f.core.report(outcome, 0);
+    let [Effect::ReadFile { token, .. }] = readback.effects.as_slice() else {
+        panic!("expected readback")
+    };
+    let reply = f.core.report(
+        Outcome::FileRead {
+            token: *token,
+            result: Err(FileError::Io),
+        },
+        0,
+    );
+    fail(&reply.events, save::Error::ReadbackUnavailable);
+}
+
+fn library_readback_refs(
+    core: &Core,
+    session: &str,
+) -> Result<(Option<u64>, Option<u64>), save::Error> {
+    core.library_settings(session).map(|view| {
+        (
+            view.pending_settings_readback,
+            view.pending_credentials_readback,
+        )
+    })
+}
+
+#[test]
+fn library_settings_projects_only_the_settings_reference_until_verified_or_locked() {
+    for lock in [false, true] {
+        let (mut f, session) = fixture(1);
+        let preview = f
+            .core
+            .preview_library_settings(
+                &session,
+                save::LibrarySettingsEdit {
+                    name: Some("Synthetic library".into()),
+                    history_enabled: None,
+                    history_max_items: None,
+                    history_max_size: None,
+                    recycle_enabled: None,
+                },
+            )
+            .unwrap();
+        let request = f
+            .core
+            .request_library_settings_save(&session, preview.reference, false)
+            .unwrap();
+        assert_eq!(library_readback_refs(&f.core, &session), Ok((None, None)));
+        fail_published_read(&mut f, request);
+        let (reference, credentials) = library_readback_refs(&f.core, &session).unwrap();
+        assert_eq!((reference, credentials), (Some(preview.reference), None));
+        if lock {
+            lock_and_check_readback_refs(&mut f, &session, PASSWORD);
+        } else {
+            let reference = reference.unwrap();
+            let retry = f
+                .core
+                .request_library_settings_save(&session, reference, true)
+                .unwrap();
+            verify_library_retry(
+                &mut f,
+                &session,
+                retry,
+                save::Event::LibrarySettingsSaved { reference },
+            );
+        }
+    }
+}
+
+#[test]
+fn library_settings_projects_only_the_credentials_reference_until_verified_or_locked() {
+    const NEW_PASSWORD: &str = "synthetic replacement";
+    for lock in [false, true] {
+        let (mut f, session) = fixture(1);
+        let mut change = credential_change(PASSWORD, save::CredentialKeyFileChange::Keep);
+        change.new_password = Zeroizing::new(NEW_PASSWORD.into());
+        change.confirmation = change.new_password.clone();
+        let request = f.core.request_credentials_save(&session, change).unwrap();
+        assert_eq!(library_readback_refs(&f.core, &session), Ok((None, None)));
+        fail_published_read(&mut f, request.reply);
+        let (settings, reference) = library_readback_refs(&f.core, &session).unwrap();
+        assert_eq!((settings, reference), (None, Some(request.reference)));
+        if lock {
+            lock_and_check_readback_refs(&mut f, &session, NEW_PASSWORD);
+        } else {
+            let reference = reference.unwrap();
+            let retry = f
+                .core
+                .retry_credentials_readback(&session, reference)
+                .unwrap();
+            verify_library_retry(
+                &mut f,
+                &session,
+                retry,
+                save::Event::CredentialsSaved { reference },
+            );
+        }
+    }
+}
+
+fn verify_library_retry(f: &mut Fixture, session: &str, retry: Reply, saved: save::Event) {
+    assert!(matches!(
+        retry.effects.as_slice(),
+        [Effect::ReadFile { .. }]
+    ));
+    assert_eq!(library_readback_refs(&f.core, session), Ok((None, None)));
+    assert!(f.run(retry).0.contains(&Event::Save(saved)));
+    assert_eq!(library_readback_refs(&f.core, session), Ok((None, None)));
+}
+
+fn lock_and_check_readback_refs(f: &mut Fixture, session: &str, password: &str) {
+    f.run(f.core.lock());
+    assert_eq!(
+        library_readback_refs(&f.core, session),
+        Err(save::Error::Stale)
+    );
+    let library = f.open(PATH);
+    f.unlock(&library, password);
+    let fresh = f.core.workspace_start(1).unwrap().session;
+    assert_eq!(library_readback_refs(&f.core, &fresh), Ok((None, None)));
+}
+
 #[test]
 fn unreadable_readback_can_only_retry_verification() {
     let (mut f, session) = fixture(1);
@@ -904,6 +1186,7 @@ fn unreadable_readback_can_only_retry_verification() {
             .events,
         save::Error::ReadbackUnavailable,
     );
+    assert_eq!(library_readback_refs(&f.core, &session), Ok((None, None)));
     assert_dirty(&f.core, &session);
     let retry = f.core.request_draft_save(&session, &revision).unwrap();
     assert!(matches!(

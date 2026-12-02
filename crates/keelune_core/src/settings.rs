@@ -36,6 +36,24 @@ pub enum AppearanceMode {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+pub enum SurfaceMaterial {
+    #[default]
+    Liquid,
+    Standard,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IconPack {
+    #[default]
+    Mingcute,
+    Solar,
+    Phosphor,
+    Hugeicons,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum IdleTimeout {
     OneMinute,
     #[default]
@@ -79,21 +97,26 @@ impl ClipboardTimeout {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SettingsSnapshot {
-    #[serde(deserialize_with = "deserialize_color_style")]
+    #[serde(deserialize_with = "deserialize_preference")]
     pub color_style: ColorStyle,
     pub appearance_mode: AppearanceMode,
+    #[serde(deserialize_with = "deserialize_preference")]
+    pub surface_material: SurfaceMaterial,
+    #[serde(deserialize_with = "deserialize_preference")]
+    pub icon_pack: IconPack,
     pub idle_timeout: IdleTimeout,
     pub lock_on_screen_sleep: bool,
     pub clipboard_timeout: ClipboardTimeout,
 }
 
 // Read the whole field before applying the fallback so other settings survive.
-fn deserialize_color_style<'de, D>(deserializer: D) -> Result<ColorStyle, D::Error>
+fn deserialize_preference<'de, D, T>(deserializer: D) -> Result<T, D::Error>
 where
+    T: serde::de::DeserializeOwned + Default,
     D: serde::Deserializer<'de>,
 {
     let value = serde_json::Value::deserialize(deserializer)?;
-    Ok(ColorStyle::deserialize(value).unwrap_or_default())
+    Ok(T::deserialize(value).unwrap_or_default())
 }
 
 impl Default for SettingsSnapshot {
@@ -101,6 +124,8 @@ impl Default for SettingsSnapshot {
         Self {
             color_style: ColorStyle::default(),
             appearance_mode: AppearanceMode::default(),
+            surface_material: SurfaceMaterial::default(),
+            icon_pack: IconPack::default(),
             idle_timeout: IdleTimeout::default(),
             lock_on_screen_sleep: true,
             clipboard_timeout: ClipboardTimeout::default(),
@@ -247,10 +272,101 @@ mod tests {
                     idle_timeout: IdleTimeout::FifteenMinutes,
                     lock_on_screen_sleep: false,
                     clipboard_timeout: ClipboardTimeout::OneMinute,
+                    ..SettingsSnapshot::default()
                 },
                 "unsupported color {color} should only reset the color style"
             );
         }
+    }
+
+    #[test]
+    fn old_settings_gain_default_material_and_icons_when_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(FILE_NAME);
+        fs::write(
+            &path,
+            br#"{"appearance_mode":"dark","lock_on_screen_sleep":false}"#,
+        )
+        .unwrap();
+        let settings = AppSettings::load(dir.path().to_owned());
+        settings.set_color_style(ColorStyle::Violet).unwrap();
+        let saved: serde_json::Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+        assert_eq!(saved["surface_material"], "liquid");
+        assert_eq!(saved["icon_pack"], "mingcute");
+        assert_eq!(saved["appearance_mode"], "dark");
+        assert_eq!(saved["lock_on_screen_sleep"], false);
+    }
+
+    #[test]
+    fn unsupported_material_or_icons_only_reset_the_affected_preference() {
+        let dir = tempfile::tempdir().unwrap();
+        for (material, icons, expected_material, expected_icons) in [
+            ("unknown", "solar", SurfaceMaterial::Liquid, IconPack::Solar),
+            (
+                "standard",
+                "unknown",
+                SurfaceMaterial::Standard,
+                IconPack::Mingcute,
+            ),
+        ] {
+            let json = serde_json::json!({
+                "surface_material": material,
+                "icon_pack": icons,
+                "color_style": "violet",
+                "appearance_mode": "dark",
+                "idle_timeout": "fifteen_minutes",
+                "lock_on_screen_sleep": false,
+                "clipboard_timeout": "one_minute",
+            });
+            fs::write(dir.path().join(FILE_NAME), json.to_string()).unwrap();
+            assert_eq!(
+                AppSettings::load(dir.path().to_owned()).snapshot(),
+                SettingsSnapshot {
+                    surface_material: expected_material,
+                    icon_pack: expected_icons,
+                    color_style: ColorStyle::Violet,
+                    appearance_mode: AppearanceMode::Dark,
+                    idle_timeout: IdleTimeout::FifteenMinutes,
+                    lock_on_screen_sleep: false,
+                    clipboard_timeout: ClipboardTimeout::OneMinute,
+                }
+            );
+        }
+    }
+
+    #[test]
+    fn material_and_icon_changes_persist_independently_and_only_on_success() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(FILE_NAME);
+        let core = crate::Core::new();
+        core.start(dir.path().to_owned());
+        for material in [SurfaceMaterial::Standard, SurfaceMaterial::Liquid] {
+            assert!(core.set_surface_material(material));
+            for pack in [
+                IconPack::Solar,
+                IconPack::Phosphor,
+                IconPack::Hugeicons,
+                IconPack::Mingcute,
+            ] {
+                assert!(core.set_icon_pack(pack));
+                let expected = SettingsSnapshot {
+                    surface_material: material,
+                    icon_pack: pack,
+                    ..SettingsSnapshot::default()
+                };
+                assert_eq!(core.settings(), expected);
+                assert_eq!(
+                    AppSettings::load(dir.path().to_owned()).snapshot(),
+                    expected
+                );
+            }
+        }
+        fs::remove_file(&path).unwrap();
+        fs::create_dir(&path).unwrap();
+        let previous = core.settings();
+        assert!(!core.set_surface_material(SurfaceMaterial::Standard));
+        assert!(!core.set_icon_pack(IconPack::Phosphor));
+        assert_eq!(core.settings(), previous);
     }
 
     #[test]

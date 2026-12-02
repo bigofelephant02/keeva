@@ -32,6 +32,8 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   OpenErrorView? unlockError = OpenErrorView.wrongPassword;
   ColorStyleView settingsStyle = ColorStyleView.ocean;
   AppearanceModeView settingsMode = AppearanceModeView.system;
+  SurfaceMaterialView settingsMaterial = SurfaceMaterialView.liquid;
+  IconPackView settingsPack = IconPackView.mingcute;
   List<AccessIntentKind> recovery = [AccessIntentKind.retry];
   int _serial = 0;
 
@@ -162,6 +164,8 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   AppSettingsView crateApiVaultAppSettings() => AppSettingsView(
     colorStyle: settingsStyle,
     appearanceMode: settingsMode,
+    surfaceMaterial: settingsMaterial,
+    iconPack: settingsPack,
     idleTimeout: IdleTimeoutView.fiveMinutes,
     lockOnScreenSleep: true,
     clipboardTimeout: ClipboardTimeoutView.thirtySeconds,
@@ -191,6 +195,17 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
 
   @override
   ReplyView crateApiSessionReportActivity({required BigInt nowMs}) => unchanged;
+  @override
+  LibrarySettingsView crateApiWorkspaceSaveWorkspaceLibrarySettings({
+    required String session,
+  }) => LibrarySettingsView(
+    name: target?.displayName,
+    historyEnabled: true,
+    historyMaxItems: 10,
+    historyMaxSize: 6 * 1024 * 1024,
+    recycleEnabled: true,
+  );
+
   @override
   SaveBlockKindView? crateApiWorkspaceSaveSaveBlockKind() => saveBlock;
 

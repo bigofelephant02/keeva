@@ -129,6 +129,11 @@ impl Pending {
             })
     }
 
+    fn unresolved_operation(&self, state: &State, session: &str) -> Option<&Operation> {
+        (self.session == session && self.is_unresolved() && self.can_continue(state))
+            .then_some(&self.operation)
+    }
+
     fn queue_read(&mut self, state: &mut State, phase: Phase) -> Effect {
         let token = state.token();
         self.token = token;

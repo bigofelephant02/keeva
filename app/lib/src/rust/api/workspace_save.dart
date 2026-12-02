@@ -253,12 +253,14 @@ enum DraftSaveIssueView {
 
 class LibrarySettingsEditView {
   final String? name;
+  final bool? historyEnabled;
   final PlatformInt64? historyMaxItems;
   final PlatformInt64? historyMaxSize;
   final bool? recycleEnabled;
 
   const LibrarySettingsEditView({
     this.name,
+    this.historyEnabled,
     this.historyMaxItems,
     this.historyMaxSize,
     this.recycleEnabled,
@@ -267,6 +269,7 @@ class LibrarySettingsEditView {
   @override
   int get hashCode =>
       name.hashCode ^
+      historyEnabled.hashCode ^
       historyMaxItems.hashCode ^
       historyMaxSize.hashCode ^
       recycleEnabled.hashCode;
@@ -277,6 +280,7 @@ class LibrarySettingsEditView {
       other is LibrarySettingsEditView &&
           runtimeType == other.runtimeType &&
           name == other.name &&
+          historyEnabled == other.historyEnabled &&
           historyMaxItems == other.historyMaxItems &&
           historyMaxSize == other.historyMaxSize &&
           recycleEnabled == other.recycleEnabled;
@@ -309,23 +313,32 @@ class LibrarySettingsPreviewView {
 
 class LibrarySettingsView {
   final String? name;
+  final bool historyEnabled;
   final PlatformInt64? historyMaxItems;
   final PlatformInt64? historyMaxSize;
   final bool recycleEnabled;
+  final BigInt? pendingSettingsReadback;
+  final BigInt? pendingCredentialsReadback;
 
   const LibrarySettingsView({
     this.name,
+    required this.historyEnabled,
     this.historyMaxItems,
     this.historyMaxSize,
     required this.recycleEnabled,
+    this.pendingSettingsReadback,
+    this.pendingCredentialsReadback,
   });
 
   @override
   int get hashCode =>
       name.hashCode ^
+      historyEnabled.hashCode ^
       historyMaxItems.hashCode ^
       historyMaxSize.hashCode ^
-      recycleEnabled.hashCode;
+      recycleEnabled.hashCode ^
+      pendingSettingsReadback.hashCode ^
+      pendingCredentialsReadback.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -333,9 +346,12 @@ class LibrarySettingsView {
       other is LibrarySettingsView &&
           runtimeType == other.runtimeType &&
           name == other.name &&
+          historyEnabled == other.historyEnabled &&
           historyMaxItems == other.historyMaxItems &&
           historyMaxSize == other.historyMaxSize &&
-          recycleEnabled == other.recycleEnabled;
+          recycleEnabled == other.recycleEnabled &&
+          pendingSettingsReadback == other.pendingSettingsReadback &&
+          pendingCredentialsReadback == other.pendingCredentialsReadback;
 }
 
 enum SaveBlockKindView { externalModification, outcomeUncertain }

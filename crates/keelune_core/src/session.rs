@@ -220,6 +220,8 @@ struct Unlocked {
     draft_picker: Option<draft::attachment_picker::PendingPicker>,
     credential_picker: save::credential_picker::CredentialPicker,
     settings_preview: Option<save::SettingsPreview>,
+    last_positive_history_items: Option<isize>,
+    last_positive_history_size: Option<isize>,
     pending_url: Option<PendingUrl>,
     pending_export: Option<export::PendingExport>,
     /// Identifies this immutable read model. If writes are added, they must advance
@@ -420,6 +422,14 @@ impl Core {
 
     pub fn set_appearance_mode(&self, mode: crate::AppearanceMode) -> bool {
         self.update_settings(|s| s.appearance_mode = mode)
+    }
+
+    pub fn set_surface_material(&self, material: crate::SurfaceMaterial) -> bool {
+        self.update_settings(|s| s.surface_material = material)
+    }
+
+    pub fn set_icon_pack(&self, pack: crate::IconPack) -> bool {
+        self.update_settings(|s| s.icon_pack = pack)
     }
 
     pub fn set_idle_timeout(&self, timeout: crate::IdleTimeout) -> bool {

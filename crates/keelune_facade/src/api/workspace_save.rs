@@ -272,13 +272,17 @@ pub fn workspace_undo_structure(
 
 pub struct LibrarySettingsView {
     pub name: Option<String>,
+    pub history_enabled: bool,
     pub history_max_items: Option<i64>,
     pub history_max_size: Option<i64>,
     pub recycle_enabled: bool,
+    pub pending_settings_readback: Option<u64>,
+    pub pending_credentials_readback: Option<u64>,
 }
 
 pub struct LibrarySettingsEditView {
     pub name: Option<String>,
+    pub history_enabled: Option<bool>,
     pub history_max_items: Option<i64>,
     pub history_max_size: Option<i64>,
     pub recycle_enabled: Option<bool>,
@@ -297,9 +301,12 @@ pub fn workspace_library_settings(
     let settings = core().library_settings(&session)?;
     Ok(LibrarySettingsView {
         name: settings.name,
+        history_enabled: settings.history_enabled,
         history_max_items: settings.history_max_items,
         history_max_size: settings.history_max_size,
         recycle_enabled: settings.recycle_enabled,
+        pending_settings_readback: settings.pending_settings_readback,
+        pending_credentials_readback: settings.pending_credentials_readback,
     })
 }
 
@@ -312,6 +319,7 @@ pub fn workspace_preview_library_settings(
         &session,
         save::LibrarySettingsEdit {
             name: edit.name,
+            history_enabled: edit.history_enabled,
             history_max_items: edit.history_max_items,
             history_max_size: edit.history_max_size,
             recycle_enabled: edit.recycle_enabled,

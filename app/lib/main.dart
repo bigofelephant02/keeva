@@ -73,8 +73,8 @@ Future<void> settingsMain() async {
   runApp(KeeluneApp.settings(host: host, platform: platform));
 }
 
-({KColorStyle style, ThemeMode mode}) _readAppearance() {
-  final settings = vault.appSettings();
+({KColorStyle style, ThemeMode mode, KSurfaceMaterial material, KIconPack pack})
+_readAppearance(vault.AppSettingsView settings) {
   return (
     style: switch (settings.colorStyle) {
       vault.ColorStyleView.ocean => KColorStyle.ocean,
@@ -83,6 +83,16 @@ Future<void> settingsMain() async {
       vault.ColorStyleView.terracotta => KColorStyle.terracotta,
       vault.ColorStyleView.amber => KColorStyle.amber,
       vault.ColorStyleView.berry => KColorStyle.berry,
+    },
+    material: switch (settings.surfaceMaterial) {
+      vault.SurfaceMaterialView.liquid => KSurfaceMaterial.liquid,
+      vault.SurfaceMaterialView.standard => KSurfaceMaterial.standard,
+    },
+    pack: switch (settings.iconPack) {
+      vault.IconPackView.mingcute => KIconPack.mingcute,
+      vault.IconPackView.solar => KIconPack.solar,
+      vault.IconPackView.phosphor => KIconPack.phosphor,
+      vault.IconPackView.hugeicons => KIconPack.hugeicons,
     },
     mode: switch (settings.appearanceMode) {
       vault.AppearanceModeView.system => ThemeMode.system,
@@ -118,13 +128,13 @@ class KeeluneApp extends StatefulWidget {
 class _KeeluneAppState extends State<KeeluneApp> {
   late final StreamSubscription<void> _changes;
   late final AppLifecycleListener _lifecycle;
-  var _appearance = _readAppearance();
   var _prefs = vault.appSettings();
+  late var _appearance = _readAppearance(_prefs);
 
   void _sync() {
     if (!mounted) return;
-    final next = _readAppearance();
     final prefs = vault.appSettings();
+    final next = _readAppearance(prefs);
     final updateTimers =
         prefs.idleTimeout != _prefs.idleTimeout ||
         prefs.clipboardTimeout != _prefs.clipboardTimeout;
@@ -157,6 +167,8 @@ class _KeeluneAppState extends State<KeeluneApp> {
       brightness: brightness,
       highContrast: contrast,
       style: _appearance.style,
+      surfaceMaterial: _appearance.material,
+      iconPack: _appearance.pack,
       fontFamily: font,
     );
     return MaterialApp(

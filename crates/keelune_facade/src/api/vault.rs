@@ -1,8 +1,8 @@
 //! 工作区、新建库和应用偏好接口。只暴露 facade 自有的视图类型。
 
 use keelune_core::{
-    AppearanceMode, ClipboardTimeout, ColorStyle, EntryDetail, GroupNode, IdleTimeout,
-    UnavailableReason,
+    AppearanceMode, ClipboardTimeout, ColorStyle, EntryDetail, GroupNode, IconPack, IdleTimeout,
+    SurfaceMaterial, UnavailableReason,
 };
 
 use super::session::{ReplyView, core};
@@ -162,6 +162,38 @@ impl From<AppearanceMode> for AppearanceModeView {
     }
 }
 
+pub enum SurfaceMaterialView {
+    Liquid,
+    Standard,
+}
+
+impl From<SurfaceMaterial> for SurfaceMaterialView {
+    fn from(material: SurfaceMaterial) -> Self {
+        match material {
+            SurfaceMaterial::Liquid => Self::Liquid,
+            SurfaceMaterial::Standard => Self::Standard,
+        }
+    }
+}
+
+pub enum IconPackView {
+    Mingcute,
+    Solar,
+    Phosphor,
+    Hugeicons,
+}
+
+impl From<IconPack> for IconPackView {
+    fn from(pack: IconPack) -> Self {
+        match pack {
+            IconPack::Mingcute => Self::Mingcute,
+            IconPack::Solar => Self::Solar,
+            IconPack::Phosphor => Self::Phosphor,
+            IconPack::Hugeicons => Self::Hugeicons,
+        }
+    }
+}
+
 pub enum IdleTimeoutView {
     OneMinute,
     FiveMinutes,
@@ -199,6 +231,8 @@ impl From<ClipboardTimeout> for ClipboardTimeoutView {
 pub struct AppSettingsView {
     pub color_style: ColorStyleView,
     pub appearance_mode: AppearanceModeView,
+    pub surface_material: SurfaceMaterialView,
+    pub icon_pack: IconPackView,
     pub idle_timeout: IdleTimeoutView,
     pub lock_on_screen_sleep: bool,
     pub clipboard_timeout: ClipboardTimeoutView,
@@ -210,6 +244,8 @@ pub fn app_settings() -> AppSettingsView {
     AppSettingsView {
         color_style: settings.color_style.into(),
         appearance_mode: settings.appearance_mode.into(),
+        surface_material: settings.surface_material.into(),
+        icon_pack: settings.icon_pack.into(),
         idle_timeout: settings.idle_timeout.into(),
         lock_on_screen_sleep: settings.lock_on_screen_sleep,
         clipboard_timeout: settings.clipboard_timeout.into(),
@@ -236,6 +272,24 @@ pub fn set_appearance_mode(mode: AppearanceModeView) -> bool {
         AppearanceModeView::System => AppearanceMode::System,
         AppearanceModeView::Light => AppearanceMode::Light,
         AppearanceModeView::Dark => AppearanceMode::Dark,
+    })
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_surface_material(material: SurfaceMaterialView) -> bool {
+    core().set_surface_material(match material {
+        SurfaceMaterialView::Liquid => SurfaceMaterial::Liquid,
+        SurfaceMaterialView::Standard => SurfaceMaterial::Standard,
+    })
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_icon_pack(pack: IconPackView) -> bool {
+    core().set_icon_pack(match pack {
+        IconPackView::Mingcute => IconPack::Mingcute,
+        IconPackView::Solar => IconPack::Solar,
+        IconPackView::Phosphor => IconPack::Phosphor,
+        IconPackView::Hugeicons => IconPack::Hugeicons,
     })
 }
 

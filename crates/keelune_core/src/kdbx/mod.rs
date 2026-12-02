@@ -27,6 +27,9 @@ pub const MAX_PASSWORD_BYTES: usize = 4096;
 /// TODO：扩展至多会话前，补全局常驻模型预算并复核并发解析。
 pub(crate) const MAX_PARSE_BYTES: usize = 768 * 1024 * 1024;
 
+pub(crate) const DEFAULT_HISTORY_MAX_ITEMS: isize = 10;
+pub(crate) const DEFAULT_HISTORY_MAX_SIZE: isize = 6 * 1024 * 1024;
+
 /// 新建库默认 KDF：Argon2id 64 MiB、3 轮、2 线程（KeePassXC 默认量级）。
 /// 读取预检同样接受该参数，见 preflight.rs。
 pub fn default_kdf() -> KdfConfig {
@@ -77,8 +80,8 @@ fn create_with(
     database.config.version = DatabaseVersion::KDB4(1);
     database.config.kdf_config = kdf;
     database.meta.database_name = Some(name.to_owned());
-    database.meta.history_max_items = Some(10);
-    database.meta.history_max_size = Some(6 * 1024 * 1024);
+    database.meta.history_max_items = Some(DEFAULT_HISTORY_MAX_ITEMS);
+    database.meta.history_max_size = Some(DEFAULT_HISTORY_MAX_SIZE);
     let key = add_keyfile(DatabaseKey::new().with_password(password), canonical)
         .map_err(|_| CreateError::Encode)?;
     let mut out = vec![];

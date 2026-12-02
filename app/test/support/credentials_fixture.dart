@@ -123,6 +123,9 @@ class CredentialsFixture extends WorkspaceStructureFixture {
     );
     await saveBarrier;
     final issue = nextSaveIssue;
+    pendingCredentialsReadback = issue == DraftSaveIssueView.readbackUnavailable
+        ? submission
+        : null;
     nextSaveIssue = null;
     return CredentialSaveRequestView(
       reference: submission,
@@ -136,6 +139,7 @@ class CredentialsFixture extends WorkspaceStructureFixture {
     required BigInt reference,
   }) async {
     verifications.add(reference);
+    pendingCredentialsReadback = null;
     return _outcome(null);
   }
 }

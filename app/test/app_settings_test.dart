@@ -20,6 +20,8 @@ import 'package:material_ui/material_ui.dart';
 class _FakeApi implements RustLibApi {
   ColorStyleView style = ColorStyleView.ocean;
   AppearanceModeView mode = AppearanceModeView.system;
+  SurfaceMaterialView material = SurfaceMaterialView.liquid;
+  IconPackView pack = IconPackView.mingcute;
   bool screenLock = true, writeSucceeds = true;
   IdleTimeoutView idle = IdleTimeoutView.fiveMinutes;
   ClipboardTimeoutView clipboard = ClipboardTimeoutView.thirtySeconds;
@@ -30,6 +32,8 @@ class _FakeApi implements RustLibApi {
   AppSettingsView crateApiVaultAppSettings() => AppSettingsView(
     colorStyle: style,
     appearanceMode: mode,
+    surfaceMaterial: material,
+    iconPack: pack,
     idleTimeout: idle,
     lockOnScreenSleep: screenLock,
     clipboardTimeout: clipboard,
@@ -45,6 +49,20 @@ class _FakeApi implements RustLibApi {
   @override
   bool crateApiVaultSetAppearanceMode({required AppearanceModeView mode}) {
     this.mode = mode;
+    return writeSucceeds;
+  }
+
+  @override
+  bool crateApiVaultSetSurfaceMaterial({
+    required SurfaceMaterialView material,
+  }) {
+    if (writeSucceeds) this.material = material;
+    return writeSucceeds;
+  }
+
+  @override
+  bool crateApiVaultSetIconPack({required IconPackView pack}) {
+    if (writeSucceeds) this.pack = pack;
     return writeSucceeds;
   }
 
@@ -236,6 +254,8 @@ void main() {
     () => api
       ..style = ColorStyleView.ocean
       ..mode = AppearanceModeView.system
+      ..material = SurfaceMaterialView.liquid
+      ..pack = IconPackView.mingcute
       ..screenLock = true
       ..writeSucceeds = true
       ..idle = IdleTimeoutView.fiveMinutes

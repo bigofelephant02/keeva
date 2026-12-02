@@ -3,17 +3,22 @@ use std::sync::Arc;
 
 use crate::kdbx::writer::vault_settings::{SettingsEdit, SettingsError, SettingsPlan};
 
+use super::super::Unlocked;
 use super::*;
 
 pub struct LibrarySettings {
     pub name: Option<String>,
+    pub history_enabled: bool,
     pub history_max_items: Option<i64>,
     pub history_max_size: Option<i64>,
     pub recycle_enabled: bool,
+    pub pending_settings_readback: Option<Token>,
+    pub pending_credentials_readback: Option<Token>,
 }
 
 pub struct LibrarySettingsEdit {
     pub name: Option<String>,
+    pub history_enabled: Option<bool>,
     pub history_max_items: Option<i64>,
     pub history_max_size: Option<i64>,
     pub recycle_enabled: Option<bool>,
@@ -46,16 +51,77 @@ impl From<SettingsError> for Error {
     }
 }
 
+impl Unlocked {
+    pub(in crate::session) fn remember_history_limits(&mut self) {
+        let meta = &self.database.meta;
+        if let Some(items) = meta.history_max_items.filter(|items| *items > 0) {
+            self.last_positive_history_items = Some(items);
+        }
+        if let Some(bytes) = meta.history_max_size.filter(|bytes| *bytes > 0) {
+            self.last_positive_history_size = Some(bytes);
+        }
+    }
+}
+
+impl LibrarySettingsEdit {
+    fn resolve(&self, vault: &Unlocked) -> Result<SettingsEdit<'_>, Error> {
+        let (items, size) = match self.history_enabled {
+            None => (self.history_max_items, self.history_max_size),
+            Some(_) if self.history_max_items.is_some() || self.history_max_size.is_some() => {
+                return Err(Error::SettingsInvalidHistoryLimit);
+            }
+            Some(false) => (Some(0), Some(0)),
+            Some(true) => {
+                let meta = &vault.database.meta;
+                let restore = |current, last: Option<isize>, default| {
+                    (current == Some(0)).then(|| last.unwrap_or(default) as i64)
+                };
+                (
+                    restore(
+                        meta.history_max_items,
+                        vault.last_positive_history_items,
+                        kdbx::DEFAULT_HISTORY_MAX_ITEMS,
+                    ),
+                    restore(
+                        meta.history_max_size,
+                        vault.last_positive_history_size,
+                        kdbx::DEFAULT_HISTORY_MAX_SIZE,
+                    ),
+                )
+            }
+        };
+        Ok(SettingsEdit {
+            name: self.name.as_deref(),
+            history_max_items: items,
+            history_max_size: size,
+            recycle_enabled: self.recycle_enabled,
+        })
+    }
+}
+
 impl Core {
     pub fn library_settings(&self, session: &str) -> Result<LibrarySettings, Error> {
         self.with(|state| {
             let vault = workspace::unlocked(state, session).map_err(|_| Error::Stale)?;
+            let pending = state
+                .pending_save
+                .as_ref()
+                .and_then(|save| save.unresolved_operation(state, session));
+            let (pending_settings_readback, pending_credentials_readback) = match pending {
+                Some(Operation::Settings(settings)) => (Some(settings.reference), None),
+                Some(Operation::Credentials(credentials)) => (None, Some(credentials.reference)),
+                _ => (None, None),
+            };
             let meta = &vault.database.meta;
             Ok(LibrarySettings {
                 name: meta.database_name.clone(),
+                history_enabled: meta.history_max_items != Some(0)
+                    && meta.history_max_size != Some(0),
                 history_max_items: meta.history_max_items.map(|value| value as i64),
                 history_max_size: meta.history_max_size.map(|value| value as i64),
                 recycle_enabled: meta.recyclebin_enabled != Some(false),
+                pending_settings_readback,
+                pending_credentials_readback,
             })
         })
     }
@@ -76,16 +142,7 @@ impl Core {
             let original = state.non_draft_source(session)?;
             let vault = save_workspace(state, session)?;
             let snapshot = vault.snapshot;
-            let plan = SettingsPlan::new(
-                &vault.database,
-                original.digest,
-                SettingsEdit {
-                    name: edit.name.as_deref(),
-                    history_max_items: edit.history_max_items,
-                    history_max_size: edit.history_max_size,
-                    recycle_enabled: edit.recycle_enabled,
-                },
-            )?;
+            let plan = SettingsPlan::new(&vault.database, original.digest, edit.resolve(vault)?)?;
             let impact = plan.impact();
             let reference = state.token();
             workspace::unlocked_mut(state, session)

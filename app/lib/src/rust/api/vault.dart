@@ -12,7 +12,7 @@ import 'workspace_draft.dart';
 import 'workspace_save.dart';
 import 'workspace_structure.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 /// 评估新主密码强度（新建库强度条）。不保存密码。
 StrengthView passwordStrength({required String password}) =>
@@ -28,6 +28,12 @@ bool setColorStyle({required ColorStyleView style}) =>
 /// 保存亮度偏好；保存失败时本次运行仍生效。
 bool setAppearanceMode({required AppearanceModeView mode}) =>
     RustLib.instance.api.crateApiVaultSetAppearanceMode(mode: mode);
+
+bool setSurfaceMaterial({required SurfaceMaterialView material}) =>
+    RustLib.instance.api.crateApiVaultSetSurfaceMaterial(material: material);
+
+bool setIconPack({required IconPackView pack}) =>
+    RustLib.instance.api.crateApiVaultSetIconPack(pack: pack);
 
 bool setIdleTimeout({required IdleTimeoutView timeout}) =>
     RustLib.instance.api.crateApiVaultSetIdleTimeout(timeout: timeout);
@@ -45,6 +51,8 @@ ReplyView rescheduleSettingsTimers() =>
 class AppSettingsView {
   final ColorStyleView colorStyle;
   final AppearanceModeView appearanceMode;
+  final SurfaceMaterialView surfaceMaterial;
+  final IconPackView iconPack;
   final IdleTimeoutView idleTimeout;
   final bool lockOnScreenSleep;
   final ClipboardTimeoutView clipboardTimeout;
@@ -52,6 +60,8 @@ class AppSettingsView {
   const AppSettingsView({
     required this.colorStyle,
     required this.appearanceMode,
+    required this.surfaceMaterial,
+    required this.iconPack,
     required this.idleTimeout,
     required this.lockOnScreenSleep,
     required this.clipboardTimeout,
@@ -61,6 +71,8 @@ class AppSettingsView {
   int get hashCode =>
       colorStyle.hashCode ^
       appearanceMode.hashCode ^
+      surfaceMaterial.hashCode ^
+      iconPack.hashCode ^
       idleTimeout.hashCode ^
       lockOnScreenSleep.hashCode ^
       clipboardTimeout.hashCode;
@@ -72,6 +84,8 @@ class AppSettingsView {
           runtimeType == other.runtimeType &&
           colorStyle == other.colorStyle &&
           appearanceMode == other.appearanceMode &&
+          surfaceMaterial == other.surfaceMaterial &&
+          iconPack == other.iconPack &&
           idleTimeout == other.idleTimeout &&
           lockOnScreenSleep == other.lockOnScreenSleep &&
           clipboardTimeout == other.clipboardTimeout;
@@ -172,6 +186,8 @@ class GroupNodeView {
           entryCount == other.entryCount;
 }
 
+enum IconPackView { mingcute, solar, phosphor, hugeicons }
+
 enum IdleTimeoutView { oneMinute, fiveMinutes, fifteenMinutes, thirtyMinutes }
 
 /// 密钥派生函数类型。
@@ -195,6 +211,8 @@ class StrengthView {
           score == other.score &&
           guessesLog10 == other.guessesLog10;
 }
+
+enum SurfaceMaterialView { liquid, standard }
 
 /// 最近条目不可用的原因。
 enum UnavailableReasonView { notFound, permissionDenied, unreadable }

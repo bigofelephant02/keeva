@@ -566,6 +566,8 @@ void main() {
     addTearDown(() {
       api.settingsStyle = ColorStyleView.ocean;
       api.settingsMode = AppearanceModeView.system;
+      api.settingsMaterial = SurfaceMaterialView.liquid;
+      api.settingsPack = IconPackView.mingcute;
       api.quick = false;
     });
     await tester.pumpWidget(KeeluneApp(host: appHost, platform: platform));
@@ -603,6 +605,22 @@ void main() {
         same(colors),
         reason: style.name,
       );
+    }
+    api.settingsMaterial = SurfaceMaterialView.standard;
+    await notify();
+    KeeluneTokens tokens() =>
+        KeeluneTokens.of(tester.element(find.byType(Scaffold).first));
+    expect(tokens().surfaceMaterial, KSurfaceMaterial.standard);
+    for (final (pack, expected) in [
+      (IconPackView.solar, KIconPack.solar),
+      (IconPackView.phosphor, KIconPack.phosphor),
+      (IconPackView.hugeicons, KIconPack.hugeicons),
+      (IconPackView.mingcute, KIconPack.mingcute),
+    ]) {
+      api.settingsPack = pack;
+      await notify();
+      expect(tokens().iconPack, expected);
+      expect(tokens().surfaceMaterial, KSurfaceMaterial.standard);
     }
     expect(api.reschedules, before);
     expect(find.byKey(const Key('quick-unlock')), findsNothing);

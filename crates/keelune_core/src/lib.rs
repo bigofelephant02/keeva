@@ -35,7 +35,8 @@ pub use session::{
 };
 pub use session::{close, draft, generator, save, structure, workspace, workspace_media};
 pub use settings::{
-    AppSettings, AppearanceMode, ClipboardTimeout, ColorStyle, IdleTimeout, SettingsSnapshot,
+    AppSettings, AppearanceMode, ClipboardTimeout, ColorStyle, IconPack, IdleTimeout,
+    SettingsSnapshot, SurfaceMaterial,
 };
 pub use strength::{Strength, password_strength};
 pub use view::{EntryDetail, FieldView, GroupNode};

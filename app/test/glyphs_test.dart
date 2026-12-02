@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/theme/theme.dart';
 import 'package:keelune/ui/glyphs.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -70,20 +71,67 @@ void main() {
     );
   });
 
+  testWidgets('切换图标包更新身份图，复制命令保持线性', (tester) async {
+    const lock = IdentityGlyphIcon(IdentityGlyph.lock, size: 24);
+    const vault = GlyphIcon(Glyph.vault, size: 24);
+    const copy = GlyphIcon(Glyph.copy, size: 24);
+    const preview = IdentityGlyphIcon(
+      IdentityGlyph.clipboard,
+      pack: KIconPack.hugeicons,
+    );
+    const ink = Color(0xFF000000);
+    for (final pack in KIconPack.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: keeluneTheme(brightness: Brightness.light, iconPack: pack),
+          themeAnimationDuration: Duration.zero,
+          home: IconTheme(
+            data: IconThemeData(color: ink),
+            child: const Row(children: [lock, vault, copy, preview]),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final icon in [lock, vault]) {
+        final expected = switch (pack) {
+          KIconPack.mingcute =>
+            paints..path(style: PaintingStyle.fill, color: ink),
+          KIconPack.solar => paints..path(color: ink.withValues(alpha: .5)),
+          KIconPack.phosphor =>
+            paints
+              ..scale(x: 24 / 256, y: 24 / 256)
+              ..path(color: ink.withValues(alpha: .2)),
+          KIconPack.hugeicons =>
+            paints..path(style: PaintingStyle.stroke, strokeWidth: 1.5),
+        };
+        expect(find.byWidget(icon), expected, reason: pack.name);
+      }
+      for (final icon in [copy, preview]) {
+        expect(
+          find.byWidget(icon),
+          paints..path(style: PaintingStyle.stroke, strokeWidth: 1.5),
+        );
+      }
+    }
+  });
+
   testWidgets('全部动作图和身份图均可绘制', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Wrap(
           children: [
-            for (final glyph in Glyph.values) GlyphIcon(glyph),
-            for (final glyph in IdentityGlyph.values) IdentityGlyphIcon(glyph),
+            for (final pack in KIconPack.values) ...[
+              for (final glyph in Glyph.values) GlyphIcon(glyph, pack: pack),
+              for (final glyph in IdentityGlyph.values)
+                IdentityGlyphIcon(glyph, pack: pack),
+            ],
           ],
         ),
       ),
     );
     expect(
       find.byType(IdentityGlyphIcon),
-      findsNWidgets(IdentityGlyph.values.length),
+      findsNWidgets(IdentityGlyph.values.length * KIconPack.values.length),
     );
     expect(tester.takeException(), isNull);
   });
