@@ -13,8 +13,6 @@ import 'package:flutter/services.dart'
         PlatformException,
         UndoDirection,
         UndoManager;
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
-    show PlatformInt64, PlatformInt64Util;
 import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
@@ -42,8 +40,6 @@ export 'access_feedback.dart';
 
 part 'workspace_view.dart';
 part 'workspace_structure.dart';
-part 'workspace_library_settings.dart';
-part 'workspace_library_credentials.dart';
 part 'workspace_navigation.dart';
 part 'workspace_list.dart';
 part 'workspace_reader.dart';

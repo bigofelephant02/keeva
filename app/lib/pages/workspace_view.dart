@@ -52,18 +52,13 @@ class _WorkspaceState extends State<Workspace> {
       _tagSheet ||
       _generatorOpen ||
       _readerMedia != null ||
-      _structureRequest != null ||
-      _librarySettings != null;
+      _structureRequest != null;
   final _structureKey = GlobalKey<_WorkspaceStructureTaskState>();
   _StructureRequest? _structureRequest;
   FocusNode? _structureOrigin;
-  final _librarySettingsKey = GlobalKey<_LibrarySettingsPanelState>();
-  LibrarySettingsView? _librarySettings;
-  FocusNode? _librarySettingsOrigin;
-  BigInt? _librarySettingsReadback;
-  BigInt? _credentialReadback;
   late final StreamSubscription<void> _saveBlockUpdates;
   SaveBlockKindView? _saveBlock;
+  LibrarySettingsView? _publishedSettings;
   bool _undoBusy = false;
   Object _readerRefresh = Object();
   final _editorKey = GlobalKey<_WorkspaceDraftEditorState>();
@@ -87,6 +82,20 @@ class _WorkspaceState extends State<Workspace> {
       if (!mounted) return;
       final block = saveBlockKind();
       if (block != _saveBlock) setState(() => _saveBlock = block);
+      final start = _start;
+      if (start == null) return;
+      try {
+        final settings = workspaceLibrarySettings(session: start.session);
+        if (settings != _publishedSettings) {
+          _publishedSettings = settings;
+          _refreshSnapshot();
+          _historyPanelKey.currentState?.reloadAfterSettingsChange();
+        }
+      } on DraftSaveIssueView catch (issue) {
+        if (issue != DraftSaveIssueView.expired) {
+          showToast(context, draftSaveIssueText(issue));
+        }
+      }
     });
   }
 
@@ -94,6 +103,7 @@ class _WorkspaceState extends State<Workspace> {
     try {
       final start = workspaceStart(navigationDepth: 3);
       _start = start;
+      _publishedSettings = workspaceLibrarySettings(session: start.session);
       _scope = start.scope;
       _read();
       if (_canWrite) {
@@ -115,6 +125,8 @@ class _WorkspaceState extends State<Workspace> {
       }
     } on OpenErrorView catch (error) {
       _error = error;
+    } on DraftSaveIssueView {
+      _error = OpenErrorView.staleSession;
     }
   }
 
@@ -421,48 +433,6 @@ class _WorkspaceState extends State<Workspace> {
     setState(() => _structureRequest = request);
   }
 
-  void _openLibrarySettings() {
-    if (_hasPanel || _draft != null) return;
-    if (!_canWrite) {
-      showToast(context, '当前密码库无法编辑');
-      return;
-    }
-    try {
-      final settings = workspaceLibrarySettings(session: _start!.session);
-      _librarySettingsOrigin = _scaffold.currentState?.isDrawerOpen == true
-          ? _drawerFocus
-          : FocusManager.instance.primaryFocus;
-      _debounce?.cancel();
-      _searchFocus.unfocus();
-      _closeVaultInfo();
-      _scaffold.currentState?.closeDrawer();
-      setState(() => _librarySettings = settings);
-    } on DraftSaveIssueView catch (issue) {
-      showToast(context, draftSaveIssueText(issue));
-    }
-  }
-
-  void _closeLibrarySettings() {
-    final origin = _librarySettingsOrigin;
-    _librarySettingsOrigin = null;
-    setState(() => _librarySettings = null);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _hasPanel) return;
-      for (final node in [origin, _workspaceInfoFocus, _drawerFocus]) {
-        if (node?.context != null && node!.canRequestFocus) {
-          node.requestFocus();
-          break;
-        }
-      }
-    });
-  }
-
-  void _librarySettingsSaved() {
-    _closeLibrarySettings();
-    _refreshSnapshot();
-    showToast(context, '已保存库设置');
-  }
-
   void _closeStructure() {
     final origin = _structureOrigin;
     _structureOrigin = null;
@@ -596,8 +566,8 @@ class _WorkspaceState extends State<Workspace> {
         ),
       );
       if (!mounted) return;
-      final result = _saveResult(response);
-      if (result is! SaveEventView_StructureSaved) throw _saveIssue(response);
+      final result = saveResult(response);
+      if (result is! SaveEventView_StructureSaved) throw saveIssue(response);
       final action = result.action;
       _refreshSnapshot();
       showToast(context, _structureSuccessText(action));
@@ -647,8 +617,8 @@ class _WorkspaceState extends State<Workspace> {
       workspaceSaveDraft(session: start.session, revision: draft.revision),
     );
     if (!mounted) return;
-    final saved = _saveResult(result);
-    if (saved is! SaveEventView_Saved) throw _saveIssue(result);
+    final saved = saveResult(result);
+    if (saved is! SaveEventView_Saved) throw saveIssue(result);
     final entry = saved.entryId;
     final group = saved.groupId;
     final newlyCreated = draft.entryId == null;
@@ -772,7 +742,6 @@ class _WorkspaceState extends State<Workspace> {
       final showList = !single || (!_showDetail && draft == null);
       final readerMedia = _readerMedia;
       final structure = _structureRequest;
-      final librarySettings = _librarySettings;
       final keyboardPadding = EdgeInsets.only(
         bottom: MediaQuery.viewInsetsOf(context).bottom,
       );
@@ -787,8 +756,6 @@ class _WorkspaceState extends State<Workspace> {
                 ? _closeTagSheet
                 : structure != null
                 ? () => _structureKey.currentState?.cancel()
-                : librarySettings != null
-                ? () => _librarySettingsKey.currentState?.back()
                 : _cancelDraft,
           const SingleActivator(LogicalKeyboardKey.keyF, meta: true): _find,
           const SingleActivator(LogicalKeyboardKey.keyF, control: true): _find,
@@ -813,8 +780,6 @@ class _WorkspaceState extends State<Workspace> {
                 _closeTagSheet();
               } else if (structure != null) {
                 _structureKey.currentState?.cancel();
-              } else if (librarySettings != null) {
-                _librarySettingsKey.currentState?.back();
               } else if (draft != null) {
                 _cancelDraft();
               } else if (single && (_showDetail || _canAscend)) {
@@ -824,8 +789,7 @@ class _WorkspaceState extends State<Workspace> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_saveBlock case final block?
-                    when draft == null && librarySettings == null)
+                if (_saveBlock case final block? when draft == null)
                   _SaveBlockBanner(kind: block, onReload: _reloadLatest),
                 Expanded(
                   child: Stack(
@@ -835,57 +799,82 @@ class _WorkspaceState extends State<Workspace> {
                         excluding: _hasPanel,
                         child: ExcludeSemantics(
                           excluding: _hasPanel,
-                          child: IgnorePointer(
-                            ignoring: librarySettings != null,
-                            child: Scaffold(
-                              key: _scaffold,
-                              backgroundColor: ui.colors.surface,
-                              drawerScrimColor: ui.colors.scrim,
-                              onDrawerChanged: (opened) {
-                                if (!opened) _closeVaultInfo();
-                              },
-                              drawer: compact
-                                  ? Drawer(
-                                      width: (width - ui.metrics.target).clamp(
-                                        0,
-                                        KLayout.entryList,
-                                      ),
-                                      backgroundColor: ui.colors.container,
-                                      elevation: 0,
-                                      shadowColor: Colors.transparent,
-                                      surfaceTintColor: Colors.transparent,
-                                      shape: const RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadiusDirectional.horizontal(
-                                              end: Radius.circular(
-                                                KRadius.dialog,
-                                              ),
+                          child: Scaffold(
+                            key: _scaffold,
+                            backgroundColor: ui.colors.surface,
+                            drawerScrimColor: ui.colors.scrim,
+                            onDrawerChanged: (opened) {
+                              if (!opened) _closeVaultInfo();
+                            },
+                            drawer: compact
+                                ? Drawer(
+                                    width: (width - ui.metrics.target).clamp(
+                                      0,
+                                      KLayout.entryList,
+                                    ),
+                                    backgroundColor: ui.colors.container,
+                                    elevation: 0,
+                                    shadowColor: Colors.transparent,
+                                    surfaceTintColor: Colors.transparent,
+                                    shape: const RoundedRectangleBorder(
+                                      borderRadius:
+                                          BorderRadiusDirectional.horizontal(
+                                            end: Radius.circular(
+                                              KRadius.dialog,
                                             ),
+                                          ),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    semanticLabel: '导航菜单',
+                                    child: SafeArea(
+                                      child: _navigation(
+                                        context,
+                                        rail: false,
+                                        drawer: true,
                                       ),
-                                      clipBehavior: Clip.antiAlias,
-                                      semanticLabel: '导航菜单',
-                                      child: SafeArea(
-                                        child: _navigation(
+                                    ),
+                                  )
+                                : null,
+                            body: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (!compact) ...[
+                                  SizedBox(
+                                    width: rail
+                                        ? KLayout.rail
+                                        : KLayout.sidebar,
+                                    child: _pauseBrowse(
+                                      _navigation(
+                                        context,
+                                        rail: rail,
+                                        drawer: false,
+                                      ),
+                                    ),
+                                  ),
+                                  VerticalDivider(
+                                    width: KStroke.border,
+                                    color: ui.colors.outline,
+                                  ),
+                                ],
+                                if (showList)
+                                  if (single)
+                                    Expanded(
+                                      child: _pauseBrowse(
+                                        _list(
                                           context,
-                                          rail: false,
-                                          drawer: true,
+                                          compact: compact,
+                                          rail: rail,
                                         ),
                                       ),
                                     )
-                                  : null,
-                              body: Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  if (!compact) ...[
+                                  else ...[
                                     SizedBox(
-                                      width: rail
-                                          ? KLayout.rail
-                                          : KLayout.sidebar,
+                                      width: KLayout.entryList,
                                       child: _pauseBrowse(
-                                        _navigation(
+                                        _list(
                                           context,
+                                          compact: compact,
                                           rail: rail,
-                                          drawer: false,
                                         ),
                                       ),
                                     ),
@@ -894,68 +883,40 @@ class _WorkspaceState extends State<Workspace> {
                                       color: ui.colors.outline,
                                     ),
                                   ],
-                                  if (showList)
-                                    if (single)
-                                      Expanded(
-                                        child: _pauseBrowse(
-                                          _list(
-                                            context,
-                                            compact: compact,
-                                            rail: rail,
-                                          ),
-                                        ),
-                                      )
-                                    else ...[
-                                      SizedBox(
-                                        width: KLayout.entryList,
-                                        child: _pauseBrowse(
-                                          _list(
-                                            context,
-                                            compact: compact,
-                                            rail: rail,
-                                          ),
-                                        ),
-                                      ),
-                                      VerticalDivider(
-                                        width: KStroke.border,
-                                        color: ui.colors.outline,
-                                      ),
-                                    ],
-                                  if (draft != null)
-                                    Expanded(
-                                      child: ColoredBox(
-                                        color: ui.colors.container,
-                                        child: _WorkspaceDraftEditor(
-                                          key: _editorKey,
-                                          session: _start!.session,
-                                          host: widget.host,
-                                          draft: draft,
-                                          root: _start!.groups,
-                                          tags: _start!.tags,
-                                          entry: _selected?.id == draft.entryId
-                                              ? _selected
-                                              : null,
-                                          compact: compact,
-                                          single: single,
-                                          onClose: _closeDraft,
-                                          onSave: _saveDraft,
-                                          saveBlock: _saveBlock,
-                                          onReloadLatest: _reloadLatest,
-                                          onOpenGenerator: _openDraftGenerator,
-                                          onHistoryChanged:
-                                              widget.onEditMenuChanged,
-                                        ),
-                                      ),
-                                    )
-                                  else if (!single || !showList)
-                                    Expanded(
-                                      child: ColoredBox(
-                                        color: ui.colors.container,
-                                        child: reader,
+                                if (draft != null)
+                                  Expanded(
+                                    child: ColoredBox(
+                                      color: ui.colors.container,
+                                      child: _WorkspaceDraftEditor(
+                                        key: _editorKey,
+                                        session: _start!.session,
+                                        host: widget.host,
+                                        draft: draft,
+                                        root: _start!.groups,
+                                        tags: _start!.tags,
+                                        entry: _selected?.id == draft.entryId
+                                            ? _selected
+                                            : null,
+                                        compact: compact,
+                                        single: single,
+                                        onClose: _closeDraft,
+                                        onSave: _saveDraft,
+                                        saveBlock: _saveBlock,
+                                        onReloadLatest: _reloadLatest,
+                                        onOpenGenerator: _openDraftGenerator,
+                                        onHistoryChanged:
+                                            widget.onEditMenuChanged,
                                       ),
                                     ),
-                                ],
-                              ),
+                                  )
+                                else if (!single || !showList)
+                                  Expanded(
+                                    child: ColoredBox(
+                                      color: ui.colors.container,
+                                      child: reader,
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         ),
@@ -1005,31 +966,6 @@ class _WorkspaceState extends State<Workspace> {
                           ),
                         ),
                       ],
-                      if (librarySettings != null)
-                        FocusScope(
-                          autofocus: true,
-                          child: ColoredBox(
-                            color: ui.colors.surface,
-                            child: _LibrarySettingsPanel(
-                              key: _librarySettingsKey,
-                              session: _start!.session,
-                              original: librarySettings,
-                              vaultName: widget.target?.label ?? '',
-                              fileName: widget.target?.fileName ?? '',
-                              keyFileName: widget.target?.keyFileName,
-                              pendingSettings: _librarySettingsReadback,
-                              onSettingsReadback: (reference) =>
-                                  _librarySettingsReadback = reference,
-                              pendingCredential: _credentialReadback,
-                              onCredentialReadback: (reference) =>
-                                  _credentialReadback = reference,
-                              compact: compact,
-                              host: widget.host,
-                              onClose: _closeLibrarySettings,
-                              onSaved: _librarySettingsSaved,
-                            ),
-                          ),
-                        ),
                       if (_generatorOpen) ...[
                         ModalBarrier(
                           dismissible: true,
@@ -1121,18 +1057,6 @@ class _WorkspaceMessage extends StatelessWidget {
     );
   }
 }
-
-SaveEventView? _saveResult(List<EventView> events) => events
-    .whereType<EventView_Save>()
-    .map((event) => event.event)
-    .where((event) => event is! SaveEventView_RecentSaveFailed)
-    .lastOrNull;
-
-DraftSaveIssueView _saveIssue(List<EventView> events) =>
-    switch (_saveResult(events)) {
-      SaveEventView_Failed(:final issue) => issue,
-      _ => DraftSaveIssueView.readbackUnavailable,
-    };
 
 bool _isSaveBlock(DraftSaveIssueView issue) =>
     issue == DraftSaveIssueView.externalModification ||

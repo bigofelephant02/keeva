@@ -524,6 +524,14 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
     });
   }
 
+  void reloadAfterSettingsChange() {
+    if (_deleting) return;
+    setState(() {
+      _confirmDelete = null;
+      _reloadVersions();
+    });
+  }
+
   void _reloadVersions() {
     try {
       _versions = workspaceHistory(
@@ -553,8 +561,8 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
         ),
       );
       if (!mounted) return;
-      if (_saveResult(outcome) is! SaveEventView_HistoryDeleted) {
-        throw _saveIssue(outcome);
+      if (saveResult(outcome) is! SaveEventView_HistoryDeleted) {
+        throw saveIssue(outcome);
       }
       setState(() {
         _confirmDelete = null;

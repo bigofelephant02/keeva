@@ -1,51 +1,57 @@
-import 'dart:async';
-import 'dart:ui' show Tristate;
-
-import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/session.dart';
-import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/ui/ui.dart';
-import 'package:material_ui/material_ui.dart' show EditableText, Size, Text;
+import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:material_ui/material_ui.dart' show EditableText, Size, SizedBox;
 
+import 'support/library_settings_harness.dart';
 import 'support/structure_fixture.dart';
-import 'support/workspace_harness.dart';
 
-Future<void> edit(WidgetTester tester, String field, String text) async {
-  final target = find.descendant(
-    of: workspaceKey(field),
-    matching: find.byType(EditableText),
-  );
-  await tester.ensureVisible(target);
-  await tester.enterText(target, text);
-  await tester.pumpAndSettle();
+Finder field(String setting) => find.descendant(
+  of: settingsKey('library-settings-$setting'),
+  matching: find.byType(EditableText),
+);
+
+Future<void> submit(WidgetTester t, String setting, String text) async {
+  await t.ensureVisible(field(setting));
+  await t.enterText(field(setting), text);
+  await t.testTextInput.receiveAction(TextInputAction.done);
+  await t.pumpAndSettle();
 }
 
 class _SettingsFixture extends WorkspaceStructureFixture {
-  Future<void>? saveBarrier;
-  int? historyBytes;
+  String name = '个人密码库';
+  bool enabled = true;
+  int count = 10;
+  int bytes = 6 * 1024 * 1024;
+  bool recycle = true;
+
+  @override
+  void resetStructure() {
+    super.resetStructure();
+    name = '个人密码库';
+    enabled = true;
+    count = 10;
+    bytes = 6 * 1024 * 1024;
+    recycle = true;
+    saveBlock = null;
+  }
 
   @override
   LibrarySettingsView crateApiWorkspaceSaveWorkspaceLibrarySettings({
     required String session,
   }) => LibrarySettingsView(
-    name: '个人密码库',
-    historyEnabled: historyBytes != 0,
-    historyMaxItems: 10,
-    historyMaxSize: historyBytes,
-    recycleEnabled: true,
+    name: name,
+    historyMaxItems: count,
+    historyMaxSize: bytes,
+    historyEnabled: enabled,
+    recycleEnabled: recycle,
     pendingSettingsReadback: pendingSettingsReadback,
     pendingCredentialsReadback: pendingCredentialsReadback,
   );
-
-  @override
-  void resetStructure() {
-    super.resetStructure();
-    saveBarrier = null;
-    historyBytes = null;
-  }
 
   @override
   Future<ReplyView> crateApiWorkspaceSaveWorkspaceSaveLibrarySettings({
@@ -53,12 +59,25 @@ class _SettingsFixture extends WorkspaceStructureFixture {
     required BigInt reference,
     required bool confirmed,
   }) async {
-    await saveBarrier;
-    return super.crateApiWorkspaceSaveWorkspaceSaveLibrarySettings(
+    final issue = nextSettingsIssue;
+    final previousPending = pendingSettingsReadback;
+    final reply = await super.crateApiWorkspaceSaveWorkspaceSaveLibrarySettings(
       session: session,
       reference: reference,
       confirmed: confirmed,
     );
+    if (issue == DraftSaveIssueView.busy) {
+      pendingSettingsReadback = previousPending;
+    }
+    if (issue == null && settingsEdits.isNotEmpty) {
+      final edit = settingsEdits.last;
+      name = edit.name ?? name;
+      enabled = edit.historyEnabled ?? enabled;
+      count = edit.historyMaxItems ?? count;
+      bytes = edit.historyMaxSize ?? bytes;
+      recycle = edit.recycleEnabled ?? recycle;
+    }
+    return reply;
   }
 }
 
@@ -67,264 +86,199 @@ void main() {
   RustLib.initMock(api: api);
   setUp(api.resetStructure);
 
-  Future<void> open(WidgetTester t, {Size size = const Size(1280, 800)}) async {
-    await mountWorkspace(t, api, size: size, textScale: 1.3);
-    if (size.width < 600) await tapWorkspace(t, 'workspace-drawer');
-    await tapWorkspace(t, 'workspace-library-info');
-    await tapWorkspace(t, 'workspace-library-settings');
-  }
-
-  String state(WidgetTester t) =>
-      t.widget<Text>(workspaceKey('library-settings-state')).data!;
-
-  testWidgets('手机缩减历史须确认，取消保留表单修改', (tester) async {
-    await mountWorkspace(tester, api, size: const Size(390, 844));
-    await tapWorkspace(tester, 'workspace-drawer');
-    await tapWorkspace(tester, 'workspace-library-info');
-    await tapWorkspace(tester, 'workspace-library-settings');
-    await edit(tester, 'library-settings-history-count', '1');
-    await tapWorkspace(tester, 'library-settings-save');
-    expect(find.text('将永久删除 2 个条目的 3 个版本。'), findsOneWidget);
-    await tester.tap(find.text('取消'));
-    await tester.pumpAndSettle();
-    expect(api.settingsCommits, isEmpty);
-    expect(api.settingsCancelled, [BigInt.from(85)]);
-    await tapWorkspace(tester, 'library-settings-save');
-    expect(api.settingsEdits.last.historyMaxItems, 1);
-    await tester.tap(find.text('删除并保存'));
-    await tester.pumpAndSettle();
-    expect(api.settingsCommits, [(BigInt.from(85), true)]);
-    expect(find.text('已保存库设置'), findsOneWidget);
-  });
-
-  testWidgets('读回未定时用同一命令核对，不重新预览', (tester) async {
-    api.nextSettingsIssue = DraftSaveIssueView.readbackUnavailable;
-    await mountWorkspace(tester, api);
-    await tapWorkspace(tester, 'workspace-library-info');
-    await tapWorkspace(tester, 'workspace-library-settings');
-    await edit(tester, 'library-settings-name', '合成库');
-    await tapWorkspace(tester, 'library-settings-save');
-    expect(find.text('重新核对'), findsOneWidget);
-    await tapWorkspace(tester, 'library-settings-save');
-    expect(api.settingsEdits.single.name, '合成库');
-    expect(api.settingsCommits, [
-      (BigInt.from(85), false),
-      (BigInt.from(85), true),
-    ]);
-    expect(find.text('已保存库设置'), findsOneWidget);
-  });
-
-  testWidgets('关闭再打开会核对原设置保存，不取消也不重新预览', (tester) async {
-    api.nextSettingsIssue = DraftSaveIssueView.readbackUnavailable;
-    await mountWorkspace(tester, api);
-    await tapWorkspace(tester, 'workspace-library-info');
-    await tapWorkspace(tester, 'workspace-library-settings');
-    await edit(tester, 'library-settings-name', '合成库');
-    await tapWorkspace(tester, 'library-settings-save');
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
-    expect(workspaceKey('library-settings-name'), findsNothing);
-    expect(api.settingsCancelled, isEmpty);
-    await tapWorkspace(tester, 'workspace-library-info');
-    await tapWorkspace(tester, 'workspace-library-settings');
-    await tapWorkspace(tester, 'library-settings-save');
-    expect(api.settingsEdits.single.name, '合成库');
-    expect(api.settingsCommits, [
-      (BigInt.from(85), false),
-      (BigInt.from(85), true),
-    ]);
-  });
-
-  testWidgets('取消放弃确认后保留未提交的库名', (tester) async {
-    await mountWorkspace(tester, api);
-    await tapWorkspace(tester, 'workspace-library-info');
-    await tapWorkspace(tester, 'workspace-library-settings');
-    await edit(tester, 'library-settings-name', '合成库');
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
-    expect(find.text('放弃修改？'), findsOneWidget);
-    expect(workspaceKey('library-settings-name').hitTestable(), findsNothing);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
-    await tapWorkspace(tester, 'library-settings-save');
-    expect(api.settingsEdits.single.name, '合成库');
-  });
-
-  testWidgets('库设置保存期间关闭按钮不可用', (tester) async {
-    final barrier = Completer<void>();
-    api.saveBarrier = barrier.future;
-    final semantics = tester.ensureSemantics();
-    await mountWorkspace(tester, api);
-    await tapWorkspace(tester, 'workspace-library-info');
-    await tapWorkspace(tester, 'workspace-library-settings');
-    await edit(tester, 'library-settings-name', '合成库');
-    await tester.tap(workspaceKey('library-settings-save'));
-    await tester.pump();
-    final close = find.semantics.byLabel('返回工作区');
-    final enabled = close.evaluate().single.flagsCollection.isEnabled;
-    semantics.dispose();
-    expect(enabled, Tristate.isFalse);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump();
-    expect(workspaceKey('library-settings-name'), findsOneWidget);
-    barrier.complete();
-    await tester.pumpAndSettle();
-    expect(api.settingsCommits, [(BigInt.from(85), false)]);
-  });
-
-  testWidgets('待核对遇到忙碌，仍以原引用核对', (t) async {
-    await open(t);
-    expect(state(t), '未修改');
-    await edit(t, 'library-settings-name', '合成库');
-    expect(state(t), '已修改');
-    api.nextSettingsIssue = DraftSaveIssueView.readbackUnavailable;
-    await tapWorkspace(t, 'library-settings-save');
-    expect(state(t), '待核对');
-    api.nextSettingsIssue = DraftSaveIssueView.busy;
-    await tapWorkspace(t, 'library-settings-save');
-    expect(state(t), '待核对');
-    await tapWorkspace(t, 'library-settings-save');
-    expect(api.settingsEdits, hasLength(1));
-    expect(api.settingsCommits, [
-      (BigInt.from(85), false),
-      (BigInt.from(85), true),
-      (BigInt.from(85), true),
-    ]);
-  });
-
-  testWidgets('原始 MiB 非整倍数时，改库名不改原字节', (t) async {
-    api.historyBytes = 9007199254740993;
-    await open(t);
+  testWidgets('常规详情逐项保存库名和回收站', (t) async {
+    await mountLibrarySettings(t, api);
+    expect(find.text('workspace.kdbx'), findsWidgets);
+    await submit(t, 'name', '合成库');
     expect(
-      t
-          .widget<KInputSurface>(workspaceKey('library-settings-history-size'))
-          .controller
-          .text,
+      api.settingsEdits.single,
+      const LibrarySettingsEditView(name: '合成库'),
+    );
+    await tapSettings(t, 'library-settings-recycle');
+    expect(
+      api.settingsEdits.last,
+      const LibrarySettingsEditView(recycleEnabled: false),
+    );
+    expect(api.settingsCommits, [
+      (BigInt.from(85), false),
+      (BigInt.from(85), false),
+    ]);
+  });
+
+  testWidgets('手机结束编辑时，只预览当前上限。取消裁剪恢复原值和焦点', (t) async {
+    await mountLibrarySettings(
+      t,
+      api,
+      section: 'history',
+      size: const Size(390, 844),
+      textScale: 1.3,
+    );
+    await submit(t, 'history-count', '1');
+    expect(find.text('将从 2 个条目移除 3 个历史版本。此操作不可撤销。'), findsOneWidget);
+    expect(api.settingsCommits, isEmpty);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    final input = t.widget<EditableText>(field('history-count'));
+    expect(input.controller.text, '10');
+    expect(input.focusNode.hasFocus, isTrue);
+    expect(api.settingsCancelled, [BigInt.from(85)]);
+    await submit(t, 'history-count', '1');
+    await t.tap(find.text('移除旧版本'));
+    await t.pumpAndSettle();
+    expect(api.settingsCommits, [(BigInt.from(85), true)]);
+    expect(
+      api.settingsEdits.last,
+      const LibrarySettingsEditView(historyMaxItems: 1),
+    );
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('切换分类时结算正在编辑的历史字段，取消裁剪留在原分类', (t) async {
+    await mountLibrarySettings(t, api, section: 'history');
+    await t.enterText(field('history-count'), '1');
+    await tapSettings(t, 'settings-category-security');
+    expect(find.text('永久移除旧版本？'), findsOneWidget);
+    await t.tap(find.text('取消'));
+    await t.pumpAndSettle();
+    expect(settingsKey('settings-detail-history'), findsOneWidget);
+    expect(
+      t.widget<EditableText>(field('history-count')).focusNode.hasFocus,
+      isTrue,
+    );
+  });
+
+  testWidgets('历史开关只提交开关，按最新投影显示上限', (t) async {
+    await mountLibrarySettings(t, api, section: 'history');
+    await tapSettings(t, 'library-settings-history-enabled');
+    expect(
+      api.settingsEdits.single,
+      const LibrarySettingsEditView(historyEnabled: false),
+    );
+    expect(field('history-count'), findsNothing);
+    await tapSettings(t, 'library-settings-history-enabled');
+    expect(
+      api.settingsEdits.last,
+      const LibrarySettingsEditView(historyEnabled: true),
+    );
+    expect(field('history-count'), findsOneWidget);
+    expect(find.text('永久移除旧版本？'), findsNothing);
+  });
+
+  testWidgets('失焦写回小数 MiB，大整数容量可无损显示', (t) async {
+    api.bytes = 9007199254740993;
+    await mountLibrarySettings(t, api, section: 'history');
+    expect(
+      t.widget<EditableText>(field('history-size')).controller.text,
       '8589934592.00000095367431640625',
     );
-    await edit(t, 'library-settings-name', '合成库');
-    await tapWorkspace(t, 'library-settings-save');
-    expect(api.settingsEdits.single.historyMaxSize, isNull);
+    await t.enterText(field('history-size'), '2.5');
+    await t.tap(field('history-count'));
+    await t.pumpAndSettle();
+    expect(
+      api.settingsEdits.single,
+      const LibrarySettingsEditView(historyMaxSize: 2621440),
+    );
+    await submit(t, 'history-size', '8796093022207.99999904632568359375');
+    expect(api.settingsEdits.last.historyMaxSize, 9223372036854775807);
   });
 
-  for (final (input, expected) in <(String, int)>[
-    ('0.000000476837158203125', 1),
-    ('0.000000476837158203124', 0),
-    ('0', 0),
-    ('', -1),
-    ('2.5e0', 2621440),
-    ('8796093022207.99999904632568359375', 9223372036854775807),
-  ]) {
-    testWidgets('转换 MiB 输入 $input', (t) async {
-      api.historyBytes = 6 * 1024 * 1024;
-      await open(t);
-      await edit(t, 'library-settings-history-size', input);
-      await tapWorkspace(t, 'library-settings-save');
-      expect(api.settingsEdits.single.historyMaxSize, expected);
-    });
-  }
-
-  testWidgets('拒绝无法传入桥接的 MiB 值，并保留输入', (t) async {
-    await open(t);
-    final field = workspaceKey('library-settings-history-size');
-    for (final input in ['Infinity', 'NaN', '-1', '8796093022208', '1e9999']) {
-      await edit(t, 'library-settings-history-size', input);
-      await tapWorkspace(t, 'library-settings-save');
-      expect(api.settingsEdits, isEmpty);
-      expect(t.widget<KInputSurface>(field).controller.text, input);
+  testWidgets('无效的正数上限保留输入，未预览或写入', (t) async {
+    await mountLibrarySettings(t, api, section: 'history');
+    for (final (name, invalid) in [
+      ('history-count', '0'),
+      ('history-count', '1.5'),
+      ('history-size', '0'),
+      ('history-size', '-1'),
+      ('history-size', ''),
+      ('history-size', 'Infinity'),
+      ('history-size', '8796093022208'),
+      ('history-size', '0.000000476837158203124'),
+    ]) {
+      await submit(t, name, invalid);
+      expect(t.widget<EditableText>(field(name)).controller.text, invalid);
+      expect(find.text('请输入有效的历史上限'), findsOneWidget);
     }
+    expect(api.settingsEdits, isEmpty);
+    expect(api.settingsCommits, isEmpty);
   });
 
-  for (final (width, wide, narrow) in [
-    (1120.0, true, false),
-    (700.0, false, false),
-    (390.0, false, true),
-  ]) {
-    testWidgets('在 $width 宽度和 1.3 倍字号放置标题与操作', (t) async {
-      await open(t, size: Size(width, 700));
-      final section = find.text('常规');
-      final name = workspaceKey('library-settings-name');
-      final count = workspaceKey('library-settings-history-count');
-      final size = workspaceKey('library-settings-history-size');
-      final save = workspaceKey('library-settings-save');
-      final body = workspaceKey('library-settings-scroll');
-      if (wide) {
-        expect(t.getTopRight(section).dx, lessThan(t.getTopLeft(name).dx));
-      } else {
-        expect(t.getBottomLeft(section).dy, lessThan(t.getTopLeft(name).dy));
-      }
-      if (narrow) {
-        expect(t.getBottomLeft(save).dy, lessThan(t.getTopLeft(body).dy));
-        expect(workspaceKey('library-settings-cancel'), findsNothing);
-        expect(t.getBottomLeft(count).dy, lessThan(t.getTopLeft(size).dy));
-      } else {
-        expect(t.getTopLeft(save).dy, greaterThan(t.getBottomLeft(body).dy));
-        expect(workspaceKey('library-settings-cancel'), findsOneWidget);
-        expect(t.getBottomLeft(count).dy, t.getBottomLeft(size).dy);
-      }
-      expect(find.textContaining('workspace.kdbx'), findsOneWidget);
-      expect(t.takeException(), isNull);
-    });
-  }
-
-  testWidgets('四张设置卡共用文字左轴，开关与折叠行等高', (t) async {
-    await open(t, size: const Size(1120, 760));
-    final labels = [
-      for (final label in ['库名', '每个条目的版本上限', '启用回收站', '修改主密码或密钥文件'])
-        t.getTopLeft(find.text(label)).dx,
-    ];
-    expect(labels.toSet(), hasLength(1));
-    final recycle = find.widgetWithText(KSwitchRow, '启用回收站');
-    final credentials = workspaceKey('library-credentials-open');
-    final row = KUi.of(t.element(recycle)).metrics.settingsRow;
-    expect(t.getSize(recycle).height, greaterThanOrEqualTo(row));
-    expect(t.getSize(credentials).height, t.getSize(recycle).height);
+  testWidgets('空间恢复后重试同一设置，保留输入', (t) async {
+    api.nextSettingsIssue = DraftSaveIssueView.writeFailed;
+    await mountLibrarySettings(t, api);
+    await submit(t, 'name', '合成库');
+    expect(t.widget<EditableText>(field('name')).controller.text, '合成库');
+    await tapSettings(t, 'library-settings-retry-save');
+    expect(api.settingsEdits, [
+      const LibrarySettingsEditView(name: '合成库'),
+      const LibrarySettingsEditView(name: '合成库'),
+    ]);
+    expect(find.text('重试保存'), findsNothing);
   });
 
-  testWidgets('全页隔离工作区，返回保留详情和查询', (t) async {
-    await mountWorkspace(t, api);
-    await searchWorkspace(t, 'Atlas');
-    await tapWorkspace(t, 'entry-synthetic');
-    final reader = workspaceKey('copy-URL');
-    expect(reader.hitTestable(), findsOneWidget);
-    await tapWorkspace(t, 'workspace-library-info');
-    await tapWorkspace(t, 'workspace-library-settings');
-    expect(reader.hitTestable(), findsNothing);
-    expect(workspaceKey('workspace-search').hitTestable(), findsNothing);
-    await tapWorkspace(t, 'library-settings-back');
-    expect(reader.hitTestable(), findsOneWidget);
-    final search = find.descendant(
-      of: workspaceKey('workspace-search'),
-      matching: find.byType(EditableText),
+  testWidgets('重开设置按 Core 投影核对原写入，忙碌后可再核对', (t) async {
+    api.nextSettingsIssue = DraftSaveIssueView.readbackUnavailable;
+    await mountLibrarySettings(t, api);
+    await submit(t, 'name', '合成库');
+    final ref = api.pendingSettingsReadback;
+    expect(ref, isNotNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+    await mountLibrarySettings(t, api);
+    api.nextSettingsIssue = DraftSaveIssueView.busy;
+    await tapSettings(t, 'library-settings-retry');
+    await tapSettings(t, 'library-settings-retry');
+    expect(api.settingsEdits, hasLength(1));
+    expect(api.settingsCommits, [(ref, false), (ref, true), (ref, true)]);
+    expect(find.text('重新核对'), findsNothing);
+  });
+
+  testWidgets('锁定时撤销待确认的裁剪，关闭原会话对话框', (t) async {
+    final host = await mountLibrarySettings(t, api, section: 'history');
+    await submit(t, 'history-count', '1');
+    api.phase = AccessPhase.locked;
+    await host.notifyChanged();
+    await t.pumpAndSettle();
+    expect(api.settingsCancelled, [BigInt.from(85)]);
+    expect(api.settingsCommits, isEmpty);
+    expect(find.text('永久移除旧版本？'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('只读库可查看设置，无法调整历史和回收站', (t) async {
+    await mountLibrarySettings(t, api, readOnly: true);
+    expect(
+      t.widget<KInputSurface>(settingsKey('library-settings-name')).enabled,
+      isFalse,
     );
-    expect(t.widget<EditableText>(search).controller.text, 'Atlas');
-  });
-
-  testWidgets('库设置聚焦库名，提交输入推进到历史上限', (tester) async {
-    await mountWorkspace(tester, api);
-    await tapWorkspace(tester, 'workspace-library-info');
-    await tapWorkspace(tester, 'workspace-library-settings');
-    EditableText field(String key) => tester.widget<EditableText>(
-      find.descendant(
-        of: workspaceKey(key),
-        matching: find.byType(EditableText),
-      ),
+    expect(
+      t.widget<KSwitchRow>(settingsKey('library-settings-recycle')).onChanged,
+      isNull,
     );
-    expect(field('library-settings-name').focusNode.hasFocus, isTrue);
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-    expect(field('library-settings-history-count').focusNode.hasFocus, isTrue);
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-    expect(field('library-settings-history-size').focusNode.hasFocus, isTrue);
+    await selectLibrarySection(t, 'history');
+    expect(
+      t
+          .widget<KSwitchRow>(settingsKey('library-settings-history-enabled'))
+          .onChanged,
+      isNull,
+    );
+    expect(
+      t
+          .widget<KInputSurface>(settingsKey('library-settings-history-size'))
+          .enabled,
+      isFalse,
+    );
     expect(api.settingsEdits, isEmpty);
   });
 
-  testWidgets('只读库不显示当前库设置入口', (tester) async {
-    api.workspaceWriteRestriction =
-        WriteRestrictionView.safePublicationUnavailable;
-    await mountWorkspace(tester, api);
-    await tapWorkspace(tester, 'workspace-library-info');
-    expect(workspaceKey('workspace-library-settings'), findsNothing);
+  testWidgets('外部修改禁写，调用原会话的重新加载入口', (t) async {
+    api.saveBlock = SaveBlockKindView.externalModification;
+    await mountLibrarySettings(t, api);
+    expect(
+      t.widget<KSwitchRow>(settingsKey('library-settings-recycle')).onChanged,
+      isNull,
+    );
+    await tapSettings(t, 'library-settings-reload');
+    expect(api.reloaded, ['fixture-session']);
+    expect(api.settingsEdits, isEmpty);
   });
 }

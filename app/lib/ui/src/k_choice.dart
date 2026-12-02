@@ -9,11 +9,13 @@ class KChoice extends StatelessWidget {
     required this.onPressed,
     this.subtitle,
     this.preview,
+    this.trailingCheck = false,
   });
 
   final String label;
   final String? subtitle;
   final Widget? preview;
+  final bool trailingCheck;
   final bool selected;
   final VoidCallback onPressed;
 
@@ -31,7 +33,14 @@ class KChoice extends StatelessWidget {
     final ink = selected ? c.onPrimaryContainer : c.onSurface;
     final text = Text(label, style: ui.style(ui.type.control, color: ink));
     final content = hasPreview
-        ? text
+        ? Padding(
+            padding: trailingCheck
+                ? const EdgeInsetsDirectional.only(
+                    end: KControlShared.previewCheck + KSpace.xs,
+                  )
+                : EdgeInsets.zero,
+            child: text,
+          )
         : Row(
             children: [
               _RadioMark(
@@ -104,7 +113,8 @@ class KChoice extends StatelessWidget {
                       body,
                       if (selected)
                         PositionedDirectional(
-                          top: KSpace.sm,
+                          top: trailingCheck ? null : KSpace.sm,
+                          bottom: trailingCheck ? KSpace.sm : null,
                           end: KSpace.sm,
                           child: SizedBox.square(
                             dimension: KControlShared.previewCheck,
@@ -166,19 +176,24 @@ class KNavigationItem extends StatelessWidget {
     required this.label,
     this.glyph,
     this.icon,
+    this.actionGlyph,
     required this.iconFill,
     required this.iconInk,
     required this.onPressed,
     this.selected = false,
     this.drillIn = false,
     this.focusNode,
-  }) : assert((glyph == null) != (icon == null));
+  }) : assert(
+         (glyph != null && icon == null && actionGlyph == null) ||
+             (glyph == null && (icon != null) != (actionGlyph != null)),
+       );
 
   final String label;
   final IdentityGlyph? glyph;
   final IconData? icon;
+  final Glyph? actionGlyph;
   final Color iconFill, iconInk;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final bool selected, drillIn;
   final FocusNode? focusNode;
 
@@ -197,6 +212,8 @@ class KNavigationItem extends StatelessWidget {
         child: Center(
           child: glyph != null
               ? IdentityGlyphIcon(glyph!, size: ui.metrics.icon, color: iconInk)
+              : actionGlyph != null
+              ? GlyphIcon(actionGlyph!, size: ui.metrics.icon, color: iconInk)
               : Icon(icon, size: ui.metrics.icon, color: iconInk),
         ),
       ),

@@ -328,8 +328,8 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
         ),
       );
       if (!mounted) return;
-      if (_saveResult(result) is! SaveEventView_StructureSaved) {
-        throw _saveIssue(result);
+      if (saveResult(result) is! SaveEventView_StructureSaved) {
+        throw saveIssue(result);
       }
       _preview = null;
       widget.onSaved(

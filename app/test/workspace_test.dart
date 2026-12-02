@@ -2,6 +2,8 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/app_settings.dart';
+import 'package:keelune/pages/app_shell.dart';
+import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/ui/glyphs.dart';
 import 'package:keelune/ui/ui.dart';
@@ -49,6 +51,25 @@ void main() {
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
     await t.pumpAndSettle();
     expect(find.byType(AppSettingsPage), findsOneWidget);
+  });
+
+  testWidgets('设置窗更新库名后，工作区刷新并保留当前查询', (t) async {
+    await mountWorkspace(t, api);
+    await searchWorkspace(t, 'atlas');
+    final queryCount = api.workspaceQueries.length;
+    final host = t.widget<AppShell>(find.byType(AppShell)).host;
+    final previous = api.target!;
+    api.target = VaultSummary(
+      id: previous.id,
+      displayName: '合成改名',
+      fileName: previous.fileName,
+      directory: previous.directory,
+      readOnly: previous.readOnly,
+    );
+    await host.notifyChanged();
+    await t.pumpAndSettle();
+    expect(api.workspaceQueries.length, greaterThan(queryCount));
+    expect(api.workspaceQueries.last.query, 'atlas');
   });
 
   testWidgets('网址按钮交回当前条目的引用，拒绝打开时保留详情', (t) async {
@@ -287,7 +308,10 @@ void main() {
       expect(t.getCenter(status).dy, lessThan(t.getTopLeft(info).dy));
       await tapWorkspace(t, 'workspace-library-info');
       expect(find.text('此位置无法安全写入'), findsOneWidget);
-      expect(workspaceKey('workspace-library-settings'), findsNothing);
+      expect(
+        workspaceKey('workspace-library-settings').hitTestable(),
+        findsOneWidget,
+      );
       expect(workspaceKey('workspace-new-entry'), findsNothing);
     } finally {
       semantics.dispose();

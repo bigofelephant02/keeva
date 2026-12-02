@@ -1,80 +1,166 @@
-part of 'app_shell.dart';
+import 'dart:async';
 
-class _LibrarySettingsPanel extends StatefulWidget {
-  const _LibrarySettingsPanel({
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show PlatformInt64, PlatformInt64Util;
+import 'package:material_ui/material_ui.dart';
+
+import '../host/effect_host.dart';
+import '../src/rust/api/session.dart';
+import '../src/rust/api/vault.dart';
+import '../src/rust/api/workspace_save.dart';
+import '../theme/theme.dart';
+import '../ui/glyphs.dart';
+import '../ui/settings_section.dart';
+import '../ui/ui.dart';
+import 'access_feedback.dart';
+import 'draft_save_feedback.dart';
+
+part 'workspace_library_credentials.dart';
+
+enum LibrarySettingsSection { general, history, credentials }
+
+enum _Field { name, count, size }
+
+class LibrarySettingsDetail extends StatefulWidget {
+  const LibrarySettingsDetail({
     super.key,
     required this.session,
-    required this.original,
-    required this.vaultName,
-    required this.fileName,
-    this.keyFileName,
-    this.pendingSettings,
-    required this.onSettingsReadback,
-    this.pendingCredential,
-    required this.onCredentialReadback,
-    required this.compact,
+    required this.settings,
+    required this.section,
+    required this.writable,
     required this.host,
-    required this.onClose,
-    required this.onSaved,
+    required this.keyFileName,
+    required this.onRefresh,
+    this.onBusyChanged,
+    required this.fileName,
+    this.saveBlock,
+    this.active = true,
   });
 
   final String session;
-  final LibrarySettingsView original;
-  final String vaultName, fileName;
-  final String? keyFileName;
-  final BigInt? pendingSettings;
-  final ValueChanged<BigInt?> onSettingsReadback;
-  final BigInt? pendingCredential;
-  final ValueChanged<BigInt?> onCredentialReadback;
-  final bool compact;
+  final LibrarySettingsView settings;
+  final LibrarySettingsSection section;
+  final bool writable, active;
   final EffectHost host;
-  final VoidCallback onClose, onSaved;
+  final String? keyFileName;
+  final String fileName;
+  final SaveBlockKindView? saveBlock;
+  final VoidCallback onRefresh;
+  final ValueChanged<bool>? onBusyChanged;
 
   @override
-  State<_LibrarySettingsPanel> createState() => _LibrarySettingsPanelState();
+  State<LibrarySettingsDetail> createState() => LibrarySettingsDetailState();
 }
 
-class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
-  late final _name = TextEditingController(text: widget.original.name ?? '');
-  late final _count = TextEditingController(
-    text: _limitText(widget.original.historyMaxItems),
-  );
-  late final _originalSizeText = _sizeText(widget.original.historyMaxSize);
-  late final _size = TextEditingController(text: _originalSizeText);
-  final _countFocus = FocusNode();
-  final _sizeFocus = FocusNode();
-  final _saveFocus = FocusNode();
-  late bool _recycle = widget.original.recycleEnabled;
+class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
+  final _inputs = {
+    for (final field in _Field.values) field: TextEditingController(),
+  };
+  final _focus = {for (final field in _Field.values) field: FocusNode()};
+  final _historySwitch = FocusScopeNode();
+  final _credentials = GlobalKey<_LibraryCredentialsFormState>();
   LibrarySettingsPreviewView? _preview;
-  late DraftSaveIssueView? _issue = widget.pendingSettings == null
-      ? null
-      : DraftSaveIssueView.readbackUnavailable;
-  bool _saving = false;
-  late BigInt? _readback = widget.pendingSettings;
-  _LibraryDiscard? _discard;
-  FocusNode? _confirmationOrigin;
-  final _credentialToggleFocus = FocusNode();
-  final _credentialsKey = GlobalKey<_LibraryCredentialsFormState>();
-  late bool _credentialsOpen = widget.pendingCredential != null;
-  late BigInt? _credentialReference = widget.pendingCredential;
+  FocusNode? _origin;
+  DraftSaveIssueView? _issue;
+  LibrarySettingsEditView? _retryEdit;
+  final _confirmation = _LibraryConfirmation();
+  bool _leaving = false;
 
-  bool get _changed =>
-      _name.text != (widget.original.name ?? '') ||
-      _count.text != _limitText(widget.original.historyMaxItems) ||
-      _size.text != _originalSizeText ||
-      _recycle != widget.original.recycleEnabled;
+  bool finishFieldEditing() {
+    if (_preview != null) return false;
+    if (!_editable) return true;
+    for (final field in _Field.values) {
+      if (!_focus[field]!.hasFocus) continue;
+      _submitField(field);
+      return _preview == null && _issue == null;
+    }
+    return true;
+  }
+
+  Future<bool> canLeave() => _confirmDiscard('关闭');
+
+  Future<bool> _confirmDiscard(String action) async {
+    if (_busy || _leaving) return false;
+    final dirty =
+        (_credentials.currentState?.dirty ?? false) ||
+        (widget.settings.pendingSettingsReadback == null &&
+            (_retryEdit != null ||
+                _Field.values.any(
+                  (field) =>
+                      _inputs[field]!.text != _text(field, widget.settings),
+                )));
+    if (!dirty) return true;
+    _leaving = true;
+    try {
+      return await _confirmation.ask(
+        context,
+        title: '放弃未完成的修改并$action？',
+        cancel: '继续编辑',
+        action: '放弃修改并$action',
+        danger: true,
+      );
+    } finally {
+      _leaving = false;
+    }
+  }
+
+  bool _saving = false;
+  bool _reportedBusy = false;
+  bool get _busy =>
+      _saving || _preview != null || (_credentials.currentState?.busy ?? false);
+  bool get _editable =>
+      widget.writable &&
+      widget.saveBlock == null &&
+      !_busy &&
+      widget.settings.pendingSettingsReadback == null &&
+      widget.settings.pendingCredentialsReadback == null;
+
+  void _busyChanged() {
+    final busy = _busy;
+    if (busy == _reportedBusy) return;
+    _reportedBusy = busy;
+    widget.onBusyChanged?.call(busy);
+    setState(() {});
+  }
 
   String _limitText(PlatformInt64? value) =>
       value == null || value == PlatformInt64Util.from(-1)
       ? ''
       : value.toString();
 
-  PlatformInt64? _limit(String text, PlatformInt64? original) {
-    final trimmed = text.trim();
-    if (trimmed == _limitText(original)) return null;
-    final value = trimmed.isEmpty ? -1 : int.tryParse(trimmed, radix: 10);
-    if (value == null) throw DraftSaveIssueView.invalidHistoryLimit;
-    return PlatformInt64Util.from(value);
+  String _text(_Field field, LibrarySettingsView settings) => switch (field) {
+    _Field.name => settings.name ?? '',
+    _Field.count => _limitText(settings.historyMaxItems),
+    _Field.size => _sizeText(settings.historyMaxSize),
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    for (final field in _Field.values) {
+      _inputs[field]!.text = _text(field, widget.settings);
+      _focus[field]!.addListener(() {
+        if (!_focus[field]!.hasFocus && mounted) _submitField(field);
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(LibrarySettingsDetail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.settings.pendingSettingsReadback != null &&
+        widget.settings.pendingSettingsReadback == null &&
+        (_issue == DraftSaveIssueView.readbackUnavailable ||
+            _issue == DraftSaveIssueView.busy)) {
+      _issue = null;
+    }
+    for (final field in _Field.values) {
+      final latest = _text(field, widget.settings);
+      if (latest != _text(field, oldWidget.settings) || !widget.writable) {
+        if (_inputs[field]!.text != latest) _inputs[field]!.text = latest;
+      }
+    }
   }
 
   static final _bytesPerMiB = BigInt.from(1024 * 1024);
@@ -98,10 +184,8 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
     return '${bytes.isNegative ? '-' : ''}${whole.abs()}.$fraction';
   }
 
-  PlatformInt64? _sizeLimit() {
-    final text = _size.text.trim();
-    if (text == _originalSizeText) return null;
-    if (text.isEmpty) return PlatformInt64Util.from(-1);
+  PlatformInt64 _sizeLimit(String input) {
+    final text = input.trim();
     final match = _decimal.firstMatch(text);
     if (match == null) throw DraftSaveIssueView.invalidHistoryLimit;
     final whole = match[1]!;
@@ -110,14 +194,16 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
       throw DraftSaveIssueView.invalidHistoryLimit;
     }
     final digits = '$whole$fraction'.replaceFirst(RegExp(r'^0+'), '');
-    if (digits.isEmpty) return PlatformInt64Util.from(0);
+    if (digits.isEmpty) throw DraftSaveIssueView.invalidHistoryLimit;
     final exponent = BigInt.parse(match[3] ?? '0');
     final position = BigInt.from(digits.length - fraction.length) + exponent;
     if (position > BigInt.from(13)) {
       throw DraftSaveIssueView.invalidHistoryLimit;
     }
     // Less than half a byte rounds to zero. Bound the exponent before pow().
-    if (position < BigInt.from(-6)) return PlatformInt64Util.from(0);
+    if (position < BigInt.from(-6)) {
+      throw DraftSaveIssueView.invalidHistoryLimit;
+    }
     final scale = digits.length - position.toInt();
     final bytes = BigInt.parse(digits) * _bytesPerMiB;
     final ten = BigInt.from(10);
@@ -128,71 +214,93 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
     } else {
       rounded = bytes * ten.pow(-scale);
     }
-    if (rounded > _maxBytes) throw DraftSaveIssueView.invalidHistoryLimit;
+    if (rounded < BigInt.one || rounded > _maxBytes) {
+      throw DraftSaveIssueView.invalidHistoryLimit;
+    }
     return PlatformInt64Util.from(rounded.toInt());
   }
 
-  _LibraryCredentialsFormState? get _credentials =>
-      _credentialsOpen ? _credentialsKey.currentState : null;
-  bool get _credentialsDirty => _credentials?.dirty ?? false;
-  bool get _credentialsBusy => _credentials?.busy ?? false;
-  bool get _busy => _saving || _credentialsBusy;
-
-  void _edit() => setState(() => _issue = null);
-
-  void _review() {
-    if (_busy || _credentialsDirty || _credentialReference != null) return;
+  void _submitField(_Field field) {
+    if (!_editable || _leaving) return;
+    final controller = _inputs[field]!;
+    final text = controller.text.trim();
+    final original = _text(field, widget.settings);
+    if (text == original) {
+      if (controller.text != original) controller.text = original;
+      return;
+    }
     try {
-      final original = widget.original;
-      final preview = workspacePreviewLibrarySettings(
-        session: widget.session,
-        edit: LibrarySettingsEditView(
-          name: _name.text == (original.name ?? '') ? null : _name.text,
-          historyMaxItems: _limit(_count.text, original.historyMaxItems),
-          historyMaxSize: _sizeLimit(),
-          recycleEnabled: _recycle == original.recycleEnabled ? null : _recycle,
+      final edit = switch (field) {
+        _Field.name => LibrarySettingsEditView(name: text),
+        _Field.count => LibrarySettingsEditView(
+          historyMaxItems: _countLimit(text),
         ),
-      );
-      if (preview.removedVersions == BigInt.zero) {
-        unawaited(_save(preview.reference, confirmed: false));
-      } else {
-        _showConfirmation(() => _preview = preview);
+        _Field.size => LibrarySettingsEditView(
+          historyMaxSize: _sizeLimit(text),
+        ),
+      };
+      if ((field == _Field.count &&
+              edit.historyMaxItems == widget.settings.historyMaxItems) ||
+          (field == _Field.size &&
+              edit.historyMaxSize == widget.settings.historyMaxSize)) {
+        controller.text = original;
+        return;
       }
+      _review(edit, origin: _focus[field]);
     } on DraftSaveIssueView catch (issue) {
       setState(() => _issue = issue);
     }
   }
 
-  void _showConfirmation(VoidCallback show) {
-    _confirmationOrigin = FocusManager.instance.primaryFocus;
-    _confirmationOrigin?.unfocus();
-    setState(show);
-  }
-
-  void _resume(VoidCallback dismiss) {
-    final origin = _confirmationOrigin;
-    _confirmationOrigin = null;
-    setState(dismiss);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && origin?.context != null) origin?.requestFocus();
-    });
-  }
-
-  void back() {
-    if (_busy) return;
-    if (_discard != null) {
-      _resume(() => _discard = null);
-      return;
+  PlatformInt64 _countLimit(String text) {
+    final count = BigInt.tryParse(text, radix: 10);
+    if (count == null || count < BigInt.one || count > _maxBytes) {
+      throw DraftSaveIssueView.invalidHistoryLimit;
     }
-    final preview = _preview;
-    if (preview == null) {
-      if ((_readback == null && _changed) || _credentialsDirty) {
-        _showConfirmation(() => _discard = _LibraryDiscard.page);
+    return PlatformInt64Util.from(count.toInt());
+  }
+
+  void _review(LibrarySettingsEditView edit, {FocusNode? origin}) async {
+    if (!_editable) return;
+    try {
+      final preview = workspacePreviewLibrarySettings(
+        session: widget.session,
+        edit: edit,
+      );
+      _retryEdit = edit;
+      if (preview.removedVersions == BigInt.zero) {
+        unawaited(_save(preview.reference, confirmed: false));
       } else {
-        widget.onClose();
+        setState(() {
+          _preview = preview;
+          _origin = origin;
+          _issue = null;
+        });
+        _busyChanged();
+        final confirmed = await _confirmation.ask(
+          context,
+          title: '永久移除旧版本？',
+          detail:
+              '将从 ${preview.affectedEntries} 个条目移除 ${preview.removedVersions} 个历史版本。此操作不可撤销。',
+          action: '移除旧版本',
+          danger: true,
+        );
+        if (!mounted) return;
+        if (confirmed && widget.writable && widget.saveBlock == null) {
+          await _save(preview.reference, confirmed: true);
+        } else {
+          _cancelPreview();
+        }
       }
-      return;
+    } on DraftSaveIssueView catch (issue) {
+      setState(() => _issue = issue);
+      widget.onRefresh();
     }
+  }
+
+  void _cancelPreview() {
+    final preview = _preview;
+    if (preview == null) return;
     try {
       workspaceCancelLibrarySettings(
         session: widget.session,
@@ -204,77 +312,72 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
         return;
       }
     }
-    _resume(() => _preview = null);
-  }
-
-  void _toggleCredentials() {
-    if (_busy) return;
-    if (!_credentialsOpen) {
-      setState(() => _credentialsOpen = true);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _credentials?.requestInputFocus();
-      });
-    } else if (_credentialsDirty) {
-      _showConfirmation(() => _discard = _LibraryDiscard.credentials);
-    } else {
-      _collapseCredentials();
-    }
-  }
-
-  void _collapseCredentials() {
     setState(() {
-      _discard = null;
-      _credentialsOpen = false;
+      _preview = null;
+      _retryEdit = null;
+      for (final field in _Field.values) {
+        if (_focus[field] == _origin) {
+          _inputs[field]!.text = _text(field, widget.settings);
+        }
+      }
     });
+    final focus = _origin;
+    _origin = null;
+    _busyChanged();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _credentialToggleFocus.requestFocus();
+      if (!mounted) return;
+      if (focus == _historySwitch) {
+        _historySwitch.traversalDescendants.firstOrNull?.requestFocus();
+      } else {
+        focus?.requestFocus();
+      }
     });
   }
 
   Future<void> _save(BigInt reference, {required bool confirmed}) async {
-    if (_busy) return;
+    if (_saving || !widget.writable) return;
     setState(() {
       _saving = true;
       _preview = null;
-      _confirmationOrigin = null;
-      if (_readback == null) _issue = null;
+      _origin = null;
+      _issue = null;
     });
+    _busyChanged();
+    final host = widget.host;
     try {
-      final result = await widget.host.runSave(
+      final events = await host.runSave(
         workspaceSaveLibrarySettings(
           session: widget.session,
           reference: reference,
           confirmed: confirmed,
         ),
       );
-      if (!mounted) return;
-      if (_saveResult(result) is! SaveEventView_LibrarySettingsSaved) {
-        throw _saveIssue(result);
+      if (saveResult(events) is! SaveEventView_LibrarySettingsSaved) {
+        throw saveIssue(events);
       }
-      widget.onSettingsReadback(null);
-      widget.onSaved();
+      _retryEdit = null;
+      if (mounted) showToast(context, '已保存库设置');
     } on DraftSaveIssueView catch (issue) {
-      if (!mounted) return;
-      final readback = switch (issue) {
-        DraftSaveIssueView.readbackUnavailable => reference,
-        DraftSaveIssueView.busy => _readback,
-        _ => null,
-      };
-      widget.onSettingsReadback(readback);
-      setState(() {
-        _issue = readback != null
-            ? DraftSaveIssueView.readbackUnavailable
-            : issue;
-        _readback = readback;
-      });
+      if (issue == DraftSaveIssueView.readbackUnavailable) {
+        await host.notifyChanged();
+      }
+      if (!draftSaveIssueRetryable(issue: issue) ||
+          issue == DraftSaveIssueView.readbackUnavailable) {
+        _retryEdit = null;
+      }
+      if (mounted) setState(() => _issue = issue);
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        widget.onRefresh();
+        setState(() => _saving = false);
+        _busyChanged();
+      }
     }
   }
 
   Future<_LibraryKeyFile?> _selectCredentialKeyFile(ReplyView reply) async {
     final events = await widget.host.run(reply);
-    return switch (_saveResult(events)) {
+    return switch (saveResult(events)) {
       SaveEventView_CredentialKeyFilePicked(:final selection) => (
         name: selection.displayName,
         reference: selection.reference,
@@ -300,12 +403,6 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
     }
   }
 
-  void _setCredentialReference(BigInt? reference) {
-    if (!mounted) return;
-    _credentialReference = reference;
-    widget.onCredentialReadback(reference);
-  }
-
   Future<_CredentialSaveResult> _saveCredential({
     required String currentPassword,
     required String newPassword,
@@ -314,9 +411,10 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
     required BigInt? pickedReference,
   }) async {
     final host = widget.host;
-    try {
+    final session = widget.session;
+    return _finishCredential(host, () async {
       final request = await workspaceChangeCredentials(
-        session: widget.session,
+        session: session,
         change: CredentialChangeView(
           currentPassword: currentPassword,
           newPassword: newPassword,
@@ -330,620 +428,325 @@ class _LibrarySettingsPanelState extends State<_LibrarySettingsPanel> {
           pickedReference: pickedReference,
         ),
       );
-      _setCredentialReference(request.reference);
-      return await _finishCredentialSave(host, Future.value(request.reply));
-    } on DraftSaveIssueView catch (issue) {
-      return (issue: draftSaveIssueText(issue), verify: false);
-    }
+      return request.reply;
+    });
   }
 
   Future<_CredentialSaveResult> _verifyCredential() {
-    final reference = _credentialReference;
-    return reference == null
-        ? Future.value((issue: '暂时无法确认保存结果', verify: false))
-        : _finishCredentialSave(
-            widget.host,
-            workspaceRetryCredentialsReadback(
-              session: widget.session,
-              reference: reference,
-            ),
-          );
+    final reference = widget.settings.pendingCredentialsReadback;
+    if (reference == null) {
+      return Future.value((
+        issue: draftSaveIssueText(DraftSaveIssueView.expired),
+        verify: false,
+      ));
+    }
+    return _finishCredential(
+      widget.host,
+      () => workspaceRetryCredentialsReadback(
+        session: widget.session,
+        reference: reference,
+      ),
+      retry: true,
+    );
   }
 
-  Future<_CredentialSaveResult> _finishCredentialSave(
+  Future<_CredentialSaveResult> _finishCredential(
     EffectHost host,
-    Future<ReplyView> request,
-  ) async {
-    DraftSaveIssueView? issue;
+    Future<ReplyView> Function() request, {
+    bool retry = false,
+  }) async {
     try {
-      final events = await host.runSave(request);
-      if (_saveResult(events) is! SaveEventView_CredentialsSaved) {
-        issue = _saveIssue(events);
+      final events = await host.runSave(request());
+      if (saveResult(events) is! SaveEventView_CredentialsSaved) {
+        throw saveIssue(events);
       }
-    } on DraftSaveIssueView catch (failure) {
-      issue = failure;
+      return (issue: null, verify: false);
+    } on DraftSaveIssueView catch (issue) {
+      if (issue == DraftSaveIssueView.readbackUnavailable) {
+        await host.notifyChanged();
+      }
+      final verify =
+          issue == DraftSaveIssueView.readbackUnavailable ||
+          (retry && issue == DraftSaveIssueView.busy);
+      return (
+        issue: draftSaveIssueText(
+          verify ? DraftSaveIssueView.readbackUnavailable : issue,
+        ),
+        verify: verify,
+      );
+    } finally {
+      if (mounted) widget.onRefresh();
     }
-    final uncertain =
-        issue == DraftSaveIssueView.readbackUnavailable ||
-        (issue == DraftSaveIssueView.busy && _credentialReference != null);
-    if (!uncertain) _setCredentialReference(null);
-    return (
-      issue: issue == null
-          ? null
-          : draftSaveIssueText(
-              uncertain ? DraftSaveIssueView.readbackUnavailable : issue,
-            ),
-      verify: uncertain,
-    );
   }
 
   @override
   void dispose() {
-    _name.dispose();
-    _count.dispose();
-    _size.dispose();
-    _countFocus.dispose();
-    _sizeFocus.dispose();
-    _saveFocus.dispose();
-    _credentialToggleFocus.dispose();
+    _confirmation.dispose();
+    final preview = _preview;
+    if (preview != null) {
+      try {
+        workspaceCancelLibrarySettings(
+          session: widget.session,
+          reference: preview.reference,
+        );
+      } on DraftSaveIssueView catch (issue) {
+        if (issue != DraftSaveIssueView.expired) rethrow;
+      }
+    }
+    for (final controller in _inputs.values) {
+      controller.dispose();
+    }
+    for (final node in _focus.values) {
+      node.dispose();
+    }
+    _historySwitch.dispose();
     super.dispose();
+  }
+
+  Future<void> _reload() async {
+    if (!await _confirmDiscard('重新加载') || !mounted) return;
+    try {
+      await widget.host.run(
+        workspaceReloadAfterSaveBlock(session: widget.session),
+      );
+    } on DraftSaveIssueView catch (issue) {
+      if (mounted) setState(() => _issue = issue);
+    } finally {
+      if (mounted) widget.onRefresh();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final discard = _discard;
-    final preview = _preview;
-    final confirmation = discard != null
-        ? KConfirmation(
-            title: discard == _LibraryDiscard.page ? '放弃修改？' : '放弃凭据修改？',
-            cancel: '继续编辑',
-            action: '放弃修改',
-            danger: true,
-            onCancel: back,
-            onAction: discard == _LibraryDiscard.page
-                ? widget.onClose
-                : _collapseCredentials,
-          )
-        : preview != null
-        ? KConfirmation(
-            title: '缩减条目历史？',
-            detail:
-                '将永久删除 ${preview.affectedEntries} 个条目的 '
-                '${preview.removedVersions} 个版本。',
-            cancel: '取消',
-            action: '删除并保存',
-            danger: true,
-            onCancel: back,
-            onAction: () =>
-                unawaited(_save(preview.reference, confirmed: true)),
-          )
-        : null;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ExcludeSemantics(
-          excluding: confirmation != null,
-          child: ExcludeFocus(
-            excluding: confirmation != null,
-            child: LayoutBuilder(builder: _buildPage),
-          ),
-        ),
-        if (confirmation != null) ...[
-          ModalBarrier(color: KUi.of(context).colors.scrim, dismissible: false),
-          FocusScope(autofocus: true, child: confirmation),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildPage(BuildContext context, BoxConstraints constraints) {
     final ui = KUi.of(context);
-    final readback = _readback;
-    final pending = readback != null || _credentialReference != null;
-    final dirty = _changed || _credentialsDirty;
-    final busy = _busy;
-    final enabled = !busy && !pending;
-    final narrow = widget.compact || constraints.maxWidth < KBreakpoint.medium;
-    final wide = !narrow && constraints.maxWidth >= KBreakpoint.expanded;
-    final edge = narrow
-        ? KSpace.md
-        : wide
-        ? ui.metrics.pageInset
-        : KSpace.lg;
-    final gutter = EdgeInsets.symmetric(horizontal: edge);
-    final save = KButton(
-      readback == null ? '保存' : '重新核对',
-      key: const Key('library-settings-save'),
-      kind: KButtonKind.primary,
-      busy: _saving,
-      focusNode: _saveFocus,
-      autofocus: readback != null,
-      onPressed: busy || _credentialsDirty || _credentialReference != null
-          ? null
-          : readback != null
-          ? () => unawaited(_save(readback, confirmed: true))
-          : _changed
-          ? _review
-          : null,
-    );
-    final heading = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: KSpace.xs,
+    final settings = widget.settings;
+    final preview = _preview;
+    final host = widget.host;
+    final session = widget.session;
+    final pending = settings.pendingSettingsReadback;
+    final showCredentials =
+        widget.section == LibrarySettingsSection.credentials;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            '当前库设置',
-            style: ui.style(
-              narrow ? KTypeTokens.workspaceHeading : KTypeTokens.dialogTitle,
+        if (widget.saveBlock case final block?) ...[
+          _librarySaveFeedback(
+            ui,
+            block == SaveBlockKindView.externalModification
+                ? '密码库已被其他应用修改。请重新加载最新库。'
+                : '无法确认上次保存结果。请重新加载最新库。',
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: KButton(
+              '重新加载最新库',
+              key: const Key('library-settings-reload'),
+              onPressed: _busy ? null : _reload,
             ),
           ),
-        ),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: KSpace.related,
-          runSpacing: KSpace.xs,
-          children: [
-            Text(
-              widget.vaultName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: ui.style(
-                ui.type.caption,
-                color: ui.colors.onSurfaceVariant,
-              ),
-            ),
-            Semantics(
-              liveRegion: true,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(KRadius.chip),
-                  color: ui.colors.containerHigh,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
-                  child: Text(
-                    pending
-                        ? '待核对'
-                        : dirty
-                        ? '已修改'
-                        : '未修改',
-                    key: const Key('library-settings-state'),
-                    style: ui.style(ui.type.caption),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-    final Widget backButton = narrow
-        ? KIconAction(
-            key: const Key('library-settings-back'),
-            label: '返回工作区',
-            glyph: Glyph.back,
-            onPressed: busy ? null : back,
-          )
-        : KButton(
-            '返回工作区',
-            key: const Key('library-settings-back'),
-            kind: KButtonKind.neutral,
-            glyph: Glyph.back,
-            onPressed: busy ? null : back,
-          );
-    return Material(
-      color: ui.colors.surface,
-      child: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          const SizedBox(height: KSpace.md),
+        ],
+        if (pending != null || _issue != null) ...[
+          _librarySaveFeedback(
+            ui,
+            pending != null
+                ? draftSaveIssueText(DraftSaveIssueView.readbackUnavailable)
+                : draftSaveIssueText(_issue!),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          if (pending != null)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: KButton(
+                '重新核对',
+                key: const Key('library-settings-retry'),
+                onPressed: _saving || !widget.writable
+                    ? null
+                    : () => _save(pending, confirmed: true),
+              ),
+            ),
+          if (pending == null && _retryEdit != null && _editable)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: KButton(
+                '重试保存',
+                key: const Key('library-settings-retry-save'),
+                onPressed: () => _review(_retryEdit!),
+              ),
+            ),
+          const SizedBox(height: KSpace.md),
+        ],
+        if (widget.section == LibrarySettingsSection.general) ...[
+          SettingsRows(
             children: [
-              Padding(
-                padding:
-                    gutter + const EdgeInsets.symmetric(vertical: KSpace.sm),
-                child: Row(
-                  spacing: narrow ? KSpace.sm : KSpace.md,
-                  children: [
-                    backButton,
-                    Expanded(child: heading),
-                    if (narrow) save,
-                  ],
+              _input(ui, _Field.name, '库名', 'name'),
+              _row(
+                ui,
+                '文件名',
+                Text(
+                  widget.fileName,
+                  textAlign: TextAlign.end,
+                  style: ui.style(ui.type.body),
                 ),
               ),
-              _divider(ui),
-              Expanded(
-                child: ColoredBox(
-                  color: ui.colors.container,
-                  child: SingleChildScrollView(
-                    key: const Key('library-settings-scroll'),
-                    padding:
-                        gutter +
-                        const EdgeInsets.symmetric(vertical: KSpace.lg),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: KLayout.librarySettingsContentMax,
-                        ),
-                        child: _buildSections(
-                          ui,
-                          wide: wide,
-                          narrow: narrow,
-                          enabled: enabled,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              if (_issue case final issue?)
-                Padding(
-                  padding:
-                      gutter + const EdgeInsets.symmetric(vertical: KSpace.sm),
-                  child: _librarySaveFeedback(ui, draftSaveIssueText(issue)),
-                ),
-              if (!narrow) ...[
-                _divider(ui),
-                Padding(
-                  padding:
-                      gutter + const EdgeInsets.symmetric(vertical: KSpace.md),
-                  child: Wrap(
-                    alignment: WrapAlignment.end,
-                    spacing: KSpace.md,
-                    runSpacing: KSpace.sm,
-                    children: [
-                      KButton(
-                        readback == null ? '取消' : '关闭',
-                        key: const Key('library-settings-cancel'),
-                        kind: KButtonKind.neutral,
-                        onPressed: busy ? null : back,
-                      ),
-                      save,
-                    ],
-                  ),
+            ],
+          ),
+          const SizedBox(height: KSpace.lg),
+          SettingsSection(
+            title: '回收站',
+            child: SettingsRows(
+              children: [
+                KSwitchRow(
+                  key: const Key('library-settings-recycle'),
+                  title: '启用回收站',
+                  value: settings.recycleEnabled,
+                  onChanged: _editable
+                      ? (v) =>
+                            _review(LibrarySettingsEditView(recycleEnabled: v))
+                      : null,
                 ),
               ],
+            ),
+          ),
+        ],
+        if (widget.section == LibrarySettingsSection.history) _history(ui),
+        Visibility(
+          visible: showCredentials,
+          maintainState: true,
+          child: SettingsRows(
+            children: [
+              Padding(
+                padding: ui.settingsRowPadding,
+                child: _LibraryCredentialsForm(
+                  key: _credentials,
+                  verifying: settings.pendingCredentialsReadback != null,
+                  enabled:
+                      showCredentials &&
+                      widget.active &&
+                      widget.writable &&
+                      widget.saveBlock == null &&
+                      !_saving &&
+                      pending == null &&
+                      preview == null,
+                  existingKeyFileName: widget.keyFileName,
+                  onStateChanged: _busyChanged,
+                  onSaved: () => showToast(context, '已更新凭据'),
+                  onPickKeyFile: () => _selectCredentialKeyFile(
+                    workspacePickCredentialKeyFile(session: session),
+                  ),
+                  onGenerateKeyFile: () => _selectCredentialKeyFile(
+                    workspaceGenerateCredentialKeyFile(session: session),
+                  ),
+                  onReleaseKeyFile: (reference) =>
+                      _releaseCredentialKeyFile(host, session, reference),
+                  onSubmit: _saveCredential,
+                  onVerify: _verifyCredential,
+                ),
+              ),
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 
-  Widget _buildSections(
-    KUi ui, {
-    required bool wide,
-    required bool narrow,
-    required bool enabled,
-  }) {
-    final c = ui.colors;
-    final host = widget.host;
-    final session = widget.session;
-    final count = _input(
-      ui,
-      '每个条目的版本上限',
-      _count,
-      key: const Key('library-settings-history-count'),
-      focusNode: _countFocus,
-      nextFocus: _sizeFocus,
-      enabled: enabled,
-      keyboard: TextInputType.number,
-    );
-    final size = _input(
-      ui,
-      '每个条目的大小上限（MiB）',
-      _size,
-      key: const Key('library-settings-history-size'),
-      focusNode: _sizeFocus,
-      nextFocus: _changed ? _saveFocus : null,
-      enabled: enabled,
-      keyboard: const TextInputType.numberWithOptions(decimal: true),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: narrow ? KSpace.md : KSpace.lg,
+  Widget _history(KUi ui) {
+    final settings = widget.settings;
+    final enabled = settings.historyEnabled;
+    return SettingsRows(
       children: [
-        _section(
-          ui,
-          '常规',
-          Glyph.vault,
-          c.blueC,
-          c.onBlueC,
-          wide,
-          _card(
-            ui,
-            padding: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: KSpace.sm,
-              children: [
-                _input(
-                  ui,
-                  '库名',
-                  _name,
-                  key: const Key('library-settings-name'),
-                  nextFocus: _countFocus,
-                  enabled: enabled,
-                  autofocus: !_credentialsOpen,
-                ),
-                _note(ui, '文件名：${widget.fileName}。更改库名不会重命名文件。'),
-              ],
-            ),
+        FocusScope(
+          node: _historySwitch,
+          child: KSwitchRow(
+            key: const Key('library-settings-history-enabled'),
+            title: '保留条目历史',
+            value: enabled,
+            onChanged: _editable
+                ? (v) => _review(
+                    LibrarySettingsEditView(historyEnabled: v),
+                    origin: _historySwitch,
+                  )
+                : null,
           ),
         ),
-        _section(
-          ui,
-          '条目历史',
-          Glyph.versions,
-          c.orangeC,
-          c.onOrangeC,
-          wide,
-          _card(
-            ui,
-            padding: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: KSpace.sm,
-              children: [
-                LayoutBuilder(
-                  builder: (context, limits) {
-                    final scale = MediaQuery.textScalerOf(context);
-                    final label = ui.type.fieldLabel.size;
-                    final pair =
-                        !narrow &&
-                        limits.maxWidth >=
-                            KLayout.librarySettingsHistoryPairMin *
-                                scale.scale(label) /
-                                label;
-                    return Flex(
-                      direction: pair ? Axis.horizontal : Axis.vertical,
-                      crossAxisAlignment: pair
-                          ? CrossAxisAlignment.end
-                          : CrossAxisAlignment.stretch,
-                      spacing: pair ? KSpace.md : KSpace.sm,
-                      children: pair
-                          ? [Expanded(child: count), Expanded(child: size)]
-                          : [count, size],
-                    );
-                  },
-                ),
-                _note(ui, '两项上限同时生效。任一项为 0 时，不保留历史。'),
-              ],
-            ),
-          ),
-        ),
-        _section(
-          ui,
-          '回收站',
-          Glyph.trash,
-          c.tealC,
-          c.onTealC,
-          wide,
-          _card(
-            ui,
-            child: KSwitchRow(
-              title: '启用回收站',
-              fill: c.surface,
-              padding: const EdgeInsets.symmetric(
-                horizontal: KSpace.lg,
-                vertical: KSpace.sm,
-              ),
-              value: _recycle,
-              onChanged: enabled
-                  ? (value) => setState(() {
-                      _recycle = value;
-                      _issue = null;
-                    })
-                  : null,
-            ),
-          ),
-        ),
-        _section(
-          ui,
-          '解锁凭据',
-          Glyph.lock,
-          c.roseC,
-          c.onRoseC,
-          wide,
-          _card(
-            ui,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Semantics(
-                  expanded: _credentialsOpen,
-                  child: KMenuRow(
-                    key: const Key('library-credentials-open'),
-                    label: '修改主密码或密钥文件',
-                    settingsRow: true,
-                    closeOnPressed: false,
-                    focusNode: _credentialToggleFocus,
-                    onPressed: _busy || _readback != null
-                        ? null
-                        : _toggleCredentials,
-                    status: Padding(
-                      padding: const EdgeInsetsDirectional.only(end: KSpace.sm),
-                      child: AnimatedRotation(
-                        turns: _credentialsOpen ? .5 : 0,
-                        duration: MediaQuery.disableAnimationsOf(ui.context)
-                            ? Duration.zero
-                            : KDurations.feedback,
-                        child: GlyphIcon(
-                          Glyph.chevron,
-                          color: c.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                if (_credentialsOpen) ...[
-                  _divider(ui),
-                  Padding(
-                    padding: const EdgeInsets.all(KSpace.lg),
-                    child: _LibraryCredentialsForm(
-                      key: _credentialsKey,
-                      verifying: _credentialReference != null,
-                      enabled: !_saving && _readback == null,
-                      existingKeyFileName: widget.keyFileName,
-                      onCancel: _toggleCredentials,
-                      onStateChanged: () => setState(() {}),
-                      onSaved: () {
-                        showToast(context, '已保存凭据');
-                        if (_changed || _readback != null) {
-                          _collapseCredentials();
-                        } else {
-                          widget.onClose();
-                        }
-                      },
-                      onPickKeyFile: () => _selectCredentialKeyFile(
-                        workspacePickCredentialKeyFile(session: session),
-                      ),
-                      onGenerateKeyFile: () => _selectCredentialKeyFile(
-                        workspaceGenerateCredentialKeyFile(session: session),
-                      ),
-                      onReleaseKeyFile: (reference) =>
-                          _releaseCredentialKeyFile(host, session, reference),
-                      onSubmit: _saveCredential,
-                      onVerify: _verifyCredential,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
+        if (enabled) ...[
+          _input(ui, _Field.count, '每个条目最多保留', 'history-count', unit: '个版本'),
+          _input(ui, _Field.size, '单个条目历史上限', 'history-size', unit: 'MiB'),
+        ],
       ],
     );
   }
 
   Widget _input(
     KUi ui,
+    _Field field,
     String label,
-    TextEditingController controller, {
-    required Key key,
-    required bool enabled,
-    FocusNode? focusNode,
-    FocusNode? nextFocus,
-    bool autofocus = false,
-    TextInputType? keyboard,
-  }) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: KSpace.labelField,
-    children: [
-      Text(label, style: ui.style(ui.type.fieldLabel)),
-      KInputSurface(
-        key: key,
-        controller: controller,
-        focusNode: focusNode,
-        autofocus: autofocus && enabled,
-        semanticLabel: label,
-        enabled: enabled,
-        hint: keyboard == null ? null : '不限',
-        keyboardType: keyboard,
-        onChanged: (_) => _edit(),
-        onSubmitted: nextFocus == null ? null : (_) => nextFocus.requestFocus(),
-      ),
-    ],
-  );
-
-  Widget _note(KUi ui, String note) => Text(
-    note,
-    style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
-  );
-
-  Widget _divider(KUi ui) => ColoredBox(
-    color: ui.colors.outline,
-    child: const SizedBox(height: KStroke.border),
-  );
-
-  Widget _card(KUi ui, {required Widget child, bool padding = false}) {
-    final radius = BorderRadius.circular(KRadius.row);
-    return DecoratedBox(
-      position: DecorationPosition.foreground,
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        border: Border.all(color: ui.colors.outline, width: KStroke.border),
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: ColoredBox(
-          color: ui.colors.surface,
-          child: Padding(
-            padding: padding
-                ? const EdgeInsets.all(KSpace.lg)
-                : EdgeInsets.zero,
-            child: child,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _section(
-    KUi ui,
-    String title,
-    Glyph glyph,
-    Color fill,
-    Color ink,
-    bool wide,
-    Widget card,
-  ) {
-    final heading = Row(
-      spacing: KSpace.sm,
-      children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: fill,
-            borderRadius: BorderRadius.circular(KRadius.tag),
-          ),
-          child: SizedBox.square(
-            dimension: KIconSize.entrySlot,
-            child: Center(child: GlyphIcon(glyph, color: ink)),
-          ),
-        ),
-        Flexible(
-          child: Semantics(
-            header: true,
-            child: Text(title, style: ui.style(KTypeTokens.workspaceHeading)),
-          ),
-        ),
-      ],
-    );
-    return LayoutBuilder(
-      builder: (context, limits) {
-        return wide
-            ? Row(
-                spacing: KSpace.lg,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minWidth: KLayout.librarySettingsSectionHeadingMin,
-                      maxWidth: limits.maxWidth * .25,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: KSpace.sm),
-                      child: heading,
-                    ),
-                  ),
-                  Expanded(child: card),
-                ],
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: KSpace.sm,
-                children: [heading, card],
-              );
+    String key, {
+    String? unit,
+  }) {
+    final input = KInputSurface(
+      key: Key('library-settings-$key'),
+      controller: _inputs[field]!,
+      focusNode: _focus[field],
+      semanticLabel: unit == null ? label : '$label（$unit）',
+      enabled: _editable,
+      hint: unit != null ? '不限' : null,
+      keyboardType: unit == null
+          ? TextInputType.text
+          : TextInputType.numberWithOptions(decimal: field == _Field.size),
+      onSubmitted: (_) => _submitField(field),
+      onChanged: (_) {
+        if (_issue != null) {
+          setState(() {
+            _issue = null;
+            _retryEdit = null;
+          });
+        }
       },
     );
+    return _row(
+      ui,
+      label,
+      unit == null
+          ? input
+          : Row(
+              children: [
+                Flexible(child: input),
+                const SizedBox(width: KSpace.sm),
+                Text(unit, style: ui.style(ui.type.caption)),
+              ],
+            ),
+    );
   }
-}
 
-enum _LibraryDiscard { page, credentials }
+  Widget _row(KUi ui, String label, Widget value) => ConstrainedBox(
+    constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Padding(
+        padding: ui.settingsRowPadding,
+        child: LayoutBuilder(
+          builder: (context, limits) {
+            final caption = Text(label, style: ui.style(ui.type.rowTitle));
+            if (limits.maxWidth < KLayout.settingsAppearanceNarrow) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: KSpace.sm,
+                children: [caption, value],
+              );
+            }
+            return Row(
+              spacing: KSpace.md,
+              children: [
+                Expanded(child: caption),
+                Expanded(child: value),
+              ],
+            );
+          },
+        ),
+      ),
+    ),
+  );
+}
 
 Widget _librarySaveFeedback(KUi ui, String issue) => Semantics(
   liveRegion: true,
@@ -964,3 +767,57 @@ Widget _librarySaveFeedback(KUi ui, String issue) => Semantics(
     ),
   ),
 );
+
+// Retire only this session's confirmation when the vault locks or changes.
+class _LibraryConfirmation {
+  DialogRoute<bool>? _route;
+
+  Future<bool> ask(
+    BuildContext context, {
+    required String title,
+    String? detail,
+    required String action,
+    String cancel = '取消',
+    bool danger = false,
+  }) async {
+    if (_route != null) return false;
+    final navigator = Navigator.of(context);
+    final route = DialogRoute<bool>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: KUi.of(context).colors.scrim,
+      builder: (context) {
+        void close(bool result) => Navigator.of(context).pop(result);
+        return CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.escape): () =>
+                close(false),
+          },
+          child: KConfirmation(
+            title: title,
+            detail: detail,
+            cancel: cancel,
+            action: action,
+            danger: danger,
+            onCancel: () => close(false),
+            onAction: () => close(true),
+          ),
+        );
+      },
+    );
+    _route = route;
+    try {
+      return await navigator.push(route) ?? false;
+    } finally {
+      _route = null;
+    }
+  }
+
+  void dispose() {
+    final route = _route;
+    if (route == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (route.isActive) route.navigator?.removeRoute(route);
+    });
+  }
+}

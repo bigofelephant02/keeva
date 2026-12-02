@@ -1,3 +1,4 @@
+import '../src/rust/api/session.dart';
 import '../src/rust/api/workspace_save.dart';
 
 String draftSaveIssueText(DraftSaveIssueView issue) => switch (issue) {
@@ -28,3 +29,15 @@ String draftSaveIssueText(DraftSaveIssueView issue) => switch (issue) {
   DraftSaveIssueView.credentialKeyFileFailed => '无法读取密钥文件',
   DraftSaveIssueView.credentialSameFile => '密码库不能用作密钥文件',
 };
+
+SaveEventView? saveResult(List<EventView> events) => events
+    .whereType<EventView_Save>()
+    .map((event) => event.event)
+    .where((event) => event is! SaveEventView_RecentSaveFailed)
+    .lastOrNull;
+
+DraftSaveIssueView saveIssue(List<EventView> events) =>
+    switch (saveResult(events)) {
+      SaveEventView_Failed(:final issue) => issue,
+      _ => DraftSaveIssueView.readbackUnavailable,
+    };

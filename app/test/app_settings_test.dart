@@ -11,6 +11,8 @@ import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/vault.dart';
+import 'package:keelune/src/rust/api/workspace.dart';
+import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
 import 'package:keelune/ui/glyphs.dart';
@@ -42,13 +44,13 @@ class _FakeApi implements RustLibApi {
   @override
   bool crateApiVaultSetColorStyle({required ColorStyleView style}) {
     saved.add(style);
-    this.style = style;
+    if (writeSucceeds) this.style = style;
     return writeSucceeds;
   }
 
   @override
   bool crateApiVaultSetAppearanceMode({required AppearanceModeView mode}) {
-    this.mode = mode;
+    if (writeSucceeds) this.mode = mode;
     return writeSucceeds;
   }
 
@@ -68,13 +70,13 @@ class _FakeApi implements RustLibApi {
 
   @override
   bool crateApiVaultSetIdleTimeout({required IdleTimeoutView timeout}) {
-    idle = timeout;
+    if (writeSucceeds) idle = timeout;
     return writeSucceeds;
   }
 
   @override
   bool crateApiVaultSetLockOnScreenSleep({required bool enabled}) {
-    screenLock = enabled;
+    if (writeSucceeds) screenLock = enabled;
     return writeSucceeds;
   }
 
@@ -82,11 +84,48 @@ class _FakeApi implements RustLibApi {
   bool crateApiVaultSetClipboardTimeout({
     required ClipboardTimeoutView timeout,
   }) {
-    clipboard = timeout;
+    if (writeSucceeds) clipboard = timeout;
     return writeSucceeds;
   }
 
   bool? unlocked;
+  String session = 'session-a';
+  int workspaceReads = 0;
+  final settingsReads = <String>[];
+
+  @override
+  WorkspaceStartView crateApiWorkspaceWorkspaceStart({int? navigationDepth}) {
+    workspaceReads++;
+    return WorkspaceStartView(
+      session: session,
+      groups: const GroupNodeView(
+        id: 'root',
+        name: '合成库',
+        entryCount: 0,
+        children: [],
+      ),
+      tags: const [],
+      scope: const BrowseScopeView(kind: ScopeKindView.all),
+      totalEntries: 0,
+      favoriteEntries: 0,
+    );
+  }
+
+  @override
+  LibrarySettingsView crateApiWorkspaceSaveWorkspaceLibrarySettings({
+    required String session,
+  }) {
+    settingsReads.add(session);
+    return const LibrarySettingsView(
+      name: '合成库',
+      historyEnabled: true,
+      recycleEnabled: true,
+    );
+  }
+
+  @override
+  SaveBlockKindView? crateApiWorkspaceSaveSaveBlockKind() => null;
+
   BiometricMethod? biometric;
   bool configured = false;
   final enabled = <BigInt>[];
@@ -241,6 +280,9 @@ void main() {
   setUp(() {
     api
       ..unlocked = null
+      ..workspaceReads = 0
+      ..settingsReads.clear()
+      ..session = 'session-a'
       ..configured = false
       ..enableEvent = null
       ..enabled.clear()
@@ -301,13 +343,11 @@ void main() {
     });
   }
 
-  testWidgets('桌面返回与详情和分类共用标题带', (tester) async {
+  testWidgets('桌面返回与详情标题对齐并关闭设置', (tester) async {
     await pump(tester, pushSettings: true);
     final back = keyed('settings-return');
     final heading = keyed('settings-detail-appearance');
-    final category = keyed('settings-category-appearance');
     expect(tester.getCenter(back).dy, tester.getCenter(heading).dy);
-    expect(tester.getCenter(back).dy, tester.getCenter(category).dy);
     await tester.tap(back);
     await tester.pumpAndSettle();
     expect(find.byType(AppSettingsPage), findsNothing);
@@ -331,7 +371,7 @@ void main() {
     expect(notified, 2);
   });
 
-  testWidgets('保存失败后呈现已生效的值并通知窗口', (tester) async {
+  testWidgets('保存失败后保留原值并显示错误', (tester) async {
     api.writeSucceeds = false;
     var notified = 0;
     await pump(tester, onSettingsChanged: () => notified++);
@@ -340,10 +380,111 @@ void main() {
     await tester.pump();
     expect(
       tester.getSemantics(dark).flagsCollection.isChecked,
-      CheckedState.isTrue,
+      CheckedState.isFalse,
     );
-    expect(find.text('未能保存设置，本次运行仍然生效。'), findsOneWidget);
-    expect(notified, 1);
+    expect(find.text('未能保存设置。'), findsOneWidget);
+    expect(notified, 0);
+  });
+
+  testWidgets('材质和图标选择分别提交并通知窗口', (tester) async {
+    var notified = 0;
+    await pump(tester, onSettingsChanged: () => notified++);
+    final standard = keyed('settings-material-standard');
+    await tester.ensureVisible(standard);
+    await tester.tap(standard);
+    await tester.pumpAndSettle();
+    expect(api.material, SurfaceMaterialView.standard);
+    for (final pack in [
+      IconPackView.solar,
+      IconPackView.phosphor,
+      IconPackView.hugeicons,
+      IconPackView.mingcute,
+    ]) {
+      final choice = keyed('settings-pack-${pack.name}');
+      await tester.ensureVisible(choice);
+      await tester.tap(choice);
+      await tester.pumpAndSettle();
+      expect(api.pack, pack);
+      expect(tester.widget<KChoice>(choice).selected, isTrue);
+    }
+    expect(notified, 5);
+  });
+
+  testWidgets('解锁时读取库设置，换会话和锁定时返回外观', (tester) async {
+    await pump(tester);
+    final host = tester
+        .widget<AppSettingsPage>(find.byType(AppSettingsPage))
+        .host;
+    expect(api.workspaceReads, 0);
+    expect(api.settingsReads, isEmpty);
+    api.unlocked = true;
+    host.notifyChanged();
+    await tester.pumpAndSettle();
+    expect(api.settingsReads, ['session-a']);
+    await select(tester, 'credentials');
+    final field = keyed('library-current-password');
+    await tester.enterText(
+      find.descendant(of: field, matching: find.byType(EditableText)),
+      'fixture',
+    );
+    await select(tester, 'general');
+    api.session = 'session-b';
+    host.notifyChanged();
+    await tester.pumpAndSettle();
+    expect(keyed('settings-detail-appearance'), findsOneWidget);
+    expect(api.settingsReads.last, 'session-b');
+    await select(tester, 'credentials');
+    expect(tester.widget<KInputSurface>(field).controller.text.isEmpty, isTrue);
+    final reads = api.workspaceReads;
+    api.unlocked = false;
+    host.notifyChanged();
+    await tester.pumpAndSettle();
+    expect(api.workspaceReads, reads);
+    expect(keyed('settings-detail-appearance'), findsOneWidget);
+    expect(
+      find.byKey(
+        const Key('settings-category-credentials'),
+        skipOffstage: false,
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('手机离开设置前处理跨分类保留的凭据草稿', (tester) async {
+    api.unlocked = true;
+    await pump(
+      tester,
+      pushSettings: true,
+      size: const Size(390, 650),
+      platform: TargetPlatform.iOS,
+    );
+    await select(tester, 'credentials');
+    final field = keyed('library-current-password');
+    await tester.enterText(
+      find.descendant(of: field, matching: find.byType(EditableText)),
+      'fixture',
+    );
+    await tester.tap(keyed('settings-back'));
+    await tester.pumpAndSettle();
+    await select(tester, 'appearance');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(keyed('settings-return'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('继续编辑'));
+    await tester.pumpAndSettle();
+    await select(tester, 'credentials');
+    expect(
+      tester.widget<KInputSurface>(field).controller.text.isNotEmpty,
+      isTrue,
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('放弃修改并关闭'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppSettingsPage), findsNothing);
   });
 
   testWidgets('分类随宽度重排，保留详情、选择和焦点', (tester) async {

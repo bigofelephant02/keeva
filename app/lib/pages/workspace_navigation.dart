@@ -384,12 +384,13 @@ extension on _WorkspaceState {
           status: status,
           onClose: () => _closeVaultInfo(restoreFocus: true),
           showReveal: false,
-          onSettings: _canWrite
-              ? () {
+          onSettings: widget.onSettings == null
+              ? null
+              : () {
                   _closeVaultInfo();
-                  _openLibrarySettings();
-                }
-              : null,
+                  _scaffold.currentState?.closeDrawer();
+                  widget.onSettings!();
+                },
         );
       },
       child: TapRegion(

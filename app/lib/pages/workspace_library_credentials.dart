@@ -1,4 +1,4 @@
-part of 'app_shell.dart';
+part of 'workspace_library_settings.dart';
 
 enum _LibraryKeyFilePolicy { keep, remove, replace, generate }
 
@@ -10,7 +10,6 @@ class _LibraryCredentialsForm extends StatefulWidget {
     super.key,
     required this.enabled,
     required this.existingKeyFileName,
-    required this.onCancel,
     required this.onStateChanged,
     required this.onPickKeyFile,
     required this.onGenerateKeyFile,
@@ -18,13 +17,13 @@ class _LibraryCredentialsForm extends StatefulWidget {
     required this.onSubmit,
     required this.onVerify,
     required this.onSaved,
-    this.verifying = false,
+    required this.verifying,
   });
 
   final bool enabled;
   final bool verifying;
   final String? existingKeyFileName;
-  final VoidCallback onCancel, onStateChanged, onSaved;
+  final VoidCallback onStateChanged, onSaved;
   final Future<_LibraryKeyFile?> Function() onPickKeyFile, onGenerateKeyFile;
   final Future<void> Function(BigInt reference) onReleaseKeyFile;
   final Future<_CredentialSaveResult> Function({
@@ -51,26 +50,37 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
   final _newFocus = FocusNode();
   final _confirmationFocus = FocusNode();
   final _keyFileFocus = FocusNode();
+  final _policyFocus = FocusNode();
+  bool _policyMenuOpen = false;
   var _policy = _LibraryKeyFilePolicy.keep;
   _LibraryKeyFile? _picked;
   String? _issue;
   final _visible = <TextEditingController>{};
   int _score = 0;
+  final _confirmationDialog = _LibraryConfirmation();
+  bool _confirming = false;
   bool _picking = false;
   bool _saving = false;
-  late bool _verify = widget.verifying;
 
-  bool get busy => _picking || _saving;
+  bool get busy => _picking || _saving || _confirming;
   bool get dirty =>
-      !_verify &&
+      !widget.verifying &&
       (_current.text.isNotEmpty ||
           _new.text.isNotEmpty ||
           _confirmation.text.isNotEmpty ||
           _policy != _LibraryKeyFilePolicy.keep);
-  bool get _editable => widget.enabled && !busy && !_verify;
+  bool get _editable => widget.enabled && !busy && !widget.verifying;
 
-  void requestInputFocus() =>
-      (_verify ? _verifyFocus : _currentFocus).requestFocus();
+  void _focusAfterLayout(FocusNode node) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          widget.enabled &&
+          node.context != null &&
+          node.canRequestFocus) {
+        node.requestFocus();
+      }
+    });
+  }
 
   void _change(VoidCallback update) {
     setState(update);
@@ -99,7 +109,6 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
     required String key,
     required TextEditingController controller,
     FocusNode? focusNode,
-    bool autofocus = false,
     ValueChanged<String>? onSubmitted,
     Widget? supporting,
     String? hint,
@@ -119,7 +128,6 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
           focusNode: focusNode,
           enabled: _editable,
           obscure: !visible,
-          autofocus: autofocus,
           trailing: KIconAction(
             key: Key('toggle-$key-visibility'),
             glyph: visible ? Glyph.eyeOff : Glyph.eye,
@@ -145,6 +153,52 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
           onSubmitted: onSubmitted,
         ),
         ?supporting,
+      ],
+    );
+  }
+
+  Widget _keyPolicyField(KUi ui) {
+    final options = {
+      _LibraryKeyFilePolicy.keep: '保持不变',
+      _LibraryKeyFilePolicy.replace: '更换密钥文件',
+      _LibraryKeyFilePolicy.generate: '生成新密钥文件',
+      if (widget.existingKeyFileName != null)
+        _LibraryKeyFilePolicy.remove: '移除密钥文件',
+    };
+    final label = options[_policy]!;
+    return Column(
+      key: const Key('library-credentials-key-policy'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: KSpace.labelField,
+      children: [
+        Text('密钥文件', style: ui.style(ui.type.fieldLabel)),
+        KMenuAnchor(
+          childFocusNode: _policyFocus,
+          onOpen: () => setState(() => _policyMenuOpen = true),
+          onClose: () => setState(() => _policyMenuOpen = false),
+          builder: (context, menu) => KSelectionTrigger(
+            label: label,
+            semanticLabel: '密钥文件，$label',
+            field: true,
+            open: _policyMenuOpen,
+            muted: !_editable,
+            focusNode: _policyFocus,
+            onPressed: _editable
+                ? (menu.isOpen ? menu.close : menu.open)
+                : null,
+          ),
+          menuChildren: [
+            for (final option in options.entries)
+              KMenuRow(
+                label: option.value,
+                selected: _policy == option.key,
+                onPressed: () {
+                  _policyFocus.requestFocus();
+                  _changePolicy(option.key);
+                },
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -177,7 +231,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
     final release = widget.onReleaseKeyFile;
     try {
       final file = await pick();
-      if (!mounted) {
+      if (!mounted || !widget.enabled || widget.verifying) {
         if (file != null) await release(file.reference);
         return;
       }
@@ -206,13 +260,39 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
     } finally {
       if (mounted) {
         _change(() => _picking = false);
-        _keyFileFocus.requestFocus();
       }
     }
   }
 
+  Future<void> _requestSubmit() async {
+    if (!widget.verifying) {
+      if (!_canSubmit) return;
+      _change(() {
+        _visible.clear();
+        _confirming = true;
+      });
+      final bool confirmed;
+      try {
+        confirmed = await _confirmationDialog.ask(
+          context,
+          title: '更新解锁凭据？',
+          detail: '下次解锁须使用更新后的凭据。',
+          action: '更新凭据',
+        );
+      } finally {
+        if (mounted) _change(() => _confirming = false);
+      }
+      if (!mounted || widget.verifying || !_canSubmit) return;
+      if (!confirmed) {
+        _focusAfterLayout(_verifyFocus);
+        return;
+      }
+    }
+    await _submit();
+  }
+
   Future<void> _submit() async {
-    if (!widget.enabled || busy || (!_verify && !_canSubmit)) return;
+    if (!widget.enabled || busy || (!widget.verifying && !_canSubmit)) return;
     _change(() {
       _visible.clear();
       _saving = true;
@@ -221,7 +301,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
     final release = widget.onReleaseKeyFile;
     _CredentialSaveResult result;
     try {
-      result = _verify
+      result = widget.verifying
           ? await widget.onVerify()
           : await widget.onSubmit(
               currentPassword: _current.text,
@@ -240,17 +320,44 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
       return;
     }
     if (result.verify || result.issue == null) {
-      _clearPasswords();
-      _picked = null;
+      _resetDraft();
     }
     _change(() {
       _saving = false;
-      _verify = result.verify;
       _issue = result.issue;
     });
     if (result.issue == null && !result.verify) {
       widget.onSaved();
+      _focusAfterLayout(_currentFocus);
     }
+  }
+
+  @override
+  void didUpdateWidget(_LibraryCredentialsForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.enabled) _visible.clear();
+    if (_confirming && (!widget.enabled || widget.verifying)) {
+      _confirmationDialog.dispose();
+    }
+    if (oldWidget.verifying != widget.verifying) {
+      _issue = null;
+      if (widget.verifying && !_saving) {
+        _release(_picked);
+        _resetDraft();
+      }
+    }
+    if (widget.existingKeyFileName == null &&
+        _policy == _LibraryKeyFilePolicy.remove) {
+      _policy = _LibraryKeyFilePolicy.keep;
+    }
+  }
+
+  void _resetDraft() {
+    _clearPasswords();
+    _picked = null;
+    _visible.clear();
+    _policy = _LibraryKeyFilePolicy.keep;
+    _score = 0;
   }
 
   void _clearPasswords() {
@@ -261,6 +368,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
 
   @override
   void dispose() {
+    _confirmationDialog.dispose();
     if (!_saving) _release(_picked);
     _clearPasswords();
     _current.dispose();
@@ -271,6 +379,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
     _newFocus.dispose();
     _confirmationFocus.dispose();
     _keyFileFocus.dispose();
+    _policyFocus.dispose();
     super.dispose();
   }
 
@@ -283,19 +392,20 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: KSpace.sm,
       children: [
-        if (!_verify) ...[
+        if (!widget.verifying) ...[
           _passwordField(
             label: '当前主密码',
             key: 'library-current-password',
             controller: _current,
             focusNode: _currentFocus,
-            autofocus: widget.enabled,
+            hint: '输入当前主密码',
             onSubmitted: (_) => _newFocus.requestFocus(),
           ),
+          Divider(height: KStroke.border, color: ui.colors.outline),
           _passwordField(
             label: '新主密码',
             key: 'library-new-password',
-            hint: '留空保留当前主密码',
+            hint: '不修改可留空',
             controller: _new,
             focusNode: _newFocus,
             onSubmitted: (_) => _confirmationFocus.requestFocus(),
@@ -304,36 +414,19 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
           _passwordField(
             label: '确认新主密码',
             key: 'library-confirm-password',
+            hint: '再次输入新主密码',
             controller: _confirmation,
             focusNode: _confirmationFocus,
             onSubmitted: (_) {
               if (_needsKeyFile && _picked == null) {
                 _keyFileFocus.requestFocus();
               } else {
-                unawaited(_submit());
+                unawaited(_requestSubmit());
               }
             },
           ),
-          ExcludeFocus(
-            excluding: !_editable,
-            child: IgnorePointer(
-              ignoring: !_editable,
-              child: KSelectRow<_LibraryKeyFilePolicy>(
-                key: const Key('library-credentials-key-policy'),
-                title: '保存后的密钥文件',
-                options: {
-                  _LibraryKeyFilePolicy.keep: '保留当前设置',
-                  if (existing != null) _LibraryKeyFilePolicy.remove: '移除密钥文件',
-                  _LibraryKeyFilePolicy.replace: existing == null
-                      ? '选择密钥文件'
-                      : '更换密钥文件',
-                  _LibraryKeyFilePolicy.generate: '生成新密钥文件',
-                },
-                value: _policy,
-                onChanged: _changePolicy,
-              ),
-            ),
-          ),
+          Divider(height: KStroke.border, color: ui.colors.outline),
+          _keyPolicyField(ui),
           if (_needsKeyFile) ...[
             KFileButton(
               key: _generatingKeyFile
@@ -376,31 +469,22 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
               ),
             ),
         ],
-        if ((_issue ?? (_verify ? '暂时无法确认保存结果' : null)) case final issue?)
+        if ((_issue ?? (widget.verifying ? '暂时无法确认保存结果' : null))
+            case final issue?)
           _librarySaveFeedback(ui, issue),
-        Wrap(
-          alignment: WrapAlignment.end,
-          spacing: KSpace.sm,
-          runSpacing: KSpace.sm,
-          children: [
-            KButton(
-              _verify ? '关闭' : '取消凭据修改',
-              key: const Key('library-credentials-cancel'),
-              kind: KButtonKind.neutral,
-              onPressed: busy || !widget.enabled ? null : widget.onCancel,
-            ),
-            KButton(
-              _verify ? '重新核对' : '保存凭据',
-              key: const Key('library-credentials-save'),
-              kind: KButtonKind.primary,
-              busy: _saving,
-              focusNode: _verifyFocus,
-              autofocus: _verify && widget.enabled,
-              onPressed: widget.enabled && !busy && (_verify || _canSubmit)
-                  ? _submit
-                  : null,
-            ),
-          ],
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: KButton(
+            widget.verifying ? '重新核对' : '更新凭据',
+            key: const Key('library-credentials-save'),
+            kind: KButtonKind.primary,
+            busy: _saving,
+            focusNode: _verifyFocus,
+            onPressed:
+                widget.enabled && !busy && (widget.verifying || _canSubmit)
+                ? _requestSubmit
+                : null,
+          ),
         ),
       ],
     );

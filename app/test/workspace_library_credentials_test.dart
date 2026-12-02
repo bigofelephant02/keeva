@@ -2,39 +2,38 @@ import 'dart:async';
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart'
-    show EditableText, FocusNode, Size, Text;
+    show EditableText, FocusNode, Size, SizedBox;
 
 import 'support/credentials_fixture.dart';
-import 'support/workspace_harness.dart';
+import 'support/library_settings_harness.dart';
 
-Future<void> _openCredentials(
+Future<EffectHost> _openCredentials(
   WidgetTester t,
   CredentialsFixture api, {
   bool phone = false,
-}) async {
-  await mountWorkspace(
-    t,
-    api,
-    size: phone ? const Size(390, 844) : const Size(1280, 800),
-    textScale: phone ? 1.3 : 1,
-  );
-  if (phone) await tapWorkspace(t, 'workspace-drawer');
-  await tapWorkspace(t, 'workspace-library-info');
-  await tapWorkspace(t, 'workspace-library-settings');
-  expect(workspaceKey('library-current-password'), findsNothing);
-  await tapWorkspace(t, 'library-credentials-open');
-  expect(find.text('当前库设置'), findsOneWidget);
-  expect(workspaceKey('library-settings-name'), findsOneWidget);
-}
+  bool readOnly = false,
+}) => mountLibrarySettings(
+  t,
+  api,
+  size: phone ? const Size(390, 844) : const Size(900, 700),
+  textScale: phone ? 1.3 : 1,
+  readOnly: readOnly,
+  section: 'credentials',
+);
+
+KInputSurface _password(WidgetTester t, String name) =>
+    t.widget<KInputSurface>(settingsKey('library-$name-password'));
 
 Future<void> _chooseKeyPolicy(WidgetTester t, String label) async {
   final trigger = find.descendant(
-    of: workspaceKey('library-credentials-key-policy'),
+    of: settingsKey('library-credentials-key-policy'),
     matching: find.byType(KSelectionTrigger),
   );
   await t.ensureVisible(trigger);
@@ -47,7 +46,7 @@ Future<void> _chooseKeyPolicy(WidgetTester t, String label) async {
 
 Future<void> _typePassword(WidgetTester t, String name, String value) async {
   final field = find.descendant(
-    of: workspaceKey('library-$name-password'),
+    of: settingsKey('library-$name-password'),
     matching: find.byType(EditableText),
   );
   await t.ensureVisible(field);
@@ -65,13 +64,55 @@ Future<void> _fill(WidgetTester t) async {
   }
 }
 
+Finder _confirmationAction(String label) =>
+    find.descendant(of: find.byType(KConfirmation), matching: find.text(label));
+
+Future<void> _updateCredentials(WidgetTester t) async {
+  await tapSettings(t, 'library-credentials-save');
+  await t.ensureVisible(_confirmationAction('更新凭据'));
+  await t.tap(_confirmationAction('更新凭据'));
+  await t.pumpAndSettle();
+}
+
 class _CredentialsRetryFixture extends CredentialsFixture {
   bool retryBusy = false;
+  String currentSession = 'fixture-session';
+  final releasedSessions = <String>[];
+
+  @override
+  WorkspaceStartView crateApiWorkspaceWorkspaceStart({int? navigationDepth}) {
+    final view = super.crateApiWorkspaceWorkspaceStart(
+      navigationDepth: navigationDepth,
+    );
+    return WorkspaceStartView(
+      session: currentSession,
+      groups: view.groups,
+      tags: view.tags,
+      scope: view.scope,
+      writeRestriction: view.writeRestriction,
+      totalEntries: view.totalEntries,
+      favoriteEntries: view.favoriteEntries,
+    );
+  }
+
+  @override
+  ReplyView crateApiWorkspaceSaveWorkspaceClearCredentialKeyFile({
+    required String session,
+    required BigInt reference,
+  }) {
+    releasedSessions.add(session);
+    return super.crateApiWorkspaceSaveWorkspaceClearCredentialKeyFile(
+      session: session,
+      reference: reference,
+    );
+  }
 
   @override
   void resetCredentials() {
     super.resetCredentials();
     retryBusy = false;
+    currentSession = 'fixture-session';
+    releasedSessions.clear();
   }
 
   @override
@@ -96,6 +137,40 @@ void main() {
   RustLib.initMock(api: api);
   setUp(api.resetCredentials);
 
+  testWidgets('取消更新保留输入并阻止凭据提交', (t) async {
+    await _openCredentials(t, api);
+    await _fill(t);
+    await tapSettings(t, 'library-credentials-save');
+    expect(api.submissions, isEmpty);
+    await t.ensureVisible(_confirmationAction('取消'));
+    await t.tap(_confirmationAction('取消'));
+    await t.pumpAndSettle();
+    expect(api.submissions, isEmpty);
+    expect(
+      t.widget<KButton>(settingsKey('library-credentials-save')).onPressed,
+      isNotNull,
+    );
+    await _updateCredentials(t);
+    expect(api.submissions, [(CredentialKeyFileChangeView.keep, null, true)]);
+  });
+
+  testWidgets('凭据更新后清空密码并保留凭据表单', (t) async {
+    await _openCredentials(t, api);
+    await _fill(t);
+    await _updateCredentials(t);
+    for (final name in ['current', 'new', 'confirm']) {
+      final field = _password(t, name);
+      expect(field.controller.text.isEmpty, isTrue);
+      expect(field.obscure, isTrue);
+    }
+    expect(
+      t.widget<KButton>(settingsKey('library-credentials-save')).onPressed,
+      isNull,
+    );
+    expect(_password(t, 'current').focusNode!.hasFocus, isTrue);
+    expect(api.submissions, hasLength(1));
+  });
+
   testWidgets('换选密钥文件后归还上一个引用，保存只提交最后一次选择', (t) async {
     final first = BigInt.from(51);
     final second = BigInt.from(52);
@@ -111,15 +186,15 @@ void main() {
     ]);
     await _openCredentials(t, api);
     await _fill(t);
-    await _chooseKeyPolicy(t, '选择密钥文件');
+    await _chooseKeyPolicy(t, '更换密钥文件');
     expect(
-      t.widget<KButton>(workspaceKey('library-credentials-save')).onPressed,
+      t.widget<KButton>(settingsKey('library-credentials-save')).onPressed,
       isNull,
     );
-    await tapWorkspace(t, 'library-credentials-key-file');
-    await tapWorkspace(t, 'library-credentials-key-file');
+    await tapSettings(t, 'library-credentials-key-file');
+    await tapSettings(t, 'library-credentials-key-file');
     expect(api.released, [first]);
-    await tapWorkspace(t, 'library-credentials-save');
+    await _updateCredentials(t);
     expect(api.submissions, [
       (CredentialKeyFileChangeView.replace, second, true),
     ]);
@@ -136,18 +211,18 @@ void main() {
     );
     await _openCredentials(t, api);
     await _typePassword(t, 'current', 'synthetic-current');
-    final save = workspaceKey('library-credentials-save');
+    final save = settingsKey('library-credentials-save');
     expect(t.widget<KButton>(save).onPressed, isNull);
-    await _chooseKeyPolicy(t, '选择密钥文件');
+    await _chooseKeyPolicy(t, '更换密钥文件');
     expect(t.widget<KButton>(save).onPressed, isNull);
-    await tapWorkspace(t, 'library-credentials-key-file');
+    await tapSettings(t, 'library-credentials-key-file');
     for (final field in ['new', 'confirm']) {
       await _typePassword(t, field, 'synthetic-replacement');
       expect(t.widget<KButton>(save).onPressed, isNull);
       await _typePassword(t, field, '');
     }
     expect(t.widget<KButton>(save).onPressed, isNotNull);
-    await tapWorkspace(t, 'library-credentials-save');
+    await _updateCredentials(t);
     expect(api.submissions, [
       (CredentialKeyFileChangeView.replace, reference, false),
     ]);
@@ -163,17 +238,17 @@ void main() {
     await _openCredentials(t, api, phone: true);
     await _typePassword(t, 'current', 'synthetic-current');
     await _chooseKeyPolicy(t, '生成新密钥文件');
-    final save = workspaceKey('library-credentials-save');
-    final generateKeyFile = workspaceKey(
+    final save = settingsKey('library-credentials-save');
+    final generateKeyFile = settingsKey(
       'library-credentials-generate-key-file',
     );
     expect(t.widget<KButton>(save).onPressed, isNull);
-    expect(workspaceKey('library-credentials-generate-note'), findsOneWidget);
-    await tapWorkspace(t, 'library-credentials-generate-key-file');
+    expect(settingsKey('library-credentials-generate-note'), findsOneWidget);
+    await tapSettings(t, 'library-credentials-generate-key-file');
     expect(t.widget<KFileButton>(generateKeyFile).label, name);
     expect(api.generationRequests, 1);
     expect(api.submissions, isEmpty);
-    await tapWorkspace(t, 'library-credentials-save');
+    await _updateCredentials(t);
     expect(api.submissions, [
       (CredentialKeyFileChangeView.replace, reference, false),
     ]);
@@ -188,11 +263,11 @@ void main() {
     await _openCredentials(t, api);
     await _typePassword(t, 'current', 'synthetic-current');
     await _chooseKeyPolicy(t, '生成新密钥文件');
-    final save = workspaceKey('library-credentials-save');
-    final generateKeyFile = workspaceKey(
+    final save = settingsKey('library-credentials-save');
+    final generateKeyFile = settingsKey(
       'library-credentials-generate-key-file',
     );
-    await tapWorkspace(t, 'library-credentials-generate-key-file');
+    await tapSettings(t, 'library-credentials-generate-key-file');
     expect(t.widget<KButton>(save).onPressed, isNull);
     expect(api.released, isEmpty);
     for (final issue in [
@@ -200,21 +275,19 @@ void main() {
       DraftSaveIssueView.outcomeUncertain,
     ]) {
       api.nextGenerationIssue = issue;
-      await tapWorkspace(t, 'library-credentials-generate-key-file');
+      await tapSettings(t, 'library-credentials-generate-key-file');
       expect(t.widget<KButton>(save).onPressed, isNull);
       expect(api.released, isEmpty);
     }
     api.generated.add(
       CredentialKeyFileSelectionView(reference: reference, displayName: name),
     );
-    await tapWorkspace(t, 'library-credentials-generate-key-file');
-    await tapWorkspace(t, 'library-credentials-generate-key-file');
+    await tapSettings(t, 'library-credentials-generate-key-file');
+    await tapSettings(t, 'library-credentials-generate-key-file');
     expect(t.widget<KFileButton>(generateKeyFile).label, name);
     expect(api.released, isEmpty);
     expect(api.submissions, isEmpty);
-    await tapWorkspace(t, 'library-credentials-cancel');
-    await t.tap(find.text('放弃修改'));
-    await t.pumpAndSettle();
+    await _chooseKeyPolicy(t, '保持不变');
     expect(api.released, [reference]);
     expect(api.submissions, isEmpty);
   });
@@ -230,9 +303,9 @@ void main() {
     expect(t.widget<KStrengthMeter>(meter).score, 0);
     const fields = ['current', 'new', 'confirm'];
     bool obscured(String name) =>
-        t.widget<KInputSurface>(workspaceKey('library-$name-password')).obscure;
+        t.widget<KInputSurface>(settingsKey('library-$name-password')).obscure;
     for (final (i, name) in fields.indexed) {
-      await tapWorkspace(t, 'toggle-library-$name-password-visibility');
+      await tapSettings(t, 'toggle-library-$name-password-visibility');
       for (final (j, other) in fields.indexed) {
         expect(obscured(other), j > i);
       }
@@ -240,16 +313,16 @@ void main() {
     final pending = Completer<void>();
     api.saveBarrier = pending.future;
     api.nextSaveIssue = DraftSaveIssueView.currentCredentialRejected;
-    await t.ensureVisible(workspaceKey('library-credentials-save'));
-    await t.pumpAndSettle();
-    await t.tap(workspaceKey('library-credentials-save'));
+    await tapSettings(t, 'library-credentials-save');
+    await t.ensureVisible(_confirmationAction('更新凭据'));
+    await t.tap(_confirmationAction('更新凭据'));
     await t.pump();
     for (final name in fields) {
       expect(obscured(name), isTrue);
       expect(
         t
             .widget<KIconAction>(
-              workspaceKey('toggle-library-$name-password-visibility'),
+              settingsKey('toggle-library-$name-password-visibility'),
             )
             .onPressed,
         isNull,
@@ -269,11 +342,13 @@ void main() {
     FocusNode focus(String key) => t
         .widget<EditableText>(
           find.descendant(
-            of: workspaceKey(key),
+            of: settingsKey(key),
             matching: find.byType(EditableText),
           ),
         )
         .focusNode;
+    await t.tap(settingsKey('library-current-password'));
+    await t.pumpAndSettle();
     expect(focus('library-current-password').hasFocus, isTrue);
     for (final key in ['library-new-password', 'library-confirm-password']) {
       final next = focus(key);
@@ -285,77 +360,153 @@ void main() {
       expect(next.hasFocus, isTrue);
     }
     await _fill(t);
-    await tapWorkspace(t, 'library-credentials-save');
+    await _updateCredentials(t);
     expect(api.submissions, [(CredentialKeyFileChangeView.keep, null, true)]);
-    expect(workspaceKey('library-new-password'), findsNothing);
-    expect(t.widget<Text>(workspaceKey('library-settings-state')).data, '待核对');
-    await t.sendKeyEvent(LogicalKeyboardKey.escape);
-    await t.pumpAndSettle();
-    expect(workspaceKey('library-settings-name'), findsNothing);
-    await tapWorkspace(t, 'workspace-drawer');
-    await tapWorkspace(t, 'workspace-library-info');
-    await tapWorkspace(t, 'workspace-library-settings');
-    expect(workspaceKey('library-current-password'), findsNothing);
+    expect(settingsKey('library-new-password'), findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+    await _openCredentials(t, api, phone: true);
+    expect(settingsKey('library-current-password'), findsNothing);
     api.retryBusy = true;
-    await tapWorkspace(t, 'library-credentials-save');
-    expect(t.widget<Text>(workspaceKey('library-settings-state')).data, '待核对');
-    expect(workspaceKey('library-current-password'), findsNothing);
-    await tapWorkspace(t, 'library-credentials-save');
+    await tapSettings(t, 'library-credentials-save');
+    expect(settingsKey('library-current-password'), findsNothing);
+    await tapSettings(t, 'library-credentials-save');
     expect(api.verifications, [api.submission, api.submission]);
     expect(api.submissions, hasLength(1));
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('取消内联凭据草稿须确认，继续编辑保留输入', (t) async {
-    await _openCredentials(t, api);
+  testWidgets('外部核对状态变化时表单清空草稿并恢复输入', (t) async {
+    final host = await _openCredentials(t, api);
     await _fill(t);
-    final status = workspaceKey('library-settings-state');
-    expect(t.widget<Text>(status).data, '已修改');
-    await tapWorkspace(t, 'library-credentials-cancel');
-    expect(find.text('放弃凭据修改？'), findsOneWidget);
-    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    api.pendingCredentialsReadback = BigInt.from(453);
+    await host.notifyChanged();
     await t.pumpAndSettle();
+    expect(settingsKey('library-current-password'), findsNothing);
     expect(
-      t.widget<KButton>(workspaceKey('library-credentials-save')).onPressed,
+      t.widget<KButton>(settingsKey('library-credentials-save')).onPressed,
       isNotNull,
     );
-    await tapWorkspace(t, 'library-credentials-cancel');
-    await t.tap(find.text('放弃修改'));
+    api.pendingCredentialsReadback = null;
+    await host.notifyChanged();
     await t.pumpAndSettle();
-    expect(workspaceKey('library-current-password'), findsNothing);
-    expect(t.widget<Text>(status).data, '未修改');
-    expect(api.submissions, isEmpty);
-  });
-
-  testWidgets('已有凭据草稿时，退出页面先询问', (t) async {
-    await _openCredentials(t, api);
-    await _fill(t);
-    await tapWorkspace(t, 'library-settings-back');
-    expect(find.text('放弃修改？'), findsOneWidget);
-    await t.tap(find.text('放弃修改'));
-    await t.pumpAndSettle();
-    expect(workspaceKey('library-settings-name'), findsNothing);
-    expect(api.submissions, isEmpty);
-  });
-
-  testWidgets('凭据提交成功保留未提交的库名', (t) async {
-    await _openCredentials(t, api);
-    final name = find.descendant(
-      of: workspaceKey('library-settings-name'),
-      matching: find.byType(EditableText),
-    );
-    await t.ensureVisible(name);
-    await t.enterText(name, '合成修改');
-    await _fill(t);
+    for (final name in ['current', 'new', 'confirm']) {
+      expect(_password(t, name).controller.text.isEmpty, isTrue);
+    }
     expect(
-      t.widget<KButton>(workspaceKey('library-settings-save')).onPressed,
+      t.widget<KButton>(settingsKey('library-credentials-save')).onPressed,
       isNull,
     );
-    await tapWorkspace(t, 'library-credentials-save');
-    expect(workspaceKey('library-current-password'), findsNothing);
-    expect(t.widget<EditableText>(name).controller.text, '合成修改');
-    expect(api.settingsEdits, isEmpty);
-    await tapWorkspace(t, 'library-settings-save');
-    expect(api.settingsEdits.single.name, '合成修改');
+    expect(api.submissions, isEmpty);
+    expect(api.verifications, isEmpty);
+  });
+
+  testWidgets('切换分类保留密码和密钥文件草稿', (t) async {
+    final reference = BigInt.from(58);
+    api.picks.add(
+      CredentialKeyFileSelectionView(
+        reference: reference,
+        displayName: '合成选择.keyx',
+      ),
+    );
+    await _openCredentials(t, api);
+    await _fill(t);
+    await _chooseKeyPolicy(t, '更换密钥文件');
+    await tapSettings(t, 'library-credentials-key-file');
+    await selectLibrarySection(t, 'history');
+    expect(api.submissions, isEmpty);
+    expect(api.released, isEmpty);
+    await selectLibrarySection(t, 'credentials');
+    await _updateCredentials(t);
+    expect(api.submissions, [
+      (CredentialKeyFileChangeView.replace, reference, true),
+    ]);
+    expect(api.released, isEmpty);
+  });
+
+  testWidgets('切换会话归还原会话的密钥文件并清除密码草稿', (t) async {
+    final reference = BigInt.from(59);
+    api.picks.add(
+      CredentialKeyFileSelectionView(
+        reference: reference,
+        displayName: '合成选择.keyx',
+      ),
+    );
+    final host = await _openCredentials(t, api);
+    await _fill(t);
+    await _chooseKeyPolicy(t, '更换密钥文件');
+    await tapSettings(t, 'library-credentials-key-file');
+    await tapSettings(t, 'library-credentials-save');
+    expect(find.byType(KConfirmation), findsOneWidget);
+    api.currentSession = 'another-synthetic-session';
+    await host.notifyChanged();
+    await t.pumpAndSettle();
+    expect(api.released, [reference]);
+    expect(api.releasedSessions, ['fixture-session']);
+    expect(find.byType(KConfirmation), findsNothing);
+    await selectLibrarySection(t, 'credentials');
+    for (final name in ['current', 'new', 'confirm']) {
+      expect(_password(t, name).controller.text.isEmpty, isTrue);
+    }
+    expect(
+      t.widget<KButton>(settingsKey('library-credentials-save')).onPressed,
+      isNull,
+    );
+    expect(api.submissions, isEmpty);
+  });
+
+  testWidgets('切换会话后原提交失败时归还原会话的密钥文件', (t) async {
+    final reference = BigInt.from(60);
+    api.picks.add(
+      CredentialKeyFileSelectionView(
+        reference: reference,
+        displayName: '合成选择.keyx',
+      ),
+    );
+    final barrier = Completer<void>();
+    api.saveBarrier = barrier.future;
+    api.nextSaveIssue = DraftSaveIssueView.currentCredentialRejected;
+    final host = await _openCredentials(t, api);
+    await _typePassword(t, 'current', 'synthetic-current');
+    await _chooseKeyPolicy(t, '更换密钥文件');
+    await tapSettings(t, 'library-credentials-key-file');
+    await tapSettings(t, 'library-credentials-save');
+    await t.tap(_confirmationAction('更新凭据'));
+    await t.pump();
+    expect(api.submissions, hasLength(1));
+    api.currentSession = 'another-synthetic-session';
+    await host.notifyChanged();
+    await t.pumpAndSettle();
+    expect(api.released, isEmpty);
+    barrier.complete();
+    await t.pumpAndSettle();
+    expect(api.released, [reference]);
+    expect(api.releasedSessions, ['fixture-session']);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('只读密码库无法编辑或更新解锁凭据', (t) async {
+    await _openCredentials(t, api, readOnly: true);
+    for (final name in ['current', 'new', 'confirm']) {
+      expect(_password(t, name).enabled, isFalse);
+      expect(
+        t
+            .widget<KIconAction>(
+              settingsKey('toggle-library-$name-password-visibility'),
+            )
+            .onPressed,
+        isNull,
+      );
+    }
+    final trigger = find.descendant(
+      of: settingsKey('library-credentials-key-policy'),
+      matching: find.byType(KSelectionTrigger),
+    );
+    expect(t.widget<KSelectionTrigger>(trigger).onPressed, isNull);
+    expect(
+      t.widget<KButton>(settingsKey('library-credentials-save')).onPressed,
+      isNull,
+    );
+    expect(api.submissions, isEmpty);
+    expect(api.generationRequests, isZero);
   });
 }
