@@ -669,7 +669,10 @@ class KDialogShell extends StatelessWidget {
                   namesRoute: routeLabel != null,
                   explicitChildNodes: true,
                   label: routeLabel,
-                  child: FocusScope(child: LayoutBuilder(builder: _contents)),
+                  child: FocusScope(
+                    autofocus: true,
+                    child: LayoutBuilder(builder: _contents),
+                  ),
                 ),
               ),
             ),

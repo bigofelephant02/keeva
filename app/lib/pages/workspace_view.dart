@@ -46,6 +46,7 @@ class _WorkspaceState extends State<Workspace> {
   bool? _railOverride;
   bool _tagSheet = false;
   bool _generatorOpen = false;
+  bool get suppressesCopyToast => _generatorOpen;
   final _historyPanelKey = GlobalKey<_WorkspaceHistoryPanelState>();
   _ReaderMediaRequest? _readerMedia;
   bool get _hasPanel =>
@@ -719,8 +720,9 @@ class _WorkspaceState extends State<Workspace> {
       final rail = _railOverride ?? width < KBreakpoint.large;
       final ui = KUi.of(context);
       final reader = _selected == null || _error != null
-          ? const _WorkspaceMessage('选择条目')
+          ? const _EmptyReader()
           : _WorkspaceReader(
+              recycleEnabled: _publishedSettings?.recycleEnabled,
               key: ValueKey((_selected!.id, _readerRefresh)),
               session: _start!.session,
               entry: _selected!,
@@ -742,9 +744,17 @@ class _WorkspaceState extends State<Workspace> {
       final showList = !single || (!_showDetail && draft == null);
       final readerMedia = _readerMedia;
       final structure = _structureRequest;
-      final keyboardPadding = EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      final paneDivider = VerticalDivider(
+        width: KStroke.border,
+        thickness: KStroke.border,
+        color: ui.liquid ? ui.workspaceRim : ui.colors.outline,
       );
+      final list = showList
+          ? KGlassSurface.workspaceList(
+              ui,
+              child: _pauseBrowse(_list(context, compact: compact, rail: rail)),
+            )
+          : null;
       return CallbackShortcuts(
         bindings: {
           if (_hasPanel || draft != null)
@@ -801,7 +811,9 @@ class _WorkspaceState extends State<Workspace> {
                           excluding: _hasPanel,
                           child: Scaffold(
                             key: _scaffold,
-                            backgroundColor: ui.colors.surface,
+                            backgroundColor: ui.liquid
+                                ? Colors.transparent
+                                : ui.colors.surface,
                             drawerScrimColor: ui.colors.scrim,
                             onDrawerChanged: (opened) {
                               if (!opened) _closeVaultInfo();
@@ -812,7 +824,9 @@ class _WorkspaceState extends State<Workspace> {
                                       0,
                                       KLayout.entryList,
                                     ),
-                                    backgroundColor: ui.colors.container,
+                                    backgroundColor: ui.liquid
+                                        ? Colors.transparent
+                                        : ui.colors.container,
                                     elevation: 0,
                                     shadowColor: Colors.transparent,
                                     surfaceTintColor: Colors.transparent,
@@ -851,42 +865,22 @@ class _WorkspaceState extends State<Workspace> {
                                       ),
                                     ),
                                   ),
-                                  VerticalDivider(
-                                    width: KStroke.border,
-                                    color: ui.colors.outline,
-                                  ),
+                                  paneDivider,
                                 ],
-                                if (showList)
+                                if (list != null)
                                   if (single)
-                                    Expanded(
-                                      child: _pauseBrowse(
-                                        _list(
-                                          context,
-                                          compact: compact,
-                                          rail: rail,
-                                        ),
-                                      ),
-                                    )
+                                    Expanded(child: list)
                                   else ...[
                                     SizedBox(
                                       width: KLayout.entryList,
-                                      child: _pauseBrowse(
-                                        _list(
-                                          context,
-                                          compact: compact,
-                                          rail: rail,
-                                        ),
-                                      ),
+                                      child: list,
                                     ),
-                                    VerticalDivider(
-                                      width: KStroke.border,
-                                      color: ui.colors.outline,
-                                    ),
+                                    paneDivider,
                                   ],
                                 if (draft != null)
                                   Expanded(
-                                    child: ColoredBox(
-                                      color: ui.colors.container,
+                                    child: KGlassSurface.workspaceStage(
+                                      ui,
                                       child: _WorkspaceDraftEditor(
                                         key: _editorKey,
                                         session: _start!.session,
@@ -911,8 +905,8 @@ class _WorkspaceState extends State<Workspace> {
                                   )
                                 else if (!single || !showList)
                                   Expanded(
-                                    child: ColoredBox(
-                                      color: ui.colors.container,
+                                    child: KGlassSurface.workspaceStage(
+                                      ui,
                                       child: reader,
                                     ),
                                   ),
@@ -922,10 +916,8 @@ class _WorkspaceState extends State<Workspace> {
                         ),
                       ),
                       if (readerMedia != null) ...[
-                        ModalBarrier(
-                          dismissible: true,
+                        KModalScrim(
                           semanticsLabel: '关闭阅读面板',
-                          color: ui.colors.scrim,
                           onDismiss: _closeReaderMedia,
                         ),
                         switch (readerMedia) {
@@ -950,68 +942,50 @@ class _WorkspaceState extends State<Workspace> {
                         },
                       ],
                       if (structure != null) ...[
-                        ModalBarrier(
-                          color: ui.colors.scrim,
-                          dismissible: false,
-                        ),
-                        FocusScope(
-                          child: _WorkspaceStructureTask(
-                            key: _structureKey,
-                            request: structure,
-                            session: _start!.session,
-                            compact: compact,
-                            host: widget.host,
-                            onClose: _closeStructure,
-                            onSaved: _structureSaved,
-                          ),
+                        const KModalScrim(dismissible: false),
+                        _WorkspaceStructureTask(
+                          key: _structureKey,
+                          request: structure,
+                          session: _start!.session,
+                          compact: compact,
+                          host: widget.host,
+                          onClose: _closeStructure,
+                          onSaved: _structureSaved,
                         ),
                       ],
                       if (_generatorOpen) ...[
-                        ModalBarrier(
-                          dismissible: true,
+                        KModalScrim(
                           semanticsLabel: '关闭密码生成器',
-                          color: ui.colors.scrim,
                           onDismiss: () => _closeGenerator(compact: compact),
                         ),
-                        Padding(
-                          padding: keyboardPadding,
-                          child: PasswordGeneratorPanel(
-                            session: _start!.session,
-                            host: widget.host,
-                            compact: compact,
-                            onClose: () => _closeGenerator(compact: compact),
-                            onUse: draft == null
-                                ? null
-                                : (candidate) {
-                                    if (_editorKey.currentState?.fillPassword(
-                                          candidate,
-                                        ) ??
-                                        false) {
-                                      _closeGenerator(compact: compact);
-                                    }
-                                  },
-                          ),
+                        PasswordGeneratorPanel(
+                          session: _start!.session,
+                          host: widget.host,
+                          compact: compact,
+                          onClose: () => _closeGenerator(compact: compact),
+                          onUse: draft == null
+                              ? null
+                              : (candidate) {
+                                  if (_editorKey.currentState?.fillPassword(
+                                        candidate,
+                                      ) ??
+                                      false) {
+                                    _closeGenerator(compact: compact);
+                                  }
+                                },
                         ),
                       ],
                       if (_tagSheet) ...[
-                        ModalBarrier(
-                          dismissible: true,
+                        KModalScrim(
                           semanticsLabel: '关闭标签筛选',
-                          color: ui.colors.scrim,
                           onDismiss: _closeTagSheet,
                         ),
-                        Padding(
-                          padding: keyboardPadding,
-                          child: SafeArea(
-                            minimum: const EdgeInsets.all(KSpace.lg),
-                            child: Center(
-                              child: _TagSheet(
-                                tags: _start?.tags ?? [],
-                                scope: _scope,
-                                onClose: _closeTagSheet,
-                                onPick: _tag,
-                              ),
-                            ),
+                        SafeArea(
+                          child: _TagSheet(
+                            tags: _start?.tags ?? [],
+                            scope: _scope,
+                            onClose: _closeTagSheet,
+                            onPick: _tag,
                           ),
                         ),
                       ],
@@ -1025,6 +999,47 @@ class _WorkspaceState extends State<Workspace> {
       );
     },
   );
+}
+
+class _EmptyReader extends StatelessWidget {
+  const _EmptyReader();
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final c = ui.colors;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: KIconSize.entrySlotDetail,
+            height: KIconSize.entrySlotDetail,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: ui.liquid
+                  ? c.surface.withValues(alpha: .62)
+                  : c.containerHigh,
+              borderRadius: BorderRadius.circular(KRadius.emptyMark),
+              border: Border.all(
+                color: ui.liquid ? c.outline.withValues(alpha: .48) : c.outline,
+              ),
+            ),
+            child: IdentityGlyphIcon(
+              IdentityGlyph.vault,
+              size: KIconSize.emptyMarkArt,
+              color: c.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: KSpace.md),
+          Text(
+            '尚未选择条目',
+            style: ui.style(ui.type.body, color: c.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _WorkspaceMessage extends StatelessWidget {
@@ -1089,9 +1104,13 @@ class _SaveBlockBanner extends StatelessWidget {
       key: const Key('workspace-save-block'),
       padding: const EdgeInsets.all(KSpace.sm),
       decoration: BoxDecoration(
-        color: ui.colors.container,
+        color: ui.liquid
+            ? ui.colors.orangeC.withValues(alpha: ui.liquidTone.workspaceList)
+            : ui.colors.container,
         borderRadius: BorderRadius.circular(KRadius.control),
-        border: Border.all(color: ui.colors.outline, width: KStroke.border),
+        border: Border.all(
+          color: ui.liquid ? ui.workspaceRim : ui.colors.outline,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

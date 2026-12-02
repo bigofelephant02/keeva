@@ -1,20 +1,55 @@
-import 'package:material_ui/material_ui.dart' show Size;
+import 'package:material_ui/material_ui.dart' show Size, Key;
 
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kSecondaryMouseButton;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
+import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/api/workspace_structure.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/ui/ui.dart' show KButton;
+import 'package:keelune/ui/ui.dart'
+    show KButton, KConfirmation, KDialogShell, KMenuRow;
 
 import 'support/structure_fixture.dart';
 import 'support/workspace_fixture.dart';
 import 'support/workspace_harness.dart';
 
+class _StructureFixture extends WorkspaceStructureFixture {
+  bool recycleEnabled = true;
+
+  @override
+  LibrarySettingsView crateApiWorkspaceSaveWorkspaceLibrarySettings({
+    required String session,
+  }) => recycleEnabled
+      ? super.crateApiWorkspaceSaveWorkspaceLibrarySettings(session: session)
+      : const LibrarySettingsView(historyEnabled: true, recycleEnabled: false);
+
+  @override
+  StructurePreviewView crateApiWorkspaceStructureWorkspacePreviewStructure({
+    required String session,
+    required StructureIntentView intent,
+  }) {
+    final preview = super.crateApiWorkspaceStructureWorkspacePreviewStructure(
+      session: session,
+      intent: intent,
+    );
+    if (intent.kind != StructureIntentKindView.remove ||
+        intent.object?.id != 'retired') {
+      return preview;
+    }
+    return StructurePreviewView(
+      reference: preview.reference,
+      action: StructureActionView.deletePermanently,
+      needsConfirmation: true,
+      destination: StructureDestinationKindView.none,
+      name: recycledWorkspaceEntry.title,
+    );
+  }
+}
+
 void main() {
-  final api = WorkspaceStructureFixture();
+  final api = _StructureFixture();
   RustLib.initMock(api: api);
   setUp(api.resetStructure);
 
@@ -46,6 +81,21 @@ void main() {
     expect(api.previews.last.kind, StructureIntentKindView.move);
   });
 
+  testWidgets('关闭回收站后，条目和分组菜单显示永久删除', (t) async {
+    api.recycleEnabled = false;
+    addTearDown(() => api.recycleEnabled = true);
+    api.browseReply = (_) => workspacePage(groups: workspaceRoot.children);
+    await mountWorkspace(t, api);
+    await rightClick(t, 'entry-synthetic');
+    expect(find.text('永久删除…').hitTestable(), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    await rightClick(t, 'workspace-child-work');
+    expect(find.text('永久删除…').hitTestable(), findsOneWidget);
+    expect(api.previews, isEmpty);
+    expect(api.committed, isEmpty);
+  });
+
   testWidgets('分组右键同样把该分组引用交给 Rust', (t) async {
     api.browseReply = (_) => workspacePage(groups: workspaceRoot.children);
     await mountWorkspace(t, api);
@@ -64,6 +114,10 @@ void main() {
       t.getCenter(workspaceKey('group-all')).dx,
     );
     await tapWorkspace(t, 'workspace-new-group');
+    expect(
+      t.widget<KDialogShell>(find.byType(KDialogShell)).showClose,
+      isFalse,
+    );
     final create = find.widgetWithText(KButton, '创建');
     expect(t.widget<KButton>(create).onPressed, isNull);
     await t.enterText(workspaceKey('workspace-structure-name'), '合成分组');
@@ -73,6 +127,28 @@ void main() {
     expect(api.previews.single.kind, StructureIntentKindView.createGroup);
     expect(api.previews.single.name, '合成分组');
     expect(api.committed, hasLength(1));
+  });
+
+  testWidgets('永久删除前单独显示对象名称和后果', (t) async {
+    api.initialWorkspaceScope = const BrowseScopeView(
+      kind: ScopeKindView.recycle,
+    );
+    api.browseReply = (_) =>
+        workspacePage(entries: [recycledWorkspaceEntry], inRecycle: true);
+    await mountWorkspace(t, api);
+    await rightClick(t, 'entry-retired');
+    final remove = t.widget<KMenuRow>(workspaceKey('workspace-entry-remove'));
+    expect(remove.label, '永久删除…');
+    expect(remove.destructive, isTrue);
+    await tapWorkspace(t, 'workspace-entry-remove');
+    final confirm = t.widget<KConfirmation>(find.byType(KConfirmation));
+    expect(confirm.title, '永久删除？');
+    expect(confirm.subject, recycledWorkspaceEntry.title);
+    expect(confirm.detail, contains('此操作无法撤销'));
+    expect(api.committed, isEmpty);
+    await t.tap(find.widgetWithText(KButton, '取消'));
+    await t.pumpAndSettle();
+    expect(api.cancelled, [BigInt.from(27)]);
   });
 
   testWidgets('恢复成功后提示 Rust 已确认的原分组', (t) async {
@@ -168,7 +244,14 @@ void main() {
     await tapWorkspace(t, 'workspace-entry-actions');
     await tapWorkspace(t, 'workspace-entry-move');
     expect(find.text('移动条目'), findsOneWidget);
-    expect(find.text('工作').hitTestable(), findsOneWidget);
+    final current = find.text('工作').hitTestable();
+    expect(
+      t.getCenter(workspaceKey('workspace-structure-parent')).dy,
+      closeTo(t.getCenter(current).dy, 1),
+    );
+    final picker = t.widget<KDialogShell>(find.byType(KDialogShell));
+    expect(picker.trailing?.key, const Key('workspace-structure-cancel'));
+    expect(picker.footer?.key, const Key('workspace-structure-select'));
     expect(api.destinationRequests, [null]);
     expect(
       t.widget<KButton>(workspaceKey('workspace-structure-select')).onPressed,

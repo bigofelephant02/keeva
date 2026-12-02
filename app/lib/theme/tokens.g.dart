@@ -894,6 +894,7 @@ abstract final class KDurations {
   static const copied = Duration(milliseconds: 2000);
   static const toast = Duration(milliseconds: 3600);
   static const actionToast = Duration(milliseconds: 8000);
+  static const fieldCopied = Duration(milliseconds: 1200);
 }
 
 /// 与输入方式无关的控件几何。
@@ -1011,6 +1012,7 @@ abstract final class KTypeTokens {
   static const workspaceListSection = KTypeRole(12.0, 17.0, FontWeight.w500);
   static const entrySubtitle = KTypeRole(14.0, 20.0, FontWeight.w400);
   static const confirmSubject = KTypeRole(15.0, 22.0, FontWeight.w600);
+  static const totpCode = KTypeRole(19.0, 26.0, FontWeight(650));
 }
 
 /// 随输入方式变化的字号角色。

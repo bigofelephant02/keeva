@@ -182,7 +182,9 @@ class _AppShellState extends State<AppShell> {
           KStatusToast.show(context, message);
         }
       case EventView_ClipboardCopied():
-        KStatusToast.show(context, '已复制');
+        if (_activeWorkspace?.suppressesCopyToast != true) {
+          KStatusToast.show(context, '已复制');
+        }
       case EventView_ClipboardCopyFailed():
         KStatusToast.show(context, '复制失败');
       case EventView_AttachmentExported():
@@ -338,7 +340,9 @@ class _AppShellState extends State<AppShell> {
       ),
     );
     final scaffold = Scaffold(
-      body: unlocked ? content : KAmbientCanvas(child: content),
+      body: unlocked
+          ? KAmbientCanvas.workspace(child: content)
+          : KAmbientCanvas(child: content),
     );
     if (!_hasNativeEditMenu) return scaffold;
     return NotificationListener<KTextHistoryChanged>(

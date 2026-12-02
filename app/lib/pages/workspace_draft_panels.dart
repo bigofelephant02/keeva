@@ -418,7 +418,6 @@ class _DraftTaskPanel extends StatelessWidget {
     required this.onClose,
     required this.child,
     this.actions = const [],
-    this.maxWidth = KLayout.dialogMax,
     this.focusClose = false,
   });
 
@@ -427,7 +426,6 @@ class _DraftTaskPanel extends StatelessWidget {
   final VoidCallback? onClose;
   final Widget child;
   final List<Widget> actions;
-  final double maxWidth;
   final bool focusClose;
 
   @override
@@ -440,8 +438,8 @@ class _DraftTaskPanel extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.fromLTRB(edge, edge, edge, edge + inset),
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: maxWidth,
+          constraints: const BoxConstraints(
+            maxWidth: KLayout.dialogMax,
             maxHeight: KReadMedia.historyHeight,
           ),
           child: Material(

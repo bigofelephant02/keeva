@@ -92,7 +92,10 @@ void main() {
       const BrowseScopeView(kind: ScopeKindView.group, value: 'work'),
     );
     expect(api.workspaceQueries.last.query, 'atlas');
+    final tagAnchor = t.getRect(workspaceKey('workspace-tags'));
     await tapWorkspace(t, 'workspace-tags');
+    final tagOption = t.getRect(workspaceKey('workspace-tag-团队'));
+    expect(tagOption.left, greaterThanOrEqualTo(tagAnchor.right));
     await tapWorkspace(t, 'workspace-tag-团队');
     expect(
       api.workspaceQueries.last.scope,
@@ -224,6 +227,7 @@ void main() {
     await searchWorkspace(t, 'beacon');
     expect(workspaceKey('entry-beacon'), findsOneWidget);
     expect(workspaceKey('reveal-Password'), findsNothing);
+    expect(find.text('尚未选择条目'), findsOneWidget);
   });
 
   testWidgets('遮蔽时可复制，到期及切换条目时清除已显示值', (t) async {
@@ -361,6 +365,12 @@ void main() {
     expect(api.workspaceQueries.last.page, 1);
     expect(api.workspaceQueries.last.query, 'studio');
     expect(workspaceKey('entry-home-wifi'), findsOneWidget);
+    t.view.physicalSize = const Size(390, 844);
+    await t.pumpAndSettle();
+    await t.tap(find.bySemanticsLabel('上一页'));
+    await t.pumpAndSettle();
+    expect(api.workspaceQueries.last.page, 0);
+    expect(api.workspaceQueries.last.query, 'studio');
   });
 
   testWidgets('缩窄再放大仍能继续阅读同一条目和查询', (t) async {

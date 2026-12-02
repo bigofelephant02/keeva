@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
@@ -50,6 +51,7 @@ void main() {
       expect(heading.left, search.left);
       expect(search.left, row.left);
       if (label == '窄屏') {
+        expect(find.textContaining('个条目'), findsNothing);
         expect(heading.left, KSpace.lg);
         expect(heading.right, size.width - KSpace.lg);
       } else {
@@ -62,6 +64,50 @@ void main() {
       if (label == '桌面') expect(reader.top, heading.top);
       expect(reader.left, greaterThanOrEqualTo(heading.left));
       expect(t.takeException(), isNull);
+    });
+  }
+
+  for (final material in KSurfaceMaterial.values) {
+    testWidgets('工作区使用 $material 材质并区分列表与详情空态', (t) async {
+      api.browseReply = (_) => workspacePage(entries: []);
+      await mountWorkspace(
+        t,
+        api,
+        theme: keeluneTheme(
+          brightness: Brightness.light,
+          surfaceMaterial: material,
+        ),
+      );
+      final emptyReader = find.text('尚未选择条目');
+      final emptyList = find.text('暂无条目');
+      final ui = KUi.of(t.element(emptyReader));
+      final listColor = ui.liquid
+          ? ui.colors.surface.withValues(alpha: ui.liquidTone.workspaceList)
+          : ui.colors.surface;
+      final stageColor = ui.liquid
+          ? ui.colors.surface.withValues(alpha: ui.liquidTone.workspaceStage)
+          : ui.colors.container;
+      Finder pane(Finder label, Color color) => find.ancestor(
+        of: label,
+        matching: find.byWidgetPredicate(
+          (w) => w is ColoredBox && w.color == color,
+        ),
+      );
+      expect(pane(emptyList, listColor), findsWidgets);
+      expect(pane(emptyReader, stageColor), findsWidgets);
+      expect(
+        find.byWidgetPredicate((w) => w is GlyphIcon && w.glyph == Glyph.empty),
+        findsOneWidget,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is IdentityGlyphIcon &&
+              w.glyph == IdentityGlyph.vault &&
+              w.size == KIconSize.emptyMarkArt,
+        ),
+        findsOneWidget,
+      );
     });
   }
 
@@ -90,6 +136,20 @@ void main() {
     final second = workspaceKey('entry-synthetic');
     expect(t.getTopLeft(folder).dy, lessThan(t.getTopLeft(first).dy));
     expect(t.getTopLeft(first).dy, lessThan(t.getTopLeft(second).dy));
+    final separators = find.byWidgetPredicate(
+      (w) =>
+          w is Divider &&
+          w.indent == KSpace.sm + KIconSize.entrySlot + KSpace.rowGap,
+    );
+    expect(separators, findsNWidgets(2));
+    await tapWorkspace(t, 'entry-beacon');
+    expect(separators, findsNothing);
+    final mark = t.widget<Container>(
+      find.descendant(of: first, matching: workspaceKey('entry-identity')),
+    );
+    final decoration = mark.decoration! as BoxDecoration;
+    expect(decoration.color, KUi.of(t.element(first)).colors.surface);
+    expect(decoration.border, isNotNull);
   });
 
   testWidgets('范围计数使用全库投影，搜索后收藏更新计数', (t) async {
@@ -226,6 +286,8 @@ void main() {
           widget.properties.label == '标签',
     );
     final bounds = t.getRect(panel);
+    expect(bounds.width, lessThanOrEqualTo(KPopover.tagFilterWidth));
+    expect(bounds.center.dx, closeTo(size.width / 2, 1));
     expect(bounds.top, greaterThan(padding.top));
     expect(bounds.bottom, lessThan(size.height - padding.bottom));
     expect(
@@ -239,6 +301,12 @@ void main() {
       const BrowseScopeView(kind: ScopeKindView.tag, value: '团队'),
     );
     expect(panel, findsNothing);
+    await tapWorkspace(t, 'workspace-drawer');
+    await tapWorkspace(t, 'workspace-tags');
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(panel, findsNothing);
+    expect(api.workspaceQueries.last.scope.value, '团队');
   });
 
   testWidgets('同宽布局中的条目采用对应输入方式的行高', (t) async {

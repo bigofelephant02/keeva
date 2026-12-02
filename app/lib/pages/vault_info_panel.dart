@@ -100,14 +100,14 @@ class VaultInfoPanel extends StatelessWidget {
                     width: KPopover.headerIcon,
                     height: KPopover.headerIcon,
                     decoration: BoxDecoration(
-                      color: colors.blueC,
-                      shape: BoxShape.circle,
+                      color: colors.primaryContainer,
+                      borderRadius: BorderRadius.circular(KRadius.control),
                     ),
                     child: Center(
                       child: IdentityGlyphIcon(
                         IdentityGlyph.vault,
                         size: ui.metrics.icon,
-                        color: colors.onBlueC,
+                        color: colors.onPrimaryContainer,
                       ),
                     ),
                   ),
@@ -120,6 +120,7 @@ class VaultInfoPanel extends StatelessWidget {
                   ),
                   KIconAction(
                     key: const Key('vault-info-close'),
+                    style: KIconActionStyle.frostedClose,
                     autofocus: true,
                     label: '关闭密码库信息',
                     glyph: Glyph.close,

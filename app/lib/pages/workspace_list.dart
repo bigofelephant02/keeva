@@ -29,6 +29,7 @@ extension on _WorkspaceState {
     final page = _results;
     final history = _structureHistoryActions();
     final recycledGroup = _inRecycle && _scope.kind == ScopeKindView.group;
+    final showSections = _scope.kind != ScopeKindView.group && !_inRecycle;
     final query = _search.text.trim();
     final message = _error != null
         ? '条目列表读取失败'
@@ -126,6 +127,7 @@ extension on _WorkspaceState {
                   ),
                 if (_canWrite && _scope.kind == ScopeKindView.group)
                   _GroupStructureMenu(
+                    recycleEnabled: _publishedSettings?.recycleEnabled,
                     key: ValueKey((_scope, query, _readerRefresh)),
                     group: _scope.value!,
                     name: _scopeTitle,
@@ -147,7 +149,23 @@ extension on _WorkspaceState {
                     focusNode: _newEntryFocus,
                     glyph: Glyph.plus,
                     kind: KButtonKind.tonal,
+                    invertOnHover: true,
                     onPressed: () => _beginDraft(),
+                  )
+                else if (_canWrite &&
+                    !empty &&
+                    _scope.kind == ScopeKindView.recycle)
+                  KButton(
+                    '清空回收站…',
+                    key: const Key('workspace-empty-recycle'),
+                    kind: KButtonKind.quiet,
+                    onPressed: () => _openStructure(
+                      const _StructureRequest(
+                        StructureIntentView(
+                          kind: StructureIntentKindView.emptyRecycle,
+                        ),
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -159,6 +177,7 @@ extension on _WorkspaceState {
                 Expanded(
                   child: KInputSurface(
                     key: const Key('workspace-search'),
+                    pill: true,
                     controller: _search,
                     focusNode: _searchFocus,
                     leading: GlyphIcon(
@@ -184,22 +203,9 @@ extension on _WorkspaceState {
                           ),
                   ),
                 ),
-              if (_inRecycle) ...[
-                if (_canWrite && !empty && _scope.kind == ScopeKindView.recycle)
-                  KButton(
-                    '清空回收站…',
-                    key: const Key('workspace-empty-recycle'),
-                    kind: KButtonKind.quiet,
-                    onPressed: () => _openStructure(
-                      const _StructureRequest(
-                        StructureIntentView(
-                          kind: StructureIntentKindView.emptyRecycle,
-                        ),
-                      ),
-                    ),
-                  ),
-                const Spacer(),
-              ] else
+              if (_inRecycle)
+                const Spacer()
+              else
                 const SizedBox(width: KSpace.xs),
               KMenuAnchor(
                 alignEnd: true,
@@ -216,6 +222,7 @@ extension on _WorkspaceState {
                 ],
                 builder: (_, menu) => KIconAction(
                   key: const Key('workspace-sort'),
+                  style: KIconActionStyle.liquidToolbar,
                   glyph: Glyph.sort,
                   label:
                       '排序：${_orderLabel(_order)}，${_descending ? '降序' : '升序'}',
@@ -231,13 +238,38 @@ extension on _WorkspaceState {
                     message,
                     retry: _error != null ? _retry : null,
                   )
-                : ListView.builder(
+                : ListView.separated(
                     key: PageStorageKey(_scope),
                     controller: _listScroll,
                     padding: const EdgeInsets.only(bottom: KSpace.sm),
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     itemCount: page.groups.length + page.entries.length,
+                    separatorBuilder: (context, index) {
+                      final offset = index - page.groups.length;
+                      final before = offset < 0 ? null : page.entries[offset];
+                      final after = offset + 1 < 0
+                          ? null
+                          : page.entries[offset + 1];
+                      if (showSections &&
+                          after != null &&
+                          (before == null ||
+                              _section(before) != _section(after))) {
+                        return const SizedBox.shrink();
+                      }
+                      final selected = _selected?.id;
+                      if (selected != null &&
+                          (before?.id == selected || after?.id == selected)) {
+                        return const SizedBox(height: KStroke.border);
+                      }
+                      return Divider(
+                        height: KStroke.border,
+                        thickness: KStroke.border,
+                        indent: KSpace.sm + KIconSize.entrySlot + KSpace.rowGap,
+                        endIndent: KSpace.sm,
+                        color: c.outline,
+                      );
+                    },
                     itemBuilder: (context, index) {
                       if (index < page.groups.length) {
                         final g = page.groups[index];
@@ -267,6 +299,8 @@ extension on _WorkspaceState {
                         );
                         return _canWrite && !ui.touch
                             ? _GroupStructureMenu(
+                                recycleEnabled:
+                                    _publishedSettings?.recycleEnabled,
                                 key: ValueKey((
                                   g.id,
                                   _scope,
@@ -284,10 +318,8 @@ extension on _WorkspaceState {
                       final offset = index - page.groups.length;
                       final entry = page.entries[offset];
                       final title = entry.title ?? '（无标题）';
-                      final section =
-                          _scope.kind != ScopeKindView.group && !_inRecycle
-                          ? _section(entry)
-                          : null;
+                      final section = showSections ? _section(entry) : null;
+                      final selected = _selected?.id == entry.id;
                       final row = ConstrainedBox(
                         constraints: BoxConstraints(minHeight: ui.metrics.row),
                         child: _WorkspaceItem(
@@ -297,11 +329,13 @@ extension on _WorkspaceState {
                           group: query.isEmpty || entry.safeNote
                               ? null
                               : entry.groupName,
-                          selected: _selected?.id == entry.id,
+                          selected: selected,
                           leading: _EntryBadge(
                             entry: entry,
                             visibleTitle: entry.title,
                             session: _start!.session,
+                            compact: compact,
+                            selected: selected,
                           ),
                           trailing: entry.favorite
                               ? IdentityGlyphIcon(
@@ -339,6 +373,8 @@ extension on _WorkspaceState {
                             ),
                           if (_canWrite && !ui.touch)
                             _EntryStructureMenu(
+                              recycleEnabled:
+                                  _publishedSettings?.recycleEnabled,
                               key: ValueKey((
                                 entry.id,
                                 _scope,
@@ -356,7 +392,9 @@ extension on _WorkspaceState {
                     },
                   ),
           ),
-          if (page != null && _error == null) ...[
+          if (page != null &&
+              _error == null &&
+              (!compact || page.pages > 1)) ...[
             Divider(height: KStroke.border, color: c.outline),
             Padding(
               padding: const EdgeInsets.only(top: KSpace.xs),
@@ -449,6 +487,8 @@ class _WorkspaceItem extends StatelessWidget {
         if (group?.isNotEmpty ?? false) group!,
       ].join('，'),
       selected: selected,
+      liquidSelection: true,
+      cornerRadius: ui.liquid ? KRadius.liquidRow : KRadius.row,
       onPressed: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(
@@ -458,7 +498,7 @@ class _WorkspaceItem extends StatelessWidget {
         child: Row(
           children: [
             leading,
-            const SizedBox(width: KSpace.md),
+            const SizedBox(width: KSpace.rowGap),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -476,7 +516,11 @@ class _WorkspaceItem extends StatelessWidget {
                   ),
                   if ((subtitle?.isNotEmpty ?? false) ||
                       (group?.isNotEmpty ?? false))
-                    _SummaryLine(username: subtitle ?? '', group: group ?? ''),
+                    _SummaryLine(
+                      username: subtitle ?? '',
+                      group: group ?? '',
+                      selected: selected,
+                    ),
                 ],
               ),
             ),
@@ -492,13 +536,23 @@ class _WorkspaceItem extends StatelessWidget {
 }
 
 class _SummaryLine extends StatelessWidget {
-  const _SummaryLine({required this.username, required this.group});
+  const _SummaryLine({
+    required this.username,
+    required this.group,
+    required this.selected,
+  });
+  final bool selected;
   final String username, group;
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final style = DefaultTextStyle.of(context).style.merge(
-      ui.style(ui.type.rowSubtitle, color: ui.colors.onSurfaceVariant),
+      ui.style(
+        ui.type.rowSubtitle,
+        color: selected
+            ? ui.colors.onPrimaryContainer
+            : ui.colors.onSurfaceVariant,
+      ),
     );
     final direction = Directionality.of(context);
     final scaler = MediaQuery.textScalerOf(context);
@@ -601,7 +655,7 @@ class _WorkspaceBadge extends StatelessWidget {
     height: KIconSize.entrySlot,
     decoration: BoxDecoration(
       color: fill,
-      borderRadius: BorderRadius.circular(KRadius.chip),
+      borderRadius: BorderRadius.circular(KRadius.control),
     ),
     alignment: Alignment.center,
     child: IconTheme.merge(
@@ -618,6 +672,8 @@ class _EntryBadge extends StatefulWidget {
     required this.session,
     DraftView? draft,
     this.large = false,
+    this.compact = false,
+    this.selected = false,
   }) : assert(entry != null || draft != null),
        identity = entry?.id ?? draft?.entryId ?? draft!.draftId,
        glyph = _entryGlyph(entry, draft?.template),
@@ -632,7 +688,7 @@ class _EntryBadge extends StatefulWidget {
   final String identity, session;
   final String? visibleTitle, imageEntry, customIconId;
   final IdentityGlyph glyph;
-  final bool large;
+  final bool large, compact, selected;
 
   @override
   State<_EntryBadge> createState() => _EntryBadgeState();
@@ -686,22 +742,31 @@ class _EntryBadgeState extends State<_EntryBadge> {
     final ui = KUi.of(context);
     final glyph = widget.glyph;
     final c = ui.colors;
-    final (ink, fill) = switch (glyph) {
-      IdentityGlyph.terminal || IdentityGlyph.card => (c.onRoseC, c.roseC),
-      IdentityGlyph.identity => (c.onBlueC, c.blueC),
-      IdentityGlyph.note => (c.onOrangeC, c.orangeC),
-      IdentityGlyph.wifi => (c.onTealC, c.tealC),
+    final (ink, fill, solid) = switch (glyph) {
+      IdentityGlyph.terminal ||
+      IdentityGlyph.card => (c.onRoseC, c.roseC, c.rose),
+      IdentityGlyph.identity => (c.onBlueC, c.blueC, c.blue),
+      IdentityGlyph.note => (c.onOrangeC, c.orangeC, c.orange),
+      IdentityGlyph.wifi => (c.onTealC, c.tealC, c.teal),
       _ => _entryTone(c, widget.identity),
     };
-    final slot = widget.large ? KIconSize.entrySlotDetail : KIconSize.entrySlot;
+    final (slot, radius) = switch ((widget.large, widget.compact)) {
+      (false, _) => (KIconSize.entrySlot, KRadius.control),
+      (true, true) => (KIconSize.entrySlotDetailCompact, KRadius.row),
+      (true, false) => (KIconSize.entrySlotDetail, KRadius.entryDetail),
+    };
     final mark = widget.large ? KIconSize.entryArtDetail : KIconSize.md;
-    final radius = widget.large ? KRadius.entryDetail : KRadius.control;
+    final inverted = widget.selected && _image == null;
     Widget fallback() {
       final initial = glyph == IdentityGlyph.key
           ? entryMonogram(widget.visibleTitle ?? '')
           : '';
       if (initial.isEmpty) {
-        return IdentityGlyphIcon(glyph, size: mark, color: ink);
+        return IdentityGlyphIcon(
+          glyph,
+          size: mark,
+          color: inverted ? solid : ink,
+        );
       }
       return ExcludeSemantics(
         child: FittedBox(
@@ -714,7 +779,7 @@ class _EntryBadgeState extends State<_EntryBadge> {
                   widget.large
                       ? KTypeTokens.workspaceEntryHeading
                       : KTypeTokens.workspaceHeading,
-                  color: ink,
+                  color: inverted ? solid : ink,
                 )
                 .copyWith(fontWeight: FontWeight.w700),
           ),
@@ -729,7 +794,17 @@ class _EntryBadgeState extends State<_EntryBadge> {
       alignment: Alignment.center,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: _image == null ? fill : c.neutralC,
+        color: inverted
+            ? c.surface
+            : _image == null
+            ? fill
+            : c.neutralC,
+        border: inverted
+            ? Border.all(
+                color: solid.withValues(alpha: .24),
+                width: KStroke.border,
+              )
+            : null,
         borderRadius: BorderRadius.circular(radius),
       ),
       child: _image == null
@@ -773,7 +848,7 @@ IdentityGlyph _entryGlyph(
 }
 
 /// 按条目身份稳定分配三组配色（珊瑚粉、湖水青、杏橙），与 ui.md 一致。
-(Color, Color) _entryTone(KColors c, String entryId) {
+(Color, Color, Color) _entryTone(KColors c, String entryId) {
   var hash = 0;
   // Browse IDs include a transient session prefix. Hash only the entry UUID;
   // new drafts already use their future entry UUID. Commands keep the full ID.
@@ -782,8 +857,8 @@ IdentityGlyph _entryGlyph(
     hash = (hash * 31 + unit) & 0x7fffffff;
   }
   return switch (hash % 3) {
-    0 => (c.onRoseC, c.roseC),
-    1 => (c.onTealC, c.tealC),
-    _ => (c.onOrangeC, c.orangeC),
+    0 => (c.onRoseC, c.roseC, c.rose),
+    1 => (c.onTealC, c.tealC, c.teal),
+    _ => (c.onOrangeC, c.orangeC, c.orange),
   };
 }

@@ -23,11 +23,13 @@ import 'support/workspace_harness.dart';
 
 class _OrderedFieldsFixture extends WorkspaceDraftFixture {
   bool scrambleFields = false;
+  EntryDetailView? savedEntry;
 
   @override
   void resetDraft() {
     super.resetDraft();
     scrambleFields = false;
+    savedEntry = null;
   }
 
   @override
@@ -35,6 +37,7 @@ class _OrderedFieldsFixture extends WorkspaceDraftFixture {
     required String session,
     required String id,
   }) {
+    if (savedEntry case final entry? when entry.id == id) return entry;
     final detail = super.crateApiWorkspaceWorkspaceEntry(
       session: session,
       id: id,
@@ -396,6 +399,11 @@ void main() {
     );
     api.saveReply = (_) async {
       id = 'old-session/${api.current!.draftId}';
+      api.savedEntry = EntryDetailView(
+        id: id!,
+        fields: const [],
+        tags: const [],
+      );
       api.current = null;
       return ReplyView(
         changed: false,
@@ -417,7 +425,10 @@ void main() {
     final draftTone = tone(workspaceKey('workspace-draft-editor'));
     expect(draftTone, isNotNull);
     await tapWorkspace(t, 'workspace-draft-save');
-    expect(tone(workspaceKey('entry-$id')), draftTone);
+    final savedRow = workspaceKey('entry-$id');
+    expect(tone(savedRow), KUi.of(t.element(savedRow)).colors.surface);
+    await tapWorkspace(t, 'entry-$id');
+    expect(tone(find.byKey(PageStorageKey('reader-$id'))), draftTone);
     await t.pumpWidget(const SizedBox());
     id = 'new-session/$uuid';
     await mountWorkspace(t, api, size: phone);

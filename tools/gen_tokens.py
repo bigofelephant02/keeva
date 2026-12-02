@@ -95,17 +95,20 @@ def dart(t, variants):
     o.append('  static const pointer = KControlMetrics._(' + ' '.join(f'{k}: {num(v)},' for k, v in p.items()) + ');')
     o.append('  static const touch = KControlMetrics._(' + ' '.join(f'{k}: {num(v)},' for k, v in h.items()) + ');')
     o.append('}')
+    def font_weight(value):
+        return f'FontWeight.w{value}' if value % 100 == 0 else f'FontWeight({value})'
+
     ty = t['type']
     o += ['/// 字号 / 行高 / 字重。', 'class KTypeRole {', '  const KTypeRole(this.size, this.line, this.weight);',
           '  final double size, line;', '  final FontWeight weight;', '}']
     o.append(f"abstract final class KTypeTokens {{ static const family = '{ty['family']}'; " + ' '.join(
-        f'static const {k} = KTypeRole({num(a)}, {num(b)}, FontWeight.w{w});' for k, (a, b, w) in ty['roles'].items()) + ' }')
+        f'static const {k} = KTypeRole({num(a)}, {num(b)}, {font_weight(w)});' for k, (a, b, w) in ty['roles'].items()) + ' }')
     bi = ty['byInput']; rk = list(bi['pointer']); assert rk == list(bi['touch'])
     o += ['/// 随输入方式变化的字号角色。', 'class KTypeScale {', '  const KTypeScale._({' + ' '.join(f'required this.{k},' for k in rk) + '});']
     o += [f'  final KTypeRole {k};' for k in rk]
     for m in ('pointer', 'touch'):
         o.append(f'  static const {m} = KTypeScale._(' + ' '.join(
-            f'{k}: KTypeRole({num(a)}, {num(b)}, FontWeight.w{w}),' for k, (a, b, w) in bi[m].items()) + ');')
+            f'{k}: KTypeRole({num(a)}, {num(b)}, {font_weight(w)}),' for k, (a, b, w) in bi[m].items()) + ');')
     o.append('}')
     raw = '\n'.join(o) + '\n'
     return format_dart(raw), len(names)

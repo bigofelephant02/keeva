@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math' show max;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
 import '../src/rust/api/generator.dart';
+import '../src/rust/api/session.dart';
 import '../theme/theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/ui.dart';
@@ -54,6 +56,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
   bool _showExclusions = false;
   bool _dragging = false;
   bool _copying = false;
+  Timer? _copiedTimer;
 
   @override
   void initState() {
@@ -68,6 +71,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
   }
 
   void _generate() {
+    _copiedTimer?.cancel();
     _candidate = null;
     try {
       _candidate = switch (_mode) {
@@ -85,10 +89,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
         ),
       };
       _invalid = false;
-      _status = switch (_mode) {
-        _Mode.random => _lengthLabel(_length),
-        _Mode.phrase => _wordLabel(_words),
-      };
+      _status = '';
     } on GeneratorErrorView catch (error) {
       _invalid = true;
       _status = _errorText(error);
@@ -122,12 +123,32 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
 
   Future<void> _copy() async {
     final candidate = _candidate;
-    if (candidate == null || _copying) return;
-    setState(() => _copying = true);
+    if (candidate == null || _copying || _dragging) return;
+    _copiedTimer?.cancel();
+    setState(() {
+      _copying = true;
+      _status = '';
+    });
     try {
-      await widget.host.run(
+      final events = await widget.host.run(
         generatorCopy(session: widget.session, id: candidate.id),
       );
+      if (!mounted || !identical(candidate, _candidate)) return;
+      if (events.any((event) => event is EventView_ClipboardCopyFailed)) {
+        setState(() {
+          _invalid = true;
+          _status = '复制失败';
+        });
+      } else if (events.any((event) => event is EventView_ClipboardCopied)) {
+        setState(() {
+          _invalid = false;
+          _status = '已复制';
+        });
+        _copiedTimer = Timer(
+          KDurations.copied,
+          () => setState(() => _status = ''),
+        );
+      }
     } on GeneratorErrorView catch (error) {
       if (mounted && identical(_candidate, candidate)) {
         setState(() {
@@ -143,6 +164,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
 
   @override
   void dispose() {
+    _copiedTimer?.cancel();
     final candidate = _candidate;
     if (candidate != null) {
       generatorDiscard(session: widget.session, id: candidate.id);
@@ -155,149 +177,69 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    final c = ui.colors;
-    final compact = widget.compact;
-    final shape = RoundedRectangleBorder(
-      side: compact ? BorderSide.none : BorderSide(color: c.outline),
-      borderRadius: compact
-          ? const BorderRadius.vertical(top: Radius.circular(KRadius.dialog))
-          : BorderRadius.circular(KRadius.dialog),
-    );
-
-    return Align(
-      alignment: compact ? Alignment.bottomCenter : Alignment.center,
-      child: Padding(
-        padding: compact
-            ? const EdgeInsets.only(top: KSpace.md)
-            : const EdgeInsets.all(KSpace.lg),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: compact ? double.infinity : KGenerator.desktopWidth,
-            maxHeight: compact
-                ? KGenerator.compactHeight
-                : KGenerator.desktopHeight,
-          ),
-          child: Semantics(
-            scopesRoute: true,
-            namesRoute: true,
-            explicitChildNodes: true,
-            label: '生成密码',
-            child: FocusScope(
-              child: Material(
-                key: const Key('password-generator'),
-                color: c.surface,
-                shape: shape,
-                clipBehavior: Clip.antiAlias,
-                child: SizedBox(
-                  width: double.infinity,
-                  child: LayoutBuilder(
-                    builder: (context, box) {
-                      final scrollAll =
-                          box.maxHeight <
-                          2 * ui.actionExtent + KSpace.xxl + KSpace.xl;
-                      final header = _header(ui);
-                      final body = _body(ui);
-                      final footer = _footer();
-                      return scrollAll
-                          ? SingleChildScrollView(
-                              primary: false,
-                              child: Column(children: [header, body, footer]),
-                            )
-                          : Column(
-                              children: [
-                                header,
-                                Expanded(
-                                  child: SingleChildScrollView(
-                                    primary: false,
-                                    child: body,
-                                  ),
-                                ),
-                                footer,
-                              ],
-                            );
-                    },
-                  ),
-                ),
-              ),
-            ),
-          ),
+    final use = widget.onUse;
+    final candidate = _candidate;
+    return KDialogShell(
+      key: const Key('password-generator'),
+      title: '生成密码',
+      compact: widget.compact,
+      expandBody: true,
+      maxWidth: widget.compact ? double.infinity : KGenerator.desktopWidth,
+      maxHeight: widget.compact
+          ? KGenerator.compactHeight
+          : KGenerator.desktopHeight,
+      closeKey: const Key('generator-close'),
+      closeLabel: '关闭密码生成器',
+      focusClose: true,
+      onClose: widget.onClose,
+      leading: Container(
+        width: KIconSize.entrySlot,
+        height: KIconSize.entrySlot,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: ui.colors.tealC,
+          borderRadius: BorderRadius.circular(KRadius.control),
+        ),
+        child: IdentityGlyphIcon(
+          IdentityGlyph.passwordGenerate,
+          size: KIconSize.md,
+          color: ui.colors.onTealC,
         ),
       ),
+      footer: use == null
+          ? null
+          : KButton(
+              '填入密码',
+              key: const Key('generator-use'),
+              kind: KButtonKind.primary,
+              capsule: true,
+              onPressed: candidate == null || _dragging
+                  ? null
+                  : () => use(candidate.id),
+            ),
+      child: _body(ui),
     );
   }
 
-  Widget _header(KUi ui) {
-    final c = ui.colors;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        KSpace.lg,
-        KSpace.md,
-        KSpace.sm,
-        KSpace.md,
+  Widget _body(KUi ui) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      KSegmentedChoice(
+        options: const {_Mode.random: '随机密码', _Mode.phrase: '易记密码短语'},
+        selected: _mode,
+        onSelected: (mode) {
+          if (_mode == mode) return;
+          _change(() {
+            _dragging = false;
+            _mode = mode;
+          });
+        },
       ),
-      child: Row(
-        spacing: KSpace.md,
-        children: [
-          SizedBox.square(
-            dimension: KIconSize.entrySlot,
-            child: DecoratedBox(
-              decoration: BoxDecoration(color: c.tealC, shape: BoxShape.circle),
-              child: Center(
-                child: IdentityGlyphIcon(
-                  IdentityGlyph.passwordGenerate,
-                  size: KIconSize.md,
-                  color: c.onTealC,
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: ExcludeSemantics(
-              child: Text(
-                '生成密码',
-                style: ui.style(KTypeTokens.workspaceHeading),
-              ),
-            ),
-          ),
-          KIconAction(
-            key: const Key('generator-close'),
-            label: '关闭密码生成器',
-            glyph: Glyph.close,
-            autofocus: true,
-            onPressed: widget.onClose,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _body(KUi ui) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      KSpace.lg,
-      KSpace.xs,
-      KSpace.lg,
-      KSpace.md,
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        KSegmentedChoice(
-          options: const {_Mode.random: '随机密码', _Mode.phrase: '易记密码短语'},
-          selected: _mode,
-          onSelected: (mode) {
-            if (_mode == mode) return;
-            _change(() {
-              _dragging = false;
-              _mode = mode;
-            });
-          },
-        ),
-        const SizedBox(height: KSpace.md),
-        _result(ui),
-        const SizedBox(height: KSpace.lg),
-        if (_mode == _Mode.random) _randomOptions(ui) else _phraseOptions(),
-      ],
-    ),
+      const SizedBox(height: KSpace.md),
+      _result(ui),
+      const SizedBox(height: KSpace.lg),
+      if (_mode == _Mode.random) _randomOptions(ui) else _phraseOptions(),
+    ],
   );
 
   Widget _result(KUi ui) {
@@ -309,56 +251,90 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
       candidateMin,
       KGenerator.candidateHeight * (candidateLine / ui.type.body.line),
     );
-    final feedbackMin = max(
-      KGenerator.feedbackHeight,
-      2 * ui.line(ui.type.caption),
-    );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.container,
-        borderRadius: BorderRadius.circular(KRadius.control),
-        border: Border.all(color: c.outline),
+    final output = ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: candidateMin,
+        maxHeight: candidateMax,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(KSpace.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: KSpace.xs,
-          children: [
-            Text(
-              '候选密码',
-              style: ui.style(ui.type.fieldLabel, color: c.onSurfaceVariant),
-            ),
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: candidateMin,
-                maxHeight: candidateMax,
-              ),
-              child: SingleChildScrollView(
-                key: const Key('generator-candidate'),
-                primary: false,
+      child: SingleChildScrollView(
+        primary: false,
+        child: Text(
+          _candidate?.value ?? '—',
+          textDirection: TextDirection.ltr,
+          style: ui.monospace(ui.type.body),
+        ),
+      ),
+    );
+    final canCopy = _candidate != null && !_dragging && !_copying;
+    final radius = BorderRadius.circular(KRadius.control);
+    return Container(
+      decoration: BoxDecoration(
+        color: ui.liquid
+            ? c.surface.withValues(alpha: ui.liquidTone.workspaceCard)
+            : c.container,
+        borderRadius: radius,
+        border: Border.all(color: ui.liquid ? ui.workspaceRim : c.outline),
+      ),
+      foregroundDecoration: ui.liquid
+          ? BoxDecoration(
+              borderRadius: radius,
+              border: Border(top: BorderSide(color: ui.workspaceSheen)),
+            )
+          : null,
+      padding: const EdgeInsets.all(KSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: KSpace.xs,
+        children: [
+          Row(
+            spacing: KSpace.xs,
+            children: [
+              Expanded(
                 child: Text(
-                  _candidate?.value ?? '—',
-                  textDirection: TextDirection.ltr,
-                  style: ui.monospace(ui.type.body),
-                ),
-              ),
-            ),
-            ConstrainedBox(
-              constraints: BoxConstraints(minHeight: feedbackMin),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  _status,
+                  '候选密码',
                   style: ui.style(
-                    ui.type.caption,
-                    color: _invalid ? c.error : c.onSurfaceVariant,
+                    ui.type.fieldLabel,
+                    color: c.onSurfaceVariant,
                   ),
                 ),
               ),
+              KIconAction(
+                key: const Key('generator-regenerate'),
+                label: '重新生成',
+                glyph: Glyph.generateAction,
+                style: KIconActionStyle.round,
+                onPressed: () => setState(_generate),
+              ),
+              KIconAction(
+                key: const Key('generator-copy'),
+                label: '复制候选密码',
+                glyph: Glyph.copy,
+                style: KIconActionStyle.round,
+                onPressed: canCopy ? _copy : null,
+              ),
+            ],
+          ),
+          if (canCopy)
+            KListAction(
+              key: const Key('generator-candidate'),
+              label: '复制候选密码',
+              onPressed: _copy,
+              child: output,
+            )
+          else
+            output,
+          if (_status.isNotEmpty)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                _status,
+                style: ui.style(
+                  ui.type.caption,
+                  color: _invalid ? c.error : c.primary,
+                ),
+              ),
             ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -456,6 +432,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
         if (_showExclusions) ...[
           KSwitchRow(
             key: const Key('generator-exclude-similar'),
+            fill: Colors.transparent,
             title: '排除易混淆字符',
             value: _excludeSimilar,
             onChanged: (value) => _change(() => _excludeSimilar = value),
@@ -479,6 +456,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
     children: [
       KSelectRow(
         key: const Key('generator-words'),
+        fill: Colors.transparent,
         title: '单词数量',
         value: _words,
         options: {
@@ -489,6 +467,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
       ),
       KSelectRow(
         key: const Key('generator-separator'),
+        fill: Colors.transparent,
         title: '分隔符',
         value: _separator,
         options: _separators,
@@ -496,66 +475,4 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
       ),
     ],
   );
-
-  Widget _footer() {
-    final ui = KUi.of(context);
-    final useCandidate = widget.onUse;
-    final buttons = [
-      KButton(
-        '重新生成',
-        key: const Key('generator-regenerate'),
-        kind: KButtonKind.tonal,
-        glyph: Glyph.passwordGenerate,
-        onPressed: () => setState(_generate),
-      ),
-      KButton(
-        useCandidate == null ? '复制密码' : '使用密码',
-        key: Key(useCandidate == null ? 'generator-copy' : 'generator-use'),
-        kind: KButtonKind.primary,
-        glyph: useCandidate == null ? Glyph.copy : null,
-        onPressed: _candidate == null || _dragging
-            ? null
-            : useCandidate == null
-            ? _copy
-            : () => useCandidate(_candidate!.id),
-        busy: _copying,
-      ),
-    ];
-    final actions = IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: KSpace.sm,
-        children: [
-          for (final button in buttons)
-            Expanded(
-              child: widget.compact
-                  ? button
-                  : ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minWidth: KGenerator.actionWidth,
-                      ),
-                      child: button,
-                    ),
-            ),
-        ],
-      ),
-    );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: ui.colors.outline)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: KSpace.lg,
-          vertical: KSpace.md,
-        ),
-        child: widget.compact
-            ? actions
-            : Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: IntrinsicWidth(child: actions),
-              ),
-      ),
-    );
-  }
 }

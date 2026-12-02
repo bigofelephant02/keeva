@@ -13,6 +13,7 @@ class _WorkspaceReader extends StatefulWidget {
     this.onBack,
     this.onEdit,
     this.onStructure,
+    this.recycleEnabled,
     this.editFocus,
   });
 
@@ -21,6 +22,7 @@ class _WorkspaceReader extends StatefulWidget {
   final EffectHost host;
   final VoidCallback onFavorite;
   final bool favorite, hideRevealed;
+  final bool? recycleEnabled;
   final ValueChanged<_ReaderMediaRequest> onMedia;
   final VoidCallback? onBack;
   final VoidCallback? onEdit;
@@ -115,7 +117,11 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
               ),
             ),
           ),
-        _EntryStructureMenu(entry: entry, onOpen: submit),
+        _EntryStructureMenu(
+          entry: entry,
+          recycleEnabled: widget.recycleEnabled,
+          onOpen: submit,
+        ),
       ],
     ];
     return Column(

@@ -5,15 +5,44 @@ import 'package:keelune/src/rust/api/generator.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/ui/ui.dart';
+import 'package:keelune/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/draft_fixture.dart';
 import 'support/workspace_harness.dart';
 
+class _CopyFixture extends WorkspaceDraftFixture {
+  List<EventView>? copyEvents;
+
+  @override
+  ReplyView crateApiGeneratorGeneratorCopy({
+    required String session,
+    required BigInt id,
+  }) {
+    final reply = super.crateApiGeneratorGeneratorCopy(
+      session: session,
+      id: id,
+    );
+    return ReplyView(
+      changed: reply.changed,
+      effects: reply.effects,
+      events: copyEvents ?? reply.events,
+    );
+  }
+}
+
 void main() {
-  final api = WorkspaceDraftFixture();
+  final api = _CopyFixture();
   RustLib.initMock(api: api);
-  setUp(api.resetDraft);
+  setUp(() {
+    api.resetDraft();
+    api.copyEvents = null;
+  });
+
+  Finder panelText(String text) => find.descendant(
+    of: workspaceKey('password-generator'),
+    matching: find.text(text),
+  );
 
   testWidgets('打开生成器即聚焦关闭按钮，可直接按 Escape 返回', (t) async {
     await mountWorkspace(t, api);
@@ -37,6 +66,16 @@ void main() {
     await tapWorkspace(t, 'workspace-generator');
     expect(api.random.single.length, 24);
     expect(api.random.single.classes, 15);
+    expect(
+      t.widget<KDialogShell>(workspaceKey('password-generator')).footer,
+      isNull,
+    );
+    for (final key in ['generator-copy', 'generator-regenerate']) {
+      expect(
+        t.widget<KIconAction>(workspaceKey(key)).style,
+        KIconActionStyle.round,
+      );
+    }
     final first = api.currentCandidate;
 
     await t.tap(find.text('符号'));
@@ -45,13 +84,40 @@ void main() {
     final candidate = api.currentCandidate;
     expect(candidate, isNot(first));
 
-    await tapWorkspace(t, 'generator-copy');
+    await tapWorkspace(t, 'generator-candidate');
     expect(api.copies.single, (api.random.first.session, candidate));
+    expect(panelText('已复制'), findsOneWidget);
     expect(find.text('已复制'), findsOneWidget);
+    await t.pump(KDurations.copied);
+    expect(panelText('已复制'), findsNothing);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pumpAndSettle();
     expect(workspaceKey('password-generator'), findsNothing);
     expect(api.discards.single, (api.random.first.session, candidate));
+  });
+
+  testWidgets('复制失败或缺少回执时，候选卡不显示已复制', (t) async {
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'workspace-generator');
+    api.copyEvents = const [EventView.clipboardCopyFailed()];
+    await tapWorkspace(t, 'generator-copy');
+    expect(panelText('复制失败'), findsOneWidget);
+    expect(panelText('已复制'), findsNothing);
+    api.copyEvents = [];
+    await tapWorkspace(t, 'generator-copy');
+    expect(panelText('已复制'), findsNothing);
+  });
+
+  testWidgets('旧候选的复制回执不能更新新候选', (t) async {
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'workspace-generator');
+    final previous = api.currentCandidate;
+    t.widget<KIconAction>(workspaceKey('generator-copy')).onPressed!();
+    t.widget<KIconAction>(workspaceKey('generator-regenerate')).onPressed!();
+    await t.pumpAndSettle();
+    expect(api.copies.single.$2, previous);
+    expect(api.currentCandidate, isNot(previous));
+    expect(panelText('已复制'), findsNothing);
   });
 
   testWidgets('填入草稿只提交当前候选引用，不请求复制', (t) async {
@@ -64,8 +130,11 @@ void main() {
     final candidate = api.currentCandidate;
     expect(candidate, isNot(previous));
     final fill = workspaceKey('generator-use');
-    final regenerate = workspaceKey('generator-regenerate');
-    expect(t.getSize(fill), t.getSize(regenerate));
+    expect(t.widget<KButton>(fill).label, '填入密码');
+    expect(
+      t.widget<KDialogShell>(workspaceKey('password-generator')).footer?.key,
+      const Key('generator-use'),
+    );
     expect(fill.hitTestable(), findsOneWidget);
     await tapWorkspace(t, 'generator-use');
     expect(api.filled.single, candidate);
@@ -78,7 +147,8 @@ void main() {
   testWidgets('输入排除项后采用 Rust 的无效范围反馈，保留操作位置', (t) async {
     await mountWorkspace(t, api);
     await tapWorkspace(t, 'workspace-generator');
-    final position = t.getRect(workspaceKey('generator-copy'));
+    final copy = workspaceKey('generator-copy');
+    final position = t.getCenter(copy) - t.getCenter(panelText('候选密码'));
     await tapWorkspace(t, 'generator-character-exclusions');
     await tapWorkspace(t, 'generator-exclude-similar');
     final input = find.descendant(
@@ -92,11 +162,14 @@ void main() {
     expect(api.random.last.excluded, '@#%');
     expect(api.random.last.excludeSimilar, isFalse);
     expect(find.textContaining('请保留至少一类可用字符'), findsOneWidget);
-    expect(t.widget<KButton>(workspaceKey('generator-copy')).onPressed, isNull);
-    expect(t.getRect(workspaceKey('generator-copy')), position);
+    expect(
+      t.widget<KIconAction>(workspaceKey('generator-copy')).onPressed,
+      isNull,
+    );
+    expect(t.getCenter(copy) - t.getCenter(panelText('候选密码')), position);
   });
 
-  testWidgets('窄屏放大文字后完整显示反馈，底部操作仍可用', (t) async {
+  testWidgets('窄屏放大文字后完整显示反馈，候选操作仍可用', (t) async {
     await mountWorkspace(t, api, size: const Size(390, 600), textScale: 1.3);
     await tapWorkspace(t, 'workspace-drawer');
     await t.scrollUntilVisible(

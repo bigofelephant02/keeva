@@ -17,7 +17,8 @@ extension on _WorkspaceState {
       String label,
       Widget icon,
       Color fill,
-      Color ink, {
+      Color ink,
+      Color iconSolid, {
       int depth = 0,
       int? count,
     }) {
@@ -28,6 +29,7 @@ extension on _WorkspaceState {
           icon: icon,
           fill: fill,
           ink: ink,
+          iconSolid: iconSolid,
           rail: rail,
           depth: depth,
           count: count,
@@ -38,12 +40,21 @@ extension on _WorkspaceState {
     }
 
     void addGroups(List<GroupNodeView> groups, int depth) {
-      for (final group in groups) {
-        final ink = depth.isEven ? c.onBlueC : c.onTealC;
+      for (final (index, group) in groups.indexed) {
+        final (fill, ink, solid) = switch ((index + depth) % 4) {
+          0 => (c.blueC, c.onBlueC, c.blue),
+          1 => (c.orangeC, c.onOrangeC, c.orange),
+          2 => (c.tealC, c.onTealC, c.teal),
+          _ => (c.roseC, c.onRoseC, c.rose),
+        };
         final initial = rail ? entryMonogram(group.name) : '';
+        final scope = BrowseScopeView(
+          kind: ScopeKindView.group,
+          value: group.id,
+        );
         addScope(
           Key('group-${group.id}'),
-          BrowseScopeView(kind: ScopeKindView.group, value: group.id),
+          scope,
           group.name,
           initial.isEmpty
               ? const IdentityGlyphIcon(IdentityGlyph.folder)
@@ -53,12 +64,16 @@ extension on _WorkspaceState {
                     initial,
                     maxLines: 1,
                     style: ui
-                        .style(ui.type.navigation, color: ink)
+                        .style(
+                          ui.type.navigation,
+                          color: _scope == scope ? solid : ink,
+                        )
                         .copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
-          depth.isEven ? c.blueC : c.tealC,
+          fill,
           ink,
+          solid,
           depth: depth,
         );
         if (!rail && !drawer && depth < 2) {
@@ -72,8 +87,9 @@ extension on _WorkspaceState {
       const BrowseScopeView(kind: ScopeKindView.all),
       '全部',
       const IdentityGlyphIcon(IdentityGlyph.vault),
+      c.primaryContainer,
+      c.onPrimaryContainer,
       c.primary,
-      c.onPrimary,
       count: results?.totalEntries ?? start?.totalEntries,
     );
     addScope(
@@ -81,8 +97,9 @@ extension on _WorkspaceState {
       const BrowseScopeView(kind: ScopeKindView.favorites),
       '收藏',
       const IdentityGlyphIcon(IdentityGlyph.star),
+      c.roseC,
+      c.onRoseC,
       c.rose,
-      c.surface,
       count: results?.favoriteEntries ?? start?.favoriteEntries,
     );
     final tags = start?.tags ?? [];
@@ -90,8 +107,9 @@ extension on _WorkspaceState {
       key: const Key('workspace-tags'),
       label: '标签',
       icon: const IdentityGlyphIcon(IdentityGlyph.tag),
-      fill: c.teal,
-      ink: c.surface,
+      fill: c.tealC,
+      ink: c.onTealC,
+      iconSolid: c.teal,
       rail: rail,
       selected: _scope.kind == ScopeKindView.tag,
       onTap: press,
@@ -100,27 +118,10 @@ extension on _WorkspaceState {
       drawer
           ? tagRow(_openTagSheet)
           : KMenuAnchor(
+              alignBeside: true,
+              width: KPopover.tagFilterWidth,
               maxHeight: MediaQuery.sizeOf(context).height * .6,
-              menuChildren: [
-                if (_scope.kind == ScopeKindView.tag)
-                  KMenuRow(
-                    label: '取消筛选',
-                    onPressed: () => _navigate(
-                      const BrowseScopeView(kind: ScopeKindView.all),
-                    ),
-                  ),
-                if (tags.isEmpty) const KMenuRow(label: '暂无标签'),
-                for (final tag in tags)
-                  KMenuRow(
-                    key: Key('workspace-tag-$tag'),
-                    label: tag,
-                    selected:
-                        _scope.kind == ScopeKindView.tag && _scope.value == tag,
-                    onPressed: () => _navigate(
-                      BrowseScopeView(kind: ScopeKindView.tag, value: tag),
-                    ),
-                  ),
-              ],
+              menuChildren: _tagFilterRows(ui, tags, _scope, _navigate),
               builder: (_, menu) =>
                   tagRow(() => menu.isOpen ? menu.close() : menu.open()),
             ),
@@ -185,11 +186,11 @@ extension on _WorkspaceState {
         );
       }
       addGroups(start.groups.children, 0);
-      rows.add(const SizedBox(height: KSpace.sm));
-    } else if (drawer || generator == null) {
-      rows.add(Divider(color: c.outline, height: KSpace.lg));
     }
     if (drawer && generator != null) rows.add(generator);
+    rows.add(
+      Divider(color: c.outline, height: KSpace.lg, thickness: KStroke.border),
+    );
     addScope(
       const Key('workspace-recycle'),
       const BrowseScopeView(kind: ScopeKindView.recycle),
@@ -197,9 +198,11 @@ extension on _WorkspaceState {
       const IdentityGlyphIcon(IdentityGlyph.trash),
       c.roseC,
       c.onRoseC,
+      c.rose,
     );
-    return ColoredBox(
-      color: c.container,
+    return KGlassSurface.workspaceSidebar(
+      ui,
+      drawer: drawer,
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(
           KSpace.md,
@@ -231,7 +234,10 @@ extension on _WorkspaceState {
             ),
             Divider(
               key: const Key('workspace-navigation-footer-rule'),
-              color: c.outline,
+              color: ui.liquid || drawer
+                  ? c.outline.withValues(alpha: .6)
+                  : c.outline,
+              thickness: KStroke.border,
               height: KStroke.border,
             ),
             const SizedBox(height: KSpace.sm),
@@ -282,11 +288,14 @@ extension on _WorkspaceState {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Image.asset(
-            'assets/branding/keelune-mark.png',
-            width: KIconSize.lg,
-            height: KIconSize.lg,
-            semanticLabel: rail ? (readOnly ? '$label，只读' : label) : null,
+          ClipRRect(
+            borderRadius: BorderRadius.circular(KRadius.chip),
+            child: Image.asset(
+              'assets/branding/keelune-mark.png',
+              width: KIconSize.entrySlot,
+              height: KIconSize.entrySlot,
+              semanticLabel: rail ? (readOnly ? '$label，只读' : label) : null,
+            ),
           ),
           if (rail && readOnly)
             PositionedDirectional(
@@ -342,7 +351,7 @@ extension on _WorkspaceState {
                 label,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: ui.style(ui.type.section),
+                style: ui.style(KTypeTokens.workspaceVaultTitle),
               ),
               if (readOnly)
                 Text(
@@ -421,11 +430,13 @@ class _NavigationRow extends StatelessWidget {
     this.count,
     this.selected = false,
     this.tonalCommand = false,
+    this.iconSolid,
     this.focusNode,
   });
   final String label;
   final Widget icon;
   final Color fill, ink;
+  final Color? iconSolid;
   final bool rail, selected, tonalCommand;
   final int depth;
   final int? count;
@@ -434,22 +445,33 @@ class _NavigationRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    final artwork = IconTheme.merge(
-      data: IconThemeData(size: KIconSize.md, color: ink),
+    final c = ui.colors;
+    final liquidLock = tonalCommand && ui.liquid;
+    final radius = liquidLock
+        ? KRadius.pill
+        : ui.liquid
+        ? KRadius.row
+        : KRadius.control;
+    final selectedInk = iconSolid ?? ink;
+    final mark = _NavigationIcon(
+      fill: tonalCommand
+          ? Colors.transparent
+          : selected
+          ? c.surface
+          : fill,
+      ink: liquidLock
+          ? c.primary
+          : selected
+          ? selectedInk
+          : ink,
+      border: selected ? selectedInk.withValues(alpha: .24) : null,
       child: icon,
-    );
-    final mark = Container(
-      width: KIconSize.lg,
-      height: KIconSize.lg,
-      alignment: Alignment.center,
-      decoration: tonalCommand
-          ? null
-          : BoxDecoration(color: fill, shape: BoxShape.circle),
-      child: artwork,
     );
     Widget row = KListAction(
       label: count == null ? label : '$label，$count 个条目',
       selected: selected,
+      liquidSelection: true,
+      cornerRadius: radius,
       onPressed: onTap,
       focusNode: focusNode,
       child: rail
@@ -484,7 +506,9 @@ class _NavigationRow extends StatelessWidget {
                       '$value',
                       style: ui.style(
                         ui.type.caption,
-                        color: ui.colors.onSurfaceVariant,
+                        color: selected
+                            ? c.onPrimaryContainer
+                            : c.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -496,7 +520,19 @@ class _NavigationRow extends StatelessWidget {
       row = DecoratedBox(
         decoration: BoxDecoration(
           color: fill,
-          borderRadius: BorderRadius.circular(KRadius.control),
+          gradient: liquidLock
+              ? KSurfaceGradient(
+                  165,
+                  colors: [
+                    Color.lerp(c.primaryContainer, c.surface, .12)!,
+                    Color.lerp(c.primaryContainer, c.primary, .20)!,
+                  ],
+                )
+              : null,
+          borderRadius: BorderRadius.circular(radius),
+          border: liquidLock
+              ? Border.all(color: Color.lerp(ui.workspaceRim, c.primary, .22)!)
+              : null,
         ),
         child: row,
       );
@@ -507,7 +543,85 @@ class _NavigationRow extends StatelessWidget {
   }
 }
 
-class _TagSheet extends StatelessWidget {
+class _NavigationIcon extends StatelessWidget {
+  const _NavigationIcon({
+    required this.fill,
+    required this.ink,
+    this.border,
+    required this.child,
+  });
+
+  final Color fill, ink;
+  final Color? border;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: KIconSize.navSlot,
+    height: KIconSize.navSlot,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: fill,
+      borderRadius: BorderRadius.circular(KRadius.tag),
+      border: border == null ? null : Border.all(color: border!),
+    ),
+    child: IconTheme.merge(
+      data: IconThemeData(size: KIconSize.md, color: ink),
+      child: child,
+    ),
+  );
+}
+
+List<Widget> _tagFilterRows(
+  KUi ui,
+  List<String> tags,
+  BrowseScopeView scope,
+  ValueChanged<BrowseScopeView> onPick, {
+  FocusNode? initialFocus,
+}) {
+  final c = ui.colors;
+  final filtering = scope.kind == ScopeKindView.tag;
+  final current = filtering && tags.contains(scope.value) ? scope.value : null;
+  final initialTag = filtering ? current : tags.firstOrNull;
+  return [
+    if (filtering)
+      KMenuRow(
+        label: '取消筛选',
+        leading: _NavigationIcon(
+          fill: c.blueC,
+          ink: c.onBlueC,
+          child: const IdentityGlyphIcon(IdentityGlyph.vault),
+        ),
+        focusNode: current == null ? initialFocus : null,
+        onPressed: () => onPick(const BrowseScopeView(kind: ScopeKindView.all)),
+      ),
+    if (tags.isEmpty)
+      Focus(
+        focusNode: filtering ? null : initialFocus,
+        canRequestFocus: !filtering && initialFocus != null,
+        child: const KMenuRow(label: '暂无标签'),
+      ),
+    for (final tag in tags)
+      Semantics(
+        selected: tag == current,
+        child: KMenuRow(
+          key: Key('workspace-tag-$tag'),
+          label: tag,
+          leading: _NavigationIcon(
+            fill: c.tealC,
+            ink: c.onTealC,
+            child: const IdentityGlyphIcon(IdentityGlyph.tag),
+          ),
+          selected: tag == current,
+          focusNode: tag == initialTag ? initialFocus : null,
+          onPressed: () =>
+              onPick(BrowseScopeView(kind: ScopeKindView.tag, value: tag)),
+        ),
+      ),
+  ];
+}
+
+class _TagSheet extends StatefulWidget {
   const _TagSheet({
     required this.tags,
     required this.scope,
@@ -520,90 +634,49 @@ class _TagSheet extends StatelessWidget {
   final ValueChanged<BrowseScopeView> onPick;
 
   @override
+  State<_TagSheet> createState() => _TagSheetState();
+}
+
+class _TagSheetState extends State<_TagSheet> {
+  final _initialFocus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _initialFocus.requestFocus();
+      if (_initialFocus.context case final target?) {
+        Scrollable.ensureVisible(target);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _initialFocus.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    return Semantics(
-      scopesRoute: true,
-      namesRoute: true,
-      label: '标签',
-      explicitChildNodes: true,
-      child: Material(
-        color: ui.colors.surface,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(KRadius.dialog),
-          side: BorderSide(color: ui.colors.outline, width: KStroke.border),
-        ),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * .65,
-            maxWidth: KLayout.dialogMax,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  KSpace.lg,
-                  KSpace.sm,
-                  KSpace.sm,
-                  0,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text('标签', style: ui.style(ui.type.section)),
-                    ),
-                    KIconAction(
-                      label: '关闭标签筛选',
-                      glyph: Glyph.close,
-                      autofocus: true,
-                      onPressed: onClose,
-                    ),
-                  ],
-                ),
-              ),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.all(KSpace.sm),
-                  children: [
-                    if (scope.kind == ScopeKindView.tag)
-                      _NavigationRow(
-                        label: '取消筛选',
-                        icon: const GlyphIcon(Glyph.close),
-                        ink: ui.colors.onBlueC,
-                        fill: ui.colors.blueC,
-                        rail: false,
-                        onTap: () => onPick(
-                          const BrowseScopeView(kind: ScopeKindView.all),
-                        ),
-                      ),
-                    if (tags.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.all(KSpace.lg),
-                        child: Text('暂无标签', style: ui.style(ui.type.body)),
-                      ),
-                    for (final tag in tags)
-                      _NavigationRow(
-                        key: Key('workspace-tag-$tag'),
-                        label: tag,
-                        icon: const IdentityGlyphIcon(IdentityGlyph.tag),
-                        ink: ui.colors.onTealC,
-                        fill: ui.colors.tealC,
-                        rail: false,
-                        selected:
-                            scope.kind == ScopeKindView.tag &&
-                            scope.value == tag,
-                        onTap: () => onPick(
-                          BrowseScopeView(kind: ScopeKindView.tag, value: tag),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+    return KDialogShell(
+      semanticLabel: '标签',
+      showClose: false,
+      compact: false,
+      onClose: widget.onClose,
+      maxWidth: KPopover.tagFilterWidth,
+      maxHeight: MediaQuery.sizeOf(context).height * .65,
+      bodyPadding: const EdgeInsets.all(KControlShared.menuInset),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: _tagFilterRows(
+          ui,
+          widget.tags,
+          widget.scope,
+          widget.onPick,
+          initialFocus: _initialFocus,
         ),
       ),
     );

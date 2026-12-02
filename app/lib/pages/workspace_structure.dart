@@ -99,15 +99,34 @@ class _StructureMenu extends StatelessWidget {
   );
 }
 
+KMenuRow _removeMenuRow({
+  Key? key,
+  required bool recycled,
+  required bool? recycleEnabled,
+  required VoidCallback onPressed,
+}) => KMenuRow(
+  key: key,
+  label: switch ((recycled, recycleEnabled)) {
+    (true, _) || (_, false) => '永久删除…',
+    (false, true) => '移入回收站',
+    (false, null) => '删除…',
+  },
+  destructive: recycled || recycleEnabled == false,
+  leading: const GlyphIcon(Glyph.trash),
+  onPressed: onPressed,
+);
+
 class _EntryStructureMenu extends StatelessWidget {
   const _EntryStructureMenu({
     super.key,
     required this.entry,
     required this.onOpen,
+    this.recycleEnabled,
     this.child,
   });
 
   final BrowseEntryView entry;
+  final bool? recycleEnabled;
   final ValueChanged<_StructureRequest> onOpen;
   final Widget? child;
 
@@ -132,10 +151,10 @@ class _EntryStructureMenu extends StatelessWidget {
             leading: const GlyphIcon(Glyph.move),
             onPressed: () => open(StructureIntentKindView.move),
           ),
-        KMenuRow(
+        _removeMenuRow(
           key: const Key('workspace-entry-remove'),
-          label: entry.recycled ? '永久删除…' : '删除条目',
-          leading: const GlyphIcon(Glyph.trash),
+          recycled: entry.recycled,
+          recycleEnabled: recycleEnabled,
           onPressed: () => open(StructureIntentKindView.remove),
         ),
       ],
@@ -151,12 +170,14 @@ class _GroupStructureMenu extends StatelessWidget {
     required this.name,
     required this.recycled,
     required this.onOpen,
+    this.recycleEnabled,
     this.child,
     this.history = const [],
   });
 
   final String group, name;
   final bool recycled;
+  final bool? recycleEnabled;
   final ValueChanged<_StructureRequest> onOpen;
   final Widget? child;
   final List<Widget> history;
@@ -208,9 +229,9 @@ class _GroupStructureMenu extends StatelessWidget {
             onPressed: () => open(StructureIntentKindView.move),
           ),
         ],
-        KMenuRow(
-          label: recycled ? '永久删除…' : '删除分组',
-          leading: const GlyphIcon(Glyph.trash),
+        _removeMenuRow(
+          recycled: recycled,
+          recycleEnabled: recycleEnabled,
           onPressed: () => open(StructureIntentKindView.remove),
         ),
         if (history.isNotEmpty) ...[
@@ -258,7 +279,6 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      FocusScope.of(context).requestFocus();
       if (widget.request.nameTitle == null) _prepare();
     });
   }
@@ -298,7 +318,10 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
         reference: _preview!.reference,
         parent: parent,
       );
-      setState(() => _targets = result);
+      setState(() {
+        _targets = result;
+        _issue = null;
+      });
     } on StructureIssueView catch (error) {
       setState(() => _issue = _structureIssueText(error));
     }
@@ -364,9 +387,11 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
     super.dispose();
   }
 
-  Widget _cancelButton() => KButton(
+  Widget _cancelButton({bool autofocus = false}) => KButton(
     '取消',
     key: const Key('workspace-structure-cancel'),
+    autofocus: autofocus,
+    capsule: true,
     onPressed: _saving ? null : cancel,
   );
 
@@ -379,46 +404,57 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
         ? '移动分组'
         : '移动条目';
     final current = targets.current;
-    return _DraftTaskPanel(
+    final ui = KUi.of(context);
+    final select = KButton(
+      restore ? '恢复到这里' : '移到这里',
+      key: const Key('workspace-structure-select'),
+      kind: KButtonKind.primary,
+      capsule: true,
+      busy: _saving,
+      onPressed: current.canSelect
+          ? () => _submit(destination: current.id)
+          : null,
+    );
+    return KDialogShell(
       title: title,
       compact: widget.compact,
-      onClose: cancel,
-      actions: [
-        _cancelButton(),
-        KButton(
-          restore ? '恢复到这里' : '移到这里',
-          key: const Key('workspace-structure-select'),
-          kind: KButtonKind.primary,
-          busy: _saving,
-          onPressed: current.canSelect
-              ? () => _submit(destination: current.id)
-              : null,
-        ),
-      ],
+      maxHeight: KReadMedia.historyHeight,
+      maxWidth: widget.compact ? double.infinity : KLayout.dialogMax,
+      showClose: false,
+      trailing: widget.compact ? _cancelButton(autofocus: true) : null,
+      footer: widget.compact
+          ? select
+          : _footerActions([_cancelButton(autofocus: true), select]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: KSpace.sm,
         children: [
-          if (!current.isRoot)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: KButton(
-                '上一级',
-                key: const Key('workspace-structure-parent'),
-                glyph: Glyph.back,
-                kind: KButtonKind.quiet,
-                onPressed: _saving ? null : () => _loadTargets(targets.parent),
+          Row(
+            spacing: KSpace.sm,
+            children: [
+              if (!current.isRoot)
+                KIconAction(
+                  key: const Key('workspace-structure-parent'),
+                  label: '上一级',
+                  glyph: Glyph.back,
+                  onPressed: _saving
+                      ? null
+                      : () => _loadTargets(targets.parent),
+                ),
+              Expanded(
+                child: Text(current.label, style: ui.style(ui.type.section)),
               ),
-            ),
-          Text(
-            current.label,
-            style: KUi.of(context).style(KUi.of(context).type.section),
+            ],
           ),
           for (final group in targets.children)
             KMenuRow(
               key: Key('workspace-structure-target-${group.id}'),
               label: group.name,
-              leading: const IdentityGlyphIcon(IdentityGlyph.folder),
+              settingsRow: true,
+              leading: IdentityGlyphIcon(
+                IdentityGlyph.folder,
+                color: ui.colors.primary,
+              ),
               status: group.hasChildren
                   ? const RotatedBox(
                       quarterTurns: 3,
@@ -433,25 +469,32 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
     );
   }
 
+  Widget _footerActions(List<Widget> actions) => Wrap(
+    alignment: WrapAlignment.end,
+    spacing: KSpace.sm,
+    runSpacing: KSpace.sm,
+    children: actions,
+  );
+
   @override
   Widget build(BuildContext context) {
     final preview = _preview;
     if (widget.request.nameTitle case final title? when preview == null) {
       final create =
           widget.request.intent.kind == StructureIntentKindView.createGroup;
-      return _DraftTaskPanel(
+      return KDialogShell(
         title: title,
-        compact: false,
         maxWidth: KLayout.groupDialogMax,
-        onClose: cancel,
-        actions: [
+        showClose: false,
+        footer: _footerActions([
           _cancelButton(),
           KButton(
             create ? '创建' : '保存',
+            capsule: true,
             kind: KButtonKind.primary,
             onPressed: _name.text.trim().isEmpty ? null : _prepare,
           ),
-        ],
+        ]),
         child: KField(
           label: '分组名称',
           fieldKey: const Key('workspace-structure-name'),
@@ -472,18 +515,18 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
         _issue == null) {
       final permanent = preview.action != StructureActionView.trash;
       final empty = preview.action == StructureActionView.emptyRecycle;
-      final subject = preview.name;
       final detail = [
         if (preview.impact case final impact?)
           '${impact.groups} 个分组，${impact.entries} 个条目。',
-        if (permanent) '删除后无法恢复。',
+        if (permanent) '条目、历史版本及附件将永久删除。此操作无法撤销。' else '可以从回收站恢复。',
       ].join();
       return KConfirmation(
         title: empty
             ? '清空回收站？'
             : permanent
-            ? (subject == null ? '永久删除？' : '永久删除「$subject」？')
-            : (subject == null ? '移入回收站？' : '将「$subject」移入回收站？'),
+            ? '永久删除？'
+            : '移入回收站？',
+        subject: preview.name,
         detail: detail,
         cancel: '取消',
         action: empty
@@ -496,19 +539,22 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
         onAction: () => _submit(),
       );
     }
-    return _DraftTaskPanel(
+    return KDialogShell(
       title: _saving ? '正在保存…' : '分组与条目',
       compact: widget.compact,
-      onClose: cancel,
-      actions: [
+      showClose: false,
+      footer: _footerActions([
         _cancelButton(),
         if (_issue != null && preview != null)
           KButton(
             '重试',
             kind: KButtonKind.primary,
-            onPressed: () => _submit(destination: _submittedDestination),
+            onPressed:
+                preview.destination == StructureDestinationKindView.choose
+                ? _loadTargets
+                : () => _submit(destination: _submittedDestination),
           ),
-      ],
+      ]),
       child: Text(_issue ?? '请稍候'),
     );
   }
