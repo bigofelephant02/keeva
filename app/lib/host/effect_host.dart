@@ -44,6 +44,13 @@ FileSelectionView? _selection(PickedFile? value) => value == null
         writable: value.writable,
       );
 
+bool usesDesktopWindows(TargetPlatform platform) => switch (platform) {
+  TargetPlatform.macOS ||
+  TargetPlatform.windows ||
+  TargetPlatform.linux => true,
+  _ => false,
+};
+
 class EffectHost {
   EffectHost(this._platform, {bool observeSystemEvents = true}) {
     if (observeSystemEvents) {
@@ -52,7 +59,7 @@ class EffectHost {
         (file) => run(fileDropped(handle: file.handle)),
       );
     }
-    if (_multiWindow) {
+    if (usesDesktopWindows(defaultTargetPlatform)) {
       _peer = _platform.stateChanges().listen((_) => _changes.add(null));
     }
   }
@@ -68,7 +75,6 @@ class EffectHost {
   StreamSubscription<void>? _peer;
   bool _disposed = false;
 
-  static bool get _multiWindow => defaultTargetPlatform == TargetPlatform.macOS;
   Stream<EventView> get events => _events.stream;
   Stream<void> get changes => _changes.stream;
 
@@ -88,7 +94,7 @@ class EffectHost {
   Future<void> notifyChanged() async {
     if (_disposed) return;
     _changes.add(null);
-    if (_multiWindow) {
+    if (usesDesktopWindows(defaultTargetPlatform)) {
       try {
         await _platform.notifyStateChanged();
       } on MissingPluginException {

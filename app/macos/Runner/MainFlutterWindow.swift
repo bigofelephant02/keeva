@@ -86,12 +86,34 @@ let launchSurface = NSColor(name: nil) { appearance in
     : .white
 }
 
-private final class SettingsWindow: NSWindow {
-  func restorePosition(using name: NSWindow.FrameAutosaveName) {
-    // 旧版保存了可调整窗口的完整 frame。只沿用左上角。
-    if !setFrameUsingName(name, force: true) { center() }
+private final class SettingsWindow: NSWindow, NSWindowDelegate {
+  weak var platform: PlatformChannel?
+  private var closeRequest: UUID?
+
+  func windowShouldClose(_ sender: NSWindow) -> Bool {
+    guard let platform, closeRequest == nil else { return false }
+    let request = UUID()
+    closeRequest = request
+    DispatchQueue.main.async { [weak self] in
+      guard self?.closeRequest == request else { return }
+      platform.requestClose(id: request.uuidString, scope: "window") { [weak self] approved in
+        guard let self, closeRequest == request else { return }
+        closeRequest = nil
+        if approved { close() }
+      }
+    }
+    return false
+  }
+
+  func windowWillClose(_ notification: Notification) {
+    closeRequest = nil
+  }
+
+  func restoreGeometry(using name: NSWindow.FrameAutosaveName) {
+    let restored = setFrameUsingName(name, force: true)
+    if !restored { center() }
     setFrameAutosaveName(name)
-    fitToScreen(keepVisible: true)
+    fitToScreen(restoring: restored, keepVisible: true)
 
     let notifications = NotificationCenter.default
     notifications.addObserver(self, selector: #selector(changedScreen(_:)),
@@ -104,16 +126,17 @@ private final class SettingsWindow: NSWindow {
     fitToScreen(keepVisible: notification.name == NSApplication.didChangeScreenParametersNotification)
   }
 
-  private func fitToScreen(keepVisible: Bool) {
+  private func fitToScreen(restoring: Bool = false, keepVisible: Bool) {
     guard let visible = (screen ?? NSScreen.main)?.visibleFrame else { return }
-    let ideal = frameRect(forContentRect: NSRect(origin: .zero, size: SettingsWindowTokens.initial))
-    let size = NSSize(width: min(ideal.width, visible.width), height: min(ideal.height, visible.height))
-    guard keepVisible || frame.size != size else { return }
-    let origin = NSPoint(
-      x: min(max(frame.minX, visible.minX), visible.maxX - size.width),
-      y: min(max(frame.maxY - size.height, visible.minY), visible.maxY - size.height))
-    let target = NSRect(origin: origin, size: size)
-    if target != frame { setFrame(target, display: isVisible) }
+    let current = frame
+    let target = SettingsWindowGeometry.fittedFrame(current, contentSize: contentRect(forFrameRect: current).size,
+                                                    visible: visible, restoring: restoring)
+    let available = contentRect(forFrameRect: visible).size
+    contentMinSize = NSSize(width: min(SettingsWindowTokens.minimum.width, available.width),
+                            height: min(SettingsWindowTokens.minimum.height, available.height))
+    if target != frame && (keepVisible || target.size != frame.size) {
+      setFrame(target, display: isVisible)
+    }
   }
 }
 
@@ -123,49 +146,70 @@ enum ChildWindows {
   private static var open: [String: NSWindow] = [:]
   private static var observers: [String: NSObjectProtocol] = [:]
 
+  private static var draining: [String: DispatchGroup] = [:]
   private static let closing = DispatchGroup()
+  private static var terminating = false
 
-  static func open(main: String, id: String, title: String) {
+  static func open(main: String, id: String, title: String, result: @escaping FlutterResult) {
+    guard !terminating else { return result(FlutterError(code: "closing", message: nil, details: nil)) }
+    if let pending = draining[id] {
+      pending.notify(queue: .main) { open(main: main, id: id, title: title, result: result) }
+      return
+    }
     if let w = open[id] {
+      if w.isMiniaturized { w.deminiaturize(nil) }
       w.makeKeyAndOrderFront(nil)
       NSApp.activate(ignoringOtherApps: true)
-      return
+      return result(nil)
     }
     let project = FlutterDartProject()
     let controller = FlutterViewController(project: project)
     // 与主窗口相同：首帧前先铺底色，否则打开时先黑一下。
     controller.backgroundColor = launchSurface
-    controller.engine.run(withEntrypoint: main)
+    guard controller.engine.run(withEntrypoint: main) else {
+      return result(FlutterError(code: "failed", message: nil, details: nil))
+    }
     let window = SettingsWindow(
       contentRect: NSRect(origin: .zero, size: SettingsWindowTokens.initial),
-      styleMask: [.titled, .closable, .miniaturizable],
+      styleMask: [.titled, .closable, .miniaturizable, .resizable],
       backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
     window.contentViewController = controller
     window.backgroundColor = launchSurface
     window.setContentSize(SettingsWindowTokens.initial)
-    window.standardWindowButton(.zoomButton)?.isEnabled = false
     window.collectionBehavior = [.fullScreenNone]
     window.title = title
-    window.restorePosition(using: "Keelune-\(id)")
+    window.restoreGeometry(using: "Keelune-\(id)")
     RegisterGeneratedPlugins(registry: controller)
     let channel = PlatformChannel(messenger: controller.engine.binaryMessenger, window: window)
+    window.platform = channel
+    window.delegate = window
     observers[id] = NotificationCenter.default.addObserver(
       forName: NSWindow.willCloseNotification, object: window, queue: .main
     ) { _ in
       if let o = observers.removeValue(forKey: id) { NotificationCenter.default.removeObserver(o) }
+      window.saveFrame(usingName: window.frameAutosaveName)
+      window.setFrameAutosaveName("")
       open.removeValue(forKey: id)
+      let pending = DispatchGroup()
+      pending.enter()
+      draining[id] = pending
       closing.enter()
       channel.prepareToClose(windowOnly: true) {
+        channel.notifyStateChanged()
         controller.engine.shutDownEngine()
+        draining.removeValue(forKey: id)
+        pending.leave()
         closing.leave()
       }
     }
     open[id] = window
     window.makeKeyAndOrderFront(nil)
+    result(nil)
   }
 
   static func closeAll(completion: @escaping () -> Void) {
+    terminating = true
     for window in Array(open.values) { window.close() }
     closing.notify(queue: .main, execute: completion)
   }
@@ -183,6 +227,7 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
   private let events: FlutterEventChannel
   private weak var window: NSWindow?
   private var sink: FlutterEventSink?
+  private var hasListened = false
   private var menuItems: [String: Bool] = [:]
   private var panels: [ObjectIdentifier: NSSavePanel] = [:]
   private var observers: [(NotificationCenter, NSObjectProtocol)] = []
@@ -329,14 +374,17 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
     // Temporary multi-window transport. Remove with the separate settings window.
     case "stateChanged":
       // 发起窗口已经刷新。其他窗口只接收无负载的变化通知。
-      NotificationCenter.default.post(name: PlatformChannel.stateChanged, object: self)
+      notifyStateChanged()
       result(nil)
     case "openWindow":
       guard let main = args["main"] as? String, let id = args["id"] as? String else {
         return result(invalid())
       }
-      ChildWindows.open(main: main, id: id, title: args["title"] as? String ?? "")
+      ChildWindows.open(main: main, id: id, title: args["title"] as? String ?? "", result: result)
+    case "closeWindow":
+      guard let child = window as? SettingsWindow else { return result(invalid()) }
       result(nil)
+      DispatchQueue.main.async { child.performClose(nil) }
     case "keychainPut":
       guard let account = args["account"] as? String,
         let bytes = (args["bytes"] as? FlutterStandardTypedData)?.data,
@@ -483,7 +531,10 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
       events.setStreamHandler(nil)
       completion()
     }
-    let timeout = DispatchWorkItem { reply.finish(false) }
+    // 已接入事件通道的子引擎必须归还在途回执。启动未完成才允许超时清理。
+    let timeout = DispatchWorkItem { [self] in
+      if !windowOnly || !hasListened { reply.finish(false) }
+    }
     DispatchQueue.main.asyncAfter(deadline: .now() + 10, execute: timeout)
     methods.invokeMethod(windowOnly ? "windowWillClose" : "applicationWillTerminate",
                          arguments: nil) { response in
@@ -501,6 +552,10 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
 
   private func invalid() -> FlutterError {
     FlutterError(code: "invalidArgument", message: nil, details: nil)
+  }
+
+  func notifyStateChanged() {
+    NotificationCenter.default.post(name: Self.stateChanged, object: self)
   }
 
   /// 上报菜单项被选中；打开什么由 Flutter 决定。
@@ -536,6 +591,7 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
   func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
     removeObservers()
     sink = events
+    hasListened = true
     let local = NotificationCenter.default
     if window is MainFlutterWindow {
       observe(DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsLocked"), "screenLocked")

@@ -10,6 +10,7 @@ import 'package:flutter/services.dart'
         KeyEvent,
         LogicalKeyboardKey,
         MissingPluginException,
+        PlatformException,
         UndoDirection,
         UndoManager;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
@@ -216,6 +217,21 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _settings() async {
+    if (usesDesktopWindows(Theme.of(context).platform)) {
+      try {
+        // TODO: 接入 Windows 和 Linux Runner 的原生窗口端口。
+        await widget.platform.openWindow(
+          'settingsMain',
+          'settings',
+          title: '设置',
+        );
+      } on MissingPluginException {
+        if (mounted) KStatusToast.show(context, '此平台暂不支持设置窗口');
+      } on PlatformException {
+        if (mounted) KStatusToast.show(context, '无法打开设置窗口');
+      }
+      return;
+    }
     if (_settingsRoute != null || ModalRoute.of(context)?.isCurrent != true) {
       return;
     }
@@ -282,9 +298,6 @@ class _AppShellState extends State<AppShell> {
         key: _workspaceKey,
         target: _view.target,
         onSettings: _settings,
-        menuSelections: widget.platform.menuSelections().where(
-          (_) => _settingsRoute == null,
-        ),
         onEditMenuChanged: _hasNativeEditMenu ? _queueMenuItems : null,
         host: widget.host,
         onLock: () => widget.host.run(lock()),

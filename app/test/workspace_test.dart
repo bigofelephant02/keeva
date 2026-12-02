@@ -33,8 +33,8 @@ void main() {
     api.favoriteRequests.clear();
   });
 
-  testWidgets('桌面设置入口可通过键盘打开并恢复焦点', (t) async {
-    await mountWorkspace(t, api);
+  testWidgets('移动端设置路由返回后恢复键盘焦点', (t) async {
+    await mountWorkspace(t, api, inputPlatform: TargetPlatform.android);
     final settings = workspaceKey('workspace-settings');
     expect(settings.hitTestable(), findsOneWidget);
     await t.tap(settings);

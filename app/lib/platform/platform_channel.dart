@@ -155,6 +155,9 @@ class PlatformChannel {
         'title': title,
       });
 
+  /// 关闭发起调用的附加窗口。
+  Future<void> closeWindow() => _methods.invokeMethod<void>('closeWindow');
+
   /// 文件拖入事件。
   Stream<DroppedFile> fileDrops() =>
       _stream.where((e) => e is Map && e['event'] == 'fileDropped').map((e) {

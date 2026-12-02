@@ -34,6 +34,9 @@
 		7684323D94F6318DCC3C2B33 /* ScopedFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = F86814F07F40BCBDFE9BB588 /* ScopedFiles.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		993F7F7C90D43D64E087BF8A /* SecureStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDB5FDA3457BA1959B337931 /* SecureStore.swift */; };
+		7C0B4F80D065477D82A6D7C0 /* SettingsWindowGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8048354DB28F4331A88D38AF /* SettingsWindowGeometry.swift */; };
+		F9E07A114D6742EBBC9E2761 /* SettingsWindowGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8048354DB28F4331A88D38AF /* SettingsWindowGeometry.swift */; };
+		37578E7E65F749959995ECE6 /* SettingsWindowTokens.g.swift in Sources */ = {isa = PBXBuildFile; fileRef = 616CA2589FB64141973F6705 /* SettingsWindowTokens.g.swift */; };
 		AD3FC31A08B144FFB74971B7 /* SettingsWindowTokens.g.swift in Sources */ = {isa = PBXBuildFile; fileRef = 616CA2589FB64141973F6705 /* SettingsWindowTokens.g.swift */; };
 		AFE096A8C40A6634F1260A86 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F02305428C799134C7EC00D1 /* Cocoa.framework */; };
 		C5C7869D386928C2862DA652 /* ScopedFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = F86814F07F40BCBDFE9BB588 /* ScopedFiles.swift */; };
@@ -90,6 +93,7 @@
 		33E5194F232828860026EE4D /* AppInfo.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = AppInfo.xcconfig; sourceTree = "<group>"; };
 		54F154773308130C3F0729E7 /* PlatformTestHost.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PlatformTestHost.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5DB0B612F43806E4BE29C2C2 /* main.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		8048354DB28F4331A88D38AF /* SettingsWindowGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowGeometry.swift; sourceTree = "<group>"; };
 		616CA2589FB64141973F6705 /* SettingsWindowTokens.g.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowTokens.g.swift; sourceTree = "<group>"; };
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
@@ -196,6 +200,7 @@
 				33CC10F02044A3C60003C045 /* AppDelegate.swift */,
 				4DAF5943473A43DE91EC1653 /* AppCloseRequests.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
+				8048354DB28F4331A88D38AF /* SettingsWindowGeometry.swift */,
 				616CA2589FB64141973F6705 /* SettingsWindowTokens.g.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
@@ -327,10 +332,10 @@
 			};
 			buildConfigurationList = 33CC10E82044A3C60003C045 /* Build configuration list for PBXProject "Runner" */;
 			compatibilityVersion = "Xcode 9.3";
-			developmentRegion = en;
+			developmentRegion = "zh-Hans";
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				en,
+				"zh-Hans",
 				Base,
 			);
 			mainGroup = 33CC10E42044A3C60003C045;
@@ -421,6 +426,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F9E07A114D6742EBBC9E2761 /* SettingsWindowGeometry.swift in Sources */,
+				37578E7E65F749959995ECE6 /* SettingsWindowTokens.g.swift in Sources */,
 				331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */,
 				293CD5FEDE11402D965F216A /* AppCloseRequests.swift in Sources */,
 				7684323D94F6318DCC3C2B33 /* ScopedFiles.swift in Sources */,
@@ -433,6 +440,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
+				7C0B4F80D065477D82A6D7C0 /* SettingsWindowGeometry.swift in Sources */,
 				AD3FC31A08B144FFB74971B7 /* SettingsWindowTokens.g.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				2FD65CD4DD32449BA6E30749 /* AppCloseRequests.swift in Sources */,

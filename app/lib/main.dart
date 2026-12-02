@@ -65,12 +65,29 @@ Future<void> settingsMain() async {
   );
   const platform = PlatformChannel();
   final host = EffectHost(platform, observeSystemEvents: false);
-  platform.setCloseHandler('windowWillClose', () async {
-    runApp(const SizedBox.shrink());
-    await host.drain();
-    host.dispose();
-  });
-  runApp(KeeluneApp.settings(host: host, platform: platform));
+  runApp(bindSettingsWindow(host, platform));
+}
+
+KeeluneApp bindSettingsWindow(EffectHost host, PlatformChannel platform) {
+  final page = GlobalKey<AppSettingsPageState>();
+  platform.setCloseHandler(
+    'windowWillClose',
+    () async {
+      runApp(const SizedBox.shrink());
+      await host.drain();
+      host.dispose();
+    },
+    onRequest: (_, scope) async {
+      final settings = page.currentState;
+      if (scope != 'window' || settings == null) return false;
+      return settings.canLeave();
+    },
+  );
+  return KeeluneApp.settings(
+    host: host,
+    platform: platform,
+    settingsPageKey: page,
+  );
 }
 
 ({KColorStyle style, ThemeMode mode, KSurfaceMaterial material, KIconPack pack})
@@ -108,16 +125,19 @@ class KeeluneApp extends StatefulWidget {
     required this.host,
     required this.platform,
     this.navigatorKey,
-  }) : settingsWindow = false;
+  }) : settingsWindow = false,
+       settingsPageKey = null;
   const KeeluneApp.settings({
     super.key,
     required this.host,
     required this.platform,
+    this.settingsPageKey,
   }) : settingsWindow = true,
        navigatorKey = null;
 
   final EffectHost host;
   final PlatformChannel platform;
+  final GlobalKey<AppSettingsPageState>? settingsPageKey;
   final bool settingsWindow;
   final GlobalKey<NavigatorState>? navigatorKey;
 
@@ -190,7 +210,12 @@ class _KeeluneAppState extends State<KeeluneApp> {
         ),
       ),
       home: widget.settingsWindow
-          ? AppSettingsPage(host: widget.host)
+          ? AppSettingsPage(
+              key: widget.settingsPageKey,
+              host: widget.host,
+              platform: widget.platform,
+              standaloneWindow: true,
+            )
           : AppShell(host: widget.host, platform: widget.platform),
     );
   }

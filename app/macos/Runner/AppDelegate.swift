@@ -98,14 +98,8 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate {
     editMenu?.update()
   }
 
-  /// MainMenu.xib「Preferences…」（⌘,）的动作。
+  /// 应用菜单和文件菜单共用设置入口。主引擎接收菜单事件。
   @objc func openAppSettings(_ sender: Any?) {
-    let main = NSApp.windows.compactMap { $0 as? MainFlutterWindow }.first
-    main?.platform?.menuSelected("appSettings")
-  }
-
-  @objc func openLibrarySettings(_ sender: Any?) {
-    let main = NSApp.windows.compactMap { $0 as? MainFlutterWindow }.first
-    main?.platform?.menuSelected("librarySettings")
+    (mainFlutterWindow as? MainFlutterWindow)?.platform?.menuSelected("appSettings")
   }
 }

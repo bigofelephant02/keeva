@@ -5,6 +5,36 @@ import Security
 import XCTest
 
 final class RunnerTests: XCTestCase {
+  func testSettingsWindowRestoresUserSizeAndPosition() {
+    let frame = NSRect(x: -1150, y: 40, width: 920, height: 704)
+    let visible = NSRect(x: -1280, y: 0, width: 1280, height: 800)
+    XCTAssertEqual(SettingsWindowGeometry.fittedFrame(frame, contentSize: NSSize(width: 920, height: 680),
+                                                       visible: visible, restoring: true), frame)
+  }
+
+  func testSettingsWindowMigratesOldFixedSizeAtSavedTopLeft() {
+    let frame = NSRect(x: 80, y: 340, width: 640, height: 344)
+    let visible = NSRect(x: 0, y: 0, width: 1440, height: 900)
+    let migrated = SettingsWindowGeometry.fittedFrame(frame, contentSize: NSSize(width: 640, height: 320),
+                                                      visible: visible, restoring: true)
+    XCTAssertEqual(migrated, NSRect(x: 80, y: 80, width: 780, height: 604))
+  }
+
+  func testSettingsWindowFitsSmallScreenAfterDisplayDisconnects() {
+    let frame = NSRect(x: -1180, y: 400, width: 990, height: 650)
+    let visible = NSRect(x: 0, y: 45, width: 600, height: 410)
+    XCTAssertEqual(SettingsWindowGeometry.fittedFrame(frame, contentSize: NSSize(width: 990, height: 626),
+                                                       visible: visible, restoring: false), visible)
+  }
+
+  func testSettingsWindowEnforcesMinimumAfterScreenGrows() {
+    let frame = NSRect(x: 0, y: 200, width: 600, height: 410)
+    let visible = NSRect(x: 0, y: 0, width: 1440, height: 900)
+    let expanded = SettingsWindowGeometry.fittedFrame(frame, contentSize: NSSize(width: 600, height: 386),
+                                                      visible: visible, restoring: false)
+    XCTAssertEqual(expanded, NSRect(x: 0, y: 126, width: 640, height: 484))
+  }
+
   func testProgrammaticTerminationWaitsForTheActiveCloseReceipt() throws {
     var requests = AppCloseRequests()
     let active = try XCTUnwrap(requests.begin())

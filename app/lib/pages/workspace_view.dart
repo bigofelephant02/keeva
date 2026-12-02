@@ -7,7 +7,6 @@ class Workspace extends StatefulWidget {
     required this.onLock,
     this.target,
     this.onSettings,
-    this.menuSelections,
     this.onEditMenuChanged,
   });
 
@@ -15,7 +14,6 @@ class Workspace extends StatefulWidget {
   final VoidCallback onLock;
   final VaultSummary? target;
   final VoidCallback? onSettings;
-  final Stream<String>? menuSelections;
   final VoidCallback? onEditMenuChanged;
 
   @override
@@ -64,7 +62,6 @@ class _WorkspaceState extends State<Workspace> {
   FocusNode? _librarySettingsOrigin;
   BigInt? _librarySettingsReadback;
   BigInt? _credentialReadback;
-  StreamSubscription<String>? _menus;
   late final StreamSubscription<void> _saveBlockUpdates;
   SaveBlockKindView? _saveBlock;
   bool _undoBusy = false;
@@ -90,9 +87,6 @@ class _WorkspaceState extends State<Workspace> {
       if (!mounted) return;
       final block = saveBlockKind();
       if (block != _saveBlock) setState(() => _saveBlock = block);
-    });
-    _menus = widget.menuSelections?.listen((item) {
-      if (mounted && item == 'librarySettings') _openLibrarySettings();
     });
   }
 
@@ -732,7 +726,6 @@ class _WorkspaceState extends State<Workspace> {
 
   @override
   void dispose() {
-    _menus?.cancel();
     _saveBlockUpdates.cancel();
     _debounce?.cancel();
     _searchFocus.dispose();

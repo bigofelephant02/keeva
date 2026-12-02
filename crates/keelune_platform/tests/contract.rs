@@ -135,11 +135,11 @@ fn native_and_flutter_channel_methods_match_the_capability_inventory() {
             literal.split_once('\'').unwrap().0
         })
         .collect();
-    // Temporary multi-window transport belongs to Stage 5 retirement.
+    // UI-only window ports accompany the Rust effect inventory.
     let expected: BTreeSet<_> = CAPABILITIES
         .iter()
         .copied()
-        .chain(["openWindow", "stateChanged"])
+        .chain(["openWindow", "closeWindow", "stateChanged"])
         .collect();
     assert_eq!(native_calls, expected);
     assert_eq!(flutter_calls, expected);

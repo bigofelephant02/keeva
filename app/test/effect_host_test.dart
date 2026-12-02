@@ -453,50 +453,58 @@ void main() {
     expect(api.outcomes.single, OutcomeInput.clipboardWritten(token: token));
   });
 
-  test('两台引擎均刷新，只有发起引擎执行面板并交回回执', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-    final mainChanges = StreamController<void>.broadcast();
-    final settingsChanges = StreamController<void>.broadcast();
-    addTearDown(mainChanges.close);
-    addTearDown(settingsChanges.close);
-    final mainPlatform = _Platform(
-      peer: mainChanges.stream,
-      send: () => settingsChanges.add(null),
-    );
-    final settingsPlatform = _Platform(
-      peer: settingsChanges.stream,
-      send: () => mainChanges.add(null),
-    );
-    final main = host(mainPlatform);
-    final settings = host(settingsPlatform);
-    var mainReads = 0, settingsReads = 0;
-    addTearDown(main.changes.listen((_) => mainReads++).cancel);
-    addTearDown(settings.changes.listen((_) => settingsReads++).cancel);
-    await main.run(reply([], changed: true));
-    await Future<void>.delayed(Duration.zero);
-    expect((mainReads, settingsReads), (1, 1));
-    final pending = settings.run(
-      reply([
-        EffectView.pickOpenFile(token: token, extensions: ['kdbx']),
-      ], changed: true),
-    );
-    await Future<void>.delayed(Duration.zero);
-    expect((mainReads, settingsReads), (2, 2));
-    expect(mainPlatform.calls, ['stateChanged']);
-    expect(settingsPlatform.calls, ['stateChanged', 'kdbx']);
-    var drained = false;
-    final closing = settings.drain().then((_) => drained = true);
-    await Future<void>.delayed(Duration.zero);
-    expect(drained, isFalse);
-    settingsPlatform.picked.complete(null);
-    await pending;
-    await closing;
-    expect(api.outcomes.single, OutcomeInput.openFilePicked(token: token));
-  });
+  for (final platform in [
+    TargetPlatform.macOS,
+    TargetPlatform.windows,
+    TargetPlatform.linux,
+  ]) {
+    test('$platform 两台引擎均刷新，只有发起引擎执行面板并交回回执', () async {
+      debugDefaultTargetPlatformOverride = platform;
+      final mainChanges = StreamController<void>.broadcast();
+      final settingsChanges = StreamController<void>.broadcast();
+      addTearDown(mainChanges.close);
+      addTearDown(settingsChanges.close);
+      final mainPlatform = _Platform(
+        peer: mainChanges.stream,
+        send: () => settingsChanges.add(null),
+      );
+      final settingsPlatform = _Platform(
+        peer: settingsChanges.stream,
+        send: () => mainChanges.add(null),
+      );
+      final main = host(mainPlatform);
+      final settings = host(settingsPlatform);
+      var mainReads = 0, settingsReads = 0;
+      addTearDown(main.changes.listen((_) => mainReads++).cancel);
+      addTearDown(settings.changes.listen((_) => settingsReads++).cancel);
+      await main.run(reply([], changed: true));
+      await Future<void>.delayed(Duration.zero);
+      expect((mainReads, settingsReads), (1, 1));
+      final pending = settings.run(
+        reply([
+          EffectView.pickOpenFile(token: token, extensions: ['kdbx']),
+        ], changed: true),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect((mainReads, settingsReads), (2, 2));
+      expect(mainPlatform.calls, ['stateChanged']);
+      expect(settingsPlatform.calls, ['stateChanged', 'kdbx']);
+      var drained = false;
+      final closing = settings.drain().then((_) => drained = true);
+      await Future<void>.delayed(Duration.zero);
+      expect(drained, isFalse);
+      settingsPlatform.picked.complete(null);
+      await pending;
+      await closing;
+      expect(api.outcomes.single, OutcomeInput.openFilePicked(token: token));
+    });
+  }
 
   testWidgets('转发系统唤醒，释放宿主时取消计时器', (t) async {
-    final stream = StreamController<String>();
-    final instance = EffectHost(_Platform(system: stream.stream));
+    final stream = StreamController<String>.broadcast();
+    final platform = _Platform(system: stream.stream);
+    final instance = EffectHost(platform);
+    host(platform); // 设置窗口仅订阅跨窗刷新。
     addTearDown(stream.close);
     stream.add('didWake');
     await t.pump();

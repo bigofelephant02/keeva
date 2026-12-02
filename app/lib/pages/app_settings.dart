@@ -1,11 +1,13 @@
-// 应用设置（product.md §11）。桌面和手机共用应用内页面。
+// 应用设置（product.md §11）。桌面窗口与移动端路由共用设置内容。
 
 import 'dart:async';
 
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart'
+    show LogicalKeyboardKey, MissingPluginException, PlatformException;
 import 'package:material_ui/material_ui.dart';
 
 import '../host/effect_host.dart';
+import '../platform/platform_channel.dart';
 import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart';
 import '../src/rust/api/vault.dart';
@@ -15,12 +17,19 @@ import '../ui/ui.dart';
 import 'access_feedback.dart';
 
 class AppSettingsPage extends StatefulWidget {
-  const AppSettingsPage({super.key, required this.host});
+  const AppSettingsPage({
+    super.key,
+    required this.host,
+    this.standaloneWindow = false,
+    this.platform = const PlatformChannel(),
+  });
 
   final EffectHost host;
+  final bool standaloneWindow;
+  final PlatformChannel platform;
 
   @override
-  State<AppSettingsPage> createState() => _AppSettingsPageState();
+  State<AppSettingsPage> createState() => AppSettingsPageState();
 }
 
 enum _Category {
@@ -59,7 +68,7 @@ const _modeLabels = {
   AppearanceModeView.dark: '深色',
 };
 
-class _AppSettingsPageState extends State<AppSettingsPage> {
+class AppSettingsPageState extends State<AppSettingsPage> {
   late final StreamSubscription<EventView> _events;
   late final AppLifecycleListener _lifecycle;
   late AppSettingsView _settings;
@@ -167,6 +176,22 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     }
   }
 
+  bool get _canRequestClose =>
+      !_busy && ModalRoute.of(context)?.isCurrent == true;
+
+  Future<bool> canLeave() async => _canRequestClose;
+
+  Future<void> _closeWindow() async {
+    if (!_canRequestClose) return;
+    try {
+      await widget.platform.closeWindow();
+    } on MissingPluginException {
+      _toast('此平台暂不支持关闭设置窗口');
+    } on PlatformException {
+      _toast('无法关闭设置窗口');
+    }
+  }
+
   void _focusAfterLayout(FocusNode target) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && target.context != null && target.canRequestFocus) {
@@ -223,7 +248,10 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
               },
               child: CallbackShortcuts(
                 bindings: {
-                  if (detailOnly || Navigator.canPop(context))
+                  if (widget.standaloneWindow)
+                    const SingleActivator(LogicalKeyboardKey.escape):
+                        _closeWindow
+                  else if (detailOnly || Navigator.canPop(context))
                     const SingleActivator(LogicalKeyboardKey.escape): detailOnly
                         ? _returnToCategories
                         : () => Navigator.maybePop(context),
@@ -242,6 +270,7 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                           excluding: detailOnly,
                           child: FocusScope(
                             node: _navScope,
+                            autofocus: widget.standaloneWindow,
                             child: _categories(ui, compact),
                           ),
                         ),
