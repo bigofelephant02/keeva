@@ -14,6 +14,7 @@ import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/totp.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_draft.dart';
+import 'package:keelune/src/rust/api/workspace_structure.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -76,17 +77,24 @@ Future<void> capture(
   });
 }
 
-ThemeData appearance(Brightness brightness, bool contrast, KColorStyle style) =>
-    keeluneTheme(
-      brightness: brightness,
-      highContrast: contrast,
-      style: style,
-      fontFamily: 'ShotLatin',
-      fontFamilyFallback: const ['ShotHan'],
-    );
+ThemeData appearance(
+  Brightness brightness,
+  bool contrast,
+  KColorStyle style, {
+  KSurfaceMaterial material = KSurfaceMaterial.liquid,
+  KIconPack iconPack = KIconPack.mingcute,
+}) => keeluneTheme(
+  brightness: brightness,
+  highContrast: contrast,
+  style: style,
+  surfaceMaterial: material,
+  iconPack: iconPack,
+  fontFamily: 'ShotLatin',
+  fontFamilyFallback: const ['ShotHan'],
+);
 
 void main() {
-  final api = CredentialsFixture();
+  final api = _WorkspaceShotFixture();
   RustLib.initMock(api: api);
   setUpAll(() {
     if (destination.isEmpty) throw StateError('请用 make shots 运行');
@@ -209,6 +217,11 @@ void main() {
         await tapWorkspace(t, 'workspace-entry-actions');
         await tapWorkspace(t, 'workspace-entry-move');
         await capture(t, boundary, 'move-target-$surface-$name');
+        if (name == 'light') {
+          await tapWorkspace(t, 'workspace-structure-target-ops');
+          expect(api.committed, isEmpty);
+          await capture(t, boundary, 'move-selected-$surface-$name');
+        }
         await tapWorkspace(t, 'workspace-structure-cancel');
         await tapWorkspace(t, 'workspace-history');
         await tapWorkspace(t, 'history-version-0');
@@ -406,6 +419,190 @@ void main() {
     });
   }
 
+  for (final (pack, material, brightness, contrast) in const [
+    (KIconPack.mingcute, KSurfaceMaterial.standard, Brightness.dark, false),
+    (KIconPack.solar, KSurfaceMaterial.liquid, Brightness.dark, false),
+    (KIconPack.phosphor, KSurfaceMaterial.standard, Brightness.light, true),
+    (KIconPack.hugeicons, KSurfaceMaterial.standard, Brightness.dark, true),
+  ]) {
+    testWidgets('三栏阅读与编辑外观 / ${pack.name}', (t) async {
+      await t.runAsync(loadFonts);
+      api.workspaceWriteRestriction = null;
+      final boundary = await mountWorkspace(
+        t,
+        api,
+        theme: appearance(
+          brightness,
+          contrast,
+          KColorStyle.ocean,
+          material: material,
+          iconPack: pack,
+        ),
+      );
+      final mode = '${contrast ? 'hc-' : ''}${brightness.name}';
+      final name = 'desktop-${pack.name}-${material.name}-$mode';
+      await tapWorkspace(t, 'entry-synthetic');
+      await capture(t, boundary, 'reader-$name');
+      await tapWorkspace(t, 'workspace-edit-entry');
+      await capture(t, boundary, 'editor-$name');
+    });
+  }
+
+  testWidgets('最小窗口的放大字号阅读与编辑', (t) async {
+    await t.runAsync(loadFonts);
+    api.workspaceWriteRestriction = null;
+    final boundary = await mountWorkspace(
+      t,
+      api,
+      size: const Size(700, 600),
+      textScale: 1.3,
+      theme: appearance(Brightness.light, false, KColorStyle.ocean),
+    );
+    await tapWorkspace(t, 'entry-synthetic');
+    await capture(t, boundary, 'minimum-reader-text130');
+    await tapWorkspace(t, 'workspace-edit-entry');
+    await capture(t, boundary, 'minimum-editor-text130');
+  });
+
+  for (final (surface, size) in const [
+    ('desktop', Size(1280, 800)),
+    ('phone', Size(390, 844)),
+  ]) {
+    testWidgets('草稿生成器填入与编辑面板 / $surface', (t) async {
+      await t.runAsync(loadFonts);
+      api.workspaceWriteRestriction = null;
+      api.browseReply = (call) => call.scope.value == 'work'
+          ? workspacePage(
+              groups: workspaceRoot.children.first.children,
+              entries: [workspaceRows.first, workspaceRows[2]],
+              scopeName: '工作',
+            )
+          : workspacePage(selectedMatches: call.selectedId != null);
+      final boundary = await mountWorkspace(
+        t,
+        api,
+        size: size,
+        theme: appearance(Brightness.light, false, KColorStyle.ocean),
+      );
+      await tapWorkspace(t, 'entry-synthetic');
+      await tapWorkspace(t, 'workspace-edit-entry');
+      await tapWorkspace(t, 'workspace-draft-group');
+      expect(find.text('选定此分组'), findsOneWidget);
+      await capture(t, boundary, 'draft-group-$surface');
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      await tapWorkspace(t, 'draft-generate-password');
+      expect(workspaceKey('generator-use').hitTestable(), findsOneWidget);
+      await capture(t, boundary, 'draft-generator-$surface');
+      await tapWorkspace(t, 'generator-use');
+      expect(api.filled, hasLength(1));
+      await capture(t, boundary, 'draft-generator-filled-$surface');
+      for (final (name, visible) in [
+        ('tags', workspaceKey('draft-tag-团队')),
+        ('totp', workspaceKey('workspace-draft-prompt-input')),
+      ]) {
+        final key = 'workspace-draft-$name';
+        await t.scrollUntilVisible(
+          workspaceKey(key),
+          280,
+          scrollable: find
+              .descendant(
+                of: workspaceKey('workspace-draft-editor'),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tapWorkspace(t, key);
+        expect(visible, findsOneWidget);
+        await capture(t, boundary, 'draft-$name-$surface');
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        await t.pumpAndSettle();
+      }
+    });
+
+    testWidgets('分组重命名、恢复选址与永久删除 / $surface', (t) async {
+      await t.runAsync(loadFonts);
+      api.workspaceWriteRestriction = null;
+      final theme = appearance(Brightness.light, false, KColorStyle.ocean);
+      api.initialWorkspaceScope = const BrowseScopeView(
+        kind: ScopeKindView.group,
+        value: 'work',
+      );
+      api.browseReply = (_) => workspacePage(
+        groups: workspaceRoot.children.first.children,
+        entries: [workspaceRows.first, workspaceRows[2]],
+        scopeName: '工作',
+      );
+      final group = await mountWorkspace(t, api, size: size, theme: theme);
+      await tapWorkspace(t, 'workspace-group-actions');
+      await t.tap(find.text('重命名分组'));
+      await t.pumpAndSettle();
+      await t.enterText(workspaceKey('workspace-structure-name'), '项目资料');
+      await t.pumpAndSettle();
+      await capture(t, group, 'rename-group-$surface');
+      await tapWorkspace(t, 'workspace-structure-cancel');
+
+      api.initialWorkspaceScope = const BrowseScopeView(
+        kind: ScopeKindView.recycle,
+      );
+      api.browseReply = (_) =>
+          workspacePage(entries: [recycledWorkspaceEntry], inRecycle: true);
+      final recycle = await mountWorkspace(t, api, size: size, theme: theme);
+      await tapWorkspace(t, 'entry-retired');
+      await tapWorkspace(t, 'workspace-entry-restore');
+      await tapWorkspace(t, 'workspace-structure-target-work');
+      expect(
+        workspaceKey('workspace-structure-select').hitTestable(),
+        findsOneWidget,
+      );
+      expect(api.committed, isEmpty);
+      await capture(t, recycle, 'restore-selected-$surface');
+      await tapWorkspace(t, 'workspace-structure-cancel');
+      await tapWorkspace(t, 'workspace-entry-actions');
+      await tapWorkspace(t, 'workspace-entry-remove');
+      expect(find.text('永久删除？'), findsOneWidget);
+      await capture(t, recycle, 'delete-permanently-$surface');
+    });
+
+    testWidgets('图片附件与删除最后一个历史版本 / $surface', (t) async {
+      await t.runAsync(loadFonts);
+      api.workspaceWriteRestriction = null;
+      api.showMedia = true;
+      // Use a bundled brand mark as a recognizable synthetic attachment.
+      api.imagePreviewBytes = File('assets/branding/keelune-mark.png')
+          .readAsBytesSync();
+      api.deleted.add(('synthetic', 'older', true));
+      final boundary = await mountWorkspace(
+        t,
+        api,
+        size: size,
+        theme: appearance(Brightness.light, false, KColorStyle.ocean),
+      );
+      await tapWorkspace(t, 'entry-synthetic');
+      final image = workspaceKey('workspace-attachment-image');
+      await t.runAsync(() async {
+        await tapWorkspace(t, 'workspace-attachment-preview');
+        // Engine image decoding uses the real clock.
+        final deadline = DateTime.now().add(const Duration(seconds: 5));
+        while (image.evaluate().isEmpty && DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          await t.pump();
+        }
+      });
+      expect(image, findsOneWidget);
+      await capture(t, boundary, 'attachment-image-$surface');
+      await tapWorkspace(t, 'workspace-media-close');
+      await tapWorkspace(t, 'workspace-history');
+      await tapWorkspace(t, 'history-version-0');
+      await tapWorkspace(t, 'workspace-history-actions');
+      await tapWorkspace(t, 'workspace-history-delete');
+      await t.tap(find.text('永久删除'));
+      await t.pumpAndSettle();
+      expect(find.text('暂无历史版本'), findsOneWidget);
+      await capture(t, boundary, 'history-empty-$surface');
+    });
+  }
+
   testWidgets('真实详情中的验证码使用固定宽度的倒计时', (t) async {
     await t.runAsync(loadFonts);
     api.totpReply = (id) => id == 'synthetic'
@@ -489,10 +686,9 @@ void main() {
         await tapWorkspace(t, 'entry-synthetic');
       }
       await capture(t, search, '$surface-readonly');
-      if (surface == 'phone') {
-        await tapWorkspace(t, 'workspace-tags');
-        await capture(t, search, '$surface-tag-filter');
-      }
+      await tapWorkspace(t, 'workspace-tags');
+      expect(workspaceKey('workspace-tag-团队'), findsOneWidget);
+      await capture(t, search, '$surface-tag-filter');
     }
   });
   testWidgets('分组下钻、标签、收藏及回收站阅读', (t) async {
@@ -558,4 +754,28 @@ void main() {
       }
     }
   });
+}
+
+class _WorkspaceShotFixture extends CredentialsFixture {
+  @override
+  StructurePreviewView crateApiWorkspaceStructureWorkspacePreviewStructure({
+    required String session,
+    required StructureIntentView intent,
+  }) {
+    final preview = super.crateApiWorkspaceStructureWorkspacePreviewStructure(
+      session: session,
+      intent: intent,
+    );
+    if (intent.kind == StructureIntentKindView.remove &&
+        intent.object?.id == recycledWorkspaceEntry.id) {
+      return StructurePreviewView(
+        reference: preview.reference,
+        action: StructureActionView.deletePermanently,
+        destination: StructureDestinationKindView.none,
+        needsConfirmation: true,
+        name: recycledWorkspaceEntry.title,
+      );
+    }
+    return preview;
+  }
 }
