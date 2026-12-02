@@ -8,22 +8,22 @@ typedef _CredentialSaveResult = ({String? issue, bool verify});
 class _LibraryCredentialsForm extends StatefulWidget {
   const _LibraryCredentialsForm({
     super.key,
-    required this.compact,
+    required this.enabled,
     required this.existingKeyFileName,
     required this.onCancel,
+    required this.onStateChanged,
     required this.onPickKeyFile,
     required this.onReleaseKeyFile,
     required this.onSubmit,
     required this.onVerify,
+    required this.onSaved,
     this.verifying = false,
-    this.onSaved,
   });
 
-  final bool compact;
+  final bool enabled;
   final bool verifying;
   final String? existingKeyFileName;
-  final VoidCallback onCancel;
-  final VoidCallback? onSaved;
+  final VoidCallback onCancel, onStateChanged, onSaved;
   final Future<_LibraryKeyFile?> Function() onPickKeyFile;
   final Future<void> Function(BigInt reference) onReleaseKeyFile;
   final Future<_CredentialSaveResult> Function({
@@ -45,6 +45,8 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
   final _current = TextEditingController();
   final _new = TextEditingController();
   final _confirmation = TextEditingController();
+  final _currentFocus = FocusNode();
+  final _verifyFocus = FocusNode();
   final _newFocus = FocusNode();
   final _confirmationFocus = FocusNode();
   final _keyFileFocus = FocusNode();
@@ -57,8 +59,23 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
   bool _saving = false;
   late bool _verify = widget.verifying;
 
-  bool get _busy => _picking || _saving;
-  bool get _editable => !_busy && !_verify;
+  bool get busy => _picking || _saving;
+  bool get dirty =>
+      !_verify &&
+      (_current.text.isNotEmpty ||
+          _new.text.isNotEmpty ||
+          _confirmation.text.isNotEmpty ||
+          _policy != _LibraryKeyFilePolicy.keep);
+  bool get _editable => widget.enabled && !busy && !_verify;
+
+  void requestInputFocus() =>
+      (_verify ? _verifyFocus : _currentFocus).requestFocus();
+
+  void _change(VoidCallback update) {
+    setState(update);
+    widget.onStateChanged();
+  }
+
   bool get _canSubmit =>
       _editable &&
       _current.text.isNotEmpty &&
@@ -104,7 +121,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
                     }
                   }),
           ),
-          onChanged: (value) => setState(() {
+          onChanged: (value) => _change(() {
             _issue = null;
             if (controller == _new) {
               _score = value.isEmpty
@@ -126,7 +143,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
   void _changePolicy(_LibraryKeyFilePolicy policy) {
     if (!_editable || policy == _policy) return;
     final previous = _picked;
-    setState(() {
+    _change(() {
       _policy = policy;
       _picked = null;
       _issue = null;
@@ -136,7 +153,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
 
   Future<void> _pickKeyFile() async {
     if (!_editable) return;
-    setState(() {
+    _change(() {
       _visible.clear();
       _picking = true;
     });
@@ -162,15 +179,15 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
       if (mounted) setState(() => _issue = '无法读取密钥文件');
     } finally {
       if (mounted) {
-        setState(() => _picking = false);
+        _change(() => _picking = false);
         _keyFileFocus.requestFocus();
       }
     }
   }
 
   Future<void> _submit() async {
-    if (_busy || (!_verify && !_canSubmit)) return;
-    setState(() {
+    if (!widget.enabled || busy || (!_verify && !_canSubmit)) return;
+    _change(() {
       _visible.clear();
       _saving = true;
     });
@@ -200,13 +217,13 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
       _clearPasswords();
       _picked = null;
     }
-    setState(() {
+    _change(() {
       _saving = false;
       _verify = result.verify;
       _issue = result.issue;
     });
     if (result.issue == null && !result.verify) {
-      (widget.onSaved ?? widget.onCancel)();
+      widget.onSaved();
     }
   }
 
@@ -216,12 +233,6 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
     _confirmation.clear();
   }
 
-  void back() {
-    if (_busy) return;
-    _clearPasswords();
-    widget.onCancel();
-  }
-
   @override
   void dispose() {
     if (!_saving) _release(_picked);
@@ -229,6 +240,8 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
     _current.dispose();
     _new.dispose();
     _confirmation.dispose();
+    _currentFocus.dispose();
+    _verifyFocus.dispose();
     _newFocus.dispose();
     _confirmationFocus.dispose();
     _keyFileFocus.dispose();
@@ -240,107 +253,105 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
     final ui = KUi.of(context);
     final existing = widget.existingKeyFileName;
     final picked = _picked;
-    return _DraftTaskPanel(
-      title: '修改主密码',
-      compact: widget.compact,
-      onClose: _busy ? null : back,
-      actions: [
-        KButton(_verify ? '关闭' : '取消', onPressed: _busy ? null : back),
-        KButton(
-          _verify ? '重新核对' : '保存',
-          key: const Key('library-credentials-save'),
-          kind: KButtonKind.primary,
-          busy: _saving,
-          onPressed: !_busy && (_verify || _canSubmit) ? _submit : null,
-        ),
-      ],
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: KSpace.sm,
-        children: [
-          if (!_verify) ...[
-            _passwordField(
-              label: '当前主密码',
-              key: 'library-current-password',
-              controller: _current,
-              autofocus: true,
-              onSubmitted: (_) => _newFocus.requestFocus(),
-            ),
-            _passwordField(
-              label: '新主密码',
-              key: 'library-new-password',
-              controller: _new,
-              focusNode: _newFocus,
-              onSubmitted: (_) => _confirmationFocus.requestFocus(),
-              supporting: KStrengthMeter(
-                empty: _new.text.isEmpty,
-                score: _score,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: KSpace.sm,
+      children: [
+        if (!_verify) ...[
+          _passwordField(
+            label: '当前主密码',
+            key: 'library-current-password',
+            controller: _current,
+            focusNode: _currentFocus,
+            autofocus: widget.enabled,
+            onSubmitted: (_) => _newFocus.requestFocus(),
+          ),
+          _passwordField(
+            label: '新主密码',
+            key: 'library-new-password',
+            controller: _new,
+            focusNode: _newFocus,
+            onSubmitted: (_) => _confirmationFocus.requestFocus(),
+            supporting: KStrengthMeter(empty: _new.text.isEmpty, score: _score),
+          ),
+          _passwordField(
+            label: '确认新主密码',
+            key: 'library-confirm-password',
+            controller: _confirmation,
+            focusNode: _confirmationFocus,
+            onSubmitted: (_) {
+              if (_policy == _LibraryKeyFilePolicy.replace && _picked == null) {
+                _keyFileFocus.requestFocus();
+              } else {
+                unawaited(_submit());
+              }
+            },
+          ),
+          Text('密钥文件', style: ui.style(ui.type.fieldLabel)),
+          ExcludeFocus(
+            excluding: !_editable,
+            child: IgnorePointer(
+              ignoring: !_editable,
+              child: KSegmentedChoice<_LibraryKeyFilePolicy>(
+                options: {
+                  _LibraryKeyFilePolicy.keep: '保留',
+                  if (existing != null) _LibraryKeyFilePolicy.remove: '移除',
+                  _LibraryKeyFilePolicy.replace: existing == null ? '选择' : '更换',
+                },
+                selected: _policy,
+                onSelected: _changePolicy,
               ),
             ),
-            _passwordField(
-              label: '确认新主密码',
-              key: 'library-confirm-password',
-              controller: _confirmation,
-              focusNode: _confirmationFocus,
-              onSubmitted: (_) {
-                if (_policy == _LibraryKeyFilePolicy.replace &&
-                    _picked == null) {
-                  _keyFileFocus.requestFocus();
-                } else {
-                  unawaited(_submit());
-                }
-              },
-            ),
-            Text('密钥文件', style: ui.style(ui.type.fieldLabel)),
-            ExcludeFocus(
-              excluding: !_editable,
-              child: IgnorePointer(
-                ignoring: !_editable,
-                child: KSegmentedChoice<_LibraryKeyFilePolicy>(
-                  options: {
-                    _LibraryKeyFilePolicy.keep: '保留',
-                    if (existing != null) _LibraryKeyFilePolicy.remove: '移除',
-                    _LibraryKeyFilePolicy.replace: existing == null
-                        ? '选择'
-                        : '更换',
-                  },
-                  selected: _policy,
-                  onSelected: _changePolicy,
-                ),
-              ),
-            ),
-            if (_policy == _LibraryKeyFilePolicy.replace)
-              KFileButton(
-                key: const Key('library-credentials-key-file'),
-                label: picked?.name ?? '选择密钥文件',
-                actionLabel: picked == null
-                    ? '选择密钥文件'
-                    : '更换密钥文件 · ${picked.name}',
-                art: EntryArt.keyFile,
-                focusNode: _keyFileFocus,
-                onPressed: _editable ? _pickKeyFile : null,
-              )
-            else if (_policy == _LibraryKeyFilePolicy.keep && existing != null)
-              Text(
-                existing,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: ui.style(
-                  ui.type.caption,
-                  color: ui.colors.onSurfaceVariant,
-                ),
-              ),
-          ],
-          if ((_issue ?? (_verify ? '暂时无法确认保存结果' : null)) case final issue?)
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                issue,
-                style: ui.style(ui.type.caption, color: ui.colors.error),
+          ),
+          if (_policy == _LibraryKeyFilePolicy.replace)
+            KFileButton(
+              key: const Key('library-credentials-key-file'),
+              label: picked?.name ?? '选择密钥文件',
+              actionLabel: picked == null
+                  ? '选择密钥文件'
+                  : '更换密钥文件 · ${picked.name}',
+              art: EntryArt.keyFile,
+              focusNode: _keyFileFocus,
+              onPressed: _editable ? _pickKeyFile : null,
+            )
+          else if (_policy == _LibraryKeyFilePolicy.keep && existing != null)
+            Text(
+              existing,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ui.style(
+                ui.type.caption,
+                color: ui.colors.onSurfaceVariant,
               ),
             ),
         ],
-      ),
+        if ((_issue ?? (_verify ? '暂时无法确认保存结果' : null)) case final issue?)
+          _librarySaveFeedback(ui, issue),
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: KSpace.sm,
+          runSpacing: KSpace.sm,
+          children: [
+            KButton(
+              _verify ? '关闭' : '取消凭据修改',
+              key: const Key('library-credentials-cancel'),
+              kind: KButtonKind.neutral,
+              onPressed: busy || !widget.enabled ? null : widget.onCancel,
+            ),
+            KButton(
+              _verify ? '重新核对' : '保存凭据',
+              key: const Key('library-credentials-save'),
+              kind: KButtonKind.primary,
+              busy: _saving,
+              focusNode: _verifyFocus,
+              autofocus: _verify && widget.enabled,
+              onPressed: widget.enabled && !busy && (_verify || _canSubmit)
+                  ? _submit
+                  : null,
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

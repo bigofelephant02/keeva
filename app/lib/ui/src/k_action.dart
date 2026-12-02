@@ -187,6 +187,7 @@ class KButton extends StatelessWidget {
     this.kind = KButtonKind.secondary,
     this.icon,
     this.glyph,
+    this.trailingGlyph,
     this.busy = false,
     this.form = false,
     this.confirmation = false,
@@ -202,7 +203,7 @@ class KButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final KButtonKind kind;
   final IconData? icon;
-  final Glyph? glyph;
+  final Glyph? glyph, trailingGlyph;
   final FocusNode? focusNode;
   final bool busy, form, confirmation, autofocus;
 
@@ -323,6 +324,10 @@ class KButton extends StatelessWidget {
           const SizedBox(width: KSpace.iconLabel),
         ],
         Flexible(child: actionLabel),
+        if (trailingGlyph case final glyph?) ...[
+          const SizedBox(width: KSpace.iconLabel),
+          GlyphIcon(glyph, size: m.buttonIcon, color: ink),
+        ],
       ],
     );
     return _KPressable(

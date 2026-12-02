@@ -11,9 +11,11 @@ class _ReaderFields extends StatefulWidget {
     this.safeNote = false,
     this.hideRevealed = false,
     this.includeTitle = false,
+    this.heading,
   });
 
   final List<FieldViewDto> fields;
+  final Widget? heading;
   final RevealedFieldView Function(String) onReveal;
   final ValueChanged<String> onCopy;
   final VoidCallback? onWebsite;
@@ -103,9 +105,17 @@ class _ReaderFieldsState extends State<_ReaderFields>
         .toList();
     allFields.sort((a, b) => _compareWorkspaceFields(a.key, b.key));
     if (allFields.isEmpty) return const SizedBox.shrink();
-    return _WorkspaceFieldCard(
+    final card = _WorkspaceFieldCard(
       rows: [for (final f in allFields) _field(context, f)],
     );
+    if (widget.heading case final heading?) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: KSpace.sm,
+        children: [heading, card],
+      );
+    }
+    return card;
   }
 
   Widget _field(BuildContext context, FieldViewDto f) {

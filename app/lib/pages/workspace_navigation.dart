@@ -201,22 +201,41 @@ extension on _WorkspaceState {
     return ColoredBox(
       color: c.container,
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: KSpace.sm,
-          vertical: KSpace.sm,
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          KSpace.md,
+          KSpace.lg,
+          KSpace.md,
+          KSpace.lg,
         ),
         child: Column(
           children: [
-            _vaultIdentity(context, rail: rail, drawer: drawer),
-            const SizedBox(height: KSpace.md),
+            ConstrainedBox(
+              key: const Key('workspace-vault-heading'),
+              constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
+              child: Center(
+                heightFactor: 1,
+                child: _vaultIdentity(context, rail: rail, drawer: drawer),
+              ),
+            ),
+            const SizedBox(height: KSpace.lg),
             Expanded(
               child: ListView(
                 key: PageStorageKey(rail ? 'rail' : 'navigation'),
-                children: rows,
+                children: [
+                  for (final (index, row) in rows.indexed) ...[
+                    if (index > 0) const SizedBox(height: KSpace.xs),
+                    row,
+                  ],
+                ],
               ),
             ),
-            Divider(color: c.outline, height: KSpace.lg),
-            if ((drawer || ui.touch) && widget.onSettings != null)
+            Divider(
+              key: const Key('workspace-navigation-footer-rule'),
+              color: c.outline,
+              height: KStroke.border,
+            ),
+            const SizedBox(height: KSpace.sm),
+            if (widget.onSettings case final openSettings?) ...[
               _NavigationRow(
                 key: const Key('workspace-settings'),
                 label: '设置',
@@ -225,10 +244,12 @@ extension on _WorkspaceState {
                 ink: c.onNeutralC,
                 rail: rail,
                 onTap: () {
-                  _scaffold.currentState?.closeDrawer();
-                  widget.onSettings!();
+                  if (drawer) _scaffold.currentState?.closeDrawer();
+                  openSettings();
                 },
               ),
+              const SizedBox(height: KSpace.xs),
+            ],
             _NavigationRow(
               key: const Key('lock'),
               label: '锁定密码库',

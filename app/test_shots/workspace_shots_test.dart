@@ -170,20 +170,26 @@ void main() {
         await tapWorkspace(t, 'workspace-library-settings');
         await capture(t, boundary, 'library-settings-$surface-$name');
         await tapWorkspace(t, 'library-credentials-open');
-        await capture(t, boundary, 'credentials-$surface-$name');
-        await t.tap(find.text('取消'));
+        await t.ensureVisible(workspaceKey('library-credentials-save'));
         await t.pumpAndSettle();
+        await capture(t, boundary, 'credentials-$surface-$name');
+        await tapWorkspace(t, 'library-credentials-cancel');
         final count = find.descendant(
           of: workspaceKey('library-settings-history-count'),
           matching: find.byType(EditableText),
         );
+        await t.ensureVisible(count);
         await t.enterText(count, '1');
         await tapWorkspace(t, 'library-settings-save');
         await capture(t, boundary, 'history-prune-$surface-$name');
-        await t.tap(find.text('取消'));
+        await t.tap(find.text('取消').hitTestable());
         await t.pumpAndSettle();
-        await t.tap(find.text('取消'));
-        await t.pumpAndSettle();
+        await tapWorkspace(
+          t,
+          surface == 'phone'
+              ? 'library-settings-back'
+              : 'library-settings-cancel',
+        );
         await t.tap(find.text('放弃修改'));
         await t.pumpAndSettle();
         await tapWorkspace(t, 'entry-synthetic');
@@ -306,7 +312,9 @@ void main() {
       ]) {
         final boundary = await mountWorkspace(t, api, size: size, theme: theme);
         await tapWorkspace(t, 'entry-synthetic');
+        await capture(t, boundary, 'alignment-reader-$surface-$name');
         await tapWorkspace(t, 'workspace-edit-entry');
+        await capture(t, boundary, 'alignment-editor-$surface-$name');
         final title = find.descendant(
           of: workspaceKey('workspace-draft-title'),
           matching: find.byType(EditableText),

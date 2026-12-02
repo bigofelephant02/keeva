@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/pages/app_settings.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/ui/glyphs.dart';
 import 'package:keelune/ui/ui.dart';
@@ -30,6 +31,24 @@ void main() {
     api.websiteRequests.clear();
     api.websiteError = null;
     api.favoriteRequests.clear();
+  });
+
+  testWidgets('桌面设置入口可通过键盘打开并恢复焦点', (t) async {
+    await mountWorkspace(t, api);
+    final settings = workspaceKey('workspace-settings');
+    expect(settings.hitTestable(), findsOneWidget);
+    await t.tap(settings);
+    await t.pumpAndSettle();
+    expect(find.byType(AppSettingsPage), findsOneWidget);
+    await tapWorkspace(t, 'settings-return');
+    final focus = FocusManager.instance.primaryFocus;
+    expect(
+      focus?.context?.findAncestorWidgetOfExactType<KListAction>(),
+      isNotNull,
+    );
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(find.byType(AppSettingsPage), findsOneWidget);
   });
 
   testWidgets('网址按钮交回当前条目的引用，拒绝打开时保留详情', (t) async {

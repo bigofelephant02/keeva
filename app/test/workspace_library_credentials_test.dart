@@ -2,11 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart'
-    show EditableText, FocusNode, Size;
+    show EditableText, FocusNode, Size, Text;
 
 import 'support/credentials_fixture.dart';
 import 'support/workspace_harness.dart';
@@ -25,7 +26,10 @@ Future<void> _openCredentials(
   if (phone) await tapWorkspace(t, 'workspace-drawer');
   await tapWorkspace(t, 'workspace-library-info');
   await tapWorkspace(t, 'workspace-library-settings');
+  expect(workspaceKey('library-current-password'), findsNothing);
   await tapWorkspace(t, 'library-credentials-open');
+  expect(find.text('当前库设置'), findsOneWidget);
+  expect(workspaceKey('library-settings-name'), findsOneWidget);
 }
 
 Future<void> _fill(WidgetTester t) async {
@@ -44,8 +48,34 @@ Future<void> _fill(WidgetTester t) async {
   }
 }
 
+class _CredentialsRetryFixture extends CredentialsFixture {
+  bool retryBusy = false;
+
+  @override
+  void resetCredentials() {
+    super.resetCredentials();
+    retryBusy = false;
+  }
+
+  @override
+  Future<ReplyView> crateApiWorkspaceSaveWorkspaceRetryCredentialsReadback({
+    required String session,
+    required BigInt reference,
+  }) async {
+    if (retryBusy) {
+      retryBusy = false;
+      verifications.add(reference);
+      throw DraftSaveIssueView.busy;
+    }
+    return super.crateApiWorkspaceSaveWorkspaceRetryCredentialsReadback(
+      session: session,
+      reference: reference,
+    );
+  }
+}
+
 void main() {
-  final api = CredentialsFixture();
+  final api = _CredentialsRetryFixture();
   RustLib.initMock(api: api);
   setUp(api.resetCredentials);
 
@@ -147,13 +177,74 @@ void main() {
     await tapWorkspace(t, 'library-credentials-save');
     expect(api.submissions, [(CredentialKeyFileChangeView.keep, null, true)]);
     expect(workspaceKey('library-new-password'), findsNothing);
-    await t.tap(find.widgetWithText(KButton, '关闭'));
+    expect(t.widget<Text>(workspaceKey('library-settings-state')).data, '待核对');
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pumpAndSettle();
-    await tapWorkspace(t, 'library-credentials-open');
+    expect(workspaceKey('library-settings-name'), findsNothing);
+    await tapWorkspace(t, 'workspace-drawer');
+    await tapWorkspace(t, 'workspace-library-info');
+    await tapWorkspace(t, 'workspace-library-settings');
+    expect(workspaceKey('library-current-password'), findsNothing);
+    api.retryBusy = true;
+    await tapWorkspace(t, 'library-credentials-save');
+    expect(t.widget<Text>(workspaceKey('library-settings-state')).data, '待核对');
     expect(workspaceKey('library-current-password'), findsNothing);
     await tapWorkspace(t, 'library-credentials-save');
-    expect(api.verifications, [api.submission]);
+    expect(api.verifications, [api.submission, api.submission]);
     expect(api.submissions, hasLength(1));
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('取消内联凭据草稿须确认，继续编辑保留输入', (t) async {
+    await _openCredentials(t, api);
+    await _fill(t);
+    final status = workspaceKey('library-settings-state');
+    expect(t.widget<Text>(status).data, '已修改');
+    await tapWorkspace(t, 'library-credentials-cancel');
+    expect(find.text('放弃凭据修改？'), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(
+      t.widget<KButton>(workspaceKey('library-credentials-save')).onPressed,
+      isNotNull,
+    );
+    await tapWorkspace(t, 'library-credentials-cancel');
+    await t.tap(find.text('放弃修改'));
+    await t.pumpAndSettle();
+    expect(workspaceKey('library-current-password'), findsNothing);
+    expect(t.widget<Text>(status).data, '未修改');
+    expect(api.submissions, isEmpty);
+  });
+
+  testWidgets('已有凭据草稿时，退出页面先询问', (t) async {
+    await _openCredentials(t, api);
+    await _fill(t);
+    await tapWorkspace(t, 'library-settings-back');
+    expect(find.text('放弃修改？'), findsOneWidget);
+    await t.tap(find.text('放弃修改'));
+    await t.pumpAndSettle();
+    expect(workspaceKey('library-settings-name'), findsNothing);
+    expect(api.submissions, isEmpty);
+  });
+
+  testWidgets('凭据提交成功保留未提交的库名', (t) async {
+    await _openCredentials(t, api);
+    final name = find.descendant(
+      of: workspaceKey('library-settings-name'),
+      matching: find.byType(EditableText),
+    );
+    await t.ensureVisible(name);
+    await t.enterText(name, '合成修改');
+    await _fill(t);
+    expect(
+      t.widget<KButton>(workspaceKey('library-settings-save')).onPressed,
+      isNull,
+    );
+    await tapWorkspace(t, 'library-credentials-save');
+    expect(workspaceKey('library-current-password'), findsNothing);
+    expect(t.widget<EditableText>(name).controller.text, '合成修改');
+    expect(api.settingsEdits, isEmpty);
+    await tapWorkspace(t, 'library-settings-save');
+    expect(api.settingsEdits.single.name, '合成修改');
   });
 }

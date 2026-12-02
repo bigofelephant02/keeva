@@ -168,7 +168,7 @@ void main() {
     await tapWorkspace(t, 'workspace-entry-actions');
     await tapWorkspace(t, 'workspace-entry-move');
     expect(find.text('移动条目'), findsOneWidget);
-    expect(find.text('工作'), findsOneWidget);
+    expect(find.text('工作').hitTestable(), findsOneWidget);
     expect(api.destinationRequests, [null]);
     expect(
       t.widget<KButton>(workspaceKey('workspace-structure-select')).onPressed,

@@ -16,6 +16,55 @@ void main() {
   final api = AccessFixture();
   RustLib.initMock(api: api);
 
+  for (final (label, size, scale, metrics) in [
+    ('窄屏', const Size(320, 844), 1.3, KControlMetrics.touch),
+    ('桌面', const Size(1280, 800), 1.3, KControlMetrics.pointer),
+  ]) {
+    testWidgets('$label标题和列表遵循工作区间距', (t) async {
+      api.browseReply = (call) => call.scope.value == 'work'
+          ? workspacePage(entries: [workspaceRows.first], scopeName: '工作')
+          : workspacePage();
+      await mountWorkspace(t, api, size: size, textScale: scale);
+      if (label == '窄屏') await tapWorkspace(t, 'workspace-drawer');
+      final navigation = t.getRect(workspaceKey('workspace-vault-heading'));
+      final all = t.getRect(workspaceKey('group-all'));
+      final favorites = t.getRect(workspaceKey('workspace-favorites'));
+      final settings = t.getRect(workspaceKey('workspace-settings'));
+      final lock = t.getRect(workspaceKey('lock'));
+      final rule = t.getRect(workspaceKey('workspace-navigation-footer-rule'));
+      expect(navigation.top, KSpace.lg);
+      expect(navigation.left, KSpace.md);
+      expect(navigation.height, greaterThanOrEqualTo(metrics.settingsRow));
+      expect(all.top - navigation.bottom, KSpace.lg);
+      expect(favorites.top - all.bottom, KSpace.xs);
+      expect(settings.top - rule.bottom, KSpace.sm);
+      expect(lock.top - settings.bottom, KSpace.xs);
+
+      await tapWorkspace(t, 'group-work');
+      final heading = t.getRect(workspaceKey('workspace-list-heading'));
+      final search = t.getRect(workspaceKey('workspace-search'));
+      final row = t.getRect(workspaceKey('entry-synthetic'));
+      expect(heading.height, greaterThanOrEqualTo(metrics.settingsRow));
+      expect(search.top - heading.bottom, KSpace.lg);
+      expect(row.top - search.bottom, KSpace.md);
+      expect(heading.left, search.left);
+      expect(search.left, row.left);
+      if (label == '窄屏') {
+        expect(heading.left, KSpace.lg);
+        expect(heading.right, size.width - KSpace.lg);
+      } else {
+        expect(heading.left, KLayout.sidebar + KStroke.border + KSpace.md);
+        expect(heading.top, navigation.top);
+      }
+
+      await tapWorkspace(t, 'entry-synthetic');
+      final reader = t.getRect(workspaceKey('workspace-reader-title'));
+      if (label == '桌面') expect(reader.top, heading.top);
+      expect(reader.left, greaterThanOrEqualTo(heading.left));
+      expect(t.takeException(), isNull);
+    });
+  }
+
   testWidgets('分组范围保留文件夹在前和 Rust 顺序，隐藏分段标题', (t) async {
     const child = GroupNodeView(
       id: 'ops',

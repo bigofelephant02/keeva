@@ -75,6 +75,7 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
+    final titleStyle = ui.style(_workspaceTitleRole(ui));
     final d = _detail;
     final entry = widget.entry;
     final modified = entry.modifiedAt;
@@ -121,21 +122,17 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.onBack case final back?)
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: ui.metrics.pageInset),
-            child: Row(
-              spacing: KSpace.xs,
-              children: [
-                KIconAction(
-                  key: const Key('workspace-back'),
-                  label: '返回',
-                  glyph: Glyph.back,
-                  onPressed: back,
-                ),
-                const Spacer(),
-                if (d != null) ...actions,
-              ],
-            ),
+          _WorkspaceEntryToolbar(
+            children: [
+              KIconAction(
+                key: const Key('workspace-back'),
+                label: '返回',
+                glyph: Glyph.back,
+                onPressed: back,
+              ),
+              const Spacer(),
+              if (d != null) ...actions,
+            ],
           ),
         if (d == null)
           Expanded(
@@ -152,85 +149,36 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
                 constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
                 child: ListView(
                   key: PageStorageKey('reader-${entry.id}'),
-                  padding: EdgeInsets.all(ui.metrics.pageInset),
+                  padding: _workspaceEntryPadding(ui),
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _EntryBadge(
-                          entry: entry,
-                          visibleTitle: entry.title,
-                          session: widget.session,
-                          large: true,
+                    _WorkspaceEntryIdentity(
+                      badge: _EntryBadge(
+                        entry: entry,
+                        visibleTitle: entry.title,
+                        session: widget.session,
+                        large: true,
+                      ),
+                      title: Text(
+                        entry.title ?? '（无标题）',
+                        key: const Key('workspace-reader-title'),
+                        style: titleStyle,
+                        strutStyle: StrutStyle.fromTextStyle(
+                          titleStyle,
+                          forceStrutHeight: true,
                         ),
-                        const SizedBox(width: KSpace.md),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                entry.title ?? '（无标题）',
-                                style: ui.style(ui.type.title),
-                              ),
-                              const SizedBox(height: KSpace.xs),
-                              Wrap(
-                                spacing: KSpace.sm,
-                                runSpacing: KSpace.xs,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  if (entry.groupName.isNotEmpty)
-                                    Text.rich(
-                                      TextSpan(
-                                        children: [
-                                          WidgetSpan(
-                                            alignment:
-                                                PlaceholderAlignment.middle,
-                                            child: IdentityGlyphIcon(
-                                              IdentityGlyph.folder,
-                                              size: KIconSize.sm,
-                                              color: c.onSurfaceVariant,
-                                            ),
-                                          ),
-                                          TextSpan(
-                                            text: '  ${entry.groupName}',
-                                          ),
-                                        ],
-                                      ),
-                                      style: ui.style(
-                                        ui.type.caption,
-                                        color: c.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  for (final tag in d.tags)
-                                    Container(
-                                      decoration: BoxDecoration(
-                                        color: c.tealC,
-                                        borderRadius: BorderRadius.circular(
-                                          KRadius.chip,
-                                        ),
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: KControlShared.chipPadH,
-                                        vertical: KControlShared.chipPadV,
-                                      ),
-                                      child: Text(
-                                        tag,
-                                        style: ui.style(
-                                          ui.type.caption,
-                                          color: c.onTealC,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (!single) ...actions,
-                      ],
+                      ),
+                      metadata: _WorkspaceReadingLocation(entry.groupName),
+                      actions: single
+                          ? null
+                          : Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              spacing: KSpace.xs,
+                              children: actions,
+                            ),
                     ),
                     const SizedBox(height: KSpace.xl),
                     _ReaderFields(
+                      heading: const _WorkspaceFieldsHeading(),
                       fields: d.fields,
                       safeNote: entry.safeNote,
                       hideRevealed: widget.hideRevealed,
@@ -242,6 +190,36 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
                       onCopy: _copy,
                       onWebsite: entry.recycled ? null : _openWebsite,
                     ),
+                    if (d.tags.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: KSpace.lg),
+                        child: Wrap(
+                          spacing: KSpace.sm,
+                          runSpacing: KSpace.xs,
+                          children: [
+                            for (final tag in d.tags)
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: c.tealC,
+                                  borderRadius: BorderRadius.circular(
+                                    KRadius.chip,
+                                  ),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: KControlShared.chipPadH,
+                                  vertical: KControlShared.chipPadV,
+                                ),
+                                child: Text(
+                                  tag,
+                                  style: ui.style(
+                                    ui.type.caption,
+                                    color: c.onTealC,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     _WorkspaceTotp(
                       key: ValueKey(widget.entry.id),
                       session: widget.session,
@@ -272,6 +250,144 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
           ),
       ],
     );
+  }
+}
+
+KTypeRole _workspaceTitleRole(KUi ui) => KTypeRole(
+  ui.type.title.size,
+  ui.type.title.line,
+  KTypeTokens.workspaceHeading.weight,
+);
+
+EdgeInsetsGeometry _workspaceEntryPadding(KUi ui) =>
+    EdgeInsetsDirectional.fromSTEB(
+      ui.metrics.pageInset,
+      KSpace.lg,
+      ui.metrics.pageInset,
+      ui.metrics.pageInset,
+    );
+
+class _WorkspaceEntryToolbar extends StatelessWidget {
+  const _WorkspaceEntryToolbar({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: ui.metrics.pageInset),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: ui.actionExtent),
+          child: Row(spacing: KSpace.xs, children: children),
+        ),
+      ),
+    );
+  }
+}
+
+class _WorkspaceEntryIdentity extends StatelessWidget {
+  const _WorkspaceEntryIdentity({
+    required this.badge,
+    required this.title,
+    required this.metadata,
+    this.issue,
+    this.actions,
+  });
+
+  final Widget badge, title, metadata;
+  final Widget? issue, actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: KSpace.md,
+      children: [
+        badge,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: KSpace.xs,
+            children: [title, ?issue, metadata],
+          ),
+        ),
+        if (actions case final actions?)
+          SizedBox(width: _actionsWidth(ui), child: actions),
+      ],
+    );
+  }
+
+  // Keep the title's wrapping width when read and edit commands are exchanged.
+  double _actionsWidth(KUi ui) {
+    final painter = TextPainter(
+      textDirection: Directionality.of(ui.context),
+      textScaler: MediaQuery.textScalerOf(ui.context),
+      maxLines: 1,
+    );
+    var buttonWidth = KControlShared.buttonMinWidth;
+    for (final label in ['编辑', '恢复']) {
+      painter.text = TextSpan(text: label, style: ui.style(ui.type.control));
+      painter.layout();
+      final width = painter.width + 2 * ui.metrics.buttonPadH;
+      if (width > buttonWidth) buttonWidth = width;
+    }
+    painter.dispose();
+    return 2 * (ui.metrics.target + KSpace.xs) + buttonWidth;
+  }
+}
+
+class _WorkspaceReadingLocation extends StatelessWidget {
+  const _WorkspaceReadingLocation(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final ink = ui.colors.onSurfaceVariant;
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: ui.actionExtent),
+      child: label.isEmpty
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: EdgeInsets.symmetric(horizontal: ui.metrics.buttonPadH),
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: KSpace.iconLabel,
+                  children: [
+                    GlyphIcon(
+                      Glyph.folder,
+                      size: ui.metrics.buttonIcon,
+                      color: ink,
+                    ),
+                    Flexible(
+                      child: Text(
+                        label,
+                        style: ui.style(ui.type.control, color: ink),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+class _WorkspaceFieldsHeading extends StatelessWidget {
+  const _WorkspaceFieldsHeading();
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    return Text('字段', style: ui.style(ui.type.rowTitle));
   }
 }
 

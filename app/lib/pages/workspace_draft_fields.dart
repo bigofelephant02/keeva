@@ -63,12 +63,13 @@ class _DraftText extends StatefulWidget {
     this.grow = false,
     this.readOnly = false,
     this.invalid = false,
+    this.title = false,
     this.trailing,
   });
 
   final Object identity;
   final String accepted, label;
-  final bool obscure, multiline, grow, readOnly, invalid;
+  final bool obscure, multiline, grow, readOnly, invalid, title;
   final bool Function(String, BigInt) onInput;
   final void Function(Object, bool) unaccepted;
   final BigInt Function() nextEditGroup;
@@ -186,6 +187,7 @@ class _DraftTextState extends State<_DraftText> {
     readOnly: widget.readOnly,
     lines: widget.multiline && !widget.obscure ? 3 : 1,
     grow: widget.grow,
+    inlineTextRole: widget.title ? _workspaceTitleRole(KUi.of(context)) : null,
     semanticLabel: widget.label,
     hint: widget.label,
     error: _rejected || widget.invalid,

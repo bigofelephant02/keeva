@@ -673,6 +673,9 @@ abstract final class KLayout {
   static const double entryList = 312.0;
   static const double settingsPalettePreviewHeight = 56.0;
   static const double settingsAppearanceNarrow = 320.0;
+  static const double librarySettingsContentMax = 992.0;
+  static const double librarySettingsSectionHeadingMin = 144.0;
+  static const double librarySettingsHistoryPairMin = 384.0;
 }
 
 /// 原生窗口内容区尺寸。

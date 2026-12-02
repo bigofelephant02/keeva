@@ -53,6 +53,14 @@ void main() {
   testWidgets('手机先显示版本列表，返回版本列表仍能选择前一个版本', (t) async {
     await mountWorkspace(t, api, size: const Size(390, 844), textScale: 1.3);
     await tapWorkspace(t, 'entry-synthetic');
+    await t.scrollUntilVisible(
+      workspaceKey('workspace-history'),
+      250,
+      scrollable: find.descendant(
+        of: find.byKey(const PageStorageKey('reader-synthetic')),
+        matching: find.byType(Scrollable),
+      ),
+    );
     await tapWorkspace(t, 'workspace-history');
     expect(workspaceKey('history-version-0'), findsOneWidget);
     expect(workspaceKey('workspace-history-detail'), findsNothing);

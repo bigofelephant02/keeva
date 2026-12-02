@@ -138,6 +138,7 @@ class KMenuRow extends StatelessWidget {
     this.focusNode,
     this.closeOnPressed = true,
     this.fill,
+    this.settingsRow = false,
   });
 
   /// 多个尾部操作（如 ⓘ 与 ×）：并排贴右缘，命中区都等于行高。
@@ -147,7 +148,7 @@ class KMenuRow extends StatelessWidget {
   final Color? fill;
   final String label;
   final VoidCallback? onPressed;
-  final bool selected, muted, closeOnPressed;
+  final bool selected, muted, closeOnPressed, settingsRow;
   final Widget? leading, status, trailingAction;
   final FocusNode? focusNode;
 
@@ -164,6 +165,7 @@ class KMenuRow extends StatelessWidget {
         ? c.primaryContainer
         : this.fill ?? c.surface.withValues(alpha: 0);
     final menu = MenuController.maybeOf(context);
+    final extent = settingsRow ? ui.metrics.settingsRow : ui.metrics.menuRow;
     return _KPressable(
       focusNode: focusNode,
       onPressed: onPressed == null
@@ -179,12 +181,18 @@ class KMenuRow extends StatelessWidget {
         hovered: hovered,
         pressed: pressed,
         focusRing: ring,
+        cornerRadius: settingsRow ? KRadius.row : KRadius.control,
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: ui.metrics.menuRow),
+          constraints: BoxConstraints(minHeight: extent),
           child: Padding(
-            padding: const EdgeInsetsDirectional.only(
-              start: KControlShared.menuPadH,
-            ),
+            padding: settingsRow
+                ? const EdgeInsetsDirectional.only(
+                    start: KSpace.lg,
+                    end: KSpace.xs,
+                  )
+                : const EdgeInsetsDirectional.only(
+                    start: KControlShared.menuPadH,
+                  ),
             child: Row(
               children: [
                 if (leading != null) ...[
@@ -196,7 +204,10 @@ class KMenuRow extends StatelessWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ui.style(ui.type.control, color: ink),
+                    style: ui.style(
+                      settingsRow ? ui.type.rowTitle : ui.type.control,
+                      color: ink,
+                    ),
                   ),
                 ),
                 if (status != null) ...[
@@ -213,7 +224,7 @@ class KMenuRow extends StatelessWidget {
                 ],
                 if (trailingAction != null || trailingActions.isNotEmpty)
                   _KCompactExtent(
-                    extent: ui.metrics.menuRow,
+                    extent: extent,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [?trailingAction, ...trailingActions],

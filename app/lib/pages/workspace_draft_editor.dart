@@ -35,6 +35,7 @@ class _WorkspaceDraftEditor extends StatefulWidget {
     required this.root,
     required this.tags,
     required this.compact,
+    required this.single,
     required this.onClose,
     required this.onOpenGenerator,
     required this.onSave,
@@ -50,7 +51,7 @@ class _WorkspaceDraftEditor extends StatefulWidget {
   final GroupNodeView root;
   final List<String> tags;
   final BrowseEntryView? entry;
-  final bool compact;
+  final bool compact, single;
   final ValueChanged<DraftView> onClose;
   final ValueChanged<FocusNode> onOpenGenerator;
   final Future<void> Function(DraftView) onSave;
@@ -496,92 +497,74 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
     );
   }
 
-  Widget _actions() => Row(
-    mainAxisAlignment: widget.compact
-        ? MainAxisAlignment.spaceBetween
-        : MainAxisAlignment.end,
-    spacing: KSpace.sm,
-    children: [
-      KButton(
-        '取消',
-        key: const Key('workspace-draft-cancel'),
-        kind: KButtonKind.tonal,
-        onPressed: _busy ? null : cancel,
-      ),
-      KButton(
-        _retrySave ? '重试保存' : '保存',
-        key: const Key('workspace-draft-save'),
-        kind: KButtonKind.primary,
-        reserveLabel: '重试保存',
-        busy: _saving,
-        onPressed:
-            !_busy &&
-                !_saveBlocked &&
-                widget.saveBlock == null &&
-                _draft.dirty &&
-                !_customField &&
-                _unaccepted.isEmpty
-            ? _save
-            : null,
-      ),
-    ],
+  Widget _saveButton() => KButton(
+    _retrySave ? '重试保存' : '保存',
+    key: const Key('workspace-draft-save'),
+    kind: KButtonKind.primary,
+    reserveLabel: '重试保存',
+    busy: _saving,
+    onPressed:
+        !_busy &&
+            !_saveBlocked &&
+            widget.saveBlock == null &&
+            _draft.dirty &&
+            !_customField &&
+            _unaccepted.isEmpty
+        ? _save
+        : null,
   );
 
   Widget _identity(KUi ui) {
     final title = _draft.fields.firstWhere((field) => field.name == 'Title');
     final entry = widget.entry;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: KSpace.md,
-      children: [
-        _EntryBadge(
-          entry: entry,
-          draft: _draft,
-          visibleTitle: title.isProtected ? null : title.value,
-          session: widget.session,
-          large: true,
-        ),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: KSpace.sm,
-            children: [
-              _DraftText(
-                key: const Key('workspace-draft-title'),
-                identity: _titleFocus,
-                accepted: title.value,
-                readOnly: _busy,
-                label: '条目标题',
-                focus: _titleFocus,
-                obscure: title.isProtected,
-                grow: !title.isProtected,
-                invalid: _titleIssue != null,
-                unaccepted: _localInput,
-                nextEditGroup: _nextEditGroup,
-                history: _history,
-                onInput: (value, group) => _apply(
-                  DraftChangeView(
-                    kind: DraftChangeKindView.setValue,
-                    field: title.name,
-                    text: value,
-                    editGroup: group,
-                  ),
-                ),
-              ),
-              if (_titleIssue case final issue?)
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    issue,
-                    style: ui.style(ui.type.caption, color: ui.colors.error),
-                  ),
-                ),
-              _metadata(),
-            ],
+    return _WorkspaceEntryIdentity(
+      badge: _EntryBadge(
+        entry: entry,
+        draft: _draft,
+        visibleTitle: title.isProtected ? null : title.value,
+        session: widget.session,
+        large: true,
+      ),
+      title: _DraftText(
+        key: const Key('workspace-draft-title'),
+        identity: _titleFocus,
+        accepted: title.value,
+        readOnly: _busy,
+        label: '条目标题',
+        focus: _titleFocus,
+        obscure: title.isProtected,
+        grow: !title.isProtected,
+        invalid: _titleIssue != null,
+        title: true,
+        unaccepted: _localInput,
+        nextEditGroup: _nextEditGroup,
+        history: _history,
+        onInput: (value, group) => _apply(
+          DraftChangeView(
+            kind: DraftChangeKindView.setValue,
+            field: title.name,
+            text: value,
+            editGroup: group,
           ),
         ),
-        if (!widget.compact) _historyTools(ui),
-      ],
+      ),
+      issue: switch (_titleIssue) {
+        final issue? => Semantics(
+          liveRegion: true,
+          child: Text(
+            issue,
+            style: ui.style(ui.type.caption, color: ui.colors.error),
+          ),
+        ),
+        _ => null,
+      },
+      metadata: _metadata(),
+      actions: widget.single
+          ? null
+          : Align(
+              alignment: AlignmentDirectional.topEnd,
+              child: _historyTools(ui),
+            ),
     );
   }
 
@@ -649,16 +632,17 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
           ],
           builder: (_, menu) => KButton(
             _draftTemplates[template]!,
+            key: const Key('workspace-draft-template'),
             focusNode: _templateFocus,
             kind: KButtonKind.quiet,
-            glyph: Glyph.chevron,
+            trailingGlyph: Glyph.chevron,
             onPressed: menu.open,
           ),
         ),
     ],
   );
 
-  Widget _fields(KUi ui) {
+  Widget _fields() {
     final fields = <(String, Widget)>[
       for (final field in _draft.fields)
         if (field.name != 'Title') (field.name, _buildField(field)),
@@ -669,15 +653,13 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: KSpace.sm,
       children: [
-        Row(
-          spacing: KSpace.sm,
-          children: [
-            Expanded(child: Text('字段', style: ui.style(ui.type.rowTitle))),
-            _addFieldButton(),
-          ],
-        ),
+        const _WorkspaceFieldsHeading(),
         if (fields.isNotEmpty)
           _WorkspaceFieldCard(rows: [for (final (_, child) in fields) child]),
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: _addFieldButton(),
+        ),
         if (_customField)
           _DraftCustomField(
             key: const Key('workspace-draft-custom-field'),
@@ -720,13 +702,6 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
     final ui = KUi.of(context);
     final c = ui.colors;
     final prompt = _prompt;
-    final actions = Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: ui.metrics.pageInset,
-        vertical: KSpace.sm,
-      ),
-      child: _actions(),
-    );
     return Stack(
       fit: StackFit.expand,
       key: const Key('workspace-draft-editor'),
@@ -745,7 +720,21 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (widget.compact) SafeArea(bottom: false, child: actions),
+                  if (widget.single)
+                    _WorkspaceEntryToolbar(
+                      children: [
+                        if (widget.compact)
+                          KIconAction(
+                            key: const Key('workspace-draft-cancel'),
+                            label: '取消',
+                            glyph: Glyph.back,
+                            onPressed: _busy ? null : cancel,
+                          ),
+                        const Spacer(),
+                        _historyTools(ui),
+                        if (widget.compact) _saveButton(),
+                      ],
+                    ),
                   Expanded(
                     child: FocusScope(
                       node: _formFocus,
@@ -757,20 +746,10 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                           ),
                           child: ListView(
                             key: PageStorageKey('draft-${_draft.draftId}'),
-                            padding: EdgeInsets.all(ui.metrics.pageInset),
+                            padding: _workspaceEntryPadding(ui),
                             keyboardDismissBehavior:
                                 ScrollViewKeyboardDismissBehavior.onDrag,
                             children: [
-                              if (widget.compact)
-                                Align(
-                                  alignment: AlignmentDirectional.centerEnd,
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(
-                                      bottom: KSpace.sm,
-                                    ),
-                                    child: _historyTools(ui),
-                                  ),
-                                ),
                               if (widget.saveBlock case final kind?) ...[
                                 _SaveBlockBanner(
                                   kind: kind,
@@ -782,7 +761,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                               ],
                               _identity(ui),
                               const SizedBox(height: KSpace.xl),
-                              _fields(ui),
+                              _fields(),
                               const SizedBox(height: KSpace.lg),
                               _details(ui),
                             ],
@@ -813,7 +792,25 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                     ),
                   if (!widget.compact) ...[
                     Divider(color: c.outline, height: KStroke.border),
-                    actions,
+                    Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: ui.metrics.pageInset,
+                        vertical: KSpace.sm,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        spacing: KSpace.sm,
+                        children: [
+                          KButton(
+                            '取消',
+                            key: const Key('workspace-draft-cancel'),
+                            kind: KButtonKind.tonal,
+                            onPressed: _busy ? null : cancel,
+                          ),
+                          _saveButton(),
+                        ],
+                      ),
+                    ),
                   ],
                 ],
               ),

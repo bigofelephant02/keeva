@@ -12,10 +12,14 @@ class KSwitchRow extends StatefulWidget {
     required this.value,
     required this.onChanged,
     this.subtitle,
+    this.fill,
+    this.padding,
   });
 
   final String title;
   final String? subtitle;
+  final Color? fill;
+  final EdgeInsetsGeometry? padding;
   final bool value;
   final ValueChanged<bool>? onChanged;
 
@@ -37,6 +41,7 @@ class _KSwitchRowState extends State<KSwitchRow> {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
+    final fill = widget.fill ?? c.container;
     final enabled = widget.onChanged != null;
     final fg = enabled ? c.onSurface : ui.disabled;
     final radius = BorderRadius.circular(KRadius.row);
@@ -56,7 +61,7 @@ class _KSwitchRowState extends State<KSwitchRow> {
               : null,
         ),
         child: Material(
-          color: c.container,
+          color: fill,
           borderRadius: radius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -69,7 +74,7 @@ class _KSwitchRowState extends State<KSwitchRow> {
               valueListenable: _states,
               builder: (_, states, child) => ColoredBox(
                 color: ui.overlay(
-                  c.container,
+                  fill,
                   c.onSurface,
                   hovered: enabled && states.contains(WidgetState.hovered),
                   pressed: enabled && states.contains(WidgetState.pressed),
@@ -82,7 +87,7 @@ class _KSwitchRowState extends State<KSwitchRow> {
                     minHeight: ui.metrics.settingsRow,
                   ),
                   child: Padding(
-                    padding: ui.settingsRowPadding,
+                    padding: widget.padding ?? ui.settingsRowPadding,
                     child: Row(
                       spacing: KSpace.md,
                       children: [

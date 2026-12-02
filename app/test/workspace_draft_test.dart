@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kSecondaryMouseButton;
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show LogicalKeyboardKey, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/app_shell.dart';
@@ -11,6 +12,7 @@ import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_draft.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keelune/theme/theme.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:keelune/ui/glyphs.dart';
 import 'package:material_ui/material_ui.dart';
@@ -90,7 +92,8 @@ void main() {
       find.byWidgetPredicate((w) => w is IdentityGlyphIcon && w.glyph == glyph);
 
   for (final (layout, size, scale) in [
-    ('窄屏', const Size(390, 844), 1.3),
+    ('窄屏', const Size(320, 844), 1.3),
+    ('中宽', const Size(760, 800), 1.3),
     ('桌面', const Size(1280, 800), 1.0),
   ]) {
     testWidgets('$layout从阅读切换到编辑时保留字段卡和徽标的对齐', (t) async {
@@ -100,6 +103,14 @@ void main() {
       final card = workspaceKey('workspace-field-card');
       final readingCard = t.getRect(inside(reader, card));
       final readingBadge = t.getTopLeft(mark(reader));
+      final readerTitle = workspaceKey('workspace-reader-title');
+      final readingTitle = t.getTopLeft(readerTitle);
+      final readingStyle = t.widget<Text>(readerTitle).style;
+      const firstGlyph = TextSelection(baseOffset: 0, extentOffset: 1);
+      final paragraph = t.renderObject<RenderParagraph>(readerTitle);
+      final readingGlyph = paragraph.localToGlobal(
+        paragraph.getBoxesForSelection(firstGlyph).single.toRect().topLeft,
+      );
       const icons = {
         'UserName': IdentityGlyph.identity,
         'Password': IdentityGlyph.lock,
@@ -117,6 +128,21 @@ void main() {
       final editingCard = t.getRect(inside(editor, card));
       expect(editingCard.left, readingCard.left, reason: '字段卡左边缘');
       expect(editingCard.right, readingCard.right, reason: '字段卡右边缘');
+      expect(editingCard.top, closeTo(readingCard.top, 1), reason: '字段卡顶部');
+      final editingTitle = field('workspace-draft-title');
+      final editingOrigin = t.getTopLeft(editingTitle);
+      expect(editingOrigin.dx, readingTitle.dx, reason: '标题文字左边缘');
+      expect(editingOrigin.dy, closeTo(readingTitle.dy, 1), reason: '标题文字顶部');
+      final editable = t.state<EditableTextState>(editingTitle).renderEditable;
+      final editingGlyph = editable.localToGlobal(
+        editable.getBoxesForSelection(firstGlyph).single.toRect().topLeft,
+      );
+      expect(editingGlyph.dx, closeTo(readingGlyph.dx, 1), reason: '首字横坐标');
+      expect(editingGlyph.dy, closeTo(readingGlyph.dy, 1), reason: '首字纵坐标');
+      final editingStyle = t.widget<EditableText>(editingTitle).style;
+      expect(editingStyle.fontSize, readingStyle?.fontSize);
+      expect(editingStyle.fontWeight, readingStyle?.fontWeight);
+      expect(editingStyle.height, readingStyle?.height);
       for (final entry in icons.entries) {
         expect(
           fieldAxis('draft-field-${entry.key}', entry.value),
@@ -124,9 +150,7 @@ void main() {
           reason: '${entry.key} 徽标左边缘',
         );
       }
-      if (layout == '桌面') {
-        expect(t.getTopLeft(mark(editor)), readingBadge, reason: '桌面标题徽标左上角');
-      }
+      expect(t.getTopLeft(mark(editor)), readingBadge, reason: '标题徽标左上角');
       expect(t.takeException(), isNull);
     });
   }
@@ -313,6 +337,19 @@ void main() {
     expect(inside(editor, find.text('自')), findsNothing);
   });
 
+  testWidgets('新建模板选择器在文字后显示箭头', (t) async {
+    await mountWorkspace(t, api, size: const Size(320, 844), textScale: 1.3);
+    await tapWorkspace(t, 'workspace-new-entry');
+    final template = workspaceKey('workspace-draft-template');
+    final label = inside(template, find.byType(Text));
+    final arrow = inside(template, find.byType(GlyphIcon));
+    expect(t.getBottomRight(label).dx, lessThan(t.getTopLeft(arrow).dx));
+    expect(t.widget<GlyphIcon>(arrow).glyph, Glyph.chevron);
+    await tapWorkspace(t, 'workspace-draft-template');
+    expect(find.widgetWithText(KMenuRow, '安全笔记'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('新建草稿用当前标题首字，空标题不使用模板名称', (t) async {
     await mountWorkspace(t, api);
     await tapWorkspace(t, 'workspace-new-entry');
@@ -413,8 +450,13 @@ void main() {
     expect(workspaceKey('workspace-draft-undo'), findsOneWidget);
     expect(workspaceKey('workspace-draft-redo'), findsOneWidget);
 
+    final card = workspaceKey('workspace-field-card');
+    final add = workspaceKey('workspace-draft-add-field');
     await tapWorkspace(t, 'workspace-draft-add-field');
-    expect(workspaceKey('workspace-draft-custom-field'), findsOneWidget);
+    final custom = workspaceKey('workspace-draft-custom-field');
+    expect(custom, findsOneWidget);
+    expect(t.getTopLeft(add).dy, greaterThan(t.getBottomLeft(card).dy));
+    expect(t.getTopLeft(custom).dy - t.getBottomLeft(add).dy, KSpace.sm);
     expect(workspaceKey('workspace-draft-editor'), findsOneWidget);
     expect(api.updates, isEmpty);
   });

@@ -99,6 +99,14 @@ void main() {
   testWidgets('窄屏放大文字后完整显示反馈，底部操作仍可用', (t) async {
     await mountWorkspace(t, api, size: const Size(390, 600), textScale: 1.3);
     await tapWorkspace(t, 'workspace-drawer');
+    await t.scrollUntilVisible(
+      workspaceKey('workspace-generator'),
+      200,
+      scrollable: find.descendant(
+        of: find.byType(Drawer),
+        matching: find.byType(Scrollable),
+      ),
+    );
     await tapWorkspace(t, 'workspace-generator');
 
     api.refuseOptions = true;

@@ -503,6 +503,13 @@ void main() {
     const phone = Size(390, 740);
     await settingsShot('phone', phone, platform: TargetPlatform.iOS);
     await settingsShot(
+      'phone-appearance',
+      phone,
+      category: 'appearance',
+      platform: TargetPlatform.iOS,
+      textScale: 1.3,
+    );
+    await settingsShot(
       'phone-security',
       phone,
       category: 'security',
@@ -546,6 +553,10 @@ void main() {
       ('ocean-dark', Brightness.dark, KColorStyle.ocean, false),
       ('violet-light', Brightness.light, KColorStyle.violet, false),
       ('violet-dark', Brightness.dark, KColorStyle.violet, false),
+      ('emerald-light', Brightness.light, KColorStyle.emerald, false),
+      ('terracotta-light', Brightness.light, KColorStyle.terracotta, false),
+      ('amber-light', Brightness.light, KColorStyle.amber, false),
+      ('berry-light', Brightness.light, KColorStyle.berry, false),
       ('hc-light', Brightness.light, KColorStyle.ocean, true),
       ('hc-dark', Brightness.dark, KColorStyle.ocean, true),
     ]) {

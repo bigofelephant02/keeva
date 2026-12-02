@@ -41,111 +41,118 @@ extension on _WorkspaceState {
             _ => '暂无条目',
           };
     final empty = page == null || (page.groups.isEmpty && page.entries.isEmpty);
+    final horizontal = compact ? KSpace.lg : KSpace.md;
     return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? KSpace.lg : KSpace.md,
-        vertical: KSpace.sm,
+      padding: EdgeInsetsDirectional.fromSTEB(
+        horizontal,
+        KSpace.lg,
+        horizontal,
+        KSpace.sm,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              if (compact && _canAscend)
-                KIconAction(
-                  key: const Key('workspace-back'),
-                  glyph: Glyph.back,
-                  label: '返回',
-                  onPressed: _back,
-                )
-              else
-                KIconAction(
-                  key: const Key('workspace-drawer'),
-                  focusNode: _drawerFocus,
-                  glyph: compact ? Glyph.menu : Glyph.sidebar,
-                  label: compact
-                      ? '打开菜单'
-                      : rail
-                      ? '展开侧栏'
-                      : '收起侧栏',
-                  onPressed: compact
-                      ? () => _scaffold.currentState?.openDrawer()
-                      : () => _toggleRail(rail),
-                ),
-              const SizedBox(width: KSpace.xs),
-              Expanded(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  spacing: KSpace.related,
-                  children: [
-                    if (recycledGroup)
-                      Text(
-                        '回收站 ›',
-                        semanticsLabel: '回收站',
-                        style: ui.style(
-                          ui.type.caption,
-                          color: c.onSurfaceVariant,
+          ConstrainedBox(
+            key: const Key('workspace-list-heading'),
+            constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
+            child: Row(
+              children: [
+                if (compact && _canAscend)
+                  KIconAction(
+                    key: const Key('workspace-back'),
+                    glyph: Glyph.back,
+                    label: '返回',
+                    onPressed: _back,
+                  )
+                else
+                  KIconAction(
+                    key: const Key('workspace-drawer'),
+                    focusNode: _drawerFocus,
+                    glyph: compact ? Glyph.menu : Glyph.sidebar,
+                    label: compact
+                        ? '打开菜单'
+                        : rail
+                        ? '展开侧栏'
+                        : '收起侧栏',
+                    onPressed: compact
+                        ? () => _scaffold.currentState?.openDrawer()
+                        : () => _toggleRail(rail),
+                  ),
+                const SizedBox(width: KSpace.xs),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    spacing: KSpace.related,
+                    children: [
+                      if (recycledGroup)
+                        Text(
+                          '回收站 ›',
+                          semanticsLabel: '回收站',
+                          style: ui.style(
+                            ui.type.caption,
+                            color: c.onSurfaceVariant,
+                          ),
+                        ),
+                      Flexible(
+                        child: Text(
+                          _scopeTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: ui.style(
+                            recycledGroup
+                                ? KTypeTokens.workspaceListHeading
+                                : ui.type.title,
+                          ),
                         ),
                       ),
-                    Flexible(
-                      child: Text(
-                        _scopeTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: ui.style(
-                          recycledGroup
-                              ? KTypeTokens.workspaceListHeading
-                              : ui.type.title,
-                        ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              if (!compact && _canAscend)
-                KIconAction(
-                  key: const Key('workspace-back'),
-                  glyph: Glyph.back,
-                  label: '返回上一级',
-                  onPressed: _ascend,
-                ),
-              if (compact && _canAscend)
-                KIconAction(
-                  key: const Key('workspace-drawer'),
-                  focusNode: _drawerFocus,
-                  glyph: Glyph.menu,
-                  label: '打开菜单',
-                  onPressed: () => _scaffold.currentState?.openDrawer(),
-                ),
-              if (_canWrite && _scope.kind == ScopeKindView.group)
-                _GroupStructureMenu(
-                  key: ValueKey((_scope, query, _readerRefresh)),
-                  group: _scope.value!,
-                  name: _scopeTitle,
-                  recycled: _inRecycle,
-                  onOpen: _openStructure,
-                  history: history,
-                )
-              else if (history.isNotEmpty)
-                _StructureMenu(
-                  key: ValueKey(_readerRefresh),
-                  label: '整理操作',
-                  buttonKey: const Key('workspace-structure-history'),
-                  items: history,
-                ),
-              if (_canWrite && !_inRecycle)
-                KButton(
-                  '新建',
-                  key: const Key('workspace-new-entry'),
-                  focusNode: _newEntryFocus,
-                  glyph: Glyph.plus,
-                  kind: KButtonKind.tonal,
-                  onPressed: () => _beginDraft(),
-                ),
-            ],
+                if (!compact && _canAscend)
+                  KIconAction(
+                    key: const Key('workspace-back'),
+                    glyph: Glyph.back,
+                    label: '返回上一级',
+                    onPressed: _ascend,
+                  ),
+                if (compact && _canAscend)
+                  KIconAction(
+                    key: const Key('workspace-drawer'),
+                    focusNode: _drawerFocus,
+                    glyph: Glyph.menu,
+                    label: '打开菜单',
+                    onPressed: () => _scaffold.currentState?.openDrawer(),
+                  ),
+                if (_canWrite && _scope.kind == ScopeKindView.group)
+                  _GroupStructureMenu(
+                    key: ValueKey((_scope, query, _readerRefresh)),
+                    group: _scope.value!,
+                    name: _scopeTitle,
+                    recycled: _inRecycle,
+                    onOpen: _openStructure,
+                    history: history,
+                  )
+                else if (history.isNotEmpty)
+                  _StructureMenu(
+                    key: ValueKey(_readerRefresh),
+                    label: '整理操作',
+                    buttonKey: const Key('workspace-structure-history'),
+                    items: history,
+                  ),
+                if (_canWrite && !_inRecycle)
+                  KButton(
+                    '新建',
+                    key: const Key('workspace-new-entry'),
+                    focusNode: _newEntryFocus,
+                    glyph: Glyph.plus,
+                    kind: KButtonKind.tonal,
+                    onPressed: () => _beginDraft(),
+                  ),
+              ],
+            ),
           ),
-          const SizedBox(height: KSpace.sm),
+          const SizedBox(height: KSpace.lg),
           Row(
             children: [
               if (!_inRecycle)
@@ -217,7 +224,7 @@ extension on _WorkspaceState {
               ),
             ],
           ),
-          const SizedBox(height: KSpace.sm),
+          const SizedBox(height: KSpace.md),
           Expanded(
             child: empty
                 ? _WorkspaceMessage(

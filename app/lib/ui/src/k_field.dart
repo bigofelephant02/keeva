@@ -29,6 +29,7 @@ class KInputSurface extends StatefulWidget {
     this.lines = 1,
     this.grow = false,
     this.readOnly = false,
+    this.inlineTextRole,
     this.contextMenuBuilder,
   });
 
@@ -43,6 +44,9 @@ class KInputSurface extends StatefulWidget {
 
   /// 非遮挡字段随内容增高，最少显示 [lines] 行。
   final bool grow;
+
+  /// 与显示文字共用行高，不给文字增加边框或内边距。
+  final KTypeRole? inlineTextRole;
   final EditableTextContextMenuBuilder? contextMenuBuilder;
 
   @override
@@ -101,33 +105,52 @@ class _KInputSurfaceState extends State<KInputSurface> {
     final width = focused || widget.error || (hc && widget.enabled)
         ? KStroke.focus
         : KStroke.border;
+    final inline = widget.inlineTextRole != null;
+    final role = widget.inlineTextRole ?? ui.type.body;
     final body = ui.style(
-      ui.type.body,
+      role,
       color: widget.enabled ? c.onSurface : ui.disabled,
     );
     final growing = widget.grow && !widget.obscure;
-    final extent = ui.fieldExtent + (widget.lines - 1) * ui.line(ui.type.body);
+    final line = ui.line(role);
+    final extent = inline
+        ? widget.lines * line
+        : ui.fieldExtent + (widget.lines - 1) * line;
     final borderExtra = width - KStroke.border;
+    final outline = Border.all(color: color, width: width);
+    final radius = BorderRadius.circular(KRadius.control);
     return Container(
       key: const Key('k-input-surface'),
       height: growing ? null : extent,
       constraints: growing ? BoxConstraints(minHeight: extent) : null,
-      decoration: BoxDecoration(
-        color: focused
-            ? c.surface
-            : widget.enabled
-            ? c.container
-            : c.containerHigh,
-        borderRadius: BorderRadius.circular(KRadius.control),
-        border: Border.all(color: color, width: width),
-      ),
+      foregroundDecoration: inline
+          ? BoxDecoration(
+              border: focused || widget.error ? outline : null,
+              borderRadius: radius,
+            )
+          : null,
+      decoration: inline
+          ? null
+          : BoxDecoration(
+              color: focused
+                  ? c.surface
+                  : widget.enabled
+                  ? c.container
+                  : c.containerHigh,
+              borderRadius: radius,
+              border: outline,
+            ),
       // 描边加粗时内边距减掉多出的宽度，文字位置不跳。
-      padding: EdgeInsetsDirectional.only(
-        start: m.fieldPadH - borderExtra,
-        top: growing ? m.fieldPadV - borderExtra : 0,
-        end: (widget.trailing != null ? KSpace.xs : m.fieldPadH) - borderExtra,
-        bottom: growing ? m.fieldPadV - borderExtra : 0,
-      ),
+      padding: inline
+          ? EdgeInsets.zero
+          : EdgeInsetsDirectional.only(
+              start: m.fieldPadH - borderExtra,
+              top: growing ? m.fieldPadV - borderExtra : 0,
+              end:
+                  (widget.trailing != null ? KSpace.xs : m.fieldPadH) -
+                  borderExtra,
+              bottom: growing ? m.fieldPadV - borderExtra : 0,
+            ),
       child: Row(
         crossAxisAlignment: growing
             ? CrossAxisAlignment.start
