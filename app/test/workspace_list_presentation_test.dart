@@ -36,10 +36,10 @@ void main() {
       expect(navigation.top, KSpace.lg);
       expect(navigation.left, label == '窄屏' ? KSpace.lg : KSpace.md);
       expect(navigation.height, greaterThanOrEqualTo(metrics.settingsRow));
-      expect(all.top - navigation.bottom, KSpace.lg);
-      expect(favorites.top - all.bottom, KSpace.xs);
+      expect(all.top - navigation.bottom, label == '窄屏' ? 0 : KSpace.lg);
+      expect(favorites.top - all.bottom, label == '窄屏' ? 0 : KSpace.xs);
       expect(settings.top - rule.bottom, KSpace.sm);
-      expect(lock.top - settings.bottom, KSpace.xs);
+      expect(lock.top - settings.bottom, label == '窄屏' ? 0 : KSpace.xs);
 
       if (label == '窄屏') {
         for (final key in [
@@ -58,8 +58,32 @@ void main() {
         final divider = t.getRect(
           workspaceKey('workspace-drawer-generator-rule'),
         );
-        expect(divider.top - lastGroup.bottom, KSpace.xs);
-        expect(generator.top - divider.bottom, KSpace.xs);
+        expect(divider.top - lastGroup.bottom, 0);
+        expect(generator.top - divider.bottom, 0);
+      }
+      if (label == '桌面') {
+        final tags = t.getRect(workspaceKey('workspace-tags'));
+        final generator = t.getRect(workspaceKey('workspace-generator'));
+        final work = t.getRect(workspaceKey('group-work'));
+        final child = t.getRect(workspaceKey('group-ops'));
+        expect(all.height, metrics.field);
+        expect(work.height, metrics.target);
+        expect(generator.top - tags.bottom, KSpace.sm);
+        expect(
+          t
+                  .getTopLeft(
+                    find
+                        .ancestor(
+                          of: find.text('分组'),
+                          matching: find.byType(Row),
+                        )
+                        .first,
+                  )
+                  .dy -
+              generator.bottom,
+          KSpace.listSectionTop,
+        );
+        expect(child.top - work.bottom, 0);
       }
       await tapWorkspace(t, 'group-work');
       final heading = t.getRect(workspaceKey('workspace-list-heading'));
@@ -70,6 +94,7 @@ void main() {
       expect(row.top - search.bottom, KSpace.sm);
       final sort = t.getRect(workspaceKey('workspace-sort'));
       expect(sort.left - search.right, KSpace.sm);
+      expect(sort.height, search.height);
       expect(heading.left, search.left);
       expect(search.left, row.left);
       if (label == '窄屏') {
@@ -77,7 +102,7 @@ void main() {
         expect(heading.left, KSpace.lg);
         expect(heading.right, size.width - KSpace.lg);
       } else {
-        expect(heading.left, KLayout.sidebar + KStroke.border + KSpace.md);
+        expect(heading.left, KLayout.sidebar + KStroke.border + KSpace.lg);
         expect(heading.top, navigation.top);
       }
 
@@ -115,6 +140,15 @@ void main() {
           (w) => w is ColoredBox && w.color == color,
         ),
       );
+      final emptyIcon = find.byWidgetPredicate(
+        (w) => w is GlyphIcon && w.glyph == Glyph.empty,
+      );
+      expect(
+        t.getTopLeft(emptyList).dy - t.getBottomLeft(emptyIcon).dy,
+        KSpace.md,
+      );
+      expect(t.widget<Text>(emptyList).style?.fontSize, ui.type.caption.size);
+      expect(t.widget<Text>(emptyReader).style?.fontSize, ui.type.caption.size);
       expect(pane(emptyList, listColor), findsWidgets);
       expect(pane(emptyReader, stageColor), findsWidgets);
       expect(
@@ -156,18 +190,44 @@ void main() {
     expect(nextSection.top - firstEntry.bottom, KSpace.sm + KSpace.md);
     final count = t.getRect(find.text('2 个条目'));
     expect(count.left, firstSection.left);
+    expect(
+      count.bottom,
+      t.view.physicalSize.height / t.view.devicePixelRatio - KSpace.md,
+    );
     await tapWorkspace(t, 'group-work');
     expect(workspaceKey('workspace-section-A'), findsNothing);
     expect(workspaceKey('workspace-section-B'), findsNothing);
     final folder = workspaceKey('workspace-child-ops');
     final first = workspaceKey('entry-beacon');
     final second = workspaceKey('entry-synthetic');
+    expect(t.getSize(folder).height, t.getSize(first).height);
+    expect(
+      t.getSize(
+        find.descendant(of: first, matching: workspaceKey('entry-identity')),
+      ),
+      const Size.square(KIconSize.listBadge),
+    );
+    final star = find.descendant(
+      of: first,
+      matching: find.byWidgetPredicate(
+        (w) => w is IdentityGlyphIcon && w.glyph == IdentityGlyph.star,
+      ),
+    );
+    expect(t.widget<IdentityGlyphIcon>(star).size, KIconSize.md);
     expect(t.getTopLeft(folder).dy, lessThan(t.getTopLeft(first).dy));
     expect(t.getTopLeft(first).dy, lessThan(t.getTopLeft(second).dy));
+    final titleInset =
+        t
+            .getTopLeft(
+              find.descendant(
+                of: first,
+                matching: find.text(workspaceRows[2].title!),
+              ),
+            )
+            .dx -
+        t.getTopLeft(first).dx;
     final separators = find.byWidgetPredicate(
-      (w) =>
-          w is Divider &&
-          w.indent == KSpace.sm + KIconSize.entrySlot + KSpace.rowGap,
+      (w) => w is Divider && w.indent == titleInset,
     );
     expect(separators, findsNWidgets(2));
     await tapWorkspace(t, 'entry-beacon');
@@ -279,6 +339,18 @@ void main() {
     final status = DefaultTextStyle.of(directionContext).style;
     expect(status.fontSize, ui.type.caption.size);
     expect(status.color, ui.colors.onPrimaryContainer);
+    final selected = find.widgetWithText(KMenuRow, '标题');
+    final mark = find.descendant(
+      of: selected,
+      matching: find.byWidgetPredicate(
+        (w) => w is GlyphIcon && w.glyph == Glyph.check,
+      ),
+    );
+    expect(t.getCenter(mark).dx, lessThan(t.getTopLeft(find.text('标题')).dx));
+    final menu = find
+        .ancestor(of: selected, matching: find.byType(KGlassSurface))
+        .first;
+    expect(t.getSize(menu).width, KPopover.sortWidth);
     final modified = find.widgetWithText(KMenuRow, '修改时间');
     final option = t.getRect(modified);
     expect(
@@ -359,6 +431,14 @@ void main() {
     final touchRow = t.getSize(note).height;
     expect(touchRow, greaterThan(pointerRow));
     expect(touchRow, greaterThanOrEqualTo(KControlMetrics.touch.row));
+    api.browseReply = (_) =>
+        workspacePage(groups: workspaceRoot.children, entries: []);
+    await tapWorkspace(t, 'workspace-drawer');
+    await tapWorkspace(t, 'group-work');
+    expect(
+      t.getSize(workspaceKey('workspace-child-work')).height,
+      KControlShared.compactSingleRow,
+    );
   });
 
   testWidgets('模板优先于标准索引；旧条目保留类型图，无标题登录用钥匙', (t) async {
@@ -409,7 +489,7 @@ void main() {
     }
   });
 
-  testWidgets('默认条目按身份稳定分配三组配色，详情图标采用 56 dp，分页栏有顶部分隔线', (t) async {
+  testWidgets('默认条目按身份稳定分配三组配色，详情图标采用 56 dp，分页计数跟随列表', (t) async {
     final entries = [
       workspaceRows.first,
       for (final id in ['e-0', 'e-1', 'e-2', 'e-3', 'e-4'])

@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart' show TargetPlatform;
-import 'package:material_ui/material_ui.dart' show Size, Key, Text;
+import 'package:material_ui/material_ui.dart' show Size, Key, Text, Row;
 
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kSecondaryMouseButton;
@@ -9,10 +9,10 @@ import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/api/workspace_structure.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:keelune/theme/theme.dart' show KSpace;
-import 'package:keelune/ui/glyphs.dart' show IdentityGlyphIcon;
+import 'package:keelune/theme/theme.dart'
+    show KSpace, KControlMetrics, KControlShared, KPopover;
 import 'package:keelune/ui/ui.dart'
-    show KButton, KConfirmation, KDialogShell, KMenuRow, KUi;
+    show KButton, KConfirmation, KDialogShell, KGlassSurface, KMenuRow, KUi;
 
 import 'support/structure_fixture.dart';
 import 'support/workspace_fixture.dart';
@@ -103,6 +103,12 @@ void main() {
     await tapWorkspace(t, 'entry-synthetic');
     await rightClick(t, 'entry-aurora');
     expect(api.previews, isEmpty);
+    final move = workspaceKey('workspace-entry-move');
+    final menu = find
+        .ancestor(of: move, matching: find.byType(KGlassSurface))
+        .first;
+    expect(t.getSize(move).height, KPopover.contextRow);
+    expect(t.getSize(menu).width, KPopover.contextWidth);
     await tapWorkspace(t, 'workspace-entry-move');
     expect(api.previews.single.object?.id, 'aurora');
     expect(api.previews.single.kind, StructureIntentKindView.move);
@@ -283,6 +289,10 @@ void main() {
     await tapWorkspace(t, 'workspace-entry-actions');
     await tapWorkspace(t, 'workspace-entry-move');
     expect(find.text('移动条目'), findsOneWidget);
+    expect(
+      t.getSize(workspaceKey('workspace-structure-target-ops')).height,
+      KControlMetrics.touch.target,
+    );
     final current = find.text('工作').hitTestable();
     expect(
       t.getCenter(workspaceKey('workspace-structure-parent')).dy,
@@ -332,12 +342,13 @@ void main() {
     expect(api.destinationRequests, [null, 'root']);
     final root = t.getRect(find.text('密码库根目录'));
     final group = workspaceKey('workspace-structure-target-work');
-    final icon = find.descendant(
-      of: group,
-      matching: find.byType(IdentityGlyphIcon),
+    final header = t.getRect(
+      find.ancestor(of: find.text('密码库根目录'), matching: find.byType(Row)).first,
     );
-    expect(root.left, t.getTopLeft(icon).dx);
-    expect(t.getTopLeft(group).dy - root.bottom, KSpace.xs);
+    expect(root.left, t.getTopLeft(group).dx);
+    expect(header.height, KControlMetrics.touch.target);
+    expect(t.getSize(group).height, KControlShared.moveGroupRow);
+    expect(t.getTopLeft(group).dy - header.bottom, KSpace.xs);
     await tapWorkspace(t, 'workspace-structure-target-work');
     await tapWorkspace(t, 'workspace-structure-target-ops');
     await tapWorkspace(t, 'workspace-structure-select');

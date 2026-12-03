@@ -488,6 +488,7 @@ class _WorkspaceState extends State<Workspace> {
     return [
       if (state.canUndo)
         KMenuRow(
+          minHeight: KPopover.contextRow,
           key: const Key('workspace-structure-undo'),
           label: '撤销',
           leading: const GlyphIcon(Glyph.undo),
@@ -496,6 +497,7 @@ class _WorkspaceState extends State<Workspace> {
         ),
       if (state.canRedo)
         KMenuRow(
+          minHeight: KPopover.contextRow,
           key: const Key('workspace-structure-redo'),
           label: '重做',
           leading: const GlyphIcon(Glyph.redo),
@@ -1088,7 +1090,10 @@ class _EmptyReader extends StatelessWidget {
               const SizedBox(height: KSpace.md),
               Text(
                 '尚未选择条目',
-                style: ui.style(ui.type.body, color: c.onSurfaceVariant),
+                style: ui.style(
+                  KTypeScale.pointer.caption,
+                  color: c.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -1114,13 +1119,16 @@ class _WorkspaceMessage extends StatelessWidget {
             color: ui.colors.onSurfaceVariant,
             size: KIconSize.lg,
           ),
-          const SizedBox(height: KSpace.sm),
+          const SizedBox(height: KSpace.md),
           Text(
             message,
-            style: ui.style(ui.type.body, color: ui.colors.onSurfaceVariant),
+            style: ui.style(
+              KTypeScale.pointer.caption,
+              color: ui.colors.onSurfaceVariant,
+            ),
           ),
           if (retry != null) ...[
-            const SizedBox(height: KSpace.sm),
+            const SizedBox(height: KSpace.md),
             KButton('重试', onPressed: retry),
           ],
         ],

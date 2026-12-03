@@ -73,6 +73,7 @@ class _StructureMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => KMenuAnchor(
+    outerWidth: KPopover.contextWidth,
     menuChildren: items,
     builder: (_, menu) {
       final row = child;
@@ -105,6 +106,7 @@ KMenuRow _removeMenuRow({
   required bool? recycleEnabled,
   required VoidCallback onPressed,
 }) => KMenuRow(
+  minHeight: KPopover.contextRow,
   key: key,
   label: switch ((recycled, recycleEnabled)) {
     (true, _) || (_, false) => '永久删除…',
@@ -141,11 +143,13 @@ class _EntryStructureMenu extends StatelessWidget {
       items: [
         if (entry.recycled && child != null)
           KMenuRow(
+            minHeight: KPopover.contextRow,
             label: '恢复',
             onPressed: () => open(StructureIntentKindView.restore),
           ),
         if (!entry.recycled)
           KMenuRow(
+            minHeight: KPopover.contextRow,
             key: const Key('workspace-entry-move'),
             label: '移动条目',
             leading: const GlyphIcon(Glyph.move),
@@ -193,11 +197,13 @@ class _GroupStructureMenu extends StatelessWidget {
       items: [
         if (recycled)
           KMenuRow(
+            minHeight: KPopover.contextRow,
             label: '恢复',
             onPressed: () => open(StructureIntentKindView.restore),
           )
         else ...[
           KMenuRow(
+            minHeight: KPopover.contextRow,
             label: '新建子分组',
             leading: const GlyphIcon(Glyph.folderAdd),
             onPressed: () => onOpen(
@@ -211,6 +217,7 @@ class _GroupStructureMenu extends StatelessWidget {
             ),
           ),
           KMenuRow(
+            minHeight: KPopover.contextRow,
             label: '重命名分组',
             onPressed: () => onOpen(
               _StructureRequest(
@@ -224,6 +231,7 @@ class _GroupStructureMenu extends StatelessWidget {
             ),
           ),
           KMenuRow(
+            minHeight: KPopover.contextRow,
             label: '移动分组',
             leading: const GlyphIcon(Glyph.move),
             onPressed: () => open(StructureIntentKindView.move),
@@ -429,35 +437,36 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: KSpace.xs,
         children: [
-          Row(
-            spacing: KSpace.sm,
-            children: [
-              if (!current.isRoot)
-                KIconAction(
-                  key: const Key('workspace-structure-parent'),
-                  label: '上一级',
-                  glyph: Glyph.back,
-                  onPressed: _saving
-                      ? null
-                      : () => _loadTargets(targets.parent),
-                ),
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsetsDirectional.only(
-                    start: current.isRoot ? KSpace.lg : 0,
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: KControlMetrics.touch.target,
+            ),
+            child: Row(
+              spacing: KSpace.sm,
+              children: [
+                if (!current.isRoot)
+                  KIconAction(
+                    key: const Key('workspace-structure-parent'),
+                    label: '上一级',
+                    glyph: Glyph.back,
+                    onPressed: _saving
+                        ? null
+                        : () => _loadTargets(targets.parent),
                   ),
+                Expanded(
                   child: Text(
                     current.label,
                     style: ui.style(KTypeTokens.workspaceHeading),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           for (final group in targets.children)
             _WorkspaceGroupPickerRow(
               key: Key('workspace-structure-target-${group.id}'),
               name: group.name,
+              minHeight: KControlShared.moveGroupRow,
               showChevron: group.hasChildren,
               onPressed: _saving ? null : () => _loadTargets(group.id),
             ),
@@ -580,18 +589,21 @@ class _WorkspaceGroupPickerRow extends StatelessWidget {
   const _WorkspaceGroupPickerRow({
     super.key,
     required this.name,
+    this.minHeight,
     required this.showChevron,
     required this.onPressed,
   });
 
   final String name;
+  final double? minHeight;
   final bool showChevron;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => KMenuRow(
     label: name,
-    settingsRow: true,
+    settingsRow: minHeight == null,
+    minHeight: minHeight,
     leading: IdentityGlyphIcon(
       IdentityGlyph.folder,
       color: KUi.of(context).colors.primary,

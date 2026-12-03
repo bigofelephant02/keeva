@@ -46,7 +46,7 @@ extension on _WorkspaceState {
     final chrome = KWindowChrome.directionalPaddingOf(context);
     final hasFooter =
         page != null && _error == null && (!compact || page.pages > 1);
-    final horizontal = compact ? KSpace.lg : KSpace.md;
+    const horizontal = KSpace.lg;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -58,7 +58,7 @@ extension on _WorkspaceState {
               horizontal + (compact ? chrome.start : 0),
               KWindowChrome.topBarSpacing(context) - chrome.top,
               horizontal + (single ? chrome.end : 0),
-              hasFooter ? KSpace.sm + chrome.bottom : 0,
+              hasFooter ? KSpace.md + chrome.bottom : 0,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -166,6 +166,7 @@ extension on _WorkspaceState {
                           glyph: Glyph.plus,
                           kind: KButtonKind.tonal,
                           invertOnHover: true,
+                          compact: true,
                           onPressed: () => _beginDraft(),
                         )
                       else if (_canWrite &&
@@ -225,24 +226,29 @@ extension on _WorkspaceState {
                       const SizedBox(width: KSpace.sm),
                     KMenuAnchor(
                       alignEnd: true,
+                      outerWidth: KPopover.sortWidth,
                       menuChildren: [
                         for (final order in BrowseOrderView.values)
                           KMenuRow(
                             label: _orderLabel(order),
                             selected: _order == order,
+                            leadingCheck: true,
                             status: _order == order
                                 ? Text(_descending ? '降序' : '升序')
                                 : null,
                             onPressed: () => _sort(order),
                           ),
                       ],
-                      builder: (_, menu) => KIconAction(
-                        key: const Key('workspace-sort'),
-                        style: KIconActionStyle.liquidToolbar,
-                        glyph: Glyph.sort,
-                        label:
-                            '排序：${_orderLabel(_order)}，${_descending ? '降序' : '升序'}',
-                        onPressed: menu.open,
+                      builder: (_, menu) => SizedBox.square(
+                        dimension: ui.fieldExtent,
+                        child: KIconAction(
+                          key: const Key('workspace-sort'),
+                          style: KIconActionStyle.liquidToolbar,
+                          glyph: Glyph.sort,
+                          label:
+                              '排序：${_orderLabel(_order)}，${_descending ? '降序' : '升序'}',
+                          onPressed: menu.open,
+                        ),
                       ),
                     ),
                   ],
@@ -290,7 +296,7 @@ extension on _WorkspaceState {
                               thickness: KStroke.border,
                               indent:
                                   KSpace.sm +
-                                  KIconSize.entrySlot +
+                                  KIconSize.listBadge +
                                   KSpace.rowGap,
                               endIndent: KSpace.sm,
                               color: c.outline,
@@ -301,6 +307,7 @@ extension on _WorkspaceState {
                               final g = page.groups[index];
                               final row = _WorkspaceItem(
                                 key: Key('workspace-child-${g.id}'),
+                                compactGroup: compact,
                                 title: g.name,
                                 leading: _WorkspaceBadge(
                                   icon: const IdentityGlyphIcon(
@@ -350,36 +357,29 @@ extension on _WorkspaceState {
                                 ? _section(entry)
                                 : null;
                             final selected = _selected?.id == entry.id;
-                            final row = ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minHeight: ui.metrics.row,
-                              ),
-                              child: _WorkspaceItem(
-                                key: Key('entry-${entry.id}'),
-                                title: title,
-                                subtitle: entry.safeNote
-                                    ? null
-                                    : entry.username,
-                                group: query.isEmpty || entry.safeNote
-                                    ? null
-                                    : entry.groupName,
+                            final row = _WorkspaceItem(
+                              key: Key('entry-${entry.id}'),
+                              title: title,
+                              subtitle: entry.safeNote ? null : entry.username,
+                              group: query.isEmpty || entry.safeNote
+                                  ? null
+                                  : entry.groupName,
+                              selected: selected,
+                              leading: _EntryBadge(
+                                entry: entry,
+                                visibleTitle: entry.title,
+                                session: _start!.session,
+                                compact: compact,
                                 selected: selected,
-                                leading: _EntryBadge(
-                                  entry: entry,
-                                  visibleTitle: entry.title,
-                                  session: _start!.session,
-                                  compact: compact,
-                                  selected: selected,
-                                ),
-                                trailing: entry.favorite
-                                    ? IdentityGlyphIcon(
-                                        IdentityGlyph.star,
-                                        size: KIconSize.sm,
-                                        color: c.favorite,
-                                      )
-                                    : null,
-                                onTap: () => _select(entry),
                               ),
+                              trailing: entry.favorite
+                                  ? IdentityGlyphIcon(
+                                      IdentityGlyph.star,
+                                      size: KIconSize.md,
+                                      color: c.favorite,
+                                    )
+                                  : null,
+                              onTap: () => _select(entry),
                             );
                             return Column(
                               key: entry.id == _savedEntryId
@@ -431,68 +431,64 @@ extension on _WorkspaceState {
                         ),
                 ),
                 if (hasFooter) ...[
-                  Divider(height: KStroke.border, color: c.outline),
                   Padding(
-                    padding: const EdgeInsets.only(top: KSpace.xs),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: ui.metrics.target),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: KSpace.sm,
-                              ),
-                              child: Text(
-                                [
-                                  if (page.groups.isNotEmpty)
-                                    '${page.groups.length} 个分组',
-                                  '${page.total} 个条目',
-                                ].join(' · '),
-                                style: ui
-                                    .style(
-                                      ui.type.caption,
-                                      color: c.onSurfaceVariant,
-                                    )
-                                    .copyWith(
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                              ),
+                    padding: const EdgeInsets.only(top: KSpace.sm),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: KSpace.sm,
                             ),
-                          ),
-                          if (page.pages > 1) ...[
-                            KIconAction(
-                              label: '上一页',
-                              glyph: Glyph.back,
-                              onPressed: _page > 0
-                                  ? () => _turnPage(_page - 1)
-                                  : null,
-                            ),
-                            Text(
-                              '${_page + 1} / ${page.pages}',
+                            child: Text(
+                              [
+                                if (page.groups.isNotEmpty)
+                                  '${page.groups.length} 个分组',
+                                '${page.total} 个条目',
+                              ].join(' · '),
                               style: ui
-                                  .style(ui.type.caption)
+                                  .style(
+                                    ui.type.caption,
+                                    color: c.onSurfaceVariant,
+                                  )
                                   .copyWith(
                                     fontFeatures: const [
                                       FontFeature.tabularFigures(),
                                     ],
                                   ),
                             ),
-                            RotatedBox(
-                              quarterTurns: 2,
-                              child: KIconAction(
-                                label: '下一页',
-                                glyph: Glyph.back,
-                                onPressed: _page + 1 < page.pages
-                                    ? () => _turnPage(_page + 1)
-                                    : null,
-                              ),
+                          ),
+                        ),
+                        if (page.pages > 1) ...[
+                          KIconAction(
+                            label: '上一页',
+                            glyph: Glyph.back,
+                            onPressed: _page > 0
+                                ? () => _turnPage(_page - 1)
+                                : null,
+                          ),
+                          Text(
+                            '${_page + 1} / ${page.pages}',
+                            style: ui
+                                .style(ui.type.caption)
+                                .copyWith(
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                          ),
+                          RotatedBox(
+                            quarterTurns: 2,
+                            child: KIconAction(
+                              label: '下一页',
+                              glyph: Glyph.back,
+                              onPressed: _page + 1 < page.pages
+                                  ? () => _turnPage(_page + 1)
+                                  : null,
                             ),
-                          ],
+                          ),
                         ],
-                      ),
+                      ],
                     ),
                   ),
                 ],
@@ -521,7 +517,9 @@ class _WorkspaceItem extends StatelessWidget {
     this.group,
     this.trailing,
     this.selected = false,
+    this.compactGroup = false,
   });
+  final bool compactGroup;
   final String title;
   final String? subtitle, group;
   final Widget leading;
@@ -541,10 +539,13 @@ class _WorkspaceItem extends StatelessWidget {
       liquidSelection: true,
       cornerRadius: ui.liquid ? KRadius.liquidRow : KRadius.row,
       onPressed: onTap,
+      minHeight: compactGroup
+          ? KControlShared.compactSingleRow
+          : ui.metrics.row,
       child: Padding(
-        padding: const EdgeInsets.symmetric(
+        padding: EdgeInsets.symmetric(
           horizontal: KSpace.sm,
-          vertical: KSpace.sm,
+          vertical: compactGroup ? KSpace.xs : KSpace.sm,
         ),
         child: Row(
           children: [
@@ -702,8 +703,8 @@ class _WorkspaceBadge extends StatelessWidget {
   final Color fill, ink;
   @override
   Widget build(BuildContext context) => Container(
-    width: KIconSize.entrySlot,
-    height: KIconSize.entrySlot,
+    width: KIconSize.listBadge,
+    height: KIconSize.listBadge,
     decoration: BoxDecoration(
       color: fill,
       borderRadius: BorderRadius.circular(KRadius.control),
@@ -802,7 +803,7 @@ class _EntryBadgeState extends State<_EntryBadge> {
       _ => _entryTone(c, widget.identity),
     };
     final (slot, radius) = switch ((widget.large, widget.compact)) {
-      (false, _) => (KIconSize.entrySlot, KRadius.control),
+      (false, _) => (KIconSize.listBadge, KRadius.control),
       (true, true) => (KIconSize.entrySlotDetailCompact, KRadius.row),
       (true, false) => (KIconSize.entrySlotDetail, KRadius.entryDetail),
     };

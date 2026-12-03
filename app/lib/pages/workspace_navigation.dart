@@ -49,6 +49,7 @@ extension on _WorkspaceState {
           rail: rail,
           drawer: drawer,
           depth: depth,
+          group: scope.kind == ScopeKindView.group,
           count: count,
           selected: _scope == scope,
           onTap: () => _navigate(scope),
@@ -110,6 +111,7 @@ extension on _WorkspaceState {
       c.primary,
       count: results?.totalEntries ?? start?.totalEntries,
     );
+    if (!drawer && !rail) rows.add(const SizedBox(height: KSpace.xs));
     addScope(
       const Key('workspace-favorites'),
       const BrowseScopeView(kind: ScopeKindView.favorites),
@@ -121,6 +123,7 @@ extension on _WorkspaceState {
       railGap: KSpace.xs,
       count: results?.favoriteEntries ?? start?.favoriteEntries,
     );
+    if (!drawer && !rail) rows.add(const SizedBox(height: KSpace.xs));
     final tags = start?.tags ?? [];
     Widget tagRow(VoidCallback press) => _NavigationRow(
       key: const Key('workspace-tags'),
@@ -161,7 +164,11 @@ extension on _WorkspaceState {
             onTap: _openGenerator,
           );
     if (!drawer && generator != null) {
-      if (!pointerRail) rows.add(Divider(color: c.outline, height: KSpace.lg));
+      if (!rail) {
+        rows.add(const SizedBox(height: KSpace.sm));
+      } else if (!pointerRail) {
+        rows.add(Divider(color: c.outline, height: KSpace.lg));
+      }
       addAction(generator, railGap: KSpace.sm);
     }
     final hasGroupsSection =
@@ -183,7 +190,12 @@ extension on _WorkspaceState {
               ),
             )
           : null;
-      if (!pointerRail) rows.add(Divider(color: c.outline, height: KSpace.xl));
+      if (!rail) {
+        rows.add(const SizedBox(height: KSpace.sm));
+        rows.add(Divider(color: c.outline, height: KStroke.border));
+      } else if (!pointerRail) {
+        rows.add(Divider(color: c.outline, height: KSpace.xl));
+      }
       if (pointerRail) {
         rows.add(const SizedBox(height: KSpace.sm));
         rows.add(
@@ -299,13 +311,13 @@ extension on _WorkspaceState {
                       ),
                     ),
                   ),
-                  const SizedBox(height: KSpace.lg),
+                  if (!drawer) const SizedBox(height: KSpace.lg),
                   Expanded(
                     child: ListView(
                       key: PageStorageKey(rail ? 'rail' : 'navigation'),
                       children: [
                         for (final (index, row) in rows.indexed) ...[
-                          if (!pointerRail && index > 0)
+                          if (rail && !pointerRail && index > 0)
                             const SizedBox(height: KSpace.xs),
                           row,
                         ],
@@ -335,7 +347,7 @@ extension on _WorkspaceState {
                         openSettings();
                       },
                     ),
-                    const SizedBox(height: KSpace.xs),
+                    if (!drawer) const SizedBox(height: KSpace.xs),
                   ],
                   _NavigationRow(
                     key: const Key('lock'),
@@ -513,6 +525,7 @@ class _NavigationRow extends StatelessWidget {
     required this.drawer,
     required this.onTap,
     this.depth = 0,
+    this.group = false,
     this.count,
     this.selected = false,
     this.tonalCommand = false,
@@ -523,7 +536,7 @@ class _NavigationRow extends StatelessWidget {
   final Widget icon;
   final Color fill, ink;
   final Color? iconSolid;
-  final bool rail, drawer, selected, tonalCommand;
+  final bool rail, drawer, selected, tonalCommand, group;
   final int depth;
   final int? count;
   final VoidCallback onTap;
@@ -554,6 +567,13 @@ class _NavigationRow extends StatelessWidget {
       child: icon,
     );
     Widget row = KListAction(
+      minHeight: rail
+          ? null
+          : drawer
+          ? KControlShared.compactSingleRow
+          : group
+          ? KControlMetrics.pointer.target
+          : KControlMetrics.pointer.field,
       label: count == null ? label : '$label，$count 个条目',
       selected: selected,
       liquidSelection: true,
@@ -612,14 +632,6 @@ class _NavigationRow extends StatelessWidget {
               ),
             ),
     );
-    if (drawer) {
-      row = ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: KControlMetrics.pointer.settingsRow,
-        ),
-        child: row,
-      );
-    }
     if (tonalCommand) {
       row = DecoratedBox(
         decoration: BoxDecoration(
