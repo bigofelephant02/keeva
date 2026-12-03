@@ -14,12 +14,14 @@ class KSwitchRow extends StatelessWidget {
     this.subtitle,
     this.fill,
     this.padding,
+    this.compact = false,
   });
 
   final String title;
   final String? subtitle;
   final Color? fill;
   final EdgeInsetsGeometry? padding;
+  final bool compact;
   final bool value;
   final ValueChanged<bool>? onChanged;
 
@@ -33,9 +35,12 @@ class KSwitchRow extends StatelessWidget {
       value: value,
       onChanged: onChanged,
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
+        constraints: BoxConstraints(
+          minHeight: compact ? ui.metrics.target : ui.metrics.settingsRow,
+        ),
         child: Padding(
-          padding: padding ?? ui.settingsRowPadding,
+          padding:
+              padding ?? (compact ? EdgeInsets.zero : ui.settingsRowPadding),
           child: Row(
             spacing: KSpace.md,
             children: [
@@ -102,26 +107,31 @@ class KCompactSwitch extends StatelessWidget {
         : ui.colors.onSurfaceVariant;
     return _SwitchAction(
       label: semanticLabel ?? label,
+      compact: true,
       fill: Colors.transparent,
       value: value,
       onChanged: onChanged,
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: ui.metrics.target),
+        constraints: BoxConstraints(
+          minHeight: ui.touch
+              ? KControlShared.protectionCompactFace
+              : KControlShared.protectionFace,
+        ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: KSpace.xs),
+          padding: const EdgeInsets.symmetric(horizontal: KLiquid.switchPad),
           child: Row(
             mainAxisSize: MainAxisSize.min,
-            spacing: KSpace.iconLabel,
+            spacing: KControlShared.protectionGap,
             children: [
               Flexible(
                 child: Text(
                   label,
                   style: ui
-                      .style(ui.type.caption, color: ink)
+                      .style(KTypeTokens.protectionLabel, color: ink)
                       .copyWith(
                         fontWeight: value
-                            ? KTypeTokens.medium
-                            : KTypeTokens.regular,
+                            ? KTypeTokens.semibold
+                            : KTypeTokens.medium,
                       ),
                 ),
               ),
@@ -142,6 +152,7 @@ class _SwitchAction extends StatefulWidget {
   const _SwitchAction({
     required this.label,
     this.hint,
+    this.compact = false,
     required this.fill,
     required this.value,
     required this.onChanged,
@@ -150,6 +161,7 @@ class _SwitchAction extends StatefulWidget {
 
   final String label;
   final String? hint;
+  final bool compact;
   final Color fill;
   final bool value;
   final ValueChanged<bool>? onChanged;
@@ -173,9 +185,10 @@ class _SwitchActionState extends State<_SwitchAction> {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    final fill = widget.fill;
     final enabled = widget.onChanged != null;
-    final radius = BorderRadius.circular(KRadius.row);
+    final radius = BorderRadius.circular(
+      widget.compact ? KRadius.pill : KRadius.row,
+    );
     final showRing =
         KFocusVisibility.keyboardOf(context) && _focused && enabled;
     return Semantics(
@@ -183,37 +196,39 @@ class _SwitchActionState extends State<_SwitchAction> {
       enabled: enabled,
       label: widget.label,
       hint: widget.hint,
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          border: showRing
-              ? Border.all(color: c.primary, width: KStroke.focus)
-              : null,
-        ),
-        child: Material(
-          color: fill,
-          borderRadius: radius,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: enabled ? () => widget.onChanged!(!widget.value) : null,
-            onFocusChange: (focused) => setState(() => _focused = focused),
-            statesController: _states,
-            splashFactory: NoSplash.splashFactory,
-            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-            child: ValueListenableBuilder(
-              valueListenable: _states,
-              builder: (_, states, child) => ColoredBox(
-                color: ui.overlay(
-                  fill,
-                  c.onSurface,
-                  hovered: enabled && states.contains(WidgetState.hovered),
-                  pressed: enabled && states.contains(WidgetState.pressed),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: enabled ? () => widget.onChanged!(!widget.value) : null,
+          onFocusChange: (focused) => setState(() => _focused = focused),
+          statesController: _states,
+          splashFactory: NoSplash.splashFactory,
+          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+          child: ValueListenableBuilder(
+            valueListenable: _states,
+            builder: (_, states, child) {
+              final face = DecoratedBox(
+                decoration: BoxDecoration(
+                  color: ui.overlay(
+                    enabled ? widget.fill : Colors.transparent,
+                    c.onSurface,
+                    hovered: enabled && states.contains(WidgetState.hovered),
+                    pressed: enabled && states.contains(WidgetState.pressed),
+                  ),
+                  borderRadius: radius,
+                  border: showRing
+                      ? Border.all(color: c.primary, width: KStroke.focus)
+                      : null,
                 ),
                 child: child,
-              ),
-              child: ExcludeSemantics(child: widget.child),
-            ),
+              );
+              if (!widget.compact) return face;
+              return ConstrainedBox(
+                constraints: BoxConstraints(minHeight: ui.metrics.target),
+                child: Center(widthFactor: 1, heightFactor: 1, child: face),
+              );
+            },
+            child: ExcludeSemantics(child: widget.child),
           ),
         ),
       ),

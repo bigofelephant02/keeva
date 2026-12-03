@@ -129,6 +129,7 @@ class KConfirmationController {
   Future<bool> ask(
     BuildContext context, {
     required String title,
+    String? subject,
     String? detail,
     required String action,
     String cancel = '取消',
@@ -141,6 +142,7 @@ class KConfirmationController {
       cancelled: false,
       builder: (close) => KConfirmation(
         title: title,
+        subject: subject,
         detail: detail,
         cancel: cancel,
         action: action,

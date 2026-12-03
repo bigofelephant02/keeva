@@ -258,7 +258,7 @@ void main() {
     final semantics = find.semantics.byLabel('浅色，背景');
     expect(circles, findsOneWidget);
     final ring = t.getRect(circles);
-    expect(ring.size, const Size.square(KControlShared.checkBox));
+    expect(ring.size, const Size.square(KControlShared.radioMark));
     expect(t.getTopLeft(find.text('浅色')).dx, t.getTopLeft(find.text('背景')).dx);
     expect(
       semantics.evaluate().single.flagsCollection.isChecked,
@@ -844,7 +844,7 @@ void main() {
     expect(big.height, greaterThan(box.height));
   });
 
-  testWidgets('提示：反色底、tooltip 圆角，读屏不重复读', (t) async {
+  testWidgets('提示沿用主题浅色表面，读屏不重复读', (t) async {
     await t.pumpWidget(
       MaterialApp(
         theme: keeluneTheme(brightness: Brightness.light),
@@ -861,10 +861,21 @@ void main() {
     );
     final tip = t.widget<Tooltip>(find.byType(Tooltip));
     final ctx = t.element(find.byType(Tooltip));
-    final deco = tip.decoration! as BoxDecoration;
-    expect(deco.color, KeeluneTokens.of(ctx).colors.inverse);
+    final theme = TooltipTheme.of(ctx);
+    final deco = (tip.decoration ?? theme.decoration)! as BoxDecoration;
+    final colors = KeeluneTokens.of(ctx).colors;
+    expect(deco.color, colors.surface);
+    expect(deco.border, Border.all(color: colors.outline));
+    expect((tip.textStyle ?? theme.textStyle)?.color, colors.onSurface);
+    expect(
+      tip.padding ?? theme.padding,
+      const EdgeInsets.symmetric(
+        vertical: KControlShared.tooltipPadV,
+        horizontal: KControlShared.tooltipPadH,
+      ),
+    );
     expect(deco.borderRadius, BorderRadius.circular(KRadius.tooltip));
     expect(tip.excludeFromSemantics, isTrue);
-    expect(tip.waitDuration, KDurations.tooltip);
+    expect(tip.waitDuration ?? theme.waitDuration, KDurations.tooltip);
   });
 }

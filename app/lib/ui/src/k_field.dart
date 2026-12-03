@@ -29,6 +29,7 @@ class KInputSurface extends StatefulWidget {
     this.onSubmitted,
     this.semanticLabel,
     this.keyboardType,
+    this.textAlign = TextAlign.start,
     this.lines = 1,
     this.grow = false,
     this.pill = false,
@@ -42,6 +43,7 @@ class KInputSurface extends StatefulWidget {
   final bool obscure, enabled, autofocus, error, readOnly;
   final String? hint, semanticLabel;
   final TextInputType? keyboardType;
+  final TextAlign textAlign;
   final Widget? leading, trailing;
   final ValueChanged<String>? onChanged, onSubmitted;
   final int lines;
@@ -198,11 +200,15 @@ class _KInputSurfaceState extends State<KInputSurface> {
                     valueListenable: widget.controller,
                     builder: (context, v, _) => v.text.isEmpty
                         ? ExcludeSemantics(
-                            child: Text(
-                              widget.hint!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: body.copyWith(color: c.onSurfaceVariant),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: Text(
+                                widget.hint!,
+                                textAlign: widget.textAlign,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: body.copyWith(color: c.onSurfaceVariant),
+                              ),
                             ),
                           )
                         : const SizedBox.shrink(),
@@ -226,6 +232,7 @@ class _KInputSurfaceState extends State<KInputSurface> {
                     onChanged: widget.onChanged,
                     onSubmitted: widget.onSubmitted,
                     keyboardType: widget.keyboardType,
+                    textAlign: widget.textAlign,
                     style: body,
                     cursorColor: c.primary,
                     textAlignVertical: growing
@@ -266,7 +273,7 @@ class _KInputSurfaceState extends State<KInputSurface> {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        boxShadow: ui.liquid && !hc && focused
+        boxShadow: !hc && focused
             ? [
                 KShadow.fieldFocus.resolve(
                   color.withValues(alpha: KStateOpacity.fieldFocusShadow),

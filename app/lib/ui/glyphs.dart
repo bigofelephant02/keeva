@@ -105,7 +105,9 @@ class GlyphIcon extends StatelessWidget {
         painter: _GlyphPainter(
           _fixedGlyphs[glyph] ??
               _packGlyphs[pack ?? _themePack(context)]![glyph]!,
-          color ?? theme.color ?? KColors.light.glyphFallback,
+          color ??
+              theme.color ??
+              Theme.of(context).colorScheme.onSurfaceVariant,
           filled: filled,
         ),
       ),
@@ -135,7 +137,7 @@ class IdentityGlyphIcon extends StatelessWidget {
       child: CustomPaint(
         painter: _GlyphPainter(
           _packGlyphs[pack ?? _themePack(context)]![glyph.glyph]!,
-          color ?? theme.color ?? KColors.light.onSurface,
+          color ?? theme.color ?? Theme.of(context).colorScheme.onSurface,
         ),
       ),
     );

@@ -504,6 +504,7 @@ class KDialogShell extends StatelessWidget {
     this.scrollable = true,
     this.expandBody = false,
     this.footer,
+    this.footerDivider = false,
     this.bodyPadding,
     required this.child,
   });
@@ -513,6 +514,7 @@ class KDialogShell extends StatelessWidget {
   final VoidCallback? onClose;
   final Key? closeKey;
   final String closeLabel;
+  final bool footerDivider;
   final bool focusClose, showClose, compact, scrollable, expandBody;
   final double maxWidth, maxHeight;
   final EdgeInsetsGeometry? bodyPadding;
@@ -570,7 +572,12 @@ class KDialogShell extends StatelessWidget {
     );
     final panelFooter = footer == null
         ? null
-        : Padding(
+        : Container(
+            decoration: footerDivider
+                ? BoxDecoration(
+                    border: Border(top: BorderSide(color: ui.colors.outline)),
+                  )
+                : null,
             padding: const EdgeInsets.fromLTRB(
               KSpace.lg,
               KSpace.md,
@@ -630,7 +637,9 @@ class KDialogShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final radius = Radius.circular(
-      ui.liquid ? KRadius.liquidDialog : KRadius.dialog,
+      compact
+          ? (ui.liquid ? KRadius.liquidSheet : KRadius.sheet)
+          : (ui.liquid ? KRadius.liquidDialog : KRadius.dialog),
     );
     final edge = compact ? 0.0 : KSpace.lg;
     final chrome = KWindowChrome.paddingOf(context);

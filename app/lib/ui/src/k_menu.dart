@@ -10,26 +10,30 @@ class KMenuAnchor extends StatelessWidget {
     this.controller,
     this.childFocusNode,
     this.width,
+    this.outerWidth,
     this.maxHeight,
     this.alignEnd = false,
     this.alignBeside = false,
     this.onOpen,
     this.onClose,
-  });
+  }) : assert(width == null || outerWidth == null);
 
   final List<Widget> menuChildren;
   final Widget Function(BuildContext, MenuController) builder;
   final MenuController? controller;
   final FocusNode? childFocusNode;
-  final double? width, maxHeight;
+
+  /// 旧调用方按内容宽度布局；固定菜单可直接给定含内边距的外宽。
+  final double? width, outerWidth;
+  final double? maxHeight;
   final bool alignEnd, alignBeside;
   final VoidCallback? onOpen, onClose;
 
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    final menuWidth = width ?? ui.metrics.menuWidth;
     const inset = KControlShared.menuInset;
+    final menuWidth = outerWidth ?? (width ?? ui.metrics.menuWidth) + 2 * inset;
     return MenuAnchor(
       controller: controller,
       clipBehavior: Clip.none,
@@ -38,7 +42,7 @@ class KMenuAnchor extends StatelessWidget {
       onClose: onClose,
       alignmentOffset: alignBeside
           ? const Offset(KSpace.sm, 0)
-          : Offset(alignEnd ? -(menuWidth + 2 * inset) : 0, KSpace.xs),
+          : Offset(alignEnd ? -menuWidth : 0, KSpace.xs),
       style: MenuStyle(
         alignment: alignBeside
             ? AlignmentDirectional.topEnd
@@ -57,7 +61,7 @@ class KMenuAnchor extends StatelessWidget {
       ),
       menuChildren: [
         SizedBox(
-          width: menuWidth + 2 * inset,
+          width: menuWidth,
           child: KGlassSurface(
             kind: KGlassKind.menu,
             child: Padding(
@@ -133,6 +137,7 @@ class KMenuRow extends StatelessWidget {
     required this.label,
     this.onPressed,
     this.selected = false,
+    this.leadingCheck = false,
     this.muted = false,
     this.destructive = false,
     this.leading,
@@ -156,6 +161,7 @@ class KMenuRow extends StatelessWidget {
   final Color? fill;
   final String label;
   final VoidCallback? onPressed;
+  final bool leadingCheck;
   final bool selected, muted, destructive, closeOnPressed, settingsRow;
   final Widget? leading, status, trailingAction;
   final FocusNode? focusNode;
@@ -208,6 +214,19 @@ class KMenuRow extends StatelessWidget {
                   ),
             child: Row(
               children: [
+                if (leadingCheck) ...[
+                  SizedBox.square(
+                    dimension: ui.metrics.buttonIcon,
+                    child: selected
+                        ? GlyphIcon(
+                            Glyph.check,
+                            size: ui.metrics.buttonIcon,
+                            color: ink,
+                          )
+                        : null,
+                  ),
+                  const SizedBox(width: KSpace.sm),
+                ],
                 if (leading != null) ...[
                   leading!,
                   const SizedBox(width: KControlShared.menuIconGap),
@@ -235,7 +254,7 @@ class KMenuRow extends StatelessWidget {
                     child: status!,
                   ),
                 ],
-                if (selected) ...[
+                if (selected && !leadingCheck) ...[
                   const SizedBox(width: KSpace.sm),
                   GlyphIcon(
                     Glyph.check,
@@ -339,6 +358,8 @@ class KSelectionTrigger extends StatelessWidget {
     this.muted = false,
     this.field = false,
     this.wrapLabel = false,
+    this.fullWidth = false,
+    this.compact = false,
     this.semanticLabel,
     this.leadingGlyph,
     this.leadingTone,
@@ -349,7 +370,7 @@ class KSelectionTrigger extends StatelessWidget {
   final String label;
   final String? semanticLabel;
   final VoidCallback? onPressed;
-  final bool open, muted, field, wrapLabel;
+  final bool open, muted, field, wrapLabel, fullWidth, compact;
   final IdentityGlyph? leadingGlyph;
   final KStatusTone? leadingTone;
 
@@ -363,15 +384,16 @@ class KSelectionTrigger extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    final liquidTrigger = !field && ui.liquid;
-    final side = field
+    final fieldStyle = field || compact;
+    final liquidTrigger = !fieldStyle && ui.liquid;
+    final side = fieldStyle
         ? BorderSide(color: ui.liquid ? ui.workspaceRim : c.outlineStrong)
         : liquidTrigger
         ? BorderSide(
             color: c.outline.withValues(alpha: KStateOpacity.tonalFill),
           )
         : BorderSide.none;
-    final glyph = field ? null : leadingGlyph;
+    final glyph = fieldStyle ? null : leadingGlyph;
     final (badgeFill, badgeInk) = switch (leadingTone) {
       KStatusTone.error => (c.errorContainer, c.onErrorContainer),
       KStatusTone.warning => (c.orangeC, c.onOrangeC),
@@ -380,26 +402,27 @@ class KSelectionTrigger extends StatelessWidget {
     };
     final padH = ui.metrics.buttonPadH;
     return Center(
-      widthFactor: field ? 1 : null,
+      widthFactor: fieldStyle ? 1 : null,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: wrapLabel ? double.infinity : KLayout.selectionTriggerMax,
+          minWidth: fullWidth ? double.infinity : 0,
+          maxWidth: fullWidth ? double.infinity : KLayout.selectionTriggerMax,
         ),
         child: _KPressable(
           focusNode: focusNode,
           semanticLabel: semanticLabel,
           onPressed: onPressed,
           builder: (context, hovered, pressed, ring) {
-            final tinted = !field && (open || (liquidTrigger && hovered));
+            final tinted = !fieldStyle && (open || (liquidTrigger && hovered));
             final ink = muted
                 ? ui.disabled
                 : tinted
                 ? c.onPrimaryContainer
                 : c.onSurface;
-            final chevronInk = field || tinted || muted
+            final chevronInk = fieldStyle || tinted || muted
                 ? ink
                 : c.onSurfaceVariant;
-            final fill = switch ((field, tinted, liquidTrigger)) {
+            final fill = switch ((fieldStyle, tinted, liquidTrigger)) {
               (true, _, _) => open ? c.containerHigh : c.surface,
               (_, true, _) => c.primaryContainer,
               (_, _, true) => c.surface.withValues(
@@ -407,7 +430,7 @@ class KSelectionTrigger extends StatelessWidget {
               ),
               _ => c.containerHigh,
             };
-            return _surface(
+            final surface = _surface(
               ui: ui,
               fill: fill,
               foreground: ink,
@@ -416,17 +439,21 @@ class KSelectionTrigger extends StatelessWidget {
               focusRing: ring,
               cornerRadius: liquidTrigger
                   ? KRadius.pill
-                  : field && ui.liquid
+                  : fieldStyle && ui.liquid
                   ? KRadius.liquidField
                   : KRadius.control,
               side: side,
               sheen: liquidTrigger,
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  minHeight: field ? ui.fieldExtent : ui.actionExtent,
+                  minHeight: compact
+                      ? KControlShared.selectFace
+                      : field
+                      ? ui.fieldExtent
+                      : ui.actionExtent,
                 ),
                 child: Padding(
-                  padding: field
+                  padding: fieldStyle
                       ? EdgeInsets.symmetric(horizontal: padH)
                       : EdgeInsetsDirectional.fromSTEB(
                           glyph == null ? padH : KSpace.iconLabel,
@@ -447,21 +474,24 @@ class KSelectionTrigger extends StatelessWidget {
                         const SizedBox(width: KSpace.sm),
                       ],
                       Flexible(
+                        fit: fullWidth ? FlexFit.tight : FlexFit.loose,
                         child: ExcludeSemantics(
                           excluding: semanticLabel != null,
                           child: Text(
                             label,
                             key: labelKey,
-                            maxLines: field || wrapLabel ? null : 1,
-                            overflow: field || wrapLabel
+                            maxLines: fieldStyle || wrapLabel ? null : 1,
+                            overflow: fieldStyle || wrapLabel
                                 ? null
                                 : TextOverflow.ellipsis,
                             textAlign: wrapLabel ? TextAlign.center : null,
-                            style: ui.style(ui.type.control, color: ink),
+                            style: ui
+                                .style(ui.type.control, color: ink)
+                                .copyWith(fontWeight: KTypeTokens.medium),
                           ),
                         ),
                       ),
-                      const SizedBox(width: KSpace.xs),
+                      const SizedBox(width: KSpace.sm),
                       RotatedBox(
                         quarterTurns: open ? 2 : 0,
                         child: GlyphIcon(
@@ -474,6 +504,13 @@ class KSelectionTrigger extends StatelessWidget {
                   ),
                 ),
               ),
+            );
+            if (!compact) return surface;
+            return ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: field ? ui.fieldExtent : ui.metrics.target,
+              ),
+              child: Center(widthFactor: 1, heightFactor: 1, child: surface),
             );
           },
         ),

@@ -40,7 +40,13 @@ class KChoice extends StatelessWidget {
         ? c.container
         : c.surface;
     final ink = selected ? c.onPrimaryContainer : c.onSurface;
-    final text = Text(label, style: ui.style(ui.type.control, color: ink));
+    final text = Text(
+      label,
+      style: ui.style(
+        hasPreview ? KTypeTokens.settingsCardTitle : ui.type.control,
+        color: ink,
+      ),
+    );
     final content = hasPreview
         ? Padding(
             padding: trailingCheck
@@ -61,7 +67,7 @@ class KChoice extends StatelessWidget {
             ],
           );
     final body = ConstrainedBox(
-      constraints: BoxConstraints(minHeight: ui.fieldExtent),
+      constraints: BoxConstraints(minHeight: ui.metrics.target),
       child: Padding(
         padding: hasPreview
             ? const EdgeInsets.all(KSpace.sm)
@@ -84,7 +90,7 @@ class KChoice extends StatelessWidget {
                 padding: hasPreview
                     ? EdgeInsets.zero
                     : const EdgeInsetsDirectional.only(
-                        start: KControlShared.checkBox + KSpace.iconLabel,
+                        start: KControlShared.radioMark + KSpace.iconLabel,
                       ),
                 child: Text(
                   subtitle!,
@@ -123,9 +129,13 @@ class KChoice extends StatelessWidget {
                       body,
                       if (selected)
                         PositionedDirectional(
-                          top: trailingCheck ? null : KSpace.sm,
-                          bottom: trailingCheck ? KSpace.sm : null,
-                          end: KSpace.sm,
+                          top: trailingCheck
+                              ? null
+                              : KControlShared.previewCheckInset,
+                          bottom: trailingCheck
+                              ? KControlShared.previewCheckInset
+                              : null,
+                          end: KControlShared.previewCheckInset,
                           child: SizedBox.square(
                             dimension: KControlShared.previewCheck,
                             child: DecoratedBox(
@@ -161,7 +171,7 @@ class _RadioMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
-    dimension: KControlShared.checkBox,
+    dimension: KControlShared.radioMark,
     child: DecoratedBox(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
@@ -289,7 +299,7 @@ class KNavigationItem extends StatelessWidget {
           child: ConstrainedBox(
             constraints: BoxConstraints(
               minHeight: drillIn
-                  ? ui.metrics.settingsRow
+                  ? KControlMetrics.touch.settingsRow
                   : max(KLayout.settingsCategoryMinHeight, ui.actionExtent),
             ),
             child: Padding(
@@ -313,10 +323,12 @@ class KSelectRow<T extends Object> extends StatefulWidget {
     required this.onChanged,
     this.subtitle,
     this.fill,
+    this.compact = false,
     this.padding,
   });
 
   final Color? fill;
+  final bool compact;
   final EdgeInsetsGeometry? padding;
   final String title;
   final String? subtitle;
@@ -371,9 +383,15 @@ class _KSelectRowState<T extends Object> extends State<KSelectRow<T>> {
         borderRadius: BorderRadius.circular(KRadius.row),
       ),
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
+        constraints: BoxConstraints(
+          minHeight: widget.compact
+              ? ui.metrics.target
+              : ui.metrics.settingsRow,
+        ),
         child: Padding(
-          padding: widget.padding ?? ui.settingsRowPadding,
+          padding:
+              widget.padding ??
+              (widget.compact ? EdgeInsets.zero : ui.settingsRowPadding),
           child: LayoutBuilder(
             builder: (context, constraints) => Wrap(
               alignment: WrapAlignment.spaceBetween,
@@ -410,7 +428,8 @@ class _KSelectRowState<T extends Object> extends State<KSelectRow<T>> {
                     ),
                   ],
                   builder: (context, controller) => KSelectionTrigger(
-                    field: true,
+                    field: !widget.compact,
+                    compact: widget.compact,
                     focusNode: _triggerFocus,
                     open: _open,
                     label: valueLabel,

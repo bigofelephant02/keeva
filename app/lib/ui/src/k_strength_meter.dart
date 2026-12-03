@@ -52,7 +52,11 @@ class KStrengthMeter extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: ShapeDecoration(
                         color: index <= score ? c.primary : c.containerHigh,
-                        shape: const StadiumBorder(),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            KRadius.strengthBar,
+                          ),
+                        ),
                       ),
                     ),
                   ),

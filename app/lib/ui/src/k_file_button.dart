@@ -52,14 +52,14 @@ class KFileButton extends StatelessWidget {
             hovered: false,
             pressed: pressed,
             focusRing: ring,
-            cornerRadius: ui.liquid ? KRadius.pill : KRadius.chip,
+            cornerRadius: KRadius.control,
             child: ExcludeSemantics(
               child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: ui.metrics.fieldIconAction,
-                ),
+                constraints: BoxConstraints(minHeight: ui.metrics.target),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: KControlShared.fileButtonPadH,
+                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [

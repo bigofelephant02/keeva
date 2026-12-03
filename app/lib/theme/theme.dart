@@ -130,7 +130,7 @@ ThemeData keeluneTheme({
     onInverseSurface: c.onInverse,
     inversePrimary: c.primaryContainer,
     shadow: c.materialShadow,
-    scrim: c.materialShadow,
+    scrim: c.scrim,
   );
 
   const type = KTypeScale.pointer;
@@ -241,8 +241,8 @@ ThemeData keeluneTheme({
     tooltipTheme: TooltipThemeData(
       waitDuration: KDurations.tooltip,
       padding: const EdgeInsets.symmetric(
-        horizontal: KSpace.md,
-        vertical: KSpace.sm,
+        horizontal: KControlShared.tooltipPadH,
+        vertical: KControlShared.tooltipPadV,
       ),
       textStyle: t(type.caption, c.onSurface),
       decoration: BoxDecoration(

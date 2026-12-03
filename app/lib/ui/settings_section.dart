@@ -19,9 +19,10 @@ class SettingsSection extends StatelessWidget {
           header: true,
           child: Text(
             title,
-            style: ui
-                .style(ui.type.fieldLabel, color: ui.colors.onSurfaceVariant)
-                .copyWith(fontWeight: KTypeTokens.semibold),
+            style: ui.style(
+              KTypeTokens.settingsSection,
+              color: ui.colors.onSurfaceVariant,
+            ),
           ),
         ),
         const SizedBox(height: KSpace.sm),
@@ -32,21 +33,26 @@ class SettingsSection extends StatelessWidget {
 }
 
 class SettingsRows extends StatelessWidget {
-  const SettingsRows({super.key, required this.children});
+  const SettingsRows({
+    super.key,
+    required this.children,
+    this.radius = KRadius.row,
+  });
 
   final List<Widget> children;
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(KRadius.row),
+      borderRadius: BorderRadius.circular(radius),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: ui.liquid
               ? c.surface.withValues(alpha: KStateOpacity.settingsFill)
-              : c.container,
+              : c.surface,
           border: ui.liquid
               ? Border(
                   top: BorderSide(
@@ -61,7 +67,13 @@ class SettingsRows extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final (index, child) in children.indexed) ...[
-              if (index != 0) Divider(height: KStroke.border, color: c.outline),
+              if (index != 0)
+                Divider(
+                  height: KStroke.border,
+                  color: c.outline,
+                  indent: KSpace.md,
+                  endIndent: KSpace.md,
+                ),
               child,
             ],
           ],

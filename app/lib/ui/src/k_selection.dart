@@ -45,7 +45,9 @@ class KCheckChoice extends StatelessWidget {
           pressed: pressed,
           focusRing: ring,
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: ui.metrics.target),
+            constraints: BoxConstraints(
+              minHeight: cardRow ? KControlShared.checkRow : ui.metrics.target,
+            ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
               child: ExcludeSemantics(
@@ -80,9 +82,7 @@ class _CheckMark extends StatelessWidget {
         ? (value ? c.primary : c.onSurfaceVariant)
         : ui.disabled;
     return SizedBox.square(
-      dimension: ui.liquid
-          ? KControlShared.previewCheck
-          : KControlShared.checkBox,
+      dimension: KControlShared.checkBox,
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: value
@@ -106,9 +106,7 @@ class _CheckMark extends StatelessWidget {
           border: ui.liquid && value && enabled
               ? null
               : Border.all(color: stroke, width: KStroke.progress),
-          borderRadius: BorderRadius.circular(
-            ui.liquid ? KRadius.liquidCheck : KRadius.check,
-          ),
+          borderRadius: BorderRadius.circular(KRadius.liquidCheck),
         ),
         child: value
             ? GlyphIcon(Glyph.check, size: KIconSize.sm, color: c.onPrimary)
@@ -140,34 +138,49 @@ class KSegmentedChoice<T extends Object> extends StatelessWidget {
     final ui = KUi.of(context);
     final c = ui.colors;
     final glass = ui.liquid && !settingsStyle;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: glass
-            ? c.surface.withValues(alpha: ui.liquidTone.workspaceCard)
-            : settingsStyle
-            ? c.container
-            : c.containerHigh,
-        border: glass ? Border.all(color: ui.workspaceRim) : null,
-        borderRadius: BorderRadius.circular(KRadius.control),
-      ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(KRadius.control),
-          border: glass
-              ? Border(top: BorderSide(color: ui.workspaceSheen))
-              : null,
+    final face = ui.touch
+        ? KControlShared.segmentTouchFace
+        : KControlShared.segmentFace;
+    final inset = (ui.metrics.target - face) / 2;
+    return Stack(
+      children: [
+        Positioned.fill(
+          top: inset,
+          bottom: inset,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: glass
+                  ? c.surface.withValues(alpha: ui.liquidTone.workspaceCard)
+                  : settingsStyle
+                  ? c.container
+                  : c.containerHigh,
+              border: glass ? Border.all(color: ui.workspaceRim) : null,
+              borderRadius: BorderRadius.circular(KRadius.navigationMark),
+            ),
+            child: glass
+                ? DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(
+                        KRadius.navigationMark,
+                      ),
+                      border: Border(top: BorderSide(color: ui.workspaceSheen)),
+                    ),
+                  )
+                : null,
+          ),
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(KControlShared.segmentInset),
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: KControlShared.segmentInset / 2,
+          ),
           child: Row(
-            spacing: KSpace.xs,
             children: [
               for (final option in options.entries)
                 Expanded(child: _option(ui, option)),
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -191,25 +204,34 @@ class KSegmentedChoice<T extends Object> extends StatelessWidget {
       inMutuallyExclusiveGroup: true,
       child: _KPressable(
         onPressed: () => onSelected(option.key),
-        builder: (_, hovered, pressed, ring) => _surface(
-          ui: ui,
-          fill: checked
-              ? (glass ? c.primaryContainer : c.surface)
-              : Colors.transparent,
-          cornerRadius: glass ? KRadius.pill : KRadius.control,
-          foreground: ink,
-          hovered: hovered,
-          pressed: pressed,
-          focusRing: ring,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: ui.actionExtent),
-            child: Center(
-              child: Text(
-                option.value,
-                textAlign: TextAlign.center,
-                style: emphasized
-                    ? style.copyWith(fontWeight: KTypeTokens.semibold)
-                    : style,
+        builder: (_, hovered, pressed, ring) => Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: KStroke.border,
+            vertical: (ui.metrics.target - KControlShared.segmentThumb) / 2,
+          ),
+          child: _surface(
+            ui: ui,
+            fill: checked
+                ? (glass ? c.primaryContainer : c.surface)
+                : Colors.transparent,
+            cornerRadius: glass ? KRadius.pill : KRadius.liquidCheck,
+            foreground: ink,
+            hovered: hovered,
+            pressed: pressed,
+            focusRing: ring,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: KControlShared.segmentThumb,
+              ),
+              child: Center(
+                heightFactor: 1,
+                child: Text(
+                  option.value,
+                  textAlign: TextAlign.center,
+                  style: emphasized
+                      ? style.copyWith(fontWeight: KTypeTokens.semibold)
+                      : style,
+                ),
               ),
             ),
           ),
@@ -254,57 +276,64 @@ class KToggleChoice extends StatelessWidget {
       checked: value,
       child: _KPressable(
         onPressed: () => onChanged(!value),
-        builder: (_, hovered, pressed, ring) => _surface(
-          ui: ui,
-          fill: value
-              ? c.primaryContainer
-              : Color.lerp(
-                  c.container,
-                  c.surface,
-                  KStateOpacity.selectionFill,
-                )!,
-          cornerRadius: KRadius.row,
-          side: BorderSide(color: border),
-          sheenColor: glass ? ui.workspaceSheen : null,
-          gradient: glass
-              ? KSurfaceGradient(
-                  KLiquid.actionAngle,
-                  colors: [
-                    Color.lerp(
-                      c.primaryContainer,
-                      c.surface,
-                      KStateOpacity.selectionTop,
-                    )!,
-                    Color.lerp(
-                      c.primaryContainer,
-                      c.primary,
-                      KStateOpacity.selectionBottom,
-                    )!,
-                  ],
-                )
-              : null,
-          foreground: ink,
-          hovered: hovered,
-          pressed: pressed,
-          focusRing: ring,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: ui.actionExtent),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
-              child: Row(
-                spacing: KSpace.sm,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (value)
-                    GlyphIcon(Glyph.check, size: KIconSize.sm, color: ink),
-                  Flexible(
-                    child: Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      style: ui.style(ui.type.control, color: ink),
+        builder: (_, hovered, pressed, ring) => Padding(
+          padding: EdgeInsets.symmetric(
+            vertical: max(0, ui.metrics.target - KControlShared.toggleFace) / 2,
+          ),
+          child: _surface(
+            ui: ui,
+            fill: value
+                ? c.primaryContainer
+                : Color.lerp(
+                    c.container,
+                    c.surface,
+                    KStateOpacity.selectionFill,
+                  )!,
+            cornerRadius: KRadius.row,
+            side: BorderSide(color: border),
+            sheenColor: glass ? ui.workspaceSheen : null,
+            gradient: glass
+                ? KSurfaceGradient(
+                    KLiquid.actionAngle,
+                    colors: [
+                      Color.lerp(
+                        c.primaryContainer,
+                        c.surface,
+                        KStateOpacity.selectionTop,
+                      )!,
+                      Color.lerp(
+                        c.primaryContainer,
+                        c.primary,
+                        KStateOpacity.selectionBottom,
+                      )!,
+                    ],
+                  )
+                : null,
+            foreground: ink,
+            hovered: hovered,
+            pressed: pressed,
+            focusRing: ring,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: KControlShared.toggleFace,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
+                child: Row(
+                  spacing: KSpace.sm,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (value)
+                      GlyphIcon(Glyph.check, size: KIconSize.sm, color: ink),
+                    Flexible(
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: ui.style(ui.type.control, color: ink),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

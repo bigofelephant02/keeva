@@ -9,6 +9,7 @@ class KListAction extends StatelessWidget {
     required this.onPressed,
     this.selected = false,
     this.cornerRadius,
+    this.minHeight,
     this.liquidSelection = false,
     this.focusNode,
   });
@@ -17,7 +18,7 @@ class KListAction extends StatelessWidget {
   final Widget child;
   final VoidCallback onPressed;
   final bool selected, liquidSelection;
-  final double? cornerRadius;
+  final double? cornerRadius, minHeight;
   final FocusNode? focusNode;
 
   @override
@@ -71,7 +72,9 @@ class KListAction extends StatelessWidget {
                 ]
               : null,
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: ui.actionExtent),
+            constraints: BoxConstraints(
+              minHeight: max(ui.metrics.target, minHeight ?? ui.actionExtent),
+            ),
             child: ExcludeSemantics(child: child),
           ),
         ),

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/theme/theme.dart';
 import 'package:keelune/ui/ui.dart';
+import 'package:keelune/ui/glyphs.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget _host(Widget child, {TargetPlatform platform = TargetPlatform.macOS}) =>
@@ -54,6 +55,70 @@ class _MenuState extends State<_Menu> {
 }
 
 void main() {
+  testWidgets('排序菜单对齐两行标签，勾标保留在标签前', (t) async {
+    await t.pumpWidget(
+      _host(
+        KMenuAnchor(
+          outerWidth: KPopover.sortWidth,
+          builder: (_, menu) => KButton('排序', onPressed: menu.open),
+          menuChildren: [
+            KMenuRow(
+              label: '名称',
+              leadingCheck: true,
+              selected: true,
+              onPressed: () {},
+            ),
+            KMenuRow(label: '日期', leadingCheck: true, onPressed: () {}),
+          ],
+        ),
+      ),
+    );
+    await t.tap(find.text('排序'));
+    await t.pumpAndSettle();
+    final first = t.getRect(find.text('名称'));
+    final second = t.getRect(find.text('日期'));
+    final check = t.getRect(
+      find.byWidgetPredicate((w) => w is GlyphIcon && w.glyph == Glyph.check),
+    );
+    expect(first.left, second.left);
+    expect(check.right, lessThan(first.left));
+    expect(t.getSize(find.byType(KGlassSurface)).width, KPopover.sortWidth);
+  });
+
+  for (final platform in [TargetPlatform.macOS, TargetPlatform.iOS]) {
+    testWidgets('${platform.name} 紧凑选择器填满栏宽，外缘可按', (t) async {
+      var presses = 0;
+      const width = 400.0;
+      await t.pumpWidget(
+        _host(
+          SizedBox(
+            width: width,
+            child: KSelectionTrigger(
+              field: true,
+              compact: true,
+              fullWidth: true,
+              label: '选项',
+              onPressed: () => presses++,
+            ),
+          ),
+          platform: platform,
+        ),
+      );
+      final trigger = find.byType(KSelectionTrigger);
+      final ui = KUi.of(t.element(trigger));
+      final target = t.getRect(
+        find.descendant(of: trigger, matching: find.byType(GestureDetector)),
+      );
+      final surface = t.getRect(find.byKey(const Key('k-action-surface')));
+      expect(target.width, width);
+      expect(target.height, greaterThanOrEqualTo(ui.fieldExtent));
+      expect(surface.height, lessThan(target.height));
+      await t.tapAt(Offset(target.center.dx, (target.top + surface.top) / 2));
+      await t.pumpAndSettle();
+      expect(presses, 1);
+    });
+  }
+
   for (final p in [TargetPlatform.macOS, TargetPlatform.iOS]) {
     testWidgets('${p.name}：菜单行不低于输入方式的命中区，行与行等高', (t) async {
       await t.pumpWidget(_host(const _Menu(), platform: p));

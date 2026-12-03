@@ -892,10 +892,13 @@ void main() {
     );
     final colors = KUi.of(t.element(protection)).colors;
     expect(t.widget<Text>(protection).style?.color, colors.onSurfaceVariant);
-    expect(t.widget<Text>(protection).style?.fontWeight, FontWeight.w400);
+    final inactiveWeight = t.widget<Text>(protection).style!.fontWeight!.value;
     await tapWorkspace(t, 'draft-protect-新字段名称');
     expect(t.widget<Text>(protection).style?.color, colors.onSurface);
-    expect(t.widget<Text>(protection).style?.fontWeight, FontWeight.w500);
+    expect(
+      t.widget<Text>(protection).style!.fontWeight!.value,
+      greaterThan(inactiveWeight),
+    );
     expect(api.updates.last.change.field, '新字段名称');
     expect(api.updates.last.change.flag, isTrue);
     expect(t.takeException(), isNull);

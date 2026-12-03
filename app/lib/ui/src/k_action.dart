@@ -239,6 +239,7 @@ class KButton extends StatelessWidget {
     this.trailingGlyph,
     this.busy = false,
     this.form = false,
+    this.compact = false,
     this.confirmation = false,
     this.textRole,
     this.invertOnHover = false,
@@ -258,7 +259,13 @@ class KButton extends StatelessWidget {
   final IconData? icon;
   final Glyph? glyph, trailingGlyph;
   final FocusNode? focusNode;
-  final bool busy, form, confirmation, autofocus, invertOnHover, capsule;
+  final bool busy,
+      form,
+      compact,
+      confirmation,
+      autofocus,
+      invertOnHover,
+      capsule;
 
   @override
   Widget build(BuildContext context) {
@@ -329,11 +336,11 @@ class KButton extends StatelessWidget {
     };
     final pill =
         capsule ||
+        confirmation ||
         (ui.liquid &&
-            (confirmation ||
-                (kind != KButtonKind.quiet &&
-                    kind != KButtonKind.danger &&
-                    kind != KButtonKind.inverse)));
+            kind != KButtonKind.quiet &&
+            kind != KButtonKind.danger &&
+            kind != KButtonKind.inverse);
     return _KPressable(
       onPressed: enabled ? onPressed : null,
       autofocus: autofocus,
@@ -344,7 +351,7 @@ class KButton extends StatelessWidget {
         final inverted =
             glass && kind == KButtonKind.tonal && invertOnHover && hovered;
         final face = glass ? _liquidFace(ui, fill, ink, inverted) : null;
-        final surface = _surface(
+        Widget surface = _surface(
           ui: ui,
           fill: inverted ? c.primary : fill,
           foreground: inverted ? c.onPrimary : ink,
@@ -362,6 +369,12 @@ class KButton extends StatelessWidget {
           shadow: face?.boxShadow,
           child: _body(context, ui, inverted ? c.onPrimary : ink),
         );
+        if (compact) {
+          surface = ConstrainedBox(
+            constraints: BoxConstraints(minHeight: ui.metrics.target),
+            child: Center(widthFactor: 1, heightFactor: 1, child: surface),
+          );
+        }
         if (!glass ||
             !(kind == KButtonKind.primary ||
                 kind == KButtonKind.destructive ||
@@ -526,10 +539,17 @@ class KButton extends StatelessWidget {
         minWidth: confirmation
             ? KConfirm.actionMinWidth
             : KControlShared.buttonMinWidth,
-        minHeight: form ? ui.fieldExtent : extent,
+        minHeight: form
+            ? ui.fieldExtent
+            : compact
+            ? KControlShared.tonalFace
+            : extent,
       ),
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: m.buttonPadH),
+        padding: EdgeInsets.symmetric(
+          horizontal: confirmation ? KSpace.lg : m.buttonPadH,
+          vertical: compact ? KSpace.xs : m.buttonPadV,
+        ),
         child: Center(
           widthFactor: 1,
           heightFactor: 1,
@@ -579,7 +599,13 @@ class _KCompactExtent extends InheritedWidget {
   bool updateShouldNotify(_KCompactExtent old) => extent != old.extent;
 }
 
-enum KIconActionStyle { standard, round, frostedClose, liquidToolbar }
+enum KIconActionStyle {
+  standard,
+  round,
+  generatorResult,
+  frostedClose,
+  liquidToolbar,
+}
 
 /// 图标按钮：命中区为输入方式的 target，提示文字同时作为读屏标签。
 /// 在菜单行内时命中区等于菜单行高。
@@ -630,7 +656,8 @@ class KIconAction extends StatelessWidget {
         : c.onSurfaceVariant;
     final toolbar = style == KIconActionStyle.liquidToolbar;
     final close = style == KIconActionStyle.frostedClose;
-    final round = style == KIconActionStyle.round;
+    final result = style == KIconActionStyle.generatorResult;
+    final round = style == KIconActionStyle.round || result;
     final fill = starred
         ? c.favoriteContainer
         : selected
@@ -656,9 +683,11 @@ class KIconAction extends StatelessWidget {
           final highlight =
               !removing &&
               active &&
-              ((round && ui.liquid) || glyph == Glyph.generateAction);
+              (result || (round && ui.liquid) || glyph == Glyph.generateAction);
           final foreground = removing
               ? c.onRoseC
+              : close && active
+              ? c.onSurface
               : highlight
               ? c.primary
               : ink;
@@ -668,14 +697,25 @@ class KIconAction extends StatelessWidget {
               ? c.roseC
               : highlight
               ? c.primaryContainer.withValues(
-                  alpha: ui.liquid ? KStateOpacity.iconHighlight : 1,
+                  alpha: result || ui.liquid ? KStateOpacity.iconHighlight : 1,
                 )
               : close
               ? c.containerHigh.withValues(
                   alpha: active || !ui.liquid ? 1 : KStateOpacity.iconClose,
                 )
               : fill;
-          return _surface(
+          final target = _KCompactExtent.of(context) ?? ui.metrics.target;
+          final faceSize = switch (style) {
+            KIconActionStyle.generatorResult when !ui.touch =>
+              KControlShared.circleFace,
+            KIconActionStyle.frostedClose when !ui.touch =>
+              KIconSize.dialogClose,
+            _ => target,
+          };
+          final iconSize = result
+              ? KControlMetrics.pointer.buttonIcon
+              : ui.metrics.icon;
+          final face = _surface(
             ui: ui,
             fill: background,
             foreground: foreground,
@@ -725,20 +765,23 @@ class KIconAction extends StatelessWidget {
                   ]
                 : null,
             child: SizedBox.square(
-              dimension: close
-                  ? (ui.touch ? ui.metrics.target : KIconSize.dialogClose)
-                  : _KCompactExtent.of(context) ?? ui.metrics.target,
+              dimension: faceSize,
               child: Center(
                 child: glyph == null
-                    ? Icon(icon, size: ui.metrics.icon, color: foreground)
+                    ? Icon(icon, size: iconSize, color: foreground)
                     : GlyphIcon(
                         glyph!,
-                        size: ui.metrics.icon,
+                        size: iconSize,
                         color: foreground,
                         filled: starred,
                       ),
               ),
             ),
+          );
+          if (faceSize == target) return face;
+          return SizedBox.square(
+            dimension: target,
+            child: Center(child: face),
           );
         },
       ),
