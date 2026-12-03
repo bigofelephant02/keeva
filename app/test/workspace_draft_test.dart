@@ -107,6 +107,15 @@ void main() {
       final reader = find.byKey(const PageStorageKey('reader-synthetic'));
       final card = workspaceKey('workspace-field-card');
       final readingCard = t.getRect(inside(reader, card));
+      expect(
+        readingCard.left - t.getTopLeft(reader).dx,
+        size.width < KBreakpoint.medium ? 16 : 20,
+      );
+      final username = workspaceKey('field-UserName');
+      expect(
+        t.getCenter(inside(username, find.text('lin@atlas.example'))).dy,
+        closeTo(t.getCenter(workspaceKey('copy-UserName')).dy, 1),
+      );
       final readingBadge = t.getTopLeft(mark(reader));
       final readerTitle = workspaceKey('workspace-reader-title');
       final readingTitle = t.getTopLeft(readerTitle);
@@ -134,6 +143,11 @@ void main() {
       expect(editingCard.left, readingCard.left, reason: '字段卡左边缘');
       expect(editingCard.right, readingCard.right, reason: '字段卡右边缘');
       expect(editingCard.top, closeTo(readingCard.top, 1), reason: '字段卡顶部');
+      final nameRow = workspaceKey('draft-field-UserName');
+      expect(
+        t.getTopLeft(inside(nameRow, find.text('用户名')).first).dx,
+        closeTo(t.getTopLeft(field('draft-field-UserName')).dx, 1),
+      );
       final editingTitle = field('workspace-draft-title');
       final editingOrigin = t.getTopLeft(editingTitle);
       expect(editingOrigin.dx, readingTitle.dx, reason: '标题文字左边缘');
@@ -182,7 +196,17 @@ void main() {
     final card = workspaceKey('workspace-field-card');
     final save = workspaceKey('workspace-draft-save');
     expect(t.getTopRight(save).dx, closeTo(t.getTopRight(card).dx, 1));
+    expect(
+      t.getBottomLeft(workspaceKey('workspace-draft-editor')).dy -
+          t.getBottomLeft(save).dy,
+      11,
+    );
 
+    final related = find
+        .ancestor(of: find.text('一次性验证码'), matching: find.byType(ClipRRect))
+        .first;
+    final tags = workspaceKey('workspace-draft-tags');
+    expect(t.getTopLeft(related).dy - t.getBottomLeft(tags).dy, 16);
     final row = workspaceKey('draft-field-UserName');
     final input = t.getRect(inside(row, find.byType(KInputSurface)));
     final text = t.getRect(field('draft-field-UserName'));
@@ -345,6 +369,7 @@ void main() {
         find.byType(Scrollable),
       ).first,
     );
+    expect(t.widget<EditableText>(notes).minLines, 1);
     final notesHeight = t.getSize(notes).height;
     await t.enterText(notes, List.filled(6, '合成备注长内容').join('\n'));
     await t.pumpAndSettle();
@@ -521,12 +546,10 @@ void main() {
     expect(workspaceKey('workspace-draft-redo'), findsOneWidget);
 
     final card = workspaceKey('workspace-field-card');
-    final add = workspaceKey('workspace-draft-add-field');
     await tapWorkspace(t, 'workspace-draft-add-field');
     final custom = workspaceKey('workspace-draft-custom-field');
     expect(custom, findsOneWidget);
-    expect(t.getBottomLeft(custom).dy, lessThan(t.getTopLeft(card).dy));
-    expect(t.getTopLeft(custom).dy - t.getBottomLeft(add).dy, KSpace.sm);
+    expect(t.getTopLeft(custom).dy - t.getBottomLeft(card).dy, KSpace.sm);
     expect(workspaceKey('workspace-draft-editor'), findsOneWidget);
     expect(api.updates, isEmpty);
   });

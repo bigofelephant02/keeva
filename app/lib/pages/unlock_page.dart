@@ -152,7 +152,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         });
   bool _splashHold = true;
 
-  /// 开场：闪屏标志（96）缩小并飞到表单标志位置（58），表单随后淡入上浮。
+  /// 开场时标志移到表单位置，表单随后淡入。
   late final AnimationController _intro = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 700),
@@ -452,7 +452,9 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               const SizedBox(height: KSpace.lg),
               _vaultMenu(context, null),
             ],
-            const SizedBox(height: KSpace.xl),
+            SizedBox(
+              height: _recent.isEmpty ? KSpace.welcomeActionGap : KSpace.xl,
+            ),
             KButton(
               '打开密码库',
               key: const Key('open'),
@@ -908,29 +910,35 @@ class _AccessHeading extends StatelessWidget {
   final bool showMark;
 
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Opacity(
-        opacity: showMark ? 1 : 0,
-        child: ClipRRect(
-          key: markKey,
-          borderRadius: BorderRadius.circular(KRadius.entryDetail),
-          child: Image.asset(
-            'assets/branding/keelune-mark.png',
-            width: KBrand.markForm,
-            height: KBrand.markForm,
+  Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    final markSize = compact ? KBrand.markFormCompact : KBrand.markForm;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Opacity(
+          opacity: showMark ? 1 : 0,
+          child: ClipRRect(
+            key: markKey,
+            borderRadius: BorderRadius.circular(KRadius.entryDetail),
+            child: Image.asset(
+              'assets/branding/keelune-mark.png',
+              width: markSize,
+              height: markSize,
+            ),
           ),
         ),
-      ),
-      const SizedBox(height: KSpace.lg),
-      Text(
-        title,
-        textAlign: TextAlign.center,
-        style: KUi.of(context).style(KTypeTokens.pageTitle),
-      ),
-    ],
-  );
+        SizedBox(
+          height: compact ? KSpace.compactAuthLogoGap : KSpace.authLogoGap,
+        ),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: KUi.of(context).style(KTypeTokens.pageTitle),
+        ),
+      ],
+    );
+  }
 }
 
 class _RecoveryCard extends StatelessWidget {

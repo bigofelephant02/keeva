@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' show max;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -215,6 +214,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
           color: ui.colors.onTealC,
         ),
       ),
+      footerDivider: use != null,
       footer: use == null
           ? null
           : KButton(
@@ -253,17 +253,10 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
 
   Widget _result(KUi ui) {
     final c = ui.colors;
-    final candidateLine = ui.line(ui.type.body);
-    final candidateMin = max(KGenerator.candidateHeight, 2 * candidateLine);
-    // Reserve two lines and retain an internal scroll area for long candidates.
-    final candidateMax = max(
-      candidateMin,
-      KGenerator.candidateHeight * (candidateLine / ui.type.body.line),
-    );
     final output = ConstrainedBox(
-      constraints: BoxConstraints(
-        minHeight: candidateMin,
-        maxHeight: candidateMax,
+      constraints: const BoxConstraints(
+        minHeight: KGenerator.candidateMinHeight,
+        maxHeight: KGenerator.candidateMaxHeight,
       ),
       child: SingleChildScrollView(
         primary: false,
@@ -311,14 +304,14 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
                 key: const Key('generator-regenerate'),
                 label: '重新生成',
                 glyph: Glyph.generateAction,
-                style: KIconActionStyle.round,
+                style: KIconActionStyle.generatorResult,
                 onPressed: () => setState(_generate),
               ),
               KIconAction(
                 key: const Key('generator-copy'),
                 label: '复制候选密码',
                 glyph: Glyph.copy,
-                style: KIconActionStyle.round,
+                style: KIconActionStyle.generatorResult,
                 onPressed: canCopy ? _copy : null,
               ),
             ],
@@ -353,7 +346,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
     final choices = _characterTypes.entries.toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: KSpace.sm,
+      spacing: KSpace.md,
       children: [
         Column(
           children: [
@@ -452,7 +445,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
         if (_showExclusions) ...[
           KSwitchRow(
             key: const Key('generator-exclude-similar'),
-            padding: ui.settingsRowPadding.copyWith(left: 0, right: 0),
+            compact: true,
             fill: Colors.transparent,
             title: '排除易混淆字符',
             value: _excludeSimilar,
@@ -486,7 +479,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
     children: [
       KSelectRow(
         key: const Key('generator-words'),
-        padding: ui.settingsRowPadding.copyWith(left: 0, right: 0),
+        compact: true,
         fill: Colors.transparent,
         title: '单词数量',
         value: _words,
@@ -498,7 +491,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
       ),
       KSelectRow(
         key: const Key('generator-separator'),
-        padding: ui.settingsRowPadding.copyWith(left: 0, right: 0),
+        compact: true,
         fill: Colors.transparent,
         title: '分隔符',
         value: _separator,

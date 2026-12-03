@@ -673,14 +673,14 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
       spacing: KSpace.sm,
       children: [
         _WorkspaceFieldsHeading(trailing: _addFieldButton()),
+        if (fields.isNotEmpty)
+          _WorkspaceFieldCard(rows: [for (final (_, child) in fields) child]),
         if (_customField)
           _DraftCustomField(
             key: const Key('workspace-draft-custom-field'),
             onCancel: _closeCustomField,
             onSubmit: _submitCustomField,
           ),
-        if (fields.isNotEmpty)
-          _WorkspaceFieldCard(rows: [for (final (_, child) in fields) child]),
       ],
     );
   }
@@ -824,7 +824,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                                       const SizedBox(height: KSpace.lg),
                                     ],
                                     _identity(ui),
-                                    const SizedBox(height: KSpace.xl),
+                                    const SizedBox(height: KSpace.fieldGap),
                                     _fields(),
                                     const SizedBox(height: KSpace.lg),
                                     _details(ui),
@@ -859,12 +859,12 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                           ),
                           child: Padding(
                             padding: EdgeInsetsDirectional.fromSTEB(
-                              ui.metrics.pageInset,
-                              KSpace.sm,
-                              ui.metrics.pageInset +
+                              _workspaceEntryInset(context),
+                              KSpace.entryRowCompact,
+                              _workspaceEntryInset(context) +
                                   KWindowChrome.directionalPaddingOf(context)
                                       .end,
-                              KSpace.sm +
+                              KSpace.entryRowCompact +
                                   KWindowChrome.paddingOf(context).bottom,
                             ),
                             child: Row(

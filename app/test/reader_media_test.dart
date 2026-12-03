@@ -85,10 +85,31 @@ void main() {
     matching: workspaceKey(control),
   );
 
+  Finder mediaSurface() => find
+      .descendant(
+        of: find.byType(KDialogShell),
+        matching: find.byType(KGlassSurface),
+      )
+      .first;
+
+  void expectCenteredMedia(WidgetTester t) {
+    final bounds = t.getRect(find.byType(KDialogShell));
+    final panel = t.getRect(mediaSurface());
+    expect(panel.center.dx, closeTo(bounds.center.dx, 1));
+    expect(panel.center.dy, closeTo(bounds.center.dy, 1));
+    expect(panel.left, greaterThan(bounds.left));
+    expect(panel.right, lessThan(bounds.right));
+  }
+
   testWidgets('历史版显示和复制转发所选版本，切换版本清除已显示值', (t) async {
     await mountWorkspace(t, api);
     await tapWorkspace(t, 'entry-synthetic');
+    expect(
+      t.getSize(workspaceKey('workspace-history')).height,
+      KLayout.historyRowHeight,
+    );
     await tapWorkspace(t, 'workspace-history');
+    expect(t.getSize(mediaSurface()).width, KReadMedia.historyWidth);
     final dialog = find.byType(KDialogShell);
     final versionList = find.byKey(
       const PageStorageKey('workspace-history-version-list'),
@@ -195,10 +216,7 @@ void main() {
     await mountWorkspace(t, api);
     await tapWorkspace(t, 'entry-synthetic');
     await tapWorkspace(t, 'workspace-history');
-    final surface = find.descendant(
-      of: find.byType(KDialogShell),
-      matching: find.byType(KGlassSurface),
-    );
+    final surface = mediaSurface();
     final fullHeight = t.getSize(surface).height;
     await tapWorkspace(t, 'workspace-history-actions');
     await tapWorkspace(t, 'workspace-history-delete');
@@ -210,6 +228,14 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('暂无历史版本'), findsOneWidget);
     expect(t.getSize(surface).height, lessThan(fullHeight));
+    final divider = find.descendant(
+      of: surface,
+      matching: find.byType(Divider),
+    );
+    expect(
+      t.getBottomLeft(surface).dy - t.getBottomLeft(divider).dy,
+      closeTo(KLayout.historyEmptyHeight, 1),
+    );
     final close = find.descendant(
       of: workspaceKey('workspace-media-close'),
       matching: find.byType(FocusableActionDetector),
@@ -234,7 +260,12 @@ void main() {
         matching: find.byType(Scrollable),
       ),
     );
+    expect(
+      t.getSize(workspaceKey('workspace-history')).height,
+      greaterThanOrEqualTo(KControlMetrics.touch.target),
+    );
     await tapWorkspace(t, 'workspace-history');
+    expectCenteredMedia(t);
     expect(workspaceKey('history-version-0'), findsOneWidget);
     expect(workspaceKey('workspace-history-detail'), findsNothing);
     await tapWorkspace(t, 'history-version-1');
@@ -244,6 +275,9 @@ void main() {
     expect(workspaceKey('workspace-history-detail'), findsNothing);
     await tapWorkspace(t, 'history-version-0');
     expect(find.text('交接时使用的标题'), findsOneWidget);
+    await tapWorkspace(t, 'workspace-media-close');
+    await tapWorkspace(t, 'workspace-attachment-preview');
+    expectCenteredMedia(t);
   });
 
   testWidgets('只调用支持预览的当前附件，锁定卸载预览', (t) async {
@@ -254,6 +288,7 @@ void main() {
     expect(preview, findsOneWidget);
     expect(api.previewed, isEmpty);
     await tapWorkspace(t, 'workspace-attachment-preview');
+    expect(t.getSize(mediaSurface()).width, KReadMedia.historyWidth);
     expect(api.previewed.single.attachment, 'current-note');
     expect(api.previewed.single.version, isNull);
     expect(workspaceKey('workspace-attachment-content'), findsOneWidget);

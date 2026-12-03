@@ -128,9 +128,34 @@ class _ReaderFieldsState extends State<_ReaderFields>
     final value = f.protected
         ? (visible ? grant.value : '••••••••')
         : (f.value ?? '');
+    final Widget valueView;
+    if (f.protected) {
+      valueView = visible
+          ? Text(value, style: ui.monospace(ui.type.body))
+          : _PasswordMask(
+              lineHeight: ui.line(ui.type.body),
+              color: c.onSurface,
+            );
+    } else if (f.key == 'Notes' && !widget.safeNote) {
+      valueView = _ReaderNotes(
+        text: value,
+        expanded: _expandedNotes,
+        onToggle: () => setState(() => _expandedNotes = !_expandedNotes),
+      );
+    } else {
+      valueView = SelectionArea(
+        child: Text(
+          value,
+          style: ui.style(
+            ui.type.body,
+            color: f.key == 'URL' ? c.primary : null,
+          ),
+        ),
+      );
+    }
     return Padding(
       key: Key('field-${f.key}'),
-      padding: const EdgeInsets.symmetric(vertical: KSpace.md),
+      padding: EdgeInsets.symmetric(vertical: _workspaceFieldRowInset(context)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -148,54 +173,37 @@ class _ReaderFieldsState extends State<_ReaderFields>
                   ),
                 ),
                 const SizedBox(height: KSpace.xs),
-                if (f.key == 'Notes' && !widget.safeNote && !f.protected)
-                  _ReaderNotes(
-                    text: value,
-                    expanded: _expandedNotes,
-                    onToggle: () =>
-                        setState(() => _expandedNotes = !_expandedNotes),
-                  )
-                else if (f.protected && !visible)
-                  _PasswordMask(
-                    lineHeight: ui.line(ui.type.body),
-                    color: c.onSurface,
-                  )
-                else if (f.protected)
-                  Text(value, style: ui.monospace(ui.type.body))
-                else
-                  SelectionArea(
-                    child: Text(
-                      value,
-                      style: ui.style(
-                        ui.type.body,
-                        color: f.key == 'URL' ? c.primary : null,
+                Row(
+                  children: [
+                    Expanded(child: valueView),
+                    if (f.key == 'URL' && widget.onWebsite != null)
+                      KIconAction(
+                        style: KIconActionStyle.round,
+                        key: const Key('workspace-open-website'),
+                        label: '打开网址',
+                        glyph: Glyph.openWebsite,
+                        preventRepeat: true,
+                        onPressed: f.protected && !visible
+                            ? null
+                            : widget.onWebsite,
                       ),
+                    if (f.protected)
+                      KIconAction(
+                        style: KIconActionStyle.round,
+                        key: Key('reveal-${f.key}'),
+                        glyph: visible ? Glyph.eyeOff : Glyph.eye,
+                        label: '${visible ? '隐藏' : '显示'}$label',
+                        onPressed: () => _toggle(f.key),
+                      ),
+                    _ReaderCopyAction(
+                      actionKey: Key('copy-${f.key}'),
+                      label: '复制$label',
+                      onCopy: () => widget.onCopy(f.key),
                     ),
-                  ),
+                  ],
+                ),
               ],
             ),
-          ),
-          if (f.key == 'URL' && widget.onWebsite != null)
-            KIconAction(
-              style: KIconActionStyle.round,
-              key: const Key('workspace-open-website'),
-              label: '打开网址',
-              glyph: Glyph.openWebsite,
-              preventRepeat: true,
-              onPressed: f.protected && !visible ? null : widget.onWebsite,
-            ),
-          if (f.protected)
-            KIconAction(
-              style: KIconActionStyle.round,
-              key: Key('reveal-${f.key}'),
-              glyph: visible ? Glyph.eyeOff : Glyph.eye,
-              label: '${visible ? '隐藏' : '显示'}$label',
-              onPressed: () => _toggle(f.key),
-            ),
-          _ReaderCopyAction(
-            actionKey: Key('copy-${f.key}'),
-            label: '复制$label',
-            onCopy: () => widget.onCopy(f.key),
           ),
         ],
       ),

@@ -27,6 +27,18 @@ void main() {
     await tapWorkspace(tester, 'entry-synthetic');
 
     expect(find.text('123 456'), findsOneWidget);
+    final copy = workspaceKey('workspace-copy-totp');
+    final countdown = find
+        .ancestor(of: find.text('剩 000 秒'), matching: find.byType(Stack))
+        .first;
+    final codeColumn = find
+        .ancestor(of: find.text('123 456'), matching: find.byType(Column))
+        .first;
+    expect(
+      tester.getTopLeft(countdown).dx - tester.getTopRight(codeColumn).dx,
+      8,
+    );
+    expect(tester.getTopLeft(copy).dx - tester.getTopRight(countdown).dx, 8);
     expect(api.totpReads, [('fixture-session', 'synthetic')]);
     await tapWorkspace(tester, 'workspace-copy-totp');
     expect(api.totpCopies, [('fixture-session', 'synthetic')]);

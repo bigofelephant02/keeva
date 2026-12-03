@@ -189,7 +189,7 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
                                     children: actions,
                                   ),
                           ),
-                          const SizedBox(height: KSpace.xl),
+                          const SizedBox(height: KSpace.fieldGap),
                           _ReaderFields(
                             heading: const _WorkspaceFieldsHeading(),
                             fields: d.fields,
@@ -213,8 +213,8 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
                             Padding(
                               padding: const EdgeInsets.only(top: KSpace.lg),
                               child: Wrap(
-                                spacing: KSpace.xs,
-                                runSpacing: KSpace.xs,
+                                spacing: KSpace.sm,
+                                runSpacing: KSpace.sm,
                                 children: [
                                   for (final tag in d.tags)
                                     Container(
@@ -275,6 +275,16 @@ KTypeRole _workspaceTitleRole(KUi ui) => KTypeRole(
   KTypeTokens.workspaceHeading.weight,
 );
 
+double _workspaceEntryInset(BuildContext context) =>
+    MediaQuery.sizeOf(context).width < KBreakpoint.medium
+    ? KSpace.lg
+    : KSpace.entryInsetDesktop;
+
+double _workspaceFieldRowInset(BuildContext context) =>
+    MediaQuery.sizeOf(context).width < KBreakpoint.medium
+    ? KSpace.entryRowCompact
+    : KSpace.sm;
+
 EdgeInsetsGeometry _workspaceEntryPadding(
   BuildContext context,
   KUi ui, {
@@ -283,10 +293,11 @@ EdgeInsetsGeometry _workspaceEntryPadding(
 }) {
   final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
   final chrome = KWindowChrome.directionalPaddingOf(context);
+  final inset = _workspaceEntryInset(context);
   return EdgeInsetsDirectional.fromSTEB(
-    ui.metrics.pageInset + (compact ? chrome.start : 0),
+    inset + (compact ? chrome.start : 0),
     hasToolbar ? KSpace.lg : KWindowChrome.topBarSpacing(context) - chrome.top,
-    ui.metrics.pageInset + chrome.end,
+    inset + chrome.end,
     ui.metrics.pageInset + (hasBottomBar ? 0 : chrome.bottom),
   );
 }

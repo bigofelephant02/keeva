@@ -52,7 +52,6 @@ class _DraftText extends StatefulWidget {
     required this.nextEditGroup,
     this.focus,
     this.obscure = false,
-    this.multiline = false,
     this.grow = false,
     this.readOnly = false,
     this.invalid = false,
@@ -62,7 +61,7 @@ class _DraftText extends StatefulWidget {
 
   final Object identity;
   final String accepted, label;
-  final bool obscure, multiline, grow, readOnly, invalid, title;
+  final bool obscure, grow, readOnly, invalid, title;
   final bool Function(String, BigInt) onInput;
   final void Function(Object, bool) unaccepted;
   final BigInt Function() nextEditGroup;
@@ -177,7 +176,6 @@ class _DraftTextState extends State<_DraftText> {
     focusNode: _focus,
     obscure: widget.obscure,
     readOnly: widget.readOnly,
-    lines: widget.multiline && !widget.obscure ? 3 : 1,
     grow: widget.grow,
     inlineTextRole: widget.title ? _workspaceTitleRole(KUi.of(context)) : null,
     semanticLabel: widget.label,
@@ -221,6 +219,12 @@ class _DraftFieldRow extends StatelessWidget {
     final label = _fieldLabel(name);
     final secret = field.isProtected || name == 'Password';
     final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    final badgeSize = compact
+        ? KIconSize.fieldMarkCompact
+        : KIconSize.fieldMark;
+    final inputInset = field.fixedName
+        ? ui.metrics.fieldPadH + KStroke.border
+        : 0.0;
     final fieldName = field.fixedName
         ? Text(
             label,
@@ -288,8 +292,7 @@ class _DraftFieldRow extends StatelessWidget {
       accepted: field.value,
       readOnly: readOnly,
       obscure: secret && !revealed,
-      multiline: name == 'Notes',
-      grow: name == 'Notes' && !secret,
+      grow: name == 'Notes',
       unaccepted: onLocalInput,
       nextEditGroup: nextEditGroup,
       onInput: (value, group) => onApply(
@@ -328,7 +331,7 @@ class _DraftFieldRow extends StatelessWidget {
     return Padding(
       // A custom name can change while its input has focus.
       key: field.fixedName ? null : identity,
-      padding: const EdgeInsets.symmetric(vertical: KSpace.md),
+      padding: EdgeInsets.symmetric(vertical: _workspaceFieldRowInset(context)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: KSpace.xs,
@@ -336,7 +339,7 @@ class _DraftFieldRow extends StatelessWidget {
           header,
           Padding(
             padding: EdgeInsetsDirectional.only(
-              start: compact ? 0 : KIconSize.fieldMark + KSpace.sm,
+              start: badgeSize + KSpace.sm - inputInset,
             ),
             child: input,
           ),

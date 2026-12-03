@@ -953,7 +953,6 @@ class _WorkspaceState extends State<Workspace> {
                           _WorkspaceAttachmentPreview(
                             request: request,
                             session: _start!.session,
-                            compact: compact,
                             onClose: _closeReaderMedia,
                           ),
                       },

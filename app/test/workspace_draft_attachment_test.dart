@@ -74,6 +74,53 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(_platform, null));
   }
 
+  for (final phone in [false, true]) {
+    final layout = phone ? '窄屏' : '宽屏';
+    testWidgets('$layout附件名称、规格和移除按钮同排', (t) async {
+      const name = '合成交接清单合成交接清单_v2.txt';
+      api.initialAttachments = [
+        DraftAttachmentView(
+          name: name,
+          size: BigInt.from(148),
+          state: DraftAttachmentStateView.saved,
+        ),
+      ];
+      await edit(t, phone: phone);
+      final remove = find.bySemanticsLabel('移除$name');
+      await scrollTo(t, remove);
+      final filename = t.getRect(find.textContaining('_v2.txt'));
+      final size = t.getRect(find.text('148 B'));
+      final action = t.getRect(remove);
+      expect(filename.center.dy, closeTo(size.center.dy, 1));
+      expect(action.center.dy, closeTo(size.center.dy, 1));
+      expect(filename.right, lessThan(size.left));
+      expect(size.right, lessThan(action.left));
+    });
+
+    testWidgets('$layout验证码弹窗居中并保留按钮热区', (t) async {
+      await edit(t, phone: phone);
+      final trigger = workspaceKey('workspace-draft-totp');
+      await scrollTo(t, trigger);
+      await t.tap(trigger);
+      await t.pumpAndSettle();
+      final shell = find.byType(KDialogShell);
+      Finder inside(Finder target) =>
+          find.descendant(of: shell, matching: target);
+      final panel = t.getRect(inside(find.byType(KGlassSurface)));
+      final bounds = t.getRect(shell);
+      expect(panel.center.dx, closeTo(bounds.center.dx, 1));
+      expect(panel.center.dy, closeTo(bounds.center.dy, 1));
+      expect(panel.width, phone ? lessThan(bounds.width) : equals(420));
+      for (final action in [
+        inside(find.byType(KIconAction)),
+        inside(find.widgetWithText(KButton, '取消')),
+        inside(find.widgetWithText(KButton, '添加')),
+      ]) {
+        expect(t.getSize(action).shortestSide, greaterThanOrEqualTo(44));
+      }
+    });
+  }
+
   testWidgets('将有界读取结果和不透明操作号交回 Rust，按返回结果显示附件', (t) async {
     final calls = <String>[];
     proxy(t, (call) {

@@ -77,6 +77,49 @@ class _WorkspaceReaderMediaState extends State<_WorkspaceReaderMedia> {
     final ui = KUi.of(context);
     final c = ui.colors;
     final count = '${_versions.length} 个版本';
+    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    final historyRow = ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: compact || ui.touch
+            ? math.max(KControlMetrics.touch.target, KLayout.historyRowHeight)
+            : KLayout.historyRowHeight,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
+        child: Row(
+          spacing: KSpace.sm,
+          children: [
+            GlyphIcon(
+              Glyph.versions,
+              size: KIconSize.md,
+              color: c.onSurfaceVariant,
+            ),
+            Expanded(
+              child: Text(
+                '条目历史',
+                style: ui.style(
+                  ui.type.body,
+                  color: _versions.isEmpty ? c.onSurfaceVariant : c.onSurface,
+                ),
+              ),
+            ),
+            Text(
+              count,
+              style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
+            ),
+            if (_versions.isNotEmpty)
+              RotatedBox(
+                quarterTurns: 2,
+                child: GlyphIcon(
+                  Glyph.back,
+                  size: KIconSize.md,
+                  color: c.onSurfaceVariant,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.only(top: KSpace.md),
       child: Column(
@@ -118,40 +161,7 @@ class _WorkspaceReaderMediaState extends State<_WorkspaceReaderMedia> {
             Semantics(
               key: const Key('workspace-history'),
               label: '条目历史，$count',
-              child: ExcludeSemantics(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: ui.actionExtent),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
-                    child: Row(
-                      spacing: KSpace.sm,
-                      children: [
-                        GlyphIcon(
-                          Glyph.versions,
-                          size: KIconSize.md,
-                          color: c.onSurfaceVariant,
-                        ),
-                        Expanded(
-                          child: Text(
-                            '条目历史',
-                            style: ui.style(
-                              ui.type.body,
-                              color: c.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          count,
-                          style: ui.style(
-                            ui.type.caption,
-                            color: c.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+              child: ExcludeSemantics(child: historyRow),
             )
           else
             KListAction(
@@ -166,37 +176,7 @@ class _WorkspaceReaderMediaState extends State<_WorkspaceReaderMedia> {
                   _versions,
                 ),
               ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
-                child: Row(
-                  spacing: KSpace.sm,
-                  children: [
-                    GlyphIcon(
-                      Glyph.versions,
-                      size: KIconSize.md,
-                      color: c.onSurfaceVariant,
-                    ),
-                    Expanded(
-                      child: Text('条目历史', style: ui.style(ui.type.body)),
-                    ),
-                    Text(
-                      count,
-                      style: ui.style(
-                        ui.type.caption,
-                        color: c.onSurfaceVariant,
-                      ),
-                    ),
-                    RotatedBox(
-                      quarterTurns: 2,
-                      child: GlyphIcon(
-                        Glyph.back,
-                        size: KIconSize.md,
-                        color: c.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              child: historyRow,
             ),
         ],
       ),
@@ -246,7 +226,7 @@ class _AttachmentRowState extends State<_AttachmentRow> {
     final c = ui.colors;
     final file = widget.attachment;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: KSpace.md),
+      padding: EdgeInsets.symmetric(vertical: _workspaceFieldRowInset(context)),
       child: Row(
         spacing: KSpace.sm,
         children: [
@@ -570,7 +550,6 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
         ui.colors.onBlueC,
       ),
       subtitle: widget.request.title,
-      compact: compact,
       maxWidth: KReadMedia.historyWidth,
       maxHeight: KReadMedia.historyHeight,
       scrollable: false,
@@ -597,34 +576,42 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
                   errorText(_reloadIssue),
                   retry: () => setState(_reloadVersions),
                 ),
-                (null, _) => Padding(
-                  padding: const EdgeInsets.all(KSpace.xl),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: KSpace.sm,
-                    children: [
-                      Container(
-                        width: KIconSize.entrySlotDetailCompact,
-                        height: KIconSize.entrySlotDetailCompact,
-                        decoration: BoxDecoration(
-                          color: ui.colors.container,
-                          borderRadius: BorderRadius.circular(KRadius.row),
-                        ),
-                        alignment: Alignment.center,
-                        child: GlyphIcon(
-                          Glyph.versions,
-                          size: KIconSize.emptyMarkArt,
-                          color: ui.colors.onSurfaceVariant,
-                        ),
+                (null, _) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: KLayout.historyEmptyHeight,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(KSpace.xl),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        spacing: KSpace.sm,
+                        children: [
+                          Container(
+                            width: KIconSize.entrySlotDetailCompact,
+                            height: KIconSize.entrySlotDetailCompact,
+                            decoration: BoxDecoration(
+                              color: ui.colors.container,
+                              borderRadius: BorderRadius.circular(KRadius.row),
+                            ),
+                            alignment: Alignment.center,
+                            child: GlyphIcon(
+                              Glyph.versions,
+                              size: KIconSize.emptyMarkArt,
+                              color: ui.colors.onSurfaceVariant,
+                            ),
+                          ),
+                          Text(
+                            '暂无历史版本',
+                            style: ui.style(
+                              ui.type.body,
+                              color: ui.colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
-                      Text(
-                        '暂无历史版本',
-                        style: ui.style(
-                          ui.type.body,
-                          color: ui.colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
                 (final list?, final _) when compact && !_showVersion => list,
@@ -889,13 +876,11 @@ class _WorkspaceAttachmentPreview extends StatefulWidget {
   const _WorkspaceAttachmentPreview({
     required this.request,
     required this.session,
-    required this.compact,
     required this.onClose,
   });
 
   final _ReadAttachmentRequest request;
   final String session;
-  final bool compact;
   final VoidCallback onClose;
 
   @override
@@ -1030,7 +1015,6 @@ class _WorkspaceAttachmentPreviewState
     final ui = KUi.of(context);
     return KDialogShell(
       title: widget.request.attachment.name,
-      compact: widget.compact,
       maxWidth: KReadMedia.historyWidth,
       maxHeight: KReadMedia.historyHeight,
       scrollable: false,

@@ -116,7 +116,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                       autofocus: true,
                       enabled: !widget.busy,
                     ),
-                    const SizedBox(height: KSpace.xs),
+                    const SizedBox(height: KSpace.sm),
                     KField(
                       label: '主密码',
                       fieldKey: const Key('create-password'),
@@ -142,10 +142,10 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                               ),
                       ),
                     ),
-                    const SizedBox(height: KSpace.xs),
+                    const SizedBox(height: KSpace.sm),
                     KStrengthMeter(empty: _master.text.isEmpty, score: _score),
                     if (_master.text.isNotEmpty)
-                      const SizedBox(height: KSpace.md),
+                      const SizedBox(height: KSpace.sm),
                     KField(
                       label: '确认主密码',
                       fieldKey: const Key('create-confirm'),
@@ -173,9 +173,13 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                       ),
                       onSubmitted: (_) => _submit(),
                     ),
-                    const SizedBox(height: KSpace.xs),
+                    const SizedBox(height: KSpace.sm),
                     KSwitchRow(
                       key: const Key('create-key-file'),
+                      compact: true,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: KSpace.sm,
+                      ),
                       title: '生成密钥文件',
                       value: _generateKeyFile,
                       onChanged: widget.busy
@@ -207,7 +211,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                         ),
                       ),
                     ],
-                    const SizedBox(height: KSpace.xl),
+                    const SizedBox(height: KSpace.md),
                     KButton(
                       widget.busy ? '正在创建…' : '选择位置并创建',
                       key: const Key('create-submit'),
@@ -216,7 +220,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                       busy: widget.busy,
                       onPressed: widget.busy ? null : _submit,
                     ),
-                    const SizedBox(height: KSpace.md),
+                    const SizedBox(height: KSpace.sm),
                     KButton(
                       '取消',
                       key: const Key('create-cancel'),

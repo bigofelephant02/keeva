@@ -112,7 +112,7 @@ class _WorkspaceRelatedFieldsState extends State<_WorkspaceRelatedFields>
         );
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: KSpace.md),
+      padding: EdgeInsets.symmetric(vertical: _workspaceFieldRowInset(context)),
       child: Row(
         children: [
           _workspaceFieldBadge(
@@ -131,7 +131,7 @@ class _WorkspaceRelatedFieldsState extends State<_WorkspaceRelatedFields>
               ],
             ),
           ),
-          const SizedBox(width: KSpace.xs),
+          const SizedBox(width: KSpace.sm),
           Stack(
             alignment: AlignmentDirectional.centerEnd,
             children: [
@@ -144,6 +144,7 @@ class _WorkspaceRelatedFieldsState extends State<_WorkspaceRelatedFields>
               Text('剩 $amount 秒', style: timerStyle),
             ],
           ),
+          const SizedBox(width: KSpace.sm),
           _ReaderCopyAction(
             actionKey: const Key('workspace-copy-totp'),
             label: '复制验证码',

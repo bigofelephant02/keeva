@@ -71,12 +71,11 @@ void main() {
       t.widget<KDialogShell>(workspaceKey('password-generator')).footer,
       isNull,
     );
-    for (final key in ['generator-copy', 'generator-regenerate']) {
-      expect(
-        t.widget<KIconAction>(workspaceKey(key)).style,
-        KIconActionStyle.round,
-      );
-    }
+    final regenerate = t.getRect(workspaceKey('generator-regenerate'));
+    final copy = t.getRect(workspaceKey('generator-copy'));
+    expect(regenerate.right, lessThan(copy.left));
+    expect(regenerate.center.dy, copy.center.dy);
+    expect(regenerate.size, copy.size);
     final first = api.currentCandidate;
 
     await t.tap(find.text('符号'));

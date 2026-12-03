@@ -41,7 +41,10 @@ class VaultInfoPanel extends StatelessWidget {
     const inset = KPopover.edgeInset, gap = KPopover.anchorGap;
     final width = (size.width - inset * 2).clamp(0.0, KPopover.infoWidth);
     final minor = vault.kdbxMinor;
-    final muted = ui.style(ui.type.caption, color: colors.onSurfaceVariant);
+    final muted = ui.style(
+      KTypeTokens.infoLabel,
+      color: colors.onSurfaceVariant,
+    );
     // KButton 已内置此间距。字段正文与 Finder 图标共用阅读轴。
     final fieldPadding = EdgeInsets.symmetric(
       horizontal: ui.metrics.buttonPadH,
@@ -60,13 +63,20 @@ class VaultInfoPanel extends StatelessWidget {
         children: [
           Text(label, style: muted),
           const SizedBox(height: KSpace.xs),
-          Text(value, style: ui.style(ui.type.body)),
+          Text(value, style: ui.style(KTypeTokens.infoValue)),
         ],
       ),
     );
 
     final version = minor == null
-        ? Text('未知', key: const Key('vault-info-version-unknown'), style: muted)
+        ? Text(
+            '未知',
+            key: const Key('vault-info-version-unknown'),
+            style: ui.style(
+              KTypeTokens.infoValue,
+              color: colors.onSurfaceVariant,
+            ),
+          )
         : Container(
             padding: const EdgeInsets.symmetric(
               horizontal: KControlShared.chipPadH,
@@ -79,7 +89,7 @@ class VaultInfoPanel extends StatelessWidget {
             child: Text(
               'KDBX 4.$minor',
               style: ui
-                  .style(ui.type.caption, color: colors.onTealC)
+                  .style(KTypeTokens.infoValue, color: colors.onTealC)
                   .copyWith(fontWeight: FontWeight.w600),
             ),
           );
@@ -115,9 +125,10 @@ class VaultInfoPanel extends StatelessWidget {
                   Expanded(
                     child: Text(
                       vault.label,
-                      style: ui.style(KTypeTokens.workspaceVaultTitle),
+                      style: ui.style(KTypeTokens.infoTitle),
                     ),
                   ),
+                  const SizedBox(width: KSpace.rowGap),
                   KIconAction(
                     key: const Key('vault-info-close'),
                     style: KIconActionStyle.frostedClose,

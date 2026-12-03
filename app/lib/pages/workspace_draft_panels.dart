@@ -122,7 +122,7 @@ extension on _WorkspaceDraftEditorState {
     final ui = KUi.of(context);
     return Padding(
       key: Key('draft-removed-${field.name}'),
-      padding: const EdgeInsets.symmetric(vertical: KSpace.sm),
+      padding: EdgeInsets.symmetric(vertical: _workspaceFieldRowInset(context)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: KSpace.sm,
@@ -176,7 +176,6 @@ extension on _WorkspaceDraftEditorState {
       field: '密钥或配置链接',
       action: _draft.hasTotp ? '更换' : '添加',
       obscure: true,
-      compact: widget.compact,
       onClose: close,
       onSubmit: (value) => _apply(
         DraftChangeView(kind: DraftChangeKindView.setTotp, text: value),
@@ -262,7 +261,7 @@ extension on _WorkspaceDraftEditorState {
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: KSpace.sm,
+      spacing: KSpace.lg,
       children: [
         KGlassSurface.fieldCard(
           ui,
@@ -431,29 +430,49 @@ class _DraftRelatedRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: KSpace.md),
+      padding: EdgeInsets.symmetric(vertical: _workspaceFieldRowInset(context)),
       child: Row(
         spacing: KSpace.sm,
         children: [
           _workspaceFieldBadge(context, icon, fill, ink),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (attachmentName)
-                  _AttachmentName(name: title)
-                else
-                  Text(title, style: ui.style(ui.type.rowTitle)),
-                if (detail case final text?)
-                  Text(
-                    text,
-                    style: ui.style(
-                      ui.type.caption,
-                      color: ui.colors.onSurfaceVariant,
+            child: attachmentName
+                ? LayoutBuilder(
+                    builder: (context, constraints) => Row(
+                      spacing: KSpace.sm,
+                      children: [
+                        Expanded(child: _AttachmentName(name: title)),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: constraints.maxWidth / 2,
+                          ),
+                          child: Text(
+                            detail!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ui.style(
+                              ui.type.caption,
+                              color: ui.colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: ui.style(ui.type.rowTitle)),
+                      if (detail case final text?)
+                        Text(
+                          text,
+                          style: ui.style(
+                            ui.type.caption,
+                            color: ui.colors.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
                   ),
-              ],
-            ),
           ),
           ...trailing,
         ],
@@ -467,14 +486,13 @@ class _DraftTextPrompt extends StatefulWidget {
     required this.title,
     required this.field,
     required this.action,
-    required this.compact,
     required this.onClose,
     required this.onSubmit,
     this.obscure = false,
   });
 
   final String title, field, action;
-  final bool compact, obscure;
+  final bool obscure;
   final VoidCallback onClose;
   final bool Function(String) onSubmit;
 
@@ -510,18 +528,32 @@ class _DraftTextPromptState extends State<_DraftTextPrompt> {
       KSpace.lg,
       KSpace.xs,
     ),
-    compact: widget.compact,
-    onClose: widget.onClose,
+    showClose: false,
+    trailing: SizedBox.square(
+      dimension: KControlMetrics.touch.target,
+      child: KIconAction(
+        label: '关闭',
+        glyph: Glyph.close,
+        style: KIconActionStyle.frostedClose,
+        onPressed: widget.onClose,
+      ),
+    ),
     footer: Wrap(
       alignment: WrapAlignment.end,
       spacing: KSpace.sm,
       runSpacing: KSpace.sm,
       children: [
-        KButton('取消', capsule: true, onPressed: widget.onClose),
-        KButton(
-          widget.action,
-          kind: KButtonKind.primary,
-          onPressed: _input.text.trim().isEmpty ? null : _submit,
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: KControlMetrics.touch.target),
+          child: KButton('取消', capsule: true, onPressed: widget.onClose),
+        ),
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: KControlMetrics.touch.target),
+          child: KButton(
+            widget.action,
+            kind: KButtonKind.primary,
+            onPressed: _input.text.trim().isEmpty ? null : _submit,
+          ),
         ),
       ],
     ),
