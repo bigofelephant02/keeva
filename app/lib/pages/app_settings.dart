@@ -496,7 +496,11 @@ class AppSettingsPageState extends State<AppSettingsPage> {
     );
     final chrome = KWindowChrome.directionalPaddingOf(context);
     final vertical = ui.touch ? KSpace.xl : KSpace.lg;
-    final horizontal = compact ? ui.metrics.pageInset : KSpace.md;
+    final (horizontal, endInset) = switch ((compact, ui.touch)) {
+      (true, _) => (ui.metrics.pageInset, chrome.end),
+      (false, true) => (KSpace.md, 0.0),
+      (false, false) => (KSpace.sm, KStroke.border),
+    };
     final topBar = KWindowChrome.topBarSpacing(context, fallback: vertical);
     final list = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -510,7 +514,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
             padding: EdgeInsetsDirectional.fromSTEB(
               horizontal + chrome.start,
               topBar - chrome.top,
-              horizontal + (compact ? chrome.end : 0),
+              horizontal + endInset,
               vertical + chrome.bottom,
             ),
             children: [
@@ -583,16 +587,20 @@ class AppSettingsPageState extends State<AppSettingsPage> {
         ],
       ],
     );
+    final pointerSidebar = !compact && !ui.touch;
     final style = ui.style(
-      ui.type.fieldLabel,
+      pointerSidebar ? KTypeTokens.settingsCategoryGroup : ui.type.fieldLabel,
       color: ui.colors.onSurfaceVariant,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: KSpace.sm,
+      spacing: pointerSidebar ? KSpace.xs : KSpace.sm,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
+          padding: EdgeInsets.symmetric(
+            horizontal: pointerSidebar ? KSpace.rowGap : KSpace.sm,
+            vertical: pointerSidebar ? KSpace.settingsGroupPadV : 0,
+          ),
           child: Semantics(
             header: true,
             child: Row(

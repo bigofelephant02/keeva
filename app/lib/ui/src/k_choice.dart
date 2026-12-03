@@ -208,6 +208,21 @@ class KNavigationItem extends StatelessWidget {
     final ui = KUi.of(context);
     final c = ui.colors;
     final ink = selected ? c.onPrimaryContainer : c.onSurface;
+    final pointerSidebar = !drillIn && !ui.touch;
+    final itemPadding = switch ((drillIn, ui.touch)) {
+      (true, _) => const EdgeInsets.symmetric(
+        horizontal: KSpace.md,
+        vertical: KSpace.sm,
+      ),
+      (false, true) => const EdgeInsets.symmetric(
+        horizontal: KSpace.sm,
+        vertical: KSpace.xs,
+      ),
+      (false, false) => const EdgeInsets.symmetric(
+        horizontal: KSpace.rowGap,
+        vertical: KSpace.iconLabel,
+      ),
+    };
     final mark = SizedBox.square(
       dimension: KIconSize.lg,
       child: DecoratedBox(
@@ -227,12 +242,17 @@ class KNavigationItem extends StatelessWidget {
     final content = Row(
       children: [
         mark,
-        const SizedBox(width: KSpace.md),
+        SizedBox(width: pointerSidebar ? KSpace.rowGap : KSpace.md),
         Expanded(
           child: Text(
             label,
             style: ui
-                .style(ui.type.navigation, color: ink)
+                .style(
+                  pointerSidebar
+                      ? KTypeTokens.settingsCategory
+                      : ui.type.navigation,
+                  color: ink,
+                )
                 .copyWith(fontWeight: FontWeight.w600),
           ),
         ),
@@ -264,13 +284,12 @@ class KNavigationItem extends StatelessWidget {
           focusRing: ring,
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              minHeight: drillIn ? ui.metrics.settingsRow : ui.actionExtent,
+              minHeight: drillIn
+                  ? ui.metrics.settingsRow
+                  : max(KLayout.settingsCategoryMinHeight, ui.actionExtent),
             ),
             child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: drillIn ? KSpace.md : KSpace.sm,
-                vertical: drillIn ? KSpace.sm : KSpace.xs,
-              ),
+              padding: itemPadding,
               child: Center(child: ExcludeSemantics(child: content)),
             ),
           ),

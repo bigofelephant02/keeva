@@ -10,7 +10,22 @@ extension on _WorkspaceState {
     final c = ui.colors;
     final start = _start;
     final results = _results;
+    final pointerRail = rail && !ui.touch;
     final rows = <Widget>[];
+    void addAction(Widget action, {double railGap = 0}) {
+      if (pointerRail && railGap > 0) rows.add(SizedBox(height: railGap));
+      rows.add(
+        pointerRail
+            ? ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: KIconSize.navSlot + 2 * KSpace.sm,
+                ),
+                child: action,
+              )
+            : action,
+      );
+    }
+
     void addScope(
       Key key,
       BrowseScopeView scope,
@@ -21,8 +36,9 @@ extension on _WorkspaceState {
       Color iconSolid, {
       int depth = 0,
       int? count,
+      double railGap = 0,
     }) {
-      rows.add(
+      addAction(
         _NavigationRow(
           key: key,
           label: label,
@@ -37,6 +53,7 @@ extension on _WorkspaceState {
           selected: _scope == scope,
           onTap: () => _navigate(scope),
         ),
+        railGap: railGap,
       );
     }
 
@@ -101,6 +118,7 @@ extension on _WorkspaceState {
       c.roseC,
       c.onRoseC,
       c.rose,
+      railGap: KSpace.xs,
       count: results?.favoriteEntries ?? start?.favoriteEntries,
     );
     final tags = start?.tags ?? [];
@@ -116,7 +134,7 @@ extension on _WorkspaceState {
       selected: _scope.kind == ScopeKindView.tag,
       onTap: press,
     );
-    rows.add(
+    addAction(
       drawer
           ? tagRow(_openTagSheet)
           : KMenuAnchor(
@@ -127,6 +145,7 @@ extension on _WorkspaceState {
               builder: (_, menu) =>
                   tagRow(() => menu.isOpen ? menu.close() : menu.open()),
             ),
+      railGap: KSpace.xs,
     );
     final generator = start == null
         ? null
@@ -142,13 +161,12 @@ extension on _WorkspaceState {
             onTap: _openGenerator,
           );
     if (!drawer && generator != null) {
-      rows.add(Divider(color: c.outline, height: KSpace.lg));
-      rows.add(generator);
+      if (!pointerRail) rows.add(Divider(color: c.outline, height: KSpace.lg));
+      addAction(generator, railGap: KSpace.sm);
     }
     final hasGroupsSection =
         start != null && (start.groups.children.isNotEmpty || _canWrite);
     if (hasGroupsSection) {
-      rows.add(Divider(color: c.outline, height: KSpace.xl));
       final addGroup = _canWrite
           ? KIconAction(
               key: const Key('workspace-new-group'),
@@ -165,7 +183,23 @@ extension on _WorkspaceState {
               ),
             )
           : null;
-      if (rail) {
+      if (!pointerRail) rows.add(Divider(color: c.outline, height: KSpace.xl));
+      if (pointerRail) {
+        rows.add(const SizedBox(height: KSpace.sm));
+        rows.add(
+          Divider(
+            color: c.outline,
+            height: KStroke.border,
+            thickness: KStroke.border,
+          ),
+        );
+        rows.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: KSpace.xs),
+            child: addGroup == null ? null : Center(child: addGroup),
+          ),
+        );
+      } else if (rail) {
         if (addGroup != null) rows.add(Center(child: addGroup));
       } else {
         rows.add(
@@ -204,7 +238,23 @@ extension on _WorkspaceState {
       rows.add(generator);
     }
     rows.add(
-      Divider(color: c.outline, height: KSpace.lg, thickness: KStroke.border),
+      pointerRail
+          ? Padding(
+              padding: const EdgeInsets.only(
+                top: KSpace.sm,
+                bottom: KSpace.md - KStroke.border,
+              ),
+              child: Divider(
+                color: c.outline,
+                height: KStroke.border,
+                thickness: KStroke.border,
+              ),
+            )
+          : Divider(
+              color: c.outline,
+              height: KSpace.lg,
+              thickness: KStroke.border,
+            ),
     );
     addScope(
       const Key('workspace-recycle'),
@@ -255,7 +305,8 @@ extension on _WorkspaceState {
                       key: PageStorageKey(rail ? 'rail' : 'navigation'),
                       children: [
                         for (final (index, row) in rows.indexed) ...[
-                          if (index > 0) const SizedBox(height: KSpace.xs),
+                          if (!pointerRail && index > 0)
+                            const SizedBox(height: KSpace.xs),
                           row,
                         ],
                       ],

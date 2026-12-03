@@ -489,6 +489,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               // retain its native accessibility identity when disabled.
               key: ValueKey(acceptsPassword),
               label: '主密码',
+              labelGap: ui.touch ? KSpace.labelField : KSpace.sm,
               fieldKey: const Key('password'),
               controller: _password,
               focusNode: _passwordFocus,
@@ -515,8 +516,9 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             ),
             if (_action(AccessIntentKind.chooseKeyFile, current.id)
                 case final action?) ...[
+              const SizedBox(height: KSpace.labelField),
               _keyFile(current, action, issue),
-              const SizedBox(height: KSpace.lg),
+              SizedBox(height: ui.touch ? KSpace.lg : KSpace.formAction),
             ] else
               const SizedBox(height: KSpace.md),
             KButton(
@@ -1036,19 +1038,22 @@ class _AccessKeyFile extends StatelessWidget {
         Row(
           children: [
             Flexible(
-              child: KFileButton(
-                key: const Key('choose-key-file'),
-                label: name ?? '密钥文件',
-                actionLabel: name == null ? '选择密钥文件' : '更换密钥文件 · $name',
-                identityGlyph: IdentityGlyph.keyFile,
-                focusNode: focusNode,
-                onPressed: onChoose,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: ui.metrics.target),
+                child: KFileButton(
+                  key: const Key('choose-key-file'),
+                  label: name ?? '密钥文件',
+                  actionLabel: name == null ? '选择密钥文件' : '更换密钥文件 · $name',
+                  identityGlyph: IdentityGlyph.keyFile,
+                  focusNode: focusNode,
+                  onPressed: onChoose,
+                ),
               ),
             ),
             if (showClear) ...[
               const SizedBox(width: KSpace.xs),
               SizedBox.square(
-                dimension: ui.metrics.fieldIconAction,
+                dimension: ui.metrics.target,
                 child: KIconAction(
                   key: const Key('clear-key-file'),
                   label: '移除密钥文件',

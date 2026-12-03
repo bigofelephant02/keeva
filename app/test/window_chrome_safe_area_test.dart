@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart'
-    show PointerDeviceKind, kPrimaryMouseButton;
+    show PointerDeviceKind, PointerScrollEvent, kPrimaryMouseButton;
 import 'package:flutter/services.dart'
     show
         EventChannel,
@@ -384,7 +384,17 @@ void main() {
         '设置详情标题',
       );
 
-      await t.tap(workspaceKey('settings-category-credentials'));
+      final credentials = workspaceKey('settings-category-credentials');
+      final firstCategory = workspaceKey('settings-category-appearance');
+      await t.sendEventToBinding(
+        PointerScrollEvent(
+          position: t.getCenter(firstCategory),
+          scrollDelta: Offset(0, t.getSize(firstCategory).height),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(credentials.hitTestable(), findsOneWidget);
+      await t.tap(credentials);
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
       expectClearOfTrafficLights(

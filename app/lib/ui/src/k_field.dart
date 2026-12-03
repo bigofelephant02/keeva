@@ -301,6 +301,7 @@ class KField extends StatelessWidget {
     this.trailing,
     this.besideInput,
     this.reserveValidationSpace = true,
+    this.labelGap = KSpace.labelField,
     this.onChanged,
     this.onSubmitted,
     this.fieldKey,
@@ -317,6 +318,7 @@ class KField extends StatelessWidget {
   /// 输入框外的同行操作，与输入框垂直居中。
   final Widget? besideInput;
   final bool reserveValidationSpace;
+  final double labelGap;
   final ValueChanged<String>? onChanged, onSubmitted;
 
   /// 给内部输入框的 key（测试和集成测试按它找到输入框）。
@@ -350,7 +352,7 @@ class KField extends StatelessWidget {
       children: [
         if (label.isNotEmpty) ...[
           Text(label, style: ui.style(ui.type.fieldLabel)),
-          const SizedBox(height: KSpace.labelField),
+          SizedBox(height: labelGap),
         ],
         if (besideInput case final action?)
           Row(
