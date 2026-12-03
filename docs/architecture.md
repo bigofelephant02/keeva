@@ -75,6 +75,23 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 
 **关闭与退出。** Rust 根据请求范围、草稿与在途保存返回 `Allow`、`Confirm` 或 `Saving`。用户选择继续编辑或保存失败时，宿主回报取消。保存须等待读回验证。宿主按原请求标识完成系统回执。同一请求只完成一次。回复故障或超时应取消本次请求，不得把未知结果当成放行。宿主超时时上报 `closeRequestCancelled` 和原请求标识。放行关闭主窗口时锁定当前库。关闭附加窗口只结束该窗口的展示。仅在批准退出后执行 `shutdown`。
 
+### 计划中的桌面窗口能力
+
+下表为 macOS 常驻交互的设计目标。尚未登记为已接通端口。实施前更新能力清单、能力定义及 Swift、Dart 的双向合约测试。业务动作和命令引用与系统菜单共用，见[菜单状态](ui.md#macos-系统菜单)。
+
+| 系统操作 | 输入和回执 |
+| --- | --- |
+| 安装、更新或移除常驻菜单图标 | macOS 用 `NSStatusItem` 显示图标。系统按传入的只读标题、动作和启用状态显示菜单，仅回传所选项目的不透明引用。 |
+| 显示、置前或隐藏主窗口 | 平台执行指定的窗口动作。已显示时只置前。隐藏后进程仍驻留。自动填充的唤起请求复用同一显示能力。 |
+
+关闭请求沿用现有审批流程。Rust 放行关闭主窗口时先锁库并撤销在途结果，再要求隐藏主窗口。常驻菜单的打开操作恢复窗口。关闭设置只关闭该窗口。退出获准后，宿主移除常驻图标并结束进程。Swift 不决定有无草稿、库是否锁定或某项命令是否可用。
+
+### 诊断日志边界
+
+[诊断日志](features/diagnostic-logging.md)是设计目标。Rust 管理持久开关、本地文件、轮转、导出快照和清除。Flutter 转发回执并呈现开关与动作可用性。平台在失败回执中提供错误分类，可附白名单系统错误域和数字错误码。例：文件访问可映射 Cocoa、POSIX，身份验证可映射 LocalAuthentication 和 OSStatus。白名单使用枚举。未知域保留通用分类，不传原始域名或异常文本。系统错误对象、路径、书签及访问令牌不得写入日志。
+
+应用支持目录和独占新文件使用已有能力。扩展错误回执时核对 Swift、Dart 和 Rust 类型并更新合约测试。此设计不增加平台写日志、读日志或清理日志的业务端口。
+
 ### 禁止出现在平台层的内容
 
 - **禁用词**（方法名、参数、事件名、存储字段）：vault、unlock、lock（系统锁屏事件除外）、entry、recycle、attachment、creation、recovery、cleanup、backup、preference、quickUnlock、editing、history、undo/redo 的文案、epoch、generation、selection、session。自动填充也遵守此约束。平台接口禁用 `browser`、`chrome`、`autofill`、`credential`。
@@ -134,7 +151,7 @@ keelune/
 ├── vendor/keepass/        # keepass-rs 0.17.0 本地补丁版（资源上限解析）
 ├── design/                # 统一 H5、品牌图和设计 token
 ├── docs/                  # 产品、架构、UI 和测试规范
-│   ├── features/          # 解锁、Dashboard 和自动填充设计
+│   ├── features/          # 解锁、Dashboard、自动填充和诊断日志设计
 │   └── design/            # 设计说明与评审对照清单
 ├── handoff/               # 交接文档
 ├── tools/                 # 设计令牌生成和界面规范检查

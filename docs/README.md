@@ -19,6 +19,8 @@
 | [解锁界面](features/unlock.md) | 打开与解锁的页面结构及状态 |
 | [Dashboard 业务设计](features/dashboard.md) | 解锁后的浏览、编辑、回收站、历史与验收场景 |
 | [自动填充设计](features/autofill.md) | Chrome 自动填充协议、网址匹配、状态机与分层接口 |
+| [诊断日志设计](features/diagnostic-logging.md) | 本地记录、脱敏、轮转、导出和故障验证 |
+| [窗口与安全区](ui.md#窗口与安全区)、[系统菜单](ui.md#macos-系统菜单)、[常驻菜单与关窗](ui.md#常驻菜单与关窗) | 桌面和手机走查、命令与快捷键状态、关窗和退出 |
 | [统一 H5](../design/keelune-review.html)、[设计稿说明](design/README.md) | 跨页设计稿与走查路径 |
 | [iOS 间距参考](design/ios-spacing.md) | 手机布局与间距的设计参考 |
 | [欢迎页与解锁页 H5 对照清单](design/access-h5-checklist.md) | 逐项对照与验收证据 |

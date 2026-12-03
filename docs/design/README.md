@@ -21,6 +21,16 @@ H5 的浏览器效果用于设计评审，正式 Flutter 的窗口、输入和�
 
 完整操作路径和异常处理见 [Dashboard 业务设计](../features/dashboard.md)。文字、焦点、命中区和反馈位置按 [UI 标准](../ui.md) 核对。
 
+## 窗口、系统菜单与日志走查
+
+| 从哪里开始 | 走查动作 |
+| --- | --- |
+| [桌面解锁页](../../design/keelune-review.html#access)、[工作区](../../design/keelune-review.html#dashboard)、[设置](../../design/keelune-review.html#settings) | 检查三个窗口的透明标题栏。检查交通灯、拖动区和控件的边界。桌面全景显示原生菜单和常驻图标。纯窗口预览只取窗口。 |
+| [手机解锁页](../../design/keelune-review.html?device=phone#access)、[工作区](../../design/keelune-review.html?device=phone#dashboard)、[设置](../../design/keelune-review.html?device=phone#settings) | 检查时间、信号、电池和手势区。展开抽屉和编辑页。检查滚动、保存及底部按钮。 |
+| [桌面工作区](../../design/keelune-review.html#dashboard) | 按[菜单状态](../ui.md#macos-系统菜单)核对六组命令和快捷键。分别检查只读、有草稿、模态和冲突。文本输入内核对撤销。 |
+| [条目编辑](../../design/keelune-review.html?edit#dashboard) | 修改一个字段并请求关闭。先取消，再试保存失败、成功或放弃。放行后从常驻图标重开锁定窗口。检查设置窗口关闭和退出的区别。 |
+| [设置](../../design/keelune-review.html#settings) | 在「应用 → 诊断日志」检查默认关闭、开启、关闭后保留、导出、取消及确认清除。检查空态按钮和锁定时入口。仅使用合成日志。 |
+
 ## Chrome 自动填充走查
 
 打开[自动填充页](../../design/keelune-review.html#autofill)。切换场景时使用合成账号和网页。
@@ -31,7 +41,7 @@ H5 的浏览器效果用于设计评审，正式 Flutter 的窗口、输入和�
 | 来源核对 | 查看目标网页与条目的来源。分别检查跨域名确认和 HTTPS 降级拦截。 |
 | 启用与配对 | 进入[设置](../../design/keelune-review.html#settings)，查看目录授权和六位码配对确认。 |
 | 解锁续接 | 从锁定状态发起填充，解锁后重新选择候选。 |
-| 连接状态 | 检查应用未运行时扩展给出的提示。 |
+| 连接状态及外观 | 检查应用未运行时的提示。客户端更改外观后检查扩展控件。断开时沿用上次值，首次未连接时使用默认外观和系统深浅色。 |
 
 | 登录表单 | 核对结果 |
 | --- | --- |

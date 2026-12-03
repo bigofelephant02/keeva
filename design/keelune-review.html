@@ -1993,6 +1993,8 @@ h1, h2, h3, h4, p { margin: 0; }
 .mark[data-cat=security] { background: var(--teal-c); color: var(--on-teal-c); }
 .mark:is([data-cat=clipboard],[data-cat=vault-credentials]) { background: var(--rose-c); color: var(--on-rose-c); }
 .mark:is([data-cat=autofill],[data-cat=vault-history]) { background: var(--orange-c); color: var(--on-orange-c); }
+.mark[data-cat=diagnostics] {background:var(--neutral-c);color:var(--on-neutral-c)}
+.diagnostics-feedback {margin-block:12px;color:var(--on-surface-variant)}
 .autofill-setting .copy small { white-space:normal; overflow-wrap:anywhere; }
 .autofill-setting .time-trigger:disabled { opacity:.55; cursor:default; }
 .autofill-setting a { color:var(--primary); text-decoration:underline; text-underline-offset:2px; }
@@ -2716,9 +2718,62 @@ body[data-liquid="high"]:not([data-contrast="high"]) :is(#editor-dialog .solid:e
   box-shadow:inset 0 1px var(--liquid-sheen), 0 4px 12px -4px var(--k-primary);
 }
 
+/* Window previews share the content background through the system safe areas. */
+.win-chrome,.phone-status-bar,.phone-safe-area {display:none}
+#access-view .access-scroll {display:contents}
+.window-lights {display:flex;align-items:center;gap:7px;pointer-events:auto}
+.window-lights > :is(button,i) {width:12px;height:12px;border:0;padding:0;border-radius:50%;background:#ed655c}
+.window-lights > i:nth-child(2) {background:#edb947}
+.window-lights > i:nth-child(3) {background:#42b96a}
+body[data-device=desktop]:not(.recovery-presentation) :is(#access-view,#dashboard-view:not([data-presentation])) .win-chrome {position:absolute;inset:0 0 auto;display:flex;align-items:center;height:38px;padding-inline:14px;pointer-events:none;z-index:5}
+body[data-device=desktop]:not(.recovery-presentation) #access-view .window {padding-top:48px}
+body[data-device=desktop] #dashboard-view:not([data-presentation]) #workspace {--workspace-top-inset:42px}
+body[data-device=desktop] #dashboard-view:not([data-presentation]) #workspace .list {padding-top:var(--workspace-top-inset)}
+#settings-view .settings-shell[data-input=pointer] .chrome {position:absolute;inset:0 0 auto;z-index:4;display:flex;align-items:center;padding-inline:14px;pointer-events:none}
+#settings-view .settings-shell .chrome {background:transparent;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+#settings-view .settings-shell .window-lights button {background:#ed655c}
+#settings-view .settings-shell[data-input=pointer] :is(.side,.home) {padding-top:42px}
+#settings-view .settings-shell[data-input=pointer][data-short=true] :is(.side,.home) {padding-top:32px}
+#settings-view .settings-shell[data-input=pointer][data-layout=single] .detail-head {padding-top:37px}
+#settings-view .settings-shell[data-input=touch] .chrome {color:var(--on-surface);background:transparent}
+body[data-device=phone] {--phone-safe-top:36px;--phone-safe-bottom:24px}
+body[data-device=phone]:not(.recovery-presentation) :is(#access-view,#dashboard-view:not([data-presentation])) .phone-status-bar {height:var(--phone-safe-top);display:flex;justify-content:space-between;align-items:center;padding:0 22px;font:600 12px/1 system-ui;color:var(--k-on-surface);position:relative;z-index:6;pointer-events:none}
+.phone-status-bar svg {width:19px;height:16px}
+body[data-device=phone]:not(.recovery-presentation) :is(#access-view,#dashboard-view:not([data-presentation])) .phone-safe-area {height:var(--phone-safe-bottom);display:grid;place-items:center;position:relative;z-index:6;pointer-events:none}
+.phone-safe-area i {width:92px;height:4px;background:var(--k-on-surface);opacity:.55;border-radius:2px}
+body[data-device=phone]:not(.recovery-presentation) #access-view .window {display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:0;min-height:0;height:min(844px,calc(100dvh - 120px));overflow:hidden}
+body[data-device=phone]:not(.recovery-presentation) #access-view .access-scroll {display:flex;flex:1 1 0;min-height:0;flex-direction:column;align-items:center;overflow:auto;padding:12px 16px}
+body[data-device=phone] #access-view .access-scroll .auth {margin-block:auto;flex:none}
+body[data-device=phone] #dashboard-view:not([data-presentation]) #workspace {grid-template-rows:var(--phone-safe-top) minmax(0,1fr) var(--phone-safe-bottom)}
+body[data-device=phone] #workspace > .phone-status-bar {grid-area:1/1/2/-1}
+body[data-device=phone] #workspace > .phone-safe-area {grid-area:3/1/4/-1}
+body[data-device=phone] #dashboard-view:not([data-presentation]) #workspace > :is(.list,.detail) {grid-row:2;min-height:0}
+body[data-device=phone] #workspace.nav-open .sidebar {padding-top:calc(var(--phone-safe-top) + 4px);padding-bottom:var(--phone-safe-bottom)}
+body[data-device=phone] #workspace.nav-open #close-nav {top:var(--phone-safe-top)}
+#mac-menubar {display:flex;flex:none;align-items:center;justify-content:space-between;gap:8px;position:relative;z-index:8;padding:2px 16px;color:var(--k-on-surface);background:var(--k-container);border-bottom:1px solid var(--k-outline);font-size:13px}
+.mac-app-menus {display:flex;flex-wrap:wrap;align-items:center}
+#mac-menubar button,#mac-command-menu button {color:inherit;background:transparent;border:0;font:inherit;cursor:pointer}
+#mac-menubar button {padding:4px 9px;border-radius:6px;min-height:28px}
+.mac-app-menus button:first-child {font-weight:650!important}
+#mac-status {display:inline-grid;place-items:center}
+#mac-command-menu {position:fixed;inset:auto;margin:0;box-sizing:border-box;min-width:208px;max-width:calc(100vw - 16px);max-height:65dvh;overflow:auto;padding:5px;border:1px solid var(--k-outline);border-radius:10px;color:var(--k-on-surface);background:var(--k-surface);box-shadow:0 8px 24px #10203024;font:14px/1.4 system-ui}
+#mac-command-menu button {width:100%;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:5px 9px;text-align:left;border-radius:5px}
+#mac-command-menu button:disabled {opacity:.52;cursor:default}
+#mac-menubar button:is(:hover,[aria-expanded=true]),#mac-command-menu button:enabled:is(:hover,:focus-visible) {background:var(--k-primary-container);color:var(--k-on-primary-container)}
+#mac-command-menu hr {border:0;border-top:1px solid var(--k-outline);margin:4px 5px}
+#mac-command-menu kbd {font:inherit;color:var(--k-on-surface-variant)}
+#mac-command-menu .mac-status-line {margin:4px 9px;color:var(--k-on-surface-variant)}
+#mac-desktop-stage {flex:1;text-align:center;padding:64px 16px;background:var(--k-container);color:var(--k-on-surface)}
+#mac-desktop-stage button,#mac-info button {padding:8px 16px;border:0;border-radius:8px;background:var(--k-primary);color:var(--k-on-primary);font:inherit;cursor:pointer}
+body[data-mac-obscured] > :is(#dashboard-view,#access-view,#settings-view) {display:none!important}
+#mac-info {max-width:min(400px,88vw);border:1px solid var(--k-outline);border-radius:16px;padding:20px;background:var(--k-surface);color:var(--k-on-surface)}
+#mac-info h2 {margin:0;font-size:19px}
+body[data-mac-zoom] #access-view .window,body[data-mac-zoom] #dashboard-view #workspace {width:100%;max-width:none}
+body[data-device=desktop] #workspace {position:relative}
 </style>
 </head>
 <body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs><symbol id="settings-signal" viewBox="0 0 24 24"><path fill="currentColor" d="M2 17h3v4H2zm5-5h3v9H7zm5-4h3v13h-3zm5-5h3v18h-3z"/></symbol></defs></svg>
 <header class="review-shell" aria-label="设计稿全局导航与预览控制">
   <div class="review-shell-top">
     <nav class="review-pages" aria-label="设计稿页面">
@@ -2741,6 +2796,13 @@ body[data-liquid="high"]:not([data-contrast="high"]) :is(#editor-dialog .solid:e
     <div class="review-global-group" id="global-icon-packs" data-review-icons role="group" aria-label="图标风格"><small>图标</small></div>
   </div>
 </header>
+<nav id="mac-menubar" aria-label="macOS 系统菜单栏" hidden>
+  <div class="mac-app-menus"></div>
+  <button type="button" id="mac-status" aria-label="Keelune 常驻菜单" aria-haspopup="menu"><img alt="" src="keeplune-mark.png" width="18" height="18"></button>
+</nav>
+<div id="mac-command-menu" role="menu" popover></div>
+<section id="mac-desktop-stage" hidden><p role="status"></p><button type="button">重新打开 Keelune</button></section>
+<dialog id="mac-info"><h2></h2><p></p><form method="dialog"><button>关闭</button></form></dialog>
 <section id="settings-view" hidden aria-label="设置设计稿">
 <!-- Bundled icon sources. Paths are unchanged; preview sets their size and color.
 Solar: 480 Design, https://www.figma.com/community/file/1166831539721848736. CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/.
@@ -2754,7 +2816,6 @@ Package: @iconify-json/hugeicons@1.2.36.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute;overflow:hidden">
   <defs>
-    <symbol id="settings-signal" viewBox="0 0 24 24"><path fill="currentColor" d="M2 17h3v4H2zm5-5h3v9H7zm5-4h3v13h-3zm5-5h3v18h-3z"/></symbol>
     <symbol id="settings-solar-duotone-lock" viewBox="0 0 24 24"><path fill="currentColor" d="M2 16C2 13.1716 2 11.7574 2.87868 10.8787C3.75736 10 5.17157 10 8 10H16C18.8284 10 20.2426 10 21.1213 10.8787C22 11.7574 22 13.1716 22 16C22 18.8284 22 20.2426 21.1213 21.1213C20.2426 22 18.8284 22 16 22H8C5.17157 22 3.75736 22 2.87868 21.1213C2 20.2426 2 18.8284 2 16Z" opacity=".5"/><path fill="currentColor" d="M12 14C13.1046 14 14 14.8954 14 16C14 17.1046 13.1046 18 12 18C10.8954 18 10 17.1046 10 16C10 14.8954 10.8954 14 12 14Z"/><path fill="currentColor" d="M12 1.25C15.7279 1.25 18.75 4.27208 18.75 8V10.0547C18.3135 10.0221 17.8174 10.0092 17.25 10.0039V8C17.25 5.10051 14.8995 2.75 12 2.75C9.10051 2.75 6.75 5.10051 6.75 8V10.0039C6.18264 10.0092 5.68651 10.0221 5.25 10.0547V8C5.25 4.27208 8.27208 1.25 12 1.25Z"/></symbol>
     <symbol id="settings-solar-duotone-back" viewBox="0 0 24 24"><path fill="currentColor" d="M11.5956 8.30273L8.16485 11.6296C7.94505 11.8428 7.94505 12.1573 8.16485 12.3704L14.7953 18.8001C15.2091 19.2013 16 18.9581 16 18.4297V12.7071L11.5956 8.30273Z"/><path fill="currentColor" d="M16 11.2929L16 5.5703C16 5.04189 15.2091 4.79869 14.7953 5.1999L12.3136 7.60648L16 11.2929Z" opacity=".5"/></symbol>
     <symbol id="settings-solar-duotone-check" viewBox="0 0 24 24"><path fill="currentColor" d="M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12Z" opacity=".5"/><path fill="currentColor" d="M16.0303 8.96967C16.3232 9.26256 16.3232 9.73744 16.0303 10.0303L11.0303 15.0303C10.7374 15.3232 10.2626 15.3232 9.96967 15.0303L7.96967 13.0303C7.67678 12.7374 7.67678 12.2626 7.96967 11.9697C8.26256 11.6768 8.73744 11.6768 9.03033 11.9697L10.5 13.4393L12.7348 11.2045L14.9697 8.96967C15.2626 8.67678 15.7374 8.67678 16.0303 8.96967Z"/></symbol>
@@ -3223,7 +3284,9 @@ const vaultInfo = (() => {
   </header>
   <p class="fixture-warning">只用虚构输入，不要输入真实密码。</p>
   <section class="window" aria-label="Keelune 页面预览">
-    <div class="auth">
+    <div class="win-chrome"><span class="window-lights"><button type="button" data-main-close aria-label="关闭主窗口"></button><i></i><i></i></span></div>
+    <div class="phone-status-bar" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 24 24"><use href="#settings-signal"/></svg></div>
+    <div class="access-scroll"><div class="auth">
       <header class="hero">
         <img class="logo" src="keeplune-mark.png" alt="">
         <h1 id="heading"></h1>
@@ -3304,6 +3367,8 @@ const vaultInfo = (() => {
         <button class="neutral" type="button" data-action="lock">锁定密码库</button>
       </div>
     </div>
+    </div>
+    <div class="phone-safe-area" aria-hidden="true"><i></i></div>
   </section>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
@@ -3904,7 +3969,7 @@ const lockReasons = {
   'screen-lock':'因系统锁屏，密码库已锁定。', sleep:'因设备睡眠，密码库已锁定。',
   close:'已关闭当前窗口。', quit:'已退出本次预览。',
 };
-window.reviewAccess = Object.freeze({lock({id,name,reason,readonly}) {
+window.reviewAccess = Object.freeze({get name(){return current?.name ?? '';}, clearInputs:clearAccessInputs, lock({id,name,reason,readonly}) {
   clearAccessInputs(); clearTimeout(toastTimer); $('toast').hidden = true;
   if ($('picker').open) $('picker').close();
   closeMenu();
@@ -4246,6 +4311,9 @@ reset(scenarioSelect.value);
     <button type="button" role="menuitem" data-file-command="quit">退出应用 <kbd>⌘Q</kbd></button>
   </div>
   <article class="workspace" id="workspace">
+    <div class="win-chrome"><span class="window-lights"><button type="button" data-main-close aria-label="关闭主窗口"></button><i></i><i></i></span></div>
+    <div class="phone-status-bar" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 24 24"><use href="#settings-signal"/></svg></div>
+    <div class="phone-safe-area" aria-hidden="true"><i></i></div>
     <button type="button" class="drawer-scrim" tabindex="-1" aria-label="关闭导航菜单"></button>
     <aside class="sidebar" id="dashboard-sidebar" aria-label="密码库导航">
       <div class="identity">
@@ -6358,7 +6426,8 @@ function editSelectedEntry(template) {
     current = null;
     closeEditor(false,false,true);
   }
-  window.reviewEntryDraft = {leave,lock};
+  window.reviewEntryDraft = {leave,lock,get canUndo(){return !!undo.length;},get canRedo(){return !!redo.length;},
+    undo(){step(undo,redo);},redo(){step(redo,undo);}};
   function cancel() {
     if (checking) return;
     if (writeBarrier) { openDraftConflict(); return; }
@@ -7069,7 +7138,10 @@ function lockWorkspace(reason='manual') {
 function fileCommand(kind) {
   if(kind==='lock') {lockWorkspace();return;}
   if(kind==='settings'||kind==='vault-settings') {window.reviewNavigation.go(kind);return;}
-  if(kind==='close'||kind==='quit') window.reviewNavigation.leave(()=>lockWorkspace(kind),kind);
+  if(kind==='close'||kind==='quit') {
+    if (window.reviewDesktop?.available()) window.reviewDesktop.requestClose(kind);
+    else window.reviewNavigation.leave(()=>lockWorkspace(kind),kind);
+  }
 }
 window.reviewWorkspace=Object.freeze({enter:enterVault,command:fileCommand,lock:lockWorkspace,get locked(){return physicallyLocked;},
   get id(){return activeVaultId;},get name(){return activeVaultName;},get file(){return activeVaultFile;},
@@ -7586,7 +7658,7 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
     generate();
   }
   window.openKeeluneGenerator = (trigger, onUse, returnFocus = trigger) => {
-    if (panel.open || byId('dashboard-view').hidden) return;
+    if (panel.open || (byId('dashboard-view').hidden && byId('access-view').hidden)) return;
     origin = returnFocus;
     apply = onUse;
     byId('gen-actions').hidden = use.hidden = !apply;
@@ -7662,24 +7734,12 @@ body[data-device=phone] #autofill-view .af-frame-wrap {max-width:390px}
   .af-scenes button, .af-subnav button,.af-reset {border-radius:9px;background:transparent;font-weight:500;color:var(--k-on-surface-variant);padding:6px 12px;min-height:var(--review-hit,36px);font-size:14px}
   :is(.af-scenes,.af-subnav) button[aria-pressed=true] {background:var(--k-primary-container);color:var(--k-on-primary-container);font-weight:600}
   .af-subnav {margin-bottom:18px}
-  .af-reset, .af-theme-dialog header button {border:1px solid var(--k-outline);background:var(--k-surface)}
+  .af-reset {border:1px solid var(--k-outline);background:var(--k-surface)}
   .af-heading {margin:18px 0}
   .af-heading h1 {font-size:24px;line-height:1.25;font-weight:650}
   .af-heading p {margin-top:5px;color:var(--k-on-surface-variant);font-size:14px}
   .k-logo {display:inline-block;vertical-align:middle;object-fit:contain;border-radius:23%;flex:none}
   .k-glyph {display:inline-block;vertical-align:middle;width:18px;height:18px;flex:none}
-  .af-theme-dialog {color:var(--k-on-surface);background:var(--k-surface);width:min(390px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:22px;border:1px solid var(--k-outline);border-radius:20px;box-shadow:0 20px 50px -16px var(--k-scrim)}
-  .af-theme-dialog::backdrop {background:var(--k-scrim)}
-  .af-theme-dialog header, .af-theme-follow {display:flex;align-items:center;justify-content:space-between;gap:14px}
-  .af-theme-dialog h2 {font-size:20px;font-weight:600}
-  .af-theme-dialog header button {width:36px;height:36px;border-radius:10px;color:var(--k-on-surface);font-size:18px}
-  .af-theme-follow {margin:16px 0;padding-bottom:12px;border-bottom:1px solid var(--k-outline)}
-  .af-theme-follow input {width:18px;height:18px;accent-color:var(--k-primary)}
-  .af-theme-options fieldset {margin:12px 0 0;padding:0;border:0;display:flex;flex-wrap:wrap;gap:5px}
-  .af-theme-options legend {padding-bottom:6px;font-size:13px;color:var(--k-on-surface-variant)}
-  .af-theme-options button {min-height:36px;padding:5px 9px;border-radius:9px;background:var(--k-container);color:var(--k-on-surface-variant);border:1px solid transparent;font-size:13px}
-  .af-theme-options button[aria-pressed=true] {background:var(--k-primary-container);border-color:var(--k-primary);color:var(--k-on-primary-container)}
-  .af-theme-options button:disabled {opacity:.65}
   .af-settings-link {margin-top:14px}
 
   .af-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start;min-width:0}
@@ -7695,8 +7755,6 @@ body[data-device=phone] #autofill-view .af-frame-wrap {max-width:390px}
   .af-steps{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 14px;padding:8px 10px;border-radius:12px;background:#eff4f4;border:1px solid #d9e2e2}
   .af-step-btn{padding:4px 9px;border-radius:8px;font-size:12px;font-weight:500;background:transparent;color:#465a5e;min-height:28px}
   .af-step-btn[aria-current=step]{background:#1e555a;color:#fff;font-weight:600}
-  .af-step-clear{margin-left:auto;padding:4px 8px;border-radius:8px;font-size:11px;background:#fff;color:#3f565a;border:1px solid #cfd9d9;min-height:28px}
-  .af-step-clear:disabled{opacity:.48}
   .af-echo{margin:0 0 13px;padding:9px 12px;border-radius:10px;background:#f0f4f4;border:1px solid #d8e1e1;font-size:12px;color:#44595d;display:flex;align-items:center;justify-content:space-between;gap:8px}
   .af-echo strong{color:#1b3337;font-weight:600}
   .af-field{margin:0 0 13px}.af-field label{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:600;color:#40565b;margin:0 0 5px}
@@ -7745,11 +7803,11 @@ body[data-device=phone] #autofill-view .af-frame-wrap {max-width:390px}
   .ap-toggle {width:100%;font:inherit;border:0;background:transparent;cursor:pointer}.ap-toggle:hover {background:var(--k-container)}
   .ap-switch {flex:none;width:34px;height:21px;display:inline-flex;align-items:center;border-radius:100px;background:var(--k-outline);padding:3px}.ap-switch::after {content:'';width:15px;height:15px;border-radius:100%;background:var(--k-surface)}
   .ap-toggle[aria-checked=true] .ap-switch {background:var(--k-primary);justify-content:flex-end}.ap-toggle[aria-checked=true] .ap-switch::after {background:var(--k-on-primary)}
-  .ap-view .ap-btn,.ap-view .ap-icon {border:0;cursor:pointer;font-family:inherit;font-weight:600;font-size:13px;line-height:1.3;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;color:var(--k-on-primary-container);background:var(--k-primary-container);border-radius:999px;padding:7px 14px}
-  .ap-view .ap-btn.ap-main {background:var(--k-primary);color:var(--k-on-primary)}.ap-view .ap-btn.ap-neutral,.ap-view .ap-icon {background:var(--k-container);color:var(--k-on-surface)}.ap-view .ap-btn:disabled {cursor:default;opacity:.55}
-  .ap-view .ap-icon {width:36px;flex:none;padding:8px}.ap-view .ap-icon svg,.ap-side-current svg,.ap-slot svg,.ap-vault-name svg {width:18px;height:18px}
-  .ap-view :is(.ap-btn,.ap-icon,.ap-toggle):focus-visible {outline:2px solid var(--k-primary);outline-offset:-2px}.ap-view .ap-btn:hover:enabled,.ap-view .ap-icon:hover {filter:brightness(.96)}
-  .ap-head {display:flex;gap:10px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--k-outline);color:var(--k-on-surface)}.ap-head b {font-size:15px}.ap-head .ap-icon {margin-left:auto}.ap-head small {overflow-wrap:anywhere;font-size:12px}
+  .ap-view .ap-btn {border:0;cursor:pointer;font-family:inherit;font-weight:600;font-size:13px;line-height:1.3;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;color:var(--k-on-primary-container);background:var(--k-primary-container);border-radius:999px;padding:7px 14px}
+  .ap-view .ap-btn.ap-main {background:var(--k-primary);color:var(--k-on-primary)}.ap-view .ap-btn.ap-neutral {background:var(--k-container);color:var(--k-on-surface)}.ap-view .ap-btn:disabled {cursor:default;opacity:.55}
+  .ap-side-current svg,.ap-slot svg,.ap-vault-name svg {width:18px;height:18px}
+  .ap-view :is(.ap-btn,.ap-toggle):focus-visible {outline:2px solid var(--k-primary);outline-offset:-2px}.ap-view .ap-btn:hover:enabled {filter:brightness(.96)}
+  .ap-head {display:flex;gap:10px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--k-outline);color:var(--k-on-surface)}.ap-head b {font-size:15px}.ap-head small {overflow-wrap:anywhere;font-size:12px}
   .ap-body {padding:18px}.ap-slot {display:inline-grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--k-primary-container);color:var(--k-on-primary-container);margin:0 0 13px}.ap-desc {margin:7px 0 14px;text-wrap:pretty}
   .ap-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ap-code {margin:12px 0;padding:12px;text-align:center;letter-spacing:.12em;font:650 25px/1.3 ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:.12em;background:var(--k-container);color:var(--k-on-surface);border-radius:12px}
   .ap-modal-back {position:absolute;inset:0;background:color-mix(in srgb,var(--k-on-surface) 18%,transparent);display:grid;place-items:center;padding:12px;z-index:2}.ap-dialog {width:min(100%,360px);border-radius:16px;background:var(--k-surface);color:var(--k-on-surface);border:1px solid var(--k-outline);padding:22px;box-shadow:0 10px 35px color-mix(in srgb,var(--k-on-surface) 14%,transparent)}.ap-dialog .ap-actions {justify-content:flex-end}
@@ -7768,7 +7826,7 @@ body[data-device=phone] #autofill-view .af-frame-wrap {max-width:390px}
   @container(max-width:1040px) {.ap-view .ap-layout:not(.ap-lock-layout) {grid-template-columns:minmax(0,1fr)}.ap-view .ap-layout:not(.ap-lock-layout)>.ap-column:last-child {max-width:430px;width:100%}}
   @container(max-width:790px) {.ap-view .ap-lock-layout {grid-template-columns:1fr}.ap-halo {min-height:255px}.ap-unlock {padding-block:16px}.ap-states {gap:12px}}
   @container(max-width:590px) {.ap-settings {grid-template-columns:1fr;min-height:auto}.ap-side {display:none}.ap-settings-main {padding:18px}.ap-states {grid-template-columns:1fr}.ap-row {flex-wrap:wrap}.ap-toggle {flex-wrap:nowrap}}
-  @media(pointer:coarse) {.ap-view .ap-btn,.ap-view .ap-icon,.ap-toggle {min-height:44px}.ap-view .ap-icon {min-width:44px}}
+  @media(pointer:coarse) {.ap-view .ap-btn,.ap-toggle {min-height:44px}}
   @media(prefers-reduced-transparency:reduce) {[data-material="liquid"] .ap-window :is(.ap-halo,.ap-unlock,.ap-side,.ap-rows,.ap-dialog) {background:var(--k-surface)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
   .af-panel.af-menu.ext-theme[data-material=liquid][data-contrast=normal],.ap-ext.ext-theme[data-material=liquid][data-contrast=normal]{background:radial-gradient(ellipse at 1% 6%,color-mix(in srgb,var(--k-primary) 33%,transparent),transparent 44%),radial-gradient(ellipse at 27% 105%,color-mix(in srgb,var(--k-teal) 28%,transparent),transparent 53%),radial-gradient(ellipse at 100% 9%,color-mix(in srgb,var(--k-rose) 23%,transparent),transparent 57%),linear-gradient(138deg,var(--k-surface),var(--k-container));border:1px solid var(--rim);box-shadow:inset 0 1px var(--rim),0 20px 50px -30px color-mix(in srgb,var(--k-primary) 42%,transparent)}
 .af-panel[data-material=liquid] .af-results:not(:empty){padding:0 8px 7px;margin-top:10px;border:1px solid var(--rim);background:color-mix(in srgb,var(--k-surface) 92%,transparent);box-shadow:inset 0 1px var(--sheen),0 12px 30px -22px color-mix(in srgb,var(--k-primary) 45%,transparent);border-radius:16px}
@@ -7795,38 +7853,25 @@ body[data-device=phone] #autofill-view .af-frame-wrap {max-width:390px}
     <nav class="af-subnav" aria-label="表单组合" hidden></nav>
     <div class="af-stage"></div>
   </div>
-  <dialog class="af-theme-dialog ext-theme" aria-labelledby="af-theme-title">
-    <header><h2 id="af-theme-title">扩展外观</h2><button type="button" data-af-theme-close aria-label="关闭扩展外观">×</button></header>
-    <label class="af-theme-follow">跟随 Keelune 主题<input type="checkbox" data-af-follow></label>
-    <div class="af-theme-options"></div>
-  </dialog>
 </section>
 <script>
 (() => {
   'use strict';
   const root = document.getElementById('autofill-view');
   const find = selector => root.querySelector(selector);
-  const dialog = find('.af-theme-dialog');
   const theme = window.KeeluneReviewTheme;
-  const preferences = {enabled:true, authorized:true, paired:true, follow:true};
+  const preferences = {enabled:true, authorized:true, paired:true};
   const subscribers = new Set();
-  let customTheme = {...theme.read()};
   let active = false;
   const read = () => Object.freeze({...preferences});
   function set(patch = {}) {
     const changed = Object.keys(preferences).filter(key => typeof patch[key] === 'boolean' && preferences[key] !== patch[key]);
     if (!changed.length) return read();
-    if (changed.includes('follow') && preferences.follow) customTheme = {...theme.read()};
     for (const key of changed) preferences[key] = patch[key];
-    if (active) {
-      if (changed.some(key => key !== 'follow')) showScene(scene);
-      else { applyAllThemes(); Panels.syncFollow(); if (dialog.open) renderTheme(); }
-    }
+    if (active) showScene(scene);
     for (const listener of subscribers) listener(read());
     return read();
   }
-  const getFollow = () => preferences.follow;
-  const setFollow = follow => set({follow});
   const openSettings = () => window.reviewNavigation.go('settings',{category:'autofill'});
   function logo(size) {
     return `<img class="k-logo" alt="" width="${size}" height="${size}" src="keeplune-mark.png">`;
@@ -7837,7 +7882,7 @@ body[data-device=phone] #autofill-view .af-frame-wrap {max-width:390px}
     return `<svg class="k-glyph" data-af-icon="${name}" viewBox="0 0 24 24" aria-hidden="true" ${outline}><use href="#${key}"/></svg>`;
   }
 
-  // Reuse the generated palette declarations for the independently themed extension.
+  // Reuse the generated palette declarations for the extension surfaces.
   // A separate mode attribute keeps the extension out of the document's dark-mode selector.
   const paletteRules = new Map();
   const contrastRules = {};
@@ -7869,33 +7914,14 @@ body[data-device=phone] #autofill-view .af-frame-wrap {max-width:390px}
   }
   function applyAllThemes() {
     const app = theme.read();
-    const appearance = getFollow()?app:customTheme;
     // The view receives global theme attributes from the router. Its palette rules
     // originally target the app pages, so resolve its surfaces from the same table.
     themeSurface(find('.af-frame-wrap'),app,app.contrast==='high');
-    for (const el of root.querySelectorAll('.ext-theme')) themeSurface(el,appearance,app.contrast==='high');
+    for (const el of root.querySelectorAll('.ext-theme')) themeSurface(el,app,app.contrast==='high');
     for (const use of root.querySelectorAll('[data-af-icon=palette] use,[data-af-icon=clipboard] use')) {
       use.setAttribute('href',`#settings-${app.icons}-${use.parentElement.dataset.afIcon}`);
     }
   }
-  function renderTheme() {
-    const current = getFollow()?theme.read():customTheme;
-    find('[data-af-follow]').checked=getFollow();
-    const groups = [['配色','preset',theme.presets],['外观','mode',[['light','浅色'],['dark','深色']]],['对比度','contrast',[['standard','标准'],['high','高对比']]],['材质','material',[['liquid','高通透液态'],['standard','标准']]]];
-    find('.af-theme-options').innerHTML = groups.map(([title,key,choices])=>`<fieldset ${getFollow()?'disabled':''}><legend>${title}</legend>${choices.map(([value,label])=>`<button type="button" data-af-theme-key="${key}" value="${value}" aria-pressed="${current[key]===value}">${label}</button>`).join('')}</fieldset>`).join('');
-    applyAllThemes();
-  }
-  function openExtensionTheme() {renderTheme(); if (!dialog.open) dialog.showModal();}
-  dialog.addEventListener('change',event=>{if(event.target.matches('[data-af-follow]')) setFollow(event.target.checked);});
-  dialog.addEventListener('click',event=>{
-    if(event.target===dialog || event.target.closest('[data-af-theme-close]')) {dialog.close();return;}
-    const button=event.target.closest('[data-af-theme-key]');
-    if (!button || getFollow()) return;
-    const key=button.dataset.afThemeKey;
-    customTheme[key]=button.value;
-    renderTheme();
-    dialog.querySelector(`[data-af-theme-key="${key}"][value="${button.value}"]`).focus();
-  });
 
 const Fields = (() => {
   'use strict';
@@ -7955,7 +7981,6 @@ const Fields = (() => {
     function chooseAccount(index) {
       if (form==='steps') {
         relay={index,origin:host,until:Date.now()+relayLifetime};
-        const forget=root.querySelector('[data-af-clear-relay]');if(forget) forget.disabled=false;
         const echo=root.querySelector('.af-echo strong');if(echo) echo.textContent=entries[index].user;
       }
       if (selectedAccount!==index) {
@@ -7996,7 +8021,7 @@ const Fields = (() => {
     function renderBrowser(){
       const spec = activeSpec();
       const stepBar = mode==='daily' && form==='steps'
-        ? `<div class="af-steps" role="group" aria-label="两步登录步骤">${stepSpecs.map((s,idx)=>`<button type="button" class="af-step-btn" data-af-step="${idx}" ${idx===stepIndex?'aria-current="step"':''}>${s.label}</button>`).join('')}<button type="button" class="af-step-clear" data-af-clear-relay ${relayAccount()===null?'disabled':''}>清除接力记忆</button></div>`
+        ? `<div class="af-steps" role="group" aria-label="两步登录步骤">${stepSpecs.map((s,idx)=>`<button type="button" class="af-step-btn" data-af-step="${idx}" ${idx===stepIndex?'aria-current="step"':''}>${s.label}</button>`).join('')}</div>`
         : '';
       const echo = mode==='daily' && form==='steps' && stepIndex===1
         ? `<div class="af-echo"><span>已确认账号</span><strong>${relayAccount()!==null ? entries[relayAccount()].user : '未选账号'}</strong></div>`
@@ -8044,7 +8069,6 @@ const Fields = (() => {
       if (relay && relayAccount()===null) {
         relay=null;selectedAccount=null;
         closePop(false);resetPanel();
-        const forget=root.querySelector('[data-af-clear-relay]');if(forget) forget.disabled=true;
         const echo=root.querySelector('.af-echo strong');if(echo) echo.textContent='未选账号';
       }
       const copyLeft=Math.max(0,Math.ceil((copyDeadline-Date.now())/1000));
@@ -8131,7 +8155,7 @@ const Fields = (() => {
       }else{
         body=`<div class="af-search">${icon('search')}<input data-af-search type="search" autocomplete="off" aria-label="搜索条目标题或用户名" placeholder="搜索标题或用户名"><button type="button" class="af-search-clear" data-af-clear-search aria-label="清空搜索" hidden>${icon('close')}</button></div><div class="af-results">${choices(v)}</div>`;
       }
-      el.innerHTML=`<div class="af-head">${logo(34)}<span class="af-brandtext"><strong>${title}</strong><small title="${host}">${host}</small></span>${iconButton('theme','palette','扩展外观')}${isPop?iconButton('close','close','关闭菜单'):''}</div><div class="af-body">${body}</div><footer class="af-foot">${icon('lock')}<span>演示密码库</span><span class="af-copytime"></span>${ready()&&!locked&&mode!=='downgrade'&&(mode!=='iframe'||frameApproved)?`<button type="button" class="af-foot-search" data-af-action="search">${icon('search')}搜索条目</button>`:''}</footer>`;
+      el.innerHTML=`<div class="af-head">${logo(34)}<span class="af-brandtext"><strong>${title}</strong><small title="${host}">${host}</small></span>${isPop?iconButton('close','close','关闭菜单'):''}</div><div class="af-body">${body}</div><footer class="af-foot">${icon('lock')}<span>演示密码库</span><span class="af-copytime"></span>${ready()&&!locked&&mode!=='downgrade'&&(mode!=='iframe'||frameApproved)?`<button type="button" class="af-foot-search" data-af-action="search">${icon('search')}搜索条目</button>`:''}</footer>`;
       tick();
       const search=el.querySelector('[data-af-search]');
       if(search){
@@ -8219,15 +8243,6 @@ const Fields = (() => {
         if(sender.hasAttribute('data-af-step')){goStep(Number(sender.dataset.afStep));return;}
         if(sender.hasAttribute('data-af-prev')){goStep(stepIndex-1);return;}
         if(sender.hasAttribute('data-af-next')){goStep(stepIndex+1);return;}
-        if(sender.hasAttribute('data-af-clear-relay')){
-          relay=null;selectedAccount=null;
-          closePop(false);
-          renderBrowser();
-          resetPanel();
-          applyAllThemes();
-          announce('已清除两步登录接力记忆');
-          return;
-        }
         if(sender.hasAttribute('data-af-login')){
           const inputs=[...root.querySelectorAll('.af-box input')];
           const ready=inputs.every(input=>Boolean(input.value));
@@ -8240,7 +8255,6 @@ const Fields = (() => {
       if(relay && relayAccount()===null){tick();return;}
       const v=el===pop?popView:panelView,command=sender.dataset.afAction;
       if(command==='close'){closePop();return;}
-      if(command==='theme'){if(el===pop)closePop();openExtensionTheme();return;}
       if(command==='settings'){openSettings();return;}
       if(!ready())return;
       if(command==='wake'){
@@ -8322,7 +8336,7 @@ const Panels = (() => {
   const btn = (label, action, kind='') => `<button type="button" class="ap-btn ${kind}" data-ap="${action}">${label}</button>`;
   const toggle = (label, action, on) => `<button type="button" class="ap-row ap-toggle" role="switch" aria-checked="${on}" data-ap="${action}"><span>${label}</span><span class="ap-switch" aria-hidden="true"></span></button>`;
   const bar = label => `<div class="ap-bar"><span aria-hidden="true" class="ap-lights"><i></i><i></i><i></i></span>${label}</div>`;
-  const head = subtitle => `<div class="ap-head">${logo(30)}<span><b>Keelune</b><small>${subtitle}</small></span><button type="button" class="ap-icon" aria-label="扩展外观" title="扩展外观" data-ap="theme">${glyph('palette')}</button></div>`;
+  const head = subtitle => `<div class="ap-head">${logo(30)}<span><b>Keelune</b><small>${subtitle}</small></span></div>`;
   const note = (icon, title, description, action='') => `<div class="ap-slot" aria-hidden="true">${glyph(icon)}</div><h3 class="ap-h3">${title}</h3><p class="ap-desc">${description}</p>${action}`;
 
   function extensionPair() {
@@ -8344,7 +8358,7 @@ const Panels = (() => {
     return `<div class="ap-modal-back"><div class="ap-dialog" role="dialog" aria-labelledby="ap-q"><h3 class="ap-h3" id="ap-q">${title}</h3><p class="ap-desc">${description}</p>${pair.sheet==='pair'?pairCode:''}<div class="ap-actions">${btn(pair.sheet==='pair'?'拒绝':'取消','dismiss','ap-neutral')}${btn(label,'approve','ap-main')}</div></div></div>`;
   }
   function renderPair(view, focus) {
-    view.innerHTML = `<div class="ap-layout"><section class="ap-column"><p class="ap-caption">Keelune · 设置</p><div class="ap-window">${bar('设置')}<div class="ap-settings"><aside class="ap-side"><div class="ap-side-title">${logo(24)} Keelune</div><p class="ap-side-label">应用</p>${[['palette','外观'],['lock','安全'],['clipboard','剪贴板']].map(([icon,label])=>`<span class="ap-side-static">${glyph(icon)} ${label}</span>`).join('')}<div class="ap-side-current">${glyph('key')} 自动填充</div></aside><section class="ap-settings-main" ${pair.sheet?'inert':''}><h2 class="ap-h2">自动填充</h2><p class="ap-group">浏览器连接</p><div class="ap-rows">${toggle('启用 Chrome 自动填充','enable',preferences.enabled)}<div class="ap-row"><span>Chrome 清单目录<small>${preferences.authorized?'已授权':'未授权'}</small></span>${preferences.enabled||preferences.authorized?btn(preferences.authorized?'撤销授权':'授权目录…','directory','ap-neutral'):''}</div></div><p class="ap-group">扩展外观</p><div class="ap-rows">${toggle('扩展跟随 Keelune 主题','follow',getFollow())}</div><p class="ap-group">已配对的浏览器</p><div class="ap-rows"><div class="ap-row">${pairStatus()==='paired'?'<span>Chrome 扩展<small>此 Mac</small></span>'+btn('撤销配对','revoke','ap-neutral'):'<span>暂无已配对的浏览器</span>'}</div></div></section>${dialog()}</div><div class="af-settings-link">${btn('前往设置','settings','ap-neutral')}</div></div></section><section class="ap-column"><p class="ap-caption">Chrome · 扩展</p><div class="ap-ext ext-theme">${head('Chrome 扩展')}<div class="ap-body" aria-live="polite">${extensionPair()}</div></div></section></div>`;
+    view.innerHTML = `<div class="ap-layout"><section class="ap-column"><p class="ap-caption">Keelune · 设置</p><div class="ap-window">${bar('设置')}<div class="ap-settings"><aside class="ap-side"><div class="ap-side-title">${logo(24)} Keelune</div><p class="ap-side-label">应用</p>${[['palette','外观'],['lock','安全'],['clipboard','剪贴板']].map(([icon,label])=>`<span class="ap-side-static">${glyph(icon)} ${label}</span>`).join('')}<div class="ap-side-current">${glyph('key')} 自动填充</div></aside><section class="ap-settings-main" ${pair.sheet?'inert':''}><h2 class="ap-h2">自动填充</h2><p class="ap-group">浏览器连接</p><div class="ap-rows">${toggle('启用 Chrome 自动填充','enable',preferences.enabled)}<div class="ap-row"><span>Chrome 清单目录<small>${preferences.authorized?'已授权':'未授权'}</small></span>${preferences.enabled||preferences.authorized?btn(preferences.authorized?'撤销授权':'授权目录…','directory','ap-neutral'):''}</div></div><p class="ap-group">已配对的浏览器</p><div class="ap-rows"><div class="ap-row">${pairStatus()==='paired'?'<span>Chrome 扩展<small>此 Mac</small></span>'+btn('撤销配对','revoke','ap-neutral'):'<span>暂无已配对的浏览器</span>'}</div></div></section>${dialog()}</div><div class="af-settings-link">${btn('前往设置','settings','ap-neutral')}</div></div></section><section class="ap-column"><p class="ap-caption">Chrome · 扩展</p><div class="ap-ext ext-theme">${head('Chrome 扩展')}<div class="ap-body" aria-live="polite">${extensionPair()}</div></div></section></div>`;
     applyAllThemes();
     if (focus) view.querySelector(`[data-ap="${focus}"]`)?.focus();
   }
@@ -8367,10 +8381,8 @@ const Panels = (() => {
           break;
         }
         case 'revoke': pair.sheet='revoke';focus='dismiss';break;
-        case 'follow': setFollow(!getFollow());break;
         case 'settings': openSettings();return;
         case 'daily': showScene('daily');return;
-        case 'theme': openExtensionTheme();return;
         default: return;
       }
       if (!view.isConnected) view=root.querySelector('.ap-view');
@@ -8401,7 +8413,6 @@ const Panels = (() => {
     view.innerHTML=`<div class="ap-states">${errorCards.map(([origin,icon,title,description,label,action])=>`<section class="ap-ext ap-state ext-theme">${head(origin)}<div class="ap-body">${note(icon,title,description,btn(label,action))}<div class="ap-feedback" role="status"></div></div></section>`).join('')}</div>`;
     view.onclick=e=>{const control=e.target.closest('[data-ap]');if(!control)return;
       switch(control.dataset.ap) {
-        case 'theme':openExtensionTheme();break;
         case 'retry':{const feedback=control.nextElementSibling;feedback.textContent='仍未连接。请先打开 Keelune。';break;}
         case 'settings':openSettings();break;
         case 'repair':set({paired:false});showScene('pairing');break;
@@ -8410,11 +8421,7 @@ const Panels = (() => {
     };
     applyAllThemes();
   }
-  function syncFollow() {
-    const control=root.querySelector('.ap-view [data-ap="follow"]');
-    if (control) control.setAttribute('aria-checked',String(getFollow()));
-  }
-  return {syncFollow,dispose(){pair.sheet='';pair.notice='';},mount(root,scene) {const view=document.createElement('div');view.className='ap-view';root.replaceChildren(view);({pairing,locked,states})[scene](view);}};
+  return {dispose(){pair.sheet='';pair.notice='';},mount(root,scene) {const view=document.createElement('div');view.className='ap-view';root.replaceChildren(view);({pairing,locked,states})[scene](view);}};
 })();
 
   const scenes = {
@@ -8434,7 +8441,6 @@ const Panels = (() => {
     if (!scenes[next]) return;
     Fields.dispose();
     Panels.dispose();
-    if (dialog.open) dialog.close();
     scene=next;
     find('.af-heading h1').textContent=scenes[scene][0];
     find('.af-heading p').textContent=scenes[scene][1];
@@ -8467,10 +8473,9 @@ const Panels = (() => {
     Fields.dispose();
     Panels.dispose();
     find('.af-stage').replaceChildren();
-    if (dialog.open) dialog.close();
   }
   window.reviewAutofill = Object.freeze({read,set,subscribe(listener){subscribers.add(listener);listener(read());return()=>subscribers.delete(listener);},enter,leave});
-  theme.subscribe(()=>{if(active) {if(dialog.open) renderTheme();else applyAllThemes();}});
+  theme.subscribe(()=>{if(active) applyAllThemes();});
   window.addEventListener('pagehide',leave);
   window.addEventListener('pageshow',event=>{if(event.persisted && !root.hidden)enter();});
 })();
@@ -8545,7 +8550,7 @@ const Panels = (() => {
   'use strict';
   const colorRoles=["surface","container","container-high","hover","on-surface","on-surface-variant","outline","primary","on-primary","primary-container","on-primary-container","blue","blue-c","on-blue-c","teal","teal-c","on-teal-c","rose","rose-c","on-rose-c","orange","orange-c","on-orange-c","favorite","favorite-container","neutral-c","on-neutral-c"];
   const names=Object.fromEntries(reviewTheme.presets.map(([id,label])=>[id,label]));
-  const appCats={appearance:['外观','palette'],security:['安全','lock'],clipboard:['剪贴板','clipboard'],autofill:['自动填充','autofill']};
+  const appCats={appearance:['外观','palette'],security:['安全','lock'],clipboard:['剪贴板','clipboard'],autofill:['自动填充','autofill'],diagnostics:['诊断日志','diagnostics']};
   const vaultCats={'vault-general':['常规','vault'],'vault-history':['条目历史','timer'],'vault-credentials':['解锁凭据','lock']};
   const cats={...appCats,...vaultCats};
   const panelIds=['vs-panel-general','vs-panel-history','vs-panel-credentials','vs-feedback'];
@@ -8612,7 +8617,7 @@ const Panels = (() => {
     }
     root.style.colorScheme=theme;
   }
-  const sharedIcons={signal:'#settings-signal',timer:'#icon-timer',close:'#icon-close',autofill:'#workspace-glyph-key'};
+  const sharedIcons={signal:'#settings-signal',timer:'#icon-timer',close:'#icon-close',autofill:'#workspace-glyph-key',diagnostics:'#workspace-glyph-terminal'};
   const symbol=(key,pack=state.icons)=>sharedIcons[key] ?? `#settings-${pack}-${key}`;
   const outlineGlyph='fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"';
   const icon=(key,pack)=>`<svg class="glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" ${key==='timer'||key==='close'?outlineGlyph:''}><use href="${symbol(key,pack)}" width="24" height="24"/></svg>`;
@@ -8641,6 +8646,8 @@ const Panels = (() => {
       badge.textContent='只读';
       badge.hidden=!isReadOnly;
     }
+    const diagnosticNote=shell.querySelector('#diagnostics-enabled-note');
+    if (diagnosticNote) diagnosticNote.textContent='仅在本机记录脱敏事件。日志省略密码、文件名和路径。';
     const note=shell.querySelector('#quick-note');
     if (note) note.textContent=quickUnlock().note;
   }
@@ -8691,23 +8698,21 @@ const Panels = (() => {
     return `<div class="row autofill-setting"><span class="copy"><b>${title}</b><small>${note}</small></span>${action}</div>`;
   }
   function autofillDetail() {
-    const {enabled,authorized,paired,follow}=window.reviewAutofill.read();
+    const {enabled,authorized,paired}=window.reviewAutofill.read();
     const directory=autofillActionRow('directory','Chrome 清单目录',`${authorized?'已授权':'待授权'} · ${chromeDirectory}`,authorized?'撤销授权':'授权目录',!authorized && !enabled);
     const pairNote=paired?'已配对':!enabled?'先开启自动填充':!authorized?'先授权 Chrome 清单目录':pairingDeclined?'已拒绝配对请求':'未配对';
     const client=autofillActionRow('client',chromeClient,pairNote,paired?'撤销配对':'查看配对请求',!paired && (!enabled || !authorized));
     return `<h4>macOS 上的 Chrome</h4><div class="rows">${switchRow('autofill-enabled','启用自动填充',enabled)}${directory}</div>
-      <h4>扩展客户端</h4><div class="rows">${client}</div>
-      <h4>扩展外观</h4><div class="rows">${switchRow('autofill-follow','跟随 Keelune 主题',follow)}<div class="row autofill-setting"><a href="#autofill" data-focus="autofill-preview">打开 Chrome 自动填充预览</a></div></div>`;
+      <h4>扩展客户端</h4><div class="rows">${client}<div class="row autofill-setting"><a href="#autofill" data-focus="autofill-preview">打开 Chrome 自动填充预览</a></div></div>`;
   }
-  function autofillConfirmation(action,options,{pairingCode=false}={}) {
+  function settingsConfirmation(options, focusTargets, {pairingCode=false}={}) {
+    const category=state.category;
     const dialog=document.getElementById('confirmation-dialog');
     dialog.toggleAttribute('data-pairing-code',pairingCode);
     dialog.addEventListener('close',()=>{
       dialog.removeAttribute('data-pairing-code');
-      if (settingsView.hidden || state.category!=='autofill') return;
-      const trigger=shell.querySelector(`[data-autofill-action="${action}"]:enabled`)
-        ?? shell.querySelector('[data-autofill-action="directory"]:enabled')
-        ?? shell.querySelector('[data-switch="autofill-enabled"]');
+      if (settingsView.hidden || state.category!==category) return;
+      const trigger=focusTargets.map(selector=>shell.querySelector(selector)).find(Boolean);
       trigger?.focus({preventScroll:true});
     },{once:true});
     // Vault settings already host the dialog when a vault is unlocked.
@@ -8718,10 +8723,35 @@ const Panels = (() => {
     }
     window.openKeeluneConfirmation(options);
   }
+  function autofillConfirmation(action,options,appearance) {
+    settingsConfirmation(options,[`[data-autofill-action="${action}"]:enabled`,'[data-autofill-action="directory"]:enabled','[data-switch="autofill-enabled"]'],appearance);
+  }
+  const diagnostics={enabled:false,hasLogs:false,receipt:''};
+  function diagnosticsDetail() {
+    const {enabled,hasLogs}=diagnostics;
+    const logAction=(id,label)=>button('diagnostic',id,label,'time-trigger',hasLogs?'':'disabled');
+    return `<h4>本地记录</h4><div class="rows">${switchRow('diagnostics-enabled','记录诊断日志',enabled,true)}</div>
+      <h4>已保留的日志</h4><div class="rows"><div class="row"><span class="copy"><b>${hasLogs?'已有诊断日志':'暂无日志'}</b></span>${logAction('export','导出日志…')}${logAction('clear','清除日志')}</div></div>
+      <p class="diagnostics-feedback" role="status">${diagnostics.receipt}</p>`;
+  }
+  function changeDiagnostics(action) {
+    if (action==='diagnostics-enabled') {
+      diagnostics.enabled=!diagnostics.enabled;
+      if (diagnostics.enabled) diagnostics.hasLogs=true; // One synthetic settings event.
+      diagnostics.receipt='';
+      render({focus:'switch-diagnostics-enabled'});
+    } else if (action==='export' && diagnostics.hasLogs) {
+      diagnostics.receipt='已模拟导出脱敏日志。';
+      render({focus:'diagnostic-export'});
+    } else if (action==='clear' && diagnostics.hasLogs) {
+      settingsConfirmation({title:'清除诊断日志？',description:'将删除本机保留的全部诊断日志。此操作不可撤销。',action:'清除日志',destructive:true,
+        onApply:()=>{diagnostics.hasLogs=false; diagnostics.receipt='已清除诊断日志。'; render();}},
+        ['[data-diagnostic="clear"]:enabled','[data-switch="diagnostics-enabled"]']);
+    }
+  }
   function changeAutofill(action) {
-    const shared=window.reviewAutofill, {enabled,authorized,paired,follow}=shared.read();
+    const shared=window.reviewAutofill, {enabled,authorized,paired}=shared.read();
     if (action==='autofill-enabled') shared.set({enabled:!enabled});
-    else if (action==='autofill-follow') shared.set({follow:!follow});
     else if (action==='directory') {
       autofillConfirmation(action,{title:authorized?'撤销 Chrome 清单目录授权？':'授权 Chrome 清单目录？',subject:chromeDirectory,
         description:authorized?'重新授权后可继续自动填充。':'在系统面板中选择此目录，供 Keelune 写入连接清单。',
@@ -8739,6 +8769,7 @@ const Panels = (() => {
     if (vaultCategory(state.category)) return '';
     if (state.category==='appearance') return appearance();
     if (state.category==='autofill') return autofillDetail();
+    if (state.category==='diagnostics') return diagnosticsDetail();
     if (state.category==='clipboard') return `<h4>自动清除</h4><div class="rows">${timeRow('clear')}</div>`;
     const quick=quickUnlock();
     return `<h4>快速解锁</h4><div class="rows">${switchRow('quick',quick.label,quick.active,quick.note,quick.disabled)}</div><h4>自动锁定</h4><div class="rows">${timeRow('idle')}${switchRow('sleep','锁屏或睡眠时锁定',state.sleep)}</div>`;
@@ -8747,7 +8778,7 @@ const Panels = (() => {
     const single=layout==='single', home=single && !state.inCategory;
     const mobile=single && shell.dataset.input==='touch';
     const close=`<button type="button" class="settings-close" data-settings-close data-focus="settings-close" aria-label="关闭设置">${icon('close')}</button>`;
-    const chrome=mobile?`<div class="chrome" aria-hidden="true"><b>9:41</b>${icon('signal')}</div>`:`<div class="chrome"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="chrome-title">设置</span>${close}</div>`;
+    const chrome=mobile?`<div class="chrome" aria-hidden="true"><b>9:41</b>${icon('signal')}</div>`:`<div class="chrome"><span class="window-lights"><button type="button" data-settings-close data-focus="settings-close" aria-label="关闭设置"></button><i></i><i></i></span></div>`;
     const nav=single?'':`<nav class="side" aria-label="设置分类">${navigation(false)}</nav>`;
     const page=home?`<section class="home"><header class="home-head"><h3>设置</h3>${mobile?close:''}</header><nav aria-label="设置分类">${navigation(true)}</nav></section>`:`<section class="detail" aria-labelledby="settings-detail-title"><header class="detail-head">${single?button('page','home',icon('back')+'返回设置','back'):''}<h3 id="settings-detail-title" tabindex="-1">${cats[state.category][0]}</h3></header><div class="scroll">${detail()}</div></section>`;
     const safe=mobile?'<div class="safe-area" aria-hidden="true"><span class="home-indicator"></span></div>':'';
@@ -8946,6 +8977,10 @@ const Panels = (() => {
     if (el.hasAttribute('data-settings-close')) { closeSettings(); return; }
     if (el.dataset.category) { showCategory(el.dataset.category,{focusCategory:true}); return; }
     if (el.dataset.page==='home') { showHome(); return; }
+    if (el.dataset.switch==='diagnostics-enabled' || el.dataset.diagnostic) {
+      changeDiagnostics(el.dataset.diagnostic ?? el.dataset.switch);
+      return;
+    }
     if (el.dataset.autofillAction || el.dataset.switch?.startsWith('autofill-')) {
       changeAutofill(el.dataset.autofillAction ?? el.dataset.switch);
       return;
@@ -9085,6 +9120,7 @@ const Panels = (() => {
     if (page === 'settings') window.reviewSettings.enter(category, settingsOrigin === 'access');
     if (page === 'dashboard') window.reviewStructure?.sync();
     if (page === 'autofill') window.reviewAutofill.enter();
+    window.dispatchEvent(new Event('review-route'));
     window.dispatchEvent(new Event('resize'));
     if (leavingSettings) {
       if (page === settingsOrigin && settingsOpener?.getClientRects().length) settingsOpener.focus({preventScroll:true});
@@ -9109,13 +9145,13 @@ const Panels = (() => {
       return;
     }
     const apply = () => { setHash(); display(page,category); };
-    if (unguarded || !shown) apply();
+    if (unguarded || !shown || (shown==='dashboard' && page==='settings')) apply();
     else leave(apply);
   }
   function closeSettings() {
     if (shown === 'settings') go(settingsOrigin ?? (window.reviewWorkspace.locked ? 'access' : 'dashboard'));
   }
-  window.reviewNavigation = Object.freeze({go,leave,closeSettings,get page(){return shown;}});
+  window.reviewNavigation = Object.freeze({go,leave,closeSettings,get page(){return shown;},get settingsOrigin(){return settingsOrigin;}});
   document.addEventListener('click',event=>{
     const link = event.target.closest('a[href^="#"]');
     if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -9140,6 +9176,157 @@ const Panels = (() => {
   if (requested() === 'vault-settings') go('vault-settings',{replace:true});
   else display(requested() === 'dashboard' && window.reviewWorkspace.locked ? 'access' : requested());
 
+})();
+</script>
+
+<script>
+(() => {
+  const byId=id=>document.getElementById(id);
+  const nav=window.reviewNavigation, workspace=window.reviewWorkspace;
+  const bar=byId('mac-menubar'), groups=bar.querySelector('.mac-app-menus');
+  const menu=byId('mac-command-menu'), stage=byId('mac-desktop-stage'), status=byId('mac-status');
+  const info=byId('mac-info');
+  const available=()=>document.body.dataset.device==='desktop' && ['access','dashboard','settings'].includes(nav.page) &&
+    !byId('dashboard-view').hasAttribute('data-presentation') && !document.body.classList.contains('recovery-presentation');
+  const menus={Keelune:['about','settings','-','services','-','hide','hideOthers','unhide','-','quit'],
+    文件:['newEntry','save','-','newVault','openVault','vaultSettings','reload','-','lock','close'],
+    编辑:['undo','redo','-','cut','copy','paste','delete','selectAll','-','edit','trash','search'],
+    显示:['sidebar','-','fullscreen'],窗口:['minimize','zoom','front'],帮助:['help'],
+    常驻:['open','generate','lock','settings','-','quit']};
+  let mainState='visible',settingsInFront=false,trigger=null,textTarget=null;
+  const modal=()=>Boolean(document.querySelector('dialog[open]'));
+  const viewingMain=()=>nav.page==='dashboard' && mainState==='visible';
+  const unlocked=()=>!workspace.locked && (nav.page==='dashboard' || (nav.page==='settings' && nav.settingsOrigin!=='access'));
+  const draft=()=>window.reviewEntryDraft;
+  const blocked=()=>Boolean(window.reviewStructure.blocked);
+  const writable=()=>viewingMain() && byId('access').value==='write' && !blocked();
+  const browsing=()=>viewingMain() && !draft();
+  const hasText=()=>textTarget?.isConnected && !!textTarget.getClientRects().length;
+  const frontend=()=>mainState==='visible' || settingsInFront;
+  const ready=id=>Boolean(byId(id) && !byId(id).disabled);
+  const click=id=>byId(id)?.click();
+  function note(title,description) {info.querySelector('h2').textContent=title;info.querySelector('p').textContent=description;info.showModal();}
+  function redraw(){
+    const desktop=available(), obscured=desktop && !frontend();
+    document.body.toggleAttribute('data-mac-obscured',obscured);
+    bar.hidden=!desktop || mainState==='exited';stage.hidden=!obscured;
+    groups.hidden=obscured;status.hidden=mainState==='exited';
+    stage.querySelector('p').textContent={resident:'主窗口已关闭。Keelune 仍在菜单栏运行。',hidden:'窗口已隐藏。',exited:'Keelune 已退出。'}[mainState] || '';
+    stage.querySelector('button').hidden=mainState!=='exited';
+    if (!desktop && menu.matches(':popover-open')) menu.hidePopover();
+  }
+  function openMain(){
+    const goMain=()=>{mainState='visible';settingsInFront=false;nav.go(unlocked()?'dashboard':'access',{unguarded:true});redraw();};
+    if(nav.page==='settings') nav.leave(goMain);else goMain();
+  }
+  function requestClose(kind){
+    if(kind==='close' && nav.page==='settings' && frontend()){nav.closeSettings();return;}
+    const finish=()=>{
+      if(unlocked()) workspace.lock(kind);
+      else {window.reviewAccess.clearInputs();nav.go('access',{unguarded:true});}
+      mainState=kind==='quit'?'exited':'resident';settingsInFront=false;redraw();
+      (kind==='quit'?stage.querySelector('button'):status).focus();
+    };
+    if(kind==='quit' && nav.page==='settings' && draft()) {
+      nav.leave(()=>{nav.go('dashboard',{unguarded:true});nav.leave(finish,kind);},kind);
+    } else nav.leave(finish,kind);
+  }
+  function settings(category){settingsInFront=true;nav.go('settings',{category});redraw();}
+  function chooseVault(action){
+    if(viewingMain()) workspace.lock('manual');
+    nav.go('access',{unguarded:true});
+    byId('access-view').querySelector(`[data-action="${action}"]`).click();
+  }
+  function textCommand(id){
+    if(!hasText()) return;
+    textTarget.focus();
+    if(id==='selectAll'){textTarget.select();return;}
+    if(['copy','paste','cut'].includes(id)){note('系统文本命令','客户端由当前文本控件处理此命令。设计稿保留系统剪贴板内容。');return;}
+    document.execCommand(id);
+  }
+  function historyAction(id){
+    if(hasText()) textCommand(id);else if(draft()) draft()[id]();else click('structure-'+id);
+  }
+  function historyAvailable(id){
+    if(hasText()) return document.queryCommandEnabled(id);
+    if(draft()) return draft()[id==='undo'?'canUndo':'canRedo'];
+    return browsing() && ready('structure-'+id);
+  }
+  const canChoose=()=>frontend() && nav.page!=='settings' && !draft() && !blocked();
+  const editSelection=()=>browsing() && writable() && ready('edit-entry');
+  const actions={
+    about:['关于 Keelune','',()=>note('关于 Keelune','本地 KeePass 密码库客户端。')],
+    settings:['设置…','⌘,',()=>settings()],services:['服务','',()=>note('服务','可用服务由 macOS 按当前选区提供。')],
+    hide:['隐藏 Keelune','⌘H',()=>{mainState='hidden';settingsInFront=false;redraw();}],
+    hideOthers:['隐藏其他','⌥⌘H',()=>note('隐藏其他','此系统命令隐藏其他应用的窗口。')],
+    unhide:['全部显示','',openMain],quit:['退出 Keelune','⌘Q',()=>requestClose('quit')],
+    newEntry:['新建条目','⌘N',()=>click('new-entry'),()=>browsing() && writable() && ready('new-entry')],
+    save:['保存','⌘S',()=>click('editor-save'),()=>writable() && !!draft() && ready('editor-save')],
+    newVault:['新建密码库…','⇧⌘N',()=>chooseVault('create'),canChoose],openVault:['打开密码库…','⌘O',()=>chooseVault('open'),canChoose],
+    vaultSettings:['当前密码库设置…','',()=>settings('vault-general'),unlocked],
+    reload:['重新加载最新库','',()=>click('structure-reload'),()=>browsing() && ready('structure-reload')],
+    lock:['锁定密码库','⌘L',()=>workspace.lock('manual'),unlocked],close:['关闭窗口','⌘W',()=>requestClose('close'),frontend],
+    undo:['撤销','⌘Z',()=>historyAction('undo'),()=>historyAvailable('undo')],redo:['重做','⇧⌘Z',()=>historyAction('redo'),()=>historyAvailable('redo')],
+    edit:['编辑条目','⌘E',()=>click('edit-entry'),()=>editSelection() && !hasText()],
+    trash:['移入回收站','⌘⌫',()=>{click('entry-more');byId('entry-menu').querySelector('[data-delete-entry]')?.click();},()=>editSelection() && ready('entry-more') && !hasText()],
+    search:['搜索密码库…','⌘F',()=>{byId('workspace').classList.remove('show-detail','nav-open');byId('query').focus();byId('query').select();},()=>browsing() && ready('query')],
+    sidebar:['切换侧栏','⌥⌘S',()=>click('toggle'),()=>viewingMain() && ready('toggle')],
+    fullscreen:['进入全屏幕','⌃⌘F',()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>note('全屏幕','浏览器未允许全屏。'));},frontend],
+    minimize:['最小化','⌘M',()=>{mainState='hidden';settingsInFront=false;redraw();},frontend],
+    zoom:['缩放','',()=>document.body.toggleAttribute('data-mac-zoom'),frontend],front:['前置全部窗口','',openMain],
+    help:['搜索菜单命令…','',()=>{menuSearch();}],open:['打开主窗口','',openMain],
+    generate:['生成密码','',()=>{const show=()=>{mainState='visible';settingsInFront=false;nav.go(unlocked()?'dashboard':'access',{unguarded:true});redraw();window.openKeeluneGenerator(status);};if(nav.page==='settings')nav.leave(show);else show();}]
+  };
+  for(const [id,label,key] of [['cut','剪切','⌘X'],['copy','拷贝','⌘C'],['paste','粘贴','⌘V'],['delete','删除',''],['selectAll','全选','⌘A']]) {
+    actions[id]=[label,key,()=>textCommand(id),()=>hasText() && (id==='selectAll' || id==='paste' && !textTarget.readOnly || textTarget.selectionStart!==textTarget.selectionEnd && (id==='copy' || !textTarget.readOnly))];
+  }
+  function enabled(id){return !modal() && (!actions[id][3] || actions[id][3]());}
+  function stateLine(){
+    if(unlocked()) return workspace.name+' · '+(draft()?'已解锁 · 正在编辑':byId('access').value==='read'?'已解锁 · 只读':'已解锁');
+    return window.reviewAccess.name?window.reviewAccess.name+' · 已锁定':'未打开密码库';
+  }
+  function addItem(id){
+    if(id==='-'){menu.append(document.createElement('hr'));return;}
+    const item=document.createElement('button');item.type='button';item.setAttribute('role','menuitem');item.dataset.command=id;
+    item.textContent=id==='fullscreen' && document.fullscreenElement?'退出全屏幕':actions[id][0];item.disabled=!enabled(id);
+    const keys=document.createElement('kbd');keys.textContent=actions[id][1];item.append(keys);menu.append(item);
+  }
+  function menuSearch(){
+    openMenu(groups.lastElementChild,'帮助',true);
+    const input=document.createElement('input');input.type='search';input.placeholder='搜索菜单命令';input.setAttribute('aria-label',input.placeholder);
+    menu.replaceChildren(input);
+    const update=()=>{while(input.nextSibling) input.nextSibling.remove();const value=input.value.trim();if(value)for(const id of Object.keys(actions))if(id!=='help' && actions[id][0].includes(value))addItem(id);};
+    input.oninput=update;input.focus();
+  }
+  function openMenu(source,name,force=false){
+    if(menu.matches(':popover-open')) {const same=source===trigger;menu.hidePopover();if(same && !force)return;}
+    window.reviewStructure.sync();trigger=source;menu.replaceChildren();
+    if(name==='常驻'){const line=document.createElement('p');line.className='mac-status-line';line.textContent=stateLine();menu.append(line);addItem('-');}
+    for(const id of menus[name])addItem(id);
+    menu.setAttribute('aria-label',name);menu.showPopover();source.setAttribute('aria-expanded','true');
+    const rect=source.getBoundingClientRect();menu.style.left=Math.max(6,Math.min(rect.left,innerWidth-menu.offsetWidth-6))+'px';menu.style.top=(rect.bottom+2)+'px';
+    menu.querySelector('button:enabled')?.focus({preventScroll:true});
+  }
+  for(const name of Object.keys(menus).filter(name=>name!=='常驻')){
+    const button=document.createElement('button');button.type='button';button.textContent=name;button.setAttribute('aria-haspopup','menu');button.onclick=()=>openMenu(button,name);groups.append(button);
+  }
+  bar.addEventListener('pointerdown',()=>{const el=document.activeElement;if(!bar.contains(el) && !menu.contains(el))textTarget=el.matches('input:not([type=checkbox]),textarea')?el:null;});
+  document.addEventListener('focusin',event=>{if(!bar.contains(event.target) && !menu.contains(event.target))textTarget=event.target.matches('input:not([type=checkbox]),textarea')?event.target:null;});
+  status.onclick=()=>openMenu(status,'常驻');menu.addEventListener('toggle',()=>{for(const b of bar.querySelectorAll('button'))b.setAttribute('aria-expanded',String(menu.matches(':popover-open') && b===trigger));});
+  menu.onclick=event=>{const item=event.target.closest('[data-command]');if(!item || item.disabled)return;const id=item.dataset.command;menu.hidePopover();actions[id][2]();};
+  menu.onkeydown=event=>{if(['ArrowUp','ArrowDown','Home','End'].includes(event.key)){const items=[...menu.querySelectorAll('button:enabled')];if(!items.length)return;const index=items.indexOf(document.activeElement);const next=event.key==='Home'?0:event.key==='End'?items.length-1:(index+(event.key==='ArrowDown'?1:-1)+items.length)%items.length;event.preventDefault();items[next].focus();}else if(event.key==='Escape'){menu.hidePopover();trigger?.focus();event.preventDefault();}};
+  document.addEventListener('click',event=>{if(event.target.closest('[data-main-close]'))requestClose('close');});
+  stage.querySelector('button').onclick=openMain;
+  window.addEventListener('review-route',()=>{settingsInFront=nav.page==='settings';redraw();});
+  new MutationObserver(redraw).observe(document.body,{attributes:true,attributeFilter:['data-device','class']});
+  window.addEventListener('keydown',event=>{
+    if(!available() || modal() || event.isComposing || !(event.metaKey || event.ctrlKey))return;
+    const key=event.key.toLowerCase(), shortcut=(event.ctrlKey && event.metaKey?'⌃':'')+(event.altKey?'⌥':'')+(event.shiftKey?'⇧':'')+'⌘'+(key==='backspace'?'⌫':key.toUpperCase());
+    const id=Object.keys(actions).find(id=>actions[id][1]===shortcut);if(!id)return;
+    if(['cut','copy','paste','selectAll','undo','redo'].includes(id) && hasText())return;
+    event.preventDefault();event.stopPropagation();if(enabled(id))actions[id][2]();
+  },true);
+  window.reviewDesktop=Object.freeze({available,requestClose});redraw();
 })();
 </script>
 </body>
