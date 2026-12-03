@@ -16,7 +16,7 @@ class _CopyFixture extends WorkspaceDraftFixture {
 
   @override
   ReplyView crateApiGeneratorGeneratorCopy({
-    required String session,
+    String? session,
     required BigInt id,
   }) {
     final reply = super.crateApiGeneratorGeneratorCopy(
@@ -64,6 +64,7 @@ void main() {
   testWidgets('随机生成转发 Rust 选项，复制只交回最新候选引用', (t) async {
     await mountWorkspace(t, api);
     await tapWorkspace(t, 'workspace-generator');
+    expect(api.random.single.session, isNull);
     expect(api.random.single.length, 24);
     expect(api.random.single.classes, 15);
     expect(
@@ -125,6 +126,7 @@ void main() {
     await tapWorkspace(t, 'entry-synthetic');
     await tapWorkspace(t, 'workspace-edit-entry');
     await tapWorkspace(t, 'draft-generate-password');
+    expect(api.random.last.session, isNotNull);
     final previous = api.currentCandidate;
     await tapWorkspace(t, 'generator-regenerate');
     final candidate = api.currentCandidate;

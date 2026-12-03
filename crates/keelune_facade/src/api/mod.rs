@@ -3,6 +3,7 @@
 pub mod access;
 pub mod diagnostics;
 pub mod generator;
+pub mod menu;
 pub mod session;
 pub mod totp;
 pub mod vault;

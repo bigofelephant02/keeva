@@ -205,8 +205,13 @@ void main() {
     await tapSettings(tester, 'diagnostics-export');
     expect(api.exports, 1);
     expectLogActions(tester, enabled: false);
+    final settings = tester.state<AppSettingsPageState>(
+      find.byType(AppSettingsPage),
+    );
+    expect(await settings.canLeave(), isFalse);
     platform.result.complete(null);
     await tester.pumpAndSettle();
+    expect(await settings.canLeave(), isTrue);
     expectLogActions(tester, enabled: true);
     expect(toggle(tester).value, isFalse);
     expect(find.textContaining('已取消'), findsOneWidget);

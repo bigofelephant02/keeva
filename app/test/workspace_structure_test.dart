@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:material_ui/material_ui.dart' show Size, Key, Text;
 
 import 'package:flutter/gestures.dart'
@@ -226,8 +227,8 @@ void main() {
     expect(find.text('已恢复到「工作」'), findsOneWidget);
   });
 
-  testWidgets('整理菜单和快捷键按同一 Rust 状态撤销和重做', (t) async {
-    await mountWorkspace(t, api);
+  testWidgets('Windows 整理菜单和快捷键使用同一结构历史', (t) async {
+    await mountWorkspace(t, api, inputPlatform: TargetPlatform.windows);
     await rightClick(t, 'entry-synthetic');
     await tapWorkspace(t, 'workspace-entry-remove');
     await tapWorkspace(t, 'workspace-structure-history');
@@ -244,22 +245,22 @@ void main() {
     ));
 
     await searchWorkspace(t, 'atlas');
-    await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await t.sendKeyEvent(LogicalKeyboardKey.keyZ);
-    await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await t.pumpAndSettle();
     expect(api.undoRequests, hasLength(2));
     await tapWorkspace(t, 'entry-aurora');
-    await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await t.sendKeyEvent(LogicalKeyboardKey.keyZ);
-    await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await t.pumpAndSettle();
     expect(api.undoRequests.last, (
       BigInt.from(84),
       StructureUndoDirectionView.undo,
     ));
     expect(api.undoRequests, hasLength(3));
-  });
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
 
   testWidgets('搜索范围变化会关闭旧行菜单，不能继续提交选项', (t) async {
     api.browseReply = (call) => workspacePage(

@@ -28,6 +28,7 @@ pub(super) struct PendingClose {
     epoch: u64,
     op_id: u64,
     phase: Phase,
+    unsubmitted: bool,
 }
 
 enum Phase {
@@ -54,6 +55,7 @@ impl PendingClose {
             epoch,
             op_id,
             phase: Phase::Confirm,
+            unsubmitted: false,
         }
     }
 
@@ -91,6 +93,15 @@ impl PendingClose {
         let mut reply = Reply::default();
         if self.scope == Scope::Window {
             core.lock_state(state, &mut reply, LockReason::Manual);
+            // Closing the welcome window also discards the UI's unsubmitted creation form.
+            if !reply
+                .events
+                .iter()
+                .any(|event| matches!(event, Event::Locked(_)))
+            {
+                reply.events.push(Event::Locked(LockReason::Manual));
+            }
+            reply.effects.push(super::Effect::HideWindow);
         }
         core.diagnostics.record(
             DiagnosticEvent::new(
@@ -149,6 +160,16 @@ impl State {
 
 impl Core {
     pub fn request_close(&self, request: String, scope: Scope) -> CloseReply {
+        self.request_close_with_input(request, scope, false)
+    }
+
+    /// The host reports only whether input is still local to the editor.
+    pub fn request_close_with_input(
+        &self,
+        request: String,
+        scope: Scope,
+        unsubmitted: bool,
+    ) -> CloseReply {
         self.with(|state| {
             let scope_op = match scope {
                 Scope::Window => DiagnosticOp::CloseWindow,
@@ -169,7 +190,7 @@ impl Core {
                 );
                 return CloseReply::Cancel;
             }
-            let close = match state.close_request.take() {
+            let mut close = match state.close_request.take() {
                 Some(close) if close.request == request && close.scope == scope => close,
                 Some(close) => {
                     let op_id = self.diagnostics.next_op_id();
@@ -202,6 +223,13 @@ impl Core {
                     PendingClose::new(request, scope, state.epoch, op_id)
                 }
             };
+            // A refresh cannot make already reported local edits eligible for a save.
+            if unsubmitted && !close.unsubmitted {
+                close.unsubmitted = true;
+                if let Phase::WaitForSave { then, .. } = &mut close.phase {
+                    *then = AfterSave::Confirm;
+                }
+            }
             // A waited save may finish while locked, but must not close a different session.
             if close.epoch != state.epoch
                 && (matches!(close.phase, Phase::Confirm) || state.unlocked.is_some())
@@ -351,14 +379,16 @@ impl Core {
     }
 
     fn confirm_close(&self, state: &mut State, mut close: PendingClose) -> CloseReply {
-        let Some(unlocked) = state.unlocked.as_ref() else {
-            return close.allow(self, state);
-        };
-        if !unlocked.drafts.has_dirty() {
+        let draft = state
+            .unlocked
+            .as_ref()
+            .filter(|vault| vault.drafts.has_dirty());
+        if draft.is_none() && !close.unsubmitted {
             return close.allow(self, state);
         }
-        let can_save = state.active_save_block().is_none()
-            && workspace::write_restriction(state, unlocked).is_none();
+        let can_save = !close.unsubmitted
+            && state.active_save_block().is_none()
+            && draft.is_some_and(|vault| workspace::write_restriction(state, vault).is_none());
         let vault_id = state.access.target.as_ref().map(|v| v.id.clone());
         self.diagnostics.record(
             DiagnosticEvent::new(
@@ -387,6 +417,9 @@ impl Core {
     }
 
     fn save_close(&self, state: &mut State, close: PendingClose) -> CloseReply {
+        if close.unsubmitted {
+            return close.cancel(self, state, Some(DiagnosticReason::SaveBlocked));
+        }
         let Some(unlocked) = state.unlocked.as_ref() else {
             return close.allow(self, state);
         };

@@ -11,10 +11,11 @@ final class SecureStore {
 
   init(service: String) { self.service = service }
 
-  func cancelAuthentication() {
+  func cancelAuthentication(closingStore: Bool = false) {
     lock.lock()
-    closing = true
+    if closingStore { closing = true }
     let pending = Array(contexts.values)
+    contexts.removeAll()
     lock.unlock()
     for context in pending { context.invalidate() }
   }
@@ -42,7 +43,7 @@ final class SecureStore {
         guard try await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics,
                                                localizedReason: reason) else { throw Failure.failed }
       } catch let error as LAError {
-        if lock.withLock({ closing }) {
+        if lock.withLock({ contexts[ObjectIdentifier(context)] == nil }) {
           throw Failure(.cancelled, systemError: Int32(exactly: error.errorCode).map {
             PlatformSystemErrorDetail(domain: .localAuthentication, code: $0)
           })

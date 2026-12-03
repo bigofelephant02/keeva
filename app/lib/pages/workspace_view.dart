@@ -54,6 +54,15 @@ class _WorkspaceState extends State<Workspace> {
       _generatorOpen ||
       _readerMedia != null ||
       _structureRequest != null;
+  bool get _menuModal {
+    final editor = _editorKey.currentState;
+    return _hasPanel ||
+        _workspaceInfo.isShowing ||
+        editor?._prompt != null ||
+        editor?._customField == true ||
+        editor?._attachmentDecision != null;
+  }
+
   final _structureKey = GlobalKey<_WorkspaceStructureTaskState>();
   _StructureRequest? _structureRequest;
   FocusNode? _structureOrigin;
@@ -498,11 +507,13 @@ class _WorkspaceState extends State<Workspace> {
 
   KeyEventResult _historyShortcut(FocusNode node, KeyEvent event) {
     final keyboard = HardwareKeyboard.instance;
-    if (event is! KeyDownEvent ||
+    if ((defaultTargetPlatform == TargetPlatform.macOS &&
+            keyboard.isMetaPressed) ||
+        event is! KeyDownEvent ||
         event.logicalKey != LogicalKeyboardKey.keyZ ||
         keyboard.isAltPressed ||
         (!keyboard.isMetaPressed && !keyboard.isControlPressed) ||
-        (_focusedEditField != null && !_focusedDraftText)) {
+        _focusedEditField != null) {
       return KeyEventResult.ignored;
     }
     return _runEditHistory(redo: keyboard.isShiftPressed)
@@ -512,15 +523,6 @@ class _WorkspaceState extends State<Workspace> {
 
   ({VoidCallback? undo, VoidCallback? redo})? get _activeDraftHistory =>
       _hasPanel ? null : _editorKey.currentState?._history;
-
-  (bool, bool) _activeEditHistory() {
-    if (_draft != null) {
-      final draftHistory = _activeDraftHistory;
-      return (draftHistory?.undo != null, draftHistory?.redo != null);
-    }
-    final history = _activeStructureHistory();
-    return (history?.canUndo ?? false, history?.canRedo ?? false);
-  }
 
   bool _runEditHistory({required bool redo}) {
     if (_draft != null) {
@@ -675,6 +677,20 @@ class _WorkspaceState extends State<Workspace> {
 
   void _toggleRail(bool rail) => setState(() => _railOverride = !rail);
 
+  void _toggleSidebar() {
+    final width = MediaQuery.sizeOf(context).width;
+    if (width < KBreakpoint.medium) {
+      final scaffold = _scaffold.currentState;
+      if (scaffold?.isDrawerOpen == true) {
+        scaffold?.closeDrawer();
+      } else {
+        scaffold?.openDrawer();
+      }
+    } else {
+      _toggleRail(_railOverride ?? width < KBreakpoint.large);
+    }
+  }
+
   void _sort(BrowseOrderView order) {
     setState(() {
       _descending = _order == order && !_descending;
@@ -774,7 +790,8 @@ class _WorkspaceState extends State<Workspace> {
                 : structure != null
                 ? () => _structureKey.currentState?.cancel()
                 : _cancelDraft,
-          const SingleActivator(LogicalKeyboardKey.keyF, meta: true): _find,
+          if (defaultTargetPlatform != TargetPlatform.macOS)
+            const SingleActivator(LogicalKeyboardKey.keyF, meta: true): _find,
           const SingleActivator(LogicalKeyboardKey.keyF, control: true): _find,
         },
         child: Focus(

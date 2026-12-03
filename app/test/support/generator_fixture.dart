@@ -4,14 +4,14 @@ import 'package:keelune/src/rust/api/session.dart';
 import 'access_fixture.dart';
 
 typedef RandomRequest = ({
-  String session,
+  String? session,
   int length,
   int classes,
   bool excludeSimilar,
   String excluded,
 });
 typedef PhraseRequest = ({
-  String session,
+  String? session,
   int words,
   GeneratorSeparatorView separator,
 });
@@ -19,8 +19,8 @@ typedef PhraseRequest = ({
 class GeneratorFixture extends AccessFixture {
   final random = <RandomRequest>[];
   final phrases = <PhraseRequest>[];
-  final copies = <(String, BigInt)>[];
-  final discards = <(String, BigInt)>[];
+  final copies = <(String?, BigInt)>[];
+  final discards = <(String?, BigInt)>[];
   bool refuseOptions = false;
   int _serial = 0;
   BigInt? get currentCandidate => _serial == 0 ? null : BigInt.from(_serial);
@@ -51,7 +51,7 @@ class GeneratorFixture extends AccessFixture {
 
   @override
   GeneratorCandidateView crateApiGeneratorGeneratorGenerateRandom({
-    required String session,
+    String? session,
     required int length,
     required int classes,
     required bool excludeSimilar,
@@ -75,7 +75,7 @@ class GeneratorFixture extends AccessFixture {
 
   @override
   GeneratorCandidateView crateApiGeneratorGeneratorGeneratePhrase({
-    required String session,
+    String? session,
     required int words,
     required GeneratorSeparatorView separator,
   }) {
@@ -89,7 +89,7 @@ class GeneratorFixture extends AccessFixture {
 
   @override
   ReplyView crateApiGeneratorGeneratorCopy({
-    required String session,
+    String? session,
     required BigInt id,
   }) {
     copies.add((session, id));
@@ -108,7 +108,7 @@ class GeneratorFixture extends AccessFixture {
 
   @override
   void crateApiGeneratorGeneratorDiscard({
-    required String session,
+    String? session,
     required BigInt id,
   }) => discards.add((session, id));
 }

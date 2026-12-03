@@ -99,6 +99,68 @@ void main() {
     messenger.setMockMethodCallHandler(channel, null);
   });
 
+  test('设置窗口仅在指定分类时收到参数，业务菜单保留命令引用', () async {
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return null;
+    });
+    const platform = PlatformChannel();
+    await platform.openWindow('settingsMain', 'settings', title: 'Settings');
+    await platform.openWindow(
+      'settingsMain',
+      'settings',
+      title: 'Settings',
+      argument: 'vault-general',
+    );
+    await platform.setMenuItems(
+      {'save': true},
+      references: {'save': 'synthetic-ref'},
+    );
+    expect((calls[0].arguments as Map).containsKey('argument'), isFalse);
+    expect(calls[1].arguments['argument'], 'vault-general');
+    expect(calls[2].arguments, {
+      'items': [
+        {'id': 'save', 'enabled': true, 'reference': 'synthetic-ref'},
+      ],
+    });
+  });
+
+  test('隐藏和重开主窗口分别转发一次，常驻菜单按原顺序安装和移除', () async {
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return null;
+    });
+    const item = StatusItemView(
+      header: 'synthetic',
+      actions: [
+        StatusItemActionView(id: 'opaque', title: 'Open', enabled: true),
+      ],
+    );
+    await host().run(
+      reply(const [
+        EffectView.setStatusItem(item: item),
+        EffectView.hideWindow(),
+        EffectView.activateWindow(),
+        EffectView.setStatusItem(),
+      ]),
+    );
+    expect(calls.map((call) => call.method), [
+      'setStatusItem',
+      'hideWindow',
+      'activateWindow',
+      'setStatusItem',
+    ]);
+    expect(calls.first.arguments, {
+      'header': 'synthetic',
+      'actions': [
+        {'id': 'opaque', 'title': 'Open', 'enabled': true},
+      ],
+    });
+    expect(calls.last.arguments, isNull);
+  });
+
   test('同一复制指令只领取一次，撤销的指令不触发系统调用', () async {
     final calls = <MethodCall>[];
     messenger.setMockMethodCallHandler(channel, (call) async {

@@ -41,7 +41,7 @@ pub use session::{
     ClipboardCopyInfo, ClipboardField, ClipboardSource, Core, CreatedKeyFileState,
     DEFAULT_CLIPBOARD_MS, DEFAULT_IDLE_MS, Event, LockReason, OpenError, QuickUnlockError, Reply,
 };
-pub use session::{close, draft, generator, save, structure, workspace, workspace_media};
+pub use session::{close, draft, generator, menu, save, structure, workspace, workspace_media};
 pub use settings::{
     AppSettings, AppearanceMode, ClipboardTimeout, ColorStyle, IconPack, IdleTimeout,
     SettingsSnapshot, SurfaceMaterial,

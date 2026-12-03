@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 // macOS 原子能力（docs/architecture.md「能力清单」）。只用系统名词，
 // 只持有系统句柄并如实返回结果；顺序、重试、截止时间都由 Rust 决定。
 
-class MainFlutterWindow: NSWindow, NSWindowDelegate {
+class MainFlutterWindow: MenuWindow, NSWindowDelegate {
   private(set) var platform: PlatformChannel?
 
   /// 产品名 Keelune Next 仅用于与老版分开安装；运行时会按 CFBundleName 改写标题，
@@ -92,23 +92,29 @@ let launchSurface = NSColor(name: nil) { appearance in
     : .white
 }
 
-private final class SettingsWindow: NSWindow, NSWindowDelegate {
+final class SettingsWindow: MenuWindow, NSWindowDelegate {
   weak var platform: PlatformChannel?
   private var closeRequest: UUID?
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {
-    guard let platform, closeRequest == nil else { return false }
-    let request = UUID()
-    closeRequest = request
-    DispatchQueue.main.async { [weak self] in
-      guard self?.closeRequest == request else { return }
-      platform.requestClose(id: request.uuidString, scope: "window") { [weak self] approved in
-        guard let self, closeRequest == request else { return }
-        closeRequest = nil
-        if approved { close() }
-      }
+    guard ChildWindows.allowsWindowClose else { return false }
+    requestLeave { [weak self] approved in
+      if approved { self?.close() }
     }
     return false
+  }
+
+  func requestLeave(_ completion: @escaping (Bool) -> Void) {
+    guard let platform, closeRequest == nil, attachedSheet == nil else { return completion(false) }
+    let request = UUID()
+    closeRequest = request
+    DispatchQueue.main.async {
+      platform.requestClose(id: request.uuidString, scope: "window") { approved in
+        guard self.closeRequest == request else { return completion(false) }
+        self.closeRequest = nil
+        completion(approved)
+      }
+    }
   }
 
   func windowWillClose(_ notification: Notification) {
@@ -149,23 +155,24 @@ private final class SettingsWindow: NSWindow, NSWindowDelegate {
 /// 由 Dart 入口函数驱动的附加窗口：每个窗口一个 FlutterEngine，同一 id 只开一个。
 /// 同进程，静态链接的 Rust 只有一份。窗口关闭后等待引擎归还在途回执。
 enum ChildWindows {
-  private static var open: [String: NSWindow] = [:]
+  private static var open: [String: SettingsWindow] = [:]
   private static var observers: [String: NSObjectProtocol] = [:]
 
   private static var draining: [String: DispatchGroup] = [:]
   private static let closing = DispatchGroup()
   private static var terminating = false
 
-  static func open(main: String, id: String, title: String, result: @escaping FlutterResult) {
+  static var allowsWindowClose: Bool { !terminating }
+
+  static func open(main: String, id: String, title: String, argument: String?, result: @escaping FlutterResult) {
     guard !terminating else { return result(FlutterError(code: "closing", message: nil, details: nil)) }
     if let pending = draining[id] {
-      pending.notify(queue: .main) { open(main: main, id: id, title: title, result: result) }
+      pending.notify(queue: .main) { open(main: main, id: id, title: title, argument: argument, result: result) }
       return
     }
     if let w = open[id] {
-      if w.isMiniaturized { w.deminiaturize(nil) }
-      w.makeKeyAndOrderFront(nil)
-      NSApp.activate(ignoringOtherApps: true)
+      if let argument { w.platform?.windowArgument(argument) }
+      w.activate()
       return result(nil)
     }
     let project = FlutterDartProject()
@@ -191,6 +198,7 @@ enum ChildWindows {
     window.restoreGeometry(using: "Keelune-\(id)")
     RegisterGeneratedPlugins(registry: controller)
     let channel = PlatformChannel(messenger: controller.engine.binaryMessenger, window: window)
+    if let argument { channel.windowArgument(argument) }
     window.platform = channel
     window.delegate = window
     observers[id] = NotificationCenter.default.addObserver(
@@ -213,18 +221,64 @@ enum ChildWindows {
       }
     }
     open[id] = window
-    window.makeKeyAndOrderFront(nil)
+    window.activate()
     result(nil)
+  }
+
+  // Keep approved windows and engines intact until the main window also approves.
+  // Hide each approved visible window so it cannot acquire a new draft meanwhile.
+  private static var heldWindows: [(window: NSWindow, minimized: Bool, visible: Bool)] = []
+
+  static func approveTermination(_ completion: @escaping (Bool) -> Void) {
+    terminating = true
+    let windows = NSApp.orderedWindows.compactMap { $0 as? SettingsWindow }
+    let remaining = open.values.filter { !windows.contains($0) }
+    let ordered = windows + remaining
+    func check(_ index: Int) {
+      guard index < ordered.count else { return completion(true) }
+      let window = ordered[index]
+      let state = (window: window as NSWindow, minimized: window.isMiniaturized, visible: window.isVisible)
+      window.activate()
+      window.requestLeave { approved in
+        guard approved else { return completion(false) }
+        heldWindows.append(state)
+        window.orderOut(nil)
+        check(index + 1)
+      }
+    }
+    check(0)
+  }
+
+  static func cancelTermination() {
+    terminating = false
+    for state in heldWindows.reversed() {
+      if state.minimized {
+        state.window.orderBack(nil)
+        state.window.miniaturize(nil)
+      } else if state.visible {
+        state.window.orderBack(nil)
+      }
+    }
+    heldWindows.removeAll()
   }
 
   static func closeAll(completion: @escaping () -> Void) {
     terminating = true
+    heldWindows.removeAll()
     for window in Array(open.values) { window.close() }
     closing.notify(queue: .main, execute: completion)
   }
 }
 
-final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidation {
+extension NSWindow {
+  func activate() {
+    if isMiniaturized { deminiaturize(nil) }
+    makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
+  }
+}
+
+final class PlatformChannel: NSObject, FlutterStreamHandler {
   private let secureStore: SecureStore
   private static let files = ScopedFiles()
   private static let fileQueue = DispatchQueue(label: "tech.taicheng.keelune.file-access", qos: .userInitiated)
@@ -234,17 +288,18 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
 
   private let methods: FlutterMethodChannel
   private let events: FlutterEventChannel
-  private weak var window: NSWindow?
+  private weak var window: MenuWindow?
   private var sink: FlutterEventSink?
   private var hasListened = false
-  private var menuItems: [String: Bool] = [:]
+  var menuReferences: [String: String] { window?.menuReferences ?? [:] }
+  private var pendingWindowArguments: [String] = []
   private var panels: [ObjectIdentifier: NSSavePanel] = [:]
   private var observers: [(NotificationCenter, NSObjectProtocol)] = []
   private var lastWindowChromeMetrics: WindowChromeMetrics?
   /// 拖入时系统授予的文件 URL，按不透明句柄保存；只保留最近一次。
   private static var drops = DroppedFileHandles()
 
-  init(messenger: FlutterBinaryMessenger, window: NSWindow) {
+  init(messenger: FlutterBinaryMessenger, window: MenuWindow) {
     guard let bundleID = Bundle.main.bundleIdentifier else {
       preconditionFailure("Missing CFBundleIdentifier")
     }
@@ -263,9 +318,32 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
     let args = call.arguments as? [String: Any] ?? [:]
     switch call.method {
     case "setMenuItems":
-      guard let items = call.arguments as? [String: Bool] else { return result(invalid()) }
-      menuItems = items
-      (NSApp.delegate as? AppDelegate)?.refreshEditMenu()
+      guard let items = args["items"] as? [[String: Any]] else { return result(invalid()) }
+      var references: [String: String] = [:]
+      for item in items {
+        guard let id = item["id"] as? String, let enabled = item["enabled"] as? Bool else {
+          return result(invalid())
+        }
+        if enabled, let reference = item["reference"] as? String { references[id] = reference }
+      }
+      guard let window else { return result(invalid()) }
+      window.menuReferences = references
+      (NSApp.delegate as? AppDelegate)?.refreshMenus()
+      result(nil)
+    case "setStatusItem":
+      guard window is MainFlutterWindow, let app = NSApp.delegate as? AppDelegate,
+            app.setStatusItem(call.arguments) else { return result(invalid()) }
+      result(nil)
+    case "activateWindow":
+      guard let main = (NSApp.delegate as? AppDelegate)?.mainFlutterWindow else { return result(invalid()) }
+      main.activate()
+      result(nil)
+    case "hideWindow":
+      guard let main = (NSApp.delegate as? AppDelegate)?.mainFlutterWindow as? MainFlutterWindow else {
+        return result(invalid())
+      }
+      main.platform?.cancelWindowOperations()
+      main.orderOut(nil)
       result(nil)
     case "requestApplicationTermination":
       guard let delegate = NSApp.delegate as? AppDelegate else {
@@ -390,7 +468,8 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
       guard let main = args["main"] as? String, let id = args["id"] as? String else {
         return result(invalid())
       }
-      ChildWindows.open(main: main, id: id, title: args["title"] as? String ?? "", result: result)
+      ChildWindows.open(main: main, id: id, title: args["title"] as? String ?? "",
+                        argument: args["argument"] as? String, result: result)
     case "closeWindow":
       guard let child = window as? SettingsWindow else { return result(invalid()) }
       result(nil)
@@ -579,7 +658,11 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
       timeout.cancel()
       reply.finish(response as? Bool == true)
     }
-    secureStore.cancelAuthentication()
+    cancelWindowOperations(closingStore: true)
+  }
+
+  func cancelWindowOperations(closingStore: Bool = false) {
+    secureStore.cancelAuthentication(closingStore: closingStore)
     for panel in Array(panels.values) { panel.cancel(nil) }
   }
 
@@ -601,19 +684,11 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
     sink?(["event": "menuSelected", "item": item])
   }
 
-  @objc func forwardUndo(_ sender: NSMenuItem) {
-    menuSelected("undo")
-  }
-
-  @objc func forwardRedo(_ sender: NSMenuItem) {
-    menuSelected("redo")
-  }
-
-  func validateMenuItem(_ item: NSMenuItem) -> Bool {
-    switch item.action {
-    case #selector(forwardUndo(_:)): return menuItems["undo"] == true
-    case #selector(forwardRedo(_:)): return menuItems["redo"] == true
-    default: return false
+  func windowArgument(_ argument: String) {
+    if let sink {
+      sink(["event": "windowArgument", "argument": argument])
+    } else {
+      pendingWindowArguments.append(argument)
     }
   }
 
@@ -630,6 +705,8 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
     removeObservers()
     sink = events
     hasListened = true
+    for argument in pendingWindowArguments { windowArgument(argument) }
+    pendingWindowArguments.removeAll()
     let local = NotificationCenter.default
     if window is MainFlutterWindow {
       observe(DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsLocked"), "screenLocked")

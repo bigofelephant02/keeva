@@ -10,9 +10,14 @@ import '../ui/settings_section.dart';
 import '../ui/ui.dart';
 
 class DiagnosticsSettings extends StatefulWidget {
-  const DiagnosticsSettings({super.key, required this.host});
+  const DiagnosticsSettings({
+    super.key,
+    required this.host,
+    required this.onBusyChanged,
+  });
 
   final EffectHost host;
+  final ValueChanged<bool> onBusyChanged;
 
   @override
   State<DiagnosticsSettings> createState() => _DiagnosticsSettingsState();
@@ -69,6 +74,8 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
       _exporting = true;
       _feedback = null;
     });
+    final onBusyChanged = widget.onBusyChanged;
+    onBusyChanged(true);
     try {
       await widget.host.run(exportDiagnosticLogs());
       if (!mounted) return;
@@ -87,6 +94,7 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
       _feedback = _exportError(error);
     } finally {
       if (mounted) setState(() => _exporting = false);
+      onBusyChanged(false);
     }
   }
 

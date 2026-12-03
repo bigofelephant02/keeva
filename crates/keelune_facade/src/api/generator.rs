@@ -95,7 +95,7 @@ pub fn generator_limits() -> GeneratorLimitsView {
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn generator_generate_random(
-    session: String,
+    session: Option<String>,
     length: u16,
     classes: u8,
     exclude_similar: bool,
@@ -103,7 +103,7 @@ pub fn generator_generate_random(
 ) -> Result<GeneratorCandidateView, GeneratorErrorView> {
     Ok(core()
         .generator_generate(
-            &session,
+            session.as_deref(),
             Request::Random {
                 length,
                 classes,
@@ -116,13 +116,13 @@ pub fn generator_generate_random(
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn generator_generate_phrase(
-    session: String,
+    session: Option<String>,
     words: u16,
     separator: GeneratorSeparatorView,
 ) -> Result<GeneratorCandidateView, GeneratorErrorView> {
     Ok(core()
         .generator_generate(
-            &session,
+            session.as_deref(),
             Request::Phrase {
                 words,
                 separator: separator.into(),
@@ -132,11 +132,11 @@ pub fn generator_generate_phrase(
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn generator_copy(session: String, id: u64) -> Result<ReplyView, GeneratorErrorView> {
-    Ok(core().generator_copy(&session, id)?.into())
+pub fn generator_copy(session: Option<String>, id: u64) -> Result<ReplyView, GeneratorErrorView> {
+    Ok(core().generator_copy(session.as_deref(), id)?.into())
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn generator_discard(session: String, id: u64) {
-    core().generator_discard(&session, id);
+pub fn generator_discard(session: Option<String>, id: u64) {
+    core().generator_discard(session.as_deref(), id);
 }

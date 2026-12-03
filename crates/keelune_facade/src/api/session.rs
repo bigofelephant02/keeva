@@ -109,12 +109,18 @@ impl From<close::CloseReply> for CloseReplyView {
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn request_close(request_id: String, scope: CloseScopeView) -> CloseReplyView {
+pub fn request_close(
+    request_id: String,
+    scope: CloseScopeView,
+    unsubmitted: Option<bool>,
+) -> CloseReplyView {
     let scope = match scope {
         CloseScopeView::Window => keelune_core::CloseScope::Window,
         CloseScopeView::Process => keelune_core::CloseScope::Process,
     };
-    core().request_close(request_id, scope).into()
+    core()
+        .request_close_with_input(request_id, scope, unsubmitted.unwrap_or(false))
+        .into()
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -355,6 +361,17 @@ pub struct MenuItemView {
     pub enabled: bool,
 }
 
+pub struct StatusItemActionView {
+    pub id: String,
+    pub title: String,
+    pub enabled: bool,
+}
+
+pub struct StatusItemView {
+    pub header: String,
+    pub actions: Vec<StatusItemActionView>,
+}
+
 pub enum EffectView {
     PickOpenFile {
         token: u64,
@@ -433,6 +450,11 @@ pub enum EffectView {
     SetMenuItems {
         items: Vec<MenuItemView>,
     },
+    SetStatusItem {
+        item: Option<StatusItemView>,
+    },
+    ActivateWindow,
+    HideWindow,
     RequestApplicationTermination,
     WakeAt {
         at_ms: u64,
@@ -533,6 +555,22 @@ impl From<Effect> for EffectView {
                     })
                     .collect(),
             },
+            Effect::SetStatusItem { item } => Self::SetStatusItem {
+                item: item.map(|item| StatusItemView {
+                    header: item.header,
+                    actions: item
+                        .actions
+                        .into_iter()
+                        .map(|action| StatusItemActionView {
+                            id: action.id,
+                            title: action.title,
+                            enabled: action.enabled,
+                        })
+                        .collect(),
+                }),
+            },
+            Effect::ActivateWindow => Self::ActivateWindow,
+            Effect::HideWindow => Self::HideWindow,
             Effect::RequestApplicationTermination => Self::RequestApplicationTermination,
             Effect::WakeAt { at_ms } => Self::WakeAt { at_ms },
         }

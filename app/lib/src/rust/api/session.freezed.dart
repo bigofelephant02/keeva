@@ -1266,7 +1266,7 @@ extension EffectViewPatterns on EffectView {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( EffectView_PickOpenFile value)?  pickOpenFile,TResult Function( EffectView_PickSaveFile value)?  pickSaveFile,TResult Function( EffectView_CreateReference value)?  createReference,TResult Function( EffectView_ReleaseReference value)?  releaseReference,TResult Function( EffectView_DiscardHandle value)?  discardHandle,TResult Function( EffectView_ReadFile value)?  readFile,TResult Function( EffectView_AtomicReplace value)?  atomicReplace,TResult Function( EffectView_WriteNewFile value)?  writeNewFile,TResult Function( EffectView_DiscardSaveGrant value)?  discardSaveGrant,TResult Function( EffectView_KeychainPut value)?  keychainPut,TResult Function( EffectView_KeychainGet value)?  keychainGet,TResult Function( EffectView_KeychainDelete value)?  keychainDelete,TResult Function( EffectView_KeychainList value)?  keychainList,TResult Function( EffectView_BiometricCapability value)?  biometricCapability,TResult Function( EffectView_ClipboardWrite value)?  clipboardWrite,TResult Function( EffectView_ClipboardClearIfToken value)?  clipboardClearIfToken,TResult Function( EffectView_OpenUrl value)?  openUrl,TResult Function( EffectView_RevealInFileManager value)?  revealInFileManager,TResult Function( EffectView_SetMenuItems value)?  setMenuItems,TResult Function( EffectView_RequestApplicationTermination value)?  requestApplicationTermination,TResult Function( EffectView_WakeAt value)?  wakeAt,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( EffectView_PickOpenFile value)?  pickOpenFile,TResult Function( EffectView_PickSaveFile value)?  pickSaveFile,TResult Function( EffectView_CreateReference value)?  createReference,TResult Function( EffectView_ReleaseReference value)?  releaseReference,TResult Function( EffectView_DiscardHandle value)?  discardHandle,TResult Function( EffectView_ReadFile value)?  readFile,TResult Function( EffectView_AtomicReplace value)?  atomicReplace,TResult Function( EffectView_WriteNewFile value)?  writeNewFile,TResult Function( EffectView_DiscardSaveGrant value)?  discardSaveGrant,TResult Function( EffectView_KeychainPut value)?  keychainPut,TResult Function( EffectView_KeychainGet value)?  keychainGet,TResult Function( EffectView_KeychainDelete value)?  keychainDelete,TResult Function( EffectView_KeychainList value)?  keychainList,TResult Function( EffectView_BiometricCapability value)?  biometricCapability,TResult Function( EffectView_ClipboardWrite value)?  clipboardWrite,TResult Function( EffectView_ClipboardClearIfToken value)?  clipboardClearIfToken,TResult Function( EffectView_OpenUrl value)?  openUrl,TResult Function( EffectView_RevealInFileManager value)?  revealInFileManager,TResult Function( EffectView_SetMenuItems value)?  setMenuItems,TResult Function( EffectView_SetStatusItem value)?  setStatusItem,TResult Function( EffectView_ActivateWindow value)?  activateWindow,TResult Function( EffectView_HideWindow value)?  hideWindow,TResult Function( EffectView_RequestApplicationTermination value)?  requestApplicationTermination,TResult Function( EffectView_WakeAt value)?  wakeAt,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile() when pickOpenFile != null:
@@ -1288,7 +1288,10 @@ return clipboardWrite(_that);case EffectView_ClipboardClearIfToken() when clipbo
 return clipboardClearIfToken(_that);case EffectView_OpenUrl() when openUrl != null:
 return openUrl(_that);case EffectView_RevealInFileManager() when revealInFileManager != null:
 return revealInFileManager(_that);case EffectView_SetMenuItems() when setMenuItems != null:
-return setMenuItems(_that);case EffectView_RequestApplicationTermination() when requestApplicationTermination != null:
+return setMenuItems(_that);case EffectView_SetStatusItem() when setStatusItem != null:
+return setStatusItem(_that);case EffectView_ActivateWindow() when activateWindow != null:
+return activateWindow(_that);case EffectView_HideWindow() when hideWindow != null:
+return hideWindow(_that);case EffectView_RequestApplicationTermination() when requestApplicationTermination != null:
 return requestApplicationTermination(_that);case EffectView_WakeAt() when wakeAt != null:
 return wakeAt(_that);case _:
   return orElse();
@@ -1308,7 +1311,7 @@ return wakeAt(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( EffectView_PickOpenFile value)  pickOpenFile,required TResult Function( EffectView_PickSaveFile value)  pickSaveFile,required TResult Function( EffectView_CreateReference value)  createReference,required TResult Function( EffectView_ReleaseReference value)  releaseReference,required TResult Function( EffectView_DiscardHandle value)  discardHandle,required TResult Function( EffectView_ReadFile value)  readFile,required TResult Function( EffectView_AtomicReplace value)  atomicReplace,required TResult Function( EffectView_WriteNewFile value)  writeNewFile,required TResult Function( EffectView_DiscardSaveGrant value)  discardSaveGrant,required TResult Function( EffectView_KeychainPut value)  keychainPut,required TResult Function( EffectView_KeychainGet value)  keychainGet,required TResult Function( EffectView_KeychainDelete value)  keychainDelete,required TResult Function( EffectView_KeychainList value)  keychainList,required TResult Function( EffectView_BiometricCapability value)  biometricCapability,required TResult Function( EffectView_ClipboardWrite value)  clipboardWrite,required TResult Function( EffectView_ClipboardClearIfToken value)  clipboardClearIfToken,required TResult Function( EffectView_OpenUrl value)  openUrl,required TResult Function( EffectView_RevealInFileManager value)  revealInFileManager,required TResult Function( EffectView_SetMenuItems value)  setMenuItems,required TResult Function( EffectView_RequestApplicationTermination value)  requestApplicationTermination,required TResult Function( EffectView_WakeAt value)  wakeAt,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( EffectView_PickOpenFile value)  pickOpenFile,required TResult Function( EffectView_PickSaveFile value)  pickSaveFile,required TResult Function( EffectView_CreateReference value)  createReference,required TResult Function( EffectView_ReleaseReference value)  releaseReference,required TResult Function( EffectView_DiscardHandle value)  discardHandle,required TResult Function( EffectView_ReadFile value)  readFile,required TResult Function( EffectView_AtomicReplace value)  atomicReplace,required TResult Function( EffectView_WriteNewFile value)  writeNewFile,required TResult Function( EffectView_DiscardSaveGrant value)  discardSaveGrant,required TResult Function( EffectView_KeychainPut value)  keychainPut,required TResult Function( EffectView_KeychainGet value)  keychainGet,required TResult Function( EffectView_KeychainDelete value)  keychainDelete,required TResult Function( EffectView_KeychainList value)  keychainList,required TResult Function( EffectView_BiometricCapability value)  biometricCapability,required TResult Function( EffectView_ClipboardWrite value)  clipboardWrite,required TResult Function( EffectView_ClipboardClearIfToken value)  clipboardClearIfToken,required TResult Function( EffectView_OpenUrl value)  openUrl,required TResult Function( EffectView_RevealInFileManager value)  revealInFileManager,required TResult Function( EffectView_SetMenuItems value)  setMenuItems,required TResult Function( EffectView_SetStatusItem value)  setStatusItem,required TResult Function( EffectView_ActivateWindow value)  activateWindow,required TResult Function( EffectView_HideWindow value)  hideWindow,required TResult Function( EffectView_RequestApplicationTermination value)  requestApplicationTermination,required TResult Function( EffectView_WakeAt value)  wakeAt,}){
 final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile():
@@ -1330,7 +1333,10 @@ return clipboardWrite(_that);case EffectView_ClipboardClearIfToken():
 return clipboardClearIfToken(_that);case EffectView_OpenUrl():
 return openUrl(_that);case EffectView_RevealInFileManager():
 return revealInFileManager(_that);case EffectView_SetMenuItems():
-return setMenuItems(_that);case EffectView_RequestApplicationTermination():
+return setMenuItems(_that);case EffectView_SetStatusItem():
+return setStatusItem(_that);case EffectView_ActivateWindow():
+return activateWindow(_that);case EffectView_HideWindow():
+return hideWindow(_that);case EffectView_RequestApplicationTermination():
 return requestApplicationTermination(_that);case EffectView_WakeAt():
 return wakeAt(_that);}
 }
@@ -1346,7 +1352,7 @@ return wakeAt(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( EffectView_PickOpenFile value)?  pickOpenFile,TResult? Function( EffectView_PickSaveFile value)?  pickSaveFile,TResult? Function( EffectView_CreateReference value)?  createReference,TResult? Function( EffectView_ReleaseReference value)?  releaseReference,TResult? Function( EffectView_DiscardHandle value)?  discardHandle,TResult? Function( EffectView_ReadFile value)?  readFile,TResult? Function( EffectView_AtomicReplace value)?  atomicReplace,TResult? Function( EffectView_WriteNewFile value)?  writeNewFile,TResult? Function( EffectView_DiscardSaveGrant value)?  discardSaveGrant,TResult? Function( EffectView_KeychainPut value)?  keychainPut,TResult? Function( EffectView_KeychainGet value)?  keychainGet,TResult? Function( EffectView_KeychainDelete value)?  keychainDelete,TResult? Function( EffectView_KeychainList value)?  keychainList,TResult? Function( EffectView_BiometricCapability value)?  biometricCapability,TResult? Function( EffectView_ClipboardWrite value)?  clipboardWrite,TResult? Function( EffectView_ClipboardClearIfToken value)?  clipboardClearIfToken,TResult? Function( EffectView_OpenUrl value)?  openUrl,TResult? Function( EffectView_RevealInFileManager value)?  revealInFileManager,TResult? Function( EffectView_SetMenuItems value)?  setMenuItems,TResult? Function( EffectView_RequestApplicationTermination value)?  requestApplicationTermination,TResult? Function( EffectView_WakeAt value)?  wakeAt,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( EffectView_PickOpenFile value)?  pickOpenFile,TResult? Function( EffectView_PickSaveFile value)?  pickSaveFile,TResult? Function( EffectView_CreateReference value)?  createReference,TResult? Function( EffectView_ReleaseReference value)?  releaseReference,TResult? Function( EffectView_DiscardHandle value)?  discardHandle,TResult? Function( EffectView_ReadFile value)?  readFile,TResult? Function( EffectView_AtomicReplace value)?  atomicReplace,TResult? Function( EffectView_WriteNewFile value)?  writeNewFile,TResult? Function( EffectView_DiscardSaveGrant value)?  discardSaveGrant,TResult? Function( EffectView_KeychainPut value)?  keychainPut,TResult? Function( EffectView_KeychainGet value)?  keychainGet,TResult? Function( EffectView_KeychainDelete value)?  keychainDelete,TResult? Function( EffectView_KeychainList value)?  keychainList,TResult? Function( EffectView_BiometricCapability value)?  biometricCapability,TResult? Function( EffectView_ClipboardWrite value)?  clipboardWrite,TResult? Function( EffectView_ClipboardClearIfToken value)?  clipboardClearIfToken,TResult? Function( EffectView_OpenUrl value)?  openUrl,TResult? Function( EffectView_RevealInFileManager value)?  revealInFileManager,TResult? Function( EffectView_SetMenuItems value)?  setMenuItems,TResult? Function( EffectView_SetStatusItem value)?  setStatusItem,TResult? Function( EffectView_ActivateWindow value)?  activateWindow,TResult? Function( EffectView_HideWindow value)?  hideWindow,TResult? Function( EffectView_RequestApplicationTermination value)?  requestApplicationTermination,TResult? Function( EffectView_WakeAt value)?  wakeAt,}){
 final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile() when pickOpenFile != null:
@@ -1368,7 +1374,10 @@ return clipboardWrite(_that);case EffectView_ClipboardClearIfToken() when clipbo
 return clipboardClearIfToken(_that);case EffectView_OpenUrl() when openUrl != null:
 return openUrl(_that);case EffectView_RevealInFileManager() when revealInFileManager != null:
 return revealInFileManager(_that);case EffectView_SetMenuItems() when setMenuItems != null:
-return setMenuItems(_that);case EffectView_RequestApplicationTermination() when requestApplicationTermination != null:
+return setMenuItems(_that);case EffectView_SetStatusItem() when setStatusItem != null:
+return setStatusItem(_that);case EffectView_ActivateWindow() when activateWindow != null:
+return activateWindow(_that);case EffectView_HideWindow() when hideWindow != null:
+return hideWindow(_that);case EffectView_RequestApplicationTermination() when requestApplicationTermination != null:
 return requestApplicationTermination(_that);case EffectView_WakeAt() when wakeAt != null:
 return wakeAt(_that);case _:
   return null;
@@ -1387,7 +1396,7 @@ return wakeAt(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( BigInt token,  List<String> extensions)?  pickOpenFile,TResult Function( BigInt token,  String suggestedName,  List<String> extensions)?  pickSaveFile,TResult Function( BigInt token,  String handle)?  createReference,TResult Function( String reference)?  releaseReference,TResult Function( String handle)?  discardHandle,TResult Function( BigInt token,  String reference,  BigInt maxBytes)?  readFile,TResult Function( BigInt token,  String reference,  Uint8List bytes)?  atomicReplace,TResult Function( BigInt token,  String grant,  Uint8List bytes)?  writeNewFile,TResult Function( String grant)?  discardSaveGrant,TResult Function( BigInt token,  String account,  String policy,  Uint8List bytes)?  keychainPut,TResult Function( BigInt token,  String account,  String prompt)?  keychainGet,TResult Function( BigInt token,  String account)?  keychainDelete,TResult Function( BigInt token)?  keychainList,TResult Function( BigInt token)?  biometricCapability,TResult Function( BigInt token,  String text,  bool concealed)?  clipboardWrite,TResult Function( BigInt token,  String clipboardToken)?  clipboardClearIfToken,TResult Function( BigInt token,  String url)?  openUrl,TResult Function( String reference)?  revealInFileManager,TResult Function( List<MenuItemView> items)?  setMenuItems,TResult Function()?  requestApplicationTermination,TResult Function( BigInt atMs)?  wakeAt,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( BigInt token,  List<String> extensions)?  pickOpenFile,TResult Function( BigInt token,  String suggestedName,  List<String> extensions)?  pickSaveFile,TResult Function( BigInt token,  String handle)?  createReference,TResult Function( String reference)?  releaseReference,TResult Function( String handle)?  discardHandle,TResult Function( BigInt token,  String reference,  BigInt maxBytes)?  readFile,TResult Function( BigInt token,  String reference,  Uint8List bytes)?  atomicReplace,TResult Function( BigInt token,  String grant,  Uint8List bytes)?  writeNewFile,TResult Function( String grant)?  discardSaveGrant,TResult Function( BigInt token,  String account,  String policy,  Uint8List bytes)?  keychainPut,TResult Function( BigInt token,  String account,  String prompt)?  keychainGet,TResult Function( BigInt token,  String account)?  keychainDelete,TResult Function( BigInt token)?  keychainList,TResult Function( BigInt token)?  biometricCapability,TResult Function( BigInt token,  String text,  bool concealed)?  clipboardWrite,TResult Function( BigInt token,  String clipboardToken)?  clipboardClearIfToken,TResult Function( BigInt token,  String url)?  openUrl,TResult Function( String reference)?  revealInFileManager,TResult Function( List<MenuItemView> items)?  setMenuItems,TResult Function( StatusItemView? item)?  setStatusItem,TResult Function()?  activateWindow,TResult Function()?  hideWindow,TResult Function()?  requestApplicationTermination,TResult Function( BigInt atMs)?  wakeAt,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile() when pickOpenFile != null:
 return pickOpenFile(_that.token,_that.extensions);case EffectView_PickSaveFile() when pickSaveFile != null:
@@ -1408,7 +1417,10 @@ return clipboardWrite(_that.token,_that.text,_that.concealed);case EffectView_Cl
 return clipboardClearIfToken(_that.token,_that.clipboardToken);case EffectView_OpenUrl() when openUrl != null:
 return openUrl(_that.token,_that.url);case EffectView_RevealInFileManager() when revealInFileManager != null:
 return revealInFileManager(_that.reference);case EffectView_SetMenuItems() when setMenuItems != null:
-return setMenuItems(_that.items);case EffectView_RequestApplicationTermination() when requestApplicationTermination != null:
+return setMenuItems(_that.items);case EffectView_SetStatusItem() when setStatusItem != null:
+return setStatusItem(_that.item);case EffectView_ActivateWindow() when activateWindow != null:
+return activateWindow();case EffectView_HideWindow() when hideWindow != null:
+return hideWindow();case EffectView_RequestApplicationTermination() when requestApplicationTermination != null:
 return requestApplicationTermination();case EffectView_WakeAt() when wakeAt != null:
 return wakeAt(_that.atMs);case _:
   return orElse();
@@ -1428,7 +1440,7 @@ return wakeAt(_that.atMs);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( BigInt token,  List<String> extensions)  pickOpenFile,required TResult Function( BigInt token,  String suggestedName,  List<String> extensions)  pickSaveFile,required TResult Function( BigInt token,  String handle)  createReference,required TResult Function( String reference)  releaseReference,required TResult Function( String handle)  discardHandle,required TResult Function( BigInt token,  String reference,  BigInt maxBytes)  readFile,required TResult Function( BigInt token,  String reference,  Uint8List bytes)  atomicReplace,required TResult Function( BigInt token,  String grant,  Uint8List bytes)  writeNewFile,required TResult Function( String grant)  discardSaveGrant,required TResult Function( BigInt token,  String account,  String policy,  Uint8List bytes)  keychainPut,required TResult Function( BigInt token,  String account,  String prompt)  keychainGet,required TResult Function( BigInt token,  String account)  keychainDelete,required TResult Function( BigInt token)  keychainList,required TResult Function( BigInt token)  biometricCapability,required TResult Function( BigInt token,  String text,  bool concealed)  clipboardWrite,required TResult Function( BigInt token,  String clipboardToken)  clipboardClearIfToken,required TResult Function( BigInt token,  String url)  openUrl,required TResult Function( String reference)  revealInFileManager,required TResult Function( List<MenuItemView> items)  setMenuItems,required TResult Function()  requestApplicationTermination,required TResult Function( BigInt atMs)  wakeAt,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( BigInt token,  List<String> extensions)  pickOpenFile,required TResult Function( BigInt token,  String suggestedName,  List<String> extensions)  pickSaveFile,required TResult Function( BigInt token,  String handle)  createReference,required TResult Function( String reference)  releaseReference,required TResult Function( String handle)  discardHandle,required TResult Function( BigInt token,  String reference,  BigInt maxBytes)  readFile,required TResult Function( BigInt token,  String reference,  Uint8List bytes)  atomicReplace,required TResult Function( BigInt token,  String grant,  Uint8List bytes)  writeNewFile,required TResult Function( String grant)  discardSaveGrant,required TResult Function( BigInt token,  String account,  String policy,  Uint8List bytes)  keychainPut,required TResult Function( BigInt token,  String account,  String prompt)  keychainGet,required TResult Function( BigInt token,  String account)  keychainDelete,required TResult Function( BigInt token)  keychainList,required TResult Function( BigInt token)  biometricCapability,required TResult Function( BigInt token,  String text,  bool concealed)  clipboardWrite,required TResult Function( BigInt token,  String clipboardToken)  clipboardClearIfToken,required TResult Function( BigInt token,  String url)  openUrl,required TResult Function( String reference)  revealInFileManager,required TResult Function( List<MenuItemView> items)  setMenuItems,required TResult Function( StatusItemView? item)  setStatusItem,required TResult Function()  activateWindow,required TResult Function()  hideWindow,required TResult Function()  requestApplicationTermination,required TResult Function( BigInt atMs)  wakeAt,}) {final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile():
 return pickOpenFile(_that.token,_that.extensions);case EffectView_PickSaveFile():
@@ -1449,7 +1461,10 @@ return clipboardWrite(_that.token,_that.text,_that.concealed);case EffectView_Cl
 return clipboardClearIfToken(_that.token,_that.clipboardToken);case EffectView_OpenUrl():
 return openUrl(_that.token,_that.url);case EffectView_RevealInFileManager():
 return revealInFileManager(_that.reference);case EffectView_SetMenuItems():
-return setMenuItems(_that.items);case EffectView_RequestApplicationTermination():
+return setMenuItems(_that.items);case EffectView_SetStatusItem():
+return setStatusItem(_that.item);case EffectView_ActivateWindow():
+return activateWindow();case EffectView_HideWindow():
+return hideWindow();case EffectView_RequestApplicationTermination():
 return requestApplicationTermination();case EffectView_WakeAt():
 return wakeAt(_that.atMs);}
 }
@@ -1465,7 +1480,7 @@ return wakeAt(_that.atMs);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( BigInt token,  List<String> extensions)?  pickOpenFile,TResult? Function( BigInt token,  String suggestedName,  List<String> extensions)?  pickSaveFile,TResult? Function( BigInt token,  String handle)?  createReference,TResult? Function( String reference)?  releaseReference,TResult? Function( String handle)?  discardHandle,TResult? Function( BigInt token,  String reference,  BigInt maxBytes)?  readFile,TResult? Function( BigInt token,  String reference,  Uint8List bytes)?  atomicReplace,TResult? Function( BigInt token,  String grant,  Uint8List bytes)?  writeNewFile,TResult? Function( String grant)?  discardSaveGrant,TResult? Function( BigInt token,  String account,  String policy,  Uint8List bytes)?  keychainPut,TResult? Function( BigInt token,  String account,  String prompt)?  keychainGet,TResult? Function( BigInt token,  String account)?  keychainDelete,TResult? Function( BigInt token)?  keychainList,TResult? Function( BigInt token)?  biometricCapability,TResult? Function( BigInt token,  String text,  bool concealed)?  clipboardWrite,TResult? Function( BigInt token,  String clipboardToken)?  clipboardClearIfToken,TResult? Function( BigInt token,  String url)?  openUrl,TResult? Function( String reference)?  revealInFileManager,TResult? Function( List<MenuItemView> items)?  setMenuItems,TResult? Function()?  requestApplicationTermination,TResult? Function( BigInt atMs)?  wakeAt,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( BigInt token,  List<String> extensions)?  pickOpenFile,TResult? Function( BigInt token,  String suggestedName,  List<String> extensions)?  pickSaveFile,TResult? Function( BigInt token,  String handle)?  createReference,TResult? Function( String reference)?  releaseReference,TResult? Function( String handle)?  discardHandle,TResult? Function( BigInt token,  String reference,  BigInt maxBytes)?  readFile,TResult? Function( BigInt token,  String reference,  Uint8List bytes)?  atomicReplace,TResult? Function( BigInt token,  String grant,  Uint8List bytes)?  writeNewFile,TResult? Function( String grant)?  discardSaveGrant,TResult? Function( BigInt token,  String account,  String policy,  Uint8List bytes)?  keychainPut,TResult? Function( BigInt token,  String account,  String prompt)?  keychainGet,TResult? Function( BigInt token,  String account)?  keychainDelete,TResult? Function( BigInt token)?  keychainList,TResult? Function( BigInt token)?  biometricCapability,TResult? Function( BigInt token,  String text,  bool concealed)?  clipboardWrite,TResult? Function( BigInt token,  String clipboardToken)?  clipboardClearIfToken,TResult? Function( BigInt token,  String url)?  openUrl,TResult? Function( String reference)?  revealInFileManager,TResult? Function( List<MenuItemView> items)?  setMenuItems,TResult? Function( StatusItemView? item)?  setStatusItem,TResult? Function()?  activateWindow,TResult? Function()?  hideWindow,TResult? Function()?  requestApplicationTermination,TResult? Function( BigInt atMs)?  wakeAt,}) {final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile() when pickOpenFile != null:
 return pickOpenFile(_that.token,_that.extensions);case EffectView_PickSaveFile() when pickSaveFile != null:
@@ -1486,7 +1501,10 @@ return clipboardWrite(_that.token,_that.text,_that.concealed);case EffectView_Cl
 return clipboardClearIfToken(_that.token,_that.clipboardToken);case EffectView_OpenUrl() when openUrl != null:
 return openUrl(_that.token,_that.url);case EffectView_RevealInFileManager() when revealInFileManager != null:
 return revealInFileManager(_that.reference);case EffectView_SetMenuItems() when setMenuItems != null:
-return setMenuItems(_that.items);case EffectView_RequestApplicationTermination() when requestApplicationTermination != null:
+return setMenuItems(_that.items);case EffectView_SetStatusItem() when setStatusItem != null:
+return setStatusItem(_that.item);case EffectView_ActivateWindow() when activateWindow != null:
+return activateWindow();case EffectView_HideWindow() when hideWindow != null:
+return hideWindow();case EffectView_RequestApplicationTermination() when requestApplicationTermination != null:
 return requestApplicationTermination();case EffectView_WakeAt() when wakeAt != null:
 return wakeAt(_that.atMs);case _:
   return null;
@@ -2807,6 +2825,136 @@ as List<MenuItemView>,
 
 
 }
+
+/// @nodoc
+
+
+class EffectView_SetStatusItem extends EffectView {
+  const EffectView_SetStatusItem({this.item}): super._();
+
+
+ final  StatusItemView? item;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EffectView_SetStatusItemCopyWith<EffectView_SetStatusItem> get copyWith => _$EffectView_SetStatusItemCopyWithImpl<EffectView_SetStatusItem>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EffectView_SetStatusItem&&(identical(other.item, item) || other.item == item));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,item);
+
+@override
+String toString() {
+  return 'EffectView.setStatusItem(item: $item)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EffectView_SetStatusItemCopyWith<$Res> implements $EffectViewCopyWith<$Res> {
+  factory $EffectView_SetStatusItemCopyWith(EffectView_SetStatusItem value, $Res Function(EffectView_SetStatusItem) _then) = _$EffectView_SetStatusItemCopyWithImpl;
+@useResult
+$Res call({
+ StatusItemView? item
+});
+
+
+
+
+}
+/// @nodoc
+class _$EffectView_SetStatusItemCopyWithImpl<$Res>
+    implements $EffectView_SetStatusItemCopyWith<$Res> {
+  _$EffectView_SetStatusItemCopyWithImpl(this._self, this._then);
+
+  final EffectView_SetStatusItem _self;
+  final $Res Function(EffectView_SetStatusItem) _then;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? item = freezed,}) {
+  return _then(EffectView_SetStatusItem(
+item: freezed == item ? _self.item : item // ignore: cast_nullable_to_non_nullable
+as StatusItemView?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class EffectView_ActivateWindow extends EffectView {
+  const EffectView_ActivateWindow(): super._();
+
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EffectView_ActivateWindow);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'EffectView.activateWindow()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class EffectView_HideWindow extends EffectView {
+  const EffectView_HideWindow(): super._();
+
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EffectView_HideWindow);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'EffectView.hideWindow()';
+}
+
+
+}
+
+
+
 
 /// @nodoc
 

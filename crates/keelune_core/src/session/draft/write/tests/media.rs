@@ -340,9 +340,43 @@ fn totp_changes_are_protected_and_only_replace_recognized_configuration() {
 }
 
 #[test]
+fn generated_password_cannot_fill_a_later_draft_revision() {
+    let fixture = Fixture::new(&source());
+    let core = &fixture.core;
+    let dir = tempfile::tempdir().unwrap();
+    core.start(dir.path().into());
+    let draft = core
+        .begin_draft(
+            SESSION,
+            Target::New {
+                template: Template::Login,
+                group: None,
+            },
+        )
+        .unwrap();
+    let candidate = core
+        .generator_generate(
+            Some(SESSION),
+            generator::Request::Phrase {
+                words: 6,
+                separator: generator::Separator::Hyphen,
+            },
+        )
+        .unwrap();
+    let edited = fixture.update(draft, 1, title("Updated draft"));
+    assert_eq!(
+        core.fill_draft_password(SESSION, &edited.revision, 2, candidate.id)
+            .err(),
+        Some(Error::GeneratorCandidateExpired)
+    );
+}
+
+#[test]
 fn password_generator_only_fills_after_confirmation_and_accepts_exact_retry() {
     let fixture = Fixture::new(&source());
     let core = &fixture.core;
+    let dir = tempfile::tempdir().unwrap();
+    core.start(dir.path().into());
     let edit = core
         .begin_draft(
             SESSION,
@@ -356,8 +390,14 @@ fn password_generator_only_fills_after_confirmation_and_accepts_exact_retry() {
         words: 6,
         separator: generator::Separator::Hyphen,
     };
-    let cancelled = core.generator_generate(SESSION, request()).unwrap();
-    core.generator_discard(SESSION, cancelled.id);
+    let standalone = core.generator_generate(None, request()).unwrap();
+    assert_eq!(
+        core.fill_draft_password(SESSION, &edit.revision, 1, standalone.id)
+            .err(),
+        Some(Error::GeneratorCandidateExpired)
+    );
+    let cancelled = core.generator_generate(Some(SESSION), request()).unwrap();
+    core.generator_discard(Some(SESSION), cancelled.id);
     assert_eq!(
         core.fill_draft_password(SESSION, &edit.revision, 1, cancelled.id)
             .err(),
@@ -365,7 +405,7 @@ fn password_generator_only_fills_after_confirmation_and_accepts_exact_retry() {
     );
     assert!(!core.resume_draft(SESSION).unwrap().unwrap().dirty);
 
-    let approved = core.generator_generate(SESSION, request()).unwrap();
+    let approved = core.generator_generate(Some(SESSION), request()).unwrap();
     let filled = core
         .fill_draft_password(SESSION, &edit.revision, 2, approved.id)
         .unwrap();

@@ -36,6 +36,7 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   DraftView? current;
 
   void resetDraft() {
+    resetMenu();
     resetGenerator();
     workspaceWriteRestriction = null;
     began.clear();

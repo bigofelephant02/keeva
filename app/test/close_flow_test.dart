@@ -24,7 +24,12 @@ void main() {
   late _Platform platform;
   late EffectHost host;
   late GlobalKey<NavigatorState> navigator;
-  setUp(api.reset);
+  late bool composing, unsubmitted;
+  setUp(() {
+    api.reset();
+    composing = false;
+    unsubmitted = false;
+  });
 
   Future<void> buildApp(WidgetTester t) async {
     platform = _Platform();
@@ -44,7 +49,53 @@ void main() {
   }
 
   Future<bool> request({CloseScopeView scope = CloseScopeView.window}) =>
-      handleCloseRequest(host, navigator, platform, 'close-id', scope);
+      handleCloseRequest(
+        host,
+        navigator,
+        platform,
+        'close-id',
+        scope,
+        canRequestClose: () =>
+            !composing && navigator.currentState?.canPop() == false,
+        hasUnsubmittedInput: () => unsubmitted,
+      );
+
+  testWidgets('输入法组合时拒绝关窗和退出，保留输入', (t) async {
+    await buildApp(t);
+    composing = true;
+    unsubmitted = true;
+    expect(await request(), isFalse);
+    expect(await request(scope: CloseScopeView.process), isFalse);
+    expect(api.requests, isEmpty);
+    expect(find.byKey(const Key('close-confirmation')), findsNothing);
+  });
+
+  testWidgets('Rust 拒绝的输入经确认后可继续编辑', (t) async {
+    await buildApp(t);
+    unsubmitted = true;
+    api.status = const CloseReplyView.confirm(canSave: false);
+    final pending = request();
+    await t.pumpAndSettle();
+    expect(api.unsubmittedInputs, [true]);
+    expect(find.text('保存并关闭'), findsNothing);
+    expect(find.text('放弃并关闭'), findsOneWidget);
+    await t.tap(find.text('继续编辑'));
+    await t.pumpAndSettle();
+    expect(await pending, isFalse);
+    expect(api.decisions, [('close-id', CloseDecisionView.continueEditing)]);
+  });
+
+  testWidgets('确认期间的退出请求保留原弹窗', (t) async {
+    await buildApp(t);
+    final pending = request();
+    await t.pumpAndSettle();
+    expect(await request(scope: CloseScopeView.process), isFalse);
+    expect(find.byKey(const Key('close-confirmation')), findsOneWidget);
+    expect(api.requests, ['close-id']);
+    await t.tap(find.text('继续编辑'));
+    await t.pumpAndSettle();
+    expect(await pending, isFalse);
+  });
 
   testWidgets('保存失败后保留原窗口并显示原因', (t) async {
     api.save = const CloseReplyView.startSave(
@@ -129,6 +180,7 @@ class _CloseFixture extends AccessFixture {
   var save = const CloseReplyView.cancel();
   var afterSave = const CloseReplyView.cancel();
   final requests = <String>[];
+  final unsubmittedInputs = <bool?>[];
   final decisions = <(String, CloseDecisionView)>[];
 
   void reset() {
@@ -136,6 +188,7 @@ class _CloseFixture extends AccessFixture {
     save = const CloseReplyView.cancel();
     afterSave = const CloseReplyView.cancel();
     requests.clear();
+    unsubmittedInputs.clear();
     decisions.clear();
   }
 
@@ -148,7 +201,9 @@ class _CloseFixture extends AccessFixture {
   CloseReplyView crateApiSessionRequestClose({
     required String requestId,
     required CloseScopeView scope,
+    bool? unsubmitted,
   }) {
+    unsubmittedInputs.add(unsubmitted);
     requests.add(requestId);
     return status;
   }

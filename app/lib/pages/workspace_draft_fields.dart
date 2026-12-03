@@ -6,12 +6,6 @@ EditableText? get _focusedEditField => FocusManager
     ?.context
     ?.findAncestorWidgetOfExactType<EditableText>();
 
-bool get _focusedDraftText =>
-    _focusedEditField != null &&
-    FocusManager.instance.primaryFocus?.context
-            ?.findAncestorWidgetOfExactType<_DraftText>() !=
-        null;
-
 String _fieldLabel(String name) => switch (name) {
   'Title' => '标题',
   'UserName' => '用户名',
@@ -56,7 +50,6 @@ class _DraftText extends StatefulWidget {
     required this.onInput,
     required this.unaccepted,
     required this.nextEditGroup,
-    required this.history,
     this.focus,
     this.obscure = false,
     this.multiline = false,
@@ -73,7 +66,6 @@ class _DraftText extends StatefulWidget {
   final bool Function(String, BigInt) onInput;
   final void Function(Object, bool) unaccepted;
   final BigInt Function() nextEditGroup;
-  final ({VoidCallback? undo, VoidCallback? redo}) history;
   final FocusNode? focus;
   final Widget? trailing;
 
@@ -154,24 +146,24 @@ class _DraftTextState extends State<_DraftText> {
 
   Widget _contextMenu(BuildContext context, EditableTextState field) {
     final items = field.contextMenuButtonItems;
-    final history = widget.history;
+    final history = field.widget.undoController;
     return AdaptiveTextSelectionToolbar.buttonItems(
       anchors: field.contextMenuAnchors,
       buttonItems: [
-        if (history.undo case final undo?)
+        if (history?.value.canUndo == true)
           ContextMenuButtonItem(
             label: '撤销',
             onPressed: () {
               ContextMenuController.removeAny();
-              undo();
+              history!.undo();
             },
           ),
-        if (history.redo case final redo?)
+        if (history?.value.canRedo == true)
           ContextMenuButtonItem(
             label: '重做',
             onPressed: () {
               ContextMenuController.removeAny();
-              redo();
+              history!.redo();
             },
           ),
         ...items,
@@ -204,7 +196,6 @@ class _DraftFieldRow extends StatelessWidget {
     required this.onApply,
     required this.onLocalInput,
     required this.nextEditGroup,
-    required this.history,
     required this.onShow,
     required this.onRemove,
     this.onGenerate,
@@ -218,7 +209,6 @@ class _DraftFieldRow extends StatelessWidget {
   final bool Function(DraftChangeView) onApply;
   final void Function(Object, bool) onLocalInput;
   final BigInt Function() nextEditGroup;
-  final ({VoidCallback? undo, VoidCallback? redo}) history;
   final VoidCallback onShow, onRemove;
   final VoidCallback? onGenerate;
   final FocusNode? generatorFocus;
@@ -245,7 +235,6 @@ class _DraftFieldRow extends StatelessWidget {
             readOnly: readOnly,
             unaccepted: onLocalInput,
             nextEditGroup: nextEditGroup,
-            history: history,
             onInput: (value, group) => onApply(
               DraftChangeView(
                 kind: DraftChangeKindView.renameField,
@@ -303,7 +292,6 @@ class _DraftFieldRow extends StatelessWidget {
       grow: name == 'Notes' && !secret,
       unaccepted: onLocalInput,
       nextEditGroup: nextEditGroup,
-      history: history,
       onInput: (value, group) => onApply(
         DraftChangeView(
           kind: DraftChangeKindView.setValue,

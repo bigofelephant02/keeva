@@ -256,3 +256,16 @@ pub struct MenuItemState {
     pub id: String,
     pub enabled: bool,
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StatusItemAction {
+    pub id: String,
+    pub title: String,
+    pub enabled: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StatusItem {
+    pub header: String,
+    pub actions: Vec<StatusItemAction>,
+}

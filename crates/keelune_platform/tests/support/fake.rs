@@ -4,7 +4,7 @@ use std::path::Path;
 use keelune_platform::{
     BiometricMethod, ClipboardClearResult, CreatedFile, FileError, FileFailure, FileIdentity,
     FileRead, FileSelection, KeychainError, KeychainFailure, KeychainPolicy, MenuItemState,
-    Platform, SaveGrant, SystemErrorDetail,
+    Platform, SaveGrant, StatusItem, SystemErrorDetail,
 };
 use zeroize::Zeroizing;
 
@@ -36,6 +36,8 @@ pub struct FakePlatform {
     pub write_uncertain: bool,
     pub last_prompt: Option<String>,
     pub menu_items: Vec<MenuItemState>,
+    pub status_item: Option<StatusItem>,
+    pub window_visible: bool,
     pub termination_requested: bool,
     pub opened_url: Option<String>,
     pub revealed: Vec<String>,
@@ -427,6 +429,18 @@ impl Platform for FakePlatform {
 
     fn set_menu_items(&mut self, items: &[MenuItemState]) {
         self.menu_items = items.to_vec();
+    }
+
+    fn set_status_item(&mut self, item: Option<&StatusItem>) {
+        self.status_item = item.cloned();
+    }
+
+    fn activate_window(&mut self) {
+        self.window_visible = true;
+    }
+
+    fn hide_window(&mut self) {
+        self.window_visible = false;
     }
 
     fn request_application_termination(&mut self) {

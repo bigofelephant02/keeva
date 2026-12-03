@@ -14,14 +14,22 @@ import '../ui/ui.dart';
 class PasswordGeneratorPanel extends StatefulWidget {
   const PasswordGeneratorPanel({
     super.key,
-    required this.session,
+    required String session,
     required this.host,
     required this.compact,
     required this.onClose,
     this.onUse,
-  });
+  }) : session = onUse == null ? null : session;
 
-  final String session;
+  const PasswordGeneratorPanel.standalone({
+    super.key,
+    required this.host,
+    required this.compact,
+    required this.onClose,
+  }) : session = null,
+       onUse = null;
+
+  final String? session;
   final EffectHost host;
   final bool compact;
   final VoidCallback onClose;
@@ -102,7 +110,8 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
   String _errorText(GeneratorErrorView error) => switch (error) {
     GeneratorErrorView.invalidOptions =>
       '请保留至少一类可用字符。排除项最多 ${_limits.maxExcludedChars} 个字符。',
-    GeneratorErrorView.staleSession => '密码库已锁定。',
+    GeneratorErrorView.staleSession =>
+      widget.session == null ? '生成器已关闭。' : '密码库已锁定。',
     GeneratorErrorView.candidateExpired => '候选密码已失效。请重新生成。',
     GeneratorErrorView.randomUnavailable => '生成失败。请重试。',
   };

@@ -572,6 +572,7 @@ impl Core {
             s.close_request = None;
             let refs = self.take_selection(s);
             self.release_access_refs(s, refs, &mut reply);
+            reply.effects.push(Effect::SetStatusItem { item: None });
             let op_id = self.diagnostics.next_op_id();
             self.diagnostics.record(
                 DiagnosticEvent::new(

@@ -9,7 +9,8 @@ pub use platform::{Platform, drive_effects, execute_effect};
 pub use types::{
     BiometricMethod, ClipboardClearResult, CloseScope, CreatedFile, FileError, FileFailure,
     FileIdentity, FileRead, FileSelection, KeychainError, KeychainFailure, KeychainPolicy,
-    MenuItemState, SaveGrant, SystemErrorDetail, SystemErrorDomain, SystemEvent, Token,
+    MenuItemState, SaveGrant, StatusItem, StatusItemAction, SystemErrorDetail, SystemErrorDomain,
+    SystemEvent, Token,
 };
 
 pub const CAPABILITIES: &[&str] = &[
@@ -31,6 +32,9 @@ pub const CAPABILITIES: &[&str] = &[
     "clipboardWrite",
     "clipboardClearIfToken",
     "setMenuItems",
+    "setStatusItem",
+    "activateWindow",
+    "hideWindow",
     "requestApplicationTermination",
     "openURL",
     "revealInFileManager",

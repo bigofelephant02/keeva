@@ -14,15 +14,25 @@ Future<bool> handleCloseRequest(
   GlobalKey<NavigatorState> navigator,
   PlatformChannel platform,
   String id,
-  CloseScopeView scope,
-) async {
+  CloseScopeView scope, {
+  required bool Function() canRequestClose,
+  required bool Function() hasUnsubmittedInput,
+}) async {
+  if (!canRequestClose()) return false;
   final window = scope == CloseScopeView.window;
   final cancelled = Completer<void>();
   DialogRoute<CloseDecisionView>? dialog;
 
-  CloseReplyView request() => requestClose(requestId: id, scope: scope);
+  CloseReplyView request() => requestClose(
+    requestId: id,
+    scope: scope,
+    unsubmitted: hasUnsubmittedInput(),
+  );
   CloseReplyView decide(CloseDecisionView decision) =>
       decideClose(requestId: id, decision: decision);
+
+  CloseReplyView resumeRequest() =>
+      canRequestClose() ? request() : decide(CloseDecisionView.continueEditing);
 
   final subscription = platform.closeRequestCancellations().listen((
     cancelledId,
@@ -56,6 +66,7 @@ Future<bool> handleCloseRequest(
             context,
             cancelled: CloseDecisionView.continueEditing,
             builder: (choose) => KConfirmation(
+              key: const Key('close-confirmation'),
               title: switch ((window, canSave)) {
                 (true, true) => '关闭窗口前保存修改？',
                 (true, false) => '放弃修改并关闭窗口？',
@@ -84,7 +95,11 @@ Future<bool> handleCloseRequest(
           ]);
           dialog = null;
           if (cancelled.isCompleted) return false;
-          result = decide(choice ?? CloseDecisionView.continueEditing);
+          result = decide(
+            canRequestClose() && choice != null
+                ? choice
+                : CloseDecisionView.continueEditing,
+          );
         case CloseReplyView_StartSave(:final reply):
           final events = await Future.any<List<EventView>>([
             host.runSave(reply),
@@ -105,11 +120,11 @@ Future<bool> handleCloseRequest(
               }
             }
           }
-          result = request();
+          result = resumeRequest();
         case CloseReplyView_WaitForSave():
           await Future.any([host.drainSaves(), cancelled.future]);
           if (cancelled.isCompleted) return false;
-          result = request();
+          result = resumeRequest();
           if (result is CloseReplyView_WaitForSave) {
             result = decide(CloseDecisionView.continueEditing);
           }

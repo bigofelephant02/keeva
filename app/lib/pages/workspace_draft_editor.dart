@@ -542,7 +542,6 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
         title: true,
         unaccepted: _localInput,
         nextEditGroup: _nextEditGroup,
-        history: _history,
         onInput: (value, group) => _apply(
           DraftChangeView(
             kind: DraftChangeKindView.setValue,
@@ -694,7 +693,6 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
       identity: identity,
       onApply: _apply,
       nextEditGroup: _nextEditGroup,
-      history: _history,
       onLocalInput: _localInput,
       onShow: () => setState(() {
         _visibleField = _visibleField == field.name ? null : field.name;
@@ -742,8 +740,9 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
             excluding: prompt != null,
             child: CallbackShortcuts(
               bindings: {
-                const SingleActivator(LogicalKeyboardKey.keyS, meta: true):
-                    _save,
+                if (defaultTargetPlatform != TargetPlatform.macOS)
+                  const SingleActivator(LogicalKeyboardKey.keyS, meta: true):
+                      _save,
                 const SingleActivator(LogicalKeyboardKey.keyS, control: true):
                     _save,
               },

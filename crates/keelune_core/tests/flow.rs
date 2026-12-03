@@ -332,3 +332,6 @@ mod create;
 
 #[path = "flow/diagnostics.rs"]
 mod diagnostics;
+
+#[path = "flow/menu.rs"]
+mod menu;

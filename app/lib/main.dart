@@ -33,6 +33,7 @@ Future<void> main() async {
     appDataDir: '$support${Platform.pathSeparator}keelune',
   );
   final navigator = GlobalKey<NavigatorState>();
+  final shell = GlobalKey<AppShellState>();
   platform.setCloseHandler(
     'applicationWillTerminate',
     () async {
@@ -47,10 +48,26 @@ Future<void> main() async {
         _ => null,
       };
       if (target == null) return false;
-      return handleCloseRequest(host, navigator, platform, id, target);
+      return handleCloseRequest(
+        host,
+        navigator,
+        platform,
+        id,
+        target,
+        canRequestClose: () => shell.currentState?.canRequestClose ?? false,
+        hasUnsubmittedInput: () =>
+            shell.currentState?.hasUnsubmittedInput ?? false,
+      );
     },
   );
-  runApp(KeeluneApp(host: host, platform: platform, navigatorKey: navigator));
+  runApp(
+    KeeluneApp(
+      host: host,
+      platform: platform,
+      navigatorKey: navigator,
+      shellKey: shell,
+    ),
+  );
   WidgetsBinding.instance.addPostFrameCallback((_) => host.run(reply));
 }
 
@@ -70,6 +87,10 @@ Future<void> settingsMain() async {
 
 KeeluneApp bindSettingsWindow(EffectHost host, PlatformChannel platform) {
   final page = GlobalKey<AppSettingsPageState>();
+  // The host can deliver the first argument before Flutter mounts the route.
+  final arguments = StreamController<String>();
+  final subscription = platform.windowArguments().listen(arguments.add);
+  arguments.onCancel = subscription.cancel;
   platform.setCloseHandler(
     'windowWillClose',
     () async {
@@ -82,6 +103,8 @@ KeeluneApp bindSettingsWindow(EffectHost host, PlatformChannel platform) {
           ..buildScope(root)
           ..finalizeTree();
       }
+      await subscription.cancel();
+      unawaited(arguments.close());
       await host.drain();
       host.dispose();
     },
@@ -95,6 +118,7 @@ KeeluneApp bindSettingsWindow(EffectHost host, PlatformChannel platform) {
     host: host,
     platform: platform,
     settingsPageKey: page,
+    windowArguments: arguments.stream,
   );
 }
 
@@ -133,20 +157,26 @@ class KeeluneApp extends StatefulWidget {
     required this.host,
     required this.platform,
     this.navigatorKey,
+    this.shellKey,
   }) : settingsWindow = false,
+       windowArguments = null,
        settingsPageKey = null;
   const KeeluneApp.settings({
     super.key,
     required this.host,
     required this.platform,
     this.settingsPageKey,
+    this.windowArguments,
   }) : settingsWindow = true,
+       shellKey = null,
        navigatorKey = null;
 
   final EffectHost host;
   final PlatformChannel platform;
   final GlobalKey<AppSettingsPageState>? settingsPageKey;
   final bool settingsWindow;
+  final Stream<String>? windowArguments;
+  final GlobalKey<AppShellState>? shellKey;
   final GlobalKey<NavigatorState>? navigatorKey;
 
   @override
@@ -256,8 +286,13 @@ class _KeeluneAppState extends State<KeeluneApp> {
               host: widget.host,
               platform: widget.platform,
               standaloneWindow: true,
+              windowArguments: widget.windowArguments,
             )
-          : AppShell(host: widget.host, platform: widget.platform),
+          : AppShell(
+              key: widget.shellKey,
+              host: widget.host,
+              platform: widget.platform,
+            ),
     );
   }
 }

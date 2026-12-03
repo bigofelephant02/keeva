@@ -9,6 +9,7 @@ mod create;
 pub mod draft;
 mod export;
 pub mod generator;
+pub mod menu;
 mod receipt_diagnostics;
 pub mod save;
 pub mod structure;
@@ -338,10 +339,12 @@ struct State {
     retired_new_writes: std::collections::HashMap<Token, String>,
     pending_diagnostic_export: Option<PendingDiagnosticExport>,
     last_diagnostic_export: Option<DiagnosticExportOutcome>,
+    standalone_generator: Option<generator::Candidate>,
     unlocked: Option<Unlocked>,
     pending_save: Option<save::Pending>,
     save_block: Option<save::SaveBlock>,
     close_request: Option<close::PendingClose>,
+    menus: menu::Bindings,
     completed_close_requests: std::collections::VecDeque<String>,
     clip: Option<Clip>,
     pending_timeout_notice: Option<Token>,
@@ -435,6 +438,8 @@ impl State {
 
     fn lock(&mut self, reply: &mut Reply, reason: LockReason) -> Vec<String> {
         self.epoch += 1;
+        self.menus.clear();
+        let had_standalone_candidate = self.standalone_generator.take().is_some();
         let vault_id = self.access.target.as_ref().map(|v| v.id.clone());
         let had_unlocked = self.unlocked.is_some();
         let should_log_lock =
@@ -485,7 +490,10 @@ impl State {
         self.revoke_save(reply);
         self.pending_timeout_notice = None;
         self.retire_clip(lock_reason, &mut reply.effects);
-        if was_unlocked || (reason != LockReason::Switched && self.access.target.is_some()) {
+        if had_standalone_candidate
+            || was_unlocked
+            || (reason != LockReason::Switched && self.access.target.is_some())
+        {
             reply.events.push(Event::Locked(reason));
         }
         if let Some(op_id) = lock_op_id {

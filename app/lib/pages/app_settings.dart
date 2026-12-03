@@ -19,6 +19,7 @@ import '../ui/settings_section.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
 import 'diagnostics_settings.dart';
+import 'native_menu.dart';
 import 'workspace_library_settings.dart';
 
 class AppSettingsPage extends StatefulWidget {
@@ -26,11 +27,13 @@ class AppSettingsPage extends StatefulWidget {
     super.key,
     required this.host,
     this.standaloneWindow = false,
+    this.windowArguments,
     this.platform = const PlatformChannel(),
   });
 
   final EffectHost host;
   final bool standaloneWindow;
+  final Stream<String>? windowArguments;
   final PlatformChannel platform;
 
   @override
@@ -98,6 +101,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
   late AppSettingsView _settings;
   late AccessView _access;
   late final StreamSubscription<void> _updates;
+  StreamSubscription<String>? _windowArguments;
   bool get _configured => _access.actions.any(
     (a) => a.kind == AccessIntentKind.quickUnlock && a.id == _access.target?.id,
   );
@@ -107,6 +111,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
   SaveBlockKindView? _saveBlock;
   bool _writable = false;
   bool _libraryBusy = false;
+  bool _diagnosticsBusy = false;
   LibrarySettingsSection? _librarySection;
   GlobalKey<LibrarySettingsDetailState> _libraryKey = GlobalKey();
 
@@ -127,6 +132,9 @@ class AppSettingsPageState extends State<AppSettingsPage> {
   @override
   void initState() {
     super.initState();
+    _windowArguments = widget.windowArguments?.listen((argument) {
+      if (argument == 'vault-general') _openVaultGeneral();
+    });
     _events = widget.host.events.listen(_onEvent);
     _updates = widget.host.changes.listen((_) => _refresh());
     _lifecycle = AppLifecycleListener(onResume: _refresh, onShow: _refresh);
@@ -135,6 +143,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
 
   @override
   void dispose() {
+    _windowArguments?.cancel();
     _events.cancel();
     _updates.cancel();
     _lifecycle.dispose();
@@ -243,8 +252,30 @@ class AppSettingsPageState extends State<AppSettingsPage> {
     }
   }
 
-  bool get _canRequestClose =>
-      !_busy && !_libraryBusy && ModalRoute.of(context)?.isCurrent == true;
+  bool get _settingsBusy => _busy || _libraryBusy || _diagnosticsBusy;
+
+  bool get _modal {
+    if (ModalRoute.of(context)?.isCurrent != true) return true;
+    final focus = FocusManager.instance.primaryFocus?.context;
+    return focus != null && MenuController.maybeOf(focus)?.isOpen == true;
+  }
+
+  bool get _canRequestClose => !_settingsBusy && !_modal;
+
+  void _openVaultGeneral() {
+    if (!_canRequestClose) return;
+    _refresh();
+    if (_library != null) _openCategory(_Category.general);
+  }
+
+  Future<void> _onMenuAction(String action) async {
+    switch (action) {
+      case 'vaultSettings':
+        _openVaultGeneral();
+      case 'closeWindow':
+        await _closeWindow();
+    }
+  }
 
   Future<bool> canLeave() async {
     if (!_canRequestClose) return false;
@@ -281,7 +312,10 @@ class AppSettingsPageState extends State<AppSettingsPage> {
   }
 
   void _openCategory(_Category category) {
-    if (_libraryKey.currentState?.finishFieldEditing() == false) return;
+    if (_settingsBusy ||
+        _libraryKey.currentState?.finishFieldEditing() == false) {
+      return;
+    }
     setState(() {
       _selected = category;
       _librarySection = category.section ?? _librarySection;
@@ -291,7 +325,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
   }
 
   void _returnToCategories() {
-    if (_libraryBusy ||
+    if (_settingsBusy ||
         _libraryKey.currentState?.finishFieldEditing() == false) {
       return;
     }
@@ -314,7 +348,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    return KWindowChrome.systemOverlay(
+    final page = KWindowChrome.systemOverlay(
       brightness: Theme.of(context).brightness,
       child: Scaffold(
         backgroundColor: ui.colors.surface,
@@ -330,7 +364,8 @@ class AppSettingsPageState extends State<AppSettingsPage> {
               final showDetail = !compact || detailOnly;
               final navWidth = compact ? box.maxWidth : KLayout.settingsSidebar;
               return PopScope<Object?>(
-                canPop: !detailOnly && !_busy && _librarySection == null,
+                canPop:
+                    !detailOnly && !_settingsBusy && _librarySection == null,
                 onPopInvokedWithResult: (popped, _) {
                   if (popped) return;
                   if (detailOnly) {
@@ -344,7 +379,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                     if (widget.standaloneWindow)
                       const SingleActivator(LogicalKeyboardKey.escape):
                           _closeWindow
-                    else if (!_libraryBusy &&
+                    else if (!_settingsBusy &&
                         (detailOnly || Navigator.canPop(context)))
                       const SingleActivator(LogicalKeyboardKey.escape):
                           detailOnly ? _returnToCategories : _leaveRoute,
@@ -401,6 +436,19 @@ class AppSettingsPageState extends State<AppSettingsPage> {
           ),
         ),
       ),
+    );
+    if (!widget.standaloneWindow) return page;
+    return NativeMenuHost(
+      host: widget.host,
+      platform: widget.platform,
+      contextForMenu: () => NativeMenuContext(
+        window: 'settings',
+        modal: _modal,
+        busy: _settingsBusy,
+        session: _session,
+      ),
+      onAction: _onMenuAction,
+      child: page,
     );
   }
 
@@ -580,7 +628,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
       iconInk: ink,
       selected: !compact && category == _selected,
       focusNode: _navFocus[category],
-      onPressed: _libraryBusy ? null : () => _openCategory(category),
+      onPressed: _settingsBusy ? null : () => _openCategory(category),
     );
   }
 
@@ -625,7 +673,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                         kind: KButtonKind.quiet,
                         glyph: Glyph.back,
                         focusNode: _backFocus,
-                        onPressed: _libraryBusy ? null : _returnToCategories,
+                        onPressed: _settingsBusy ? null : _returnToCategories,
                       ),
                       const SizedBox(width: KSpace.sm),
                     ] else if (routeBack) ...[
@@ -676,6 +724,11 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                           _Category.clipboard => _clipboard(),
                           _Category.diagnostics => DiagnosticsSettings(
                             host: widget.host,
+                            onBusyChanged: (busy) {
+                              if (mounted) {
+                                setState(() => _diagnosticsBusy = busy);
+                              }
+                            },
                           ),
                           _ => throw StateError(
                             'Expected an application category',

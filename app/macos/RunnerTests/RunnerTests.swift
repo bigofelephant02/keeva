@@ -4,7 +4,74 @@ import LocalAuthentication
 import Security
 import XCTest
 
+private final class MenuActionRecorder: NSObject {
+  private(set) var count = 0
+  @objc func record(_ sender: NSMenuItem) { count += 1 }
+}
+
+private final class TestMenuWindow: MenuWindow {
+  var shown = true
+  override var isVisible: Bool { shown }
+}
+
 final class RunnerTests: XCTestCase {
+  @MainActor
+  func testBackgroundChildCanDisableResidentActionsUntilItLeavesOrAcceptsThem() {
+    let first = TestMenuWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true)
+    let second = TestMenuWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true)
+    let windows = [first, second]
+    first.menuReferences = ["lock": "first-reference"]
+    XCTAssertFalse(MenuWindow.permitsStatusAction("lock", in: windows))
+    second.menuReferences = ["lock": "second-reference"]
+    XCTAssertTrue(MenuWindow.permitsStatusAction("lock", in: windows))
+    first.menuReferences = [:]
+    XCTAssertFalse(MenuWindow.permitsStatusAction("lock", in: windows))
+    first.shown = false
+    XCTAssertTrue(MenuWindow.permitsStatusAction("lock", in: windows))
+  }
+
+  func testMainMenuExposesTheApprovedCommandsAndShortcuts() throws {
+    let runner = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    let document = try XMLDocument(contentsOf: runner.appendingPathComponent("Runner/Base.lproj/MainMenu.xib"))
+    let menus = try XCTUnwrap(document.nodes(forXPath: "//menu[@systemMenu='main']/items/menuItem/menu") as? [XMLElement])
+    XCTAssertEqual(menus.map { $0.attribute(forName: "title")?.stringValue }, ["Keelune", "文件", "编辑", "显示", "窗口", "帮助"])
+    let file = try XCTUnwrap(menus.first { $0.attribute(forName: "title")?.stringValue == "文件" })
+    let items = try XCTUnwrap(file.nodes(forXPath: "items/menuItem[@title]") as? [XMLElement])
+    XCTAssertEqual(items.map { $0.attribute(forName: "title")?.stringValue },
+                   ["新建条目", "保存", "新建密码库…", "打开密码库…", "当前密码库设置…", "重新加载最新库", "锁定密码库", "关闭窗口"])
+    XCTAssertEqual(items.map { $0.attribute(forName: "keyEquivalent")?.stringValue ?? "" },
+                   ["n", "s", "N", "o", "", "", "l", "w"])
+    let edit = try XCTUnwrap(menus.first { $0.attribute(forName: "title")?.stringValue == "编辑" })
+    let editItems = try XCTUnwrap(edit.nodes(forXPath: "items/menuItem[@title]") as? [XMLElement])
+    XCTAssertEqual(editItems.map { $0.attribute(forName: "title")?.stringValue },
+                   ["撤销", "重做", "剪切", "拷贝", "粘贴", "删除", "全选", "编辑条目", "移入回收站", "搜索密码库…"])
+  }
+
+  @MainActor
+  func testCommandEquivalentUsesTheNativeItemOnceAndConsumesDisabledCommands() throws {
+    let application = NSApplication.shared
+    let previous = application.mainMenu
+    defer { application.mainMenu = previous }
+    let main = NSMenu()
+    let file = NSMenu(title: "文件")
+    file.autoenablesItems = false
+    main.addItem(withTitle: "文件", action: nil, keyEquivalent: "").submenu = file
+    let action = MenuActionRecorder()
+    let item = file.addItem(withTitle: "保存", action: #selector(MenuActionRecorder.record(_:)), keyEquivalent: "s")
+    item.identifier = .init("save")
+    item.target = action
+    application.mainMenu = main
+    let window = MenuWindow(contentRect: .zero, styleMask: .titled, backing: .buffered, defer: true)
+    let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+                                               timestamp: 0, windowNumber: 0, context: nil,
+                                               characters: "s", charactersIgnoringModifiers: "s", isARepeat: false, keyCode: 1))
+    XCTAssertTrue(window.performKeyEquivalent(with: event))
+    XCTAssertEqual(action.count, 1)
+    item.isEnabled = false
+    XCTAssertTrue(window.performKeyEquivalent(with: event))
+    XCTAssertEqual(action.count, 1)
+  }
+
   func testSettingsWindowRestoresUserSizeAndPosition() {
     let frame = NSRect(x: -1150, y: 40, width: 920, height: 704)
     let visible = NSRect(x: -1280, y: 0, width: 1280, height: 800)
@@ -319,9 +386,20 @@ final class RunnerTests: XCTestCase {
     try body(directory)
   }
 
-  func testClosingChannelCancelsProtectedReadsAndStillAllowsCleanup() async throws {
+  func testHidingWindowAllowsAnotherProtectedReadAfterCancellation() async throws {
     let store = SecureStore(service: "tech.taicheng.keelune.contracts." + UUID().uuidString)
     store.cancelAuthentication()
+    do {
+      _ = try await store.get("absent", prompt: "Synthetic contract read")
+      XCTFail("The synthetic account must be absent")
+    } catch {
+      XCTAssertEqual((error as? SecureStore.Failure)?.kind, .notFound)
+    }
+  }
+
+  func testClosingChannelCancelsProtectedReadsAndStillAllowsCleanup() async throws {
+    let store = SecureStore(service: "tech.taicheng.keelune.contracts." + UUID().uuidString)
+    store.cancelAuthentication(closingStore: true)
     do {
       _ = try await store.get("absent", prompt: "Synthetic contract read")
       XCTFail("A closing store must reject new protected reads")
@@ -362,7 +440,7 @@ final class RunnerTests: XCTestCase {
     await fulfillment(of: [started], timeout: 3)
     let before = await XCTWaiter.fulfillment(of: [returnedBeforeClose], timeout: 1)
     XCTAssertEqual(before, .timedOut, "The protected read must be pending at shutdown")
-    store.cancelAuthentication()
+    store.cancelAuthentication(closingStore: true)
     await fulfillment(of: [finished], timeout: 3)
   }
 

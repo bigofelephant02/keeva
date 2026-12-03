@@ -663,7 +663,10 @@ void main() {
       t.binding.defaultBinaryMessenger.setMockMethodCallHandler(methodChannel, (
         call,
       ) async {
-        calls.add(call.method);
+        if (call.method == 'startWindowDrag' ||
+            call.method == 'performTitlebarDoubleClick') {
+          calls.add(call.method);
+        }
         if (call.method == 'windowInsets') {
           if (initialQuery) {
             initialQuery = false;
@@ -783,7 +786,10 @@ void main() {
       t.binding.defaultBinaryMessenger.setMockMethodCallHandler(methodChannel, (
         call,
       ) async {
-        calls.add(call.method);
+        if (call.method == 'startWindowDrag' ||
+            call.method == 'performTitlebarDoubleClick') {
+          calls.add(call.method);
+        }
         if (call.method == 'windowInsets') {
           return {
             'topInset': macTitlebarHeight,

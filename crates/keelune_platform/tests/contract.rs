@@ -19,6 +19,34 @@ use std::collections::BTreeSet;
 use zeroize::Zeroizing;
 
 #[test]
+fn status_item_survives_window_visibility_changes_until_removed() {
+    use keelune_platform::{StatusItem, StatusItemAction};
+    let mut host = FakePlatform::default();
+    let menu = StatusItem {
+        header: "synthetic".into(),
+        actions: vec![StatusItemAction {
+            id: "action-1".into(),
+            title: "Show".into(),
+            enabled: true,
+        }],
+    };
+    execute_effect(
+        &mut host,
+        Effect::SetStatusItem {
+            item: Some(menu.clone()),
+        },
+    );
+    execute_effect(&mut host, Effect::ActivateWindow);
+    assert!(host.window_visible);
+    execute_effect(&mut host, Effect::HideWindow);
+    assert!(!host.window_visible);
+    assert_eq!(host.status_item.as_ref(), Some(&menu));
+    assert!(!host.termination_requested);
+    execute_effect(&mut host, Effect::SetStatusItem { item: None });
+    assert!(host.status_item.is_none());
+}
+
+#[test]
 fn capability_inventory_matches_effects() {
     use Effect::*;
     let token = 0;
@@ -91,6 +119,9 @@ fn capability_inventory_matches_effects() {
         },
         RevealInFileManager { reference },
         SetMenuItems { items: vec![] },
+        SetStatusItem { item: None },
+        ActivateWindow,
+        HideWindow,
         RequestApplicationTermination,
     ];
     let declared: BTreeSet<_> = CAPABILITIES.iter().copied().collect();
@@ -185,6 +216,7 @@ fn native_and_flutter_channel_events_match_bidirectionally() {
         "menuSelected",
         "stateChanged",
         "windowInsetsChanged",
+        "windowArgument",
     ]
     .into_iter()
     .collect();

@@ -341,16 +341,7 @@ impl Core {
     pub fn structure_undo_state(&self, session: &str) -> Result<structure::UndoState, Error> {
         self.with(|state| {
             let vault = workspace::unlocked(state, session).map_err(|_| Error::Stale)?;
-            let writable = state.active_save_block().is_none()
-                && workspace::write_restriction(state, vault).is_none()
-                && state.pending_save.is_none()
-                && !vault.drafts.has_draft();
-            let version = vault
-                .draft_auth
-                .as_ref()
-                .filter(|_| writable)
-                .map(|auth| auth.source_version());
-            Ok(vault.structure_history.state(vault.snapshot, version))
+            Ok(state.structure_history(vault))
         })
     }
 
@@ -677,12 +668,7 @@ impl Core {
         operation: Operation,
         original: FileVersion,
     ) -> Result<Reply, Error> {
-        if state.pending_save.is_some()
-            || state
-                .unlocked
-                .as_ref()
-                .is_some_and(|vault| vault.credential_picker.generating())
-        {
+        if state.save_in_progress() {
             return Err(Error::Busy);
         }
         let (reference, library) = {
@@ -745,6 +731,27 @@ fn save_workspace<'a>(state: &'a State, session: &str) -> Result<&'a super::Unlo
 }
 
 impl State {
+    pub(super) fn structure_history(&self, vault: &super::Unlocked) -> structure::UndoState {
+        let writable = self.active_save_block().is_none()
+            && workspace::write_restriction(self, vault).is_none()
+            && !self.save_in_progress()
+            && !vault.drafts.has_draft();
+        let version = vault
+            .draft_auth
+            .as_ref()
+            .filter(|_| writable)
+            .map(|auth| auth.source_version());
+        vault.structure_history.state(vault.snapshot, version)
+    }
+
+    pub(super) fn save_in_progress(&self) -> bool {
+        self.pending_save.is_some()
+            || self
+                .unlocked
+                .as_ref()
+                .is_some_and(|v| v.credential_picker.generating())
+    }
+
     pub(super) fn active_save_block(&self) -> Option<&SaveBlock> {
         let current = self.access.target.as_ref().map(|t| t.id.as_str());
         self.save_block

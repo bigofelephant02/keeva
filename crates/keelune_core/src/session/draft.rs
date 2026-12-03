@@ -453,6 +453,21 @@ impl Store {
             .is_some_and(|record| record.binding.dirty)
     }
 
+    pub(super) fn current_revision(&self, session: &str) -> Option<Revision> {
+        self.record
+            .as_ref()
+            .map(|record| record.binding.revision(session))
+    }
+
+    pub(super) fn menu_history(&self, session: &str) -> Option<(Revision, bool, bool)> {
+        let record = self.record.as_ref()?;
+        Some((
+            record.binding.revision(session),
+            !record.payload.history.undo.is_empty(),
+            !record.payload.history.redo.is_empty(),
+        ))
+    }
+
     pub(super) fn close_revision(&self, session: &str) -> Option<Revision> {
         self.record
             .as_ref()
@@ -793,7 +808,7 @@ impl Core {
             let current = unlocked
                 .generator
                 .as_ref()
-                .filter(|item| item.id == candidate);
+                .filter(|item| item.id == candidate && item.revision.as_ref() == Some(revision));
             let value = current.map(|item| item.value.clone());
             let fingerprint = digest(&("generated password", candidate))?;
             let view = unlocked.drafts.accept(

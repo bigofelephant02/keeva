@@ -178,8 +178,31 @@ class PlatformChannel {
       _methods.invokeMethod<void>('stateChanged');
 
   /// 应用各菜单项的可用状态。
-  Future<void> setMenuItems(Map<String, bool> items) =>
-      _methods.invokeMethod<void>('setMenuItems', items);
+  Future<void> setMenuItems(
+    Map<String, bool> items, {
+    Map<String, String> references = const {},
+  }) => _methods.invokeMethod<void>('setMenuItems', {
+    'items': [
+      for (final item in items.entries)
+        {
+          'id': item.key,
+          'enabled': item.value,
+          'reference': ?references[item.key],
+        },
+    ],
+  });
+
+  Future<void> setStatusItem(Map<String, Object?>? item) =>
+      _methods.invokeMethod<void>('setStatusItem', item);
+
+  Future<void> activateWindow() =>
+      _methods.invokeMethod<void>('activateWindow');
+
+  Future<void> hideWindow() => _methods.invokeMethod<void>('hideWindow');
+
+  Stream<String> windowArguments() => _stream
+      .where((e) => e is Map && e['event'] == 'windowArgument')
+      .map((e) => (e! as Map)['argument']! as String);
 
   Future<void> requestApplicationTermination() =>
       _methods.invokeMethod<void>('requestApplicationTermination');
@@ -204,12 +227,17 @@ class PlatformChannel {
   }
 
   /// 打开或聚焦由 Dart 入口 [main] 驱动的窗口；同一 [id] 只开一个。桌面可选能力。
-  Future<void> openWindow(String main, String id, {required String title}) =>
-      _methods.invokeMethod<void>('openWindow', {
-        'main': main,
-        'id': id,
-        'title': title,
-      });
+  Future<void> openWindow(
+    String main,
+    String id, {
+    required String title,
+    String? argument,
+  }) => _methods.invokeMethod<void>('openWindow', {
+    'main': main,
+    'id': id,
+    'title': title,
+    'argument': ?argument,
+  });
 
   /// 关闭发起调用的附加窗口。
   Future<void> closeWindow() => _methods.invokeMethod<void>('closeWindow');

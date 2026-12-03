@@ -15,8 +15,18 @@ impl State {
         if self.unlocked.is_none() {
             return Err(OpenError::StaleSession);
         }
-        let token = self.token();
         let vault_id = self.access.target.as_ref().map(|v| v.id.clone());
+        Ok(self.queue_clipboard_write(text, source, field, vault_id))
+    }
+
+    pub(super) fn queue_clipboard_write(
+        &mut self,
+        text: Zeroizing<String>,
+        source: ClipboardSource,
+        field: ClipboardField,
+        vault_id: Option<String>,
+    ) -> Reply {
+        let token = self.token();
         let mut effects = vec![];
         self.pending_timeout_notice = None;
         self.retire_clip(DiagnosticReason::Superseded, &mut effects);
@@ -46,10 +56,10 @@ impl State {
             text,
             concealed: true,
         });
-        Ok(Reply {
+        Reply {
             effects,
             events: vec![],
-        })
+        }
     }
 
     /// Drop live clipboard state on lock, replacement, or expiry. A claimed write

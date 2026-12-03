@@ -63,6 +63,9 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | 桌面窗口 | `openWindow(main, id, title)` 打开附加窗口。相同标识的窗口已打开时，将它置前。`closeWindow` 关闭调用方的附加窗口。宿主在销毁窗口引擎前通知 `windowWillClose`。 |
 | 窗口外框（仅 UI 通道） | 与 `openWindow`、`closeWindow`、`stateChanged` 同属仅 UI 使用的窗口端口，不作为 Rust 效果指令。`windowInsets` 查询顶栏边距、窗口坐标下的系统控制区矩形列表，以及画布是否延伸至标题栏下；未实现的平台返回零边距与 `false`。`windowInsetsChanged` 在缩放、全屏、分辨率变化或按钮布局变化时由宿主主动推送新尺寸。`startWindowDrag` 从当前指针按下发起系统窗口拖动。`performTitlebarDoubleClick` 执行系统标题栏双击动作（macOS 读取用户 `AppleActionOnDoubleClick` 设置）。Windows 与 Linux 宿主后续按同一端口接入，不修改 Flutter 布局代码。 |
 | 窗口间通知 | `stateChanged` 通知其他窗口重新读取共享状态。通知不携带业务数据。各窗口从同一 Rust 会话获取最新投影。 |
+| 常驻菜单 | `setStatusItem` 以只读标题和动作列表（`id`、`title`、`enabled`）安装或更新系统图标。空值移除图标。选择动作沿用 `menuSelected`，返回不透明引用。 |
+| 主窗口 | `activateWindow` 显示主窗口并置前。`hideWindow` 隐藏主窗口并保留引擎。Rust 放行主窗口关闭时先锁库。获准退出后移除图标，再结束进程。 |
+| 附加窗口参数 | `openWindow` 可带不透明 `argument`。窗口收到参数后由 UI 解释。未带参数时只打开或聚焦窗口。 |
 | 菜单与退出 | `setMenuItems` 应用 Rust 返回的菜单状态。宿主上报 `menuSelected`、菜单打开、快捷键和 `requestClose(requestId, scope)`。`requestApplicationTermination` 向系统提交退出请求。 |
 | 系统事件 | 宿主上报锁屏、睡眠、唤醒、激活和失活。`fileDropped` 只上报文件的不透明句柄，不接收目录。 |
 | 外部打开 | `openURL` 只接受 `http` 和 `https`。`revealInFileManager` 显示并选中文件。引用解析在后台执行。 |
@@ -75,17 +78,6 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 > 核对与替换不是同一个原子操作。其他进程若在两步之间写入，Keelune 可能覆盖其修改。读回验证不能发现已被覆盖的写入。
 
 **关闭与退出。** Rust 根据请求范围、草稿与在途保存返回 `Allow`、`Confirm` 或 `Saving`。用户选择继续编辑或保存失败时，宿主回报取消。保存须等待读回验证。宿主按原请求标识完成系统回执。同一请求只完成一次。回复故障或超时应取消本次请求，不得把未知结果当成放行。宿主超时时上报 `closeRequestCancelled` 和原请求标识。放行关闭主窗口时锁定当前库。关闭附加窗口只结束该窗口的展示。仅在批准退出后执行 `shutdown`。
-
-### 计划中的桌面窗口能力
-
-下表为 macOS 常驻交互的设计目标。尚未登记为已接通端口。实施前更新能力清单、能力定义及 Swift、Dart 的双向合约测试。业务动作和命令引用与系统菜单共用，见[菜单状态](ui.md#macos-系统菜单)。
-
-| 系统操作 | 输入和回执 |
-| --- | --- |
-| 安装、更新或移除常驻菜单图标 | macOS 用 `NSStatusItem` 显示图标。系统按传入的只读标题、动作和启用状态显示菜单，仅回传所选项目的不透明引用。 |
-| 显示、置前或隐藏主窗口 | 平台执行指定的窗口动作。已显示时只置前。隐藏后进程仍驻留。自动填充的唤起请求复用同一显示能力。 |
-
-关闭请求沿用现有审批流程。Rust 放行关闭主窗口时先锁库并撤销在途结果，再要求隐藏主窗口。常驻菜单的打开操作恢复窗口。关闭设置只关闭该窗口。退出获准后，宿主移除常驻图标并结束进程。Swift 不决定有无草稿、库是否锁定或某项命令是否可用。
 
 ### 诊断日志边界
 

@@ -34,6 +34,9 @@ class _PendingReleasePlatform extends PlatformChannel {
   final releases = <String>[];
 
   @override
+  Stream<String> windowArguments() => const Stream.empty();
+
+  @override
   Future<void> releaseReference(String reference) {
     releases.add(reference);
     return receipt.future;

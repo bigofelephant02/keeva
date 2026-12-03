@@ -825,6 +825,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     _intro.dispose();
     _recentScroll.dispose();
 
+    _password.clear();
     _password.dispose();
     _passwordFocus.dispose();
     _keyFileFocus.dispose();

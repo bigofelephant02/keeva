@@ -20,6 +20,7 @@ struct Host {
     refs: HashMap<String, PathBuf>,
     sequence: usize,
     deny_next_access: bool,
+    status_item_removals: usize,
 }
 
 impl Host {
@@ -101,6 +102,10 @@ impl Host {
                         self.refs.remove(&reference).is_some(),
                         "a reference must be released once"
                     );
+                    continue;
+                }
+                EffectView::SetStatusItem { item: None } => {
+                    self.status_item_removals += 1;
                     continue;
                 }
                 EffectView::WakeAt { .. } => continue,
@@ -200,5 +205,7 @@ fn reauthorize_preserves_file_identity_and_compound_unlock_survives_history_remo
     let other = access_view().target.unwrap();
     assert_ne!(other.id, row.id);
     assert_eq!(other.kdbx_minor, Some(1));
+    assert_eq!(host.status_item_removals, 0);
     host.drive(shutdown());
+    assert_eq!(host.status_item_removals, 1);
 }

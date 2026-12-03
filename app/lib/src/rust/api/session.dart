@@ -20,9 +20,11 @@ part 'session.freezed.dart';
 CloseReplyView requestClose({
   required String requestId,
   required CloseScopeView scope,
+  bool? unsubmitted,
 }) => RustLib.instance.api.crateApiSessionRequestClose(
   requestId: requestId,
   scope: scope,
+  unsubmitted: unsubmitted,
 );
 
 CloseReplyView decideClose({
@@ -216,6 +218,10 @@ sealed class EffectView with _$EffectView {
       EffectView_RevealInFileManager;
   const factory EffectView.setMenuItems({required List<MenuItemView> items}) =
       EffectView_SetMenuItems;
+  const factory EffectView.setStatusItem({StatusItemView? item}) =
+      EffectView_SetStatusItem;
+  const factory EffectView.activateWindow() = EffectView_ActivateWindow;
+  const factory EffectView.hideWindow() = EffectView_HideWindow;
   const factory EffectView.requestApplicationTermination() =
       EffectView_RequestApplicationTermination;
   const factory EffectView.wakeAt({required BigInt atMs}) = EffectView_WakeAt;
@@ -538,6 +544,48 @@ class SaveGrantView {
           token == other.token &&
           displayName == other.displayName &&
           directory == other.directory;
+}
+
+class StatusItemActionView {
+  final String id;
+  final String title;
+  final bool enabled;
+
+  const StatusItemActionView({
+    required this.id,
+    required this.title,
+    required this.enabled,
+  });
+
+  @override
+  int get hashCode => id.hashCode ^ title.hashCode ^ enabled.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is StatusItemActionView &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          title == other.title &&
+          enabled == other.enabled;
+}
+
+class StatusItemView {
+  final String header;
+  final List<StatusItemActionView> actions;
+
+  const StatusItemView({required this.header, required this.actions});
+
+  @override
+  int get hashCode => header.hashCode ^ actions.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is StatusItemView &&
+          runtimeType == other.runtimeType &&
+          header == other.header &&
+          actions == other.actions;
 }
 
 enum SystemErrorDomainView { cocoa, posix, localAuthentication, osStatus }

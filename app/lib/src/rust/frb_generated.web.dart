@@ -9,6 +9,7 @@
 import 'api/access.dart';
 import 'api/diagnostics.dart';
 import 'api/generator.dart';
+import 'api/menu.dart';
 import 'api/session.dart';
 import 'api/totp.dart';
 import 'api/vault.dart';
@@ -68,6 +69,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool dco_decode_bool(dynamic raw);
+
+  @protected
+  BoundMenuItemView dco_decode_bound_menu_item_view(dynamic raw);
 
   @protected
   AccessIntent dco_decode_box_autoadd_access_intent(dynamic raw);
@@ -162,6 +166,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  MenuContextView dco_decode_box_autoadd_menu_context_view(dynamic raw);
+
+  @protected
   OpenErrorView dco_decode_box_autoadd_open_error_view(dynamic raw);
 
   @protected
@@ -183,6 +190,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SaveGrantView dco_decode_box_autoadd_save_grant_view(dynamic raw);
+
+  @protected
+  StatusItemView dco_decode_box_autoadd_status_item_view(dynamic raw);
 
   @protected
   StructureDecisionView dco_decode_box_autoadd_structure_decision_view(
@@ -432,6 +442,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<AccessAction> dco_decode_list_access_action(dynamic raw);
 
   @protected
+  List<BoundMenuItemView> dco_decode_list_bound_menu_item_view(dynamic raw);
+
+  @protected
   List<BrowseEntryView> dco_decode_list_browse_entry_view(dynamic raw);
 
   @protected
@@ -469,6 +482,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<StatusItemActionView> dco_decode_list_status_item_action_view(
+    dynamic raw,
+  );
+
+  @protected
   List<StructureDestinationChoiceView>
   dco_decode_list_structure_destination_choice_view(dynamic raw);
 
@@ -488,7 +506,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LockReasonView dco_decode_lock_reason_view(dynamic raw);
 
   @protected
+  MenuContextView dco_decode_menu_context_view(dynamic raw);
+
+  @protected
   MenuItemView dco_decode_menu_item_view(dynamic raw);
+
+  @protected
+  MenuResultView dco_decode_menu_result_view(dynamic raw);
+
+  @protected
+  MenuSnapshotView dco_decode_menu_snapshot_view(dynamic raw);
 
   @protected
   OpenErrorView dco_decode_open_error_view(dynamic raw);
@@ -574,6 +601,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SaveGrantView? dco_decode_opt_box_autoadd_save_grant_view(dynamic raw);
 
   @protected
+  StatusItemView? dco_decode_opt_box_autoadd_status_item_view(dynamic raw);
+
+  @protected
   StructureDestinationChoiceView?
   dco_decode_opt_box_autoadd_structure_destination_choice_view(dynamic raw);
 
@@ -651,6 +681,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ScopeKindView dco_decode_scope_kind_view(dynamic raw);
+
+  @protected
+  StatusItemActionView dco_decode_status_item_action_view(dynamic raw);
+
+  @protected
+  StatusItemView dco_decode_status_item_view(dynamic raw);
 
   @protected
   StrengthView dco_decode_strength_view(dynamic raw);
@@ -802,6 +838,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
+  BoundMenuItemView sse_decode_bound_menu_item_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   AccessIntent sse_decode_box_autoadd_access_intent(
     SseDeserializer deserializer,
   );
@@ -926,6 +967,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  MenuContextView sse_decode_box_autoadd_menu_context_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   OpenErrorView sse_decode_box_autoadd_open_error_view(
     SseDeserializer deserializer,
   );
@@ -955,6 +1001,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SaveGrantView sse_decode_box_autoadd_save_grant_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StatusItemView sse_decode_box_autoadd_status_item_view(
     SseDeserializer deserializer,
   );
 
@@ -1274,6 +1325,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<BoundMenuItemView> sse_decode_list_bound_menu_item_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<BrowseEntryView> sse_decode_list_browse_entry_view(
     SseDeserializer deserializer,
   );
@@ -1323,6 +1379,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<StatusItemActionView> sse_decode_list_status_item_action_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<StructureDestinationChoiceView>
   sse_decode_list_structure_destination_choice_view(
     SseDeserializer deserializer,
@@ -1346,7 +1407,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LockReasonView sse_decode_lock_reason_view(SseDeserializer deserializer);
 
   @protected
+  MenuContextView sse_decode_menu_context_view(SseDeserializer deserializer);
+
+  @protected
   MenuItemView sse_decode_menu_item_view(SseDeserializer deserializer);
+
+  @protected
+  MenuResultView sse_decode_menu_result_view(SseDeserializer deserializer);
+
+  @protected
+  MenuSnapshotView sse_decode_menu_snapshot_view(SseDeserializer deserializer);
 
   @protected
   OpenErrorView sse_decode_open_error_view(SseDeserializer deserializer);
@@ -1458,6 +1528,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  StatusItemView? sse_decode_opt_box_autoadd_status_item_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   StructureDestinationChoiceView?
   sse_decode_opt_box_autoadd_structure_destination_choice_view(
     SseDeserializer deserializer,
@@ -1551,6 +1626,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ScopeKindView sse_decode_scope_kind_view(SseDeserializer deserializer);
+
+  @protected
+  StatusItemActionView sse_decode_status_item_action_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StatusItemView sse_decode_status_item_view(SseDeserializer deserializer);
 
   @protected
   StrengthView sse_decode_strength_view(SseDeserializer deserializer);
@@ -1749,6 +1832,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_bound_menu_item_view(
+    BoundMenuItemView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_access_intent(
     AccessIntent self,
     SseSerializer serializer,
@@ -1902,6 +1991,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_menu_context_view(
+    MenuContextView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_open_error_view(
     OpenErrorView self,
     SseSerializer serializer,
@@ -1940,6 +2035,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_save_grant_view(
     SaveGrantView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_status_item_view(
+    StatusItemView self,
     SseSerializer serializer,
   );
 
@@ -2343,6 +2444,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_bound_menu_item_view(
+    List<BoundMenuItemView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_browse_entry_view(
     List<BrowseEntryView> self,
     SseSerializer serializer,
@@ -2409,6 +2516,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_status_item_action_view(
+    List<StatusItemActionView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_structure_destination_choice_view(
     List<StructureDestinationChoiceView> self,
     SseSerializer serializer,
@@ -2439,7 +2552,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_menu_context_view(
+    MenuContextView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_menu_item_view(MenuItemView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_menu_result_view(
+    MenuResultView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_menu_snapshot_view(
+    MenuSnapshotView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_open_error_view(OpenErrorView self, SseSerializer serializer);
@@ -2571,6 +2702,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_status_item_view(
+    StatusItemView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_structure_destination_choice_view(
     StructureDestinationChoiceView? self,
     SseSerializer serializer,
@@ -2677,6 +2814,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_scope_kind_view(ScopeKindView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_status_item_action_view(
+    StatusItemActionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_status_item_view(
+    StatusItemView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_strength_view(StrengthView self, SseSerializer serializer);

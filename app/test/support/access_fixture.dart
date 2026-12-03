@@ -1,5 +1,6 @@
 // Synthetic view and replies for page tests. Rust flow tests own file and KDBX behavior.
 import 'package:keelune/src/rust/api/access.dart';
+import 'package:keelune/src/rust/api/menu.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
@@ -11,6 +12,38 @@ const unchanged = ReplyView(changed: false, effects: [], events: []);
 const changed = ReplyView(changed: true, effects: [], events: []);
 
 class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
+  // Tests supply the Rust projection and resolution independently. Keep all
+  // command policy, history selection and stale-reference checks in Rust.
+  List<BoundMenuItemView> menuItems = const [];
+  final menuContexts = <MenuContextView>[];
+  final menuExecutions = <({String reference, MenuContextView context})>[];
+  final menuResults = <String, MenuResultView Function()>{};
+
+  void resetMenu() {
+    menuItems = const [];
+    menuContexts.clear();
+    menuExecutions.clear();
+    menuResults.clear();
+  }
+
+  @override
+  MenuSnapshotView crateApiMenuMenuSnapshot({
+    required MenuContextView context,
+  }) {
+    menuContexts.add(context);
+    return MenuSnapshotView(items: menuItems, reply: unchanged);
+  }
+
+  @override
+  MenuResultView crateApiMenuMenuExecute({
+    required String reference,
+    required MenuContextView context,
+  }) {
+    menuExecutions.add((reference: reference, context: context));
+    return menuResults[reference]?.call() ??
+        const MenuResultView(reply: unchanged);
+  }
+
   List<VaultSummary> recent = const [];
   VaultSummary? target;
   AccessPhase phase = AccessPhase.welcome;

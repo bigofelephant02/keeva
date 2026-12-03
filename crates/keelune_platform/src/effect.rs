@@ -1,7 +1,7 @@
 use crate::{
     BiometricMethod, ClipboardClearResult, CreatedFile, FileError, FileIdentity, FileRead,
-    FileSelection, KeychainError, KeychainPolicy, MenuItemState, SaveGrant, SystemErrorDetail,
-    Token,
+    FileSelection, KeychainError, KeychainPolicy, MenuItemState, SaveGrant, StatusItem,
+    SystemErrorDetail, Token,
 };
 use std::fmt;
 use zeroize::Zeroizing;
@@ -86,6 +86,11 @@ pub enum Effect {
     SetMenuItems {
         items: Vec<MenuItemState>,
     },
+    SetStatusItem {
+        item: Option<StatusItem>,
+    },
+    ActivateWindow,
+    HideWindow,
     RequestApplicationTermination,
     WakeAt {
         at_ms: u64,
@@ -114,6 +119,9 @@ impl Effect {
             Self::OpenUrl { .. } => "openURL",
             Self::RevealInFileManager { .. } => "revealInFileManager",
             Self::SetMenuItems { .. } => "setMenuItems",
+            Self::SetStatusItem { .. } => "setStatusItem",
+            Self::ActivateWindow => "activateWindow",
+            Self::HideWindow => "hideWindow",
             Self::RequestApplicationTermination => "requestApplicationTermination",
             Self::WakeAt { .. } => return None,
         })

@@ -1,5 +1,5 @@
-//! Keep generated candidates bound to the active session.
-use super::{ClipboardField, ClipboardSource, Core, Reply, State, Token, Unlocked};
+//! Keep standalone and editor candidates separate.
+use super::{ClipboardField, ClipboardSource, Core, Reply, State, Token, draft::Revision};
 use crate::credential_generator;
 pub use crate::credential_generator::{LIMITS, Limits, Request, Separator};
 use zeroize::Zeroizing;
@@ -23,62 +23,77 @@ impl From<credential_generator::Error> for Error {
 
 #[derive(Clone)]
 pub struct Candidate {
+    pub(super) revision: Option<Revision>,
     pub id: Token,
     pub value: Zeroizing<String>,
     pub entropy_bits: u32,
 }
 
-fn active<'a>(state: &'a mut State, session: &str) -> Result<&'a mut Unlocked, Error> {
-    state
-        .unlocked
-        .as_mut()
-        .filter(|unlocked| unlocked.workspace == session)
-        .ok_or(Error::StaleSession)
+impl State {
+    fn generator_slot(&mut self, session: Option<&str>) -> Result<&mut Option<Candidate>, Error> {
+        if !self.access.started || self.access.stopped {
+            return Err(Error::StaleSession);
+        }
+        match session {
+            None => Ok(&mut self.standalone_generator),
+            Some(session) => self
+                .unlocked
+                .as_mut()
+                .filter(|vault| vault.workspace == session)
+                .map(|vault| &mut vault.generator)
+                .ok_or(Error::StaleSession),
+        }
+    }
 }
 
 impl Core {
-    pub fn generator_generate(&self, session: &str, request: Request) -> Result<Candidate, Error> {
+    pub fn generator_generate(
+        &self,
+        session: Option<&str>,
+        request: Request,
+    ) -> Result<Candidate, Error> {
         self.with(|state| {
-            active(state, session)?.generator = None;
+            let id = state.token();
+            let revision = session
+                .and_then(|session| state.unlocked.as_ref()?.drafts.current_revision(session));
+            let slot = state.generator_slot(session)?;
+            *slot = None;
             let (value, entropy_bits) = credential_generator::generate(request)?;
             let candidate = Candidate {
-                id: state.token(),
+                revision,
+                id,
                 value,
                 entropy_bits,
             };
-            active(state, session)?.generator = Some(candidate.clone());
+            *slot = Some(candidate.clone());
             Ok(candidate)
         })
     }
 
-    pub fn generator_copy(&self, session: &str, id: Token) -> Result<Reply, Error> {
+    pub fn generator_copy(&self, session: Option<&str>, id: Token) -> Result<Reply, Error> {
         self.with(|state| {
-            let value = active(state, session)?
-                .generator
+            let value = state
+                .generator_slot(session)?
                 .as_ref()
                 .filter(|candidate| candidate.id == id)
                 .ok_or(Error::CandidateExpired)?
                 .value
                 .clone();
-            state
-                .copy_text(
-                    value,
-                    ClipboardSource::Generator,
-                    ClipboardField::GeneratedPassword,
-                )
-                .map_err(|_| Error::StaleSession)
+            let vault_id =
+                session.and_then(|_| state.access.target.as_ref().map(|vault| vault.id.clone()));
+            Ok(state.queue_clipboard_write(
+                value,
+                ClipboardSource::Generator,
+                ClipboardField::GeneratedPassword,
+                vault_id,
+            ))
         })
     }
 
-    pub fn generator_discard(&self, session: &str, id: Token) {
+    pub fn generator_discard(&self, session: Option<&str>, id: Token) {
         self.with(|state| {
-            if let Ok(unlocked) = active(state, session)
-                && unlocked
-                    .generator
-                    .as_ref()
-                    .is_some_and(|candidate| candidate.id == id)
-            {
-                unlocked.generator = None;
+            if let Ok(slot) = state.generator_slot(session) {
+                slot.take_if(|candidate| candidate.id == id);
             }
         });
     }
@@ -101,11 +116,121 @@ mod tests {
     }
 
     #[test]
+    fn standalone_copy_requires_a_running_app_and_expires_with_clipboard_ownership() {
+        let core = crate::Core::new();
+        assert_eq!(
+            core.generator_generate(None, default_random()).err(),
+            Some(Error::StaleSession)
+        );
+        let dir = crate::recent::tests::temp_dir();
+        core.start(dir.clone());
+        let first = core.generator_generate(None, default_random()).unwrap();
+        let current = core.generator_generate(None, default_random()).unwrap();
+        assert_eq!(
+            core.generator_copy(None, first.id).err(),
+            Some(Error::CandidateExpired)
+        );
+        core.generator_discard(None, first.id);
+        let reply = core.generator_copy(None, current.id).unwrap();
+        let [
+            Effect::ClipboardWrite {
+                token,
+                text,
+                concealed: true,
+            },
+        ] = reply.effects.as_slice()
+        else {
+            panic!("expected concealed clipboard write")
+        };
+        assert!(text.as_str() == current.value.as_str());
+        assert!(core.claim_effect(*token));
+        assert!(!core.claim_effect(*token));
+        let owner = "synthetic-owner".to_owned();
+        let receipt = core.report(
+            crate::Outcome::ClipboardWritten {
+                token: *token,
+                clipboard_token: Some(owner.clone()),
+            },
+            10,
+        );
+        assert!(receipt.effects.contains(&Effect::WakeAt { at_ms: 30_010 }));
+        let timeout = core.report(crate::Outcome::Woke, 30_010);
+        assert!(timeout.effects.contains(&Effect::ClipboardClearIfToken {
+            token: *token,
+            clipboard_token: owner
+        }));
+        core.generator_discard(None, current.id);
+        assert_eq!(
+            core.generator_copy(None, current.id).err(),
+            Some(Error::CandidateExpired)
+        );
+        let pending = core.generator_generate(None, default_random()).unwrap();
+        core.shutdown();
+        assert_eq!(
+            core.generator_copy(None, pending.id).err(),
+            Some(Error::StaleSession)
+        );
+        assert_eq!(
+            core.generator_generate(None, default_random()).err(),
+            Some(Error::StaleSession)
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn screen_lock_on_welcome_dismisses_the_visible_standalone_candidate() {
+        let core = crate::Core::new();
+        let dir = tempfile::tempdir().unwrap();
+        core.start(dir.path().into());
+        let candidate = core.generator_generate(None, default_random()).unwrap();
+        let reply = core.system_event(crate::SystemEvent::ScreenLocked);
+        assert!(
+            reply
+                .events
+                .contains(&crate::Event::Locked(crate::LockReason::ScreenLocked))
+        );
+        assert_eq!(
+            core.generator_copy(None, candidate.id).err(),
+            Some(Error::CandidateExpired)
+        );
+    }
+
+    #[test]
+    fn standalone_and_editor_candidates_are_isolated_and_lock_revokes_pending_copy() {
+        let core = unlocked(0);
+        let session = core.workspace_start(0).unwrap().session;
+        let standalone = core.generator_generate(None, default_random()).unwrap();
+        let editor = core
+            .generator_generate(Some(&session), default_random())
+            .unwrap();
+        assert_eq!(
+            core.generator_copy(None, editor.id).err(),
+            Some(Error::CandidateExpired)
+        );
+        assert_eq!(
+            core.generator_copy(Some(&session), standalone.id).err(),
+            Some(Error::CandidateExpired)
+        );
+        let reply = core.generator_copy(None, standalone.id).unwrap();
+        let [Effect::ClipboardWrite { token, .. }] = reply.effects.as_slice() else {
+            panic!("expected clipboard write")
+        };
+        core.lock();
+        assert!(!core.claim_effect(*token));
+        assert_eq!(
+            core.generator_copy(None, standalone.id).err(),
+            Some(Error::CandidateExpired)
+        );
+        let locked = core.generator_generate(None, default_random()).unwrap();
+        assert!(core.generator_copy(None, locked.id).is_ok());
+    }
+
+    #[test]
     fn excluded_classes_and_invalid_lengths_revoke_old_candidate() {
         let core = unlocked(0);
         let session = core.workspace_start(0).unwrap().session;
         let first = core
-            .generator_generate(&session, default_random())
+            .generator_generate(Some(&session), default_random())
             .unwrap()
             .id;
         for (length, classes, excluded) in [
@@ -123,12 +248,12 @@ mod tests {
                 excluded: excluded.into(),
             };
             assert_eq!(
-                core.generator_generate(&session, request).err(),
+                core.generator_generate(Some(&session), request).err(),
                 Some(Error::InvalidOptions)
             );
         }
         assert_eq!(
-            core.generator_copy(&session, first).err(),
+            core.generator_copy(Some(&session), first).err(),
             Some(Error::CandidateExpired)
         );
     }
@@ -137,16 +262,20 @@ mod tests {
     fn copy_uses_one_time_clipboard_handoff_and_revokes_on_lock() {
         let core = unlocked(0);
         let session = core.workspace_start(0).unwrap().session;
-        let first = core.generator_generate(&session, default_random()).unwrap();
-        let current = core.generator_generate(&session, default_random()).unwrap();
+        let first = core
+            .generator_generate(Some(&session), default_random())
+            .unwrap();
+        let current = core
+            .generator_generate(Some(&session), default_random())
+            .unwrap();
         assert_ne!(first.id, current.id);
         assert_eq!(
-            core.generator_copy(&session, first.id).err(),
+            core.generator_copy(Some(&session), first.id).err(),
             Some(Error::CandidateExpired)
         );
-        core.generator_discard(&session, first.id);
+        core.generator_discard(Some(&session), first.id);
         let copy_token = |id| {
-            let reply = core.generator_copy(&session, id).unwrap();
+            let reply = core.generator_copy(Some(&session), id).unwrap();
             match reply.effects.last() {
                 Some(Effect::ClipboardWrite { token, text, .. }) => {
                     assert!(text.as_str() == current.value.as_str());
@@ -177,11 +306,12 @@ mod tests {
         core.lock();
         assert!(!core.claim_effect(token));
         assert_eq!(
-            core.generator_copy(&session, current.id).err(),
+            core.generator_copy(Some(&session), current.id).err(),
             Some(Error::StaleSession)
         );
         assert_eq!(
-            core.generator_generate(&session, default_random()).err(),
+            core.generator_generate(Some(&session), default_random())
+                .err(),
             Some(Error::StaleSession)
         );
     }

@@ -80,7 +80,8 @@ class EffectHost {
   }
 
   final PlatformChannel _platform;
-  final _events = StreamController<EventView>.broadcast();
+  // Deliver the reply's events before the caller starts its next action.
+  final _events = StreamController<EventView>.broadcast(sync: true);
   final _changes = StreamController<void>.broadcast();
   final _accepted = <Future<List<EventView>>>{};
   final _saves = <Future<List<EventView>>>{};
@@ -326,6 +327,26 @@ class EffectHost {
           await _platform.setMenuItems({
             for (final item in items) item.id: item.enabled,
           });
+        case EffectView_SetStatusItem(:final item):
+          await _platform.setStatusItem(
+            item == null
+                ? null
+                : {
+                    'header': item.header,
+                    'actions': [
+                      for (final action in item.actions)
+                        {
+                          'id': action.id,
+                          'title': action.title,
+                          'enabled': action.enabled,
+                        },
+                    ],
+                  },
+          );
+        case EffectView_ActivateWindow():
+          await _platform.activateWindow();
+        case EffectView_HideWindow():
+          await _platform.hideWindow();
         case EffectView_RequestApplicationTermination():
           await _platform.requestApplicationTermination();
         case EffectView_WakeAt(:final atMs):

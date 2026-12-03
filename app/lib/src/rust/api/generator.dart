@@ -18,7 +18,7 @@ GeneratorLimitsView generatorLimits() =>
     RustLib.instance.api.crateApiGeneratorGeneratorLimits();
 
 GeneratorCandidateView generatorGenerateRandom({
-  required String session,
+  String? session,
   required int length,
   required int classes,
   required bool excludeSimilar,
@@ -32,7 +32,7 @@ GeneratorCandidateView generatorGenerateRandom({
 );
 
 GeneratorCandidateView generatorGeneratePhrase({
-  required String session,
+  String? session,
   required int words,
   required GeneratorSeparatorView separator,
 }) => RustLib.instance.api.crateApiGeneratorGeneratorGeneratePhrase(
@@ -41,13 +41,12 @@ GeneratorCandidateView generatorGeneratePhrase({
   separator: separator,
 );
 
-ReplyView generatorCopy({required String session, required BigInt id}) =>
-    RustLib.instance.api.crateApiGeneratorGeneratorCopy(
-      session: session,
-      id: id,
-    );
+ReplyView generatorCopy({String? session, required BigInt id}) => RustLib
+    .instance
+    .api
+    .crateApiGeneratorGeneratorCopy(session: session, id: id);
 
-void generatorDiscard({required String session, required BigInt id}) => RustLib
+void generatorDiscard({String? session, required BigInt id}) => RustLib
     .instance
     .api
     .crateApiGeneratorGeneratorDiscard(session: session, id: id);

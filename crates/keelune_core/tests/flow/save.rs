@@ -165,6 +165,20 @@ fn operation_types_share_the_verified_save_path() {
         (structure::Direction::Undo, structure::Action::Undo),
         (structure::Direction::Redo, structure::Action::Redo),
     ] {
+        let menu = f.core.menu_snapshot(keelune_core::menu::Context {
+            window: "main".into(),
+            session: Some(session.clone()),
+            ..Default::default()
+        });
+        let command = match direction {
+            structure::Direction::Undo => "undo",
+            structure::Direction::Redo => "redo",
+        };
+        assert!(
+            menu.items
+                .iter()
+                .any(|item| item.id == command && item.enabled)
+        );
         let undo = f.core.structure_undo_state(&session).unwrap();
         let reply = f
             .core
@@ -780,6 +794,30 @@ fn reload_after_save_block_accepts_external_replacement_without_weakening_normal
             }
         }
         assert_eq!(f.core.save_block_kind(), Some(block));
+        let context = keelune_core::menu::Context {
+            window: "main".into(),
+            session: Some(session.clone()),
+            ..Default::default()
+        };
+        let menu = f.core.menu_snapshot(context);
+        let enabled = |id| {
+            menu.items
+                .iter()
+                .find(|item| item.id == id)
+                .unwrap()
+                .enabled
+        };
+        assert!(enabled("reload"));
+        for id in [
+            "save",
+            "undo",
+            "redo",
+            "newEntry",
+            "recycleEntry",
+            "openVault",
+        ] {
+            assert!(!enabled(id), "{id}");
+        }
         assert_dirty(&f.core, &session);
         assert!(matches!(
             f.core.request_close("close".into(), CloseScope::Process),

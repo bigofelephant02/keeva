@@ -1,6 +1,6 @@
 use crate::{
     BiometricMethod, ClipboardClearResult, CreatedFile, Effect, FileError, FileIdentity, FileRead,
-    FileSelection, KeychainError, KeychainPolicy, MenuItemState, Outcome, SaveGrant,
+    FileSelection, KeychainError, KeychainPolicy, MenuItemState, Outcome, SaveGrant, StatusItem,
     SystemErrorDetail,
 };
 use std::collections::VecDeque;
@@ -44,6 +44,9 @@ pub trait Platform {
     fn clipboard_write(&mut self, text: &str, concealed: bool) -> Option<String>;
     fn clipboard_clear_if_token(&mut self, clipboard_token: &str) -> ClipboardClearResult;
     fn set_menu_items(&mut self, items: &[MenuItemState]);
+    fn set_status_item(&mut self, item: Option<&StatusItem>);
+    fn activate_window(&mut self);
+    fn hide_window(&mut self);
     fn request_application_termination(&mut self);
     fn open_url(&mut self, url: &str) -> bool;
     fn reveal_in_file_manager(&mut self, reference: &str);
@@ -187,6 +190,18 @@ pub fn execute_effect(
         }
         Effect::SetMenuItems { items } => {
             platform.set_menu_items(&items);
+            return (None, None);
+        }
+        Effect::SetStatusItem { item } => {
+            platform.set_status_item(item.as_ref());
+            return (None, None);
+        }
+        Effect::ActivateWindow => {
+            platform.activate_window();
+            return (None, None);
+        }
+        Effect::HideWindow => {
+            platform.hide_window();
             return (None, None);
         }
         Effect::RequestApplicationTermination => {
