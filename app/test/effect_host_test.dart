@@ -17,6 +17,41 @@ class _Reports extends AccessFixture {
   final available = <BigInt>{};
   ReplyView Function(OutcomeInput)? next;
 
+  final ipcEvents = <String>[];
+  ReplyView connectedReply = unchanged;
+  final messageReplies = <ReplyView>[];
+  final receivedSamples = <List<int>>[];
+
+  @override
+  ReplyView crateApiAutofillAutofillLocalConnected({
+    required String connectionId,
+    required String peer,
+    required BigInt nowMs,
+  }) {
+    ipcEvents.add('connected/$connectionId/$peer');
+    return connectedReply;
+  }
+
+  @override
+  ReplyView crateApiAutofillAutofillLocalMessage({
+    required String connectionId,
+    required List<int> bytes,
+    required BigInt nowMs,
+  }) {
+    ipcEvents.add('message/$connectionId');
+    receivedSamples.add(List.of(bytes));
+    return messageReplies.isEmpty ? unchanged : messageReplies.removeAt(0);
+  }
+
+  @override
+  ReplyView crateApiAutofillAutofillLocalDisconnected({
+    required String connectionId,
+    required BigInt nowMs,
+  }) {
+    ipcEvents.add('disconnected/$connectionId');
+    return unchanged;
+  }
+
   @override
   bool crateApiSessionClaimEffect({required BigInt token}) {
     claims.add(token);
@@ -49,6 +84,8 @@ class _Platform extends PlatformChannel {
   Stream<String> systemEvents() => system;
   @override
   Stream<DroppedFile> fileDrops() => const Stream.empty();
+  @override
+  Stream<LocalIpcEvent> localIpcEvents() => const Stream.empty();
   @override
   Stream<void> stateChanges() => peer;
   @override
@@ -89,6 +126,10 @@ void main() {
 
   setUp(() {
     api.outcomes.clear();
+    api.ipcEvents.clear();
+    api.receivedSamples.clear();
+    api.connectedReply = unchanged;
+    api.messageReplies.clear();
     api.claims.clear();
     api.available.clear();
     api.systemReports.clear();
@@ -98,6 +139,280 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
     messenger.setMockMethodCallHandler(channel, null);
   });
+
+  test('目录与本地通信端口原样传递参数', () async {
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return switch (call.method) {
+        'bundleExecutablePath' => '/synthetic/helper',
+        'pickDirectory' => 'dir-42',
+        _ => null,
+      };
+    });
+    final bytes = Uint8List.fromList([0, 255, 13]);
+    final writeBytes = Uint8List.fromList(bytes);
+    final sendBytes = Uint8List.fromList(bytes);
+    final tokens = List.generate(8, (i) => token - BigInt.from(i));
+    api.available.addAll([tokens[2], tokens[5]]);
+    await host().run(
+      reply([
+        EffectView.bundleExecutablePath(token: tokens[0], name: 'helper'),
+        EffectView.pickDirectory(
+          token: tokens[1],
+          suggestedPath: '/synthetic/pick',
+        ),
+        EffectView.writeDirectoryFile(
+          token: tokens[2],
+          dirRef: 'dir-42',
+          fileName: 'sample',
+          bytes: writeBytes,
+        ),
+        EffectView.deleteDirectoryFile(
+          token: tokens[3],
+          dirRef: 'dir-42',
+          fileName: 'sample',
+        ),
+        EffectView.localIpcListen(token: tokens[4], endpoint: 'ep'),
+        EffectView.localIpcSend(
+          token: tokens[5],
+          connectionId: 'c-42',
+          bytes: sendBytes,
+        ),
+        EffectView.localIpcClose(token: tokens[6], connectionId: 'c-42'),
+        EffectView.localIpcStop(token: tokens[7], endpoint: 'ep'),
+      ]),
+    );
+    expect(api.outcomes, [
+      OutcomeInput.bundleExecutablePathResolved(
+        token: tokens[0],
+        path: '/synthetic/helper',
+      ),
+      OutcomeInput.directoryPicked(token: tokens[1], dirRef: 'dir-42'),
+      OutcomeInput.directoryFileWritten(token: tokens[2]),
+      OutcomeInput.directoryFileDeleted(token: tokens[3]),
+      OutcomeInput.localIpcListening(token: tokens[4]),
+      OutcomeInput.localIpcSent(token: tokens[5]),
+      OutcomeInput.localIpcClosed(token: tokens[6]),
+      OutcomeInput.localIpcStopped(token: tokens[7]),
+    ]);
+    expect(api.claims, [tokens[2], tokens[5]]);
+    expect(writeBytes, Uint8List(3));
+    expect(sendBytes, Uint8List(3));
+    expect(calls.map((c) => [c.method, c.arguments]), [
+      [
+        'bundleExecutablePath',
+        {'name': 'helper'},
+      ],
+      [
+        'pickDirectory',
+        {'suggestedPath': '/synthetic/pick'},
+      ],
+      [
+        'writeDirectoryFile',
+        {'dirRef': 'dir-42', 'fileName': 'sample', 'bytes': bytes},
+      ],
+      [
+        'deleteDirectoryFile',
+        {'dirRef': 'dir-42', 'fileName': 'sample'},
+      ],
+      [
+        'localIpcListen',
+        {'endpoint': 'ep'},
+      ],
+      [
+        'localIpcSend',
+        {'connectionId': 'c-42', 'bytes': bytes},
+      ],
+      [
+        'localIpcClose',
+        {'connectionId': 'c-42'},
+      ],
+      [
+        'localIpcStop',
+        {'endpoint': 'ep'},
+      ],
+    ]);
+  });
+
+  test('取消选目录、畸形返回和平台失败分别交回 Rust', () async {
+    var picks = 0;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'pickDirectory') return picks++ == 0 ? null : 4;
+      if (call.method == 'bundleExecutablePath') return '';
+      throw PlatformException(
+        code: 'permissionDenied',
+        details: {'domain': 'posix', 'code': 13},
+      );
+    });
+    await host().run(
+      reply([
+        EffectView.pickDirectory(token: token, suggestedPath: 'p'),
+        EffectView.pickDirectory(token: token, suggestedPath: 'p'),
+        EffectView.bundleExecutablePath(token: token, name: 'n'),
+        EffectView.localIpcListen(token: token, endpoint: 'ep'),
+      ]),
+    );
+    expect(api.outcomes, [
+      OutcomeInput.directoryPicked(token: token),
+      OutcomeInput.directoryPicked(token: token, error: FileErrorView.io),
+      OutcomeInput.bundleExecutablePathResolved(
+        token: token,
+        error: FileErrorView.io,
+      ),
+      OutcomeInput.localIpcListening(
+        token: token,
+        error: FileErrorView.permissionDenied,
+        systemError: const SystemErrorView(
+          domain: SystemErrorDomainView.posix,
+          code: 13,
+        ),
+      ),
+    ]);
+  });
+
+  test('撤销目录写入和发送均清空缓冲，丢帧交回原操作号', () async {
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      return null;
+    });
+    final file = Uint8List.fromList([1, 2]);
+    final frame = Uint8List.fromList([3, 4]);
+    await host().run(
+      reply([
+        EffectView.writeDirectoryFile(
+          token: token,
+          dirRef: 'dir',
+          fileName: 'f',
+          bytes: file,
+        ),
+        EffectView.localIpcSend(token: token, connectionId: 'id', bytes: frame),
+      ]),
+    );
+    expect(calls, isEmpty);
+    expect(file, Uint8List(2));
+    expect(frame, Uint8List(2));
+    expect(api.outcomes, [
+      OutcomeInput.localIpcSent(
+        token: token,
+        error: FileErrorView.invalidReference,
+      ),
+    ]);
+  });
+
+  testWidgets('子窗口请求监听，主窗口按到达次序转发连接和消息', (t) async {
+    const events = EventChannel('keelune/platform/events');
+    late MockStreamHandlerEventSink sink;
+    messenger.setMockStreamHandler(
+      events,
+      MockStreamHandler.inline(
+        onListen: (_, events) {
+          sink = events;
+        },
+      ),
+    );
+    var pick = Completer<Object?>();
+    final sent = <int>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'pickOpenFile') return await pick.future;
+      if (call.method == 'localIpcSend') {
+        sent.add((call.arguments['bytes'] as Uint8List).single);
+      }
+      return null;
+    });
+    const platform = PlatformChannel();
+    final main = EffectHost(platform);
+    final settings = host(platform);
+    await t.pump();
+    await settings.run(
+      reply([EffectView.localIpcListen(token: token, endpoint: 'ep')]),
+    );
+    api.connectedReply = reply([
+      EffectView.pickOpenFile(token: token, extensions: []),
+    ]);
+    for (final sample in [6, 9]) {
+      final sendToken = BigInt.from(sample);
+      api.available.add(sendToken);
+      api.messageReplies.add(
+        reply([
+          EffectView.localIpcSend(
+            token: sendToken,
+            connectionId: 'c1',
+            bytes: Uint8List.fromList([sample]),
+          ),
+        ]),
+      );
+    }
+    sink.success({
+      'event': 'localIpcConnected',
+      'connectionId': 'c1',
+      'peer': 'p1',
+    });
+    await t.pump();
+    sink.success({
+      'event': 'localIpcMessage',
+      'connectionId': 'c1',
+      'bytes': Uint8List.fromList([0, 255]),
+    });
+    sink.success({
+      'event': 'localIpcMessage',
+      'connectionId': 'c1',
+      'bytes': Uint8List.fromList([254]),
+    });
+    await t.pump();
+    expect(api.ipcEvents, ['connected/c1/p1', 'message/c1', 'message/c1']);
+    expect(api.receivedSamples, [
+      [0, 255],
+      [254],
+    ]);
+    expect(sent, isEmpty);
+    expect(api.outcomes, [OutcomeInput.localIpcListening(token: token)]);
+    pick.complete(null);
+    await main.drain();
+    expect(sent, [6, 9]);
+
+    // Dispatch a second reply while an earlier native effect is pending.
+    // Rust receives disconnect immediately and can revoke the queued send.
+    pick = Completer<Object?>();
+    final revoked = BigInt.from(25);
+    api.available.add(revoked);
+    api.messageReplies.addAll([
+      reply([EffectView.pickOpenFile(token: token, extensions: [])]),
+      reply([
+        EffectView.localIpcSend(
+          token: revoked,
+          connectionId: 'c1',
+          bytes: Uint8List.fromList([8]),
+        ),
+      ]),
+    ]);
+    for (final sample in [1, 2]) {
+      sink.success({
+        'event': 'localIpcMessage',
+        'connectionId': 'c1',
+        'bytes': Uint8List.fromList([sample]),
+      });
+    }
+    sink.success({'event': 'localIpcDisconnected', 'connectionId': 'c1'});
+    await t.pump();
+    expect(api.ipcEvents.last, 'disconnected/c1');
+    api.available.remove(revoked);
+    pick.complete(null);
+    await main.drain();
+    expect(
+      api.outcomes.last,
+      OutcomeInput.localIpcSent(
+        token: revoked,
+        error: FileErrorView.invalidReference,
+      ),
+    );
+    expect(sent, [6, 9]);
+    main.dispose();
+    sink.success({'event': 'localIpcDisconnected', 'connectionId': 'c2'});
+    await t.pump();
+    expect(api.ipcEvents, hasLength(6));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   test('设置窗口仅在指定分类时收到参数，业务菜单保留命令引用', () async {
     final calls = <MethodCall>[];
@@ -688,6 +1003,25 @@ void main() {
       expect(api.outcomes.single, OutcomeInput.openFilePicked(token: token));
     });
   }
+
+  testWidgets('同时设置多个唤醒时间时执行最近的截止', (t) async {
+    final instance = host();
+    final now = BigInt.from(DateTime.now().millisecondsSinceEpoch);
+    await instance.run(
+      reply([
+        EffectView.wakeAt(atMs: now + BigInt.from(60000)),
+        EffectView.wakeAt(atMs: now + BigInt.from(5000)),
+        EffectView.wakeAt(atMs: now + BigInt.from(40000)),
+      ]),
+    );
+    await t.pump(const Duration(seconds: 6));
+    expect(api.outcomes, [const OutcomeInput.woke()]);
+    await instance.run(
+      reply([EffectView.wakeAt(atMs: now + BigInt.from(10000))]),
+    );
+    await t.pump(const Duration(seconds: 11));
+    expect(api.outcomes, hasLength(2));
+  });
 
   testWidgets('转发系统唤醒，释放宿主时取消计时器', (t) async {
     final stream = StreamController<String>.broadcast();

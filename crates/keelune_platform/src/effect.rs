@@ -18,6 +18,42 @@ pub enum Effect {
         suggested_name: String,
         extensions: Vec<String>,
     },
+    BundleExecutablePath {
+        token: Token,
+        name: String,
+    },
+    PickDirectory {
+        token: Token,
+        suggested_path: String,
+    },
+    WriteDirectoryFile {
+        token: Token,
+        dir_ref: String,
+        file_name: String,
+        bytes: Zeroizing<Vec<u8>>,
+    },
+    DeleteDirectoryFile {
+        token: Token,
+        dir_ref: String,
+        file_name: String,
+    },
+    LocalIpcListen {
+        token: Token,
+        endpoint: String,
+    },
+    LocalIpcStop {
+        token: Token,
+        endpoint: String,
+    },
+    LocalIpcSend {
+        token: Token,
+        connection_id: String,
+        bytes: Zeroizing<Vec<u8>>,
+    },
+    LocalIpcClose {
+        token: Token,
+        connection_id: String,
+    },
     CreateReference {
         token: Token,
         handle: String,
@@ -102,6 +138,14 @@ impl Effect {
         Some(match self {
             Self::PickOpenFile { .. } => "pickOpenFile",
             Self::PickSaveFile { .. } => "pickSaveFile",
+            Self::BundleExecutablePath { .. } => "bundleExecutablePath",
+            Self::PickDirectory { .. } => "pickDirectory",
+            Self::WriteDirectoryFile { .. } => "writeDirectoryFile",
+            Self::DeleteDirectoryFile { .. } => "deleteDirectoryFile",
+            Self::LocalIpcListen { .. } => "localIpcListen",
+            Self::LocalIpcStop { .. } => "localIpcStop",
+            Self::LocalIpcSend { .. } => "localIpcSend",
+            Self::LocalIpcClose { .. } => "localIpcClose",
             Self::CreateReference { .. } => "createReference",
             Self::ReleaseReference { .. } => "releaseReference",
             Self::DiscardHandle { .. } => "discardHandle",
@@ -146,6 +190,38 @@ pub enum Outcome {
     SaveFilePicked {
         token: Token,
         result: Result<Option<SaveGrant>, FileError>,
+    },
+    BundleExecutablePathResolved {
+        token: Token,
+        result: Result<String, FileError>,
+    },
+    DirectoryPicked {
+        token: Token,
+        result: Result<Option<String>, FileError>,
+    },
+    DirectoryFileWritten {
+        token: Token,
+        result: Result<(), FileError>,
+    },
+    DirectoryFileDeleted {
+        token: Token,
+        result: Result<(), FileError>,
+    },
+    LocalIpcListening {
+        token: Token,
+        result: Result<(), FileError>,
+    },
+    LocalIpcStopped {
+        token: Token,
+        result: Result<(), FileError>,
+    },
+    LocalIpcSent {
+        token: Token,
+        result: Result<(), FileError>,
+    },
+    LocalIpcClosed {
+        token: Token,
+        result: Result<(), FileError>,
     },
     ReferenceCreated {
         token: Token,
@@ -249,6 +325,14 @@ impl fmt::Debug for Outcome {
         f.write_str(match self {
             Self::OpenFilePicked { .. } => "OpenFilePicked",
             Self::SaveFilePicked { .. } => "SaveFilePicked",
+            Self::BundleExecutablePathResolved { .. } => "BundleExecutablePathResolved",
+            Self::DirectoryPicked { .. } => "DirectoryPicked",
+            Self::DirectoryFileWritten { .. } => "DirectoryFileWritten",
+            Self::DirectoryFileDeleted { .. } => "DirectoryFileDeleted",
+            Self::LocalIpcListening { .. } => "LocalIpcListening",
+            Self::LocalIpcStopped { .. } => "LocalIpcStopped",
+            Self::LocalIpcSent { .. } => "LocalIpcSent",
+            Self::LocalIpcClosed { .. } => "LocalIpcClosed",
             Self::ReferenceCreated { .. } => "ReferenceCreated",
             Self::FileRead { .. } => "FileRead",
             Self::FileReplaced { .. } => "FileReplaced",

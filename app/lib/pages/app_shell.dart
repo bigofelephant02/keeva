@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import '../host/effect_host.dart';
 import '../platform/platform_channel.dart';
 import '../src/rust/api/access.dart';
+import '../src/rust/api/autofill.dart';
 import '../src/rust/api/session.dart';
 import '../src/rust/api/totp.dart';
 import '../src/rust/api/vault.dart';
@@ -38,6 +39,7 @@ import 'vault_info_panel.dart';
 
 export 'access_feedback.dart';
 
+part 'autofill_pairing.dart';
 part 'workspace_view.dart';
 part 'workspace_structure.dart';
 part 'workspace_navigation.dart';
@@ -66,6 +68,7 @@ class AppShellState extends State<AppShell> {
   GlobalKey<_WorkspaceState> _workspaceKey = GlobalKey<_WorkspaceState>();
   (String?, Key)? _workspaceIdentity;
   final _nativeMenu = GlobalKey<NativeMenuHostState>();
+  late final _pairing = _PairingConfirmation(this);
   bool _generator = false;
   MaterialPageRoute<void>? _settingsRoute;
   // Locking also discards any form behind settings.
@@ -89,10 +92,18 @@ class AppShellState extends State<AppShell> {
       }
     });
     _events = widget.host.events.listen(_onEvent);
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      FocusManager.instance.addListener(_pairing.schedule);
+    }
     _readAccess();
   }
 
-  void _readAccess() => _view = accessView();
+  void _readAccess() {
+    _view = accessView();
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      _pairing.refresh(autofillView().pairing);
+    }
+  }
 
   void _resetForms() {
     _creating = false;
@@ -148,7 +159,10 @@ class AppShellState extends State<AppShell> {
       !_composing &&
       ModalRoute.of(context)?.isCurrent == true;
 
-  void _queueMenuItems() => _nativeMenu.currentState?.queueRefresh();
+  void _queueMenuItems() {
+    _nativeMenu.currentState?.queueRefresh();
+    _pairing.schedule();
+  }
 
   Future<void> _onMenu(String action) async {
     final workspace = _activeWorkspace;
@@ -335,6 +349,8 @@ class AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_pairing.schedule);
+    _pairing.dispose();
     _updates.cancel();
     _events.cancel();
     super.dispose();
@@ -342,6 +358,8 @@ class AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    // A pending pairing waits while the foreground task has a modal route.
+    if (ModalRoute.isCurrentOf(context) == true) _pairing.schedule();
     final ui = KUi.of(context);
     final unlocked = _view.phase == AccessPhase.unlocked;
     final Widget page;

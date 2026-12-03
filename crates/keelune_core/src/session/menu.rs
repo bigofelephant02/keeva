@@ -266,7 +266,7 @@ impl Core {
     }
 
     pub fn menu_execute(&self, reference: &str, context: &Context) -> Execution {
-        self.with(|s| {
+        let mut result = self.with(|s| {
             let projection = Projection::new(s, context);
             let mut result = Execution::default();
             if reference.is_empty() {
@@ -305,7 +305,9 @@ impl Core {
                 action => result.action = action,
             }
             result
-        })
+        });
+        self.autofill_session_changed(&mut result.reply);
+        result
     }
 }
 

@@ -7,6 +7,7 @@
 // ignore_for_file: argument_type_not_assignable
 
 import 'api/access.dart';
+import 'api/autofill.dart';
 import 'api/diagnostics.dart';
 import 'api/generator.dart';
 import 'api/menu.dart';
@@ -65,6 +66,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AppearanceModeView dco_decode_appearance_mode_view(dynamic raw);
 
   @protected
+  AutofillIssueView dco_decode_autofill_issue_view(dynamic raw);
+
+  @protected
+  AutofillPairingView dco_decode_autofill_pairing_view(dynamic raw);
+
+  @protected
+  AutofillView dco_decode_autofill_view(dynamic raw);
+
+  @protected
   BiometricMethod dco_decode_biometric_method(dynamic raw);
 
   @protected
@@ -78,6 +88,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AccessIssue dco_decode_box_autoadd_access_issue(dynamic raw);
+
+  @protected
+  AutofillIssueView dco_decode_box_autoadd_autofill_issue_view(dynamic raw);
+
+  @protected
+  AutofillPairingView dco_decode_box_autoadd_autofill_pairing_view(dynamic raw);
 
   @protected
   BiometricMethod dco_decode_box_autoadd_biometric_method(dynamic raw);
@@ -479,6 +495,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<MenuItemView> dco_decode_list_menu_item_view(dynamic raw);
 
   @protected
+  List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
@@ -525,6 +544,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AccessIssue? dco_decode_opt_box_autoadd_access_issue(dynamic raw);
+
+  @protected
+  AutofillIssueView? dco_decode_opt_box_autoadd_autofill_issue_view(
+    dynamic raw,
+  );
+
+  @protected
+  AutofillPairingView? dco_decode_opt_box_autoadd_autofill_pairing_view(
+    dynamic raw,
+  );
 
   @protected
   BiometricMethod? dco_decode_opt_box_autoadd_biometric_method(dynamic raw);
@@ -832,6 +861,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  AutofillIssueView sse_decode_autofill_issue_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AutofillPairingView sse_decode_autofill_pairing_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AutofillView sse_decode_autofill_view(SseDeserializer deserializer);
+
+  @protected
   BiometricMethod sse_decode_biometric_method(SseDeserializer deserializer);
 
   @protected
@@ -849,6 +891,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AccessIssue sse_decode_box_autoadd_access_issue(SseDeserializer deserializer);
+
+  @protected
+  AutofillIssueView sse_decode_box_autoadd_autofill_issue_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AutofillPairingView sse_decode_box_autoadd_autofill_pairing_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   BiometricMethod sse_decode_box_autoadd_biometric_method(
@@ -1376,6 +1428,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
@@ -1426,6 +1481,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AccessIssue? sse_decode_opt_box_autoadd_access_issue(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AutofillIssueView? sse_decode_opt_box_autoadd_autofill_issue_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AutofillPairingView? sse_decode_opt_box_autoadd_autofill_pairing_view(
     SseDeserializer deserializer,
   );
 
@@ -1823,6 +1888,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_autofill_issue_view(
+    AutofillIssueView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_autofill_pairing_view(
+    AutofillPairingView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_autofill_view(AutofillView self, SseSerializer serializer);
+
+  @protected
   void sse_encode_biometric_method(
     BiometricMethod self,
     SseSerializer serializer,
@@ -1846,6 +1926,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_access_issue(
     AccessIssue self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_autofill_issue_view(
+    AutofillIssueView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_autofill_pairing_view(
+    AutofillPairingView self,
     SseSerializer serializer,
   );
 
@@ -2510,6 +2602,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
     SseSerializer serializer,
@@ -2581,6 +2676,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_access_issue(
     AccessIssue? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_autofill_issue_view(
+    AutofillIssueView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_autofill_pairing_view(
+    AutofillPairingView? self,
     SseSerializer serializer,
   );
 

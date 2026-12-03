@@ -14,7 +14,7 @@ import 'workspace_save.dart';
 import 'workspace_structure.dart';
 part 'session.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `core`, `now_ms_i64`
+// These functions are ignored because they are not marked as `pub`: `core`, `file_receipt`, `now_ms_i64`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 CloseReplyView requestClose({
@@ -157,6 +157,42 @@ sealed class EffectView with _$EffectView {
     required String suggestedName,
     required List<String> extensions,
   }) = EffectView_PickSaveFile;
+  const factory EffectView.bundleExecutablePath({
+    required BigInt token,
+    required String name,
+  }) = EffectView_BundleExecutablePath;
+  const factory EffectView.pickDirectory({
+    required BigInt token,
+    required String suggestedPath,
+  }) = EffectView_PickDirectory;
+  const factory EffectView.writeDirectoryFile({
+    required BigInt token,
+    required String dirRef,
+    required String fileName,
+    required Uint8List bytes,
+  }) = EffectView_WriteDirectoryFile;
+  const factory EffectView.deleteDirectoryFile({
+    required BigInt token,
+    required String dirRef,
+    required String fileName,
+  }) = EffectView_DeleteDirectoryFile;
+  const factory EffectView.localIpcListen({
+    required BigInt token,
+    required String endpoint,
+  }) = EffectView_LocalIpcListen;
+  const factory EffectView.localIpcStop({
+    required BigInt token,
+    required String endpoint,
+  }) = EffectView_LocalIpcStop;
+  const factory EffectView.localIpcSend({
+    required BigInt token,
+    required String connectionId,
+    required Uint8List bytes,
+  }) = EffectView_LocalIpcSend;
+  const factory EffectView.localIpcClose({
+    required BigInt token,
+    required String connectionId,
+  }) = EffectView_LocalIpcClose;
   const factory EffectView.createReference({
     required BigInt token,
     required String handle,
@@ -415,6 +451,48 @@ sealed class OutcomeInput with _$OutcomeInput {
     FileErrorView? error,
     SystemErrorView? systemError,
   }) = OutcomeInput_SaveFilePicked;
+  const factory OutcomeInput.bundleExecutablePathResolved({
+    required BigInt token,
+    String? path,
+    FileErrorView? error,
+    SystemErrorView? systemError,
+  }) = OutcomeInput_BundleExecutablePathResolved;
+  const factory OutcomeInput.directoryPicked({
+    required BigInt token,
+    String? dirRef,
+    FileErrorView? error,
+    SystemErrorView? systemError,
+  }) = OutcomeInput_DirectoryPicked;
+  const factory OutcomeInput.directoryFileWritten({
+    required BigInt token,
+    FileErrorView? error,
+    SystemErrorView? systemError,
+  }) = OutcomeInput_DirectoryFileWritten;
+  const factory OutcomeInput.directoryFileDeleted({
+    required BigInt token,
+    FileErrorView? error,
+    SystemErrorView? systemError,
+  }) = OutcomeInput_DirectoryFileDeleted;
+  const factory OutcomeInput.localIpcListening({
+    required BigInt token,
+    FileErrorView? error,
+    SystemErrorView? systemError,
+  }) = OutcomeInput_LocalIpcListening;
+  const factory OutcomeInput.localIpcStopped({
+    required BigInt token,
+    FileErrorView? error,
+    SystemErrorView? systemError,
+  }) = OutcomeInput_LocalIpcStopped;
+  const factory OutcomeInput.localIpcSent({
+    required BigInt token,
+    FileErrorView? error,
+    SystemErrorView? systemError,
+  }) = OutcomeInput_LocalIpcSent;
+  const factory OutcomeInput.localIpcClosed({
+    required BigInt token,
+    FileErrorView? error,
+    SystemErrorView? systemError,
+  }) = OutcomeInput_LocalIpcClosed;
   const factory OutcomeInput.referenceCreated({
     required BigInt token,
     FileSelectionView? file,

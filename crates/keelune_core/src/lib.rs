@@ -1,6 +1,7 @@
 //! Keelune 业务核心：规则、会话、epoch/generation 撤销。
 //! 使用 keepass-rs 模型。加密候选只接受能验证无损往返的内容。
 
+pub mod autofill;
 #[path = "generator.rs"]
 mod credential_generator;
 mod diagnostics;
@@ -30,7 +31,8 @@ pub use kdbx::{KdfKind, inspect_kdf};
 pub use keelune_platform::{
     BiometricMethod, ClipboardClearResult, CloseScope, CreatedFile, Effect, FileError, FileFailure,
     FileIdentity, FileRead, FileSelection, KeychainError, KeychainFailure, KeychainPolicy,
-    MenuItemState, Outcome, SaveGrant, SystemErrorDetail, SystemErrorDomain, SystemEvent, Token,
+    LocalIpcEvent, MenuItemState, Outcome, SaveGrant, SystemErrorDetail, SystemErrorDomain,
+    SystemEvent, Token,
 };
 pub use recent::{MAX_RECENT_VAULTS, UnavailableReason};
 pub use session::access::{

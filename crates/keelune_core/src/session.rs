@@ -3,6 +3,10 @@
 //! 时间由调用方传入（毫秒），Rust 决定截止时间，平台不比较 token。
 
 pub(crate) mod access;
+#[path = "autofill/connection.rs"]
+pub(crate) mod autofill_connection;
+#[path = "autofill/controller.rs"]
+mod autofill_controller;
 mod clipboard;
 pub mod close;
 mod create;
@@ -200,6 +204,7 @@ pub struct ClipboardCopyInfo {
 /// 状态变化通知，UI 据此刷新。
 #[derive(Debug, PartialEq, Eq)]
 pub enum Event {
+    AutofillChanged,
     AccessChanged,
     Unlocked,
     Locked(LockReason),
@@ -236,6 +241,10 @@ pub struct Reply {
 }
 
 impl Reply {
+    fn append(&mut self, mut other: Reply) {
+        self.effects.append(&mut other.effects);
+        self.events.append(&mut other.events);
+    }
     pub fn changed(&self) -> bool {
         self.events.iter().any(|event| match event {
             Event::Save(save) => save.changes_visible_state(),
@@ -330,6 +339,7 @@ impl PendingDiagnosticExport {
 
 #[derive(Default)]
 struct State {
+    autofill_unlock: crate::autofill::requests::UnlockSlot,
     access: AccessState,
     epoch: u64,
     next_token: Token,
@@ -438,6 +448,7 @@ impl State {
 
     fn lock(&mut self, reply: &mut Reply, reason: LockReason) -> Vec<String> {
         self.epoch += 1;
+        self.autofill_unlock = Default::default();
         self.menus.clear();
         let had_standalone_candidate = self.standalone_generator.take().is_some();
         let vault_id = self.access.target.as_ref().map(|v| v.id.clone());
@@ -529,6 +540,7 @@ impl State {
 }
 
 struct LocalData {
+    directory: PathBuf,
     workspace: workspace::WorkspaceMetadata,
     recent: RecentVaults,
     recent_corrupt: bool,
@@ -537,6 +549,7 @@ struct LocalData {
 
 /// 单库会话主机。所有方法线程安全。
 pub struct Core {
+    autofill: Mutex<autofill_controller::Service>,
     state: Mutex<State>,
     local_data: OnceLock<LocalData>,
     diagnostics: Arc<DiagnosticLogger>,
@@ -552,6 +565,7 @@ impl Core {
     pub fn new() -> Self {
         let diagnostics = Arc::new(DiagnosticLogger::new());
         Self {
+            autofill: Mutex::default(),
             state: Mutex::new(State {
                 idle_ms: DEFAULT_IDLE_MS,
                 clipboard_ms: DEFAULT_CLIPBOARD_MS,
@@ -576,13 +590,14 @@ impl Core {
                     stored.diagnostic_logging_enabled,
                 );
                 let workspace = workspace::WorkspaceMetadata::load(app_data_dir.clone());
-                let (recent, corrupted) = RecentVaults::load(app_data_dir);
+                let (recent, corrupted) = RecentVaults::load(app_data_dir.clone());
                 self.with(|s| {
                     s.change_idle_timeout(stored.idle_timeout);
                     s.change_clipboard_timeout(stored.clipboard_timeout);
                     s.lock_on_system = stored.lock_on_screen_sleep;
                 });
                 LocalData {
+                    directory: app_data_dir,
                     workspace,
                     recent,
                     settings,
@@ -1273,7 +1288,9 @@ impl Core {
                     keep.insert(quick.account.clone());
                 }
                 for account in accounts {
-                    if !keep.contains(&account) {
+                    if account != crate::autofill::runtime::IDENTITY_ACCOUNT
+                        && !keep.contains(&account)
+                    {
                         reply.effects.push(Effect::KeychainDelete {
                             token: s.token(),
                             account,
@@ -1310,6 +1327,7 @@ impl Core {
             let mut reply = self.system_event_inner(event);
             if event == SystemEvent::DidWake {
                 reply.effects.extend(self.with(|state| state.wake()));
+                reply.append(self.autofill_wake());
             }
             reply
         })
@@ -1412,7 +1430,21 @@ impl Core {
 
     /// Route the receipt to the operation that issued its token.
     pub fn report(&self, outcome: Outcome, now_ms: u64) -> Reply {
-        self.track_access(|| self.report_inner(outcome, now_ms))
+        let (outcome, detail) = outcome.into_parts();
+        let clipboard = if let Outcome::ClipboardWritten { token, .. } = &outcome {
+            Some(*token)
+        } else {
+            None
+        };
+        let wake = matches!(outcome, Outcome::Woke);
+        self.track_access(|| {
+            let (handled, mut reply) = self.autofill_outcome(&outcome, now_ms);
+            if !handled {
+                reply.append(self.report_inner(outcome.with_system_error(detail), now_ms));
+            }
+            self.autofill_after_report(now_ms, clipboard, wake, &mut reply);
+            reply
+        })
     }
 
     fn report_inner(&self, outcome: Outcome, now_ms: u64) -> Reply {
@@ -1798,6 +1830,9 @@ impl Core {
 
     /// Claim one live irreversible effect immediately before dispatch to the OS.
     pub fn claim_effect(&self, token: Token) -> bool {
+        if let Some(allowed) = self.autofill_claim(token) {
+            return allowed;
+        }
         self.with(|state| {
             if state.access.stopped {
                 return false;

@@ -60,6 +60,7 @@
 | 功能完成 | `make check`、`make test` | token 未过期；页面无尺寸数字（[UI 标准](ui.md)「页面不写尺寸数字」）；Rust fmt + clippy `-D warnings`；dart format、`flutter analyze --fatal-infos`；`cargo test --workspace` 与 `flutter test` |
 | 改了 Swift/Xcode 工程或要交付构建 | `make build-macos` | 先重编 `libkeelune_facade.a` 再 macOS Debug 构建 |
 | 解锁改版的 macOS 验收 | `make test-swift`，交付原生测试结果 | 运行实际 Swift 用例，记录发现、通过、失败和跳过数以及 `.xcresult`；零用例标为缺项 |
+| 改了 Chrome 扩展或通信协议 | `make test-extension` | 用 Rust 的 `wasm32-unknown-unknown` 目标构建扩展。Node.js 验证字段选择、配对和加密通信。仅构建时运行 `make build-extension`。 |
 | 改了页面或 H5 评审时 | `make shots` | 无窗口渲染评审截图，输出到 git 忽略的目录 |
 | 用户要求时 | `make test-ui`、交付说明 | 真实窗口验收、Release 构建、KDBX 互操作、专项审计 |
 

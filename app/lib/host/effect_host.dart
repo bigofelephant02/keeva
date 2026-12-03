@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../platform/platform_channel.dart';
 import '../src/rust/api/access.dart';
+import '../src/rust/api/autofill.dart';
 import '../src/rust/api/session.dart';
 
 BigInt _now() => BigInt.from(DateTime.now().millisecondsSinceEpoch);
@@ -69,6 +70,7 @@ bool usesDesktopWindows(TargetPlatform platform) => switch (platform) {
 class EffectHost {
   EffectHost(this._platform, {bool observeSystemEvents = true}) {
     if (observeSystemEvents) {
+      _ipc = _platform.localIpcEvents().listen(_onLocalIpcEvent);
       _system = _platform.systemEvents().listen(_onSystemEvent);
       _drops = _platform.fileDrops().listen(
         (file) => run(fileDropped(handle: file.handle)),
@@ -86,6 +88,9 @@ class EffectHost {
   final _accepted = <Future<List<EventView>>>{};
   final _saves = <Future<List<EventView>>>{};
   Timer? _wake;
+  BigInt? _wakeAt;
+  StreamSubscription<LocalIpcEvent>? _ipc;
+  final _ipcReplies = <String, Future<List<EventView>>>{};
   StreamSubscription<String>? _system;
   StreamSubscription<DroppedFile>? _drops;
   StreamSubscription<void>? _peer;
@@ -93,6 +98,58 @@ class EffectHost {
 
   Stream<EventView> get events => _events.stream;
   Stream<void> get changes => _changes.stream;
+
+  void _onLocalIpcEvent(LocalIpcEvent event) {
+    if (_disposed) return;
+    // Report input synchronously in wire order. A disconnect must reach Rust
+    // even while an earlier reply is waiting for an OS operation.
+    final ReplyView reply;
+    switch (event) {
+      case LocalIpcConnected(:final connectionId, :final peer):
+        reply = autofillLocalConnected(
+          connectionId: connectionId,
+          peer: peer,
+          nowMs: _now(),
+        );
+      case LocalIpcMessage(:final connectionId, :final bytes):
+        try {
+          reply = autofillLocalMessage(
+            connectionId: connectionId,
+            bytes: bytes,
+            nowMs: _now(),
+          );
+        } finally {
+          wipeBytes(bytes);
+        }
+      case LocalIpcDisconnected(:final connectionId):
+        reply = autofillLocalDisconnected(
+          connectionId: connectionId,
+          nowMs: _now(),
+        );
+    }
+    unawaited(_deliverLocalReply(event.connectionId, reply));
+  }
+
+  // A connection can receive another frame while a prior reply is still
+  // notifying the settings window or waiting for a native operation. Register
+  // every reply with drain now, and dispatch its effects in receive order.
+  Future<void> _deliverLocalReply(String id, ReplyView reply) async {
+    final previous = _ipcReplies[id];
+    final task = run(
+      previous == null
+          ? reply
+          : previous.then(
+              (_) => reply,
+              onError: (Object error, StackTrace stack) => reply,
+            ),
+    );
+    _ipcReplies[id] = task;
+    try {
+      await task;
+    } finally {
+      if (identical(_ipcReplies[id], task)) _ipcReplies.remove(id);
+    }
+  }
 
   void _onSystemEvent(String name) {
     if (_disposed) return;
@@ -194,6 +251,62 @@ class EffectHost {
                     directory: grant.directory,
                   ),
           );
+        case EffectView_BundleExecutablePath(:final token, :final name):
+          return OutcomeInput.bundleExecutablePathResolved(
+            token: token,
+            path: await _platform.bundleExecutablePath(name),
+          );
+        case EffectView_PickDirectory(:final token, :final suggestedPath):
+          return OutcomeInput.directoryPicked(
+            token: token,
+            dirRef: await _platform.pickDirectory(suggestedPath),
+          );
+        case EffectView_WriteDirectoryFile(
+          :final token,
+          :final dirRef,
+          :final fileName,
+          :final bytes,
+        ):
+          try {
+            if (!claimEffect(token: token)) return null;
+            await _platform.writeDirectoryFile(dirRef, fileName, bytes);
+            return OutcomeInput.directoryFileWritten(token: token);
+          } finally {
+            wipeBytes(bytes);
+          }
+        case EffectView_DeleteDirectoryFile(
+          :final token,
+          :final dirRef,
+          :final fileName,
+        ):
+          await _platform.deleteDirectoryFile(dirRef, fileName);
+          return OutcomeInput.directoryFileDeleted(token: token);
+        case EffectView_LocalIpcListen(:final token, :final endpoint):
+          await _platform.localIpcListen(endpoint);
+          return OutcomeInput.localIpcListening(token: token);
+        case EffectView_LocalIpcStop(:final token, :final endpoint):
+          await _platform.localIpcStop(endpoint);
+          return OutcomeInput.localIpcStopped(token: token);
+        case EffectView_LocalIpcSend(
+          :final token,
+          :final connectionId,
+          :final bytes,
+        ):
+          try {
+            if (!claimEffect(token: token)) {
+              return OutcomeInput.localIpcSent(
+                token: token,
+                error: FileErrorView.invalidReference,
+              );
+            }
+            await _platform.localIpcSend(connectionId, bytes);
+            return OutcomeInput.localIpcSent(token: token);
+          } finally {
+            wipeBytes(bytes);
+          }
+        case EffectView_LocalIpcClose(:final token, :final connectionId):
+          await _platform.localIpcClose(connectionId);
+          return OutcomeInput.localIpcClosed(token: token);
         case EffectView_CreateReference(:final token, :final handle):
           final file = await _platform.createReference(handle);
           return OutcomeInput.referenceCreated(
@@ -350,12 +463,14 @@ class EffectHost {
         case EffectView_RequestApplicationTermination():
           await _platform.requestApplicationTermination();
         case EffectView_WakeAt(:final atMs):
-          if (_disposed) return null;
+          if (_disposed || (_wakeAt != null && _wakeAt! <= atMs)) return null;
           _wake?.cancel();
+          _wakeAt = atMs;
           final delta = atMs - _now();
           _wake = Timer(
             Duration(milliseconds: delta.isNegative ? 0 : delta.toInt()),
             () {
+              _wakeAt = null;
               if (!_disposed) {
                 run(
                   reportEffect(
@@ -388,6 +503,49 @@ class EffectHost {
       systemError: systemError,
     ),
     EffectView_PickSaveFile(:final token) => OutcomeInput.saveFilePicked(
+      token: token,
+      error: _fileError(code),
+      systemError: systemError,
+    ),
+    EffectView_BundleExecutablePath(:final token) =>
+      OutcomeInput.bundleExecutablePathResolved(
+        token: token,
+        error: _fileError(code),
+        systemError: systemError,
+      ),
+    EffectView_PickDirectory(:final token) => OutcomeInput.directoryPicked(
+      token: token,
+      error: _fileError(code),
+      systemError: systemError,
+    ),
+    EffectView_WriteDirectoryFile(:final token) =>
+      OutcomeInput.directoryFileWritten(
+        token: token,
+        error: _fileError(code, write: true),
+        systemError: systemError,
+      ),
+    EffectView_DeleteDirectoryFile(:final token) =>
+      OutcomeInput.directoryFileDeleted(
+        token: token,
+        error: _fileError(code, write: true),
+        systemError: systemError,
+      ),
+    EffectView_LocalIpcListen(:final token) => OutcomeInput.localIpcListening(
+      token: token,
+      error: _fileError(code),
+      systemError: systemError,
+    ),
+    EffectView_LocalIpcStop(:final token) => OutcomeInput.localIpcStopped(
+      token: token,
+      error: _fileError(code),
+      systemError: systemError,
+    ),
+    EffectView_LocalIpcSend(:final token) => OutcomeInput.localIpcSent(
+      token: token,
+      error: _fileError(code),
+      systemError: systemError,
+    ),
+    EffectView_LocalIpcClose(:final token) => OutcomeInput.localIpcClosed(
       token: token,
       error: _fileError(code),
       systemError: systemError,
@@ -461,6 +619,7 @@ class EffectHost {
   void dispose() {
     _disposed = true;
     _wake?.cancel();
+    _ipc?.cancel();
     _system?.cancel();
     _drops?.cancel();
     _peer?.cancel();

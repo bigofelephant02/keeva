@@ -136,6 +136,25 @@ class DroppedFile {
   final String handle;
 }
 
+sealed class LocalIpcEvent {
+  const LocalIpcEvent(this.connectionId);
+  final String connectionId;
+}
+
+final class LocalIpcConnected extends LocalIpcEvent {
+  const LocalIpcConnected(super.connectionId, this.peer);
+  final String peer;
+}
+
+final class LocalIpcMessage extends LocalIpcEvent {
+  const LocalIpcMessage(super.connectionId, this.bytes);
+  final Uint8List bytes;
+}
+
+final class LocalIpcDisconnected extends LocalIpcEvent {
+  const LocalIpcDisconnected(super.connectionId);
+}
+
 enum BiometricCapability {
   touchId,
   faceId,
@@ -165,6 +184,82 @@ class PlatformChannel {
     );
     return r == null ? null : PickedFile.fromMap(r);
   }
+
+  Future<String> bundleExecutablePath(String name) async {
+    final path = await _methods.invokeMethod<Object?>('bundleExecutablePath', {
+      'name': name,
+    });
+    if (path is String && path.isNotEmpty) return path;
+    throw PlatformException(code: 'malformedResponse');
+  }
+
+  Future<String?> pickDirectory(String suggestedPath) async {
+    final dirRef = await _methods.invokeMethod<Object?>('pickDirectory', {
+      'suggestedPath': suggestedPath,
+    });
+    if (dirRef == null) return null;
+    if (dirRef is String && dirRef.isNotEmpty) return dirRef;
+    throw PlatformException(code: 'malformedResponse');
+  }
+
+  Future<void> writeDirectoryFile(
+    String dirRef,
+    String fileName,
+    Uint8List bytes,
+  ) => _methods.invokeMethod<void>('writeDirectoryFile', {
+    'dirRef': dirRef,
+    'fileName': fileName,
+    'bytes': bytes,
+  });
+
+  Future<void> deleteDirectoryFile(String dirRef, String fileName) =>
+      _methods.invokeMethod<void>('deleteDirectoryFile', {
+        'dirRef': dirRef,
+        'fileName': fileName,
+      });
+
+  Future<void> localIpcListen(String endpoint) =>
+      _methods.invokeMethod<void>('localIpcListen', {'endpoint': endpoint});
+
+  Future<void> localIpcStop(String endpoint) =>
+      _methods.invokeMethod<void>('localIpcStop', {'endpoint': endpoint});
+
+  Future<void> localIpcSend(String connectionId, Uint8List bytes) =>
+      _methods.invokeMethod<void>('localIpcSend', {
+        'connectionId': connectionId,
+        'bytes': bytes,
+      });
+
+  Future<void> localIpcClose(String connectionId) => _methods
+      .invokeMethod<void>('localIpcClose', {'connectionId': connectionId});
+
+  Stream<LocalIpcEvent> localIpcEvents() => _stream
+      .where(
+        (e) =>
+            e is Map &&
+            (e['event'] == 'localIpcConnected' ||
+                e['event'] == 'localIpcMessage' ||
+                e['event'] == 'localIpcDisconnected'),
+      )
+      .map(
+        (e) => switch (e) {
+          {
+            'event': 'localIpcConnected',
+            'connectionId': final String id,
+            'peer': final String peer,
+          } =>
+            LocalIpcConnected(id, peer),
+          {
+            'event': 'localIpcMessage',
+            'connectionId': final String id,
+            'bytes': final Uint8List bytes,
+          } =>
+            LocalIpcMessage(id, bytes),
+          {'event': 'localIpcDisconnected', 'connectionId': final String id} =>
+            LocalIpcDisconnected(id),
+          _ => throw const FormatException('Invalid local IPC event'),
+        },
+      );
 
   /// 上报原生菜单动作（如 appSettings）或打开菜单。
   Stream<String> menuSelections() => _stream

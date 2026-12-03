@@ -42,18 +42,15 @@ Chrome 扩展和 Rust 在两端处理加密。
 认证完成后，中间层只转发业务密文。
 宿主原样转交不透明令牌和系统回执。
 
-## 3. 规划新增的平台原子能力
+## 3. 平台原子能力
 
-> [!IMPORTANT]
-> 实现前，先更新[平台能力清单](../architecture.md#能力清单)。
-> 同步更新[能力定义](../../crates/keelune_platform/src/lib.rs)。
-> 同步更新[平台合约测试](../../crates/keelune_platform/tests/contract.rs)。
-> 下表不表示当前能力已接通。
+平台通过以下操作和事件连接 Rust 与 macOS。接口和合约见[平台能力清单](../architecture.md#能力清单)和[平台合约测试](../../crates/keelune_platform/tests/contract.rs)。
 
-| 能力组 | 计划操作 | 计划事件 |
+| 能力组 | 操作 | 事件 |
 | --- | --- | --- |
 | 本地进程间通信 | `localIpcListen(endpoint)`、`localIpcStop(endpoint)`、`localIpcSend(connectionId, bytes)`、`localIpcClose(connectionId)` | `localIpcConnected(connectionId, peer)`、`localIpcMessage(connectionId, bytes)`、`localIpcDisconnected(connectionId)` |
 | 窗口激活 | `activateWindow` | 无 |
+| 包内辅助程序 | `bundleExecutablePath(name)` | 无 |
 | 目录授权和文件 | `pickDirectory(suggestedPath)`、`writeDirectoryFile(dirRef, fileName, bytes)`、`deleteDirectoryFile(dirRef, fileName)` | 无 |
 
 平台复用 `releaseReference` 释放目录引用。

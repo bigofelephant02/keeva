@@ -267,7 +267,7 @@ fn subtree(db: &Database, root: GroupId, skip: Option<GroupId>) -> HashSet<Group
     result
 }
 
-fn trash_groups(db: &Database) -> HashSet<GroupId> {
+pub(crate) fn trash_groups(db: &Database) -> HashSet<GroupId> {
     bin(db)
         .map(|root| subtree(db, root, None))
         .unwrap_or_default()

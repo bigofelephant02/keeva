@@ -335,3 +335,6 @@ mod diagnostics;
 
 #[path = "flow/menu.rs"]
 mod menu;
+
+#[path = "flow/autofill.rs"]
+mod autofill;

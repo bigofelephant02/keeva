@@ -9,13 +9,21 @@ pub use platform::{Platform, drive_effects, execute_effect};
 pub use types::{
     BiometricMethod, ClipboardClearResult, CloseScope, CreatedFile, FileError, FileFailure,
     FileIdentity, FileRead, FileSelection, KeychainError, KeychainFailure, KeychainPolicy,
-    MenuItemState, SaveGrant, StatusItem, StatusItemAction, SystemErrorDetail, SystemErrorDomain,
-    SystemEvent, Token,
+    LocalIpcEvent, MenuItemState, SaveGrant, StatusItem, StatusItemAction, SystemErrorDetail,
+    SystemErrorDomain, SystemEvent, Token,
 };
 
 pub const CAPABILITIES: &[&str] = &[
     "pickOpenFile",
     "pickSaveFile",
+    "bundleExecutablePath",
+    "pickDirectory",
+    "writeDirectoryFile",
+    "deleteDirectoryFile",
+    "localIpcListen",
+    "localIpcStop",
+    "localIpcSend",
+    "localIpcClose",
     "applicationSupportDirectory",
     "createReference",
     "releaseReference",
@@ -57,5 +65,9 @@ pub const BANNED_WORDS: &[&str] = &[
     "epoch",
     "generation",
     "selection",
+    "browser",
+    "chrome",
+    "autofill",
+    "credential",
     "session",
 ];

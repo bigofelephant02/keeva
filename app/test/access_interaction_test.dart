@@ -582,6 +582,7 @@ void main() {
     await tester.pumpWidget(KeeluneApp(host: appHost, platform: platform));
     await tester.pumpAndSettle();
     final before = api.reschedules;
+    final initialSyncs = api.appearanceSyncs;
 
     Future<void> notify() async {
       await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
@@ -632,10 +633,13 @@ void main() {
       expect(tokens().surfaceMaterial, KSurfaceMaterial.standard);
     }
     expect(api.reschedules, before);
+    // Six palette changes, one material change, and four icon pack changes.
+    expect(api.appearanceSyncs - initialSyncs, 11);
     expect(find.byKey(const Key('quick-unlock')), findsNothing);
 
     api.quick = true;
     await notify();
+    expect(api.appearanceSyncs - initialSyncs, 11);
     expect(find.byKey(const Key('quick-unlock')), findsOneWidget);
     api
       ..paused = true

@@ -62,6 +62,42 @@ fn capability_inventory_matches_effects() {
             suggested_name: String::new(),
             extensions: vec![],
         },
+        BundleExecutablePath {
+            token,
+            name: String::new(),
+        },
+        PickDirectory {
+            token,
+            suggested_path: String::new(),
+        },
+        WriteDirectoryFile {
+            token,
+            dir_ref: String::new(),
+            file_name: String::new(),
+            bytes: Zeroizing::default(),
+        },
+        DeleteDirectoryFile {
+            token,
+            dir_ref: String::new(),
+            file_name: String::new(),
+        },
+        LocalIpcListen {
+            token,
+            endpoint: String::new(),
+        },
+        LocalIpcStop {
+            token,
+            endpoint: String::new(),
+        },
+        LocalIpcSend {
+            token,
+            connection_id: String::new(),
+            bytes: Zeroizing::default(),
+        },
+        LocalIpcClose {
+            token,
+            connection_id: String::new(),
+        },
         CreateReference {
             token,
             handle: String::new(),
@@ -156,16 +192,22 @@ fn native_and_flutter_channel_methods_match_the_capability_inventory() {
         .filter_map(|line| line.trim_start().strip_prefix("case \""))
         .map(|line| line.split_once('"').unwrap().0)
         .collect();
-    let flutter_calls: BTreeSet<_> = ["invokeMethod<", "invokeMapMethod<", "invokeListMethod<"]
+    let flutter_calls: BTreeSet<_> = [".invokeMethod", ".invokeMapMethod", ".invokeListMethod"]
         .into_iter()
         .flat_map(|name| dart.match_indices(name))
         .map(|(index, _)| {
             let (_, args) = dart[index..].split_once('(').unwrap();
-            let literal = args
+            let (name, rest) = args
                 .trim_start()
                 .strip_prefix('\'')
-                .expect("literal channel method");
-            literal.split_once('\'').unwrap().0
+                .expect("literal channel method")
+                .split_once('\'')
+                .unwrap();
+            assert!(
+                rest.trim_start().starts_with([',', ')']),
+                "literal channel method"
+            );
+            name
         })
         .collect();
     // UI-only window ports accompany the Rust effect inventory.
@@ -210,6 +252,20 @@ fn native_and_flutter_channel_events_match_bidirectionally() {
             rest.split_once('\'').unwrap().0
         })
         .collect();
+    use keelune_platform::LocalIpcEvent;
+    let ipc_events = [
+        LocalIpcEvent::Connected {
+            connection_id: String::new(),
+            peer: String::new(),
+        },
+        LocalIpcEvent::Message {
+            connection_id: String::new(),
+            bytes: Zeroizing::default(),
+        },
+        LocalIpcEvent::Disconnected {
+            connection_id: String::new(),
+        },
+    ];
     let expected: BTreeSet<_> = [
         "closeRequestCancelled",
         "fileDropped",
@@ -219,6 +275,7 @@ fn native_and_flutter_channel_events_match_bidirectionally() {
         "windowArgument",
     ]
     .into_iter()
+    .chain(ipc_events.iter().map(LocalIpcEvent::channel_name))
     .collect();
     assert_eq!(native_events, expected);
     assert_eq!(flutter_events, expected);
@@ -421,12 +478,214 @@ fn drop_handles_reject_directories_and_are_single_use() {
     assert!(platform.create_reference(&handle).is_err());
 }
 
+fn receipt(host: &mut FakePlatform, effect: Effect) -> Outcome {
+    let (outcome, wake) = execute_effect(host, effect);
+    assert!(wake.is_none());
+    outcome.expect("an atomic operation returns a receipt")
+}
+
+#[test]
+fn bundle_paths_resolve_only_configured_single_names() {
+    let mut host = FakePlatform::default();
+    host.bundle_executables.insert("fixture".to_owned());
+    for (token, name, result) in [
+        (
+            7,
+            "fixture",
+            Ok("/fixture/app/Contents/Helpers/fixture".to_owned()),
+        ),
+        (10, "absent", Err(FileError::NotFound)),
+        (11, "../fixture", Err(FileError::InvalidReference)),
+    ] {
+        assert_eq!(
+            receipt(
+                &mut host,
+                Effect::BundleExecutablePath {
+                    token,
+                    name: name.into()
+                }
+            ),
+            Outcome::BundleExecutablePathResolved { token, result }
+        );
+    }
+}
+
+#[test]
+fn directory_receipts_preserve_cancellation_scope_and_tokens() {
+    let mut host = FakePlatform::default();
+    let pick = |token| Effect::PickDirectory {
+        token,
+        suggested_path: "/fixture/suggestion".into(),
+    };
+    assert_eq!(
+        receipt(&mut host, pick(3)),
+        Outcome::DirectoryPicked {
+            token: 3,
+            result: Ok(None)
+        }
+    );
+    host.add_directory("/fixture/chosen");
+    host.next_directory = Some("/fixture/chosen".into());
+    let Outcome::DirectoryPicked {
+        token: 5,
+        result: Ok(Some(dir_ref)),
+    } = receipt(&mut host, pick(5))
+    else {
+        panic!("expected a directory reference")
+    };
+    let write = |token, name: &str, bytes: &[u8]| Effect::WriteDirectoryFile {
+        token,
+        dir_ref: dir_ref.clone(),
+        file_name: name.into(),
+        bytes: bytes.to_vec().into(),
+    };
+    let delete = |token, name: &str| Effect::DeleteDirectoryFile {
+        token,
+        dir_ref: dir_ref.clone(),
+        file_name: name.into(),
+    };
+    for name in ["", ".", "..", "x/y", "x\\y", "x\0y"] {
+        assert_eq!(
+            receipt(&mut host, write(9, name, b"")),
+            Outcome::DirectoryFileWritten {
+                token: 9,
+                result: Err(FileError::InvalidReference)
+            }
+        );
+        assert_eq!(
+            receipt(&mut host, delete(2, name)),
+            Outcome::DirectoryFileDeleted {
+                token: 2,
+                result: Err(FileError::InvalidReference)
+            }
+        );
+    }
+    for bytes in [&b"old"[..], &[0, 254, 1]] {
+        assert_eq!(
+            receipt(&mut host, write(19, "fixture", bytes)),
+            Outcome::DirectoryFileWritten {
+                token: 19,
+                result: Ok(())
+            }
+        );
+        host.next_open = Some("/fixture/chosen/fixture".into());
+        let file = host.pick_open_file(&[]).unwrap().unwrap();
+        assert_eq!(
+            host.read_file(&file.reference, 3).unwrap().bytes.as_slice(),
+            bytes
+        );
+    }
+    assert_eq!(
+        receipt(&mut host, delete(23, "fixture")),
+        Outcome::DirectoryFileDeleted {
+            token: 23,
+            result: Ok(())
+        }
+    );
+    host.next_open = Some("/fixture/chosen/fixture".into());
+    assert_eq!(host.pick_open_file(&[]), Err(FileError::NotFound));
+    host.release_reference(&dir_ref);
+    assert_eq!(
+        receipt(&mut host, write(29, "fixture", b"")),
+        Outcome::DirectoryFileWritten {
+            token: 29,
+            result: Err(FileError::InvalidReference)
+        }
+    );
+}
+
+#[test]
+fn local_transport_receipts_follow_the_connection_lifetime() {
+    let mut host = FakePlatform::default();
+    let endpoint = "fixture";
+    assert_eq!(
+        receipt(
+            &mut host,
+            Effect::LocalIpcListen {
+                token: 12,
+                endpoint: endpoint.into()
+            }
+        ),
+        Outcome::LocalIpcListening {
+            token: 12,
+            result: Ok(())
+        }
+    );
+    let connection_id = host.connect(endpoint).unwrap();
+    let send = |token, id: &str| Effect::LocalIpcSend {
+        token,
+        connection_id: id.into(),
+        bytes: vec![0, 255, 0, 7].into(),
+    };
+    assert_eq!(
+        receipt(&mut host, send(2, &connection_id)),
+        Outcome::LocalIpcSent {
+            token: 2,
+            result: Ok(())
+        }
+    );
+    assert_eq!(host.sent_frames.len(), 1);
+    assert_eq!(host.sent_frames[0].0, connection_id);
+    assert_eq!(host.sent_frames[0].1.as_slice(), &[0, 255, 0, 7]);
+    assert_eq!(
+        receipt(
+            &mut host,
+            Effect::LocalIpcClose {
+                token: 6,
+                connection_id: connection_id.clone()
+            }
+        ),
+        Outcome::LocalIpcClosed {
+            token: 6,
+            result: Ok(())
+        }
+    );
+    assert_eq!(
+        receipt(&mut host, send(3, &connection_id)),
+        Outcome::LocalIpcSent {
+            token: 3,
+            result: Err(FileError::NotFound)
+        }
+    );
+    let second = host.connect(endpoint).unwrap();
+    assert_eq!(
+        receipt(
+            &mut host,
+            Effect::LocalIpcStop {
+                token: 30,
+                endpoint: endpoint.into()
+            }
+        ),
+        Outcome::LocalIpcStopped {
+            token: 30,
+            result: Ok(())
+        }
+    );
+    assert_eq!(host.connect(endpoint), Err(FileError::NotFound));
+    assert_eq!(
+        receipt(&mut host, send(33, &second)),
+        Outcome::LocalIpcSent {
+            token: 33,
+            result: Err(FileError::NotFound)
+        }
+    );
+    assert_eq!(host.sent_frames.len(), 1);
+}
+
 #[test]
 fn biometric_change_invalidates_material_and_allows_reenrollment() {
     let mut platform = FakePlatform::default();
     let policy = KeychainPolicy::BiometryCurrentSet;
+    let device = KeychainPolicy::WhenUnlockedThisDeviceOnly;
+    assert_eq!(device.as_str(), "whenUnlockedThisDeviceOnly");
+    platform.keychain_put("device", b"one", device).unwrap();
+    platform.keychain_put("device", b"two", device).unwrap();
     platform.keychain_put("fixture", b"old", policy).unwrap();
     platform.change_biometry();
+    assert_eq!(
+        platform.keychain_get("device", "").unwrap().as_slice(),
+        b"two"
+    );
     assert_eq!(
         platform.keychain_get("fixture", "Synthetic prompt"),
         Err(KeychainError::NotFound)
@@ -516,12 +775,17 @@ fn debug_output_omits_secret_buffers() {
         token: 0,
         result: Ok(bytes.clone()),
     };
+    let ipc_event = keelune_platform::LocalIpcEvent::Message {
+        connection_id: sentinel.into(),
+        bytes: bytes.clone(),
+    };
     let file = FileRead {
         bytes,
         identity: None,
         writable: None,
     };
     for text in [
+        format!("{ipc_event:?}"),
         format!("{effect:?}"),
         format!("{put:?}"),
         format!("{receipt:?}"),

@@ -34,10 +34,10 @@ final class SecureStore {
 
   /// Security may present its own dialog if allowed to interact. Keep the prompt
   /// in LocalAuthentication so invalidate() can finish it during window shutdown.
-  private func perform(_ reason: String, using context: LAContext,
+  func perform(_ reason: String, using context: LAContext,
                        operation: () -> OSStatus) async throws {
     var status = operation()
-    if status == errSecInteractionNotAllowed {
+    if status == errSecInteractionNotAllowed && !reason.isEmpty {
       context.interactionNotAllowed = false
       do {
         guard try await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics,
@@ -128,6 +128,20 @@ final class SecureStore {
 
   func put(_ account: String, _ bytes: Data, policy: String) async throws {
     try await withContext { context in
+      if policy == "whenUnlockedThisDeviceOnly" {
+        var local = query(account)
+        local[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        local[kSecUseAuthenticationContext as String] = context
+        var item = local
+        item[kSecValueData as String] = bytes
+        var status = SecItemAdd(item as CFDictionary, nil)
+        if status == errSecDuplicateItem {
+          let changes = [kSecValueData as String: bytes]
+          status = SecItemUpdate(local as CFDictionary, changes as CFDictionary)
+        }
+        guard status == errSecSuccess else { throw Failure(status) }
+        return
+      }
       guard let flags = Self.flags(for: policy) else { throw Failure.unavailable }
       var error: Unmanaged<CFError>?
       guard let control = SecAccessControlCreateWithFlags(

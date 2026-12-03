@@ -47,6 +47,16 @@ test-swift:
 	@xcrun xcresulttool get test-results summary --path "$(result_path)" | \
 		python3 -c 'import json, sys; result = json.load(sys.stdin); print("Swift tests:", result["passedTests"], "passed,", result["skippedTests"], "skipped"); sys.exit(result["passedTests"] == 0)'
 
+.PHONY: build-extension test-extension
+
+# Chrome 加载 extensions/chrome 中的清单和本机构建的 WASM。
+build-extension:
+	./extensions/chrome/crypto/build.sh
+
+test-extension: build-extension
+	cd extensions/chrome && node --test test/*.test.mjs
+	cargo test $(CARGO_ARGS) --locked --manifest-path extensions/chrome/test/interop/Cargo.toml --target-dir target --test chrome_core
+
 # 由设计稿重新生成 Flutter 颜色 token。
 tokens:
 	fenv exec python3 tools/gen_tokens.py

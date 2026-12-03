@@ -1,0 +1,146 @@
+import {EncryptedConnection} from './connection.mjs';
+import {loadIdentity, pinHost} from './identity.mjs';
+import {openNoise} from './noise.mjs';
+
+const HOST = 'tech.taicheng.keelune';
+const EXTENSION_ORIGIN = 'chrome-extension://ilbggiplepcnckedpafmnenhdgjobpab/';
+const CONNECT_TIMEOUT = 15000;
+const PAIR_TIMEOUT = 120000;
+
+export class NativeChannel {
+  #attempt;
+  #state = Object.freeze({status: 'offline'});
+  #onState;
+  #onEvent;
+
+  constructor({onState = () => {}, onEvent = () => {}} = {}) {
+    this.#onState = onState;
+    this.#onEvent = onEvent;
+  }
+
+  get state() { return this.#state; }
+
+  async connect({pair = false} = {}) {
+    const current = this.#attempt;
+    if (current) {
+      if (pair === true) {
+        current.pair = true;
+        if (current.connection) current.connection.pair = true;
+      }
+      if (current.settled) return this.state;
+      return current.result;
+    }
+    const attempt = {pair: pair === true, queued: 0, queue: Promise.resolve()};
+    attempt.result = new Promise(resolve => { attempt.resolve = resolve; });
+    this.#attempt = attempt;
+    this.#timeout(attempt, CONNECT_TIMEOUT);
+    this.#open(attempt).catch(() => this.#end(attempt, 'unavailable'));
+    return attempt.result;
+  }
+
+  async #open(attempt) {
+    if (chrome.runtime.getURL('') !== EXTENSION_ORIGIN) throw new Error('Unexpected extension origin');
+    await chrome.storage.local.setAccessLevel({accessLevel: 'TRUSTED_CONTEXTS'});
+    if (this.#attempt !== attempt) return;
+    const identity = await loadIdentity();
+    attempt.identity = identity;
+    if (this.#attempt !== attempt) {
+      identity.privateKey.fill(0);
+      return;
+    }
+    if (!identity.pin && !attempt.pair) {
+      this.#end(attempt, 'pairing');
+      return;
+    }
+    const noise = await openNoise(identity.privateKey);
+    if (this.#attempt !== attempt) return;
+    let port;
+    try {
+      port = chrome.runtime.connectNative(HOST);
+    } catch {
+      this.#end(attempt, 'offline');
+      return;
+    }
+    attempt.port = port;
+    const connection = new EncryptedConnection({
+      noise, identity, pair: attempt.pair, send: frame => port.postMessage(frame), savePin: pinHost,
+      onState: state => this.#notify(attempt, state), onEvent: event => this.#onEvent(event),
+      onFailure: () => this.#end(attempt, 'unavailable'),
+    });
+    attempt.connection = connection;
+    port.onDisconnect.addListener(() => {
+      // Chrome supplies lastError only for the lifetime of this callback.
+      void chrome.runtime.lastError;
+      this.#end(attempt, 'offline');
+    });
+    port.onMessage.addListener(frame => {
+      if (this.#attempt !== attempt) return;
+      if (++attempt.queued > 64) {
+        this.#end(attempt, 'unavailable');
+        return;
+      }
+      // Pairing includes asynchronous WebCrypto and IndexedDB calls. Preserve
+      // the native port's FIFO order across both operations and Noise nonces.
+      attempt.queue = attempt.queue.then(async () => {
+        if (this.#attempt !== attempt) return;
+        attempt.queued--;
+        await connection.receive(frame);
+      }).catch(error => this.#end(attempt, error.message === 'revoked' ? 'revoked' : 'unavailable'));
+    });
+    connection.start();
+  }
+
+  #notify(attempt, state) {
+    if (this.#attempt !== attempt) return;
+    if (state.status === 'ready') clearTimeout(attempt.timer);
+    if (state.status === 'pairing' && state.code && !state.approved) this.#timeout(attempt, PAIR_TIMEOUT);
+    this.#publish(attempt, state);
+  }
+
+  #publish(attempt, state) {
+    this.#state = Object.freeze({...state});
+    attempt.settled = true;
+    attempt.resolve(this.state);
+    this.#onState(this.state);
+  }
+
+  #timeout(attempt, ms) {
+    clearTimeout(attempt.timer);
+    attempt.timer = setTimeout(() => this.#end(attempt, 'unavailable'), ms);
+  }
+
+  #end(attempt, status) {
+    if (this.#attempt !== attempt) return;
+    this.#attempt = undefined;
+    clearTimeout(attempt.timer);
+    attempt.connection?.close();
+    attempt.identity?.privateKey.fill(0);
+    try { attempt.port?.disconnect(); } catch { /* Port already closed. */ }
+    this.#publish(attempt, {status});
+  }
+
+  async approve(displayed) {
+    const attempt = this.#attempt;
+    if (!attempt?.connection) throw new Error('Pairing confirmation expired');
+    await attempt.connection.approve(displayed);
+    if (this.#attempt !== attempt) throw new Error('Pairing confirmation expired');
+    return this.state;
+  }
+
+  cancelPairing({pairingId} = {}) {
+    const attempt = this.#attempt;
+    if (!attempt?.connection?.cancelPairing(pairingId)) throw new Error('Pairing confirmation expired');
+    this.#end(attempt, 'pairing');
+    return this.state;
+  }
+
+  async request(payload) {
+    const connection = this.#attempt?.connection;
+    if (!connection || this.state.status !== 'ready') throw new Error('Native channel unavailable');
+    return connection.request(payload);
+  }
+
+  async cancel(requestId) {
+    this.#attempt?.connection?.cancel(requestId);
+  }
+}

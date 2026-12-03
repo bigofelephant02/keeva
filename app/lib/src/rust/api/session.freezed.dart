@@ -1266,12 +1266,20 @@ extension EffectViewPatterns on EffectView {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( EffectView_PickOpenFile value)?  pickOpenFile,TResult Function( EffectView_PickSaveFile value)?  pickSaveFile,TResult Function( EffectView_CreateReference value)?  createReference,TResult Function( EffectView_ReleaseReference value)?  releaseReference,TResult Function( EffectView_DiscardHandle value)?  discardHandle,TResult Function( EffectView_ReadFile value)?  readFile,TResult Function( EffectView_AtomicReplace value)?  atomicReplace,TResult Function( EffectView_WriteNewFile value)?  writeNewFile,TResult Function( EffectView_DiscardSaveGrant value)?  discardSaveGrant,TResult Function( EffectView_KeychainPut value)?  keychainPut,TResult Function( EffectView_KeychainGet value)?  keychainGet,TResult Function( EffectView_KeychainDelete value)?  keychainDelete,TResult Function( EffectView_KeychainList value)?  keychainList,TResult Function( EffectView_BiometricCapability value)?  biometricCapability,TResult Function( EffectView_ClipboardWrite value)?  clipboardWrite,TResult Function( EffectView_ClipboardClearIfToken value)?  clipboardClearIfToken,TResult Function( EffectView_OpenUrl value)?  openUrl,TResult Function( EffectView_RevealInFileManager value)?  revealInFileManager,TResult Function( EffectView_SetMenuItems value)?  setMenuItems,TResult Function( EffectView_SetStatusItem value)?  setStatusItem,TResult Function( EffectView_ActivateWindow value)?  activateWindow,TResult Function( EffectView_HideWindow value)?  hideWindow,TResult Function( EffectView_RequestApplicationTermination value)?  requestApplicationTermination,TResult Function( EffectView_WakeAt value)?  wakeAt,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( EffectView_PickOpenFile value)?  pickOpenFile,TResult Function( EffectView_PickSaveFile value)?  pickSaveFile,TResult Function( EffectView_BundleExecutablePath value)?  bundleExecutablePath,TResult Function( EffectView_PickDirectory value)?  pickDirectory,TResult Function( EffectView_WriteDirectoryFile value)?  writeDirectoryFile,TResult Function( EffectView_DeleteDirectoryFile value)?  deleteDirectoryFile,TResult Function( EffectView_LocalIpcListen value)?  localIpcListen,TResult Function( EffectView_LocalIpcStop value)?  localIpcStop,TResult Function( EffectView_LocalIpcSend value)?  localIpcSend,TResult Function( EffectView_LocalIpcClose value)?  localIpcClose,TResult Function( EffectView_CreateReference value)?  createReference,TResult Function( EffectView_ReleaseReference value)?  releaseReference,TResult Function( EffectView_DiscardHandle value)?  discardHandle,TResult Function( EffectView_ReadFile value)?  readFile,TResult Function( EffectView_AtomicReplace value)?  atomicReplace,TResult Function( EffectView_WriteNewFile value)?  writeNewFile,TResult Function( EffectView_DiscardSaveGrant value)?  discardSaveGrant,TResult Function( EffectView_KeychainPut value)?  keychainPut,TResult Function( EffectView_KeychainGet value)?  keychainGet,TResult Function( EffectView_KeychainDelete value)?  keychainDelete,TResult Function( EffectView_KeychainList value)?  keychainList,TResult Function( EffectView_BiometricCapability value)?  biometricCapability,TResult Function( EffectView_ClipboardWrite value)?  clipboardWrite,TResult Function( EffectView_ClipboardClearIfToken value)?  clipboardClearIfToken,TResult Function( EffectView_OpenUrl value)?  openUrl,TResult Function( EffectView_RevealInFileManager value)?  revealInFileManager,TResult Function( EffectView_SetMenuItems value)?  setMenuItems,TResult Function( EffectView_SetStatusItem value)?  setStatusItem,TResult Function( EffectView_ActivateWindow value)?  activateWindow,TResult Function( EffectView_HideWindow value)?  hideWindow,TResult Function( EffectView_RequestApplicationTermination value)?  requestApplicationTermination,TResult Function( EffectView_WakeAt value)?  wakeAt,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile() when pickOpenFile != null:
 return pickOpenFile(_that);case EffectView_PickSaveFile() when pickSaveFile != null:
-return pickSaveFile(_that);case EffectView_CreateReference() when createReference != null:
+return pickSaveFile(_that);case EffectView_BundleExecutablePath() when bundleExecutablePath != null:
+return bundleExecutablePath(_that);case EffectView_PickDirectory() when pickDirectory != null:
+return pickDirectory(_that);case EffectView_WriteDirectoryFile() when writeDirectoryFile != null:
+return writeDirectoryFile(_that);case EffectView_DeleteDirectoryFile() when deleteDirectoryFile != null:
+return deleteDirectoryFile(_that);case EffectView_LocalIpcListen() when localIpcListen != null:
+return localIpcListen(_that);case EffectView_LocalIpcStop() when localIpcStop != null:
+return localIpcStop(_that);case EffectView_LocalIpcSend() when localIpcSend != null:
+return localIpcSend(_that);case EffectView_LocalIpcClose() when localIpcClose != null:
+return localIpcClose(_that);case EffectView_CreateReference() when createReference != null:
 return createReference(_that);case EffectView_ReleaseReference() when releaseReference != null:
 return releaseReference(_that);case EffectView_DiscardHandle() when discardHandle != null:
 return discardHandle(_that);case EffectView_ReadFile() when readFile != null:
@@ -1311,12 +1319,20 @@ return wakeAt(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( EffectView_PickOpenFile value)  pickOpenFile,required TResult Function( EffectView_PickSaveFile value)  pickSaveFile,required TResult Function( EffectView_CreateReference value)  createReference,required TResult Function( EffectView_ReleaseReference value)  releaseReference,required TResult Function( EffectView_DiscardHandle value)  discardHandle,required TResult Function( EffectView_ReadFile value)  readFile,required TResult Function( EffectView_AtomicReplace value)  atomicReplace,required TResult Function( EffectView_WriteNewFile value)  writeNewFile,required TResult Function( EffectView_DiscardSaveGrant value)  discardSaveGrant,required TResult Function( EffectView_KeychainPut value)  keychainPut,required TResult Function( EffectView_KeychainGet value)  keychainGet,required TResult Function( EffectView_KeychainDelete value)  keychainDelete,required TResult Function( EffectView_KeychainList value)  keychainList,required TResult Function( EffectView_BiometricCapability value)  biometricCapability,required TResult Function( EffectView_ClipboardWrite value)  clipboardWrite,required TResult Function( EffectView_ClipboardClearIfToken value)  clipboardClearIfToken,required TResult Function( EffectView_OpenUrl value)  openUrl,required TResult Function( EffectView_RevealInFileManager value)  revealInFileManager,required TResult Function( EffectView_SetMenuItems value)  setMenuItems,required TResult Function( EffectView_SetStatusItem value)  setStatusItem,required TResult Function( EffectView_ActivateWindow value)  activateWindow,required TResult Function( EffectView_HideWindow value)  hideWindow,required TResult Function( EffectView_RequestApplicationTermination value)  requestApplicationTermination,required TResult Function( EffectView_WakeAt value)  wakeAt,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( EffectView_PickOpenFile value)  pickOpenFile,required TResult Function( EffectView_PickSaveFile value)  pickSaveFile,required TResult Function( EffectView_BundleExecutablePath value)  bundleExecutablePath,required TResult Function( EffectView_PickDirectory value)  pickDirectory,required TResult Function( EffectView_WriteDirectoryFile value)  writeDirectoryFile,required TResult Function( EffectView_DeleteDirectoryFile value)  deleteDirectoryFile,required TResult Function( EffectView_LocalIpcListen value)  localIpcListen,required TResult Function( EffectView_LocalIpcStop value)  localIpcStop,required TResult Function( EffectView_LocalIpcSend value)  localIpcSend,required TResult Function( EffectView_LocalIpcClose value)  localIpcClose,required TResult Function( EffectView_CreateReference value)  createReference,required TResult Function( EffectView_ReleaseReference value)  releaseReference,required TResult Function( EffectView_DiscardHandle value)  discardHandle,required TResult Function( EffectView_ReadFile value)  readFile,required TResult Function( EffectView_AtomicReplace value)  atomicReplace,required TResult Function( EffectView_WriteNewFile value)  writeNewFile,required TResult Function( EffectView_DiscardSaveGrant value)  discardSaveGrant,required TResult Function( EffectView_KeychainPut value)  keychainPut,required TResult Function( EffectView_KeychainGet value)  keychainGet,required TResult Function( EffectView_KeychainDelete value)  keychainDelete,required TResult Function( EffectView_KeychainList value)  keychainList,required TResult Function( EffectView_BiometricCapability value)  biometricCapability,required TResult Function( EffectView_ClipboardWrite value)  clipboardWrite,required TResult Function( EffectView_ClipboardClearIfToken value)  clipboardClearIfToken,required TResult Function( EffectView_OpenUrl value)  openUrl,required TResult Function( EffectView_RevealInFileManager value)  revealInFileManager,required TResult Function( EffectView_SetMenuItems value)  setMenuItems,required TResult Function( EffectView_SetStatusItem value)  setStatusItem,required TResult Function( EffectView_ActivateWindow value)  activateWindow,required TResult Function( EffectView_HideWindow value)  hideWindow,required TResult Function( EffectView_RequestApplicationTermination value)  requestApplicationTermination,required TResult Function( EffectView_WakeAt value)  wakeAt,}){
 final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile():
 return pickOpenFile(_that);case EffectView_PickSaveFile():
-return pickSaveFile(_that);case EffectView_CreateReference():
+return pickSaveFile(_that);case EffectView_BundleExecutablePath():
+return bundleExecutablePath(_that);case EffectView_PickDirectory():
+return pickDirectory(_that);case EffectView_WriteDirectoryFile():
+return writeDirectoryFile(_that);case EffectView_DeleteDirectoryFile():
+return deleteDirectoryFile(_that);case EffectView_LocalIpcListen():
+return localIpcListen(_that);case EffectView_LocalIpcStop():
+return localIpcStop(_that);case EffectView_LocalIpcSend():
+return localIpcSend(_that);case EffectView_LocalIpcClose():
+return localIpcClose(_that);case EffectView_CreateReference():
 return createReference(_that);case EffectView_ReleaseReference():
 return releaseReference(_that);case EffectView_DiscardHandle():
 return discardHandle(_that);case EffectView_ReadFile():
@@ -1352,12 +1368,20 @@ return wakeAt(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( EffectView_PickOpenFile value)?  pickOpenFile,TResult? Function( EffectView_PickSaveFile value)?  pickSaveFile,TResult? Function( EffectView_CreateReference value)?  createReference,TResult? Function( EffectView_ReleaseReference value)?  releaseReference,TResult? Function( EffectView_DiscardHandle value)?  discardHandle,TResult? Function( EffectView_ReadFile value)?  readFile,TResult? Function( EffectView_AtomicReplace value)?  atomicReplace,TResult? Function( EffectView_WriteNewFile value)?  writeNewFile,TResult? Function( EffectView_DiscardSaveGrant value)?  discardSaveGrant,TResult? Function( EffectView_KeychainPut value)?  keychainPut,TResult? Function( EffectView_KeychainGet value)?  keychainGet,TResult? Function( EffectView_KeychainDelete value)?  keychainDelete,TResult? Function( EffectView_KeychainList value)?  keychainList,TResult? Function( EffectView_BiometricCapability value)?  biometricCapability,TResult? Function( EffectView_ClipboardWrite value)?  clipboardWrite,TResult? Function( EffectView_ClipboardClearIfToken value)?  clipboardClearIfToken,TResult? Function( EffectView_OpenUrl value)?  openUrl,TResult? Function( EffectView_RevealInFileManager value)?  revealInFileManager,TResult? Function( EffectView_SetMenuItems value)?  setMenuItems,TResult? Function( EffectView_SetStatusItem value)?  setStatusItem,TResult? Function( EffectView_ActivateWindow value)?  activateWindow,TResult? Function( EffectView_HideWindow value)?  hideWindow,TResult? Function( EffectView_RequestApplicationTermination value)?  requestApplicationTermination,TResult? Function( EffectView_WakeAt value)?  wakeAt,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( EffectView_PickOpenFile value)?  pickOpenFile,TResult? Function( EffectView_PickSaveFile value)?  pickSaveFile,TResult? Function( EffectView_BundleExecutablePath value)?  bundleExecutablePath,TResult? Function( EffectView_PickDirectory value)?  pickDirectory,TResult? Function( EffectView_WriteDirectoryFile value)?  writeDirectoryFile,TResult? Function( EffectView_DeleteDirectoryFile value)?  deleteDirectoryFile,TResult? Function( EffectView_LocalIpcListen value)?  localIpcListen,TResult? Function( EffectView_LocalIpcStop value)?  localIpcStop,TResult? Function( EffectView_LocalIpcSend value)?  localIpcSend,TResult? Function( EffectView_LocalIpcClose value)?  localIpcClose,TResult? Function( EffectView_CreateReference value)?  createReference,TResult? Function( EffectView_ReleaseReference value)?  releaseReference,TResult? Function( EffectView_DiscardHandle value)?  discardHandle,TResult? Function( EffectView_ReadFile value)?  readFile,TResult? Function( EffectView_AtomicReplace value)?  atomicReplace,TResult? Function( EffectView_WriteNewFile value)?  writeNewFile,TResult? Function( EffectView_DiscardSaveGrant value)?  discardSaveGrant,TResult? Function( EffectView_KeychainPut value)?  keychainPut,TResult? Function( EffectView_KeychainGet value)?  keychainGet,TResult? Function( EffectView_KeychainDelete value)?  keychainDelete,TResult? Function( EffectView_KeychainList value)?  keychainList,TResult? Function( EffectView_BiometricCapability value)?  biometricCapability,TResult? Function( EffectView_ClipboardWrite value)?  clipboardWrite,TResult? Function( EffectView_ClipboardClearIfToken value)?  clipboardClearIfToken,TResult? Function( EffectView_OpenUrl value)?  openUrl,TResult? Function( EffectView_RevealInFileManager value)?  revealInFileManager,TResult? Function( EffectView_SetMenuItems value)?  setMenuItems,TResult? Function( EffectView_SetStatusItem value)?  setStatusItem,TResult? Function( EffectView_ActivateWindow value)?  activateWindow,TResult? Function( EffectView_HideWindow value)?  hideWindow,TResult? Function( EffectView_RequestApplicationTermination value)?  requestApplicationTermination,TResult? Function( EffectView_WakeAt value)?  wakeAt,}){
 final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile() when pickOpenFile != null:
 return pickOpenFile(_that);case EffectView_PickSaveFile() when pickSaveFile != null:
-return pickSaveFile(_that);case EffectView_CreateReference() when createReference != null:
+return pickSaveFile(_that);case EffectView_BundleExecutablePath() when bundleExecutablePath != null:
+return bundleExecutablePath(_that);case EffectView_PickDirectory() when pickDirectory != null:
+return pickDirectory(_that);case EffectView_WriteDirectoryFile() when writeDirectoryFile != null:
+return writeDirectoryFile(_that);case EffectView_DeleteDirectoryFile() when deleteDirectoryFile != null:
+return deleteDirectoryFile(_that);case EffectView_LocalIpcListen() when localIpcListen != null:
+return localIpcListen(_that);case EffectView_LocalIpcStop() when localIpcStop != null:
+return localIpcStop(_that);case EffectView_LocalIpcSend() when localIpcSend != null:
+return localIpcSend(_that);case EffectView_LocalIpcClose() when localIpcClose != null:
+return localIpcClose(_that);case EffectView_CreateReference() when createReference != null:
 return createReference(_that);case EffectView_ReleaseReference() when releaseReference != null:
 return releaseReference(_that);case EffectView_DiscardHandle() when discardHandle != null:
 return discardHandle(_that);case EffectView_ReadFile() when readFile != null:
@@ -1396,11 +1420,19 @@ return wakeAt(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( BigInt token,  List<String> extensions)?  pickOpenFile,TResult Function( BigInt token,  String suggestedName,  List<String> extensions)?  pickSaveFile,TResult Function( BigInt token,  String handle)?  createReference,TResult Function( String reference)?  releaseReference,TResult Function( String handle)?  discardHandle,TResult Function( BigInt token,  String reference,  BigInt maxBytes)?  readFile,TResult Function( BigInt token,  String reference,  Uint8List bytes)?  atomicReplace,TResult Function( BigInt token,  String grant,  Uint8List bytes)?  writeNewFile,TResult Function( String grant)?  discardSaveGrant,TResult Function( BigInt token,  String account,  String policy,  Uint8List bytes)?  keychainPut,TResult Function( BigInt token,  String account,  String prompt)?  keychainGet,TResult Function( BigInt token,  String account)?  keychainDelete,TResult Function( BigInt token)?  keychainList,TResult Function( BigInt token)?  biometricCapability,TResult Function( BigInt token,  String text,  bool concealed)?  clipboardWrite,TResult Function( BigInt token,  String clipboardToken)?  clipboardClearIfToken,TResult Function( BigInt token,  String url)?  openUrl,TResult Function( String reference)?  revealInFileManager,TResult Function( List<MenuItemView> items)?  setMenuItems,TResult Function( StatusItemView? item)?  setStatusItem,TResult Function()?  activateWindow,TResult Function()?  hideWindow,TResult Function()?  requestApplicationTermination,TResult Function( BigInt atMs)?  wakeAt,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( BigInt token,  List<String> extensions)?  pickOpenFile,TResult Function( BigInt token,  String suggestedName,  List<String> extensions)?  pickSaveFile,TResult Function( BigInt token,  String name)?  bundleExecutablePath,TResult Function( BigInt token,  String suggestedPath)?  pickDirectory,TResult Function( BigInt token,  String dirRef,  String fileName,  Uint8List bytes)?  writeDirectoryFile,TResult Function( BigInt token,  String dirRef,  String fileName)?  deleteDirectoryFile,TResult Function( BigInt token,  String endpoint)?  localIpcListen,TResult Function( BigInt token,  String endpoint)?  localIpcStop,TResult Function( BigInt token,  String connectionId,  Uint8List bytes)?  localIpcSend,TResult Function( BigInt token,  String connectionId)?  localIpcClose,TResult Function( BigInt token,  String handle)?  createReference,TResult Function( String reference)?  releaseReference,TResult Function( String handle)?  discardHandle,TResult Function( BigInt token,  String reference,  BigInt maxBytes)?  readFile,TResult Function( BigInt token,  String reference,  Uint8List bytes)?  atomicReplace,TResult Function( BigInt token,  String grant,  Uint8List bytes)?  writeNewFile,TResult Function( String grant)?  discardSaveGrant,TResult Function( BigInt token,  String account,  String policy,  Uint8List bytes)?  keychainPut,TResult Function( BigInt token,  String account,  String prompt)?  keychainGet,TResult Function( BigInt token,  String account)?  keychainDelete,TResult Function( BigInt token)?  keychainList,TResult Function( BigInt token)?  biometricCapability,TResult Function( BigInt token,  String text,  bool concealed)?  clipboardWrite,TResult Function( BigInt token,  String clipboardToken)?  clipboardClearIfToken,TResult Function( BigInt token,  String url)?  openUrl,TResult Function( String reference)?  revealInFileManager,TResult Function( List<MenuItemView> items)?  setMenuItems,TResult Function( StatusItemView? item)?  setStatusItem,TResult Function()?  activateWindow,TResult Function()?  hideWindow,TResult Function()?  requestApplicationTermination,TResult Function( BigInt atMs)?  wakeAt,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile() when pickOpenFile != null:
 return pickOpenFile(_that.token,_that.extensions);case EffectView_PickSaveFile() when pickSaveFile != null:
-return pickSaveFile(_that.token,_that.suggestedName,_that.extensions);case EffectView_CreateReference() when createReference != null:
+return pickSaveFile(_that.token,_that.suggestedName,_that.extensions);case EffectView_BundleExecutablePath() when bundleExecutablePath != null:
+return bundleExecutablePath(_that.token,_that.name);case EffectView_PickDirectory() when pickDirectory != null:
+return pickDirectory(_that.token,_that.suggestedPath);case EffectView_WriteDirectoryFile() when writeDirectoryFile != null:
+return writeDirectoryFile(_that.token,_that.dirRef,_that.fileName,_that.bytes);case EffectView_DeleteDirectoryFile() when deleteDirectoryFile != null:
+return deleteDirectoryFile(_that.token,_that.dirRef,_that.fileName);case EffectView_LocalIpcListen() when localIpcListen != null:
+return localIpcListen(_that.token,_that.endpoint);case EffectView_LocalIpcStop() when localIpcStop != null:
+return localIpcStop(_that.token,_that.endpoint);case EffectView_LocalIpcSend() when localIpcSend != null:
+return localIpcSend(_that.token,_that.connectionId,_that.bytes);case EffectView_LocalIpcClose() when localIpcClose != null:
+return localIpcClose(_that.token,_that.connectionId);case EffectView_CreateReference() when createReference != null:
 return createReference(_that.token,_that.handle);case EffectView_ReleaseReference() when releaseReference != null:
 return releaseReference(_that.reference);case EffectView_DiscardHandle() when discardHandle != null:
 return discardHandle(_that.handle);case EffectView_ReadFile() when readFile != null:
@@ -1440,11 +1472,19 @@ return wakeAt(_that.atMs);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( BigInt token,  List<String> extensions)  pickOpenFile,required TResult Function( BigInt token,  String suggestedName,  List<String> extensions)  pickSaveFile,required TResult Function( BigInt token,  String handle)  createReference,required TResult Function( String reference)  releaseReference,required TResult Function( String handle)  discardHandle,required TResult Function( BigInt token,  String reference,  BigInt maxBytes)  readFile,required TResult Function( BigInt token,  String reference,  Uint8List bytes)  atomicReplace,required TResult Function( BigInt token,  String grant,  Uint8List bytes)  writeNewFile,required TResult Function( String grant)  discardSaveGrant,required TResult Function( BigInt token,  String account,  String policy,  Uint8List bytes)  keychainPut,required TResult Function( BigInt token,  String account,  String prompt)  keychainGet,required TResult Function( BigInt token,  String account)  keychainDelete,required TResult Function( BigInt token)  keychainList,required TResult Function( BigInt token)  biometricCapability,required TResult Function( BigInt token,  String text,  bool concealed)  clipboardWrite,required TResult Function( BigInt token,  String clipboardToken)  clipboardClearIfToken,required TResult Function( BigInt token,  String url)  openUrl,required TResult Function( String reference)  revealInFileManager,required TResult Function( List<MenuItemView> items)  setMenuItems,required TResult Function( StatusItemView? item)  setStatusItem,required TResult Function()  activateWindow,required TResult Function()  hideWindow,required TResult Function()  requestApplicationTermination,required TResult Function( BigInt atMs)  wakeAt,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( BigInt token,  List<String> extensions)  pickOpenFile,required TResult Function( BigInt token,  String suggestedName,  List<String> extensions)  pickSaveFile,required TResult Function( BigInt token,  String name)  bundleExecutablePath,required TResult Function( BigInt token,  String suggestedPath)  pickDirectory,required TResult Function( BigInt token,  String dirRef,  String fileName,  Uint8List bytes)  writeDirectoryFile,required TResult Function( BigInt token,  String dirRef,  String fileName)  deleteDirectoryFile,required TResult Function( BigInt token,  String endpoint)  localIpcListen,required TResult Function( BigInt token,  String endpoint)  localIpcStop,required TResult Function( BigInt token,  String connectionId,  Uint8List bytes)  localIpcSend,required TResult Function( BigInt token,  String connectionId)  localIpcClose,required TResult Function( BigInt token,  String handle)  createReference,required TResult Function( String reference)  releaseReference,required TResult Function( String handle)  discardHandle,required TResult Function( BigInt token,  String reference,  BigInt maxBytes)  readFile,required TResult Function( BigInt token,  String reference,  Uint8List bytes)  atomicReplace,required TResult Function( BigInt token,  String grant,  Uint8List bytes)  writeNewFile,required TResult Function( String grant)  discardSaveGrant,required TResult Function( BigInt token,  String account,  String policy,  Uint8List bytes)  keychainPut,required TResult Function( BigInt token,  String account,  String prompt)  keychainGet,required TResult Function( BigInt token,  String account)  keychainDelete,required TResult Function( BigInt token)  keychainList,required TResult Function( BigInt token)  biometricCapability,required TResult Function( BigInt token,  String text,  bool concealed)  clipboardWrite,required TResult Function( BigInt token,  String clipboardToken)  clipboardClearIfToken,required TResult Function( BigInt token,  String url)  openUrl,required TResult Function( String reference)  revealInFileManager,required TResult Function( List<MenuItemView> items)  setMenuItems,required TResult Function( StatusItemView? item)  setStatusItem,required TResult Function()  activateWindow,required TResult Function()  hideWindow,required TResult Function()  requestApplicationTermination,required TResult Function( BigInt atMs)  wakeAt,}) {final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile():
 return pickOpenFile(_that.token,_that.extensions);case EffectView_PickSaveFile():
-return pickSaveFile(_that.token,_that.suggestedName,_that.extensions);case EffectView_CreateReference():
+return pickSaveFile(_that.token,_that.suggestedName,_that.extensions);case EffectView_BundleExecutablePath():
+return bundleExecutablePath(_that.token,_that.name);case EffectView_PickDirectory():
+return pickDirectory(_that.token,_that.suggestedPath);case EffectView_WriteDirectoryFile():
+return writeDirectoryFile(_that.token,_that.dirRef,_that.fileName,_that.bytes);case EffectView_DeleteDirectoryFile():
+return deleteDirectoryFile(_that.token,_that.dirRef,_that.fileName);case EffectView_LocalIpcListen():
+return localIpcListen(_that.token,_that.endpoint);case EffectView_LocalIpcStop():
+return localIpcStop(_that.token,_that.endpoint);case EffectView_LocalIpcSend():
+return localIpcSend(_that.token,_that.connectionId,_that.bytes);case EffectView_LocalIpcClose():
+return localIpcClose(_that.token,_that.connectionId);case EffectView_CreateReference():
 return createReference(_that.token,_that.handle);case EffectView_ReleaseReference():
 return releaseReference(_that.reference);case EffectView_DiscardHandle():
 return discardHandle(_that.handle);case EffectView_ReadFile():
@@ -1480,11 +1520,19 @@ return wakeAt(_that.atMs);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( BigInt token,  List<String> extensions)?  pickOpenFile,TResult? Function( BigInt token,  String suggestedName,  List<String> extensions)?  pickSaveFile,TResult? Function( BigInt token,  String handle)?  createReference,TResult? Function( String reference)?  releaseReference,TResult? Function( String handle)?  discardHandle,TResult? Function( BigInt token,  String reference,  BigInt maxBytes)?  readFile,TResult? Function( BigInt token,  String reference,  Uint8List bytes)?  atomicReplace,TResult? Function( BigInt token,  String grant,  Uint8List bytes)?  writeNewFile,TResult? Function( String grant)?  discardSaveGrant,TResult? Function( BigInt token,  String account,  String policy,  Uint8List bytes)?  keychainPut,TResult? Function( BigInt token,  String account,  String prompt)?  keychainGet,TResult? Function( BigInt token,  String account)?  keychainDelete,TResult? Function( BigInt token)?  keychainList,TResult? Function( BigInt token)?  biometricCapability,TResult? Function( BigInt token,  String text,  bool concealed)?  clipboardWrite,TResult? Function( BigInt token,  String clipboardToken)?  clipboardClearIfToken,TResult? Function( BigInt token,  String url)?  openUrl,TResult? Function( String reference)?  revealInFileManager,TResult? Function( List<MenuItemView> items)?  setMenuItems,TResult? Function( StatusItemView? item)?  setStatusItem,TResult? Function()?  activateWindow,TResult? Function()?  hideWindow,TResult? Function()?  requestApplicationTermination,TResult? Function( BigInt atMs)?  wakeAt,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( BigInt token,  List<String> extensions)?  pickOpenFile,TResult? Function( BigInt token,  String suggestedName,  List<String> extensions)?  pickSaveFile,TResult? Function( BigInt token,  String name)?  bundleExecutablePath,TResult? Function( BigInt token,  String suggestedPath)?  pickDirectory,TResult? Function( BigInt token,  String dirRef,  String fileName,  Uint8List bytes)?  writeDirectoryFile,TResult? Function( BigInt token,  String dirRef,  String fileName)?  deleteDirectoryFile,TResult? Function( BigInt token,  String endpoint)?  localIpcListen,TResult? Function( BigInt token,  String endpoint)?  localIpcStop,TResult? Function( BigInt token,  String connectionId,  Uint8List bytes)?  localIpcSend,TResult? Function( BigInt token,  String connectionId)?  localIpcClose,TResult? Function( BigInt token,  String handle)?  createReference,TResult? Function( String reference)?  releaseReference,TResult? Function( String handle)?  discardHandle,TResult? Function( BigInt token,  String reference,  BigInt maxBytes)?  readFile,TResult? Function( BigInt token,  String reference,  Uint8List bytes)?  atomicReplace,TResult? Function( BigInt token,  String grant,  Uint8List bytes)?  writeNewFile,TResult? Function( String grant)?  discardSaveGrant,TResult? Function( BigInt token,  String account,  String policy,  Uint8List bytes)?  keychainPut,TResult? Function( BigInt token,  String account,  String prompt)?  keychainGet,TResult? Function( BigInt token,  String account)?  keychainDelete,TResult? Function( BigInt token)?  keychainList,TResult? Function( BigInt token)?  biometricCapability,TResult? Function( BigInt token,  String text,  bool concealed)?  clipboardWrite,TResult? Function( BigInt token,  String clipboardToken)?  clipboardClearIfToken,TResult? Function( BigInt token,  String url)?  openUrl,TResult? Function( String reference)?  revealInFileManager,TResult? Function( List<MenuItemView> items)?  setMenuItems,TResult? Function( StatusItemView? item)?  setStatusItem,TResult? Function()?  activateWindow,TResult? Function()?  hideWindow,TResult? Function()?  requestApplicationTermination,TResult? Function( BigInt atMs)?  wakeAt,}) {final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile() when pickOpenFile != null:
 return pickOpenFile(_that.token,_that.extensions);case EffectView_PickSaveFile() when pickSaveFile != null:
-return pickSaveFile(_that.token,_that.suggestedName,_that.extensions);case EffectView_CreateReference() when createReference != null:
+return pickSaveFile(_that.token,_that.suggestedName,_that.extensions);case EffectView_BundleExecutablePath() when bundleExecutablePath != null:
+return bundleExecutablePath(_that.token,_that.name);case EffectView_PickDirectory() when pickDirectory != null:
+return pickDirectory(_that.token,_that.suggestedPath);case EffectView_WriteDirectoryFile() when writeDirectoryFile != null:
+return writeDirectoryFile(_that.token,_that.dirRef,_that.fileName,_that.bytes);case EffectView_DeleteDirectoryFile() when deleteDirectoryFile != null:
+return deleteDirectoryFile(_that.token,_that.dirRef,_that.fileName);case EffectView_LocalIpcListen() when localIpcListen != null:
+return localIpcListen(_that.token,_that.endpoint);case EffectView_LocalIpcStop() when localIpcStop != null:
+return localIpcStop(_that.token,_that.endpoint);case EffectView_LocalIpcSend() when localIpcSend != null:
+return localIpcSend(_that.token,_that.connectionId,_that.bytes);case EffectView_LocalIpcClose() when localIpcClose != null:
+return localIpcClose(_that.token,_that.connectionId);case EffectView_CreateReference() when createReference != null:
 return createReference(_that.token,_that.handle);case EffectView_ReleaseReference() when releaseReference != null:
 return releaseReference(_that.reference);case EffectView_DiscardHandle() when discardHandle != null:
 return discardHandle(_that.handle);case EffectView_ReadFile() when readFile != null:
@@ -1658,6 +1706,558 @@ token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nulla
 as BigInt,suggestedName: null == suggestedName ? _self.suggestedName : suggestedName // ignore: cast_nullable_to_non_nullable
 as String,extensions: null == extensions ? _self._extensions : extensions // ignore: cast_nullable_to_non_nullable
 as List<String>,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class EffectView_BundleExecutablePath extends EffectView {
+  const EffectView_BundleExecutablePath({required this.token, required this.name}): super._();
+
+
+ final  BigInt token;
+ final  String name;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EffectView_BundleExecutablePathCopyWith<EffectView_BundleExecutablePath> get copyWith => _$EffectView_BundleExecutablePathCopyWithImpl<EffectView_BundleExecutablePath>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EffectView_BundleExecutablePath&&(identical(other.token, token) || other.token == token)&&(identical(other.name, name) || other.name == name));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,token,name);
+
+@override
+String toString() {
+  return 'EffectView.bundleExecutablePath(token: $token, name: $name)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EffectView_BundleExecutablePathCopyWith<$Res> implements $EffectViewCopyWith<$Res> {
+  factory $EffectView_BundleExecutablePathCopyWith(EffectView_BundleExecutablePath value, $Res Function(EffectView_BundleExecutablePath) _then) = _$EffectView_BundleExecutablePathCopyWithImpl;
+@useResult
+$Res call({
+ BigInt token, String name
+});
+
+
+
+
+}
+/// @nodoc
+class _$EffectView_BundleExecutablePathCopyWithImpl<$Res>
+    implements $EffectView_BundleExecutablePathCopyWith<$Res> {
+  _$EffectView_BundleExecutablePathCopyWithImpl(this._self, this._then);
+
+  final EffectView_BundleExecutablePath _self;
+  final $Res Function(EffectView_BundleExecutablePath) _then;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? name = null,}) {
+  return _then(EffectView_BundleExecutablePath(
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class EffectView_PickDirectory extends EffectView {
+  const EffectView_PickDirectory({required this.token, required this.suggestedPath}): super._();
+
+
+ final  BigInt token;
+ final  String suggestedPath;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EffectView_PickDirectoryCopyWith<EffectView_PickDirectory> get copyWith => _$EffectView_PickDirectoryCopyWithImpl<EffectView_PickDirectory>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EffectView_PickDirectory&&(identical(other.token, token) || other.token == token)&&(identical(other.suggestedPath, suggestedPath) || other.suggestedPath == suggestedPath));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,token,suggestedPath);
+
+@override
+String toString() {
+  return 'EffectView.pickDirectory(token: $token, suggestedPath: $suggestedPath)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EffectView_PickDirectoryCopyWith<$Res> implements $EffectViewCopyWith<$Res> {
+  factory $EffectView_PickDirectoryCopyWith(EffectView_PickDirectory value, $Res Function(EffectView_PickDirectory) _then) = _$EffectView_PickDirectoryCopyWithImpl;
+@useResult
+$Res call({
+ BigInt token, String suggestedPath
+});
+
+
+
+
+}
+/// @nodoc
+class _$EffectView_PickDirectoryCopyWithImpl<$Res>
+    implements $EffectView_PickDirectoryCopyWith<$Res> {
+  _$EffectView_PickDirectoryCopyWithImpl(this._self, this._then);
+
+  final EffectView_PickDirectory _self;
+  final $Res Function(EffectView_PickDirectory) _then;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? suggestedPath = null,}) {
+  return _then(EffectView_PickDirectory(
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,suggestedPath: null == suggestedPath ? _self.suggestedPath : suggestedPath // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class EffectView_WriteDirectoryFile extends EffectView {
+  const EffectView_WriteDirectoryFile({required this.token, required this.dirRef, required this.fileName, required this.bytes}): super._();
+
+
+ final  BigInt token;
+ final  String dirRef;
+ final  String fileName;
+ final  Uint8List bytes;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EffectView_WriteDirectoryFileCopyWith<EffectView_WriteDirectoryFile> get copyWith => _$EffectView_WriteDirectoryFileCopyWithImpl<EffectView_WriteDirectoryFile>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EffectView_WriteDirectoryFile&&(identical(other.token, token) || other.token == token)&&(identical(other.dirRef, dirRef) || other.dirRef == dirRef)&&(identical(other.fileName, fileName) || other.fileName == fileName)&&const DeepCollectionEquality().equals(other.bytes, bytes));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,token,dirRef,fileName,const DeepCollectionEquality().hash(bytes));
+
+@override
+String toString() {
+  return 'EffectView.writeDirectoryFile(token: $token, dirRef: $dirRef, fileName: $fileName, bytes: $bytes)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EffectView_WriteDirectoryFileCopyWith<$Res> implements $EffectViewCopyWith<$Res> {
+  factory $EffectView_WriteDirectoryFileCopyWith(EffectView_WriteDirectoryFile value, $Res Function(EffectView_WriteDirectoryFile) _then) = _$EffectView_WriteDirectoryFileCopyWithImpl;
+@useResult
+$Res call({
+ BigInt token, String dirRef, String fileName, Uint8List bytes
+});
+
+
+
+
+}
+/// @nodoc
+class _$EffectView_WriteDirectoryFileCopyWithImpl<$Res>
+    implements $EffectView_WriteDirectoryFileCopyWith<$Res> {
+  _$EffectView_WriteDirectoryFileCopyWithImpl(this._self, this._then);
+
+  final EffectView_WriteDirectoryFile _self;
+  final $Res Function(EffectView_WriteDirectoryFile) _then;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? dirRef = null,Object? fileName = null,Object? bytes = null,}) {
+  return _then(EffectView_WriteDirectoryFile(
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,dirRef: null == dirRef ? _self.dirRef : dirRef // ignore: cast_nullable_to_non_nullable
+as String,fileName: null == fileName ? _self.fileName : fileName // ignore: cast_nullable_to_non_nullable
+as String,bytes: null == bytes ? _self.bytes : bytes // ignore: cast_nullable_to_non_nullable
+as Uint8List,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class EffectView_DeleteDirectoryFile extends EffectView {
+  const EffectView_DeleteDirectoryFile({required this.token, required this.dirRef, required this.fileName}): super._();
+
+
+ final  BigInt token;
+ final  String dirRef;
+ final  String fileName;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EffectView_DeleteDirectoryFileCopyWith<EffectView_DeleteDirectoryFile> get copyWith => _$EffectView_DeleteDirectoryFileCopyWithImpl<EffectView_DeleteDirectoryFile>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EffectView_DeleteDirectoryFile&&(identical(other.token, token) || other.token == token)&&(identical(other.dirRef, dirRef) || other.dirRef == dirRef)&&(identical(other.fileName, fileName) || other.fileName == fileName));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,token,dirRef,fileName);
+
+@override
+String toString() {
+  return 'EffectView.deleteDirectoryFile(token: $token, dirRef: $dirRef, fileName: $fileName)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EffectView_DeleteDirectoryFileCopyWith<$Res> implements $EffectViewCopyWith<$Res> {
+  factory $EffectView_DeleteDirectoryFileCopyWith(EffectView_DeleteDirectoryFile value, $Res Function(EffectView_DeleteDirectoryFile) _then) = _$EffectView_DeleteDirectoryFileCopyWithImpl;
+@useResult
+$Res call({
+ BigInt token, String dirRef, String fileName
+});
+
+
+
+
+}
+/// @nodoc
+class _$EffectView_DeleteDirectoryFileCopyWithImpl<$Res>
+    implements $EffectView_DeleteDirectoryFileCopyWith<$Res> {
+  _$EffectView_DeleteDirectoryFileCopyWithImpl(this._self, this._then);
+
+  final EffectView_DeleteDirectoryFile _self;
+  final $Res Function(EffectView_DeleteDirectoryFile) _then;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? dirRef = null,Object? fileName = null,}) {
+  return _then(EffectView_DeleteDirectoryFile(
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,dirRef: null == dirRef ? _self.dirRef : dirRef // ignore: cast_nullable_to_non_nullable
+as String,fileName: null == fileName ? _self.fileName : fileName // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class EffectView_LocalIpcListen extends EffectView {
+  const EffectView_LocalIpcListen({required this.token, required this.endpoint}): super._();
+
+
+ final  BigInt token;
+ final  String endpoint;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EffectView_LocalIpcListenCopyWith<EffectView_LocalIpcListen> get copyWith => _$EffectView_LocalIpcListenCopyWithImpl<EffectView_LocalIpcListen>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EffectView_LocalIpcListen&&(identical(other.token, token) || other.token == token)&&(identical(other.endpoint, endpoint) || other.endpoint == endpoint));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,token,endpoint);
+
+@override
+String toString() {
+  return 'EffectView.localIpcListen(token: $token, endpoint: $endpoint)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EffectView_LocalIpcListenCopyWith<$Res> implements $EffectViewCopyWith<$Res> {
+  factory $EffectView_LocalIpcListenCopyWith(EffectView_LocalIpcListen value, $Res Function(EffectView_LocalIpcListen) _then) = _$EffectView_LocalIpcListenCopyWithImpl;
+@useResult
+$Res call({
+ BigInt token, String endpoint
+});
+
+
+
+
+}
+/// @nodoc
+class _$EffectView_LocalIpcListenCopyWithImpl<$Res>
+    implements $EffectView_LocalIpcListenCopyWith<$Res> {
+  _$EffectView_LocalIpcListenCopyWithImpl(this._self, this._then);
+
+  final EffectView_LocalIpcListen _self;
+  final $Res Function(EffectView_LocalIpcListen) _then;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? endpoint = null,}) {
+  return _then(EffectView_LocalIpcListen(
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,endpoint: null == endpoint ? _self.endpoint : endpoint // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class EffectView_LocalIpcStop extends EffectView {
+  const EffectView_LocalIpcStop({required this.token, required this.endpoint}): super._();
+
+
+ final  BigInt token;
+ final  String endpoint;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EffectView_LocalIpcStopCopyWith<EffectView_LocalIpcStop> get copyWith => _$EffectView_LocalIpcStopCopyWithImpl<EffectView_LocalIpcStop>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EffectView_LocalIpcStop&&(identical(other.token, token) || other.token == token)&&(identical(other.endpoint, endpoint) || other.endpoint == endpoint));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,token,endpoint);
+
+@override
+String toString() {
+  return 'EffectView.localIpcStop(token: $token, endpoint: $endpoint)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EffectView_LocalIpcStopCopyWith<$Res> implements $EffectViewCopyWith<$Res> {
+  factory $EffectView_LocalIpcStopCopyWith(EffectView_LocalIpcStop value, $Res Function(EffectView_LocalIpcStop) _then) = _$EffectView_LocalIpcStopCopyWithImpl;
+@useResult
+$Res call({
+ BigInt token, String endpoint
+});
+
+
+
+
+}
+/// @nodoc
+class _$EffectView_LocalIpcStopCopyWithImpl<$Res>
+    implements $EffectView_LocalIpcStopCopyWith<$Res> {
+  _$EffectView_LocalIpcStopCopyWithImpl(this._self, this._then);
+
+  final EffectView_LocalIpcStop _self;
+  final $Res Function(EffectView_LocalIpcStop) _then;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? endpoint = null,}) {
+  return _then(EffectView_LocalIpcStop(
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,endpoint: null == endpoint ? _self.endpoint : endpoint // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class EffectView_LocalIpcSend extends EffectView {
+  const EffectView_LocalIpcSend({required this.token, required this.connectionId, required this.bytes}): super._();
+
+
+ final  BigInt token;
+ final  String connectionId;
+ final  Uint8List bytes;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EffectView_LocalIpcSendCopyWith<EffectView_LocalIpcSend> get copyWith => _$EffectView_LocalIpcSendCopyWithImpl<EffectView_LocalIpcSend>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EffectView_LocalIpcSend&&(identical(other.token, token) || other.token == token)&&(identical(other.connectionId, connectionId) || other.connectionId == connectionId)&&const DeepCollectionEquality().equals(other.bytes, bytes));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,token,connectionId,const DeepCollectionEquality().hash(bytes));
+
+@override
+String toString() {
+  return 'EffectView.localIpcSend(token: $token, connectionId: $connectionId, bytes: $bytes)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EffectView_LocalIpcSendCopyWith<$Res> implements $EffectViewCopyWith<$Res> {
+  factory $EffectView_LocalIpcSendCopyWith(EffectView_LocalIpcSend value, $Res Function(EffectView_LocalIpcSend) _then) = _$EffectView_LocalIpcSendCopyWithImpl;
+@useResult
+$Res call({
+ BigInt token, String connectionId, Uint8List bytes
+});
+
+
+
+
+}
+/// @nodoc
+class _$EffectView_LocalIpcSendCopyWithImpl<$Res>
+    implements $EffectView_LocalIpcSendCopyWith<$Res> {
+  _$EffectView_LocalIpcSendCopyWithImpl(this._self, this._then);
+
+  final EffectView_LocalIpcSend _self;
+  final $Res Function(EffectView_LocalIpcSend) _then;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? connectionId = null,Object? bytes = null,}) {
+  return _then(EffectView_LocalIpcSend(
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,connectionId: null == connectionId ? _self.connectionId : connectionId // ignore: cast_nullable_to_non_nullable
+as String,bytes: null == bytes ? _self.bytes : bytes // ignore: cast_nullable_to_non_nullable
+as Uint8List,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class EffectView_LocalIpcClose extends EffectView {
+  const EffectView_LocalIpcClose({required this.token, required this.connectionId}): super._();
+
+
+ final  BigInt token;
+ final  String connectionId;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EffectView_LocalIpcCloseCopyWith<EffectView_LocalIpcClose> get copyWith => _$EffectView_LocalIpcCloseCopyWithImpl<EffectView_LocalIpcClose>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EffectView_LocalIpcClose&&(identical(other.token, token) || other.token == token)&&(identical(other.connectionId, connectionId) || other.connectionId == connectionId));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,token,connectionId);
+
+@override
+String toString() {
+  return 'EffectView.localIpcClose(token: $token, connectionId: $connectionId)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EffectView_LocalIpcCloseCopyWith<$Res> implements $EffectViewCopyWith<$Res> {
+  factory $EffectView_LocalIpcCloseCopyWith(EffectView_LocalIpcClose value, $Res Function(EffectView_LocalIpcClose) _then) = _$EffectView_LocalIpcCloseCopyWithImpl;
+@useResult
+$Res call({
+ BigInt token, String connectionId
+});
+
+
+
+
+}
+/// @nodoc
+class _$EffectView_LocalIpcCloseCopyWithImpl<$Res>
+    implements $EffectView_LocalIpcCloseCopyWith<$Res> {
+  _$EffectView_LocalIpcCloseCopyWithImpl(this._self, this._then);
+
+  final EffectView_LocalIpcClose _self;
+  final $Res Function(EffectView_LocalIpcClose) _then;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? connectionId = null,}) {
+  return _then(EffectView_LocalIpcClose(
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,connectionId: null == connectionId ? _self.connectionId : connectionId // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 
@@ -4209,12 +4809,20 @@ extension OutcomeInputPatterns on OutcomeInput {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( OutcomeInput_OpenFilePicked value)?  openFilePicked,TResult Function( OutcomeInput_SaveFilePicked value)?  saveFilePicked,TResult Function( OutcomeInput_ReferenceCreated value)?  referenceCreated,TResult Function( OutcomeInput_FileRead value)?  fileRead,TResult Function( OutcomeInput_FileReplaced value)?  fileReplaced,TResult Function( OutcomeInput_NewFileWritten value)?  newFileWritten,TResult Function( OutcomeInput_KeychainStored value)?  keychainStored,TResult Function( OutcomeInput_KeychainRead value)?  keychainRead,TResult Function( OutcomeInput_KeychainDeleted value)?  keychainDeleted,TResult Function( OutcomeInput_KeychainListed value)?  keychainListed,TResult Function( OutcomeInput_BiometricCapability value)?  biometricCapability,TResult Function( OutcomeInput_ClipboardWritten value)?  clipboardWritten,TResult Function( OutcomeInput_ClipboardCleared value)?  clipboardCleared,TResult Function( OutcomeInput_UrlOpened value)?  urlOpened,TResult Function( OutcomeInput_Woke value)?  woke,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( OutcomeInput_OpenFilePicked value)?  openFilePicked,TResult Function( OutcomeInput_SaveFilePicked value)?  saveFilePicked,TResult Function( OutcomeInput_BundleExecutablePathResolved value)?  bundleExecutablePathResolved,TResult Function( OutcomeInput_DirectoryPicked value)?  directoryPicked,TResult Function( OutcomeInput_DirectoryFileWritten value)?  directoryFileWritten,TResult Function( OutcomeInput_DirectoryFileDeleted value)?  directoryFileDeleted,TResult Function( OutcomeInput_LocalIpcListening value)?  localIpcListening,TResult Function( OutcomeInput_LocalIpcStopped value)?  localIpcStopped,TResult Function( OutcomeInput_LocalIpcSent value)?  localIpcSent,TResult Function( OutcomeInput_LocalIpcClosed value)?  localIpcClosed,TResult Function( OutcomeInput_ReferenceCreated value)?  referenceCreated,TResult Function( OutcomeInput_FileRead value)?  fileRead,TResult Function( OutcomeInput_FileReplaced value)?  fileReplaced,TResult Function( OutcomeInput_NewFileWritten value)?  newFileWritten,TResult Function( OutcomeInput_KeychainStored value)?  keychainStored,TResult Function( OutcomeInput_KeychainRead value)?  keychainRead,TResult Function( OutcomeInput_KeychainDeleted value)?  keychainDeleted,TResult Function( OutcomeInput_KeychainListed value)?  keychainListed,TResult Function( OutcomeInput_BiometricCapability value)?  biometricCapability,TResult Function( OutcomeInput_ClipboardWritten value)?  clipboardWritten,TResult Function( OutcomeInput_ClipboardCleared value)?  clipboardCleared,TResult Function( OutcomeInput_UrlOpened value)?  urlOpened,TResult Function( OutcomeInput_Woke value)?  woke,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case OutcomeInput_OpenFilePicked() when openFilePicked != null:
 return openFilePicked(_that);case OutcomeInput_SaveFilePicked() when saveFilePicked != null:
-return saveFilePicked(_that);case OutcomeInput_ReferenceCreated() when referenceCreated != null:
+return saveFilePicked(_that);case OutcomeInput_BundleExecutablePathResolved() when bundleExecutablePathResolved != null:
+return bundleExecutablePathResolved(_that);case OutcomeInput_DirectoryPicked() when directoryPicked != null:
+return directoryPicked(_that);case OutcomeInput_DirectoryFileWritten() when directoryFileWritten != null:
+return directoryFileWritten(_that);case OutcomeInput_DirectoryFileDeleted() when directoryFileDeleted != null:
+return directoryFileDeleted(_that);case OutcomeInput_LocalIpcListening() when localIpcListening != null:
+return localIpcListening(_that);case OutcomeInput_LocalIpcStopped() when localIpcStopped != null:
+return localIpcStopped(_that);case OutcomeInput_LocalIpcSent() when localIpcSent != null:
+return localIpcSent(_that);case OutcomeInput_LocalIpcClosed() when localIpcClosed != null:
+return localIpcClosed(_that);case OutcomeInput_ReferenceCreated() when referenceCreated != null:
 return referenceCreated(_that);case OutcomeInput_FileRead() when fileRead != null:
 return fileRead(_that);case OutcomeInput_FileReplaced() when fileReplaced != null:
 return fileReplaced(_that);case OutcomeInput_NewFileWritten() when newFileWritten != null:
@@ -4245,12 +4853,20 @@ return woke(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( OutcomeInput_OpenFilePicked value)  openFilePicked,required TResult Function( OutcomeInput_SaveFilePicked value)  saveFilePicked,required TResult Function( OutcomeInput_ReferenceCreated value)  referenceCreated,required TResult Function( OutcomeInput_FileRead value)  fileRead,required TResult Function( OutcomeInput_FileReplaced value)  fileReplaced,required TResult Function( OutcomeInput_NewFileWritten value)  newFileWritten,required TResult Function( OutcomeInput_KeychainStored value)  keychainStored,required TResult Function( OutcomeInput_KeychainRead value)  keychainRead,required TResult Function( OutcomeInput_KeychainDeleted value)  keychainDeleted,required TResult Function( OutcomeInput_KeychainListed value)  keychainListed,required TResult Function( OutcomeInput_BiometricCapability value)  biometricCapability,required TResult Function( OutcomeInput_ClipboardWritten value)  clipboardWritten,required TResult Function( OutcomeInput_ClipboardCleared value)  clipboardCleared,required TResult Function( OutcomeInput_UrlOpened value)  urlOpened,required TResult Function( OutcomeInput_Woke value)  woke,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( OutcomeInput_OpenFilePicked value)  openFilePicked,required TResult Function( OutcomeInput_SaveFilePicked value)  saveFilePicked,required TResult Function( OutcomeInput_BundleExecutablePathResolved value)  bundleExecutablePathResolved,required TResult Function( OutcomeInput_DirectoryPicked value)  directoryPicked,required TResult Function( OutcomeInput_DirectoryFileWritten value)  directoryFileWritten,required TResult Function( OutcomeInput_DirectoryFileDeleted value)  directoryFileDeleted,required TResult Function( OutcomeInput_LocalIpcListening value)  localIpcListening,required TResult Function( OutcomeInput_LocalIpcStopped value)  localIpcStopped,required TResult Function( OutcomeInput_LocalIpcSent value)  localIpcSent,required TResult Function( OutcomeInput_LocalIpcClosed value)  localIpcClosed,required TResult Function( OutcomeInput_ReferenceCreated value)  referenceCreated,required TResult Function( OutcomeInput_FileRead value)  fileRead,required TResult Function( OutcomeInput_FileReplaced value)  fileReplaced,required TResult Function( OutcomeInput_NewFileWritten value)  newFileWritten,required TResult Function( OutcomeInput_KeychainStored value)  keychainStored,required TResult Function( OutcomeInput_KeychainRead value)  keychainRead,required TResult Function( OutcomeInput_KeychainDeleted value)  keychainDeleted,required TResult Function( OutcomeInput_KeychainListed value)  keychainListed,required TResult Function( OutcomeInput_BiometricCapability value)  biometricCapability,required TResult Function( OutcomeInput_ClipboardWritten value)  clipboardWritten,required TResult Function( OutcomeInput_ClipboardCleared value)  clipboardCleared,required TResult Function( OutcomeInput_UrlOpened value)  urlOpened,required TResult Function( OutcomeInput_Woke value)  woke,}){
 final _that = this;
 switch (_that) {
 case OutcomeInput_OpenFilePicked():
 return openFilePicked(_that);case OutcomeInput_SaveFilePicked():
-return saveFilePicked(_that);case OutcomeInput_ReferenceCreated():
+return saveFilePicked(_that);case OutcomeInput_BundleExecutablePathResolved():
+return bundleExecutablePathResolved(_that);case OutcomeInput_DirectoryPicked():
+return directoryPicked(_that);case OutcomeInput_DirectoryFileWritten():
+return directoryFileWritten(_that);case OutcomeInput_DirectoryFileDeleted():
+return directoryFileDeleted(_that);case OutcomeInput_LocalIpcListening():
+return localIpcListening(_that);case OutcomeInput_LocalIpcStopped():
+return localIpcStopped(_that);case OutcomeInput_LocalIpcSent():
+return localIpcSent(_that);case OutcomeInput_LocalIpcClosed():
+return localIpcClosed(_that);case OutcomeInput_ReferenceCreated():
 return referenceCreated(_that);case OutcomeInput_FileRead():
 return fileRead(_that);case OutcomeInput_FileReplaced():
 return fileReplaced(_that);case OutcomeInput_NewFileWritten():
@@ -4277,12 +4893,20 @@ return woke(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( OutcomeInput_OpenFilePicked value)?  openFilePicked,TResult? Function( OutcomeInput_SaveFilePicked value)?  saveFilePicked,TResult? Function( OutcomeInput_ReferenceCreated value)?  referenceCreated,TResult? Function( OutcomeInput_FileRead value)?  fileRead,TResult? Function( OutcomeInput_FileReplaced value)?  fileReplaced,TResult? Function( OutcomeInput_NewFileWritten value)?  newFileWritten,TResult? Function( OutcomeInput_KeychainStored value)?  keychainStored,TResult? Function( OutcomeInput_KeychainRead value)?  keychainRead,TResult? Function( OutcomeInput_KeychainDeleted value)?  keychainDeleted,TResult? Function( OutcomeInput_KeychainListed value)?  keychainListed,TResult? Function( OutcomeInput_BiometricCapability value)?  biometricCapability,TResult? Function( OutcomeInput_ClipboardWritten value)?  clipboardWritten,TResult? Function( OutcomeInput_ClipboardCleared value)?  clipboardCleared,TResult? Function( OutcomeInput_UrlOpened value)?  urlOpened,TResult? Function( OutcomeInput_Woke value)?  woke,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( OutcomeInput_OpenFilePicked value)?  openFilePicked,TResult? Function( OutcomeInput_SaveFilePicked value)?  saveFilePicked,TResult? Function( OutcomeInput_BundleExecutablePathResolved value)?  bundleExecutablePathResolved,TResult? Function( OutcomeInput_DirectoryPicked value)?  directoryPicked,TResult? Function( OutcomeInput_DirectoryFileWritten value)?  directoryFileWritten,TResult? Function( OutcomeInput_DirectoryFileDeleted value)?  directoryFileDeleted,TResult? Function( OutcomeInput_LocalIpcListening value)?  localIpcListening,TResult? Function( OutcomeInput_LocalIpcStopped value)?  localIpcStopped,TResult? Function( OutcomeInput_LocalIpcSent value)?  localIpcSent,TResult? Function( OutcomeInput_LocalIpcClosed value)?  localIpcClosed,TResult? Function( OutcomeInput_ReferenceCreated value)?  referenceCreated,TResult? Function( OutcomeInput_FileRead value)?  fileRead,TResult? Function( OutcomeInput_FileReplaced value)?  fileReplaced,TResult? Function( OutcomeInput_NewFileWritten value)?  newFileWritten,TResult? Function( OutcomeInput_KeychainStored value)?  keychainStored,TResult? Function( OutcomeInput_KeychainRead value)?  keychainRead,TResult? Function( OutcomeInput_KeychainDeleted value)?  keychainDeleted,TResult? Function( OutcomeInput_KeychainListed value)?  keychainListed,TResult? Function( OutcomeInput_BiometricCapability value)?  biometricCapability,TResult? Function( OutcomeInput_ClipboardWritten value)?  clipboardWritten,TResult? Function( OutcomeInput_ClipboardCleared value)?  clipboardCleared,TResult? Function( OutcomeInput_UrlOpened value)?  urlOpened,TResult? Function( OutcomeInput_Woke value)?  woke,}){
 final _that = this;
 switch (_that) {
 case OutcomeInput_OpenFilePicked() when openFilePicked != null:
 return openFilePicked(_that);case OutcomeInput_SaveFilePicked() when saveFilePicked != null:
-return saveFilePicked(_that);case OutcomeInput_ReferenceCreated() when referenceCreated != null:
+return saveFilePicked(_that);case OutcomeInput_BundleExecutablePathResolved() when bundleExecutablePathResolved != null:
+return bundleExecutablePathResolved(_that);case OutcomeInput_DirectoryPicked() when directoryPicked != null:
+return directoryPicked(_that);case OutcomeInput_DirectoryFileWritten() when directoryFileWritten != null:
+return directoryFileWritten(_that);case OutcomeInput_DirectoryFileDeleted() when directoryFileDeleted != null:
+return directoryFileDeleted(_that);case OutcomeInput_LocalIpcListening() when localIpcListening != null:
+return localIpcListening(_that);case OutcomeInput_LocalIpcStopped() when localIpcStopped != null:
+return localIpcStopped(_that);case OutcomeInput_LocalIpcSent() when localIpcSent != null:
+return localIpcSent(_that);case OutcomeInput_LocalIpcClosed() when localIpcClosed != null:
+return localIpcClosed(_that);case OutcomeInput_ReferenceCreated() when referenceCreated != null:
 return referenceCreated(_that);case OutcomeInput_FileRead() when fileRead != null:
 return fileRead(_that);case OutcomeInput_FileReplaced() when fileReplaced != null:
 return fileReplaced(_that);case OutcomeInput_NewFileWritten() when newFileWritten != null:
@@ -4312,11 +4936,19 @@ return woke(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)?  openFilePicked,TResult Function( BigInt token,  SaveGrantView? grant,  FileErrorView? error,  SystemErrorView? systemError)?  saveFilePicked,TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)?  referenceCreated,TResult Function( BigInt token,  FileReadView? read,  FileErrorView? error,  SystemErrorView? systemError)?  fileRead,TResult Function( BigInt token,  FileIdentityView? identity,  FileErrorView? error,  SystemErrorView? systemError)?  fileReplaced,TResult Function( BigInt token,  CreatedFileView? created,  FileErrorView? error,  SystemErrorView? systemError)?  newFileWritten,TResult Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainStored,TResult Function( BigInt token,  Uint8List? bytes,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainRead,TResult Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainDeleted,TResult Function( BigInt token,  List<String>? accounts,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainListed,TResult Function( BigInt token,  BiometricMethod? method)?  biometricCapability,TResult Function( BigInt token,  String? clipboardToken)?  clipboardWritten,TResult Function( BigInt token,  ClipboardClearResultView result,  SystemErrorView? systemError)?  clipboardCleared,TResult Function( BigInt token,  bool opened)?  urlOpened,TResult Function()?  woke,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)?  openFilePicked,TResult Function( BigInt token,  SaveGrantView? grant,  FileErrorView? error,  SystemErrorView? systemError)?  saveFilePicked,TResult Function( BigInt token,  String? path,  FileErrorView? error,  SystemErrorView? systemError)?  bundleExecutablePathResolved,TResult Function( BigInt token,  String? dirRef,  FileErrorView? error,  SystemErrorView? systemError)?  directoryPicked,TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  directoryFileWritten,TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  directoryFileDeleted,TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcListening,TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcStopped,TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcSent,TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcClosed,TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)?  referenceCreated,TResult Function( BigInt token,  FileReadView? read,  FileErrorView? error,  SystemErrorView? systemError)?  fileRead,TResult Function( BigInt token,  FileIdentityView? identity,  FileErrorView? error,  SystemErrorView? systemError)?  fileReplaced,TResult Function( BigInt token,  CreatedFileView? created,  FileErrorView? error,  SystemErrorView? systemError)?  newFileWritten,TResult Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainStored,TResult Function( BigInt token,  Uint8List? bytes,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainRead,TResult Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainDeleted,TResult Function( BigInt token,  List<String>? accounts,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainListed,TResult Function( BigInt token,  BiometricMethod? method)?  biometricCapability,TResult Function( BigInt token,  String? clipboardToken)?  clipboardWritten,TResult Function( BigInt token,  ClipboardClearResultView result,  SystemErrorView? systemError)?  clipboardCleared,TResult Function( BigInt token,  bool opened)?  urlOpened,TResult Function()?  woke,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case OutcomeInput_OpenFilePicked() when openFilePicked != null:
 return openFilePicked(_that.token,_that.file,_that.error,_that.systemError);case OutcomeInput_SaveFilePicked() when saveFilePicked != null:
-return saveFilePicked(_that.token,_that.grant,_that.error,_that.systemError);case OutcomeInput_ReferenceCreated() when referenceCreated != null:
+return saveFilePicked(_that.token,_that.grant,_that.error,_that.systemError);case OutcomeInput_BundleExecutablePathResolved() when bundleExecutablePathResolved != null:
+return bundleExecutablePathResolved(_that.token,_that.path,_that.error,_that.systemError);case OutcomeInput_DirectoryPicked() when directoryPicked != null:
+return directoryPicked(_that.token,_that.dirRef,_that.error,_that.systemError);case OutcomeInput_DirectoryFileWritten() when directoryFileWritten != null:
+return directoryFileWritten(_that.token,_that.error,_that.systemError);case OutcomeInput_DirectoryFileDeleted() when directoryFileDeleted != null:
+return directoryFileDeleted(_that.token,_that.error,_that.systemError);case OutcomeInput_LocalIpcListening() when localIpcListening != null:
+return localIpcListening(_that.token,_that.error,_that.systemError);case OutcomeInput_LocalIpcStopped() when localIpcStopped != null:
+return localIpcStopped(_that.token,_that.error,_that.systemError);case OutcomeInput_LocalIpcSent() when localIpcSent != null:
+return localIpcSent(_that.token,_that.error,_that.systemError);case OutcomeInput_LocalIpcClosed() when localIpcClosed != null:
+return localIpcClosed(_that.token,_that.error,_that.systemError);case OutcomeInput_ReferenceCreated() when referenceCreated != null:
 return referenceCreated(_that.token,_that.file,_that.error,_that.systemError);case OutcomeInput_FileRead() when fileRead != null:
 return fileRead(_that.token,_that.read,_that.error,_that.systemError);case OutcomeInput_FileReplaced() when fileReplaced != null:
 return fileReplaced(_that.token,_that.identity,_that.error,_that.systemError);case OutcomeInput_NewFileWritten() when newFileWritten != null:
@@ -4347,11 +4979,19 @@ return woke();case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)  openFilePicked,required TResult Function( BigInt token,  SaveGrantView? grant,  FileErrorView? error,  SystemErrorView? systemError)  saveFilePicked,required TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)  referenceCreated,required TResult Function( BigInt token,  FileReadView? read,  FileErrorView? error,  SystemErrorView? systemError)  fileRead,required TResult Function( BigInt token,  FileIdentityView? identity,  FileErrorView? error,  SystemErrorView? systemError)  fileReplaced,required TResult Function( BigInt token,  CreatedFileView? created,  FileErrorView? error,  SystemErrorView? systemError)  newFileWritten,required TResult Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)  keychainStored,required TResult Function( BigInt token,  Uint8List? bytes,  KeychainErrorView? error,  SystemErrorView? systemError)  keychainRead,required TResult Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)  keychainDeleted,required TResult Function( BigInt token,  List<String>? accounts,  KeychainErrorView? error,  SystemErrorView? systemError)  keychainListed,required TResult Function( BigInt token,  BiometricMethod? method)  biometricCapability,required TResult Function( BigInt token,  String? clipboardToken)  clipboardWritten,required TResult Function( BigInt token,  ClipboardClearResultView result,  SystemErrorView? systemError)  clipboardCleared,required TResult Function( BigInt token,  bool opened)  urlOpened,required TResult Function()  woke,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)  openFilePicked,required TResult Function( BigInt token,  SaveGrantView? grant,  FileErrorView? error,  SystemErrorView? systemError)  saveFilePicked,required TResult Function( BigInt token,  String? path,  FileErrorView? error,  SystemErrorView? systemError)  bundleExecutablePathResolved,required TResult Function( BigInt token,  String? dirRef,  FileErrorView? error,  SystemErrorView? systemError)  directoryPicked,required TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)  directoryFileWritten,required TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)  directoryFileDeleted,required TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)  localIpcListening,required TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)  localIpcStopped,required TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)  localIpcSent,required TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)  localIpcClosed,required TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)  referenceCreated,required TResult Function( BigInt token,  FileReadView? read,  FileErrorView? error,  SystemErrorView? systemError)  fileRead,required TResult Function( BigInt token,  FileIdentityView? identity,  FileErrorView? error,  SystemErrorView? systemError)  fileReplaced,required TResult Function( BigInt token,  CreatedFileView? created,  FileErrorView? error,  SystemErrorView? systemError)  newFileWritten,required TResult Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)  keychainStored,required TResult Function( BigInt token,  Uint8List? bytes,  KeychainErrorView? error,  SystemErrorView? systemError)  keychainRead,required TResult Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)  keychainDeleted,required TResult Function( BigInt token,  List<String>? accounts,  KeychainErrorView? error,  SystemErrorView? systemError)  keychainListed,required TResult Function( BigInt token,  BiometricMethod? method)  biometricCapability,required TResult Function( BigInt token,  String? clipboardToken)  clipboardWritten,required TResult Function( BigInt token,  ClipboardClearResultView result,  SystemErrorView? systemError)  clipboardCleared,required TResult Function( BigInt token,  bool opened)  urlOpened,required TResult Function()  woke,}) {final _that = this;
 switch (_that) {
 case OutcomeInput_OpenFilePicked():
 return openFilePicked(_that.token,_that.file,_that.error,_that.systemError);case OutcomeInput_SaveFilePicked():
-return saveFilePicked(_that.token,_that.grant,_that.error,_that.systemError);case OutcomeInput_ReferenceCreated():
+return saveFilePicked(_that.token,_that.grant,_that.error,_that.systemError);case OutcomeInput_BundleExecutablePathResolved():
+return bundleExecutablePathResolved(_that.token,_that.path,_that.error,_that.systemError);case OutcomeInput_DirectoryPicked():
+return directoryPicked(_that.token,_that.dirRef,_that.error,_that.systemError);case OutcomeInput_DirectoryFileWritten():
+return directoryFileWritten(_that.token,_that.error,_that.systemError);case OutcomeInput_DirectoryFileDeleted():
+return directoryFileDeleted(_that.token,_that.error,_that.systemError);case OutcomeInput_LocalIpcListening():
+return localIpcListening(_that.token,_that.error,_that.systemError);case OutcomeInput_LocalIpcStopped():
+return localIpcStopped(_that.token,_that.error,_that.systemError);case OutcomeInput_LocalIpcSent():
+return localIpcSent(_that.token,_that.error,_that.systemError);case OutcomeInput_LocalIpcClosed():
+return localIpcClosed(_that.token,_that.error,_that.systemError);case OutcomeInput_ReferenceCreated():
 return referenceCreated(_that.token,_that.file,_that.error,_that.systemError);case OutcomeInput_FileRead():
 return fileRead(_that.token,_that.read,_that.error,_that.systemError);case OutcomeInput_FileReplaced():
 return fileReplaced(_that.token,_that.identity,_that.error,_that.systemError);case OutcomeInput_NewFileWritten():
@@ -4378,11 +5018,19 @@ return woke();}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)?  openFilePicked,TResult? Function( BigInt token,  SaveGrantView? grant,  FileErrorView? error,  SystemErrorView? systemError)?  saveFilePicked,TResult? Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)?  referenceCreated,TResult? Function( BigInt token,  FileReadView? read,  FileErrorView? error,  SystemErrorView? systemError)?  fileRead,TResult? Function( BigInt token,  FileIdentityView? identity,  FileErrorView? error,  SystemErrorView? systemError)?  fileReplaced,TResult? Function( BigInt token,  CreatedFileView? created,  FileErrorView? error,  SystemErrorView? systemError)?  newFileWritten,TResult? Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainStored,TResult? Function( BigInt token,  Uint8List? bytes,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainRead,TResult? Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainDeleted,TResult? Function( BigInt token,  List<String>? accounts,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainListed,TResult? Function( BigInt token,  BiometricMethod? method)?  biometricCapability,TResult? Function( BigInt token,  String? clipboardToken)?  clipboardWritten,TResult? Function( BigInt token,  ClipboardClearResultView result,  SystemErrorView? systemError)?  clipboardCleared,TResult? Function( BigInt token,  bool opened)?  urlOpened,TResult? Function()?  woke,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)?  openFilePicked,TResult? Function( BigInt token,  SaveGrantView? grant,  FileErrorView? error,  SystemErrorView? systemError)?  saveFilePicked,TResult? Function( BigInt token,  String? path,  FileErrorView? error,  SystemErrorView? systemError)?  bundleExecutablePathResolved,TResult? Function( BigInt token,  String? dirRef,  FileErrorView? error,  SystemErrorView? systemError)?  directoryPicked,TResult? Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  directoryFileWritten,TResult? Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  directoryFileDeleted,TResult? Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcListening,TResult? Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcStopped,TResult? Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcSent,TResult? Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcClosed,TResult? Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)?  referenceCreated,TResult? Function( BigInt token,  FileReadView? read,  FileErrorView? error,  SystemErrorView? systemError)?  fileRead,TResult? Function( BigInt token,  FileIdentityView? identity,  FileErrorView? error,  SystemErrorView? systemError)?  fileReplaced,TResult? Function( BigInt token,  CreatedFileView? created,  FileErrorView? error,  SystemErrorView? systemError)?  newFileWritten,TResult? Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainStored,TResult? Function( BigInt token,  Uint8List? bytes,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainRead,TResult? Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainDeleted,TResult? Function( BigInt token,  List<String>? accounts,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainListed,TResult? Function( BigInt token,  BiometricMethod? method)?  biometricCapability,TResult? Function( BigInt token,  String? clipboardToken)?  clipboardWritten,TResult? Function( BigInt token,  ClipboardClearResultView result,  SystemErrorView? systemError)?  clipboardCleared,TResult? Function( BigInt token,  bool opened)?  urlOpened,TResult? Function()?  woke,}) {final _that = this;
 switch (_that) {
 case OutcomeInput_OpenFilePicked() when openFilePicked != null:
 return openFilePicked(_that.token,_that.file,_that.error,_that.systemError);case OutcomeInput_SaveFilePicked() when saveFilePicked != null:
-return saveFilePicked(_that.token,_that.grant,_that.error,_that.systemError);case OutcomeInput_ReferenceCreated() when referenceCreated != null:
+return saveFilePicked(_that.token,_that.grant,_that.error,_that.systemError);case OutcomeInput_BundleExecutablePathResolved() when bundleExecutablePathResolved != null:
+return bundleExecutablePathResolved(_that.token,_that.path,_that.error,_that.systemError);case OutcomeInput_DirectoryPicked() when directoryPicked != null:
+return directoryPicked(_that.token,_that.dirRef,_that.error,_that.systemError);case OutcomeInput_DirectoryFileWritten() when directoryFileWritten != null:
+return directoryFileWritten(_that.token,_that.error,_that.systemError);case OutcomeInput_DirectoryFileDeleted() when directoryFileDeleted != null:
+return directoryFileDeleted(_that.token,_that.error,_that.systemError);case OutcomeInput_LocalIpcListening() when localIpcListening != null:
+return localIpcListening(_that.token,_that.error,_that.systemError);case OutcomeInput_LocalIpcStopped() when localIpcStopped != null:
+return localIpcStopped(_that.token,_that.error,_that.systemError);case OutcomeInput_LocalIpcSent() when localIpcSent != null:
+return localIpcSent(_that.token,_that.error,_that.systemError);case OutcomeInput_LocalIpcClosed() when localIpcClosed != null:
+return localIpcClosed(_that.token,_that.error,_that.systemError);case OutcomeInput_ReferenceCreated() when referenceCreated != null:
 return referenceCreated(_that.token,_that.file,_that.error,_that.systemError);case OutcomeInput_FileRead() when fileRead != null:
 return fileRead(_that.token,_that.read,_that.error,_that.systemError);case OutcomeInput_FileReplaced() when fileReplaced != null:
 return fileReplaced(_that.token,_that.identity,_that.error,_that.systemError);case OutcomeInput_NewFileWritten() when newFileWritten != null:
@@ -4539,6 +5187,570 @@ class _$OutcomeInput_SaveFilePickedCopyWithImpl<$Res>
 token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
 as BigInt,grant: freezed == grant ? _self.grant : grant // ignore: cast_nullable_to_non_nullable
 as SaveGrantView?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as FileErrorView?,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
+as SystemErrorView?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class OutcomeInput_BundleExecutablePathResolved extends OutcomeInput {
+  const OutcomeInput_BundleExecutablePathResolved({required this.token, this.path, this.error, this.systemError}): super._();
+
+
+ final  BigInt token;
+ final  String? path;
+ final  FileErrorView? error;
+ final  SystemErrorView? systemError;
+
+/// Create a copy of OutcomeInput
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$OutcomeInput_BundleExecutablePathResolvedCopyWith<OutcomeInput_BundleExecutablePathResolved> get copyWith => _$OutcomeInput_BundleExecutablePathResolvedCopyWithImpl<OutcomeInput_BundleExecutablePathResolved>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_BundleExecutablePathResolved&&(identical(other.token, token) || other.token == token)&&(identical(other.path, path) || other.path == path)&&(identical(other.error, error) || other.error == error)&&(identical(other.systemError, systemError) || other.systemError == systemError));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,token,path,error,systemError);
+
+@override
+String toString() {
+  return 'OutcomeInput.bundleExecutablePathResolved(token: $token, path: $path, error: $error, systemError: $systemError)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $OutcomeInput_BundleExecutablePathResolvedCopyWith<$Res> implements $OutcomeInputCopyWith<$Res> {
+  factory $OutcomeInput_BundleExecutablePathResolvedCopyWith(OutcomeInput_BundleExecutablePathResolved value, $Res Function(OutcomeInput_BundleExecutablePathResolved) _then) = _$OutcomeInput_BundleExecutablePathResolvedCopyWithImpl;
+@useResult
+$Res call({
+ BigInt token, String? path, FileErrorView? error, SystemErrorView? systemError
+});
+
+
+
+
+}
+/// @nodoc
+class _$OutcomeInput_BundleExecutablePathResolvedCopyWithImpl<$Res>
+    implements $OutcomeInput_BundleExecutablePathResolvedCopyWith<$Res> {
+  _$OutcomeInput_BundleExecutablePathResolvedCopyWithImpl(this._self, this._then);
+
+  final OutcomeInput_BundleExecutablePathResolved _self;
+  final $Res Function(OutcomeInput_BundleExecutablePathResolved) _then;
+
+/// Create a copy of OutcomeInput
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? path = freezed,Object? error = freezed,Object? systemError = freezed,}) {
+  return _then(OutcomeInput_BundleExecutablePathResolved(
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,path: freezed == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
+as String?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as FileErrorView?,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
+as SystemErrorView?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class OutcomeInput_DirectoryPicked extends OutcomeInput {
+  const OutcomeInput_DirectoryPicked({required this.token, this.dirRef, this.error, this.systemError}): super._();
+
+
+ final  BigInt token;
+ final  String? dirRef;
+ final  FileErrorView? error;
+ final  SystemErrorView? systemError;
+
+/// Create a copy of OutcomeInput
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$OutcomeInput_DirectoryPickedCopyWith<OutcomeInput_DirectoryPicked> get copyWith => _$OutcomeInput_DirectoryPickedCopyWithImpl<OutcomeInput_DirectoryPicked>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_DirectoryPicked&&(identical(other.token, token) || other.token == token)&&(identical(other.dirRef, dirRef) || other.dirRef == dirRef)&&(identical(other.error, error) || other.error == error)&&(identical(other.systemError, systemError) || other.systemError == systemError));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,token,dirRef,error,systemError);
+
+@override
+String toString() {
+  return 'OutcomeInput.directoryPicked(token: $token, dirRef: $dirRef, error: $error, systemError: $systemError)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $OutcomeInput_DirectoryPickedCopyWith<$Res> implements $OutcomeInputCopyWith<$Res> {
+  factory $OutcomeInput_DirectoryPickedCopyWith(OutcomeInput_DirectoryPicked value, $Res Function(OutcomeInput_DirectoryPicked) _then) = _$OutcomeInput_DirectoryPickedCopyWithImpl;
+@useResult
+$Res call({
+ BigInt token, String? dirRef, FileErrorView? error, SystemErrorView? systemError
+});
+
+
+
+
+}
+/// @nodoc
+class _$OutcomeInput_DirectoryPickedCopyWithImpl<$Res>
+    implements $OutcomeInput_DirectoryPickedCopyWith<$Res> {
+  _$OutcomeInput_DirectoryPickedCopyWithImpl(this._self, this._then);
+
+  final OutcomeInput_DirectoryPicked _self;
+  final $Res Function(OutcomeInput_DirectoryPicked) _then;
+
+/// Create a copy of OutcomeInput
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? dirRef = freezed,Object? error = freezed,Object? systemError = freezed,}) {
+  return _then(OutcomeInput_DirectoryPicked(
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,dirRef: freezed == dirRef ? _self.dirRef : dirRef // ignore: cast_nullable_to_non_nullable
+as String?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as FileErrorView?,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
+as SystemErrorView?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class OutcomeInput_DirectoryFileWritten extends OutcomeInput {
+  const OutcomeInput_DirectoryFileWritten({required this.token, this.error, this.systemError}): super._();
+
+
+ final  BigInt token;
+ final  FileErrorView? error;
+ final  SystemErrorView? systemError;
+
+/// Create a copy of OutcomeInput
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$OutcomeInput_DirectoryFileWrittenCopyWith<OutcomeInput_DirectoryFileWritten> get copyWith => _$OutcomeInput_DirectoryFileWrittenCopyWithImpl<OutcomeInput_DirectoryFileWritten>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_DirectoryFileWritten&&(identical(other.token, token) || other.token == token)&&(identical(other.error, error) || other.error == error)&&(identical(other.systemError, systemError) || other.systemError == systemError));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,token,error,systemError);
+
+@override
+String toString() {
+  return 'OutcomeInput.directoryFileWritten(token: $token, error: $error, systemError: $systemError)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $OutcomeInput_DirectoryFileWrittenCopyWith<$Res> implements $OutcomeInputCopyWith<$Res> {
+  factory $OutcomeInput_DirectoryFileWrittenCopyWith(OutcomeInput_DirectoryFileWritten value, $Res Function(OutcomeInput_DirectoryFileWritten) _then) = _$OutcomeInput_DirectoryFileWrittenCopyWithImpl;
+@useResult
+$Res call({
+ BigInt token, FileErrorView? error, SystemErrorView? systemError
+});
+
+
+
+
+}
+/// @nodoc
+class _$OutcomeInput_DirectoryFileWrittenCopyWithImpl<$Res>
+    implements $OutcomeInput_DirectoryFileWrittenCopyWith<$Res> {
+  _$OutcomeInput_DirectoryFileWrittenCopyWithImpl(this._self, this._then);
+
+  final OutcomeInput_DirectoryFileWritten _self;
+  final $Res Function(OutcomeInput_DirectoryFileWritten) _then;
+
+/// Create a copy of OutcomeInput
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? error = freezed,Object? systemError = freezed,}) {
+  return _then(OutcomeInput_DirectoryFileWritten(
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as FileErrorView?,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
+as SystemErrorView?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class OutcomeInput_DirectoryFileDeleted extends OutcomeInput {
+  const OutcomeInput_DirectoryFileDeleted({required this.token, this.error, this.systemError}): super._();
+
+
+ final  BigInt token;
+ final  FileErrorView? error;
+ final  SystemErrorView? systemError;
+
+/// Create a copy of OutcomeInput
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$OutcomeInput_DirectoryFileDeletedCopyWith<OutcomeInput_DirectoryFileDeleted> get copyWith => _$OutcomeInput_DirectoryFileDeletedCopyWithImpl<OutcomeInput_DirectoryFileDeleted>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_DirectoryFileDeleted&&(identical(other.token, token) || other.token == token)&&(identical(other.error, error) || other.error == error)&&(identical(other.systemError, systemError) || other.systemError == systemError));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,token,error,systemError);
+
+@override
+String toString() {
+  return 'OutcomeInput.directoryFileDeleted(token: $token, error: $error, systemError: $systemError)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $OutcomeInput_DirectoryFileDeletedCopyWith<$Res> implements $OutcomeInputCopyWith<$Res> {
+  factory $OutcomeInput_DirectoryFileDeletedCopyWith(OutcomeInput_DirectoryFileDeleted value, $Res Function(OutcomeInput_DirectoryFileDeleted) _then) = _$OutcomeInput_DirectoryFileDeletedCopyWithImpl;
+@useResult
+$Res call({
+ BigInt token, FileErrorView? error, SystemErrorView? systemError
+});
+
+
+
+
+}
+/// @nodoc
+class _$OutcomeInput_DirectoryFileDeletedCopyWithImpl<$Res>
+    implements $OutcomeInput_DirectoryFileDeletedCopyWith<$Res> {
+  _$OutcomeInput_DirectoryFileDeletedCopyWithImpl(this._self, this._then);
+
+  final OutcomeInput_DirectoryFileDeleted _self;
+  final $Res Function(OutcomeInput_DirectoryFileDeleted) _then;
+
+/// Create a copy of OutcomeInput
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? error = freezed,Object? systemError = freezed,}) {
+  return _then(OutcomeInput_DirectoryFileDeleted(
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as FileErrorView?,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
+as SystemErrorView?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class OutcomeInput_LocalIpcListening extends OutcomeInput {
+  const OutcomeInput_LocalIpcListening({required this.token, this.error, this.systemError}): super._();
+
+
+ final  BigInt token;
+ final  FileErrorView? error;
+ final  SystemErrorView? systemError;
+
+/// Create a copy of OutcomeInput
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$OutcomeInput_LocalIpcListeningCopyWith<OutcomeInput_LocalIpcListening> get copyWith => _$OutcomeInput_LocalIpcListeningCopyWithImpl<OutcomeInput_LocalIpcListening>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_LocalIpcListening&&(identical(other.token, token) || other.token == token)&&(identical(other.error, error) || other.error == error)&&(identical(other.systemError, systemError) || other.systemError == systemError));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,token,error,systemError);
+
+@override
+String toString() {
+  return 'OutcomeInput.localIpcListening(token: $token, error: $error, systemError: $systemError)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $OutcomeInput_LocalIpcListeningCopyWith<$Res> implements $OutcomeInputCopyWith<$Res> {
+  factory $OutcomeInput_LocalIpcListeningCopyWith(OutcomeInput_LocalIpcListening value, $Res Function(OutcomeInput_LocalIpcListening) _then) = _$OutcomeInput_LocalIpcListeningCopyWithImpl;
+@useResult
+$Res call({
+ BigInt token, FileErrorView? error, SystemErrorView? systemError
+});
+
+
+
+
+}
+/// @nodoc
+class _$OutcomeInput_LocalIpcListeningCopyWithImpl<$Res>
+    implements $OutcomeInput_LocalIpcListeningCopyWith<$Res> {
+  _$OutcomeInput_LocalIpcListeningCopyWithImpl(this._self, this._then);
+
+  final OutcomeInput_LocalIpcListening _self;
+  final $Res Function(OutcomeInput_LocalIpcListening) _then;
+
+/// Create a copy of OutcomeInput
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? error = freezed,Object? systemError = freezed,}) {
+  return _then(OutcomeInput_LocalIpcListening(
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as FileErrorView?,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
+as SystemErrorView?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class OutcomeInput_LocalIpcStopped extends OutcomeInput {
+  const OutcomeInput_LocalIpcStopped({required this.token, this.error, this.systemError}): super._();
+
+
+ final  BigInt token;
+ final  FileErrorView? error;
+ final  SystemErrorView? systemError;
+
+/// Create a copy of OutcomeInput
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$OutcomeInput_LocalIpcStoppedCopyWith<OutcomeInput_LocalIpcStopped> get copyWith => _$OutcomeInput_LocalIpcStoppedCopyWithImpl<OutcomeInput_LocalIpcStopped>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_LocalIpcStopped&&(identical(other.token, token) || other.token == token)&&(identical(other.error, error) || other.error == error)&&(identical(other.systemError, systemError) || other.systemError == systemError));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,token,error,systemError);
+
+@override
+String toString() {
+  return 'OutcomeInput.localIpcStopped(token: $token, error: $error, systemError: $systemError)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $OutcomeInput_LocalIpcStoppedCopyWith<$Res> implements $OutcomeInputCopyWith<$Res> {
+  factory $OutcomeInput_LocalIpcStoppedCopyWith(OutcomeInput_LocalIpcStopped value, $Res Function(OutcomeInput_LocalIpcStopped) _then) = _$OutcomeInput_LocalIpcStoppedCopyWithImpl;
+@useResult
+$Res call({
+ BigInt token, FileErrorView? error, SystemErrorView? systemError
+});
+
+
+
+
+}
+/// @nodoc
+class _$OutcomeInput_LocalIpcStoppedCopyWithImpl<$Res>
+    implements $OutcomeInput_LocalIpcStoppedCopyWith<$Res> {
+  _$OutcomeInput_LocalIpcStoppedCopyWithImpl(this._self, this._then);
+
+  final OutcomeInput_LocalIpcStopped _self;
+  final $Res Function(OutcomeInput_LocalIpcStopped) _then;
+
+/// Create a copy of OutcomeInput
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? error = freezed,Object? systemError = freezed,}) {
+  return _then(OutcomeInput_LocalIpcStopped(
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as FileErrorView?,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
+as SystemErrorView?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class OutcomeInput_LocalIpcSent extends OutcomeInput {
+  const OutcomeInput_LocalIpcSent({required this.token, this.error, this.systemError}): super._();
+
+
+ final  BigInt token;
+ final  FileErrorView? error;
+ final  SystemErrorView? systemError;
+
+/// Create a copy of OutcomeInput
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$OutcomeInput_LocalIpcSentCopyWith<OutcomeInput_LocalIpcSent> get copyWith => _$OutcomeInput_LocalIpcSentCopyWithImpl<OutcomeInput_LocalIpcSent>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_LocalIpcSent&&(identical(other.token, token) || other.token == token)&&(identical(other.error, error) || other.error == error)&&(identical(other.systemError, systemError) || other.systemError == systemError));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,token,error,systemError);
+
+@override
+String toString() {
+  return 'OutcomeInput.localIpcSent(token: $token, error: $error, systemError: $systemError)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $OutcomeInput_LocalIpcSentCopyWith<$Res> implements $OutcomeInputCopyWith<$Res> {
+  factory $OutcomeInput_LocalIpcSentCopyWith(OutcomeInput_LocalIpcSent value, $Res Function(OutcomeInput_LocalIpcSent) _then) = _$OutcomeInput_LocalIpcSentCopyWithImpl;
+@useResult
+$Res call({
+ BigInt token, FileErrorView? error, SystemErrorView? systemError
+});
+
+
+
+
+}
+/// @nodoc
+class _$OutcomeInput_LocalIpcSentCopyWithImpl<$Res>
+    implements $OutcomeInput_LocalIpcSentCopyWith<$Res> {
+  _$OutcomeInput_LocalIpcSentCopyWithImpl(this._self, this._then);
+
+  final OutcomeInput_LocalIpcSent _self;
+  final $Res Function(OutcomeInput_LocalIpcSent) _then;
+
+/// Create a copy of OutcomeInput
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? error = freezed,Object? systemError = freezed,}) {
+  return _then(OutcomeInput_LocalIpcSent(
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as FileErrorView?,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
+as SystemErrorView?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class OutcomeInput_LocalIpcClosed extends OutcomeInput {
+  const OutcomeInput_LocalIpcClosed({required this.token, this.error, this.systemError}): super._();
+
+
+ final  BigInt token;
+ final  FileErrorView? error;
+ final  SystemErrorView? systemError;
+
+/// Create a copy of OutcomeInput
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$OutcomeInput_LocalIpcClosedCopyWith<OutcomeInput_LocalIpcClosed> get copyWith => _$OutcomeInput_LocalIpcClosedCopyWithImpl<OutcomeInput_LocalIpcClosed>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_LocalIpcClosed&&(identical(other.token, token) || other.token == token)&&(identical(other.error, error) || other.error == error)&&(identical(other.systemError, systemError) || other.systemError == systemError));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,token,error,systemError);
+
+@override
+String toString() {
+  return 'OutcomeInput.localIpcClosed(token: $token, error: $error, systemError: $systemError)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $OutcomeInput_LocalIpcClosedCopyWith<$Res> implements $OutcomeInputCopyWith<$Res> {
+  factory $OutcomeInput_LocalIpcClosedCopyWith(OutcomeInput_LocalIpcClosed value, $Res Function(OutcomeInput_LocalIpcClosed) _then) = _$OutcomeInput_LocalIpcClosedCopyWithImpl;
+@useResult
+$Res call({
+ BigInt token, FileErrorView? error, SystemErrorView? systemError
+});
+
+
+
+
+}
+/// @nodoc
+class _$OutcomeInput_LocalIpcClosedCopyWithImpl<$Res>
+    implements $OutcomeInput_LocalIpcClosedCopyWith<$Res> {
+  _$OutcomeInput_LocalIpcClosedCopyWithImpl(this._self, this._then);
+
+  final OutcomeInput_LocalIpcClosed _self;
+  final $Res Function(OutcomeInput_LocalIpcClosed) _then;
+
+/// Create a copy of OutcomeInput
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? error = freezed,Object? systemError = freezed,}) {
+  return _then(OutcomeInput_LocalIpcClosed(
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as FileErrorView?,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
 as SystemErrorView?,
   ));

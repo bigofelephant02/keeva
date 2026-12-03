@@ -1,0 +1,501 @@
+//! The runtime owns the durable identity and all live protocol connections.
+//! Its mutex precedes the session mutex. Platform effects run with both released.
+mod store;
+#[cfg(test)]
+mod tests;
+
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+use super::{AutofillIssue, Connection, Dispatch, Identity, PairingPrompt};
+use crate::session::autofill_connection::SendGuard;
+use crate::{Core, Effect, Reply, Token, Zeroizing};
+use keelune_platform::LocalIpcEvent;
+use store::{Operation, Purpose};
+
+pub(crate) const IDENTITY_ACCOUNT: &str = "chrome-autofill-identity-v1";
+const MAX_CONNECTIONS: usize = 16;
+const MAX_QUEUED_FRAMES: usize = 16;
+const ENROLLMENT_MS: u64 = super::channel::ENROLLMENT_TIMEOUT.as_millis() as u64;
+
+struct Link {
+    serial: Token,
+    opened: u64,
+    protocol: Option<Connection>,
+    first_frame: Option<Zeroizing<Vec<u8>>>,
+    client: Option<String>,
+    prompt: Option<PairingPrompt>,
+    sending: Option<Sending>,
+    queue: VecDeque<(Vec<u8>, Option<SendGuard>)>,
+}
+
+struct Sending {
+    token: Token,
+    guard: Option<SendGuard>,
+    claimed: bool,
+}
+
+impl Link {
+    fn expired(&self, now: u64) -> bool {
+        self.client.is_none()
+            && (now
+                .checked_sub(self.opened)
+                .is_none_or(|age| age >= ENROLLMENT_MS)
+                || self.protocol.as_ref().is_some_and(Connection::expired))
+    }
+
+    fn send_next(&mut self, core: &Core, id: &str, r: &mut Reply) {
+        if self.sending.is_some() {
+            return;
+        }
+        if let Some((bytes, guard)) = self.queue.pop_front() {
+            let token = core.autofill_token();
+            self.sending = Some(Sending {
+                token,
+                guard,
+                claimed: false,
+            });
+            r.effects.push(Effect::LocalIpcSend {
+                token,
+                connection_id: id.into(),
+                bytes: Zeroizing::new(bytes),
+            });
+        }
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Runtime {
+    active: bool,
+    identity: Option<Identity>,
+    store: Option<Operation>,
+    // Deny a revoked enrollment immediately, including while its durable write is pending.
+    revoked: BTreeSet<String>,
+    links: BTreeMap<String, Link>,
+    issue: Option<AutofillIssue>,
+}
+
+impl Runtime {
+    pub(crate) fn busy(&self) -> bool {
+        self.store.is_some()
+    }
+    pub(crate) fn issue(&self) -> Option<AutofillIssue> {
+        self.issue
+    }
+    pub(crate) fn clients(&self) -> Vec<String> {
+        self.identity
+            .as_ref()
+            .map(Identity::paired_clients)
+            .unwrap_or_default()
+    }
+    pub(crate) fn prompt(&self) -> Option<PairingPrompt> {
+        self.links.values().find_map(|link| link.prompt.clone())
+    }
+
+    pub(crate) fn set_active(&mut self, core: &Core, active: bool, _now: u64, r: &mut Reply) {
+        if self.active == active {
+            return;
+        }
+        self.active = active;
+        self.issue = None;
+        if active {
+            if self.store.is_none() {
+                self.read_identity(core, r);
+            }
+        } else {
+            let ids: Vec<_> = self.links.keys().cloned().collect();
+            for id in ids {
+                self.close(core, &id, r);
+            }
+            self.identity = None;
+            // Retain reads and claimed writes until the platform receipt. A user
+            // revocation also finishes when the listener has already stopped.
+            if matches!(
+                self.store,
+                Some(Operation::Write {
+                    purpose: Purpose::Create,
+                    claimed: false,
+                    ..
+                })
+            ) {
+                self.store = None;
+            }
+        }
+    }
+
+    pub(crate) fn ipc(&mut self, core: &Core, event: LocalIpcEvent, now: u64, r: &mut Reply) {
+        match event {
+            LocalIpcEvent::Connected {
+                connection_id: id,
+                peer,
+            } => {
+                if !self.active
+                    || id.is_empty()
+                    || id.len() > 256
+                    || peer.is_empty()
+                    || self.links.len() >= MAX_CONNECTIONS
+                    || self.links.contains_key(&id)
+                    || (self.identity.is_none() && self.store.is_none())
+                {
+                    self.close(core, &id, r);
+                    return;
+                }
+                let protocol = match self.identity.as_ref().map(Connection::new).transpose() {
+                    Ok(protocol) => protocol,
+                    Err(_) => {
+                        self.issue = Some(AutofillIssue::Connection);
+                        self.close(core, &id, r);
+                        return;
+                    }
+                };
+                self.links.insert(
+                    id,
+                    Link {
+                        serial: core.autofill_token(),
+                        opened: now,
+                        protocol,
+                        first_frame: None,
+                        client: None,
+                        prompt: None,
+                        sending: None,
+                        queue: VecDeque::new(),
+                    },
+                );
+                self.schedule(r);
+            }
+            LocalIpcEvent::Message {
+                connection_id: id,
+                bytes,
+            } => self.message(core, &id, bytes, now, r),
+            LocalIpcEvent::Disconnected { connection_id } => self.remove(core, &connection_id),
+        }
+    }
+
+    fn remove(&mut self, core: &Core, id: &str) {
+        if let Some(mut link) = self.links.remove(id) {
+            if let Some(protocol) = &mut link.protocol {
+                protocol.cancel_pending_copy(core);
+            }
+            if matches!(&self.store, Some(Operation::Write { purpose: Purpose::Enroll { owner, .. }, claimed: false, .. }) if *owner == link.serial)
+            {
+                self.store = None;
+            }
+        }
+    }
+
+    fn close(&mut self, core: &Core, id: &str, r: &mut Reply) {
+        self.remove(core, id);
+        r.effects.push(Effect::LocalIpcClose {
+            token: core.autofill_token(),
+            connection_id: id.into(),
+        });
+    }
+
+    fn message(
+        &mut self,
+        core: &Core,
+        id: &str,
+        bytes: Zeroizing<Vec<u8>>,
+        now: u64,
+        r: &mut Reply,
+    ) {
+        let Some(link) = self.links.get_mut(id) else {
+            return;
+        };
+        if link.expired(now) || bytes.len() > super::channel::MAX_FRAME_BYTES {
+            self.close(core, id, r);
+            return;
+        }
+        let Some(identity) = &self.identity else {
+            if link.first_frame.is_some() {
+                self.close(core, id, r);
+            } else {
+                link.first_frame = Some(bytes);
+            }
+            return;
+        };
+        let result = link
+            .protocol
+            .as_mut()
+            .and_then(|conn| conn.receive(&bytes, identity, core, now).ok());
+        self.dispatch(core, id, result, now, r);
+    }
+
+    fn dispatch(&mut self, core: &Core, id: &str, step: Option<Dispatch>, now: u64, r: &mut Reply) {
+        let Some(step) = step else {
+            self.close(core, id, r);
+            return;
+        };
+        r.events.extend(step.session.events);
+        r.effects.extend(step.session.effects);
+        let has_prompt = step.pairing.is_some();
+        if has_prompt && self.prompt().is_some() {
+            self.close(core, id, r);
+            return;
+        }
+        let Some(link) = self.links.get_mut(id) else {
+            return;
+        };
+        let identity = self
+            .identity
+            .as_ref()
+            .expect("a live protocol has an identity");
+        if let Some(client) = link
+            .protocol
+            .as_ref()
+            .and_then(|conn| conn.authorized_client(identity))
+        {
+            if self.revoked.contains(&client) {
+                self.close(core, id, r);
+                return;
+            }
+            if self.issue == Some(AutofillIssue::Connection) {
+                self.issue = None;
+            }
+            link.client = Some(client);
+        }
+        if link.expired(now) || link.queue.len() + step.outbound.len() > MAX_QUEUED_FRAMES {
+            self.close(core, id, r);
+            return;
+        }
+        if let Some(next) = step.persist {
+            if self.store.is_some() || !self.revoked.is_empty() || !next.is_successor_of(identity) {
+                self.close(core, id, r);
+                return;
+            }
+            let previous = identity.paired_clients();
+            let Some(client) = next
+                .paired_clients()
+                .into_iter()
+                .find(|id| !previous.contains(id))
+            else {
+                self.close(core, id, r);
+                return;
+            };
+            let owner = link.serial;
+            self.write_identity(core, next, Purpose::Enroll { owner, client }, r);
+            return;
+        }
+        if has_prompt {
+            link.prompt = step.pairing;
+        }
+        if has_prompt || step.activate_window {
+            r.effects.push(Effect::ActivateWindow);
+        }
+        link.queue.extend(
+            step.outbound
+                .into_iter()
+                .map(|bytes| (bytes, step.guard.clone())),
+        );
+        link.send_next(core, id, r);
+        self.schedule(r);
+    }
+
+    pub(crate) fn decide(
+        &mut self,
+        core: &Core,
+        pairing_id: &str,
+        approve: bool,
+        now: u64,
+        r: &mut Reply,
+    ) {
+        let Some((id, link)) = self.links.iter_mut().find(|(_, l)| {
+            l.prompt
+                .as_ref()
+                .is_some_and(|p| p.pairing_id == pairing_id)
+        }) else {
+            return;
+        };
+        let id = id.clone();
+        link.prompt = None;
+        let step = if approve && !link.expired(now) {
+            link.protocol
+                .as_mut()
+                .and_then(|c| c.approve(pairing_id).ok())
+        } else {
+            None
+        };
+        self.dispatch(core, &id, step, now, r);
+    }
+
+    pub(crate) fn revoke(&mut self, core: &Core, client_id: &str, _now: u64, r: &mut Reply) {
+        if !self.clients().iter().any(|id| id == client_id) {
+            return;
+        }
+        self.revoked.insert(client_id.into());
+        // A concurrent re-enrollment of this same key must not defeat revocation.
+        let ids: Vec<_> = self
+            .links
+            .iter()
+            .filter(|(_, link)| {
+                link.client
+                    .as_deref()
+                    .is_none_or(|client| client == client_id)
+            })
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in ids {
+            self.close(core, &id, r);
+        }
+        self.persist_revocations(core, r);
+    }
+
+    pub(crate) fn claim_send(&mut self, core: &Core, token: Token, now: u64) -> Option<bool> {
+        let link = self
+            .links
+            .values_mut()
+            .find(|link| link.sending.as_ref().is_some_and(|s| s.token == token))?;
+        if link.expired(now) {
+            return Some(false);
+        }
+        let sending = link.sending.as_mut().unwrap();
+        if sending.claimed || sending.guard.as_ref().is_some_and(|g| !g.valid(core, now)) {
+            return Some(false);
+        }
+        sending.claimed = true;
+        Some(true)
+    }
+
+    pub(crate) fn report_sent(
+        &mut self,
+        core: &Core,
+        token: Token,
+        ok: bool,
+        now: u64,
+        r: &mut Reply,
+    ) {
+        let Some((id, link)) = self
+            .links
+            .iter_mut()
+            .find(|(_, l)| l.sending.as_ref().is_some_and(|s| s.token == token))
+        else {
+            return;
+        };
+        let id = id.clone();
+        let send = link.sending.take().unwrap();
+        if !ok || !send.claimed || link.expired(now) {
+            if !ok && send.claimed && self.issue.is_none() {
+                self.issue = Some(AutofillIssue::Connection);
+            }
+            self.close(core, &id, r);
+            return;
+        }
+        link.send_next(core, &id, r);
+    }
+
+    fn authenticated(&self) -> Vec<String> {
+        self.links
+            .iter()
+            .filter(|(_, link)| link.client.is_some())
+            .map(|(id, _)| id.clone())
+            .collect()
+    }
+
+    pub(crate) fn invalidate(&mut self, core: &Core, now: u64, r: &mut Reply) {
+        for id in self.authenticated() {
+            let link = self.links.get_mut(&id).unwrap();
+            // Noise sequence numbers cannot skip an encrypted frame. Close a link
+            // whose old session data is still queued for transport.
+            if link
+                .sending
+                .as_ref()
+                .is_some_and(|s| s.guard.is_some() && !s.claimed)
+                || link.queue.iter().any(|(_, g)| g.is_some())
+            {
+                self.close(core, &id, r);
+                continue;
+            }
+            let conn = link.protocol.as_mut().unwrap();
+            let step = conn
+                .invalidate(self.identity.as_ref().unwrap(), core)
+                .ok()
+                .map(|packet| Dispatch {
+                    outbound: vec![packet],
+                    ..Default::default()
+                });
+            self.dispatch(core, &id, step, now, r);
+        }
+    }
+
+    pub(crate) fn resume(&mut self, core: &Core, now: u64, r: &mut Reply) {
+        self.for_clients(core, now, r, |c, i| c.resume(i, core, now).ok());
+    }
+
+    pub(crate) fn claim_copy(&mut self, core: &Core, token: Token, now: u64) -> Option<bool> {
+        self.links
+            .values_mut()
+            .filter_map(|link| link.protocol.as_mut())
+            .find_map(|conn| conn.claim_pending_copy(core, token, now))
+    }
+
+    pub(crate) fn clipboard_reported(
+        &mut self,
+        core: &Core,
+        token: Token,
+        now: u64,
+        r: &mut Reply,
+    ) {
+        self.for_clients(core, now, r, |c, i| {
+            c.clipboard_reported(token, i, core, now).ok()
+        });
+    }
+
+    pub(crate) fn appearance_changed(&mut self, core: &Core, now: u64, r: &mut Reply) {
+        self.for_clients(core, now, r, |c, i| {
+            c.settings_changed(i, core).ok().map(|frame| Dispatch {
+                outbound: frame.into_iter().collect(),
+                ..Default::default()
+            })
+        });
+    }
+
+    fn for_clients(
+        &mut self,
+        core: &Core,
+        now: u64,
+        r: &mut Reply,
+        mut action: impl FnMut(&mut Connection, &Identity) -> Option<Dispatch>,
+    ) {
+        for id in self.authenticated() {
+            let conn = self.links.get_mut(&id).unwrap().protocol.as_mut().unwrap();
+            let step = action(conn, self.identity.as_ref().unwrap());
+            self.dispatch(core, &id, step, now, r);
+        }
+    }
+
+    pub(crate) fn wake(&mut self, core: &Core, now: u64, r: &mut Reply) {
+        let mut expired = Vec::new();
+        for (id, link) in &mut self.links {
+            if link.expired(now) {
+                expired.push(id.clone());
+            } else if let Some(conn) = &mut link.protocol {
+                conn.expire_requests(core, now);
+            }
+        }
+        for id in expired {
+            self.close(core, &id, r);
+        }
+        self.schedule(r);
+    }
+
+    fn schedule(&self, r: &mut Reply) {
+        let deadline = self
+            .links
+            .values()
+            .filter_map(|l| {
+                if l.client.is_none() {
+                    Some(l.opened.saturating_add(ENROLLMENT_MS))
+                } else {
+                    l.protocol
+                        .as_ref()
+                        .and_then(Connection::next_request_deadline)
+                }
+            })
+            .min();
+        if let Some(at_ms) = deadline {
+            let wake = Effect::WakeAt { at_ms };
+            if !r.effects.contains(&wake) {
+                r.effects.push(wake);
+            }
+        }
+    }
+}

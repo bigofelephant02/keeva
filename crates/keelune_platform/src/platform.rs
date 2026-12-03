@@ -15,6 +15,19 @@ pub trait Platform {
         suggested_name: &str,
         extensions: &[String],
     ) -> Result<Option<SaveGrant>, FileError>;
+    fn bundle_executable_path(&mut self, name: &str) -> Result<String, FileError>;
+    fn pick_directory(&mut self, suggested_path: &str) -> Result<Option<String>, FileError>;
+    fn write_directory_file(
+        &mut self,
+        dir_ref: &str,
+        file_name: &str,
+        bytes: &[u8],
+    ) -> Result<(), FileError>;
+    fn delete_directory_file(&mut self, dir_ref: &str, file_name: &str) -> Result<(), FileError>;
+    fn local_ipc_listen(&mut self, endpoint: &str) -> Result<(), FileError>;
+    fn local_ipc_stop(&mut self, endpoint: &str) -> Result<(), FileError>;
+    fn local_ipc_send(&mut self, connection_id: &str, bytes: &[u8]) -> Result<(), FileError>;
+    fn local_ipc_close(&mut self, connection_id: &str) -> Result<(), FileError>;
     fn application_support_directory(&mut self) -> Result<String, FileError>;
     fn create_reference(&mut self, handle: &str) -> Result<FileSelection, FileError>;
     fn release_reference(&mut self, reference: &str);
@@ -75,6 +88,68 @@ pub fn execute_effect(
             let result = platform.pick_save_file(&suggested_name, &extensions);
             let failed = result.is_err();
             (Outcome::SaveFilePicked { token, result }, failed)
+        }
+        Effect::BundleExecutablePath { token, name } => {
+            let result = platform.bundle_executable_path(&name);
+            let failed = result.is_err();
+            (
+                Outcome::BundleExecutablePathResolved { token, result },
+                failed,
+            )
+        }
+        Effect::PickDirectory {
+            token,
+            suggested_path,
+        } => {
+            let result = platform.pick_directory(&suggested_path);
+            let failed = result.is_err();
+            (Outcome::DirectoryPicked { token, result }, failed)
+        }
+        Effect::WriteDirectoryFile {
+            token,
+            dir_ref,
+            file_name,
+            bytes,
+        } => {
+            let result = platform.write_directory_file(&dir_ref, &file_name, &bytes);
+            let failed = result.is_err();
+            (Outcome::DirectoryFileWritten { token, result }, failed)
+        }
+        Effect::DeleteDirectoryFile {
+            token,
+            dir_ref,
+            file_name,
+        } => {
+            let result = platform.delete_directory_file(&dir_ref, &file_name);
+            let failed = result.is_err();
+            (Outcome::DirectoryFileDeleted { token, result }, failed)
+        }
+        Effect::LocalIpcListen { token, endpoint } => {
+            let result = platform.local_ipc_listen(&endpoint);
+            let failed = result.is_err();
+            (Outcome::LocalIpcListening { token, result }, failed)
+        }
+        Effect::LocalIpcStop { token, endpoint } => {
+            let result = platform.local_ipc_stop(&endpoint);
+            let failed = result.is_err();
+            (Outcome::LocalIpcStopped { token, result }, failed)
+        }
+        Effect::LocalIpcSend {
+            token,
+            connection_id,
+            bytes,
+        } => {
+            let result = platform.local_ipc_send(&connection_id, &bytes);
+            let failed = result.is_err();
+            (Outcome::LocalIpcSent { token, result }, failed)
+        }
+        Effect::LocalIpcClose {
+            token,
+            connection_id,
+        } => {
+            let result = platform.local_ipc_close(&connection_id);
+            let failed = result.is_err();
+            (Outcome::LocalIpcClosed { token, result }, failed)
         }
         Effect::CreateReference { token, handle } => {
             let result = platform.create_reference(&handle);

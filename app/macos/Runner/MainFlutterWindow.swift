@@ -282,14 +282,16 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
   private let secureStore: SecureStore
   private static let files = ScopedFiles()
   private static let fileQueue = DispatchQueue(label: "tech.taicheng.keelune.file-access", qos: .userInitiated)
+  private static let ipcQueue = DispatchQueue(label: "tech.taicheng.keelune.local-ipc", qos: .userInitiated)
   private static let stateChanged = Notification.Name("KeeluneStateChanged")
-  static let maxFileBytes = 32 * 1024 * 1024
+  static let maxFileBytes = ScopedFiles.fileSizeLimit
   static let maxReferenceBytes = 1024 * 1024
 
   private let methods: FlutterMethodChannel
   private let events: FlutterEventChannel
   private weak var window: MenuWindow?
   private var sink: FlutterEventSink?
+  private var ipcSubscription: IPCSubscription?
   private var hasListened = false
   var menuReferences: [String: String] { window?.menuReferences ?? [:] }
   private var pendingWindowArguments: [String] = []
@@ -356,6 +358,41 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
         try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                     appropriateFor: nil, create: true).path
       }
+    case "pickDirectory":
+      guard let path = args["suggestedPath"] as? String else { return result(invalid()) }
+      pickDirectory(suggestedPath: path, result)
+    case "bundleExecutablePath":
+      guard let name = args["name"] as? String else { return result(invalid()) }
+      Self.fileOperation(result) { try DirectoryFiles.executable(named: name) }
+    case "writeDirectoryFile":
+      guard let directory = reference(args, key: "dirRef"), let name = args["fileName"] as? String,
+            let bytes = args["bytes"] as? FlutterStandardTypedData else { return result(invalid()) }
+      Self.fileOperation(result) {
+        try DirectoryFiles.write(directory, fileName: name, bytes: bytes.data)
+        return nil
+      }
+    case "deleteDirectoryFile":
+      guard let directory = reference(args, key: "dirRef"), let name = args["fileName"] as? String else {
+        return result(invalid())
+      }
+      Self.fileOperation(result) {
+        try DirectoryFiles.delete(directory, fileName: name)
+        return nil
+      }
+    case "localIpcListen":
+      guard let endpoint = args["endpoint"] as? String else { return result(invalid()) }
+      ipcOperation(result) { try $0.listen(endpoint: endpoint) }
+    case "localIpcStop":
+      guard let endpoint = args["endpoint"] as? String else { return result(invalid()) }
+      ipcOperation(result) { try $0.stop(endpoint: endpoint) }
+    case "localIpcSend":
+      guard let id = args["connectionId"] as? String, let bytes = args["bytes"] as? FlutterStandardTypedData else {
+        return result(invalid())
+      }
+      ipcOperation(result) { try $0.send(connectionId: id, bytes: bytes.data) }
+    case "localIpcClose":
+      guard let id = args["connectionId"] as? String else { return result(invalid()) }
+      ipcOperation(result) { try $0.close(connectionId: id) }
     case "pickOpenFile":
       pickOpenFile(extensions: args["allowedExtensions"] as? [String] ?? [], result)
     case "createReference":
@@ -512,8 +549,9 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
         return nil
       }
     case "keychainGet":
-      guard let account = args["account"] as? String, let prompt = args["prompt"] as? String,
-            !prompt.isEmpty else { return result(invalid()) }
+      guard let account = args["account"] as? String, let prompt = args["prompt"] as? String else {
+        return result(invalid())
+      }
       Self.background(result) {
         FlutterStandardTypedData(bytes: try await self.secureStore.get(account, prompt: prompt))
       }
@@ -569,9 +607,9 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
     identity.map { ["scope": $0.scope, "value": $0.value] }
   }
 
-  private static func fileOperation(_ result: @escaping FlutterResult,
+  private static func fileOperation(_ result: @escaping FlutterResult, on queue: DispatchQueue = fileQueue,
                                     _ work: @escaping () throws -> Any?) {
-    fileQueue.async {
+    queue.async {
       let outcome: Any?
       do {
         outcome = try work()
@@ -585,6 +623,21 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
 
   private static func missing() -> FlutterError {
     FlutterError(code: "notFound", message: nil, details: nil)
+  }
+
+  private func pickDirectory(suggestedPath: String, _ result: @escaping FlutterResult) {
+    let panel = NSOpenPanel()
+    panel.canChooseFiles = false
+    panel.canChooseDirectories = true
+    panel.allowsMultipleSelection = false
+    panel.canCreateDirectories = true
+    if !suggestedPath.isEmpty {
+      panel.directoryURL = URL(fileURLWithPath: (suggestedPath as NSString).expandingTildeInPath, isDirectory: true)
+    }
+    present(panel) { response in
+      guard response == .OK, let url = panel.url else { return result(nil) }
+      Self.fileOperation(result) { try DirectoryFiles.bookmark(for: url).base64EncodedString() }
+    }
   }
 
   private func pickOpenFile(extensions: [String], _ result: @escaping FlutterResult) {
@@ -666,8 +719,8 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
     for panel in Array(panels.values) { panel.cancel(nil) }
   }
 
-  private func reference(_ args: [String: Any]) -> Data? {
-    guard let text = args["reference"] as? String, text.utf8.count <= Self.maxReferenceBytes else { return nil }
+  private func reference(_ args: [String: Any], key: String = "reference") -> Data? {
+    guard let text = args[key] as? String, text.utf8.count <= Self.maxReferenceBytes else { return nil }
     return Data(base64Encoded: text)
   }
 
@@ -677,6 +730,42 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
 
   func notifyStateChanged() {
     NotificationCenter.default.post(name: Self.stateChanged, object: self)
+  }
+
+  // Only the main engine subscribes. Child engines use the same process-wide listener.
+  private final class IPCSubscription {
+    let sink: FlutterEventSink
+    lazy var service = LocalIPC { [weak self] event in self?.report(event) }
+
+    init(_ sink: @escaping FlutterEventSink) { self.sink = sink }
+
+    private func report(_ event: LocalIPC.Event) {
+      switch event {
+      case let .connected(id, peer):
+        sink(["event": "localIpcConnected", "connectionId": id, "peer": peer])
+      case let .message(id, bytes):
+        sink(["event": "localIpcMessage", "connectionId": id, "bytes": FlutterStandardTypedData(bytes: bytes)])
+      case let .disconnected(id):
+        sink(["event": "localIpcDisconnected", "connectionId": id])
+      }
+    }
+  }
+
+  private func ipcOperation(_ result: @escaping FlutterResult, _ work: @escaping (LocalIPC) throws -> Void) {
+    let main = (NSApp.delegate as? AppDelegate)?.mainFlutterWindow as? MainFlutterWindow
+    guard let service = main?.platform?.ipcSubscription?.service else {
+      return result(FlutterError(code: "unavailable", message: "IPC event receiver unavailable", details: nil))
+    }
+    Self.fileOperation(result, on: Self.ipcQueue) {
+      try work(service)
+      return nil
+    }
+  }
+
+  private func cancelIPCSubscription() {
+    guard let service = ipcSubscription?.service else { return }
+    ipcSubscription = nil
+    Self.ipcQueue.async { service.shutdown() }
   }
 
   /// 上报菜单项被选中；打开什么由 Flutter 决定。
@@ -709,6 +798,8 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
     pendingWindowArguments.removeAll()
     let local = NotificationCenter.default
     if window is MainFlutterWindow {
+      cancelIPCSubscription()
+      ipcSubscription = IPCSubscription(events)
       observe(DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsLocked"), "screenLocked")
       observe(NSWorkspace.shared.notificationCenter, NSWorkspace.willSleepNotification, "willSleep")
       observe(NSWorkspace.shared.notificationCenter, NSWorkspace.didWakeNotification, "didWake")
@@ -791,6 +882,7 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
 
   func onCancel(withArguments arguments: Any?) -> FlutterError? {
     removeObservers()
+    cancelIPCSubscription()
     sink = nil
     return nil
   }

@@ -15,6 +15,8 @@ pub fn run_effect(
 ) -> (Option<Outcome>, Option<u64>) {
     if let Effect::AtomicReplace { token, .. }
     | Effect::WriteNewFile { token, .. }
+    | Effect::WriteDirectoryFile { token, .. }
+    | Effect::LocalIpcSend { token, .. }
     | Effect::ClipboardWrite { token, .. }
     | Effect::OpenUrl { token, .. }
     | Effect::KeychainPut { token, .. } = &effect

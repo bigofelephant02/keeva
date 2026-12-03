@@ -170,7 +170,7 @@ impl Core {
         scope: Scope,
         unsubmitted: bool,
     ) -> CloseReply {
-        self.with(|state| {
+        let mut result = self.with(|state| {
             let scope_op = match scope {
                 Scope::Window => DiagnosticOp::CloseWindow,
                 Scope::Process => DiagnosticOp::Quit,
@@ -263,11 +263,15 @@ impl Core {
                 }
             };
             self.advance_close(state, close, then)
-        })
+        });
+        if let CloseReply::Allow(reply) = &mut result {
+            self.autofill_session_changed(reply);
+        }
+        result
     }
 
     pub fn choose_close(&self, request: &str, decision: Decision) -> CloseReply {
-        self.with(|state| {
+        let mut result = self.with(|state| {
             let Some(close) = state.close_request.take() else {
                 return CloseReply::Cancel;
             };
@@ -338,7 +342,11 @@ impl Core {
                 }
             };
             self.advance_close(state, close, then)
-        })
+        });
+        if let CloseReply::Allow(reply) = &mut result {
+            self.autofill_session_changed(reply);
+        }
+        result
     }
 
     fn advance_close(&self, state: &mut State, close: PendingClose, then: AfterSave) -> CloseReply {

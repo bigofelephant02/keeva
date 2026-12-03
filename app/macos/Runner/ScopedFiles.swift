@@ -81,9 +81,10 @@ struct FileOperationError: Error, Equatable {
   init(posix code: Int32) {
     let kind: Kind
     switch code {
-    case ENOENT, ENOTDIR: kind = .notFound
+    case ENOENT, ENOTDIR, ENOTCONN: kind = .notFound
     case EACCES, EPERM, EROFS: kind = .permissionDenied
-    case EEXIST: kind = .alreadyExists
+    case EEXIST, EADDRINUSE: kind = .alreadyExists
+    case EMSGSIZE: kind = .tooLarge
     case ELOOP: kind = .invalidReference
     case EBADF, EINVAL: kind = .invalidArgument
     case ENOTSUP, EXDEV, ENOSYS: kind = .unsupported
@@ -171,6 +172,7 @@ struct DroppedFileHandles {
 
 /// File descriptors and active bookmark scopes stay inside each operation.
 final class ScopedFiles {
+  static let fileSizeLimit = 32 * 1024 * 1024
   private var outputs: [String: NewFileGrant] = [:]
 
   func createReference(to url: URL) throws -> FileReference {
@@ -343,11 +345,11 @@ final class ScopedFiles {
     }
   }
 
-  private static func openDirectory(_ url: URL) throws -> Int32 {
+  static func openDirectory(_ url: URL) throws -> Int32 {
     try withFilePath(url) { Darwin.open($0, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW) }
   }
 
-  private static func withDescriptor<T>(_ fd: Int32, _ work: (Int32) throws -> T) throws -> T {
+  static func withDescriptor<T>(_ fd: Int32, _ work: (Int32) throws -> T) throws -> T {
     guard fd >= 0 else { throw FileOperationError(posix: errno) }
     let value: T
     do {
@@ -367,7 +369,7 @@ final class ScopedFiles {
     return info
   }
 
-  private static func write(_ data: Data, to fd: Int32) throws {
+  static func write(_ data: Data, to fd: Int32) throws {
     try data.withUnsafeBytes { bytes in
       guard let base = bytes.baseAddress else { return }
       var offset = 0
@@ -383,7 +385,7 @@ final class ScopedFiles {
     }
   }
 
-  private static func sync(_ fd: Int32) throws {
+  static func sync(_ fd: Int32) throws {
     if fcntl(fd, F_FULLFSYNC, 0) == 0 { return }
     guard errno == ENOTSUP else { throw FileOperationError(posix: errno) }
     guard fsync(fd) == 0 else { throw FileOperationError(posix: errno) }

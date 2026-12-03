@@ -179,12 +179,14 @@ impl From<FileError> for FileFailure {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeychainPolicy {
     BiometryCurrentSet,
+    WhenUnlockedThisDeviceOnly,
 }
 
 impl KeychainPolicy {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::BiometryCurrentSet => "biometryCurrentSet",
+            Self::WhenUnlockedThisDeviceOnly => "whenUnlockedThisDeviceOnly",
         }
     }
 }
@@ -234,6 +236,38 @@ pub enum BiometricMethod {
     Fingerprint,
     Device,
     WindowsHello,
+}
+
+/// Facts received from a local transport. Byte payloads are opaque to the host.
+#[derive(PartialEq, Eq)]
+pub enum LocalIpcEvent {
+    Connected {
+        connection_id: String,
+        peer: String,
+    },
+    Message {
+        connection_id: String,
+        bytes: Zeroizing<Vec<u8>>,
+    },
+    Disconnected {
+        connection_id: String,
+    },
+}
+
+impl LocalIpcEvent {
+    pub fn channel_name(&self) -> &'static str {
+        match self {
+            Self::Connected { .. } => "localIpcConnected",
+            Self::Message { .. } => "localIpcMessage",
+            Self::Disconnected { .. } => "localIpcDisconnected",
+        }
+    }
+}
+
+impl fmt::Debug for LocalIpcEvent {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.channel_name())
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

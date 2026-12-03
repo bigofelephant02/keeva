@@ -26,8 +26,14 @@ pub struct FakePlatform {
     directories: BTreeSet<String>,
     references: BTreeMap<String, String>,
     handles: BTreeMap<String, String>,
+    pub bundle_executables: BTreeSet<String>,
+    pub next_directory: Option<String>,
+    listeners: BTreeSet<String>,
+    connections: BTreeMap<String, String>,
+    pub sent_frames: Vec<(String, Zeroizing<Vec<u8>>)>,
     save_grants: BTreeMap<String, String>,
     keychain: BTreeMap<String, Zeroizing<Vec<u8>>>,
+    biometric_accounts: BTreeSet<String>,
     clipboard: Option<Clipboard>,
     next_id: u64,
     pub next_open: Option<String>,
@@ -119,12 +125,47 @@ impl FakePlatform {
     }
 
     pub fn change_biometry(&mut self) {
-        self.keychain.clear();
+        for account in std::mem::take(&mut self.biometric_accounts) {
+            self.keychain.remove(&account);
+        }
     }
 
     pub fn clipboard(&self) -> Option<(&str, bool)> {
         let clipboard = self.clipboard.as_ref()?;
         Some((clipboard.text.as_str(), clipboard.concealed))
+    }
+
+    fn file_operation<T>(
+        &mut self,
+        operation: impl FnOnce(&mut Self) -> Result<T, FileError>,
+    ) -> Result<T, FileError> {
+        let result = self
+            .take_injected_file_failure()
+            .and_then(|()| operation(self));
+        self.finish_file(result)
+    }
+
+    fn directory_file(&self, dir_ref: &str, file_name: &str) -> Result<String, FileError> {
+        validate_name(file_name)?;
+        let directory = self.path_for(dir_ref)?;
+        if !self.directories.contains(directory) {
+            return Err(FileError::InvalidReference);
+        }
+        let path = Path::new(directory).join(file_name);
+        let path = path.to_str().ok_or(FileError::InvalidReference)?;
+        if self.directories.contains(path) {
+            return Err(FileError::PermissionDenied);
+        }
+        Ok(path.to_owned())
+    }
+
+    pub fn connect(&mut self, endpoint: &str) -> Result<String, FileError> {
+        if !self.listeners.contains(endpoint) {
+            return Err(FileError::NotFound);
+        }
+        let id = self.id("connection");
+        self.connections.insert(id.clone(), endpoint.to_owned());
+        Ok(id)
     }
 
     fn id(&mut self, prefix: &str) -> String {
@@ -215,7 +256,98 @@ fn matches_extension(path: &str, extensions: &[String]) -> bool {
             })
 }
 
+fn validate_name(name: &str) -> Result<(), FileError> {
+    if name.is_empty() || matches!(name, "." | "..") || name.contains(['/', '\\', '\0']) {
+        Err(FileError::InvalidReference)
+    } else {
+        Ok(())
+    }
+}
+
 impl Platform for FakePlatform {
+    fn bundle_executable_path(&mut self, name: &str) -> Result<String, FileError> {
+        self.file_operation(|host| {
+            validate_name(name)?;
+            if !host.bundle_executables.contains(name) {
+                return Err(FileError::NotFound);
+            }
+            Ok(format!("/fixture/app/Contents/Helpers/{name}"))
+        })
+    }
+
+    fn pick_directory(&mut self, _suggested_path: &str) -> Result<Option<String>, FileError> {
+        self.file_operation(|host| {
+            let Some(path) = host.next_directory.take() else {
+                return Ok(None);
+            };
+            if !host.directories.contains(&path) {
+                return Err(FileError::NotFound);
+            }
+            Ok(Some(host.new_reference(path)))
+        })
+    }
+
+    fn write_directory_file(
+        &mut self,
+        dir_ref: &str,
+        file_name: &str,
+        bytes: &[u8],
+    ) -> Result<(), FileError> {
+        self.file_operation(|host| {
+            let path = host.directory_file(dir_ref, file_name)?;
+            host.insert_file(path, bytes, true);
+            host.write_result()
+        })
+    }
+
+    fn delete_directory_file(&mut self, dir_ref: &str, file_name: &str) -> Result<(), FileError> {
+        self.file_operation(|host| {
+            let path = host.directory_file(dir_ref, file_name)?;
+            host.files.remove(&path).ok_or(FileError::NotFound)?;
+            host.write_result()
+        })
+    }
+
+    fn local_ipc_listen(&mut self, endpoint: &str) -> Result<(), FileError> {
+        self.file_operation(|host| {
+            validate_name(endpoint)?;
+            if !host.listeners.insert(endpoint.to_owned()) {
+                return Err(FileError::AlreadyExists);
+            }
+            Ok(())
+        })
+    }
+
+    fn local_ipc_stop(&mut self, endpoint: &str) -> Result<(), FileError> {
+        self.file_operation(|host| {
+            if !host.listeners.remove(endpoint) {
+                return Err(FileError::NotFound);
+            }
+            host.connections.retain(|_, address| address != endpoint);
+            Ok(())
+        })
+    }
+
+    fn local_ipc_send(&mut self, connection_id: &str, bytes: &[u8]) -> Result<(), FileError> {
+        self.file_operation(|host| {
+            if !host.connections.contains_key(connection_id) {
+                return Err(FileError::NotFound);
+            }
+            host.sent_frames
+                .push((connection_id.to_owned(), Zeroizing::new(bytes.to_vec())));
+            Ok(())
+        })
+    }
+
+    fn local_ipc_close(&mut self, connection_id: &str) -> Result<(), FileError> {
+        self.file_operation(|host| {
+            host.connections
+                .remove(connection_id)
+                .ok_or(FileError::NotFound)?;
+            Ok(())
+        })
+    }
+
     fn pick_open_file(
         &mut self,
         extensions: &[String],
@@ -354,10 +486,14 @@ impl Platform for FakePlatform {
             self.take_injected_keychain_failure()?;
             match policy {
                 KeychainPolicy::BiometryCurrentSet => {
-                    self.keychain
-                        .insert(account.to_owned(), Zeroizing::new(bytes.to_vec()));
+                    self.biometric_accounts.insert(account.to_owned());
+                }
+                KeychainPolicy::WhenUnlockedThisDeviceOnly => {
+                    self.biometric_accounts.remove(account);
                 }
             }
+            self.keychain
+                .insert(account.to_owned(), Zeroizing::new(bytes.to_vec()));
             Ok(())
         })();
         self.finish_keychain(result)
@@ -383,6 +519,7 @@ impl Platform for FakePlatform {
         let result = (|| {
             self.take_injected_keychain_failure()?;
             self.keychain.remove(account);
+            self.biometric_accounts.remove(account);
             Ok(())
         })();
         self.finish_keychain(result)

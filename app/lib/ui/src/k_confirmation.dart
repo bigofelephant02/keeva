@@ -176,6 +176,7 @@ class KConfirmation extends StatelessWidget {
     this.cancel,
     this.onCancel,
     this.subject,
+    this.subjectStyle,
     this.detail,
     this.danger = false,
     this.alternative,
@@ -183,6 +184,7 @@ class KConfirmation extends StatelessWidget {
 
   final String title, action;
   final String? cancel, subject, detail;
+  final TextStyle? subjectStyle;
   final bool danger;
   final VoidCallback? onCancel, onAction;
   final ({String label, VoidCallback onPressed})? alternative;
@@ -241,7 +243,10 @@ class KConfirmation extends StatelessWidget {
               Text(title, style: ui.style(KTypeTokens.dialogTitle)),
               if (subject case final subject?) ...[
                 const SizedBox(height: KSpace.md),
-                Text(subject, style: ui.style(KTypeTokens.confirmSubject)),
+                Text(
+                  subject,
+                  style: subjectStyle ?? ui.style(KTypeTokens.confirmSubject),
+                ),
               ],
               if (detail case final message?) ...[
                 SizedBox(height: subject == null ? KSpace.md : KSpace.xs),

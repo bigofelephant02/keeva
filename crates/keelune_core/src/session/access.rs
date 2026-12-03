@@ -452,6 +452,7 @@ impl Core {
     pub(super) fn track_access(&self, f: impl FnOnce() -> Reply) -> Reply {
         let before = self.access_view();
         let mut reply = f();
+        self.autofill_session_changed(&mut reply);
         if before != self.access_view() && reply.events.is_empty() {
             reply.events.push(Event::AccessChanged);
         }
@@ -459,7 +460,11 @@ impl Core {
     }
 
     pub fn start(&self, path: PathBuf) -> Reply {
-        self.track_access(|| self.start_inner(path))
+        let mut reply = self.track_access(|| self.start_inner(path));
+        if let Some(data) = self.local_data.get() {
+            reply.append(self.autofill_start(&data.directory));
+        }
+        reply
     }
     fn start_inner(&self, path: PathBuf) -> Reply {
         let corrupted = self.load_app_data(path);
@@ -536,7 +541,7 @@ impl Core {
     }
 
     pub fn shutdown(&self) -> Reply {
-        self.track_access(|| self.shutdown_inner())
+        self.track_access(|| self.autofill_shutdown(|| self.shutdown_inner()))
     }
     fn shutdown_inner(&self) -> Reply {
         self.with(|s| {

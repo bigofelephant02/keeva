@@ -1,5 +1,6 @@
 // Synthetic view and replies for page tests. Rust flow tests own file and KDBX behavior.
 import 'package:keelune/src/rust/api/access.dart';
+import 'package:keelune/src/rust/api/autofill.dart';
 import 'package:keelune/src/rust/api/menu.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/vault.dart';
@@ -12,6 +13,23 @@ const unchanged = ReplyView(changed: false, effects: [], events: []);
 const changed = ReplyView(changed: true, effects: [], events: []);
 
 class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
+  @override
+  AutofillView crateApiAutofillAutofillView() => const AutofillView(
+    enabled: false,
+    authorized: false,
+    listening: false,
+    busy: false,
+    clientIds: [],
+  );
+
+  int appearanceSyncs = 0;
+
+  @override
+  ReplyView crateApiAutofillAutofillSyncAppearance() {
+    appearanceSyncs++;
+    return unchanged;
+  }
+
   // Tests supply the Rust projection and resolution independently. Keep all
   // command policy, history selection and stale-reference checks in Rust.
   List<BoundMenuItemView> menuItems = const [];

@@ -4,6 +4,14 @@ import LocalAuthentication
 import Security
 import XCTest
 
+private final class SilentReadContext: LAContext {
+  override func evaluatePolicy(_ policy: LAPolicy, localizedReason: String,
+                               reply: @escaping @Sendable (Bool, Error?) -> Void) {
+    XCTFail("A silent read must not request user authentication")
+    reply(false, LAError(.appCancel))
+  }
+}
+
 private final class MenuActionRecorder: NSObject {
   private(set) var count = 0
   @objc func record(_ sender: NSMenuItem) { count += 1 }
@@ -497,6 +505,46 @@ final class RunnerTests: XCTestCase {
                     "Unexpected Keychain status: \(status)")
     }
     XCTAssertNil(data)
+  }
+
+  func testSilentKeychainReadReportsInteractionRequiredWithoutOpeningAuthentication() async {
+    let store = SecureStore(service: "tech.taicheng.keelune.contracts." + UUID().uuidString)
+    let context = SilentReadContext()
+    context.interactionNotAllowed = true
+    do {
+      try await store.perform("", using: context) { errSecInteractionNotAllowed }
+      XCTFail("A silent read must report the original Keychain refusal")
+    } catch {
+      XCTAssertEqual(error as? SecureStore.Failure, SecureStore.Failure(errSecInteractionNotAllowed))
+      XCTAssertTrue(context.interactionNotAllowed)
+    }
+  }
+
+  func testDeviceUnlockedPolicyUpdatesTheSameLocalKeychainItem() async throws {
+    let service = "tech.taicheng.keelune.contracts." + UUID().uuidString
+    let store = SecureStore(service: service)
+    let account = "synthetic-device-only"
+    defer { try? store.delete(account) }
+    func persistentReference() throws -> Data {
+      let query: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: service,
+        kSecAttrAccount as String: account,
+        kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+        kSecAttrSynchronizable as String: false,
+        kSecUseDataProtectionKeychain as String: true,
+        kSecReturnPersistentRef as String: true,
+      ]
+      var result: CFTypeRef?
+      XCTAssertEqual(SecItemCopyMatching(query as CFDictionary, &result), errSecSuccess)
+      return try XCTUnwrap(result as? Data)
+    }
+    try await store.put(account, Data([1]), policy: "whenUnlockedThisDeviceOnly")
+    let original = try persistentReference()
+    try await store.put(account, Data([2]), policy: "whenUnlockedThisDeviceOnly")
+    XCTAssertTrue(try persistentReference() == original)
+    let updated = try await store.get(account, prompt: "Synthetic contract read")
+    XCTAssertTrue(updated == Data([2]))
   }
 
   func testPutRejectsAnUnknownAccessPolicyWithoutFallingBack() async throws {

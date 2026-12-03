@@ -2,6 +2,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart'
     show LogicalKeyboardKey, MissingPluginException, PlatformException;
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +19,7 @@ import '../ui/glyphs.dart';
 import '../ui/settings_section.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
+import 'autofill_settings.dart';
 import 'diagnostics_settings.dart';
 import 'native_menu.dart';
 import 'workspace_library_settings.dart';
@@ -44,6 +46,7 @@ enum _Category {
   appearance('外观', IdentityGlyph.palette),
   security('安全', IdentityGlyph.lock),
   clipboard('剪贴板', IdentityGlyph.clipboard),
+  autofill('自动填充', IdentityGlyph.key),
   diagnostics('诊断日志', IdentityGlyph.terminal),
   general('常规', IdentityGlyph.vault, LibrarySettingsSection.general),
   history('条目历史', null, LibrarySettingsSection.history),
@@ -57,7 +60,7 @@ enum _Category {
 
   (Color, Color) mark(KColors c) => switch (this) {
     appearance || general => (c.blueC, c.onBlueC),
-    history => (c.orangeC, c.onOrangeC),
+    autofill || history => (c.orangeC, c.onOrangeC),
     security => (c.tealC, c.onTealC),
     diagnostics => (c.neutralC, c.onNeutralC),
     clipboard || credentials => (c.roseC, c.onRoseC),
@@ -111,7 +114,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
   SaveBlockKindView? _saveBlock;
   bool _writable = false;
   bool _libraryBusy = false;
-  bool _diagnosticsBusy = false;
+  bool _applicationBusy = false;
   LibrarySettingsSection? _librarySection;
   GlobalKey<LibrarySettingsDetailState> _libraryKey = GlobalKey();
 
@@ -252,7 +255,11 @@ class AppSettingsPageState extends State<AppSettingsPage> {
     }
   }
 
-  bool get _settingsBusy => _busy || _libraryBusy || _diagnosticsBusy;
+  void _applicationBusyChanged(bool value) {
+    if (mounted) setState(() => _applicationBusy = value);
+  }
+
+  bool get _settingsBusy => _busy || _libraryBusy || _applicationBusy;
 
   bool get _modal {
     if (ModalRoute.of(context)?.isCurrent != true) return true;
@@ -467,7 +474,12 @@ class AppSettingsPageState extends State<AppSettingsPage> {
             ui,
             compact,
             '应用',
-            _Category.values.where((c) => c.section == null),
+            _Category.values.where(
+              (category) =>
+                  category.section == null &&
+                  (category != _Category.autofill ||
+                      defaultTargetPlatform == TargetPlatform.macOS),
+            ),
           ),
           if (_library case final library?) ...[
             const SizedBox(height: KSpace.lg),
@@ -722,13 +734,13 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                           _Category.appearance => _appearance(ui, compact),
                           _Category.security => _security(ui),
                           _Category.clipboard => _clipboard(),
+                          _Category.autofill => AutofillSettings(
+                            host: widget.host,
+                            onBusyChanged: _applicationBusyChanged,
+                          ),
                           _Category.diagnostics => DiagnosticsSettings(
                             host: widget.host,
-                            onBusyChanged: (busy) {
-                              if (mounted) {
-                                setState(() => _diagnosticsBusy = busy);
-                              }
-                            },
+                            onBusyChanged: _applicationBusyChanged,
                           ),
                           _ => throw StateError(
                             'Expected an application category',

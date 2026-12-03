@@ -26,6 +26,9 @@ sha1 = "0.11"
 sha2.workspace = true
 zxcvbn.workspace = true
 url = "=2.5.8"
+psl = "2"
+curve25519-dalek = { version = "5.1", default-features = false }
+snow = { version = "=0.10.3", default-features = false, features = ["std", "use-aes-gcm", "use-curve25519", "use-sha2", "use-getrandom"] }
 
 [dev-dependencies]
 keepass = { workspace = true, features = ["save_kdbx4"] }

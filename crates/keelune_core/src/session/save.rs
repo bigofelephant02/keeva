@@ -235,7 +235,7 @@ impl Core {
     }
 
     pub fn reload_after_save_block(&self, session: &str) -> Result<Reply, Error> {
-        self.with(|state| {
+        let mut reply = self.with(|state| {
             workspace::unlocked(state, session).map_err(|_| Error::Stale)?;
             if state.active_save_block().is_none() {
                 return Err(Error::NoChanges);
@@ -253,7 +253,9 @@ impl Core {
             self.lock_state(state, &mut reply, super::LockReason::Manual);
             self.begin_reload(state, file, &mut reply);
             Ok(reply)
-        })
+        })?;
+        self.autofill_session_changed(&mut reply);
+        Ok(reply)
     }
 
     pub fn request_draft_save(

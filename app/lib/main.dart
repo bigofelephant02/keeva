@@ -15,6 +15,7 @@ import 'pages/app_shell.dart';
 import 'platform/platform_channel.dart';
 import 'src/rust/api/vault.dart' as vault;
 import 'src/rust/api/access.dart' as access;
+import 'src/rust/api/autofill.dart' as autofill;
 import 'src/rust/api/session.dart' as session;
 import 'src/rust/frb_generated.dart';
 import 'theme/theme.dart';
@@ -214,7 +215,13 @@ class _KeeluneAppState extends State<KeeluneApp> {
         prefs.idleTimeout != _prefs.idleTimeout ||
         prefs.clipboardTimeout != _prefs.clipboardTimeout;
     _prefs = prefs;
-    if (next != _appearance) setState(() => _appearance = next);
+    if (next != _appearance) {
+      setState(() => _appearance = next);
+      if (!widget.settingsWindow &&
+          defaultTargetPlatform == TargetPlatform.macOS) {
+        unawaited(widget.host.run(autofill.autofillSyncAppearance()));
+      }
+    }
     if (updateTimers && !widget.settingsWindow) {
       unawaited(widget.host.run(vault.rescheduleSettingsTimers()));
     }
