@@ -45,21 +45,28 @@ class KListAction extends StatelessWidget {
               : BorderSide.none,
           gradient: glass
               ? KSurfaceGradient(
-                  160,
+                  KLiquid.selectedRowAngle,
                   colors: [
-                    Color.lerp(c.primaryContainer, c.surface, .08)!,
-                    Color.lerp(c.primaryContainer, c.primary, .16)!,
+                    Color.lerp(
+                      c.primaryContainer,
+                      c.surface,
+                      KStateOpacity.selectedRowStart,
+                    )!,
+                    Color.lerp(
+                      c.primaryContainer,
+                      c.primary,
+                      KStateOpacity.selectedRowEnd,
+                    )!,
                   ],
                 )
               : null,
           sheenColor: glass ? ui.workspaceRim : null,
           shadow: glass
               ? [
-                  BoxShadow(
-                    color: c.primary.withValues(alpha: .65),
-                    offset: const Offset(0, 6),
-                    blurRadius: 14,
-                    spreadRadius: -10,
+                  KShadow.selectedRow.resolve(
+                    c.primary.withValues(
+                      alpha: KStateOpacity.selectedRowShadow,
+                    ),
                   ),
                 ]
               : null,

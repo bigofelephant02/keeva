@@ -53,12 +53,26 @@ def color_variants(t):
 
 def dart(t, variants):
     names = sorted(variants['light'])
-    o = [HEAD, '', "import 'dart:ui' show Color, FontWeight;", '',
+    o = [HEAD, '', "import 'package:flutter/widgets.dart' show BlurStyle, BoxShadow, Color, Cubic, FontWeight, Offset;", '',
          '/// 配对颜色角色（六种配色各分浅色和深色，共用两套增强对比配色）。', 'class KColors {',
          '  const KColors({' + ' '.join(f'required this.{camel(n)},' for n in names) + '});']
     o += [f'  final Color {camel(n)};' for n in names]
     for label, d in variants.items():
         o.append(f'  static const {label} = KColors(' + ' '.join(f'{camel(n)}: Color({argb(d[n])}),' for n in names) + ');')
+    o.append('}')
+    o += ['/// 阴影几何。调用方提供当前主题的颜色。', 'class KShadow {',
+          '  const KShadow._(this.y, this.blur, this.spread, {this.outer = false});',
+          '  final double y, blur, spread;', '  final bool outer;',
+          '  BoxShadow resolve(Color color) => BoxShadow(color: color, offset: Offset(0, y), '
+          'blurRadius: blur, spreadRadius: spread, blurStyle: outer ? BlurStyle.outer : BlurStyle.normal);']
+    for role, shadow in t['shadow']['roles'].items():
+        geometry = ', '.join(num(shadow[key]) for key in ('y', 'blur', 'spread'))
+        outer = ', outer: true' if shadow.get('outer') else ''
+        o.append(f'  static const {role} = KShadow._({geometry}{outer});')
+    o.append('}')
+    o.append('abstract final class KCurves {')
+    for role, points in t['curves'].items():
+        o.append(f"  static const {role} = Cubic({', '.join(num(point) for point in points)});")
     o.append('}')
     o += consts('KSpace', '间距刻度与语义间距。', t['space'])
     o += consts('KRadius', '圆角。', t['radius'])
@@ -102,7 +116,10 @@ def dart(t, variants):
     o += ['/// 字号 / 行高 / 字重。', 'class KTypeRole {', '  const KTypeRole(this.size, this.line, this.weight);',
           '  final double size, line;', '  final FontWeight weight;', '}']
     o.append(f"abstract final class KTypeTokens {{ static const family = '{ty['family']}'; " + ' '.join(
-        f'static const {k} = KTypeRole({num(a)}, {num(b)}, {font_weight(w)});' for k, (a, b, w) in ty['roles'].items()) + ' }')
+        f'static const {k} = KTypeRole({num(a)}, {num(b)}, {font_weight(w)});' for k, (a, b, w) in ty['roles'].items()))
+    o.extend(f'static const {role} = {num(value)};' for role, value in ty['spacing'].items())
+    o.extend(f'static const {role} = {font_weight(value)};' for role, value in ty['weights'].items())
+    o.append('}')
     bi = ty['byInput']; rk = list(bi['pointer']); assert rk == list(bi['touch'])
     o += ['/// 随输入方式变化的字号角色。', 'class KTypeScale {', '  const KTypeScale._({' + ' '.join(f'required this.{k},' for k in rk) + '});']
     o += [f'  final KTypeRole {k};' for k in rk]
@@ -240,7 +257,13 @@ def css(t):
     liquid = t['liquid']
     def liquid_tone(mode):
         return decl({f'liquid-{role}': f'{value:.0%}' for role, value in liquid[mode].items()})
-    size = {**{f'liquid-{k}': f'{v}px' for k, v in liquid.items() if k not in ('light', 'dark')},
+    def liquid_value(key, value):
+        if key.endswith('Angle'):
+            return f'{value}deg'
+        if key.endswith(('Stop', 'Start', 'End', 'Mix')):
+            return f'{value * 100:g}%'
+        return f'{value}px'
+    size = {**{f'liquid-{k}': liquid_value(k, v) for k, v in liquid.items() if k not in ('light', 'dark')},
             'toast-duration-ms': t['motionMs']['toast'],
             'toast-action-duration-ms': t['motionMs']['actionToast'],
             'layout-toast-max': f"{t['layout']['toastMax']}px",
@@ -249,11 +272,29 @@ def css(t):
             **{f'space-{k}': f'{v}px' for k, v in t['space'].items()},
             **{f'radius-{k}': f'{v}px' for k, v in t['radius'].items()},
             **{f'stroke-{k}': f'{v}px' for k, v in t['stroke'].items()},
-            **{f'icon-{k}': (str(v) if k == 'stroke' else f'{v}px') for k, v in t['icon'].items()},
+            **{f'icon-{k}': (str(v) if k in ('stroke', 'fallbackStroke') else f'{v}px') for k, v in t['icon'].items()},
             **{f'generator-{k}': f'{v}px' for k, v in t['generator'].items()},
             **{f'readMedia-{k}': f'{v}px' for k, v in t['readMedia'].items()},
             **{f'control-{k}': f'{v}px' for k, v in t['control']['pointer'].items()},
             **{f'control-{k}': f'{v}px' for k, v in t['control'].items() if not isinstance(v, dict)}}
+    for key in ('pressScale', 'reducedMotionSpinner'):
+        size[f'control-{key}'] = t['control'][key]
+    for group in ('popover', 'layout', 'brand'):
+        for key, value in t[group].items():
+            size[f'{group}-{key}'] = f'{value * 100:g}%' if key.endswith('Fraction') else f'{value}px'
+    for role, (font_size, line, weight) in t['type']['roles'].items():
+        size.update({f'type-{role}-size': f'{font_size}px', f'type-{role}-line': f'{line}px',
+                     f'type-{role}-height': f'{line / font_size:.12g}', f'type-{role}-weight': weight})
+    for key, value in t['type']['spacing'].items():
+        font_size = t['type']['roles'][key.removesuffix('Spacing')][0]
+        size[f'type-{key}'] = f'{value / font_size:g}em'
+    for key, value in t['stateOpacity'].items():
+        size[f'opacity-{key}'] = f'{value * 100:g}%'
+    for role, geometry in t['shadow']['roles'].items():
+        size[f'shadow-{role}'] = '0 ' + ' '.join(f'{geometry[key]}px' for key in ('y', 'blur', 'spread'))
+    for role, points in t['curves'].items():
+        size[f'curve-{role}'] = 'cubic-bezier(' + ','.join(map(str, points)) + ')'
+    size['motion-press'] = f"{t['motionMs']['press']}ms"
     confirm = t['confirm']
     pointer, touch = t['control']['pointer'], t['control']['touch']
     size.update({

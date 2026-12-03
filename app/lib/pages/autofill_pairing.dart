@@ -43,10 +43,10 @@ class _PairingConfirmation {
         title: '与 Chrome 扩展配对？',
         subject: '${pending.code.substring(0, 3)} ${pending.code.substring(3)}',
         subjectStyle: KUi.of(context)
-            .monospace(const KTypeRole(24, 33.6, FontWeight.w600))
+            .monospace(KTypeTokens.pairingCode)
             .copyWith(
               fontFeatures: const [FontFeature.tabularFigures()],
-              letterSpacing: 1.92,
+              letterSpacing: KTypeTokens.pairingCodeSpacing,
             ),
         detail: '请核对扩展中显示的六位配对码。',
         cancel: '拒绝',

@@ -129,8 +129,8 @@ ThemeData keeluneTheme({
     inverseSurface: c.inverse,
     onInverseSurface: c.onInverse,
     inversePrimary: c.primaryContainer,
-    shadow: const Color(0xFF000000),
-    scrim: const Color(0xFF000000),
+    shadow: c.materialShadow,
+    scrim: c.materialShadow,
   );
 
   const type = KTypeScale.pointer;
@@ -249,13 +249,7 @@ ThemeData keeluneTheme({
         color: c.surface,
         borderRadius: BorderRadius.circular(KRadius.tooltip),
         border: Border.all(color: c.outline),
-        boxShadow: const [
-          BoxShadow(
-            offset: Offset(0, 4),
-            blurRadius: 14,
-            color: Color(0x1020283D),
-          ),
-        ],
+        boxShadow: [KShadow.tooltip.resolve(c.tooltipShadow)],
       ),
     ),
     snackBarTheme: SnackBarThemeData(

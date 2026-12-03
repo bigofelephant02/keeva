@@ -88,12 +88,19 @@ class _CheckMark extends StatelessWidget {
           color: value
               ? stroke
               : ui.liquid
-              ? Color.lerp(c.surface, c.primaryContainer, .28)
+              ? Color.lerp(
+                  c.surface,
+                  c.primaryContainer,
+                  KStateOpacity.checkTint,
+                )
               : c.surface,
           gradient: ui.liquid && value && enabled
               ? KSurfaceGradient(
-                  155,
-                  colors: [Color.lerp(stroke, c.onPrimary, .10)!, stroke],
+                  KLiquid.checkAngle,
+                  colors: [
+                    Color.lerp(stroke, c.onPrimary, KStateOpacity.checkTop)!,
+                    stroke,
+                  ],
                 )
               : null,
           border: ui.liquid && value && enabled
@@ -201,7 +208,7 @@ class KSegmentedChoice<T extends Object> extends StatelessWidget {
                 option.value,
                 textAlign: TextAlign.center,
                 style: emphasized
-                    ? style.copyWith(fontWeight: FontWeight.w600)
+                    ? style.copyWith(fontWeight: KTypeTokens.semibold)
                     : style,
               ),
             ),
@@ -238,11 +245,11 @@ class KToggleChoice extends StatelessWidget {
               : Color.lerp(
                   ui.liquid ? ui.workspaceRim : c.outline,
                   c.primary,
-                  .24,
+                  KStateOpacity.selectionRim,
                 )!
         : contrast
         ? c.onSurface
-        : c.outline.withValues(alpha: .70);
+        : c.outline.withValues(alpha: KStateOpacity.selectionOutline);
     return Semantics(
       checked: value,
       child: _KPressable(
@@ -251,16 +258,28 @@ class KToggleChoice extends StatelessWidget {
           ui: ui,
           fill: value
               ? c.primaryContainer
-              : Color.lerp(c.container, c.surface, .18)!,
+              : Color.lerp(
+                  c.container,
+                  c.surface,
+                  KStateOpacity.selectionFill,
+                )!,
           cornerRadius: KRadius.row,
           side: BorderSide(color: border),
           sheenColor: glass ? ui.workspaceSheen : null,
           gradient: glass
               ? KSurfaceGradient(
-                  165,
+                  KLiquid.actionAngle,
                   colors: [
-                    Color.lerp(c.primaryContainer, c.surface, .08)!,
-                    Color.lerp(c.primaryContainer, c.primary, .20)!,
+                    Color.lerp(
+                      c.primaryContainer,
+                      c.surface,
+                      KStateOpacity.selectionTop,
+                    )!,
+                    Color.lerp(
+                      c.primaryContainer,
+                      c.primary,
+                      KStateOpacity.selectionBottom,
+                    )!,
                   ],
                 )
               : null,
@@ -460,10 +479,8 @@ class _SliderThumb extends SliderComponentShape {
   }) {
     const radius = KControlShared.sliderThumb / 2;
     if (liquid) {
-      final shadow = BoxShadow(
-        color: outline.withValues(alpha: .32),
-        offset: const Offset(0, 2),
-        blurRadius: 8,
+      final shadow = KShadow.sliderThumb.resolve(
+        outline.withValues(alpha: KStateOpacity.sliderThumbShadow),
       );
       context.canvas.drawCircle(
         center + shadow.offset,

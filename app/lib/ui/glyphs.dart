@@ -98,14 +98,14 @@ class GlyphIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = IconTheme.of(context);
-    final s = size ?? theme.size ?? 20;
+    final s = size ?? theme.size ?? KIconSize.fallback;
     return SizedBox.square(
       dimension: s,
       child: CustomPaint(
         painter: _GlyphPainter(
           _fixedGlyphs[glyph] ??
               _packGlyphs[pack ?? _themePack(context)]![glyph]!,
-          color ?? theme.color ?? const Color(0xFF000000),
+          color ?? theme.color ?? KColors.light.glyphFallback,
           filled: filled,
         ),
       ),
@@ -166,7 +166,8 @@ class _GlyphPainter extends CustomPainter {
       final path = s.path();
       stroke.color = color.withValues(alpha: color.a * s.opacity);
       if (filled) canvas.drawPath(path, fill..color = stroke.color);
-      stroke.strokeWidth = s.width ?? (filled ? 1.2 : KIconSize.stroke);
+      stroke.strokeWidth =
+          s.width ?? (filled ? KIconSize.fallbackStroke : KIconSize.stroke);
       canvas.drawPath(path, stroke);
     }
     for (final shape in def.fill) {

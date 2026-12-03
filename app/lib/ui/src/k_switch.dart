@@ -119,7 +119,9 @@ class KCompactSwitch extends StatelessWidget {
                   style: ui
                       .style(ui.type.caption, color: ink)
                       .copyWith(
-                        fontWeight: value ? FontWeight.w500 : FontWeight.w400,
+                        fontWeight: value
+                            ? KTypeTokens.medium
+                            : KTypeTokens.regular,
                       ),
                 ),
               ),
@@ -249,13 +251,16 @@ class _SwitchTrack extends StatelessWidget {
         : KControlShared.switchThumb;
     final pad = compactGeometry ? KLiquid.switchPad : KControlShared.switchPad;
     final offFill = liquid
-        ? Color.lerp(c.containerHigh, c.onSurface, .18)!
+        ? Color.lerp(c.containerHigh, c.onSurface, KStateOpacity.switchIdle)!
         : c.containerHigh;
     final gradient = liquid && enabled && value
         ? LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color.lerp(active, c.onPrimary, .12)!, active],
+            colors: [
+              Color.lerp(active, c.onPrimary, KStateOpacity.switchTop)!,
+              active,
+            ],
           )
         : null;
     return Container(
@@ -287,10 +292,10 @@ class _SwitchTrack extends StatelessWidget {
             color: value || liquid ? c.onPrimary : inactive,
             boxShadow: liquid
                 ? [
-                    BoxShadow(
-                      color: c.onSurface.withValues(alpha: .26),
-                      offset: const Offset(0, 1.5),
-                      blurRadius: 4,
+                    KShadow.switchThumb.resolve(
+                      c.onSurface.withValues(
+                        alpha: KStateOpacity.switchThumbShadow,
+                      ),
                     ),
                   ]
                 : null,

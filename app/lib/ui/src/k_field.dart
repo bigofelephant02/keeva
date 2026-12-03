@@ -149,12 +149,12 @@ class _KInputSurfaceState extends State<KInputSurface> {
           : BoxDecoration(
               gradient: liquidPill && widget.enabled
                   ? KSurfaceGradient(
-                      125,
+                      KLiquid.searchAngle,
                       colors: [
                         Color.alphaBlend(ui.workspaceSheen, searchFill),
                         searchFill,
                       ],
-                      stops: const [0, .60],
+                      stops: const [0, KLiquid.searchSheenStop],
                     )
                   : null,
               color: liquidPill && widget.enabled
@@ -267,7 +267,11 @@ class _KInputSurfaceState extends State<KInputSurface> {
       decoration: BoxDecoration(
         borderRadius: radius,
         boxShadow: ui.liquid && !hc && focused
-            ? [BoxShadow(color: color.withValues(alpha: .22), spreadRadius: 3)]
+            ? [
+                KShadow.fieldFocus.resolve(
+                  color.withValues(alpha: KStateOpacity.fieldFocusShadow),
+                ),
+              ]
             : null,
       ),
       child: surface,

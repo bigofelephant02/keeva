@@ -21,7 +21,7 @@ class SettingsSection extends StatelessWidget {
             title,
             style: ui
                 .style(ui.type.fieldLabel, color: ui.colors.onSurfaceVariant)
-                .copyWith(fontWeight: FontWeight.w600),
+                .copyWith(fontWeight: KTypeTokens.semibold),
           ),
         ),
         const SizedBox(height: KSpace.sm),
@@ -44,9 +44,17 @@ class SettingsRows extends StatelessWidget {
       borderRadius: BorderRadius.circular(KRadius.row),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: ui.liquid ? c.surface.withValues(alpha: .90) : c.container,
+          color: ui.liquid
+              ? c.surface.withValues(alpha: KStateOpacity.settingsFill)
+              : c.container,
           border: ui.liquid
-              ? Border(top: BorderSide(color: c.surface.withValues(alpha: .60)))
+              ? Border(
+                  top: BorderSide(
+                    color: c.surface.withValues(
+                      alpha: KStateOpacity.settingsRim,
+                    ),
+                  ),
+                )
               : null,
         ),
         child: Column(

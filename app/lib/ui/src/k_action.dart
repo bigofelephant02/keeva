@@ -147,7 +147,10 @@ LinearGradient _actionGradient(
   Color top,
   Color bottom, {
   bool slanted = false,
-}) => KSurfaceGradient(slanted ? 165 : 180, colors: [top, bottom]);
+}) => KSurfaceGradient(
+  slanted ? KLiquid.actionAngle : KLiquid.verticalAngle,
+  colors: [top, bottom],
+);
 
 /// 表面与焦点描边。焦点用独立描边，不和选中色共用。
 Widget _surface({
@@ -257,9 +260,6 @@ class KButton extends StatelessWidget {
   final FocusNode? focusNode;
   final bool busy, form, confirmation, autofocus, invertOnHover, capsule;
 
-  static const _pressedScale = .985;
-  static const _pressDuration = Duration(milliseconds: 140);
-
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
@@ -306,7 +306,9 @@ class KButton extends StatelessWidget {
         disabled ? c.containerHigh : c.errorContainer,
         disabled ? ui.disabled : c.onErrorContainer,
         BorderSide(
-          color: ui.liquid ? c.error.withValues(alpha: .22) : c.outline,
+          color: ui.liquid
+              ? c.error.withValues(alpha: KStateOpacity.dangerRim)
+              : c.outline,
         ),
       ),
       KButtonKind.danger => (
@@ -368,9 +370,9 @@ class KButton extends StatelessWidget {
           return surface;
         }
         return AnimatedScale(
-          scale: pressed ? _pressedScale : 1,
-          duration: _pressDuration,
-          curve: const Cubic(.2, 1.5, .4, 1),
+          scale: pressed ? KControlShared.pressScale : 1,
+          duration: KDurations.press,
+          curve: KCurves.press,
           child: surface,
         );
       },
@@ -385,13 +387,13 @@ class KButton extends StatelessWidget {
     final c = ui.colors;
     if (kind == KButtonKind.primary || kind == KButtonKind.destructive) {
       return BoxDecoration(
-        gradient: _actionGradient(Color.lerp(fill, ink, .12)!, fill),
+        gradient: _actionGradient(
+          Color.lerp(fill, ink, KStateOpacity.buttonTop)!,
+          fill,
+        ),
         boxShadow: [
-          BoxShadow(
-            color: fill.withValues(alpha: ui.liquidTone.buttonShadowAlpha),
-            offset: const Offset(0, 4),
-            blurRadius: 12,
-            spreadRadius: -4,
+          KShadow.button.resolve(
+            fill.withValues(alpha: ui.liquidTone.buttonShadowAlpha),
           ),
         ],
       );
@@ -407,22 +409,25 @@ class KButton extends StatelessWidget {
             ? null
             : _actionGradient(
                 invertOnHover
-                    ? Color.lerp(fill, accent, .22)!
-                    : Color.lerp(fill, c.surface, .12)!,
-                Color.lerp(fill, accent, invertOnHover ? .34 : .20)!,
+                    ? Color.lerp(fill, accent, KStateOpacity.tonalAccentTop)!
+                    : Color.lerp(fill, c.surface, KStateOpacity.buttonTop)!,
+                Color.lerp(
+                  fill,
+                  accent,
+                  invertOnHover
+                      ? KStateOpacity.tonalAccentBottom
+                      : KStateOpacity.tonalBottom,
+                )!,
                 slanted: true,
               ),
         border: Border.all(
           color: inverted
               ? c.primary
-              : Color.lerp(ui.workspaceRim, accent, .22)!,
+              : Color.lerp(ui.workspaceRim, accent, KStateOpacity.tonalRim)!,
         ),
         boxShadow: [
-          BoxShadow(
-            color: accent.withValues(alpha: .55),
-            offset: const Offset(0, 3),
-            blurRadius: 10,
-            spreadRadius: -6,
+          KShadow.tonalButton.resolve(
+            accent.withValues(alpha: KStateOpacity.tonalButtonShadow),
           ),
         ],
       );
@@ -430,18 +435,22 @@ class KButton extends StatelessWidget {
     if (kind == KButtonKind.secondary || kind == KButtonKind.neutral) {
       return BoxDecoration(
         gradient: _actionGradient(
-          c.surface.withValues(alpha: .96),
-          Color.lerp(c.surface, c.container, .16)!,
+          c.surface.withValues(alpha: KStateOpacity.neutralTop),
+          Color.lerp(c.surface, c.container, KStateOpacity.neutralBottom)!,
         ),
         border: Border.all(
-          color: Color.lerp(ui.workspaceRim, c.onSurface, .12)!,
+          color: Color.lerp(
+            ui.workspaceRim,
+            c.onSurface,
+            KStateOpacity.neutralRim,
+          )!,
         ),
       );
     }
     if (kind == KButtonKind.danger && confirmation) {
       return BoxDecoration(
         gradient: _actionGradient(
-          Color.lerp(fill, c.surface, .10)!,
+          Color.lerp(fill, c.surface, KStateOpacity.subtleTop)!,
           fill,
           slanted: true,
         ),
@@ -457,7 +466,7 @@ class KButton extends StatelessWidget {
         : textRole ?? ui.type.control;
     final textStyle = ui
         .style(role, color: ink)
-        .copyWith(fontWeight: confirmation ? role.weight : FontWeight.w500);
+        .copyWith(fontWeight: confirmation ? role.weight : KTypeTokens.medium);
     final line = ui.line(role);
     final extent = confirmation
         ? max(
@@ -543,7 +552,7 @@ class KButton extends StatelessWidget {
                       strokeWidth: KStroke.progress,
                       // 减少动态效果时静止为 3/4 圆环。
                       value: MediaQuery.disableAnimationsOf(context)
-                          ? .75
+                          ? KControlShared.reducedMotionSpinner
                           : null,
                       color: ink,
                     ),
@@ -658,10 +667,12 @@ class KIconAction extends StatelessWidget {
           final background = removing
               ? c.roseC
               : highlight
-              ? c.primaryContainer.withValues(alpha: ui.liquid ? .75 : 1)
+              ? c.primaryContainer.withValues(
+                  alpha: ui.liquid ? KStateOpacity.iconHighlight : 1,
+                )
               : close
               ? c.containerHigh.withValues(
-                  alpha: active || !ui.liquid ? 1 : .70,
+                  alpha: active || !ui.liquid ? 1 : KStateOpacity.iconClose,
                 )
               : fill;
           return _surface(
@@ -677,10 +688,18 @@ class KIconAction extends StatelessWidget {
             gradient: frosted && !highlight && !removing
                 ? _actionGradient(
                     tinted
-                        ? Color.lerp(c.surface, c.primaryContainer, .65)!
+                        ? Color.lerp(
+                            c.surface,
+                            c.primaryContainer,
+                            KStateOpacity.toolbarTop,
+                          )!
                         : c.surface,
                     tinted
-                        ? Color.lerp(c.surface, c.primaryContainer, .88)!
+                        ? Color.lerp(
+                            c.surface,
+                            c.primaryContainer,
+                            KStateOpacity.toolbarBottom,
+                          )!
                         : c.container,
                   )
                 : null,
@@ -689,20 +708,19 @@ class KIconAction extends StatelessWidget {
                     color: Color.lerp(
                       ui.workspaceRim,
                       tinted ? c.primary : c.onSurface,
-                      tinted ? .18 : .12,
+                      tinted
+                          ? KStateOpacity.toolbarTintedRim
+                          : KStateOpacity.neutralRim,
                     )!,
                   )
                 : BorderSide.none,
             sheenColor: frosted ? ui.workspaceSheen : null,
             shadow: frosted
                 ? [
-                    BoxShadow(
-                      color: (tinted ? c.primary : c.onSurface).withValues(
-                        alpha: .32,
+                    KShadow.iconButton.resolve(
+                      (tinted ? c.primary : c.onSurface).withValues(
+                        alpha: KStateOpacity.iconButtonShadow,
                       ),
-                      offset: const Offset(0, 2),
-                      blurRadius: 6,
-                      spreadRadius: -4,
                     ),
                   ]
                 : null,

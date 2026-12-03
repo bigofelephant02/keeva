@@ -44,7 +44,7 @@ class KFileButton extends StatelessWidget {
               : c.primary;
           final style = DefaultTextStyle.of(context).style
               .merge(ui.style(ui.type.caption, color: ink))
-              .copyWith(fontWeight: FontWeight.w500);
+              .copyWith(fontWeight: KTypeTokens.medium);
           return _surface(
             ui: ui,
             fill: fill,

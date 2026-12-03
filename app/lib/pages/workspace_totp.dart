@@ -106,7 +106,10 @@ class _WorkspaceRelatedFieldsState extends State<_WorkspaceRelatedFields>
     final timerStyle = labelStyle.copyWith(fontFeatures: tabular);
     final codeStyle = ui
         .style(KTypeTokens.totpCode)
-        .copyWith(fontFeatures: tabular, letterSpacing: 1.5);
+        .copyWith(
+          fontFeatures: tabular,
+          letterSpacing: KTypeTokens.totpCodeSpacing,
+        );
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: KSpace.md),

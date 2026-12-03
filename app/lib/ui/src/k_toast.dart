@@ -213,7 +213,7 @@ class _KStatusToastState extends State<KStatusToast> {
                         key: const Key('k-toast-text'),
                         style: ui
                             .style(ui.type.control)
-                            .copyWith(fontWeight: FontWeight.w500),
+                            .copyWith(fontWeight: KTypeTokens.medium),
                       ),
                     ),
                   ),

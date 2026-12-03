@@ -83,11 +83,15 @@ class _AmbientPainter extends CustomPainter {
     switch (kind) {
       case _CanvasKind.workspace:
         base.shader = KSurfaceGradient(
-          138,
+          KLiquid.workspaceCanvasAngle,
           colors: [colors.surface, colors.container],
         ).createShader(bounds);
       case _CanvasKind.settings:
-        base.color = Color.lerp(colors.container, colors.surface, .65)!;
+        base.color = Color.lerp(
+          colors.container,
+          colors.surface,
+          KLiquid.settingsCanvasMix,
+        )!;
       case _CanvasKind.access:
         base.color = colors.containerHigh;
     }
@@ -175,15 +179,14 @@ class KGlassSurface extends StatelessWidget {
   final BorderRadiusGeometry? borderRadius;
   final KGlassKind kind;
   final Widget child;
-  static const double _standardCardRadius = 24;
 
   /// 设置侧栏的裁剪区域不随材质切换，保留导航焦点与滚动位置。
   static Widget sidebar(KUi ui, {required Widget child}) => ClipRect(
     child: _blurredFill(
-      blur: 20,
+      blur: KLiquid.navSheetBlur,
       enabled: ui.liquid,
       fill: ui.liquid
-          ? ui.colors.surface.withValues(alpha: .52)
+          ? ui.colors.surface.withValues(alpha: KStateOpacity.sidebarFill)
           : ui.colors.container,
       child: child,
     ),
@@ -210,9 +213,9 @@ class KGlassSurface extends StatelessWidget {
           decoration: BoxDecoration(
             gradient: ui.liquid
                 ? KSurfaceGradient(
-                    155,
+                    KLiquid.sidebarSheenAngle,
                     colors: [sheen, sheen.withValues(alpha: 0)],
-                    stops: const [0, .36],
+                    stops: const [0, KLiquid.sidebarSheenStop],
                   )
                 : null,
           ),
@@ -254,12 +257,10 @@ class KGlassSurface extends StatelessWidget {
             : ui.colors.surface,
         boxShadow: ui.liquid
             ? [
-                BoxShadow(
-                  color: ui.colors.primary.withValues(alpha: .45),
-                  offset: const Offset(0, 12),
-                  blurRadius: 30,
-                  spreadRadius: -22,
-                  blurStyle: BlurStyle.outer,
+                KShadow.fieldCard.resolve(
+                  ui.colors.primary.withValues(
+                    alpha: KStateOpacity.fieldCardShadow,
+                  ),
                 ),
               ]
             : null,
@@ -317,7 +318,7 @@ class KGlassSurface extends StatelessWidget {
       final radius =
           borderRadius ??
           BorderRadius.circular(switch (kind) {
-            KGlassKind.card => _standardCardRadius,
+            KGlassKind.card => KRadius.standardCard,
             KGlassKind.menu => KRadius.popover,
             KGlassKind.toast => KRadius.notice,
             KGlassKind.dialog => KRadius.dialog,
@@ -327,19 +328,14 @@ class KGlassSurface extends StatelessWidget {
           color: c.surface,
           boxShadow: kind == KGlassKind.dialog
               ? [
-                  BoxShadow(
-                    color: c.onSurface.withValues(alpha: .12),
-                    offset: const Offset(0, 8),
-                    blurRadius: 24,
-                    spreadRadius: -8,
+                  KShadow.dialog.resolve(
+                    c.onSurface.withValues(alpha: KStateOpacity.dialogShadow),
                   ),
                 ]
               : toast && !solidContrast
               ? [
-                  BoxShadow(
-                    color: c.onSurface.withValues(alpha: .07),
-                    offset: const Offset(0, 4),
-                    blurRadius: 12,
+                  KShadow.toast.resolve(
+                    c.onSurface.withValues(alpha: KStateOpacity.toastShadow),
                   ),
                 ]
               : null,
@@ -366,48 +362,32 @@ class KGlassSurface extends StatelessWidget {
         KRadius.authCard,
         KLiquid.cardBlur,
         tone.main,
-        BoxShadow(
-          color: c.primary.withValues(alpha: tone.cardShadowAlpha),
-          offset: const Offset(0, 22),
-          blurRadius: 52,
-          spreadRadius: -26,
-          blurStyle: BlurStyle.outer,
+        KShadow.liquidCard.resolve(
+          c.primary.withValues(alpha: tone.cardShadowAlpha),
         ),
       ),
       KGlassKind.menu => (
         KRadius.liquidMenu,
         KLiquid.menuBlur,
         tone.menu,
-        BoxShadow(
-          color: c.onSurface.withValues(alpha: tone.menuShadowAlpha),
-          offset: const Offset(0, 12),
-          blurRadius: 30,
-          spreadRadius: -8,
-          blurStyle: BlurStyle.outer,
+        KShadow.liquidMenu.resolve(
+          c.onSurface.withValues(alpha: tone.menuShadowAlpha),
         ),
       ),
       KGlassKind.dialog => (
         KRadius.liquidDialog,
         KLiquid.dialogBlur,
         tone.dialog,
-        BoxShadow(
-          color: c.onSurface.withValues(alpha: .30),
-          offset: const Offset(0, 20),
-          blurRadius: 50,
-          spreadRadius: -16,
-          blurStyle: BlurStyle.outer,
+        KShadow.liquidDialog.resolve(
+          c.onSurface.withValues(alpha: KStateOpacity.liquidDialogShadow),
         ),
       ),
       KGlassKind.toast => (
         KRadius.pill,
         KLiquid.toastBlur,
         tone.toast,
-        BoxShadow(
-          color: c.onSurface.withValues(alpha: tone.toastShadowAlpha),
-          offset: const Offset(0, 8),
-          blurRadius: 22,
-          spreadRadius: -9,
-          blurStyle: BlurStyle.outer,
+        KShadow.liquidToast.resolve(
+          c.onSurface.withValues(alpha: tone.toastShadowAlpha),
         ),
       ),
     };
@@ -431,9 +411,9 @@ class KGlassSurface extends StatelessWidget {
                   decoration: BoxDecoration(
                     gradient: workspaceFinish
                         ? KSurfaceGradient(
-                            148,
+                            KLiquid.panelSheenAngle,
                             colors: [sheen, clear],
-                            stops: const [0, .44],
+                            stops: const [0, KLiquid.panelSheenStop],
                           )
                         : LinearGradient(
                             begin: Alignment.topLeft,
@@ -442,8 +422,13 @@ class KGlassSurface extends StatelessWidget {
                                 ? [sheen, clear, clear, sheen]
                                 : [sheen, clear],
                             stops: kind == KGlassKind.card
-                                ? const [0, .34, .70, 1]
-                                : const [0, .4],
+                                ? const [
+                                    0,
+                                    KLiquid.cardSheenStart,
+                                    KLiquid.cardSheenEnd,
+                                    1,
+                                  ]
+                                : const [0, KLiquid.surfaceSheenStop],
                           ),
                     borderRadius: radius,
                     border: Border.all(
@@ -600,7 +585,7 @@ class KDialogShell extends StatelessWidget {
           padding: const EdgeInsets.only(top: KSpace.sm),
           child: Center(
             child: Container(
-              width: 34,
+              width: KControlShared.sheetHandle,
               height: KSpace.xs,
               decoration: BoxDecoration(
                 color: ui.colors.outline,

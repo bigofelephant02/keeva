@@ -30,14 +30,13 @@ class KUi {
   KLiquidTone get liquidTone => Theme.of(context).brightness == Brightness.light
       ? KLiquidTone.light
       : KLiquidTone.dark;
-  Color get liquidRim => Colors.white.withValues(alpha: liquidTone.rimAlpha);
+  Color get liquidRim =>
+      colors.highlight.withValues(alpha: liquidTone.rimAlpha);
   Color get liquidSheen =>
-      Colors.white.withValues(alpha: liquidTone.sheenAlpha);
+      colors.highlight.withValues(alpha: liquidTone.sheenAlpha);
 
   Color _workspaceHighlight(double alpha) =>
-      Theme.of(context).brightness == Brightness.dark
-      ? Color.fromRGBO(220, 230, 255, alpha)
-      : Colors.white.withValues(alpha: alpha);
+      colors.workspaceHighlight.withValues(alpha: alpha);
   Color get workspaceRim => _workspaceHighlight(liquidTone.workspaceRimAlpha);
   Color get workspaceSheen =>
       _workspaceHighlight(liquidTone.workspaceSheenAlpha);
@@ -96,7 +95,8 @@ class KUi {
     vertical: touch ? KSpace.sm : KSpace.xs,
   );
 
-  Color get disabled => Color.lerp(colors.surface, colors.onSurface, .38)!;
+  Color get disabled =>
+      Color.lerp(colors.surface, colors.onSurface, KStateOpacity.disabled)!;
 
   /// 悬停与按下：在底色上叠加一层前景色。
   Color overlay(

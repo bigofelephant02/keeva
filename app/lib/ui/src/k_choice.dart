@@ -28,8 +28,12 @@ class KChoice extends StatelessWidget {
     final glass = ui.liquid && hasPreview;
     final fill = glass
         ? (selected
-              ? Color.lerp(c.surface, c.primaryContainer, .78)!
-              : c.surface.withValues(alpha: .90))
+              ? Color.lerp(
+                  c.surface,
+                  c.primaryContainer,
+                  KStateOpacity.choiceSelected,
+                )!
+              : c.surface.withValues(alpha: KStateOpacity.choiceFill))
         : selected
         ? c.primaryContainer
         : hasPreview
@@ -253,7 +257,7 @@ class KNavigationItem extends StatelessWidget {
                       : ui.type.navigation,
                   color: ink,
                 )
-                .copyWith(fontWeight: FontWeight.w600),
+                .copyWith(fontWeight: KTypeTokens.semibold),
           ),
         ),
         if (drillIn) ...[

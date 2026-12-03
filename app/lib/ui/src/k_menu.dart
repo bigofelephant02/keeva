@@ -108,7 +108,7 @@ class KMenuHeader extends StatelessWidget {
               title,
               style: ui
                   .style(ui.type.fieldLabel)
-                  .copyWith(fontWeight: FontWeight.w600),
+                  .copyWith(fontWeight: KTypeTokens.semibold),
             ),
           ),
           if (trailing != null)
@@ -311,13 +311,17 @@ class KVaultBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
-    dimension: compact ? KSpace.xl : KIconSize.lg,
+    dimension: compact
+        ? KControlShared.vaultBadge
+        : KControlShared.vaultBadgeLarge,
     child: DecoratedBox(
       decoration: BoxDecoration(shape: BoxShape.circle, color: fill),
       child: Center(
         child: IdentityGlyphIcon(
           glyph,
-          size: compact ? KIconSize.sm : KIconSize.md,
+          size: compact
+              ? KControlShared.vaultBadgeIcon
+              : KControlShared.vaultBadgeIconLarge,
           color: ink,
         ),
       ),
