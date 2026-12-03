@@ -59,7 +59,7 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | 新文件 | `writeNewFile(grant, bytes)` 使用临时授权原子创建并同步文件。目标已存在时拒绝写入。成功后返回持久引用、身份和显示名。新建库和导出附件共用此操作。`discardSaveGrant(grant)` 释放未消费的授权。 |
 | 安全存储 | `keychainPut` 按传入的访问策略存储字节。重新登记失效条目时，按需先删后写。`keychainGet` 按系统策略读取，并使用调用方传入的提示语。`keychainDelete` 删除指定条目。`keychainList` 只列出本应用条目的键，不读内容或触发验证。 |
 | 身份验证 | `biometricCapability` 查询当前可用方式，不发起验证。 |
-| 剪贴板 | `clipboardWrite(text, concealed)` 返回 token。敏感写入只留在本机。`clipboardClearIfToken(token)` 只清除同一 token 的内容。 |
+| 剪贴板 | `clipboardWrite(text, concealed)` 返回所有权标识。敏感写入只留在本机。`clipboardClearIfToken(token)` 只清除所有权标识仍匹配的内容。宿主按原请求回报已清除、所有者已变化或平台失败。 |
 | 桌面窗口 | `openWindow(main, id, title)` 打开附加窗口。相同标识的窗口已打开时，将它置前。`closeWindow` 关闭调用方的附加窗口。宿主在销毁窗口引擎前通知 `windowWillClose`。 |
 | 窗口外框（仅 UI 通道） | 与 `openWindow`、`closeWindow`、`stateChanged` 同属仅 UI 使用的窗口端口，不作为 Rust 效果指令。`windowInsets` 查询顶栏边距、窗口坐标下的系统控制区矩形列表，以及画布是否延伸至标题栏下；未实现的平台返回零边距与 `false`。`windowInsetsChanged` 在缩放、全屏、分辨率变化或按钮布局变化时由宿主主动推送新尺寸。`startWindowDrag` 从当前指针按下发起系统窗口拖动。`performTitlebarDoubleClick` 执行系统标题栏双击动作（macOS 读取用户 `AppleActionOnDoubleClick` 设置）。Windows 与 Linux 宿主后续按同一端口接入，不修改 Flutter 布局代码。 |
 | 窗口间通知 | `stateChanged` 通知其他窗口重新读取共享状态。通知不携带业务数据。各窗口从同一 Rust 会话获取最新投影。 |

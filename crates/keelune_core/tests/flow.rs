@@ -329,3 +329,6 @@ mod save;
 
 #[path = "flow/create.rs"]
 mod create;
+
+#[path = "flow/diagnostics.rs"]
+mod diagnostics;

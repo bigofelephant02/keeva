@@ -3,6 +3,7 @@
 
 #[path = "generator.rs"]
 mod credential_generator;
+mod diagnostics;
 mod kdbx;
 mod recent;
 mod session;
@@ -14,15 +15,22 @@ mod totp;
 mod url;
 mod view;
 
+pub use diagnostics::{
+    DIAGNOSTIC_EXPORT_EXTENSION, DIAGNOSTIC_EXPORT_SUGGESTED_NAME, DIAGNOSTICS_DIR_NAME,
+    DIAGNOSTICS_FILE_NAME, DiagnosticClearError, DiagnosticExportError, DiagnosticExportOutcome,
+    DiagnosticLevel, DiagnosticMeta, DiagnosticOp, DiagnosticOutcome, DiagnosticReason,
+    DiagnosticRecord, DiagnosticStage, DiagnosticStatus, MAX_DIAGNOSTIC_FILE_BYTES,
+    MAX_DIAGNOSTIC_FILES,
+};
 pub use kdbx::{
     CreateError, MAX_DATABASE_BYTES, MAX_PASSWORD_BYTES, ReadError, create, default_kdf,
     inspect_header, read,
 };
 pub use kdbx::{KdfKind, inspect_kdf};
 pub use keelune_platform::{
-    BiometricMethod, CloseScope, CreatedFile, Effect, FileError, FileIdentity, FileRead,
-    FileSelection, KeychainError, KeychainPolicy, MenuItemState, Outcome, SaveGrant, SystemEvent,
-    Token,
+    BiometricMethod, ClipboardClearResult, CloseScope, CreatedFile, Effect, FileError, FileFailure,
+    FileIdentity, FileRead, FileSelection, KeychainError, KeychainFailure, KeychainPolicy,
+    MenuItemState, Outcome, SaveGrant, SystemErrorDetail, SystemErrorDomain, SystemEvent, Token,
 };
 pub use recent::{MAX_RECENT_VAULTS, UnavailableReason};
 pub use session::access::{

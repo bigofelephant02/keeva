@@ -17,13 +17,19 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
   }
 
   override func awakeFromNib() {
+    styleMask.insert(.fullSizeContentView)
+    titlebarAppearsTransparent = true
+    titleVisibility = .hidden
+    isMovableByWindowBackground = false
+
     // 与老版一致：内容区默认 1120×760、最小 700×600，记住上次位置。
     let standardContentSize = NSSize(width: 1120, height: 760)
     let standardMinimumSize = NSSize(width: 700, height: 600)
     contentMinSize = standardMinimumSize
     let restored = setFrameUsingName("KeeluneMainWindow")
-    if !restored || contentLayoutRect.width < standardMinimumSize.width
-      || contentLayoutRect.height < standardMinimumSize.height {
+    let restoredContentSize = contentRect(forFrameRect: frame).size
+    if !restored || restoredContentSize.width < standardMinimumSize.width
+      || restoredContentSize.height < standardMinimumSize.height {
       setContentSize(standardContentSize)
       if !restored { center() }
     }
@@ -171,8 +177,11 @@ enum ChildWindows {
     }
     let window = SettingsWindow(
       contentRect: NSRect(origin: .zero, size: SettingsWindowTokens.initial),
-      styleMask: [.titled, .closable, .miniaturizable, .resizable],
+      styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
       backing: .buffered, defer: false)
+    window.titlebarAppearsTransparent = true
+    window.titleVisibility = .hidden
+    window.isMovableByWindowBackground = false
     window.isReleasedWhenClosed = false
     window.contentViewController = controller
     window.backgroundColor = launchSurface
@@ -231,6 +240,7 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
   private var menuItems: [String: Bool] = [:]
   private var panels: [ObjectIdentifier: NSSavePanel] = [:]
   private var observers: [(NotificationCenter, NSObjectProtocol)] = []
+  private var lastWindowChromeMetrics: WindowChromeMetrics?
   /// 拖入时系统授予的文件 URL，按不透明句柄保存；只保留最近一次。
   private static var drops = DroppedFileHandles()
 
@@ -306,7 +316,7 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
           DispatchQueue.main.async { result(nil) }
         } catch {
           let failure = (error as? FileOperationError) ?? FileOperationError(error)
-          DispatchQueue.main.async { result(FlutterError(code: failure.rawValue, message: nil, details: nil)) }
+          DispatchQueue.main.async { result(FlutterError(code: failure.rawValue, message: nil, details: failure.details)) }
         }
       }
     case "releaseReference":
@@ -385,6 +395,34 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
       guard let child = window as? SettingsWindow else { return result(invalid()) }
       result(nil)
       DispatchQueue.main.async { child.performClose(nil) }
+    case "windowInsets":
+      let metrics = currentWindowChromeMetrics()
+      lastWindowChromeMetrics = metrics
+      result(metrics.payload)
+    case "startWindowDrag":
+      guard let window else { return result(nil) }
+      let event = window.currentEvent ?? NSApp.currentEvent
+      result(nil)
+      if let event, event.window === window,
+         event.type == .leftMouseDown || event.type == .leftMouseDragged {
+        window.performDrag(with: event)
+      }
+    case "performTitlebarDoubleClick":
+      guard let window else { return result(nil) }
+      let action = TitlebarDoubleClickAction.resolve(
+        preference: UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick"),
+        fullScreen: window.styleMask.contains(.fullScreen))
+      result(nil)
+      DispatchQueue.main.async {
+        switch action {
+        case .minimize:
+          window.miniaturize(nil)
+        case .maximize:
+          window.performZoom(nil)
+        case .none:
+          break
+        }
+      }
     case "keychainPut":
       guard let account = args["account"] as? String,
         let bytes = (args["bytes"] as? FlutterStandardTypedData)?.data,
@@ -428,7 +466,7 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
       do {
         outcome = try await work()
       } catch let failure as SecureStore.Failure {
-        outcome = FlutterError(code: failure.rawValue, message: nil, details: nil)
+        outcome = FlutterError(code: failure.rawValue, message: nil, details: failure.details)
       } catch {
         outcome = FlutterError(code: "failed", message: nil, details: nil)
       }
@@ -459,8 +497,8 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
       do {
         outcome = try work()
       } catch {
-        let code = ((error as? FileOperationError) ?? FileOperationError(error)).rawValue
-        outcome = FlutterError(code: code, message: nil, details: nil)
+        let failure = FileOperationError(error)
+        outcome = FlutterError(code: failure.rawValue, message: nil, details: failure.details)
       }
       DispatchQueue.main.async { result(outcome) }
     }
@@ -606,7 +644,72 @@ final class PlatformChannel: NSObject, FlutterStreamHandler, NSMenuItemValidatio
       guard let self, notice.object as? PlatformChannel !== self else { return }
       self.sink?(["event": "stateChanged"])
     }))
+    if let window {
+      observeWindowChrome(window, local: local)
+    }
+    DispatchQueue.main.async { [weak self] in
+      self?.emitWindowInsetsIfChanged()
+    }
     return nil
+  }
+
+  private func observeWindowChrome(_ window: NSWindow, local: NotificationCenter) {
+    let windowNotifications: [Notification.Name] = [
+      NSWindow.didResizeNotification,
+      NSWindow.didEnterFullScreenNotification,
+      NSWindow.didExitFullScreenNotification,
+      NSWindow.didChangeBackingPropertiesNotification,
+      NSWindow.didChangeScreenNotification,
+    ]
+    for name in windowNotifications {
+      let token = local.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+        self?.emitWindowInsetsIfChanged()
+      }
+      observers.append((local, token))
+    }
+    var observedViews = Set<ObjectIdentifier>()
+    for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+      guard let button = window.standardWindowButton(type) else { continue }
+      for view in [button, button.superview].compactMap({ $0 }) {
+        let id = ObjectIdentifier(view)
+        guard observedViews.insert(id).inserted else { continue }
+        view.postsFrameChangedNotifications = true
+        let token = local.addObserver(
+          forName: NSView.frameDidChangeNotification, object: view, queue: .main
+        ) { [weak self] _ in
+          self?.emitWindowInsetsIfChanged()
+        }
+        observers.append((local, token))
+      }
+    }
+  }
+
+  private func currentWindowChromeMetrics() -> WindowChromeMetrics {
+    guard let window, let contentView = window.contentView else { return .empty }
+    let contentFrameInWindow = contentView.convert(contentView.bounds, to: nil)
+    let controlFrames = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton]
+      .compactMap { type -> NSRect? in
+        guard let button = window.standardWindowButton(type),
+              button.window === window,
+              !button.isHidden,
+              !button.isHiddenOrHasHiddenAncestor
+        else { return nil }
+        return button.convert(button.bounds, to: nil)
+      }
+    return WindowChromeMetrics.measure(
+      contentFrameInWindow: contentFrameInWindow,
+      contentLayoutRect: window.contentLayoutRect,
+      controlFramesInWindow: controlFrames,
+      fullSizeContentView: window.styleMask.contains(.fullSizeContentView),
+      fullScreen: window.styleMask.contains(.fullScreen))
+  }
+
+  private func emitWindowInsetsIfChanged() {
+    guard let sink else { return }
+    let metrics = currentWindowChromeMetrics()
+    guard metrics != lastWindowChromeMetrics else { return }
+    lastWindowChromeMetrics = metrics
+    sink(["event": "windowInsetsChanged", "insets": metrics.payload])
   }
 
   func onCancel(withArguments arguments: Any?) -> FlutterError? {

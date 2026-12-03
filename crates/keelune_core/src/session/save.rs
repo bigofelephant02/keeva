@@ -3,8 +3,12 @@ use keepass::Database;
 use zeroize::Zeroizing;
 
 use super::{
-    Core, Effect, Event as SessionEvent, FileError, FileIdentity, Outcome, Reply, State, Token,
-    draft, kdbx, structure, workspace, workspace_media,
+    Core, Effect, Event as SessionEvent, FileError, FileIdentity, Outcome, Reply, State,
+    SystemErrorDetail, Token, draft, kdbx, structure, workspace, workspace_media,
+};
+use crate::diagnostics::{
+    DiagnosticEvent, DiagnosticLevel, DiagnosticOp, DiagnosticOutcome, DiagnosticReason,
+    DiagnosticStage, identity_fingerprint, reason_from_file_error,
 };
 use crate::kdbx::writer::WriteError;
 
@@ -51,6 +55,7 @@ enum Phase {
 
 pub(super) struct Pending {
     id: Token,
+    op_id: u64,
     session: String,
     operation: Operation,
     original: FileVersion,
@@ -266,9 +271,10 @@ impl Core {
         revision: &draft::Revision,
     ) -> Result<Reply, Error> {
         save_workspace(state, session)?;
-        if let Some(reply) = state.retry_save(
+        if let Some(reply) = self.retry_save(
+            state,
             session,
-            |op| matches!(op, Operation::Draft { revision: r, .. } if r == revision),
+            |op| matches!(op, Operation::Draft { revision: r, .. } if *r == *revision),
         )? {
             return Ok(reply);
         }
@@ -294,7 +300,8 @@ impl Core {
     ) -> Result<Reply, Error> {
         self.with(|state| {
             save_workspace(state, session)?;
-            if let Some(reply) = state.retry_save(
+            if let Some(reply) = self.retry_save(
+                state,
                 session,
                 |op| matches!(op, Operation::Structure(c) if c.reference == reference),
             )? {
@@ -321,7 +328,7 @@ impl Core {
         self.with(|state| {
             save_workspace(state, session)?;
             if !confirmed { return Err(Error::HistoryConfirmationRequired); }
-            if let Some(reply) = state.retry_save(session, |op| matches!(op, Operation::DeleteHistory(d) if d.entry == entry && d.version == version))? {
+            if let Some(reply) = self.retry_save(state, session, |op| matches!(op, Operation::DeleteHistory(d) if d.entry == entry && d.version == version))? {
                 return Ok(reply);
             }
             let original = state.non_draft_source(session)?;
@@ -356,7 +363,7 @@ impl Core {
         self.with(|state| {
             let vault = save_workspace(state, session)?;
             if vault.snapshot != reference { return Err(Error::Structure(structure::CommandError::Expired)); }
-            if let Some(reply) = state.retry_save(session, |op| matches!(op, Operation::Replay(r) if r.reference == reference && r.direction == direction))? {
+            if let Some(reply) = self.retry_save(state, session, |op| matches!(op, Operation::Replay(r) if r.reference == reference && r.direction == direction))? {
                 return Ok(reply);
             }
             let original = state.non_draft_source(session)?;
@@ -368,12 +375,25 @@ impl Core {
         })
     }
 
-    pub(super) fn report_save_receipt(&self, outcome: Outcome) -> Reply {
+    pub(super) fn report_save_receipt(
+        &self,
+        outcome: Outcome,
+        system_error: Option<SystemErrorDetail>,
+    ) -> Reply {
         let mut reply = Reply::default();
         let mut release = Vec::new();
         let task = self.with(|state| match outcome {
             Outcome::FileRead { token, result } => {
-                let save = state.pending_save.as_ref().filter(|s| s.token == token)?;
+                let Some(save) = state.pending_save.as_ref().filter(|s| s.token == token) else {
+                    self.release_late_file_receipt(
+                        state,
+                        token,
+                        Outcome::FileRead { token, result },
+                        system_error,
+                        &mut reply,
+                    );
+                    return None;
+                };
                 let phase = match &save.phase {
                     Phase::ReadingKeyFile => readback::ReadKind::KeyFile,
                     Phase::ReadingOriginal => readback::ReadKind::Original,
@@ -409,6 +429,15 @@ impl Core {
                     }
                     Err(error) => {
                         let save = state.pending_save.take().expect("checked");
+                        let op_id = save.op_id;
+                        let library = save.library.clone();
+                        let uncertain = matches!(
+                            save.phase,
+                            Phase::ReadingPublished {
+                                uncertain: true,
+                                ..
+                            }
+                        );
                         release.extend(
                             save.operation
                                 .new_key_file_reference()
@@ -416,6 +445,28 @@ impl Core {
                         );
                         release.push(save.reference.clone());
                         if phase == readback::ReadKind::Published {
+                            let stage = if uncertain {
+                                DiagnosticStage::PostUncertainCheck
+                            } else {
+                                DiagnosticStage::Readback
+                            };
+                            let (outcome_kind, level) = if save.epoch == state.epoch {
+                                (DiagnosticOutcome::Unresolved, DiagnosticLevel::WARN)
+                            } else {
+                                (DiagnosticOutcome::Revoked, DiagnosticLevel::WARN)
+                            };
+                            self.diagnostics.record(
+                                DiagnosticEvent::new(
+                                    level,
+                                    DiagnosticOp::SafeSave,
+                                    stage,
+                                    outcome_kind,
+                                    op_id,
+                                )
+                                .vault(Some(library))
+                                .reason(Some(reason_from_file_error(error)))
+                                .system_error(system_error),
+                            );
                             save.mark_unresolved(state, &mut reply);
                         } else {
                             let issue = match (phase, error) {
@@ -426,6 +477,31 @@ impl Core {
                                 _ => Error::Read(error),
                             };
                             let current = save.epoch == state.epoch;
+                            let (stage, level, outcome_kind) = if current {
+                                (
+                                    DiagnosticStage::PrewriteCheck,
+                                    DiagnosticLevel::ERROR,
+                                    DiagnosticOutcome::Failed,
+                                )
+                            } else {
+                                (
+                                    DiagnosticStage::LateReceipt,
+                                    DiagnosticLevel::WARN,
+                                    DiagnosticOutcome::Revoked,
+                                )
+                            };
+                            self.diagnostics.record(
+                                DiagnosticEvent::new(
+                                    level,
+                                    DiagnosticOp::SafeSave,
+                                    stage,
+                                    outcome_kind,
+                                    op_id,
+                                )
+                                .vault(Some(library))
+                                .reason(Some(reason_from_file_error(error)))
+                                .system_error(system_error),
+                            );
                             save.finish(state, &mut reply, current.then_some(issue));
                         }
                         None
@@ -433,9 +509,18 @@ impl Core {
                 }
             }
             Outcome::FileReplaced { token, result } => {
-                let mut save = state.pending_save.take_if(|s| {
+                let Some(mut save) = state.pending_save.take_if(|s| {
                     s.token == token && matches!(s.phase, Phase::Replacing { claimed: true, .. })
-                })?;
+                }) else {
+                    self.release_late_file_receipt(
+                        state,
+                        token,
+                        Outcome::FileReplaced { token, result },
+                        system_error,
+                        &mut reply,
+                    );
+                    return None;
+                };
                 let Phase::Replacing {
                     expected_digest,
                     ref factors,
@@ -445,7 +530,20 @@ impl Core {
                     unreachable!()
                 };
                 let factors = factors.clone();
+                let op_id = save.op_id;
+                let library = save.library.clone();
                 if save.epoch != state.epoch {
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::WARN,
+                            DiagnosticOp::SafeSave,
+                            DiagnosticStage::LateReceipt,
+                            DiagnosticOutcome::Revoked,
+                            op_id,
+                        )
+                        .vault(Some(library))
+                        .system_error(system_error),
+                    );
                     release.extend(
                         save.operation
                             .new_key_file_reference()
@@ -457,6 +555,27 @@ impl Core {
                 }
                 match result {
                     Ok(expected_identity) => {
+                        self.diagnostics.record(
+                            DiagnosticEvent::new(
+                                DiagnosticLevel::INFO,
+                                DiagnosticOp::SafeSave,
+                                DiagnosticStage::AtomicReplace,
+                                DiagnosticOutcome::Succeeded,
+                                op_id,
+                            )
+                            .vault(Some(library.clone()))
+                            .fingerprint(expected_identity.as_ref().and_then(identity_fingerprint)),
+                        );
+                        self.diagnostics.record(
+                            DiagnosticEvent::new(
+                                DiagnosticLevel::INFO,
+                                DiagnosticOp::SafeSave,
+                                DiagnosticStage::Readback,
+                                DiagnosticOutcome::Started,
+                                op_id,
+                            )
+                            .vault(Some(library)),
+                        );
                         let effect = save.queue_read(
                             state,
                             Phase::ReadingPublished {
@@ -470,6 +589,28 @@ impl Core {
                         state.pending_save = Some(save);
                     }
                     Err(FileError::OutcomeUncertain) => {
+                        self.diagnostics.record(
+                            DiagnosticEvent::new(
+                                DiagnosticLevel::WARN,
+                                DiagnosticOp::SafeSave,
+                                DiagnosticStage::AtomicReplace,
+                                DiagnosticOutcome::Uncertain,
+                                op_id,
+                            )
+                            .vault(Some(library.clone()))
+                            .reason(Some(DiagnosticReason::OutcomeUncertain))
+                            .system_error(system_error),
+                        );
+                        self.diagnostics.record(
+                            DiagnosticEvent::new(
+                                DiagnosticLevel::INFO,
+                                DiagnosticOp::SafeSave,
+                                DiagnosticStage::PostUncertainCheck,
+                                DiagnosticOutcome::Started,
+                                op_id,
+                            )
+                            .vault(Some(library)),
+                        );
                         let effect = save.queue_read(
                             state,
                             Phase::ReadingPublished {
@@ -483,6 +624,18 @@ impl Core {
                         state.pending_save = Some(save);
                     }
                     Err(error) => {
+                        self.diagnostics.record(
+                            DiagnosticEvent::new(
+                                DiagnosticLevel::ERROR,
+                                DiagnosticOp::SafeSave,
+                                DiagnosticStage::AtomicReplace,
+                                DiagnosticOutcome::Failed,
+                                op_id,
+                            )
+                            .vault(Some(library))
+                            .reason(Some(reason_from_file_error(error)))
+                            .system_error(system_error),
+                        );
                         release.extend(
                             save.operation
                                 .new_key_file_reference()
@@ -545,8 +698,20 @@ impl Core {
             Phase::ReadingOriginal
         };
         let id = state.token();
+        let op_id = self.diagnostics.next_op_id();
+        self.diagnostics.record(
+            DiagnosticEvent::new(
+                DiagnosticLevel::INFO,
+                DiagnosticOp::SafeSave,
+                DiagnosticStage::PrewriteCheck,
+                DiagnosticOutcome::Started,
+                op_id,
+            )
+            .vault(Some(library.clone())),
+        );
         let mut save = Pending {
             id,
+            op_id,
             session: session.to_owned(),
             operation,
             original,
@@ -627,6 +792,14 @@ impl State {
             if keep {
                 self.pending_save = Some(save);
             } else {
+                if !save.is_unresolved() {
+                    self.receipt_diagnostics.remember(
+                        save.token,
+                        DiagnosticOp::SafeSave,
+                        save.op_id,
+                        Some(save.library),
+                    );
+                }
                 self.close_save_finished(save.id, false);
                 let _ = reply;
             }
@@ -650,13 +823,16 @@ impl State {
             digest: auth.source_version(),
         })
     }
+}
 
+impl Core {
     fn retry_save(
-        &mut self,
+        &self,
+        state: &mut State,
         session: &str,
         matches: impl FnOnce(&Operation) -> bool,
     ) -> Result<Option<Reply>, Error> {
-        let Some(mut save) = self.pending_save.take() else {
+        let Some(mut save) = state.pending_save.take() else {
             return Ok(None);
         };
         let result = if save.session != session || !matches(&save.operation) {
@@ -668,8 +844,23 @@ impl State {
             uncertain,
         } = save.phase.clone_unresolved()
         {
+            let stage = if uncertain {
+                DiagnosticStage::PostUncertainCheck
+            } else {
+                DiagnosticStage::Readback
+            };
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::SafeSave,
+                    stage,
+                    DiagnosticOutcome::Started,
+                    save.op_id,
+                )
+                .vault(Some(save.library.clone())),
+            );
             let effect = save.queue_read(
-                self,
+                state,
                 Phase::ReadingPublished {
                     expected_digest,
                     expected_identity,
@@ -684,7 +875,7 @@ impl State {
         } else {
             Ok(Some(Reply::default()))
         };
-        self.pending_save = Some(save);
+        state.pending_save = Some(save);
         result
     }
 }

@@ -36,6 +36,7 @@ impl Host {
                     token,
                     accounts: Some(Vec::new()),
                     error: None,
+                    system_error: None,
                 },
                 EffectView::BiometricCapability { token } => OutcomeInput::BiometricCapability {
                     token,
@@ -57,6 +58,7 @@ impl Host {
                         token,
                         file,
                         error: None,
+                        system_error: None,
                     }
                 }
                 EffectView::ReadFile {
@@ -87,7 +89,12 @@ impl Host {
                             )
                         }
                     };
-                    OutcomeInput::FileRead { token, read, error }
+                    OutcomeInput::FileRead {
+                        token,
+                        read,
+                        error,
+                        system_error: None,
+                    }
                 }
                 EffectView::ReleaseReference { reference } => {
                     assert!(

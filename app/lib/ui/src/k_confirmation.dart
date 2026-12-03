@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/theme.dart';
 import 'k_action.dart';
+import 'k_chrome.dart';
 import 'k_context.dart';
 import 'k_surface.dart';
 
@@ -106,7 +107,8 @@ DialogRoute<T> confirmationRoute<T>(
       fit: StackFit.expand,
       children: [
         const KModalScrim(dismissible: false),
-        SafeArea(
+        Padding(
+          padding: KWindowChrome.paddingOf(context),
           child: CallbackShortcuts(
             bindings: {
               const SingleActivator(LogicalKeyboardKey.escape): () =>
@@ -119,6 +121,50 @@ DialogRoute<T> confirmationRoute<T>(
     );
   },
 );
+
+/// Dismisses the confirmation when its owning page or session is disposed.
+class KConfirmationController {
+  DialogRoute<bool>? _route;
+
+  Future<bool> ask(
+    BuildContext context, {
+    required String title,
+    String? detail,
+    required String action,
+    String cancel = '取消',
+    bool danger = false,
+  }) async {
+    if (_route != null) return false;
+    final navigator = Navigator.of(context);
+    final route = confirmationRoute<bool>(
+      context,
+      cancelled: false,
+      builder: (close) => KConfirmation(
+        title: title,
+        detail: detail,
+        cancel: cancel,
+        action: action,
+        danger: danger,
+        onCancel: () => close(false),
+        onAction: () => close(true),
+      ),
+    );
+    _route = route;
+    try {
+      return await navigator.push(route) ?? false;
+    } finally {
+      _route = null;
+    }
+  }
+
+  void dispose() {
+    final route = _route;
+    if (route == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (route.isActive) route.navigator?.removeRoute(route);
+    });
+  }
+}
 
 /// Confirmation content can also be contained within a session-bound page.
 class KConfirmation extends StatelessWidget {

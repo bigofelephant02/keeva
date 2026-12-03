@@ -1,6 +1,7 @@
 //! FRB 绑定入口。只放对 UI 开放的函数与视图类型。
 
 pub mod access;
+pub mod diagnostics;
 pub mod generator;
 pub mod session;
 pub mod totp;

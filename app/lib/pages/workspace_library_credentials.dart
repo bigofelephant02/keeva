@@ -57,7 +57,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
   String? _issue;
   final _visible = <TextEditingController>{};
   int _score = 0;
-  final _confirmationDialog = _LibraryConfirmation();
+  final _confirmationDialog = KConfirmationController();
   bool _confirming = false;
   bool _picking = false;
   bool _saving = false;

@@ -107,6 +107,8 @@ pub struct SettingsSnapshot {
     pub idle_timeout: IdleTimeout,
     pub lock_on_screen_sleep: bool,
     pub clipboard_timeout: ClipboardTimeout,
+    #[serde(default)]
+    pub diagnostic_logging_enabled: bool,
 }
 
 // Read the whole field before applying the fallback so other settings survive.
@@ -129,6 +131,7 @@ impl Default for SettingsSnapshot {
             idle_timeout: IdleTimeout::default(),
             lock_on_screen_sleep: true,
             clipboard_timeout: ClipboardTimeout::default(),
+            diagnostic_logging_enabled: false,
         }
     }
 }
@@ -329,6 +332,7 @@ mod tests {
                     idle_timeout: IdleTimeout::FifteenMinutes,
                     lock_on_screen_sleep: false,
                     clipboard_timeout: ClipboardTimeout::OneMinute,
+                    diagnostic_logging_enabled: false,
                 }
             );
         }
@@ -377,5 +381,44 @@ mod tests {
             AppSettings::load(dir.path().to_owned()).snapshot(),
             SettingsSnapshot::default()
         );
+    }
+
+    #[test]
+    fn diagnostic_logging_defaults_off_and_persists_when_toggled() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(FILE_NAME);
+        // Legacy settings without diagnostic_logging_enabled default to false.
+        fs::write(
+            &path,
+            br#"{"appearance_mode":"dark","lock_on_screen_sleep":false}"#,
+        )
+        .unwrap();
+        let loaded = AppSettings::load(dir.path().to_owned());
+        assert!(!loaded.snapshot().diagnostic_logging_enabled);
+
+        let core = crate::Core::new();
+        core.start(dir.path().to_owned());
+        assert!(!core.settings().diagnostic_logging_enabled);
+        assert!(core.set_diagnostic_logging_enabled(true));
+        assert!(core.settings().diagnostic_logging_enabled);
+        assert!(
+            AppSettings::load(dir.path().to_owned())
+                .snapshot()
+                .diagnostic_logging_enabled
+        );
+
+        assert!(core.set_diagnostic_logging_enabled(false));
+        assert!(!core.settings().diagnostic_logging_enabled);
+        assert!(
+            !AppSettings::load(dir.path().to_owned())
+                .snapshot()
+                .diagnostic_logging_enabled
+        );
+
+        // Failed settings write keeps published value.
+        fs::remove_file(&path).unwrap();
+        fs::create_dir(&path).unwrap();
+        assert!(!core.set_diagnostic_logging_enabled(true));
+        assert!(!core.settings().diagnostic_logging_enabled);
     }
 }

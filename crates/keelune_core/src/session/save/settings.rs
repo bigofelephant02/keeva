@@ -187,7 +187,7 @@ impl Core {
     ) -> Result<super::super::Reply, Error> {
         self.with(|state| {
             let snapshot = save_workspace(state, session)?.snapshot;
-            if let Some(reply) = state.retry_save(session, |operation| {
+            if let Some(reply) = self.retry_save(state, session, |operation| {
                 matches!(operation, Operation::Settings(settings) if settings.reference == reference)
             })? {
                 return Ok(reply);

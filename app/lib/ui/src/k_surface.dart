@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/theme.dart';
 import '../glyphs.dart';
 import 'k_action.dart';
+import 'k_chrome.dart';
 import 'k_context.dart';
 
 enum _CanvasKind { access, settings, workspace }
@@ -647,14 +648,17 @@ class KDialogShell extends StatelessWidget {
       ui.liquid ? KRadius.liquidDialog : KRadius.dialog,
     );
     final edge = compact ? 0.0 : KSpace.lg;
+    final chrome = KWindowChrome.paddingOf(context);
     final inset = MediaQuery.viewInsetsOf(context).bottom;
     final routeLabel = semanticLabel ?? title;
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        edge,
-        compact ? KSpace.md : edge,
-        edge,
-        edge + inset,
+        edge + (compact ? 0.0 : chrome.left),
+        compact
+            ? math.max(KSpace.md, chrome.top + KSpace.sm)
+            : edge + chrome.top,
+        edge + (compact ? 0.0 : chrome.right),
+        edge + (compact ? inset : math.max(inset, chrome.bottom)),
       ),
       child: Align(
         alignment: compact ? Alignment.bottomCenter : Alignment.center,
@@ -669,6 +673,9 @@ class KDialogShell extends StatelessWidget {
               type: MaterialType.transparency,
               child: SafeArea(
                 top: false,
+                left: compact,
+                right: compact,
+                bottom: compact,
                 child: Semantics(
                   scopesRoute: true,
                   namesRoute: routeLabel != null,

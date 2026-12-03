@@ -41,7 +41,12 @@ impl Core {
         self.release_access_refs(s, retired, reply);
     }
 
-    pub(in crate::session) fn report_access_receipt(&self, outcome: Outcome, now_ms: u64) -> Reply {
+    pub(in crate::session) fn report_access_receipt(
+        &self,
+        outcome: Outcome,
+        system_error: Option<SystemErrorDetail>,
+        now_ms: u64,
+    ) -> Reply {
         enum Receipt {
             Selection(Result<Option<FileSelection>, FileError>),
             Read(Result<FileRead, FileError>),
@@ -75,6 +80,18 @@ impl Core {
                 return None;
             };
             if s.epoch != job.epoch || s.access.stopped {
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::WARN,
+                        job.op,
+                        DiagnosticStage::LateReceipt,
+                        DiagnosticOutcome::Revoked,
+                        job.op_id,
+                    )
+                    .vault(job.vault_id.clone())
+                    .related_op(job.related_op_id)
+                    .system_error(system_error),
+                );
                 let mut refs = job
                     .file
                     .into_iter()
@@ -88,23 +105,140 @@ impl Core {
             }
             let error = match receipt {
                 Receipt::Selection(Ok(Some(file))) if matches!(job.task, Task::ChooseKey) => {
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::INFO,
+                            job.op,
+                            DiagnosticStage::SystemPick,
+                            DiagnosticOutcome::Succeeded,
+                            job.op_id,
+                        )
+                        .vault(job.vault_id.clone()),
+                    );
                     let reference = file.reference.clone();
                     self.change_key(s, Some(file), reply);
                     self.release_access_refs(s, vec![reference], reply);
                     return None;
                 }
                 Receipt::Selection(Ok(Some(file))) => {
+                    let stage = if kind == ReceiptKind::Drop {
+                        DiagnosticStage::ReferenceResolve
+                    } else {
+                        DiagnosticStage::SystemPick
+                    };
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::INFO,
+                            job.op,
+                            stage,
+                            DiagnosticOutcome::Succeeded,
+                            job.op_id,
+                        )
+                        .vault(job.vault_id.clone())
+                        .related_op(job.related_op_id)
+                        .meta(DiagnosticMeta {
+                            writable: file.writable,
+                            ..DiagnosticMeta::default()
+                        }),
+                    );
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::INFO,
+                            job.op,
+                            DiagnosticStage::FileRead,
+                            DiagnosticOutcome::Started,
+                            job.op_id,
+                        )
+                        .vault(job.vault_id.clone())
+                        .related_op(job.related_op_id),
+                    );
                     s.begin(job, file, reply);
                     return None;
                 }
-                Receipt::Selection(Ok(None)) => return None,
-                Receipt::Selection(Err(error)) | Receipt::Read(Err(error)) => file_error(error),
+                Receipt::Selection(Ok(None)) => {
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::INFO,
+                            job.op,
+                            DiagnosticStage::SystemPick,
+                            DiagnosticOutcome::Cancelled,
+                            job.op_id,
+                        )
+                        .vault(job.vault_id.clone())
+                        .related_op(job.related_op_id),
+                    );
+                    return None;
+                }
+                Receipt::Selection(Err(raw_err)) => {
+                    let stage = if kind == ReceiptKind::Drop {
+                        DiagnosticStage::ReferenceResolve
+                    } else {
+                        DiagnosticStage::SystemPick
+                    };
+                    if let Some(id) = job.vault_id.as_ref() {
+                        s.access.last_failure_op_id.insert(id.clone(), job.op_id);
+                    }
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::ERROR,
+                            job.op,
+                            stage,
+                            DiagnosticOutcome::Failed,
+                            job.op_id,
+                        )
+                        .vault(job.vault_id.clone())
+                        .related_op(job.related_op_id)
+                        .reason(Some(reason_from_file_error(raw_err)))
+                        .system_error(system_error),
+                    );
+                    file_error(raw_err)
+                }
+                Receipt::Read(Err(raw_err)) => {
+                    let stage = match raw_err {
+                        FileError::TooLarge => DiagnosticStage::PreflightSize,
+                        _ => DiagnosticStage::FileRead,
+                    };
+                    if let Some(id) = job.vault_id.as_ref() {
+                        s.access.last_failure_op_id.insert(id.clone(), job.op_id);
+                    }
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::ERROR,
+                            job.op,
+                            stage,
+                            DiagnosticOutcome::Failed,
+                            job.op_id,
+                        )
+                        .vault(job.vault_id.clone())
+                        .related_op(job.related_op_id)
+                        .reason(Some(reason_from_file_error(raw_err)))
+                        .system_error(system_error),
+                    );
+                    file_error(raw_err)
+                }
                 Receipt::Read(Ok(mut read)) => {
                     let selection = job.file.as_mut()?;
                     selection.writable = read.writable;
                     read.identity = read
                         .identity
                         .filter(|id| !id.scope.is_empty() && !id.value.is_empty());
+                    let observed_fp = read.identity.as_ref().and_then(identity_fingerprint);
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::INFO,
+                            job.op,
+                            DiagnosticStage::FileRead,
+                            DiagnosticOutcome::Succeeded,
+                            job.op_id,
+                        )
+                        .vault(job.vault_id.clone())
+                        .related_op(job.related_op_id)
+                        .fingerprint(observed_fp.clone())
+                        .meta(DiagnosticMeta {
+                            writable: read.writable,
+                            ..DiagnosticMeta::default()
+                        }),
+                    );
                     let expected = s.access.target.as_ref().and_then(|v| v.identity.as_ref());
                     let reauthorize = matches!(job.task, Task::Inspect(Inspect::Reauthorize));
                     let compare = reauthorize
@@ -113,6 +247,27 @@ impl Core {
                             Task::Inspect(Inspect::Retry | Inspect::Restore) | Task::Unlock { .. }
                         ) && expected.is_some();
                     if compare && (expected.is_none() || expected != read.identity.as_ref()) {
+                        let reason = if read.identity.is_none() || expected.is_none() {
+                            DiagnosticReason::IdentityMissing
+                        } else {
+                            DiagnosticReason::IdentityMismatch
+                        };
+                        if let Some(id) = job.vault_id.as_ref() {
+                            s.access.last_failure_op_id.insert(id.clone(), job.op_id);
+                        }
+                        self.diagnostics.record(
+                            DiagnosticEvent::new(
+                                DiagnosticLevel::WARN,
+                                job.op,
+                                DiagnosticStage::IdentityCheck,
+                                DiagnosticOutcome::Failed,
+                                job.op_id,
+                            )
+                            .vault(job.vault_id.clone())
+                            .related_op(job.related_op_id)
+                            .fingerprint(observed_fp)
+                            .reason(Some(reason)),
+                        );
                         if !reauthorize && let Some(v) = &mut s.access.target {
                             v.unavailable_reason = Some(crate::UnavailableReason::Unreadable);
                             self.mark_recent(&v.id, v.unavailable_reason, reply);
@@ -120,6 +275,42 @@ impl Core {
                         s.issue(AccessIssueKind::DifferentFile);
                         self.release_access_refs(s, vec![selection.reference.clone()], reply);
                         return None;
+                    }
+                    if compare {
+                        self.diagnostics.record(
+                            DiagnosticEvent::new(
+                                DiagnosticLevel::INFO,
+                                job.op,
+                                DiagnosticStage::IdentityCheck,
+                                DiagnosticOutcome::Succeeded,
+                                job.op_id,
+                            )
+                            .vault(job.vault_id.clone())
+                            .related_op(job.related_op_id)
+                            .fingerprint(observed_fp),
+                        );
+                    } else if !matches!(job.task, Task::KeyForUnlock { .. }) {
+                        let (outcome, reason) = if observed_fp.is_some() {
+                            (DiagnosticOutcome::Succeeded, None)
+                        } else {
+                            (
+                                DiagnosticOutcome::Skipped,
+                                Some(DiagnosticReason::IdentityMissing),
+                            )
+                        };
+                        self.diagnostics.record(
+                            DiagnosticEvent::new(
+                                DiagnosticLevel::INFO,
+                                job.op,
+                                DiagnosticStage::IdentityCheck,
+                                outcome,
+                                job.op_id,
+                            )
+                            .vault(job.vault_id.clone())
+                            .related_op(job.related_op_id)
+                            .fingerprint(observed_fp)
+                            .reason(reason),
+                        );
                     }
                     s.access.reading.insert(
                         token,
@@ -142,23 +333,88 @@ impl Core {
         let Some((job, read)) = opened else {
             return reply;
         };
-        let result = job.task.read(read);
+        let result = job.task.read_diagnosed(
+            &self.diagnostics,
+            job.op,
+            job.op_id,
+            job.vault_id.as_deref(),
+            job.related_op_id,
+            read,
+        );
         self.edit_access(&mut reply, |s, reply| {
             s.access.reading.remove(&token);
             let selected = job.file.expect("read jobs have a file reference");
             if s.epoch == job.epoch && !s.access.stopped {
                 match result {
-                    Err(error) => self.file_failure(s, &job.task, error, reply),
+                    Err(error) => {
+                        if let Some(id) = job.vault_id.as_ref() {
+                            s.access.last_failure_op_id.insert(id.clone(), job.op_id);
+                        }
+                        self.file_failure(s, &job.task, error, reply);
+                    }
                     Ok(Decoded::Header { mode, header }) => {
-                        self.checked(s, mode, &selected, header, now_ms, reply);
+                        self.checked(
+                            s,
+                            mode,
+                            &selected,
+                            header,
+                            Some((job.op, job.op_id, job.related_op_id)),
+                            now_ms,
+                            reply,
+                        );
                     }
                     Ok(Decoded::NeedKey { file, task }) => {
-                        s.begin(Job::new(s.epoch, task), file, reply)
+                        self.diagnostics.record(
+                            DiagnosticEvent::new(
+                                DiagnosticLevel::INFO,
+                                job.op,
+                                DiagnosticStage::FileRead,
+                                DiagnosticOutcome::Started,
+                                job.op_id,
+                            )
+                            .vault(job.vault_id.clone())
+                            .related_op(job.related_op_id)
+                            .meta(DiagnosticMeta {
+                                has_key_file: Some(true),
+                                ..DiagnosticMeta::default()
+                            }),
+                        );
+                        s.begin(
+                            Job::new(
+                                s.epoch,
+                                job.op_id,
+                                job.vault_id.clone(),
+                                job.related_op_id,
+                                task,
+                            ),
+                            file,
+                            reply,
+                        );
                     }
                     Ok(Decoded::Unlocked(unlocked)) => {
-                        self.publish_unlock(s, unlocked, now_ms, reply)
+                        self.publish_unlock(
+                            s,
+                            unlocked,
+                            job.op,
+                            job.op_id,
+                            job.related_op_id,
+                            now_ms,
+                            reply,
+                        );
                     }
                 }
+            } else {
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::WARN,
+                        job.op,
+                        DiagnosticStage::LateReceipt,
+                        DiagnosticOutcome::Revoked,
+                        job.op_id,
+                    )
+                    .vault(job.vault_id.clone())
+                    .related_op(job.related_op_id),
+                );
             }
             self.release_access_refs(s, vec![selected.reference], reply);
         });
@@ -172,17 +428,24 @@ impl Core {
         header: CheckedHeader,
         now: u64,
         reply: &mut Reply,
-    ) -> bool {
-        self.checked(state, Inspect::Open, file, header, now, reply);
-        state.access.issue.is_none()
+    ) -> Option<String> {
+        self.checked(state, Inspect::Open, file, header, None, now, reply);
+        state
+            .access
+            .issue
+            .is_none()
+            .then(|| state.access.target.as_ref().map(|v| v.id.clone()))
+            .flatten()
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn checked(
         &self,
         s: &mut State,
         mode: Inspect,
         file: &FileSelection,
         header: CheckedHeader,
+        diag: Option<(DiagnosticOp, u64, Option<u64>)>,
         now: u64,
         reply: &mut Reply,
     ) {
@@ -247,6 +510,28 @@ impl Core {
         }
         match recent.store_entry(v.clone(), mode == Inspect::Open) {
             Ok(released) => {
+                let saved_id = v.id.clone();
+                s.access.last_failure_op_id.remove(&saved_id);
+                if let Some((op, op_id, related_op_id)) = diag {
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::INFO,
+                            op,
+                            DiagnosticStage::RustVerify,
+                            DiagnosticOutcome::Succeeded,
+                            op_id,
+                        )
+                        .vault(Some(saved_id))
+                        .related_op(related_op_id)
+                        .fingerprint(v.identity.as_ref().and_then(identity_fingerprint))
+                        .meta(DiagnosticMeta {
+                            kdbx_minor: v.kdbx_minor,
+                            kdf: v.kdf,
+                            writable: Some(!v.read_only),
+                            ..DiagnosticMeta::default()
+                        }),
+                    );
+                }
                 if mode == Inspect::Open {
                     self.select(s, v, reply);
                 } else {
@@ -258,7 +543,23 @@ impl Core {
                 }
                 self.release_access_refs(s, released, reply);
             }
-            Err(_) => s.issue(AccessIssueKind::SaveFailed),
+            Err(_) => {
+                if let Some((op, op_id, related_op_id)) = diag {
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::ERROR,
+                            op,
+                            DiagnosticStage::RustVerify,
+                            DiagnosticOutcome::Failed,
+                            op_id,
+                        )
+                        .vault(Some(v.id))
+                        .related_op(related_op_id)
+                        .reason(Some(DiagnosticReason::RecentSaveFailed)),
+                    );
+                }
+                s.issue(AccessIssueKind::SaveFailed);
+            }
         }
     }
 
@@ -327,10 +628,14 @@ impl Core {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn publish_unlock(
         &self,
         s: &mut State,
         unlocked: AuthenticatedRead,
+        op: DiagnosticOp,
+        op_id: u64,
+        related_op_id: Option<u64>,
         now: u64,
         reply: &mut Reply,
     ) {
@@ -341,6 +646,26 @@ impl Core {
             draft_auth,
             writable,
         } = unlocked;
+        let vault_id = s.access.target.as_ref().map(|v| v.id.clone());
+        if let Some(id) = vault_id.as_ref() {
+            s.access.last_failure_op_id.remove(id);
+        }
+        self.diagnostics.record(
+            DiagnosticEvent::new(
+                DiagnosticLevel::INFO,
+                op,
+                DiagnosticStage::RustVerify,
+                DiagnosticOutcome::Succeeded,
+                op_id,
+            )
+            .vault(vault_id)
+            .related_op(related_op_id)
+            .meta(DiagnosticMeta {
+                quick: Some(quick),
+                writable,
+                ..DiagnosticMeta::default()
+            }),
+        );
         let lock_at_ms = now.saturating_add(s.idle_ms);
         let snapshot = s.token();
         let mut live = Unlocked {
@@ -443,59 +768,169 @@ impl Task {
         }
     }
 
-    fn read(&self, read: FileRead) -> Result<Decoded, OpenError> {
+    fn read_diagnosed(
+        &self,
+        diagnostics: &crate::diagnostics::DiagnosticLogger,
+        op: DiagnosticOp,
+        op_id: u64,
+        vault_id: Option<&str>,
+        related_op_id: Option<u64>,
+        read: FileRead,
+    ) -> Result<Decoded, OpenError> {
         let FileRead {
             bytes,
             identity,
             writable,
         } = read;
+        let vault = vault_id.map(str::to_owned);
         if bytes.len() > self.limit() {
-            return Err(OpenError::Read(
-                if matches!(self, Self::KeyForUnlock { .. }) {
-                    ReadError::InvalidKeyFile
-                } else {
-                    ReadError::TooLarge
-                },
-            ));
+            let err = if matches!(self, Self::KeyForUnlock { .. }) {
+                ReadError::InvalidKeyFile
+            } else {
+                ReadError::TooLarge
+            };
+            diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::ERROR,
+                    op,
+                    DiagnosticStage::PreflightSize,
+                    DiagnosticOutcome::Failed,
+                    op_id,
+                )
+                .vault(vault)
+                .related_op(related_op_id)
+                .reason(Some(reason_from_read_error(err))),
+            );
+            return Err(OpenError::Read(err));
         }
+
+        if !matches!(self, Self::KeyForUnlock { .. }) {
+            let minor = match kdbx::inspect_header(&bytes) {
+                Ok(minor) => minor,
+                Err(err) => {
+                    let stage = if err == ReadError::UnsupportedVersion {
+                        DiagnosticStage::PreflightVersion
+                    } else {
+                        DiagnosticStage::PreflightHeader
+                    };
+                    diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::ERROR,
+                            op,
+                            stage,
+                            DiagnosticOutcome::Failed,
+                            op_id,
+                        )
+                        .vault(vault)
+                        .related_op(related_op_id)
+                        .reason(Some(reason_from_read_error(err))),
+                    );
+                    return Err(OpenError::Read(err));
+                }
+            };
+            let kdf = match kdbx::inspect_kdf(&bytes) {
+                Ok(kdf) => kdf,
+                Err(err) => {
+                    diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::ERROR,
+                            op,
+                            DiagnosticStage::PreflightKdf,
+                            DiagnosticOutcome::Failed,
+                            op_id,
+                        )
+                        .vault(vault)
+                        .related_op(related_op_id)
+                        .reason(Some(reason_from_read_error(err)))
+                        .meta(DiagnosticMeta {
+                            kdbx_minor: Some(minor),
+                            ..DiagnosticMeta::default()
+                        }),
+                    );
+                    return Err(OpenError::Read(err));
+                }
+            };
+            diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    op,
+                    DiagnosticStage::Preflight,
+                    DiagnosticOutcome::Succeeded,
+                    op_id,
+                )
+                .vault(vault.clone())
+                .related_op(related_op_id)
+                .meta(DiagnosticMeta {
+                    kdbx_minor: Some(minor),
+                    kdf: Some(kdf),
+                    ..DiagnosticMeta::default()
+                }),
+            );
+            if let Self::Inspect(mode) = self {
+                return Ok(Decoded::Header {
+                    mode: *mode,
+                    header: CheckedHeader {
+                        identity,
+                        minor,
+                        kdf: Some(kdf),
+                        created: None,
+                    },
+                });
+            }
+        }
+
         let decrypt = |db: &[u8],
                        digest: &Zeroizing<[u8; 32]>,
                        key: Option<&[u8]>,
                        quick,
                        identity,
                        writable| {
-            let canonical = key
-                .map(kdbx::canonical_keyfile)
-                .transpose()
-                .map_err(OpenError::Read)?;
-            let canonical = canonical.as_deref().map(String::as_str);
-            let database = kdbx::read_with_canonical_factors(db, digest, canonical)
-                .map_err(OpenError::Read)?;
-            let draft_auth = if writable == Some(true) {
-                Option::<FileIdentity>::and_then(identity, |identity| {
-                    draft::Authenticated::new(identity, db, digest, canonical)
-                })
-            } else {
-                None
-            };
-            Ok(Decoded::Unlocked(AuthenticatedRead {
-                database: Box::new(database),
-                digest: digest.clone(),
-                quick,
-                draft_auth,
-                writable,
-            }))
+            let result = (|| {
+                let canonical = key
+                    .map(kdbx::canonical_keyfile)
+                    .transpose()
+                    .map_err(OpenError::Read)?;
+                let canonical = canonical.as_deref().map(String::as_str);
+                let database = kdbx::read_with_canonical_factors(db, digest, canonical)
+                    .map_err(OpenError::Read)?;
+                let draft_auth = if writable == Some(true) {
+                    Option::<FileIdentity>::and_then(identity, |identity| {
+                        draft::Authenticated::new(identity, db, digest, canonical)
+                    })
+                } else {
+                    None
+                };
+                Ok(Decoded::Unlocked(AuthenticatedRead {
+                    database: Box::new(database),
+                    digest: digest.clone(),
+                    quick,
+                    draft_auth,
+                    writable,
+                }))
+            })();
+            if let Err(err) = &result {
+                diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::ERROR,
+                        op,
+                        DiagnosticStage::RustVerify,
+                        DiagnosticOutcome::Failed,
+                        op_id,
+                    )
+                    .vault(vault.clone())
+                    .related_op(related_op_id)
+                    .reason(Some(reason_from_open_error(*err)))
+                    .meta(DiagnosticMeta {
+                        quick: Some(quick),
+                        has_key_file: Some(key.is_some()),
+                        ..DiagnosticMeta::default()
+                    }),
+                );
+            }
+            result
         };
         match self {
-            Self::Inspect(mode) => Ok(Decoded::Header {
-                mode: *mode,
-                header: CheckedHeader {
-                    identity,
-                    minor: kdbx::inspect_header(&bytes).map_err(OpenError::Read)?,
-                    kdf: Some(kdbx::inspect_kdf(&bytes).map_err(OpenError::Read)?),
-                    created: None,
-                },
-            }),
+            Self::Inspect(_) => unreachable!("inspect handled after preflight"),
             Self::Unlock {
                 digest,
                 quick,

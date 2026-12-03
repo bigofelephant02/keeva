@@ -155,9 +155,26 @@ class KeeluneApp extends StatefulWidget {
 
 class _KeeluneAppState extends State<KeeluneApp> {
   late final StreamSubscription<void> _changes;
+  StreamSubscription<WindowInsets>? _insetsChanges;
   late final AppLifecycleListener _lifecycle;
   var _prefs = vault.appSettings();
   late var _appearance = _readAppearance(_prefs);
+  var _windowInsets = WindowInsets.zero;
+  var _insetsGeneration = 0;
+
+  Future<void> _syncWindowInsets() async {
+    final gen = ++_insetsGeneration;
+    final probed = await widget.platform.probeWindowInsets();
+    if (!mounted || gen != _insetsGeneration || probed == null) return;
+    _insetsChanges ??= widget.platform.windowInsetsChanges().listen((next) {
+      _insetsGeneration++;
+      if (!mounted || next == _windowInsets) return;
+      setState(() => _windowInsets = next);
+    });
+    if (probed != _windowInsets) {
+      setState(() => _windowInsets = probed);
+    }
+  }
 
   void _sync() {
     if (!mounted) return;
@@ -176,13 +193,24 @@ class _KeeluneAppState extends State<KeeluneApp> {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _sync, onShow: _sync);
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        _sync();
+        unawaited(_syncWindowInsets());
+      },
+      onShow: () {
+        _sync();
+        unawaited(_syncWindowInsets());
+      },
+    );
     _changes = widget.host.changes.listen((_) => _sync());
+    unawaited(_syncWindowInsets());
   }
 
   @override
   void dispose() {
     _changes.cancel();
+    _insetsChanges?.cancel();
     _lifecycle.dispose();
     super.dispose();
   }
@@ -214,7 +242,12 @@ class _KeeluneAppState extends State<KeeluneApp> {
             return KeyEventResult.ignored;
           },
           canRequestFocus: false,
-          child: KFocusVisibility(child: child!),
+          child: KWindowChrome.host(
+            insets: _windowInsets,
+            onStartWindowDrag: widget.platform.startWindowDrag,
+            onTitlebarDoubleClick: widget.platform.performTitlebarDoubleClick,
+            child: KFocusVisibility(child: child!),
+          ),
         ),
       ),
       home: widget.settingsWindow

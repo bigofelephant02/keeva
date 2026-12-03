@@ -375,6 +375,47 @@ void main() {
     });
   }
 
+  test('读取失败只转发已登记的系统错误域与整数码', () async {
+    Object? details;
+    messenger.setMockMethodCallHandler(channel, (_) async {
+      throw PlatformException(code: 'permissionDenied', details: details);
+    });
+    final instance = host();
+    final read = reply([
+      EffectView.readFile(
+        token: token,
+        reference: 'synthetic',
+        maxBytes: BigInt.one,
+      ),
+    ]);
+    for (final sample in [
+      {'domain': 'posix', 'code': 13, 'message': 'synthetic-extra'},
+      {'domain': 'synthetic-unknown', 'code': 13},
+      {'domain': 'posix', 'code': 'synthetic-text'},
+      {'domain': 'posix', 'code': 1 << 32},
+    ]) {
+      details = sample;
+      await instance.run(read);
+    }
+    final generic = OutcomeInput.fileRead(
+      token: token,
+      error: FileErrorView.permissionDenied,
+    );
+    expect(api.outcomes, [
+      OutcomeInput.fileRead(
+        token: token,
+        error: FileErrorView.permissionDenied,
+        systemError: const SystemErrorView(
+          domain: SystemErrorDomainView.posix,
+          code: 13,
+        ),
+      ),
+      generic,
+      generic,
+      generic,
+    ]);
+  });
+
   test('读取通道丢失时报告读取失败', () async {
     messenger.setMockMethodCallHandler(
       channel,
@@ -433,6 +474,92 @@ void main() {
         error: KeychainErrorView.failed,
       ),
     ]);
+  });
+
+  test('剪贴板清除回执区分已清除和内容已更换', () async {
+    var cleared = true;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'clipboardClearIfToken');
+      expect(call.arguments, {
+        'clipboardToken': cleared ? 'owner' : 'old-owner',
+      });
+      return cleared;
+    });
+    final instance = host();
+    await instance.run(
+      reply([
+        EffectView.clipboardClearIfToken(token: token, clipboardToken: 'owner'),
+      ]),
+    );
+    cleared = false;
+    await instance.run(
+      reply([
+        EffectView.clipboardClearIfToken(
+          token: BigInt.two,
+          clipboardToken: 'old-owner',
+        ),
+      ]),
+    );
+    expect(api.outcomes, [
+      OutcomeInput.clipboardCleared(
+        token: token,
+        result: ClipboardClearResultView.cleared,
+      ),
+      OutcomeInput.clipboardCleared(
+        token: BigInt.two,
+        result: ClipboardClearResultView.ownerChanged,
+      ),
+    ]);
+  });
+
+  test('剪贴板清除失败仍向 Rust 返回回执', () async {
+    messenger.setMockMethodCallHandler(channel, (_) async {
+      throw PlatformException(
+        code: 'io',
+        details: {'domain': 'posix', 'code': 5},
+      );
+    });
+    await host().run(
+      reply([
+        EffectView.clipboardClearIfToken(token: token, clipboardToken: 'owner'),
+      ]),
+    );
+    expect(
+      api.outcomes.single,
+      OutcomeInput.clipboardCleared(
+        token: token,
+        result: ClipboardClearResultView.failed,
+        systemError: const SystemErrorView(
+          domain: SystemErrorDomainView.posix,
+          code: 5,
+        ),
+      ),
+    );
+  });
+
+  test('剪贴板清除响应缺失或无效时返回失败', () async {
+    final instance = host();
+    for (final response in [null, 'invalid']) {
+      messenger.setMockMethodCallHandler(channel, (_) async => response);
+      await instance.run(
+        reply([
+          EffectView.clipboardClearIfToken(
+            token: token,
+            clipboardToken: 'owner',
+          ),
+        ]),
+      );
+    }
+    expect(
+      api.outcomes,
+      List.filled(
+        2,
+        OutcomeInput.clipboardCleared(
+          token: token,
+          result: ClipboardClearResultView.failed,
+        ),
+      ),
+    );
   });
 
   test('复制失败不伪造剪贴板所有权', () async {

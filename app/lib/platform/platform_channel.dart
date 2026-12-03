@@ -1,7 +1,63 @@
 // 平台原子能力的带类型薄代理（docs/architecture.md「能力清单」）。
 // 只编解码与转发：不含分支、重试、状态或流程顺序。
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
+
+/// 宿主上报的窗口顶部避让尺寸与系统控制区矩形（内容视图左上角原点逻辑坐标）。
+class WindowInsets {
+  const WindowInsets({
+    required this.topInset,
+    required this.extendsIntoTitlebar,
+    required this.controlRects,
+  });
+
+  static const zero = WindowInsets(
+    topInset: 0,
+    extendsIntoTitlebar: false,
+    controlRects: [],
+  );
+
+  final double topInset;
+  final bool extendsIntoTitlebar;
+  final List<Rect> controlRects;
+
+  factory WindowInsets.fromPlatform(Map<Object?, Object?> raw) {
+    final rects = <Rect>[];
+    final rawRects = raw['controlRects'];
+    if (rawRects is List) {
+      for (final item in rawRects) {
+        if (item is Map) {
+          final x = (item['x'] as num?)?.toDouble() ?? 0;
+          final y = (item['y'] as num?)?.toDouble() ?? 0;
+          final width = (item['width'] as num?)?.toDouble() ?? 0;
+          final height = (item['height'] as num?)?.toDouble() ?? 0;
+          if (width > 0 && height > 0) {
+            rects.add(Rect.fromLTWH(x, y, width, height));
+          }
+        }
+      }
+    }
+    final top = (raw['topInset'] as num?)?.toDouble() ?? 0;
+    return WindowInsets(
+      topInset: top > 0 ? top : 0,
+      extendsIntoTitlebar: raw['extendsIntoTitlebar'] == true,
+      controlRects: List.unmodifiable(rects),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WindowInsets &&
+          topInset == other.topInset &&
+          extendsIntoTitlebar == other.extendsIntoTitlebar &&
+          listEquals(controlRects, other.controlRects);
+
+  @override
+  int get hashCode =>
+      Object.hash(topInset, extendsIntoTitlebar, Object.hashAll(controlRects));
+}
 
 /// Cleans up writable buffers without copying read-only views.
 void wipeBytes(Uint8List? bytes) {
@@ -281,11 +337,14 @@ class PlatformChannel {
     throw PlatformException(code: 'io');
   }
 
-  Future<bool> clipboardClearIfToken(String clipboardToken) async =>
-      (await _methods.invokeMethod<bool>('clipboardClearIfToken', {
-        'clipboardToken': clipboardToken,
-      })) ??
-      false;
+  Future<bool> clipboardClearIfToken(String clipboardToken) async {
+    final result = await _methods.invokeMethod<Object?>(
+      'clipboardClearIfToken',
+      {'clipboardToken': clipboardToken},
+    );
+    if (result is bool) return result;
+    throw PlatformException(code: 'malformedResponse');
+  }
 
   /// 写入本机 Keychain，同 account 覆盖。访问策略标识由 Rust 指定，平台只映射。
   Future<void> keychainPut(String account, Uint8List bytes, String policy) =>
@@ -331,6 +390,46 @@ class PlatformChannel {
   Stream<String> closeRequestCancellations() => _stream
       .where((e) => e is Map && e['event'] == 'closeRequestCancelled')
       .map((e) => (e! as Map)['id']! as String);
+
+  /// 查询宿主窗口顶部避让尺寸与系统控制区矩形；若宿主未实现此端口则返回 `null`。
+  Future<WindowInsets?> probeWindowInsets() async {
+    try {
+      final raw = await _methods.invokeMapMethod<Object?, Object?>(
+        'windowInsets',
+      );
+      return raw == null ? WindowInsets.zero : WindowInsets.fromPlatform(raw);
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  /// 查询宿主窗口顶部避让尺寸与系统控制区矩形。未实现的平台返回零边距。
+  Future<WindowInsets> windowInsets() async =>
+      (await probeWindowInsets()) ?? WindowInsets.zero;
+
+  Stream<WindowInsets> windowInsetsChanges() => _stream
+      .where((e) => e is Map && e['event'] == 'windowInsetsChanged')
+      .map((e) {
+        final raw = (e! as Map)['insets'];
+        return raw is Map ? WindowInsets.fromPlatform(raw) : WindowInsets.zero;
+      })
+      .handleError((_) {}, test: (e) => e is MissingPluginException);
+
+  Future<void> startWindowDrag() async {
+    try {
+      await _methods.invokeMethod<void>('startWindowDrag');
+    } on MissingPluginException {
+      // 未实现窗口外框端口的平台保持静默回退。
+    }
+  }
+
+  Future<void> performTitlebarDoubleClick() async {
+    try {
+      await _methods.invokeMethod<void>('performTitlebarDoubleClick');
+    } on MissingPluginException {
+      // 未实现窗口外框端口的平台保持静默回退。
+    }
+  }
 
   /// screenLocked、willSleep、didWake、appActivated、appDeactivated。
   Stream<String> systemEvents() =>

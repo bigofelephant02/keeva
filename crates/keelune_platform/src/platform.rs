@@ -1,6 +1,7 @@
 use crate::{
-    BiometricMethod, CreatedFile, Effect, FileError, FileIdentity, FileRead, FileSelection,
-    KeychainError, KeychainPolicy, MenuItemState, Outcome, SaveGrant,
+    BiometricMethod, ClipboardClearResult, CreatedFile, Effect, FileError, FileIdentity, FileRead,
+    FileSelection, KeychainError, KeychainPolicy, MenuItemState, Outcome, SaveGrant,
+    SystemErrorDetail,
 };
 use std::collections::VecDeque;
 use zeroize::Zeroizing;
@@ -41,34 +42,42 @@ pub trait Platform {
     fn keychain_list(&mut self) -> Result<Vec<String>, KeychainError>;
     fn biometric_capability(&mut self) -> Option<BiometricMethod>;
     fn clipboard_write(&mut self, text: &str, concealed: bool) -> Option<String>;
-    fn clipboard_clear_if_token(&mut self, token: &str) -> bool;
+    fn clipboard_clear_if_token(&mut self, clipboard_token: &str) -> ClipboardClearResult;
     fn set_menu_items(&mut self, items: &[MenuItemState]);
     fn request_application_termination(&mut self);
     fn open_url(&mut self, url: &str) -> bool;
     fn reveal_in_file_manager(&mut self, reference: &str);
+    /// Returns and clears any whitelisted OS error detail from the most recent failed operation.
+    fn take_system_error(&mut self) -> Option<SystemErrorDetail> {
+        None
+    }
 }
 
 pub fn execute_effect(
     platform: &mut impl Platform,
     effect: Effect,
 ) -> (Option<Outcome>, Option<u64>) {
-    let outcome = match effect {
-        Effect::PickOpenFile { token, extensions } => Outcome::OpenFilePicked {
-            token,
-            result: platform.pick_open_file(&extensions),
-        },
+    let _ = platform.take_system_error();
+    let (outcome, failed) = match effect {
+        Effect::PickOpenFile { token, extensions } => {
+            let result = platform.pick_open_file(&extensions);
+            let failed = result.is_err();
+            (Outcome::OpenFilePicked { token, result }, failed)
+        }
         Effect::PickSaveFile {
             token,
             suggested_name,
             extensions,
-        } => Outcome::SaveFilePicked {
-            token,
-            result: platform.pick_save_file(&suggested_name, &extensions),
-        },
-        Effect::CreateReference { token, handle } => Outcome::ReferenceCreated {
-            token,
-            result: platform.create_reference(&handle),
-        },
+        } => {
+            let result = platform.pick_save_file(&suggested_name, &extensions);
+            let failed = result.is_err();
+            (Outcome::SaveFilePicked { token, result }, failed)
+        }
+        Effect::CreateReference { token, handle } => {
+            let result = platform.create_reference(&handle);
+            let failed = result.is_err();
+            (Outcome::ReferenceCreated { token, result }, failed)
+        }
         Effect::ReleaseReference { reference } => {
             platform.release_reference(&reference);
             return (None, None);
@@ -81,26 +90,29 @@ pub fn execute_effect(
             token,
             reference,
             max_bytes,
-        } => Outcome::FileRead {
-            token,
-            result: platform.read_file(&reference, max_bytes),
-        },
+        } => {
+            let result = platform.read_file(&reference, max_bytes);
+            let failed = result.is_err();
+            (Outcome::FileRead { token, result }, failed)
+        }
         Effect::AtomicReplace {
             token,
             reference,
             bytes,
-        } => Outcome::FileReplaced {
-            token,
-            result: platform.atomic_replace(&reference, &bytes),
-        },
+        } => {
+            let result = platform.atomic_replace(&reference, &bytes);
+            let failed = result.is_err();
+            (Outcome::FileReplaced { token, result }, failed)
+        }
         Effect::WriteNewFile {
             token,
             grant,
             bytes,
-        } => Outcome::NewFileWritten {
-            token,
-            result: platform.write_new_file(&grant, &bytes),
-        },
+        } => {
+            let result = platform.write_new_file(&grant, &bytes);
+            let failed = result.is_err();
+            (Outcome::NewFileWritten { token, result }, failed)
+        }
         Effect::DiscardSaveGrant { grant } => {
             platform.discard_save_grant(&grant);
             return (None, None);
@@ -110,46 +122,65 @@ pub fn execute_effect(
             account,
             policy,
             bytes,
-        } => Outcome::KeychainStored {
-            token,
-            result: platform.keychain_put(&account, &bytes, policy),
-        },
+        } => {
+            let result = platform.keychain_put(&account, &bytes, policy);
+            let failed = result.is_err();
+            (Outcome::KeychainStored { token, result }, failed)
+        }
         Effect::KeychainGet {
             token,
             account,
             prompt,
-        } => Outcome::KeychainRead {
-            token,
-            result: platform.keychain_get(&account, &prompt),
-        },
-        Effect::KeychainDelete { token, account } => Outcome::KeychainDeleted {
-            token,
-            result: platform.keychain_delete(&account),
-        },
-        Effect::KeychainList { token } => Outcome::KeychainListed {
-            token,
-            result: platform.keychain_list(),
-        },
-        Effect::BiometricCapability { token } => Outcome::BiometricCapability {
-            token,
-            method: platform.biometric_capability(),
-        },
+        } => {
+            let result = platform.keychain_get(&account, &prompt);
+            let failed = result.is_err();
+            (Outcome::KeychainRead { token, result }, failed)
+        }
+        Effect::KeychainDelete { token, account } => {
+            let result = platform.keychain_delete(&account);
+            let failed = result.is_err();
+            (Outcome::KeychainDeleted { token, result }, failed)
+        }
+        Effect::KeychainList { token } => {
+            let result = platform.keychain_list();
+            let failed = result.is_err();
+            (Outcome::KeychainListed { token, result }, failed)
+        }
+        Effect::BiometricCapability { token } => (
+            Outcome::BiometricCapability {
+                token,
+                method: platform.biometric_capability(),
+            },
+            false,
+        ),
         Effect::ClipboardWrite {
             token,
             text,
             concealed,
-        } => Outcome::ClipboardWritten {
+        } => (
+            Outcome::ClipboardWritten {
+                token,
+                clipboard_token: platform.clipboard_write(&text, concealed),
+            },
+            false,
+        ),
+        Effect::ClipboardClearIfToken {
             token,
-            clipboard_token: platform.clipboard_write(&text, concealed),
-        },
-        Effect::ClipboardClearIfToken { clipboard_token } => {
-            let _ = platform.clipboard_clear_if_token(&clipboard_token);
-            return (None, None);
+            clipboard_token,
+        } => {
+            let result = platform.clipboard_clear_if_token(&clipboard_token);
+            (
+                Outcome::ClipboardCleared { token, result },
+                result == ClipboardClearResult::Failed,
+            )
         }
-        Effect::OpenUrl { token, url } => Outcome::UrlOpened {
-            token,
-            opened: platform.open_url(&url),
-        },
+        Effect::OpenUrl { token, url } => (
+            Outcome::UrlOpened {
+                token,
+                opened: platform.open_url(&url),
+            },
+            false,
+        ),
         Effect::RevealInFileManager { reference } => {
             platform.reveal_in_file_manager(&reference);
             return (None, None);
@@ -164,7 +195,12 @@ pub fn execute_effect(
         }
         Effect::WakeAt { at_ms } => return (None, Some(at_ms)),
     };
-    (Some(outcome), None)
+    let detail = if failed {
+        platform.take_system_error()
+    } else {
+        None
+    };
+    (Some(outcome.with_system_error(detail)), None)
 }
 
 /// Runs queued effects in FIFO order until none remain, returning all events and

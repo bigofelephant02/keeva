@@ -5,6 +5,11 @@ pub(super) use files::{CheckedHeader, CreatedMetadata};
 mod types;
 pub use types::*;
 
+use crate::diagnostics::{
+    DiagnosticEvent, DiagnosticLevel, DiagnosticMeta, DiagnosticOp, DiagnosticOutcome,
+    DiagnosticReason, DiagnosticStage, identity_fingerprint, reason_from_file_error,
+    reason_from_open_error, reason_from_read_error,
+};
 use std::collections::HashMap;
 
 #[derive(Default)]
@@ -16,6 +21,7 @@ pub(super) struct AccessState {
     pub(super) capability_query: Option<Token>,
     pub(super) suspended: std::collections::HashSet<String>,
     pub(super) invalidated: std::collections::HashSet<String>,
+    pub(super) last_failure_op_id: HashMap<String, u64>,
     inflight: HashMap<Token, Job>,
     reading: HashMap<Token, ActiveRead>,
     pub(super) started: bool,
@@ -96,14 +102,43 @@ enum ReceiptKind {
 
 struct Job {
     epoch: u64,
+    op: DiagnosticOp,
+    op_id: u64,
+    vault_id: Option<String>,
+    related_op_id: Option<u64>,
     task: Task,
     file: Option<FileSelection>,
     kind: ReceiptKind,
 }
 impl Job {
-    fn new(epoch: u64, task: Task) -> Self {
+    fn new(
+        epoch: u64,
+        op_id: u64,
+        vault_id: Option<String>,
+        related_op_id: Option<u64>,
+        task: Task,
+    ) -> Self {
+        let op = match &task {
+            Task::Inspect(Inspect::Open) => DiagnosticOp::OpenVault,
+            Task::Inspect(Inspect::Retry) => DiagnosticOp::RetryVault,
+            Task::Inspect(Inspect::Reload) => DiagnosticOp::ReloadVault,
+            Task::Inspect(Inspect::Reauthorize) => DiagnosticOp::ReauthorizeVault,
+            Task::Inspect(Inspect::Restore) => DiagnosticOp::StartupRestore,
+            Task::ChooseKey => DiagnosticOp::ChooseKeyFile,
+            Task::Unlock { quick: true, .. } | Task::KeyForUnlock { quick: true, .. } => {
+                DiagnosticOp::UnlockQuick
+            }
+            Task::Unlock { quick: false, .. } | Task::KeyForUnlock { quick: false, .. } => {
+                DiagnosticOp::UnlockPassword
+            }
+            Task::Revoked => DiagnosticOp::OpenVault,
+        };
         Self {
             epoch,
+            op,
+            op_id,
+            vault_id,
+            related_op_id,
             task,
             file: None,
             kind: ReceiptKind::Pick,
@@ -240,8 +275,30 @@ impl Core {
 
     pub(super) fn begin_reload(&self, state: &mut State, file: FileSelection, reply: &mut Reply) {
         state.access.issue = None;
+        let op_id = self.diagnostics.next_op_id();
+        let vault_id = state.access.target.as_ref().map(|v| v.id.clone());
+        let related_op_id = vault_id
+            .as_deref()
+            .and_then(|id| state.access.last_failure_op_id.get(id).copied());
+        self.diagnostics.record(
+            DiagnosticEvent::new(
+                DiagnosticLevel::INFO,
+                DiagnosticOp::ReloadVault,
+                DiagnosticStage::FileRead,
+                DiagnosticOutcome::Started,
+                op_id,
+            )
+            .vault(vault_id.clone())
+            .related_op(related_op_id),
+        );
         state.begin(
-            Job::new(state.epoch, Task::Inspect(Inspect::Reload)),
+            Job::new(
+                state.epoch,
+                op_id,
+                vault_id,
+                related_op_id,
+                Task::Inspect(Inspect::Reload),
+            ),
             file,
             reply,
         );
@@ -253,10 +310,38 @@ impl Core {
         target: &RecentVault,
         digest: Zeroizing<[u8; 32]>,
         quick: bool,
+        op_id: Option<u64>,
         reply: &mut Reply,
     ) {
+        let op_id = op_id.unwrap_or_else(|| self.diagnostics.next_op_id());
+        let vault_id = Some(target.id.clone());
+        let related_op_id = state.access.last_failure_op_id.get(&target.id).copied();
+        let op = if quick {
+            DiagnosticOp::UnlockQuick
+        } else {
+            DiagnosticOp::UnlockPassword
+        };
+        self.diagnostics.record(
+            DiagnosticEvent::new(
+                DiagnosticLevel::INFO,
+                op,
+                DiagnosticStage::FileRead,
+                DiagnosticOutcome::Started,
+                op_id,
+            )
+            .vault(vault_id.clone())
+            .related_op(related_op_id)
+            .meta(DiagnosticMeta {
+                quick: Some(quick),
+                has_key_file: Some(state.access.key.is_some()),
+                ..DiagnosticMeta::default()
+            }),
+        );
         let job = Job::new(
             state.epoch,
+            op_id,
+            vault_id,
+            related_op_id,
             Task::Unlock {
                 digest,
                 quick,
@@ -386,12 +471,53 @@ impl Core {
             s.access.started = true;
             if corrupted {
                 s.issue(AccessIssueKind::SaveFailed);
+                let op_id = self.diagnostics.next_op_id();
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::ERROR,
+                        DiagnosticOp::StartupRestore,
+                        DiagnosticStage::ReferenceResolve,
+                        DiagnosticOutcome::Failed,
+                        op_id,
+                    )
+                    .reason(Some(DiagnosticReason::RecentCorrupted)),
+                );
             }
             if let Some(v) = self.recent().and_then(RecentVaults::startup_selection) {
                 let file = FileSelection::from(&v);
+                let op_id = self.diagnostics.next_op_id();
+                let vault_id = Some(v.id.clone());
+                let fp = v.identity.as_ref().and_then(identity_fingerprint);
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::INFO,
+                        DiagnosticOp::StartupRestore,
+                        DiagnosticStage::ReferenceResolve,
+                        DiagnosticOutcome::Started,
+                        op_id,
+                    )
+                    .vault(vault_id.clone())
+                    .fingerprint(fp),
+                );
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::INFO,
+                        DiagnosticOp::StartupRestore,
+                        DiagnosticStage::FileRead,
+                        DiagnosticOutcome::Started,
+                        op_id,
+                    )
+                    .vault(vault_id.clone()),
+                );
                 self.select(s, v, &mut reply);
                 s.begin(
-                    Job::new(s.epoch, Task::Inspect(Inspect::Restore)),
+                    Job::new(
+                        s.epoch,
+                        op_id,
+                        vault_id,
+                        None,
+                        Task::Inspect(Inspect::Restore),
+                    ),
                     file,
                     &mut reply,
                 );
@@ -415,13 +541,48 @@ impl Core {
     fn shutdown_inner(&self) -> Reply {
         self.with(|s| {
             let mut reply = Reply::default();
+            let vault_id = s.access.target.as_ref().map(|v| v.id.clone());
             s.access.stopped = true;
             s.access.capability_query = None;
             s.sweep = None;
+            if let Some(export) = s.pending_diagnostic_export.take() {
+                s.receipt_diagnostics.remember(
+                    export.token,
+                    DiagnosticOp::DiagnosticExport,
+                    export.op_id,
+                    None,
+                );
+                match export.phase {
+                    DiagnosticExportPhase::Choosing => {}
+                    DiagnosticExportPhase::Writing {
+                        grant,
+                        claimed: false,
+                    } => {
+                        reply.effects.push(Effect::DiscardSaveGrant { grant });
+                    }
+                    DiagnosticExportPhase::Writing {
+                        grant,
+                        claimed: true,
+                    } => {
+                        s.retired_new_writes.insert(export.token, grant);
+                    }
+                }
+            }
             self.lock_state(s, &mut reply, LockReason::Manual);
             s.close_request = None;
             let refs = self.take_selection(s);
             self.release_access_refs(s, refs, &mut reply);
+            let op_id = self.diagnostics.next_op_id();
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::Quit,
+                    DiagnosticStage::FinalAllow,
+                    DiagnosticOutcome::Allowed,
+                    op_id,
+                )
+                .vault(vault_id),
+            );
             reply
         })
     }
@@ -527,11 +688,29 @@ impl Core {
     fn dropped_inner(&self, handle: String) -> Reply {
         self.with(|s| {
             let mut reply = Reply::default();
+            let op_id = self.diagnostics.next_op_id();
             if s.access.stopped || !matches!(s.phase(), AccessPhase::Welcome | AccessPhase::Locked)
             {
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::WARN,
+                        DiagnosticOp::OpenVault,
+                        DiagnosticStage::ReferenceResolve,
+                        DiagnosticOutcome::Blocked,
+                        op_id,
+                    )
+                    .reason(Some(DiagnosticReason::Busy)),
+                );
                 reply.effects.push(Effect::DiscardHandle { handle });
             } else {
-                let mut job = Job::new(s.epoch, Task::Inspect(Inspect::Open));
+                self.diagnostics.record(DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::OpenVault,
+                    DiagnosticStage::ReferenceResolve,
+                    DiagnosticOutcome::Started,
+                    op_id,
+                ));
+                let mut job = Job::new(s.epoch, op_id, None, None, Task::Inspect(Inspect::Open));
                 job.kind = ReceiptKind::Drop;
                 s.queue(
                     job,
@@ -573,6 +752,7 @@ impl Core {
                     if let Some(v) = history.into_iter().find(|v| v.id == id)
                         && let Some(r) = self.recent()
                     {
+                        s.access.last_failure_op_id.remove(&v.id);
                         match r.forget_id(&v.id) {
                             Ok(true) => {
                                 let mut refs = vec![v.reference];
@@ -595,8 +775,16 @@ impl Core {
                 }
                 I::OpenFile => {
                     s.access.issue = None;
+                    let op_id = self.diagnostics.next_op_id();
+                    self.diagnostics.record(DiagnosticEvent::new(
+                        DiagnosticLevel::INFO,
+                        DiagnosticOp::OpenVault,
+                        DiagnosticStage::SystemPick,
+                        DiagnosticOutcome::Started,
+                        op_id,
+                    ));
                     s.queue(
-                        Job::new(s.epoch, Task::Inspect(Inspect::Open)),
+                        Job::new(s.epoch, op_id, None, None, Task::Inspect(Inspect::Open)),
                         |token| Effect::PickOpenFile {
                             token,
                             extensions: vec!["kdbx".into()],
@@ -606,28 +794,98 @@ impl Core {
                 }
                 I::Retry(_) => {
                     let v = target.unwrap();
+                    let op_id = self.diagnostics.next_op_id();
+                    let related_op_id = s.access.last_failure_op_id.get(&v.id).copied();
+                    let vault_id = Some(v.id.clone());
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::INFO,
+                            DiagnosticOp::RetryVault,
+                            DiagnosticStage::ReferenceResolve,
+                            DiagnosticOutcome::Started,
+                            op_id,
+                        )
+                        .vault(vault_id.clone())
+                        .related_op(related_op_id)
+                        .fingerprint(v.identity.as_ref().and_then(identity_fingerprint)),
+                    );
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::INFO,
+                            DiagnosticOp::RetryVault,
+                            DiagnosticStage::FileRead,
+                            DiagnosticOutcome::Started,
+                            op_id,
+                        )
+                        .vault(vault_id.clone())
+                        .related_op(related_op_id),
+                    );
                     s.begin(
-                        Job::new(s.epoch, Task::Inspect(Inspect::Retry)),
+                        Job::new(
+                            s.epoch,
+                            op_id,
+                            vault_id,
+                            related_op_id,
+                            Task::Inspect(Inspect::Retry),
+                        ),
                         FileSelection::from(&v),
                         &mut reply,
                     );
                 }
-                I::Reauthorize(_) => s.queue(
-                    Job::new(s.epoch, Task::Inspect(Inspect::Reauthorize)),
-                    |token| Effect::PickOpenFile {
-                        token,
-                        extensions: vec!["kdbx".into()],
-                    },
-                    &mut reply,
-                ),
-                I::ChooseKeyFile(_) => s.queue(
-                    Job::new(s.epoch, Task::ChooseKey),
-                    |token| Effect::PickOpenFile {
-                        token,
-                        extensions: vec![],
-                    },
-                    &mut reply,
-                ),
+                I::Reauthorize(_) => {
+                    let v = target.unwrap();
+                    let op_id = self.diagnostics.next_op_id();
+                    let related_op_id = s.access.last_failure_op_id.get(&v.id).copied();
+                    let vault_id = Some(v.id);
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::INFO,
+                            DiagnosticOp::ReauthorizeVault,
+                            DiagnosticStage::SystemPick,
+                            DiagnosticOutcome::Started,
+                            op_id,
+                        )
+                        .vault(vault_id.clone())
+                        .related_op(related_op_id),
+                    );
+                    s.queue(
+                        Job::new(
+                            s.epoch,
+                            op_id,
+                            vault_id,
+                            related_op_id,
+                            Task::Inspect(Inspect::Reauthorize),
+                        ),
+                        |token| Effect::PickOpenFile {
+                            token,
+                            extensions: vec!["kdbx".into()],
+                        },
+                        &mut reply,
+                    );
+                }
+                I::ChooseKeyFile(_) => {
+                    let v = target.unwrap();
+                    let op_id = self.diagnostics.next_op_id();
+                    let vault_id = Some(v.id);
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::INFO,
+                            DiagnosticOp::ChooseKeyFile,
+                            DiagnosticStage::SystemPick,
+                            DiagnosticOutcome::Started,
+                            op_id,
+                        )
+                        .vault(vault_id.clone()),
+                    );
+                    s.queue(
+                        Job::new(s.epoch, op_id, vault_id, None, Task::ChooseKey),
+                        |token| Effect::PickOpenFile {
+                            token,
+                            extensions: vec![],
+                        },
+                        &mut reply,
+                    );
+                }
                 I::ClearKeyFile(_) => {
                     if s.access.key.is_some() {
                         self.change_key(s, None, &mut reply);
@@ -636,17 +894,41 @@ impl Core {
                 I::UnlockWithPassword { secret, .. } => {
                     let v = target.unwrap();
                     if secret.is_empty() {
+                        let op_id = self.diagnostics.next_op_id();
+                        self.diagnostics.record(
+                            DiagnosticEvent::new(
+                                DiagnosticLevel::WARN,
+                                DiagnosticOp::UnlockPassword,
+                                DiagnosticStage::RustVerify,
+                                DiagnosticOutcome::Failed,
+                                op_id,
+                            )
+                            .vault(Some(v.id))
+                            .reason(Some(DiagnosticReason::EmptyPassword)),
+                        );
                         s.issue(AccessIssueKind::Password(OpenError::EmptyPassword));
                         return reply;
                     }
                     if secret.len() > kdbx::MAX_PASSWORD_BYTES {
+                        let op_id = self.diagnostics.next_op_id();
+                        self.diagnostics.record(
+                            DiagnosticEvent::new(
+                                DiagnosticLevel::WARN,
+                                DiagnosticOp::UnlockPassword,
+                                DiagnosticStage::RustVerify,
+                                DiagnosticOutcome::Failed,
+                                op_id,
+                            )
+                            .vault(Some(v.id))
+                            .reason(Some(DiagnosticReason::PasswordTooLong)),
+                        );
                         s.issue(AccessIssueKind::Password(OpenError::Read(
                             ReadError::PasswordTooLong,
                         )));
                         return reply;
                     }
                     s.access.issue = None;
-                    self.begin_unlock(s, &v, password_digest(&secret), false, &mut reply);
+                    self.begin_unlock(s, &v, password_digest(&secret), false, None, &mut reply);
                 }
                 I::QuickUnlock(_) => {
                     let v = target.unwrap();
@@ -655,6 +937,18 @@ impl Core {
                     {
                         s.access.issue = None;
                         let token = s.token();
+                        let op_id = self.diagnostics.next_op_id();
+                        self.diagnostics.record(
+                            DiagnosticEvent::new(
+                                DiagnosticLevel::INFO,
+                                DiagnosticOp::UnlockQuick,
+                                DiagnosticStage::DeviceAuth,
+                                DiagnosticOutcome::Started,
+                                op_id,
+                            )
+                            .vault(Some(v.id.clone()))
+                            .related_op(s.access.last_failure_op_id.get(&v.id).copied()),
+                        );
                         reply.effects.push(Effect::KeychainGet {
                             account: q.account.clone(),
                             token,
@@ -662,6 +956,7 @@ impl Core {
                         });
                         s.quick = Some(PendingQuick::Unlock {
                             token,
+                            op_id,
                             id: v.id,
                             quick: q,
                         });

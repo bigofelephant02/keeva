@@ -18,6 +18,7 @@ import '../ui/glyphs.dart';
 import '../ui/settings_section.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
+import 'diagnostics_settings.dart';
 import 'workspace_library_settings.dart';
 
 class AppSettingsPage extends StatefulWidget {
@@ -40,6 +41,7 @@ enum _Category {
   appearance('外观', IdentityGlyph.palette),
   security('安全', IdentityGlyph.lock),
   clipboard('剪贴板', IdentityGlyph.clipboard),
+  diagnostics('诊断日志', IdentityGlyph.terminal),
   general('常规', IdentityGlyph.vault, LibrarySettingsSection.general),
   history('条目历史', null, LibrarySettingsSection.history),
   credentials('解锁凭据', IdentityGlyph.lock, LibrarySettingsSection.credentials);
@@ -54,6 +56,7 @@ enum _Category {
     appearance || general => (c.blueC, c.onBlueC),
     history => (c.orangeC, c.onOrangeC),
     security => (c.tealC, c.onTealC),
+    diagnostics => (c.neutralC, c.onNeutralC),
     clipboard || credentials => (c.roseC, c.onRoseC),
   };
 }
@@ -311,10 +314,11 @@ class AppSettingsPageState extends State<AppSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    return Scaffold(
-      backgroundColor: ui.colors.surface,
-      body: KAmbientCanvas.settings(
-        child: SafeArea(
+    return KWindowChrome.systemOverlay(
+      brightness: Theme.of(context).brightness,
+      child: Scaffold(
+        backgroundColor: ui.colors.surface,
+        body: KAmbientCanvas.settings(
           child: LayoutBuilder(
             builder: (context, box) {
               final phone =
@@ -378,7 +382,13 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                               color: ui.liquid
                                   ? ui.colors.surface.withValues(alpha: .28)
                                   : ui.colors.surface,
-                              child: _detail(ui, compact, detailOnly),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  KWindowChrome.titlebarDragBand(context),
+                                  _detail(ui, compact, detailOnly),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -424,42 +434,57 @@ class AppSettingsPageState extends State<AppSettingsPage> {
         ],
       ),
     );
-    final list = ListView(
-      key: const PageStorageKey('settings-category-scroll'),
-      primary: false,
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? ui.metrics.pageInset : KSpace.md,
-        vertical: ui.touch ? KSpace.xl : KSpace.lg,
-      ),
+    final chrome = KWindowChrome.directionalPaddingOf(context);
+    final vertical = ui.touch ? KSpace.xl : KSpace.lg;
+    final horizontal = compact ? ui.metrics.pageInset : KSpace.md;
+    final topBar = KWindowChrome.topBarSpacing(context, fallback: vertical);
+    final list = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (compact) ...[
-          Row(
+        if (chrome.top > 0)
+          SizedBox(height: chrome.top, child: const KWindowDragArea()),
+        Expanded(
+          child: ListView(
+            key: const PageStorageKey('settings-category-scroll'),
+            primary: false,
+            padding: EdgeInsetsDirectional.fromSTEB(
+              horizontal + chrome.start,
+              topBar - chrome.top,
+              horizontal + (compact ? chrome.end : 0),
+              vertical + chrome.bottom,
+            ),
             children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    '设置',
-                    style: ui.style(
-                      ui.touch
-                          ? KTypeTokens.pageTitle
-                          : KTypeTokens.dialogTitle,
+              if (compact) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          '设置',
+                          style: ui.style(
+                            ui.touch
+                                ? KTypeTokens.pageTitle
+                                : KTypeTokens.dialogTitle,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                    if (Navigator.canPop(context))
+                      KIconAction(
+                        key: const Key('settings-return'),
+                        label: '关闭设置',
+                        glyph: Glyph.close,
+                        onPressed: _leaveRoute,
+                      ),
+                  ],
                 ),
-              ),
-              if (Navigator.canPop(context))
-                KIconAction(
-                  key: const Key('settings-return'),
-                  label: '关闭设置',
-                  glyph: Glyph.close,
-                  onPressed: _leaveRoute,
-                ),
+                SizedBox(height: ui.touch ? KSpace.xl : KSpace.md),
+              ],
+              categories,
             ],
           ),
-          SizedBox(height: ui.touch ? KSpace.xl : KSpace.md),
-        ],
-        categories,
+        ),
       ],
     );
     if (compact) {
@@ -560,9 +585,15 @@ class AppSettingsPageState extends State<AppSettingsPage> {
   }
 
   Widget _detail(KUi ui, bool compact, bool showBack) {
+    final chrome = KWindowChrome.directionalPaddingOf(context);
     final inset = ui.metrics.pageInset;
     final routeBack = !compact && Navigator.canPop(context);
-    final contentPadding = EdgeInsets.fromLTRB(inset, KSpace.xs, inset, inset);
+    final contentPadding = EdgeInsetsDirectional.fromSTEB(
+      inset + (compact ? chrome.start : 0),
+      KSpace.xs,
+      inset + chrome.end,
+      inset + chrome.bottom,
+    );
     return Align(
       alignment: AlignmentDirectional.topStart,
       child: ConstrainedBox(
@@ -572,9 +603,15 @@ class AppSettingsPageState extends State<AppSettingsPage> {
           children: [
             Padding(
               padding: EdgeInsetsDirectional.fromSTEB(
-                showBack ? inset - ui.metrics.buttonPadH : inset,
-                showBack ? KSpace.sm : (ui.touch ? KSpace.xl : KSpace.lg),
-                inset,
+                (showBack ? inset - ui.metrics.buttonPadH : inset) +
+                    (compact ? chrome.start : 0),
+                KWindowChrome.topBarSpacing(
+                  context,
+                  fallback: showBack
+                      ? KSpace.sm
+                      : (ui.touch ? KSpace.xl : KSpace.lg),
+                ),
+                inset + chrome.end,
                 KSpace.sm,
               ),
               child: ConstrainedBox(
@@ -637,6 +674,9 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                           _Category.appearance => _appearance(ui, compact),
                           _Category.security => _security(ui),
                           _Category.clipboard => _clipboard(),
+                          _Category.diagnostics => DiagnosticsSettings(
+                            host: widget.host,
+                          ),
                           _ => throw StateError(
                             'Expected an application category',
                           ),

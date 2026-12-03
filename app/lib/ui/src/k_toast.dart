@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/theme.dart';
 import '../glyphs.dart';
 import 'k_action.dart';
+import 'k_chrome.dart';
 import 'k_context.dart';
 import 'k_surface.dart';
 
@@ -295,35 +296,39 @@ class _ToastOverlayState extends State<_ToastOverlay> {
   @override
   Widget build(BuildContext context) {
     final action = widget.action;
+    final padding = MediaQuery.paddingOf(context);
+    final bottomInset = math.max(
+      padding.bottom,
+      MediaQuery.viewInsetsOf(context).bottom,
+    );
     return IgnorePointer(
       ignoring: action == null,
-      child: SafeArea(
-        child: Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: EdgeInsets.only(
-              left: KSpace.lg,
-              right: KSpace.lg,
-              bottom: KSpace.lg + MediaQuery.viewInsetsOf(context).bottom,
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: KLayout.toastMax),
-              child: Material(
-                type: MaterialType.transparency,
-                child: KStatusToast(
-                  message: widget.message,
-                  tone: widget.tone,
-                  clearAfter: widget.clearAfter,
-                  action: action == null
-                      ? null
-                      : (
-                          label: action.label,
-                          onPressed: () {
-                            widget.onDismiss();
-                            action.onPressed();
-                          },
-                        ),
-                ),
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            KSpace.lg + padding.left,
+            KWindowChrome.topBarSpacing(context, fallback: KSpace.lg),
+            KSpace.lg + padding.right,
+            KSpace.lg + bottomInset,
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: KLayout.toastMax),
+            child: Material(
+              type: MaterialType.transparency,
+              child: KStatusToast(
+                message: widget.message,
+                tone: widget.tone,
+                clearAfter: widget.clearAfter,
+                action: action == null
+                    ? null
+                    : (
+                        label: action.label,
+                        onPressed: () {
+                          widget.onDismiss();
+                          action.onPressed();
+                        },
+                      ),
               ),
             ),
           ),

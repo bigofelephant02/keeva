@@ -65,7 +65,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
   FocusNode? _origin;
   DraftSaveIssueView? _issue;
   LibrarySettingsEditView? _retryEdit;
-  final _confirmation = _LibraryConfirmation();
+  final _confirmation = KConfirmationController();
   bool _leaving = false;
 
   bool finishFieldEditing() {
@@ -805,47 +805,3 @@ Widget _libraryRecoveryAction(KButton button) => Padding(
   padding: const EdgeInsets.only(top: KSpace.sm),
   child: Align(alignment: AlignmentDirectional.centerEnd, child: button),
 );
-
-// Retire only this session's confirmation when the vault locks or changes.
-class _LibraryConfirmation {
-  DialogRoute<bool>? _route;
-
-  Future<bool> ask(
-    BuildContext context, {
-    required String title,
-    String? detail,
-    required String action,
-    String cancel = '取消',
-    bool danger = false,
-  }) async {
-    if (_route != null) return false;
-    final navigator = Navigator.of(context);
-    final route = confirmationRoute<bool>(
-      context,
-      cancelled: false,
-      builder: (close) => KConfirmation(
-        title: title,
-        detail: detail,
-        cancel: cancel,
-        action: action,
-        danger: danger,
-        onCancel: () => close(false),
-        onAction: () => close(true),
-      ),
-    );
-    _route = route;
-    try {
-      return await navigator.push(route) ?? false;
-    } finally {
-      _route = null;
-    }
-  }
-
-  void dispose() {
-    final route = _route;
-    if (route == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (route.isActive) route.navigator?.removeRoute(route);
-    });
-  }
-}

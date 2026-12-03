@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/src/rust/api/access.dart';
+import 'package:keelune/src/rust/api/diagnostics.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
@@ -12,14 +13,30 @@ import '../test/support/workspace_harness.dart';
 import 'settings_harness.dart';
 import 'workspace_shots_test.dart' show capture, destination, loadFonts;
 
+class _SettingsShotApi extends CredentialsFixture {
+  bool hasLogs = true;
+
+  @override
+  DiagnosticStatusView crateApiDiagnosticsDiagnosticStatus() =>
+      DiagnosticStatusView(
+        enabled: false,
+        hasLogs: hasLogs,
+        clearing: false,
+        exportInProgress: false,
+      );
+}
+
 void main() {
-  final api = CredentialsFixture();
+  final api = _SettingsShotApi();
   RustLib.initMock(api: api);
   setUpAll(() {
     if (destination.isEmpty) throw StateError('请用 make shots 运行');
     Directory(destination).createSync(recursive: true);
   });
-  setUp(api.resetCredentials);
+  setUp(() {
+    api.resetCredentials();
+    api.hasLogs = true;
+  });
 
   for (final (name, size, textScale, mobile) in const [
     ('desktop', settingsWindowSize, 1.0, false),
@@ -27,7 +44,7 @@ void main() {
     ('phone', Size(390, 844), 1.3, true),
   ]) {
     testWidgets(
-      '设置六个分类 / $name',
+      '设置分类 / $name',
       (tester) async {
         await tester.runAsync(loadFonts);
         final boundary = await mountSettingsShot(
@@ -44,6 +61,7 @@ void main() {
           'appearance',
           'security',
           'clipboard',
+          'diagnostics',
           'general',
           'history',
           'credentials',
@@ -98,6 +116,23 @@ void main() {
         prefix: 'settings-',
       );
     }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('无库诊断空态与锁定时清除确认', (tester) async {
+    await tester.runAsync(loadFonts);
+    api.hasLogs = false;
+    var boundary = await mountSettingsShot(
+      tester,
+      api,
+      phase: AccessPhase.welcome,
+    );
+    await selectSettingsCategory(tester, 'diagnostics');
+    await capture(tester, boundary, 'diagnostics-empty', prefix: 'settings-');
+    api.hasLogs = true;
+    boundary = await mountSettingsShot(tester, api, phase: AccessPhase.locked);
+    await selectSettingsCategory(tester, 'diagnostics');
+    await tapWorkspace(tester, 'diagnostics-clear');
+    await capture(tester, boundary, 'diagnostics-confirm', prefix: 'settings-');
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('桌面设置配色和高对比', (tester) async {

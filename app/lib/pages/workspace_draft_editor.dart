@@ -784,38 +784,58 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                     ),
                   if (widget.compact && _issue != null) _issueMessage(ui),
                   Expanded(
-                    child: FocusScope(
-                      node: _formFocus,
-                      child: Align(
-                        alignment: Alignment.topCenter,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            maxWidth: KLayout.editorMax,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (!widget.single &&
+                            KWindowChrome.paddingOf(context).top > 0)
+                          SizedBox(
+                            height: KWindowChrome.paddingOf(context).top,
+                            child: const KWindowDragArea(),
                           ),
-                          child: ListView(
-                            key: PageStorageKey('draft-${_draft.draftId}'),
-                            padding: _workspaceEntryPadding(ui),
-                            keyboardDismissBehavior:
-                                ScrollViewKeyboardDismissBehavior.onDrag,
-                            children: [
-                              if (widget.saveBlock case final kind?) ...[
-                                _SaveBlockBanner(
-                                  kind: kind,
-                                  onReload: widget.onReloadLatest,
-                                  onDiscard: _discard,
-                                  busy: _busy,
+                        Expanded(
+                          child: FocusScope(
+                            node: _formFocus,
+                            child: Align(
+                              alignment: Alignment.topCenter,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: KLayout.editorMax,
                                 ),
-                                const SizedBox(height: KSpace.lg),
-                              ],
-                              _identity(ui),
-                              const SizedBox(height: KSpace.xl),
-                              _fields(),
-                              const SizedBox(height: KSpace.lg),
-                              _details(ui),
-                            ],
+                                child: ListView(
+                                  key: PageStorageKey(
+                                    'draft-${_draft.draftId}',
+                                  ),
+                                  padding: _workspaceEntryPadding(
+                                    context,
+                                    ui,
+                                    hasToolbar: widget.single,
+                                    hasBottomBar: !widget.compact,
+                                  ),
+                                  keyboardDismissBehavior:
+                                      ScrollViewKeyboardDismissBehavior.onDrag,
+                                  children: [
+                                    if (widget.saveBlock case final kind?) ...[
+                                      _SaveBlockBanner(
+                                        kind: kind,
+                                        onReload: widget.onReloadLatest,
+                                        onDiscard: _discard,
+                                        busy: _busy,
+                                      ),
+                                      const SizedBox(height: KSpace.lg),
+                                    ],
+                                    _identity(ui),
+                                    const SizedBox(height: KSpace.xl),
+                                    _fields(),
+                                    const SizedBox(height: KSpace.lg),
+                                    _details(ui),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                   if (!widget.compact) ...[
@@ -839,9 +859,14 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                             maxWidth: KLayout.editorMax,
                           ),
                           child: Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: ui.metrics.pageInset,
-                              vertical: KSpace.sm,
+                            padding: EdgeInsetsDirectional.fromSTEB(
+                              ui.metrics.pageInset,
+                              KSpace.sm,
+                              ui.metrics.pageInset +
+                                  KWindowChrome.directionalPaddingOf(context)
+                                      .end,
+                              KSpace.sm +
+                                  KWindowChrome.paddingOf(context).bottom,
                             ),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.end,

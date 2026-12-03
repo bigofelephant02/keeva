@@ -7,9 +7,10 @@ use std::{
 };
 
 use keelune_core::{
-    ClipboardField, ClipboardSource, Core, CreatedFile, CreatedKeyFileState, Effect, Event,
-    FileError, FileIdentity, FileRead, FileSelection, KeychainError, LockReason, OpenError,
-    Outcome, QuickUnlockError, ReadError, Reply, SaveGrant, SystemEvent, Zeroizing, close,
+    ClipboardClearResult, ClipboardField, ClipboardSource, Core, CreatedFile, CreatedKeyFileState,
+    Effect, Event, FileError, FileIdentity, FileRead, FileSelection, KeychainError, LockReason,
+    OpenError, Outcome, QuickUnlockError, ReadError, Reply, SaveGrant, SystemErrorDetail,
+    SystemErrorDomain, SystemEvent, Zeroizing, close,
 };
 
 use super::{
@@ -419,6 +420,7 @@ pub enum EffectView {
         concealed: bool,
     },
     ClipboardClearIfToken {
+        token: u64,
         clipboard_token: String,
     },
     OpenUrl {
@@ -513,9 +515,13 @@ impl From<Effect> for EffectView {
                 text: text.to_string(),
                 concealed,
             },
-            Effect::ClipboardClearIfToken { clipboard_token } => {
-                Self::ClipboardClearIfToken { clipboard_token }
-            }
+            Effect::ClipboardClearIfToken {
+                token,
+                clipboard_token,
+            } => Self::ClipboardClearIfToken {
+                token,
+                clipboard_token,
+            },
             Effect::OpenUrl { token, url } => Self::OpenUrl { token, url },
             Effect::RevealInFileManager { reference } => Self::RevealInFileManager { reference },
             Effect::SetMenuItems { items } => Self::SetMenuItems {
@@ -533,54 +539,112 @@ impl From<Effect> for EffectView {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SystemErrorDomainView {
+    Cocoa,
+    Posix,
+    LocalAuthentication,
+    OsStatus,
+}
+
+impl From<SystemErrorDomainView> for SystemErrorDomain {
+    fn from(value: SystemErrorDomainView) -> Self {
+        match value {
+            SystemErrorDomainView::Cocoa => Self::Cocoa,
+            SystemErrorDomainView::Posix => Self::Posix,
+            SystemErrorDomainView::LocalAuthentication => Self::LocalAuthentication,
+            SystemErrorDomainView::OsStatus => Self::OsStatus,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SystemErrorView {
+    pub domain: SystemErrorDomainView,
+    pub code: i32,
+}
+
+impl From<SystemErrorView> for SystemErrorDetail {
+    fn from(value: SystemErrorView) -> Self {
+        Self::new(value.domain.into(), value.code)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClipboardClearResultView {
+    Cleared,
+    OwnerChanged,
+    Failed,
+}
+
+impl From<ClipboardClearResultView> for ClipboardClearResult {
+    fn from(result: ClipboardClearResultView) -> Self {
+        match result {
+            ClipboardClearResultView::Cleared => Self::Cleared,
+            ClipboardClearResultView::OwnerChanged => Self::OwnerChanged,
+            ClipboardClearResultView::Failed => Self::Failed,
+        }
+    }
+}
+
 pub enum OutcomeInput {
     OpenFilePicked {
         token: u64,
         file: Option<FileSelectionView>,
         error: Option<FileErrorView>,
+        system_error: Option<SystemErrorView>,
     },
     SaveFilePicked {
         token: u64,
         grant: Option<SaveGrantView>,
         error: Option<FileErrorView>,
+        system_error: Option<SystemErrorView>,
     },
     ReferenceCreated {
         token: u64,
         file: Option<FileSelectionView>,
         error: Option<FileErrorView>,
+        system_error: Option<SystemErrorView>,
     },
     FileRead {
         token: u64,
         read: Option<FileReadView>,
         error: Option<FileErrorView>,
+        system_error: Option<SystemErrorView>,
     },
     FileReplaced {
         token: u64,
         identity: Option<FileIdentityView>,
         error: Option<FileErrorView>,
+        system_error: Option<SystemErrorView>,
     },
     NewFileWritten {
         token: u64,
         created: Option<CreatedFileView>,
         error: Option<FileErrorView>,
+        system_error: Option<SystemErrorView>,
     },
     KeychainStored {
         token: u64,
         error: Option<KeychainErrorView>,
+        system_error: Option<SystemErrorView>,
     },
     KeychainRead {
         token: u64,
         bytes: Option<Vec<u8>>,
         error: Option<KeychainErrorView>,
+        system_error: Option<SystemErrorView>,
     },
     KeychainDeleted {
         token: u64,
         error: Option<KeychainErrorView>,
+        system_error: Option<SystemErrorView>,
     },
     KeychainListed {
         token: u64,
         accounts: Option<Vec<String>>,
         error: Option<KeychainErrorView>,
+        system_error: Option<SystemErrorView>,
     },
     BiometricCapability {
         token: u64,
@@ -589,6 +653,11 @@ pub enum OutcomeInput {
     ClipboardWritten {
         token: u64,
         clipboard_token: Option<String>,
+    },
+    ClipboardCleared {
+        token: u64,
+        result: ClipboardClearResultView,
+        system_error: Option<SystemErrorView>,
     },
     UrlOpened {
         token: u64,
@@ -600,63 +669,101 @@ pub enum OutcomeInput {
 impl From<OutcomeInput> for Outcome {
     fn from(value: OutcomeInput) -> Self {
         match value {
-            OutcomeInput::OpenFilePicked { token, file, error } => Self::OpenFilePicked {
+            OutcomeInput::OpenFilePicked {
+                token,
+                file,
+                error,
+                system_error,
+            } => Self::OpenFilePicked {
                 token,
                 result: error.map_or_else(|| Ok(file.map(Into::into)), |error| Err(error.into())),
-            },
+            }
+            .with_system_error(error.and(system_error).map(Into::into)),
             OutcomeInput::SaveFilePicked {
                 token,
                 grant,
                 error,
+                system_error,
             } => Self::SaveFilePicked {
                 token,
                 result: error.map_or_else(|| Ok(grant.map(Into::into)), |error| Err(error.into())),
-            },
-            OutcomeInput::ReferenceCreated { token, file, error } => Self::ReferenceCreated {
+            }
+            .with_system_error(error.and(system_error).map(Into::into)),
+            OutcomeInput::ReferenceCreated {
                 token,
-                result: error.map_or_else(
-                    || file.map(Into::into).ok_or(FileError::Io),
-                    |error| Err(error.into()),
-                ),
-            },
-            OutcomeInput::FileRead { token, read, error } => {
+                file,
+                error,
+                system_error,
+            } => {
+                let failed = error.is_some() || file.is_none();
+                Self::ReferenceCreated {
+                    token,
+                    result: error.map_or_else(
+                        || file.map(Into::into).ok_or(FileError::Io),
+                        |error| Err(error.into()),
+                    ),
+                }
+                .with_system_error(failed.then_some(system_error).flatten().map(Into::into))
+            }
+            OutcomeInput::FileRead {
+                token,
+                read,
+                error,
+                system_error,
+            } => {
                 let read = read.map(FileRead::from);
+                let failed = error.is_some() || read.is_none();
                 Self::FileRead {
                     token,
                     result: error
                         .map_or_else(|| read.ok_or(FileError::Io), |error| Err(error.into())),
                 }
+                .with_system_error(failed.then_some(system_error).flatten().map(Into::into))
             }
             OutcomeInput::FileReplaced {
                 token,
                 identity,
                 error,
+                system_error,
             } => Self::FileReplaced {
                 token,
                 result: error
                     .map_or_else(|| Ok(identity.map(Into::into)), |error| Err(error.into())),
-            },
+            }
+            .with_system_error(error.and(system_error).map(Into::into)),
             OutcomeInput::NewFileWritten {
                 token,
                 created,
                 error,
-            } => Self::NewFileWritten {
+                system_error,
+            } => {
+                let failed = error.is_some() || created.is_none();
+                Self::NewFileWritten {
+                    token,
+                    result: error.map_or_else(
+                        || created.map(Into::into).ok_or(FileError::OutcomeUncertain),
+                        |error| Err(error.into()),
+                    ),
+                }
+                .with_system_error(failed.then_some(system_error).flatten().map(Into::into))
+            }
+            OutcomeInput::KeychainStored {
                 token,
-                result: error.map_or_else(
-                    || created.map(Into::into).ok_or(FileError::OutcomeUncertain),
-                    |error| Err(error.into()),
-                ),
-            },
-            OutcomeInput::KeychainStored { token, error } => Self::KeychainStored {
+                error,
+                system_error,
+            } => Self::KeychainStored {
                 token,
                 result: error.map_or_else(|| Ok(()), |error| Err(error.into())),
-            },
+            }
+            .with_system_error(error.and(system_error).map(Into::into)),
             OutcomeInput::KeychainRead {
                 token,
                 bytes,
                 error,
+                system_error,
             } => {
                 let bytes = bytes.map(Zeroizing::new);
+                let failed = error.is_some() || bytes.is_none();
                 Self::KeychainRead {
                     token,
                     result: error.map_or_else(
@@ -664,22 +771,33 @@ impl From<OutcomeInput> for Outcome {
                         |error| Err(error.into()),
                     ),
                 }
+                .with_system_error(failed.then_some(system_error).flatten().map(Into::into))
             }
-            OutcomeInput::KeychainDeleted { token, error } => Self::KeychainDeleted {
+            OutcomeInput::KeychainDeleted {
+                token,
+                error,
+                system_error,
+            } => Self::KeychainDeleted {
                 token,
                 result: error.map_or_else(|| Ok(()), |error| Err(error.into())),
-            },
+            }
+            .with_system_error(error.and(system_error).map(Into::into)),
             OutcomeInput::KeychainListed {
                 token,
                 accounts,
                 error,
-            } => Self::KeychainListed {
-                token,
-                result: error.map_or_else(
-                    || accounts.ok_or(KeychainError::Failed),
-                    |error| Err(error.into()),
-                ),
-            },
+                system_error,
+            } => {
+                let failed = error.is_some() || accounts.is_none();
+                Self::KeychainListed {
+                    token,
+                    result: error.map_or_else(
+                        || accounts.ok_or(KeychainError::Failed),
+                        |error| Err(error.into()),
+                    ),
+                }
+                .with_system_error(failed.then_some(system_error).flatten().map(Into::into))
+            }
             OutcomeInput::BiometricCapability { token, method } => Self::BiometricCapability {
                 token,
                 method: method.map(Into::into),
@@ -691,6 +809,18 @@ impl From<OutcomeInput> for Outcome {
                 token,
                 clipboard_token,
             },
+            OutcomeInput::ClipboardCleared {
+                token,
+                result,
+                system_error,
+            } => {
+                let failed = result == ClipboardClearResultView::Failed;
+                Self::ClipboardCleared {
+                    token,
+                    result: result.into(),
+                }
+                .with_system_error(failed.then_some(system_error).flatten().map(Into::into))
+            }
             OutcomeInput::UrlOpened { token, opened } => Self::UrlOpened { token, opened },
             OutcomeInput::Woke => Self::Woke,
         }
@@ -909,4 +1039,95 @@ pub fn report_system_event(event: SystemEventView) -> ReplyView {
             SystemEventView::AppDeactivated => E::AppDeactivated,
         })
         .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn outcome_input_maps_system_errors_and_clipboard_cleared() {
+        let cases = [
+            (SystemErrorDomainView::Cocoa, SystemErrorDomain::Cocoa, -100),
+            (SystemErrorDomainView::Posix, SystemErrorDomain::Posix, 13),
+            (
+                SystemErrorDomainView::LocalAuthentication,
+                SystemErrorDomain::LocalAuthentication,
+                -2,
+            ),
+            (
+                SystemErrorDomainView::OsStatus,
+                SystemErrorDomain::OsStatus,
+                -25300,
+            ),
+        ];
+        for (domain_view, domain_core, code) in cases {
+            let outcome: Outcome = OutcomeInput::FileRead {
+                token: 7,
+                read: None,
+                error: Some(FileErrorView::PermissionDenied),
+                system_error: Some(SystemErrorView {
+                    domain: domain_view,
+                    code,
+                }),
+            }
+            .into();
+            assert_eq!(
+                outcome.system_error(),
+                Some(SystemErrorDetail::new(domain_core, code))
+            );
+            assert_eq!(
+                outcome.into_parts().0,
+                Outcome::FileRead {
+                    token: 7,
+                    result: Err(FileError::PermissionDenied),
+                }
+            );
+        }
+
+        // Success outcome discards any spurious system_error.
+        let ok_outcome: Outcome = OutcomeInput::OpenFilePicked {
+            token: 8,
+            file: None,
+            error: None,
+            system_error: Some(SystemErrorView {
+                domain: SystemErrorDomainView::Posix,
+                code: 5,
+            }),
+        }
+        .into();
+        assert_eq!(ok_outcome.system_error(), None);
+
+        for (view, result) in [
+            (
+                ClipboardClearResultView::Cleared,
+                ClipboardClearResult::Cleared,
+            ),
+            (
+                ClipboardClearResultView::OwnerChanged,
+                ClipboardClearResult::OwnerChanged,
+            ),
+            (
+                ClipboardClearResultView::Failed,
+                ClipboardClearResult::Failed,
+            ),
+        ] {
+            let outcome: Outcome = OutcomeInput::ClipboardCleared {
+                token: 9,
+                result: view,
+                system_error: Some(SystemErrorView {
+                    domain: SystemErrorDomainView::Posix,
+                    code: 5,
+                }),
+            }
+            .into();
+            let (receipt, detail) = outcome.into_parts();
+            assert_eq!(receipt, Outcome::ClipboardCleared { token: 9, result });
+            assert_eq!(
+                detail,
+                (result == ClipboardClearResult::Failed)
+                    .then_some(SystemErrorDetail::new(SystemErrorDomain::Posix, 5))
+            );
+        }
+    }
 }

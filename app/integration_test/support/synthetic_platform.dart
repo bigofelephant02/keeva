@@ -19,6 +19,7 @@ class SyntheticPlatform extends PlatformChannel {
   Uint8List? exported;
   BiometricCapability capability = BiometricCapability.unavailable;
   String? clipboard;
+  int _clipboardRevision = 0;
   final _keys = <String, Uint8List>{};
 
   @override
@@ -71,11 +72,14 @@ class SyntheticPlatform extends PlatformChannel {
   @override
   Future<String> clipboardWrite(String text, {required bool concealed}) async {
     clipboard = text;
-    return 'synthetic-owner';
+    return (++_clipboardRevision).toString();
   }
 
   @override
   Future<bool> clipboardClearIfToken(String clipboardToken) async {
+    if (clipboard == null || clipboardToken != _clipboardRevision.toString()) {
+      return false;
+    }
     clipboard = null;
     return true;
   }

@@ -1,6 +1,7 @@
 use crate::{
-    BiometricMethod, CreatedFile, FileError, FileIdentity, FileRead, FileSelection, KeychainError,
-    KeychainPolicy, MenuItemState, SaveGrant, Token,
+    BiometricMethod, ClipboardClearResult, CreatedFile, FileError, FileIdentity, FileRead,
+    FileSelection, KeychainError, KeychainPolicy, MenuItemState, SaveGrant, SystemErrorDetail,
+    Token,
 };
 use std::fmt;
 use zeroize::Zeroizing;
@@ -72,6 +73,7 @@ pub enum Effect {
         concealed: bool,
     },
     ClipboardClearIfToken {
+        token: Token,
         clipboard_token: String,
     },
     OpenUrl {
@@ -177,11 +179,61 @@ pub enum Outcome {
         token: Token,
         clipboard_token: Option<String>,
     },
+    ClipboardCleared {
+        token: Token,
+        result: ClipboardClearResult,
+    },
     UrlOpened {
         token: Token,
         opened: bool,
     },
     Woke,
+    /// Carries an optional validated OS error detail alongside a receipt `Outcome`.
+    WithSystemError {
+        outcome: Box<Outcome>,
+        system_error: Option<SystemErrorDetail>,
+    },
+}
+
+impl Outcome {
+    /// Wraps `self` with a validated `SystemErrorDetail` when present.
+    pub fn with_system_error(self, system_error: Option<SystemErrorDetail>) -> Self {
+        let (inner, existing) = self.into_parts();
+        match system_error.or(existing) {
+            Some(detail) => Self::WithSystemError {
+                outcome: Box::new(inner),
+                system_error: Some(detail),
+            },
+            None => inner,
+        }
+    }
+
+    /// Unwraps any `WithSystemError` layer, returning the base `Outcome` and its detail.
+    pub fn into_parts(self) -> (Self, Option<SystemErrorDetail>) {
+        let mut current = self;
+        let mut detail = None;
+        while let Self::WithSystemError {
+            outcome,
+            system_error,
+        } = current
+        {
+            if detail.is_none() {
+                detail = system_error;
+            }
+            current = *outcome;
+        }
+        (current, detail)
+    }
+
+    pub fn system_error(&self) -> Option<SystemErrorDetail> {
+        match self {
+            Self::WithSystemError {
+                outcome,
+                system_error,
+            } => system_error.or_else(|| outcome.system_error()),
+            _ => None,
+        }
+    }
 }
 
 impl fmt::Debug for Outcome {
@@ -199,8 +251,10 @@ impl fmt::Debug for Outcome {
             Self::KeychainListed { .. } => "KeychainListed",
             Self::BiometricCapability { .. } => "BiometricCapability",
             Self::ClipboardWritten { .. } => "ClipboardWritten",
+            Self::ClipboardCleared { .. } => "ClipboardCleared",
             Self::UrlOpened { .. } => "UrlOpened",
             Self::Woke => "Woke",
+            Self::WithSystemError { outcome, .. } => return outcome.fmt(f),
         })
     }
 }

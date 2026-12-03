@@ -1,20 +1,96 @@
 import Darwin
 import Foundation
+import LocalAuthentication
 
-enum FileOperationError: String, Error {
-  case notFound, permissionDenied, alreadyExists, tooLarge, invalidReference, invalidArgument
-  case unsupported, io, outcomeUncertain
+enum PlatformSystemErrorDomain: String, Equatable {
+  case cocoa
+  case posix
+  case localAuthentication = "local_authentication"
+  case osStatus = "os_status"
+
+  init?(rawDomain: String) {
+    switch rawDomain {
+    case NSCocoaErrorDomain, "cocoa", "Cocoa":
+      self = .cocoa
+    case NSPOSIXErrorDomain, "posix", "Posix":
+      self = .posix
+    case LAErrorDomain, "local_authentication", "localAuthentication", "LocalAuthentication":
+      self = .localAuthentication
+    case NSOSStatusErrorDomain, "os_status", "osStatus", "OsStatus":
+      self = .osStatus
+    default:
+      return nil
+    }
+  }
+}
+
+struct PlatformSystemErrorDetail: Equatable {
+  let domain: PlatformSystemErrorDomain
+  let code: Int32
+
+  var detailsDictionary: [String: Any] {
+    ["domain": domain.rawValue, "code": Int(code)]
+  }
+
+  static func fromWhitelisted(domain: String, code: Int32) -> PlatformSystemErrorDetail? {
+    PlatformSystemErrorDomain(rawDomain: domain).map {
+      PlatformSystemErrorDetail(domain: $0, code: code)
+    }
+  }
+
+  static func fromNSError(_ error: NSError) -> PlatformSystemErrorDetail? {
+    if let code = Int32(exactly: error.code),
+       let detail = fromWhitelisted(domain: error.domain, code: code) {
+      return detail
+    }
+    if let cause = error.userInfo[NSUnderlyingErrorKey] as? NSError,
+       let code = Int32(exactly: cause.code) {
+      return fromWhitelisted(domain: cause.domain, code: code)
+    }
+    return nil
+  }
+}
+
+struct FileOperationError: Error, Equatable {
+  enum Kind: String, Equatable {
+    case notFound, permissionDenied, alreadyExists, tooLarge, invalidReference, invalidArgument
+    case unsupported, io, outcomeUncertain
+  }
+
+  let kind: Kind
+  let systemError: PlatformSystemErrorDetail?
+
+  var rawValue: String { kind.rawValue }
+  var details: [String: Any]? { systemError?.detailsDictionary }
+
+  static let notFound = FileOperationError(.notFound)
+  static let permissionDenied = FileOperationError(.permissionDenied)
+  static let alreadyExists = FileOperationError(.alreadyExists)
+  static let tooLarge = FileOperationError(.tooLarge)
+  static let invalidReference = FileOperationError(.invalidReference)
+  static let invalidArgument = FileOperationError(.invalidArgument)
+  static let unsupported = FileOperationError(.unsupported)
+  static let io = FileOperationError(.io)
+  static let outcomeUncertain = FileOperationError(.outcomeUncertain)
+
+  init(_ kind: Kind, systemError: PlatformSystemErrorDetail? = nil) {
+    self.kind = kind
+    self.systemError = systemError
+  }
 
   init(posix code: Int32) {
+    let kind: Kind
     switch code {
-    case ENOENT, ENOTDIR: self = .notFound
-    case EACCES, EPERM, EROFS: self = .permissionDenied
-    case EEXIST: self = .alreadyExists
-    case ELOOP: self = .invalidReference
-    case EBADF, EINVAL: self = .invalidArgument
-    case ENOTSUP, EXDEV, ENOSYS: self = .unsupported
-    default: self = .io
+    case ENOENT, ENOTDIR: kind = .notFound
+    case EACCES, EPERM, EROFS: kind = .permissionDenied
+    case EEXIST: kind = .alreadyExists
+    case ELOOP: kind = .invalidReference
+    case EBADF, EINVAL: kind = .invalidArgument
+    case ENOTSUP, EXDEV, ENOSYS: kind = .unsupported
+    default: kind = .io
     }
+    self.kind = kind
+    self.systemError = PlatformSystemErrorDetail(domain: .posix, code: code)
   }
 
   init(_ error: Error) {
@@ -23,23 +99,26 @@ enum FileOperationError: String, Error {
       return
     }
     let value = error as NSError
-    if value.domain == NSPOSIXErrorDomain {
-      self.init(posix: Int32(value.code))
+    if value.domain == NSPOSIXErrorDomain, let code = Int32(exactly: value.code) {
+      self.init(posix: code)
       return
     }
     if let cause = value.userInfo[NSUnderlyingErrorKey] as? NSError,
-      cause.domain == NSPOSIXErrorDomain {
-      self.init(posix: Int32(cause.code))
+       cause.domain == NSPOSIXErrorDomain,
+       let code = Int32(exactly: cause.code) {
+      self.init(posix: code)
       return
     }
+    let kind: Kind
     switch (value.domain, value.code) {
     case (NSCocoaErrorDomain, NSFileReadNoSuchFileError),
-         (NSCocoaErrorDomain, NSFileNoSuchFileError): self = .notFound
+         (NSCocoaErrorDomain, NSFileNoSuchFileError): kind = .notFound
     case (NSCocoaErrorDomain, NSFileReadNoPermissionError),
-         (NSCocoaErrorDomain, NSFileWriteNoPermissionError): self = .permissionDenied
-    case (NSCocoaErrorDomain, NSFileReadCorruptFileError): self = .invalidReference
-    default: self = .io
+         (NSCocoaErrorDomain, NSFileWriteNoPermissionError): kind = .permissionDenied
+    case (NSCocoaErrorDomain, NSFileReadCorruptFileError): kind = .invalidReference
+    default: kind = .io
     }
+    self.init(kind, systemError: PlatformSystemErrorDetail.fromNSError(value))
   }
 }
 

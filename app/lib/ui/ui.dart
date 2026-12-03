@@ -4,6 +4,7 @@
 /// 尺寸全部来自 design/tokens.json，调用方不能覆盖高度、内边距和状态反馈。
 library;
 
+export 'src/k_chrome.dart';
 export 'src/k_context.dart';
 export 'src/k_focus.dart';
 export 'src/k_action.dart';

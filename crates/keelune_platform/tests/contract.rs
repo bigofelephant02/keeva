@@ -11,7 +11,8 @@ mod fake;
 
 use fake::FakePlatform;
 use keelune_platform::{
-    BANNED_WORDS, Effect, FileError, FileRead, KeychainError, KeychainPolicy, Outcome, Platform,
+    BANNED_WORDS, ClipboardClearResult, Effect, FileError, FileFailure, FileRead, KeychainError,
+    KeychainFailure, KeychainPolicy, Outcome, Platform, SystemErrorDetail, SystemErrorDomain,
     drive_effects, execute_effect,
 };
 use std::collections::BTreeSet;
@@ -81,6 +82,7 @@ fn capability_inventory_matches_effects() {
             concealed: true,
         },
         ClipboardClearIfToken {
+            token,
             clipboard_token: String::new(),
         },
         OpenUrl {
@@ -139,7 +141,14 @@ fn native_and_flutter_channel_methods_match_the_capability_inventory() {
     let expected: BTreeSet<_> = CAPABILITIES
         .iter()
         .copied()
-        .chain(["openWindow", "closeWindow", "stateChanged"])
+        .chain([
+            "openWindow",
+            "closeWindow",
+            "stateChanged",
+            "windowInsets",
+            "startWindowDrag",
+            "performTitlebarDoubleClick",
+        ])
         .collect();
     assert_eq!(native_calls, expected);
     assert_eq!(flutter_calls, expected);
@@ -150,6 +159,37 @@ fn native_and_flutter_channel_methods_match_the_capability_inventory() {
     ] {
         assert!(!flutter_calls.contains(callback));
     }
+}
+
+#[test]
+fn native_and_flutter_channel_events_match_bidirectionally() {
+    let swift = include_str!("../../../app/macos/Runner/MainFlutterWindow.swift");
+    let dart = include_str!("../../../app/lib/platform/platform_channel.dart");
+    let native_events: BTreeSet<_> = swift
+        .match_indices("\"event\": \"")
+        .map(|(index, prefix)| {
+            let rest = &swift[index + prefix.len()..];
+            rest.split_once('"').unwrap().0
+        })
+        .collect();
+    let flutter_events: BTreeSet<_> = dart
+        .match_indices("e['event'] == '")
+        .map(|(index, prefix)| {
+            let rest = &dart[index + prefix.len()..];
+            rest.split_once('\'').unwrap().0
+        })
+        .collect();
+    let expected: BTreeSet<_> = [
+        "closeRequestCancelled",
+        "fileDropped",
+        "menuSelected",
+        "stateChanged",
+        "windowInsetsChanged",
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(native_events, expected);
+    assert_eq!(flutter_events, expected);
 }
 
 fn run_platform_contract(platform: &mut impl Platform) {
@@ -195,9 +235,46 @@ fn run_platform_contract(platform: &mut impl Platform) {
 
     let previous = platform.clipboard_write("synthetic one", true).unwrap();
     let current = platform.clipboard_write("synthetic two", true).unwrap();
-    assert!(!platform.clipboard_clear_if_token(&previous));
-    assert!(platform.clipboard_clear_if_token(&current));
-    assert!(!platform.clipboard_clear_if_token(&current));
+    assert_eq!(
+        platform.clipboard_clear_if_token(&previous),
+        ClipboardClearResult::OwnerChanged
+    );
+    assert_eq!(
+        platform.clipboard_clear_if_token(&current),
+        ClipboardClearResult::Cleared
+    );
+    assert_eq!(
+        platform.clipboard_clear_if_token(&current),
+        ClipboardClearResult::OwnerChanged
+    );
+}
+
+#[test]
+fn clipboard_clear_reports_each_result_with_the_request_token() {
+    let mut platform = FakePlatform::default();
+    let owner = platform.clipboard_write("synthetic", true).unwrap();
+    platform.fail_next_clipboard_clear = true;
+    platform.inject_raw_system_error("Posix", 5);
+    for (token, result) in [
+        (21, ClipboardClearResult::Failed),
+        (22, ClipboardClearResult::Cleared),
+        (23, ClipboardClearResult::OwnerChanged),
+    ] {
+        let (receipt, _) = execute_effect(
+            &mut platform,
+            Effect::ClipboardClearIfToken {
+                token,
+                clipboard_token: owner.clone(),
+            },
+        );
+        let (receipt, detail) = receipt.unwrap().into_parts();
+        assert_eq!(receipt, Outcome::ClipboardCleared { token, result });
+        assert_eq!(
+            detail,
+            (result == ClipboardClearResult::Failed)
+                .then_some(SystemErrorDetail::new(SystemErrorDomain::Posix, 5))
+        );
+    }
 }
 
 #[test]
@@ -417,8 +494,131 @@ fn debug_output_omits_secret_buffers() {
         format!("{put:?}"),
         format!("{receipt:?}"),
         format!("{file:?}"),
+        format!(
+            "{:?}",
+            receipt.with_system_error(SystemErrorDetail::from_whitelisted("Posix", 13))
+        ),
     ] {
         assert!(!text.contains(sentinel));
         assert!(!text.contains(&numbers));
     }
+}
+
+#[test]
+fn system_error_whitelist_accepts_known_domains_and_discards_unknown() {
+    for (raw, expected) in [
+        ("cocoa", SystemErrorDomain::Cocoa),
+        ("NSCocoaErrorDomain", SystemErrorDomain::Cocoa),
+        ("posix", SystemErrorDomain::Posix),
+        ("NSPOSIXErrorDomain", SystemErrorDomain::Posix),
+        (
+            "local_authentication",
+            SystemErrorDomain::LocalAuthentication,
+        ),
+        ("LAErrorDomain", SystemErrorDomain::LocalAuthentication),
+        ("os_status", SystemErrorDomain::OsStatus),
+        ("NSOSStatusErrorDomain", SystemErrorDomain::OsStatus),
+    ] {
+        assert_eq!(SystemErrorDomain::parse(raw), Some(expected));
+        assert_eq!(
+            SystemErrorDetail::from_whitelisted(raw, -25300),
+            Some(SystemErrorDetail::new(expected, -25300))
+        );
+    }
+
+    for unknown in ["", "CustomDomain", "CFErrorDomainMach", "sqlite", "cocoa "] {
+        assert_eq!(SystemErrorDomain::parse(unknown), None);
+        assert_eq!(SystemErrorDetail::from_whitelisted(unknown, 998877), None);
+    }
+
+    let file_fail = FileFailure::with_whitelisted(FileError::PermissionDenied, "Posix", 13);
+    assert_eq!(file_fail.kind, FileError::PermissionDenied);
+    assert_eq!(
+        file_fail.system,
+        Some(SystemErrorDetail::new(SystemErrorDomain::Posix, 13))
+    );
+    let unknown_keychain =
+        KeychainFailure::with_whitelisted(KeychainError::Failed, "UnknownDomain", -42);
+    assert_eq!(unknown_keychain.kind, KeychainError::Failed);
+    assert_eq!(unknown_keychain.system, None);
+}
+
+#[test]
+fn execute_effect_attaches_only_whitelisted_system_error_on_failure() {
+    let mut platform = FakePlatform::default();
+    platform.inject_file_failure(FileError::Io, "NSPOSIXErrorDomain", 5);
+    let (receipt, _) = execute_effect(
+        &mut platform,
+        Effect::ReadFile {
+            token: 10,
+            reference: "missing".into(),
+            max_bytes: 64,
+        },
+    );
+    let receipt = receipt.unwrap();
+    assert_eq!(
+        receipt.system_error(),
+        Some(SystemErrorDetail::new(SystemErrorDomain::Posix, 5))
+    );
+    let (inner, detail) = receipt.into_parts();
+    assert_eq!(
+        detail,
+        Some(SystemErrorDetail::new(SystemErrorDomain::Posix, 5))
+    );
+    assert_eq!(
+        inner,
+        Outcome::FileRead {
+            token: 10,
+            result: Err(FileError::Io),
+        }
+    );
+
+    platform.inject_file_failure(FileError::Io, "UntrustedDomain", 77777);
+    let (receipt, _) = execute_effect(
+        &mut platform,
+        Effect::ReadFile {
+            token: 11,
+            reference: "missing".into(),
+            max_bytes: 64,
+        },
+    );
+    assert_eq!(
+        receipt,
+        Some(Outcome::FileRead {
+            token: 11,
+            result: Err(FileError::Io),
+        })
+    );
+
+    platform.inject_raw_system_error("Posix", 22);
+    platform.next_open = Some("/missing.kdbx".into());
+    let (receipt, _) = execute_effect(
+        &mut platform,
+        Effect::PickOpenFile {
+            token: 12,
+            extensions: vec![],
+        },
+    );
+    assert_eq!(
+        receipt.unwrap().system_error(),
+        Some(SystemErrorDetail::new(SystemErrorDomain::Posix, 22))
+    );
+
+    platform.inject_keychain_failure(KeychainError::Failed, "LAErrorDomain", -2);
+    let (receipt, _) = execute_effect(
+        &mut platform,
+        Effect::KeychainGet {
+            token: 13,
+            account: "fixture".into(),
+            prompt: "Synthetic".into(),
+        },
+    );
+    let receipt = receipt.unwrap();
+    assert_eq!(
+        receipt.system_error(),
+        Some(SystemErrorDetail::new(
+            SystemErrorDomain::LocalAuthentication,
+            -2
+        ))
+    );
 }

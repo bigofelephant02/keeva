@@ -35,6 +35,34 @@ final class RunnerTests: XCTestCase {
     XCTAssertEqual(expanded, NSRect(x: 0, y: 126, width: 640, height: 484))
   }
 
+  func testSettingsWindowFullSizeContentViewGeometry() {
+    let visible = NSRect(x: 0, y: 0, width: 1440, height: 900)
+    let restored = NSRect(x: 120, y: 140, width: 820, height: 610)
+    XCTAssertEqual(
+      SettingsWindowGeometry.fittedFrame(restored, contentSize: restored.size, visible: visible, restoring: true),
+      restored)
+
+    let legacyFixed = NSRect(x: 80, y: 340, width: 640, height: 348)
+    XCTAssertEqual(
+      SettingsWindowGeometry.fittedFrame(legacyFixed, contentSize: legacyFixed.size, visible: visible, restoring: true),
+      NSRect(x: 80, y: 108, width: 780, height: 580))
+
+    let tooSmall = NSRect(x: 0, y: 200, width: 580, height: 400)
+    XCTAssertEqual(
+      SettingsWindowGeometry.fittedFrame(tooSmall, contentSize: tooSmall.size, visible: visible, restoring: false),
+      NSRect(x: 0, y: 140, width: 640, height: 460))
+
+    let window = NSWindow(
+      contentRect: NSRect(origin: .zero, size: SettingsWindowTokens.initial),
+      styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+      backing: .buffered, defer: false)
+    window.titlebarAppearsTransparent = true
+    window.titleVisibility = .hidden
+    window.isMovableByWindowBackground = true
+    XCTAssertEqual(window.contentRect(forFrameRect: window.frame).size, window.frame.size)
+    XCTAssertLessThan(window.contentLayoutRect.height, window.frame.height)
+  }
+
   func testProgrammaticTerminationWaitsForTheActiveCloseReceipt() throws {
     var requests = AppCloseRequests()
     let active = try XCTUnwrap(requests.begin())
@@ -77,7 +105,7 @@ final class RunnerTests: XCTestCase {
       XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
       files.discardSaveGrant(first)
       XCTAssertThrowsError(try files.writeNewFile(first, bytes: Data([1, 2]))) {
-        XCTAssertEqual($0 as? FileOperationError, .notFound)
+        XCTAssertEqual(($0 as? FileOperationError)?.kind, .notFound)
       }
       XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
 
@@ -89,7 +117,7 @@ final class RunnerTests: XCTestCase {
       XCTAssertEqual(result.identity, created.identity)
       XCTAssertEqual(created.reference.url, destination)
       XCTAssertThrowsError(try files.writeNewFile(second, bytes: Data([3]))) {
-        XCTAssertEqual($0 as? FileOperationError, .notFound)
+        XCTAssertEqual(($0 as? FileOperationError)?.kind, .notFound)
       }
     }
   }
@@ -101,11 +129,11 @@ final class RunnerTests: XCTestCase {
       let grant = try files.selectNewFile(destination)
       try Data([2]).write(to: destination)
       XCTAssertThrowsError(try files.writeNewFile(grant, bytes: Data([1]))) {
-        XCTAssertEqual($0 as? FileOperationError, .alreadyExists)
+        XCTAssertEqual(($0 as? FileOperationError)?.kind, .alreadyExists)
       }
       XCTAssertEqual(try Data(contentsOf: destination), Data([2]))
       XCTAssertThrowsError(try files.selectNewFile(destination)) {
-        XCTAssertEqual($0 as? FileOperationError, .alreadyExists)
+        XCTAssertEqual(($0 as? FileOperationError)?.kind, .alreadyExists)
       }
     }
   }
@@ -119,7 +147,9 @@ final class RunnerTests: XCTestCase {
       let grant = try files.selectNewFile(destination)
       try FileManager.default.removeItem(at: parent)
       XCTAssertThrowsError(try files.writeNewFile(grant, bytes: Data([1]))) {
-        XCTAssertEqual($0 as? FileOperationError, .notFound)
+        let failure = $0 as? FileOperationError
+        XCTAssertEqual(failure?.kind, .notFound)
+        XCTAssertEqual(failure?.systemError, PlatformSystemErrorDetail(domain: .posix, code: ENOENT))
       }
       XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
     }
@@ -133,7 +163,7 @@ final class RunnerTests: XCTestCase {
       let files = ScopedFiles()
       let reference = try files.createReference(to: file)
       XCTAssertThrowsError(try files.readFile(reference.data, maxBytes: bytes.count - 1)) {
-        XCTAssertEqual($0 as? FileOperationError, .tooLarge)
+        XCTAssertEqual(($0 as? FileOperationError)?.kind, .tooLarge)
       }
       let result = try files.readFile(reference.data, maxBytes: bytes.count)
       XCTAssertEqual(result.bytes, bytes)
@@ -151,7 +181,7 @@ final class RunnerTests: XCTestCase {
       let files = ScopedFiles()
       let reference = try files.createReference(to: directory)
       XCTAssertThrowsError(try files.readFile(reference.data, maxBytes: 100)) {
-        XCTAssertEqual($0 as? FileOperationError, .invalidReference)
+        XCTAssertEqual(($0 as? FileOperationError)?.kind, .invalidReference)
       }
     }
   }
@@ -188,7 +218,7 @@ final class RunnerTests: XCTestCase {
       defer { XCTAssertNoThrow(try manager.setAttributes([.posixPermissions: mode], ofItemAtPath: source.path)) }
 
       XCTAssertThrowsError(try files.atomicReplace(reference.data, bytes: Data([2]))) {
-        XCTAssertEqual($0 as? FileOperationError, .permissionDenied)
+        XCTAssertEqual(($0 as? FileOperationError)?.kind, .permissionDenied)
       }
       let result = try files.readFile(reference.data, maxBytes: 1)
       XCTAssertEqual(result.bytes, originalBytes)
@@ -210,7 +240,7 @@ final class RunnerTests: XCTestCase {
       defer { XCTAssertNoThrow(try manager.setAttributes([.posixPermissions: mode], ofItemAtPath: directory.path)) }
 
       XCTAssertThrowsError(try files.atomicReplace(reference.data, bytes: Data([2]))) {
-        XCTAssertEqual($0 as? FileOperationError, .permissionDenied)
+        XCTAssertEqual(($0 as? FileOperationError)?.kind, .permissionDenied)
       }
       let result = try files.readFile(reference.data, maxBytes: 1)
       XCTAssertEqual(result.bytes, originalBytes)
@@ -227,7 +257,7 @@ final class RunnerTests: XCTestCase {
       try FileManager.default.removeItem(at: source)
 
       XCTAssertThrowsError(try files.atomicReplace(reference.data, bytes: Data([2]))) {
-        let failure = $0 as? FileOperationError
+        let failure = ($0 as? FileOperationError)?.kind
         XCTAssertTrue(failure == .notFound || failure == .invalidReference, "Unexpected failure: \($0)")
       }
       var info = stat()
@@ -252,7 +282,7 @@ final class RunnerTests: XCTestCase {
       try manager.createSymbolicLink(atPath: source.path, withDestinationPath: target.lastPathComponent)
 
       XCTAssertThrowsError(try files.atomicReplace(reference.data, bytes: Data([2]))) {
-        let failure = $0 as? FileOperationError
+        let failure = ($0 as? FileOperationError)?.kind
         XCTAssertTrue(failure == .notFound || failure == .invalidReference, "Unexpected failure: \($0)")
       }
       XCTAssertEqual(try manager.destinationOfSymbolicLink(atPath: source.path), target.lastPathComponent)
@@ -272,7 +302,7 @@ final class RunnerTests: XCTestCase {
       drops.discard(first)
       XCTAssertThrowsError(try drops.take(first))
       XCTAssertThrowsError(try drops.receive(directory)) {
-        XCTAssertEqual($0 as? FileOperationError, .invalidReference)
+        XCTAssertEqual(($0 as? FileOperationError)?.kind, .invalidReference)
       }
       XCTAssertEqual(try drops.take(second), secondURL)
       XCTAssertThrowsError(try drops.take(second))
@@ -296,7 +326,7 @@ final class RunnerTests: XCTestCase {
       _ = try await store.get("absent", prompt: "Synthetic contract read")
       XCTFail("A closing store must reject new protected reads")
     } catch {
-      XCTAssertEqual(error as? SecureStore.Failure, .cancelled)
+      XCTAssertEqual((error as? SecureStore.Failure)?.kind, .cancelled)
     }
     try store.delete("absent")
   }
@@ -326,7 +356,7 @@ final class RunnerTests: XCTestCase {
         _ = try await store.get(account, prompt: "Synthetic contract read")
         XCTFail("A protected read must not succeed without biometric input")
       } catch {
-        XCTAssertEqual(error as? SecureStore.Failure, .cancelled)
+        XCTAssertEqual((error as? SecureStore.Failure)?.kind, .cancelled)
       }
     }
     await fulfillment(of: [started], timeout: 3)
@@ -397,7 +427,7 @@ final class RunnerTests: XCTestCase {
       try await store.put("unknown-policy", Data([7]), policy: "not-a-policy")
       XCTFail("An unknown policy must not be replaced by a platform default")
     } catch {
-      XCTAssertEqual(error as? SecureStore.Failure, .unavailable)
+      XCTAssertEqual((error as? SecureStore.Failure)?.kind, .unavailable)
     }
     XCTAssertEqual(try store.list(), [], "A rejected policy must not write an item")
   }
@@ -409,13 +439,124 @@ final class RunnerTests: XCTestCase {
       _ = try await store.get("absent", prompt: "Synthetic contract read")
       XCTFail("A missing account must not return protected data")
     } catch {
-      XCTAssertEqual(error as? SecureStore.Failure, .notFound)
+      let failure = error as? SecureStore.Failure
+      XCTAssertEqual(failure?.kind, .notFound)
+      XCTAssertEqual(
+        failure?.systemError,
+        PlatformSystemErrorDetail(domain: .osStatus, code: errSecItemNotFound)
+      )
     }
     try store.delete("absent")
     XCTAssertThrowsError(try SecureStore.accounts(status: errSecMissingEntitlement, items: nil)) {
-      XCTAssertEqual($0 as? SecureStore.Failure, .unavailable)
+      let failure = $0 as? SecureStore.Failure
+      XCTAssertEqual(failure?.kind, .unavailable)
+      XCTAssertEqual(
+        failure?.systemError,
+        PlatformSystemErrorDetail(domain: .osStatus, code: errSecMissingEntitlement)
+      )
     }
-    XCTAssertEqual(SecureStore.Failure(errSecUserCanceled), .cancelled)
-    XCTAssertEqual(SecureStore.Failure(errSecAuthFailed), .failed)
+    XCTAssertEqual(SecureStore.Failure(errSecUserCanceled).kind, .cancelled)
+    XCTAssertEqual(
+      SecureStore.Failure(errSecUserCanceled).systemError,
+      PlatformSystemErrorDetail(domain: .osStatus, code: errSecUserCanceled)
+    )
+    XCTAssertEqual(SecureStore.Failure(errSecAuthFailed).kind, .failed)
+    XCTAssertEqual(
+      SecureStore.Failure(errSecAuthFailed).systemError,
+      PlatformSystemErrorDetail(domain: .osStatus, code: errSecAuthFailed)
+    )
+  }
+
+  func testStructuredSystemErrorWhitelistAndUnknownDomainDiscard() {
+    XCTAssertEqual(PlatformSystemErrorDomain(rawDomain: NSCocoaErrorDomain), .cocoa)
+    XCTAssertEqual(PlatformSystemErrorDomain(rawDomain: NSPOSIXErrorDomain), .posix)
+    XCTAssertEqual(PlatformSystemErrorDomain(rawDomain: LAErrorDomain), .localAuthentication)
+    XCTAssertEqual(PlatformSystemErrorDomain(rawDomain: NSOSStatusErrorDomain), .osStatus)
+    XCTAssertNil(PlatformSystemErrorDomain(rawDomain: "com.example.UntrustedDomain"))
+    XCTAssertNil(PlatformSystemErrorDetail.fromWhitelisted(domain: "com.example.UntrustedDomain", code: 987654))
+
+    let posixErr = FileOperationError(posix: EACCES)
+    XCTAssertEqual(posixErr.kind, .permissionDenied)
+    XCTAssertEqual(posixErr.rawValue, "permissionDenied")
+    XCTAssertEqual(posixErr.details?["domain"] as? String, "posix")
+    XCTAssertEqual(posixErr.details?["code"] as? Int, Int(EACCES))
+
+    let cocoaErr = FileOperationError(NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError))
+    XCTAssertEqual(cocoaErr.kind, .permissionDenied)
+    XCTAssertEqual(cocoaErr.details?["domain"] as? String, "cocoa")
+    XCTAssertEqual(cocoaErr.details?["code"] as? Int, NSFileReadNoPermissionError)
+
+    let unknownErr = FileOperationError(NSError(domain: "com.example.UntrustedDomain", code: 987654))
+    XCTAssertEqual(unknownErr.kind, .io)
+    XCTAssertNil(unknownErr.systemError)
+    XCTAssertNil(unknownErr.details)
+
+    let laErr = SecureStore.Failure(laError: LAError(.userCancel))
+    XCTAssertEqual(laErr.kind, .cancelled)
+    XCTAssertEqual(laErr.details?["domain"] as? String, "local_authentication")
+    XCTAssertEqual(laErr.details?["code"] as? Int, LAError.userCancel.rawValue)
+  }
+
+  func testWindowChromeMetricsConvertBottomLeftControlsToTopLeftLogicalCoordinates() {
+    let contentFrame = NSRect(x: 0, y: 0, width: 1120, height: 760)
+    let layoutRect = NSRect(x: 0, y: 0, width: 1120, height: 722)
+    let controls = [
+      NSRect(x: 14, y: 734, width: 14, height: 14),
+      NSRect(x: 34, y: 734, width: 14, height: 14),
+      NSRect(x: 54, y: 734, width: 14, height: 14),
+    ]
+    let metrics = WindowChromeMetrics.measure(
+      contentFrameInWindow: contentFrame,
+      contentLayoutRect: layoutRect,
+      controlFramesInWindow: controls,
+      fullSizeContentView: true,
+      fullScreen: false)
+    XCTAssertTrue(metrics.extendsIntoTitlebar)
+    XCTAssertEqual(metrics.topInset, 38, accuracy: 0.01)
+    XCTAssertEqual(metrics.controlRects, [
+      NSRect(x: 14, y: 12, width: 14, height: 14),
+      NSRect(x: 34, y: 12, width: 14, height: 14),
+      NSRect(x: 54, y: 12, width: 14, height: 14),
+    ])
+  }
+
+  func testWindowChromeMetricsExpandTopInsetWhenControlsExceedContentLayoutInset() {
+    let metrics = WindowChromeMetrics.measure(
+      contentFrameInWindow: NSRect(x: 8, y: 4, width: 780, height: 580),
+      contentLayoutRect: NSRect(x: 8, y: 4, width: 780, height: 552),
+      controlFramesInWindow: [NSRect(x: 20, y: 546, width: 14, height: 14)],
+      fullSizeContentView: true,
+      fullScreen: false)
+    XCTAssertTrue(metrics.extendsIntoTitlebar)
+    // control maxY in window = 560, contentFrame maxY = 584 -> top-left y = 24, height = 14 -> bottom = 38 > 32
+    XCTAssertEqual(metrics.topInset, 38, accuracy: 0.01)
+    XCTAssertEqual(metrics.controlRects, [NSRect(x: 12, y: 24, width: 14, height: 14)])
+  }
+
+  func testWindowChromeMetricsClearInsetsInFullScreenOrStandardTitlebar() {
+    let controls = [NSRect(x: 14, y: 734, width: 14, height: 14)]
+    let fullScreen = WindowChromeMetrics.measure(
+      contentFrameInWindow: NSRect(x: 0, y: 0, width: 1440, height: 900),
+      contentLayoutRect: NSRect(x: 0, y: 0, width: 1440, height: 872),
+      controlFramesInWindow: controls,
+      fullSizeContentView: true,
+      fullScreen: true)
+    XCTAssertEqual(fullScreen, .empty)
+
+    let standardTitlebar = WindowChromeMetrics.measure(
+      contentFrameInWindow: NSRect(x: 0, y: 0, width: 800, height: 600),
+      contentLayoutRect: NSRect(x: 0, y: 0, width: 800, height: 600),
+      controlFramesInWindow: controls,
+      fullSizeContentView: false,
+      fullScreen: false)
+    XCTAssertEqual(standardTitlebar, .empty)
+  }
+
+  func testTitlebarDoubleClickActionHonorsSystemPreferenceAndFullScreen() {
+    XCTAssertEqual(TitlebarDoubleClickAction.resolve(preference: "Minimize", fullScreen: false), .minimize)
+    XCTAssertEqual(TitlebarDoubleClickAction.resolve(preference: "Maximize", fullScreen: false), .maximize)
+    XCTAssertEqual(TitlebarDoubleClickAction.resolve(preference: "None", fullScreen: false), .none)
+    XCTAssertEqual(TitlebarDoubleClickAction.resolve(preference: nil, fullScreen: false), .maximize)
+    XCTAssertEqual(TitlebarDoubleClickAction.resolve(preference: "Minimize", fullScreen: true), .none)
   }
 }

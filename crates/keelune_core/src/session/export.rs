@@ -1,12 +1,18 @@
 //! Attachment export shares the exclusive save-grant flow and checks the active snapshot.
 use super::{
-    Core, Effect, Event, OpenError, Outcome, Reply, State, Token, Unlocked, workspace::unlocked,
-    workspace_media::resolve_attachment,
+    Core, Effect, Event, OpenError, Outcome, Reply, State, SystemErrorDetail, Token, Unlocked,
+    workspace::unlocked, workspace_media::resolve_attachment,
+};
+use crate::diagnostics::{
+    DiagnosticEvent, DiagnosticLevel, DiagnosticOp, DiagnosticOutcome, DiagnosticStage,
+    reason_from_file_error, reason_from_open_error,
 };
 use zeroize::Zeroizing;
 
 pub(super) struct PendingExport {
     token: Token,
+    op_id: u64,
+    vault_id: Option<String>,
     session: String,
     entry: String,
     version: Option<String>,
@@ -26,6 +32,22 @@ impl PendingExport {
 
     pub(super) fn uses_grant(&self, grant: &str) -> bool {
         matches!(&self.phase, Phase::Writing { grant: live, .. } if live == grant)
+    }
+
+    pub(super) fn revoke(self, state: &mut State, reply: &mut Reply) {
+        state.receipt_diagnostics.remember(
+            self.token,
+            DiagnosticOp::AttachmentExport,
+            self.op_id,
+            self.vault_id,
+        );
+        if let Phase::Writing { grant, claimed } = self.phase {
+            if claimed {
+                state.retired_new_writes.insert(self.token, grant);
+            } else {
+                reply.effects.push(Effect::DiscardSaveGrant { grant });
+            }
+        }
     }
 
     fn bytes<'a>(&self, vault: &'a Unlocked) -> Result<&'a [u8], OpenError> {
@@ -60,22 +82,6 @@ fn suggested_name(name: &str) -> String {
         "附件".into()
     } else {
         text
-    }
-}
-
-impl Unlocked {
-    pub(super) fn discard_export(&mut self, reply: &mut Reply) {
-        if let Some(PendingExport {
-            phase:
-                Phase::Writing {
-                    grant,
-                    claimed: false,
-                },
-            ..
-        }) = self.pending_export.take()
-        {
-            reply.effects.push(Effect::DiscardSaveGrant { grant });
-        }
     }
 }
 
@@ -120,9 +126,23 @@ impl Core {
             }
             let suggested_name = suggested_name(&source.name);
             let token = state.token();
+            let op_id = self.diagnostics.next_op_id();
+            let vault_id = state.access.target.as_ref().map(|v| v.id.clone());
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::AttachmentExport,
+                    DiagnosticStage::Request,
+                    DiagnosticOutcome::Started,
+                    op_id,
+                )
+                .vault(vault_id.clone()),
+            );
             let vault = state.unlocked.as_mut().ok_or(OpenError::StaleSession)?;
             vault.pending_export = Some(PendingExport {
                 token,
+                op_id,
+                vault_id,
                 session: session.into(),
                 entry: entry.into(),
                 version: version.map(str::to_owned),
@@ -140,33 +160,64 @@ impl Core {
         })
     }
 
-    pub(super) fn report_export_receipt(&self, outcome: Outcome) -> Reply {
+    pub(super) fn report_export_receipt(
+        &self,
+        outcome: Outcome,
+        system_error: Option<SystemErrorDetail>,
+    ) -> Reply {
         let mut reply = Reply::default();
         self.with(|state| {
-            let Some(vault) = state.unlocked.as_mut() else {
+            let token = match &outcome {
+                Outcome::SaveFilePicked { token, .. } | Outcome::NewFileWritten { token, .. } => {
+                    *token
+                }
+                _ => return,
+            };
+            let pending = state.unlocked.as_mut().and_then(|vault| {
+                vault.pending_export.take_if(|export| {
+                    export.token == token
+                        && matches!(
+                            (&export.phase, &outcome),
+                            (Phase::Choosing, Outcome::SaveFilePicked { .. })
+                                | (
+                                    Phase::Writing { claimed: true, .. },
+                                    Outcome::NewFileWritten { .. }
+                                )
+                        )
+                })
+            });
+            let Some(mut export) = pending else {
+                self.release_late_file_receipt(state, token, outcome, system_error, &mut reply);
                 return;
             };
+            let op_id = export.op_id;
+            let vault_id = export.vault_id.clone();
             match outcome {
-                Outcome::SaveFilePicked { token, result } => {
-                    let Some(mut export) = vault
-                        .pending_export
-                        .take_if(|e| e.token == token && matches!(e.phase, Phase::Choosing))
-                    else {
-                        if let Ok(Some(grant)) = result
-                            && !vault
-                                .pending_export
-                                .as_ref()
-                                .is_some_and(|e| e.uses_grant(&grant.token))
-                        {
-                            reply
-                                .effects
-                                .push(Effect::DiscardSaveGrant { grant: grant.token });
-                        }
-                        return;
-                    };
+                Outcome::SaveFilePicked { result, .. } => {
+                    let vault = state.unlocked.as_ref().expect("active export");
                     match result {
                         Ok(Some(grant)) => match export.bytes(vault) {
                             Ok(bytes) => {
+                                self.diagnostics.record(
+                                    DiagnosticEvent::new(
+                                        DiagnosticLevel::INFO,
+                                        DiagnosticOp::AttachmentExport,
+                                        DiagnosticStage::OsOutcome,
+                                        DiagnosticOutcome::Succeeded,
+                                        op_id,
+                                    )
+                                    .vault(vault_id.clone()),
+                                );
+                                self.diagnostics.record(
+                                    DiagnosticEvent::new(
+                                        DiagnosticLevel::INFO,
+                                        DiagnosticOp::AttachmentExport,
+                                        DiagnosticStage::RustDecision,
+                                        DiagnosticOutcome::Started,
+                                        op_id,
+                                    )
+                                    .vault(vault_id),
+                                );
                                 let payload = Zeroizing::new(bytes.to_vec());
                                 let next = state.token();
                                 let vault = state.unlocked.as_mut().expect("active vault");
@@ -182,37 +233,116 @@ impl Core {
                                     bytes: payload,
                                 });
                             }
-                            Err(_) => reply
-                                .effects
-                                .push(Effect::DiscardSaveGrant { grant: grant.token }),
-                        },
-                        Ok(None) => {}
-                        Err(error) => reply.events.push(Event::AttachmentExportFailed(error)),
-                    }
-                }
-                Outcome::NewFileWritten { token, result } => {
-                    let matched = vault
-                        .pending_export
-                        .take_if(|e| {
-                            e.token == token
-                                && matches!(e.phase, Phase::Writing { claimed: true, .. })
-                        })
-                        .is_some();
-                    match result {
-                        Ok(created) => {
-                            reply.effects.push(Effect::ReleaseReference {
-                                reference: created.reference,
-                            });
-                            if matched {
-                                reply.events.push(Event::AttachmentExported);
+                            Err(err) => {
+                                self.diagnostics.record(
+                                    DiagnosticEvent::new(
+                                        DiagnosticLevel::WARN,
+                                        DiagnosticOp::AttachmentExport,
+                                        DiagnosticStage::RustDecision,
+                                        DiagnosticOutcome::Failed,
+                                        op_id,
+                                    )
+                                    .vault(vault_id)
+                                    .reason(Some(reason_from_open_error(err))),
+                                );
+                                reply
+                                    .effects
+                                    .push(Effect::DiscardSaveGrant { grant: grant.token });
                             }
+                        },
+                        Ok(None) => {
+                            self.diagnostics.record(
+                                DiagnosticEvent::new(
+                                    DiagnosticLevel::INFO,
+                                    DiagnosticOp::AttachmentExport,
+                                    DiagnosticStage::OsOutcome,
+                                    DiagnosticOutcome::Cancelled,
+                                    op_id,
+                                )
+                                .vault(vault_id),
+                            );
                         }
-                        Err(error) if matched => {
-                            reply.events.push(Event::AttachmentExportFailed(error))
+                        Err(error) => {
+                            self.diagnostics.record(
+                                DiagnosticEvent::new(
+                                    DiagnosticLevel::ERROR,
+                                    DiagnosticOp::AttachmentExport,
+                                    DiagnosticStage::OsOutcome,
+                                    DiagnosticOutcome::Failed,
+                                    op_id,
+                                )
+                                .vault(vault_id)
+                                .reason(Some(reason_from_file_error(error)))
+                                .system_error(system_error),
+                            );
+                            reply.events.push(Event::AttachmentExportFailed(error));
                         }
-                        Err(_) => {}
                     }
                 }
+                Outcome::NewFileWritten { result, .. } => match result {
+                    Ok(created) => {
+                        reply.effects.push(Effect::ReleaseReference {
+                            reference: created.reference,
+                        });
+                        self.diagnostics.record(
+                            DiagnosticEvent::new(
+                                DiagnosticLevel::INFO,
+                                DiagnosticOp::AttachmentExport,
+                                DiagnosticStage::OsOutcome,
+                                DiagnosticOutcome::Succeeded,
+                                op_id,
+                            )
+                            .vault(vault_id.clone()),
+                        );
+                        self.diagnostics.record(
+                            DiagnosticEvent::new(
+                                DiagnosticLevel::INFO,
+                                DiagnosticOp::AttachmentExport,
+                                DiagnosticStage::RustDecision,
+                                DiagnosticOutcome::Succeeded,
+                                op_id,
+                            )
+                            .vault(vault_id),
+                        );
+                        reply.events.push(Event::AttachmentExported);
+                    }
+                    Err(error) => {
+                        let level = if error == crate::FileError::OutcomeUncertain {
+                            DiagnosticLevel::WARN
+                        } else {
+                            DiagnosticLevel::ERROR
+                        };
+                        let outcome_kind = if error == crate::FileError::OutcomeUncertain {
+                            DiagnosticOutcome::Uncertain
+                        } else {
+                            DiagnosticOutcome::Failed
+                        };
+                        self.diagnostics.record(
+                            DiagnosticEvent::new(
+                                level,
+                                DiagnosticOp::AttachmentExport,
+                                DiagnosticStage::OsOutcome,
+                                outcome_kind,
+                                op_id,
+                            )
+                            .vault(vault_id.clone())
+                            .reason(Some(reason_from_file_error(error)))
+                            .system_error(system_error),
+                        );
+                        self.diagnostics.record(
+                            DiagnosticEvent::new(
+                                level,
+                                DiagnosticOp::AttachmentExport,
+                                DiagnosticStage::RustDecision,
+                                DiagnosticOutcome::Failed,
+                                op_id,
+                            )
+                            .vault(vault_id)
+                            .reason(Some(reason_from_file_error(error))),
+                        );
+                        reply.events.push(Event::AttachmentExportFailed(error));
+                    }
+                },
                 _ => {}
             }
         });

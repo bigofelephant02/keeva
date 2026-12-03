@@ -324,6 +324,7 @@ fn protect_fields_and_bind_clipboard_handoff_to_the_unlocked_session() {
     let stale = report(old, Some("old"));
     assert!(stale.events.is_empty());
     assert!(stale.effects.contains(&Effect::ClipboardClearIfToken {
+        token: old,
         clipboard_token: "old".into()
     }));
     assert_eq!(

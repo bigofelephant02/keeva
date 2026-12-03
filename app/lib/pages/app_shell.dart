@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as engine;
 
@@ -331,31 +332,43 @@ class _AppShellState extends State<AppShell> {
         }),
       );
     }
-    final content = SafeArea(
-      child: Column(
+    final showTouchSettings = ui.touch && !_creating && !unlocked;
+    final chrome = KWindowChrome.directionalPaddingOf(context);
+    final Widget content;
+    if (showTouchSettings) {
+      content = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (ui.touch && !_creating && !unlocked)
-            Align(
-              alignment: AlignmentDirectional.topEnd,
-              child: Padding(
-                padding: const EdgeInsets.all(KSpace.sm),
-                child: KIconAction(
-                  key: const Key('app-settings'),
-                  label: '设置',
-                  glyph: Glyph.settings,
-                  onPressed: _settings,
-                ),
+          Align(
+            alignment: AlignmentDirectional.topEnd,
+            child: Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                KSpace.sm + chrome.start,
+                KSpace.sm + chrome.top,
+                KSpace.sm + chrome.end,
+                KSpace.sm,
+              ),
+              child: KIconAction(
+                key: const Key('app-settings'),
+                label: '设置',
+                glyph: Glyph.settings,
+                onPressed: _settings,
               ),
             ),
-          Expanded(child: page),
+          ),
+          Expanded(child: KWindowChrome.consume(top: true, child: page)),
         ],
+      );
+    } else {
+      content = page;
+    }
+    final scaffold = KWindowChrome.systemOverlay(
+      brightness: Theme.of(context).brightness,
+      child: Scaffold(
+        body: unlocked
+            ? KAmbientCanvas.workspace(child: content)
+            : KAmbientCanvas(child: content),
       ),
-    );
-    final scaffold = Scaffold(
-      body: unlocked
-          ? KAmbientCanvas.workspace(child: content)
-          : KAmbientCanvas(child: content),
     );
     if (!_hasNativeEditMenu) return scaffold;
     return NotificationListener<KTextHistoryChanged>(

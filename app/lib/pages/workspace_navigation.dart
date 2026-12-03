@@ -215,74 +215,93 @@ extension on _WorkspaceState {
       c.onRoseC,
       c.rose,
     );
+    final chrome = KWindowChrome.directionalPaddingOf(context);
+    final dragTop = drawer ? 0.0 : chrome.top;
     return KGlassSurface.workspaceSidebar(
       ui,
       drawer: drawer,
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: drawer ? KSpace.lg : KSpace.md,
-          vertical: KSpace.lg,
-        ),
-        child: Column(
-          children: [
-            ConstrainedBox(
-              key: const Key('workspace-vault-heading'),
-              constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
-              child: Center(
-                heightFactor: 1,
-                child: _vaultIdentity(context, rail: rail, drawer: drawer),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (dragTop > 0)
+            SizedBox(height: dragTop, child: const KWindowDragArea()),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                (drawer ? KSpace.lg : KSpace.md) + chrome.start,
+                KWindowChrome.topBarSpacing(context) - dragTop,
+                drawer ? KSpace.lg : KSpace.md,
+                math.max(KSpace.lg, chrome.bottom + KSpace.sm),
               ),
-            ),
-            const SizedBox(height: KSpace.lg),
-            Expanded(
-              child: ListView(
-                key: PageStorageKey(rail ? 'rail' : 'navigation'),
+              child: Column(
                 children: [
-                  for (final (index, row) in rows.indexed) ...[
-                    if (index > 0) const SizedBox(height: KSpace.xs),
-                    row,
+                  ConstrainedBox(
+                    key: const Key('workspace-vault-heading'),
+                    constraints: BoxConstraints(
+                      minHeight: ui.metrics.settingsRow,
+                    ),
+                    child: Center(
+                      heightFactor: 1,
+                      child: _vaultIdentity(
+                        context,
+                        rail: rail,
+                        drawer: drawer,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: KSpace.lg),
+                  Expanded(
+                    child: ListView(
+                      key: PageStorageKey(rail ? 'rail' : 'navigation'),
+                      children: [
+                        for (final (index, row) in rows.indexed) ...[
+                          if (index > 0) const SizedBox(height: KSpace.xs),
+                          row,
+                        ],
+                      ],
+                    ),
+                  ),
+                  Divider(
+                    key: const Key('workspace-navigation-footer-rule'),
+                    color: ui.liquid || drawer
+                        ? c.outline.withValues(alpha: .6)
+                        : c.outline,
+                    thickness: KStroke.border,
+                    height: KStroke.border,
+                  ),
+                  const SizedBox(height: KSpace.sm),
+                  if (widget.onSettings case final openSettings?) ...[
+                    _NavigationRow(
+                      key: const Key('workspace-settings'),
+                      label: '设置',
+                      icon: const GlyphIcon(Glyph.settings),
+                      fill: c.neutralC,
+                      ink: c.onNeutralC,
+                      rail: rail,
+                      drawer: drawer,
+                      onTap: () {
+                        if (drawer) _scaffold.currentState?.closeDrawer();
+                        openSettings();
+                      },
+                    ),
+                    const SizedBox(height: KSpace.xs),
                   ],
+                  _NavigationRow(
+                    key: const Key('lock'),
+                    label: '锁定密码库',
+                    icon: const GlyphIcon(Glyph.lock),
+                    fill: c.primaryContainer,
+                    ink: c.onPrimaryContainer,
+                    rail: rail,
+                    drawer: drawer,
+                    tonalCommand: true,
+                    onTap: widget.onLock,
+                  ),
                 ],
               ),
             ),
-            Divider(
-              key: const Key('workspace-navigation-footer-rule'),
-              color: ui.liquid || drawer
-                  ? c.outline.withValues(alpha: .6)
-                  : c.outline,
-              thickness: KStroke.border,
-              height: KStroke.border,
-            ),
-            const SizedBox(height: KSpace.sm),
-            if (widget.onSettings case final openSettings?) ...[
-              _NavigationRow(
-                key: const Key('workspace-settings'),
-                label: '设置',
-                icon: const GlyphIcon(Glyph.settings),
-                fill: c.neutralC,
-                ink: c.onNeutralC,
-                rail: rail,
-                drawer: drawer,
-                onTap: () {
-                  if (drawer) _scaffold.currentState?.closeDrawer();
-                  openSettings();
-                },
-              ),
-              const SizedBox(height: KSpace.xs),
-            ],
-            _NavigationRow(
-              key: const Key('lock'),
-              label: '锁定密码库',
-              icon: const GlyphIcon(Glyph.lock),
-              fill: c.primaryContainer,
-              ink: c.onPrimaryContainer,
-              rail: rail,
-              drawer: drawer,
-              tonalCommand: true,
-              onTap: widget.onLock,
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

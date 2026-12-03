@@ -7,6 +7,7 @@
 // ignore_for_file: argument_type_not_assignable
 
 import 'api/access.dart';
+import 'api/diagnostics.dart';
 import 'api/generator.dart';
 import 'api/session.dart';
 import 'api/totp.dart';
@@ -104,6 +105,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_box_autoadd_credential_key_file_selection_view(dynamic raw);
 
   @protected
+  DiagnosticExportErrorView dco_decode_box_autoadd_diagnostic_export_error_view(
+    dynamic raw,
+  );
+
+  @protected
+  DiagnosticExportOutcomeView
+  dco_decode_box_autoadd_diagnostic_export_outcome_view(dynamic raw);
+
+  @protected
   DraftAttachmentStatusView dco_decode_box_autoadd_draft_attachment_status_view(
     dynamic raw,
   );
@@ -193,6 +203,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   StructureObjectView dco_decode_box_autoadd_structure_object_view(dynamic raw);
 
   @protected
+  SystemErrorView dco_decode_box_autoadd_system_error_view(dynamic raw);
+
+  @protected
   TotpCodeView dco_decode_box_autoadd_totp_code_view(dynamic raw);
 
   @protected
@@ -235,6 +248,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BrowseScopeView dco_decode_browse_scope_view(dynamic raw);
+
+  @protected
+  ClipboardClearResultView dco_decode_clipboard_clear_result_view(dynamic raw);
 
   @protected
   ClipboardFieldView dco_decode_clipboard_field_view(dynamic raw);
@@ -280,6 +296,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CredentialSaveRequestView dco_decode_credential_save_request_view(
     dynamic raw,
   );
+
+  @protected
+  DiagnosticClearErrorView dco_decode_diagnostic_clear_error_view(dynamic raw);
+
+  @protected
+  DiagnosticExportErrorView dco_decode_diagnostic_export_error_view(
+    dynamic raw,
+  );
+
+  @protected
+  DiagnosticExportOutcomeView dco_decode_diagnostic_export_outcome_view(
+    dynamic raw,
+  );
+
+  @protected
+  DiagnosticStatusView dco_decode_diagnostic_status_view(dynamic raw);
 
   @protected
   DraftAttachmentStateView dco_decode_draft_attachment_state_view(dynamic raw);
@@ -484,6 +516,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_opt_box_autoadd_created_key_file_state_view(dynamic raw);
 
   @protected
+  DiagnosticExportOutcomeView?
+  dco_decode_opt_box_autoadd_diagnostic_export_outcome_view(dynamic raw);
+
+  @protected
   DraftStandardFieldView? dco_decode_opt_box_autoadd_draft_standard_field_view(
     dynamic raw,
   );
@@ -550,6 +586,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   StructureObjectView? dco_decode_opt_box_autoadd_structure_object_view(
     dynamic raw,
   );
+
+  @protected
+  SystemErrorView? dco_decode_opt_box_autoadd_system_error_view(dynamic raw);
 
   @protected
   TotpCodeView? dco_decode_opt_box_autoadd_totp_code_view(dynamic raw);
@@ -671,6 +710,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SurfaceMaterialView dco_decode_surface_material_view(dynamic raw);
+
+  @protected
+  SystemErrorDomainView dco_decode_system_error_domain_view(dynamic raw);
+
+  @protected
+  SystemErrorView dco_decode_system_error_view(dynamic raw);
 
   @protected
   SystemEventView dco_decode_system_event_view(dynamic raw);
@@ -804,6 +849,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  DiagnosticExportErrorView sse_decode_box_autoadd_diagnostic_export_error_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DiagnosticExportOutcomeView
+  sse_decode_box_autoadd_diagnostic_export_outcome_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   DraftAttachmentStatusView sse_decode_box_autoadd_draft_attachment_status_view(
     SseDeserializer deserializer,
   );
@@ -929,6 +985,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  SystemErrorView sse_decode_box_autoadd_system_error_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   TotpCodeView sse_decode_box_autoadd_totp_code_view(
     SseDeserializer deserializer,
   );
@@ -977,6 +1038,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BrowseScopeView sse_decode_browse_scope_view(SseDeserializer deserializer);
+
+  @protected
+  ClipboardClearResultView sse_decode_clipboard_clear_result_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ClipboardFieldView sse_decode_clipboard_field_view(
@@ -1032,6 +1098,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   CredentialSaveRequestView sse_decode_credential_save_request_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DiagnosticClearErrorView sse_decode_diagnostic_clear_error_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DiagnosticExportErrorView sse_decode_diagnostic_export_error_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DiagnosticExportOutcomeView sse_decode_diagnostic_export_outcome_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DiagnosticStatusView sse_decode_diagnostic_status_view(
     SseDeserializer deserializer,
   );
 
@@ -1298,6 +1384,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  DiagnosticExportOutcomeView?
+  sse_decode_opt_box_autoadd_diagnostic_export_outcome_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   DraftStandardFieldView? sse_decode_opt_box_autoadd_draft_standard_field_view(
     SseDeserializer deserializer,
   );
@@ -1378,6 +1470,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StructureObjectView? sse_decode_opt_box_autoadd_structure_object_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SystemErrorView? sse_decode_opt_box_autoadd_system_error_view(
     SseDeserializer deserializer,
   );
 
@@ -1537,6 +1634,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SurfaceMaterialView sse_decode_surface_material_view(
     SseDeserializer deserializer,
   );
+
+  @protected
+  SystemErrorDomainView sse_decode_system_error_domain_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SystemErrorView sse_decode_system_error_view(SseDeserializer deserializer);
 
   @protected
   SystemEventView sse_decode_system_event_view(SseDeserializer deserializer);
@@ -1701,6 +1806,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_diagnostic_export_error_view(
+    DiagnosticExportErrorView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_diagnostic_export_outcome_view(
+    DiagnosticExportOutcomeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_draft_attachment_status_view(
     DraftAttachmentStatusView self,
     SseSerializer serializer,
@@ -1857,6 +1974,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_system_error_view(
+    SystemErrorView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_totp_code_view(
     TotpCodeView self,
     SseSerializer serializer,
@@ -1919,6 +2042,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_browse_scope_view(
     BrowseScopeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_clipboard_clear_result_view(
+    ClipboardClearResultView self,
     SseSerializer serializer,
   );
 
@@ -1997,6 +2126,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_credential_save_request_view(
     CredentialSaveRequestView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_diagnostic_clear_error_view(
+    DiagnosticClearErrorView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_diagnostic_export_error_view(
+    DiagnosticExportErrorView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_diagnostic_export_outcome_view(
+    DiagnosticExportOutcomeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_diagnostic_status_view(
+    DiagnosticStatusView self,
     SseSerializer serializer,
   );
 
@@ -2328,6 +2481,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_diagnostic_export_outcome_view(
+    DiagnosticExportOutcomeView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_draft_standard_field_view(
     DraftStandardFieldView? self,
     SseSerializer serializer,
@@ -2426,6 +2585,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_structure_object_view(
     StructureObjectView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_system_error_view(
+    SystemErrorView? self,
     SseSerializer serializer,
   );
 
@@ -2609,6 +2774,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_surface_material_view(
     SurfaceMaterialView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_system_error_domain_view(
+    SystemErrorDomainView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_system_error_view(
+    SystemErrorView self,
     SseSerializer serializer,
   );
 

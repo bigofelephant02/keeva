@@ -83,126 +83,149 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    return PopScope<Object?>(
-      canPop: false,
-      onPopInvokedWithResult: (popped, _) {
-        if (!popped) _cancel();
-      },
-      child: CallbackShortcuts(
-        bindings: {const SingleActivator(LogicalKeyboardKey.escape): _cancel},
-        child: _AccessCard(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    return KWindowChrome.systemOverlay(
+      brightness: Theme.of(context).brightness,
+      child: PopScope<Object?>(
+        canPop: false,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) _cancel();
+        },
+        child: CallbackShortcuts(
+          bindings: {const SingleActivator(LogicalKeyboardKey.escape): _cancel},
+          child: Stack(
+            fit: StackFit.expand,
             children: [
-              const _AccessHeading(title: '新建密码库'),
-              const SizedBox(height: KSpace.xl),
-              KField(
-                label: '库名',
-                fieldKey: const Key('create-name'),
-                controller: _name,
-                focusNode: _nameFocus,
-                error: _submitted ? _nameError : null,
-                onChanged: (_) {
-                  if (_submitted) setState(() {});
-                },
-                onSubmitted: (_) => _masterFocus.requestFocus(),
-                autofocus: true,
-                enabled: !widget.busy,
-              ),
-              const SizedBox(height: KSpace.xs),
-              KField(
-                label: '主密码',
-                fieldKey: const Key('create-password'),
-                controller: _master,
-                focusNode: _masterFocus,
-                error: _submitted ? _masterError : null,
-                onChanged: _updateStrength,
-                onSubmitted: (_) => _confirmFocus.requestFocus(),
-                obscure: !_revealMaster || widget.busy,
-                enabled: !widget.busy,
-                trailing: KIconAction(
-                  key: const Key('toggle-create-password-visibility'),
-                  glyph: _revealMaster && !widget.busy
-                      ? Glyph.eyeOff
-                      : Glyph.eye,
-                  label: _revealMaster && !widget.busy ? '隐藏主密码' : '显示主密码',
-                  onPressed: widget.busy
-                      ? null
-                      : () => setState(() => _revealMaster = !_revealMaster),
+              KWindowChrome.titlebarDragBand(context),
+              _AccessCard(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const _AccessHeading(title: '新建密码库'),
+                    const SizedBox(height: KSpace.xl),
+                    KField(
+                      label: '库名',
+                      fieldKey: const Key('create-name'),
+                      controller: _name,
+                      focusNode: _nameFocus,
+                      error: _submitted ? _nameError : null,
+                      onChanged: (_) {
+                        if (_submitted) setState(() {});
+                      },
+                      onSubmitted: (_) => _masterFocus.requestFocus(),
+                      autofocus: true,
+                      enabled: !widget.busy,
+                    ),
+                    const SizedBox(height: KSpace.xs),
+                    KField(
+                      label: '主密码',
+                      fieldKey: const Key('create-password'),
+                      controller: _master,
+                      focusNode: _masterFocus,
+                      error: _submitted ? _masterError : null,
+                      onChanged: _updateStrength,
+                      onSubmitted: (_) => _confirmFocus.requestFocus(),
+                      obscure: !_revealMaster || widget.busy,
+                      enabled: !widget.busy,
+                      trailing: KIconAction(
+                        key: const Key('toggle-create-password-visibility'),
+                        glyph: _revealMaster && !widget.busy
+                            ? Glyph.eyeOff
+                            : Glyph.eye,
+                        label: _revealMaster && !widget.busy
+                            ? '隐藏主密码'
+                            : '显示主密码',
+                        onPressed: widget.busy
+                            ? null
+                            : () => setState(
+                                () => _revealMaster = !_revealMaster,
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: KSpace.xs),
+                    KStrengthMeter(empty: _master.text.isEmpty, score: _score),
+                    if (_master.text.isNotEmpty)
+                      const SizedBox(height: KSpace.md),
+                    KField(
+                      label: '确认主密码',
+                      fieldKey: const Key('create-confirm'),
+                      controller: _confirm,
+                      focusNode: _confirmFocus,
+                      error: _submitted ? _confirmError : null,
+                      onChanged: (_) {
+                        if (_submitted) setState(() {});
+                      },
+                      obscure: !_revealConfirm || widget.busy,
+                      enabled: !widget.busy,
+                      trailing: KIconAction(
+                        key: const Key('toggle-create-confirm-visibility'),
+                        glyph: _revealConfirm && !widget.busy
+                            ? Glyph.eyeOff
+                            : Glyph.eye,
+                        label: _revealConfirm && !widget.busy
+                            ? '隐藏确认主密码'
+                            : '显示确认主密码',
+                        onPressed: widget.busy
+                            ? null
+                            : () => setState(
+                                () => _revealConfirm = !_revealConfirm,
+                              ),
+                      ),
+                      onSubmitted: (_) => _submit(),
+                    ),
+                    const SizedBox(height: KSpace.xs),
+                    KSwitchRow(
+                      key: const Key('create-key-file'),
+                      title: '生成密钥文件',
+                      value: _generateKeyFile,
+                      onChanged: widget.busy
+                          ? null
+                          : (value) => setState(() => _generateKeyFile = value),
+                    ),
+                    const SizedBox(height: KSpace.md),
+                    Text(
+                      _generateKeyFile
+                          ? '主密码无法找回，请将密钥文件分开保管。'
+                          : '主密码无法找回，请妥善保管。',
+                      key: const Key('create-notice'),
+                      textAlign: TextAlign.center,
+                      style: ui.style(
+                        ui.type.caption,
+                        color: ui.colors.onSurfaceVariant,
+                      ),
+                    ),
+                    if (widget.error case final error?) ...[
+                      const SizedBox(height: KSpace.sm),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          error,
+                          style: ui.style(
+                            ui.type.caption,
+                            color: ui.colors.error,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: KSpace.xl),
+                    KButton(
+                      widget.busy ? '正在创建…' : '选择位置并创建',
+                      key: const Key('create-submit'),
+                      kind: KButtonKind.primary,
+                      form: true,
+                      busy: widget.busy,
+                      onPressed: widget.busy ? null : _submit,
+                    ),
+                    const SizedBox(height: KSpace.md),
+                    KButton(
+                      '取消',
+                      key: const Key('create-cancel'),
+                      kind: KButtonKind.neutral,
+                      form: true,
+                      onPressed: widget.busy ? null : _cancel,
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: KSpace.xs),
-              KStrengthMeter(empty: _master.text.isEmpty, score: _score),
-              if (_master.text.isNotEmpty) const SizedBox(height: KSpace.md),
-              KField(
-                label: '确认主密码',
-                fieldKey: const Key('create-confirm'),
-                controller: _confirm,
-                focusNode: _confirmFocus,
-                error: _submitted ? _confirmError : null,
-                onChanged: (_) {
-                  if (_submitted) setState(() {});
-                },
-                obscure: !_revealConfirm || widget.busy,
-                enabled: !widget.busy,
-                trailing: KIconAction(
-                  key: const Key('toggle-create-confirm-visibility'),
-                  glyph: _revealConfirm && !widget.busy
-                      ? Glyph.eyeOff
-                      : Glyph.eye,
-                  label: _revealConfirm && !widget.busy ? '隐藏确认主密码' : '显示确认主密码',
-                  onPressed: widget.busy
-                      ? null
-                      : () => setState(() => _revealConfirm = !_revealConfirm),
-                ),
-                onSubmitted: (_) => _submit(),
-              ),
-              const SizedBox(height: KSpace.xs),
-              KSwitchRow(
-                key: const Key('create-key-file'),
-                title: '生成密钥文件',
-                value: _generateKeyFile,
-                onChanged: widget.busy
-                    ? null
-                    : (value) => setState(() => _generateKeyFile = value),
-              ),
-              const SizedBox(height: KSpace.md),
-              Text(
-                _generateKeyFile ? '主密码无法找回，请将密钥文件分开保管。' : '主密码无法找回，请妥善保管。',
-                key: const Key('create-notice'),
-                textAlign: TextAlign.center,
-                style: ui.style(
-                  ui.type.caption,
-                  color: ui.colors.onSurfaceVariant,
-                ),
-              ),
-              if (widget.error case final error?) ...[
-                const SizedBox(height: KSpace.sm),
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    error,
-                    style: ui.style(ui.type.caption, color: ui.colors.error),
-                  ),
-                ),
-              ],
-              const SizedBox(height: KSpace.xl),
-              KButton(
-                widget.busy ? '正在创建…' : '选择位置并创建',
-                key: const Key('create-submit'),
-                kind: KButtonKind.primary,
-                form: true,
-                busy: widget.busy,
-                onPressed: widget.busy ? null : _submit,
-              ),
-              const SizedBox(height: KSpace.md),
-              KButton(
-                '取消',
-                key: const Key('create-cancel'),
-                kind: KButtonKind.neutral,
-                form: true,
-                onPressed: widget.busy ? null : _cancel,
               ),
             ],
           ),

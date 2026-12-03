@@ -803,214 +803,227 @@ class _WorkspaceState extends State<Workspace> {
                 _back();
               }
             },
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (_saveBlock case final block? when draft == null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      KSpace.md,
-                      KSpace.md,
-                      KSpace.md,
-                      0,
-                    ),
-                    child: _SaveBlockBanner(
-                      kind: block,
-                      onReload: _reloadLatest,
-                    ),
-                  ),
-                Expanded(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ExcludeFocus(
+            child: Builder(
+              builder: (context) {
+                final hasBanner = _saveBlock != null && draft == null;
+                final chrome = KWindowChrome.directionalPaddingOf(context);
+                final workspaceStack = Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ExcludeFocus(
+                      excluding: _hasPanel,
+                      child: ExcludeSemantics(
                         excluding: _hasPanel,
-                        child: ExcludeSemantics(
-                          excluding: _hasPanel,
-                          child: Scaffold(
-                            key: _scaffold,
-                            backgroundColor: ui.liquid
-                                ? Colors.transparent
-                                : ui.colors.surface,
-                            drawerScrimColor: ui.colors.scrim,
-                            onDrawerChanged: (opened) {
-                              if (!opened) _closeVaultInfo();
-                            },
-                            drawer: compact
-                                ? Drawer(
-                                    width: (width - ui.metrics.target).clamp(
-                                      0,
-                                      KLayout.entryList,
+                        child: Scaffold(
+                          key: _scaffold,
+                          backgroundColor: ui.liquid
+                              ? Colors.transparent
+                              : ui.colors.surface,
+                          drawerScrimColor: ui.colors.scrim,
+                          onDrawerChanged: (opened) {
+                            if (!opened) _closeVaultInfo();
+                          },
+                          drawer: compact
+                              ? Drawer(
+                                  width: (width - ui.metrics.target).clamp(
+                                    0,
+                                    KLayout.entryList,
+                                  ),
+                                  backgroundColor: ui.liquid
+                                      ? Colors.transparent
+                                      : ui.colors.container,
+                                  elevation: 0,
+                                  shadowColor: Colors.transparent,
+                                  surfaceTintColor: Colors.transparent,
+                                  shape: const RoundedRectangleBorder(
+                                    borderRadius:
+                                        BorderRadiusDirectional.horizontal(
+                                          end: Radius.circular(KRadius.dialog),
+                                        ),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  semanticLabel: '导航菜单',
+                                  child: _navigation(
+                                    context,
+                                    rail: false,
+                                    drawer: true,
+                                  ),
+                                )
+                              : null,
+                          body: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (!compact) ...[
+                                SizedBox(
+                                  width: rail ? KLayout.rail : KLayout.sidebar,
+                                  child: _pauseBrowse(
+                                    _navigation(
+                                      context,
+                                      rail: rail,
+                                      drawer: false,
                                     ),
-                                    backgroundColor: ui.liquid
-                                        ? Colors.transparent
-                                        : ui.colors.container,
-                                    elevation: 0,
-                                    shadowColor: Colors.transparent,
-                                    surfaceTintColor: Colors.transparent,
-                                    shape: const RoundedRectangleBorder(
-                                      borderRadius:
-                                          BorderRadiusDirectional.horizontal(
-                                            end: Radius.circular(
-                                              KRadius.dialog,
-                                            ),
-                                          ),
-                                    ),
-                                    clipBehavior: Clip.antiAlias,
-                                    semanticLabel: '导航菜单',
-                                    child: SafeArea(
-                                      child: _navigation(
-                                        context,
-                                        rail: false,
-                                        drawer: true,
-                                      ),
-                                    ),
-                                  )
-                                : null,
-                            body: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                if (!compact) ...[
+                                  ),
+                                ),
+                                paneDivider,
+                              ],
+                              if (list != null)
+                                if (single)
+                                  Expanded(child: list)
+                                else ...[
                                   SizedBox(
-                                    width: rail
-                                        ? KLayout.rail
-                                        : KLayout.sidebar,
-                                    child: _pauseBrowse(
-                                      _navigation(
-                                        context,
-                                        rail: rail,
-                                        drawer: false,
-                                      ),
-                                    ),
+                                    width: KLayout.entryList,
+                                    child: list,
                                   ),
                                   paneDivider,
                                 ],
-                                if (list != null)
-                                  if (single)
-                                    Expanded(child: list)
-                                  else ...[
-                                    SizedBox(
-                                      width: KLayout.entryList,
-                                      child: list,
-                                    ),
-                                    paneDivider,
-                                  ],
-                                if (draft != null)
-                                  Expanded(
-                                    child: KGlassSurface.workspaceStage(
-                                      ui,
-                                      child: _WorkspaceDraftEditor(
-                                        key: _editorKey,
-                                        session: _start!.session,
-                                        host: widget.host,
-                                        draft: draft,
-                                        root: _start!.groups,
-                                        tags: _start!.tags,
-                                        entry: _selected?.id == draft.entryId
-                                            ? _selected
-                                            : null,
-                                        compact: compact,
-                                        single: single,
-                                        onClose: _closeDraft,
-                                        onSave: _saveDraft,
-                                        saveBlock: _saveBlock,
-                                        onReloadLatest: _reloadLatest,
-                                        onOpenGenerator: _openDraftGenerator,
-                                        onHistoryChanged:
-                                            widget.onEditMenuChanged,
-                                      ),
-                                    ),
-                                  )
-                                else if (!single || !showList)
-                                  Expanded(
-                                    child: KGlassSurface.workspaceStage(
-                                      ui,
-                                      child: reader,
+                              if (draft != null)
+                                Expanded(
+                                  child: KGlassSurface.workspaceStage(
+                                    ui,
+                                    child: _WorkspaceDraftEditor(
+                                      key: _editorKey,
+                                      session: _start!.session,
+                                      host: widget.host,
+                                      draft: draft,
+                                      root: _start!.groups,
+                                      tags: _start!.tags,
+                                      entry: _selected?.id == draft.entryId
+                                          ? _selected
+                                          : null,
+                                      compact: compact,
+                                      single: single,
+                                      onClose: _closeDraft,
+                                      onSave: _saveDraft,
+                                      saveBlock: _saveBlock,
+                                      onReloadLatest: _reloadLatest,
+                                      onOpenGenerator: _openDraftGenerator,
+                                      onHistoryChanged:
+                                          widget.onEditMenuChanged,
                                     ),
                                   ),
-                              ],
-                            ),
+                                )
+                              else if (!single || !showList)
+                                Expanded(
+                                  child: KGlassSurface.workspaceStage(
+                                    ui,
+                                    child: reader,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                       ),
-                      if (readerMedia != null) ...[
-                        KModalScrim(
-                          semanticsLabel: '关闭阅读面板',
-                          onDismiss: _closeReaderMedia,
+                    ),
+                    if (readerMedia != null) ...[
+                      KModalScrim(
+                        semanticsLabel: '关闭阅读面板',
+                        onDismiss: _closeReaderMedia,
+                      ),
+                      switch (readerMedia) {
+                        _ReadHistoryRequest request => _WorkspaceHistoryPanel(
+                          key: _historyPanelKey,
+                          request: request,
+                          session: _start!.session,
+                          compact: compact,
+                          host: widget.host,
+                          onClose: _closeReaderMedia,
+                          canDelete: _canWrite && _selected?.recycled == false,
+                          onDeleted: _refreshSnapshot,
                         ),
-                        switch (readerMedia) {
-                          _ReadHistoryRequest request => _WorkspaceHistoryPanel(
-                            key: _historyPanelKey,
+                        _ReadAttachmentRequest request =>
+                          _WorkspaceAttachmentPreview(
                             request: request,
                             session: _start!.session,
                             compact: compact,
-                            host: widget.host,
                             onClose: _closeReaderMedia,
-                            canDelete:
-                                _canWrite && _selected?.recycled == false,
-                            onDeleted: _refreshSnapshot,
                           ),
-                          _ReadAttachmentRequest request =>
-                            _WorkspaceAttachmentPreview(
-                              request: request,
-                              session: _start!.session,
-                              compact: compact,
-                              onClose: _closeReaderMedia,
-                            ),
-                        },
-                      ],
-                      if (structure != null) ...[
-                        const KModalScrim(dismissible: false),
-                        _WorkspaceStructureTask(
-                          key: _structureKey,
-                          request: structure,
-                          session: _start!.session,
-                          compact: compact,
-                          host: widget.host,
-                          onClose: _closeStructure,
-                          onSaved: _structureSaved,
-                        ),
-                      ],
-                      if (_generatorOpen) ...[
-                        KModalScrim(
-                          semanticsLabel: '关闭密码生成器',
-                          onDismiss: () => _closeGenerator(compact: compact),
-                        ),
-                        PasswordGeneratorPanel(
-                          session: _start!.session,
-                          host: widget.host,
-                          compact: compact,
-                          onClose: () => _closeGenerator(compact: compact),
-                          onUse: draft == null
-                              ? null
-                              : (candidate) {
-                                  if (_editorKey.currentState?.fillPassword(
-                                        candidate,
-                                      ) ??
-                                      false) {
-                                    _closeGenerator(compact: compact);
-                                  }
-                                },
-                        ),
-                      ],
-                      if (_tagSheet) ...[
-                        KModalScrim(
-                          semanticsLabel: '关闭标签筛选',
-                          onDismiss: _closeTagSheet,
-                        ),
-                        SafeArea(
-                          child: _TagSheet(
-                            tags: _start?.tags ?? [],
-                            scope: _scope,
-                            onClose: _closeTagSheet,
-                            onPick: _tag,
-                          ),
-                        ),
-                      ],
+                      },
                     ],
-                  ),
-                ),
-              ],
+                    if (structure != null) ...[
+                      const KModalScrim(dismissible: false),
+                      _WorkspaceStructureTask(
+                        key: _structureKey,
+                        request: structure,
+                        session: _start!.session,
+                        compact: compact,
+                        host: widget.host,
+                        onClose: _closeStructure,
+                        onSaved: _structureSaved,
+                      ),
+                    ],
+                    if (_generatorOpen) ...[
+                      KModalScrim(
+                        semanticsLabel: '关闭密码生成器',
+                        onDismiss: () => _closeGenerator(compact: compact),
+                      ),
+                      PasswordGeneratorPanel(
+                        session: _start!.session,
+                        host: widget.host,
+                        compact: compact,
+                        onClose: () => _closeGenerator(compact: compact),
+                        onUse: draft == null
+                            ? null
+                            : (candidate) {
+                                if (_editorKey.currentState?.fillPassword(
+                                      candidate,
+                                    ) ??
+                                    false) {
+                                  _closeGenerator(compact: compact);
+                                }
+                              },
+                      ),
+                    ],
+                    if (_tagSheet) ...[
+                      KModalScrim(
+                        semanticsLabel: '关闭标签筛选',
+                        onDismiss: _closeTagSheet,
+                      ),
+                      _TagSheet(
+                        tags: _start?.tags ?? [],
+                        scope: _scope,
+                        onClose: _closeTagSheet,
+                        onPick: _tag,
+                      ),
+                    ],
+                  ],
+                );
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_saveBlock case final block? when draft == null) ...[
+                      if (chrome.top > 0)
+                        SizedBox(
+                          height: chrome.top,
+                          child: const KWindowDragArea(),
+                        ),
+                      Padding(
+                        padding: EdgeInsetsDirectional.fromSTEB(
+                          KSpace.md + chrome.start,
+                          KWindowChrome.topBarSpacing(
+                                context,
+                                fallback: KSpace.md,
+                              ) -
+                              chrome.top,
+                          KSpace.md + chrome.end,
+                          0,
+                        ),
+                        child: _SaveBlockBanner(
+                          kind: block,
+                          onReload: _reloadLatest,
+                        ),
+                      ),
+                    ],
+                    Expanded(
+                      child: hasBanner
+                          ? KWindowChrome.consume(
+                              top: true,
+                              child: workspaceStack,
+                            )
+                          : workspaceStack,
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -1026,36 +1039,44 @@ class _EmptyReader extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: KIconSize.entrySlotDetail,
-            height: KIconSize.entrySlotDetail,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: ui.liquid
-                  ? c.surface.withValues(alpha: .62)
-                  : c.containerHigh,
-              borderRadius: BorderRadius.circular(KRadius.emptyMark),
-              border: Border.all(
-                color: ui.liquid ? c.outline.withValues(alpha: .48) : c.outline,
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        KWindowChrome.titlebarDragBand(context),
+        Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: KIconSize.entrySlotDetail,
+                height: KIconSize.entrySlotDetail,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: ui.liquid
+                      ? c.surface.withValues(alpha: .62)
+                      : c.containerHigh,
+                  borderRadius: BorderRadius.circular(KRadius.emptyMark),
+                  border: Border.all(
+                    color: ui.liquid
+                        ? c.outline.withValues(alpha: .48)
+                        : c.outline,
+                  ),
+                ),
+                child: IdentityGlyphIcon(
+                  IdentityGlyph.vault,
+                  size: KIconSize.emptyMarkArt,
+                  color: c.onSurfaceVariant,
+                ),
               ),
-            ),
-            child: IdentityGlyphIcon(
-              IdentityGlyph.vault,
-              size: KIconSize.emptyMarkArt,
-              color: c.onSurfaceVariant,
-            ),
+              const SizedBox(height: KSpace.md),
+              Text(
+                '尚未选择条目',
+                style: ui.style(ui.type.body, color: c.onSurfaceVariant),
+              ),
+            ],
           ),
-          const SizedBox(height: KSpace.md),
-          Text(
-            '尚未选择条目',
-            style: ui.style(ui.type.body, color: c.onSurfaceVariant),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

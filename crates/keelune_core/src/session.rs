@@ -3,11 +3,13 @@
 //! 时间由调用方传入（毫秒），Rust 决定截止时间，平台不比较 token。
 
 pub(crate) mod access;
+mod clipboard;
 pub mod close;
 mod create;
 pub mod draft;
 mod export;
 pub mod generator;
+mod receipt_diagnostics;
 pub mod save;
 pub mod structure;
 pub mod totp;
@@ -21,11 +23,17 @@ use keelune_platform::*;
 #[cfg(test)]
 use std::path::Path;
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use keepass::Database;
 use zeroize::Zeroizing;
 
+use crate::diagnostics::{
+    DIAGNOSTIC_EXPORT_EXTENSION, DIAGNOSTIC_EXPORT_SUGGESTED_NAME, DIAGNOSTICS_DIR_NAME,
+    DiagnosticClearError, DiagnosticEvent, DiagnosticExportError, DiagnosticExportOutcome,
+    DiagnosticLevel, DiagnosticLogger, DiagnosticOp, DiagnosticOutcome, DiagnosticReason,
+    DiagnosticStage, DiagnosticStatus, reason_from_file_error, reason_from_keychain_error,
+};
 use crate::kdbx::{self, ReadError};
 use crate::recent::{QuickUnlock, RecentVault, RecentVaults};
 
@@ -78,12 +86,14 @@ fn decode_quick(bytes: &[u8], version: u32) -> Option<Zeroizing<[u8; 32]>> {
 enum PendingQuick {
     Enable {
         token: Token,
+        op_id: u64,
         id: String,
         quick: QuickUnlock,
         claimed: bool,
     },
     Unlock {
         token: Token,
+        op_id: u64,
         id: String,
         quick: QuickUnlock,
     },
@@ -243,7 +253,9 @@ struct Clip {
     claimed: bool,
     pending_feedback: Option<(ClipboardSource, ClipboardField)>,
     token: Token,
+    op_id: u64,
     owner: Option<String>,
+    vault_id: Option<String>,
     written_at_ms: u64,
     clear_at_ms: u64,
 }
@@ -294,20 +306,46 @@ struct Unlocked {
     digest: Zeroizing<[u8; 32]>,
 }
 
+struct PendingDiagnosticExport {
+    token: Token,
+    op_id: u64,
+    phase: DiagnosticExportPhase,
+}
+
+enum DiagnosticExportPhase {
+    Choosing,
+    Writing { grant: String, claimed: bool },
+}
+
+impl PendingDiagnosticExport {
+    fn receipt_token(&self) -> Token {
+        self.token
+    }
+
+    fn uses_grant(&self, grant: &str) -> bool {
+        matches!(&self.phase, DiagnosticExportPhase::Writing { grant: live, .. } if live == grant)
+    }
+}
+
 #[derive(Default)]
 struct State {
     access: AccessState,
     epoch: u64,
     next_token: Token,
+    diagnostics: Arc<DiagnosticLogger>,
 
     create: Option<PendingCreate>,
     retired_new_writes: std::collections::HashMap<Token, String>,
+    pending_diagnostic_export: Option<PendingDiagnosticExport>,
+    last_diagnostic_export: Option<DiagnosticExportOutcome>,
     unlocked: Option<Unlocked>,
     pending_save: Option<save::Pending>,
     save_block: Option<save::SaveBlock>,
     close_request: Option<close::PendingClose>,
     completed_close_requests: std::collections::VecDeque<String>,
     clip: Option<Clip>,
+    pending_timeout_notice: Option<Token>,
+    receipt_diagnostics: receipt_diagnostics::ReceiptDiagnostics,
     idle_ms: u64,
     clipboard_ms: u64,
     /// 锁屏或睡眠时锁定（应用设置，默认开启）。
@@ -354,19 +392,77 @@ impl State {
     }
 
     fn revoke_quick(&mut self) {
-        if let Some(PendingQuick::Enable {
-            token,
-            quick,
-            claimed: true,
-            ..
-        }) = self.quick.take()
-        {
-            self.retired_writes.insert(token, quick.account);
+        let (token, op, op_id, vault_id) = match self.quick.take() {
+            Some(PendingQuick::Enable {
+                token,
+                op_id,
+                id,
+                quick,
+                claimed: true,
+            }) => {
+                self.retired_writes.insert(token, quick.account);
+                (token, DiagnosticOp::QuickUnlockEnroll, op_id, id)
+            }
+            Some(PendingQuick::Unlock {
+                token, op_id, id, ..
+            }) => (token, DiagnosticOp::UnlockQuick, op_id, id),
+            _ => return,
+        };
+        self.receipt_diagnostics
+            .remember(token, op, op_id, Some(vault_id));
+    }
+
+    fn record_late_receipt(
+        &mut self,
+        token: Token,
+        op: DiagnosticOp,
+        system_error: Option<SystemErrorDetail>,
+    ) {
+        if let Some((op_id, vault_id)) = self.receipt_diagnostics.take(token, op) {
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::WARN,
+                    op,
+                    DiagnosticStage::LateReceipt,
+                    DiagnosticOutcome::Revoked,
+                    op_id,
+                )
+                .vault(vault_id)
+                .system_error(system_error),
+            );
         }
     }
 
     fn lock(&mut self, reply: &mut Reply, reason: LockReason) -> Vec<String> {
         self.epoch += 1;
+        let vault_id = self.access.target.as_ref().map(|v| v.id.clone());
+        let had_unlocked = self.unlocked.is_some();
+        let should_log_lock =
+            had_unlocked || (reason != LockReason::Switched && vault_id.is_some());
+        let lock_reason = match reason {
+            LockReason::Manual => DiagnosticReason::LockManual,
+            LockReason::Idle => DiagnosticReason::LockIdle,
+            LockReason::ScreenLocked => DiagnosticReason::LockScreenLocked,
+            LockReason::Sleep => DiagnosticReason::LockSleep,
+            LockReason::Switched => DiagnosticReason::LockSwitched,
+        };
+        let lock_op_id = if should_log_lock {
+            let op_id = self.diagnostics.next_op_id();
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::Lock,
+                    DiagnosticStage::Request,
+                    DiagnosticOutcome::Started,
+                    op_id,
+                )
+                .vault(vault_id.clone())
+                .reason(Some(lock_reason)),
+            );
+            Some(op_id)
+        } else {
+            None
+        };
         self.revoke_access();
         let mut refs = self.revoke_creation(reply);
         self.save_block = None;
@@ -377,7 +473,9 @@ impl State {
             if let Some(picker) = unlocked.draft_picker.take() {
                 refs.extend(picker.cleanup());
             }
-            unlocked.discard_export(reply);
+            if let Some(export) = unlocked.pending_export.take() {
+                export.revoke(self, reply);
+            }
             refs.extend(
                 unlocked
                     .credential_picker
@@ -385,17 +483,40 @@ impl State {
             );
         }
         self.revoke_save(reply);
-        if let Some(clip) = self.clip.take()
-            && let Some(owner) = clip.owner
-        {
-            reply.effects.push(Effect::ClipboardClearIfToken {
-                clipboard_token: owner,
-            });
-        }
+        self.pending_timeout_notice = None;
+        self.retire_clip(lock_reason, &mut reply.effects);
         if was_unlocked || (reason != LockReason::Switched && self.access.target.is_some()) {
             reply.events.push(Event::Locked(reason));
         }
+        if let Some(op_id) = lock_op_id {
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::Lock,
+                    DiagnosticStage::FinalAllow,
+                    DiagnosticOutcome::Allowed,
+                    op_id,
+                )
+                .vault(vault_id)
+                .reason(Some(lock_reason)),
+            );
+        }
         refs
+    }
+
+    fn claim_diagnostic_export_effect(&mut self, token: Token) -> bool {
+        let Some(export) = self
+            .pending_diagnostic_export
+            .as_mut()
+            .filter(|export| export.token == token)
+        else {
+            return false;
+        };
+        if let DiagnosticExportPhase::Writing { claimed, .. } = &mut export.phase {
+            !std::mem::replace(claimed, true)
+        } else {
+            false
+        }
     }
 }
 
@@ -410,6 +531,7 @@ struct LocalData {
 pub struct Core {
     state: Mutex<State>,
     local_data: OnceLock<LocalData>,
+    diagnostics: Arc<DiagnosticLogger>,
 }
 
 impl Default for Core {
@@ -420,14 +542,17 @@ impl Default for Core {
 
 impl Core {
     pub fn new() -> Self {
+        let diagnostics = Arc::new(DiagnosticLogger::new());
         Self {
             state: Mutex::new(State {
                 idle_ms: DEFAULT_IDLE_MS,
                 clipboard_ms: DEFAULT_CLIPBOARD_MS,
                 lock_on_system: true,
+                diagnostics: Arc::clone(&diagnostics),
                 ..State::default()
             }),
             local_data: OnceLock::new(),
+            diagnostics,
         }
     }
 
@@ -437,9 +562,13 @@ impl Core {
         self.local_data
             .get_or_init(|| {
                 let settings = crate::AppSettings::load(app_data_dir.clone());
+                let stored = settings.snapshot();
+                self.diagnostics.configure(
+                    app_data_dir.join(DIAGNOSTICS_DIR_NAME),
+                    stored.diagnostic_logging_enabled,
+                );
                 let workspace = workspace::WorkspaceMetadata::load(app_data_dir.clone());
                 let (recent, corrupted) = RecentVaults::load(app_data_dir);
-                let stored = settings.snapshot();
                 self.with(|s| {
                     s.change_idle_timeout(stored.idle_timeout);
                     s.change_clipboard_timeout(stored.clipboard_timeout);
@@ -476,45 +605,187 @@ impl Core {
 
     /// 修改配色风格并保存；未初始化或保存失败时返回 false。
     pub fn set_color_style(&self, style: crate::ColorStyle) -> bool {
-        self.stored_settings()
-            .is_some_and(|s| s.set_color_style(style).is_ok())
+        self.update_settings_logged(DiagnosticReason::SettingColorStyle, |s| {
+            s.color_style = style
+        })
     }
 
     pub fn set_appearance_mode(&self, mode: crate::AppearanceMode) -> bool {
-        self.update_settings(|s| s.appearance_mode = mode)
+        self.update_settings_logged(DiagnosticReason::SettingAppearanceMode, |s| {
+            s.appearance_mode = mode
+        })
     }
 
     pub fn set_surface_material(&self, material: crate::SurfaceMaterial) -> bool {
-        self.update_settings(|s| s.surface_material = material)
+        self.update_settings_logged(DiagnosticReason::SettingSurfaceMaterial, |s| {
+            s.surface_material = material
+        })
     }
 
     pub fn set_icon_pack(&self, pack: crate::IconPack) -> bool {
-        self.update_settings(|s| s.icon_pack = pack)
+        self.update_settings_logged(DiagnosticReason::SettingIconPack, |s| s.icon_pack = pack)
     }
 
     pub fn set_idle_timeout(&self, timeout: crate::IdleTimeout) -> bool {
-        self.update_settings_then(
+        self.update_settings_then_logged(
+            DiagnosticReason::SettingIdleTimeout,
             |s| s.idle_timeout = timeout,
             || self.with(|state| state.change_idle_timeout(timeout)),
         )
     }
 
     pub fn set_lock_on_screen_sleep(&self, enabled: bool) -> bool {
-        self.update_settings_then(
+        self.update_settings_then_logged(
+            DiagnosticReason::SettingLockOnScreenSleep,
             |s| s.lock_on_screen_sleep = enabled,
             || self.set_lock_on_system(enabled),
         )
     }
 
     pub fn set_clipboard_timeout(&self, timeout: crate::ClipboardTimeout) -> bool {
-        self.update_settings_then(
+        self.update_settings_then_logged(
+            DiagnosticReason::SettingClipboardTimeout,
             |s| s.clipboard_timeout = timeout,
             || self.with(|state| state.change_clipboard_timeout(timeout)),
         )
     }
 
-    fn update_settings(&self, change: impl FnOnce(&mut crate::SettingsSnapshot)) -> bool {
-        self.update_settings_then(change, || {})
+    pub fn set_diagnostic_logging_enabled(&self, enabled: bool) -> bool {
+        let op_id = self.diagnostics.next_op_id();
+        if self.diagnostics.is_enabled() {
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::SettingsSave,
+                    DiagnosticStage::Request,
+                    DiagnosticOutcome::Started,
+                    op_id,
+                )
+                .reason(Some(DiagnosticReason::SettingDiagnosticLogging)),
+            );
+        }
+        let ok = self.update_settings_then(
+            |s| s.diagnostic_logging_enabled = enabled,
+            || self.diagnostics.set_enabled(enabled),
+        );
+        if ok && enabled {
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::SettingsSave,
+                    DiagnosticStage::OsOutcome,
+                    DiagnosticOutcome::Succeeded,
+                    op_id,
+                )
+                .reason(Some(DiagnosticReason::SettingDiagnosticLogging)),
+            );
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::SettingsSave,
+                    DiagnosticStage::RustDecision,
+                    DiagnosticOutcome::Succeeded,
+                    op_id,
+                )
+                .reason(Some(DiagnosticReason::SettingDiagnosticLogging)),
+            );
+        } else if !ok && self.diagnostics.is_enabled() {
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::ERROR,
+                    DiagnosticOp::SettingsSave,
+                    DiagnosticStage::OsOutcome,
+                    DiagnosticOutcome::Failed,
+                    op_id,
+                )
+                .reason(Some(DiagnosticReason::SettingDiagnosticLogging)),
+            );
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::ERROR,
+                    DiagnosticOp::SettingsSave,
+                    DiagnosticStage::RustDecision,
+                    DiagnosticOutcome::Failed,
+                    op_id,
+                )
+                .reason(Some(DiagnosticReason::Io)),
+            );
+        }
+        ok
+    }
+
+    pub fn has_diagnostic_logs(&self) -> bool {
+        self.diagnostics.has_logs()
+    }
+
+    pub fn diagnostic_status(&self) -> DiagnosticStatus {
+        let (export_in_progress, last_export) = self.with(|state| {
+            (
+                state.pending_diagnostic_export.is_some(),
+                state.last_diagnostic_export,
+            )
+        });
+        DiagnosticStatus {
+            enabled: self.diagnostics.is_enabled(),
+            has_logs: self.diagnostics.has_logs_state().ok(),
+            clearing: self.diagnostics.is_clearing(),
+            export_in_progress,
+            last_export,
+        }
+    }
+
+    pub fn export_diagnostic_logs(&self) -> Result<Reply, DiagnosticExportError> {
+        if self.diagnostics.is_clearing() {
+            return Err(DiagnosticExportError::Busy);
+        }
+        self.with(|state| {
+            if state.access.stopped || !state.access.started {
+                return Err(DiagnosticExportError::Unavailable);
+            }
+            if state.pending_diagnostic_export.is_some() {
+                return Err(DiagnosticExportError::Busy);
+            }
+            match self.diagnostics.has_logs_state() {
+                Ok(true) => {}
+                Ok(false) => return Err(DiagnosticExportError::NoLogs),
+                Err(err) => return Err(DiagnosticExportError::File(err)),
+            }
+            let op_id = self.diagnostics.next_op_id();
+            let token = state.token();
+            state.last_diagnostic_export = None;
+            state.pending_diagnostic_export = Some(PendingDiagnosticExport {
+                token,
+                op_id,
+                phase: DiagnosticExportPhase::Choosing,
+            });
+            self.diagnostics.record(DiagnosticEvent::new(
+                DiagnosticLevel::INFO,
+                DiagnosticOp::DiagnosticExport,
+                DiagnosticStage::Request,
+                DiagnosticOutcome::Started,
+                op_id,
+            ));
+            Ok(Reply {
+                effects: vec![Effect::PickSaveFile {
+                    token,
+                    suggested_name: DIAGNOSTIC_EXPORT_SUGGESTED_NAME.to_owned(),
+                    extensions: vec![DIAGNOSTIC_EXPORT_EXTENSION.to_owned()],
+                }],
+                events: Vec::new(),
+            })
+        })
+    }
+
+    pub fn clear_diagnostic_logs(&self) -> Result<(), DiagnosticClearError> {
+        self.diagnostics.clear()
+    }
+
+    fn update_settings_logged(
+        &self,
+        setting: DiagnosticReason,
+        change: impl FnOnce(&mut crate::SettingsSnapshot),
+    ) -> bool {
+        self.update_settings_then_logged(setting, change, || {})
     }
 
     // 保存时不获取会话锁。提交后按设置锁 → 会话锁的顺序发布运行设置。
@@ -525,6 +796,70 @@ impl Core {
     ) -> bool {
         self.stored_settings()
             .is_some_and(|s| s.update_then(change, after_commit).is_ok())
+    }
+
+    fn update_settings_then_logged(
+        &self,
+        setting: DiagnosticReason,
+        change: impl FnOnce(&mut crate::SettingsSnapshot),
+        after_commit: impl FnOnce(),
+    ) -> bool {
+        let op_id = self.diagnostics.next_op_id();
+        self.diagnostics.record(
+            DiagnosticEvent::new(
+                DiagnosticLevel::INFO,
+                DiagnosticOp::SettingsSave,
+                DiagnosticStage::Request,
+                DiagnosticOutcome::Started,
+                op_id,
+            )
+            .reason(Some(setting)),
+        );
+        let ok = self.update_settings_then(change, after_commit);
+        if ok {
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::SettingsSave,
+                    DiagnosticStage::OsOutcome,
+                    DiagnosticOutcome::Succeeded,
+                    op_id,
+                )
+                .reason(Some(setting)),
+            );
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::SettingsSave,
+                    DiagnosticStage::RustDecision,
+                    DiagnosticOutcome::Succeeded,
+                    op_id,
+                )
+                .reason(Some(setting)),
+            );
+        } else {
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::ERROR,
+                    DiagnosticOp::SettingsSave,
+                    DiagnosticStage::OsOutcome,
+                    DiagnosticOutcome::Failed,
+                    op_id,
+                )
+                .reason(Some(setting)),
+            );
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::ERROR,
+                    DiagnosticOp::SettingsSave,
+                    DiagnosticStage::RustDecision,
+                    DiagnosticOutcome::Failed,
+                    op_id,
+                )
+                .reason(Some(DiagnosticReason::Io)),
+            );
+        }
+        ok
     }
 
     /// 运行设置变更后，向会话宿主发布重算后的最早唤醒时间。
@@ -542,13 +877,36 @@ impl Core {
     }
 
     fn begin_enrollment(&self, s: &mut State, vault: &RecentVault, reply: &mut Reply) {
+        let op_id = self.diagnostics.next_op_id();
         if s.quick.is_some() {
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::WARN,
+                    DiagnosticOp::QuickUnlockEnroll,
+                    DiagnosticStage::Request,
+                    DiagnosticOutcome::Blocked,
+                    op_id,
+                )
+                .vault(Some(vault.id.clone()))
+                .reason(Some(DiagnosticReason::Busy)),
+            );
             reply
                 .events
                 .push(Event::QuickUnlockEnableFailed(QuickUnlockError::Busy));
             return;
         }
         let Some(digest) = s.unlocked.as_ref().map(|u| u.digest.clone()) else {
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::WARN,
+                    DiagnosticOp::QuickUnlockEnroll,
+                    DiagnosticStage::Request,
+                    DiagnosticOutcome::Blocked,
+                    op_id,
+                )
+                .vault(Some(vault.id.clone()))
+                .reason(Some(DiagnosticReason::QuickUnlockUnavailable)),
+            );
             reply.events.push(Event::QuickUnlockEnableFailed(
                 QuickUnlockError::NotAvailable,
             ));
@@ -561,6 +919,16 @@ impl Core {
             account: uuid::Uuid::new_v4().to_string(),
             version: previous.map_or(1, |q| q.version.wrapping_add(1)),
         };
+        self.diagnostics.record(
+            DiagnosticEvent::new(
+                DiagnosticLevel::INFO,
+                DiagnosticOp::QuickUnlockEnroll,
+                DiagnosticStage::DeviceAuth,
+                DiagnosticOutcome::Started,
+                op_id,
+            )
+            .vault(Some(vault.id.clone())),
+        );
         reply.effects.push(Effect::KeychainPut {
             account: quick.account.clone(),
             policy: KeychainPolicy::BiometryCurrentSet,
@@ -569,6 +937,7 @@ impl Core {
         });
         s.quick = Some(PendingQuick::Enable {
             token,
+            op_id,
             id: vault.id.clone(),
             quick,
             claimed: false,
@@ -580,7 +949,19 @@ impl Core {
         self.cancel_quick_file(s, reply);
         let Some(recent) = self.recent() else { return };
         if let Some(q) = recent.registration(&vault.id) {
+            let op_id = self.diagnostics.next_op_id();
             if recent.register(vault, None).is_err() {
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::ERROR,
+                        DiagnosticOp::QuickUnlockDisable,
+                        DiagnosticStage::RustVerify,
+                        DiagnosticOutcome::Failed,
+                        op_id,
+                    )
+                    .vault(Some(vault.id.clone()))
+                    .reason(Some(DiagnosticReason::RecentSaveFailed)),
+                );
                 reply.events.push(Event::RecentSaveFailed);
                 return;
             }
@@ -589,6 +970,16 @@ impl Core {
             }
             s.access.suspended.remove(&vault.id);
             s.access.invalidated.remove(&vault.id);
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::QuickUnlockDisable,
+                    DiagnosticStage::DeviceAuth,
+                    DiagnosticOutcome::Succeeded,
+                    op_id,
+                )
+                .vault(Some(vault.id.clone())),
+            );
             reply.effects.push(Effect::KeychainDelete {
                 token: s.token(),
                 account: q.account,
@@ -614,10 +1005,16 @@ impl Core {
         reply
     }
 
-    fn finish_quick_store(&self, token: Token, result: Result<(), KeychainError>) -> Reply {
+    fn finish_quick_store(
+        &self,
+        token: Token,
+        result: Result<(), KeychainError>,
+        system_error: Option<SystemErrorDetail>,
+    ) -> Reply {
         self.with(|s| {
             let mut reply = Reply::default();
             if let Some(account) = s.retired_writes.remove(&token) {
+                s.record_late_receipt(token, DiagnosticOp::QuickUnlockEnroll, system_error);
                 if result.is_ok() {
                     reply.effects.push(Effect::KeychainDelete {
                         token: s.token(),
@@ -630,10 +1027,25 @@ impl Core {
             {
                 return reply;
             }
-            let Some(PendingQuick::Enable { id, quick, .. }) = s.quick.take() else {
+            let Some(PendingQuick::Enable {
+                op_id, id, quick, ..
+            }) = s.quick.take()
+            else {
                 unreachable!()
             };
             if let Err(e) = result {
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::ERROR,
+                        DiagnosticOp::QuickUnlockEnroll,
+                        DiagnosticStage::DeviceAuth,
+                        DiagnosticOutcome::Failed,
+                        op_id,
+                    )
+                    .vault(Some(id))
+                    .reason(Some(reason_from_keychain_error(e)))
+                    .system_error(system_error),
+                );
                 reply
                     .events
                     .push(Event::QuickUnlockEnableFailed(QuickUnlockError::Keychain(
@@ -641,6 +1053,16 @@ impl Core {
                     )));
                 return reply;
             }
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::QuickUnlockEnroll,
+                    DiagnosticStage::DeviceAuth,
+                    DiagnosticOutcome::Succeeded,
+                    op_id,
+                )
+                .vault(Some(id.clone())),
+            );
             let Some(recent) = self.recent() else {
                 return reply;
             };
@@ -655,6 +1077,16 @@ impl Core {
             let previous = recent.registration(&vault.id);
             match recent.register(&vault, Some(quick.clone())) {
                 Ok(()) => {
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::INFO,
+                            DiagnosticOp::QuickUnlockEnroll,
+                            DiagnosticStage::RustVerify,
+                            DiagnosticOutcome::Succeeded,
+                            op_id,
+                        )
+                        .vault(Some(id.clone())),
+                    );
                     if let Some(v) = s.access.target.as_mut().filter(|v| v.id == id) {
                         v.quick_unlock = Some(quick.clone());
                         s.access.suspended.remove(&v.id);
@@ -671,6 +1103,17 @@ impl Core {
                     reply.events.push(Event::QuickUnlockEnabled);
                 }
                 Err(_) => {
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::ERROR,
+                            DiagnosticOp::QuickUnlockEnroll,
+                            DiagnosticStage::RustVerify,
+                            DiagnosticOutcome::Failed,
+                            op_id,
+                        )
+                        .vault(Some(id))
+                        .reason(Some(DiagnosticReason::RecentSaveFailed)),
+                    );
                     reply.effects.push(Effect::KeychainDelete {
                         token: s.token(),
                         account: quick.account,
@@ -689,19 +1132,68 @@ impl Core {
         &self,
         token: Token,
         result: Result<Zeroizing<Vec<u8>>, KeychainError>,
+        system_error: Option<SystemErrorDetail>,
     ) -> Reply {
         self.with(|s| {
             let mut reply = Reply::default();
             if !matches!(&s.quick,Some(PendingQuick::Unlock{token:t,..}) if *t==token) {
+                s.record_late_receipt(token, DiagnosticOp::UnlockQuick, system_error);
                 return reply;
             }
-            let Some(PendingQuick::Unlock { id, quick, .. }) = s.quick.take() else {
+            let Some(PendingQuick::Unlock {
+                op_id, id, quick, ..
+            }) = s.quick.take()
+            else {
                 unreachable!()
             };
             let digest = match result {
-                Ok(bytes) => decode_quick(&bytes, quick.version),
-                Err(KeychainError::NotFound) => None,
+                Ok(bytes) => {
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::INFO,
+                            DiagnosticOp::UnlockQuick,
+                            DiagnosticStage::DeviceAuth,
+                            DiagnosticOutcome::Succeeded,
+                            op_id,
+                        )
+                        .vault(Some(id.clone())),
+                    );
+                    decode_quick(&bytes, quick.version)
+                }
+                Err(KeychainError::NotFound) => {
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::WARN,
+                            DiagnosticOp::UnlockQuick,
+                            DiagnosticStage::DeviceAuth,
+                            DiagnosticOutcome::Failed,
+                            op_id,
+                        )
+                        .vault(Some(id.clone()))
+                        .reason(Some(DiagnosticReason::KeychainNotFound))
+                        .system_error(system_error),
+                    );
+                    None
+                }
                 Err(e) => {
+                    let (level, outcome_kind) = if e == KeychainError::Cancelled {
+                        (DiagnosticLevel::INFO, DiagnosticOutcome::Cancelled)
+                    } else {
+                        (DiagnosticLevel::ERROR, DiagnosticOutcome::Failed)
+                    };
+                    s.access.last_failure_op_id.insert(id.clone(), op_id);
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            level,
+                            DiagnosticOp::UnlockQuick,
+                            DiagnosticStage::DeviceAuth,
+                            outcome_kind,
+                            op_id,
+                        )
+                        .vault(Some(id))
+                        .reason(Some(reason_from_keychain_error(e)))
+                        .system_error(system_error),
+                    );
                     if e != KeychainError::Cancelled && s.access.started {
                         s.issue(AccessIssueKind::Quick(QuickUnlockError::Keychain(e)));
                     }
@@ -716,8 +1208,20 @@ impl Core {
             };
             if let Some(digest) = digest {
                 let target = v.clone();
-                self.begin_unlock(s, &target, digest, true, &mut reply);
+                self.begin_unlock(s, &target, digest, true, Some(op_id), &mut reply);
             } else {
+                s.access.last_failure_op_id.insert(v.id.clone(), op_id);
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::WARN,
+                        DiagnosticOp::UnlockQuick,
+                        DiagnosticStage::RustVerify,
+                        DiagnosticOutcome::Failed,
+                        op_id,
+                    )
+                    .vault(Some(v.id.clone()))
+                    .reason(Some(DiagnosticReason::QuickUnlockInvalidated)),
+                );
                 let id = v.id.clone();
                 if let Some(r) = self.recent()
                     && r.registration(&id) == Some(quick.clone())
@@ -862,16 +1366,55 @@ impl Core {
         })
     }
 
+    fn release_late_file_receipt(
+        &self,
+        state: &mut State,
+        token: Token,
+        outcome: Outcome,
+        system_error: Option<SystemErrorDetail>,
+        reply: &mut Reply,
+    ) {
+        if let Some(
+            op @ (DiagnosticOp::AttachmentExport
+            | DiagnosticOp::CreateVault
+            | DiagnosticOp::DiagnosticExport
+            | DiagnosticOp::SafeSave),
+        ) = state.receipt_diagnostics.operation(token)
+        {
+            state.record_late_receipt(token, op, system_error);
+        }
+        match outcome {
+            Outcome::SaveFilePicked {
+                result: Ok(Some(grant)),
+                ..
+            } if !state.grant_is_owned(&grant.token) => {
+                reply
+                    .effects
+                    .push(Effect::DiscardSaveGrant { grant: grant.token });
+            }
+            Outcome::NewFileWritten { result, .. } => {
+                state.retired_new_writes.remove(&token);
+                if let Ok(file) = result {
+                    self.release_access_refs(state, vec![file.reference], reply);
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// Route the receipt to the operation that issued its token.
     pub fn report(&self, outcome: Outcome, now_ms: u64) -> Reply {
         self.track_access(|| self.report_inner(outcome, now_ms))
     }
 
     fn report_inner(&self, outcome: Outcome, now_ms: u64) -> Reply {
+        let (outcome, system_error) = outcome.into_parts();
         enum Receiver {
             Access,
             Create,
             Export,
+            DiagnosticExport,
+            LateFile(Token),
             Attachment,
             Credential,
             Save,
@@ -893,6 +1436,12 @@ impl Core {
                             .is_some_and(|save| save.receipt_token() == *token)
                         {
                             return Receiver::Save;
+                        }
+                        if matches!(
+                            state.receipt_diagnostics.operation(*token),
+                            Some(DiagnosticOp::CreateVault | DiagnosticOp::SafeSave)
+                        ) {
+                            return Receiver::LateFile(*token);
                         }
                     }
                     if let Some(vault) = &state.unlocked {
@@ -916,6 +1465,12 @@ impl Core {
             Outcome::SaveFilePicked { token, .. } | Outcome::NewFileWritten { token, .. } => {
                 Some(self.with(|state| {
                     if state
+                        .pending_diagnostic_export
+                        .as_ref()
+                        .is_some_and(|export| export.receipt_token() == *token)
+                    {
+                        Receiver::DiagnosticExport
+                    } else if state
                         .unlocked
                         .as_ref()
                         .and_then(|vault| vault.pending_export.as_ref())
@@ -928,22 +1483,40 @@ impl Core {
                         .is_some_and(|vault| vault.credential_picker.owns_token(*token))
                     {
                         Receiver::Credential
-                    } else {
+                    } else if state
+                        .create
+                        .as_ref()
+                        .is_some_and(|create| create.token == *token)
+                    {
                         Receiver::Create
+                    } else {
+                        Receiver::LateFile(*token)
                     }
                 }))
             }
             _ => None,
         };
         match route {
-            Some(Receiver::Access) => return self.report_access_receipt(outcome, now_ms),
-            Some(Receiver::Create) => return self.report_creation(outcome, now_ms),
-            Some(Receiver::Export) => return self.report_export_receipt(outcome),
+            Some(Receiver::Access) => {
+                return self.report_access_receipt(outcome, system_error, now_ms);
+            }
+            Some(Receiver::Create) => return self.report_creation(outcome, system_error, now_ms),
+            Some(Receiver::LateFile(token)) => {
+                return self.with(|state| {
+                    let mut reply = Reply::default();
+                    self.release_late_file_receipt(state, token, outcome, system_error, &mut reply);
+                    reply
+                });
+            }
+            Some(Receiver::Export) => return self.report_export_receipt(outcome, system_error),
+            Some(Receiver::DiagnosticExport) => {
+                return self.report_diagnostic_export_receipt(outcome, system_error);
+            }
             Some(Receiver::Attachment) => return self.report_attachment_receipt(outcome),
             Some(Receiver::Credential) => {
                 return self.with(|state| self.receive_credential_picker(state, outcome));
             }
-            Some(Receiver::Save) => return self.report_save_receipt(outcome),
+            Some(Receiver::Save) => return self.report_save_receipt(outcome, system_error),
             None => {}
         }
         let mut reply = Reply::default();
@@ -956,33 +1529,21 @@ impl Core {
             }),
             Outcome::KeychainDeleted { .. } => {} // A failed orphan cleanup is retried at the next sweep.
             Outcome::KeychainStored { token, result } => {
-                return self.finish_quick_store(token, result);
+                return self.finish_quick_store(token, result, system_error);
             }
             Outcome::KeychainRead { token, result } => {
-                return self.finish_quick_read(token, result);
+                return self.finish_quick_read(token, result, system_error);
             }
             Outcome::KeychainListed { token, result } => return self.finish_sweep(token, result),
             Outcome::ClipboardWritten {
                 token,
                 clipboard_token,
             } => self.with(|s| {
-                match s.clip.as_mut() {
-                    Some(clip) if clip.token == token && clip.claimed => {
-                        reply.events.extend(clip.finish_write(
-                            clipboard_token,
-                            now_ms,
-                            s.clipboard_ms,
-                        ));
-                    }
-                    _ => {
-                        if let Some(clipboard_token) = clipboard_token {
-                            reply
-                                .effects
-                                .push(Effect::ClipboardClearIfToken { clipboard_token });
-                        }
-                    }
-                }
+                s.finish_clipboard_write(token, clipboard_token, now_ms, &mut reply);
                 reply.effects.extend(s.wake());
+            }),
+            Outcome::ClipboardCleared { token, result } => self.with(|s| {
+                s.finish_clipboard_clear(token, result, system_error, &mut reply);
             }),
             Outcome::UrlOpened { token, opened } => self.with(|s| {
                 if let Some(vault) = s.unlocked.as_mut()
@@ -1001,17 +1562,228 @@ impl Core {
                 }
                 if s.clip
                     .as_ref()
-                    .is_some_and(|c| c.owner.is_some() && now_ms >= c.clear_at_ms)
-                    && let Some(clipboard_token) = s.clip.take().and_then(|c| c.owner)
+                    .is_some_and(|clip| clip.owner.is_some() && now_ms >= clip.clear_at_ms)
                 {
-                    reply
-                        .effects
-                        .push(Effect::ClipboardClearIfToken { clipboard_token });
-                    reply.events.push(Event::ClipboardCleared);
+                    s.retire_clip(DiagnosticReason::ClipboardTimeout, &mut reply.effects);
                 }
                 reply.effects.extend(s.wake());
             }),
             _ => unreachable!("file receipts use the owning operation"),
+        }
+        reply
+    }
+
+    fn report_diagnostic_export_receipt(
+        &self,
+        outcome: Outcome,
+        system_error: Option<SystemErrorDetail>,
+    ) -> Reply {
+        let mut reply = Reply::default();
+        enum Action {
+            Snapshot {
+                op_id: u64,
+                token: Token,
+                grant: SaveGrant,
+            },
+            None,
+        }
+        let action = self.with(|state| {
+            let token = match &outcome {
+                Outcome::SaveFilePicked { token, .. } | Outcome::NewFileWritten { token, .. } => {
+                    *token
+                }
+                _ => return Action::None,
+            };
+            let Some(mut export) = state
+                .pending_diagnostic_export
+                .take_if(|export| export.token == token)
+            else {
+                self.release_late_file_receipt(state, token, outcome, system_error, &mut reply);
+                return Action::None;
+            };
+            match (export.phase, outcome) {
+                (
+                    DiagnosticExportPhase::Choosing,
+                    Outcome::SaveFilePicked {
+                        token,
+                        result: Ok(Some(grant)),
+                    },
+                ) if token == export.token => {
+                    self.diagnostics.record(DiagnosticEvent::new(
+                        DiagnosticLevel::INFO,
+                        DiagnosticOp::DiagnosticExport,
+                        DiagnosticStage::SystemPick,
+                        DiagnosticOutcome::Succeeded,
+                        export.op_id,
+                    ));
+                    let next = state.token();
+                    let op_id = export.op_id;
+                    export.token = next;
+                    export.phase = DiagnosticExportPhase::Writing {
+                        grant: grant.token.clone(),
+                        claimed: false,
+                    };
+                    state.pending_diagnostic_export = Some(export);
+                    Action::Snapshot {
+                        op_id,
+                        token: next,
+                        grant,
+                    }
+                }
+                (
+                    DiagnosticExportPhase::Choosing,
+                    Outcome::SaveFilePicked {
+                        token,
+                        result: Ok(None),
+                    },
+                ) if token == export.token => {
+                    self.diagnostics.record(DiagnosticEvent::new(
+                        DiagnosticLevel::INFO,
+                        DiagnosticOp::DiagnosticExport,
+                        DiagnosticStage::SystemPick,
+                        DiagnosticOutcome::Cancelled,
+                        export.op_id,
+                    ));
+                    state.last_diagnostic_export = Some(DiagnosticExportOutcome::Cancelled);
+                    Action::None
+                }
+                (
+                    DiagnosticExportPhase::Choosing,
+                    Outcome::SaveFilePicked {
+                        token,
+                        result: Err(error),
+                    },
+                ) if token == export.token => {
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::ERROR,
+                            DiagnosticOp::DiagnosticExport,
+                            DiagnosticStage::SystemPick,
+                            DiagnosticOutcome::Failed,
+                            export.op_id,
+                        )
+                        .reason(Some(reason_from_file_error(error)))
+                        .system_error(system_error),
+                    );
+                    state.last_diagnostic_export = Some(DiagnosticExportOutcome::Failed(
+                        DiagnosticExportError::File(error),
+                    ));
+                    Action::None
+                }
+                (
+                    DiagnosticExportPhase::Writing { claimed: true, .. },
+                    Outcome::NewFileWritten { token, result },
+                ) if token == export.token => {
+                    match result {
+                        Ok(created) => {
+                            reply.effects.push(Effect::ReleaseReference {
+                                reference: created.reference,
+                            });
+                            self.diagnostics.record(DiagnosticEvent::new(
+                                DiagnosticLevel::INFO,
+                                DiagnosticOp::DiagnosticExport,
+                                DiagnosticStage::ExclusiveCreate,
+                                DiagnosticOutcome::Succeeded,
+                                export.op_id,
+                            ));
+                            self.diagnostics.record(DiagnosticEvent::new(
+                                DiagnosticLevel::INFO,
+                                DiagnosticOp::DiagnosticExport,
+                                DiagnosticStage::RustDecision,
+                                DiagnosticOutcome::Succeeded,
+                                export.op_id,
+                            ));
+                            state.last_diagnostic_export = Some(DiagnosticExportOutcome::Succeeded);
+                        }
+                        Err(FileError::OutcomeUncertain) => {
+                            self.diagnostics.record(
+                                DiagnosticEvent::new(
+                                    DiagnosticLevel::WARN,
+                                    DiagnosticOp::DiagnosticExport,
+                                    DiagnosticStage::ExclusiveCreate,
+                                    DiagnosticOutcome::Uncertain,
+                                    export.op_id,
+                                )
+                                .reason(Some(DiagnosticReason::OutcomeUncertain))
+                                .system_error(system_error),
+                            );
+                            state.last_diagnostic_export =
+                                Some(DiagnosticExportOutcome::OutcomeUncertain);
+                        }
+                        Err(error) => {
+                            self.diagnostics.record(
+                                DiagnosticEvent::new(
+                                    DiagnosticLevel::ERROR,
+                                    DiagnosticOp::DiagnosticExport,
+                                    DiagnosticStage::ExclusiveCreate,
+                                    DiagnosticOutcome::Failed,
+                                    export.op_id,
+                                )
+                                .reason(Some(reason_from_file_error(error)))
+                                .system_error(system_error),
+                            );
+                            state.last_diagnostic_export = Some(DiagnosticExportOutcome::Failed(
+                                DiagnosticExportError::File(error),
+                            ));
+                        }
+                    }
+                    Action::None
+                }
+                (phase, other) => {
+                    export.phase = phase;
+                    state.pending_diagnostic_export = Some(export);
+                    self.release_late_file_receipt(state, token, other, system_error, &mut reply);
+                    Action::None
+                }
+            }
+        });
+        if let Action::Snapshot {
+            op_id,
+            token,
+            grant,
+        } = action
+        {
+            match self.diagnostics.export_snapshot() {
+                Ok(bytes) => {
+                    self.diagnostics.record(DiagnosticEvent::new(
+                        DiagnosticLevel::INFO,
+                        DiagnosticOp::DiagnosticExport,
+                        DiagnosticStage::ExclusiveCreate,
+                        DiagnosticOutcome::Started,
+                        op_id,
+                    ));
+                    reply.effects.push(Effect::WriteNewFile {
+                        token,
+                        grant: grant.token,
+                        bytes: Zeroizing::new(bytes),
+                    });
+                }
+                Err(err) => {
+                    let reason = match err {
+                        DiagnosticExportError::NoLogs => DiagnosticReason::NoLogs,
+                        DiagnosticExportError::Busy => DiagnosticReason::Busy,
+                        DiagnosticExportError::Unavailable => DiagnosticReason::Io,
+                        DiagnosticExportError::File(fe) => reason_from_file_error(fe),
+                    };
+                    self.with(|state| {
+                        state.pending_diagnostic_export = None;
+                        state.last_diagnostic_export = Some(DiagnosticExportOutcome::Failed(err));
+                    });
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::WARN,
+                            DiagnosticOp::DiagnosticExport,
+                            DiagnosticStage::RustDecision,
+                            DiagnosticOutcome::Failed,
+                            op_id,
+                        )
+                        .reason(Some(reason)),
+                    );
+                    reply
+                        .effects
+                        .push(Effect::DiscardSaveGrant { grant: grant.token });
+                }
+            }
         }
         reply
     }
@@ -1021,6 +1793,9 @@ impl Core {
         self.with(|state| {
             if state.access.stopped {
                 return false;
+            }
+            if state.claim_diagnostic_export_effect(token) {
+                return true;
             }
             if let Some(clip) = state.clip.as_mut().filter(|clip| clip.token == token) {
                 return !std::mem::replace(&mut clip.claimed, true);
@@ -1046,43 +1821,6 @@ impl Core {
                 || state.claim_save_effect(token)
                 || state.claim_export_effect(token)
                 || state.claim_credential_key_write(token)
-        })
-    }
-}
-
-impl State {
-    fn copy_text(
-        &mut self,
-        text: Zeroizing<String>,
-        source: ClipboardSource,
-        field: ClipboardField,
-    ) -> Result<Reply, OpenError> {
-        if self.unlocked.is_none() {
-            return Err(OpenError::StaleSession);
-        }
-        let token = self.token();
-        let mut effects = vec![];
-        if let Some(owner) = self.clip.take().and_then(|c| c.owner) {
-            effects.push(Effect::ClipboardClearIfToken {
-                clipboard_token: owner,
-            });
-        }
-        self.clip = Some(Clip {
-            token,
-            claimed: false,
-            pending_feedback: Some((source, field)),
-            owner: None,
-            written_at_ms: 0,
-            clear_at_ms: u64::MAX,
-        });
-        effects.push(Effect::ClipboardWrite {
-            token,
-            text,
-            concealed: true,
-        });
-        Ok(Reply {
-            effects,
-            events: vec![],
         })
     }
 }
@@ -1305,11 +2043,12 @@ pub(crate) mod tests {
             vec![Effect::WakeAt { at_ms: 16_000 }]
         );
         let reply = core.report(Outcome::Woke, 16_000);
-        assert_eq!(reply.events, vec![Event::ClipboardCleared]);
+        assert!(reply.events.is_empty());
         assert_eq!(
             reply.effects,
             vec![
                 Effect::ClipboardClearIfToken {
+                    token,
                     clipboard_token: "copy".into()
                 },
                 Effect::WakeAt { at_ms: 69_000 },
@@ -1335,9 +2074,18 @@ pub(crate) mod tests {
         );
         let r = core.report(Outcome::Woke, DEFAULT_CLIPBOARD_MS);
         assert!(r.effects.contains(&Effect::ClipboardClearIfToken {
+            token,
             clipboard_token: "c1".into()
         }));
-        assert_eq!(r.events, vec![Event::ClipboardCleared]);
+        assert!(r.events.is_empty());
+        let confirmed = core.report(
+            Outcome::ClipboardCleared {
+                token,
+                result: ClipboardClearResult::Cleared,
+            },
+            DEFAULT_CLIPBOARD_MS,
+        );
+        assert_eq!(confirmed.events, vec![Event::ClipboardCleared]);
 
         let token = write_token(copy_for_test(&core).unwrap());
         core.report(
@@ -1351,6 +2099,7 @@ pub(crate) mod tests {
         assert_eq!(
             r.effects,
             vec![Effect::ClipboardClearIfToken {
+                token,
                 clipboard_token: "c2".into()
             }]
         );
@@ -1371,6 +2120,7 @@ pub(crate) mod tests {
         assert_eq!(
             r.effects,
             vec![Effect::ClipboardClearIfToken {
+                token,
                 clipboard_token: "c3".into()
             }]
         );

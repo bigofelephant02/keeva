@@ -7,8 +7,9 @@ mod types;
 pub use effect::{Effect, Outcome};
 pub use platform::{Platform, drive_effects, execute_effect};
 pub use types::{
-    BiometricMethod, CloseScope, CreatedFile, FileError, FileIdentity, FileRead, FileSelection,
-    KeychainError, KeychainPolicy, MenuItemState, SaveGrant, SystemEvent, Token,
+    BiometricMethod, ClipboardClearResult, CloseScope, CreatedFile, FileError, FileFailure,
+    FileIdentity, FileRead, FileSelection, KeychainError, KeychainFailure, KeychainPolicy,
+    MenuItemState, SaveGrant, SystemErrorDetail, SystemErrorDomain, SystemEvent, Token,
 };
 
 pub const CAPABILITIES: &[&str] = &[

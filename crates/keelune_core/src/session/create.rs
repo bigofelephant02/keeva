@@ -3,9 +3,15 @@ use super::{
     AccessPhase, CheckedHeader, Core, CreatedMetadata, Event, OpenError, Reply, State, file_error,
     password_digest,
 };
+use crate::diagnostics::{
+    DiagnosticEvent, DiagnosticLevel, DiagnosticMeta, DiagnosticOp, DiagnosticOutcome,
+    DiagnosticReason, DiagnosticStage, identity_fingerprint, reason_from_file_error,
+    reason_from_open_error,
+};
 use crate::kdbx::{self, CreateError, GeneratedKeyFile, ReadError};
 use keelune_platform::{
-    CreatedFile, Effect, FileError, FileRead, FileSelection, Outcome, SaveGrant, Token,
+    CreatedFile, Effect, FileError, FileRead, FileSelection, Outcome, SaveGrant, SystemErrorDetail,
+    Token,
 };
 use zeroize::Zeroizing;
 
@@ -31,6 +37,7 @@ fn failure(error: OpenError, key_file: Option<CreatedKeyFileState>) -> Event {
 pub(super) struct PendingCreate {
     pub(super) epoch: u64,
     pub(super) token: Token,
+    pub(super) op_id: u64,
     name: String,
     accepted_grants: Vec<String>,
     phase: Phase,
@@ -286,6 +293,12 @@ impl State {
         let Some(create) = self.create.take() else {
             return Vec::new();
         };
+        self.receipt_diagnostics.remember(
+            create.token,
+            DiagnosticOp::CreateVault,
+            create.op_id,
+            None,
+        );
         if let Phase::WriteKey { write, .. } | Phase::WriteVault { write, .. } = &create.phase
             && write.claimed
         {
@@ -319,6 +332,10 @@ impl State {
                 .create
                 .as_ref()
                 .is_some_and(|create| create.accepted_grants.iter().any(|active| active == grant))
+            || self
+                .pending_diagnostic_export
+                .as_ref()
+                .is_some_and(|export| export.uses_grant(grant))
             || self.unlocked.as_ref().is_some_and(|vault| {
                 vault.credential_picker.uses_grant(grant)
                     || vault
@@ -334,7 +351,18 @@ impl Core {
     pub fn create_vault(&self, name: &str, password: &str, generate_key_file: bool) -> Reply {
         self.track_access(|| {
             let mut reply = Reply::default();
+            let op_id = self.diagnostics.next_op_id();
             let Some(epoch) = self.with(|state| state.can_create().then_some(state.epoch)) else {
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::WARN,
+                        DiagnosticOp::CreateVault,
+                        DiagnosticStage::Request,
+                        DiagnosticOutcome::Blocked,
+                        op_id,
+                    )
+                    .reason(Some(DiagnosticReason::Busy)),
+                );
                 reply.events.push(failure(OpenError::Busy, None));
                 return reply;
             };
@@ -357,25 +385,60 @@ impl Core {
                     return;
                 }
                 if !state.can_create() {
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::WARN,
+                            DiagnosticOp::CreateVault,
+                            DiagnosticStage::Request,
+                            DiagnosticOutcome::Blocked,
+                            op_id,
+                        )
+                        .reason(Some(DiagnosticReason::Busy)),
+                    );
                     reply.events.push(failure(OpenError::Busy, None));
                     return;
                 }
                 let (vault, key) = match prepared {
                     Ok(prepared) => prepared,
                     Err(error) => {
-                        reply.events.push(failure(
-                            match error {
-                                CreateError::EmptyPassword => OpenError::EmptyPassword,
-                                CreateError::PasswordTooLong => {
-                                    OpenError::Read(ReadError::PasswordTooLong)
-                                }
-                                CreateError::Encode => OpenError::Io,
-                            },
-                            None,
-                        ));
+                        let mapped = match error {
+                            CreateError::EmptyPassword => OpenError::EmptyPassword,
+                            CreateError::PasswordTooLong => {
+                                OpenError::Read(ReadError::PasswordTooLong)
+                            }
+                            CreateError::Encode => OpenError::Io,
+                        };
+                        self.diagnostics.record(
+                            DiagnosticEvent::new(
+                                DiagnosticLevel::ERROR,
+                                DiagnosticOp::CreateVault,
+                                DiagnosticStage::RustVerify,
+                                DiagnosticOutcome::Failed,
+                                op_id,
+                            )
+                            .reason(Some(reason_from_open_error(mapped)))
+                            .meta(DiagnosticMeta {
+                                has_key_file: Some(generate_key_file),
+                                ..DiagnosticMeta::default()
+                            }),
+                        );
+                        reply.events.push(failure(mapped, None));
                         return;
                     }
                 };
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::INFO,
+                        DiagnosticOp::CreateVault,
+                        DiagnosticStage::SystemPick,
+                        DiagnosticOutcome::Started,
+                        op_id,
+                    )
+                    .meta(DiagnosticMeta {
+                        has_key_file: Some(key.is_some()),
+                        ..DiagnosticMeta::default()
+                    }),
+                );
                 let token = state.token();
                 let name = name.trim().to_owned();
                 let (phase, extension) = match key {
@@ -386,6 +449,7 @@ impl Core {
                 state.create = Some(PendingCreate {
                     epoch,
                     token,
+                    op_id,
                     name,
                     accepted_grants: Vec::new(),
                     phase,
@@ -395,10 +459,16 @@ impl Core {
         })
     }
 
-    pub(super) fn report_creation(&self, outcome: Outcome, now_ms: u64) -> Reply {
+    pub(super) fn report_creation(
+        &self,
+        outcome: Outcome,
+        system_error: Option<SystemErrorDetail>,
+        now_ms: u64,
+    ) -> Reply {
         let mut reply = Reply::default();
-        let readback = self.with(|state| self.advance_creation(state, outcome, &mut reply));
-        if let Some(readback) = readback {
+        let readback =
+            self.with(|state| self.advance_creation(state, outcome, system_error, &mut reply));
+        if let Some((op_id, readback)) = readback {
             let verified = readback.verify();
             self.with(|state| {
                 if let Some(create) = state.create.take_if(|create| {
@@ -410,7 +480,12 @@ impl Core {
                     match verified {
                         Ok((minor, kdf)) => {
                             let file = selection(&readback.file, &readback.read);
-                            let recorded = self.record_created(
+                            let fp = readback
+                                .read
+                                .identity
+                                .as_ref()
+                                .and_then(identity_fingerprint);
+                            let recorded_id = self.record_created(
                                 state,
                                 &file,
                                 CheckedHeader {
@@ -425,14 +500,61 @@ impl Core {
                                 now_ms,
                                 &mut reply,
                             );
-                            reply.events.push(if recorded {
-                                Event::Created
+                            if let Some(vault_id) = recorded_id {
+                                self.diagnostics.record(
+                                    DiagnosticEvent::new(
+                                        DiagnosticLevel::INFO,
+                                        DiagnosticOp::CreateVault,
+                                        DiagnosticStage::RustVerify,
+                                        DiagnosticOutcome::Succeeded,
+                                        op_id,
+                                    )
+                                    .vault(Some(vault_id))
+                                    .fingerprint(fp)
+                                    .meta(DiagnosticMeta {
+                                        kdbx_minor: Some(minor),
+                                        kdf: Some(kdf),
+                                        has_key_file: Some(key_file.is_some()),
+                                        ..DiagnosticMeta::default()
+                                    }),
+                                );
+                                reply.events.push(Event::Created);
                             } else {
-                                failure(OpenError::Io, key_file)
-                            });
+                                self.diagnostics.record(
+                                    DiagnosticEvent::new(
+                                        DiagnosticLevel::ERROR,
+                                        DiagnosticOp::CreateVault,
+                                        DiagnosticStage::RustVerify,
+                                        DiagnosticOutcome::Failed,
+                                        op_id,
+                                    )
+                                    .reason(Some(DiagnosticReason::RecentSaveFailed)),
+                                );
+                                reply.events.push(failure(OpenError::Io, key_file));
+                            }
                         }
-                        Err(error) => reply.events.push(failure(error, key_file)),
+                        Err(error) => {
+                            self.diagnostics.record(
+                                DiagnosticEvent::new(
+                                    DiagnosticLevel::ERROR,
+                                    DiagnosticOp::CreateVault,
+                                    DiagnosticStage::RustVerify,
+                                    DiagnosticOutcome::Failed,
+                                    op_id,
+                                )
+                                .reason(Some(reason_from_open_error(error))),
+                            );
+                            reply.events.push(failure(error, key_file));
+                        }
                     }
+                } else {
+                    self.diagnostics.record(DiagnosticEvent::new(
+                        DiagnosticLevel::WARN,
+                        DiagnosticOp::CreateVault,
+                        DiagnosticStage::LateReceipt,
+                        DiagnosticOutcome::Revoked,
+                        op_id,
+                    ));
                 }
                 self.release_access_refs(
                     state,
@@ -448,8 +570,9 @@ impl Core {
         &self,
         state: &mut State,
         outcome: Outcome,
+        system_error: Option<SystemErrorDetail>,
         reply: &mut Reply,
-    ) -> Option<VerifyVault> {
+    ) -> Option<(u64, VerifyVault)> {
         let token = match &outcome {
             Outcome::SaveFilePicked { token, .. }
             | Outcome::NewFileWritten { token, .. }
@@ -459,21 +582,10 @@ impl Core {
         let Some(mut create) = state.create.take_if(|create| {
             create.token == token && create.epoch == state.epoch && create.phase.accepts(&outcome)
         }) else {
-            match outcome {
-                Outcome::SaveFilePicked {
-                    result: Ok(Some(grant)),
-                    ..
-                } if !state.grant_is_owned(&grant.token) => discard(grant.token, reply),
-                Outcome::NewFileWritten { token, result } => {
-                    state.retired_new_writes.remove(&token);
-                    if let Ok(file) = result {
-                        self.release_access_refs(state, vec![file.reference], reply);
-                    }
-                }
-                _ => {}
-            }
+            self.release_late_file_receipt(state, token, outcome, system_error, reply);
             return None;
         };
+        let op_id = create.op_id;
         if let Outcome::SaveFilePicked {
             result: Ok(Some(grant)),
             ..
@@ -489,6 +601,13 @@ impl Core {
                     ..
                 },
             ) => {
+                self.diagnostics.record(DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::CreateVault,
+                    DiagnosticStage::SystemPick,
+                    DiagnosticOutcome::Succeeded,
+                    op_id,
+                ));
                 let token = state.token();
                 reply.effects.push(picker(token, &create.name, "kdbx"));
                 (
@@ -510,11 +629,35 @@ impl Core {
                 },
             ) => {
                 if same_destination(&key.grant, &grant) {
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::WARN,
+                            DiagnosticOp::CreateVault,
+                            DiagnosticStage::RustVerify,
+                            DiagnosticOutcome::Failed,
+                            op_id,
+                        )
+                        .reason(Some(DiagnosticReason::AlreadyExists)),
+                    );
                     discard(key.grant.token, reply);
                     discard(grant.token, reply);
                     reply.events.push(failure(OpenError::AlreadyExists, None));
                     return None;
                 }
+                self.diagnostics.record(DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::CreateVault,
+                    DiagnosticStage::SystemPick,
+                    DiagnosticOutcome::Succeeded,
+                    op_id,
+                ));
+                self.diagnostics.record(DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::CreateVault,
+                    DiagnosticStage::ExclusiveCreate,
+                    DiagnosticOutcome::Started,
+                    op_id,
+                ));
                 let token = state.token();
                 let write = writer(token, key.grant.token, key.key.xml, reply);
                 (
@@ -535,6 +678,20 @@ impl Core {
                     ..
                 },
             ) => {
+                self.diagnostics.record(DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::CreateVault,
+                    DiagnosticStage::SystemPick,
+                    DiagnosticOutcome::Succeeded,
+                    op_id,
+                ));
+                self.diagnostics.record(DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::CreateVault,
+                    DiagnosticStage::ExclusiveCreate,
+                    DiagnosticOutcome::Started,
+                    op_id,
+                ));
                 let token = state.token();
                 (token, write_vault(token, grant, vault, None, reply))
             }
@@ -544,6 +701,13 @@ impl Core {
                     result: Ok(None), ..
                 },
             ) => {
+                self.diagnostics.record(DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::CreateVault,
+                    DiagnosticStage::SystemPick,
+                    DiagnosticOutcome::Cancelled,
+                    op_id,
+                ));
                 phase.revoke(reply);
                 return None;
             }
@@ -553,6 +717,17 @@ impl Core {
                     result: Err(error), ..
                 },
             ) => {
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::ERROR,
+                        DiagnosticOp::CreateVault,
+                        DiagnosticStage::SystemPick,
+                        DiagnosticOutcome::Failed,
+                        op_id,
+                    )
+                    .reason(Some(reason_from_file_error(error)))
+                    .system_error(system_error),
+                );
                 phase.revoke(reply);
                 reply.events.push(failure(file_error(error), None));
                 return None;
@@ -568,6 +743,23 @@ impl Core {
                     result: Ok(file), ..
                 },
             ) => {
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::INFO,
+                        DiagnosticOp::CreateVault,
+                        DiagnosticStage::ExclusiveCreate,
+                        DiagnosticOutcome::Succeeded,
+                        op_id,
+                    )
+                    .fingerprint(file.identity.as_ref().and_then(identity_fingerprint)),
+                );
+                self.diagnostics.record(DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::CreateVault,
+                    DiagnosticStage::Readback,
+                    DiagnosticOutcome::Started,
+                    op_id,
+                ));
                 let token = state.token();
                 reply
                     .effects
@@ -592,6 +784,27 @@ impl Core {
                     result: Err(error), ..
                 },
             ) => {
+                let level = if error == FileError::OutcomeUncertain {
+                    DiagnosticLevel::WARN
+                } else {
+                    DiagnosticLevel::ERROR
+                };
+                let outcome_kind = if error == FileError::OutcomeUncertain {
+                    DiagnosticOutcome::Uncertain
+                } else {
+                    DiagnosticOutcome::Failed
+                };
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        level,
+                        DiagnosticOp::CreateVault,
+                        DiagnosticStage::ExclusiveCreate,
+                        outcome_kind,
+                        op_id,
+                    )
+                    .reason(Some(reason_from_file_error(error)))
+                    .system_error(system_error),
+                );
                 discard(vault_grant.token, reply);
                 let key = (error == FileError::OutcomeUncertain).then_some(
                     CreatedKeyFileState::Uncertain {
@@ -609,31 +822,87 @@ impl Core {
                     canonical,
                 },
                 Outcome::FileRead { result, .. },
-            ) => match verify_key(&file, &canonical, result) {
-                Ok(file) => {
-                    let token = state.token();
-                    let key = BoundKey { file, canonical };
-                    (
-                        token,
-                        write_vault(token, vault_grant, vault, Some(key), reply),
-                    )
+            ) => {
+                if let Err(err) = &result {
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::ERROR,
+                            DiagnosticOp::CreateVault,
+                            DiagnosticStage::Readback,
+                            DiagnosticOutcome::Failed,
+                            op_id,
+                        )
+                        .reason(Some(reason_from_file_error(*err)))
+                        .system_error(system_error),
+                    );
                 }
-                Err(error) => {
-                    discard(vault_grant.token, reply);
-                    reply.events.push(failure(
-                        error,
-                        Some(CreatedKeyFileState::saved(&file.display_name)),
-                    ));
-                    self.release_access_refs(state, vec![file.reference], reply);
-                    return None;
+                match verify_key(&file, &canonical, result) {
+                    Ok(file) => {
+                        self.diagnostics.record(DiagnosticEvent::new(
+                            DiagnosticLevel::INFO,
+                            DiagnosticOp::CreateVault,
+                            DiagnosticStage::Readback,
+                            DiagnosticOutcome::Succeeded,
+                            op_id,
+                        ));
+                        self.diagnostics.record(DiagnosticEvent::new(
+                            DiagnosticLevel::INFO,
+                            DiagnosticOp::CreateVault,
+                            DiagnosticStage::ExclusiveCreate,
+                            DiagnosticOutcome::Started,
+                            op_id,
+                        ));
+                        let token = state.token();
+                        let key = BoundKey { file, canonical };
+                        (
+                            token,
+                            write_vault(token, vault_grant, vault, Some(key), reply),
+                        )
+                    }
+                    Err(error) => {
+                        self.diagnostics.record(
+                            DiagnosticEvent::new(
+                                DiagnosticLevel::ERROR,
+                                DiagnosticOp::CreateVault,
+                                DiagnosticStage::RustVerify,
+                                DiagnosticOutcome::Failed,
+                                op_id,
+                            )
+                            .reason(Some(reason_from_open_error(error))),
+                        );
+                        discard(vault_grant.token, reply);
+                        reply.events.push(failure(
+                            error,
+                            Some(CreatedKeyFileState::saved(&file.display_name)),
+                        ));
+                        self.release_access_refs(state, vec![file.reference], reply);
+                        return None;
+                    }
                 }
-            },
+            }
             (
                 Phase::WriteVault { digest, key, .. },
                 Outcome::NewFileWritten {
                     result: Ok(file), ..
                 },
             ) => {
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::INFO,
+                        DiagnosticOp::CreateVault,
+                        DiagnosticStage::ExclusiveCreate,
+                        DiagnosticOutcome::Succeeded,
+                        op_id,
+                    )
+                    .fingerprint(file.identity.as_ref().and_then(identity_fingerprint)),
+                );
+                self.diagnostics.record(DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    DiagnosticOp::CreateVault,
+                    DiagnosticStage::Readback,
+                    DiagnosticOutcome::Started,
+                    op_id,
+                ));
                 let token = state.token();
                 reply
                     .effects
@@ -646,6 +915,27 @@ impl Core {
                     result: Err(error), ..
                 },
             ) => {
+                let level = if error == FileError::OutcomeUncertain {
+                    DiagnosticLevel::WARN
+                } else {
+                    DiagnosticLevel::ERROR
+                };
+                let outcome_kind = if error == FileError::OutcomeUncertain {
+                    DiagnosticOutcome::Uncertain
+                } else {
+                    DiagnosticOutcome::Failed
+                };
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        level,
+                        DiagnosticOp::CreateVault,
+                        DiagnosticStage::ExclusiveCreate,
+                        outcome_kind,
+                        op_id,
+                    )
+                    .reason(Some(reason_from_file_error(error)))
+                    .system_error(system_error),
+                );
                 reply.events.push(failure(
                     file_error(error),
                     key.as_ref().map(BoundKey::saved),
@@ -663,17 +953,30 @@ impl Core {
                     result: Ok(read), ..
                 },
             ) => {
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::INFO,
+                        DiagnosticOp::CreateVault,
+                        DiagnosticStage::Readback,
+                        DiagnosticOutcome::Succeeded,
+                        op_id,
+                    )
+                    .fingerprint(read.identity.as_ref().and_then(identity_fingerprint)),
+                );
                 create.phase = Phase::VerifyVault {
                     references: references(&file, key.as_ref()),
                 };
                 state.create = Some(create);
-                return Some(VerifyVault {
-                    token,
-                    file,
-                    read,
-                    digest,
-                    key,
-                });
+                return Some((
+                    op_id,
+                    VerifyVault {
+                        token,
+                        file,
+                        read,
+                        digest,
+                        key,
+                    },
+                ));
             }
             (
                 Phase::ReadVault { file, key, .. },
@@ -681,6 +984,17 @@ impl Core {
                     result: Err(error), ..
                 },
             ) => {
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::ERROR,
+                        DiagnosticOp::CreateVault,
+                        DiagnosticStage::Readback,
+                        DiagnosticOutcome::Failed,
+                        op_id,
+                    )
+                    .reason(Some(reason_from_file_error(error)))
+                    .system_error(system_error),
+                );
                 reply.events.push(failure(
                     file_error(error),
                     key.as_ref().map(BoundKey::saved),

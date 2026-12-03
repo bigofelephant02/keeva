@@ -1387,7 +1387,7 @@ return wakeAt(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( BigInt token,  List<String> extensions)?  pickOpenFile,TResult Function( BigInt token,  String suggestedName,  List<String> extensions)?  pickSaveFile,TResult Function( BigInt token,  String handle)?  createReference,TResult Function( String reference)?  releaseReference,TResult Function( String handle)?  discardHandle,TResult Function( BigInt token,  String reference,  BigInt maxBytes)?  readFile,TResult Function( BigInt token,  String reference,  Uint8List bytes)?  atomicReplace,TResult Function( BigInt token,  String grant,  Uint8List bytes)?  writeNewFile,TResult Function( String grant)?  discardSaveGrant,TResult Function( BigInt token,  String account,  String policy,  Uint8List bytes)?  keychainPut,TResult Function( BigInt token,  String account,  String prompt)?  keychainGet,TResult Function( BigInt token,  String account)?  keychainDelete,TResult Function( BigInt token)?  keychainList,TResult Function( BigInt token)?  biometricCapability,TResult Function( BigInt token,  String text,  bool concealed)?  clipboardWrite,TResult Function( String clipboardToken)?  clipboardClearIfToken,TResult Function( BigInt token,  String url)?  openUrl,TResult Function( String reference)?  revealInFileManager,TResult Function( List<MenuItemView> items)?  setMenuItems,TResult Function()?  requestApplicationTermination,TResult Function( BigInt atMs)?  wakeAt,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( BigInt token,  List<String> extensions)?  pickOpenFile,TResult Function( BigInt token,  String suggestedName,  List<String> extensions)?  pickSaveFile,TResult Function( BigInt token,  String handle)?  createReference,TResult Function( String reference)?  releaseReference,TResult Function( String handle)?  discardHandle,TResult Function( BigInt token,  String reference,  BigInt maxBytes)?  readFile,TResult Function( BigInt token,  String reference,  Uint8List bytes)?  atomicReplace,TResult Function( BigInt token,  String grant,  Uint8List bytes)?  writeNewFile,TResult Function( String grant)?  discardSaveGrant,TResult Function( BigInt token,  String account,  String policy,  Uint8List bytes)?  keychainPut,TResult Function( BigInt token,  String account,  String prompt)?  keychainGet,TResult Function( BigInt token,  String account)?  keychainDelete,TResult Function( BigInt token)?  keychainList,TResult Function( BigInt token)?  biometricCapability,TResult Function( BigInt token,  String text,  bool concealed)?  clipboardWrite,TResult Function( BigInt token,  String clipboardToken)?  clipboardClearIfToken,TResult Function( BigInt token,  String url)?  openUrl,TResult Function( String reference)?  revealInFileManager,TResult Function( List<MenuItemView> items)?  setMenuItems,TResult Function()?  requestApplicationTermination,TResult Function( BigInt atMs)?  wakeAt,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile() when pickOpenFile != null:
 return pickOpenFile(_that.token,_that.extensions);case EffectView_PickSaveFile() when pickSaveFile != null:
@@ -1405,7 +1405,7 @@ return keychainDelete(_that.token,_that.account);case EffectView_KeychainList() 
 return keychainList(_that.token);case EffectView_BiometricCapability() when biometricCapability != null:
 return biometricCapability(_that.token);case EffectView_ClipboardWrite() when clipboardWrite != null:
 return clipboardWrite(_that.token,_that.text,_that.concealed);case EffectView_ClipboardClearIfToken() when clipboardClearIfToken != null:
-return clipboardClearIfToken(_that.clipboardToken);case EffectView_OpenUrl() when openUrl != null:
+return clipboardClearIfToken(_that.token,_that.clipboardToken);case EffectView_OpenUrl() when openUrl != null:
 return openUrl(_that.token,_that.url);case EffectView_RevealInFileManager() when revealInFileManager != null:
 return revealInFileManager(_that.reference);case EffectView_SetMenuItems() when setMenuItems != null:
 return setMenuItems(_that.items);case EffectView_RequestApplicationTermination() when requestApplicationTermination != null:
@@ -1428,7 +1428,7 @@ return wakeAt(_that.atMs);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( BigInt token,  List<String> extensions)  pickOpenFile,required TResult Function( BigInt token,  String suggestedName,  List<String> extensions)  pickSaveFile,required TResult Function( BigInt token,  String handle)  createReference,required TResult Function( String reference)  releaseReference,required TResult Function( String handle)  discardHandle,required TResult Function( BigInt token,  String reference,  BigInt maxBytes)  readFile,required TResult Function( BigInt token,  String reference,  Uint8List bytes)  atomicReplace,required TResult Function( BigInt token,  String grant,  Uint8List bytes)  writeNewFile,required TResult Function( String grant)  discardSaveGrant,required TResult Function( BigInt token,  String account,  String policy,  Uint8List bytes)  keychainPut,required TResult Function( BigInt token,  String account,  String prompt)  keychainGet,required TResult Function( BigInt token,  String account)  keychainDelete,required TResult Function( BigInt token)  keychainList,required TResult Function( BigInt token)  biometricCapability,required TResult Function( BigInt token,  String text,  bool concealed)  clipboardWrite,required TResult Function( String clipboardToken)  clipboardClearIfToken,required TResult Function( BigInt token,  String url)  openUrl,required TResult Function( String reference)  revealInFileManager,required TResult Function( List<MenuItemView> items)  setMenuItems,required TResult Function()  requestApplicationTermination,required TResult Function( BigInt atMs)  wakeAt,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( BigInt token,  List<String> extensions)  pickOpenFile,required TResult Function( BigInt token,  String suggestedName,  List<String> extensions)  pickSaveFile,required TResult Function( BigInt token,  String handle)  createReference,required TResult Function( String reference)  releaseReference,required TResult Function( String handle)  discardHandle,required TResult Function( BigInt token,  String reference,  BigInt maxBytes)  readFile,required TResult Function( BigInt token,  String reference,  Uint8List bytes)  atomicReplace,required TResult Function( BigInt token,  String grant,  Uint8List bytes)  writeNewFile,required TResult Function( String grant)  discardSaveGrant,required TResult Function( BigInt token,  String account,  String policy,  Uint8List bytes)  keychainPut,required TResult Function( BigInt token,  String account,  String prompt)  keychainGet,required TResult Function( BigInt token,  String account)  keychainDelete,required TResult Function( BigInt token)  keychainList,required TResult Function( BigInt token)  biometricCapability,required TResult Function( BigInt token,  String text,  bool concealed)  clipboardWrite,required TResult Function( BigInt token,  String clipboardToken)  clipboardClearIfToken,required TResult Function( BigInt token,  String url)  openUrl,required TResult Function( String reference)  revealInFileManager,required TResult Function( List<MenuItemView> items)  setMenuItems,required TResult Function()  requestApplicationTermination,required TResult Function( BigInt atMs)  wakeAt,}) {final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile():
 return pickOpenFile(_that.token,_that.extensions);case EffectView_PickSaveFile():
@@ -1446,7 +1446,7 @@ return keychainDelete(_that.token,_that.account);case EffectView_KeychainList():
 return keychainList(_that.token);case EffectView_BiometricCapability():
 return biometricCapability(_that.token);case EffectView_ClipboardWrite():
 return clipboardWrite(_that.token,_that.text,_that.concealed);case EffectView_ClipboardClearIfToken():
-return clipboardClearIfToken(_that.clipboardToken);case EffectView_OpenUrl():
+return clipboardClearIfToken(_that.token,_that.clipboardToken);case EffectView_OpenUrl():
 return openUrl(_that.token,_that.url);case EffectView_RevealInFileManager():
 return revealInFileManager(_that.reference);case EffectView_SetMenuItems():
 return setMenuItems(_that.items);case EffectView_RequestApplicationTermination():
@@ -1465,7 +1465,7 @@ return wakeAt(_that.atMs);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( BigInt token,  List<String> extensions)?  pickOpenFile,TResult? Function( BigInt token,  String suggestedName,  List<String> extensions)?  pickSaveFile,TResult? Function( BigInt token,  String handle)?  createReference,TResult? Function( String reference)?  releaseReference,TResult? Function( String handle)?  discardHandle,TResult? Function( BigInt token,  String reference,  BigInt maxBytes)?  readFile,TResult? Function( BigInt token,  String reference,  Uint8List bytes)?  atomicReplace,TResult? Function( BigInt token,  String grant,  Uint8List bytes)?  writeNewFile,TResult? Function( String grant)?  discardSaveGrant,TResult? Function( BigInt token,  String account,  String policy,  Uint8List bytes)?  keychainPut,TResult? Function( BigInt token,  String account,  String prompt)?  keychainGet,TResult? Function( BigInt token,  String account)?  keychainDelete,TResult? Function( BigInt token)?  keychainList,TResult? Function( BigInt token)?  biometricCapability,TResult? Function( BigInt token,  String text,  bool concealed)?  clipboardWrite,TResult? Function( String clipboardToken)?  clipboardClearIfToken,TResult? Function( BigInt token,  String url)?  openUrl,TResult? Function( String reference)?  revealInFileManager,TResult? Function( List<MenuItemView> items)?  setMenuItems,TResult? Function()?  requestApplicationTermination,TResult? Function( BigInt atMs)?  wakeAt,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( BigInt token,  List<String> extensions)?  pickOpenFile,TResult? Function( BigInt token,  String suggestedName,  List<String> extensions)?  pickSaveFile,TResult? Function( BigInt token,  String handle)?  createReference,TResult? Function( String reference)?  releaseReference,TResult? Function( String handle)?  discardHandle,TResult? Function( BigInt token,  String reference,  BigInt maxBytes)?  readFile,TResult? Function( BigInt token,  String reference,  Uint8List bytes)?  atomicReplace,TResult? Function( BigInt token,  String grant,  Uint8List bytes)?  writeNewFile,TResult? Function( String grant)?  discardSaveGrant,TResult? Function( BigInt token,  String account,  String policy,  Uint8List bytes)?  keychainPut,TResult? Function( BigInt token,  String account,  String prompt)?  keychainGet,TResult? Function( BigInt token,  String account)?  keychainDelete,TResult? Function( BigInt token)?  keychainList,TResult? Function( BigInt token)?  biometricCapability,TResult? Function( BigInt token,  String text,  bool concealed)?  clipboardWrite,TResult? Function( BigInt token,  String clipboardToken)?  clipboardClearIfToken,TResult? Function( BigInt token,  String url)?  openUrl,TResult? Function( String reference)?  revealInFileManager,TResult? Function( List<MenuItemView> items)?  setMenuItems,TResult? Function()?  requestApplicationTermination,TResult? Function( BigInt atMs)?  wakeAt,}) {final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile() when pickOpenFile != null:
 return pickOpenFile(_that.token,_that.extensions);case EffectView_PickSaveFile() when pickSaveFile != null:
@@ -1483,7 +1483,7 @@ return keychainDelete(_that.token,_that.account);case EffectView_KeychainList() 
 return keychainList(_that.token);case EffectView_BiometricCapability() when biometricCapability != null:
 return biometricCapability(_that.token);case EffectView_ClipboardWrite() when clipboardWrite != null:
 return clipboardWrite(_that.token,_that.text,_that.concealed);case EffectView_ClipboardClearIfToken() when clipboardClearIfToken != null:
-return clipboardClearIfToken(_that.clipboardToken);case EffectView_OpenUrl() when openUrl != null:
+return clipboardClearIfToken(_that.token,_that.clipboardToken);case EffectView_OpenUrl() when openUrl != null:
 return openUrl(_that.token,_that.url);case EffectView_RevealInFileManager() when revealInFileManager != null:
 return revealInFileManager(_that.reference);case EffectView_SetMenuItems() when setMenuItems != null:
 return setMenuItems(_that.items);case EffectView_RequestApplicationTermination() when requestApplicationTermination != null:
@@ -2538,9 +2538,10 @@ as bool,
 
 
 class EffectView_ClipboardClearIfToken extends EffectView {
-  const EffectView_ClipboardClearIfToken({required this.clipboardToken}): super._();
+  const EffectView_ClipboardClearIfToken({required this.token, required this.clipboardToken}): super._();
 
 
+ final  BigInt token;
  final  String clipboardToken;
 
 /// Create a copy of EffectView
@@ -2553,16 +2554,16 @@ $EffectView_ClipboardClearIfTokenCopyWith<EffectView_ClipboardClearIfToken> get 
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is EffectView_ClipboardClearIfToken&&(identical(other.clipboardToken, clipboardToken) || other.clipboardToken == clipboardToken));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EffectView_ClipboardClearIfToken&&(identical(other.token, token) || other.token == token)&&(identical(other.clipboardToken, clipboardToken) || other.clipboardToken == clipboardToken));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,clipboardToken);
+int get hashCode => Object.hash(runtimeType,token,clipboardToken);
 
 @override
 String toString() {
-  return 'EffectView.clipboardClearIfToken(clipboardToken: $clipboardToken)';
+  return 'EffectView.clipboardClearIfToken(token: $token, clipboardToken: $clipboardToken)';
 }
 
 
@@ -2573,7 +2574,7 @@ abstract mixin class $EffectView_ClipboardClearIfTokenCopyWith<$Res> implements 
   factory $EffectView_ClipboardClearIfTokenCopyWith(EffectView_ClipboardClearIfToken value, $Res Function(EffectView_ClipboardClearIfToken) _then) = _$EffectView_ClipboardClearIfTokenCopyWithImpl;
 @useResult
 $Res call({
- String clipboardToken
+ BigInt token, String clipboardToken
 });
 
 
@@ -2590,9 +2591,10 @@ class _$EffectView_ClipboardClearIfTokenCopyWithImpl<$Res>
 
 /// Create a copy of EffectView
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? clipboardToken = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? clipboardToken = null,}) {
   return _then(EffectView_ClipboardClearIfToken(
-clipboardToken: null == clipboardToken ? _self.clipboardToken : clipboardToken // ignore: cast_nullable_to_non_nullable
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,clipboardToken: null == clipboardToken ? _self.clipboardToken : clipboardToken // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }
@@ -4059,7 +4061,7 @@ extension OutcomeInputPatterns on OutcomeInput {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( OutcomeInput_OpenFilePicked value)?  openFilePicked,TResult Function( OutcomeInput_SaveFilePicked value)?  saveFilePicked,TResult Function( OutcomeInput_ReferenceCreated value)?  referenceCreated,TResult Function( OutcomeInput_FileRead value)?  fileRead,TResult Function( OutcomeInput_FileReplaced value)?  fileReplaced,TResult Function( OutcomeInput_NewFileWritten value)?  newFileWritten,TResult Function( OutcomeInput_KeychainStored value)?  keychainStored,TResult Function( OutcomeInput_KeychainRead value)?  keychainRead,TResult Function( OutcomeInput_KeychainDeleted value)?  keychainDeleted,TResult Function( OutcomeInput_KeychainListed value)?  keychainListed,TResult Function( OutcomeInput_BiometricCapability value)?  biometricCapability,TResult Function( OutcomeInput_ClipboardWritten value)?  clipboardWritten,TResult Function( OutcomeInput_UrlOpened value)?  urlOpened,TResult Function( OutcomeInput_Woke value)?  woke,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( OutcomeInput_OpenFilePicked value)?  openFilePicked,TResult Function( OutcomeInput_SaveFilePicked value)?  saveFilePicked,TResult Function( OutcomeInput_ReferenceCreated value)?  referenceCreated,TResult Function( OutcomeInput_FileRead value)?  fileRead,TResult Function( OutcomeInput_FileReplaced value)?  fileReplaced,TResult Function( OutcomeInput_NewFileWritten value)?  newFileWritten,TResult Function( OutcomeInput_KeychainStored value)?  keychainStored,TResult Function( OutcomeInput_KeychainRead value)?  keychainRead,TResult Function( OutcomeInput_KeychainDeleted value)?  keychainDeleted,TResult Function( OutcomeInput_KeychainListed value)?  keychainListed,TResult Function( OutcomeInput_BiometricCapability value)?  biometricCapability,TResult Function( OutcomeInput_ClipboardWritten value)?  clipboardWritten,TResult Function( OutcomeInput_ClipboardCleared value)?  clipboardCleared,TResult Function( OutcomeInput_UrlOpened value)?  urlOpened,TResult Function( OutcomeInput_Woke value)?  woke,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case OutcomeInput_OpenFilePicked() when openFilePicked != null:
@@ -4074,7 +4076,8 @@ return keychainRead(_that);case OutcomeInput_KeychainDeleted() when keychainDele
 return keychainDeleted(_that);case OutcomeInput_KeychainListed() when keychainListed != null:
 return keychainListed(_that);case OutcomeInput_BiometricCapability() when biometricCapability != null:
 return biometricCapability(_that);case OutcomeInput_ClipboardWritten() when clipboardWritten != null:
-return clipboardWritten(_that);case OutcomeInput_UrlOpened() when urlOpened != null:
+return clipboardWritten(_that);case OutcomeInput_ClipboardCleared() when clipboardCleared != null:
+return clipboardCleared(_that);case OutcomeInput_UrlOpened() when urlOpened != null:
 return urlOpened(_that);case OutcomeInput_Woke() when woke != null:
 return woke(_that);case _:
   return orElse();
@@ -4094,7 +4097,7 @@ return woke(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( OutcomeInput_OpenFilePicked value)  openFilePicked,required TResult Function( OutcomeInput_SaveFilePicked value)  saveFilePicked,required TResult Function( OutcomeInput_ReferenceCreated value)  referenceCreated,required TResult Function( OutcomeInput_FileRead value)  fileRead,required TResult Function( OutcomeInput_FileReplaced value)  fileReplaced,required TResult Function( OutcomeInput_NewFileWritten value)  newFileWritten,required TResult Function( OutcomeInput_KeychainStored value)  keychainStored,required TResult Function( OutcomeInput_KeychainRead value)  keychainRead,required TResult Function( OutcomeInput_KeychainDeleted value)  keychainDeleted,required TResult Function( OutcomeInput_KeychainListed value)  keychainListed,required TResult Function( OutcomeInput_BiometricCapability value)  biometricCapability,required TResult Function( OutcomeInput_ClipboardWritten value)  clipboardWritten,required TResult Function( OutcomeInput_UrlOpened value)  urlOpened,required TResult Function( OutcomeInput_Woke value)  woke,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( OutcomeInput_OpenFilePicked value)  openFilePicked,required TResult Function( OutcomeInput_SaveFilePicked value)  saveFilePicked,required TResult Function( OutcomeInput_ReferenceCreated value)  referenceCreated,required TResult Function( OutcomeInput_FileRead value)  fileRead,required TResult Function( OutcomeInput_FileReplaced value)  fileReplaced,required TResult Function( OutcomeInput_NewFileWritten value)  newFileWritten,required TResult Function( OutcomeInput_KeychainStored value)  keychainStored,required TResult Function( OutcomeInput_KeychainRead value)  keychainRead,required TResult Function( OutcomeInput_KeychainDeleted value)  keychainDeleted,required TResult Function( OutcomeInput_KeychainListed value)  keychainListed,required TResult Function( OutcomeInput_BiometricCapability value)  biometricCapability,required TResult Function( OutcomeInput_ClipboardWritten value)  clipboardWritten,required TResult Function( OutcomeInput_ClipboardCleared value)  clipboardCleared,required TResult Function( OutcomeInput_UrlOpened value)  urlOpened,required TResult Function( OutcomeInput_Woke value)  woke,}){
 final _that = this;
 switch (_that) {
 case OutcomeInput_OpenFilePicked():
@@ -4109,7 +4112,8 @@ return keychainRead(_that);case OutcomeInput_KeychainDeleted():
 return keychainDeleted(_that);case OutcomeInput_KeychainListed():
 return keychainListed(_that);case OutcomeInput_BiometricCapability():
 return biometricCapability(_that);case OutcomeInput_ClipboardWritten():
-return clipboardWritten(_that);case OutcomeInput_UrlOpened():
+return clipboardWritten(_that);case OutcomeInput_ClipboardCleared():
+return clipboardCleared(_that);case OutcomeInput_UrlOpened():
 return urlOpened(_that);case OutcomeInput_Woke():
 return woke(_that);}
 }
@@ -4125,7 +4129,7 @@ return woke(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( OutcomeInput_OpenFilePicked value)?  openFilePicked,TResult? Function( OutcomeInput_SaveFilePicked value)?  saveFilePicked,TResult? Function( OutcomeInput_ReferenceCreated value)?  referenceCreated,TResult? Function( OutcomeInput_FileRead value)?  fileRead,TResult? Function( OutcomeInput_FileReplaced value)?  fileReplaced,TResult? Function( OutcomeInput_NewFileWritten value)?  newFileWritten,TResult? Function( OutcomeInput_KeychainStored value)?  keychainStored,TResult? Function( OutcomeInput_KeychainRead value)?  keychainRead,TResult? Function( OutcomeInput_KeychainDeleted value)?  keychainDeleted,TResult? Function( OutcomeInput_KeychainListed value)?  keychainListed,TResult? Function( OutcomeInput_BiometricCapability value)?  biometricCapability,TResult? Function( OutcomeInput_ClipboardWritten value)?  clipboardWritten,TResult? Function( OutcomeInput_UrlOpened value)?  urlOpened,TResult? Function( OutcomeInput_Woke value)?  woke,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( OutcomeInput_OpenFilePicked value)?  openFilePicked,TResult? Function( OutcomeInput_SaveFilePicked value)?  saveFilePicked,TResult? Function( OutcomeInput_ReferenceCreated value)?  referenceCreated,TResult? Function( OutcomeInput_FileRead value)?  fileRead,TResult? Function( OutcomeInput_FileReplaced value)?  fileReplaced,TResult? Function( OutcomeInput_NewFileWritten value)?  newFileWritten,TResult? Function( OutcomeInput_KeychainStored value)?  keychainStored,TResult? Function( OutcomeInput_KeychainRead value)?  keychainRead,TResult? Function( OutcomeInput_KeychainDeleted value)?  keychainDeleted,TResult? Function( OutcomeInput_KeychainListed value)?  keychainListed,TResult? Function( OutcomeInput_BiometricCapability value)?  biometricCapability,TResult? Function( OutcomeInput_ClipboardWritten value)?  clipboardWritten,TResult? Function( OutcomeInput_ClipboardCleared value)?  clipboardCleared,TResult? Function( OutcomeInput_UrlOpened value)?  urlOpened,TResult? Function( OutcomeInput_Woke value)?  woke,}){
 final _that = this;
 switch (_that) {
 case OutcomeInput_OpenFilePicked() when openFilePicked != null:
@@ -4140,7 +4144,8 @@ return keychainRead(_that);case OutcomeInput_KeychainDeleted() when keychainDele
 return keychainDeleted(_that);case OutcomeInput_KeychainListed() when keychainListed != null:
 return keychainListed(_that);case OutcomeInput_BiometricCapability() when biometricCapability != null:
 return biometricCapability(_that);case OutcomeInput_ClipboardWritten() when clipboardWritten != null:
-return clipboardWritten(_that);case OutcomeInput_UrlOpened() when urlOpened != null:
+return clipboardWritten(_that);case OutcomeInput_ClipboardCleared() when clipboardCleared != null:
+return clipboardCleared(_that);case OutcomeInput_UrlOpened() when urlOpened != null:
 return urlOpened(_that);case OutcomeInput_Woke() when woke != null:
 return woke(_that);case _:
   return null;
@@ -4159,21 +4164,22 @@ return woke(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error)?  openFilePicked,TResult Function( BigInt token,  SaveGrantView? grant,  FileErrorView? error)?  saveFilePicked,TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error)?  referenceCreated,TResult Function( BigInt token,  FileReadView? read,  FileErrorView? error)?  fileRead,TResult Function( BigInt token,  FileIdentityView? identity,  FileErrorView? error)?  fileReplaced,TResult Function( BigInt token,  CreatedFileView? created,  FileErrorView? error)?  newFileWritten,TResult Function( BigInt token,  KeychainErrorView? error)?  keychainStored,TResult Function( BigInt token,  Uint8List? bytes,  KeychainErrorView? error)?  keychainRead,TResult Function( BigInt token,  KeychainErrorView? error)?  keychainDeleted,TResult Function( BigInt token,  List<String>? accounts,  KeychainErrorView? error)?  keychainListed,TResult Function( BigInt token,  BiometricMethod? method)?  biometricCapability,TResult Function( BigInt token,  String? clipboardToken)?  clipboardWritten,TResult Function( BigInt token,  bool opened)?  urlOpened,TResult Function()?  woke,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)?  openFilePicked,TResult Function( BigInt token,  SaveGrantView? grant,  FileErrorView? error,  SystemErrorView? systemError)?  saveFilePicked,TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)?  referenceCreated,TResult Function( BigInt token,  FileReadView? read,  FileErrorView? error,  SystemErrorView? systemError)?  fileRead,TResult Function( BigInt token,  FileIdentityView? identity,  FileErrorView? error,  SystemErrorView? systemError)?  fileReplaced,TResult Function( BigInt token,  CreatedFileView? created,  FileErrorView? error,  SystemErrorView? systemError)?  newFileWritten,TResult Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainStored,TResult Function( BigInt token,  Uint8List? bytes,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainRead,TResult Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainDeleted,TResult Function( BigInt token,  List<String>? accounts,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainListed,TResult Function( BigInt token,  BiometricMethod? method)?  biometricCapability,TResult Function( BigInt token,  String? clipboardToken)?  clipboardWritten,TResult Function( BigInt token,  ClipboardClearResultView result,  SystemErrorView? systemError)?  clipboardCleared,TResult Function( BigInt token,  bool opened)?  urlOpened,TResult Function()?  woke,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case OutcomeInput_OpenFilePicked() when openFilePicked != null:
-return openFilePicked(_that.token,_that.file,_that.error);case OutcomeInput_SaveFilePicked() when saveFilePicked != null:
-return saveFilePicked(_that.token,_that.grant,_that.error);case OutcomeInput_ReferenceCreated() when referenceCreated != null:
-return referenceCreated(_that.token,_that.file,_that.error);case OutcomeInput_FileRead() when fileRead != null:
-return fileRead(_that.token,_that.read,_that.error);case OutcomeInput_FileReplaced() when fileReplaced != null:
-return fileReplaced(_that.token,_that.identity,_that.error);case OutcomeInput_NewFileWritten() when newFileWritten != null:
-return newFileWritten(_that.token,_that.created,_that.error);case OutcomeInput_KeychainStored() when keychainStored != null:
-return keychainStored(_that.token,_that.error);case OutcomeInput_KeychainRead() when keychainRead != null:
-return keychainRead(_that.token,_that.bytes,_that.error);case OutcomeInput_KeychainDeleted() when keychainDeleted != null:
-return keychainDeleted(_that.token,_that.error);case OutcomeInput_KeychainListed() when keychainListed != null:
-return keychainListed(_that.token,_that.accounts,_that.error);case OutcomeInput_BiometricCapability() when biometricCapability != null:
+return openFilePicked(_that.token,_that.file,_that.error,_that.systemError);case OutcomeInput_SaveFilePicked() when saveFilePicked != null:
+return saveFilePicked(_that.token,_that.grant,_that.error,_that.systemError);case OutcomeInput_ReferenceCreated() when referenceCreated != null:
+return referenceCreated(_that.token,_that.file,_that.error,_that.systemError);case OutcomeInput_FileRead() when fileRead != null:
+return fileRead(_that.token,_that.read,_that.error,_that.systemError);case OutcomeInput_FileReplaced() when fileReplaced != null:
+return fileReplaced(_that.token,_that.identity,_that.error,_that.systemError);case OutcomeInput_NewFileWritten() when newFileWritten != null:
+return newFileWritten(_that.token,_that.created,_that.error,_that.systemError);case OutcomeInput_KeychainStored() when keychainStored != null:
+return keychainStored(_that.token,_that.error,_that.systemError);case OutcomeInput_KeychainRead() when keychainRead != null:
+return keychainRead(_that.token,_that.bytes,_that.error,_that.systemError);case OutcomeInput_KeychainDeleted() when keychainDeleted != null:
+return keychainDeleted(_that.token,_that.error,_that.systemError);case OutcomeInput_KeychainListed() when keychainListed != null:
+return keychainListed(_that.token,_that.accounts,_that.error,_that.systemError);case OutcomeInput_BiometricCapability() when biometricCapability != null:
 return biometricCapability(_that.token,_that.method);case OutcomeInput_ClipboardWritten() when clipboardWritten != null:
-return clipboardWritten(_that.token,_that.clipboardToken);case OutcomeInput_UrlOpened() when urlOpened != null:
+return clipboardWritten(_that.token,_that.clipboardToken);case OutcomeInput_ClipboardCleared() when clipboardCleared != null:
+return clipboardCleared(_that.token,_that.result,_that.systemError);case OutcomeInput_UrlOpened() when urlOpened != null:
 return urlOpened(_that.token,_that.opened);case OutcomeInput_Woke() when woke != null:
 return woke();case _:
   return orElse();
@@ -4193,21 +4199,22 @@ return woke();case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error)  openFilePicked,required TResult Function( BigInt token,  SaveGrantView? grant,  FileErrorView? error)  saveFilePicked,required TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error)  referenceCreated,required TResult Function( BigInt token,  FileReadView? read,  FileErrorView? error)  fileRead,required TResult Function( BigInt token,  FileIdentityView? identity,  FileErrorView? error)  fileReplaced,required TResult Function( BigInt token,  CreatedFileView? created,  FileErrorView? error)  newFileWritten,required TResult Function( BigInt token,  KeychainErrorView? error)  keychainStored,required TResult Function( BigInt token,  Uint8List? bytes,  KeychainErrorView? error)  keychainRead,required TResult Function( BigInt token,  KeychainErrorView? error)  keychainDeleted,required TResult Function( BigInt token,  List<String>? accounts,  KeychainErrorView? error)  keychainListed,required TResult Function( BigInt token,  BiometricMethod? method)  biometricCapability,required TResult Function( BigInt token,  String? clipboardToken)  clipboardWritten,required TResult Function( BigInt token,  bool opened)  urlOpened,required TResult Function()  woke,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)  openFilePicked,required TResult Function( BigInt token,  SaveGrantView? grant,  FileErrorView? error,  SystemErrorView? systemError)  saveFilePicked,required TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)  referenceCreated,required TResult Function( BigInt token,  FileReadView? read,  FileErrorView? error,  SystemErrorView? systemError)  fileRead,required TResult Function( BigInt token,  FileIdentityView? identity,  FileErrorView? error,  SystemErrorView? systemError)  fileReplaced,required TResult Function( BigInt token,  CreatedFileView? created,  FileErrorView? error,  SystemErrorView? systemError)  newFileWritten,required TResult Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)  keychainStored,required TResult Function( BigInt token,  Uint8List? bytes,  KeychainErrorView? error,  SystemErrorView? systemError)  keychainRead,required TResult Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)  keychainDeleted,required TResult Function( BigInt token,  List<String>? accounts,  KeychainErrorView? error,  SystemErrorView? systemError)  keychainListed,required TResult Function( BigInt token,  BiometricMethod? method)  biometricCapability,required TResult Function( BigInt token,  String? clipboardToken)  clipboardWritten,required TResult Function( BigInt token,  ClipboardClearResultView result,  SystemErrorView? systemError)  clipboardCleared,required TResult Function( BigInt token,  bool opened)  urlOpened,required TResult Function()  woke,}) {final _that = this;
 switch (_that) {
 case OutcomeInput_OpenFilePicked():
-return openFilePicked(_that.token,_that.file,_that.error);case OutcomeInput_SaveFilePicked():
-return saveFilePicked(_that.token,_that.grant,_that.error);case OutcomeInput_ReferenceCreated():
-return referenceCreated(_that.token,_that.file,_that.error);case OutcomeInput_FileRead():
-return fileRead(_that.token,_that.read,_that.error);case OutcomeInput_FileReplaced():
-return fileReplaced(_that.token,_that.identity,_that.error);case OutcomeInput_NewFileWritten():
-return newFileWritten(_that.token,_that.created,_that.error);case OutcomeInput_KeychainStored():
-return keychainStored(_that.token,_that.error);case OutcomeInput_KeychainRead():
-return keychainRead(_that.token,_that.bytes,_that.error);case OutcomeInput_KeychainDeleted():
-return keychainDeleted(_that.token,_that.error);case OutcomeInput_KeychainListed():
-return keychainListed(_that.token,_that.accounts,_that.error);case OutcomeInput_BiometricCapability():
+return openFilePicked(_that.token,_that.file,_that.error,_that.systemError);case OutcomeInput_SaveFilePicked():
+return saveFilePicked(_that.token,_that.grant,_that.error,_that.systemError);case OutcomeInput_ReferenceCreated():
+return referenceCreated(_that.token,_that.file,_that.error,_that.systemError);case OutcomeInput_FileRead():
+return fileRead(_that.token,_that.read,_that.error,_that.systemError);case OutcomeInput_FileReplaced():
+return fileReplaced(_that.token,_that.identity,_that.error,_that.systemError);case OutcomeInput_NewFileWritten():
+return newFileWritten(_that.token,_that.created,_that.error,_that.systemError);case OutcomeInput_KeychainStored():
+return keychainStored(_that.token,_that.error,_that.systemError);case OutcomeInput_KeychainRead():
+return keychainRead(_that.token,_that.bytes,_that.error,_that.systemError);case OutcomeInput_KeychainDeleted():
+return keychainDeleted(_that.token,_that.error,_that.systemError);case OutcomeInput_KeychainListed():
+return keychainListed(_that.token,_that.accounts,_that.error,_that.systemError);case OutcomeInput_BiometricCapability():
 return biometricCapability(_that.token,_that.method);case OutcomeInput_ClipboardWritten():
-return clipboardWritten(_that.token,_that.clipboardToken);case OutcomeInput_UrlOpened():
+return clipboardWritten(_that.token,_that.clipboardToken);case OutcomeInput_ClipboardCleared():
+return clipboardCleared(_that.token,_that.result,_that.systemError);case OutcomeInput_UrlOpened():
 return urlOpened(_that.token,_that.opened);case OutcomeInput_Woke():
 return woke();}
 }
@@ -4223,21 +4230,22 @@ return woke();}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( BigInt token,  FileSelectionView? file,  FileErrorView? error)?  openFilePicked,TResult? Function( BigInt token,  SaveGrantView? grant,  FileErrorView? error)?  saveFilePicked,TResult? Function( BigInt token,  FileSelectionView? file,  FileErrorView? error)?  referenceCreated,TResult? Function( BigInt token,  FileReadView? read,  FileErrorView? error)?  fileRead,TResult? Function( BigInt token,  FileIdentityView? identity,  FileErrorView? error)?  fileReplaced,TResult? Function( BigInt token,  CreatedFileView? created,  FileErrorView? error)?  newFileWritten,TResult? Function( BigInt token,  KeychainErrorView? error)?  keychainStored,TResult? Function( BigInt token,  Uint8List? bytes,  KeychainErrorView? error)?  keychainRead,TResult? Function( BigInt token,  KeychainErrorView? error)?  keychainDeleted,TResult? Function( BigInt token,  List<String>? accounts,  KeychainErrorView? error)?  keychainListed,TResult? Function( BigInt token,  BiometricMethod? method)?  biometricCapability,TResult? Function( BigInt token,  String? clipboardToken)?  clipboardWritten,TResult? Function( BigInt token,  bool opened)?  urlOpened,TResult? Function()?  woke,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)?  openFilePicked,TResult? Function( BigInt token,  SaveGrantView? grant,  FileErrorView? error,  SystemErrorView? systemError)?  saveFilePicked,TResult? Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)?  referenceCreated,TResult? Function( BigInt token,  FileReadView? read,  FileErrorView? error,  SystemErrorView? systemError)?  fileRead,TResult? Function( BigInt token,  FileIdentityView? identity,  FileErrorView? error,  SystemErrorView? systemError)?  fileReplaced,TResult? Function( BigInt token,  CreatedFileView? created,  FileErrorView? error,  SystemErrorView? systemError)?  newFileWritten,TResult? Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainStored,TResult? Function( BigInt token,  Uint8List? bytes,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainRead,TResult? Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainDeleted,TResult? Function( BigInt token,  List<String>? accounts,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainListed,TResult? Function( BigInt token,  BiometricMethod? method)?  biometricCapability,TResult? Function( BigInt token,  String? clipboardToken)?  clipboardWritten,TResult? Function( BigInt token,  ClipboardClearResultView result,  SystemErrorView? systemError)?  clipboardCleared,TResult? Function( BigInt token,  bool opened)?  urlOpened,TResult? Function()?  woke,}) {final _that = this;
 switch (_that) {
 case OutcomeInput_OpenFilePicked() when openFilePicked != null:
-return openFilePicked(_that.token,_that.file,_that.error);case OutcomeInput_SaveFilePicked() when saveFilePicked != null:
-return saveFilePicked(_that.token,_that.grant,_that.error);case OutcomeInput_ReferenceCreated() when referenceCreated != null:
-return referenceCreated(_that.token,_that.file,_that.error);case OutcomeInput_FileRead() when fileRead != null:
-return fileRead(_that.token,_that.read,_that.error);case OutcomeInput_FileReplaced() when fileReplaced != null:
-return fileReplaced(_that.token,_that.identity,_that.error);case OutcomeInput_NewFileWritten() when newFileWritten != null:
-return newFileWritten(_that.token,_that.created,_that.error);case OutcomeInput_KeychainStored() when keychainStored != null:
-return keychainStored(_that.token,_that.error);case OutcomeInput_KeychainRead() when keychainRead != null:
-return keychainRead(_that.token,_that.bytes,_that.error);case OutcomeInput_KeychainDeleted() when keychainDeleted != null:
-return keychainDeleted(_that.token,_that.error);case OutcomeInput_KeychainListed() when keychainListed != null:
-return keychainListed(_that.token,_that.accounts,_that.error);case OutcomeInput_BiometricCapability() when biometricCapability != null:
+return openFilePicked(_that.token,_that.file,_that.error,_that.systemError);case OutcomeInput_SaveFilePicked() when saveFilePicked != null:
+return saveFilePicked(_that.token,_that.grant,_that.error,_that.systemError);case OutcomeInput_ReferenceCreated() when referenceCreated != null:
+return referenceCreated(_that.token,_that.file,_that.error,_that.systemError);case OutcomeInput_FileRead() when fileRead != null:
+return fileRead(_that.token,_that.read,_that.error,_that.systemError);case OutcomeInput_FileReplaced() when fileReplaced != null:
+return fileReplaced(_that.token,_that.identity,_that.error,_that.systemError);case OutcomeInput_NewFileWritten() when newFileWritten != null:
+return newFileWritten(_that.token,_that.created,_that.error,_that.systemError);case OutcomeInput_KeychainStored() when keychainStored != null:
+return keychainStored(_that.token,_that.error,_that.systemError);case OutcomeInput_KeychainRead() when keychainRead != null:
+return keychainRead(_that.token,_that.bytes,_that.error,_that.systemError);case OutcomeInput_KeychainDeleted() when keychainDeleted != null:
+return keychainDeleted(_that.token,_that.error,_that.systemError);case OutcomeInput_KeychainListed() when keychainListed != null:
+return keychainListed(_that.token,_that.accounts,_that.error,_that.systemError);case OutcomeInput_BiometricCapability() when biometricCapability != null:
 return biometricCapability(_that.token,_that.method);case OutcomeInput_ClipboardWritten() when clipboardWritten != null:
-return clipboardWritten(_that.token,_that.clipboardToken);case OutcomeInput_UrlOpened() when urlOpened != null:
+return clipboardWritten(_that.token,_that.clipboardToken);case OutcomeInput_ClipboardCleared() when clipboardCleared != null:
+return clipboardCleared(_that.token,_that.result,_that.systemError);case OutcomeInput_UrlOpened() when urlOpened != null:
 return urlOpened(_that.token,_that.opened);case OutcomeInput_Woke() when woke != null:
 return woke();case _:
   return null;
@@ -4251,12 +4259,13 @@ return woke();case _:
 
 
 class OutcomeInput_OpenFilePicked extends OutcomeInput {
-  const OutcomeInput_OpenFilePicked({required this.token, this.file, this.error}): super._();
+  const OutcomeInput_OpenFilePicked({required this.token, this.file, this.error, this.systemError}): super._();
 
 
  final  BigInt token;
  final  FileSelectionView? file;
  final  FileErrorView? error;
+ final  SystemErrorView? systemError;
 
 /// Create a copy of OutcomeInput
 /// with the given fields replaced by the non-null parameter values.
@@ -4268,16 +4277,16 @@ $OutcomeInput_OpenFilePickedCopyWith<OutcomeInput_OpenFilePicked> get copyWith =
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_OpenFilePicked&&(identical(other.token, token) || other.token == token)&&(identical(other.file, file) || other.file == file)&&(identical(other.error, error) || other.error == error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_OpenFilePicked&&(identical(other.token, token) || other.token == token)&&(identical(other.file, file) || other.file == file)&&(identical(other.error, error) || other.error == error)&&(identical(other.systemError, systemError) || other.systemError == systemError));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,token,file,error);
+int get hashCode => Object.hash(runtimeType,token,file,error,systemError);
 
 @override
 String toString() {
-  return 'OutcomeInput.openFilePicked(token: $token, file: $file, error: $error)';
+  return 'OutcomeInput.openFilePicked(token: $token, file: $file, error: $error, systemError: $systemError)';
 }
 
 
@@ -4288,7 +4297,7 @@ abstract mixin class $OutcomeInput_OpenFilePickedCopyWith<$Res> implements $Outc
   factory $OutcomeInput_OpenFilePickedCopyWith(OutcomeInput_OpenFilePicked value, $Res Function(OutcomeInput_OpenFilePicked) _then) = _$OutcomeInput_OpenFilePickedCopyWithImpl;
 @useResult
 $Res call({
- BigInt token, FileSelectionView? file, FileErrorView? error
+ BigInt token, FileSelectionView? file, FileErrorView? error, SystemErrorView? systemError
 });
 
 
@@ -4305,12 +4314,13 @@ class _$OutcomeInput_OpenFilePickedCopyWithImpl<$Res>
 
 /// Create a copy of OutcomeInput
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? file = freezed,Object? error = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? file = freezed,Object? error = freezed,Object? systemError = freezed,}) {
   return _then(OutcomeInput_OpenFilePicked(
 token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
 as BigInt,file: freezed == file ? _self.file : file // ignore: cast_nullable_to_non_nullable
 as FileSelectionView?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as FileErrorView?,
+as FileErrorView?,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
+as SystemErrorView?,
   ));
 }
 
@@ -4321,12 +4331,13 @@ as FileErrorView?,
 
 
 class OutcomeInput_SaveFilePicked extends OutcomeInput {
-  const OutcomeInput_SaveFilePicked({required this.token, this.grant, this.error}): super._();
+  const OutcomeInput_SaveFilePicked({required this.token, this.grant, this.error, this.systemError}): super._();
 
 
  final  BigInt token;
  final  SaveGrantView? grant;
  final  FileErrorView? error;
+ final  SystemErrorView? systemError;
 
 /// Create a copy of OutcomeInput
 /// with the given fields replaced by the non-null parameter values.
@@ -4338,16 +4349,16 @@ $OutcomeInput_SaveFilePickedCopyWith<OutcomeInput_SaveFilePicked> get copyWith =
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_SaveFilePicked&&(identical(other.token, token) || other.token == token)&&(identical(other.grant, grant) || other.grant == grant)&&(identical(other.error, error) || other.error == error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_SaveFilePicked&&(identical(other.token, token) || other.token == token)&&(identical(other.grant, grant) || other.grant == grant)&&(identical(other.error, error) || other.error == error)&&(identical(other.systemError, systemError) || other.systemError == systemError));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,token,grant,error);
+int get hashCode => Object.hash(runtimeType,token,grant,error,systemError);
 
 @override
 String toString() {
-  return 'OutcomeInput.saveFilePicked(token: $token, grant: $grant, error: $error)';
+  return 'OutcomeInput.saveFilePicked(token: $token, grant: $grant, error: $error, systemError: $systemError)';
 }
 
 
@@ -4358,7 +4369,7 @@ abstract mixin class $OutcomeInput_SaveFilePickedCopyWith<$Res> implements $Outc
   factory $OutcomeInput_SaveFilePickedCopyWith(OutcomeInput_SaveFilePicked value, $Res Function(OutcomeInput_SaveFilePicked) _then) = _$OutcomeInput_SaveFilePickedCopyWithImpl;
 @useResult
 $Res call({
- BigInt token, SaveGrantView? grant, FileErrorView? error
+ BigInt token, SaveGrantView? grant, FileErrorView? error, SystemErrorView? systemError
 });
 
 
@@ -4375,12 +4386,13 @@ class _$OutcomeInput_SaveFilePickedCopyWithImpl<$Res>
 
 /// Create a copy of OutcomeInput
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? grant = freezed,Object? error = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? grant = freezed,Object? error = freezed,Object? systemError = freezed,}) {
   return _then(OutcomeInput_SaveFilePicked(
 token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
 as BigInt,grant: freezed == grant ? _self.grant : grant // ignore: cast_nullable_to_non_nullable
 as SaveGrantView?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as FileErrorView?,
+as FileErrorView?,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
+as SystemErrorView?,
   ));
 }
 
@@ -4391,12 +4403,13 @@ as FileErrorView?,
 
 
 class OutcomeInput_ReferenceCreated extends OutcomeInput {
-  const OutcomeInput_ReferenceCreated({required this.token, this.file, this.error}): super._();
+  const OutcomeInput_ReferenceCreated({required this.token, this.file, this.error, this.systemError}): super._();
 
 
  final  BigInt token;
  final  FileSelectionView? file;
  final  FileErrorView? error;
+ final  SystemErrorView? systemError;
 
 /// Create a copy of OutcomeInput
 /// with the given fields replaced by the non-null parameter values.
@@ -4408,16 +4421,16 @@ $OutcomeInput_ReferenceCreatedCopyWith<OutcomeInput_ReferenceCreated> get copyWi
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_ReferenceCreated&&(identical(other.token, token) || other.token == token)&&(identical(other.file, file) || other.file == file)&&(identical(other.error, error) || other.error == error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_ReferenceCreated&&(identical(other.token, token) || other.token == token)&&(identical(other.file, file) || other.file == file)&&(identical(other.error, error) || other.error == error)&&(identical(other.systemError, systemError) || other.systemError == systemError));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,token,file,error);
+int get hashCode => Object.hash(runtimeType,token,file,error,systemError);
 
 @override
 String toString() {
-  return 'OutcomeInput.referenceCreated(token: $token, file: $file, error: $error)';
+  return 'OutcomeInput.referenceCreated(token: $token, file: $file, error: $error, systemError: $systemError)';
 }
 
 
@@ -4428,7 +4441,7 @@ abstract mixin class $OutcomeInput_ReferenceCreatedCopyWith<$Res> implements $Ou
   factory $OutcomeInput_ReferenceCreatedCopyWith(OutcomeInput_ReferenceCreated value, $Res Function(OutcomeInput_ReferenceCreated) _then) = _$OutcomeInput_ReferenceCreatedCopyWithImpl;
 @useResult
 $Res call({
- BigInt token, FileSelectionView? file, FileErrorView? error
+ BigInt token, FileSelectionView? file, FileErrorView? error, SystemErrorView? systemError
 });
 
 
@@ -4445,12 +4458,13 @@ class _$OutcomeInput_ReferenceCreatedCopyWithImpl<$Res>
 
 /// Create a copy of OutcomeInput
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? file = freezed,Object? error = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? file = freezed,Object? error = freezed,Object? systemError = freezed,}) {
   return _then(OutcomeInput_ReferenceCreated(
 token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
 as BigInt,file: freezed == file ? _self.file : file // ignore: cast_nullable_to_non_nullable
 as FileSelectionView?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as FileErrorView?,
+as FileErrorView?,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
+as SystemErrorView?,
   ));
 }
 
@@ -4461,12 +4475,13 @@ as FileErrorView?,
 
 
 class OutcomeInput_FileRead extends OutcomeInput {
-  const OutcomeInput_FileRead({required this.token, this.read, this.error}): super._();
+  const OutcomeInput_FileRead({required this.token, this.read, this.error, this.systemError}): super._();
 
 
  final  BigInt token;
  final  FileReadView? read;
  final  FileErrorView? error;
+ final  SystemErrorView? systemError;
 
 /// Create a copy of OutcomeInput
 /// with the given fields replaced by the non-null parameter values.
@@ -4478,16 +4493,16 @@ $OutcomeInput_FileReadCopyWith<OutcomeInput_FileRead> get copyWith => _$OutcomeI
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_FileRead&&(identical(other.token, token) || other.token == token)&&(identical(other.read, read) || other.read == read)&&(identical(other.error, error) || other.error == error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_FileRead&&(identical(other.token, token) || other.token == token)&&(identical(other.read, read) || other.read == read)&&(identical(other.error, error) || other.error == error)&&(identical(other.systemError, systemError) || other.systemError == systemError));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,token,read,error);
+int get hashCode => Object.hash(runtimeType,token,read,error,systemError);
 
 @override
 String toString() {
-  return 'OutcomeInput.fileRead(token: $token, read: $read, error: $error)';
+  return 'OutcomeInput.fileRead(token: $token, read: $read, error: $error, systemError: $systemError)';
 }
 
 
@@ -4498,7 +4513,7 @@ abstract mixin class $OutcomeInput_FileReadCopyWith<$Res> implements $OutcomeInp
   factory $OutcomeInput_FileReadCopyWith(OutcomeInput_FileRead value, $Res Function(OutcomeInput_FileRead) _then) = _$OutcomeInput_FileReadCopyWithImpl;
 @useResult
 $Res call({
- BigInt token, FileReadView? read, FileErrorView? error
+ BigInt token, FileReadView? read, FileErrorView? error, SystemErrorView? systemError
 });
 
 
@@ -4515,12 +4530,13 @@ class _$OutcomeInput_FileReadCopyWithImpl<$Res>
 
 /// Create a copy of OutcomeInput
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? read = freezed,Object? error = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? read = freezed,Object? error = freezed,Object? systemError = freezed,}) {
   return _then(OutcomeInput_FileRead(
 token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
 as BigInt,read: freezed == read ? _self.read : read // ignore: cast_nullable_to_non_nullable
 as FileReadView?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as FileErrorView?,
+as FileErrorView?,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
+as SystemErrorView?,
   ));
 }
 
@@ -4531,12 +4547,13 @@ as FileErrorView?,
 
 
 class OutcomeInput_FileReplaced extends OutcomeInput {
-  const OutcomeInput_FileReplaced({required this.token, this.identity, this.error}): super._();
+  const OutcomeInput_FileReplaced({required this.token, this.identity, this.error, this.systemError}): super._();
 
 
  final  BigInt token;
  final  FileIdentityView? identity;
  final  FileErrorView? error;
+ final  SystemErrorView? systemError;
 
 /// Create a copy of OutcomeInput
 /// with the given fields replaced by the non-null parameter values.
@@ -4548,16 +4565,16 @@ $OutcomeInput_FileReplacedCopyWith<OutcomeInput_FileReplaced> get copyWith => _$
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_FileReplaced&&(identical(other.token, token) || other.token == token)&&(identical(other.identity, identity) || other.identity == identity)&&(identical(other.error, error) || other.error == error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_FileReplaced&&(identical(other.token, token) || other.token == token)&&(identical(other.identity, identity) || other.identity == identity)&&(identical(other.error, error) || other.error == error)&&(identical(other.systemError, systemError) || other.systemError == systemError));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,token,identity,error);
+int get hashCode => Object.hash(runtimeType,token,identity,error,systemError);
 
 @override
 String toString() {
-  return 'OutcomeInput.fileReplaced(token: $token, identity: $identity, error: $error)';
+  return 'OutcomeInput.fileReplaced(token: $token, identity: $identity, error: $error, systemError: $systemError)';
 }
 
 
@@ -4568,7 +4585,7 @@ abstract mixin class $OutcomeInput_FileReplacedCopyWith<$Res> implements $Outcom
   factory $OutcomeInput_FileReplacedCopyWith(OutcomeInput_FileReplaced value, $Res Function(OutcomeInput_FileReplaced) _then) = _$OutcomeInput_FileReplacedCopyWithImpl;
 @useResult
 $Res call({
- BigInt token, FileIdentityView? identity, FileErrorView? error
+ BigInt token, FileIdentityView? identity, FileErrorView? error, SystemErrorView? systemError
 });
 
 
@@ -4585,12 +4602,13 @@ class _$OutcomeInput_FileReplacedCopyWithImpl<$Res>
 
 /// Create a copy of OutcomeInput
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? identity = freezed,Object? error = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? identity = freezed,Object? error = freezed,Object? systemError = freezed,}) {
   return _then(OutcomeInput_FileReplaced(
 token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
 as BigInt,identity: freezed == identity ? _self.identity : identity // ignore: cast_nullable_to_non_nullable
 as FileIdentityView?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as FileErrorView?,
+as FileErrorView?,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
+as SystemErrorView?,
   ));
 }
 
@@ -4601,12 +4619,13 @@ as FileErrorView?,
 
 
 class OutcomeInput_NewFileWritten extends OutcomeInput {
-  const OutcomeInput_NewFileWritten({required this.token, this.created, this.error}): super._();
+  const OutcomeInput_NewFileWritten({required this.token, this.created, this.error, this.systemError}): super._();
 
 
  final  BigInt token;
  final  CreatedFileView? created;
  final  FileErrorView? error;
+ final  SystemErrorView? systemError;
 
 /// Create a copy of OutcomeInput
 /// with the given fields replaced by the non-null parameter values.
@@ -4618,16 +4637,16 @@ $OutcomeInput_NewFileWrittenCopyWith<OutcomeInput_NewFileWritten> get copyWith =
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_NewFileWritten&&(identical(other.token, token) || other.token == token)&&(identical(other.created, created) || other.created == created)&&(identical(other.error, error) || other.error == error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_NewFileWritten&&(identical(other.token, token) || other.token == token)&&(identical(other.created, created) || other.created == created)&&(identical(other.error, error) || other.error == error)&&(identical(other.systemError, systemError) || other.systemError == systemError));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,token,created,error);
+int get hashCode => Object.hash(runtimeType,token,created,error,systemError);
 
 @override
 String toString() {
-  return 'OutcomeInput.newFileWritten(token: $token, created: $created, error: $error)';
+  return 'OutcomeInput.newFileWritten(token: $token, created: $created, error: $error, systemError: $systemError)';
 }
 
 
@@ -4638,7 +4657,7 @@ abstract mixin class $OutcomeInput_NewFileWrittenCopyWith<$Res> implements $Outc
   factory $OutcomeInput_NewFileWrittenCopyWith(OutcomeInput_NewFileWritten value, $Res Function(OutcomeInput_NewFileWritten) _then) = _$OutcomeInput_NewFileWrittenCopyWithImpl;
 @useResult
 $Res call({
- BigInt token, CreatedFileView? created, FileErrorView? error
+ BigInt token, CreatedFileView? created, FileErrorView? error, SystemErrorView? systemError
 });
 
 
@@ -4655,12 +4674,13 @@ class _$OutcomeInput_NewFileWrittenCopyWithImpl<$Res>
 
 /// Create a copy of OutcomeInput
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? created = freezed,Object? error = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? created = freezed,Object? error = freezed,Object? systemError = freezed,}) {
   return _then(OutcomeInput_NewFileWritten(
 token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
 as BigInt,created: freezed == created ? _self.created : created // ignore: cast_nullable_to_non_nullable
 as CreatedFileView?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as FileErrorView?,
+as FileErrorView?,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
+as SystemErrorView?,
   ));
 }
 
@@ -4671,11 +4691,12 @@ as FileErrorView?,
 
 
 class OutcomeInput_KeychainStored extends OutcomeInput {
-  const OutcomeInput_KeychainStored({required this.token, this.error}): super._();
+  const OutcomeInput_KeychainStored({required this.token, this.error, this.systemError}): super._();
 
 
  final  BigInt token;
  final  KeychainErrorView? error;
+ final  SystemErrorView? systemError;
 
 /// Create a copy of OutcomeInput
 /// with the given fields replaced by the non-null parameter values.
@@ -4687,16 +4708,16 @@ $OutcomeInput_KeychainStoredCopyWith<OutcomeInput_KeychainStored> get copyWith =
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_KeychainStored&&(identical(other.token, token) || other.token == token)&&(identical(other.error, error) || other.error == error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_KeychainStored&&(identical(other.token, token) || other.token == token)&&(identical(other.error, error) || other.error == error)&&(identical(other.systemError, systemError) || other.systemError == systemError));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,token,error);
+int get hashCode => Object.hash(runtimeType,token,error,systemError);
 
 @override
 String toString() {
-  return 'OutcomeInput.keychainStored(token: $token, error: $error)';
+  return 'OutcomeInput.keychainStored(token: $token, error: $error, systemError: $systemError)';
 }
 
 
@@ -4707,7 +4728,7 @@ abstract mixin class $OutcomeInput_KeychainStoredCopyWith<$Res> implements $Outc
   factory $OutcomeInput_KeychainStoredCopyWith(OutcomeInput_KeychainStored value, $Res Function(OutcomeInput_KeychainStored) _then) = _$OutcomeInput_KeychainStoredCopyWithImpl;
 @useResult
 $Res call({
- BigInt token, KeychainErrorView? error
+ BigInt token, KeychainErrorView? error, SystemErrorView? systemError
 });
 
 
@@ -4724,11 +4745,12 @@ class _$OutcomeInput_KeychainStoredCopyWithImpl<$Res>
 
 /// Create a copy of OutcomeInput
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? error = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? error = freezed,Object? systemError = freezed,}) {
   return _then(OutcomeInput_KeychainStored(
 token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
 as BigInt,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as KeychainErrorView?,
+as KeychainErrorView?,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
+as SystemErrorView?,
   ));
 }
 
@@ -4739,12 +4761,13 @@ as KeychainErrorView?,
 
 
 class OutcomeInput_KeychainRead extends OutcomeInput {
-  const OutcomeInput_KeychainRead({required this.token, this.bytes, this.error}): super._();
+  const OutcomeInput_KeychainRead({required this.token, this.bytes, this.error, this.systemError}): super._();
 
 
  final  BigInt token;
  final  Uint8List? bytes;
  final  KeychainErrorView? error;
+ final  SystemErrorView? systemError;
 
 /// Create a copy of OutcomeInput
 /// with the given fields replaced by the non-null parameter values.
@@ -4756,16 +4779,16 @@ $OutcomeInput_KeychainReadCopyWith<OutcomeInput_KeychainRead> get copyWith => _$
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_KeychainRead&&(identical(other.token, token) || other.token == token)&&const DeepCollectionEquality().equals(other.bytes, bytes)&&(identical(other.error, error) || other.error == error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_KeychainRead&&(identical(other.token, token) || other.token == token)&&const DeepCollectionEquality().equals(other.bytes, bytes)&&(identical(other.error, error) || other.error == error)&&(identical(other.systemError, systemError) || other.systemError == systemError));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,token,const DeepCollectionEquality().hash(bytes),error);
+int get hashCode => Object.hash(runtimeType,token,const DeepCollectionEquality().hash(bytes),error,systemError);
 
 @override
 String toString() {
-  return 'OutcomeInput.keychainRead(token: $token, bytes: $bytes, error: $error)';
+  return 'OutcomeInput.keychainRead(token: $token, bytes: $bytes, error: $error, systemError: $systemError)';
 }
 
 
@@ -4776,7 +4799,7 @@ abstract mixin class $OutcomeInput_KeychainReadCopyWith<$Res> implements $Outcom
   factory $OutcomeInput_KeychainReadCopyWith(OutcomeInput_KeychainRead value, $Res Function(OutcomeInput_KeychainRead) _then) = _$OutcomeInput_KeychainReadCopyWithImpl;
 @useResult
 $Res call({
- BigInt token, Uint8List? bytes, KeychainErrorView? error
+ BigInt token, Uint8List? bytes, KeychainErrorView? error, SystemErrorView? systemError
 });
 
 
@@ -4793,12 +4816,13 @@ class _$OutcomeInput_KeychainReadCopyWithImpl<$Res>
 
 /// Create a copy of OutcomeInput
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? bytes = freezed,Object? error = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? bytes = freezed,Object? error = freezed,Object? systemError = freezed,}) {
   return _then(OutcomeInput_KeychainRead(
 token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
 as BigInt,bytes: freezed == bytes ? _self.bytes : bytes // ignore: cast_nullable_to_non_nullable
 as Uint8List?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as KeychainErrorView?,
+as KeychainErrorView?,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
+as SystemErrorView?,
   ));
 }
 
@@ -4809,11 +4833,12 @@ as KeychainErrorView?,
 
 
 class OutcomeInput_KeychainDeleted extends OutcomeInput {
-  const OutcomeInput_KeychainDeleted({required this.token, this.error}): super._();
+  const OutcomeInput_KeychainDeleted({required this.token, this.error, this.systemError}): super._();
 
 
  final  BigInt token;
  final  KeychainErrorView? error;
+ final  SystemErrorView? systemError;
 
 /// Create a copy of OutcomeInput
 /// with the given fields replaced by the non-null parameter values.
@@ -4825,16 +4850,16 @@ $OutcomeInput_KeychainDeletedCopyWith<OutcomeInput_KeychainDeleted> get copyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_KeychainDeleted&&(identical(other.token, token) || other.token == token)&&(identical(other.error, error) || other.error == error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_KeychainDeleted&&(identical(other.token, token) || other.token == token)&&(identical(other.error, error) || other.error == error)&&(identical(other.systemError, systemError) || other.systemError == systemError));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,token,error);
+int get hashCode => Object.hash(runtimeType,token,error,systemError);
 
 @override
 String toString() {
-  return 'OutcomeInput.keychainDeleted(token: $token, error: $error)';
+  return 'OutcomeInput.keychainDeleted(token: $token, error: $error, systemError: $systemError)';
 }
 
 
@@ -4845,7 +4870,7 @@ abstract mixin class $OutcomeInput_KeychainDeletedCopyWith<$Res> implements $Out
   factory $OutcomeInput_KeychainDeletedCopyWith(OutcomeInput_KeychainDeleted value, $Res Function(OutcomeInput_KeychainDeleted) _then) = _$OutcomeInput_KeychainDeletedCopyWithImpl;
 @useResult
 $Res call({
- BigInt token, KeychainErrorView? error
+ BigInt token, KeychainErrorView? error, SystemErrorView? systemError
 });
 
 
@@ -4862,11 +4887,12 @@ class _$OutcomeInput_KeychainDeletedCopyWithImpl<$Res>
 
 /// Create a copy of OutcomeInput
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? error = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? error = freezed,Object? systemError = freezed,}) {
   return _then(OutcomeInput_KeychainDeleted(
 token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
 as BigInt,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as KeychainErrorView?,
+as KeychainErrorView?,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
+as SystemErrorView?,
   ));
 }
 
@@ -4877,7 +4903,7 @@ as KeychainErrorView?,
 
 
 class OutcomeInput_KeychainListed extends OutcomeInput {
-  const OutcomeInput_KeychainListed({required this.token,  List<String>? accounts, this.error}): _accounts = accounts,super._();
+  const OutcomeInput_KeychainListed({required this.token,  List<String>? accounts, this.error, this.systemError}): _accounts = accounts,super._();
 
 
  final  BigInt token;
@@ -4891,6 +4917,7 @@ class OutcomeInput_KeychainListed extends OutcomeInput {
 }
 
  final  KeychainErrorView? error;
+ final  SystemErrorView? systemError;
 
 /// Create a copy of OutcomeInput
 /// with the given fields replaced by the non-null parameter values.
@@ -4902,16 +4929,16 @@ $OutcomeInput_KeychainListedCopyWith<OutcomeInput_KeychainListed> get copyWith =
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_KeychainListed&&(identical(other.token, token) || other.token == token)&&const DeepCollectionEquality().equals(other._accounts, _accounts)&&(identical(other.error, error) || other.error == error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_KeychainListed&&(identical(other.token, token) || other.token == token)&&const DeepCollectionEquality().equals(other._accounts, _accounts)&&(identical(other.error, error) || other.error == error)&&(identical(other.systemError, systemError) || other.systemError == systemError));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,token,const DeepCollectionEquality().hash(_accounts),error);
+int get hashCode => Object.hash(runtimeType,token,const DeepCollectionEquality().hash(_accounts),error,systemError);
 
 @override
 String toString() {
-  return 'OutcomeInput.keychainListed(token: $token, accounts: $accounts, error: $error)';
+  return 'OutcomeInput.keychainListed(token: $token, accounts: $accounts, error: $error, systemError: $systemError)';
 }
 
 
@@ -4922,7 +4949,7 @@ abstract mixin class $OutcomeInput_KeychainListedCopyWith<$Res> implements $Outc
   factory $OutcomeInput_KeychainListedCopyWith(OutcomeInput_KeychainListed value, $Res Function(OutcomeInput_KeychainListed) _then) = _$OutcomeInput_KeychainListedCopyWithImpl;
 @useResult
 $Res call({
- BigInt token, List<String>? accounts, KeychainErrorView? error
+ BigInt token, List<String>? accounts, KeychainErrorView? error, SystemErrorView? systemError
 });
 
 
@@ -4939,12 +4966,13 @@ class _$OutcomeInput_KeychainListedCopyWithImpl<$Res>
 
 /// Create a copy of OutcomeInput
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? accounts = freezed,Object? error = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? accounts = freezed,Object? error = freezed,Object? systemError = freezed,}) {
   return _then(OutcomeInput_KeychainListed(
 token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
 as BigInt,accounts: freezed == accounts ? _self._accounts : accounts // ignore: cast_nullable_to_non_nullable
 as List<String>?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as KeychainErrorView?,
+as KeychainErrorView?,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
+as SystemErrorView?,
   ));
 }
 
@@ -5081,6 +5109,76 @@ class _$OutcomeInput_ClipboardWrittenCopyWithImpl<$Res>
 token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
 as BigInt,clipboardToken: freezed == clipboardToken ? _self.clipboardToken : clipboardToken // ignore: cast_nullable_to_non_nullable
 as String?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class OutcomeInput_ClipboardCleared extends OutcomeInput {
+  const OutcomeInput_ClipboardCleared({required this.token, required this.result, this.systemError}): super._();
+
+
+ final  BigInt token;
+ final  ClipboardClearResultView result;
+ final  SystemErrorView? systemError;
+
+/// Create a copy of OutcomeInput
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$OutcomeInput_ClipboardClearedCopyWith<OutcomeInput_ClipboardCleared> get copyWith => _$OutcomeInput_ClipboardClearedCopyWithImpl<OutcomeInput_ClipboardCleared>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_ClipboardCleared&&(identical(other.token, token) || other.token == token)&&(identical(other.result, result) || other.result == result)&&(identical(other.systemError, systemError) || other.systemError == systemError));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,token,result,systemError);
+
+@override
+String toString() {
+  return 'OutcomeInput.clipboardCleared(token: $token, result: $result, systemError: $systemError)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $OutcomeInput_ClipboardClearedCopyWith<$Res> implements $OutcomeInputCopyWith<$Res> {
+  factory $OutcomeInput_ClipboardClearedCopyWith(OutcomeInput_ClipboardCleared value, $Res Function(OutcomeInput_ClipboardCleared) _then) = _$OutcomeInput_ClipboardClearedCopyWithImpl;
+@useResult
+$Res call({
+ BigInt token, ClipboardClearResultView result, SystemErrorView? systemError
+});
+
+
+
+
+}
+/// @nodoc
+class _$OutcomeInput_ClipboardClearedCopyWithImpl<$Res>
+    implements $OutcomeInput_ClipboardClearedCopyWith<$Res> {
+  _$OutcomeInput_ClipboardClearedCopyWithImpl(this._self, this._then);
+
+  final OutcomeInput_ClipboardCleared _self;
+  final $Res Function(OutcomeInput_ClipboardCleared) _then;
+
+/// Create a copy of OutcomeInput
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? result = null,Object? systemError = freezed,}) {
+  return _then(OutcomeInput_ClipboardCleared(
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,result: null == result ? _self.result : result // ignore: cast_nullable_to_non_nullable
+as ClipboardClearResultView,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
+as SystemErrorView?,
   ));
 }
 

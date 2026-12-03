@@ -111,17 +111,20 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope<Object?>(
-    canPop: !_menu.isOpen && _info == null,
-    onPopInvokedWithResult: (popped, _) {
-      if (popped) return;
-      if (_info != null) {
-        _closeInfo(restoreFocus: true);
-      } else if (_menu.isOpen) {
-        _menu.close();
-      }
-    },
-    child: _animatedAccess(context),
+  Widget build(BuildContext context) => KWindowChrome.systemOverlay(
+    brightness: Theme.of(context).brightness,
+    child: PopScope<Object?>(
+      canPop: !_menu.isOpen && _info == null,
+      onPopInvokedWithResult: (popped, _) {
+        if (popped) return;
+        if (_info != null) {
+          _closeInfo(restoreFocus: true);
+        } else if (_menu.isOpen) {
+          _menu.close();
+        }
+      },
+      child: _animatedAccess(context),
+    ),
   );
 
   void _open() => _send(AccessIntentKind.openFile);
@@ -198,7 +201,9 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
           }
           final rect = Rect.lerp(start, target, fly)!;
           return Stack(
+            fit: StackFit.expand,
             children: [
+              KWindowChrome.titlebarDragBand(context),
               if (!splash)
                 Positioned.fill(
                   child: Opacity(
@@ -846,6 +851,7 @@ class _AccessCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    final chrome = KWindowChrome.paddingOf(context);
     final cardPadding = EdgeInsets.symmetric(
       horizontal: compact ? KLiquid.compactCardPadH : KLiquid.cardPadH,
       vertical: compact ? KLiquid.compactCardPadV : KLiquid.cardPadV,
@@ -855,9 +861,15 @@ class _AccessCard extends StatelessWidget {
         reserveKeyboardToast &&
         ui.touch &&
         View.of(context).viewInsets.bottom > 0;
+    final bottomSafe = keyboardToast
+        ? KStatusToast.bottomClearance(context)
+        : chrome.bottom;
     return Padding(
-      padding: EdgeInsets.only(
-        bottom: keyboardToast ? KStatusToast.bottomClearance(context) : 0,
+      padding: EdgeInsets.fromLTRB(
+        chrome.left,
+        chrome.top,
+        chrome.right,
+        bottomSafe,
       ),
       child: Center(
         child: SingleChildScrollView(

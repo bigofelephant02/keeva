@@ -1,5 +1,9 @@
 //! Keep the original system close request pending while a save runs.
 use super::{CloseScope as Scope, Core, Event, LockReason, Reply, State, Token, workspace};
+use crate::diagnostics::{
+    DiagnosticEvent, DiagnosticLevel, DiagnosticMeta, DiagnosticOp, DiagnosticOutcome,
+    DiagnosticReason, DiagnosticStage,
+};
 
 const MAX_COMPLETED_REQUESTS: usize = 32;
 
@@ -22,6 +26,7 @@ pub(super) struct PendingClose {
     request: String,
     scope: Scope,
     epoch: u64,
+    op_id: u64,
     phase: Phase,
 }
 
@@ -42,12 +47,20 @@ enum AfterSave {
 }
 
 impl PendingClose {
-    fn new(request: String, scope: Scope, epoch: u64) -> Self {
+    fn new(request: String, scope: Scope, epoch: u64, op_id: u64) -> Self {
         Self {
             request,
             scope,
             epoch,
+            op_id,
             phase: Phase::Confirm,
+        }
+    }
+
+    fn op(&self) -> DiagnosticOp {
+        match self.scope {
+            Scope::Window => DiagnosticOp::CloseWindow,
+            Scope::Process => DiagnosticOp::Quit,
         }
     }
 
@@ -72,15 +85,47 @@ impl PendingClose {
     }
 
     fn allow(self, core: &Core, state: &mut State) -> CloseReply {
+        let op = self.op();
+        let op_id = self.op_id;
+        let vault_id = state.access.target.as_ref().map(|v| v.id.clone());
         let mut reply = Reply::default();
         if self.scope == Scope::Window {
             core.lock_state(state, &mut reply, LockReason::Manual);
         }
+        core.diagnostics.record(
+            DiagnosticEvent::new(
+                DiagnosticLevel::INFO,
+                op,
+                DiagnosticStage::FinalAllow,
+                DiagnosticOutcome::Allowed,
+                op_id,
+            )
+            .vault(vault_id),
+        );
         self.finish(state);
         CloseReply::Allow(reply)
     }
 
-    fn cancel(self, state: &mut State) -> CloseReply {
+    fn cancel(
+        self,
+        core: &Core,
+        state: &mut State,
+        reason: Option<DiagnosticReason>,
+    ) -> CloseReply {
+        let op = self.op();
+        let op_id = self.op_id;
+        let vault_id = state.access.target.as_ref().map(|v| v.id.clone());
+        core.diagnostics.record(
+            DiagnosticEvent::new(
+                DiagnosticLevel::WARN,
+                op,
+                DiagnosticStage::Revoke,
+                DiagnosticOutcome::Revoked,
+                op_id,
+            )
+            .vault(vault_id)
+            .reason(reason),
+        );
         self.finish(state);
         CloseReply::Cancel
     }
@@ -105,35 +150,86 @@ impl State {
 impl Core {
     pub fn request_close(&self, request: String, scope: Scope) -> CloseReply {
         self.with(|state| {
+            let scope_op = match scope {
+                Scope::Window => DiagnosticOp::CloseWindow,
+                Scope::Process => DiagnosticOp::Quit,
+            };
+            let vault_id = state.access.target.as_ref().map(|v| v.id.clone());
             if state.access.stopped || state.completed_close_requests.contains(&request) {
+                let op_id = self.diagnostics.next_op_id();
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::WARN,
+                        scope_op,
+                        DiagnosticStage::Request,
+                        DiagnosticOutcome::Blocked,
+                        op_id,
+                    )
+                    .vault(vault_id),
+                );
                 return CloseReply::Cancel;
             }
             let close = match state.close_request.take() {
                 Some(close) if close.request == request && close.scope == scope => close,
                 Some(close) => {
+                    let op_id = self.diagnostics.next_op_id();
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::WARN,
+                            scope_op,
+                            DiagnosticStage::Request,
+                            DiagnosticOutcome::Blocked,
+                            op_id,
+                        )
+                        .vault(vault_id)
+                        .reason(Some(DiagnosticReason::Busy)),
+                    );
                     state.close_request = Some(close);
                     return CloseReply::Cancel;
                 }
-                None => PendingClose::new(request, scope, state.epoch),
+                None => {
+                    let op_id = self.diagnostics.next_op_id();
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::INFO,
+                            scope_op,
+                            DiagnosticStage::Request,
+                            DiagnosticOutcome::Started,
+                            op_id,
+                        )
+                        .vault(vault_id.clone()),
+                    );
+                    PendingClose::new(request, scope, state.epoch, op_id)
+                }
             };
             // A waited save may finish while locked, but must not close a different session.
             if close.epoch != state.epoch
                 && (matches!(close.phase, Phase::Confirm) || state.unlocked.is_some())
             {
-                return close.cancel(state);
+                return close.cancel(self, state, Some(DiagnosticReason::StaleSession));
             }
             let then = match close.phase {
                 Phase::Confirm => AfterSave::Confirm,
                 Phase::WaitForSave {
                     finished: Some(false),
                     ..
-                } => return close.cancel(state),
+                } => return close.cancel(self, state, Some(DiagnosticReason::SaveFailed)),
                 Phase::WaitForSave {
                     finished: Some(true),
                     then,
                     ..
                 } => then,
                 Phase::WaitForSave { finished: None, .. } => {
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::INFO,
+                            close.op(),
+                            DiagnosticStage::WaitSave,
+                            DiagnosticOutcome::Waiting,
+                            close.op_id,
+                        )
+                        .vault(vault_id),
+                    );
                     state.close_request = Some(close);
                     return CloseReply::WaitForSave;
                 }
@@ -151,8 +247,26 @@ impl Core {
                 state.close_request = Some(close);
                 return CloseReply::Cancel;
             }
-            if close.epoch != state.epoch || decision == Decision::Continue {
-                return close.cancel(state);
+            if close.epoch != state.epoch {
+                return close.cancel(self, state, Some(DiagnosticReason::StaleSession));
+            }
+            if decision == Decision::Continue {
+                let op = close.op();
+                let op_id = close.op_id;
+                let vault_id = state.access.target.as_ref().map(|v| v.id.clone());
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::INFO,
+                        op,
+                        DiagnosticStage::DraftDecision,
+                        DiagnosticOutcome::Cancelled,
+                        op_id,
+                    )
+                    .vault(vault_id)
+                    .reason(Some(DiagnosticReason::DecisionContinue)),
+                );
+                close.finish(state);
+                return CloseReply::Cancel;
             }
             if !matches!(close.phase, Phase::Confirm) {
                 state.close_request = Some(close);
@@ -160,18 +274,61 @@ impl Core {
             }
             let then = match decision {
                 Decision::Continue => unreachable!(),
-                Decision::Discard => AfterSave::Discard,
-                Decision::Save => AfterSave::Save,
+                Decision::Discard => {
+                    let op = close.op();
+                    let op_id = close.op_id;
+                    let vault_id = state.access.target.as_ref().map(|v| v.id.clone());
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::INFO,
+                            op,
+                            DiagnosticStage::DraftDecision,
+                            DiagnosticOutcome::Succeeded,
+                            op_id,
+                        )
+                        .vault(vault_id)
+                        .reason(Some(DiagnosticReason::DecisionDiscard)),
+                    );
+                    AfterSave::Discard
+                }
+                Decision::Save => {
+                    let op = close.op();
+                    let op_id = close.op_id;
+                    let vault_id = state.access.target.as_ref().map(|v| v.id.clone());
+                    self.diagnostics.record(
+                        DiagnosticEvent::new(
+                            DiagnosticLevel::INFO,
+                            op,
+                            DiagnosticStage::DraftDecision,
+                            DiagnosticOutcome::Succeeded,
+                            op_id,
+                        )
+                        .vault(vault_id)
+                        .reason(Some(DiagnosticReason::DecisionSave)),
+                    );
+                    AfterSave::Save
+                }
             };
             self.advance_close(state, close, then)
         })
     }
 
     fn advance_close(&self, state: &mut State, close: PendingClose, then: AfterSave) -> CloseReply {
+        let vault_id = state.access.target.as_ref().map(|v| v.id.clone());
         if let Some(save) = &state.pending_save {
             if !save.can_wait_for_result() {
-                return close.cancel(state);
+                return close.cancel(self, state, Some(DiagnosticReason::SaveBlocked));
             }
+            self.diagnostics.record(
+                DiagnosticEvent::new(
+                    DiagnosticLevel::INFO,
+                    close.op(),
+                    DiagnosticStage::WaitSave,
+                    DiagnosticOutcome::Waiting,
+                    close.op_id,
+                )
+                .vault(vault_id),
+            );
             close.wait_for_save(save.id(), then, state);
             return CloseReply::WaitForSave;
         }
@@ -202,6 +359,21 @@ impl Core {
         }
         let can_save = state.active_save_block().is_none()
             && workspace::write_restriction(state, unlocked).is_none();
+        let vault_id = state.access.target.as_ref().map(|v| v.id.clone());
+        self.diagnostics.record(
+            DiagnosticEvent::new(
+                DiagnosticLevel::INFO,
+                close.op(),
+                DiagnosticStage::DraftDecision,
+                DiagnosticOutcome::ConfirmRequired,
+                close.op_id,
+            )
+            .vault(vault_id)
+            .meta(DiagnosticMeta {
+                can_save: Some(can_save),
+                ..DiagnosticMeta::default()
+            }),
+        );
         close.phase = Phase::Confirm;
         state.close_request = Some(close);
         CloseReply::Confirm { can_save }
@@ -224,12 +396,24 @@ impl Core {
         if state.active_save_block().is_some()
             || workspace::write_restriction(state, unlocked).is_some()
         {
-            return close.cancel(state);
+            return close.cancel(self, state, Some(DiagnosticReason::SaveBlocked));
         }
         let session = unlocked.workspace.clone();
+        let vault_id = state.access.target.as_ref().map(|v| v.id.clone());
         let reply = match self.start_draft_save(state, &session, &revision) {
             Ok(reply) => reply,
             Err(error) => {
+                self.diagnostics.record(
+                    DiagnosticEvent::new(
+                        DiagnosticLevel::ERROR,
+                        close.op(),
+                        DiagnosticStage::WaitSave,
+                        DiagnosticOutcome::Failed,
+                        close.op_id,
+                    )
+                    .vault(vault_id)
+                    .reason(Some(DiagnosticReason::SaveFailed)),
+                );
                 close.finish(state);
                 return CloseReply::StartSave(Reply {
                     effects: Vec::new(),
@@ -238,8 +422,18 @@ impl Core {
             }
         };
         let Some(save) = state.pending_save.as_ref() else {
-            return close.cancel(state);
+            return close.cancel(self, state, Some(DiagnosticReason::SaveFailed));
         };
+        self.diagnostics.record(
+            DiagnosticEvent::new(
+                DiagnosticLevel::INFO,
+                close.op(),
+                DiagnosticStage::WaitSave,
+                DiagnosticOutcome::Waiting,
+                close.op_id,
+            )
+            .vault(vault_id),
+        );
         close.wait_for_save(save.id(), AfterSave::Save, state);
         CloseReply::StartSave(reply)
     }

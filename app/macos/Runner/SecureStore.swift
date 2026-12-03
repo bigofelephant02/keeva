@@ -42,13 +42,14 @@ final class SecureStore {
         guard try await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics,
                                                localizedReason: reason) else { throw Failure.failed }
       } catch let error as LAError {
-        if lock.withLock({ closing }) { throw Failure.cancelled }
-        switch error.code {
-        case .userCancel, .appCancel, .systemCancel, .userFallback: throw Failure.cancelled
-        case .biometryNotAvailable, .biometryNotEnrolled, .biometryLockout,
-             .passcodeNotSet, .notInteractive: throw Failure.unavailable
-        default: throw Failure.failed
+        if lock.withLock({ closing }) {
+          throw Failure(.cancelled, systemError: Int32(exactly: error.errorCode).map {
+            PlatformSystemErrorDetail(domain: .localAuthentication, code: $0)
+          })
         }
+        throw Failure(laError: error)
+      } catch {
+        throw Failure(.failed, systemError: PlatformSystemErrorDetail.fromNSError(error as NSError))
       }
       context.interactionNotAllowed = true
       status = operation()
@@ -56,16 +57,51 @@ final class SecureStore {
     guard status == errSecSuccess else { throw Failure(status) }
   }
 
-  enum Failure: String, Error {
-    case cancelled, notFound, unavailable, failed
+  struct Failure: Error, Equatable {
+    enum Kind: String, Equatable {
+      case cancelled, notFound, unavailable, failed
+    }
+
+    let kind: Kind
+    let systemError: PlatformSystemErrorDetail?
+
+    var rawValue: String { kind.rawValue }
+    var details: [String: Any]? { systemError?.detailsDictionary }
+
+    static let cancelled = Failure(.cancelled)
+    static let notFound = Failure(.notFound)
+    static let unavailable = Failure(.unavailable)
+    static let failed = Failure(.failed)
+
+    init(_ kind: Kind, systemError: PlatformSystemErrorDetail? = nil) {
+      self.kind = kind
+      self.systemError = systemError
+    }
 
     init(_ status: OSStatus) {
+      let kind: Kind
       switch status {
-      case errSecUserCanceled: self = .cancelled
-      case errSecItemNotFound: self = .notFound
+      case errSecUserCanceled: kind = .cancelled
+      case errSecItemNotFound: kind = .notFound
       case errSecNotAvailable, errSecInteractionNotAllowed, errSecMissingEntitlement,
-           errSecUnimplemented, errSecNoAccessForItem: self = .unavailable
-      default: self = .failed
+           errSecUnimplemented, errSecNoAccessForItem: kind = .unavailable
+      default: kind = .failed
+      }
+      self.kind = kind
+      self.systemError = PlatformSystemErrorDetail(domain: .osStatus, code: status)
+    }
+
+    init(laError: LAError) {
+      let kind: Kind
+      switch laError.code {
+      case .userCancel, .appCancel, .systemCancel, .userFallback: kind = .cancelled
+      case .biometryNotAvailable, .biometryNotEnrolled, .biometryLockout,
+           .passcodeNotSet, .notInteractive: kind = .unavailable
+      default: kind = .failed
+      }
+      self.kind = kind
+      self.systemError = Int32(exactly: laError.errorCode).map {
+        PlatformSystemErrorDetail(domain: .localAuthentication, code: $0)
       }
     }
   }
@@ -96,8 +132,9 @@ final class SecureStore {
       guard let control = SecAccessControlCreateWithFlags(
         nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, flags, &error)
       else {
-        _ = error?.takeRetainedValue()
-        throw Failure.unavailable
+        let cfError = error?.takeRetainedValue()
+        let detail = cfError.flatMap { PlatformSystemErrorDetail.fromNSError($0 as Error as NSError) }
+        throw Failure(.unavailable, systemError: detail)
       }
       var item = query(account)
       item[kSecAttrAccessControl as String] = control

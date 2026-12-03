@@ -136,112 +136,132 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
           )
         else
           Expanded(
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
-                child: ListView(
-                  key: PageStorageKey('reader-${entry.id}'),
-                  padding: _workspaceEntryPadding(ui),
-                  children: [
-                    _WorkspaceEntryIdentity(
-                      badge: _EntryBadge(
-                        entry: entry,
-                        visibleTitle: entry.title,
-                        session: widget.session,
-                        large: true,
-                        compact:
-                            MediaQuery.sizeOf(context).width <
-                            KBreakpoint.medium,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!single && KWindowChrome.paddingOf(context).top > 0)
+                  SizedBox(
+                    height: KWindowChrome.paddingOf(context).top,
+                    child: const KWindowDragArea(),
+                  ),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: KLayout.editorMax,
                       ),
-                      title: Text(
-                        entry.title ?? '（无标题）',
-                        key: const Key('workspace-reader-title'),
-                        style: titleStyle,
-                        strutStyle: StrutStyle.fromTextStyle(
-                          titleStyle,
-                          forceStrutHeight: true,
+                      child: ListView(
+                        key: PageStorageKey('reader-${entry.id}'),
+                        padding: _workspaceEntryPadding(
+                          context,
+                          ui,
+                          hasToolbar: single,
                         ),
-                      ),
-                      metadata: _WorkspaceReadingLocation(entry.groupName),
-                      actions: single
-                          ? null
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              spacing: KSpace.xs,
-                              children: actions,
+                        children: [
+                          _WorkspaceEntryIdentity(
+                            badge: _EntryBadge(
+                              entry: entry,
+                              visibleTitle: entry.title,
+                              session: widget.session,
+                              large: true,
+                              compact:
+                                  MediaQuery.sizeOf(context).width <
+                                  KBreakpoint.medium,
                             ),
-                    ),
-                    const SizedBox(height: KSpace.xl),
-                    _ReaderFields(
-                      heading: const _WorkspaceFieldsHeading(),
-                      fields: d.fields,
-                      safeNote: entry.safeNote,
-                      hideRevealed: widget.hideRevealed,
-                      onReveal: (key) => workspaceReveal(
-                        session: widget.session,
-                        id: entry.id,
-                        key: key,
-                      ),
-                      onCopy: (key) => widget.host.run(
-                        workspaceCopy(
-                          session: widget.session,
-                          id: entry.id,
-                          key: key,
-                        ),
-                      ),
-                      onWebsite: entry.recycled ? null : _openWebsite,
-                    ),
-                    if (d.tags.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: KSpace.lg),
-                        child: Wrap(
-                          spacing: KSpace.xs,
-                          runSpacing: KSpace.xs,
-                          children: [
-                            for (final tag in d.tags)
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: c.tealC,
-                                  borderRadius: BorderRadius.circular(
-                                    KRadius.chip,
+                            title: Text(
+                              entry.title ?? '（无标题）',
+                              key: const Key('workspace-reader-title'),
+                              style: titleStyle,
+                              strutStyle: StrutStyle.fromTextStyle(
+                                titleStyle,
+                                forceStrutHeight: true,
+                              ),
+                            ),
+                            metadata: _WorkspaceReadingLocation(
+                              entry.groupName,
+                            ),
+                            actions: single
+                                ? null
+                                : Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    spacing: KSpace.xs,
+                                    children: actions,
                                   ),
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: KControlShared.chipPadH,
-                                  vertical: KControlShared.chipPadV,
-                                ),
-                                child: Text(
-                                  tag,
-                                  style: ui.style(
-                                    ui.type.caption,
-                                    color: c.onTealC,
-                                  ),
+                          ),
+                          const SizedBox(height: KSpace.xl),
+                          _ReaderFields(
+                            heading: const _WorkspaceFieldsHeading(),
+                            fields: d.fields,
+                            safeNote: entry.safeNote,
+                            hideRevealed: widget.hideRevealed,
+                            onReveal: (key) => workspaceReveal(
+                              session: widget.session,
+                              id: entry.id,
+                              key: key,
+                            ),
+                            onCopy: (key) => widget.host.run(
+                              workspaceCopy(
+                                session: widget.session,
+                                id: entry.id,
+                                key: key,
+                              ),
+                            ),
+                            onWebsite: entry.recycled ? null : _openWebsite,
+                          ),
+                          if (d.tags.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: KSpace.lg),
+                              child: Wrap(
+                                spacing: KSpace.xs,
+                                runSpacing: KSpace.xs,
+                                children: [
+                                  for (final tag in d.tags)
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        color: c.tealC,
+                                        borderRadius: BorderRadius.circular(
+                                          KRadius.chip,
+                                        ),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: KControlShared.chipPadH,
+                                        vertical: KControlShared.chipPadV,
+                                      ),
+                                      child: Text(
+                                        tag,
+                                        style: ui.style(
+                                          ui.type.caption,
+                                          color: c.onTealC,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          _WorkspaceReaderMedia(
+                            session: widget.session,
+                            entry: entry,
+                            host: widget.host,
+                            onOpen: widget.onMedia,
+                          ),
+                          if (modifiedDate != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: KSpace.lg),
+                              child: Text(
+                                '最近修改 · ${modifiedDate.toIso8601String().split('T').first}',
+                                style: ui.style(
+                                  ui.type.caption,
+                                  color: c.onSurfaceVariant,
                                 ),
                               ),
-                          ],
-                        ),
+                            ),
+                        ],
                       ),
-                    _WorkspaceReaderMedia(
-                      session: widget.session,
-                      entry: entry,
-                      host: widget.host,
-                      onOpen: widget.onMedia,
                     ),
-                    if (modifiedDate != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: KSpace.lg),
-                        child: Text(
-                          '最近修改 · ${modifiedDate.toIso8601String().split('T').first}',
-                          style: ui.style(
-                            ui.type.caption,
-                            color: c.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
       ],
@@ -255,13 +275,21 @@ KTypeRole _workspaceTitleRole(KUi ui) => KTypeRole(
   KTypeTokens.workspaceHeading.weight,
 );
 
-EdgeInsetsGeometry _workspaceEntryPadding(KUi ui) =>
-    EdgeInsetsDirectional.fromSTEB(
-      ui.metrics.pageInset,
-      KSpace.lg,
-      ui.metrics.pageInset,
-      ui.metrics.pageInset,
-    );
+EdgeInsetsGeometry _workspaceEntryPadding(
+  BuildContext context,
+  KUi ui, {
+  required bool hasToolbar,
+  bool hasBottomBar = false,
+}) {
+  final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+  final chrome = KWindowChrome.directionalPaddingOf(context);
+  return EdgeInsetsDirectional.fromSTEB(
+    ui.metrics.pageInset + (compact ? chrome.start : 0),
+    hasToolbar ? KSpace.lg : KWindowChrome.topBarSpacing(context) - chrome.top,
+    ui.metrics.pageInset + chrome.end,
+    ui.metrics.pageInset + (hasBottomBar ? 0 : chrome.bottom),
+  );
+}
 
 class _WorkspaceEntryToolbar extends StatelessWidget {
   const _WorkspaceEntryToolbar({required this.children});
@@ -271,20 +299,33 @@ class _WorkspaceEntryToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    return SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          ui.metrics.pageInset,
-          KSpace.md,
-          ui.metrics.pageInset,
-          KSpace.xs,
+    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    final chrome = KWindowChrome.directionalPaddingOf(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (chrome.top > 0)
+          SizedBox(height: chrome.top, child: const KWindowDragArea()),
+        SafeArea(
+          bottom: false,
+          left: false,
+          right: false,
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              ui.metrics.pageInset + (compact ? chrome.start : 0),
+              KWindowChrome.topBarSpacing(context, fallback: KSpace.md) -
+                  chrome.top,
+              ui.metrics.pageInset + chrome.end,
+              KSpace.xs,
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: ui.actionExtent),
+              child: Row(spacing: KSpace.xs, children: children),
+            ),
+          ),
         ),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: ui.actionExtent),
-          child: Row(spacing: KSpace.xs, children: children),
-        ),
-      ),
+      ],
     );
   }
 }

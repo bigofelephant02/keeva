@@ -214,7 +214,7 @@ impl Core {
             if !pending.is_unresolved() {
                 return Err(Error::Busy);
             }
-            state.retry_save(session, |operation| {
+            self.retry_save(state, session, |operation| {
                 matches!(operation, Operation::Credentials(credentials) if credentials.reference == reference)
             })?.ok_or(Error::CredentialExpired)
         })

@@ -31,6 +31,21 @@ KeychainErrorView _keychainError(String code) => switch (code) {
   _ => KeychainErrorView.failed,
 };
 
+SystemErrorView? _systemError(Object? details) {
+  if (details case {'domain': final String name, 'code': final int code}
+      when code >= -0x80000000 && code <= 0x7fffffff) {
+    final domain = switch (name) {
+      'cocoa' => SystemErrorDomainView.cocoa,
+      'posix' => SystemErrorDomainView.posix,
+      'local_authentication' => SystemErrorDomainView.localAuthentication,
+      'os_status' => SystemErrorDomainView.osStatus,
+      _ => null,
+    };
+    if (domain != null) return SystemErrorView(domain: domain, code: code);
+  }
+  return null;
+}
+
 FileIdentityView? _identity(FileIdentity? value) => value == null
     ? null
     : FileIdentityView(scope: value.scope, value: value.value);
@@ -288,8 +303,17 @@ class EffectHost {
               concealed: concealed,
             ),
           );
-        case EffectView_ClipboardClearIfToken(:final clipboardToken):
-          await _platform.clipboardClearIfToken(clipboardToken);
+        case EffectView_ClipboardClearIfToken(
+          :final token,
+          :final clipboardToken,
+        ):
+          final cleared = await _platform.clipboardClearIfToken(clipboardToken);
+          return OutcomeInput.clipboardCleared(
+            token: token,
+            result: cleared
+                ? ClipboardClearResultView.cleared
+                : ClipboardClearResultView.ownerChanged,
+          );
         case EffectView_OpenUrl(:final token, :final url):
           if (!claimEffect(token: token)) return null;
           return OutcomeInput.urlOpened(
@@ -323,7 +347,7 @@ class EffectHost {
           );
       }
     } on PlatformException catch (error) {
-      return _failure(effect, error.code);
+      return _failure(effect, error.code, _systemError(error.details));
     } on MissingPluginException {
       return _failure(effect, 'unsupported');
     } on FormatException {
@@ -332,52 +356,72 @@ class EffectHost {
     return null;
   }
 
-  OutcomeInput? _failure(EffectView effect, String code) => switch (effect) {
+  OutcomeInput? _failure(
+    EffectView effect,
+    String code, [
+    SystemErrorView? systemError,
+  ]) => switch (effect) {
     EffectView_PickOpenFile(:final token) => OutcomeInput.openFilePicked(
       token: token,
       error: _fileError(code),
+      systemError: systemError,
     ),
     EffectView_PickSaveFile(:final token) => OutcomeInput.saveFilePicked(
       token: token,
       error: _fileError(code),
+      systemError: systemError,
     ),
     EffectView_CreateReference(:final token) => OutcomeInput.referenceCreated(
       token: token,
       error: _fileError(code),
+      systemError: systemError,
     ),
     EffectView_ReadFile(:final token) => OutcomeInput.fileRead(
       token: token,
       error: _fileError(code),
+      systemError: systemError,
     ),
     EffectView_AtomicReplace(:final token) => OutcomeInput.fileReplaced(
       token: token,
       error: _fileError(code, write: true),
+      systemError: systemError,
     ),
     EffectView_WriteNewFile(:final token) => OutcomeInput.newFileWritten(
       token: token,
       error: _fileError(code, write: true),
+      systemError: systemError,
     ),
     EffectView_KeychainPut(:final token) => OutcomeInput.keychainStored(
       token: token,
       error: _keychainError(code),
+      systemError: systemError,
     ),
     EffectView_KeychainGet(:final token) => OutcomeInput.keychainRead(
       token: token,
       error: _keychainError(code),
+      systemError: systemError,
     ),
     EffectView_KeychainDelete(:final token) => OutcomeInput.keychainDeleted(
       token: token,
       error: _keychainError(code),
+      systemError: systemError,
     ),
     EffectView_KeychainList(:final token) => OutcomeInput.keychainListed(
       token: token,
       error: _keychainError(code),
+      systemError: systemError,
     ),
     EffectView_BiometricCapability(:final token) =>
       OutcomeInput.biometricCapability(token: token),
     EffectView_ClipboardWrite(:final token) => OutcomeInput.clipboardWritten(
       token: token,
     ),
+    EffectView_ClipboardClearIfToken(:final token) =>
+      OutcomeInput.clipboardCleared(
+        token: token,
+        result: ClipboardClearResultView.failed,
+        systemError: systemError,
+      ),
     EffectView_OpenUrl(:final token) => OutcomeInput.urlOpened(
       token: token,
       opened: false,

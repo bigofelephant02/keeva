@@ -15,7 +15,7 @@ import 'workspace_structure.dart';
 part 'session.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `core`, `now_ms_i64`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 CloseReplyView requestClose({
   required String requestId,
@@ -62,6 +62,8 @@ ReplyView reportActivity({required BigInt nowMs}) =>
 /// 宿主原样转交系统事件；是否锁定由 Rust 判定。
 ReplyView reportSystemEvent({required SystemEventView event}) =>
     RustLib.instance.api.crateApiSessionReportSystemEvent(event: event);
+
+enum ClipboardClearResultView { cleared, ownerChanged, failed }
 
 @freezed
 sealed class ClipboardFieldView with _$ClipboardFieldView {
@@ -203,6 +205,7 @@ sealed class EffectView with _$EffectView {
     required bool concealed,
   }) = EffectView_ClipboardWrite;
   const factory EffectView.clipboardClearIfToken({
+    required BigInt token,
     required String clipboardToken,
   }) = EffectView_ClipboardClearIfToken;
   const factory EffectView.openUrl({
@@ -398,49 +401,59 @@ sealed class OutcomeInput with _$OutcomeInput {
     required BigInt token,
     FileSelectionView? file,
     FileErrorView? error,
+    SystemErrorView? systemError,
   }) = OutcomeInput_OpenFilePicked;
   const factory OutcomeInput.saveFilePicked({
     required BigInt token,
     SaveGrantView? grant,
     FileErrorView? error,
+    SystemErrorView? systemError,
   }) = OutcomeInput_SaveFilePicked;
   const factory OutcomeInput.referenceCreated({
     required BigInt token,
     FileSelectionView? file,
     FileErrorView? error,
+    SystemErrorView? systemError,
   }) = OutcomeInput_ReferenceCreated;
   const factory OutcomeInput.fileRead({
     required BigInt token,
     FileReadView? read,
     FileErrorView? error,
+    SystemErrorView? systemError,
   }) = OutcomeInput_FileRead;
   const factory OutcomeInput.fileReplaced({
     required BigInt token,
     FileIdentityView? identity,
     FileErrorView? error,
+    SystemErrorView? systemError,
   }) = OutcomeInput_FileReplaced;
   const factory OutcomeInput.newFileWritten({
     required BigInt token,
     CreatedFileView? created,
     FileErrorView? error,
+    SystemErrorView? systemError,
   }) = OutcomeInput_NewFileWritten;
   const factory OutcomeInput.keychainStored({
     required BigInt token,
     KeychainErrorView? error,
+    SystemErrorView? systemError,
   }) = OutcomeInput_KeychainStored;
   const factory OutcomeInput.keychainRead({
     required BigInt token,
     Uint8List? bytes,
     KeychainErrorView? error,
+    SystemErrorView? systemError,
   }) = OutcomeInput_KeychainRead;
   const factory OutcomeInput.keychainDeleted({
     required BigInt token,
     KeychainErrorView? error,
+    SystemErrorView? systemError,
   }) = OutcomeInput_KeychainDeleted;
   const factory OutcomeInput.keychainListed({
     required BigInt token,
     List<String>? accounts,
     KeychainErrorView? error,
+    SystemErrorView? systemError,
   }) = OutcomeInput_KeychainListed;
   const factory OutcomeInput.biometricCapability({
     required BigInt token,
@@ -450,6 +463,11 @@ sealed class OutcomeInput with _$OutcomeInput {
     required BigInt token,
     String? clipboardToken,
   }) = OutcomeInput_ClipboardWritten;
+  const factory OutcomeInput.clipboardCleared({
+    required BigInt token,
+    required ClipboardClearResultView result,
+    SystemErrorView? systemError,
+  }) = OutcomeInput_ClipboardCleared;
   const factory OutcomeInput.urlOpened({
     required BigInt token,
     required bool opened,
@@ -520,6 +538,26 @@ class SaveGrantView {
           token == other.token &&
           displayName == other.displayName &&
           directory == other.directory;
+}
+
+enum SystemErrorDomainView { cocoa, posix, localAuthentication, osStatus }
+
+class SystemErrorView {
+  final SystemErrorDomainView domain;
+  final int code;
+
+  const SystemErrorView({required this.domain, required this.code});
+
+  @override
+  int get hashCode => domain.hashCode ^ code.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SystemErrorView &&
+          runtimeType == other.runtimeType &&
+          domain == other.domain &&
+          code == other.code;
 }
 
 /// 平台上报的系统事件，与 platform_channel.dart 的事件名对应。

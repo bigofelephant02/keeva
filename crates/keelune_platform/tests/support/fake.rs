@@ -2,8 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use keelune_platform::{
-    BiometricMethod, CreatedFile, FileError, FileIdentity, FileRead, FileSelection, KeychainError,
-    KeychainPolicy, MenuItemState, Platform, SaveGrant,
+    BiometricMethod, ClipboardClearResult, CreatedFile, FileError, FileFailure, FileIdentity,
+    FileRead, FileSelection, KeychainError, KeychainFailure, KeychainPolicy, MenuItemState,
+    Platform, SaveGrant, SystemErrorDetail,
 };
 use zeroize::Zeroizing;
 
@@ -38,9 +39,67 @@ pub struct FakePlatform {
     pub termination_requested: bool,
     pub opened_url: Option<String>,
     pub revealed: Vec<String>,
+    pub next_file_failure: Option<FileFailure>,
+    pub next_keychain_failure: Option<KeychainFailure>,
+    pub fail_next_clipboard_clear: bool,
+    pub next_system_error: Option<SystemErrorDetail>,
+    last_system_error: Option<SystemErrorDetail>,
 }
 
 impl FakePlatform {
+    pub fn inject_raw_system_error(&mut self, domain: &str, code: i32) {
+        self.next_system_error = SystemErrorDetail::from_whitelisted(domain, code);
+    }
+
+    pub fn inject_file_failure(&mut self, kind: FileError, domain: &str, code: i32) {
+        self.next_file_failure = Some(FileFailure::with_whitelisted(kind, domain, code));
+    }
+
+    pub fn inject_keychain_failure(&mut self, kind: KeychainError, domain: &str, code: i32) {
+        self.next_keychain_failure = Some(KeychainFailure::with_whitelisted(kind, domain, code));
+    }
+
+    fn take_injected_file_failure(&mut self) -> Result<(), FileError> {
+        if let Some(failure) = self.next_file_failure.take() {
+            self.last_system_error = failure.system;
+            Err(failure.kind)
+        } else {
+            Ok(())
+        }
+    }
+
+    fn take_injected_keychain_failure(&mut self) -> Result<(), KeychainError> {
+        if let Some(failure) = self.next_keychain_failure.take() {
+            self.last_system_error = failure.system;
+            Err(failure.kind)
+        } else {
+            Ok(())
+        }
+    }
+
+    fn finish_file<T>(&mut self, result: Result<T, FileError>) -> Result<T, FileError> {
+        if result.is_err() {
+            if let Some(detail) = self.next_system_error.take() {
+                self.last_system_error = Some(detail);
+            }
+        } else {
+            self.next_system_error = None;
+            self.last_system_error = None;
+        }
+        result
+    }
+
+    fn finish_keychain<T>(&mut self, result: Result<T, KeychainError>) -> Result<T, KeychainError> {
+        if result.is_err() {
+            if let Some(detail) = self.next_system_error.take() {
+                self.last_system_error = Some(detail);
+            }
+        } else {
+            self.next_system_error = None;
+            self.last_system_error = None;
+        }
+        result
+    }
     pub fn add_file(&mut self, path: &str, bytes: &[u8], writable: bool) {
         self.directories.remove(path);
         self.insert_file(path.to_owned(), bytes, writable);
@@ -159,14 +218,18 @@ impl Platform for FakePlatform {
         &mut self,
         extensions: &[String],
     ) -> Result<Option<FileSelection>, FileError> {
-        let Some(path) = self.next_open.take() else {
-            return Ok(None);
-        };
-        self.file_at(&path)?;
-        if !matches_extension(&path, extensions) {
-            return Ok(None);
-        }
-        self.select_file(path).map(Some)
+        let result = (|| {
+            self.take_injected_file_failure()?;
+            let Some(path) = self.next_open.take() else {
+                return Ok(None);
+            };
+            self.file_at(&path)?;
+            if !matches_extension(&path, extensions) {
+                return Ok(None);
+            }
+            self.select_file(path).map(Some)
+        })();
+        self.finish_file(result)
     }
 
     fn pick_save_file(
@@ -174,20 +237,24 @@ impl Platform for FakePlatform {
         _suggested_name: &str,
         extensions: &[String],
     ) -> Result<Option<SaveGrant>, FileError> {
-        let Some(path) = self.next_save.take() else {
-            return Ok(None);
-        };
-        if !matches_extension(&path, extensions) {
-            return Ok(None);
-        }
-        let (display_name, directory) = file_labels(&path);
-        let token = self.id("save-grant");
-        self.save_grants.insert(token.clone(), path);
-        Ok(Some(SaveGrant {
-            token,
-            display_name,
-            directory,
-        }))
+        let result = (|| {
+            self.take_injected_file_failure()?;
+            let Some(path) = self.next_save.take() else {
+                return Ok(None);
+            };
+            if !matches_extension(&path, extensions) {
+                return Ok(None);
+            }
+            let (display_name, directory) = file_labels(&path);
+            let token = self.id("save-grant");
+            self.save_grants.insert(token.clone(), path);
+            Ok(Some(SaveGrant {
+                token,
+                display_name,
+                directory,
+            }))
+        })();
+        self.finish_file(result)
     }
 
     fn application_support_directory(&mut self) -> Result<String, FileError> {
@@ -195,11 +262,15 @@ impl Platform for FakePlatform {
     }
 
     fn create_reference(&mut self, handle: &str) -> Result<FileSelection, FileError> {
-        let path = self
-            .handles
-            .remove(handle)
-            .ok_or(FileError::InvalidReference)?;
-        self.select_file(path)
+        let result = (|| {
+            self.take_injected_file_failure()?;
+            let path = self
+                .handles
+                .remove(handle)
+                .ok_or(FileError::InvalidReference)?;
+            self.select_file(path)
+        })();
+        self.finish_file(result)
     }
 
     fn release_reference(&mut self, reference: &str) {
@@ -211,15 +282,19 @@ impl Platform for FakePlatform {
     }
 
     fn read_file(&mut self, reference: &str, max_bytes: u64) -> Result<FileRead, FileError> {
-        let file = self.file_at(self.path_for(reference)?)?;
-        if file.bytes.len() as u64 > max_bytes {
-            return Err(FileError::TooLarge);
-        }
-        Ok(FileRead {
-            bytes: file.bytes.clone(),
-            identity: Some(file.identity.clone()),
-            writable: Some(file.writable),
-        })
+        let result = (|| {
+            self.take_injected_file_failure()?;
+            let file = self.file_at(self.path_for(reference)?)?;
+            if file.bytes.len() as u64 > max_bytes {
+                return Err(FileError::TooLarge);
+            }
+            Ok(FileRead {
+                bytes: file.bytes.clone(),
+                identity: Some(file.identity.clone()),
+                writable: Some(file.writable),
+            })
+        })();
+        self.finish_file(result)
     }
 
     fn atomic_replace(
@@ -227,32 +302,40 @@ impl Platform for FakePlatform {
         reference: &str,
         bytes: &[u8],
     ) -> Result<Option<FileIdentity>, FileError> {
-        let path = self.path_for(reference)?;
-        if !self.file_at(path)?.writable {
-            return Err(FileError::PermissionDenied);
-        }
-        let identity = self.insert_file(path.to_owned(), bytes, true);
-        self.write_result()?;
-        Ok(Some(identity))
+        let result = (|| {
+            self.take_injected_file_failure()?;
+            let path = self.path_for(reference)?.to_owned();
+            if !self.file_at(&path)?.writable {
+                return Err(FileError::PermissionDenied);
+            }
+            let identity = self.insert_file(path, bytes, true);
+            self.write_result()?;
+            Ok(Some(identity))
+        })();
+        self.finish_file(result)
     }
 
     fn write_new_file(&mut self, grant: &str, bytes: &[u8]) -> Result<CreatedFile, FileError> {
-        let path = self
-            .save_grants
-            .remove(grant)
-            .ok_or(FileError::InvalidReference)?;
-        if self.files.contains_key(&path) || self.directories.contains(&path) {
-            return Err(FileError::AlreadyExists);
-        }
-        let identity = self.insert_file(path.clone(), bytes, true);
-        self.write_result()?;
-        let (display_name, directory) = file_labels(&path);
-        Ok(CreatedFile {
-            reference: self.new_reference(path),
-            display_name,
-            directory,
-            identity: Some(identity),
-        })
+        let result = (|| {
+            self.take_injected_file_failure()?;
+            let path = self
+                .save_grants
+                .remove(grant)
+                .ok_or(FileError::InvalidReference)?;
+            if self.files.contains_key(&path) || self.directories.contains(&path) {
+                return Err(FileError::AlreadyExists);
+            }
+            let identity = self.insert_file(path.clone(), bytes, true);
+            self.write_result()?;
+            let (display_name, directory) = file_labels(&path);
+            Ok(CreatedFile {
+                reference: self.new_reference(path),
+                display_name,
+                directory,
+                identity: Some(identity),
+            })
+        })();
+        self.finish_file(result)
     }
 
     fn discard_save_grant(&mut self, grant: &str) {
@@ -265,13 +348,17 @@ impl Platform for FakePlatform {
         bytes: &[u8],
         policy: KeychainPolicy,
     ) -> Result<(), KeychainError> {
-        match policy {
-            KeychainPolicy::BiometryCurrentSet => {
-                self.keychain
-                    .insert(account.to_owned(), Zeroizing::new(bytes.to_vec()));
+        let result = (|| {
+            self.take_injected_keychain_failure()?;
+            match policy {
+                KeychainPolicy::BiometryCurrentSet => {
+                    self.keychain
+                        .insert(account.to_owned(), Zeroizing::new(bytes.to_vec()));
+                }
             }
-        }
-        Ok(())
+            Ok(())
+        })();
+        self.finish_keychain(result)
     }
 
     fn keychain_get(
@@ -280,19 +367,31 @@ impl Platform for FakePlatform {
         prompt: &str,
     ) -> Result<Zeroizing<Vec<u8>>, KeychainError> {
         self.last_prompt = Some(prompt.to_owned());
-        self.keychain
-            .get(account)
-            .cloned()
-            .ok_or(KeychainError::NotFound)
+        let result = (|| {
+            self.take_injected_keychain_failure()?;
+            self.keychain
+                .get(account)
+                .cloned()
+                .ok_or(KeychainError::NotFound)
+        })();
+        self.finish_keychain(result)
     }
 
     fn keychain_delete(&mut self, account: &str) -> Result<(), KeychainError> {
-        self.keychain.remove(account);
-        Ok(())
+        let result = (|| {
+            self.take_injected_keychain_failure()?;
+            self.keychain.remove(account);
+            Ok(())
+        })();
+        self.finish_keychain(result)
     }
 
     fn keychain_list(&mut self) -> Result<Vec<String>, KeychainError> {
-        Ok(self.keychain.keys().cloned().collect())
+        let result = (|| {
+            self.take_injected_keychain_failure()?;
+            Ok(self.keychain.keys().cloned().collect())
+        })();
+        self.finish_keychain(result)
     }
 
     fn biometric_capability(&mut self) -> Option<BiometricMethod> {
@@ -309,16 +408,20 @@ impl Platform for FakePlatform {
         Some(token)
     }
 
-    fn clipboard_clear_if_token(&mut self, token: &str) -> bool {
+    fn clipboard_clear_if_token(&mut self, token: &str) -> ClipboardClearResult {
+        if std::mem::take(&mut self.fail_next_clipboard_clear) {
+            self.last_system_error = self.next_system_error.take();
+            return ClipboardClearResult::Failed;
+        }
         if self
             .clipboard
             .as_ref()
             .is_some_and(|clipboard| clipboard.token == token)
         {
             self.clipboard = None;
-            true
+            ClipboardClearResult::Cleared
         } else {
-            false
+            ClipboardClearResult::OwnerChanged
         }
     }
 
@@ -347,5 +450,9 @@ impl Platform for FakePlatform {
         {
             self.revealed.push(path.to_owned());
         }
+    }
+
+    fn take_system_error(&mut self) -> Option<SystemErrorDetail> {
+        self.last_system_error.take()
     }
 }
