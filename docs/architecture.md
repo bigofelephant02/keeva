@@ -61,6 +61,7 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | 身份验证 | `biometricCapability` 查询当前可用方式，不发起验证。 |
 | 剪贴板 | `clipboardWrite(text, concealed)` 返回 token。敏感写入只留在本机。`clipboardClearIfToken(token)` 只清除同一 token 的内容。 |
 | 桌面窗口 | `openWindow(main, id, title)` 打开附加窗口。相同标识的窗口已打开时，将它置前。`closeWindow` 关闭调用方的附加窗口。宿主在销毁窗口引擎前通知 `windowWillClose`。 |
+| 窗口外框（仅 UI 通道） | 与 `openWindow`、`closeWindow`、`stateChanged` 同属仅 UI 使用的窗口端口，不作为 Rust 效果指令。`windowInsets` 查询顶栏边距、窗口坐标下的系统控制区矩形列表，以及画布是否延伸至标题栏下；未实现的平台返回零边距与 `false`。`windowInsetsChanged` 在缩放、全屏、分辨率变化或按钮布局变化时由宿主主动推送新尺寸。`startWindowDrag` 从当前指针按下发起系统窗口拖动。`performTitlebarDoubleClick` 执行系统标题栏双击动作（macOS 读取用户 `AppleActionOnDoubleClick` 设置）。Windows 与 Linux 宿主后续按同一端口接入，不修改 Flutter 布局代码。 |
 | 窗口间通知 | `stateChanged` 通知其他窗口重新读取共享状态。通知不携带业务数据。各窗口从同一 Rust 会话获取最新投影。 |
 | 菜单与退出 | `setMenuItems` 应用 Rust 返回的菜单状态。宿主上报 `menuSelected`、菜单打开、快捷键和 `requestClose(requestId, scope)`。`requestApplicationTermination` 向系统提交退出请求。 |
 | 系统事件 | 宿主上报锁屏、睡眠、唤醒、激活和失活。`fileDropped` 只上报文件的不透明句柄，不接收目录。 |

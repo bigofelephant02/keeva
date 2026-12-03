@@ -45,6 +45,38 @@ body { margin:0; background:#f6f7fb; color:#20283d; font:15px/1.45 -apple-system
 .review-pages a:hover { background:var(--k-hover); }
 .review-pages a[aria-current=page] { color:var(--k-on-primary-container); background:var(--k-primary-container); font-weight:600; }
 .review-pages a:focus-visible, .review-shell button:focus-visible { outline:2px solid var(--k-primary); outline-offset:2px; }
+.review-viewport-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; max-width:100%; }
+.review-platform-bar { display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px 8px; }
+.review-platform-field { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--k-on-surface-variant); }
+.review-platform-bar .review-select {
+  display:inline-grid; position:relative; isolation:isolate; align-items:center;
+  border:1px solid var(--k-outline); border-radius:10px; background:var(--k-container); color:var(--k-on-surface); font-size:13px;
+}
+.review-platform-bar .review-select > select {
+  grid-area:1/1; z-index:1; appearance:none; -webkit-appearance:none; opacity:0;
+  min-height:34px; width:auto; margin:0; padding:0 28px 0 10px; border:0; cursor:pointer; font:inherit;
+}
+.review-platform-bar .review-select > .review-value {
+  grid-area:1/1; align-self:center; padding:0 28px 0 10px; pointer-events:none; font-weight:500;
+}
+.review-platform-bar .review-select > svg {
+  position:absolute; inset-inline-end:8px; top:50%; transform:translateY(-50%);
+  width:14px; height:14px; pointer-events:none; fill:none; stroke:currentColor;
+  stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; color:var(--k-on-surface-variant);
+}
+.review-platform-bar .review-select:has(select:focus-visible) { outline:2px solid var(--k-primary); outline-offset:2px; }
+.review-tool-toggle {
+  min-height:36px; padding:0 10px; border:1px solid var(--k-outline); border-radius:10px;
+  background:var(--k-container); color:var(--k-on-surface-variant); font:inherit; font-size:13px; cursor:pointer;
+}
+.review-tool-toggle:hover { background:var(--k-hover); color:var(--k-on-surface); }
+.review-tool-toggle[aria-pressed=true] {
+  background:var(--k-primary-container); color:var(--k-on-primary-container); border-color:var(--k-primary); font-weight:600;
+}
+.review-tool-note {
+  font-size:11.5px; color:var(--k-on-surface-variant); padding:2px 7px; border-radius:6px;
+  background:color-mix(in srgb,var(--k-container) 75%,transparent); border:1px solid color-mix(in srgb,var(--k-outline) 65%,transparent);
+}
 .review-device-switch { display:inline-flex; align-items:center; gap:2px; padding:3px; border-radius:10px; background:var(--k-container); border:1px solid var(--k-outline); flex:none; }
 .review-device-switch button { min-height:30px; padding:0 11px; border:0; border-radius:7px; background:transparent; color:var(--k-on-surface-variant); font:inherit; font-size:13px; cursor:pointer; }
 .review-device-switch button:hover { background:var(--k-hover); color:var(--k-on-surface); }
@@ -2719,37 +2751,105 @@ body[data-liquid="high"]:not([data-contrast="high"]) :is(#editor-dialog .solid:e
 }
 
 /* Window previews share the content background through the system safe areas. */
+body {--chrome-top:38px;--chrome-leading:78px;--chrome-trailing:0px}
+body[data-platform=windows] {--chrome-top:32px;--chrome-leading:0px;--chrome-trailing:138px}
+body[data-platform=linux] {--chrome-top:36px;--chrome-leading:0px;--chrome-trailing:116px}
+body[data-platform=linux][data-linux-side=leading] {--chrome-leading:116px;--chrome-trailing:0px}
 .win-chrome,.phone-status-bar,.phone-safe-area {display:none}
 #access-view .access-scroll {display:contents}
 .window-lights {display:flex;align-items:center;gap:7px;pointer-events:auto}
 .window-lights > :is(button,i) {width:12px;height:12px;border:0;padding:0;border-radius:50%;background:#ed655c}
 .window-lights > i:nth-child(2) {background:#edb947}
 .window-lights > i:nth-child(3) {background:#42b96a}
-body[data-device=desktop]:not(.recovery-presentation) :is(#access-view,#dashboard-view:not([data-presentation])) .win-chrome {position:absolute;inset:0 0 auto;display:flex;align-items:center;height:38px;padding-inline:14px;pointer-events:none;z-index:5}
-body[data-device=desktop]:not(.recovery-presentation) #access-view .window {padding-top:48px}
-body[data-device=desktop] #dashboard-view:not([data-presentation]) #workspace {--workspace-top-inset:42px}
-body[data-device=desktop] #dashboard-view:not([data-presentation]) #workspace .list {padding-top:var(--workspace-top-inset)}
-#settings-view .settings-shell[data-input=pointer] .chrome {position:absolute;inset:0 0 auto;z-index:4;display:flex;align-items:center;padding-inline:14px;pointer-events:none}
+.win-caption-controls {display:none;align-items:center;pointer-events:auto}
+.win-cap-btn {display:inline-grid;place-items:center;padding:0;border:0;background:transparent;color:var(--k-on-surface);transition:background-color .12s ease,color .12s ease}
+.win-cap-btn svg {display:block;width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.25;stroke-linecap:square}
+button.win-cap-btn {cursor:pointer}
+body[data-platform=windows] :is(.win-chrome,#settings-view .settings-shell[data-input=pointer] .chrome) {justify-content:flex-end;align-items:stretch;padding-inline:0}
+body:is([data-platform=windows],[data-platform=linux]) :is(.win-chrome,#settings-view .settings-shell[data-input=pointer] .chrome) .window-lights {display:none}
+body:is([data-platform=windows],[data-platform=linux]) :is(.win-chrome,#settings-view .settings-shell[data-input=pointer] .chrome) .win-caption-controls {display:flex}
+body[data-platform=windows] .win-cap-btn {width:46px;height:var(--chrome-top);border-radius:0}
+body[data-platform=windows] .win-cap-btn:hover {background:color-mix(in srgb,var(--k-on-surface) 8%,transparent)}
+body[data-platform=windows] .win-cap-btn:active {background:color-mix(in srgb,var(--k-on-surface) 14%,transparent)}
+body[data-platform=windows] .win-cap-close:hover {background:#c42b1c;color:#ffffff}
+body[data-platform=windows] .win-cap-close:active {background:color-mix(in srgb,#c42b1c 86%,var(--k-on-surface));color:#ffffff}
+body[data-platform=linux] :is(.win-chrome,#settings-view .settings-shell[data-input=pointer] .chrome) {justify-content:flex-end;align-items:center;padding-inline:12px}
+body[data-platform=linux][data-linux-side=leading] :is(.win-chrome,#settings-view .settings-shell[data-input=pointer] .chrome) {justify-content:flex-start}
+body[data-platform=linux] .win-caption-controls {gap:8px}
+body[data-platform=linux][data-linux-side=leading] .win-caption-controls {flex-direction:row-reverse}
+body[data-platform=linux] .win-cap-btn {width:26px;height:26px;border-radius:50%;background:color-mix(in srgb,var(--k-on-surface) 8%,transparent)}
+body[data-platform=linux] .win-cap-btn svg {width:10px;height:10px;stroke-width:1.5;stroke-linecap:round}
+body[data-platform=linux] .win-cap-btn:hover {background:color-mix(in srgb,var(--k-on-surface) 15%,transparent)}
+body[data-platform=linux] .win-cap-close:hover {background:color-mix(in srgb,var(--k-error) 18%,var(--k-container-high));color:var(--k-error)}
+body[data-device=desktop]:not(.recovery-presentation) :is(#access-view,#dashboard-view:not([data-presentation])) .win-chrome {position:absolute;inset:0 0 auto;display:flex;align-items:center;height:var(--chrome-top);padding-inline:14px;pointer-events:none;z-index:5}
+body[data-device=desktop][data-platform=windows]:not(.recovery-presentation) :is(#access-view,#dashboard-view:not([data-presentation])) .win-chrome {padding-inline:0}
+body[data-device=desktop][data-platform=linux]:not(.recovery-presentation) :is(#access-view,#dashboard-view:not([data-presentation])) .win-chrome {padding-inline:12px}
+body[data-device=desktop]:not(.recovery-presentation) #access-view .window {padding-top:calc(var(--chrome-top) + 12px)}
+body[data-device=desktop] #dashboard-view:not([data-presentation]) #workspace {--workspace-top-inset:calc(var(--chrome-top) + 6px)}
+body[data-device=desktop] #dashboard-view:not([data-presentation]) #workspace :is(.sidebar,.list,.detail) {padding-top:var(--workspace-top-inset)}
+body[data-device=desktop] #dashboard-view:not([data-presentation]) #workspace[data-width=compact].nav-open .sidebar {padding-top:var(--workspace-top-inset)}
+body[data-device=desktop] #dashboard-view:not([data-presentation]) #workspace.nav-open #close-nav {top:var(--workspace-top-inset)}
+#settings-view .settings-shell[data-input=pointer] .chrome {position:absolute;inset:0 0 auto;z-index:4;display:flex;align-items:center;height:var(--chrome-top);min-height:0;padding-inline:14px;pointer-events:none}
 #settings-view .settings-shell .chrome {background:transparent;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 #settings-view .settings-shell .window-lights button {background:#ed655c}
-#settings-view .settings-shell[data-input=pointer] :is(.side,.home) {padding-top:42px}
-#settings-view .settings-shell[data-input=pointer][data-short=true] :is(.side,.home) {padding-top:32px}
-#settings-view .settings-shell[data-input=pointer][data-layout=single] .detail-head {padding-top:37px}
-#settings-view .settings-shell[data-input=touch] .chrome {color:var(--on-surface);background:transparent}
+#settings-view .settings-shell .win-cap-btn:not(.win-cap-close:hover) {color:var(--on-surface,var(--k-on-surface))}
+#settings-view .settings-shell[data-input=pointer][data-short=true] {--chrome-top:28px}
+body[data-platform=windows] #settings-view .settings-shell[data-input=pointer][data-short=true] {--chrome-trailing:126px}
+body[data-platform=windows] #settings-view .settings-shell[data-input=pointer][data-short=true] .win-cap-btn {width:42px;height:var(--chrome-top)}
+body[data-platform=linux] #settings-view .settings-shell[data-input=pointer][data-short=true] .win-cap-btn {width:22px;height:22px}
+#settings-view .settings-shell[data-input=pointer] :is(.side,.home) {padding-top:calc(var(--chrome-top) + 4px)}
+#settings-view .settings-shell[data-input=pointer][data-layout=single] .detail-head {padding-top:calc(var(--chrome-top) + 4px)}
+#settings-view .settings-shell[data-input=pointer][data-layout=sidebar] .detail-head {padding-inline-end:max(var(--content-inset),calc(var(--chrome-trailing) + 8px))}
+#settings-view .settings-shell[data-input=touch] .chrome {position:absolute;inset:0 0 auto;z-index:6;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;height:var(--phone-safe-top,36px);min-height:0;padding:0 22px;color:var(--on-surface);background:transparent;border:0;pointer-events:none}
+#settings-view .settings-shell[data-input=touch] .safe-area {position:absolute;inset:auto 0 0;z-index:6;height:var(--phone-safe-bottom,24px);background:transparent;pointer-events:none}
+#settings-view .settings-shell[data-input=touch] .side {padding-top:calc(var(--phone-safe-top,36px) + 8px);padding-bottom:calc(var(--phone-safe-bottom,24px) + 12px)}
+#settings-view .settings-shell[data-input=touch] .home {padding-top:calc(var(--phone-safe-top,36px) + 8px);padding-bottom:calc(var(--phone-safe-bottom,24px) + 16px)}
+#settings-view .settings-shell[data-input=touch] .detail-head {padding-top:calc(var(--phone-safe-top,36px) + 4px)}
+#settings-view .settings-shell .detail-head .settings-close {margin-inline-start:auto}
+#settings-view .settings-shell[data-input=touch] .scroll {padding-bottom:calc(var(--phone-safe-bottom,24px) + 16px)}
+#settings-view .settings-shell[data-input=touch] #vs-feedback:not(:empty) {padding-bottom:calc(var(--phone-safe-bottom,24px) + 8px)}
+body[data-device=tablet] #settings-view .settings-shell[data-input=touch] {--phone-safe-top:28px;--phone-safe-bottom:20px}
 body[data-device=phone] {--phone-safe-top:36px;--phone-safe-bottom:24px}
-body[data-device=phone]:not(.recovery-presentation) :is(#access-view,#dashboard-view:not([data-presentation])) .phone-status-bar {height:var(--phone-safe-top);display:flex;justify-content:space-between;align-items:center;padding:0 22px;font:600 12px/1 system-ui;color:var(--k-on-surface);position:relative;z-index:6;pointer-events:none}
-.phone-status-bar svg {width:19px;height:16px}
-body[data-device=phone]:not(.recovery-presentation) :is(#access-view,#dashboard-view:not([data-presentation])) .phone-safe-area {height:var(--phone-safe-bottom);display:grid;place-items:center;position:relative;z-index:6;pointer-events:none}
-.phone-safe-area i {width:92px;height:4px;background:var(--k-on-surface);opacity:.55;border-radius:2px}
-body[data-device=phone]:not(.recovery-presentation) #access-view .window {display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:0;min-height:0;height:min(844px,calc(100dvh - 120px));overflow:hidden}
-body[data-device=phone]:not(.recovery-presentation) #access-view .access-scroll {display:flex;flex:1 1 0;min-height:0;flex-direction:column;align-items:center;overflow:auto;padding:12px 16px}
+body[data-device=phone][data-platform=ios] {--phone-safe-top:50px;--phone-safe-bottom:28px}
+body[data-device=phone][data-platform=android] {--phone-safe-top:38px;--phone-safe-bottom:24px}
+body[data-device=phone][data-platform=android][data-android-nav=three-button] {--phone-safe-bottom:44px}
+body[data-device=phone]:not(.recovery-presentation) :is(#access-view,#dashboard-view:not([data-presentation])) .phone-status-bar {height:var(--phone-safe-top);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:0 22px;font:600 12px/1 system-ui;color:var(--k-on-surface);background:transparent;position:relative;z-index:6;pointer-events:none}
+.phone-status-bar > b,#settings-view .chrome > b {justify-self:start}
+.phone-cutout {justify-self:center;display:none}
+body[data-device=phone][data-platform=ios] .phone-cutout {display:block;width:96px;height:26px;border-radius:999px;background:var(--k-on-surface)}
+body[data-device=phone][data-platform=android] .phone-cutout {display:block;width:13px;height:13px;border-radius:50%;background:var(--k-on-surface)}
+body[data-theme=dark][data-device=phone] .phone-cutout {background:var(--k-container);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--k-outline) 75%,transparent)}
+#settings-view .settings-shell[data-input=touch][data-theme=light] .phone-cutout {background:var(--on-surface)}
+#settings-view .settings-shell[data-input=touch][data-theme=dark] .phone-cutout {background:var(--container);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--outline) 75%,transparent)}
+.phone-status-icons {justify-self:end;display:inline-flex;align-items:center;gap:5px}
+.phone-status-icons svg {display:block;width:16px;height:14px}
+.phone-status-icons svg.phone-battery {width:22px;height:14px}
+body[data-device=phone]:not(.recovery-presentation) :is(#access-view,#dashboard-view:not([data-presentation])) .phone-safe-area {height:var(--phone-safe-bottom);display:grid;place-items:center;background:transparent;position:relative;z-index:6;pointer-events:none}
+.phone-safe-area i,#settings-view .safe-area .home-indicator {width:92px;height:4px;background:var(--k-on-surface);opacity:.55;border-radius:2px}
+#settings-view .safe-area .home-indicator {background:var(--on-surface)}
+.android-nav-buttons {display:none;align-items:center;justify-content:center;gap:56px;color:var(--k-on-surface);opacity:.72}
+#settings-view .android-nav-buttons {color:var(--on-surface)}
+.android-nav-buttons svg {display:block;width:16px;height:16px}
+body[data-device=phone][data-platform=android][data-android-nav=three-button] :is(.phone-safe-area i,#settings-view .safe-area .home-indicator) {display:none}
+body[data-device=phone][data-platform=android][data-android-nav=three-button] .android-nav-buttons {display:inline-flex}
+[data-contrast=high] :is(.phone-safe-area i,.safe-area .home-indicator) {opacity:.88}
+[data-contrast=high] .android-nav-buttons {opacity:1}
+body[data-device=phone]:not(.recovery-presentation) #access-view .window {position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:0;min-height:0;height:min(844px,calc(100dvh - 120px));overflow:hidden}
+body[data-device=phone]:not(.recovery-presentation) #access-view .window > .phone-status-bar {position:absolute;inset:0 0 auto}
+body[data-device=phone]:not(.recovery-presentation) #access-view .window > .phone-safe-area {position:absolute;inset:auto 0 0}
+body[data-device=phone]:not(.recovery-presentation) #access-view .access-scroll {display:flex;flex:1 1 0;min-height:0;flex-direction:column;align-items:center;overflow:auto;padding:calc(var(--phone-safe-top) + 12px) 16px calc(var(--phone-safe-bottom) + 12px)}
 body[data-device=phone] #access-view .access-scroll .auth {margin-block:auto;flex:none}
-body[data-device=phone] #dashboard-view:not([data-presentation]) #workspace {grid-template-rows:var(--phone-safe-top) minmax(0,1fr) var(--phone-safe-bottom)}
-body[data-device=phone] #workspace > .phone-status-bar {grid-area:1/1/2/-1}
-body[data-device=phone] #workspace > .phone-safe-area {grid-area:3/1/4/-1}
-body[data-device=phone] #dashboard-view:not([data-presentation]) #workspace > :is(.list,.detail) {grid-row:2;min-height:0}
-body[data-device=phone] #workspace.nav-open .sidebar {padding-top:calc(var(--phone-safe-top) + 4px);padding-bottom:var(--phone-safe-bottom)}
-body[data-device=phone] #workspace.nav-open #close-nav {top:var(--phone-safe-top)}
+body[data-device=phone]:not(.recovery-presentation) #dashboard-view:not([data-presentation]) #workspace {position:relative;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+body[data-device=phone]:not(.recovery-presentation) #dashboard-view:not([data-presentation]) #workspace > .phone-status-bar {position:absolute;inset:0 0 auto;z-index:6}
+body[data-device=phone]:not(.recovery-presentation) #dashboard-view:not([data-presentation]) #workspace > .phone-safe-area {position:absolute;inset:auto 0 0;z-index:6}
+body[data-device=phone]:not(.recovery-presentation) #dashboard-view:not([data-presentation]) #workspace > :is(.list,.detail) {grid-area:1/1;min-height:0}
+body[data-device=phone]:not(.recovery-presentation) #dashboard-view:not([data-presentation]) #workspace > .list {padding-top:calc(var(--phone-safe-top) + 8px);padding-bottom:calc(var(--phone-safe-bottom) + 8px)}
+body[data-device=phone]:not(.recovery-presentation) #dashboard-view:not([data-presentation]) #workspace > .detail {padding-top:calc(var(--phone-safe-top) + 8px)}
+body[data-device=phone]:not(.recovery-presentation) #dashboard-view:not([data-presentation]) #workspace > .detail:not(.entry-view):not(.editing) {padding-bottom:calc(var(--phone-safe-bottom) + 16px)}
+body[data-device=phone]:not(.recovery-presentation) #dashboard-view:not([data-presentation]) #workspace > .detail:is(.entry-view,.editing) .editor-scroll {padding-bottom:calc(var(--phone-safe-bottom) + 20px)}
+body[data-device=phone]:not(.recovery-presentation) #dashboard-view:not([data-presentation]) #workspace[data-width=compact].nav-open .drawer-scrim {background:var(--k-scrim)}
+body[data-device=phone]:not(.recovery-presentation) #dashboard-view:not([data-presentation]) #workspace.nav-open .sidebar {padding-top:calc(var(--phone-safe-top) + 4px);padding-bottom:calc(var(--phone-safe-bottom) + 8px)}
+body[data-device=phone]:not(.recovery-presentation) #dashboard-view:not([data-presentation]) #workspace.nav-open #close-nav {top:var(--phone-safe-top)}
 #mac-menubar {display:flex;flex:none;align-items:center;justify-content:space-between;gap:8px;position:relative;z-index:8;padding:2px 16px;color:var(--k-on-surface);background:var(--k-container);border-bottom:1px solid var(--k-outline);font-size:13px}
 .mac-app-menus {display:flex;flex-wrap:wrap;align-items:center}
 #mac-menubar button,#mac-command-menu button {color:inherit;background:transparent;border:0;font:inherit;cursor:pointer}
@@ -2773,7 +2873,7 @@ body[data-device=desktop] #workspace {position:relative}
 </style>
 </head>
 <body>
-<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs><symbol id="settings-signal" viewBox="0 0 24 24"><path fill="currentColor" d="M2 17h3v4H2zm5-5h3v9H7zm5-4h3v13h-3zm5-5h3v18h-3z"/></symbol></defs></svg>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs><symbol id="settings-signal" viewBox="0 0 24 24"><path fill="currentColor" d="M2 17h3v4H2zm5-5h3v9H7zm5-4h3v13h-3zm5-5h3v18h-3z"/></symbol><symbol id="chrome-phone-wifi" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4.5 9.5a11 11 0 0 1 15 0M7.8 13a6.5 6.5 0 0 1 8.4 0"/><circle cx="12" cy="17" r="1.4" fill="currentColor"/></symbol><symbol id="chrome-phone-battery" viewBox="0 0 28 16"><rect x="1.5" y="2.5" width="21" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".6"/><rect x="3.5" y="4.5" width="15" height="7" rx="1.4" fill="currentColor"/><path fill="currentColor" opacity=".6" d="M24 5.8v4.4a1.6 1.6 0 0 0 1.5-1.6V7.4A1.6 1.6 0 0 0 24 5.8Z"/></symbol><symbol id="chrome-win-min" viewBox="0 0 12 12"><path fill="none" stroke="currentColor" stroke-width="1.25" d="M2 6h8"/></symbol><symbol id="chrome-win-max" viewBox="0 0 12 12"><rect x="2.25" y="2.25" width="7.5" height="7.5" rx="0.5" fill="none" stroke="currentColor" stroke-width="1.25"/></symbol><symbol id="chrome-win-close" viewBox="0 0 12 12"><path fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></symbol><symbol id="chrome-android-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M15.5 5.5L7.5 12l8 6.5Z"/></symbol><symbol id="chrome-android-home" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol><symbol id="chrome-android-recents" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol></defs></svg>
 <header class="review-shell" aria-label="设计稿全局导航与预览控制">
   <div class="review-shell-top">
     <nav class="review-pages" aria-label="设计稿页面">
@@ -2783,10 +2883,18 @@ body[data-device=desktop] #workspace {position:relative}
       <a href="#settings" data-review-page="settings">设置</a>
       <a href="#autofill" data-review-page="autofill">自动填充</a>
     </nav>
-    <div class="review-device-switch" id="global-device" role="group" aria-label="预览设备尺寸">
-      <button type="button" value="desktop" aria-pressed="true">桌面</button>
-      <button type="button" value="tablet" aria-pressed="false">平板</button>
-      <button type="button" value="phone" aria-pressed="false">手机</button>
+    <div class="review-viewport-controls">
+      <div class="review-platform-bar" role="group" aria-label="评审平台切换（仅设计走查）">
+        <label class="review-platform-field">平台<span class="review-select k-select"><select id="global-platform" aria-label="评审平台切换（仅设计走查）"><option value="macos">macOS</option><option value="windows">Windows</option><option value="linux">Linux</option><option value="ios">iOS</option><option value="android">Android</option></select><span class="review-value k-select-value" aria-hidden="true">macOS</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-chevron"/></svg></span></label>
+        <button type="button" id="global-linux-side" class="review-tool-toggle" aria-pressed="false" aria-label="Linux 窗口按钮在左侧（仅设计走查）" hidden>按钮在左侧</button>
+        <label class="review-platform-field" id="global-android-nav-wrap" hidden>导航方式<span class="review-select k-select"><select id="global-android-nav" aria-label="Android 导航方式（仅设计走查）"><option value="gesture">手势</option><option value="three-button">三键</option></select><span class="review-value k-select-value" aria-hidden="true">手势</span><svg class="k-select-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-chevron"/></svg></span></label>
+        <span class="review-tool-note" title="仅用于设计稿走查，不代表已交付对应平台宿主">仅设计走查</span>
+      </div>
+      <div class="review-device-switch" id="global-device" role="group" aria-label="预览设备尺寸">
+        <button type="button" value="desktop" aria-pressed="true">桌面</button>
+        <button type="button" value="tablet" aria-pressed="false">平板</button>
+        <button type="button" value="phone" aria-pressed="false">手机</button>
+      </div>
     </div>
   </div>
   <div class="review-global-bar" aria-label="全局预览外观">
@@ -3284,8 +3392,8 @@ const vaultInfo = (() => {
   </header>
   <p class="fixture-warning">只用虚构输入，不要输入真实密码。</p>
   <section class="window" aria-label="Keelune 页面预览">
-    <div class="win-chrome"><span class="window-lights"><button type="button" data-main-close aria-label="关闭主窗口"></button><i></i><i></i></span></div>
-    <div class="phone-status-bar" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 24 24"><use href="#settings-signal"/></svg></div>
+    <div class="win-chrome"><span class="window-lights"><button type="button" data-main-close aria-label="关闭主窗口"></button><i></i><i></i></span><span class="win-caption-controls" aria-label="窗口控制"><span class="win-cap-btn win-cap-min" aria-hidden="true"><svg viewBox="0 0 12 12"><use href="#chrome-win-min"/></svg></span><span class="win-cap-btn win-cap-max" aria-hidden="true"><svg viewBox="0 0 12 12"><use href="#chrome-win-max"/></svg></span><button type="button" class="win-cap-btn win-cap-close" data-main-close aria-label="关闭主窗口"><svg viewBox="0 0 12 12" aria-hidden="true"><use href="#chrome-win-close"/></svg></button></span></div>
+    <div class="phone-status-bar" aria-hidden="true"><b>9:41</b><span class="phone-cutout"></span><span class="phone-status-icons"><svg viewBox="0 0 24 24"><use href="#settings-signal"/></svg><svg viewBox="0 0 24 24"><use href="#chrome-phone-wifi"/></svg><svg class="phone-battery" viewBox="0 0 28 16"><use href="#chrome-phone-battery"/></svg></span></div>
     <div class="access-scroll"><div class="auth">
       <header class="hero">
         <img class="logo" src="keeplune-mark.png" alt="">
@@ -3368,7 +3476,7 @@ const vaultInfo = (() => {
       </div>
     </div>
     </div>
-    <div class="phone-safe-area" aria-hidden="true"><i></i></div>
+    <div class="phone-safe-area" aria-hidden="true"><i></i><span class="android-nav-buttons"><svg viewBox="0 0 24 24"><use href="#chrome-android-back"/></svg><svg viewBox="0 0 24 24"><use href="#chrome-android-home"/></svg><svg viewBox="0 0 24 24"><use href="#chrome-android-recents"/></svg></span></div>
   </section>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
@@ -4311,9 +4419,9 @@ reset(scenarioSelect.value);
     <button type="button" role="menuitem" data-file-command="quit">退出应用 <kbd>⌘Q</kbd></button>
   </div>
   <article class="workspace" id="workspace">
-    <div class="win-chrome"><span class="window-lights"><button type="button" data-main-close aria-label="关闭主窗口"></button><i></i><i></i></span></div>
-    <div class="phone-status-bar" aria-hidden="true"><b>9:41</b><svg viewBox="0 0 24 24"><use href="#settings-signal"/></svg></div>
-    <div class="phone-safe-area" aria-hidden="true"><i></i></div>
+    <div class="win-chrome"><span class="window-lights"><button type="button" data-main-close aria-label="关闭主窗口"></button><i></i><i></i></span><span class="win-caption-controls" aria-label="窗口控制"><span class="win-cap-btn win-cap-min" aria-hidden="true"><svg viewBox="0 0 12 12"><use href="#chrome-win-min"/></svg></span><span class="win-cap-btn win-cap-max" aria-hidden="true"><svg viewBox="0 0 12 12"><use href="#chrome-win-max"/></svg></span><button type="button" class="win-cap-btn win-cap-close" data-main-close aria-label="关闭主窗口"><svg viewBox="0 0 12 12" aria-hidden="true"><use href="#chrome-win-close"/></svg></button></span></div>
+    <div class="phone-status-bar" aria-hidden="true"><b>9:41</b><span class="phone-cutout"></span><span class="phone-status-icons"><svg viewBox="0 0 24 24"><use href="#settings-signal"/></svg><svg viewBox="0 0 24 24"><use href="#chrome-phone-wifi"/></svg><svg class="phone-battery" viewBox="0 0 28 16"><use href="#chrome-phone-battery"/></svg></span></div>
+    <div class="phone-safe-area" aria-hidden="true"><i></i><span class="android-nav-buttons"><svg viewBox="0 0 24 24"><use href="#chrome-android-back"/></svg><svg viewBox="0 0 24 24"><use href="#chrome-android-home"/></svg><svg viewBox="0 0 24 24"><use href="#chrome-android-recents"/></svg></span></div>
     <button type="button" class="drawer-scrim" tabindex="-1" aria-label="关闭导航菜单"></button>
     <aside class="sidebar" id="dashboard-sidebar" aria-label="密码库导航">
       <div class="identity">
@@ -8523,19 +8631,99 @@ const Panels = (() => {
     for (const button of iconButtons) button.setAttribute('aria-pressed',String(button.value === icons));
   });
   const deviceButtons = [...document.querySelectorAll('#global-device button')];
-  const deviceParam = new URLSearchParams(location.search).get('device');
-  let activeDevice = ['desktop','tablet','phone'].includes(deviceParam) ? deviceParam : 'desktop';
-  function applyDevice(next, {syncSettings = true} = {}) {
+  const platformSelect = document.getElementById('global-platform');
+  const linuxSideButton = document.getElementById('global-linux-side');
+  const androidNavWrap = document.getElementById('global-android-nav-wrap');
+  const androidNavSelect = document.getElementById('global-android-nav');
+  const desktopPlatforms = ['macos','windows','linux'];
+  const phonePlatforms = ['ios','android'];
+  const allPlatforms = [...desktopPlatforms, ...phonePlatforms];
+  const readPref = key => { try { return sessionStorage.getItem('keelune.review.' + key); } catch { return null; } };
+  const writePref = (key, value) => { try { sessionStorage.setItem('keelune.review.' + key, value); } catch {} };
+  const searchParams = new URLSearchParams(location.search);
+  const deviceParam = searchParams.get('device');
+  const platformParam = searchParams.get('platform');
+  const storedPlatform = readPref('platform');
+  let activePlatform = allPlatforms.includes(platformParam) ? platformParam
+    : deviceParam === 'phone' ? (phonePlatforms.includes(storedPlatform) ? storedPlatform : 'ios')
+    : allPlatforms.includes(storedPlatform) ? storedPlatform : 'macos';
+  let activeDevice = ['desktop','tablet','phone'].includes(deviceParam) ? deviceParam
+    : (phonePlatforms.includes(activePlatform) ? 'phone' : 'desktop');
+  if (activeDevice === 'phone' && desktopPlatforms.includes(activePlatform)) activePlatform = 'ios';
+  if (activeDevice === 'desktop' && phonePlatforms.includes(activePlatform)) activePlatform = 'macos';
+  let lastDesktopPlatform = desktopPlatforms.includes(activePlatform) ? activePlatform : 'macos';
+  let lastPhonePlatform = phonePlatforms.includes(activePlatform) ? activePlatform : 'ios';
+  const linuxParam = searchParams.get('linux-side');
+  let linuxSide = ['leading','trailing'].includes(linuxParam) ? linuxParam
+    : (readPref('linuxSide') === 'leading' ? 'leading' : 'trailing');
+  const androidNavParam = searchParams.get('android-nav');
+  let androidNav = ['gesture','three-button'].includes(androidNavParam) ? androidNavParam
+    : (readPref('androidNav') === 'three-button' ? 'three-button' : 'gesture');
+  function syncPlatformControls() {
+    document.body.dataset.platform = activePlatform;
+    document.body.dataset.linuxSide = linuxSide;
+    document.body.dataset.androidNav = androidNav;
+    if (platformSelect) {
+      platformSelect.value = activePlatform;
+      syncReviewSelect(platformSelect);
+    }
+    if (linuxSideButton) {
+      linuxSideButton.hidden = activePlatform !== 'linux';
+      linuxSideButton.setAttribute('aria-pressed', String(linuxSide === 'leading'));
+    }
+    if (androidNavWrap && androidNavSelect) {
+      androidNavWrap.hidden = activePlatform !== 'android';
+      androidNavSelect.value = androidNav;
+      syncReviewSelect(androidNavSelect);
+    }
+  }
+  function applyPlatform(next, {syncDevice = true, syncSettings = true} = {}) {
+    if (!allPlatforms.includes(next)) return;
+    activePlatform = next;
+    if (desktopPlatforms.includes(next)) lastDesktopPlatform = next;
+    else lastPhonePlatform = next;
+    writePref('platform', next);
+    syncPlatformControls();
+    if (syncDevice) {
+      applyDevice(desktopPlatforms.includes(next) ? 'desktop' : 'phone', {syncSettings, syncPlatform:false});
+    } else if (syncSettings) {
+      window.reviewSettings?.syncPlatform?.();
+    }
+  }
+  function applyDevice(next, {syncSettings = true, syncPlatform = true} = {}) {
     if (!['desktop','tablet','phone'].includes(next)) return;
     activeDevice = next;
     document.body.dataset.device = next;
     for (const button of deviceButtons) button.setAttribute('aria-pressed',String(button.value === next));
+    if (syncPlatform) {
+      if (next === 'desktop' && phonePlatforms.includes(activePlatform)) {
+        applyPlatform(lastDesktopPlatform, {syncDevice:false, syncSettings:false});
+      } else if (next === 'phone' && desktopPlatforms.includes(activePlatform)) {
+        applyPlatform(lastPhonePlatform, {syncDevice:false, syncSettings:false});
+      }
+    }
     if (syncSettings) window.reviewSettings?.setDevice?.(next);
+    else window.reviewSettings?.syncPlatform?.();
     window.dispatchEvent(new Event('resize'));
   }
   for (const button of deviceButtons) button.addEventListener('click',() => applyDevice(button.value));
+  platformSelect?.addEventListener('change', () => applyPlatform(platformSelect.value));
+  linuxSideButton?.addEventListener('click', () => {
+    linuxSide = linuxSide === 'leading' ? 'trailing' : 'leading';
+    writePref('linuxSide', linuxSide);
+    syncPlatformControls();
+    window.reviewSettings?.syncPlatform?.();
+  });
+  androidNavSelect?.addEventListener('change', () => {
+    androidNav = androidNavSelect.value === 'three-button' ? 'three-button' : 'gesture';
+    writePref('androidNav', androidNav);
+    syncPlatformControls();
+    window.reviewSettings?.syncPlatform?.();
+  });
   window.reviewDevice = Object.freeze({read:() => activeDevice, set:applyDevice});
-  applyDevice(activeDevice, {syncSettings:false});
+  window.reviewPlatform = Object.freeze({read:() => activePlatform, set:applyPlatform});
+  syncPlatformControls();
+  applyDevice(activeDevice, {syncSettings:false, syncPlatform:false});
   const viewport = window.visualViewport;
   if (viewport) {
     const positionFeedback = () => {
@@ -8776,12 +8964,17 @@ const Panels = (() => {
   }
   function frameContents() {
     const single=layout==='single', home=single && !state.inCategory;
-    const mobile=single && shell.dataset.input==='touch';
+    const touch=shell.dataset.input==='touch', mobile=single && touch;
     const close=`<button type="button" class="settings-close" data-settings-close data-focus="settings-close" aria-label="关闭设置">${icon('close')}</button>`;
-    const chrome=mobile?`<div class="chrome" aria-hidden="true"><b>9:41</b>${icon('signal')}</div>`:`<div class="chrome"><span class="window-lights"><button type="button" data-settings-close data-focus="settings-close" aria-label="关闭设置"></button><i></i><i></i></span></div>`;
+    const platform=document.body.dataset.platform || 'macos';
+    const desktopChrome=platform==='macos'
+      ? `<div class="chrome"><span class="window-lights"><button type="button" data-settings-close data-focus="settings-close" aria-label="关闭设置"></button><i></i><i></i></span></div>`
+      : `<div class="chrome"><span class="win-caption-controls" aria-label="窗口控制"><span class="win-cap-btn win-cap-min" aria-hidden="true"><svg viewBox="0 0 12 12"><use href="#chrome-win-min"/></svg></span><span class="win-cap-btn win-cap-max" aria-hidden="true"><svg viewBox="0 0 12 12"><use href="#chrome-win-max"/></svg></span><button type="button" class="win-cap-btn win-cap-close" data-settings-close data-focus="settings-close" aria-label="关闭设置"><svg viewBox="0 0 12 12" aria-hidden="true"><use href="#chrome-win-close"/></svg></button></span></div>`;
+    const touchChrome=`<div class="chrome" aria-hidden="true"><b>9:41</b><span class="phone-cutout"></span><span class="phone-status-icons">${icon('signal')}<svg viewBox="0 0 24 24"><use href="#chrome-phone-wifi"/></svg><svg class="phone-battery" viewBox="0 0 28 16"><use href="#chrome-phone-battery"/></svg></span></div>`;
+    const chrome=touch?touchChrome:desktopChrome;
     const nav=single?'':`<nav class="side" aria-label="设置分类">${navigation(false)}</nav>`;
-    const page=home?`<section class="home"><header class="home-head"><h3>设置</h3>${mobile?close:''}</header><nav aria-label="设置分类">${navigation(true)}</nav></section>`:`<section class="detail" aria-labelledby="settings-detail-title"><header class="detail-head">${single?button('page','home',icon('back')+'返回设置','back'):''}<h3 id="settings-detail-title" tabindex="-1">${cats[state.category][0]}</h3></header><div class="scroll">${detail()}</div></section>`;
-    const safe=mobile?'<div class="safe-area" aria-hidden="true"><span class="home-indicator"></span></div>':'';
+    const page=home?`<section class="home"><header class="home-head"><h3>设置</h3>${mobile?close:''}</header><nav aria-label="设置分类">${navigation(true)}</nav></section>`:`<section class="detail" aria-labelledby="settings-detail-title"><header class="detail-head">${single?button('page','home',icon('back')+'返回设置','back'):''}<h3 id="settings-detail-title" tabindex="-1">${cats[state.category][0]}</h3>${touch && !single?close:''}</header><div class="scroll">${detail()}</div></section>`;
+    const safe=touch?'<div class="safe-area" aria-hidden="true"><span class="home-indicator"></span><span class="android-nav-buttons"><svg viewBox="0 0 24 24"><use href="#chrome-android-back"/></svg><svg viewBox="0 0 24 24"><use href="#chrome-android-home"/></svg><svg viewBox="0 0 24 24"><use href="#chrome-android-recents"/></svg></span></div>':'';
     return chrome+`<div class="shell">${nav}${page}</div>`+safe;
   }
   function moveVaultNode(parent,node) {
@@ -9086,6 +9279,9 @@ const Panels = (() => {
       const target=deviceToProfile[mode] ?? 'review';
       if (controls.viewport.value!==target) controls.viewport.value=target;
       setViewport();
+    },
+    syncPlatform(){
+      if (!settingsView.hidden) fit({refresh:true});
     }
   });
   if (deviceToProfile[window.reviewDevice?.read?.()]) controls.viewport.value=deviceToProfile[window.reviewDevice.read()];
@@ -9186,6 +9382,7 @@ const Panels = (() => {
   const bar=byId('mac-menubar'), groups=bar.querySelector('.mac-app-menus');
   const menu=byId('mac-command-menu'), stage=byId('mac-desktop-stage'), status=byId('mac-status');
   const info=byId('mac-info');
+  const isMacOS=()=>!document.body.dataset.platform || document.body.dataset.platform==='macos';
   const available=()=>document.body.dataset.device==='desktop' && ['access','dashboard','settings'].includes(nav.page) &&
     !byId('dashboard-view').hasAttribute('data-presentation') && !document.body.classList.contains('recovery-presentation');
   const menus={Keelune:['about','settings','-','services','-','hide','hideOthers','unhide','-','quit'],
@@ -9207,13 +9404,13 @@ const Panels = (() => {
   const click=id=>byId(id)?.click();
   function note(title,description) {info.querySelector('h2').textContent=title;info.querySelector('p').textContent=description;info.showModal();}
   function redraw(){
-    const desktop=available(), obscured=desktop && !frontend();
+    const desktop=available(), mac=desktop && isMacOS(), obscured=desktop && !frontend();
     document.body.toggleAttribute('data-mac-obscured',obscured);
-    bar.hidden=!desktop || mainState==='exited';stage.hidden=!obscured;
-    groups.hidden=obscured;status.hidden=mainState==='exited';
-    stage.querySelector('p').textContent={resident:'主窗口已关闭。Keelune 仍在菜单栏运行。',hidden:'窗口已隐藏。',exited:'Keelune 已退出。'}[mainState] || '';
-    stage.querySelector('button').hidden=mainState!=='exited';
-    if (!desktop && menu.matches(':popover-open')) menu.hidePopover();
+    bar.hidden=!mac || mainState==='exited';stage.hidden=!obscured;
+    groups.hidden=obscured;status.hidden=!mac || mainState==='exited';
+    stage.querySelector('p').textContent={resident:mac?'主窗口已关闭。Keelune 仍在菜单栏运行。':'主窗口已关闭。',hidden:'窗口已隐藏。',exited:'Keelune 已退出。'}[mainState] || '';
+    stage.querySelector('button').hidden=mac?mainState!=='exited':false;
+    if (!mac && menu.matches(':popover-open')) menu.hidePopover();
   }
   function openMain(){
     const goMain=()=>{mainState='visible';settingsInFront=false;nav.go(unlocked()?'dashboard':'access',{unguarded:true});redraw();};
@@ -9225,7 +9422,7 @@ const Panels = (() => {
       if(unlocked()) workspace.lock(kind);
       else {window.reviewAccess.clearInputs();nav.go('access',{unguarded:true});}
       mainState=kind==='quit'?'exited':'resident';settingsInFront=false;redraw();
-      (kind==='quit'?stage.querySelector('button'):status).focus();
+      (kind==='quit' || !isMacOS()?stage.querySelector('button'):status).focus();
     };
     if(kind==='quit' && nav.page==='settings' && draft()) {
       nav.leave(()=>{nav.go('dashboard',{unguarded:true});nav.leave(finish,kind);},kind);
@@ -9318,7 +9515,7 @@ const Panels = (() => {
   document.addEventListener('click',event=>{if(event.target.closest('[data-main-close]'))requestClose('close');});
   stage.querySelector('button').onclick=openMain;
   window.addEventListener('review-route',()=>{settingsInFront=nav.page==='settings';redraw();});
-  new MutationObserver(redraw).observe(document.body,{attributes:true,attributeFilter:['data-device','class']});
+  new MutationObserver(redraw).observe(document.body,{attributes:true,attributeFilter:['data-device','data-platform','class']});
   window.addEventListener('keydown',event=>{
     if(!available() || modal() || event.isComposing || !(event.metaKey || event.ctrlKey))return;
     const key=event.key.toLowerCase(), shortcut=(event.ctrlKey && event.metaKey?'⌃':'')+(event.altKey?'⌥':'')+(event.shiftKey?'⇧':'')+'⌘'+(key==='backspace'?'⌫':key.toUpperCase());
