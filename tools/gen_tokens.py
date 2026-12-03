@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'design/tokens.json'
 OUT = ROOT / 'app/lib/theme/tokens.g.dart'
 SETTINGS_SWIFT = ROOT / 'app/macos/Runner/SettingsWindowTokens.g.swift'
-H5 = ROOT / 'docs/design/reference/keelune-review.html'
+H5 = ROOT / 'design/keelune-review.html'
 H5_START, H5_END = '/* ===== Keelune unified tokens', '/* map legacy names'
 PRESETS_START = '/* ===== Keelune preset colors (GENERATED) ===== */'
 PRESETS_END = '/* ===== End Keelune preset colors ===== */'
@@ -138,7 +138,7 @@ def shared_glyphs(html):
     names = list(dict.fromkeys((*actions, *identity)))
     lines = ["// Generated from the four icon packs in Keelune H5. Run make tokens to update.",
              "// Solar (480 Design, CC BY 4.0), Phosphor (MIT), MingCute (Apache-2.0),",
-             "// Hugeicons (MIT). See docs/design/reference/keelune-review.html for credits and links.",
+             "// Hugeicons (MIT). See design/keelune-review.html for credits and links.",
              "part of 'glyphs.dart';",
              "enum Glyph {" + ", ".join(camel(n) for n in names) + ",}",
              "enum IdentityGlyph {" + ", ".join(f'{camel(n)}(Glyph.{camel(n)})' for n in identity)

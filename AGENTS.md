@@ -6,16 +6,16 @@ Keelune 是 macOS 优先的 KeePass（KDBX 4.0/4.1）密码库客户端。Rust w
 
 ## 命令
 
-每次提交、迭代、功能完成、构建和 GUI 验收各跑什么，见 [测试规则「4. 门禁」](docs/dev/testing.md#4-门禁)。
+每次提交、迭代、功能完成、构建和 GUI 验收各跑什么，见 [测试规则「4. 门禁」](docs/testing.md#4-门禁)。
 
 中国网络：`KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml'`。
 
 ## 先定归属层，再改代码
 
-- Flutter：导航、选择、焦点、忙碌状态、未提交输入。Rust：业务规则、状态机、校验、持久化、epoch/generation 撤销。平台：只做 [能力清单](docs/dev/architecture.md) 里的原子操作。
+- Flutter：导航、选择、焦点、忙碌状态、未提交输入。Rust：业务规则、状态机、校验、持久化、epoch/generation 撤销。平台：只做 [能力清单](docs/architecture.md) 里的原子操作。
 - 替换消费者测试：换掉当前 UI 或加一个平台后这段代码仍然需要，它就不属于 UI 或平台，应放进 Rust。
 - 换 UI 不重写业务，加平台不复制流程。审查沿完整调用链回答这两点，“用了 Rust API” 不算证据。
-- 新增平台能力：先改 [架构边界](docs/dev/architecture.md) 能力清单，再改代码。更新[平台合约测试](crates/keelune_platform/tests/contract.rs)。测试双向核对 Swift、Dart 端口与能力清单。
+- 新增平台能力：先改 [架构边界](docs/architecture.md) 能力清单，再改代码。更新[平台合约测试](crates/keelune_platform/tests/contract.rs)。测试双向核对 Swift、Dart 端口与能力清单。
 - 用户删除或暂不做的功能，连同入口、专用代码、绑定、清单条目和测试一起删除。
 - 缺失的平台能力在接入点标 TODO 并明确报错，不切换实现、不伪造成功。
 
@@ -73,7 +73,7 @@ Keelune 是 macOS 优先的 KeePass（KDBX 4.0/4.1）密码库客户端。Rust w
 
 ## Git
 
-- 一个可验证的改动一个提交；说明写清行为变化、实际执行的检查、剩余缺口。不另建任务表、进度日志或交接文档。
+- 一个可验证的改动一个提交；说明写清行为变化、实际执行的检查、剩余缺口。不另建任务表或进度日志。用户要求的交接文档放在 `handoff/`，可入库。
 - 远程仓库保持私有；完成的提交可直接推送到 origin。
 
 ## Agent skills
@@ -94,9 +94,9 @@ Issue 和规格放在 GitHub Issues（`iamdennisme/keelune`），用 `gh` 操作
 
 | 文档 | 什么时候读 |
 | --- | --- |
-| [架构边界](docs/dev/architecture.md) | 改桥接、平台层、能力清单 |
-| [测试规则](docs/dev/testing.md) | 新增测试或门禁、本地 Release |
-| [产品清单](docs/dev/product.md) | 改产品行为、范围或功能状态 |
-| [交互简化](docs/dev/interaction.md) | 设计任务流程、保存与恢复 |
-| [UI 标准](docs/dev/ui.md) + [统一 H5](docs/design/reference/keelune-review.html) | 改界面；同时用项目 skill `flutter-cross-platform-uiux` |
-| [规范索引](docs/dev/index.md) | 各包职责（`docs/dev/pkg-*.md`）与按改动范围的审查要点 |
+| [架构边界](docs/architecture.md) | 改桥接、平台层、能力清单 |
+| [测试规则](docs/testing.md) | 新增测试或门禁、本地 Release |
+| [产品清单](docs/product.md) | 改产品行为、范围或功能状态 |
+| [交互简化](docs/ui.md#任务流程简化) | 设计任务流程、保存与恢复 |
+| [UI 标准](docs/ui.md) + [统一 H5](design/keelune-review.html) | 改界面；同时用项目 skill `flutter-cross-platform-uiux` |
+| [规范索引](docs/README.md) | 各包的 `README.md` 入口与按改动范围的审查要点 |

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""设计规范静态检查（docs/dev/ui.md「页面不写尺寸数字」「页面只用共享组件」）。
+"""设计规范静态检查（docs/ui.md「页面不写尺寸数字」「页面只用共享组件」）。
 默认递归检查 app/lib/pages/ 下的所有 Dart 文件。
 用法：python3 tools/check_ui.py [文件 ...]"""
 import re, sys
@@ -63,5 +63,5 @@ missing = [str(p) for p in targets if not p.is_file()]
 if missing: sys.exit('找不到待检查的文件：' + ', '.join(missing))
 problems = [p for t in targets for p in check(t)]
 for p in problems: print(p)
-if problems: sys.exit(f'{len(problems)} 处违反设计规范检查（docs/dev/ui.md）')
+if problems: sys.exit(f'{len(problems)} 处违反设计规范检查（docs/ui.md）')
 print(f'ui check ok ({len(targets)} 个 Dart 文件)')

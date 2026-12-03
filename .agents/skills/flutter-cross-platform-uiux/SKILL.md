@@ -13,10 +13,10 @@ Keelune currently ships only the macOS host. Guidance for Windows, Linux, Androi
 
 Read [AGENTS.md](../../../AGENTS.md) for execution permissions. Establish the current user request and relevant Git changes, then use:
 
-- [Architecture](../../../docs/dev/architecture.md) for Flutter UI, Rust business state, and platform capabilities.
-- [UI standard](../../../docs/dev/ui.md) for product design decisions and shared components.
-- [Spec index](../../../docs/dev/index.md) for implementation, review, and evidence requirements.
-- [Unified HTML](../../../docs/design/reference/keelune-review.html) for the approved affected page and states. Continue page and component reviews in this file. The standalone Flutter design gallery was retired by the user on 2026-11-14; do not build or extend it as a design source.
+- [Architecture](../../../docs/architecture.md) for Flutter UI, Rust business state, and platform capabilities.
+- [UI standard](../../../docs/ui.md) for product design decisions and shared components.
+- [Spec index](../../../docs/README.md) for implementation, review, and evidence requirements.
+- [Unified HTML](../../../design/keelune-review.html) for the approved affected page and states. Continue page and component reviews in this file. The standalone Flutter design gallery was retired by the user on 2026-11-14; do not build or extend it as a design source.
 
 The user's current instructions take precedence. Historical Dashboard HTML, screenshots, and ADRs explain earlier decisions; they do not override the current standard. If guidance conflicts with an explicit user decision, update the affected current rule and record the change. Task/progress documents have been removed at the user’s request. Do not recreate them; report implementation and verification in commit and delivery notes.
 
@@ -26,7 +26,7 @@ Identify the user task, affected states, approved reference, existing semantic c
 
 When design changes need review, update the unified HTML first. Once approved, align Flutter with it. An already approved design or an explicitly authorized repair does not require asking for approval again. Preview fixtures and demo controls stay outside the product.
 
-Use `fenv exec flutter`. Compare the implemented page and states with the approved reference, including long content, constrained windows, focus, and stable layout. Follow the spec index (`docs/dev/index.md`) for evidence and the user's authorization for tests, builds, screenshots, and launching. A build proves compilation only. When runtime verification is deferred, record that limitation and keep visual acceptance open.
+Use `fenv exec flutter`. Compare the implemented page and states with the approved reference, including long content, constrained windows, focus, and stable layout. Follow the spec index (`docs/README.md`) for evidence and the user's authorization for tests, builds, screenshots, and launching. A build proves compilation only. When runtime verification is deferred, record that limitation and keep visual acceptance open.
 
 ## Read references only as needed
 

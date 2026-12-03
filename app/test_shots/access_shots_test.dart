@@ -1,4 +1,4 @@
-// 评审截图（docs/dev/testing.md §2「评审截图」）。
+// 评审截图（docs/testing.md §2「评审截图」）。
 // 无窗口渲染欢迎页与解锁页各状态，PNG 写入 SHOTS_DIR，供对照 H5 人工评审。
 // 不做像素断言，不进 make test。只用合成数据。
 

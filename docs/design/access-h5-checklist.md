@@ -1,6 +1,6 @@
 # 欢迎页与解锁页 H5 对照清单
 
-对照源：[H5 access-view](reference/keelune-review.html#access)。
+对照源：[H5 access-view](../../design/keelune-review.html#access)。
 证据：交互测试 [access_interaction_test.dart](../../app/test/access_interaction_test.dart)（下称 T），评审截图 [access_shots_test.dart](../../app/test_shots/access_shots_test.dart)（下称 S，`make shots` 生成 `target/shots/access-<名>-<主题>.png`，主题为 light / dark / hc-light / harmony-light）。
 
 状态：✅ 已覆盖；≠ 有意差异（写明原因）；— 不适用。标「待验收」的行不沿用旧设计的验收结果。
@@ -79,11 +79,11 @@
 |---|---|---|
 | light | H5 `:scope` | ✅ 每个 S 均出 light |
 | dark | H5 `[data-theme=dark]` | ✅ 每个 S 均出 dark |
-| hc-light | H5 访问页只有浅色和深色。按 [ui.md](../dev/ui.md) 色彩角色表的 WCAG AA（≥4.5:1）核对 Flutter 的前景和背景 | ≠ H5 不提供增强对比度。原状态色块的对比度：只读 6.59、不可用 6.65。新配色待验收 |
+| hc-light | H5 访问页只有浅色和深色。按 [ui.md](../ui.md) 色彩角色表的 WCAG AA（≥4.5:1）核对 Flutter 的前景和背景 | ≠ H5 不提供增强对比度。原状态色块的对比度：只读 6.59、不可用 6.65。新配色待验收 |
 
 ## 7. 平台能力
 
-| 能力 | 界面 | product.md |
+| 能力 | 界面 | [产品清单](../product.md#25-快速解锁) |
 |---|---|---|
 | 快速解锁（Keychain / Touch ID） | 仅「已配置」时显示「使用 Touch ID 解锁」，点击由 Rust 读 Keychain（系统弹出 Touch ID）后解锁；主密码入口保留；开启/关闭在应用设置窗口（⌘,） | §2.5「已接入，本机 Touch ID 已验收（2026-11-28）」 |
 

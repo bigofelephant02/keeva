@@ -1,4 +1,4 @@
-// 浮动提示共享组件的布局关系测试（docs/dev/testing.md「设计规范检查」）。
+// 浮动提示共享组件的布局关系测试（docs/testing.md「设计规范检查」）。
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/theme/theme.dart';

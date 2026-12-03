@@ -442,7 +442,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
           if (current == null) ...[
             const SizedBox(height: KSpace.sm),
             Text('管理本地密码库', textAlign: TextAlign.center, style: secondary),
-            // 有历史时显示库选择器（docs/dev/ui.md「欢迎与解锁」）。
+            // 有历史时显示库选择器（docs/ui.md「欢迎与解锁」）。
             if (_recent.isNotEmpty) ...[
               const SizedBox(height: KSpace.lg),
               _vaultMenu(context, null),

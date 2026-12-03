@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Keelune · 统一 H5 设计稿</title>
 <!-- Current design source. Flutter gallery retired 2026-11-14.
-     Product rules: ../../../docs/dev/ui.md; workflow: ../../../docs/dev/index.md.
+     Product rules: ../docs/ui.md; workflow: ../docs/README.md.
      This prototype uses synthetic data. Its business simulations are not product implementations. -->
 <!--
 Bundled icon sources. Paths are unchanged; preview sets their size and color.
@@ -1992,7 +1992,11 @@ h1, h2, h3, h4, p { margin: 0; }
 .mark:is([data-cat=appearance],[data-cat=vault-general]) { background: var(--blue-c); color: var(--on-blue-c); }
 .mark[data-cat=security] { background: var(--teal-c); color: var(--on-teal-c); }
 .mark:is([data-cat=clipboard],[data-cat=vault-credentials]) { background: var(--rose-c); color: var(--on-rose-c); }
-.mark[data-cat=vault-history] { background: var(--orange-c); color: var(--on-orange-c); }
+.mark:is([data-cat=autofill],[data-cat=vault-history]) { background: var(--orange-c); color: var(--on-orange-c); }
+.autofill-setting .copy small { white-space:normal; overflow-wrap:anywhere; }
+.autofill-setting .time-trigger:disabled { opacity:.55; cursor:default; }
+.autofill-setting a { color:var(--primary); text-decoration:underline; text-underline-offset:2px; }
+#confirmation-dialog[data-pairing-code] .confirm-subject { font:600 24px/1.4 ui-monospace,monospace; font-variant-numeric:tabular-nums; letter-spacing:.08em; }
 .home { min-height: 0; overflow: auto; padding: 12px 16px 20px; }
 .home-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 14px; }
 .home h3 { margin:0; font-size:24px; }
@@ -2722,6 +2726,7 @@ body[data-liquid="high"]:not([data-contrast="high"]) :is(#editor-dialog .solid:e
       <a href="#access" data-review-page="access">打开与解锁</a>
       <a href="#dashboard" data-review-page="dashboard">Dashboard 与条目编辑</a>
       <a href="#settings" data-review-page="settings">设置</a>
+      <a href="#autofill" data-review-page="autofill">自动填充</a>
     </nav>
     <div class="review-device-switch" id="global-device" role="group" aria-label="预览设备尺寸">
       <button type="button" value="desktop" aria-pressed="true">桌面</button>
@@ -2864,9 +2869,9 @@ Package: @iconify-json/hugeicons@1.2.36.
   <header>
     <p class="standard-kicker">方案 A · 统一设计稿</p>
     <h1 id="standards-title">界面设计标准</h1>
-    <p class="standard-intro">用同一份合成密码库对照访问、工作区与设置。这里说明预览的设计选择，不代表正式客户端已实现。</p>
+    <p class="standard-intro">使用合成数据评审打开与解锁、工作区、设置和自动填充。正式客户端的接入状态见<a href="../docs/product.md">产品清单</a>。</p>
     <nav class="standard-links" aria-label="设计标准的参考页面">
-      <a href="#access">打开与解锁</a><a href="#dashboard">工作区与条目</a><a href="#settings">设置</a><a href="../../dev/ui.md">正式 UI 标准</a>
+      <a href="#access">打开与解锁</a><a href="#dashboard">工作区与条目</a><a href="#settings">设置</a><a href="#autofill">自动填充</a><a href="../docs/ui.md">正式 UI 标准</a>
     </nav>
   </header>
   <div class="standard-grid">
@@ -3070,7 +3075,7 @@ const reviewTheme = window.KeeluneReviewTheme = (() => {
     const state = read();
     paintIcons(state.icons);
     // Include page roots: generated dark tokens are assigned on [data-theme].
-    for (const node of document.querySelectorAll('body,#access-view,#dashboard-view,#standards-view,#settings-view,#vault-settings-view')) {
+    for (const node of document.querySelectorAll('body,#access-view,#dashboard-view,#standards-view,#settings-view,#vault-settings-view,#autofill-view')) {
       Object.assign(node.dataset,{themePreset:state.preset,theme:state.mode,contrast:state.contrast,
         liquid:state.material === 'liquid' ? 'high' : 'off',icons:state.icons});
     }
@@ -7638,9 +7643,843 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
   };
 })();
 </script>
+<!-- AutoFill review start -->
+<style>
+#autofill-view {color:var(--k-on-surface); background:var(--k-container); min-height:70vh;}
+body[data-device=tablet] #autofill-view .af-frame-wrap {max-width:768px}
+body[data-device=phone] #autofill-view .af-frame-wrap {max-width:390px}
+@scope (#autofill-view) {
+  *, *::before, *::after {box-sizing:border-box}
+  [hidden] {display:none!important}
+  button, select, input {font:inherit;color:inherit}
+  button {border:0;cursor:pointer}
+  button:disabled {cursor:default}
+  :is(button,input):focus-visible {outline:2px solid var(--k-primary);outline-offset:2px}
+  h1,h2,h3,p {margin:0}
+  .af-frame-wrap {container-type:inline-size;max-width:1360px;margin:auto;padding:clamp(14px,3vw,38px)}
+  .af-controls, .af-scenes, .af-subnav {display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+  .af-controls {justify-content:space-between;border-bottom:1px solid var(--k-outline);padding-bottom:12px}
+  .af-scenes button, .af-subnav button,.af-reset {border-radius:9px;background:transparent;font-weight:500;color:var(--k-on-surface-variant);padding:6px 12px;min-height:var(--review-hit,36px);font-size:14px}
+  :is(.af-scenes,.af-subnav) button[aria-pressed=true] {background:var(--k-primary-container);color:var(--k-on-primary-container);font-weight:600}
+  .af-subnav {margin-bottom:18px}
+  .af-reset, .af-theme-dialog header button {border:1px solid var(--k-outline);background:var(--k-surface)}
+  .af-heading {margin:18px 0}
+  .af-heading h1 {font-size:24px;line-height:1.25;font-weight:650}
+  .af-heading p {margin-top:5px;color:var(--k-on-surface-variant);font-size:14px}
+  .k-logo {display:inline-block;vertical-align:middle;object-fit:contain;border-radius:23%;flex:none}
+  .k-glyph {display:inline-block;vertical-align:middle;width:18px;height:18px;flex:none}
+  .af-theme-dialog {color:var(--k-on-surface);background:var(--k-surface);width:min(390px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:22px;border:1px solid var(--k-outline);border-radius:20px;box-shadow:0 20px 50px -16px var(--k-scrim)}
+  .af-theme-dialog::backdrop {background:var(--k-scrim)}
+  .af-theme-dialog header, .af-theme-follow {display:flex;align-items:center;justify-content:space-between;gap:14px}
+  .af-theme-dialog h2 {font-size:20px;font-weight:600}
+  .af-theme-dialog header button {width:36px;height:36px;border-radius:10px;color:var(--k-on-surface);font-size:18px}
+  .af-theme-follow {margin:16px 0;padding-bottom:12px;border-bottom:1px solid var(--k-outline)}
+  .af-theme-follow input {width:18px;height:18px;accent-color:var(--k-primary)}
+  .af-theme-options fieldset {margin:12px 0 0;padding:0;border:0;display:flex;flex-wrap:wrap;gap:5px}
+  .af-theme-options legend {padding-bottom:6px;font-size:13px;color:var(--k-on-surface-variant)}
+  .af-theme-options button {min-height:36px;padding:5px 9px;border-radius:9px;background:var(--k-container);color:var(--k-on-surface-variant);border:1px solid transparent;font-size:13px}
+  .af-theme-options button[aria-pressed=true] {background:var(--k-primary-container);border-color:var(--k-primary);color:var(--k-on-primary-container)}
+  .af-theme-options button:disabled {opacity:.65}
+  .af-settings-link {margin-top:14px}
+
+  .af-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start;min-width:0}
+  .af-layout.af-with-panel{grid-template-columns:minmax(0,1fr) minmax(280px,360px)}
+  .af-browser{color-scheme:light;min-width:0;border:1px solid #d5dbe0;border-radius:20px;background:#fcfcfa;color:#233a41;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow:hidden}
+  .af-chrome{display:flex;align-items:center;gap:9px;background:#eff2f2;border-bottom:1px solid #dce2e1;padding:8px 12px;min-width:0}
+  .af-lights{display:flex;gap:4px;flex:none}.af-lights i{width:7px;height:7px;border-radius:100%;background:#c0c8c7}.af-lights i:nth-child(2){background:#c9d0ce}.af-lights i:last-child{background:#d3d9d7}
+  .af-url{display:flex;align-items:center;gap:6px;min-width:0;flex:1;padding:6px 10px;border-radius:9px;background:#fff;color:#4b5b61;font:11px/1.3 ui-monospace,monospace}.af-url span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.af-url svg{width:13px;height:13px;flex:none}
+  .af-browser .af-letter{font:700 21px/1 Georgia,serif;color:#fff;background:#1e555a;display:inline-grid;place-items:center;width:34px;height:34px;border-radius:11px;margin-right:10px}
+  .af-web{margin:0 auto;padding:28px clamp(16px,5%,36px) 25px;max-width:454px;box-sizing:border-box}.af-brand{display:flex;align-items:center;font:600 16px/1.3 Georgia,serif;letter-spacing:.02em;color:#244e52;margin-bottom:16px}.af-web h3{font-size:23px;font-weight:650;line-height:1.3;letter-spacing:-.03em;margin:0 0 8px;color:#182f35}
+  .af-subnote{margin:0 0 16px;font-size:12px;color:#4b6064;line-height:1.45}
+  .af-frame{display:block;margin:0 0 12px;font-size:12px;color:#4d5d66;overflow-wrap:anywhere}
+  .af-steps{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 14px;padding:8px 10px;border-radius:12px;background:#eff4f4;border:1px solid #d9e2e2}
+  .af-step-btn{padding:4px 9px;border-radius:8px;font-size:12px;font-weight:500;background:transparent;color:#465a5e;min-height:28px}
+  .af-step-btn[aria-current=step]{background:#1e555a;color:#fff;font-weight:600}
+  .af-step-clear{margin-left:auto;padding:4px 8px;border-radius:8px;font-size:11px;background:#fff;color:#3f565a;border:1px solid #cfd9d9;min-height:28px}
+  .af-step-clear:disabled{opacity:.48}
+  .af-echo{margin:0 0 13px;padding:9px 12px;border-radius:10px;background:#f0f4f4;border:1px solid #d8e1e1;font-size:12px;color:#44595d;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .af-echo strong{color:#1b3337;font-weight:600}
+  .af-field{margin:0 0 13px}.af-field label{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:600;color:#40565b;margin:0 0 5px}
+  .af-lock-tag{font-size:11px;font-weight:500;color:#627377}
+  .af-box{display:flex;align-items:center;background:white;border:1px solid #c6cfd0;border-radius:11px;min-height:43px;min-width:0;box-sizing:border-box;padding:0 4px 0 12px}.af-box:focus-within{border-color:#44797b;outline:2px solid #d3e4e3}.af-box[data-readonly=true]{background:#f1f4f4;border-color:#d6dfdf}.af-box[data-readonly=true] input{color:#4d6064}.af-box input{display:block;flex:1;min-width:0;width:100%;appearance:none;border:0!important;outline:0!important;box-shadow:none!important;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#243c40;background:transparent!important;padding:8px 0;margin:0}.af-box input::placeholder{color:#77858a;opacity:1}.af-box input[data-kind=code]{letter-spacing:.09em}
+  .af-hit,.af-tool{display:inline-grid;place-items:center;padding:0!important;width:36px;min-width:36px;height:36px;min-height:36px;box-sizing:border-box;border:0;margin:0;cursor:pointer;background:transparent!important;border-radius:10px;flex:none}.af-hit:hover,.af-tool:hover,.af-hit[aria-expanded=true]{outline:1px solid var(--k-outline);outline-offset:-2px}.af-hit img{width:22px;height:22px;display:block}.af-tool img{width:26px;height:26px;display:block}.af-hit[hidden]{display:none!important}.af-hit:focus-visible,.af-tool:focus-visible,.af-menu button:focus-visible{outline:2px solid var(--k-primary);outline-offset:1px}
+  .af-login{box-sizing:border-box;width:100%;border:0;border-radius:11px;background:#25585c;color:#fff;min-height:40px;font-size:14px;font-weight:600;margin:3px 0 0;cursor:pointer}.af-step-nav{display:flex;justify-content:space-between;gap:8px;margin-top:10px}.af-step-nav button{min-height:34px;padding:0 12px;border-radius:9px;font-size:13px;background:#e8efef;color:#264449;border:1px solid #d1dddd}.af-step-nav button:disabled{opacity:.45}.af-status{min-height:18px;font-size:12px;color:#37625c;margin-top:8px;overflow-wrap:anywhere}
+  .af-panel,.af-pop{box-sizing:border-box;min-width:0;min-height:0;color:var(--k-on-surface);border:1px solid var(--k-outline);border-radius:18px;background:var(--k-surface);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:left;box-shadow:0 7px 24px #14253512}.af-panel{width:100%;max-width:360px;justify-self:end}.af-pop{position:fixed;z-index:80;width:320px;overflow:auto;overscroll-behavior:contain;box-shadow:0 10px 35px #15263926;max-width:calc(100vw - 16px)}
+  .af-menu *{box-sizing:border-box}.af-menu svg{width:18px;height:18px;flex:none}.af-menu button{cursor:pointer;font:inherit;border:0;color:inherit;background:none}.af-menu :is(h3,p){margin:0}.af-menu strong,.af-menu small{display:block}
+  .af-head{display:flex;align-items:center;gap:10px;padding:14px 14px 11px;border-bottom:1px solid color-mix(in srgb,var(--k-outline) 30%,transparent)}.af-head img{display:block;width:34px;height:34px;flex:none}.af-brandtext{min-width:0;flex:1}.af-brandtext strong{font-size:14px;line-height:1.35;color:var(--k-on-surface)}.af-brandtext small{font-size:11px;color:var(--k-on-surface-variant);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}.af-menu .af-icon{display:grid;place-items:center;border-radius:10px;width:32px;height:32px;padding:0;flex:none}.af-icon:hover,.af-alt:hover,.af-row:hover{background:var(--k-container)}
+  .af-search:focus-within {outline:var(--k-stroke-focus) solid var(--k-primary);outline-offset:-1px}
+  .af-search input:focus-visible {outline:none}
+  .af-search input::-webkit-search-cancel-button,.af-search input::-webkit-search-decoration {-webkit-appearance:none;appearance:none}
+  .af-search-clear {display:inline-grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border-radius:50%;background:transparent;color:var(--k-on-surface-variant)}
+  .af-search-clear:hover {background:var(--k-hover)}
+  .af-search .af-search-clear svg {width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2}
+  .af-body{padding:11px}.af-search{display:flex;align-items:center;gap:8px;padding:0 10px;min-height:36px;border-radius:10px;background:var(--k-container);color:var(--k-on-surface-variant)}.af-search svg{width:15px;height:15px}.af-search input{padding:6px 0;min-width:0;width:100%;flex:1;font:inherit;font-size:12px;background:transparent;color:var(--k-on-surface);border:0;outline:none;box-shadow:none}.af-search input::placeholder{color:var(--k-on-surface-variant)}
+  .af-group{font-size:11px;font-weight:650;color:var(--k-on-surface-variant);padding:12px 4px 3px}.af-item{display:flex;align-items:center;gap:3px;border-radius:12px}.af-row{display:flex;gap:9px;align-items:center;border-radius:10px;flex:1;min-width:0;padding:8px 4px;text-align:left}.af-avatar,.af-stateicon{display:inline-grid;place-items:center;color:var(--k-on-primary-container);background:var(--k-primary-container);border-radius:10px;width:32px;height:32px;flex:none;font-size:14px;font-weight:650}.af-avatar[data-tint=teal]{color:var(--k-on-teal-c);background:var(--k-teal-c)}.af-info{min-width:0}.af-info strong{font-family:inherit;font-size:13px;font-weight:600}.af-info small{overflow-wrap:anywhere;font-size:11px;color:var(--k-on-surface-variant)}.af-menu .af-alt{display:inline-flex;align-items:center;gap:4px;border-radius:8px;color:var(--k-primary);padding:6px 5px;font-size:11px;flex:none}.af-alt svg{width:14px;height:14px}
+  .af-state{padding:5px}.af-stateicon{width:34px;height:34px;margin:0 0 8px}.af-state h3{font-size:15px;font-weight:650;line-height:1.5}.af-state p{font-size:12px;color:var(--k-on-surface-variant);line-height:1.55;margin:4px 0 8px}.af-state[data-tone=error] .af-stateicon{background:var(--k-error-container);color:var(--k-error)}.af-origins{margin:9px 0;border-radius:10px;padding:8px;background:var(--k-container)}.af-origins dt{font-size:11px;color:var(--k-on-surface-variant)}.af-origins dd{font:11px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;margin:0 0 6px}.af-origins dd:last-child{margin:0}.af-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.af-actions button{padding:7px 10px;border-radius:9px;font-size:12px;min-height:32px;background:var(--k-container)}.af-actions .af-primary{background:var(--k-primary);color:var(--k-on-primary)}.af-code{font:600 24px/1.5 ui-monospace,monospace;letter-spacing:.14em;color:var(--k-on-surface)}
+  .af-hit,.af-tool{position:relative}.af-hit::after,.af-tool::after{content:'';position:absolute;width:8px;height:8px;right:2px;bottom:2px;border-radius:50%;background:var(--k-teal);border:1.5px solid var(--k-surface);box-sizing:border-box}.af-browser[data-access=ready] :is(.af-hit,.af-tool)::after{display:none}.af-browser[data-access=locked] :is(.af-hit,.af-tool)::after{background:var(--k-orange)}.af-browser[data-access=blocked] :is(.af-hit,.af-tool)::after{background:var(--k-error)}
+  .af-box.af-filled{border-color:#348071;background:#e5f3ed;box-shadow:0 0 0 2px #d3ece3}.af-status{position:fixed;z-index:81;bottom:22px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);min-height:0;margin:0;padding:8px 13px 8px 8px;background:var(--k-surface);color:var(--k-on-surface);border:1px solid var(--k-outline);border-radius:30px;box-shadow:0 7px 22px #15263922;font-size:12px;display:flex;align-items:center;gap:8px;pointer-events:none}.af-status:empty{display:none}.af-status .af-badge{border-radius:50%;height:23px;width:23px;display:grid;place-items:center;color:var(--k-on-teal-c);background:var(--k-teal-c);flex:none}.af-status .af-badge svg{width:14px;height:14px}
+  .af-foot{min-height:34px;border-top:1px solid color-mix(in srgb,var(--k-outline) 32%,transparent);padding:5px 13px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:var(--k-on-surface-variant);font-size:11px}.af-foot svg{width:13px;height:13px}.af-foot .af-foot-search{margin-left:auto;display:inline-flex;align-items:center;gap:4px;padding:4px;color:var(--k-primary);font-size:11px}.af-foot .af-copytime,.af-refresh{font-variant-numeric:tabular-nums}.af-refresh{font-size:12px;color:var(--k-on-surface-variant)}
+  .af-menu[data-material=liquid] .af-search,.af-menu[data-material=liquid] .af-origins{border-radius:15px;background:color-mix(in srgb,var(--k-container) 78%,transparent)}.af-menu[data-material=liquid] .af-item{border-radius:14px}.af-menu[data-material=standard] :is(.af-search,.af-item,.af-row,.af-origins){border-radius:8px}.af-menu[data-material=standard]{border-radius:12px}
+  @container(max-width:680px){.af-layout>.af-browser{grid-column:1/-1}.af-layout>.af-panel{grid-column:1/-1;justify-self:center}}
+  @container(max-width:760px){.af-layout.af-with-panel{grid-template-columns:minmax(0,1fr)}.af-panel{justify-self:center}}
+
+  .ap-view {container-type:inline-size;min-width:0;color:var(--k-on-surface)}
+  .ap-view *, .ap-view *::before, .ap-view *::after {box-sizing:border-box}
+  .ap-view .ap-layout {display:grid;grid-template-columns:minmax(0,2.3fr) minmax(248px,1fr);align-items:start;gap:20px}
+  .ap-view .ap-column {min-width:0}
+  .ap-caption {margin:0 0 10px 3px;color:var(--k-on-surface-variant);font-size:13px;line-height:18px;font-weight:550}
+  .ap-window,.ap-ext {border:1px solid var(--k-outline);border-radius:18px;background:var(--k-surface);color:var(--k-on-surface);overflow:hidden}
+  .ap-bar {display:flex;align-items:center;gap:12px;padding:10px 15px;background:var(--k-container);color:var(--k-on-surface-variant);font-size:12px;font-weight:600;border-bottom:1px solid var(--k-outline)}
+  .ap-lights {display:flex;gap:5px}.ap-lights i {width:9px;height:9px;border-radius:100%;background:var(--k-outline)}
+  .ap-settings {display:grid;grid-template-columns:212px minmax(0,1fr);min-height:378px;position:relative}
+  .ap-side {background:var(--k-container);padding:24px 12px;border-right:1px solid var(--k-outline)}
+  .ap-side-title {display:flex;align-items:center;gap:8px;font-weight:650;margin:0 8px 24px}.ap-side-title svg,.ap-head svg {flex:none}
+  .ap-side-label,.ap-group {font-size:13px;line-height:18px;color:var(--k-on-surface-variant);font-weight:600}
+  .ap-side-label {margin:0 8px 7px}.ap-side-static {display:flex;align-items:center;gap:8px;min-height:38px;padding:8px 12px;font-size:14px;color:var(--k-on-surface-variant)}.ap-side-static svg {width:18px;height:18px}.ap-side-current {display:flex;align-items:center;gap:8px;min-height:38px;border-radius:11px;padding:8px 12px;background:var(--k-primary-container);color:var(--k-on-primary-container);font-size:14px;font-weight:600}
+  .ap-settings-main {padding:22px;min-width:0;width:100%;max-width:720px;justify-self:center}
+  .ap-view .ap-h2,.ap-view .ap-h3 {margin:0;color:var(--k-on-surface);text-wrap:balance}
+  .ap-view .ap-h2 {font-size:24px;line-height:1.28;font-weight:650}.ap-view .ap-h3 {font-size:17px;line-height:1.4;font-weight:620}
+  .ap-group {margin:16px 0 7px}.ap-rows {border:1px solid var(--k-outline);overflow:hidden;border-radius:12px;background:var(--k-surface)}
+  .ap-row {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;min-height:48px;min-width:0;color:var(--k-on-surface);font-size:14px;line-height:1.45;text-align:start}
+  .ap-row+.ap-row {border-top:1px solid var(--k-outline)}.ap-row>span:first-child {min-width:0;overflow-wrap:anywhere}.ap-row small,.ap-head small,.ap-desc {display:block;font-size:13px;line-height:1.45;color:var(--k-on-surface-variant);font-weight:400}
+  .ap-toggle {width:100%;font:inherit;border:0;background:transparent;cursor:pointer}.ap-toggle:hover {background:var(--k-container)}
+  .ap-switch {flex:none;width:34px;height:21px;display:inline-flex;align-items:center;border-radius:100px;background:var(--k-outline);padding:3px}.ap-switch::after {content:'';width:15px;height:15px;border-radius:100%;background:var(--k-surface)}
+  .ap-toggle[aria-checked=true] .ap-switch {background:var(--k-primary);justify-content:flex-end}.ap-toggle[aria-checked=true] .ap-switch::after {background:var(--k-on-primary)}
+  .ap-view .ap-btn,.ap-view .ap-icon {border:0;cursor:pointer;font-family:inherit;font-weight:600;font-size:13px;line-height:1.3;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;color:var(--k-on-primary-container);background:var(--k-primary-container);border-radius:999px;padding:7px 14px}
+  .ap-view .ap-btn.ap-main {background:var(--k-primary);color:var(--k-on-primary)}.ap-view .ap-btn.ap-neutral,.ap-view .ap-icon {background:var(--k-container);color:var(--k-on-surface)}.ap-view .ap-btn:disabled {cursor:default;opacity:.55}
+  .ap-view .ap-icon {width:36px;flex:none;padding:8px}.ap-view .ap-icon svg,.ap-side-current svg,.ap-slot svg,.ap-vault-name svg {width:18px;height:18px}
+  .ap-view :is(.ap-btn,.ap-icon,.ap-toggle):focus-visible {outline:2px solid var(--k-primary);outline-offset:-2px}.ap-view .ap-btn:hover:enabled,.ap-view .ap-icon:hover {filter:brightness(.96)}
+  .ap-head {display:flex;gap:10px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--k-outline);color:var(--k-on-surface)}.ap-head b {font-size:15px}.ap-head .ap-icon {margin-left:auto}.ap-head small {overflow-wrap:anywhere;font-size:12px}
+  .ap-body {padding:18px}.ap-slot {display:inline-grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--k-primary-container);color:var(--k-on-primary-container);margin:0 0 13px}.ap-desc {margin:7px 0 14px;text-wrap:pretty}
+  .ap-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ap-code {margin:12px 0;padding:12px;text-align:center;letter-spacing:.12em;font:650 25px/1.3 ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:.12em;background:var(--k-container);color:var(--k-on-surface);border-radius:12px}
+  .ap-modal-back {position:absolute;inset:0;background:color-mix(in srgb,var(--k-on-surface) 18%,transparent);display:grid;place-items:center;padding:12px;z-index:2}.ap-dialog {width:min(100%,360px);border-radius:16px;background:var(--k-surface);color:var(--k-on-surface);border:1px solid var(--k-outline);padding:22px;box-shadow:0 10px 35px color-mix(in srgb,var(--k-on-surface) 14%,transparent)}.ap-dialog .ap-actions {justify-content:flex-end}
+  .ap-candidate {width:100%;display:flex;gap:10px;align-items:center;text-align:left;padding:10px;border-radius:12px;border:1px solid var(--k-outline);background:var(--k-container);color:var(--k-on-surface);cursor:pointer;font:inherit}.ap-candidate>span:first-child {border-radius:10px;background:var(--k-primary-container);color:var(--k-on-primary-container);padding:8px 11px;font-weight:650}.ap-candidate small {display:block;overflow-wrap:anywhere;color:var(--k-on-surface-variant);font-size:12px}.ap-candidate svg {margin-left:auto;width:16px;flex:none}
+  .ap-view .ap-lock-layout {grid-template-columns:minmax(260px,.83fr) minmax(0,1.7fr)}
+  .ap-halo {min-height:350px;display:grid;place-items:center;padding:20px;background:var(--k-container)}
+  [data-material="liquid"]:not([data-contrast="high"]) .ap-window .ap-halo {background:radial-gradient(ellipse at 8% 12%,color-mix(in srgb,var(--k-primary) 23%,transparent),transparent 52%),radial-gradient(ellipse at 93% 7%,color-mix(in srgb,var(--k-teal,var(--k-primary)) 22%,transparent),transparent 55%),radial-gradient(ellipse at 4% 100%,color-mix(in srgb,var(--k-rose,var(--k-primary)) 18%,transparent),transparent 50%),radial-gradient(ellipse at 94% 93%,color-mix(in srgb,var(--k-primary-container) 82%,transparent),transparent 60%),var(--k-surface)}
+  .ap-unlock {display:flex;align-items:center;flex-direction:column;gap:14px;width:min(100%,340px);border-radius:32px;text-align:center;padding:25px 20px;background:var(--k-surface);border:1px solid var(--k-outline)}
+  [data-material="liquid"]:not([data-contrast="high"]) .ap-window .ap-unlock {background:color-mix(in srgb,var(--k-surface) 70%,transparent);border:1px solid color-mix(in srgb,var(--k-surface) 80%,var(--k-outline));box-shadow:0 12px 32px color-mix(in srgb,var(--k-on-surface) 9%,transparent);backdrop-filter:blur(32px);-webkit-backdrop-filter:blur(32px)}
+  [data-material="liquid"]:not([data-contrast="high"]) .ap-settings {background:radial-gradient(ellipse at top left,color-mix(in srgb,var(--k-primary-container) 53%,transparent),transparent 70%),var(--k-surface)}
+  [data-material="liquid"]:not([data-contrast="high"]) .ap-settings :is(.ap-side,.ap-rows) {background:color-mix(in srgb,var(--k-container) 50%,transparent);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+  [data-material="liquid"]:not([data-contrast="high"]) .ap-settings .ap-dialog {background:color-mix(in srgb,var(--k-surface) 85%,transparent);backdrop-filter:blur(32px);-webkit-backdrop-filter:blur(32px)}
+  .ap-demo-pass {display:grid;gap:6px;width:100%;text-align:start;font-size:13px;color:var(--k-on-surface-variant)}.ap-demo-pass input {appearance:none;width:100%;min-width:0;border-radius:10px;border:1px solid var(--k-outline);padding:9px 12px;font:inherit;letter-spacing:.15em;background:var(--k-surface);color:var(--k-on-surface)}
+  .ap-vault-name {display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:13px;color:var(--k-on-surface-variant)}.ap-unlock .ap-desc {margin:0}.ap-unlock .ap-btn {width:100%;min-height:40px}.ap-unlock.ap-woken {outline:2px solid var(--k-primary);outline-offset:3px}
+  .ap-states {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:980px;margin:auto}.ap-state .ap-body {padding:20px}.ap-state .ap-desc {margin-bottom:14px}.ap-feedback {margin-top:10px;color:var(--k-on-surface-variant);font-size:13px;line-height:1.5}.ap-feedback:empty {display:none}
+  @container(max-width:1040px) {.ap-view .ap-layout:not(.ap-lock-layout) {grid-template-columns:minmax(0,1fr)}.ap-view .ap-layout:not(.ap-lock-layout)>.ap-column:last-child {max-width:430px;width:100%}}
+  @container(max-width:790px) {.ap-view .ap-lock-layout {grid-template-columns:1fr}.ap-halo {min-height:255px}.ap-unlock {padding-block:16px}.ap-states {gap:12px}}
+  @container(max-width:590px) {.ap-settings {grid-template-columns:1fr;min-height:auto}.ap-side {display:none}.ap-settings-main {padding:18px}.ap-states {grid-template-columns:1fr}.ap-row {flex-wrap:wrap}.ap-toggle {flex-wrap:nowrap}}
+  @media(pointer:coarse) {.ap-view .ap-btn,.ap-view .ap-icon,.ap-toggle {min-height:44px}.ap-view .ap-icon {min-width:44px}}
+  @media(prefers-reduced-transparency:reduce) {[data-material="liquid"] .ap-window :is(.ap-halo,.ap-unlock,.ap-side,.ap-rows,.ap-dialog) {background:var(--k-surface)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
+  .af-panel.af-menu.ext-theme[data-material=liquid][data-contrast=normal],.ap-ext.ext-theme[data-material=liquid][data-contrast=normal]{background:radial-gradient(ellipse at 1% 6%,color-mix(in srgb,var(--k-primary) 33%,transparent),transparent 44%),radial-gradient(ellipse at 27% 105%,color-mix(in srgb,var(--k-teal) 28%,transparent),transparent 53%),radial-gradient(ellipse at 100% 9%,color-mix(in srgb,var(--k-rose) 23%,transparent),transparent 57%),linear-gradient(138deg,var(--k-surface),var(--k-container));border:1px solid var(--rim);box-shadow:inset 0 1px var(--rim),0 20px 50px -30px color-mix(in srgb,var(--k-primary) 42%,transparent)}
+.af-panel[data-material=liquid] .af-results:not(:empty){padding:0 8px 7px;margin-top:10px;border:1px solid var(--rim);background:color-mix(in srgb,var(--k-surface) 92%,transparent);box-shadow:inset 0 1px var(--sheen),0 12px 30px -22px color-mix(in srgb,var(--k-primary) 45%,transparent);border-radius:16px}
+.af-menu.ext-theme[data-material=liquid] .af-search{border-radius:999px;background:linear-gradient(125deg,var(--sheen),transparent 60%),color-mix(in srgb,var(--k-surface) 62%,transparent);backdrop-filter:blur(12px) saturate(170%);box-shadow:inset 0 0 0 1px var(--rim)}
+.af-menu.ext-theme[data-contrast=high],.ap-ext.ext-theme[data-contrast=high]{background:var(--k-surface)!important;border:1.5px solid var(--k-outline-strong)!important;box-shadow:none!important}
+.af-menu.ext-theme .af-info strong{font-size:15px;line-height:20px;font-weight:600}.af-menu.ext-theme .af-info small,.af-menu.ext-theme .af-brandtext small{font-size:13px;line-height:18px}.af-menu.ext-theme .af-brandtext strong{font-size:16px}.af-menu.ext-theme .af-group{font-size:12px;font-weight:500}.af-menu.ext-theme .af-alt,.af-menu.ext-theme .af-icon{min-height:36px}.af-menu.ext-theme .af-actions button{min-height:36px}.af-menu.ext-theme[data-material=liquid] .af-actions button{border-radius:999px}.af-menu.ext-theme .af-search input{font-size:14px}
+  [data-mode] {--rim:color-mix(in srgb,white 75%,transparent);--sheen:color-mix(in srgb,white 45%,transparent)}
+  [data-mode=dark] {--rim:color-mix(in srgb,white 22%,transparent);--sheen:color-mix(in srgb,white 10%,transparent)}
+  .af-hit,.af-tool {width:var(--review-hit,36px);height:var(--review-hit,36px);min-height:var(--review-hit,36px)}
+  @media(pointer:coarse) {.af-hit,.af-tool,.af-search-clear {min-width:44px;min-height:44px}.af-menu :is(.af-icon,.af-alt,.af-row,.af-actions button),.af-scenes button,.af-subnav button {min-height:44px}}
+  .af-pop.ext-theme[data-material=liquid] {background:linear-gradient(142deg,var(--sheen),transparent 40%),color-mix(in srgb,var(--k-surface) 91%,transparent);border-color:var(--rim);backdrop-filter:blur(28px) saturate(180%);border-radius:18px}
+  @media(prefers-reduced-transparency:reduce) {.ext-theme, .af-menu.ext-theme .af-search {background:var(--k-surface)!important;backdrop-filter:none!important}}
+  @container(max-width:520px) {.af-heading h1 {font-size:22px}.af-scenes button,.af-subnav button {padding-inline:8px}.af-panel {max-width:100%}}
+}
+
+</style>
+<section id="autofill-view" hidden aria-label="自动填充设计稿">
+  <div class="af-frame-wrap">
+    <div class="af-controls">
+      <nav class="af-scenes" aria-label="自动填充场景"></nav>
+      <button type="button" class="af-reset">重置当前场景</button>
+    </div>
+    <header class="af-heading"><h1></h1><p></p></header>
+    <nav class="af-subnav" aria-label="表单组合" hidden></nav>
+    <div class="af-stage"></div>
+  </div>
+  <dialog class="af-theme-dialog ext-theme" aria-labelledby="af-theme-title">
+    <header><h2 id="af-theme-title">扩展外观</h2><button type="button" data-af-theme-close aria-label="关闭扩展外观">×</button></header>
+    <label class="af-theme-follow">跟随 Keelune 主题<input type="checkbox" data-af-follow></label>
+    <div class="af-theme-options"></div>
+  </dialog>
+</section>
 <script>
 (() => {
-  const views = Object.fromEntries(['standards','access','dashboard','settings'].map(key=>[key,document.getElementById(key+'-view')]));
+  'use strict';
+  const root = document.getElementById('autofill-view');
+  const find = selector => root.querySelector(selector);
+  const dialog = find('.af-theme-dialog');
+  const theme = window.KeeluneReviewTheme;
+  const preferences = {enabled:true, authorized:true, paired:true, follow:true};
+  const subscribers = new Set();
+  let customTheme = {...theme.read()};
+  let active = false;
+  const read = () => Object.freeze({...preferences});
+  function set(patch = {}) {
+    const changed = Object.keys(preferences).filter(key => typeof patch[key] === 'boolean' && preferences[key] !== patch[key]);
+    if (!changed.length) return read();
+    if (changed.includes('follow') && preferences.follow) customTheme = {...theme.read()};
+    for (const key of changed) preferences[key] = patch[key];
+    if (active) {
+      if (changed.some(key => key !== 'follow')) showScene(scene);
+      else { applyAllThemes(); Panels.syncFollow(); if (dialog.open) renderTheme(); }
+    }
+    for (const listener of subscribers) listener(read());
+    return read();
+  }
+  const getFollow = () => preferences.follow;
+  const setFollow = follow => set({follow});
+  const openSettings = () => window.reviewNavigation.go('settings',{category:'autofill'});
+  function logo(size) {
+    return `<img class="k-logo" alt="" width="${size}" height="${size}" src="keeplune-mark.png">`;
+  }
+  function glyph(name) {
+    const key = {key:'workspace-glyph-key', palette:`settings-${theme.read().icons}-palette`, clipboard:`settings-${theme.read().icons}-clipboard`,clock:'icon-timer'}[name] || `icon-${name}`;
+    const outline = name==='clock' ? 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"' : 'fill="currentColor"';
+    return `<svg class="k-glyph" data-af-icon="${name}" viewBox="0 0 24 24" aria-hidden="true" ${outline}><use href="#${key}"/></svg>`;
+  }
+
+  // Reuse the generated palette declarations for the independently themed extension.
+  // A separate mode attribute keeps the extension out of the document's dark-mode selector.
+  const paletteRules = new Map();
+  const contrastRules = {};
+  for (const sheet of document.styleSheets) {
+    if (sheet.href) continue;
+    for (const rule of sheet.cssRules) {
+      const selector = rule.selectorText || '';
+      const preset = selector.match(/\[data-theme-preset="?([\w-]+)"?\]\[data-theme="?(light|dark)"?\]/);
+      if (preset && rule.style.getPropertyValue('--k-surface')) paletteRules.set(preset[1]+'-'+preset[2],rule.style);
+      if (selector === '[data-contrast="high"]' || selector === '[data-contrast=high]') contrastRules.light = rule.style;
+      if (/^\[data-theme="?dark"?\]\[data-contrast="?high"?\]$/.test(selector)) contrastRules.dark = rule.style;
+    }
+  }
+  function themeSurface(el, appearance, forceContrast) {
+    const high = forceContrast || appearance.contrast==='high';
+    const stamp = [appearance.mode,appearance.preset,high,appearance.material].join('-');
+    if(el.dataset.afThemeStamp === stamp) return;
+    el.dataset.afThemeStamp = stamp;
+    el.style.removeProperty('--k-outline-strong');
+    const palette = paletteRules.get((high?'ocean':appearance.preset)+'-'+appearance.mode);
+    for (const declarations of [palette, high && contrastRules.light, high && appearance.mode==='dark' && contrastRules.dark]) {
+      if (declarations) for (const key of declarations) el.style.setProperty(key,declarations.getPropertyValue(key));
+    }
+    el.dataset.mode = appearance.mode;
+    el.dataset.palette = appearance.preset;
+    el.dataset.material = high?'standard':appearance.material;
+    el.dataset.contrast = high?'high':'normal';
+    el.style.colorScheme = appearance.mode;
+  }
+  function applyAllThemes() {
+    const app = theme.read();
+    const appearance = getFollow()?app:customTheme;
+    // The view receives global theme attributes from the router. Its palette rules
+    // originally target the app pages, so resolve its surfaces from the same table.
+    themeSurface(find('.af-frame-wrap'),app,app.contrast==='high');
+    for (const el of root.querySelectorAll('.ext-theme')) themeSurface(el,appearance,app.contrast==='high');
+    for (const use of root.querySelectorAll('[data-af-icon=palette] use,[data-af-icon=clipboard] use')) {
+      use.setAttribute('href',`#settings-${app.icons}-${use.parentElement.dataset.afIcon}`);
+    }
+  }
+  function renderTheme() {
+    const current = getFollow()?theme.read():customTheme;
+    find('[data-af-follow]').checked=getFollow();
+    const groups = [['配色','preset',theme.presets],['外观','mode',[['light','浅色'],['dark','深色']]],['对比度','contrast',[['standard','标准'],['high','高对比']]],['材质','material',[['liquid','高通透液态'],['standard','标准']]]];
+    find('.af-theme-options').innerHTML = groups.map(([title,key,choices])=>`<fieldset ${getFollow()?'disabled':''}><legend>${title}</legend>${choices.map(([value,label])=>`<button type="button" data-af-theme-key="${key}" value="${value}" aria-pressed="${current[key]===value}">${label}</button>`).join('')}</fieldset>`).join('');
+    applyAllThemes();
+  }
+  function openExtensionTheme() {renderTheme(); if (!dialog.open) dialog.showModal();}
+  dialog.addEventListener('change',event=>{if(event.target.matches('[data-af-follow]')) setFollow(event.target.checked);});
+  dialog.addEventListener('click',event=>{
+    if(event.target===dialog || event.target.closest('[data-af-theme-close]')) {dialog.close();return;}
+    const button=event.target.closest('[data-af-theme-key]');
+    if (!button || getFollow()) return;
+    const key=button.dataset.afThemeKey;
+    customTheme[key]=button.value;
+    renderTheme();
+    dialog.querySelector(`[data-af-theme-key="${key}"][value="${button.value}"]`).focus();
+  });
+
+const Fields = (() => {
+  'use strict';
+
+
+  const entries = [
+    {title:'Beacon 主账号',user:'demo@beacon.example',host:'accounts.beacon.example',group:'精确匹配',code:'491820'},
+    {title:'Beacon 运维管理',user:'ops-demo@beacon.example',host:'portal.beacon.example',group:'同注册域名',code:'735104'},
+    {title:'Beacon 测试环境',user:'qa-demo@beacon.example',host:'qa.beacon.example',group:'同注册域名'},
+    {title:'Vendor 合作平台',user:'partner-demo@beacon.example',host:'portal.beacon.example',group:'手动搜索结果'},
+    {title:'Partner 统一登录',user:'sso-demo@partner.example',host:'auth.partner.example',group:'嵌入页匹配',code:'162843'}
+  ];
+  const targets = {
+    daily:{origin:'https://accounts.beacon.example',path:'/signin',name:'Beacon',title:'登录你的账户'},
+    cross:{origin:'https://pay.vendor.example',path:'/checkout',name:'Vendor',title:'登录合作平台'},
+    downgrade:{origin:'http://legacy.beacon.example',path:'/login',name:'Beacon',title:'登录旧版门户'},
+    iframe:{origin:'https://app.beacon.example',frame:'https://auth.partner.example',path:'/workspace',name:'Partner',title:'通过 Partner 登录'}
+  };
+  const formSpecs = {
+    up:{fields:['user','pass'],title:'登录你的账户',note:'常见双框登录：最小释放用户名和密码。',scope:'credentials',btn:'登录'},
+    upt:{fields:['user','pass','code'],title:'登录你的账户',note:'同页三框：先填账密，K 自动移到验证码框。',scope:'credentials',btn:'登录'},
+    u:{fields:['user'],title:'输入你的账号',note:'仅用户名页：只释放用户名，不释放密码。',scope:'user',btn:'下一步'},
+    p:{fields:['pass'],title:'输入你的密码',note:'仅密码页：只释放密码。',scope:'pass',btn:'登录'},
+    t:{fields:['code'],title:'输入两步验证码',note:'仅验证码页：只列含验证码条目，单次释放 6 位码。',scope:'code',btn:'验证'},
+    pt:{fields:['user','pass','code'],readonlyUser:'locked-user@beacon.example',title:'确认密码与验证码',note:'用户名已锁定只读：跳过用户名框，不显示 K 也不覆盖。',scope:'pass',btn:'登录'}
+  };
+  const stepSpecs = [
+    {id:1,label:'1 仅用户名',fields:['user'],title:'输入你的账号',note:'用户名步骤：只释放用户名，同时在当前标签页内保留账号选择 60 秒。',scope:'user',btn:'继续'},
+    {id:2,label:'2 仅密码',fields:['pass'],title:'输入密码以继续',note:'密码步骤：置顶刚选条目，点选后仅释放密码。',scope:'pass',btn:'继续'},
+    {id:3,label:'3 仅验证码',fields:['code'],title:'输入两步验证码',note:'验证码步骤：若刚选条目含验证码，点开 K 直出实时卡片。',scope:'code',btn:'完成验证'}
+  ];
+  const labels = {user:'用户名',pass:'密码',code:'验证码'};
+  const placeholders = {user:'输入用户名',pass:'输入密码',code:'6 位验证码'};
+  const icon = name => glyph(name);
+  const action = (id,label,main=false) => `<button type="button" class="${main?'af-primary':''}" data-af-action="${id}">${label}</button>`;
+  const iconButton = (id,name,label) => `<button type="button" class="af-icon" data-af-action="${id}" title="${label}" aria-label="${label}">${icon(name)}</button>`;
+  let active;
+
+  function mount(root,{mode='daily',form='upt',locked=false,onWake=()=>{},toolbar=true}={}) {
+    dispose();
+    const target = targets[mode] || targets.daily;
+    const events = new AbortController();
+    const listen = (el,type,fn,options={}) => el.addEventListener(type,fn,{...options,signal:events.signal});
+    const host = target.frame || target.origin;
+    const makeView = field => ({field,query:'',stage:'list',index:0,intent:''});
+    const panelView = makeView('tool');
+    let pop,anchor,popView,restored,pendingWake=false,selectedAccount=null,relay=null,stepIndex=0;
+    let toastTimer,highlightTimer,copyDeadline=0,frameApproved=false;
+    const clockStart=Date.now();
+    let panel,status;
+
+    // A mount represents one tab and one origin. Only a synthetic entry index survives a step change.
+    const relayLifetime = 60000;
+    function relayAccount() {
+      return relay && relay.origin===host && relay.until>Date.now() ? relay.index : null;
+    }
+    function chooseAccount(index) {
+      if (form==='steps') {
+        relay={index,origin:host,until:Date.now()+relayLifetime};
+        const forget=root.querySelector('[data-af-clear-relay]');if(forget) forget.disabled=false;
+        const echo=root.querySelector('.af-echo strong');if(echo) echo.textContent=entries[index].user;
+      }
+      if (selectedAccount!==index) {
+        const code=root.querySelector('[data-kind=code]');
+        if (code?.dataset.filledByKeelune==='true') {code.value='';delete code.dataset.filledByKeelune;}
+        if (panel && panelView.stage==='code' && panelView.index!==index) {
+          panelView.stage='list';render(panel,panelView);
+        }
+      }
+      selectedAccount=index;
+    }
+    const preferredAccount=()=>form==='steps'?relayAccount():selectedAccount;
+    const ready=()=>preferences.enabled && preferences.authorized && preferences.paired;
+    const activeSpec = () => mode==='daily' && form==='steps' ? stepSpecs[stepIndex] : (formSpecs[mode==='daily' ? form : 'upt'] || formSpecs.upt);
+    const interactiveFields = () => {
+      const spec = activeSpec();
+      return spec.fields.filter(kind => !(kind==='user' && spec.readonlyUser));
+    };
+    const actionVerb = view => {
+      const scope = view.field==='tool' ? activeSpec().scope : (view.field==='code' ? 'code' : activeSpec().scope==='user' ? 'user' : activeSpec().scope==='pass' ? 'pass' : 'credentials');
+      return scope==='user' ? '填写用户名' : scope==='pass' ? '填写密码' : scope==='code' ? '填写验证码' : '填写账号和密码';
+    };
+
+    function activateField(kind){
+      for(const button of root.querySelectorAll('[data-af-field]')){
+        const shown = button.dataset.afField === kind;
+        button.hidden = !shown;
+        button.tabIndex = shown ? 0 : -1;
+        button.setAttribute('aria-hidden', String(!shown));
+      }
+    }
+    function activateInitialField(){
+      const list = interactiveFields();
+      const firstEmpty = list.find(kind => !root.querySelector(`[data-kind=${kind}]`)?.value);
+      activateField(firstEmpty || list[0] || '');
+    }
+
+    function renderBrowser(){
+      const spec = activeSpec();
+      const stepBar = mode==='daily' && form==='steps'
+        ? `<div class="af-steps" role="group" aria-label="两步登录步骤">${stepSpecs.map((s,idx)=>`<button type="button" class="af-step-btn" data-af-step="${idx}" ${idx===stepIndex?'aria-current="step"':''}>${s.label}</button>`).join('')}<button type="button" class="af-step-clear" data-af-clear-relay ${relayAccount()===null?'disabled':''}>清除接力记忆</button></div>`
+        : '';
+      const echo = mode==='daily' && form==='steps' && stepIndex===1
+        ? `<div class="af-echo"><span>已确认账号</span><strong>${relayAccount()!==null ? entries[relayAccount()].user : '未选账号'}</strong></div>`
+        : '';
+      const fieldHtml = kind => {
+        const isReadonly = kind==='user' && spec.readonlyUser;
+        const hit = isReadonly ? '' : `<button type="button" class="af-hit ext-theme" data-af-field="${kind}" aria-expanded="false" aria-haspopup="dialog" title="使用 Keelune 填写${labels[kind]}" aria-label="使用 Keelune 填写${labels[kind]}">${logo(22)}</button>`;
+        return `<div class="af-field"><label for="af-web-${kind}"><span>${labels[kind]}</span>${isReadonly?'<span class="af-lock-tag">只读已锁定</span>':''}</label><div class="af-box" ${isReadonly?'data-readonly="true"':''}><input id="af-web-${kind}" type="${kind==='pass'?'password':'text'}" data-kind="${kind}" ${isReadonly?`value="${spec.readonlyUser}" readonly aria-readonly="true"`:''} autocomplete="off" placeholder="${placeholders[kind]}">${hit}</div></div>`;
+      };
+      const stepNav = mode==='daily' && form==='steps'
+        ? `<div class="af-step-nav"><button type="button" data-af-prev ${stepIndex===0?'disabled':''}>上一步</button><button type="button" data-af-next ${stepIndex===stepSpecs.length-1?'disabled':''}>下一步</button></div>`
+        : '';
+      const heading = mode==='daily' ? spec.title : target.title;
+      const subnote = mode==='daily' ? `<p class="af-subnote">${spec.note}</p>` : '';
+      const path=form==='steps'?['/signin','/signin/password','/signin/verification'][stepIndex]:target.path;
+      const browser = root.querySelector('.af-browser');
+      browser.innerHTML = `<div class="af-chrome"><span class="af-lights" aria-hidden="true"><i></i><i></i><i></i></span><div class="af-url">${icon(mode==='downgrade'?'key':'lock')}<span>${target.origin}${path}</span></div><button type="button" class="af-tool ext-theme" data-af-tool aria-label="打开 Keelune 扩展" title="打开 Keelune 扩展" aria-haspopup="dialog" aria-expanded="false">${logo(26)}</button></div><div class="af-web"><div class="af-brand"><span class="af-letter" aria-hidden="true">${target.name[0]}</span>${target.name}</div>${stepBar}<h3>${heading}</h3>${subnote}${target.frame?`<span class="af-frame">嵌入表单 · ${target.frame}</span>`:''}${echo}${spec.fields.map(fieldHtml).join('')}<button type="button" class="af-login" data-af-login>${mode==='daily'?spec.btn:'登录'}</button>${stepNav}<div class="af-status ext-theme" role="status"></div></div>`;
+      status = browser.querySelector('.af-status');
+      activateInitialField();
+    }
+
+    root.innerHTML = `<div class="af-layout ${toolbar?'af-with-panel':''}"><section class="af-browser" data-access="${locked?'locked':mode==='downgrade'?'blocked':'ready'}" aria-label="模拟登录网页"></section>${toolbar?'<aside class="af-panel af-menu menu ext-theme" aria-label="Keelune 工具栏面板"></aside>':''}</div>`;
+    panel = root.querySelector('.af-panel');
+    renderBrowser();
+
+    function announce(text){
+      clearTimeout(toastTimer);
+      status.innerHTML=`<span class="af-badge" aria-hidden="true">${icon('check')}</span><span></span>`;
+      status.lastElementChild.textContent=text;
+      toastTimer=setTimeout(()=>status.replaceChildren(),2600);
+    }
+    function highlight(kinds){
+      clearTimeout(highlightTimer);
+      for(const box of root.querySelectorAll('.af-box'))box.classList.remove('af-filled');
+      for(const kind of kinds)root.querySelector(`[data-kind=${kind}]`)?.parentElement.classList.add('af-filled');
+      highlightTimer=setTimeout(()=>root.querySelectorAll('.af-filled').forEach(box=>box.classList.remove('af-filled')),1600);
+    }
+    // Rotate a synthetic six-digit sample on a 30-second clock; no secret or TOTP key is used.
+    function sample(index){
+      const elapsed=Math.floor((Date.now()-clockStart)/1000);
+      const code=String((Number(entries[index].code)+Math.floor(elapsed/30)*81317)%1000000).padStart(6,'0');
+      return {code,seconds:30-elapsed%30};
+    }
+    function tick(){
+      if (relay && relayAccount()===null) {
+        relay=null;selectedAccount=null;
+        closePop(false);resetPanel();
+        const forget=root.querySelector('[data-af-clear-relay]');if(forget) forget.disabled=true;
+        const echo=root.querySelector('.af-echo strong');if(echo) echo.textContent='未选账号';
+      }
+      const copyLeft=Math.max(0,Math.ceil((copyDeadline-Date.now())/1000));
+      if(copyDeadline && !copyLeft){copyDeadline=0;announce('已清除模拟复制的验证码');}
+      for(const el of [panel,pop]){
+        if(!el)continue;
+        const output=el.querySelector('[data-af-digits]');
+        if(output){const {code,seconds}=sample(Number(output.dataset.afDigits));output.textContent=code.slice(0,3)+' '+code.slice(3);el.querySelector('.af-refresh').textContent=seconds+' 秒后刷新';}
+        const timer=el.querySelector('.af-copytime');if(timer)timer.textContent=copyLeft?copyLeft+' 秒后清除':'';
+      }
+    }
+    const timer=setInterval(tick,500);
+    function copyStatus(){const seconds=window.reviewVaultPrefs.read().clipboardClearSeconds;copyDeadline=Date.now()+seconds*1000;announce(`已模拟复制验证码，${seconds} 秒后清除`);tick();}
+    function closePop(focus=true){
+      if(!pop)return;
+      const sender=anchor;
+      sender.setAttribute('aria-expanded','false');sender.removeAttribute('aria-controls');
+      pop.remove();pop=anchor=popView=null;
+      if(focus && sender.isConnected)sender.focus({preventScroll:true});
+    }
+    function position(){
+      if(!pop)return;
+      const rect=anchor.getBoundingClientRect();
+      const width=document.documentElement.clientWidth,height=window.innerHeight;
+      const left=Math.max(8,Math.min(rect.right-pop.offsetWidth,width-pop.offsetWidth-8));
+      const spaceBelow=height-rect.bottom-14,spaceAbove=rect.top-14;
+      const above=spaceBelow<Math.min(pop.scrollHeight,270) && spaceAbove>spaceBelow;
+      pop.style.maxHeight=`${Math.max(64,above?spaceAbove:spaceBelow)}px`;
+      const top=above?rect.top-pop.offsetHeight-6:rect.bottom+6;
+      pop.style.left=`${left}px`;
+      pop.style.top=`${Math.max(8,Math.min(top,height-pop.offsetHeight-8))}px`;
+    }
+    function stateBox(title,description,extra='',tone='normal',symbol='key'){
+      return `<div class="af-state" data-tone="${tone}"><span class="af-stateicon" aria-hidden="true">${icon(symbol)}</span><h3>${title}</h3><p>${description}</p>${extra}</div>`;
+    }
+    const origins = pairs=>`<dl class="af-origins">${pairs.map(([key,value])=>`<dt>${key}</dt><dd>${value}</dd>`).join('')}</dl>`;
+    function choices(view){
+      const spec = activeSpec();
+      const codeOnly = view.field==='code' || spec.scope==='code';
+      const preferred = preferredAccount();
+      let options=mode==='iframe'?[4]:mode==='cross'?(view.query.trim()?[3,0,1,2]:[]):[0,1,2];
+      if(preferred!==null && options.includes(preferred))options=[preferred,...options.filter(index=>index!==preferred)];
+      const needle=view.query.trim().toLowerCase();
+      options=options.filter(i=>(!codeOnly||entries[i].code)&&(!needle||`${entries[i].title} ${entries[i].user}`.toLowerCase().includes(needle)));
+      if(!options.length)return stateBox(mode==='cross'&&!needle?'没有匹配的条目':'没有搜索结果',mode==='cross'&&!needle?'输入条目标题或用户名，例如 Vendor。':'请尝试其他标题或用户名。','','normal','search');
+      const showAlt = !codeOnly && spec.fields.includes('code');
+      const rowVerb = actionVerb(view);
+      let last='';return options.map(i=>{
+        const item=entries[i];
+        const isRelay = i===relayAccount() && (spec.scope==='pass' || codeOnly);
+        const group = isRelay ? '刚选账号' : (codeOnly && i===preferredAccount()) ? '已选账号' : mode==='cross' ? '手动搜索结果' : item.group;
+        const label=group!==last?`<div class="af-group">${group}</div>`:'';
+        last=group;
+        return `${label}<div class="af-item"><button type="button" class="af-row" data-af-action="pick" data-index="${i}" aria-label="${rowVerb}，${item.title}"><span class="af-avatar" data-tint="${i===1?'teal':''}">${item.title[0]}</span><span class="af-info"><strong>${item.title}</strong><small>${item.user}</small></span></button>${item.code&&showAlt?`<button type="button" class="af-alt" data-af-action="code" data-index="${i}" aria-label="${item.title}验证码">${icon('clock')}验证码</button>`:''}</div>`;
+      }).join('');
+    }
+    function menuTitle(el,v){
+      if(el===panel && mode==='daily'){
+        const scope = activeSpec().scope;
+        if(scope==='user')return '填写用户名';
+        if(scope==='pass')return '填写密码';
+        if(scope==='code')return '填写验证码';
+      }
+      return el===pop && v.field!=='tool' ? `填写${labels[v.field]}` : 'Keelune';
+    }
+    function render(el,v,focus=false){
+      const isPop=el===pop;
+      const title=menuTitle(el,v);
+      let body;
+      if(!ready())body=stateBox(!preferences.enabled?'自动填充已关闭':!preferences.authorized?'尚未授权 Chrome 清单目录':'Chrome 扩展未配对', '请在 Keelune 设置中检查浏览器连接。',`<div class="af-actions">${action('settings','前往设置',true)}</div>`,'normal','lock');
+      else if(mode==='downgrade')body=stateBox('已阻止填充','此条目要求 HTTPS。当前网页使用 HTTP。',origins([['条目来源','https://beacon.example'],['当前网页',host]]),'error','lock');
+      else if(locked)body=stateBox('密码库已锁定',pendingWake?'请在 Keelune 中解锁密码库。':'解锁后可选择要填写的条目。',`<div class="af-actions">${action('wake',pendingWake?'返回 Keelune':'唤醒 Keelune',true)}</div>`,'normal','lock');
+      else if(mode==='iframe'&&!frameApproved&&v.stage!=='frame-cancelled'){
+        body=stateBox('确认嵌入表单来源','此表单来自另一个网站。请核对接收信息的来源。',origins([['顶层来源',target.origin],['嵌入表单来源',host]])+`<div class="af-actions">${action('cancel-frame','取消')}${action('frame','确认来源并查看候选',true)}</div>`,'normal','lock');
+      }else if(v.stage==='frame-cancelled'){body=stateBox('已取消请求','再次检查来源后可查看候选。',`<div class="af-actions">${action('retry-frame','重新检查来源')}</div>`,'normal','lock');
+      }else if(v.stage==='confirm'){
+        const item=entries[v.index];
+        const pairs=[['条目来源',`https://${item.host}`],['接收信息的网页',host]];
+        const verb=v.intent==='showcode'?'查看验证码':actionVerb(v);
+        body=stateBox('确认跨域名操作',`${item.title} · ${verb}`,origins(pairs)+`<div class="af-actions">${action('back','取消')}${action('confirm',`确认${verb}`,true)}</div>`,'normal','lock');
+      }else if(v.stage==='code'){
+        const item=entries[v.index];
+        body=stateBox(`${item.title} · 验证码`,item.user,`<div class="af-code" data-af-digits="${v.index}"></div><div class="af-refresh"></div><div class="af-actions">${action('fillcode','填写验证码',true)}${action('copycode','复制验证码')}${action('back','切换账号')}</div>`,'normal','clock');
+      }else{
+        body=`<div class="af-search">${icon('search')}<input data-af-search type="search" autocomplete="off" aria-label="搜索条目标题或用户名" placeholder="搜索标题或用户名"><button type="button" class="af-search-clear" data-af-clear-search aria-label="清空搜索" hidden>${icon('close')}</button></div><div class="af-results">${choices(v)}</div>`;
+      }
+      el.innerHTML=`<div class="af-head">${logo(34)}<span class="af-brandtext"><strong>${title}</strong><small title="${host}">${host}</small></span>${iconButton('theme','palette','扩展外观')}${isPop?iconButton('close','close','关闭菜单'):''}</div><div class="af-body">${body}</div><footer class="af-foot">${icon('lock')}<span>演示密码库</span><span class="af-copytime"></span>${ready()&&!locked&&mode!=='downgrade'&&(mode!=='iframe'||frameApproved)?`<button type="button" class="af-foot-search" data-af-action="search">${icon('search')}搜索条目</button>`:''}</footer>`;
+      tick();
+      const search=el.querySelector('[data-af-search]');
+      if(search){
+        search.value=v.query;
+        el.querySelector('[data-af-clear-search]').hidden=!v.query;
+      }
+      if(focus)(el.querySelector('.af-state button,.af-row,[data-af-search]')||el.querySelector('button'))?.focus({preventScroll:true});
+      if(isPop)position();
+    }
+    function resetPanel() {
+      if (!panel) return;
+      Object.assign(panelView,makeView('tool'));
+      render(panel,panelView);
+    }
+    function openPop(sender,kind){
+      if(anchor===sender){closePop();return;}
+      closePop(false);anchor=sender;popView=makeView(kind);
+      if(kind!=='tool')activateField(kind);
+      const spec = activeSpec();
+      const isCodeEntry = kind==='code' || (kind==='tool' && spec.scope==='code');
+      const idx = preferredAccount();
+      if(isCodeEntry && ready() && !locked && (mode==='daily'||(mode==='iframe' && frameApproved)) && idx!==null && entries[idx]?.code){
+        popView.index=idx;
+        popView.stage='code';
+      }
+      pop=document.createElement('section');pop.id='af-field-menu';pop.className='af-pop af-menu menu ext-theme';pop.setAttribute('role','dialog');pop.setAttribute('aria-label',kind==='tool'?'Keelune 工具栏菜单':`Keelune ${labels[kind]}菜单`);
+      sender.setAttribute('aria-controls',pop.id);sender.setAttribute('aria-expanded','true');
+      root.closest('#autofill-view').append(pop);applyAllThemes();render(pop,popView,true);
+    }
+    function apply(el,v){
+      const item=entries[v.index];
+      const spec=activeSpec();
+      if(v.intent==='showcode'){
+        chooseAccount(v.index);v.stage='code';render(el,v,true);return;
+      }
+      if(spec.scope==='user'){
+        root.querySelector('[data-kind=user]').value=item.user;
+        chooseAccount(v.index);
+        highlight(['user']);
+        done(el,v,`已填写${item.title}的用户名（未释放密码）`);
+        if(panel)render(panel,panelView);
+        return;
+      }
+      if(spec.scope==='pass'){
+        root.querySelector('[data-kind=pass]').value='SYNTHETIC-DEMO';
+        chooseAccount(v.index);
+        highlight(['pass']);
+        const msg = spec.readonlyUser
+          ? `已填写${item.title}的密码（未覆盖只读用户名）`
+          : `已填写${item.title}的密码（仅释放密码）`;
+        done(el,v,msg);
+        const codeInput=root.querySelector('[data-kind=code]');
+        if(codeInput && item.code && !codeInput.value){
+          activateField('code');
+          codeInput.focus({preventScroll:true});
+        }
+        return;
+      }
+      root.querySelector('[data-kind=user]').value=item.user;
+      root.querySelector('[data-kind=pass]').value='SYNTHETIC-DEMO';
+      chooseAccount(v.index);
+      highlight(['user','pass']);
+      done(el,v,`已填写${item.title}的用户名和密码`);
+      const codeInput=root.querySelector('[data-kind=code]');
+      if(item.code && codeInput && !codeInput.value){
+        activateField('code');
+        codeInput.focus({preventScroll:true});
+      }
+    }
+    function done(el,v,message){
+      if(message)announce(message);
+      if(el===pop)closePop();else{v.stage='list';render(el,v,true);}
+    }
+    function goStep(next){
+      selectedAccount=null;
+      stepIndex=Math.max(0,Math.min(stepSpecs.length-1,next));
+      closePop(false);
+      renderBrowser();
+      resetPanel();
+      applyAllThemes();
+    }
+    function onClick(e){
+      const sender=e.target.closest('button');if(!sender)return;
+      if(root.contains(sender)){
+        if(sender.hasAttribute('data-af-step')){goStep(Number(sender.dataset.afStep));return;}
+        if(sender.hasAttribute('data-af-prev')){goStep(stepIndex-1);return;}
+        if(sender.hasAttribute('data-af-next')){goStep(stepIndex+1);return;}
+        if(sender.hasAttribute('data-af-clear-relay')){
+          relay=null;selectedAccount=null;
+          closePop(false);
+          renderBrowser();
+          resetPanel();
+          applyAllThemes();
+          announce('已清除两步登录接力记忆');
+          return;
+        }
+        if(sender.hasAttribute('data-af-login')){
+          const inputs=[...root.querySelectorAll('.af-box input')];
+          const ready=inputs.every(input=>Boolean(input.value));
+          announce(ready?'已模拟提交表单（未发送网络请求）':'请先填写所需字段');
+          return;
+        }
+        if(sender.matches('[data-af-field],[data-af-tool]')){openPop(sender,sender.dataset.afField||'tool');return;}
+      }
+      const el=sender.closest('.af-menu');if(!el || (el!==pop&&el!==panel))return;
+      if(relay && relayAccount()===null){tick();return;}
+      const v=el===pop?popView:panelView,command=sender.dataset.afAction;
+      if(command==='close'){closePop();return;}
+      if(command==='theme'){if(el===pop)closePop();openExtensionTheme();return;}
+      if(command==='settings'){openSettings();return;}
+      if(!ready())return;
+      if(command==='wake'){
+        restored=el===pop?{sender:anchor,field:v.field}:{panel:true};pendingWake=true;
+        closePop(false);if(panel)render(panel,panelView);onWake();return;
+      }
+      if(locked||mode==='downgrade')return;
+      if(command==='frame'){
+        frameApproved=true;
+        panelView.stage='list';
+        if(panel)render(panel,panelView,el===panel);
+        if(pop){popView.stage='list';render(pop,popView,el===pop);}
+        return;
+      }
+      if(command==='cancel-frame'){if(el===pop)closePop();else{v.stage='frame-cancelled';render(el,v,true);}return;}
+      if(command==='retry-frame'){v.stage='list';render(el,v,true);return;}
+      if(mode==='iframe'&&!frameApproved)return;
+      if(sender.hasAttribute('data-af-clear-search')){
+        const search=el.querySelector('[data-af-search]');
+        search.value='';
+        search.dispatchEvent(new Event('input',{bubbles:true}));
+        search.focus({preventScroll:true});
+        return;
+      }
+      if(command==='search'){v.stage='list';render(el,v);el.querySelector('[data-af-search]')?.focus();return;}
+      if(command==='pick'||command==='code'){
+        v.index=Number(sender.dataset.index);
+        v.intent=command==='code'||v.field==='code'||activeSpec().scope==='code'?'showcode':'login';
+        if(mode==='cross'){v.stage='confirm';render(el,v,true);}else apply(el,v);
+      }else if(command==='confirm'&&v.stage==='confirm')apply(el,v);
+      else if(command==='back'){v.stage='list';render(el,v,true);}
+      else if(v.stage==='code'&&command==='fillcode'){const input=root.querySelector('[data-kind=code]');input.value=sample(v.index).code;input.dataset.filledByKeelune='true';highlight(['code']);done(el,v,'已填写验证码（单次释放）');}
+      else if(v.stage==='code'&&command==='copycode'){copyStatus();done(el,v);}
+    }
+    listen(document,'click',onClick);
+    listen(document,'focusin',e=>{
+      const box=e.target.closest('.af-box');
+      if(!box || !root.contains(box) || box.dataset.readonly==='true' || pop)return;
+      const btn=box.querySelector('[data-af-field]');
+      if(btn)activateField(btn.dataset.afField);
+    });
+    listen(document,'pointerover',e=>{
+      const box=e.target.closest('.af-box');
+      if(!box || !root.contains(box) || box.dataset.readonly==='true' || pop)return;
+      const btn=box.querySelector('[data-af-field]');
+      if(btn)activateField(btn.dataset.afField);
+    });
+    listen(document,'pointerdown',e=>{
+      const box=e.target.closest('.af-box');
+      if(box && root.contains(box) && box.dataset.readonly!=='true' && !pop){
+        const btn=box.querySelector('[data-af-field]');
+        if(btn)activateField(btn.dataset.afField);
+      }
+      if(pop&&!pop.contains(e.target)&&!anchor.contains(e.target))closePop(false);
+    });
+    listen(document,'input',e=>{if(root.contains(e.target) && e.target.matches('[data-kind=code]'))delete e.target.dataset.filledByKeelune;if(!e.target.matches('[data-af-search]'))return;const el=e.target.closest('.af-menu');if(!el||(el!==pop&&el!==panel))return;const v=el===pop?popView:panelView;v.query=e.target.value;el.querySelector('[data-af-clear-search]').hidden=!v.query;el.querySelector('.af-results').innerHTML=choices(v);if(el===pop)position();});
+    listen(document,'keydown',e=>{
+      if(!pop)return;
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closePop();}
+      else if(e.key==='Tab'){
+        const items=[...pop.querySelectorAll('button,input')];const i=items.indexOf(document.activeElement);
+        if(i===-1 || (e.shiftKey&&i===0)||(!e.shiftKey&&i===items.length-1)){e.preventDefault();items[e.shiftKey?items.length-1:0]?.focus();}
+      }
+    },{capture:true});
+    listen(window,'resize',position);listen(window,'scroll',position,{capture:true});
+    if(panel)render(panel,panelView);applyAllThemes();
+    active={unlock(){locked=false;pendingWake=false;root.querySelector('.af-browser').dataset.access=mode==='downgrade'?'blocked':'ready';panelView.stage='list';if(panel)render(panel,panelView,!!restored?.panel);if(restored?.sender?.isConnected)openPop(restored.sender,restored.field);else if(pop){popView.stage='list';render(pop,popView,true);}restored=null;announce('密码库已解锁，请选择条目');},dispose(){events.abort();clearInterval(timer);clearTimeout(toastTimer);clearTimeout(highlightTimer);closePop(false);root.replaceChildren();}};
+  }
+  function dispose(){if(active){active.dispose();active=null;}}
+  return {mount,unlock:()=>active?.unlock(),dispose};
+})();
+
+const Panels = (() => {
+
+
+  const pair={sheet:'',notice:''};
+  function pairStatus(){return preferences.paired?'paired':pair.sheet==='pair'?'waiting':pair.notice||'idle';}
+  const pairCode = '<div class="ap-code" aria-label="配对码 482 916">482 916</div>';
+  const btn = (label, action, kind='') => `<button type="button" class="ap-btn ${kind}" data-ap="${action}">${label}</button>`;
+  const toggle = (label, action, on) => `<button type="button" class="ap-row ap-toggle" role="switch" aria-checked="${on}" data-ap="${action}"><span>${label}</span><span class="ap-switch" aria-hidden="true"></span></button>`;
+  const bar = label => `<div class="ap-bar"><span aria-hidden="true" class="ap-lights"><i></i><i></i><i></i></span>${label}</div>`;
+  const head = subtitle => `<div class="ap-head">${logo(30)}<span><b>Keelune</b><small>${subtitle}</small></span><button type="button" class="ap-icon" aria-label="扩展外观" title="扩展外观" data-ap="theme">${glyph('palette')}</button></div>`;
+  const note = (icon, title, description, action='') => `<div class="ap-slot" aria-hidden="true">${glyph(icon)}</div><h3 class="ap-h3">${title}</h3><p class="ap-desc">${description}</p>${action}`;
+
+  function extensionPair() {
+    if (!preferences.enabled) return note('key','尚未启用自动填充','在 Keelune 设置中开启 Chrome 自动填充。');
+    if (!preferences.authorized) return note('vault','等待目录授权','请在 Keelune 中授权 Chrome 清单目录。');
+    if (pairStatus()==='waiting') return note('key','核对配对码','两处数字一致时，在 Keelune 确认配对。',pairCode);
+    if (pairStatus()==='paired') return note('check','Chrome 已配对','在登录页选择要填充的账号。',`<button type="button" class="ap-candidate" data-ap="daily"><span>B</span><span><b>Beacon 主账号</b><small>demo@beacon.example</small></span>${glyph('chevron')}</button>`);
+    const title = {idle:'连接到 Keelune', denied:'配对请求已拒绝', revoked:'配对已撤销'}[pairStatus()];
+    return note('key',title,'配对后可从已解锁的密码库选择账号。',btn(pairStatus()==='idle'?'请求配对':'重新配对','request','ap-main'));
+  }
+  function dialog() {
+    if (!pair.sheet) return '';
+    const [title,description,label] = {
+      directory:['授权 Chrome 清单目录？','允许 Keelune 在 NativeMessagingHosts 目录登记扩展连接。','授权目录'],
+      'revoke-directory':['撤销目录授权？','重新授权后可继续填充。','撤销授权'],
+      revoke:['撤销 Chrome 配对？','此客户端须重新配对才能请求填充。','撤销配对'],
+      pair:['与 Chrome 扩展配对？','请核对扩展中显示的六位配对码。','确认配对'],
+    }[pair.sheet];
+    return `<div class="ap-modal-back"><div class="ap-dialog" role="dialog" aria-labelledby="ap-q"><h3 class="ap-h3" id="ap-q">${title}</h3><p class="ap-desc">${description}</p>${pair.sheet==='pair'?pairCode:''}<div class="ap-actions">${btn(pair.sheet==='pair'?'拒绝':'取消','dismiss','ap-neutral')}${btn(label,'approve','ap-main')}</div></div></div>`;
+  }
+  function renderPair(view, focus) {
+    view.innerHTML = `<div class="ap-layout"><section class="ap-column"><p class="ap-caption">Keelune · 设置</p><div class="ap-window">${bar('设置')}<div class="ap-settings"><aside class="ap-side"><div class="ap-side-title">${logo(24)} Keelune</div><p class="ap-side-label">应用</p>${[['palette','外观'],['lock','安全'],['clipboard','剪贴板']].map(([icon,label])=>`<span class="ap-side-static">${glyph(icon)} ${label}</span>`).join('')}<div class="ap-side-current">${glyph('key')} 自动填充</div></aside><section class="ap-settings-main" ${pair.sheet?'inert':''}><h2 class="ap-h2">自动填充</h2><p class="ap-group">浏览器连接</p><div class="ap-rows">${toggle('启用 Chrome 自动填充','enable',preferences.enabled)}<div class="ap-row"><span>Chrome 清单目录<small>${preferences.authorized?'已授权':'未授权'}</small></span>${preferences.enabled||preferences.authorized?btn(preferences.authorized?'撤销授权':'授权目录…','directory','ap-neutral'):''}</div></div><p class="ap-group">扩展外观</p><div class="ap-rows">${toggle('扩展跟随 Keelune 主题','follow',getFollow())}</div><p class="ap-group">已配对的浏览器</p><div class="ap-rows"><div class="ap-row">${pairStatus()==='paired'?'<span>Chrome 扩展<small>此 Mac</small></span>'+btn('撤销配对','revoke','ap-neutral'):'<span>暂无已配对的浏览器</span>'}</div></div></section>${dialog()}</div><div class="af-settings-link">${btn('前往设置','settings','ap-neutral')}</div></div></section><section class="ap-column"><p class="ap-caption">Chrome · 扩展</p><div class="ap-ext ext-theme">${head('Chrome 扩展')}<div class="ap-body" aria-live="polite">${extensionPair()}</div></div></section></div>`;
+    applyAllThemes();
+    if (focus) view.querySelector(`[data-ap="${focus}"]`)?.focus();
+  }
+  function pairing(view) {
+    renderPair(view);
+    function act(action) {
+      let focus=action;
+      switch(action) {
+        case 'enable': set({enabled:!preferences.enabled});break;
+        case 'directory': pair.sheet=preferences.authorized?'revoke-directory':'directory';focus='dismiss';break;
+        case 'request': if(!preferences.enabled || !preferences.authorized) return;pair.sheet='pair';focus='dismiss';break;
+        case 'dismiss':
+          focus=pair.sheet==='pair'?'request':pair.sheet==='revoke'?'revoke':'directory';
+          if(pair.sheet==='pair')pair.notice='denied';pair.sheet='';break;
+        case 'approve': {
+          const sheet=pair.sheet;pair.sheet='';
+          if(sheet==='pair' && preferences.enabled && preferences.authorized) {set({paired:true});focus='daily';}
+          if(sheet==='directory' || sheet==='revoke-directory') {set({authorized:sheet==='directory'});focus='directory';}
+          if(sheet==='revoke') {set({paired:false});pair.notice='revoked';focus='request';}
+          break;
+        }
+        case 'revoke': pair.sheet='revoke';focus='dismiss';break;
+        case 'follow': setFollow(!getFollow());break;
+        case 'settings': openSettings();return;
+        case 'daily': showScene('daily');return;
+        case 'theme': openExtensionTheme();return;
+        default: return;
+      }
+      if (!view.isConnected) view=root.querySelector('.ap-view');
+      renderPair(view,focus);
+    }
+    view.onclick=e=>act(e.target.closest('[data-ap]')?.dataset.ap);
+    view.onkeydown=e=>{if(e.key==='Escape' && pair.sheet && e.target.closest('.ap-window')) {e.preventDefault();act('dismiss');}};
+  }
+  function locked(view) {
+    view.innerHTML=`<div class="ap-layout ap-lock-layout"><section class="ap-column"><p class="ap-caption">Keelune · 密码库</p><div class="ap-window">${bar('Keelune')}<div class="ap-halo"><div class="ap-unlock"></div></div></div></section><section class="ap-column"><p class="ap-caption">Chrome · 登录页</p><div class="ap-site"></div></section></div>`;
+    const card=view.querySelector('.ap-unlock');
+    function show(woken,unlocked) {
+      card.classList.toggle('ap-woken',woken&&!unlocked);
+      card.innerHTML=`${logo(58)}<h2 class="ap-h2">${unlocked?'密码库已解锁':'解锁密码库'}</h2><span class="ap-vault-name">${glyph('vault')} 示例密码库</span><p class="ap-desc" role="status">${unlocked?'可在网页输入框选择账号。':woken?'Chrome 请求解锁密码库。':'密码库已锁定。'}</p>${!unlocked?`<label class="ap-demo-pass">主密码<input type="text" readonly autocomplete="off" aria-label="演示主密码，只读" value="••••••••••••"></label>${btn('模拟解锁','unlock','ap-main')}${btn('Touch ID 解锁','touch')}`:''}`;
+    }
+    show(false,false);
+    Fields.mount(view.querySelector('.ap-site'),{mode:'daily',locked:true,onWake:()=>{show(true,false);card.querySelector('button').focus();},toolbar:false});
+    card.onclick=e=>{if(e.target.closest('[data-ap="unlock"],[data-ap="touch"]')) {show(false,true);Fields.unlock();}};
+    applyAllThemes();
+  }
+  const errorCards=[
+    ['accounts.beacon.example','clock','Keelune 未运行','打开 Keelune 后，再试一次。','重试连接','retry'],
+    ['accounts.beacon.example','key','自动填充未就绪','请启用自动填充并授权 Chrome 清单目录。','前往设置','settings'],
+    ['accounts.beacon.example','lock','配对已撤销','再次配对后，此浏览器才能请求账号。','重新配对','repair'],
+    ['chrome://settings','vault','此页面不支持填充','Chrome 设置页无法使用自动填充。','查看示例登录页','daily']
+  ];
+  function states(view) {
+    view.innerHTML=`<div class="ap-states">${errorCards.map(([origin,icon,title,description,label,action])=>`<section class="ap-ext ap-state ext-theme">${head(origin)}<div class="ap-body">${note(icon,title,description,btn(label,action))}<div class="ap-feedback" role="status"></div></div></section>`).join('')}</div>`;
+    view.onclick=e=>{const control=e.target.closest('[data-ap]');if(!control)return;
+      switch(control.dataset.ap) {
+        case 'theme':openExtensionTheme();break;
+        case 'retry':{const feedback=control.nextElementSibling;feedback.textContent='仍未连接。请先打开 Keelune。';break;}
+        case 'settings':openSettings();break;
+        case 'repair':set({paired:false});showScene('pairing');break;
+        case 'daily':showScene('daily');break;
+      }
+    };
+    applyAllThemes();
+  }
+  function syncFollow() {
+    const control=root.querySelector('.ap-view [data-ap="follow"]');
+    if (control) control.setAttribute('aria-checked',String(getFollow()));
+  }
+  return {syncFollow,dispose(){pair.sheet='';pair.notice='';},mount(root,scene) {const view=document.createElement('div');view.className='ap-view';root.replaceChildren(view);({pairing,locked,states})[scene](view);}};
+})();
+
+  const scenes = {
+    daily:['日常填充','点击输入框内的 K 按钮选择条目。'],
+    security:['来源核对','核对接收填充信息的网站。'],
+    pairing:['启用与配对','在 Keelune 和 Chrome 中核对配对码。'],
+    locked:['解锁续接','从网页唤醒 Keelune，解锁后选择条目。'],
+    states:['连接状态','查看连接失败时可用的操作。'],
+  };
+  const forms = {up:'账号 + 密码',upt:'账号 + 密码 + 验证码',u:'仅用户名',p:'仅密码',t:'仅验证码',pt:'密码 + 验证码',steps:'两步登录（跨页接力）'};
+  const sources = {cross:'跨域名搜索',downgrade:'HTTP 网页',iframe:'嵌入式登录'};
+  let scene='daily', form='up', source='cross';
+  function options(items,key,selected) {
+    return Object.entries(items).map(([id,label])=>`<button type="button" data-af-${key}="${id}" aria-pressed="${selected===id}">${label}</button>`).join('');
+  }
+  function showScene(next) {
+    if (!scenes[next]) return;
+    Fields.dispose();
+    Panels.dispose();
+    if (dialog.open) dialog.close();
+    scene=next;
+    find('.af-heading h1').textContent=scenes[scene][0];
+    find('.af-heading p').textContent=scenes[scene][1];
+    find('.af-scenes').innerHTML=options(Object.fromEntries(Object.entries(scenes).map(([id,[label]])=>[id,label])),'scene',scene);
+    const sub=find('.af-subnav');
+    sub.hidden=scene!=='daily' && scene!=='security';
+    sub.setAttribute('aria-label',scene==='daily'?'表单组合':'来源类型');
+    sub.innerHTML=sub.hidden?'':scene==='daily'?options(forms,'form',form):options(sources,'source',source);
+    const stage=find('.af-stage');
+    stage.replaceChildren();
+    if (scene==='daily' || scene==='security') Fields.mount(stage,{mode:scene==='daily'?'daily':source,form:scene==='daily'?form:'upt'});
+    else Panels.mount(stage,scene);
+    applyAllThemes();
+  }
+  root.addEventListener('click',event=>{
+    const control=event.target.closest('button');
+    if (!control) return;
+    let focus;
+    if (control.dataset.afScene) {showScene(control.dataset.afScene);focus='scene';}
+    else if (control.dataset.afSource) {source=control.dataset.afSource;showScene('security');focus='source';}
+    else if (control.dataset.afForm) {form=control.dataset.afForm;showScene('daily');focus='form';}
+    else if (control.matches('.af-reset')) showScene(scene);
+    if (focus) find(`[data-af-${focus}][aria-pressed=true]`).focus({preventScroll:true});
+  });
+  function enter() {
+    if (!active) {active=true;showScene(scene);}
+  }
+  function leave() {
+    active=false;
+    Fields.dispose();
+    Panels.dispose();
+    find('.af-stage').replaceChildren();
+    if (dialog.open) dialog.close();
+  }
+  window.reviewAutofill = Object.freeze({read,set,subscribe(listener){subscribers.add(listener);listener(read());return()=>subscribers.delete(listener);},enter,leave});
+  theme.subscribe(()=>{if(active) {if(dialog.open) renderTheme();else applyAllThemes();}});
+  window.addEventListener('pagehide',leave);
+  window.addEventListener('pageshow',event=>{if(event.persisted && !root.hidden)enter();});
+})();
+
+</script>
+<!-- AutoFill review end -->
+<script>
+(() => {
+  const views = Object.fromEntries(['standards','access','dashboard','settings','autofill'].map(key=>[key,document.getElementById(key+'-view')]));
   const links = document.querySelectorAll('[data-review-page]');
   const presetGroup = document.getElementById('global-presets');
   const presetButtons = reviewTheme.presets.map(([id,label,light,dark]) => {
@@ -7706,7 +8545,7 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
   'use strict';
   const colorRoles=["surface","container","container-high","hover","on-surface","on-surface-variant","outline","primary","on-primary","primary-container","on-primary-container","blue","blue-c","on-blue-c","teal","teal-c","on-teal-c","rose","rose-c","on-rose-c","orange","orange-c","on-orange-c","favorite","favorite-container","neutral-c","on-neutral-c"];
   const names=Object.fromEntries(reviewTheme.presets.map(([id,label])=>[id,label]));
-  const appCats={appearance:['外观','palette'],security:['安全','lock'],clipboard:['剪贴板','clipboard']};
+  const appCats={appearance:['外观','palette'],security:['安全','lock'],clipboard:['剪贴板','clipboard'],autofill:['自动填充','autofill']};
   const vaultCats={'vault-general':['常规','vault'],'vault-history':['条目历史','timer'],'vault-credentials':['解锁凭据','lock']};
   const cats={...appCats,...vaultCats};
   const panelIds=['vs-panel-general','vs-panel-history','vs-panel-credentials','vs-feedback'];
@@ -7732,6 +8571,7 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
   let layout='', fromAccess=false, homeScroll=0;
   let vaultHeader={name:'',readOnly:false};
   const vaultCategory=category=>Object.hasOwn(vaultCats,category);
+  const appCategoryAvailable=category=>category!=='autofill' || shell.dataset.input==='pointer';
   const sessionUnlocked=()=>!fromAccess && window.reviewWorkspace?.locked===false;
   const vaultPreviewState=()=>controls.vault.value==='none'?'none':sessionUnlocked()?controls.vault.value:'locked';
   const vaultAvailable=()=>vaultPreviewState()==='unlocked';
@@ -7772,7 +8612,7 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
     }
     root.style.colorScheme=theme;
   }
-  const sharedIcons={signal:'#settings-signal',timer:'#icon-timer',close:'#icon-close'};
+  const sharedIcons={signal:'#settings-signal',timer:'#icon-timer',close:'#icon-close',autofill:'#workspace-glyph-key'};
   const symbol=(key,pack=state.icons)=>sharedIcons[key] ?? `#settings-${pack}-${key}`;
   const outlineGlyph='fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"';
   const icon=(key,pack)=>`<svg class="glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" ${key==='timer'||key==='close'?outlineGlyph:''}><use href="${symbol(key,pack)}" width="24" height="24"/></svg>`;
@@ -7782,7 +8622,7 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
   function selected(is){return `aria-pressed="${is}"`}
   function navigation(home) {
     function group(label, categories) {
-      const buttons=Object.entries(categories).map(([id,[title]])=>{
+      const buttons=Object.entries(categories).filter(([id])=>appCategoryAvailable(id)).map(([id,[title]])=>{
         const arrow=home?`<span class="nav-end">${icon('forward')}</span>`:'';
         const current=!home && state.category===id?'aria-current="page"':'';
         return button('category',id,`${badge(id)}<span>${title}</span>${arrow}`,'nav-item',current);
@@ -7843,9 +8683,62 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
   function switchRow(key,label,enabled,note='',disabled=false) {
     return `<button type="button" class="row switch-row" role="switch" aria-checked="${enabled}" aria-label="${label}" ${note?`aria-describedby="${key}-note"`:''} ${attr('switch',key)} ${disabled?'disabled':''}><span class="copy"><b>${label}</b>${note?`<small id="${key}-note"></small>`:''}</span><span class="switch-track" aria-hidden="true"></span></button>`;
   }
+  const chromeDirectory='~/Library/Application Support/Google/Chrome/NativeMessagingHosts/';
+  const chromeClient='Chrome · 默认个人资料';
+  let pairingDeclined=false;
+  function autofillActionRow(id,title,note,label,disabled=false) {
+    const action=button('autofill-action',id,`<span class="time-face">${label}</span>`,'time-trigger',disabled?'disabled':'');
+    return `<div class="row autofill-setting"><span class="copy"><b>${title}</b><small>${note}</small></span>${action}</div>`;
+  }
+  function autofillDetail() {
+    const {enabled,authorized,paired,follow}=window.reviewAutofill.read();
+    const directory=autofillActionRow('directory','Chrome 清单目录',`${authorized?'已授权':'待授权'} · ${chromeDirectory}`,authorized?'撤销授权':'授权目录',!authorized && !enabled);
+    const pairNote=paired?'已配对':!enabled?'先开启自动填充':!authorized?'先授权 Chrome 清单目录':pairingDeclined?'已拒绝配对请求':'未配对';
+    const client=autofillActionRow('client',chromeClient,pairNote,paired?'撤销配对':'查看配对请求',!paired && (!enabled || !authorized));
+    return `<h4>macOS 上的 Chrome</h4><div class="rows">${switchRow('autofill-enabled','启用自动填充',enabled)}${directory}</div>
+      <h4>扩展客户端</h4><div class="rows">${client}</div>
+      <h4>扩展外观</h4><div class="rows">${switchRow('autofill-follow','跟随 Keelune 主题',follow)}<div class="row autofill-setting"><a href="#autofill" data-focus="autofill-preview">打开 Chrome 自动填充预览</a></div></div>`;
+  }
+  function autofillConfirmation(action,options,{pairingCode=false}={}) {
+    const dialog=document.getElementById('confirmation-dialog');
+    dialog.toggleAttribute('data-pairing-code',pairingCode);
+    dialog.addEventListener('close',()=>{
+      dialog.removeAttribute('data-pairing-code');
+      if (settingsView.hidden || state.category!=='autofill') return;
+      const trigger=shell.querySelector(`[data-autofill-action="${action}"]:enabled`)
+        ?? shell.querySelector('[data-autofill-action="directory"]:enabled')
+        ?? shell.querySelector('[data-switch="autofill-enabled"]');
+      trigger?.focus({preventScroll:true});
+    },{once:true});
+    // Vault settings already host the dialog when a vault is unlocked.
+    if (!settingsView.contains(dialog)) {
+      const home=dialog.parentElement, next=dialog.nextSibling;
+      settingsView.append(dialog);
+      dialog.addEventListener('close',()=>home.insertBefore(dialog,next),{once:true});
+    }
+    window.openKeeluneConfirmation(options);
+  }
+  function changeAutofill(action) {
+    const shared=window.reviewAutofill, {enabled,authorized,paired,follow}=shared.read();
+    if (action==='autofill-enabled') shared.set({enabled:!enabled});
+    else if (action==='autofill-follow') shared.set({follow:!follow});
+    else if (action==='directory') {
+      autofillConfirmation(action,{title:authorized?'撤销 Chrome 清单目录授权？':'授权 Chrome 清单目录？',subject:chromeDirectory,
+        description:authorized?'重新授权后可继续自动填充。':'在系统面板中选择此目录，供 Keelune 写入连接清单。',
+        action:authorized?'撤销授权':'授权此目录',destructive:authorized,onApply:()=>shared.set({authorized:!authorized})});
+    } else if (paired) {
+      autofillConfirmation(action,{title:'撤销此客户端的配对？',subject:chromeClient,description:'此客户端须重新配对才能请求填充。',
+        action:'撤销配对',destructive:true,onApply:()=>{pairingDeclined=false; shared.set({paired:false});}});
+    } else {
+      autofillConfirmation(action,{title:'与 Chrome 扩展配对？',subject:'482 916',description:'请核对扩展中显示的六位配对码。',
+        action:'确认配对',cancel:'拒绝',onApply:()=>{pairingDeclined=false; shared.set({paired:true});},
+        onDismiss:()=>{pairingDeclined=true; render();}},{pairingCode:true});
+    }
+  }
   function detail() {
     if (vaultCategory(state.category)) return '';
     if (state.category==='appearance') return appearance();
+    if (state.category==='autofill') return autofillDetail();
     if (state.category==='clipboard') return `<h4>自动清除</h4><div class="rows">${timeRow('clear')}</div>`;
     const quick=quickUnlock();
     return `<h4>快速解锁</h4><div class="rows">${switchRow('quick',quick.label,quick.active,quick.note,quick.disabled)}</div><h4>自动锁定</h4><div class="rows">${timeRow('idle')}${switchRow('sleep','锁屏或睡眠时锁定',state.sleep)}</div>`;
@@ -7883,7 +8776,7 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
     if (feedback) moveVaultNode(scroll.parentElement,feedback);
   }
   function render({focus,reset=false,resetHome=false}={}) {
-    if (!vaultAvailable() && vaultCategory(state.category)) {
+    if ((!vaultAvailable() && vaultCategory(state.category)) || !appCategoryAvailable(state.category)) {
       state.category='appearance';
       state.inCategory=false;
       reset=resetHome=true;
@@ -7948,7 +8841,7 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
   }
   function resolveCategory(category) {
     if (typeof category!=='string') return undefined;
-    if (Object.hasOwn(appCats,category)) return category;
+    if (Object.hasOwn(appCats,category)) return appCategoryAvailable(category)?category:undefined;
     const id=vaultCategory(category)?category:`vault-${category}`;
     return vaultAvailable() && vaultCategory(id)?id:undefined;
   }
@@ -8053,6 +8946,10 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
     if (el.hasAttribute('data-settings-close')) { closeSettings(); return; }
     if (el.dataset.category) { showCategory(el.dataset.category,{focusCategory:true}); return; }
     if (el.dataset.page==='home') { showHome(); return; }
+    if (el.dataset.autofillAction || el.dataset.switch?.startsWith('autofill-')) {
+      changeAutofill(el.dataset.autofillAction ?? el.dataset.switch);
+      return;
+    }
     let focus=el.dataset.focus, themeChange=false, prefsChange=false;
     if (el.dataset.time) { showMenu(el); return; }
     if (el.dataset.value && open?.menu.contains(el)) {
@@ -8095,7 +8992,7 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
       return;
     }
     if (!open) {
-      const trigger=event.target.closest('#keelune-settings-preview .time-trigger');
+      const trigger=event.target.closest('#keelune-settings-preview [data-time]');
       if (trigger && ['ArrowDown','ArrowUp'].includes(event.key)) { event.preventDefault(); showMenu(trigger); }
       return;
     }
@@ -8128,6 +9025,9 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
   syncPrefs();
   reviewTheme.subscribe(next=>{ if (!syncingTheme) { syncTheme(next); if (!settingsView.hidden) render(); } });
   window.addEventListener('review-prefs-change',()=>{ if (!syncingPrefs) { syncPrefs(); if (!settingsView.hidden) render(); } });
+  window.addEventListener('DOMContentLoaded',()=>window.reviewAutofill.subscribe(()=>{
+    if (!settingsView.hidden && state.category==='autofill') render();
+  }),{once:true});
   new ResizeObserver(()=>fit()).observe(shell);
   window.reviewSettings=Object.freeze({
     enter(category, openedFromAccess=false){
@@ -8163,6 +9063,7 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
   const requested = () => known(location.hash.slice(1)) ? location.hash.slice(1) : fallback();
   function display(page, category) {
     if (shown === 'settings' && page !== shown) window.reviewSettings.leave();
+    if (shown === 'autofill' && page !== shown) window.reviewAutofill.leave();
     if (shown === 'dashboard' && page !== shown) window.dispatchEvent(new CustomEvent('review-workspace-leave',{detail:{to:page}}));
     if (page === 'settings' && shown !== page) {
       settingsOrigin = shown ?? (window.reviewWorkspace.locked ? 'access' : 'dashboard');
@@ -8183,6 +9084,7 @@ if (state.active != null && (options.has('history') || options.has('edit'))) {
     shown = page;
     if (page === 'settings') window.reviewSettings.enter(category, settingsOrigin === 'access');
     if (page === 'dashboard') window.reviewStructure?.sync();
+    if (page === 'autofill') window.reviewAutofill.enter();
     window.dispatchEvent(new Event('resize'));
     if (leavingSettings) {
       if (page === settingsOrigin && settingsOpener?.getClientRects().length) settingsOpener.focus({preventScroll:true});

@@ -2,9 +2,9 @@
 
 本文定义重构目标。阶段 2 至 6 逐步接通。当前状态见[产品清单](product.md#1-功能清单)。
 
-产品范围见 [产品清单](product.md)。界面规范见 [UI 标准](ui.md)。设计如何落实到每次提交，见 [规范索引](index.md)。
+产品范围见 [产品清单](product.md)。界面规范见 [UI 标准](ui.md)。设计如何落实到每次提交，见 [规范索引](README.md)。
 
-欢迎与解锁的目标接口见[解锁页接口设计](unlock-interface.md)。
+欢迎与解锁的目标接口见[解锁页接口设计](features/unlock.md)。Chrome 自动填充所需的本地通信、窗口激活和目录操作见[规划新增的平台原子能力](features/autofill.md#3-规划新增的平台原子能力)。实施时再登记到本文的能力清单。
 
 ## 第一原则的目标：UI 可替换，平台可扩展
 
@@ -77,7 +77,7 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 
 ### 禁止出现在平台层的内容
 
-- **禁用词**（方法名、参数、事件名、存储字段）：vault、unlock、lock（系统锁屏事件除外）、entry、recycle、attachment、creation、recovery、cleanup、backup、preference、quickUnlock、editing、history、undo/redo 的文案、epoch、generation、selection、session。
+- **禁用词**（方法名、参数、事件名、存储字段）：vault、unlock、lock（系统锁屏事件除外）、entry、recycle、attachment、creation、recovery、cleanup、backup、preference、quickUnlock、editing、history、undo/redo 的文案、epoch、generation、selection、session。自动填充也遵守此约束。平台接口禁用 `browser`、`chrome`、`autofill`、`credential`。
 - **禁止持有的状态**：当前库、选择、流程步骤、待关闭标志、会话 token、应用偏好、最近记录、导航位置、窗格宽度、迁移数据。
 - **禁止的行为**：比较 epoch/generation，调用 `kl_scoped_*` 等流程原语，决定是否拦截关闭，计算菜单可用性，生成用户文案。
 
@@ -132,7 +132,12 @@ keelune/
 │   ├── macos/Runner/      # Swift 原子能力
 │   └── windows/ linux/ ios/ android/   # TODO：接入时新增
 ├── vendor/keepass/        # keepass-rs 0.17.0 本地补丁版（资源上限解析）
-├── docs/ scripts/ tools/
+├── design/                # 统一 H5、品牌图和设计 token
+├── docs/                  # 产品、架构、UI 和测试规范
+│   ├── features/          # 解锁、Dashboard 和自动填充设计
+│   └── design/            # 设计说明与评审对照清单
+├── handoff/               # 交接文档
+├── tools/                 # 设计令牌生成和界面规范检查
 └── legacy/                # 旧实现，只读，迁完删除
 ```
 

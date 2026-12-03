@@ -1,4 +1,4 @@
-// 菜单类共享组件的布局关系测试（docs/dev/testing.md「设计规范检查」）。
+// 菜单类共享组件的布局关系测试（docs/testing.md「设计规范检查」）。
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';

@@ -3,7 +3,7 @@ import FlutterMacOS
 import LocalAuthentication
 import UniformTypeIdentifiers
 
-// macOS 原子能力（docs/dev/architecture.md「能力清单」）。只用系统名词，
+// macOS 原子能力（docs/architecture.md「能力清单」）。只用系统名词，
 // 只持有系统句柄并如实返回结果；顺序、重试、截止时间都由 Rust 决定。
 
 class MainFlutterWindow: NSWindow, NSWindowDelegate {

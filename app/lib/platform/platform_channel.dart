@@ -1,4 +1,4 @@
-// 平台原子能力的带类型薄代理（docs/dev/architecture.md「能力清单」）。
+// 平台原子能力的带类型薄代理（docs/architecture.md「能力清单」）。
 // 只编解码与转发：不含分支、重试、状态或流程顺序。
 
 import 'package:flutter/services.dart';

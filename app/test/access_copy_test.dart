@@ -1,4 +1,4 @@
-// 欢迎页与解锁页的提示文案，对齐 H5 access-view（docs/design/reference/keelune-review.html）。
+// 欢迎页与解锁页的提示文案，对齐 H5 access-view（design/keelune-review.html）。
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/app_shell.dart';

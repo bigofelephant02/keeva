@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
-// Flutter 交互测试（docs/dev/testing.md §2）：欢迎页与解锁页。
+// Flutter 交互测试（docs/testing.md §2）：欢迎页与解锁页。
 // 只测 Flutter 负责的部分：给出哪些操作、提交哪个意图、焦点。不断言文案与布局。
 
 import 'dart:async';
