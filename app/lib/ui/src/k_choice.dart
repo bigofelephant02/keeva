@@ -267,9 +267,9 @@ class KNavigationItem extends StatelessWidget {
               minHeight: drillIn ? ui.metrics.settingsRow : ui.actionExtent,
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: KSpace.sm,
-                vertical: KSpace.xs,
+              padding: EdgeInsets.symmetric(
+                horizontal: drillIn ? KSpace.md : KSpace.sm,
+                vertical: drillIn ? KSpace.sm : KSpace.xs,
               ),
               child: Center(child: ExcludeSemantics(child: content)),
             ),
@@ -290,9 +290,11 @@ class KSelectRow<T extends Object> extends StatefulWidget {
     required this.onChanged,
     this.subtitle,
     this.fill,
+    this.padding,
   });
 
   final Color? fill;
+  final EdgeInsetsGeometry? padding;
   final String title;
   final String? subtitle;
   final T value;
@@ -348,7 +350,7 @@ class _KSelectRowState<T extends Object> extends State<KSelectRow<T>> {
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
         child: Padding(
-          padding: ui.settingsRowPadding,
+          padding: widget.padding ?? ui.settingsRowPadding,
           child: LayoutBuilder(
             builder: (context, constraints) => Wrap(
               alignment: WrapAlignment.spaceBetween,

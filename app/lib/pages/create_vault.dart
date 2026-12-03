@@ -110,6 +110,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                 autofocus: true,
                 enabled: !widget.busy,
               ),
+              const SizedBox(height: KSpace.xs),
               KField(
                 label: '主密码',
                 fieldKey: const Key('create-password'),
@@ -131,6 +132,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                       : () => setState(() => _revealMaster = !_revealMaster),
                 ),
               ),
+              const SizedBox(height: KSpace.xs),
               KStrengthMeter(empty: _master.text.isEmpty, score: _score),
               if (_master.text.isNotEmpty) const SizedBox(height: KSpace.md),
               KField(
@@ -156,7 +158,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                 ),
                 onSubmitted: (_) => _submit(),
               ),
-              const SizedBox(height: KSpace.md),
+              const SizedBox(height: KSpace.xs),
               KSwitchRow(
                 key: const Key('create-key-file'),
                 title: '生成密钥文件',

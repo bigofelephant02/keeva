@@ -34,20 +34,42 @@ void main() {
       final lock = t.getRect(workspaceKey('lock'));
       final rule = t.getRect(workspaceKey('workspace-navigation-footer-rule'));
       expect(navigation.top, KSpace.lg);
-      expect(navigation.left, KSpace.md);
+      expect(navigation.left, label == '窄屏' ? KSpace.lg : KSpace.md);
       expect(navigation.height, greaterThanOrEqualTo(metrics.settingsRow));
       expect(all.top - navigation.bottom, KSpace.lg);
       expect(favorites.top - all.bottom, KSpace.xs);
       expect(settings.top - rule.bottom, KSpace.sm);
       expect(lock.top - settings.bottom, KSpace.xs);
 
+      if (label == '窄屏') {
+        for (final key in [
+          'group-all',
+          'group-work',
+          'workspace-generator',
+          'lock',
+        ]) {
+          expect(
+            t.getSize(workspaceKey(key)).height,
+            greaterThanOrEqualTo(KControlMetrics.pointer.settingsRow),
+          );
+        }
+        final lastGroup = t.getRect(workspaceKey('group-finance'));
+        final generator = t.getRect(workspaceKey('workspace-generator'));
+        final divider = t.getRect(
+          workspaceKey('workspace-drawer-generator-rule'),
+        );
+        expect(divider.top - lastGroup.bottom, KSpace.xs);
+        expect(generator.top - divider.bottom, KSpace.xs);
+      }
       await tapWorkspace(t, 'group-work');
       final heading = t.getRect(workspaceKey('workspace-list-heading'));
       final search = t.getRect(workspaceKey('workspace-search'));
       final row = t.getRect(workspaceKey('entry-synthetic'));
       expect(heading.height, greaterThanOrEqualTo(metrics.settingsRow));
       expect(search.top - heading.bottom, KSpace.lg);
-      expect(row.top - search.bottom, KSpace.md);
+      expect(row.top - search.bottom, KSpace.sm);
+      final sort = t.getRect(workspaceKey('workspace-sort'));
+      expect(sort.left - search.right, KSpace.sm);
       expect(heading.left, search.left);
       expect(search.left, row.left);
       if (label == '窄屏') {
@@ -126,8 +148,14 @@ void main() {
           )
         : workspacePage(entries: [workspaceRows.first, workspaceRows[2]]);
     await mountWorkspace(t, api);
-    expect(workspaceKey('workspace-section-A'), findsOneWidget);
-    expect(workspaceKey('workspace-section-B'), findsOneWidget);
+    final firstSection = t.getRect(workspaceKey('workspace-section-A'));
+    final nextSection = t.getRect(workspaceKey('workspace-section-B'));
+    final search = t.getRect(workspaceKey('workspace-search'));
+    final firstEntry = t.getRect(workspaceKey('entry-synthetic'));
+    expect(firstSection.top - search.bottom, KSpace.sm + KSpace.md);
+    expect(nextSection.top - firstEntry.bottom, KSpace.sm + KSpace.md);
+    final count = t.getRect(find.text('2 个条目'));
+    expect(count.left, firstSection.left);
     await tapWorkspace(t, 'group-work');
     expect(workspaceKey('workspace-section-A'), findsNothing);
     expect(workspaceKey('workspace-section-B'), findsNothing);

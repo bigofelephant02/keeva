@@ -428,9 +428,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
       key: const PageStorageKey('settings-category-scroll'),
       primary: false,
       padding: EdgeInsets.symmetric(
-        horizontal: compact
-            ? (ui.touch ? ui.metrics.pageInset : KSpace.lg)
-            : KSpace.md,
+        horizontal: compact ? ui.metrics.pageInset : KSpace.md,
         vertical: ui.touch ? KSpace.xl : KSpace.lg,
       ),
       children: [
@@ -562,7 +560,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
   }
 
   Widget _detail(KUi ui, bool compact, bool showBack) {
-    final inset = ui.touch ? ui.metrics.pageInset : KSpace.lg;
+    final inset = ui.metrics.pageInset;
     final routeBack = !compact && Navigator.canPop(context);
     final contentPadding = EdgeInsets.fromLTRB(inset, KSpace.xs, inset, inset);
     return Align(
@@ -574,7 +572,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
           children: [
             Padding(
               padding: EdgeInsetsDirectional.fromSTEB(
-                inset,
+                showBack ? inset - ui.metrics.buttonPadH : inset,
                 showBack ? KSpace.sm : (ui.touch ? KSpace.xl : KSpace.lg),
                 inset,
                 KSpace.sm,

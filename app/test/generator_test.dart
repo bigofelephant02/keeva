@@ -157,6 +157,11 @@ void main() {
         ui.style(ui.type.fieldLabel, color: ui.colors.onSurfaceVariant),
       );
     }
+    final excluded = t.getRect(workspaceKey('generator-excluded'));
+    final excludedLabel = t.getRect(panelText('排除指定字符'));
+    expect(t.getTopLeft(panelText('排除易混淆字符')).dx, excluded.left);
+    expect(excludedLabel.left, excluded.left);
+    expect(excluded.top - excludedLabel.bottom, KSpace.labelField);
     await tapWorkspace(t, 'generator-exclude-similar');
     final input = find.descendant(
       of: workspaceKey('generator-excluded'),
@@ -215,6 +220,12 @@ void main() {
     final position = t.getRect(workspaceKey('generator-copy'));
     await t.tap(find.text('易记密码短语'));
     await t.pumpAndSettle();
+    for (final label in ['单词数量', '分隔符']) {
+      expect(
+        t.getTopLeft(panelText(label)).dx,
+        t.getTopLeft(workspaceKey('generator-words')).dx,
+      );
+    }
     expect(api.phrases.single.words, 6);
     expect(api.phrases.single.separator, GeneratorSeparatorView.hyphen);
     expect(t.getRect(workspaceKey('generator-copy')), position);

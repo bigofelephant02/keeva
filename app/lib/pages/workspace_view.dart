@@ -807,7 +807,18 @@ class _WorkspaceState extends State<Workspace> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (_saveBlock case final block? when draft == null)
-                  _SaveBlockBanner(kind: block, onReload: _reloadLatest),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      KSpace.md,
+                      KSpace.md,
+                      KSpace.md,
+                      0,
+                    ),
+                    child: _SaveBlockBanner(
+                      kind: block,
+                      onReload: _reloadLatest,
+                    ),
+                  ),
                 Expanded(
                   child: Stack(
                     fit: StackFit.expand,
@@ -1109,7 +1120,7 @@ class _SaveBlockBanner extends StatelessWidget {
     };
     return Container(
       key: const Key('workspace-save-block'),
-      padding: const EdgeInsets.all(KSpace.sm),
+      padding: const EdgeInsets.all(KSpace.md),
       decoration: BoxDecoration(
         color: ui.liquid
             ? ui.colors.orangeC.withValues(alpha: ui.liquidTone.workspaceList)

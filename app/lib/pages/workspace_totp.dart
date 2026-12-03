@@ -82,7 +82,7 @@ class _WorkspaceRelatedFieldsState extends State<_WorkspaceRelatedFields>
     final ui = KUi.of(context);
     return Padding(
       key: const Key('workspace-related-card'),
-      padding: const EdgeInsets.only(bottom: KSpace.xs),
+      padding: const EdgeInsets.only(bottom: KSpace.md),
       child: _workspaceGlassRows(ui, [
         if (value != null) _codeRow(ui, value),
         ...widget.attachments,
@@ -113,6 +113,7 @@ class _WorkspaceRelatedFieldsState extends State<_WorkspaceRelatedFields>
       child: Row(
         children: [
           _workspaceFieldBadge(
+            context,
             const IdentityGlyphIcon(IdentityGlyph.timer),
             colors.tealC,
             colors.onTealC,

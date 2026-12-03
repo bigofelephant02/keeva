@@ -8,6 +8,8 @@ import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/api/workspace_structure.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keelune/theme/theme.dart' show KSpace;
+import 'package:keelune/ui/glyphs.dart' show IdentityGlyphIcon;
 import 'package:keelune/ui/ui.dart'
     show KButton, KConfirmation, KDialogShell, KMenuRow, KUi;
 
@@ -84,6 +86,17 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  for (final size in [const Size(320, 844), const Size(1280, 800)]) {
+    testWidgets('可写分组在 $size 的顶栏操作间隔 8dp', (t) async {
+      await mountWorkspace(t, api, size: size, textScale: 1.3);
+      if (size.width == 320) await tapWorkspace(t, 'workspace-drawer');
+      await tapWorkspace(t, 'group-work');
+      final actions = t.getRect(workspaceKey('workspace-group-actions'));
+      final create = t.getRect(workspaceKey('workspace-new-entry'));
+      expect(create.left - actions.right, KSpace.sm);
+    });
+  }
+
   testWidgets('右键菜单用被点击条目，保留当前阅读，并复用移动预览', (t) async {
     await mountWorkspace(t, api);
     await tapWorkspace(t, 'entry-synthetic');
@@ -140,6 +153,11 @@ void main() {
     );
     final create = find.widgetWithText(KButton, '创建');
     expect(t.widget<KButton>(create).onPressed, isNull);
+    expect(
+      t.getTopLeft(create).dy -
+          t.getBottomLeft(workspaceKey('workspace-structure-name')).dy,
+      KSpace.lg,
+    );
     await t.enterText(workspaceKey('workspace-structure-name'), '合成分组');
     await t.pumpAndSettle();
     await t.tap(create);
@@ -311,6 +329,14 @@ void main() {
     await tapWorkspace(t, 'workspace-entry-move');
     await tapWorkspace(t, 'workspace-structure-parent');
     expect(api.destinationRequests, [null, 'root']);
+    final root = t.getRect(find.text('密码库根目录'));
+    final group = workspaceKey('workspace-structure-target-work');
+    final icon = find.descendant(
+      of: group,
+      matching: find.byType(IdentityGlyphIcon),
+    );
+    expect(root.left, t.getTopLeft(icon).dx);
+    expect(t.getTopLeft(group).dy - root.bottom, KSpace.xs);
     await tapWorkspace(t, 'workspace-structure-target-work');
     await tapWorkspace(t, 'workspace-structure-target-ops');
     await tapWorkspace(t, 'workspace-structure-select');

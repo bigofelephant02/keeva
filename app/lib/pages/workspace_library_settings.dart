@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show PlatformInt64, PlatformInt64Util;
 import 'package:material_ui/material_ui.dart';
@@ -538,9 +537,8 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
                 ? '密码库已被其他应用修改。请重新加载最新库。'
                 : '无法确认上次保存结果。请重新加载最新库。',
           ),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: KButton(
+          _libraryRecoveryAction(
+            KButton(
               '重新加载最新库',
               key: const Key('library-settings-reload'),
               onPressed: _busy ? null : _reload,
@@ -552,9 +550,8 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
             settings.pendingCredentialsReadback != null) ...[
           _librarySaveFeedback(ui, '上次更新的解锁凭据仍待核对。'),
           if (widget.onOpenCredentials case final open?)
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: KButton(
+            _libraryRecoveryAction(
+              KButton(
                 '前往核对解锁凭据',
                 key: const Key('library-settings-open-credentials-readback'),
                 onPressed: _busy ? null : open,
@@ -570,9 +567,8 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
                 : draftSaveIssueText(_issue!),
           ),
           if (pending != null)
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: KButton(
+            _libraryRecoveryAction(
+              KButton(
                 '重新核对',
                 key: const Key('library-settings-retry'),
                 onPressed: _saving || !widget.writable
@@ -581,9 +577,8 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
               ),
             ),
           if (pending == null && _retryEdit != null && _editable)
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: KButton(
+            _libraryRecoveryAction(
+              KButton(
                 '重试保存',
                 key: const Key('library-settings-retry-save'),
                 onPressed: () => _review(_retryEdit!),
@@ -635,7 +630,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
           child: SettingsRows(
             children: [
               Padding(
-                padding: ui.settingsRowPadding,
+                padding: const EdgeInsets.all(KSpace.lg),
                 child: _LibraryCredentialsForm(
                   key: _credentials,
                   verifying: settings.pendingCredentialsReadback != null,
@@ -750,32 +745,37 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
     constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
     child: Align(
       alignment: AlignmentDirectional.centerStart,
-      child: Padding(
-        padding: ui.settingsRowPadding,
-        child: LayoutBuilder(
-          builder: (context, limits) {
-            final caption = Text(
-              label,
-              style: ui
-                  .style(ui.type.rowTitle)
-                  .copyWith(fontWeight: FontWeight.w600),
-            );
-            if (limits.maxWidth < KLayout.settingsAppearanceNarrow) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: KSpace.sm,
-                children: [caption, value],
-              );
-            }
-            return Row(
-              spacing: KSpace.md,
-              children: [
-                Expanded(child: caption),
-                Expanded(child: value),
-              ],
-            );
-          },
-        ),
+      child: LayoutBuilder(
+        builder: (context, limits) {
+          final padding = ui.settingsRowPadding;
+          final stacked =
+              limits.maxWidth - padding.horizontal <
+              KLayout.settingsAppearanceNarrow;
+          final caption = Text(
+            label,
+            style: ui
+                .style(ui.type.rowTitle)
+                .copyWith(fontWeight: FontWeight.w600),
+          );
+          return Padding(
+            padding: stacked
+                ? padding.copyWith(top: KSpace.sm, bottom: KSpace.sm)
+                : padding,
+            child: stacked
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: KSpace.sm,
+                    children: [caption, value],
+                  )
+                : Row(
+                    spacing: KSpace.md,
+                    children: [
+                      Expanded(child: caption),
+                      Expanded(child: value),
+                    ],
+                  ),
+          );
+        },
       ),
     ),
   );
@@ -801,6 +801,11 @@ Widget _librarySaveFeedback(KUi ui, String issue) => Semantics(
   ),
 );
 
+Widget _libraryRecoveryAction(KButton button) => Padding(
+  padding: const EdgeInsets.only(top: KSpace.sm),
+  child: Align(alignment: AlignmentDirectional.centerEnd, child: button),
+);
+
 // Retire only this session's confirmation when the vault locks or changes.
 class _LibraryConfirmation {
   DialogRoute<bool>? _route;
@@ -815,28 +820,18 @@ class _LibraryConfirmation {
   }) async {
     if (_route != null) return false;
     final navigator = Navigator.of(context);
-    final route = DialogRoute<bool>(
-      context: context,
-      barrierDismissible: false,
-      barrierColor: KUi.of(context).colors.scrim,
-      builder: (context) {
-        void close(bool result) => Navigator.of(context).pop(result);
-        return CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.escape): () =>
-                close(false),
-          },
-          child: KConfirmation(
-            title: title,
-            detail: detail,
-            cancel: cancel,
-            action: action,
-            danger: danger,
-            onCancel: () => close(false),
-            onAction: () => close(true),
-          ),
-        );
-      },
+    final route = confirmationRoute<bool>(
+      context,
+      cancelled: false,
+      builder: (close) => KConfirmation(
+        title: title,
+        detail: detail,
+        cancel: cancel,
+        action: action,
+        danger: danger,
+        onCancel: () => close(false),
+        onAction: () => close(true),
+      ),
     );
     _route = route;
     try {

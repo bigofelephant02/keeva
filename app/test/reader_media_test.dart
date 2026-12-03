@@ -89,6 +89,30 @@ void main() {
     await mountWorkspace(t, api);
     await tapWorkspace(t, 'entry-synthetic');
     await tapWorkspace(t, 'workspace-history');
+    final dialog = find.byType(KDialogShell);
+    final versionList = find.byKey(
+      const PageStorageKey('workspace-history-version-list'),
+    );
+    final divider = find
+        .descendant(of: dialog, matching: find.byType(Divider))
+        .first;
+    expect(
+      t.getTopLeft(divider).dy,
+      greaterThan(t.getBottomLeft(workspaceKey('workspace-media-close')).dy),
+    );
+    expect(
+      t.getBottomLeft(divider).dy,
+      closeTo(t.getTopLeft(versionList).dy, 1),
+    );
+    final details = workspaceKey('workspace-history-detail');
+    final fieldCard = find.descendant(
+      of: details,
+      matching: workspaceKey('workspace-field-card'),
+    );
+    expect(
+      t.getTopRight(workspaceKey('workspace-history-actions')).dx,
+      closeTo(t.getTopRight(fieldCard).dx, 1),
+    );
     expect(find.text('交接时使用的标题'), findsOneWidget);
     await t.ensureVisible(versionField('reveal-Password'));
     await t.tap(versionField('reveal-Password'));
@@ -257,6 +281,13 @@ void main() {
       final cachedBefore = (cache.currentSize, cache.liveImageCount);
       await _openImagePreview(t, preview);
       final image = t.widget<RawImage>(preview).image!;
+      final frame = find
+          .ancestor(of: preview, matching: find.byType(ColoredBox))
+          .first;
+      final frameBounds = t.getRect(frame);
+      final imageBounds = t.getRect(preview);
+      expect(imageBounds.left - frameBounds.left, KSpace.md);
+      expect(frameBounds.right - imageBounds.right, KSpace.md);
       expect((image.width, image.height), (2, 1));
       expect(api.imagePreviewBytes, everyElement(0));
       expect((cache.currentSize, cache.liveImageCount), cachedBefore);

@@ -390,7 +390,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
     final picked = _picked;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: KSpace.sm,
+      spacing: KSpace.fieldGap,
       children: [
         if (!widget.verifying) ...[
           _passwordField(

@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:flutter/services.dart'
     show KeyEvent, KeyUpEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
@@ -260,12 +262,23 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   // H5 .popover max-height: min(407px, --menu-space)。
   double _menuMax = KPopover.menuMax;
 
-  // 菜单内固定部分高度：上下内边距 16、标题 40、分隔与间距 9、两个操作各 48。
   final _recentScroll = ScrollController();
 
-  // H5 实测：popover 内边距 16 + 标题 40 + 分隔 9 + 两个操作（宽屏 38，≤560 为 44）。
-  double _menuChrome(BuildContext context) =>
-      16 + 40 + 9 + (MediaQuery.sizeOf(context).width <= 560 ? 88 : 76);
+  double _menuChrome(KUi ui) {
+    final header =
+        KSpace.xs +
+        max(
+          ui.line(ui.type.fieldLabel),
+          ui.line(ui.type.caption),
+        ).ceilToDouble() +
+        KSpace.sm;
+    final divider = 2 * KSpace.xs + KStroke.border;
+    final action = max(
+      ui.metrics.menuRow,
+      ui.line(ui.type.control).ceilToDouble(),
+    );
+    return 2 * KControlShared.menuInset + header + divider + 2 * action;
+  }
 
   /// 最近菜单；同时作为点击区域组 id，让库信息浮层不被当成点外部。
   final _menu = MenuController();
@@ -361,10 +374,10 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     final rect = box.localToGlobal(Offset.zero) & box.size;
     final heading =
         _menuHeading.currentContext?.findRenderObject() as RenderBox?;
-    // 菜单右缘：标题行右缘加菜单内边距 12。
     final menuRight = heading == null
         ? null
-        : heading.localToGlobal(Offset(heading.size.width, 0)).dx + 12;
+        : heading.localToGlobal(Offset(heading.size.width, 0)).dx +
+              KControlShared.menuInset;
     _info = OverlayEntry(
       builder: (context) => VaultInfoPanel(
         vault: v,
@@ -498,7 +511,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             if (_action(AccessIntentKind.chooseKeyFile, current.id)
                 case final action?) ...[
               _keyFile(current, action, issue),
-              const SizedBox(height: KSpace.sectionGap),
+              const SizedBox(height: KSpace.lg),
             ] else
               const SizedBox(height: KSpace.md),
             KButton(
@@ -663,7 +676,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                 // H5 .recent-list：只有列表滚动，标题与底部操作固定。
                 ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxHeight: (_menuMax - _menuChrome(context)).clamp(
+                    maxHeight: (_menuMax - _menuChrome(ui)).clamp(
                       KPopover.listMin,
                       KPopover.menuMax,
                     ),
@@ -1038,12 +1051,14 @@ class _AccessKeyFile extends StatelessWidget {
             ],
           ],
         ),
-        if (error case final message?)
+        if (error case final message?) ...[
+          const SizedBox(height: KSpace.xs),
           Text(
             message,
             key: const Key('key-file-error'),
             style: ui.style(ui.type.caption, color: ui.colors.error),
           ),
+        ],
       ],
     );
   }

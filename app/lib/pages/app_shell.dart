@@ -332,10 +332,9 @@ class _AppShellState extends State<AppShell> {
       );
     }
     final content = SafeArea(
-      child: Stack(
-        fit: StackFit.expand,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          page,
           if (ui.touch && !_creating && !unlocked)
             Align(
               alignment: AlignmentDirectional.topEnd,
@@ -349,6 +348,7 @@ class _AppShellState extends State<AppShell> {
                 ),
               ),
             ),
+          Expanded(child: page),
         ],
       ),
     );

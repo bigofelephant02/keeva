@@ -158,6 +158,37 @@ void main() {
     });
   }
 
+  testWidgets('单栏阅读顶栏保留顶距，切到编辑时控件高度不变', (t) async {
+    await mountWorkspace(t, api, size: const Size(390, 844));
+    await tapWorkspace(t, 'entry-synthetic');
+    final back = workspaceKey('workspace-back');
+    final readerBounds = t.getRect(back);
+    final toolbar = find
+        .ancestor(of: back, matching: find.byType(SafeArea))
+        .first;
+    expect(readerBounds.top - t.getTopLeft(toolbar).dy, greaterThan(0));
+    await tapWorkspace(t, 'workspace-edit-entry');
+    final cancel = t.getRect(workspaceKey('workspace-draft-cancel'));
+    expect(cancel.top, closeTo(readerBounds.top, 1));
+    expect(cancel.bottom, closeTo(readerBounds.bottom, 1));
+  });
+
+  testWidgets('宽屏编辑底栏贴齐字段卡，普通字段两侧留白相等', (t) async {
+    await mountWorkspace(t, api, size: const Size(1760, 920));
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-edit-entry');
+    final card = workspaceKey('workspace-field-card');
+    final save = workspaceKey('workspace-draft-save');
+    expect(t.getTopRight(save).dx, closeTo(t.getTopRight(card).dx, 1));
+
+    final row = workspaceKey('draft-field-UserName');
+    final input = t.getRect(inside(row, find.byType(KInputSurface)));
+    final text = t.getRect(field('draft-field-UserName'));
+    final left = text.left - input.left;
+    expect(left, greaterThan(0));
+    expect(input.right - text.right, closeTo(left, 1));
+  });
+
   testWidgets('阅读和编辑按相同顺序显示字段，备注最后', (t) async {
     api.scrambleFields = true;
     await mountWorkspace(t, api, size: const Size(1280, 1500));
@@ -273,6 +304,23 @@ void main() {
     expect(t.getBottomRight(input).dy, lessThan(size.height - keyboard));
     expect(t.getBottomRight(done).dy, lessThan(size.height - keyboard));
     expect(t.getBottomRight(done).dy, greaterThan(size.height - 2 * keyboard));
+    expect(
+      t.getTopLeft(done).dy -
+          t.getBottomLeft(workspaceKey('workspace-draft-prompt-input')).dy,
+      closeTo(KSpace.lg, 1),
+    );
+    api.projectUpdate = (_, _, _) => throw const DraftIssueView(
+      kind: DraftIssueKindView.invalidTotp,
+      fields: [],
+    );
+    await t.enterText(input, 'invalid-synthetic');
+    await t.pump();
+    await t.tap(done);
+    await t.pumpAndSettle();
+    final error = find.text('请检查密钥或配置链接');
+    await t.ensureVisible(error);
+    expect(error.hitTestable(), findsOneWidget);
+    expect(done.hitTestable(), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 
@@ -843,7 +891,17 @@ void main() {
     expect(api.workspaceQueries.last.scope.value, 'work');
     await t.tap(inside(panel, find.bySemanticsLabel('返回')));
     await t.pumpAndSettle();
-    await t.tap(inside(panel, find.text('个人')));
+    final leaf = inside(panel, find.widgetWithText(KMenuRow, '个人'));
+    expect(
+      inside(
+        leaf,
+        find.byWidgetPredicate(
+          (w) => w is GlyphIcon && w.glyph == Glyph.chevron,
+        ),
+      ),
+      findsOneWidget,
+    );
+    await t.tap(leaf);
     await t.pumpAndSettle();
     await t.tap(inside(panel, find.text('选定此分组')));
     await t.pumpAndSettle();
@@ -885,12 +943,25 @@ void main() {
       ).first,
     );
     await tapWorkspace(t, 'workspace-draft-tags');
+    final firstTag = workspaceKey('draft-tag-工作');
+    final secondTag = workspaceKey('draft-tag-团队');
+    final first = t.getRect(firstTag);
+    final second = t.getRect(secondTag);
+    final gap = first.top < second.top
+        ? second.top - first.bottom
+        : first.top - second.bottom;
+    expect(gap, KSpace.xs);
     await tapWorkspace(t, 'draft-tag-工作');
     expect(api.updates.single.change.tags, ['团队', '工作']);
     await t.tap(find.widgetWithText(KButton, '新建标签'));
     await t.pumpAndSettle();
     final input = inside(find.byType(KDialogShell), find.byType(EditableText));
     expect(t.widget<EditableText>(input).focusNode.hasFocus, isTrue);
+    final dialog = find.byType(KDialogShell);
+    expect(
+      t.getCenter(inside(dialog, find.widgetWithText(KButton, '添加'))).dy,
+      closeTo(t.getCenter(inside(dialog, find.byType(KInputSurface))).dy, 1),
+    );
     await t.enterText(input, '合成标签');
     await t.pump();
     await t.tap(inside(find.byType(KDialogShell), find.text('添加')));

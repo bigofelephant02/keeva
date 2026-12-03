@@ -31,6 +31,7 @@ extension on _WorkspaceState {
           ink: ink,
           iconSolid: iconSolid,
           rail: rail,
+          drawer: drawer,
           depth: depth,
           count: count,
           selected: _scope == scope,
@@ -111,6 +112,7 @@ extension on _WorkspaceState {
       ink: c.onTealC,
       iconSolid: c.teal,
       rail: rail,
+      drawer: drawer,
       selected: _scope.kind == ScopeKindView.tag,
       onTap: press,
     );
@@ -135,6 +137,7 @@ extension on _WorkspaceState {
             fill: c.tealC,
             ink: c.onTealC,
             rail: rail,
+            drawer: drawer,
             focusNode: _generatorFocus,
             onTap: _openGenerator,
           );
@@ -189,7 +192,17 @@ extension on _WorkspaceState {
       }
       addGroups(start.groups.children, 0);
     }
-    if (drawer && generator != null) rows.add(generator);
+    if (drawer && generator != null) {
+      rows.add(
+        Divider(
+          key: const Key('workspace-drawer-generator-rule'),
+          color: c.outline,
+          thickness: KStroke.border,
+          height: KSpace.lg,
+        ),
+      );
+      rows.add(generator);
+    }
     rows.add(
       Divider(color: c.outline, height: KSpace.lg, thickness: KStroke.border),
     );
@@ -206,11 +219,9 @@ extension on _WorkspaceState {
       ui,
       drawer: drawer,
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(
-          KSpace.md,
-          KSpace.lg,
-          KSpace.md,
-          KSpace.lg,
+        padding: EdgeInsets.symmetric(
+          horizontal: drawer ? KSpace.lg : KSpace.md,
+          vertical: KSpace.lg,
         ),
         child: Column(
           children: [
@@ -251,6 +262,7 @@ extension on _WorkspaceState {
                 fill: c.neutralC,
                 ink: c.onNeutralC,
                 rail: rail,
+                drawer: drawer,
                 onTap: () {
                   if (drawer) _scaffold.currentState?.closeDrawer();
                   openSettings();
@@ -265,6 +277,7 @@ extension on _WorkspaceState {
               fill: c.primaryContainer,
               ink: c.onPrimaryContainer,
               rail: rail,
+              drawer: drawer,
               tonalCommand: true,
               onTap: widget.onLock,
             ),
@@ -427,6 +440,7 @@ class _NavigationRow extends StatelessWidget {
     required this.fill,
     required this.ink,
     required this.rail,
+    required this.drawer,
     required this.onTap,
     this.depth = 0,
     this.count,
@@ -439,7 +453,7 @@ class _NavigationRow extends StatelessWidget {
   final Widget icon;
   final Color fill, ink;
   final Color? iconSolid;
-  final bool rail, selected, tonalCommand;
+  final bool rail, drawer, selected, tonalCommand;
   final int depth;
   final int? count;
   final VoidCallback onTap;
@@ -528,6 +542,14 @@ class _NavigationRow extends StatelessWidget {
               ),
             ),
     );
+    if (drawer) {
+      row = ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: KControlMetrics.pointer.settingsRow,
+        ),
+        child: row,
+      );
+    }
     if (tonalCommand) {
       row = DecoratedBox(
         decoration: BoxDecoration(

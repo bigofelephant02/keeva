@@ -559,7 +559,7 @@ void main() {
     expect(find.bySemanticsLabel(RegExp(r'personal\.keyx')), findsOneWidget);
     expect(
       t.getTopLeft(find.byKey(const Key('key-file-error'))).dy,
-      greaterThan(t.getBottomLeft(field).dy),
+      greaterThan(t.getBottomLeft(find.byKey(const Key('choose-key-file'))).dy),
     );
     expect(find.text('密钥文件格式无效，请重新选择。'), findsOneWidget);
     await t.enterText(field, 'local draft');
@@ -599,14 +599,21 @@ void main() {
     );
     await t.pumpAndSettle();
 
-    final fieldRect = t.getRect(find.byKey(const Key('password')));
+    final passwordGroup = t.getRect(
+      find.ancestor(
+        of: find.byKey(const Key('password')),
+        matching: find.byType(KField),
+      ),
+    );
     final keyFileRect = t.getRect(find.byKey(const Key('choose-key-file')));
     final unlockRect = t.getRect(find.byKey(const Key('unlock')));
     expect(
       unlockRect.top - keyFileRect.bottom,
-      greaterThan(keyFileRect.top - fieldRect.bottom),
-      reason: '密钥文件应更靠近输入框而非解锁按钮',
+      greaterThan(keyFileRect.top - passwordGroup.bottom),
+      reason: '密钥文件紧接主密码校验行，解锁按钮独立分组',
     );
+
+    expect(unlockRect.top - keyFileRect.bottom, closeTo(KSpace.lg, 1));
 
     TextField passwordField() => t.widget<TextField>(
       find.descendant(

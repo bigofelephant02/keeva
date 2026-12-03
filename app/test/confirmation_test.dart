@@ -158,6 +158,51 @@ void main() {
     }
   }
 
+  for (final compact in [false, true]) {
+    testWidgets('确认框按窗口宽度选择间距和按钮布局（紧凑 $compact）', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = Size(compact ? 390 : 850, 700);
+      addTearDown(t.view.resetDevicePixelRatio);
+      addTearDown(t.view.resetPhysicalSize);
+      // 刻意搭配宽触屏与窄指针窗口，覆盖输入方式和宽度独立的情况。
+      await t.pumpWidget(
+        MaterialApp(
+          theme: keeluneTheme(brightness: Brightness.light).copyWith(
+            platform: compact ? TargetPlatform.macOS : TargetPlatform.iOS,
+          ),
+          home: Scaffold(
+            body: KConfirmation(
+              title: '保存修改？',
+              subject: '演示条目',
+              detail: '修改后可继续编辑。',
+              action: '保存',
+              onAction: () {},
+              cancel: '取消',
+              onCancel: () {},
+              alternative: (label: '放弃', onPressed: () {}),
+            ),
+          ),
+        ),
+      );
+      final surface = t.getRect(find.byType(KGlassSurface));
+      final title = t.getRect(find.text('保存修改？'));
+      final subject = t.getRect(find.text('演示条目'));
+      final detail = t.getRect(find.text('修改后可继续编辑。'));
+      final save = t.getRect(find.widgetWithText(KButton, '保存'));
+      final cancel = t.getRect(find.widgetWithText(KButton, '取消'));
+      final expectedWidth = compact ? 390 - 2 * KSpace.xl : KLayout.dialogMax;
+      expect(surface.width, expectedWidth);
+      expect(
+        title.left - surface.left,
+        compact ? KControlMetrics.touch.pageInset : KSpace.xl,
+      );
+      expect(subject.top - title.bottom, KSpace.md);
+      expect(detail.top - subject.bottom, KSpace.xs);
+      expect(save.top - detail.bottom, compact ? KSpace.lg : KSpace.xl);
+      expect(cancel.top, compact ? greaterThan(save.bottom) : equals(save.top));
+    });
+  }
+
   testWidgets('桌面三个操作分居两侧，字号增大时自动换行', (t) async {
     const cancel = '继续编辑';
     const discard = '放弃并关闭窗口';

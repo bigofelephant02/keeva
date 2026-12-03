@@ -403,6 +403,15 @@ void main() {
     expect(api.created, isEmpty);
     expect(tester.getRect(name), fieldBefore);
     expect(tester.getRect(submit), submitBefore);
+    final nameError = tester.getRect(find.text('请输入库名。'));
+    final passwordLabel = tester.getRect(find.text('主密码'));
+    final confirmError = tester.getRect(find.text('两次输入的主密码不同。'));
+    final keyFile = tester.getRect(find.byKey(const Key('create-key-file')));
+    expect(passwordLabel.top, greaterThan(nameError.bottom));
+    expect(
+      keyFile.top - confirmError.bottom,
+      closeTo(passwordLabel.top - nameError.bottom, 1),
+    );
   });
 
   testWidgets('手机窄屏放大文字时无法找回提示可换行，仍可取消新建', (tester) async {
@@ -940,6 +949,9 @@ void main() {
   });
 
   testWidgets('ⓘ 打开库信息浮层：文件、目录、版本，可关闭', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 800);
+    addTearDown(tester.view.reset);
     await pump(tester, [_v('a'), _v('b')]);
     final vaultMark = find.byWidgetPredicate(
       (w) => w is IdentityGlyphIcon && w.glyph == IdentityGlyph.vault,
@@ -956,10 +968,19 @@ void main() {
     );
     final panel = find.byKey(const Key('vault-info-panel'));
     expect(panel, findsNothing);
+    final menu = tester.getRect(
+      find.byWidgetPredicate(
+        (widget) => widget is KGlassSurface && widget.kind == KGlassKind.menu,
+      ),
+    );
 
     await tester.tap(find.byKey(const Key('info-a')));
     await tester.pumpAndSettle();
     expect(find.descendant(of: panel, matching: vaultMark), findsOneWidget);
+    expect(
+      tester.getRect(panel).left,
+      closeTo(menu.right + KPopover.anchorGap, 1),
+    );
     for (final t in ['a.kdbx', '~/Documents', 'KDBX 4.1']) {
       expect(
         find.descendant(of: panel, matching: find.text(t)),
@@ -1497,25 +1518,42 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets("窄屏矮窗口：最近菜单按 44 高操作行限高，列表内滚动，操作不被裁掉（H5 .menu-action 44）", (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 560);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await pump(tester, [for (final k in "abcde".split("")) _v(k)]);
-    await tester.tap(find.byKey(const Key("vault-trigger")));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    final create = tester.getRect(find.text("新建密码库"));
-    expect(create.bottom, lessThanOrEqualTo(560));
-    expect(find.text("新建密码库").hitTestable(), findsOneWidget);
-    final list = tester.getRect(find.byKey(const Key("recent-list")));
-    final trigger = tester.getRect(find.byKey(const Key("vault-trigger")));
-    final space = (560 - trigger.bottom - 16).clamp(120.0, 407.0);
-    // 列表高度 + 窄屏固定部分（内边距 16、标题 40、分隔 9、两个 44 高操作）不超过限高。
-    expect(list.height + 16 + 40 + 9 + 88, lessThanOrEqualTo(space + 0.5));
-  });
+  for (final platform in [TargetPlatform.macOS, TargetPlatform.iOS]) {
+    testWidgets('窄屏最近菜单按内容限高，底部操作可见（$platform）', (tester) async {
+      debugDefaultTargetPlatformOverride = platform;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      tester.view.physicalSize = const Size(390, 560);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pump(tester, [for (var i = 0; i < 20; i++) _v('$i')]);
+      final trigger = tester.getRect(find.byKey(const Key('vault-trigger')));
+      if (platform == TargetPlatform.iOS) {
+        final settings = tester.getRect(find.byKey(const Key('app-settings')));
+        final viewport = tester.getRect(
+          find.byType(SingleChildScrollView).first,
+        );
+        expect(viewport.top, greaterThanOrEqualTo(settings.bottom));
+      }
+      await tester.tap(find.byKey(const Key('vault-trigger')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final menu = tester.getRect(
+        find.byWidgetPredicate(
+          (w) => w is KGlassSurface && w.kind == KGlassKind.menu,
+        ),
+      );
+      final list = tester.getRect(find.byKey(const Key('recent-list')));
+      final action = tester.getRect(find.byKey(const Key('create-menu')));
+      final space = (560 - trigger.bottom - KSpace.lg).clamp(
+        KPopover.menuMin,
+        KPopover.menuMax,
+      );
+      expect(menu.height, closeTo(space, 1));
+      expect(list.bottom, lessThan(action.top));
+      expect(action.bottom, lessThanOrEqualTo(menu.bottom));
+      expect(find.text('新建密码库').hitTestable(), findsOneWidget);
+    });
+  }
 
   testWidgets("矮窗口：内容可滚动，不溢出", (tester) async {
     tester.view.physicalSize = const Size(390, 320);

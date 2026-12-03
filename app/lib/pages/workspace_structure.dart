@@ -427,7 +427,7 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
           : _footerActions([_cancelButton(autofocus: true), select]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: KSpace.sm,
+        spacing: KSpace.xs,
         children: [
           Row(
             spacing: KSpace.sm,
@@ -442,28 +442,23 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
                       : () => _loadTargets(targets.parent),
                 ),
               Expanded(
-                child: Text(
-                  current.label,
-                  style: ui.style(KTypeTokens.workspaceHeading),
+                child: Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    start: current.isRoot ? KSpace.lg : 0,
+                  ),
+                  child: Text(
+                    current.label,
+                    style: ui.style(KTypeTokens.workspaceHeading),
+                  ),
                 ),
               ),
             ],
           ),
           for (final group in targets.children)
-            KMenuRow(
+            _WorkspaceGroupPickerRow(
               key: Key('workspace-structure-target-${group.id}'),
-              label: group.name,
-              settingsRow: true,
-              leading: IdentityGlyphIcon(
-                IdentityGlyph.folder,
-                color: ui.colors.primary,
-              ),
-              status: group.hasChildren
-                  ? const RotatedBox(
-                      quarterTurns: 3,
-                      child: GlyphIcon(Glyph.chevron),
-                    )
-                  : null,
+              name: group.name,
+              showChevron: group.hasChildren,
               onPressed: _saving ? null : () => _loadTargets(group.id),
             ),
           if (_issue case final message?)
@@ -492,6 +487,12 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
       return KDialogShell(
         title: title,
         maxWidth: KLayout.groupDialogMax,
+        bodyPadding: const EdgeInsets.fromLTRB(
+          KSpace.lg,
+          KSpace.lg,
+          KSpace.lg,
+          KSpace.xs,
+        ),
         showClose: false,
         footer: _footerActions([
           _cancelButton(),
@@ -504,6 +505,7 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
         ]),
         child: KField(
           label: '分组名称',
+          reserveValidationSpace: false,
           fieldKey: const Key('workspace-structure-name'),
           controller: _name,
           autofocus: true,
@@ -572,4 +574,31 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
       ),
     );
   }
+}
+
+class _WorkspaceGroupPickerRow extends StatelessWidget {
+  const _WorkspaceGroupPickerRow({
+    super.key,
+    required this.name,
+    required this.showChevron,
+    required this.onPressed,
+  });
+
+  final String name;
+  final bool showChevron;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => KMenuRow(
+    label: name,
+    settingsRow: true,
+    leading: IdentityGlyphIcon(
+      IdentityGlyph.folder,
+      color: KUi.of(context).colors.primary,
+    ),
+    status: showChevron
+        ? const RotatedBox(quarterTurns: 3, child: GlyphIcon(Glyph.chevron))
+        : null,
+    onPressed: onPressed,
+  );
 }

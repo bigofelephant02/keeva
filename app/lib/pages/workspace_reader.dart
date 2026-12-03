@@ -274,7 +274,12 @@ class _WorkspaceEntryToolbar extends StatelessWidget {
     return SafeArea(
       bottom: false,
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: ui.metrics.pageInset),
+        padding: EdgeInsets.fromLTRB(
+          ui.metrics.pageInset,
+          KSpace.md,
+          ui.metrics.pageInset,
+          KSpace.xs,
+        ),
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: ui.actionExtent),
           child: Row(spacing: KSpace.xs, children: children),

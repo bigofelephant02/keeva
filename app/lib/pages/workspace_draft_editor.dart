@@ -833,23 +833,32 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                           ),
                         ),
                       ),
-                      padding: EdgeInsets.symmetric(
-                        horizontal: ui.metrics.pageInset,
-                        vertical: KSpace.sm,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        spacing: KSpace.sm,
-                        children: [
-                          KButton(
-                            '取消',
-                            key: const Key('workspace-draft-cancel'),
-                            capsule: true,
-                            kind: KButtonKind.secondary,
-                            onPressed: _busy ? null : cancel,
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: KLayout.editorMax,
                           ),
-                          _saveButton(),
-                        ],
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: ui.metrics.pageInset,
+                              vertical: KSpace.sm,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              spacing: KSpace.sm,
+                              children: [
+                                KButton(
+                                  '取消',
+                                  key: const Key('workspace-draft-cancel'),
+                                  capsule: true,
+                                  kind: KButtonKind.secondary,
+                                  onPressed: _busy ? null : cancel,
+                                ),
+                                _saveButton(),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ],

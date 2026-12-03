@@ -587,7 +587,7 @@ class KDialogShell extends StatelessWidget {
         : Padding(
             padding: const EdgeInsets.fromLTRB(
               KSpace.lg,
-              0,
+              KSpace.md,
               KSpace.lg,
               KSpace.lg,
             ),
@@ -613,7 +613,7 @@ class KDialogShell extends StatelessWidget {
     // 极矮视口容不下固定操作区时，整张短表单仍可滚动。
     final controlsHeight =
         (hasHeader ? ui.actionExtent + KSpace.md : 0.0) +
-        (panelFooter == null ? 0.0 : ui.actionExtent + KSpace.lg) +
+        (panelFooter == null ? 0.0 : ui.actionExtent + KSpace.md + KSpace.lg) +
         (compact ? KSpace.sm + KSpace.xs : 0.0);
     if (scrollable && constraints.maxHeight < controlsHeight + ui.fieldExtent) {
       return SingleChildScrollView(

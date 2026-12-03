@@ -238,7 +238,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
       const SizedBox(height: KSpace.md),
       _result(ui),
       const SizedBox(height: KSpace.lg),
-      if (_mode == _Mode.random) _randomOptions(ui) else _phraseOptions(),
+      if (_mode == _Mode.random) _randomOptions(ui) else _phraseOptions(ui),
     ],
   );
 
@@ -443,33 +443,41 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
         if (_showExclusions) ...[
           KSwitchRow(
             key: const Key('generator-exclude-similar'),
+            padding: ui.settingsRowPadding.copyWith(left: 0, right: 0),
             fill: Colors.transparent,
             title: '排除易混淆字符',
             value: _excludeSimilar,
             onChanged: (value) => _change(() => _excludeSimilar = value),
           ),
-          Text(
-            '排除指定字符',
-            style: ui.style(ui.type.fieldLabel, color: c.onSurfaceVariant),
-          ),
-          KInputSurface(
-            key: const Key('generator-excluded'),
-            controller: _excluded,
-            semanticLabel: '排除指定字符',
-            hint: '例如 @#%',
-            onChanged: (_) => setState(_generate),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: KSpace.labelField,
+            children: [
+              Text(
+                '排除指定字符',
+                style: ui.style(ui.type.fieldLabel, color: c.onSurfaceVariant),
+              ),
+              KInputSurface(
+                key: const Key('generator-excluded'),
+                controller: _excluded,
+                semanticLabel: '排除指定字符',
+                hint: '例如 @#%',
+                onChanged: (_) => setState(_generate),
+              ),
+            ],
           ),
         ],
       ],
     );
   }
 
-  Widget _phraseOptions() => Column(
+  Widget _phraseOptions(KUi ui) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: KSpace.md,
     children: [
       KSelectRow(
         key: const Key('generator-words'),
+        padding: ui.settingsRowPadding.copyWith(left: 0, right: 0),
         fill: Colors.transparent,
         title: '单词数量',
         value: _words,
@@ -481,6 +489,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
       ),
       KSelectRow(
         key: const Key('generator-separator'),
+        padding: ui.settingsRowPadding.copyWith(left: 0, right: 0),
         fill: Colors.transparent,
         title: '分隔符',
         value: _separator,

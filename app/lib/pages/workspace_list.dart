@@ -57,6 +57,7 @@ extension on _WorkspaceState {
             key: const Key('workspace-list-heading'),
             constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
             child: Row(
+              spacing: KSpace.sm,
               children: [
                 if (compact && _canAscend)
                   KIconAction(
@@ -79,7 +80,6 @@ extension on _WorkspaceState {
                         ? () => _scaffold.currentState?.openDrawer()
                         : () => _toggleRail(rail),
                   ),
-                const SizedBox(width: KSpace.xs),
                 Expanded(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -205,7 +205,7 @@ extension on _WorkspaceState {
               if (_inRecycle)
                 const Spacer()
               else
-                const SizedBox(width: KSpace.xs),
+                const SizedBox(width: KSpace.sm),
               KMenuAnchor(
                 alignEnd: true,
                 menuChildren: [
@@ -230,7 +230,7 @@ extension on _WorkspaceState {
               ),
             ],
           ),
-          const SizedBox(height: KSpace.md),
+          const SizedBox(height: KSpace.sm),
           Expanded(
             child: empty
                 ? _WorkspaceMessage(
@@ -254,7 +254,7 @@ extension on _WorkspaceState {
                           after != null &&
                           (before == null ||
                               _section(before) != _section(after))) {
-                        return const SizedBox.shrink();
+                        return const SizedBox(height: KSpace.sm);
                       }
                       final selected = _selected?.id;
                       if (selected != null &&
@@ -357,7 +357,7 @@ extension on _WorkspaceState {
                             Padding(
                               padding: const EdgeInsets.fromLTRB(
                                 KSpace.sm,
-                                KSpace.sm,
+                                KSpace.md,
                                 0,
                                 KSpace.xs,
                               ),
@@ -404,7 +404,7 @@ extension on _WorkspaceState {
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: KSpace.xs,
+                          horizontal: KSpace.sm,
                         ),
                         child: Text(
                           [

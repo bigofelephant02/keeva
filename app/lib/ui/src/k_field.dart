@@ -285,7 +285,7 @@ class _KInputSurfaceState extends State<KInputSurface> {
   }
 }
 
-/// 带标签和校验行的字段。校验行始终占位，出现错误时下面的控件不跳动。
+/// 带标签和校验行的字段。默认预留校验行，避免短错误移动下方控件。
 class KField extends StatelessWidget {
   const KField({
     super.key,
@@ -299,6 +299,8 @@ class KField extends StatelessWidget {
     this.enabled = true,
     this.autofocus = false,
     this.trailing,
+    this.besideInput,
+    this.reserveValidationSpace = true,
     this.onChanged,
     this.onSubmitted,
     this.fieldKey,
@@ -311,6 +313,10 @@ class KField extends StatelessWidget {
   final String? error, help, hint;
   final bool obscure, enabled, autofocus;
   final Widget? trailing;
+
+  /// 输入框外的同行操作，与输入框垂直居中。
+  final Widget? besideInput;
+  final bool reserveValidationSpace;
   final ValueChanged<String>? onChanged, onSubmitted;
 
   /// 给内部输入框的 key（测试和集成测试按它找到输入框）。
@@ -324,6 +330,20 @@ class KField extends StatelessWidget {
     final ui = KUi.of(context);
     final c = ui.colors;
     final caption = ui.type.caption;
+    final input = KInputSurface(
+      key: fieldKey,
+      controller: controller,
+      focusNode: focusNode,
+      obscure: obscure,
+      enabled: enabled,
+      autofocus: autofocus,
+      error: error != null,
+      hint: hint,
+      trailing: trailing,
+      onChanged: onChanged,
+      onSubmitted: onSubmitted,
+      semanticLabel: label,
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -332,41 +352,39 @@ class KField extends StatelessWidget {
           Text(label, style: ui.style(ui.type.fieldLabel)),
           const SizedBox(height: KSpace.labelField),
         ],
-        KInputSurface(
-          key: fieldKey,
-          controller: controller,
-          focusNode: focusNode,
-          obscure: obscure,
-          enabled: enabled,
-          autofocus: autofocus,
-          error: error != null,
-          hint: hint,
-          trailing: trailing,
-          onChanged: onChanged,
-          onSubmitted: onSubmitted,
-          semanticLabel: label,
-        ),
-        const SizedBox(height: KSpace.xs),
-        // 校验行固定占一行，错误和说明可同时出现（错误在上）。
-        ConstrainedBox(
-          constraints: BoxConstraints(minHeight: ui.line(caption)),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        if (besideInput case final action?)
+          Row(
+            spacing: KSpace.sm,
             children: [
-              if (error != null)
-                Text(error!, style: ui.style(caption, color: c.error)),
-              if (help != null)
-                Text(
-                  help!,
-                  key: helpKey,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: ui.style(caption, color: c.onSurfaceVariant),
-                ),
+              Expanded(child: input),
+              action,
             ],
+          )
+        else
+          input,
+        if (reserveValidationSpace || error != null || help != null) ...[
+          const SizedBox(height: KSpace.xs),
+          // 错误和说明可同时出现，长文案自然换行。
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: ui.line(caption)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (error != null)
+                  Text(error!, style: ui.style(caption, color: c.error)),
+                if (help != null)
+                  Text(
+                    help!,
+                    key: helpKey,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: ui.style(caption, color: c.onSurfaceVariant),
+                  ),
+              ],
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

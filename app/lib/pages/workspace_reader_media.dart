@@ -251,10 +251,10 @@ class _AttachmentRowState extends State<_AttachmentRow> {
         spacing: KSpace.sm,
         children: [
           _workspaceFieldBadge(
+            context,
             const IdentityGlyphIcon(IdentityGlyph.paperclip),
             c.orangeC,
             c.onOrangeC,
-            compact: MediaQuery.sizeOf(context).width < KBreakpoint.medium,
           ),
           Expanded(
             child: Column(
@@ -564,6 +564,7 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
       key: ValueKey(versions.isEmpty),
       title: '条目历史',
       leading: _workspaceFieldBadge(
+        context,
         const GlyphIcon(Glyph.versions),
         ui.colors.blueC,
         ui.colors.onBlueC,
@@ -578,59 +579,73 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
       onClose: widget.onClose,
       closeKey: const Key('workspace-media-close'),
       focusClose: true,
-      child: PageStorage(
-        bucket: _state,
-        child: switch ((list, detail)) {
-          (null, _) when _reloadIssue != null => _WorkspaceMessage(
-            errorText(_reloadIssue),
-            retry: () => setState(_reloadVersions),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: KSpace.md),
+          Divider(
+            height: KStroke.border,
+            thickness: KStroke.border,
+            color: ui.liquid ? ui.workspaceRim : ui.colors.outline,
           ),
-          (null, _) => Padding(
-            padding: const EdgeInsets.all(KSpace.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: KSpace.sm,
-              children: [
-                Container(
-                  width: KIconSize.entrySlotDetailCompact,
-                  height: KIconSize.entrySlotDetailCompact,
-                  decoration: BoxDecoration(
-                    color: ui.colors.container,
-                    borderRadius: BorderRadius.circular(KRadius.row),
-                  ),
-                  alignment: Alignment.center,
-                  child: GlyphIcon(
-                    Glyph.versions,
-                    size: KIconSize.emptyMarkArt,
-                    color: ui.colors.onSurfaceVariant,
+          Flexible(
+            child: PageStorage(
+              bucket: _state,
+              child: switch ((list, detail)) {
+                (null, _) when _reloadIssue != null => _WorkspaceMessage(
+                  errorText(_reloadIssue),
+                  retry: () => setState(_reloadVersions),
+                ),
+                (null, _) => Padding(
+                  padding: const EdgeInsets.all(KSpace.xl),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: KSpace.sm,
+                    children: [
+                      Container(
+                        width: KIconSize.entrySlotDetailCompact,
+                        height: KIconSize.entrySlotDetailCompact,
+                        decoration: BoxDecoration(
+                          color: ui.colors.container,
+                          borderRadius: BorderRadius.circular(KRadius.row),
+                        ),
+                        alignment: Alignment.center,
+                        child: GlyphIcon(
+                          Glyph.versions,
+                          size: KIconSize.emptyMarkArt,
+                          color: ui.colors.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(
+                        '暂无历史版本',
+                        style: ui.style(
+                          ui.type.body,
+                          color: ui.colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                Text(
-                  '暂无历史版本',
-                  style: ui.style(
-                    ui.type.body,
-                    color: ui.colors.onSurfaceVariant,
-                  ),
+                (final list?, final _) when compact && !_showVersion => list,
+                (_, final detail?) when compact => detail,
+                (final list?, final detail?) => Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(width: KReadMedia.versionListWidth, child: list),
+                    VerticalDivider(
+                      color: ui.liquid ? ui.workspaceRim : ui.colors.outline,
+                      width: KStroke.border,
+                      thickness: KStroke.border,
+                    ),
+                    Expanded(child: detail),
+                  ],
                 ),
-              ],
+                _ => const SizedBox.shrink(),
+              },
             ),
           ),
-          (final list?, final _) when compact && !_showVersion => list,
-          (_, final detail?) when compact => detail,
-          (final list?, final detail?) => Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(width: KReadMedia.versionListWidth, child: list),
-              VerticalDivider(
-                color: ui.liquid ? ui.workspaceRim : ui.colors.outline,
-                width: KStroke.border,
-                thickness: KStroke.border,
-              ),
-              Expanded(child: detail),
-            ],
-          ),
-          _ => const SizedBox.shrink(),
-        },
+        ],
       ),
     );
     final confirmation = _confirmDelete;
@@ -732,7 +747,7 @@ class _WorkspaceHistoryDetailState extends State<_WorkspaceHistoryDetail> {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: KSpace.sm,
+            horizontal: KSpace.lg,
             vertical: KSpace.xs,
           ),
           child: Row(
@@ -790,7 +805,7 @@ class _WorkspaceHistoryDetailState extends State<_WorkspaceHistoryDetail> {
               key: const Key('workspace-history-detail'),
               primary: false,
               padding: const EdgeInsets.symmetric(
-                horizontal: KSpace.md,
+                horizontal: KSpace.lg,
                 vertical: KSpace.sm,
               ),
               children: [
@@ -976,10 +991,13 @@ class _WorkspaceAttachmentPreviewState
       return Semantics(
         image: true,
         label: widget.request.attachment.name,
-        child: RawImage(
-          key: const Key('workspace-attachment-image'),
-          image: image,
-          fit: BoxFit.contain,
+        child: Padding(
+          padding: const EdgeInsets.all(KSpace.md),
+          child: RawImage(
+            key: const Key('workspace-attachment-image'),
+            image: image,
+            fit: BoxFit.contain,
+          ),
         ),
       );
     }

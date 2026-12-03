@@ -144,10 +144,11 @@ class KConfirmation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    final inset = ui.metrics.pageInset;
     final triple = alternative != null;
-    final compact =
-        ui.touch || MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    final inset = compact
+        ? KControlMetrics.touch.pageInset
+        : KControlMetrics.pointer.pageInset;
     final cancelButton = switch (cancel) {
       final label? => KButton(
         label,
@@ -179,7 +180,7 @@ class KConfirmation extends StatelessWidget {
       elevation: 0,
       shadowColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
-      insetPadding: EdgeInsets.all(inset),
+      insetPadding: EdgeInsets.all(compact ? KSpace.xl : KSpace.lg),
       constraints: BoxConstraints(
         maxWidth: compact ? KConfirm.compactMax : KLayout.dialogMax,
       ),
@@ -193,11 +194,11 @@ class KConfirmation extends StatelessWidget {
             children: [
               Text(title, style: ui.style(KTypeTokens.dialogTitle)),
               if (subject case final subject?) ...[
-                const SizedBox(height: KSpace.sm),
+                const SizedBox(height: KSpace.md),
                 Text(subject, style: ui.style(KTypeTokens.confirmSubject)),
               ],
               if (detail case final message?) ...[
-                const SizedBox(height: KSpace.sm),
+                SizedBox(height: subject == null ? KSpace.md : KSpace.xs),
                 Text(
                   message,
                   style: ui.style(
@@ -206,7 +207,7 @@ class KConfirmation extends StatelessWidget {
                   ),
                 ),
               ],
-              const SizedBox(height: KSpace.lg),
+              SizedBox(height: compact ? KSpace.lg : KSpace.xl),
               if (triple && compact)
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

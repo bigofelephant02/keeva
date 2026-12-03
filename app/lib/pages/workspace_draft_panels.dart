@@ -278,6 +278,7 @@ extension on _WorkspaceDraftEditorState {
                 spacing: KSpace.sm,
                 children: [
                   _workspaceFieldBadge(
+                    context,
                     const GlyphIcon(Glyph.tag),
                     c.primaryContainer,
                     c.onPrimaryContainer,
@@ -365,7 +366,7 @@ class _DraftCustomFieldState extends State<_DraftCustomField> {
         border: Border.all(color: ui.colors.outline),
         borderRadius: BorderRadius.circular(KRadius.control),
       ),
-      padding: const EdgeInsets.all(KSpace.sm),
+      padding: const EdgeInsets.all(KSpace.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: KSpace.sm,
@@ -373,6 +374,7 @@ class _DraftCustomFieldState extends State<_DraftCustomField> {
           Text('自定义字段', style: ui.style(ui.type.rowTitle)),
           KField(
             label: '字段名称',
+            reserveValidationSpace: false,
             fieldKey: const Key('draft-custom-name'),
             controller: _name,
             focusNode: _focus,
@@ -433,7 +435,7 @@ class _DraftRelatedRow extends StatelessWidget {
       child: Row(
         spacing: KSpace.sm,
         children: [
-          _workspaceFieldBadge(icon, fill, ink),
+          _workspaceFieldBadge(context, icon, fill, ink),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -502,6 +504,12 @@ class _DraftTextPromptState extends State<_DraftTextPrompt> {
   @override
   Widget build(BuildContext context) => KDialogShell(
     title: widget.title,
+    bodyPadding: const EdgeInsets.fromLTRB(
+      KSpace.lg,
+      KSpace.lg,
+      KSpace.lg,
+      KSpace.xs,
+    ),
     compact: widget.compact,
     onClose: widget.onClose,
     footer: Wrap(
@@ -517,22 +525,17 @@ class _DraftTextPromptState extends State<_DraftTextPrompt> {
         ),
       ],
     ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: KSpace.sm,
-      children: [
-        KField(
-          label: widget.field,
-          hint: '粘贴密钥或 otpauth 链接',
-          fieldKey: const Key('workspace-draft-prompt-input'),
-          controller: _input,
-          autofocus: true,
-          obscure: widget.obscure,
-          error: _error ? '请检查${widget.field}' : null,
-          onChanged: (_) => setState(() => _error = false),
-          onSubmitted: (_) => _submit(),
-        ),
-      ],
+    child: KField(
+      label: widget.field,
+      hint: '粘贴密钥或 otpauth 链接',
+      fieldKey: const Key('workspace-draft-prompt-input'),
+      controller: _input,
+      reserveValidationSpace: false,
+      autofocus: true,
+      obscure: widget.obscure,
+      error: _error ? '请检查${widget.field}' : null,
+      onChanged: (_) => setState(() => _error = false),
+      onSubmitted: (_) => _submit(),
     ),
   );
 }
@@ -608,27 +611,20 @@ class _DraftTagPickerState extends State<_DraftTagPicker> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_creating)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              spacing: KSpace.sm,
-              children: [
-                Expanded(
-                  child: KField(
-                    label: '新建标签',
-                    controller: _tag,
-                    focusNode: _inputFocus,
-                    error: _error ? '标签名称无效' : null,
-                    onSubmitted: (_) => _add(),
-                    onChanged: (_) => setState(() => _error = false),
-                  ),
-                ),
-                KButton(
-                  '添加',
-                  capsule: true,
-                  kind: KButtonKind.tonal,
-                  onPressed: _tag.text.trim().isEmpty ? null : _add,
-                ),
-              ],
+            KField(
+              label: '新建标签',
+              controller: _tag,
+              focusNode: _inputFocus,
+              error: _error ? '标签名称无效' : null,
+              reserveValidationSpace: false,
+              onSubmitted: (_) => _add(),
+              onChanged: (_) => setState(() => _error = false),
+              besideInput: KButton(
+                '添加',
+                capsule: true,
+                kind: KButtonKind.tonal,
+                onPressed: _tag.text.trim().isEmpty ? null : _add,
+              ),
             )
           else
             Align(
@@ -644,19 +640,28 @@ class _DraftTagPickerState extends State<_DraftTagPicker> {
                 },
               ),
             ),
-          for (final tag in options)
-            KCheckChoice(
-              label: tag,
-              key: Key('draft-tag-$tag'),
-              cardRow: true,
-              trailing: true,
-              value: _selected.contains(tag),
-              onChanged: (selected) => _select(
-                selected
-                    ? [..._selected, tag]
-                    : _selected.where((other) => other != tag).toList(),
-              ),
+          if (options.isNotEmpty) ...[
+            const SizedBox(height: KSpace.sm),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: KSpace.xs,
+              children: [
+                for (final tag in options)
+                  KCheckChoice(
+                    label: tag,
+                    key: Key('draft-tag-$tag'),
+                    cardRow: true,
+                    trailing: true,
+                    value: _selected.contains(tag),
+                    onChanged: (selected) => _select(
+                      selected
+                          ? [..._selected, tag]
+                          : _selected.where((other) => other != tag).toList(),
+                    ),
+                  ),
+              ],
             ),
+          ],
         ],
       ),
     );
@@ -767,9 +772,14 @@ class _DraftGroupPickerState extends State<_DraftGroupPicker> {
                   ),
                 ),
               Expanded(
-                child: Text(
-                  _name,
-                  style: ui.style(KTypeTokens.workspaceHeading),
+                child: Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    start: _parent == null ? KSpace.lg : 0,
+                  ),
+                  child: Text(
+                    _name,
+                    style: ui.style(KTypeTokens.workspaceHeading),
+                  ),
                 ),
               ),
             ],
@@ -781,17 +791,10 @@ class _DraftGroupPickerState extends State<_DraftGroupPicker> {
                   setState(() => _read(_id, _name, fromParent: _parent)),
             ),
           for (final child in _children ?? const <GroupNodeView>[])
-            _WorkspaceItem(
-              title: child.name,
-              leading: IdentityGlyphIcon(
-                IdentityGlyph.folder,
-                color: ui.colors.primary,
-              ),
-              trailing: const RotatedBox(
-                quarterTurns: 3,
-                child: GlyphIcon(Glyph.chevron),
-              ),
-              onTap: () =>
+            _WorkspaceGroupPickerRow(
+              name: child.name,
+              showChevron: true,
+              onPressed: () =>
                   setState(() => _read(child.id, child.name, fromParent: _id)),
             ),
         ],

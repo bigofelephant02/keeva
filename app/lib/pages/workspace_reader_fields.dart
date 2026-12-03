@@ -242,11 +242,12 @@ Widget _workspaceGlassRows(KUi ui, List<Widget> rows) =>
     );
 
 Widget _workspaceFieldBadge(
+  BuildContext context,
   Widget icon,
   Color fill,
-  Color ink, {
-  bool compact = false,
-}) {
+  Color ink,
+) {
+  final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
   final size = compact ? KIconSize.fieldMarkCompact : KIconSize.fieldMark;
   return Container(
     width: size,

@@ -7,7 +7,7 @@ import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:material_ui/material_ui.dart'
-    show EditableText, FontWeight, Size, SizedBox, Text;
+    show DecoratedBox, EditableText, FontWeight, Size, SizedBox, Text;
 
 import 'support/library_settings_harness.dart';
 import 'support/structure_fixture.dart';
@@ -125,6 +125,7 @@ void main() {
     await submit(t, 'history-count', '1');
     expect(find.text('将从 2 个条目移除 3 个历史版本。此操作不可撤销。'), findsOneWidget);
     expect(api.settingsCommits, isEmpty);
+    expect(find.byType(KModalScrim), findsOneWidget);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pumpAndSettle();
     final input = t.widget<EditableText>(field('history-count'));
@@ -292,6 +293,16 @@ void main() {
     expect(
       t.widget<KSwitchRow>(settingsKey('library-settings-recycle')).onChanged,
       isNull,
+    );
+    final feedback = find
+        .ancestor(
+          of: find.text('密码库已被其他应用修改。请重新加载最新库。'),
+          matching: find.byType(DecoratedBox),
+        )
+        .first;
+    expect(
+      t.getRect(settingsKey('library-settings-reload')).top,
+      greaterThan(t.getRect(feedback).bottom),
     );
     await tapSettings(t, 'library-settings-reload');
     expect(api.reloaded, ['fixture-session']);

@@ -16,6 +16,7 @@ import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
 import 'package:keelune/ui/glyphs.dart';
+import 'package:keelune/ui/settings_section.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -324,6 +325,13 @@ void main() {
         for (final style in ColorStyleView.values)
           tester.getRect(keyed('settings-palette-${style.name}')),
       ];
+      if (compact) {
+        final backIcon = find.descendant(
+          of: keyed('settings-back'),
+          matching: find.byType(GlyphIcon),
+        );
+        expect(tester.getTopLeft(backIcon).dx, closeTo(cards.first.left, 1));
+      }
       final columns = compact ? 2 : 3;
       for (final (index, card) in cards.indexed) {
         final firstInRow = cards[index - index % columns];
@@ -465,6 +473,11 @@ void main() {
     );
     await select(tester, 'credentials');
     final field = keyed('library-current-password');
+    final card = tester.getRect(
+      find.ancestor(of: field, matching: find.byType(SettingsRows)).first,
+    );
+    final label = tester.getRect(find.text('当前主密码'));
+    expect(label.top - card.top, closeTo(label.left - card.left, 1));
     await tester.enterText(
       find.descendant(of: field, matching: find.byType(EditableText)),
       'fixture',

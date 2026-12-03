@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keelune/theme/theme.dart' show KSpace;
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -75,6 +76,14 @@ void main() {
           expect(api.discarded, hasLength(1));
           expect(api.reloaded, isEmpty);
           expect(find.text('重新加载最新库'), findsOneWidget);
+          final rect = t.getRect(banner);
+          expect(rect.top, KSpace.md);
+          expect(rect.left, KSpace.md);
+          expect(t.view.physicalSize.width - rect.right, KSpace.md);
+          expect(
+            t.widget<Container>(banner).padding,
+            const EdgeInsets.all(KSpace.md),
+          );
         }
       });
     }
