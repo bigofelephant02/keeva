@@ -7,7 +7,14 @@ import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:material_ui/material_ui.dart'
-    show DecoratedBox, EditableText, FontWeight, Size, SizedBox, Text;
+    show
+        DecoratedBox,
+        EditableText,
+        FontWeight,
+        Size,
+        SizedBox,
+        Text,
+        TextAlign;
 
 import 'support/library_settings_harness.dart';
 import 'support/structure_fixture.dart';
@@ -121,6 +128,16 @@ void main() {
       section: 'history',
       size: const Size(390, 844),
       textScale: 1.3,
+    );
+    final countInput = settingsKey('library-settings-history-count');
+    expect(
+      t.getSize(countInput).width,
+      t.getSize(settingsKey('library-settings-history-size')).width,
+    );
+    expect(t.getCenter(countInput).dy, t.getCenter(find.text('每个条目最多保留')).dy);
+    expect(
+      t.widget<EditableText>(field('history-count')).textAlign,
+      TextAlign.end,
     );
     await submit(t, 'history-count', '1');
     expect(find.text('将从 2 个条目移除 3 个历史版本。此操作不可撤销。'), findsOneWidget);
@@ -303,6 +320,10 @@ void main() {
     expect(
       t.getRect(settingsKey('library-settings-reload')).top,
       greaterThan(t.getRect(feedback).bottom),
+    );
+    expect(
+      t.getRect(feedback).top,
+      greaterThan(t.getRect(settingsKey('library-settings-recycle')).bottom),
     );
     await tapSettings(t, 'library-settings-reload');
     expect(api.reloaded, ['fixture-session']);

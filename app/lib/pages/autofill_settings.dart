@@ -51,9 +51,8 @@ class _AutofillSettingsState extends State<AutofillSettings> {
     final confirmed = await _confirmation.ask(
       context,
       title: authorized ? '撤销 Chrome 清单目录授权？' : '授权 Chrome 清单目录？',
-      detail: authorized
-          ? '重新授权后可继续自动填充。'
-          : '在系统面板中选择此目录，供 Keelune 写入连接清单。\n$_chromeDirectory',
+      subject: _chromeDirectory,
+      detail: authorized ? '重新授权后可继续自动填充。' : '在系统面板中选择此目录，供 Keelune 写入连接清单。',
       action: authorized ? '撤销授权' : '授权此目录',
       danger: authorized,
     );
@@ -67,7 +66,8 @@ class _AutofillSettingsState extends State<AutofillSettings> {
     final confirmed = await _confirmation.ask(
       context,
       title: '撤销此客户端的配对？',
-      detail: '$label\n此客户端须重新配对才能请求填充。',
+      subject: label,
+      detail: '此客户端须重新配对才能请求填充。',
       action: '撤销配对',
       danger: true,
     );
@@ -203,25 +203,26 @@ class _AutofillRow extends StatelessWidget {
       constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
       child: Padding(
         padding: ui.settingsRowPadding,
-        child: OverflowBar(
-          alignment: MainAxisAlignment.spaceBetween,
+        child: Row(
           spacing: KSpace.md,
-          overflowSpacing: KSpace.sm,
+
           children: [
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: ui.style(ui.type.rowTitle)),
-                if (detail != null)
-                  Text(
-                    detail!,
-                    style: ui.style(
-                      ui.type.caption,
-                      color: ui.colors.onSurfaceVariant,
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: ui.style(KTypeTokens.settingsRowTitle)),
+                  if (detail != null)
+                    Text(
+                      detail!,
+                      style: ui.style(
+                        KTypeTokens.settingsRowSubtitle,
+                        color: ui.colors.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
             ?action,
           ],

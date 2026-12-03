@@ -236,6 +236,16 @@ void main() {
       CredentialKeyFileSelectionView(reference: reference, displayName: name),
     );
     await _openCredentials(t, api, phone: true);
+    final inputWidth = t.getSize(settingsKey('library-current-password')).width;
+    expect(
+      t.getSize(settingsKey('library-credentials-save')).width,
+      inputWidth,
+    );
+    final trigger = find.descendant(
+      of: settingsKey('library-credentials-key-policy'),
+      matching: find.byType(KSelectionTrigger),
+    );
+    expect(t.getSize(trigger).width, inputWidth);
     await _typePassword(t, 'current', 'synthetic-current');
     await _chooseKeyPolicy(t, '生成新密钥文件');
     final save = settingsKey('library-credentials-save');

@@ -24,6 +24,8 @@ enum _Field { name, count, size }
 class LibrarySettingsDetail extends StatefulWidget {
   const LibrarySettingsDetail({
     super.key,
+    required this.compact,
+    required this.contentPadding,
     required this.session,
     required this.settings,
     required this.section,
@@ -38,6 +40,8 @@ class LibrarySettingsDetail extends StatefulWidget {
     this.active = true,
   });
 
+  final bool compact;
+  final EdgeInsetsDirectional contentPadding;
   final String session;
   final LibrarySettingsView settings;
   final LibrarySettingsSection section;
@@ -117,6 +121,14 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
       widget.settings.pendingSettingsReadback == null &&
       widget.settings.pendingCredentialsReadback == null;
 
+  String? _credentialIssue;
+
+  void _credentialChanged() {
+    final issue = _credentials.currentState?._issue;
+    if (_credentialIssue != issue) setState(() => _credentialIssue = issue);
+    _busyChanged();
+  }
+
   void _busyChanged() {
     final busy = _busy;
     if (busy == _reportedBusy) return;
@@ -155,6 +167,10 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
         (_issue == DraftSaveIssueView.readbackUnavailable ||
             _issue == DraftSaveIssueView.busy)) {
       _issue = null;
+    }
+    if (widget.settings.pendingCredentialsReadback !=
+        oldWidget.settings.pendingCredentialsReadback) {
+      _credentialIssue = null;
     }
     for (final field in _Field.values) {
       final latest = _text(field, widget.settings);
@@ -527,141 +543,190 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
     final pending = settings.pendingSettingsReadback;
     final showCredentials =
         widget.section == LibrarySettingsSection.credentials;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (widget.saveBlock case final block?) ...[
-          _librarySaveFeedback(
-            ui,
-            block == SaveBlockKindView.externalModification
-                ? '密码库已被其他应用修改。请重新加载最新库。'
-                : '无法确认上次保存结果。请重新加载最新库。',
-          ),
-          _libraryRecoveryAction(
-            KButton(
-              '重新加载最新库',
-              key: const Key('library-settings-reload'),
-              onPressed: _busy ? null : _reload,
-            ),
-          ),
-          const SizedBox(height: KSpace.md),
-        ],
-        if (!showCredentials &&
-            settings.pendingCredentialsReadback != null) ...[
-          _librarySaveFeedback(ui, '上次更新的解锁凭据仍待核对。'),
-          if (widget.onOpenCredentials case final open?)
-            _libraryRecoveryAction(
-              KButton(
-                '前往核对解锁凭据',
-                key: const Key('library-settings-open-credentials-readback'),
-                onPressed: _busy ? null : open,
-              ),
-            ),
-          const SizedBox(height: KSpace.md),
-        ],
-        if (pending != null || _issue != null) ...[
-          _librarySaveFeedback(
-            ui,
-            pending != null
-                ? draftSaveIssueText(DraftSaveIssueView.readbackUnavailable)
-                : draftSaveIssueText(_issue!),
-          ),
-          if (pending != null)
-            _libraryRecoveryAction(
-              KButton(
-                '重新核对',
-                key: const Key('library-settings-retry'),
-                onPressed: _saving || !widget.writable
-                    ? null
-                    : () => _save(pending, confirmed: true),
-              ),
-            ),
-          if (pending == null && _retryEdit != null && _editable)
-            _libraryRecoveryAction(
-              KButton(
-                '重试保存',
-                key: const Key('library-settings-retry-save'),
-                onPressed: () => _review(_retryEdit!),
-              ),
-            ),
-          const SizedBox(height: KSpace.md),
-        ],
-        if (widget.section == LibrarySettingsSection.general) ...[
-          SettingsRows(
-            children: [
-              _input(ui, _Field.name, '库名', 'name'),
-              _row(
-                ui,
-                '文件名',
-                Text(
-                  widget.fileName,
-                  textAlign: TextAlign.end,
-                  style: ui.style(
-                    ui.type.body,
-                    color: ui.colors.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: KSpace.lg),
-          SettingsSection(
-            title: '回收站',
-            child: SettingsRows(
-              children: [
-                KSwitchRow(
-                  key: const Key('library-settings-recycle'),
-                  fill: Colors.transparent,
-                  title: '启用回收站',
-                  value: settings.recycleEnabled,
-                  onChanged: _editable
-                      ? (v) =>
-                            _review(LibrarySettingsEditView(recycleEnabled: v))
-                      : null,
-                ),
-              ],
-            ),
-          ),
-        ],
-        if (widget.section == LibrarySettingsSection.history) _history(ui),
-        Visibility(
-          visible: showCredentials,
-          maintainState: true,
-          child: SettingsRows(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(KSpace.lg),
-                child: _LibraryCredentialsForm(
-                  key: _credentials,
-                  verifying: settings.pendingCredentialsReadback != null,
-                  enabled:
-                      showCredentials &&
-                      widget.active &&
-                      widget.writable &&
-                      widget.saveBlock == null &&
-                      !_saving &&
-                      pending == null &&
-                      preview == null,
-                  existingKeyFileName: widget.keyFileName,
-                  onStateChanged: _busyChanged,
-                  onSaved: () =>
-                      showToast(context, '已更新凭据', tone: KToastTone.success),
-                  onPickKeyFile: () => _selectCredentialKeyFile(
-                    workspacePickCredentialKeyFile(session: session),
-                  ),
-                  onGenerateKeyFile: () => _selectCredentialKeyFile(
-                    workspaceGenerateCredentialKeyFile(session: session),
-                  ),
-                  onReleaseKeyFile: (reference) =>
-                      _releaseCredentialKeyFile(host, session, reference),
-                  onSubmit: _saveCredential,
-                  onVerify: _verifyCredential,
-                ),
-              ),
-            ],
+    final feedback = <Widget>[
+      if (widget.saveBlock case final block?) ...[
+        _librarySaveFeedback(
+          ui,
+          block == SaveBlockKindView.externalModification
+              ? '密码库已被其他应用修改。请重新加载最新库。'
+              : '无法确认上次保存结果。请重新加载最新库。',
+        ),
+        _libraryRecoveryAction(
+          KButton(
+            '重新加载最新库',
+            key: const Key('library-settings-reload'),
+            onPressed: _busy ? null : _reload,
           ),
         ),
       ],
+      if (!showCredentials && settings.pendingCredentialsReadback != null) ...[
+        _librarySaveFeedback(ui, '上次更新的解锁凭据仍待核对。'),
+        if (widget.onOpenCredentials case final open?)
+          _libraryRecoveryAction(
+            KButton(
+              '前往核对解锁凭据',
+              key: const Key('library-settings-open-credentials-readback'),
+              onPressed: _busy ? null : open,
+            ),
+          ),
+      ],
+      if (pending != null || _issue != null) ...[
+        _librarySaveFeedback(
+          ui,
+          pending != null
+              ? draftSaveIssueText(DraftSaveIssueView.readbackUnavailable)
+              : draftSaveIssueText(_issue!),
+        ),
+        if (pending != null)
+          _libraryRecoveryAction(
+            KButton(
+              '重新核对',
+              key: const Key('library-settings-retry'),
+              onPressed: _saving || !widget.writable
+                  ? null
+                  : () => _save(pending, confirmed: true),
+            ),
+          ),
+        if (pending == null && _retryEdit != null && _editable)
+          _libraryRecoveryAction(
+            KButton(
+              '重试保存',
+              key: const Key('library-settings-retry-save'),
+              onPressed: () => _review(_retryEdit!),
+            ),
+          ),
+      ],
+      if (showCredentials)
+        if ((_credentialIssue ??
+                (settings.pendingCredentialsReadback != null
+                    ? '暂时无法确认保存结果'
+                    : null))
+            case final issue?)
+          _librarySaveFeedback(ui, issue),
+    ];
+    return LayoutBuilder(
+      builder: (context, limits) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              key: PageStorageKey((widget.session, widget.section)),
+              primary: false,
+              padding: widget.contentPadding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.section == LibrarySettingsSection.general) ...[
+                    SettingsRows(
+                      children: [
+                        _input(ui, _Field.name, '库名', 'name'),
+                        _row(
+                          ui,
+                          '文件名',
+                          Text(
+                            widget.fileName,
+                            textAlign: TextAlign.end,
+                            style: ui.style(
+                              ui.type.body,
+                              color: ui.colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: KSpace.lg),
+                    SettingsSection(
+                      title: '回收站',
+                      child: SettingsRows(
+                        children: [
+                          KSwitchRow(
+                            key: const Key('library-settings-recycle'),
+                            fill: Colors.transparent,
+                            title: '启用回收站',
+                            value: settings.recycleEnabled,
+                            onChanged: _editable
+                                ? (v) => _review(
+                                    LibrarySettingsEditView(recycleEnabled: v),
+                                  )
+                                : null,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (widget.section == LibrarySettingsSection.history)
+                    _history(ui),
+                  Visibility(
+                    visible: showCredentials,
+                    maintainState: true,
+                    child: SettingsRows(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(
+                            KSpace.settingsCredentialCardInset,
+                          ),
+                          child: _LibraryCredentialsForm(
+                            key: _credentials,
+                            compact: widget.compact,
+                            verifying:
+                                settings.pendingCredentialsReadback != null,
+                            enabled:
+                                showCredentials &&
+                                widget.active &&
+                                widget.writable &&
+                                widget.saveBlock == null &&
+                                !_saving &&
+                                pending == null &&
+                                preview == null,
+                            existingKeyFileName: widget.keyFileName,
+                            onStateChanged: _credentialChanged,
+                            onSaved: () => showToast(
+                              context,
+                              '已更新凭据',
+                              tone: KToastTone.success,
+                            ),
+                            onPickKeyFile: () => _selectCredentialKeyFile(
+                              workspacePickCredentialKeyFile(session: session),
+                            ),
+                            onGenerateKeyFile: () => _selectCredentialKeyFile(
+                              workspaceGenerateCredentialKeyFile(
+                                session: session,
+                              ),
+                            ),
+                            onReleaseKeyFile: (reference) =>
+                                _releaseCredentialKeyFile(
+                                  host,
+                                  session,
+                                  reference,
+                                ),
+                            onSubmit: _saveCredential,
+                            onVerify: _verifyCredential,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (feedback.isNotEmpty)
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight:
+                    limits.maxHeight * KLayout.settingsFeedbackMaxFraction,
+              ),
+              child: SingleChildScrollView(
+                primary: false,
+                padding: widget.contentPadding.copyWith(top: KSpace.sm),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: feedback,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -707,6 +772,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
       semanticLabel: unit == null ? label : '$label（$unit）',
       enabled: _editable,
       hint: unit != null ? '不限' : null,
+      textAlign: unit == null ? TextAlign.start : TextAlign.end,
       keyboardType: unit == null
           ? TextInputType.text
           : TextInputType.numberWithOptions(decimal: field == _Field.size),
@@ -726,59 +792,64 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
       unit == null
           ? input
           : Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Flexible(child: input),
-                const SizedBox(width: KSpace.sm),
-                Text(
-                  unit,
-                  style: ui.style(
-                    ui.type.caption,
-                    color: ui.colors.onSurfaceVariant,
+                SizedBox(width: KControlShared.numberFieldWidth, child: input),
+                const SizedBox(width: KSpace.related),
+                Flexible(
+                  child: Text(
+                    unit,
+                    style: ui.style(
+                      ui.type.caption,
+                      color: ui.colors.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ],
             ),
+      name: field == _Field.name,
     );
   }
 
-  Widget _row(KUi ui, String label, Widget value) => ConstrainedBox(
-    constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
-    child: Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: LayoutBuilder(
-        builder: (context, limits) {
-          final padding = ui.settingsRowPadding;
-          final stacked =
-              limits.maxWidth - padding.horizontal <
-              KLayout.settingsAppearanceNarrow;
-          final caption = Text(
-            label,
-            style: ui
-                .style(ui.type.rowTitle)
-                .copyWith(fontWeight: FontWeight.w600),
-          );
-          return Padding(
-            padding: stacked
-                ? padding.copyWith(top: KSpace.sm, bottom: KSpace.sm)
-                : padding,
-            child: stacked
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: KSpace.sm,
-                    children: [caption, value],
-                  )
-                : Row(
-                    spacing: KSpace.md,
-                    children: [
-                      Expanded(child: caption),
-                      Expanded(child: value),
-                    ],
+  Widget _row(KUi ui, String label, Widget value, {bool name = false}) {
+    final stacked = name && widget.compact;
+    final caption = Text(label, style: ui.style(KTypeTokens.settingsRowTitle));
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
+      child: Padding(
+        padding: stacked
+            ? ui.settingsRowPadding.copyWith(top: KSpace.sm, bottom: KSpace.sm)
+            : ui.settingsRowPadding,
+        child: stacked
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: KSpace.xs,
+                children: [caption, value],
+              )
+            : Row(
+                spacing: KSpace.md,
+                children: [
+                  Expanded(child: caption),
+                  Expanded(
+                    flex: name ? 2 : 1,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: name
+                          ? ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                maxWidth: KLayout.settingsNameInputMax,
+                              ),
+                              child: value,
+                            )
+                          : value,
+                    ),
                   ),
-          );
-        },
+                ],
+              ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 Widget _librarySaveFeedback(KUi ui, String issue) => Semantics(

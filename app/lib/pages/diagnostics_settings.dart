@@ -151,57 +151,64 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
           title: '已保留的日志',
           child: SettingsRows(
             children: [
-              Padding(
-                padding: ui.settingsRowPadding,
-                child: OverflowBar(
-                  alignment: MainAxisAlignment.spaceBetween,
-                  spacing: KSpace.md,
-                  overflowSpacing: KSpace.sm,
-                  children: [
-                    Text(
-                      _status.clearing
-                          ? '正在清除诊断日志…'
-                          : switch (_status.hasLogs) {
-                              true => '已有诊断日志',
-                              false => '暂无诊断日志',
-                              null => '无法读取本机诊断日志。',
-                            },
-                      style: ui.style(ui.type.rowTitle),
-                    ),
-                    Wrap(
-                      spacing: KSpace.sm,
-                      runSpacing: KSpace.sm,
-                      children: [
-                        KButton(
-                          '导出日志…',
-                          key: const Key('diagnostics-export'),
-                          kind: KButtonKind.neutral,
-                          onPressed: canUseLogs ? _export : null,
-                        ),
-                        KButton(
-                          '清除日志',
-                          key: const Key('diagnostics-clear'),
-                          kind: KButtonKind.neutral,
-                          onPressed: canUseLogs ? _clear : null,
-                        ),
-                      ],
-                    ),
-                  ],
+              ConstrainedBox(
+                constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
+                child: Padding(
+                  padding: ui.settingsRowPadding,
+                  child: OverflowBar(
+                    alignment: MainAxisAlignment.spaceBetween,
+                    spacing: KSpace.md,
+                    overflowSpacing: KSpace.sm,
+                    children: [
+                      Text(
+                        _status.clearing
+                            ? '正在清除诊断日志…'
+                            : switch (_status.hasLogs) {
+                                true => '已有诊断日志',
+                                false => '暂无诊断日志',
+                                null => '无法读取本机诊断日志。',
+                              },
+                        style: ui.style(KTypeTokens.settingsRowTitle),
+                      ),
+                      Wrap(
+                        spacing: KSpace.sm,
+                        runSpacing: KSpace.sm,
+                        children: [
+                          KButton(
+                            '导出日志…',
+                            key: const Key('diagnostics-export'),
+                            kind: KButtonKind.neutral,
+                            onPressed: canUseLogs ? _export : null,
+                          ),
+                          KButton(
+                            '清除日志',
+                            key: const Key('diagnostics-clear'),
+                            kind: KButtonKind.neutral,
+                            onPressed: canUseLogs ? _clear : null,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
           ),
         ),
-        if (_feedback case final message?) ...[
-          const SizedBox(height: KSpace.md),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              message,
-              style: ui.style(ui.type.body, color: ui.colors.onSurfaceVariant),
+        if (_feedback case final message?)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: KSpace.md),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                message,
+                style: ui.style(
+                  ui.type.body,
+                  color: ui.colors.onSurfaceVariant,
+                ),
+              ),
             ),
           ),
-        ],
       ],
     );
   }

@@ -231,6 +231,7 @@ void main() {
     String? quickUnlockMethod = 'Touch ID',
     TargetPlatform platform = TargetPlatform.macOS,
     double textScale = 1,
+    WindowInsets insets = WindowInsets.zero,
   }) async {
     api.biometric = switch (quickUnlockMethod) {
       'Touch ID' => BiometricMethod.touchId,
@@ -261,7 +262,7 @@ void main() {
           child: MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(textScaler: TextScaler.linear(textScale)),
-            child: child!,
+            child: KWindowChrome.host(insets: insets, child: child!),
           ),
         ),
         home: pushSettings ? const SizedBox.shrink() : settings,
@@ -319,7 +320,10 @@ void main() {
         of: keyed('settings-detail-appearance'),
         matching: find.byType(Text),
       );
-      expect(tester.widget<Text>(heading).style?.fontWeight, FontWeight.w600);
+      expect(
+        tester.widget<Text>(heading).style?.fontWeight,
+        KTypeTokens.settingsTitle.weight,
+      );
 
       final cards = [
         for (final style in ColorStyleView.values)
@@ -356,11 +360,26 @@ void main() {
     });
   }
 
-  testWidgets('桌面返回与详情标题对齐并关闭设置', (tester) async {
-    await pump(tester, pushSettings: true);
+  testWidgets('双栏关闭按钮在详情标题右侧', (tester) async {
+    const controls = Rect.fromLTWH(780, 0, 120, 48);
+    await pump(
+      tester,
+      pushSettings: true,
+      insets: const WindowInsets(
+        topInset: 48,
+        extendsIntoTitlebar: true,
+        controlRects: [controls],
+      ),
+    );
     final back = keyed('settings-return');
     final heading = keyed('settings-detail-appearance');
     expect(tester.getCenter(back).dy, tester.getCenter(heading).dy);
+    expect(
+      tester.getTopLeft(back).dx,
+      greaterThanOrEqualTo(tester.getTopRight(heading).dx),
+    );
+    expect(tester.getRect(back).overlaps(controls), isFalse);
+    expect(tester.getRect(back).top, greaterThanOrEqualTo(controls.bottom));
     await tester.tap(back);
     await tester.pumpAndSettle();
     expect(find.byType(AppSettingsPage), findsNothing);

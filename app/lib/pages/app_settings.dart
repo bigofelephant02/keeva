@@ -422,7 +422,10 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                             excluding: !showDetail,
                             child: ColoredBox(
                               color: ui.liquid
-                                  ? ui.colors.surface.withValues(alpha: .28)
+                                  ? ui.colors.surface.withValues(
+                                      alpha:
+                                          KStateOpacity.settingsDetailSurface,
+                                    )
                                   : ui.colors.surface,
                               child: Stack(
                                 fit: StackFit.expand,
@@ -497,7 +500,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
     final chrome = KWindowChrome.directionalPaddingOf(context);
     final vertical = ui.touch ? KSpace.xl : KSpace.lg;
     final (horizontal, endInset) = switch ((compact, ui.touch)) {
-      (true, _) => (ui.metrics.pageInset, chrome.end),
+      (true, _) => (KSpace.compactSettingsInset, chrome.end),
       (false, true) => (KSpace.md, 0.0),
       (false, false) => (KSpace.sm, KStroke.border),
     };
@@ -581,7 +584,12 @@ class AppSettingsPageState extends State<AppSettingsPage> {
         for (final (index, category) in items.indexed) ...[
           if (index != 0)
             compact
-                ? Divider(height: KStroke.border, color: ui.colors.outline)
+                ? Divider(
+                    height: KStroke.border,
+                    indent: KSpace.settingsCategoryDividerStart,
+                    endIndent: KSpace.settingsCategoryDividerEnd,
+                    color: ui.colors.outline,
+                  )
                 : const SizedBox(height: KSpace.xs),
           _categoryItem(ui, category, compact),
         ],
@@ -611,7 +619,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: style.copyWith(fontWeight: FontWeight.w600),
+                    style: style.copyWith(fontWeight: KTypeTokens.semibold),
                   ),
                 ),
                 if (readOnly)
@@ -631,7 +639,12 @@ class AppSettingsPageState extends State<AppSettingsPage> {
             ),
           ),
         ),
-        compact ? SettingsRows(children: [rows]) : rows,
+        compact
+            ? SettingsRows(
+                radius: KRadius.settingsCategoryGroup,
+                children: [rows],
+              )
+            : rows,
       ],
     );
   }
@@ -654,13 +667,13 @@ class AppSettingsPageState extends State<AppSettingsPage> {
 
   Widget _detail(KUi ui, bool compact, bool showBack) {
     final chrome = KWindowChrome.directionalPaddingOf(context);
-    final inset = ui.metrics.pageInset;
+    final inset = compact ? KSpace.compactSettingsInset : KSpace.settingsInset;
     final routeBack = !compact && Navigator.canPop(context);
     final contentPadding = EdgeInsetsDirectional.fromSTEB(
       inset + (compact ? chrome.start : 0),
       KSpace.xs,
       inset + chrome.end,
-      inset + chrome.bottom,
+      KSpace.lg + chrome.bottom,
     );
     return Align(
       alignment: AlignmentDirectional.topStart,
@@ -675,9 +688,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                     (compact ? chrome.start : 0),
                 KWindowChrome.topBarSpacing(
                   context,
-                  fallback: showBack
-                      ? KSpace.sm
-                      : (ui.touch ? KSpace.xl : KSpace.lg),
+                  fallback: !compact && !ui.touch ? KSpace.rowGap : KSpace.xs,
                 ),
                 inset + chrome.end,
                 KSpace.sm,
@@ -696,14 +707,6 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                         onPressed: _settingsBusy ? null : _returnToCategories,
                       ),
                       const SizedBox(width: KSpace.sm),
-                    ] else if (routeBack) ...[
-                      KIconAction(
-                        key: const Key('settings-return'),
-                        label: '关闭设置',
-                        glyph: Glyph.close,
-                        onPressed: _leaveRoute,
-                      ),
-                      const SizedBox(width: KSpace.sm),
                     ],
                     Expanded(
                       child: Focus(
@@ -713,15 +716,20 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                           header: true,
                           child: Text(
                             _selected.title,
-                            style: ui.touch
-                                ? ui
-                                      .style(ui.type.title)
-                                      .copyWith(fontWeight: FontWeight.w600)
-                                : ui.style(KTypeTokens.dialogTitle),
+                            style: ui.style(KTypeTokens.settingsTitle),
                           ),
                         ),
                       ),
                     ),
+                    if (routeBack) ...[
+                      const SizedBox(width: KSpace.sm),
+                      KIconAction(
+                        key: const Key('settings-return'),
+                        label: '关闭设置',
+                        glyph: Glyph.close,
+                        onPressed: _leaveRoute,
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -761,29 +769,26 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                       offstage: _selected.section == null,
                       child: ExcludeFocus(
                         excluding: _selected.section == null,
-                        child: SingleChildScrollView(
-                          key: PageStorageKey((_session, section)),
-                          primary: false,
-                          padding: contentPadding,
-                          child: LibrarySettingsDetail(
-                            key: _libraryKey,
-                            session: _session!,
-                            settings: _library!,
-                            section: section,
-                            active:
-                                _selected.section != null &&
-                                (!compact || showBack),
-                            writable: _writable,
-                            saveBlock: _saveBlock,
-                            host: widget.host,
-                            fileName: _access.target!.fileName,
-                            keyFileName: _access.target!.keyFileName,
-                            onRefresh: _refresh,
-                            onOpenCredentials: () =>
-                                _openCategory(_Category.credentials),
-                            onBusyChanged: (busy) =>
-                                setState(() => _libraryBusy = busy),
-                          ),
+                        child: LibrarySettingsDetail(
+                          compact: compact,
+                          contentPadding: contentPadding,
+                          key: _libraryKey,
+                          session: _session!,
+                          settings: _library!,
+                          section: section,
+                          active:
+                              _selected.section != null &&
+                              (!compact || showBack),
+                          writable: _writable,
+                          saveBlock: _saveBlock,
+                          host: widget.host,
+                          fileName: _access.target!.fileName,
+                          keyFileName: _access.target!.keyFileName,
+                          onRefresh: _refresh,
+                          onOpenCredentials: () =>
+                              _openCategory(_Category.credentials),
+                          onBusyChanged: (busy) =>
+                              setState(() => _libraryBusy = busy),
                         ),
                       ),
                     ),
@@ -1116,7 +1121,7 @@ class _PalettePreview extends StatelessWidget {
                 child: ColoredBox(
                   color: colors.container,
                   child: Padding(
-                    padding: const EdgeInsets.all(KSpace.sm),
+                    padding: const EdgeInsets.all(KSpace.settingsPaletteInset),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -1136,7 +1141,7 @@ class _PalettePreview extends StatelessWidget {
                 child: ColoredBox(
                   color: colors.surface,
                   child: Padding(
-                    padding: const EdgeInsets.all(KSpace.sm),
+                    padding: const EdgeInsets.all(KSpace.settingsPaletteInset),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -1158,7 +1163,7 @@ class _PalettePreview extends StatelessWidget {
                               Expanded(
                                 child: _PreviewMark(
                                   color: color,
-                                  height: KIconSize.md,
+                                  height: KLayout.settingsPaletteSwatchHeight,
                                 ),
                               ),
                             ],

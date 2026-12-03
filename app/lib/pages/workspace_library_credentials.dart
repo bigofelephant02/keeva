@@ -8,6 +8,7 @@ typedef _CredentialSaveResult = ({String? issue, bool verify});
 class _LibraryCredentialsForm extends StatefulWidget {
   const _LibraryCredentialsForm({
     super.key,
+    required this.compact,
     required this.enabled,
     required this.existingKeyFileName,
     required this.onStateChanged,
@@ -20,6 +21,7 @@ class _LibraryCredentialsForm extends StatefulWidget {
     required this.verifying,
   });
 
+  final bool compact;
   final bool enabled;
   final bool verifying;
   final String? existingKeyFileName;
@@ -117,7 +119,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
     final visible = _editable && _visible.contains(controller);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: KSpace.labelField,
+      spacing: KSpace.settingsCredentialFieldGap,
       children: [
         Text(label, style: ui.style(ui.type.fieldLabel)),
         KInputSurface(
@@ -168,8 +170,10 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
     final label = options[_policy]!;
     return Column(
       key: const Key('library-credentials-key-policy'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: KSpace.labelField,
+      crossAxisAlignment: widget.compact
+          ? CrossAxisAlignment.stretch
+          : CrossAxisAlignment.start,
+      spacing: KSpace.settingsCredentialFieldGap,
       children: [
         Text('密钥文件', style: ui.style(ui.type.fieldLabel)),
         KMenuAnchor(
@@ -180,6 +184,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
             label: label,
             semanticLabel: '密钥文件，$label',
             field: true,
+            fullWidth: widget.compact,
             open: _policyMenuOpen,
             muted: !_editable,
             focusNode: _policyFocus,
@@ -390,7 +395,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
     final picked = _picked;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: KSpace.fieldGap,
+      spacing: KSpace.settingsCredentialGap,
       children: [
         if (!widget.verifying) ...[
           _passwordField(
@@ -401,31 +406,48 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
             hint: '输入当前主密码',
             onSubmitted: (_) => _newFocus.requestFocus(),
           ),
-          Divider(height: KStroke.border, color: ui.colors.outline),
-          _passwordField(
-            label: '新主密码',
-            key: 'library-new-password',
-            hint: '不修改可留空',
-            controller: _new,
-            focusNode: _newFocus,
-            onSubmitted: (_) => _confirmationFocus.requestFocus(),
-            supporting: KStrengthMeter(empty: _new.text.isEmpty, score: _score),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border.symmetric(
+                horizontal: BorderSide(color: ui.colors.outline),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: KSpace.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: KSpace.settingsCredentialGap,
+                children: [
+                  _passwordField(
+                    label: '新主密码',
+                    key: 'library-new-password',
+                    hint: '不修改可留空',
+                    controller: _new,
+                    focusNode: _newFocus,
+                    onSubmitted: (_) => _confirmationFocus.requestFocus(),
+                    supporting: KStrengthMeter(
+                      empty: _new.text.isEmpty,
+                      score: _score,
+                    ),
+                  ),
+                  _passwordField(
+                    label: '确认新主密码',
+                    key: 'library-confirm-password',
+                    hint: '再次输入新主密码',
+                    controller: _confirmation,
+                    focusNode: _confirmationFocus,
+                    onSubmitted: (_) {
+                      if (_needsKeyFile && _picked == null) {
+                        _keyFileFocus.requestFocus();
+                      } else {
+                        unawaited(_requestSubmit());
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
           ),
-          _passwordField(
-            label: '确认新主密码',
-            key: 'library-confirm-password',
-            hint: '再次输入新主密码',
-            controller: _confirmation,
-            focusNode: _confirmationFocus,
-            onSubmitted: (_) {
-              if (_needsKeyFile && _picked == null) {
-                _keyFileFocus.requestFocus();
-              } else {
-                unawaited(_requestSubmit());
-              }
-            },
-          ),
-          Divider(height: KStroke.border, color: ui.colors.outline),
           _keyPolicyField(ui),
           if (_needsKeyFile) ...[
             KFileButton(
@@ -469,21 +491,21 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
               ),
             ),
         ],
-        if ((_issue ?? (widget.verifying ? '暂时无法确认保存结果' : null))
-            case final issue?)
-          _librarySaveFeedback(ui, issue),
         Align(
           alignment: AlignmentDirectional.centerEnd,
-          child: KButton(
-            widget.verifying ? '重新核对' : '更新凭据',
-            key: const Key('library-credentials-save'),
-            kind: KButtonKind.primary,
-            busy: _saving,
-            focusNode: _verifyFocus,
-            onPressed:
-                widget.enabled && !busy && (widget.verifying || _canSubmit)
-                ? _requestSubmit
-                : null,
+          child: SizedBox(
+            width: widget.compact ? double.infinity : null,
+            child: KButton(
+              widget.verifying ? '重新核对' : '更新凭据',
+              key: const Key('library-credentials-save'),
+              kind: KButtonKind.primary,
+              busy: _saving,
+              focusNode: _verifyFocus,
+              onPressed:
+                  widget.enabled && !busy && (widget.verifying || _canSubmit)
+                  ? _requestSubmit
+                  : null,
+            ),
           ),
         ),
       ],

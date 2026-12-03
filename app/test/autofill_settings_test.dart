@@ -103,6 +103,9 @@ void main() {
 
   testWidgets('开关、目录授权和撤销均采用 Rust 回执', (t) async {
     await open(t);
+    final path = find.textContaining('NativeMessagingHosts');
+    final action = settingsKey('autofill-directory');
+    expect(t.getTopRight(path).dx, lessThan(t.getTopLeft(action).dx));
     expect(
       t.widget<KButton>(settingsKey('autofill-directory')).onPressed,
       isNull,
