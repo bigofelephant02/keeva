@@ -90,21 +90,20 @@ extension on _WorkspaceState {
                         Text(
                           '回收站 ›',
                           semanticsLabel: '回收站',
-                          style: ui.style(
-                            ui.type.caption,
-                            color: c.onSurfaceVariant,
-                          ),
+                          style: ui
+                              .style(ui.type.caption, color: c.onSurfaceVariant)
+                              .copyWith(fontWeight: FontWeight.w500),
                         ),
                       Flexible(
                         child: Text(
                           _scopeTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: ui.style(
-                            recycledGroup
-                                ? KTypeTokens.workspaceListHeading
-                                : ui.type.title,
-                          ),
+                          style: recycledGroup
+                              ? ui.style(KTypeTokens.dialogTitle)
+                              : ui
+                                    .style(ui.type.title)
+                                    .copyWith(fontWeight: FontWeight.w600),
                         ),
                       ),
                     ],
@@ -366,7 +365,7 @@ extension on _WorkspaceState {
                                 section,
                                 key: ValueKey('workspace-section-$section'),
                                 style: ui.style(
-                                  ui.type.caption,
+                                  KTypeTokens.workspaceListSection,
                                   color: c.onSurfaceVariant,
                                 ),
                               ),
@@ -413,10 +412,13 @@ extension on _WorkspaceState {
                               '${page.groups.length} 个分组',
                             '${page.total} 个条目',
                           ].join(' · '),
-                          style: ui.style(
-                            ui.type.caption,
-                            color: c.onSurfaceVariant,
-                          ),
+                          style: ui
+                              .style(ui.type.caption, color: c.onSurfaceVariant)
+                              .copyWith(
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                         ),
                       ),
                     ),
@@ -430,7 +432,13 @@ extension on _WorkspaceState {
                       ),
                       Text(
                         '${_page + 1} / ${page.pages}',
-                        style: ui.style(ui.type.caption),
+                        style: ui
+                            .style(ui.type.caption)
+                            .copyWith(
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                       ),
                       RotatedBox(
                         quarterTurns: 2,
@@ -774,14 +782,12 @@ class _EntryBadgeState extends State<_EntryBadge> {
           child: Text(
             initial,
             maxLines: 1,
-            style: ui
-                .style(
-                  widget.large
-                      ? KTypeTokens.workspaceEntryHeading
-                      : KTypeTokens.workspaceHeading,
-                  color: inverted ? solid : ink,
-                )
-                .copyWith(fontWeight: FontWeight.w700),
+            style: ui.style(
+              widget.large
+                  ? KTypeTokens.workspaceEntryHeading
+                  : KTypeTokens.workspaceHeading,
+              color: inverted ? solid : ink,
+            ),
           ),
         ),
       );

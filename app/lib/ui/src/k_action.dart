@@ -237,6 +237,7 @@ class KButton extends StatelessWidget {
     this.busy = false,
     this.form = false,
     this.confirmation = false,
+    this.textRole,
     this.invertOnHover = false,
     this.capsule = false,
     this.reserveLabel,
@@ -250,6 +251,7 @@ class KButton extends StatelessWidget {
   final String? reserveLabel;
   final VoidCallback? onPressed;
   final KButtonKind kind;
+  final KTypeRole? textRole;
   final IconData? icon;
   final Glyph? glyph, trailingGlyph;
   final FocusNode? focusNode;
@@ -450,14 +452,12 @@ class KButton extends StatelessWidget {
 
   Widget _body(BuildContext context, KUi ui, Color ink) {
     final m = ui.metrics;
-    final role = confirmation ? ui.type.confirmAction : ui.type.control;
+    final role = confirmation
+        ? ui.type.confirmAction
+        : textRole ?? ui.type.control;
     final textStyle = ui
         .style(role, color: ink)
-        .copyWith(
-          fontWeight: _tinted || (!confirmation && kind == KButtonKind.primary)
-              ? FontWeight.w500
-              : null,
-        );
+        .copyWith(fontWeight: confirmation ? role.weight : FontWeight.w500);
     final line = ui.line(role);
     final extent = confirmation
         ? max(

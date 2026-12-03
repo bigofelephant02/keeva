@@ -498,13 +498,14 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
               itemCount: versions.length,
               itemBuilder: (context, index) {
                 final version = versions[index];
+                final selected = index == _selected;
                 final title = _historyDate(version);
                 final count = version.attachmentCount;
                 final subtitle = '$count 个附件';
                 return KListAction(
                   key: Key('history-version-$index'),
-                  focusNode: index == _selected ? _versionFocus : null,
-                  selected: index == _selected,
+                  focusNode: selected ? _versionFocus : null,
+                  selected: selected,
                   label: count > BigInt.zero ? '$title，$subtitle' : title,
                   onPressed: () => _select(index),
                   child: Padding(
@@ -512,13 +513,30 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(title, style: ui.style(ui.type.rowTitle)),
+                        Text(
+                          title,
+                          style: ui
+                              .style(
+                                ui.type.rowTitle,
+                                color: selected
+                                    ? ui.colors.onPrimaryContainer
+                                    : ui.colors.onSurface,
+                              )
+                              .copyWith(
+                                fontWeight: selected ? FontWeight.w600 : null,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                        ),
                         if (count > BigInt.zero)
                           Text(
                             subtitle,
                             style: ui.style(
                               ui.type.caption,
-                              color: ui.colors.onSurfaceVariant,
+                              color: selected
+                                  ? ui.colors.onPrimaryContainer
+                                  : ui.colors.onSurfaceVariant,
                             ),
                           ),
                       ],
@@ -731,7 +749,11 @@ class _WorkspaceHistoryDetailState extends State<_WorkspaceHistoryDetail> {
               Expanded(
                 child: Text(
                   _historyDate(widget.version),
-                  style: ui.style(ui.type.section),
+                  style: ui
+                      .style(KTypeTokens.workspaceHeading)
+                      .copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                 ),
               ),
               if (widget.onDelete case final delete?)
@@ -793,7 +815,12 @@ class _WorkspaceHistoryDetailState extends State<_WorkspaceHistoryDetail> {
                 ),
                 if (_attachments.isNotEmpty) ...[
                   const SizedBox(height: KSpace.md),
-                  Text('附件', style: ui.style(ui.type.section)),
+                  Text(
+                    '附件',
+                    style: ui
+                        .style(ui.type.control)
+                        .copyWith(fontWeight: FontWeight.w600),
+                  ),
                   const SizedBox(height: KSpace.xs),
                   _workspaceGlassRows(ui, [
                     for (final file in _attachments)

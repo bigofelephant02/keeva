@@ -652,6 +652,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
               _draftTemplates[template]!,
               key: const Key('workspace-draft-template'),
               focusNode: _templateFocus,
+              textRole: ui.type.caption,
               kind: KButtonKind.quiet,
               trailingGlyph: Glyph.chevron,
               onPressed: menu.open,

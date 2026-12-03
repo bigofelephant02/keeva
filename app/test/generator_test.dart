@@ -150,6 +150,13 @@ void main() {
     final copy = workspaceKey('generator-copy');
     final position = t.getCenter(copy) - t.getCenter(panelText('候选密码'));
     await tapWorkspace(t, 'generator-character-exclusions');
+    final ui = KUi.of(t.element(copy));
+    for (final label in ['候选密码', '密码长度', '排除指定字符']) {
+      expect(
+        t.widget<Text>(panelText(label)).style,
+        ui.style(ui.type.fieldLabel, color: ui.colors.onSurfaceVariant),
+      );
+    }
     await tapWorkspace(t, 'generator-exclude-similar');
     final input = find.descendant(
       of: workspaceKey('generator-excluded'),
@@ -256,6 +263,12 @@ void main() {
     expect(api.random.last.length, greaterThan(previous.length));
     expect(api.random.last.length, lessThanOrEqualTo(settings.max));
     expect(api.random.last.session, previous.session);
+    final length = t.widget<Text>(panelText('${api.random.last.length} 个字符'));
+    expect(
+      length.style?.fontFeatures,
+      contains(const FontFeature.tabularFigures()),
+    );
+    expect(length.style?.fontWeight, FontWeight.w600);
     await tapWorkspace(t, 'generator-close');
   });
 

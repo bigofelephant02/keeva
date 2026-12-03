@@ -352,11 +352,22 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
               spacing: KSpace.sm,
               children: [
                 Expanded(
-                  child: Text('密码长度', style: ui.style(ui.type.fieldLabel)),
+                  child: Text(
+                    '密码长度',
+                    style: ui.style(
+                      ui.type.fieldLabel,
+                      color: c.onSurfaceVariant,
+                    ),
+                  ),
                 ),
                 Text(
                   _lengthLabel(_length),
-                  style: ui.style(ui.type.fieldLabel, color: c.primary),
+                  style: ui
+                      .style(ui.type.fieldLabel, color: c.primary)
+                      .copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        fontWeight: FontWeight.w600,
+                      ),
                 ),
               ],
             ),
@@ -437,7 +448,10 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
             value: _excludeSimilar,
             onChanged: (value) => _change(() => _excludeSimilar = value),
           ),
-          Text('排除指定字符', style: ui.style(ui.type.fieldLabel)),
+          Text(
+            '排除指定字符',
+            style: ui.style(ui.type.fieldLabel, color: c.onSurfaceVariant),
+          ),
           KInputSurface(
             key: const Key('generator-excluded'),
             controller: _excluded,

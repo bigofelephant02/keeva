@@ -314,6 +314,11 @@ void main() {
         textScale: 1.3,
       );
       if (compact) await select(tester, 'appearance');
+      final heading = find.descendant(
+        of: keyed('settings-detail-appearance'),
+        matching: find.byType(Text),
+      );
+      expect(tester.widget<Text>(heading).style?.fontWeight, FontWeight.w600);
 
       final cards = [
         for (final style in ColorStyleView.values)

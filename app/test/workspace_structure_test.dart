@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart' show Size, Key;
+import 'package:material_ui/material_ui.dart' show Size, Key, Text;
 
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kSecondaryMouseButton;
@@ -9,7 +9,7 @@ import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/api/workspace_structure.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/ui/ui.dart'
-    show KButton, KConfirmation, KDialogShell, KMenuRow;
+    show KButton, KConfirmation, KDialogShell, KMenuRow, KUi;
 
 import 'support/structure_fixture.dart';
 import 'support/workspace_fixture.dart';
@@ -17,6 +17,26 @@ import 'support/workspace_harness.dart';
 
 class _StructureFixture extends WorkspaceStructureFixture {
   bool recycleEnabled = true;
+  bool failDestination = false;
+
+  @override
+  StructureDestinationPageView
+  crateApiWorkspaceStructureWorkspaceStructureDestinations({
+    required String session,
+    required BigInt reference,
+    String? parent,
+  }) {
+    if (failDestination) {
+      throw const StructureIssueView(
+        kind: StructureIssueKindView.illegalDestination,
+      );
+    }
+    return super.crateApiWorkspaceStructureWorkspaceStructureDestinations(
+      session: session,
+      reference: reference,
+      parent: parent,
+    );
+  }
 
   @override
   LibrarySettingsView crateApiWorkspaceSaveWorkspaceLibrarySettings({
@@ -263,6 +283,26 @@ void main() {
     expect(api.cancelled, [BigInt.from(27)]);
     expect(workspaceKey('copy-Password'), findsOneWidget);
   });
+
+  for (final insidePicker in [false, true]) {
+    testWidgets('移动位置提示采用触控错误样式（已打开选择器=$insidePicker）', (t) async {
+      await mountWorkspace(t, api, size: const Size(390, 844));
+      await tapWorkspace(t, 'entry-synthetic');
+      await tapWorkspace(t, 'workspace-entry-actions');
+      api.failDestination = !insidePicker;
+      addTearDown(() => api.failDestination = false);
+      await tapWorkspace(t, 'workspace-entry-move');
+      if (insidePicker) {
+        api.failDestination = true;
+        await tapWorkspace(t, 'workspace-structure-parent');
+      }
+      final issue = find.text('请选择可用的目标分组');
+      final ui = KUi.of(t.element(issue));
+      final style = t.widget<Text>(issue).style;
+      expect(style?.color, ui.colors.error);
+      expect(style?.fontSize, ui.type.caption.size);
+    });
+  }
 
   testWidgets('桌面移动条目提交 Rust 返回的目标和命令引用', (t) async {
     await mountWorkspace(t, api);

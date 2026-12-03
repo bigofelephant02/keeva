@@ -194,6 +194,19 @@ void main() {
     Rect button(String text) => t.getRect(find.widgetWithText(KButton, text));
     await show(1);
     final subject = find.text('演示条目');
+    final description = find.text('未保存的修改将丢失。');
+    final detail = t.widget<Text>(description).style!;
+    expect(detail.fontSize, KTypeTokens.entrySubtitle.size);
+    expect(
+      detail.color,
+      KUi.of(t.element(description)).colors.onSurfaceVariant,
+    );
+    for (final action in [cancel, save, discard]) {
+      expect(
+        t.widget<Text>(find.text(action)).style?.fontWeight,
+        KUi.of(t.element(subject)).type.confirmAction.weight,
+      );
+    }
     expect(
       t.widget<Text>(subject).style?.fontWeight,
       KTypeTokens.confirmSubject.weight,

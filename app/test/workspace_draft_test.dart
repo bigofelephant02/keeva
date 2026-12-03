@@ -347,6 +347,14 @@ void main() {
     final template = workspaceKey('workspace-draft-template');
     final label = inside(template, find.byType(Text));
     final arrow = inside(template, find.byType(GlyphIcon));
+    final group = inside(
+      workspaceKey('workspace-draft-group'),
+      find.byType(Text),
+    );
+    final groupStyle = t.widget<Text>(group).style!;
+    final templateStyle = t.widget<Text>(label).style!;
+    expect(templateStyle.fontSize, groupStyle.fontSize);
+    expect(templateStyle.height, groupStyle.height);
     expect(t.getBottomRight(label).dx, lessThan(t.getTopLeft(arrow).dx));
     expect(t.widget<GlyphIcon>(arrow).glyph, Glyph.chevron);
     await tapWorkspace(t, 'workspace-draft-template');
@@ -645,8 +653,18 @@ void main() {
     expect(workspaceKey('draft-add-Password'), findsNothing);
     await tapWorkspace(t, 'draft-add-Notes');
     expect(api.updates.last.change.standardField, DraftStandardFieldView.notes);
+    final notes = inside(workspaceKey('draft-field-Notes'), find.text('备注'));
+    final ui = KUi.of(t.element(notes));
+    final fieldLabel = ui
+        .style(ui.type.fieldLabel, color: ui.colors.onSurfaceVariant)
+        .copyWith(fontWeight: FontWeight.w500);
+    expect(t.widget<Text>(notes).style, fieldLabel);
     await tapWorkspace(t, 'draft-remove-Notes');
-    expect(workspaceKey('draft-removed-Notes'), findsOneWidget);
+    final removed = inside(
+      workspaceKey('draft-removed-Notes'),
+      find.text('备注'),
+    );
+    expect(t.widget<Text>(removed).style, fieldLabel);
     expect(find.text('恢复的合成备注'), findsNothing);
     await tapWorkspace(t, 'draft-restore-Notes');
     expect(api.updates.last.change.kind, DraftChangeKindView.restoreField);
@@ -801,7 +819,16 @@ void main() {
     await t.pumpAndSettle();
     expect(t.widget<EditableText>(name).focusNode.hasFocus, isTrue);
     expect(api.updates.single.change.field, '项目别名');
+    final protection = inside(
+      workspaceKey('draft-protect-新字段名称'),
+      find.text('保护'),
+    );
+    final colors = KUi.of(t.element(protection)).colors;
+    expect(t.widget<Text>(protection).style?.color, colors.onSurfaceVariant);
+    expect(t.widget<Text>(protection).style?.fontWeight, FontWeight.w400);
     await tapWorkspace(t, 'draft-protect-新字段名称');
+    expect(t.widget<Text>(protection).style?.color, colors.onSurface);
+    expect(t.widget<Text>(protection).style?.fontWeight, FontWeight.w500);
     expect(api.updates.last.change.field, '新字段名称');
     expect(api.updates.last.change.flag, isTrue);
     expect(t.takeException(), isNull);

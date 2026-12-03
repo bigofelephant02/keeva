@@ -119,7 +119,7 @@ class KCompactSwitch extends StatelessWidget {
                   style: ui
                       .style(ui.type.caption, color: ink)
                       .copyWith(
-                        fontWeight: value ? FontWeight.w600 : FontWeight.w500,
+                        fontWeight: value ? FontWeight.w500 : FontWeight.w400,
                       ),
                 ),
               ),

@@ -244,10 +244,12 @@ class _DraftFieldRow extends StatelessWidget {
           child: field.fixedName
               ? Text(
                   label,
-                  style: ui.style(
-                    ui.type.fieldLabel,
-                    color: ui.colors.onSurfaceVariant,
-                  ),
+                  style: ui
+                      .style(
+                        ui.type.fieldLabel,
+                        color: ui.colors.onSurfaceVariant,
+                      )
+                      .copyWith(fontWeight: FontWeight.w500),
                 )
               : _DraftText(
                   identity: (identity, true),

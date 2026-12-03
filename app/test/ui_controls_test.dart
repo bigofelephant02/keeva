@@ -54,6 +54,26 @@ Widget _form() => Column(
 );
 
 void main() {
+  testWidgets('普通按钮的文字使用中等字重', (t) async {
+    await t.pumpWidget(
+      _host(
+        Wrap(
+          children: [
+            for (final kind in KButtonKind.values)
+              KButton(kind.name, kind: kind, onPressed: () {}),
+          ],
+        ),
+      ),
+    );
+    for (final kind in KButtonKind.values) {
+      expect(
+        t.widget<Text>(find.text(kind.name)).style?.fontWeight,
+        FontWeight.w500,
+        reason: kind.name,
+      );
+    }
+  });
+
   testWidgets('键盘弹出后仍可滚动弹窗正文并操作底栏', (t) async {
     var confirmed = false;
     await t.pumpWidget(

@@ -601,7 +601,10 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
                 Text(
                   widget.fileName,
                   textAlign: TextAlign.end,
-                  style: ui.style(ui.type.body),
+                  style: ui.style(
+                    ui.type.body,
+                    color: ui.colors.onSurfaceVariant,
+                  ),
                 ),
               ),
             ],
@@ -731,7 +734,13 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
               children: [
                 Flexible(child: input),
                 const SizedBox(width: KSpace.sm),
-                Text(unit, style: ui.style(ui.type.caption)),
+                Text(
+                  unit,
+                  style: ui.style(
+                    ui.type.caption,
+                    color: ui.colors.onSurfaceVariant,
+                  ),
+                ),
               ],
             ),
     );
@@ -745,7 +754,12 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
         padding: ui.settingsRowPadding,
         child: LayoutBuilder(
           builder: (context, limits) {
-            final caption = Text(label, style: ui.style(ui.type.rowTitle));
+            final caption = Text(
+              label,
+              style: ui
+                  .style(ui.type.rowTitle)
+                  .copyWith(fontWeight: FontWeight.w600),
+            );
             if (limits.maxWidth < KLayout.settingsAppearanceNarrow) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

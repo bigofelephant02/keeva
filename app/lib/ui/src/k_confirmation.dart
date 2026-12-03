@@ -198,7 +198,13 @@ class KConfirmation extends StatelessWidget {
               ],
               if (detail case final message?) ...[
                 const SizedBox(height: KSpace.sm),
-                Text(message, style: ui.style(ui.type.body)),
+                Text(
+                  message,
+                  style: ui.style(
+                    KTypeTokens.entrySubtitle,
+                    color: ui.colors.onSurfaceVariant,
+                  ),
+                ),
               ],
               const SizedBox(height: KSpace.lg),
               if (triple && compact)

@@ -140,7 +140,12 @@ extension on _WorkspaceDraftEditorState {
                   _fieldLabel(field.name),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ui.style(ui.type.fieldLabel),
+                  style: ui
+                      .style(
+                        ui.type.fieldLabel,
+                        color: ui.colors.onSurfaceVariant,
+                      )
+                      .copyWith(fontWeight: FontWeight.w500),
                 ),
                 Text(
                   '已移除',

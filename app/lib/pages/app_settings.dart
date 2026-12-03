@@ -610,11 +610,11 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                           header: true,
                           child: Text(
                             _selected.title,
-                            style: ui.style(
-                              ui.touch
-                                  ? ui.type.title
-                                  : KTypeTokens.dialogTitle,
-                            ),
+                            style: ui.touch
+                                ? ui
+                                      .style(ui.type.title)
+                                      .copyWith(fontWeight: FontWeight.w600)
+                                : ui.style(KTypeTokens.dialogTitle),
                           ),
                         ),
                       ),

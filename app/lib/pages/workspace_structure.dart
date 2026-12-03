@@ -442,7 +442,10 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
                       : () => _loadTargets(targets.parent),
                 ),
               Expanded(
-                child: Text(current.label, style: ui.style(ui.type.section)),
+                child: Text(
+                  current.label,
+                  style: ui.style(KTypeTokens.workspaceHeading),
+                ),
               ),
             ],
           ),
@@ -463,7 +466,11 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
                   : null,
               onPressed: _saving ? null : () => _loadTargets(group.id),
             ),
-          if (_issue case final message?) Text(message),
+          if (_issue case final message?)
+            Text(
+              message,
+              style: ui.style(ui.type.caption, color: ui.colors.error),
+            ),
         ],
       ),
     );
@@ -539,6 +546,7 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
         onAction: () => _submit(),
       );
     }
+    final ui = KUi.of(context);
     return KDialogShell(
       title: _saving ? '正在保存…' : '分组与条目',
       compact: widget.compact,
@@ -555,7 +563,13 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
                 : () => _submit(destination: _submittedDestination),
           ),
       ]),
-      child: Text(_issue ?? '请稍候'),
+      child: Text(
+        _issue ?? '请稍候',
+        style: ui.style(
+          ui.type.caption,
+          color: _issue == null ? ui.colors.onSurfaceVariant : ui.colors.error,
+        ),
+      ),
     );
   }
 }

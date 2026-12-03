@@ -245,6 +245,12 @@ void main() {
     await mountWorkspace(t, api);
     final button = t.getRect(workspaceKey('workspace-sort'));
     await tapWorkspace(t, 'workspace-sort');
+    final direction = find.textContaining(RegExp(r'^[升降]序$'));
+    final directionContext = t.element(direction);
+    final ui = KUi.of(directionContext);
+    final status = DefaultTextStyle.of(directionContext).style;
+    expect(status.fontSize, ui.type.caption.size);
+    expect(status.color, ui.colors.onPrimaryContainer);
     final modified = find.widgetWithText(KMenuRow, '修改时间');
     final option = t.getRect(modified);
     expect(

@@ -68,7 +68,7 @@ extension on _WorkspaceState {
                           ui.type.navigation,
                           color: _scope == scope ? solid : ink,
                         )
-                        .copyWith(fontWeight: FontWeight.w700),
+                        .copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
           fill,
@@ -176,7 +176,9 @@ extension on _WorkspaceState {
                 Expanded(
                   child: Text(
                     '分组',
-                    style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
+                    style: ui
+                        .style(ui.type.caption)
+                        .copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
                 ?addGroup,
@@ -490,26 +492,36 @@ class _NavigationRow extends StatelessWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: ui.style(
-                        ui.type.navigation,
-                        color: tonalCommand
-                            ? ink
-                            : selected
-                            ? ui.colors.onPrimaryContainer
-                            : ui.colors.onSurface,
-                      ),
+                      style: ui
+                          .style(
+                            ui.type.navigation,
+                            color: tonalCommand
+                                ? ink
+                                : selected
+                                ? ui.colors.onPrimaryContainer
+                                : ui.colors.onSurface,
+                          )
+                          .copyWith(
+                            fontWeight: tonalCommand || selected
+                                ? FontWeight.w500
+                                : null,
+                          ),
                     ),
                   ),
                   if (count case final value?) ...[
                     const SizedBox(width: KSpace.sm),
                     Text(
                       '$value',
-                      style: ui.style(
-                        ui.type.caption,
-                        color: selected
-                            ? c.onPrimaryContainer
-                            : c.onSurfaceVariant,
-                      ),
+                      style: ui
+                          .style(
+                            ui.type.caption,
+                            color: selected
+                                ? c.onPrimaryContainer
+                                : c.onSurfaceVariant,
+                          )
+                          .copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                     ),
                   ],
                 ],

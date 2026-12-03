@@ -161,7 +161,7 @@ class _ReaderFieldsState extends State<_ReaderFields>
                     color: c.onSurface,
                   )
                 else if (f.protected)
-                  Text(value, style: ui.style(ui.type.body))
+                  Text(value, style: ui.monospace(ui.type.body))
                 else
                   SelectionArea(
                     child: Text(

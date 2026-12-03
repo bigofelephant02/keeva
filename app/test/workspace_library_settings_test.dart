@@ -1,11 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/pages/workspace_library_settings.dart';
 import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
-import 'package:material_ui/material_ui.dart' show EditableText, Size, SizedBox;
+import 'package:material_ui/material_ui.dart'
+    show EditableText, FontWeight, Size, SizedBox, Text;
 
 import 'support/library_settings_harness.dart';
 import 'support/structure_fixture.dart';
@@ -88,7 +90,14 @@ void main() {
 
   testWidgets('常规详情逐项保存库名和回收站', (t) async {
     await mountLibrarySettings(t, api);
-    expect(find.text('workspace.kdbx'), findsWidgets);
+    final filename = find.text('文件名');
+    final colors = KUi.of(t.element(filename)).colors;
+    expect(t.widget<Text>(filename).style?.fontWeight, FontWeight.w600);
+    final value = find.descendant(
+      of: find.byType(LibrarySettingsDetail),
+      matching: find.text('workspace.kdbx'),
+    );
+    expect(t.widget<Text>(value).style?.color, colors.onSurfaceVariant);
     await submit(t, 'name', '合成库');
     expect(
       api.settingsEdits.single,
@@ -171,6 +180,13 @@ void main() {
       t.widget<EditableText>(field('history-size')).controller.text,
       '8589934592.00000095367431640625',
     );
+    final colors = KUi.of(t.element(field('history-size'))).colors;
+    for (final unit in ['个版本', 'MiB']) {
+      expect(
+        t.widget<Text>(find.text(unit)).style?.color,
+        colors.onSurfaceVariant,
+      );
+    }
     await t.enterText(field('history-size'), '2.5');
     await t.tap(field('history-count'));
     await t.pumpAndSettle();

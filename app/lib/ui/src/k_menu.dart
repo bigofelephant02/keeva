@@ -225,7 +225,15 @@ class KMenuRow extends StatelessWidget {
                 ),
                 if (status != null) ...[
                   const SizedBox(width: KSpace.sm),
-                  status!,
+                  DefaultTextStyle.merge(
+                    style: ui.style(
+                      ui.type.caption,
+                      color: selected
+                          ? c.onPrimaryContainer
+                          : c.onSurfaceVariant,
+                    ),
+                    child: status!,
+                  ),
                 ],
                 if (selected) ...[
                   const SizedBox(width: KSpace.sm),
