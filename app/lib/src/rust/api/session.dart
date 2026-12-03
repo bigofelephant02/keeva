@@ -15,7 +15,7 @@ import 'workspace_structure.dart';
 part 'session.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `core`, `now_ms_i64`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 CloseReplyView requestClose({
   required String requestId,
@@ -62,6 +62,23 @@ ReplyView reportActivity({required BigInt nowMs}) =>
 /// 宿主原样转交系统事件；是否锁定由 Rust 判定。
 ReplyView reportSystemEvent({required SystemEventView event}) =>
     RustLib.instance.api.crateApiSessionReportSystemEvent(event: event);
+
+@freezed
+sealed class ClipboardFieldView with _$ClipboardFieldView {
+  const ClipboardFieldView._();
+
+  const factory ClipboardFieldView.username() = ClipboardFieldView_Username;
+  const factory ClipboardFieldView.password() = ClipboardFieldView_Password;
+  const factory ClipboardFieldView.url() = ClipboardFieldView_Url;
+  const factory ClipboardFieldView.notes() = ClipboardFieldView_Notes;
+  const factory ClipboardFieldView.totp() = ClipboardFieldView_Totp;
+  const factory ClipboardFieldView.generatedPassword() =
+      ClipboardFieldView_GeneratedPassword;
+  const factory ClipboardFieldView.custom(String field0) =
+      ClipboardFieldView_Custom;
+}
+
+enum ClipboardSourceView { entry, history, generator }
 
 enum CloseDecisionView { continueEditing, discard, save }
 
@@ -209,7 +226,11 @@ sealed class EventView with _$EventView {
   const factory EventView.locked({required LockReasonView reason}) =
       EventView_Locked;
   const factory EventView.clipboardCleared() = EventView_ClipboardCleared;
-  const factory EventView.clipboardCopied() = EventView_ClipboardCopied;
+  const factory EventView.clipboardCopied({
+    required ClipboardSourceView source,
+    required ClipboardFieldView field,
+    required BigInt clearAfterMs,
+  }) = EventView_ClipboardCopied;
   const factory EventView.clipboardCopyFailed() = EventView_ClipboardCopyFailed;
   const factory EventView.websiteOpenFailed() = EventView_WebsiteOpenFailed;
   const factory EventView.attachmentExported() = EventView_AttachmentExported;

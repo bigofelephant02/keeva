@@ -2868,6 +2868,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ClipboardFieldView dco_decode_box_autoadd_clipboard_field_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_clipboard_field_view(raw);
+  }
+
+  @protected
   CreatedFileView dco_decode_box_autoadd_created_file_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_created_file_view(raw);
@@ -3190,6 +3196,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       kind: dco_decode_scope_kind_view(arr[0]),
       value: dco_decode_opt_String(arr[1]),
     );
+  }
+
+  @protected
+  ClipboardFieldView dco_decode_clipboard_field_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return ClipboardFieldView_Username();
+      case 1:
+        return ClipboardFieldView_Password();
+      case 2:
+        return ClipboardFieldView_Url();
+      case 3:
+        return ClipboardFieldView_Notes();
+      case 4:
+        return ClipboardFieldView_Totp();
+      case 5:
+        return ClipboardFieldView_GeneratedPassword();
+      case 6:
+        return ClipboardFieldView_Custom(dco_decode_String(raw[1]));
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  ClipboardSourceView dco_decode_clipboard_source_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ClipboardSourceView.values[raw as int];
   }
 
   @protected
@@ -3610,7 +3645,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 2:
         return EventView_ClipboardCleared();
       case 3:
-        return EventView_ClipboardCopied();
+        return EventView_ClipboardCopied(
+          source: dco_decode_clipboard_source_view(raw[1]),
+          field: dco_decode_box_autoadd_clipboard_field_view(raw[2]),
+          clearAfterMs: dco_decode_u_64(raw[3]),
+        );
       case 4:
         return EventView_ClipboardCopyFailed();
       case 5:
@@ -4957,6 +4996,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ClipboardFieldView sse_decode_box_autoadd_clipboard_field_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_clipboard_field_view(deserializer));
+  }
+
+  @protected
   CreatedFileView sse_decode_box_autoadd_created_file_view(
     SseDeserializer deserializer,
   ) {
@@ -5340,6 +5387,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_kind = sse_decode_scope_kind_view(deserializer);
     var var_value = sse_decode_opt_String(deserializer);
     return BrowseScopeView(kind: var_kind, value: var_value);
+  }
+
+  @protected
+  ClipboardFieldView sse_decode_clipboard_field_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        return ClipboardFieldView_Username();
+      case 1:
+        return ClipboardFieldView_Password();
+      case 2:
+        return ClipboardFieldView_Url();
+      case 3:
+        return ClipboardFieldView_Notes();
+      case 4:
+        return ClipboardFieldView_Totp();
+      case 5:
+        return ClipboardFieldView_GeneratedPassword();
+      case 6:
+        var var_field0 = sse_decode_String(deserializer);
+        return ClipboardFieldView_Custom(var_field0);
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  ClipboardSourceView sse_decode_clipboard_source_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return ClipboardSourceView.values[inner];
   }
 
   @protected
@@ -5853,7 +5937,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 2:
         return EventView_ClipboardCleared();
       case 3:
-        return EventView_ClipboardCopied();
+        var var_source = sse_decode_clipboard_source_view(deserializer);
+        var var_field = sse_decode_box_autoadd_clipboard_field_view(
+          deserializer,
+        );
+        var var_clearAfterMs = sse_decode_u_64(deserializer);
+        return EventView_ClipboardCopied(
+          source: var_source,
+          field: var_field,
+          clearAfterMs: var_clearAfterMs,
+        );
       case 4:
         return EventView_ClipboardCopyFailed();
       case 5:
@@ -7632,6 +7725,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_clipboard_field_view(
+    ClipboardFieldView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_clipboard_field_view(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_created_file_view(
     CreatedFileView self,
     SseSerializer serializer,
@@ -8029,6 +8131,40 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_scope_kind_view(self.kind, serializer);
     sse_encode_opt_String(self.value, serializer);
+  }
+
+  @protected
+  void sse_encode_clipboard_field_view(
+    ClipboardFieldView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case ClipboardFieldView_Username():
+        sse_encode_i_32(0, serializer);
+      case ClipboardFieldView_Password():
+        sse_encode_i_32(1, serializer);
+      case ClipboardFieldView_Url():
+        sse_encode_i_32(2, serializer);
+      case ClipboardFieldView_Notes():
+        sse_encode_i_32(3, serializer);
+      case ClipboardFieldView_Totp():
+        sse_encode_i_32(4, serializer);
+      case ClipboardFieldView_GeneratedPassword():
+        sse_encode_i_32(5, serializer);
+      case ClipboardFieldView_Custom(field0: final field0):
+        sse_encode_i_32(6, serializer);
+        sse_encode_String(field0, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_clipboard_source_view(
+    ClipboardSourceView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected
@@ -8475,8 +8611,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_lock_reason_view(reason, serializer);
       case EventView_ClipboardCleared():
         sse_encode_i_32(2, serializer);
-      case EventView_ClipboardCopied():
+      case EventView_ClipboardCopied(
+        source: final source,
+        field: final field,
+        clearAfterMs: final clearAfterMs,
+      ):
         sse_encode_i_32(3, serializer);
+        sse_encode_clipboard_source_view(source, serializer);
+        sse_encode_box_autoadd_clipboard_field_view(field, serializer);
+        sse_encode_u_64(clearAfterMs, serializer);
       case EventView_ClipboardCopyFailed():
         sse_encode_i_32(4, serializer);
       case EventView_WebsiteOpenFailed():

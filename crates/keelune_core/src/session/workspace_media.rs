@@ -4,7 +4,7 @@ mod write;
 pub(super) use write::Deletion;
 
 use super::workspace::{FIELD_REVEAL_MS, entry_ref, unlocked};
-use super::{Core, OpenError, Reply, Unlocked};
+use super::{ClipboardField, ClipboardSource, Core, OpenError, Reply, Unlocked};
 use crate::view::{EntryDetail, entry_detail, field_text};
 use keepass::db::EntryRef;
 use sha2::{Digest, Sha256};
@@ -198,7 +198,11 @@ impl Core {
         self.with(|state| {
             let vault = unlocked(state, session)?;
             let value = field_text(&version_ref(vault, entry_id, version_id)?, key)?;
-            state.copy_text(value)
+            state.copy_text(
+                value,
+                ClipboardSource::History,
+                ClipboardField::from_key(key),
+            )
         })
     }
 
@@ -369,6 +373,22 @@ mod tests {
             panic!("history copy did not request a clipboard write");
         };
         assert!(*concealed && !text.is_empty());
+        assert!(core.claim_effect(*token));
+        let receipt = core.report(
+            crate::Outcome::ClipboardWritten {
+                token: *token,
+                clipboard_token: Some("history-copy".into()),
+            },
+            42,
+        );
+        assert_eq!(
+            receipt.events,
+            vec![crate::Event::ClipboardCopied(crate::ClipboardCopyInfo {
+                source: ClipboardSource::History,
+                field: ClipboardField::Password,
+                clear_after_ms: 30_000,
+            })]
+        );
         core.lock();
         assert!(!core.claim_effect(*token));
         assert!(

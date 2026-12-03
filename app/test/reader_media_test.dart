@@ -127,11 +127,18 @@ void main() {
     await t.pump();
     expect(t.widget<KIconAction>(copy).glyph, Glyph.copy);
     await t.pump(KDurations.repeatGuard);
-    api.copyEvents = const [EventView.clipboardCopied()];
+    api.copyEvents = [
+      EventView.clipboardCopied(
+        source: ClipboardSourceView.history,
+        field: const ClipboardFieldView.password(),
+        clearAfterMs: BigInt.from(15000),
+      ),
+    ];
     await t.tap(copy);
     await t.pump();
     expect(t.widget<KIconAction>(copy).glyph, Glyph.check);
-    expect(find.text('已复制'), findsOneWidget);
+    expect(find.text('已复制历史版本 · 密码'), findsOneWidget);
+    expect(find.text('15 秒后清除'), findsOneWidget);
     await t.pump(KDurations.fieldCopied - const Duration(milliseconds: 1));
     expect(t.widget<KIconAction>(copy).glyph, Glyph.check);
     await t.pump(const Duration(milliseconds: 1));

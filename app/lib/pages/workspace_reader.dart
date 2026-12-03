@@ -59,7 +59,7 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
         workspaceOpenWebsite(session: widget.session, id: widget.entry.id),
       );
     } on OpenErrorView catch (error) {
-      if (mounted) showToast(context, errorText(error));
+      if (mounted) showToast(context, errorText(error), tone: KToastTone.error);
     }
   }
 

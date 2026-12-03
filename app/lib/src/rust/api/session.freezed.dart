@@ -12,6 +12,454 @@ part of 'session.dart';
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
+mixin _$ClipboardFieldView {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ClipboardFieldView);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'ClipboardFieldView()';
+}
+
+
+}
+
+/// @nodoc
+class $ClipboardFieldViewCopyWith<$Res>  {
+$ClipboardFieldViewCopyWith(ClipboardFieldView _, $Res Function(ClipboardFieldView) __);
+}
+
+
+/// Adds pattern-matching-related methods to [ClipboardFieldView].
+extension ClipboardFieldViewPatterns on ClipboardFieldView {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( ClipboardFieldView_Username value)?  username,TResult Function( ClipboardFieldView_Password value)?  password,TResult Function( ClipboardFieldView_Url value)?  url,TResult Function( ClipboardFieldView_Notes value)?  notes,TResult Function( ClipboardFieldView_Totp value)?  totp,TResult Function( ClipboardFieldView_GeneratedPassword value)?  generatedPassword,TResult Function( ClipboardFieldView_Custom value)?  custom,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case ClipboardFieldView_Username() when username != null:
+return username(_that);case ClipboardFieldView_Password() when password != null:
+return password(_that);case ClipboardFieldView_Url() when url != null:
+return url(_that);case ClipboardFieldView_Notes() when notes != null:
+return notes(_that);case ClipboardFieldView_Totp() when totp != null:
+return totp(_that);case ClipboardFieldView_GeneratedPassword() when generatedPassword != null:
+return generatedPassword(_that);case ClipboardFieldView_Custom() when custom != null:
+return custom(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( ClipboardFieldView_Username value)  username,required TResult Function( ClipboardFieldView_Password value)  password,required TResult Function( ClipboardFieldView_Url value)  url,required TResult Function( ClipboardFieldView_Notes value)  notes,required TResult Function( ClipboardFieldView_Totp value)  totp,required TResult Function( ClipboardFieldView_GeneratedPassword value)  generatedPassword,required TResult Function( ClipboardFieldView_Custom value)  custom,}){
+final _that = this;
+switch (_that) {
+case ClipboardFieldView_Username():
+return username(_that);case ClipboardFieldView_Password():
+return password(_that);case ClipboardFieldView_Url():
+return url(_that);case ClipboardFieldView_Notes():
+return notes(_that);case ClipboardFieldView_Totp():
+return totp(_that);case ClipboardFieldView_GeneratedPassword():
+return generatedPassword(_that);case ClipboardFieldView_Custom():
+return custom(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( ClipboardFieldView_Username value)?  username,TResult? Function( ClipboardFieldView_Password value)?  password,TResult? Function( ClipboardFieldView_Url value)?  url,TResult? Function( ClipboardFieldView_Notes value)?  notes,TResult? Function( ClipboardFieldView_Totp value)?  totp,TResult? Function( ClipboardFieldView_GeneratedPassword value)?  generatedPassword,TResult? Function( ClipboardFieldView_Custom value)?  custom,}){
+final _that = this;
+switch (_that) {
+case ClipboardFieldView_Username() when username != null:
+return username(_that);case ClipboardFieldView_Password() when password != null:
+return password(_that);case ClipboardFieldView_Url() when url != null:
+return url(_that);case ClipboardFieldView_Notes() when notes != null:
+return notes(_that);case ClipboardFieldView_Totp() when totp != null:
+return totp(_that);case ClipboardFieldView_GeneratedPassword() when generatedPassword != null:
+return generatedPassword(_that);case ClipboardFieldView_Custom() when custom != null:
+return custom(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  username,TResult Function()?  password,TResult Function()?  url,TResult Function()?  notes,TResult Function()?  totp,TResult Function()?  generatedPassword,TResult Function( String field0)?  custom,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case ClipboardFieldView_Username() when username != null:
+return username();case ClipboardFieldView_Password() when password != null:
+return password();case ClipboardFieldView_Url() when url != null:
+return url();case ClipboardFieldView_Notes() when notes != null:
+return notes();case ClipboardFieldView_Totp() when totp != null:
+return totp();case ClipboardFieldView_GeneratedPassword() when generatedPassword != null:
+return generatedPassword();case ClipboardFieldView_Custom() when custom != null:
+return custom(_that.field0);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  username,required TResult Function()  password,required TResult Function()  url,required TResult Function()  notes,required TResult Function()  totp,required TResult Function()  generatedPassword,required TResult Function( String field0)  custom,}) {final _that = this;
+switch (_that) {
+case ClipboardFieldView_Username():
+return username();case ClipboardFieldView_Password():
+return password();case ClipboardFieldView_Url():
+return url();case ClipboardFieldView_Notes():
+return notes();case ClipboardFieldView_Totp():
+return totp();case ClipboardFieldView_GeneratedPassword():
+return generatedPassword();case ClipboardFieldView_Custom():
+return custom(_that.field0);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  username,TResult? Function()?  password,TResult? Function()?  url,TResult? Function()?  notes,TResult? Function()?  totp,TResult? Function()?  generatedPassword,TResult? Function( String field0)?  custom,}) {final _that = this;
+switch (_that) {
+case ClipboardFieldView_Username() when username != null:
+return username();case ClipboardFieldView_Password() when password != null:
+return password();case ClipboardFieldView_Url() when url != null:
+return url();case ClipboardFieldView_Notes() when notes != null:
+return notes();case ClipboardFieldView_Totp() when totp != null:
+return totp();case ClipboardFieldView_GeneratedPassword() when generatedPassword != null:
+return generatedPassword();case ClipboardFieldView_Custom() when custom != null:
+return custom(_that.field0);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class ClipboardFieldView_Username extends ClipboardFieldView {
+  const ClipboardFieldView_Username(): super._();
+
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ClipboardFieldView_Username);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'ClipboardFieldView.username()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class ClipboardFieldView_Password extends ClipboardFieldView {
+  const ClipboardFieldView_Password(): super._();
+
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ClipboardFieldView_Password);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'ClipboardFieldView.password()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class ClipboardFieldView_Url extends ClipboardFieldView {
+  const ClipboardFieldView_Url(): super._();
+
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ClipboardFieldView_Url);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'ClipboardFieldView.url()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class ClipboardFieldView_Notes extends ClipboardFieldView {
+  const ClipboardFieldView_Notes(): super._();
+
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ClipboardFieldView_Notes);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'ClipboardFieldView.notes()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class ClipboardFieldView_Totp extends ClipboardFieldView {
+  const ClipboardFieldView_Totp(): super._();
+
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ClipboardFieldView_Totp);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'ClipboardFieldView.totp()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class ClipboardFieldView_GeneratedPassword extends ClipboardFieldView {
+  const ClipboardFieldView_GeneratedPassword(): super._();
+
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ClipboardFieldView_GeneratedPassword);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'ClipboardFieldView.generatedPassword()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class ClipboardFieldView_Custom extends ClipboardFieldView {
+  const ClipboardFieldView_Custom(this.field0): super._();
+
+
+ final  String field0;
+
+/// Create a copy of ClipboardFieldView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ClipboardFieldView_CustomCopyWith<ClipboardFieldView_Custom> get copyWith => _$ClipboardFieldView_CustomCopyWithImpl<ClipboardFieldView_Custom>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ClipboardFieldView_Custom&&(identical(other.field0, field0) || other.field0 == field0));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,field0);
+
+@override
+String toString() {
+  return 'ClipboardFieldView.custom(field0: $field0)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ClipboardFieldView_CustomCopyWith<$Res> implements $ClipboardFieldViewCopyWith<$Res> {
+  factory $ClipboardFieldView_CustomCopyWith(ClipboardFieldView_Custom value, $Res Function(ClipboardFieldView_Custom) _then) = _$ClipboardFieldView_CustomCopyWithImpl;
+@useResult
+$Res call({
+ String field0
+});
+
+
+
+
+}
+/// @nodoc
+class _$ClipboardFieldView_CustomCopyWithImpl<$Res>
+    implements $ClipboardFieldView_CustomCopyWith<$Res> {
+  _$ClipboardFieldView_CustomCopyWithImpl(this._self, this._then);
+
+  final ClipboardFieldView_Custom _self;
+  final $Res Function(ClipboardFieldView_Custom) _then;
+
+/// Create a copy of ClipboardFieldView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? field0 = null,}) {
+  return _then(ClipboardFieldView_Custom(
+null == field0 ? _self.field0 : field0 // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
 mixin _$CloseReplyView {
 
 
@@ -2609,13 +3057,13 @@ return quickUnlockFailed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  unlocked,TResult Function( LockReasonView reason)?  locked,TResult Function()?  clipboardCleared,TResult Function()?  clipboardCopied,TResult Function()?  clipboardCopyFailed,TResult Function()?  websiteOpenFailed,TResult Function()?  attachmentExported,TResult Function( FileErrorView error)?  attachmentExportFailed,TResult Function( DraftAttachmentStatusView status)?  attachmentPicker,TResult Function( SaveEventView event)?  save,TResult Function()?  recentSaveFailed,TResult Function()?  created,TResult Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)?  createFailed,TResult Function()?  quickUnlockEnabled,TResult Function( QuickUnlockErrorView error)?  quickUnlockEnableFailed,TResult Function()?  quickUnlockDisabled,TResult Function( QuickUnlockErrorView error)?  quickUnlockFailed,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  unlocked,TResult Function( LockReasonView reason)?  locked,TResult Function()?  clipboardCleared,TResult Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)?  clipboardCopied,TResult Function()?  clipboardCopyFailed,TResult Function()?  websiteOpenFailed,TResult Function()?  attachmentExported,TResult Function( FileErrorView error)?  attachmentExportFailed,TResult Function( DraftAttachmentStatusView status)?  attachmentPicker,TResult Function( SaveEventView event)?  save,TResult Function()?  recentSaveFailed,TResult Function()?  created,TResult Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)?  createFailed,TResult Function()?  quickUnlockEnabled,TResult Function( QuickUnlockErrorView error)?  quickUnlockEnableFailed,TResult Function()?  quickUnlockDisabled,TResult Function( QuickUnlockErrorView error)?  quickUnlockFailed,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case EventView_Unlocked() when unlocked != null:
 return unlocked();case EventView_Locked() when locked != null:
 return locked(_that.reason);case EventView_ClipboardCleared() when clipboardCleared != null:
 return clipboardCleared();case EventView_ClipboardCopied() when clipboardCopied != null:
-return clipboardCopied();case EventView_ClipboardCopyFailed() when clipboardCopyFailed != null:
+return clipboardCopied(_that.source,_that.field,_that.clearAfterMs);case EventView_ClipboardCopyFailed() when clipboardCopyFailed != null:
 return clipboardCopyFailed();case EventView_WebsiteOpenFailed() when websiteOpenFailed != null:
 return websiteOpenFailed();case EventView_AttachmentExported() when attachmentExported != null:
 return attachmentExported();case EventView_AttachmentExportFailed() when attachmentExportFailed != null:
@@ -2646,13 +3094,13 @@ return quickUnlockFailed(_that.error);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  unlocked,required TResult Function( LockReasonView reason)  locked,required TResult Function()  clipboardCleared,required TResult Function()  clipboardCopied,required TResult Function()  clipboardCopyFailed,required TResult Function()  websiteOpenFailed,required TResult Function()  attachmentExported,required TResult Function( FileErrorView error)  attachmentExportFailed,required TResult Function( DraftAttachmentStatusView status)  attachmentPicker,required TResult Function( SaveEventView event)  save,required TResult Function()  recentSaveFailed,required TResult Function()  created,required TResult Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)  createFailed,required TResult Function()  quickUnlockEnabled,required TResult Function( QuickUnlockErrorView error)  quickUnlockEnableFailed,required TResult Function()  quickUnlockDisabled,required TResult Function( QuickUnlockErrorView error)  quickUnlockFailed,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  unlocked,required TResult Function( LockReasonView reason)  locked,required TResult Function()  clipboardCleared,required TResult Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)  clipboardCopied,required TResult Function()  clipboardCopyFailed,required TResult Function()  websiteOpenFailed,required TResult Function()  attachmentExported,required TResult Function( FileErrorView error)  attachmentExportFailed,required TResult Function( DraftAttachmentStatusView status)  attachmentPicker,required TResult Function( SaveEventView event)  save,required TResult Function()  recentSaveFailed,required TResult Function()  created,required TResult Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)  createFailed,required TResult Function()  quickUnlockEnabled,required TResult Function( QuickUnlockErrorView error)  quickUnlockEnableFailed,required TResult Function()  quickUnlockDisabled,required TResult Function( QuickUnlockErrorView error)  quickUnlockFailed,}) {final _that = this;
 switch (_that) {
 case EventView_Unlocked():
 return unlocked();case EventView_Locked():
 return locked(_that.reason);case EventView_ClipboardCleared():
 return clipboardCleared();case EventView_ClipboardCopied():
-return clipboardCopied();case EventView_ClipboardCopyFailed():
+return clipboardCopied(_that.source,_that.field,_that.clearAfterMs);case EventView_ClipboardCopyFailed():
 return clipboardCopyFailed();case EventView_WebsiteOpenFailed():
 return websiteOpenFailed();case EventView_AttachmentExported():
 return attachmentExported();case EventView_AttachmentExportFailed():
@@ -2679,13 +3127,13 @@ return quickUnlockFailed(_that.error);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  unlocked,TResult? Function( LockReasonView reason)?  locked,TResult? Function()?  clipboardCleared,TResult? Function()?  clipboardCopied,TResult? Function()?  clipboardCopyFailed,TResult? Function()?  websiteOpenFailed,TResult? Function()?  attachmentExported,TResult? Function( FileErrorView error)?  attachmentExportFailed,TResult? Function( DraftAttachmentStatusView status)?  attachmentPicker,TResult? Function( SaveEventView event)?  save,TResult? Function()?  recentSaveFailed,TResult? Function()?  created,TResult? Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)?  createFailed,TResult? Function()?  quickUnlockEnabled,TResult? Function( QuickUnlockErrorView error)?  quickUnlockEnableFailed,TResult? Function()?  quickUnlockDisabled,TResult? Function( QuickUnlockErrorView error)?  quickUnlockFailed,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  unlocked,TResult? Function( LockReasonView reason)?  locked,TResult? Function()?  clipboardCleared,TResult? Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)?  clipboardCopied,TResult? Function()?  clipboardCopyFailed,TResult? Function()?  websiteOpenFailed,TResult? Function()?  attachmentExported,TResult? Function( FileErrorView error)?  attachmentExportFailed,TResult? Function( DraftAttachmentStatusView status)?  attachmentPicker,TResult? Function( SaveEventView event)?  save,TResult? Function()?  recentSaveFailed,TResult? Function()?  created,TResult? Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)?  createFailed,TResult? Function()?  quickUnlockEnabled,TResult? Function( QuickUnlockErrorView error)?  quickUnlockEnableFailed,TResult? Function()?  quickUnlockDisabled,TResult? Function( QuickUnlockErrorView error)?  quickUnlockFailed,}) {final _that = this;
 switch (_that) {
 case EventView_Unlocked() when unlocked != null:
 return unlocked();case EventView_Locked() when locked != null:
 return locked(_that.reason);case EventView_ClipboardCleared() when clipboardCleared != null:
 return clipboardCleared();case EventView_ClipboardCopied() when clipboardCopied != null:
-return clipboardCopied();case EventView_ClipboardCopyFailed() when clipboardCopyFailed != null:
+return clipboardCopied(_that.source,_that.field,_that.clearAfterMs);case EventView_ClipboardCopyFailed() when clipboardCopyFailed != null:
 return clipboardCopyFailed();case EventView_WebsiteOpenFailed() when websiteOpenFailed != null:
 return websiteOpenFailed();case EventView_AttachmentExported() when attachmentExported != null:
 return attachmentExported();case EventView_AttachmentExportFailed() when attachmentExportFailed != null:
@@ -2840,33 +3288,80 @@ String toString() {
 
 
 class EventView_ClipboardCopied extends EventView {
-  const EventView_ClipboardCopied(): super._();
+  const EventView_ClipboardCopied({required this.source, required this.field, required this.clearAfterMs}): super._();
 
 
+ final  ClipboardSourceView source;
+ final  ClipboardFieldView field;
+ final  BigInt clearAfterMs;
 
-
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EventView_ClipboardCopiedCopyWith<EventView_ClipboardCopied> get copyWith => _$EventView_ClipboardCopiedCopyWithImpl<EventView_ClipboardCopied>(this, _$identity);
 
 
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventView_ClipboardCopied);
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventView_ClipboardCopied&&(identical(other.source, source) || other.source == source)&&(identical(other.field, field) || other.field == field)&&(identical(other.clearAfterMs, clearAfterMs) || other.clearAfterMs == clearAfterMs));
 }
 
 
 @override
-int get hashCode => runtimeType.hashCode;
+int get hashCode => Object.hash(runtimeType,source,field,clearAfterMs);
 
 @override
 String toString() {
-  return 'EventView.clipboardCopied()';
+  return 'EventView.clipboardCopied(source: $source, field: $field, clearAfterMs: $clearAfterMs)';
 }
 
 
 }
 
+/// @nodoc
+abstract mixin class $EventView_ClipboardCopiedCopyWith<$Res> implements $EventViewCopyWith<$Res> {
+  factory $EventView_ClipboardCopiedCopyWith(EventView_ClipboardCopied value, $Res Function(EventView_ClipboardCopied) _then) = _$EventView_ClipboardCopiedCopyWithImpl;
+@useResult
+$Res call({
+ ClipboardSourceView source, ClipboardFieldView field, BigInt clearAfterMs
+});
 
 
+$ClipboardFieldViewCopyWith<$Res> get field;
+
+}
+/// @nodoc
+class _$EventView_ClipboardCopiedCopyWithImpl<$Res>
+    implements $EventView_ClipboardCopiedCopyWith<$Res> {
+  _$EventView_ClipboardCopiedCopyWithImpl(this._self, this._then);
+
+  final EventView_ClipboardCopied _self;
+  final $Res Function(EventView_ClipboardCopied) _then;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? source = null,Object? field = null,Object? clearAfterMs = null,}) {
+  return _then(EventView_ClipboardCopied(
+source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
+as ClipboardSourceView,field: null == field ? _self.field : field // ignore: cast_nullable_to_non_nullable
+as ClipboardFieldView,clearAfterMs: null == clearAfterMs ? _self.clearAfterMs : clearAfterMs // ignore: cast_nullable_to_non_nullable
+as BigInt,
+  ));
+}
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ClipboardFieldViewCopyWith<$Res> get field {
+
+  return $ClipboardFieldViewCopyWith<$Res>(_self.field, (value) {
+    return _then(_self.copyWith(field: value));
+  });
+}
+}
 
 /// @nodoc
 

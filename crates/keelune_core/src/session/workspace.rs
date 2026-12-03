@@ -1,5 +1,7 @@
 //! Session-bound reading and device-local library navigation.
-use super::{Core, Effect, OpenError, PendingUrl, Reply, State, Unlocked};
+use super::{
+    ClipboardField, ClipboardSource, Core, Effect, OpenError, PendingUrl, Reply, State, Unlocked,
+};
 use crate::storage::write_json;
 use crate::template::Template;
 use crate::url::website_address;
@@ -609,7 +611,7 @@ impl Core {
         self.with(|s| {
             let u = unlocked(s, session)?;
             let text = field_text(&entry_ref(u, id)?, key)?;
-            s.copy_text(text)
+            s.copy_text(text, ClipboardSource::Entry, ClipboardField::from_key(key))
         })
     }
 }

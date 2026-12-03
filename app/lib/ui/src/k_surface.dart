@@ -310,8 +310,9 @@ class KGlassSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    final base = kind == KGlassKind.toast ? c.inverse : c.surface;
-    if (!ui.liquid) {
+    final toast = kind == KGlassKind.toast;
+    final solidContrast = toast && MediaQuery.highContrastOf(context);
+    if (!ui.liquid || solidContrast) {
       final radius =
           borderRadius ??
           BorderRadius.circular(switch (kind) {
@@ -322,7 +323,7 @@ class KGlassSurface extends StatelessWidget {
           });
       return DecoratedBox(
         decoration: BoxDecoration(
-          color: base,
+          color: c.surface,
           boxShadow: kind == KGlassKind.dialog
               ? [
                   BoxShadow(
@@ -332,11 +333,20 @@ class KGlassSurface extends StatelessWidget {
                     spreadRadius: -8,
                   ),
                 ]
+              : toast && !solidContrast
+              ? [
+                  BoxShadow(
+                    color: c.onSurface.withValues(alpha: .07),
+                    offset: const Offset(0, 4),
+                    blurRadius: 12,
+                  ),
+                ]
               : null,
           borderRadius: radius,
-          border: kind == KGlassKind.toast
-              ? null
-              : Border.all(color: c.outline),
+          border: Border.all(
+            color: solidContrast ? c.outlineStrong : c.outline,
+            width: solidContrast ? KStroke.progress : KStroke.border,
+          ),
         ),
         child: ClipRRect(
           borderRadius: radius,
@@ -401,9 +411,8 @@ class KGlassSurface extends StatelessWidget {
       ),
     };
     final radius = borderRadius ?? BorderRadius.circular(corner);
-    final sheen = kind == KGlassKind.dialog
-        ? ui.workspaceSheen
-        : ui.liquidSheen;
+    final workspaceFinish = toast || kind == KGlassKind.dialog;
+    final sheen = workspaceFinish ? ui.workspaceSheen : ui.liquidSheen;
     final clear = sheen.withValues(alpha: 0);
     return DecoratedBox(
       decoration: BoxDecoration(borderRadius: radius, boxShadow: [shadow]),
@@ -416,12 +425,10 @@ class KGlassSurface extends StatelessWidget {
             Positioned.fill(
               child: _blurredFill(
                 blur: blur,
-                fill: base.withValues(alpha: opacity),
+                fill: c.surface.withValues(alpha: opacity),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    gradient: kind == KGlassKind.toast
-                        ? null
-                        : kind == KGlassKind.dialog
+                    gradient: workspaceFinish
                         ? KSurfaceGradient(
                             148,
                             colors: [sheen, clear],
@@ -439,9 +446,7 @@ class KGlassSurface extends StatelessWidget {
                           ),
                     borderRadius: radius,
                     border: Border.all(
-                      color: kind == KGlassKind.dialog
-                          ? ui.workspaceRim
-                          : ui.liquidRim,
+                      color: workspaceFinish ? ui.workspaceRim : ui.liquidRim,
                       width: KLiquid.rimStroke,
                     ),
                   ),

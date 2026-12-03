@@ -6,8 +6,26 @@ import '../src/rust/api/vault.dart';
 import '../ui/ui.dart';
 
 /// 共享浮动 Toast：限宽悬浮、替换上一条，不遮挡侧栏底部的锁定。
-void showToast(BuildContext context, String text) =>
-    KStatusToast.show(context, text);
+void showToast(
+  BuildContext context,
+  String text, {
+  KToastTone tone = KToastTone.info,
+}) => KStatusToast.show(context, text, tone: tone);
+
+String clipboardCopyText(ClipboardSourceView source, ClipboardFieldView field) {
+  final label = switch (field) {
+    ClipboardFieldView_Username() => '用户名',
+    ClipboardFieldView_Password() => '密码',
+    ClipboardFieldView_Url() => '网址',
+    ClipboardFieldView_Notes() => '备注',
+    ClipboardFieldView_Totp() => '验证码',
+    ClipboardFieldView_GeneratedPassword() => '候选密码',
+    ClipboardFieldView_Custom(:final field0) => '「$field0」',
+  };
+  return source == ClipboardSourceView.history
+      ? '已复制历史版本 · $label'
+      : '已复制$label';
+}
 
 /// H5 lost：解锁时当前库文件失效的浮动提示。
 const kLostText = '当前密码库已无法访问。';

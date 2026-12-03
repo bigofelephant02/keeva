@@ -2,7 +2,7 @@
 use keepass::db::EntryRef;
 
 use super::{
-    Core, OpenError, Reply,
+    ClipboardField, ClipboardSource, Core, OpenError, Reply,
     workspace::{entry_ref, unlocked},
 };
 pub use crate::totp::Code;
@@ -38,7 +38,7 @@ impl Core {
                 let entry = entry_ref(unlocked(s, session)?, id)?;
                 current_code(&entry, now_ms).ok_or(OpenError::NoSuchItem)?
             };
-            s.copy_text(code.code)
+            s.copy_text(code.code, ClipboardSource::Entry, ClipboardField::Totp)
         })
     }
 }

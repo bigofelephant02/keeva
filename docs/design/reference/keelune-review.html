@@ -781,19 +781,15 @@ body[data-liquid=high]:not([data-contrast=high]) #generator .gen-types label:has
 
 /* Keep mobile feedback above the keyboard and bottom safe area. */
 @media (max-width:599px) {
-  #access-view .toast, #dashboard-view :is(.delete-notice,.clipboard-toast),
   #dashboard-view .workspace[data-width=compact] form.entry-editor .draft-save-message {
     position:fixed; top:auto; bottom:calc(max(var(--phone-safe-bottom,env(safe-area-inset-bottom)),var(--keyboard-inset,0px)) + 12px);
     left:50%; right:auto; transform:translateX(-50%); margin:0; width:max-content;
     max-width:calc(100vw - 32px); border:0; border-radius:12px; padding:10px 16px;
     background:var(--k-inverse); color:var(--k-on-inverse); box-shadow:0 3px 12px #20283d1a;
   }
-  #dashboard-view .delete-notice:has(button:not([hidden])) {padding-block:0}
-  #dashboard-view .delete-notice button {background:transparent;color:var(--k-on-inverse);text-decoration:underline;text-underline-offset:3px}
-  #dashboard-view .delete-notice::before {content:'✓';font-weight:600}
 }
 /* ===== Keelune unified tokens (GENERATED from design/tokens.json by tools/gen_tokens.py; do not edit) ===== */
-:root{ --k-surface:#ffffff; --k-container:#eef4fc; --k-container-high:#e1ebf9; --k-hover:#e7f0fb; --k-on-surface:#141c2b; --k-on-surface-variant:#4d5c75; --k-outline:#d2dff2; --k-outline-strong:#858585; --k-primary:#195ddd; --k-on-primary:#ffffff; --k-primary-container:#d6e6ff; --k-on-primary-container:#0c337d; --k-error:#b02a3c; --k-error-container:#fde7ea; --k-on-error-container:#8a1c2c; --k-inverse:#242424; --k-on-inverse:#ffffff; --k-favorite:#b07600; --k-favorite-container:#ffefc2; --k-teal:#00857c; --k-teal-c:#ccf4ee; --k-on-teal-c:#004742; --k-rose:#d93864; --k-rose-c:#ffdbe5; --k-on-rose-c:#7d1132; --k-orange:#d46b08; --k-orange-c:#ffe9cc; --k-on-orange-c:#6e3300; --k-blue:#195ddd; --k-blue-c:#d6e6ff; --k-on-blue-c:#0c337d; --k-neutral-c:#e5edf8; --k-on-neutral-c:#3c4c66; --k-on-error:#ffffff; --k-scrim:#1a20314a; --k-liquid-cardBlur:32px; --k-liquid-menuBlur:28px; --k-liquid-toastBlur:24px; --k-liquid-rimStroke:1px; --k-liquid-cardPadH:32px; --k-liquid-cardPadV:32px; --k-liquid-compactCardPadH:20px; --k-liquid-compactCardPadV:24px; --k-liquid-switchTrackWidth:38px; --k-liquid-switchTrackHeight:22px; --k-liquid-switchThumb:18px; --k-liquid-switchPad:2px; --k-liquid-searchBlur:12px; --k-liquid-backdropBlur:4px; --k-liquid-dialogBlur:28px; --k-liquid-sidebarBlur:28px; --k-toast-duration-ms:3600; --k-toast-action-duration-ms:8000; --k-layout-toast-max:520px; --k-layout-group-dialog-max:320px; --k-opacity-tonalFill:72%; --k-space-xs:4px; --k-space-sm:8px; --k-space-md:12px; --k-space-lg:16px; --k-space-xl:24px; --k-space-xxl:32px; --k-space-iconLabel:6px; --k-space-labelField:6px; --k-space-related:8px; --k-space-fieldGap:16px; --k-space-sectionGap:32px; --k-space-rowGap:10px; --k-radius-control:10px; --k-radius-navigationMark:9px; --k-radius-row:12px; --k-radius-notice:12px; --k-radius-popover:12px; --k-radius-dialog:16px; --k-radius-tooltip:6px; --k-radius-tag:8px; --k-radius-check:4px; --k-radius-chip:6px; --k-radius-entryDetail:14px; --k-radius-authCard:32px; --k-radius-liquidMenu:20px; --k-radius-liquidField:12px; --k-radius-pill:999px; --k-radius-liquidRow:14px; --k-radius-liquidDialog:20px; --k-radius-liquidCard:16px; --k-radius-liquidCardCompact:18px; --k-radius-emptyMark:18px; --k-radius-liquidCheck:7px; --k-stroke-border:1px; --k-stroke-focus:2px; --k-stroke-progress:1.5px; --k-icon-sm:14px; --k-icon-md:18px; --k-icon-lg:28px; --k-icon-stroke:1.75; --k-icon-entrySlot:32px; --k-icon-entrySlotDetail:56px; --k-icon-entryArtDetail:34px; --k-icon-passwordDot:6px; --k-icon-navSlot:26px; --k-icon-fieldMark:28px; --k-icon-fieldMarkCompact:26px; --k-icon-entrySlotDetailCompact:48px; --k-icon-emptyMarkArt:26px; --k-icon-dialogClose:32px; --k-generator-desktopWidth:416px; --k-generator-desktopHeight:520px; --k-generator-compactHeight:650px; --k-generator-candidateHeight:58px; --k-generator-feedbackHeight:36px; --k-generator-actionWidth:120px; --k-readMedia-historyWidth:660px; --k-readMedia-historyHeight:580px; --k-readMedia-versionListWidth:170px; --k-control-target:36px; --k-control-field:40px; --k-control-row:60px; --k-control-settingsRow:48px; --k-control-switchWidth:34px; --k-control-icon:18px; --k-control-buttonIcon:16px; --k-control-fieldIconAction:32px; --k-control-menuRow:34px; --k-control-menuWidth:208px; --k-control-pageInset:24px; --k-control-buttonPadH:12px; --k-control-buttonPadV:8px; --k-control-fieldPadH:12px; --k-control-fieldPadV:8px; --k-control-buttonMinWidth:64px; --k-control-iconActionPad:8px; --k-control-menuInset:6px; --k-control-menuPadH:10px; --k-control-menuIconGap:10px; --k-control-menuElevation:4px; --k-control-toastPadH:14px; --k-control-toastPadV:10px; --k-control-toastGap:14px; --k-control-segmentInset:4px; --k-control-chipPadH:8px; --k-control-chipPadV:2px; --k-control-switchTrackWidth:44px; --k-control-switchTrackHeight:26px; --k-control-switchThumb:20px; --k-control-switchPad:2px; --k-control-checkBox:18px; --k-control-previewCheck:20px; --k-control-sliderTrack:6px; --k-control-sliderThumb:18px; --k-control-strengthBarHeight:4px; --k-control-strengthGap:4px; --k-confirm-max:420px; --k-confirm-inset:24px; --k-confirm-edge:var(--k-space-lg); --k-confirm-actionGap:var(--k-space-related); --k-confirm-stackGap:6px; --k-confirm-actionHeight:36px; --k-confirm-actionMinWidth:70px; --k-confirm-titleSize:1.25rem; --k-confirm-titleLine:1.3; --k-confirm-titleWeight:600; --k-confirm-subjectSize:0.9375rem; --k-confirm-subjectLine:1.46667; --k-confirm-subjectWeight:600; --k-confirm-bodySize:0.875rem; --k-confirm-bodyLine:1.42857; --k-confirm-bodyWeight:400; --k-confirm-actionSize:0.875rem; --k-confirm-actionLine:1.42857; --k-confirm-actionWeight:600; --k-liquid-main:48%; --k-liquid-trigger:64%; --k-liquid-menu:91%; --k-liquid-input:88%; --k-liquid-toast:85%; --k-liquid-ambient:42%; --k-liquid-secondary:30%; --k-liquid-rimAlpha:85%; --k-liquid-sheenAlpha:38%; --k-liquid-cardShadowAlpha:28%; --k-liquid-menuShadowAlpha:18%; --k-liquid-buttonShadowAlpha:34%; --k-liquid-toastShadowAlpha:24%; --k-liquid-workspaceNav:37%; --k-liquid-workspaceList:65%; --k-liquid-workspaceStage:25%; --k-liquid-workspaceCard:92%; --k-liquid-dialog:90%; --k-liquid-searchFill:55%; --k-liquid-orbPrimary:33%; --k-liquid-orbTeal:28%; --k-liquid-orbRose:23%; --k-liquid-workspaceRimAlpha:75%; --k-liquid-workspaceSheenAlpha:46%; --k-shadow:0 12px 32px #24242414; }
+:root{ --k-surface:#ffffff; --k-container:#eef4fc; --k-container-high:#e1ebf9; --k-hover:#e7f0fb; --k-on-surface:#141c2b; --k-on-surface-variant:#4d5c75; --k-outline:#d2dff2; --k-outline-strong:#858585; --k-primary:#195ddd; --k-on-primary:#ffffff; --k-primary-container:#d6e6ff; --k-on-primary-container:#0c337d; --k-error:#b02a3c; --k-error-container:#fde7ea; --k-on-error-container:#8a1c2c; --k-inverse:#242424; --k-on-inverse:#ffffff; --k-favorite:#b07600; --k-favorite-container:#ffefc2; --k-teal:#00857c; --k-teal-c:#ccf4ee; --k-on-teal-c:#004742; --k-rose:#d93864; --k-rose-c:#ffdbe5; --k-on-rose-c:#7d1132; --k-orange:#d46b08; --k-orange-c:#ffe9cc; --k-on-orange-c:#6e3300; --k-blue:#195ddd; --k-blue-c:#d6e6ff; --k-on-blue-c:#0c337d; --k-neutral-c:#e5edf8; --k-on-neutral-c:#3c4c66; --k-on-error:#ffffff; --k-scrim:#1a20314a; --k-liquid-cardBlur:32px; --k-liquid-menuBlur:28px; --k-liquid-toastBlur:28px; --k-liquid-rimStroke:1px; --k-liquid-cardPadH:32px; --k-liquid-cardPadV:32px; --k-liquid-compactCardPadH:20px; --k-liquid-compactCardPadV:24px; --k-liquid-switchTrackWidth:38px; --k-liquid-switchTrackHeight:22px; --k-liquid-switchThumb:18px; --k-liquid-switchPad:2px; --k-liquid-searchBlur:12px; --k-liquid-backdropBlur:4px; --k-liquid-dialogBlur:28px; --k-liquid-sidebarBlur:28px; --k-toast-duration-ms:3600; --k-toast-action-duration-ms:8000; --k-layout-toast-max:520px; --k-layout-group-dialog-max:320px; --k-opacity-tonalFill:72%; --k-space-xs:4px; --k-space-sm:8px; --k-space-md:12px; --k-space-lg:16px; --k-space-xl:24px; --k-space-xxl:32px; --k-space-iconLabel:6px; --k-space-labelField:6px; --k-space-related:8px; --k-space-fieldGap:16px; --k-space-sectionGap:32px; --k-space-rowGap:10px; --k-radius-control:10px; --k-radius-navigationMark:9px; --k-radius-row:12px; --k-radius-notice:12px; --k-radius-popover:12px; --k-radius-dialog:16px; --k-radius-tooltip:6px; --k-radius-tag:8px; --k-radius-check:4px; --k-radius-chip:6px; --k-radius-entryDetail:14px; --k-radius-authCard:32px; --k-radius-liquidMenu:20px; --k-radius-liquidField:12px; --k-radius-pill:999px; --k-radius-liquidRow:14px; --k-radius-liquidDialog:20px; --k-radius-liquidCard:16px; --k-radius-liquidCardCompact:18px; --k-radius-emptyMark:18px; --k-radius-liquidCheck:7px; --k-stroke-border:1px; --k-stroke-focus:2px; --k-stroke-progress:1.5px; --k-icon-sm:14px; --k-icon-md:18px; --k-icon-lg:28px; --k-icon-stroke:1.75; --k-icon-entrySlot:32px; --k-icon-entrySlotDetail:56px; --k-icon-entryArtDetail:34px; --k-icon-passwordDot:6px; --k-icon-navSlot:26px; --k-icon-fieldMark:28px; --k-icon-fieldMarkCompact:26px; --k-icon-entrySlotDetailCompact:48px; --k-icon-emptyMarkArt:26px; --k-icon-dialogClose:32px; --k-generator-desktopWidth:416px; --k-generator-desktopHeight:520px; --k-generator-compactHeight:650px; --k-generator-candidateHeight:58px; --k-generator-feedbackHeight:36px; --k-generator-actionWidth:120px; --k-readMedia-historyWidth:660px; --k-readMedia-historyHeight:580px; --k-readMedia-versionListWidth:170px; --k-control-target:36px; --k-control-field:40px; --k-control-row:60px; --k-control-settingsRow:48px; --k-control-switchWidth:34px; --k-control-icon:18px; --k-control-buttonIcon:16px; --k-control-fieldIconAction:32px; --k-control-menuRow:34px; --k-control-menuWidth:208px; --k-control-pageInset:24px; --k-control-buttonPadH:12px; --k-control-buttonPadV:8px; --k-control-fieldPadH:12px; --k-control-fieldPadV:8px; --k-control-buttonMinWidth:64px; --k-control-iconActionPad:8px; --k-control-menuInset:6px; --k-control-menuPadH:10px; --k-control-menuIconGap:10px; --k-control-menuElevation:4px; --k-control-toastPadH:11px; --k-control-toastPadV:7px; --k-control-toastGap:8px; --k-control-toastBadge:22px; --k-control-toastGlyph:16px; --k-control-segmentInset:4px; --k-control-chipPadH:8px; --k-control-chipPadV:2px; --k-control-switchTrackWidth:44px; --k-control-switchTrackHeight:26px; --k-control-switchThumb:20px; --k-control-switchPad:2px; --k-control-checkBox:18px; --k-control-previewCheck:20px; --k-control-sliderTrack:6px; --k-control-sliderThumb:18px; --k-control-strengthBarHeight:4px; --k-control-strengthGap:4px; --k-confirm-max:420px; --k-confirm-inset:24px; --k-confirm-edge:var(--k-space-lg); --k-confirm-actionGap:var(--k-space-related); --k-confirm-stackGap:6px; --k-confirm-actionHeight:36px; --k-confirm-actionMinWidth:70px; --k-confirm-titleSize:1.25rem; --k-confirm-titleLine:1.3; --k-confirm-titleWeight:600; --k-confirm-subjectSize:0.9375rem; --k-confirm-subjectLine:1.46667; --k-confirm-subjectWeight:600; --k-confirm-bodySize:0.875rem; --k-confirm-bodyLine:1.42857; --k-confirm-bodyWeight:400; --k-confirm-actionSize:0.875rem; --k-confirm-actionLine:1.42857; --k-confirm-actionWeight:600; --k-liquid-main:48%; --k-liquid-trigger:64%; --k-liquid-menu:91%; --k-liquid-input:88%; --k-liquid-toast:88%; --k-liquid-ambient:42%; --k-liquid-secondary:30%; --k-liquid-rimAlpha:85%; --k-liquid-sheenAlpha:38%; --k-liquid-cardShadowAlpha:28%; --k-liquid-menuShadowAlpha:18%; --k-liquid-buttonShadowAlpha:34%; --k-liquid-toastShadowAlpha:24%; --k-liquid-workspaceNav:37%; --k-liquid-workspaceList:65%; --k-liquid-workspaceStage:25%; --k-liquid-workspaceCard:92%; --k-liquid-dialog:90%; --k-liquid-searchFill:55%; --k-liquid-orbPrimary:33%; --k-liquid-orbTeal:28%; --k-liquid-orbRose:23%; --k-liquid-workspaceRimAlpha:75%; --k-liquid-workspaceSheenAlpha:46%; --k-shadow:0 12px 32px #24242414; }
 @media(width < 600px){ :root{ --k-confirm-max:360px; --k-confirm-inset:20px; --k-confirm-edge:var(--k-space-xl); } }
 @media(pointer:coarse){ :root{ --k-confirm-actionHeight:46px; --k-confirm-actionSize:1rem; --k-confirm-actionLine:1.375; --k-confirm-actionWeight:600; } }
 :root:has([data-theme=dark]:not([hidden])), [data-theme=dark]{ --k-surface:#141c2c; --k-container:#0d1320; --k-container-high:#1f2b42; --k-hover:#1b263b; --k-on-surface:#eaf1ff; --k-on-surface-variant:#9eb0cf; --k-outline:#2a3a57; --k-outline-strong:#858585; --k-primary:#7cb2ff; --k-on-primary:#06255c; --k-primary-container:#18428f; --k-on-primary-container:#d8e8ff; --k-error:#ffb3bd; --k-error-container:#5a2834; --k-on-error-container:#ffd9de; --k-inverse:#e7e7e7; --k-on-inverse:#242424; --k-favorite:#ffd059; --k-favorite-container:#573d08; --k-teal:#4fe3d4; --k-teal-c:#0b4a45; --k-on-teal-c:#bff7f0; --k-rose:#ff85a6; --k-rose-c:#6b1935; --k-on-rose-c:#ffd9e4; --k-orange:#ffb35c; --k-orange-c:#5e3108; --k-on-orange-c:#ffe6c7; --k-blue:#7cb2ff; --k-blue-c:#18428f; --k-on-blue-c:#d8e8ff; --k-neutral-c:#222e44; --k-on-neutral-c:#c7d5ec; --k-on-error:#410013; --k-scrim:#00000080; --k-liquid-main:40%; --k-liquid-trigger:52%; --k-liquid-menu:90%; --k-liquid-input:80%; --k-liquid-toast:88%; --k-liquid-ambient:36%; --k-liquid-secondary:26%; --k-liquid-rimAlpha:28%; --k-liquid-sheenAlpha:12%; --k-liquid-cardShadowAlpha:42%; --k-liquid-menuShadowAlpha:45%; --k-liquid-buttonShadowAlpha:40%; --k-liquid-toastShadowAlpha:48%; --k-liquid-workspaceNav:42%; --k-liquid-workspaceList:69%; --k-liquid-workspaceStage:36%; --k-liquid-workspaceCard:92%; --k-liquid-dialog:90%; --k-liquid-searchFill:55%; --k-liquid-orbPrimary:34%; --k-liquid-orbTeal:17%; --k-liquid-orbRose:19%; --k-liquid-workspaceRimAlpha:22%; --k-liquid-workspaceSheenAlpha:10%; --k-shadow:0 12px 32px #0006; }
@@ -1629,12 +1625,6 @@ body.recovery-presentation #access-view .window {border:0;border-radius:0;box-sh
     :is(.new,#edit-entry,#restore-entry):enabled:active {transform:scale(.985)}
   }
 }
-body[data-liquid=high]:not([data-contrast=high]) :is(#notice,#clipboard-toast) {
-  background:color-mix(in srgb,var(--k-inverse) var(--liquid-toast),transparent);border-radius:999px;
-  -webkit-backdrop-filter:blur(24px) saturate(200%);backdrop-filter:blur(24px) saturate(200%);
-  box-shadow:inset 0 1px var(--liquid-sheen),0 8px 22px -9px color-mix(in srgb,var(--k-on-surface) 42%,transparent);
-}
-
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   #access-view[data-liquid=high]:not([data-contrast=high]) {
     --liquid-main:48%;--liquid-trigger:64%;--liquid-menu:91%;--liquid-input:88%;--liquid-toast:85%;
@@ -1689,11 +1679,6 @@ body[data-liquid=high]:not([data-contrast=high]) :is(#notice,#clipboard-toast) {
   #access-view[data-liquid=high]:not([data-contrast=high]) .recovery-card {
     background-image:linear-gradient(145deg,var(--liquid-sheen),transparent 55%);
     box-shadow:inset 0 1px 0 var(--liquid-sheen);
-  }
-  #access-view[data-liquid=high]:not([data-contrast=high]) > #toast {
-    background:color-mix(in srgb,var(--k-inverse) var(--liquid-toast),transparent);border-radius:999px;
-    -webkit-backdrop-filter:blur(24px) saturate(200%);backdrop-filter:blur(24px) saturate(200%);
-    box-shadow:inset 0 1px 0 var(--liquid-sheen),0 8px 22px -9px color-mix(in srgb,var(--k-on-surface) 42%,transparent);
   }
   @media(prefers-reduced-motion:no-preference) {
     #access-view[data-liquid=high]:not([data-contrast=high]) .primary:not(:disabled){transition:transform 140ms cubic-bezier(.2,1.5,.4,1)}
@@ -3503,12 +3488,15 @@ function toggleMenu(open = $('history-menu').hidden, focus = true) {
   $('history-menu').hidden = false;
   if (focus) ($('history-menu').querySelector('[aria-current=true]') || $('history-menu').querySelector('button'))?.focus({preventScroll:true});
 }
-function notice(message) {
+function notice(message, tone = 'error') {
   clearTimeout(toastTimer);
   const box = $('toast');
   box.replaceChildren();
-  box.innerHTML = icon('info');
-  box.append(document.createTextNode(message));
+  box.dataset.tone = tone;
+  box.innerHTML = '<span class="toast-mark" aria-hidden="true">' + icon(tone === 'success' ? 'check' : 'info') + '</span>';
+  const label = document.createElement('span');
+  label.textContent = message;
+  box.append(label);
   box.hidden = false;
   const duration = Number(getComputedStyle(box).getPropertyValue('--k-toast-duration-ms'));
   toastTimer = setTimeout(() => box.hidden = true, duration);
@@ -3568,7 +3556,7 @@ function clearCreateDraft() {
 function exitCreate(created) {
   clearCreateDraft(); phase=current?'lock':'welcome'; render();
   (current?$('password'):$('welcome').querySelector('button')).focus({preventScroll:true});
-  if (created) notice('模拟创建完成。未写入密码库或密钥文件。');
+  if (created) notice('模拟创建完成。未写入密码库或密钥文件。','success');
 }
 for (const button of createForm.querySelectorAll('[data-create-eye]')) button.onclick=()=>{
   const input=$(button.dataset.createEye);createVisibility(input,input.type==='password');
@@ -4177,11 +4165,6 @@ reset(scenarioSelect.value);
   :is(#field-popover,#entry-menu,#sort-menu) {overflow:auto;overscroll-behavior:contain;border-radius:var(--k-radius-popover);box-shadow:var(--k-shadow);background:var(--k-surface);border-color:var(--k-outline)}
   #sort-menu {position:fixed;z-index:9;right:auto;bottom:auto;margin:0}
   #field-popover button:focus-visible,#entry-menu button:focus-visible,#sort-menu button:focus-visible {outline-offset:calc(-1 * var(--k-stroke-focus))}
-  #notice,#clipboard-toast {box-sizing:border-box;align-items:center;gap:var(--k-space-sm);max-width:calc(100vw - 2 * var(--k-space-lg));min-height:var(--review-hit);padding:var(--k-space-sm) var(--k-space-md);border:0;border-radius:var(--k-radius-notice);background:var(--k-inverse);color:var(--k-on-inverse);box-shadow:none}
-  #notice #undo-delete {min-width:var(--review-hit);min-height:var(--review-hit);padding:0 var(--k-space-sm);background:transparent;color:inherit;border:0;text-decoration:underline;text-underline-offset:3px}
-  #notice:has(#undo-delete:not([hidden])) {padding-block:0}
-  #notice #undo-delete:focus-visible {outline:var(--k-stroke-focus) solid currentColor;outline-offset:-2px}
-  #clipboard-time {font-variant-numeric:tabular-nums;flex:none}
   @media (max-width:599px),(pointer:coarse) {
     #confirmation-dialog .confirm-actions button {min-height:46px}
   }
@@ -4197,6 +4180,29 @@ reset(scenarioSelect.value);
     }
   }
 }
+/* Shared status toast, including the toast inside the history dialog. */
+:is(#access-view,#dashboard-view) :is(#toast,#notice,#clipboard-toast) {
+  position:fixed; bottom:calc(max(env(safe-area-inset-bottom,0px),var(--keyboard-inset,0px),var(--phone-safe-bottom,0px)) + var(--k-space-lg));
+  left:50%;right:auto;transform:translateX(-50%);margin:0;box-sizing:border-box;width:max-content;
+  max-width:min(var(--k-layout-toast-max),calc(100% - 2 * var(--k-space-lg)));display:flex;align-items:center;gap:var(--k-control-toastGap);
+  padding:var(--k-control-toastPadV) var(--k-control-toastPadH);border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-notice);
+  background:var(--k-surface);color:var(--k-on-surface);box-shadow:0 4px 12px #111b3012;font-size:14px;line-height:1.4;font-weight:500;overflow-wrap:anywhere;pointer-events:none;
+}
+:is(#access-view,#dashboard-view) :is(#toast,#notice,#clipboard-toast)[hidden] {display:none}
+:is(#access-view,#dashboard-view)[data-liquid=high]:not([data-contrast=high]) :is(#toast,#notice,#clipboard-toast) {
+  border-radius:var(--k-radius-pill);border-color:var(--liquid-rim);background:linear-gradient(148deg,var(--liquid-sheen),transparent 44%),color-mix(in srgb,var(--k-surface) var(--k-liquid-toast),transparent);
+  -webkit-backdrop-filter:blur(var(--k-liquid-toastBlur));backdrop-filter:blur(var(--k-liquid-toastBlur));box-shadow:0 8px 22px -9px color-mix(in srgb,var(--k-on-surface) var(--k-liquid-toastShadowAlpha),transparent);
+}
+:is(#access-view,#dashboard-view)[data-contrast=high] :is(#toast,#notice,#clipboard-toast) {border:var(--k-stroke-progress) solid var(--k-outline-strong);box-shadow:none}
+.toast-mark {width:var(--k-control-toastBadge);height:var(--k-control-toastBadge);flex:none;display:grid;place-items:center;border-radius:50%;background:var(--k-primary-container);color:var(--k-primary);--mark-contrast:var(--k-on-primary-container)}
+.toast-mark svg {width:var(--k-control-toastGlyph);height:var(--k-control-toastGlyph)}
+[data-tone=success] > .toast-mark {background:var(--k-teal-c);color:var(--k-teal);--mark-contrast:var(--k-on-teal-c)}
+[data-tone=error] > .toast-mark {background:var(--k-error-container);color:var(--k-error);--mark-contrast:var(--k-on-error-container)}
+[data-contrast=high] [data-tone] > .toast-mark {color:var(--mark-contrast)}
+#clipboard-time {font-size:13px;font-weight:400;font-variant-numeric:tabular-nums;border-radius:var(--k-radius-pill);padding:var(--k-control-chipPadV) var(--k-control-chipPadH);color:var(--k-on-surface-variant);background:var(--k-neutral-c)}
+#clipboard-time:empty {display:none}
+#notice #undo-delete {pointer-events:auto;min-height:var(--review-hit);padding-inline:var(--k-space-md);background:var(--k-primary-container);color:var(--k-on-primary-container);border:0;border-radius:var(--k-radius-pill);font-weight:500}
+#notice #undo-delete:focus-visible {outline:var(--k-stroke-focus) solid currentColor;outline-offset:-2px}
 </style>
 <dialog id="reader-versions" aria-labelledby="version-title">
  <header class="version-dialog-head"><span class="field-mark sky" data-icon="versions"></span><div><h2 id="version-title">条目历史</h2><div class="version-entry-title"></div></div><button class="icon-button version-close" title="关闭历史" aria-label="关闭历史" data-icon="close"></button></header>
@@ -4285,11 +4291,13 @@ reset(scenarioSelect.value);
   </article>
 </main>
 <div class="notice delete-notice" id="notice" hidden>
+  <span class="toast-mark" aria-hidden="true"></span>
   <span id="delete-message" role="status"></span>
   <button type="button" id="undo-delete" hidden>撤销</button>
 </div>
 <div class="entry-menu" id="entry-menu" popover role="menu" aria-label="条目操作"></div>
-<div class="clipboard-toast" id="clipboard-toast" hidden>
+<div class="clipboard-toast" id="clipboard-toast" data-tone="success" hidden>
+  <span class="toast-mark" aria-hidden="true"><svg><use href="#icon-check"/></svg></span>
   <span id="clipboard-message" role="status"></span>
   <span id="clipboard-time" class="clipboard-time" aria-hidden="true"></span>
 </div>
@@ -4488,7 +4496,7 @@ function structureCanWrite() {
     markStructureConflict(result.value);
     result.value = 'ok'; syncReviewSelect(result);
   }
-  if (structureBlock) { deleteNotice(structureBlockMessage()); return false; }
+  if (structureBlock) { deleteNotice(structureBlockMessage(),null,'error'); return false; }
   return true;
 }
 function resetStructureHistory() {
@@ -4585,7 +4593,7 @@ function runStructureHistory(reverse) {
   const source = reverse ? structureUndo : structureRedo, dest = reverse ? structureRedo : structureUndo;
   const command = source.at(-1);
   if (!command) return;
-  if (!applyStructure(command,reverse)) { deleteNotice('当前位置已变化，无法执行此操作。'); return; }
+  if (!applyStructure(command,reverse)) { deleteNotice('当前位置已变化，无法执行此操作。',null,'error'); return; }
   dest.push(source.pop());
   const section = command.gs.find(row => row.id === state.section);
   if (section && !groupLocation(section.id,false)) navigateSection((reverse ? section.after : section.before)?.parent || 'all');
@@ -4660,10 +4668,12 @@ function dismissDeleteNotice() {
   $('#notice').hidden = true;
   $('#undo-delete').onclick = null;
 }
-function deleteNotice(message, undo) {
+function deleteNotice(message, undo, tone = undo ? 'info' : 'success') {
   dismissDeleteNotice();
   clearClipboardPreview();
   const button = $('#undo-delete');
+  $('#notice').dataset.tone = tone;
+  $('#notice .toast-mark').innerHTML = svg(tone === 'success' ? 'check' : 'info');
   $('#delete-message').textContent = message;
   button.hidden = !undo;
   button.onclick = undo || null;
@@ -4677,7 +4687,7 @@ function clearClipboardPreview() {
   $('#clipboard-toast').hidden = true;
   $('#clipboard-message').textContent = $('#clipboard-time').textContent = '';
 }
-function showClipboardPreview(title, field) {
+function showClipboardPreview(field, source = '') {
   dismissDeleteNotice();
   clearTimeout(clipboardTimer);
   const toast = $('#clipboard-toast');
@@ -4685,21 +4695,28 @@ function showClipboardPreview(title, field) {
   const started = performance.now();
   let lifetime = window.reviewVaultPrefs.read().clipboardClearSeconds;
   toast.hidden = false;
-  message.textContent = '已复制 · ' + title + ' · ' + field;
+  message.textContent = '已复制' + (source ? source + ' · ' : '') + field;
+  const visibleMs = Number(getComputedStyle(toast).getPropertyValue('--k-toast-duration-ms'));
   const update = () => {
     clearTimeout(clipboardTimer);
-    // A longer preference applies only to a future copy. Shortening keeps the original start.
+    const now = performance.now();
     lifetime = Math.min(lifetime, window.reviewVaultPrefs.read().clipboardClearSeconds);
     const deadline = started + lifetime * 1000;
-    const seconds = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
-    if (seconds) {
-      remaining.textContent = seconds + ' 秒后清除';
-      clipboardTimer = setTimeout(update, Math.max(1, deadline - performance.now() - (seconds - 1) * 1000));
-    } else {
-      refreshClipboard=null;message.textContent = '已清除 · ' + title + ' · ' + field;
+    const seconds = Math.ceil((deadline - now) / 1000);
+    if (lifetime > 0 && seconds <= 0) {
+      refreshClipboard = null;
+      toast.hidden = false;
       remaining.textContent = '';
-      clipboardTimer = setTimeout(clearClipboardPreview, 2200);
+      message.textContent = '剪贴板已清除';
+      clipboardTimer = setTimeout(clearClipboardPreview, visibleMs);
+      return;
     }
+    const hideAt = started + visibleMs;
+    toast.hidden = now >= hideAt;
+    if (toast.hidden && lifetime === 0) return clearClipboardPreview();
+    remaining.textContent = !toast.hidden && lifetime > 0 ? seconds + ' 秒后清除' : '';
+    const next = toast.hidden ? deadline : lifetime === 0 ? hideAt : Math.min(hideAt, deadline - (seconds - 1) * 1000);
+    clipboardTimer = setTimeout(update, Math.max(1, next - now));
   };
   refreshClipboard=update;update();
 }
@@ -4913,7 +4930,7 @@ const pendingMasks = new Map();
 function hideReadingValues() {
   for (const hide of [...pendingMasks.values()]) hide();
 }
-function bindReadingFields(container, fields, title) {
+function bindReadingFields(container, fields, source = '') {
   const note = container.querySelector('.reading-note');
   if (note) requestAnimationFrame(() => {
     const value = note.querySelector('.reading-value');
@@ -4933,7 +4950,7 @@ function bindReadingFields(container, fields, title) {
     const copy = event.target.closest('[data-read-copy]');
     if (copy) {
       const field = fields[Number(copy.dataset.readCopy)];
-      showClipboardPreview(title, field.label);
+      showClipboardPreview(field.label, source);
       copy.innerHTML = svg('check');
       setTimeout(() => { if (copy.isConnected) copy.innerHTML = svg('copy'); }, 1200);
       return;
@@ -4969,7 +4986,7 @@ window.addEventListener('hashchange', () => {
 });
 document.addEventListener('visibilitychange', () => { if(document.hidden) hideReadingValues(); });
 
-window.addEventListener('review-generator-copy', () => { if (!$('#dashboard-view').hidden) showClipboardPreview('生成器','候选密码'); });
+window.addEventListener('review-generator-copy', () => { if (!$('#dashboard-view').hidden) showClipboardPreview('候选密码'); });
 function attachmentText(file) { return typeof file === 'string' ? '' : file.text ?? file.content ?? ''; }
 function attachmentName(file) { return typeof file === 'string' ? file : file.name; }
 const longReviewAttachment = {name:'发布巡检记录.txt', text:Array.from({length:96}, (_,index) =>
@@ -5342,7 +5359,7 @@ function openVersionHistory(entry) {
       readingFields(versionFields,selected.isNote) + '</div></div>' +
       (selected.files.length ? '<h4 class="version-label">附件</h4><div class="version-files">' +
       selected.files.map((file, index) => attachmentRow(file,index,false)).join('') + '</div>' : '');
-    bindReadingFields(content.querySelector('.version-fields'),versionFields,selected.title);
+    bindReadingFields(content.querySelector('.version-fields'),versionFields,'历史版本');
     const fileList = content.querySelector('.version-files');
     if (fileList) bindAttachments(fileList,selected.files);
     content.querySelector('[data-remove-version]')?.addEventListener('click', () => {
@@ -5431,7 +5448,7 @@ function renderDetail() {
   const fieldCard = find('#editor-fields');
   fieldCard.innerHTML = readingFields(fields,entry.type === 'note');
   fieldCard.closest('section').hidden = !fieldCard.childElementCount;
-  bindReadingFields(fieldCard, fields, entry.title);
+  bindReadingFields(fieldCard, fields);
   entryLocation.textContent = recycled ? recycleOrigin(entry) : locationName(entry.group);
   const tagSection = find('.editor-metadata').closest('section');
   const tagList = document.createElement('div');
@@ -6778,7 +6795,7 @@ $('#detail').onclick = event => {
   else if (event.target.closest('#entry-more')) openEntryMenu(event.target.closest('#entry-more'), entry);
   else {
     const copy = event.target.closest('[data-copy]');
-    if (copy) showClipboardPreview(entry.title, copy.dataset.copy);
+    if (copy) showClipboardPreview(copy.dataset.copy);
   }
 };
 $('#access').onchange=renderAccess;
@@ -7030,7 +7047,7 @@ function lockWorkspace(reason='manual') {
   if (['screen-lock','sleep'].includes(reason)&&!prefs.lockOnSleep) {
     const message='未锁定：锁屏与睡眠锁定已关闭。';
     if (window.reviewNavigation.page === 'settings') window.reviewVaultSettings.notify(message);
-    else deleteNotice(message);
+    else deleteNotice(message,null,'info');
     return;
   }
   rememberVaultLocation();physicallyLocked=true;resetStructureHistory();

@@ -188,7 +188,10 @@ class AppSettingsPageState extends State<AppSettingsPage> {
     switch (e) {
       case EventView_QuickUnlockEnabled():
         _busy = false;
-        _toast(method == null ? '已开启快速解锁。' : '已开启 $method 解锁。');
+        _toast(
+          method == null ? '已开启快速解锁。' : '已开启 $method 解锁。',
+          tone: KToastTone.success,
+        );
       case EventView_QuickUnlockEnableFailed(:final error):
         _busy = false;
         _toast(switch (error) {
@@ -207,8 +210,8 @@ class AppSettingsPageState extends State<AppSettingsPage> {
     _refresh();
   }
 
-  void _toast(String text) {
-    if (mounted) showToast(context, text);
+  void _toast(String text, {KToastTone tone = KToastTone.error}) {
+    if (mounted) showToast(context, text, tone: tone);
   }
 
   void _saved(bool persisted) {

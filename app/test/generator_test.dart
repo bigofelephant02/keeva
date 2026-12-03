@@ -87,7 +87,7 @@ void main() {
     await tapWorkspace(t, 'generator-candidate');
     expect(api.copies.single, (api.random.first.session, candidate));
     expect(panelText('已复制'), findsOneWidget);
-    expect(find.text('已复制'), findsOneWidget);
+    expect(workspaceKey('k-toast'), findsNothing);
     await t.pump(KDurations.copied);
     expect(panelText('已复制'), findsNothing);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);

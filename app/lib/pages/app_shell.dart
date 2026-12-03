@@ -181,28 +181,37 @@ class _AppShellState extends State<AppShell> {
         if (message != null) {
           KStatusToast.show(context, message);
         }
-      case EventView_ClipboardCopied():
+      case EventView_ClipboardCopied(
+        :final source,
+        :final field,
+        :final clearAfterMs,
+      ):
         if (_activeWorkspace?.suppressesCopyToast != true) {
-          KStatusToast.show(context, '已复制');
+          KStatusToast.show(
+            context,
+            clipboardCopyText(source, field),
+            tone: KToastTone.success,
+            clearAfter: Duration(milliseconds: clearAfterMs.toInt()),
+          );
         }
       case EventView_ClipboardCopyFailed():
-        KStatusToast.show(context, '复制失败');
+        KStatusToast.show(context, '复制失败', tone: KToastTone.error);
       case EventView_AttachmentExported():
-        KStatusToast.show(context, '附件已保存');
+        KStatusToast.show(context, '附件已保存', tone: KToastTone.success);
       case EventView_AttachmentExportFailed(:final error):
         final message = switch (error) {
           FileErrorView.alreadyExists => '文件已存在，请选择新的文件名',
           FileErrorView.unsupported => '此位置不支持安全保存',
           _ => '附件保存失败',
         };
-        KStatusToast.show(context, message);
+        KStatusToast.show(context, message, tone: KToastTone.error);
       case EventView_WebsiteOpenFailed():
-        KStatusToast.show(context, '无法打开网址');
+        KStatusToast.show(context, '无法打开网址', tone: KToastTone.error);
       case EventView_ClipboardCleared():
-        KStatusToast.show(context, '剪贴板已清除。');
+        KStatusToast.show(context, '剪贴板已清除。', tone: KToastTone.success);
       case EventView_RecentSaveFailed() ||
           EventView_Save(event: SaveEventView_RecentSaveFailed()):
-        KStatusToast.show(context, '最近记录未能保存。');
+        KStatusToast.show(context, '最近记录未能保存。', tone: KToastTone.error);
       case EventView_Unlocked() ||
           EventView_Save() ||
           EventView_AttachmentPicker() ||
@@ -224,9 +233,13 @@ class _AppShellState extends State<AppShell> {
           title: '设置',
         );
       } on MissingPluginException {
-        if (mounted) KStatusToast.show(context, '此平台暂不支持设置窗口');
+        if (mounted) {
+          KStatusToast.show(context, '此平台暂不支持设置窗口', tone: KToastTone.error);
+        }
       } on PlatformException {
-        if (mounted) KStatusToast.show(context, '无法打开设置窗口');
+        if (mounted) {
+          KStatusToast.show(context, '无法打开设置窗口', tone: KToastTone.error);
+        }
       }
       return;
     }

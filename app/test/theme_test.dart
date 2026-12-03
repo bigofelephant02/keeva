@@ -63,22 +63,25 @@ void main() {
       ]) {
         final liquid = material == KSurfaceMaterial.liquid && !highContrast;
         await tester.pumpWidget(
-          Theme(
-            data: keeluneTheme(
-              brightness: brightness,
-              highContrast: highContrast,
-              surfaceMaterial: material,
-              iconPack: KIconPack.phosphor,
-            ),
-            child: KAmbientCanvas(
-              child: Column(
-                children: [
-                  for (final kind in KGlassKind.values)
-                    KGlassSurface(
-                      kind: kind,
-                      child: const SizedBox(width: 100, height: 44),
-                    ),
-                ],
+          MediaQuery(
+            data: MediaQueryData(highContrast: highContrast),
+            child: Theme(
+              data: keeluneTheme(
+                brightness: brightness,
+                highContrast: highContrast,
+                surfaceMaterial: material,
+                iconPack: KIconPack.phosphor,
+              ),
+              child: KAmbientCanvas(
+                child: Column(
+                  children: [
+                    for (final kind in KGlassKind.values)
+                      KGlassSurface(
+                        kind: kind,
+                        child: const SizedBox(width: 100, height: 44),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -103,9 +106,7 @@ void main() {
             find.descendant(of: clip, matching: find.byType(BackdropFilter)),
             liquid ? findsOneWidget : findsNothing,
           );
-          final base = kind == KGlassKind.toast
-              ? ui.colors.inverse
-              : ui.colors.surface;
+          final base = ui.colors.surface;
           if (liquid) {
             final fill = tester.widget<ColoredBox>(
               find.descendant(of: clip, matching: find.byType(ColoredBox)),
@@ -121,7 +122,19 @@ void main() {
             final fill = tester.widget<DecoratedBox>(
               find.descendant(of: surface, matching: find.byType(DecoratedBox)),
             );
-            expect((fill.decoration as BoxDecoration).color, base);
+            final decoration = fill.decoration as BoxDecoration;
+            expect(decoration.color, base);
+            if (kind == KGlassKind.toast) {
+              expect(
+                decoration.border,
+                Border.all(
+                  color: highContrast
+                      ? ui.colors.outlineStrong
+                      : ui.colors.outline,
+                  width: highContrast ? KStroke.progress : KStroke.border,
+                ),
+              );
+            }
           }
         }
       }

@@ -2900,6 +2900,53 @@ impl SseDecode for crate::api::workspace::BrowseScopeView {
     }
 }
 
+impl SseDecode for crate::api::session::ClipboardFieldView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                return crate::api::session::ClipboardFieldView::Username;
+            }
+            1 => {
+                return crate::api::session::ClipboardFieldView::Password;
+            }
+            2 => {
+                return crate::api::session::ClipboardFieldView::Url;
+            }
+            3 => {
+                return crate::api::session::ClipboardFieldView::Notes;
+            }
+            4 => {
+                return crate::api::session::ClipboardFieldView::Totp;
+            }
+            5 => {
+                return crate::api::session::ClipboardFieldView::GeneratedPassword;
+            }
+            6 => {
+                let mut var_field0 = <String>::sse_decode(deserializer);
+                return crate::api::session::ClipboardFieldView::Custom(var_field0);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseDecode for crate::api::session::ClipboardSourceView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::session::ClipboardSourceView::Entry,
+            1 => crate::api::session::ClipboardSourceView::History,
+            2 => crate::api::session::ClipboardSourceView::Generator,
+            _ => unreachable!("Invalid variant for ClipboardSourceView: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::api::vault::ClipboardTimeoutView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3573,7 +3620,16 @@ impl SseDecode for crate::api::session::EventView {
                 return crate::api::session::EventView::ClipboardCleared;
             }
             3 => {
-                return crate::api::session::EventView::ClipboardCopied;
+                let mut var_source =
+                    <crate::api::session::ClipboardSourceView>::sse_decode(deserializer);
+                let mut var_field =
+                    <crate::api::session::ClipboardFieldView>::sse_decode(deserializer);
+                let mut var_clearAfterMs = <u64>::sse_decode(deserializer);
+                return crate::api::session::EventView::ClipboardCopied {
+                    source: var_source,
+                    field: var_field,
+                    clear_after_ms: var_clearAfterMs,
+                };
             }
             4 => {
                 return crate::api::session::EventView::ClipboardCopyFailed;
@@ -6033,6 +6089,60 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::workspace::BrowseScopeView>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::session::ClipboardFieldView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            crate::api::session::ClipboardFieldView::Username => [0.into_dart()].into_dart(),
+            crate::api::session::ClipboardFieldView::Password => [1.into_dart()].into_dart(),
+            crate::api::session::ClipboardFieldView::Url => [2.into_dart()].into_dart(),
+            crate::api::session::ClipboardFieldView::Notes => [3.into_dart()].into_dart(),
+            crate::api::session::ClipboardFieldView::Totp => [4.into_dart()].into_dart(),
+            crate::api::session::ClipboardFieldView::GeneratedPassword => {
+                [5.into_dart()].into_dart()
+            }
+            crate::api::session::ClipboardFieldView::Custom(field0) => {
+                [6.into_dart(), field0.into_into_dart().into_dart()].into_dart()
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::session::ClipboardFieldView
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::session::ClipboardFieldView>
+    for crate::api::session::ClipboardFieldView
+{
+    fn into_into_dart(self) -> crate::api::session::ClipboardFieldView {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::session::ClipboardSourceView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Entry => 0.into_dart(),
+            Self::History => 1.into_dart(),
+            Self::Generator => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::session::ClipboardSourceView
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::session::ClipboardSourceView>
+    for crate::api::session::ClipboardSourceView
+{
+    fn into_into_dart(self) -> crate::api::session::ClipboardSourceView {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::vault::ClipboardTimeoutView {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
@@ -6849,7 +6959,17 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::EventView {
                 [1.into_dart(), reason.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::EventView::ClipboardCleared => [2.into_dart()].into_dart(),
-            crate::api::session::EventView::ClipboardCopied => [3.into_dart()].into_dart(),
+            crate::api::session::EventView::ClipboardCopied {
+                source,
+                field,
+                clear_after_ms,
+            } => [
+                3.into_dart(),
+                source.into_into_dart().into_dart(),
+                field.into_into_dart().into_dart(),
+                clear_after_ms.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             crate::api::session::EventView::ClipboardCopyFailed => [4.into_dart()].into_dart(),
             crate::api::session::EventView::WebsiteOpenFailed => [5.into_dart()].into_dart(),
             crate::api::session::EventView::AttachmentExported => [6.into_dart()].into_dart(),
@@ -8571,6 +8691,56 @@ impl SseEncode for crate::api::workspace::BrowseScopeView {
     }
 }
 
+impl SseEncode for crate::api::session::ClipboardFieldView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            crate::api::session::ClipboardFieldView::Username => {
+                <i32>::sse_encode(0, serializer);
+            }
+            crate::api::session::ClipboardFieldView::Password => {
+                <i32>::sse_encode(1, serializer);
+            }
+            crate::api::session::ClipboardFieldView::Url => {
+                <i32>::sse_encode(2, serializer);
+            }
+            crate::api::session::ClipboardFieldView::Notes => {
+                <i32>::sse_encode(3, serializer);
+            }
+            crate::api::session::ClipboardFieldView::Totp => {
+                <i32>::sse_encode(4, serializer);
+            }
+            crate::api::session::ClipboardFieldView::GeneratedPassword => {
+                <i32>::sse_encode(5, serializer);
+            }
+            crate::api::session::ClipboardFieldView::Custom(field0) => {
+                <i32>::sse_encode(6, serializer);
+                <String>::sse_encode(field0, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseEncode for crate::api::session::ClipboardSourceView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::session::ClipboardSourceView::Entry => 0,
+                crate::api::session::ClipboardSourceView::History => 1,
+                crate::api::session::ClipboardSourceView::Generator => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::api::vault::ClipboardTimeoutView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -9187,8 +9357,15 @@ impl SseEncode for crate::api::session::EventView {
             crate::api::session::EventView::ClipboardCleared => {
                 <i32>::sse_encode(2, serializer);
             }
-            crate::api::session::EventView::ClipboardCopied => {
+            crate::api::session::EventView::ClipboardCopied {
+                source,
+                field,
+                clear_after_ms,
+            } => {
                 <i32>::sse_encode(3, serializer);
+                <crate::api::session::ClipboardSourceView>::sse_encode(source, serializer);
+                <crate::api::session::ClipboardFieldView>::sse_encode(field, serializer);
+                <u64>::sse_encode(clear_after_ms, serializer);
             }
             crate::api::session::EventView::ClipboardCopyFailed => {
                 <i32>::sse_encode(4, serializer);

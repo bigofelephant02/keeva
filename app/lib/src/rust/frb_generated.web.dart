@@ -84,6 +84,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BrowseScopeView dco_decode_box_autoadd_browse_scope_view(dynamic raw);
 
   @protected
+  ClipboardFieldView dco_decode_box_autoadd_clipboard_field_view(dynamic raw);
+
+  @protected
   CreatedFileView dco_decode_box_autoadd_created_file_view(dynamic raw);
 
   @protected
@@ -232,6 +235,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BrowseScopeView dco_decode_browse_scope_view(dynamic raw);
+
+  @protected
+  ClipboardFieldView dco_decode_clipboard_field_view(dynamic raw);
+
+  @protected
+  ClipboardSourceView dco_decode_clipboard_source_view(dynamic raw);
 
   @protected
   ClipboardTimeoutView dco_decode_clipboard_timeout_view(dynamic raw);
@@ -769,6 +778,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ClipboardFieldView sse_decode_box_autoadd_clipboard_field_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   CreatedFileView sse_decode_box_autoadd_created_file_view(
     SseDeserializer deserializer,
   );
@@ -963,6 +977,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BrowseScopeView sse_decode_browse_scope_view(SseDeserializer deserializer);
+
+  @protected
+  ClipboardFieldView sse_decode_clipboard_field_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ClipboardSourceView sse_decode_clipboard_source_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ClipboardTimeoutView sse_decode_clipboard_timeout_view(
@@ -1647,6 +1671,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_clipboard_field_view(
+    ClipboardFieldView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_created_file_view(
     CreatedFileView self,
     SseSerializer serializer,
@@ -1889,6 +1919,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_browse_scope_view(
     BrowseScopeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_clipboard_field_view(
+    ClipboardFieldView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_clipboard_source_view(
+    ClipboardSourceView self,
     SseSerializer serializer,
   );
 

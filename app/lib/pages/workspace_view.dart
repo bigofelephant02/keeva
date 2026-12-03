@@ -94,7 +94,7 @@ class _WorkspaceState extends State<Workspace> {
         }
       } on DraftSaveIssueView catch (issue) {
         if (issue != DraftSaveIssueView.expired) {
-          showToast(context, draftSaveIssueText(issue));
+          showToast(context, draftSaveIssueText(issue), tone: KToastTone.error);
         }
       }
     });
@@ -120,7 +120,7 @@ class _WorkspaceState extends State<Workspace> {
           }
         } on DraftIssueView {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) showToast(context, '无法恢复草稿');
+            if (mounted) showToast(context, '无法恢复草稿', tone: KToastTone.error);
           });
         }
       }
@@ -247,7 +247,7 @@ class _WorkspaceState extends State<Workspace> {
       try {
         workspaceRemember(session: _start!.session, scope: scope);
       } on OpenErrorView {
-        showToast(context, '浏览位置未能保存');
+        showToast(context, '浏览位置未能保存', tone: KToastTone.error);
       }
     }
     _scrollTo(restoring?.offset ?? 0);
@@ -324,7 +324,7 @@ class _WorkspaceState extends State<Workspace> {
         _read();
       });
     } on OpenErrorView catch (error) {
-      showToast(context, errorText(error));
+      showToast(context, errorText(error), tone: KToastTone.error);
     }
   }
 
@@ -413,7 +413,7 @@ class _WorkspaceState extends State<Workspace> {
       );
       setState(() => _draft = draft);
     } on DraftIssueView catch (error) {
-      showToast(context, _draftIssueText(error.kind));
+      showToast(context, _draftIssueText(error.kind), tone: KToastTone.error);
     }
   }
 
@@ -452,6 +452,7 @@ class _WorkspaceState extends State<Workspace> {
     KStatusToast.show(
       context,
       restoredTo == null ? _structureSuccessText(action) : '已恢复到「$restoredTo」',
+      tone: KToastTone.success,
       action: undo != null && undo.canUndo
           ? (
               label: '撤销',
@@ -571,10 +572,14 @@ class _WorkspaceState extends State<Workspace> {
       if (result is! SaveEventView_StructureSaved) throw saveIssue(response);
       final action = result.action;
       _refreshSnapshot();
-      showToast(context, _structureSuccessText(action));
+      showToast(
+        context,
+        _structureSuccessText(action),
+        tone: KToastTone.success,
+      );
     } on DraftSaveIssueView catch (issue) {
       if (mounted && !_isSaveBlock(issue)) {
-        showToast(context, draftSaveIssueText(issue));
+        showToast(context, draftSaveIssueText(issue), tone: KToastTone.error);
       }
     } finally {
       _undoBusy = false;
@@ -590,7 +595,9 @@ class _WorkspaceState extends State<Workspace> {
         workspaceReloadAfterSaveBlock(session: start.session),
       );
     } on DraftSaveIssueView catch (issue) {
-      if (mounted) showToast(context, draftSaveIssueText(issue));
+      if (mounted) {
+        showToast(context, draftSaveIssueText(issue), tone: KToastTone.error);
+      }
     }
   }
 
@@ -651,7 +658,7 @@ class _WorkspaceState extends State<Workspace> {
       try {
         workspaceRemember(session: start.session, scope: _scope);
       } on OpenErrorView {
-        showToast(context, '浏览位置未能保存');
+        showToast(context, '浏览位置未能保存', tone: KToastTone.error);
       }
     }
   }

@@ -1,6 +1,9 @@
 use super::support::{Fixture, PASSWORD};
 use keelune_core::workspace::{Order, Page, Query, Scope};
-use keelune_core::{Core, Effect, Event, OpenError, Outcome};
+use keelune_core::{
+    ClipboardCopyInfo, ClipboardField, ClipboardSource, ClipboardTimeout, Core, Effect, Event,
+    OpenError, Outcome,
+};
 use keepass::{Database, DatabaseKey, config::KdfConfig, db::fields};
 
 fn read(core: &Core, session: &str, scope: &Scope, text: &str) -> Page {
@@ -304,22 +307,41 @@ fn protect_fields_and_bind_clipboard_handoff_to_the_unlocked_session() {
         _ => panic!("clipboard write request missing"),
     };
     let old = copy();
+    assert!(f.core.claim_effect(old));
     let current = copy();
     assert!(!f.core.claim_effect(old));
     assert!(f.core.claim_effect(current));
     assert!(!f.core.claim_effect(current));
-    assert!(
-        f.core
-            .report(
-                Outcome::ClipboardWritten {
-                    token: current,
-                    clipboard_token: Some("one".into())
-                },
-                500
-            )
-            .events
-            .contains(&Event::ClipboardCopied)
+    let report = |token, owner: Option<&str>| {
+        f.core.report(
+            Outcome::ClipboardWritten {
+                token,
+                clipboard_token: owner.map(str::to_owned),
+            },
+            500,
+        )
+    };
+    let stale = report(old, Some("old"));
+    assert!(stale.events.is_empty());
+    assert!(stale.effects.contains(&Effect::ClipboardClearIfToken {
+        clipboard_token: "old".into()
+    }));
+    assert_eq!(
+        report(current, Some("one")).events,
+        vec![Event::ClipboardCopied(ClipboardCopyInfo {
+            source: ClipboardSource::Entry,
+            field: ClipboardField::Password,
+            clear_after_ms: 30_000,
+        })]
     );
+    assert!(report(current, Some("one")).events.is_empty());
+    let failed = copy();
+    assert!(f.core.claim_effect(failed));
+    assert_eq!(
+        report(failed, None).events,
+        vec![Event::ClipboardCopyFailed]
+    );
+    assert!(report(failed, None).events.is_empty());
     let canceled = copy();
     f.run(f.core.lock());
     assert!(!f.core.claim_effect(canceled));
@@ -327,6 +349,57 @@ fn protect_fields_and_bind_clipboard_handoff_to_the_unlocked_session() {
         f.core.workspace_reveal(s, &id, fields::PASSWORD, 700).err(),
         Some(OpenError::StaleSession)
     );
+}
+
+#[test]
+fn clipboard_feedback_uses_field_identity_and_the_policy_at_write_confirmation() {
+    let mut f = Fixture::new();
+    let start = open(&mut f, &model(), "/syn/feedback.kdbx");
+    let session = &start.session;
+    let id = read(&f.core, session, &Scope::All, "sample.invalid")
+        .entries
+        .remove(0)
+        .id;
+    for (key, field, timeout, duration) in [
+        (
+            fields::USERNAME,
+            ClipboardField::Username,
+            ClipboardTimeout::FifteenSeconds,
+            15_000,
+        ),
+        (
+            fields::URL,
+            ClipboardField::Url,
+            ClipboardTimeout::OneMinute,
+            60_000,
+        ),
+        (
+            fields::NOTES,
+            ClipboardField::Notes,
+            ClipboardTimeout::ThirtySeconds,
+            30_000,
+        ),
+        (
+            "otp-support-contact",
+            ClipboardField::Custom("otp-support-contact".into()),
+            ClipboardTimeout::OneMinute,
+            60_000,
+        ),
+    ] {
+        let write = f.core.workspace_copy(session, &id, key).unwrap();
+        assert!(write.events.is_empty());
+        assert!(f.core.set_clipboard_timeout(timeout));
+        let (events, wake) = super::support::drive(&f.core, &mut f.platform, write, 500);
+        assert_eq!(
+            events,
+            vec![Event::ClipboardCopied(ClipboardCopyInfo {
+                source: ClipboardSource::Entry,
+                field,
+                clear_after_ms: duration,
+            })]
+        );
+        assert_eq!(wake, Some(500 + duration));
+    }
 }
 
 #[test]
@@ -668,6 +741,21 @@ fn totp_uses_the_current_period_and_invalidates_old_sessions() {
     let token = copy_at(&f.core, 60_000);
     assert!(f.core.claim_effect(token));
     assert!(!f.core.claim_effect(token));
+    let receipt = f.core.report(
+        Outcome::ClipboardWritten {
+            token,
+            clipboard_token: Some("otp-copy".into()),
+        },
+        60_001,
+    );
+    assert_eq!(
+        receipt.events,
+        vec![Event::ClipboardCopied(ClipboardCopyInfo {
+            source: ClipboardSource::Entry,
+            field: ClipboardField::Totp,
+            clear_after_ms: 30_000,
+        })]
+    );
     let late = copy_at(&f.core, 60_001);
     f.run(f.core.lock());
     assert!(!f.core.claim_effect(late));

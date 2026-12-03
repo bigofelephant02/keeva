@@ -7,9 +7,9 @@ use std::{
 };
 
 use keelune_core::{
-    Core, CreatedFile, CreatedKeyFileState, Effect, Event, FileError, FileIdentity, FileRead,
-    FileSelection, KeychainError, LockReason, OpenError, Outcome, QuickUnlockError, ReadError,
-    Reply, SaveGrant, SystemEvent, Zeroizing, close,
+    ClipboardField, ClipboardSource, Core, CreatedFile, CreatedKeyFileState, Effect, Event,
+    FileError, FileIdentity, FileRead, FileSelection, KeychainError, LockReason, OpenError,
+    Outcome, QuickUnlockError, ReadError, Reply, SaveGrant, SystemEvent, Zeroizing, close,
 };
 
 use super::{
@@ -711,13 +711,57 @@ impl From<CreatedKeyFileState> for CreatedKeyFileStateView {
     }
 }
 
+pub enum ClipboardSourceView {
+    Entry,
+    History,
+    Generator,
+}
+
+impl From<ClipboardSource> for ClipboardSourceView {
+    fn from(source: ClipboardSource) -> Self {
+        match source {
+            ClipboardSource::Entry => Self::Entry,
+            ClipboardSource::History => Self::History,
+            ClipboardSource::Generator => Self::Generator,
+        }
+    }
+}
+
+pub enum ClipboardFieldView {
+    Username,
+    Password,
+    Url,
+    Notes,
+    Totp,
+    GeneratedPassword,
+    Custom(String),
+}
+
+impl From<ClipboardField> for ClipboardFieldView {
+    fn from(field: ClipboardField) -> Self {
+        match field {
+            ClipboardField::Username => Self::Username,
+            ClipboardField::Password => Self::Password,
+            ClipboardField::Url => Self::Url,
+            ClipboardField::Notes => Self::Notes,
+            ClipboardField::Totp => Self::Totp,
+            ClipboardField::GeneratedPassword => Self::GeneratedPassword,
+            ClipboardField::Custom(name) => Self::Custom(name),
+        }
+    }
+}
+
 pub enum EventView {
     Unlocked,
     Locked {
         reason: LockReasonView,
     },
     ClipboardCleared,
-    ClipboardCopied,
+    ClipboardCopied {
+        source: ClipboardSourceView,
+        field: ClipboardFieldView,
+        clear_after_ms: u64,
+    },
     ClipboardCopyFailed,
     WebsiteOpenFailed,
     AttachmentExported,
@@ -768,7 +812,11 @@ impl From<Reply> for ReplyView {
                             reason: reason.into(),
                         },
                         Event::ClipboardCleared => EventView::ClipboardCleared,
-                        Event::ClipboardCopied => EventView::ClipboardCopied,
+                        Event::ClipboardCopied(info) => EventView::ClipboardCopied {
+                            source: info.source.into(),
+                            field: info.field.into(),
+                            clear_after_ms: info.clear_after_ms,
+                        },
                         Event::ClipboardCopyFailed => EventView::ClipboardCopyFailed,
                         Event::WebsiteOpenFailed => EventView::WebsiteOpenFailed,
                         Event::AttachmentExported => EventView::AttachmentExported,

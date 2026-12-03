@@ -456,7 +456,7 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
         _reloadVersions();
       });
       widget.onDeleted();
-      showToast(context, '已删除历史版本');
+      showToast(context, '已删除历史版本', tone: KToastTone.success);
       if (_versions.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _versionFocus.requestFocus();
@@ -837,7 +837,9 @@ Future<void> _exportAttachment(
       ),
     );
   } on OpenErrorView catch (error) {
-    if (context.mounted) showToast(context, errorText(error));
+    if (context.mounted) {
+      showToast(context, errorText(error), tone: KToastTone.error);
+    }
   }
 }
 

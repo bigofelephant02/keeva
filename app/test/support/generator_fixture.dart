@@ -93,10 +93,16 @@ class GeneratorFixture extends AccessFixture {
     required BigInt id,
   }) {
     copies.add((session, id));
-    return const ReplyView(
+    return ReplyView(
       changed: false,
-      effects: [],
-      events: [EventView.clipboardCopied()],
+      effects: const [],
+      events: [
+        EventView.clipboardCopied(
+          source: ClipboardSourceView.generator,
+          field: const ClipboardFieldView.generatedPassword(),
+          clearAfterMs: BigInt.from(30000),
+        ),
+      ],
     );
   }
 

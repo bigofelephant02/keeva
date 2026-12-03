@@ -331,7 +331,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
       if (draft != null) _accept(draft);
       _addingAttachment = false;
     });
-    if (error != null) showToast(context, error);
+    if (error != null) showToast(context, error, tone: KToastTone.error);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _attachmentFocus.context != null) {
         _attachmentFocus.requestFocus();
@@ -356,7 +356,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
       });
       return true;
     } on DraftIssueView catch (error) {
-      showToast(context, _draftIssueText(error.kind));
+      showToast(context, _draftIssueText(error.kind), tone: KToastTone.error);
       return false;
     }
   }

@@ -1,5 +1,5 @@
 //! Keep generated candidates bound to the active session.
-use super::{Core, Reply, State, Token, Unlocked};
+use super::{ClipboardField, ClipboardSource, Core, Reply, State, Token, Unlocked};
 use crate::credential_generator;
 pub use crate::credential_generator::{LIMITS, Limits, Request, Separator};
 use zeroize::Zeroizing;
@@ -60,7 +60,13 @@ impl Core {
                 .ok_or(Error::CandidateExpired)?
                 .value
                 .clone();
-            state.copy_text(value).map_err(|_| Error::StaleSession)
+            state
+                .copy_text(
+                    value,
+                    ClipboardSource::Generator,
+                    ClipboardField::GeneratedPassword,
+                )
+                .map_err(|_| Error::StaleSession)
         })
     }
 
@@ -152,6 +158,21 @@ mod tests {
         let token = copy_token(current.id);
         assert!(core.claim_effect(token));
         assert!(!core.claim_effect(token));
+        let receipt = core.report(
+            crate::Outcome::ClipboardWritten {
+                token,
+                clipboard_token: Some("generator-copy".into()),
+            },
+            100,
+        );
+        assert_eq!(
+            receipt.events,
+            vec![crate::Event::ClipboardCopied(crate::ClipboardCopyInfo {
+                source: crate::ClipboardSource::Generator,
+                field: crate::ClipboardField::GeneratedPassword,
+                clear_after_ms: 30_000,
+            })]
+        );
         let token = copy_token(current.id);
         core.lock();
         assert!(!core.claim_effect(token));

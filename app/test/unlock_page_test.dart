@@ -173,7 +173,7 @@ void main() {
     expect(t.getRect(field), rect);
     expect(find.byType(KStatusToast), findsOneWidget);
     final live = find.ancestor(
-      of: find.byType(KStatusToast),
+      of: find.byKey(const Key('k-toast-text')),
       matching: find.byWidgetPredicate(
         (w) => w is Semantics && w.properties.liveRegion == true,
       ),

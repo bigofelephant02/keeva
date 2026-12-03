@@ -148,6 +148,44 @@ pub enum LockReason {
     Switched,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClipboardSource {
+    Entry,
+    History,
+    Generator,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum ClipboardField {
+    Username,
+    Password,
+    Url,
+    Notes,
+    Totp,
+    GeneratedPassword,
+    Custom(String),
+}
+
+impl ClipboardField {
+    fn from_key(key: &str) -> Self {
+        use keepass::db::fields;
+        match key {
+            fields::USERNAME => Self::Username,
+            fields::PASSWORD => Self::Password,
+            fields::URL => Self::Url,
+            fields::NOTES => Self::Notes,
+            key => Self::Custom(key.to_owned()),
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct ClipboardCopyInfo {
+    pub source: ClipboardSource,
+    pub field: ClipboardField,
+    pub clear_after_ms: u64,
+}
+
 /// 状态变化通知，UI 据此刷新。
 #[derive(Debug, PartialEq, Eq)]
 pub enum Event {
@@ -155,7 +193,7 @@ pub enum Event {
     Unlocked,
     Locked(LockReason),
     ClipboardCleared,
-    ClipboardCopied,
+    ClipboardCopied(ClipboardCopyInfo),
     ClipboardCopyFailed,
     WebsiteOpenFailed,
     AttachmentExported,
@@ -203,11 +241,33 @@ struct PendingUrl {
 
 struct Clip {
     claimed: bool,
-    acknowledged: bool,
+    pending_feedback: Option<(ClipboardSource, ClipboardField)>,
     token: Token,
     owner: Option<String>,
     written_at_ms: u64,
     clear_at_ms: u64,
+}
+
+impl Clip {
+    fn finish_write(
+        &mut self,
+        owner: Option<String>,
+        now_ms: u64,
+        timeout_ms: u64,
+    ) -> Option<Event> {
+        let (source, field) = self.pending_feedback.take()?;
+        let Some(owner) = owner else {
+            return Some(Event::ClipboardCopyFailed);
+        };
+        self.owner = Some(owner);
+        self.written_at_ms = now_ms;
+        self.clear_at_ms = now_ms.saturating_add(timeout_ms);
+        Some(Event::ClipboardCopied(ClipboardCopyInfo {
+            source,
+            field,
+            clear_after_ms: self.clear_at_ms - now_ms,
+        }))
+    }
 }
 
 struct Unlocked {
@@ -907,18 +967,13 @@ impl Core {
                 clipboard_token,
             } => self.with(|s| {
                 match s.clip.as_mut() {
-                    Some(clip) if clip.token == token && clip.claimed && !clip.acknowledged => {
-                        clip.acknowledged = true;
-                        reply.events.push(if clipboard_token.is_some() {
-                            Event::ClipboardCopied
-                        } else {
-                            Event::ClipboardCopyFailed
-                        });
-                        clip.owner = clipboard_token;
-                        clip.written_at_ms = now_ms;
-                        clip.clear_at_ms = now_ms.saturating_add(s.clipboard_ms);
+                    Some(clip) if clip.token == token && clip.claimed => {
+                        reply.events.extend(clip.finish_write(
+                            clipboard_token,
+                            now_ms,
+                            s.clipboard_ms,
+                        ));
                     }
-                    Some(clip) if clip.token == token && clip.acknowledged => {}
                     _ => {
                         if let Some(clipboard_token) = clipboard_token {
                             reply
@@ -996,7 +1051,12 @@ impl Core {
 }
 
 impl State {
-    fn copy_text(&mut self, text: Zeroizing<String>) -> Result<Reply, OpenError> {
+    fn copy_text(
+        &mut self,
+        text: Zeroizing<String>,
+        source: ClipboardSource,
+        field: ClipboardField,
+    ) -> Result<Reply, OpenError> {
         if self.unlocked.is_none() {
             return Err(OpenError::StaleSession);
         }
@@ -1010,7 +1070,7 @@ impl State {
         self.clip = Some(Clip {
             token,
             claimed: false,
-            acknowledged: false,
+            pending_feedback: Some((source, field)),
             owner: None,
             written_at_ms: 0,
             clear_at_ms: u64::MAX,
@@ -1051,7 +1111,13 @@ pub(crate) mod tests {
     }
 
     fn copy_for_test(core: &Core) -> Result<Reply, OpenError> {
-        let reply = core.with(|s| s.copy_text(Zeroizing::new("s".into())))?;
+        let reply = core.with(|s| {
+            s.copy_text(
+                Zeroizing::new("s".into()),
+                ClipboardSource::Entry,
+                ClipboardField::Password,
+            )
+        })?;
         if let Some(Effect::ClipboardWrite { token, .. }) = reply.effects.last() {
             assert!(core.claim_effect(*token));
             assert!(!core.claim_effect(*token));
@@ -1308,6 +1374,7 @@ pub(crate) mod tests {
                 clipboard_token: "c3".into()
             }]
         );
+        assert!(r.events.is_empty());
         assert!(copy_for_test(&core).is_err());
     }
 }

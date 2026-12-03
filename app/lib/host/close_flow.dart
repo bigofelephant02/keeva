@@ -97,7 +97,11 @@ Future<bool> handleCloseRequest(
               if (event
                   case EventView_Save(event: SaveEventView_Failed(:final issue))
                   when !draftSaveIssueBlocksSave(issue: issue)) {
-                KStatusToast.showIn(overlay, draftSaveIssueText(issue));
+                KStatusToast.showIn(
+                  overlay,
+                  draftSaveIssueText(issue),
+                  tone: KToastTone.error,
+                );
               }
             }
           }

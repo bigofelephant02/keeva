@@ -358,7 +358,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
         throw saveIssue(events);
       }
       _retryEdit = null;
-      if (mounted) showToast(context, '已保存库设置');
+      if (mounted) showToast(context, '已保存库设置', tone: KToastTone.success);
     } on DraftSaveIssueView catch (issue) {
       if (issue == DraftSaveIssueView.readbackUnavailable) {
         await host.notifyChanged();
@@ -400,7 +400,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
       );
     } on DraftSaveIssueView catch (issue) {
       if (mounted && issue != DraftSaveIssueView.expired) {
-        showToast(context, draftSaveIssueText(issue));
+        showToast(context, draftSaveIssueText(issue), tone: KToastTone.error);
       }
     }
   }
@@ -646,7 +646,8 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
                       preview == null,
                   existingKeyFileName: widget.keyFileName,
                   onStateChanged: _busyChanged,
-                  onSaved: () => showToast(context, '已更新凭据'),
+                  onSaved: () =>
+                      showToast(context, '已更新凭据', tone: KToastTone.success),
                   onPickKeyFile: () => _selectCredentialKeyFile(
                     workspacePickCredentialKeyFile(session: session),
                   ),

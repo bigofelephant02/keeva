@@ -72,7 +72,7 @@ class _ReaderFieldsState extends State<_ReaderFields>
         ),
       );
     } on OpenErrorView catch (error) {
-      showToast(context, errorText(error));
+      showToast(context, errorText(error), tone: KToastTone.error);
     }
   }
 
@@ -300,7 +300,7 @@ class _ReaderCopyActionState extends State<_ReaderCopyAction> {
       if (!mounted) return;
       _feedback?.cancel();
       setState(() => _feedback = null);
-      showToast(context, errorText(error));
+      showToast(context, errorText(error), tone: KToastTone.error);
     }
   }
 

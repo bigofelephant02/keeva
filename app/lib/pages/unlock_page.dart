@@ -92,7 +92,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
           biometricName(widget.view.biometric),
         );
         if (message != null) {
-          KStatusToast.show(context, message);
+          KStatusToast.show(context, message, tone: KToastTone.error);
         }
       }
       if (_selected != null &&

@@ -641,7 +641,7 @@ abstract final class KRadius {
 abstract final class KLiquid {
   static const double cardBlur = 32.0;
   static const double menuBlur = 28.0;
-  static const double toastBlur = 24.0;
+  static const double toastBlur = 28.0;
   static const double rimStroke = 1.0;
   static const double cardPadH = 32.0;
   static const double cardPadV = 32.0;
@@ -714,7 +714,7 @@ class KLiquidTone {
     trigger: 0.64,
     menu: 0.91,
     input: 0.88,
-    toast: 0.85,
+    toast: 0.88,
     ambient: 0.42,
     secondary: 0.3,
     rimAlpha: 0.85,
@@ -905,9 +905,11 @@ abstract final class KControlShared {
   static const double menuPadH = 10.0;
   static const double menuIconGap = 10.0;
   static const double menuElevation = 4.0;
-  static const double toastPadH = 14.0;
-  static const double toastPadV = 10.0;
-  static const double toastGap = 14.0;
+  static const double toastPadH = 11.0;
+  static const double toastPadV = 7.0;
+  static const double toastGap = 8.0;
+  static const double toastBadge = 22.0;
+  static const double toastGlyph = 16.0;
   static const double segmentInset = 4.0;
   static const double chipPadH = 8.0;
   static const double chipPadV = 2.0;
