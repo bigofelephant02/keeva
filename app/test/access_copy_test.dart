@@ -2,6 +2,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/app_shell.dart';
+import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/session.dart';
 
 void main() {
@@ -41,5 +42,81 @@ void main() {
   test('解锁时文件失效与密钥文件提示与 H5 一致', () {
     expect(kLostText, '当前密码库已无法访问。');
     expect(errorText(OpenErrorView.invalidKeyFile), '密钥文件格式无效，请重新选择。');
+  });
+  test('解锁问题按原因选择浮动提示或字段反馈', () {
+    String? toast(
+      AccessIssueKind kind, {
+      OpenErrorView? open,
+      QuickUnlockErrorView? quick,
+      String? device,
+    }) => accessToastText(
+      AccessIssue(
+        serial: BigInt.one,
+        kind: kind,
+        openError: open,
+        quickError: quick,
+      ),
+      device,
+    );
+    expect(
+      toast(AccessIssueKind.requiresPassword),
+      '身份验证已通过，但未能打开密码库。请用主密码解锁。',
+    );
+    expect(toast(AccessIssueKind.differentFile), '所选文件与原密码库不一致。');
+    expect(
+      toast(AccessIssueKind.open, open: OpenErrorView.notKdbx),
+      errorText(OpenErrorView.notKdbx),
+    );
+    expect(toast(AccessIssueKind.unavailable), kLostText);
+    expect(toast(AccessIssueKind.saveFailed), '最近记录未能保存。');
+    expect(toast(AccessIssueKind.password), isNull);
+    expect(toast(AccessIssueKind.keyFile), isNull);
+    expect(
+      toast(AccessIssueKind.quick, quick: QuickUnlockErrorView.cancelled),
+      isNull,
+    );
+    expect(
+      toast(AccessIssueKind.quick, quick: QuickUnlockErrorView.invalidated),
+      '快速解锁已失效，请用主密码解锁后重新开启。',
+    );
+    expect(
+      toast(
+        AccessIssueKind.quick,
+        quick: QuickUnlockErrorView.unavailable,
+        device: 'Touch ID',
+      ),
+      'Touch ID 暂不可用，请用主密码解锁。',
+    );
+    expect(
+      toast(AccessIssueKind.quick, quick: QuickUnlockErrorView.unavailable),
+      '快速解锁 暂不可用，请用主密码解锁。',
+    );
+  });
+
+  test('解锁页显示设备验证方式和密码库名称', () {
+    for (final (method, label) in [
+      (BiometricMethod.touchId, 'Touch ID'),
+      (BiometricMethod.faceId, 'Face ID'),
+      (BiometricMethod.windowsHello, 'Windows Hello'),
+      (BiometricMethod.fingerprint, '指纹'),
+      (BiometricMethod.device, '设备验证'),
+      (null, null),
+    ]) {
+      expect(biometricName(method), label, reason: method?.name);
+    }
+    for (final (filename, label) in [
+      ('vault.2026.kdbx', 'vault.2026'),
+      ('.kdbx', '.kdbx'),
+      ('plain', 'plain'),
+    ]) {
+      final vault = VaultSummary(
+        id: 'a',
+        displayName: '   ',
+        fileName: filename,
+        directory: '',
+        readOnly: false,
+      );
+      expect(vault.label, label, reason: filename);
+    }
   });
 }

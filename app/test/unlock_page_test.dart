@@ -1,5 +1,5 @@
 import 'package:flutter/rendering.dart' show RenderParagraph;
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/unlock_page.dart';
 import 'package:keelune/src/rust/api/access.dart';
@@ -38,6 +38,207 @@ void main() {
     id: 'a',
     enabled: false,
   );
+
+  Future<void> showAccess(
+    WidgetTester t,
+    AccessView view,
+    ValueChanged<AccessIntent> onIntent, {
+    VoidCallback? onCreate,
+  }) => t.pumpWidget(
+    MaterialApp(
+      theme: keeluneTheme(brightness: Brightness.light),
+      home: Scaffold(
+        body: UnlockPage(
+          view: view,
+          onIntent: onIntent,
+          onCreate: onCreate ?? () {},
+        ),
+      ),
+    ),
+  );
+
+  Finder control(String name) => find.byKey(Key(name));
+  EditableText editor(WidgetTester t) => t.widget<EditableText>(
+    find.descendant(
+      of: control('password'),
+      matching: find.byType(EditableText),
+    ),
+  );
+
+  testWidgets('切换密码库时清除草稿并恢复密码输入焦点', (t) async {
+    final intents = <AccessIntent>[];
+    AccessView locked(VaultSummary row, {AccessIssue? issue}) => AccessView(
+      phase: AccessPhase.locked,
+      target: row,
+      recent: const [target, other],
+      actions: [AccessAction(kind: password.kind, id: row.id, enabled: true)],
+      issue: issue,
+    );
+    AccessIssue wrong(String id, BigInt serial) => AccessIssue(
+      kind: AccessIssueKind.password,
+      openError: OpenErrorView.wrongPassword,
+      id: id,
+      serial: serial,
+    );
+    final feedback = find.text('请检查主密码和密钥文件。密码库文件也可能已更改。');
+    await showAccess(
+      t,
+      locked(target, issue: wrong('a', BigInt.one)),
+      intents.add,
+    );
+    await t.pumpAndSettle();
+    expect(feedback, findsOneWidget);
+    await t.enterText(control('password'), 'synthetic-a');
+    await t.tap(control('toggle-password-visibility'));
+    await t.pump();
+    expect(feedback, findsNothing);
+    expect(editor(t).obscureText, isFalse);
+    await showAccess(t, locked(other), intents.add);
+    await t.pumpAndSettle();
+    expect(editor(t).controller.text.isEmpty, isTrue);
+    expect(editor(t).obscureText, isTrue);
+    expect(editor(t).focusNode.hasFocus, isTrue);
+    await showAccess(
+      t,
+      locked(other, issue: wrong('b', BigInt.two)),
+      intents.add,
+    );
+    await t.pumpAndSettle();
+    expect(feedback, findsOneWidget);
+    await t.enterText(control('password'), 'synthetic-b');
+    await t.tap(control('unlock'));
+    expect((intents.single.kind, intents.single.id), (password.kind, 'b'));
+    expect(intents.single.secret == 'synthetic-b', isTrue);
+  });
+
+  testWidgets('同一密码库恢复解锁权限后可用完成键提交草稿', (t) async {
+    final intents = <AccessIntent>[];
+    AccessView locked(bool enabled) => AccessView(
+      phase: AccessPhase.locked,
+      target: target,
+      recent: const [target],
+      actions: [AccessAction(kind: password.kind, id: 'a', enabled: enabled)],
+    );
+    await showAccess(t, locked(true), intents.add);
+    await t.pumpAndSettle();
+    await t.enterText(control('password'), 'synthetic');
+    await t.tap(control('toggle-password-visibility'));
+    await t.pump();
+    expect(editor(t).obscureText, isFalse);
+    await showAccess(t, locked(false), intents.add);
+    await t.pump();
+    await t.tap(control('unlock'));
+    expect(intents.isEmpty, isTrue);
+    expect(editor(t).obscureText, isTrue);
+    expect(editor(t).controller.text == 'synthetic', isTrue);
+    await showAccess(t, locked(true), intents.add);
+    await t.showKeyboard(control('password'));
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pump();
+    expect((intents.single.kind, intents.single.id), (password.kind, 'a'));
+    expect(intents.single.secret == 'synthetic', isTrue);
+    expect(editor(t).controller.text.isEmpty, isTrue);
+    expect(editor(t).obscureText, isTrue);
+  });
+
+  testWidgets('检查期间阻止密码解锁、快速解锁和选库', (t) async {
+    final intents = <AccessIntent>[];
+    AccessView view(AccessPhase phase) => AccessView(
+      phase: phase,
+      target: target,
+      recent: const [target],
+      actions: const [password, quick],
+    );
+    await showAccess(t, view(AccessPhase.locked), intents.add);
+    await t.pumpAndSettle();
+    await showAccess(t, view(AccessPhase.checking), intents.add);
+    await t.pump();
+    for (final name in ['unlock', 'quick-unlock', 'vault-trigger']) {
+      await t.tap(control(name));
+    }
+    await t.pump();
+    expect(intents.isEmpty, isTrue);
+    expect(control('recent-list'), findsNothing);
+    await showAccess(t, view(AccessPhase.locked), intents.add);
+    await t.pumpAndSettle();
+    await t.enterText(control('password'), 'synthetic');
+    await t.tap(control('unlock'));
+    await t.tap(control('quick-unlock'));
+    await t.tap(control('vault-trigger'));
+    await t.pumpAndSettle();
+    expect(intents.map((i) => (i.kind, i.id)), [
+      (password.kind, 'a'),
+      (quick.kind, 'a'),
+    ]);
+    expect(control('recent-list'), findsOneWidget);
+  });
+
+  testWidgets('系统返回依次关闭密码库信息和菜单并恢复焦点', (t) async {
+    await showAccess(
+      t,
+      const AccessView(
+        phase: AccessPhase.locked,
+        target: target,
+        recent: [target],
+        actions: [password],
+      ),
+      (_) {},
+    );
+    await t.pumpAndSettle();
+    await t.tap(control('vault-trigger'));
+    await t.pumpAndSettle();
+    await t.tap(control('info-a'));
+    await t.pumpAndSettle();
+    expect(control('vault-info-panel'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(control('vault-info-panel'), findsNothing);
+    expect(control('recent-list'), findsOneWidget);
+    expect(
+      t.widget<KIconAction>(control('info-a')).focusNode!.hasFocus,
+      isTrue,
+    );
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(control('recent-list'), findsNothing);
+    expect(
+      t.widget<KSelectionTrigger>(control('vault-trigger')).focusNode!.hasFocus,
+      isTrue,
+    );
+  });
+
+  testWidgets('欢迎页支持从最近记录选库和新建密码库', (t) async {
+    final intents = <AccessIntent>[];
+    var creates = 0;
+    await showAccess(
+      t,
+      const AccessView(
+        phase: AccessPhase.welcome,
+        recent: [target, other],
+        actions: [
+          AccessAction(
+            kind: AccessIntentKind.selectRecent,
+            id: 'b',
+            enabled: true,
+          ),
+        ],
+      ),
+      intents.add,
+      onCreate: () => creates++,
+    );
+    await t.pumpAndSettle();
+    expect(control('password'), findsNothing);
+    await t.tap(control('vault-trigger'));
+    await t.pumpAndSettle();
+    await t.tap(control('recent-b'));
+    await t.pumpAndSettle();
+    expect(
+      (intents.single.kind, intents.single.id),
+      (AccessIntentKind.selectRecent, 'b'),
+    );
+    await t.tap(control('create'));
+    expect(creates, 1);
+  });
 
   testWidgets('开场标志经过密码框时仍可点入输入框', (t) async {
     await t.pumpWidget(
