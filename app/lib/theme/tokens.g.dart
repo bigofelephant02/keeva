@@ -14,7 +14,6 @@ class KColors {
     required this.errorContainer,
     required this.favorite,
     required this.favoriteContainer,
-    required this.glyphFallback,
     required this.highlight,
     required this.hover,
     required this.inverse,
@@ -55,7 +54,6 @@ class KColors {
   final Color errorContainer;
   final Color favorite;
   final Color favoriteContainer;
-  final Color glyphFallback;
   final Color highlight;
   final Color hover;
   final Color inverse;
@@ -96,7 +94,6 @@ class KColors {
     errorContainer: Color(0xFFFDE7EA),
     favorite: Color(0xFF885B00),
     favoriteContainer: Color(0xFFFFEFC2),
-    glyphFallback: Color(0xFF000000),
     highlight: Color(0xFFFFFFFF),
     hover: Color(0xFFE7F0FB),
     inverse: Color(0xFF242424),
@@ -138,7 +135,6 @@ class KColors {
     errorContainer: Color(0xFF5A2834),
     favorite: Color(0xFFFFD059),
     favoriteContainer: Color(0xFF573D08),
-    glyphFallback: Color(0xFF000000),
     highlight: Color(0xFFFFFFFF),
     hover: Color(0xFF1B263B),
     inverse: Color(0xFFE7E7E7),
@@ -180,7 +176,6 @@ class KColors {
     errorContainer: Color(0xFFFDE7EA),
     favorite: Color(0xFF7A5200),
     favoriteContainer: Color(0xFFFFEFC2),
-    glyphFallback: Color(0xFF000000),
     highlight: Color(0xFFFFFFFF),
     hover: Color(0xFFE7F0FB),
     inverse: Color(0xFF242424),
@@ -222,7 +217,6 @@ class KColors {
     errorContainer: Color(0xFF5A2834),
     favorite: Color(0xFFFFE1A0),
     favoriteContainer: Color(0xFF573D08),
-    glyphFallback: Color(0xFF000000),
     highlight: Color(0xFFFFFFFF),
     hover: Color(0xFF1B263B),
     inverse: Color(0xFFE7E7E7),
@@ -264,7 +258,6 @@ class KColors {
     errorContainer: Color(0xFFFDE7EA),
     favorite: Color(0xFF875900),
     favoriteContainer: Color(0xFFFFEFC2),
-    glyphFallback: Color(0xFF000000),
     highlight: Color(0xFFFFFFFF),
     hover: Color(0xFFEDE7FA),
     inverse: Color(0xFF242424),
@@ -306,7 +299,6 @@ class KColors {
     errorContainer: Color(0xFF5A2834),
     favorite: Color(0xFFFFD059),
     favoriteContainer: Color(0xFF573D08),
-    glyphFallback: Color(0xFF000000),
     highlight: Color(0xFFFFFFFF),
     hover: Color(0xFF241F38),
     inverse: Color(0xFFE7E7E7),
@@ -348,7 +340,6 @@ class KColors {
     errorContainer: Color(0xFFFDE7EA),
     favorite: Color(0xFF885F00),
     favoriteContainer: Color(0xFFFFF0C2),
-    glyphFallback: Color(0xFF000000),
     highlight: Color(0xFFFFFFFF),
     hover: Color(0xFFE3F1EA),
     inverse: Color(0xFF242424),
@@ -390,7 +381,6 @@ class KColors {
     errorContainer: Color(0xFF5A2834),
     favorite: Color(0xFFFFD159),
     favoriteContainer: Color(0xFF543E08),
-    glyphFallback: Color(0xFF000000),
     highlight: Color(0xFFFFFFFF),
     hover: Color(0xFF182B23),
     inverse: Color(0xFFE7E7E7),
@@ -432,7 +422,6 @@ class KColors {
     errorContainer: Color(0xFFFDE7EA),
     favorite: Color(0xFF875B00),
     favoriteContainer: Color(0xFFFFEFC2),
-    glyphFallback: Color(0xFF000000),
     highlight: Color(0xFFFFFFFF),
     hover: Color(0xFFF8EAE2),
     inverse: Color(0xFF242424),
@@ -474,7 +463,6 @@ class KColors {
     errorContainer: Color(0xFF5A2834),
     favorite: Color(0xFFFFD159),
     favoriteContainer: Color(0xFF573E08),
-    glyphFallback: Color(0xFF000000),
     highlight: Color(0xFFFFFFFF),
     hover: Color(0xFF2E1F1B),
     inverse: Color(0xFFE7E7E7),
@@ -516,7 +504,6 @@ class KColors {
     errorContainer: Color(0xFFFDE7EA),
     favorite: Color(0xFF8A5D00),
     favoriteContainer: Color(0xFFFFEDB8),
-    glyphFallback: Color(0xFF000000),
     highlight: Color(0xFFFFFFFF),
     hover: Color(0xFFF5ECDA),
     inverse: Color(0xFF242424),
@@ -558,7 +545,6 @@ class KColors {
     errorContainer: Color(0xFF5A2834),
     favorite: Color(0xFFFFD259),
     favoriteContainer: Color(0xFF594008),
-    glyphFallback: Color(0xFF000000),
     highlight: Color(0xFFFFFFFF),
     hover: Color(0xFF2C2417),
     inverse: Color(0xFFE7E7E7),
@@ -600,7 +586,6 @@ class KColors {
     errorContainer: Color(0xFFFDE7EA),
     favorite: Color(0xFF885900),
     favoriteContainer: Color(0xFFFFEFC2),
-    glyphFallback: Color(0xFF000000),
     highlight: Color(0xFFFFFFFF),
     hover: Color(0xFFF6E8F0),
     inverse: Color(0xFF242424),
@@ -642,7 +627,6 @@ class KColors {
     errorContainer: Color(0xFF5A2834),
     favorite: Color(0xFFFFD059),
     favoriteContainer: Color(0xFF573D08),
-    glyphFallback: Color(0xFF000000),
     highlight: Color(0xFFFFFFFF),
     hover: Color(0xFF2E1C29),
     inverse: Color(0xFFE7E7E7),
@@ -722,14 +706,12 @@ abstract final class KSpace {
   static const double labelField = 6.0;
   static const double related = 8.0;
   static const double fieldGap = 16.0;
-  static const double sectionGap = 32.0;
   static const double rowGap = 10.0;
   static const double formAction = 14.0;
   static const double settingsGroupPadV = 2.0;
   static const double settingsInset = 20.0;
   static const double compactSettingsInset = 16.0;
   static const double listInset = 16.0;
-  static const double compactListInset = 12.0;
   static const double groupDialogInset = 20.0;
   static const double entryInsetDesktop = 20.0;
   static const double entryRowCompact = 11.0;
@@ -954,7 +936,6 @@ abstract final class KStateOpacity {
   static const double tonalFill = 0.72;
   static const double hover = 0.025;
   static const double pressed = 0.12;
-  static const double pressedForeground = 0.65;
   static const double sidebarFill = 0.52;
   static const double settingsFill = 0.9;
   static const double settingsRim = 0.6;
@@ -1027,10 +1008,6 @@ abstract final class KLayout {
   static const double settingsPalettePreviewHeight = 56.0;
   static const double settingsPaletteRailFraction = 0.28;
   static const double settingsPaletteLineFraction = 0.65;
-  static const double settingsAppearanceNarrow = 320.0;
-  static const double librarySettingsContentMax = 992.0;
-  static const double librarySettingsSectionHeadingMin = 144.0;
-  static const double librarySettingsHistoryPairMin = 384.0;
   static const double settingsCategoryMinHeight = 44.0;
   static const double historyRowHeight = 40.0;
   static const double historyEmptyHeight = 200.0;
@@ -1058,7 +1035,6 @@ abstract final class KWindow {
 abstract final class KBrand {
   static const double markForm = 58.0;
   static const double markSplash = 96.0;
-  static const double markRadiusForm = 10.0;
   static const double markRadiusSplash = 18.0;
   static const double introRise = 8.0;
   static const double markFormCompact = 48.0;
@@ -1072,10 +1048,7 @@ abstract final class KPopover {
   static const double infoPad = 16.0;
   static const double edgeInset = 12.0;
   static const double anchorGap = 8.0;
-  static const double shadowY = 8.0;
-  static const double shadowBlur = 26.0;
   static const double headerIcon = 36.0;
-  static const double menuWidth = 344.0;
   static const double menuMax = 407.0;
   static const double menuMin = 120.0;
   static const double listMin = 48.0;
@@ -1099,8 +1072,6 @@ abstract final class KGenerator {
   static const double desktopWidth = 416.0;
   static const double desktopHeight = 520.0;
   static const double compactHeight = 650.0;
-  static const double candidateHeight = 58.0;
-  static const double feedbackHeight = 36.0;
   static const double actionWidth = 120.0;
   static const double candidateMinHeight = 44.0;
   static const double candidateMaxHeight = 92.0;
@@ -1117,7 +1088,6 @@ abstract final class KReadMedia {
 /// 动效与时间窗口。
 abstract final class KDurations {
   static const feedback = Duration(milliseconds: 120);
-  static const content = Duration(milliseconds: 180);
   static const tooltip = Duration(milliseconds: 500);
   static const repeatGuard = Duration(milliseconds: 250);
   static const searchDebounce = Duration(milliseconds: 250);
@@ -1134,11 +1104,9 @@ abstract final class KDurations {
 /// 与输入方式无关的控件几何。
 abstract final class KControlShared {
   static const double buttonMinWidth = 64.0;
-  static const double iconActionPad = 8.0;
   static const double menuInset = 6.0;
   static const double menuPadH = 10.0;
   static const double menuIconGap = 10.0;
-  static const double menuElevation = 4.0;
   static const double toastPadH = 11.0;
   static const double toastPadV = 7.0;
   static const double toastGap = 8.0;
@@ -1194,7 +1162,6 @@ class KControlMetrics {
     required this.field,
     required this.row,
     required this.settingsRow,
-    required this.switchWidth,
     required this.icon,
     required this.buttonIcon,
     required this.fieldIconAction,
@@ -1211,7 +1178,6 @@ class KControlMetrics {
   final double field;
   final double row;
   final double settingsRow;
-  final double switchWidth;
   final double icon;
   final double buttonIcon;
   final double fieldIconAction;
@@ -1228,7 +1194,6 @@ class KControlMetrics {
     field: 40.0,
     row: 60.0,
     settingsRow: 48.0,
-    switchWidth: 34.0,
     icon: 18.0,
     buttonIcon: 16.0,
     fieldIconAction: 32.0,
@@ -1246,7 +1211,6 @@ class KControlMetrics {
     field: 48.0,
     row: 64.0,
     settingsRow: 64.0,
-    switchWidth: 52.0,
     icon: 22.0,
     buttonIcon: 20.0,
     fieldIconAction: 44.0,
@@ -1272,10 +1236,8 @@ abstract final class KTypeTokens {
   static const family = 'HarmonyOSSansSC3500';
   static const pageTitle = KTypeRole(28.0, 34.0, FontWeight.w600);
   static const dialogTitle = KTypeRole(20.0, 26.0, FontWeight.w600);
-  static const entryTitle = KTypeRole(17.0, 24.0, FontWeight.w500);
   static const workspaceVaultTitle = KTypeRole(15.0, 20.0, FontWeight.w600);
   static const workspaceHeading = KTypeRole(17.0, 24.0, FontWeight.w600);
-  static const workspaceListHeading = KTypeRole(23.0, 32.0, FontWeight.w600);
   static const workspaceEntryHeading = KTypeRole(25.0, 32.0, FontWeight.w600);
   static const workspaceListSection = KTypeRole(12.0, 17.0, FontWeight.w500);
   static const entrySubtitle = KTypeRole(14.0, 20.0, FontWeight.w400);
@@ -1295,7 +1257,6 @@ abstract final class KTypeTokens {
   static const protectionLabel = KTypeRole(12.5, 17.5, FontWeight.w500);
   static const pairingCodeSpacing = 1.92;
   static const totpCodeSpacing = 1.5;
-  static const regular = FontWeight.w400;
   static const medium = FontWeight.w500;
   static const semibold = FontWeight.w600;
 }

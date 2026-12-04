@@ -414,7 +414,7 @@ def settings_h5_text(t, variants, s):
     measures = {f'space-{key}': t['space'][key] for key in ('xs', 'sm', 'md', 'lg', 'xl', 'xxl')}
     measures.update({f'radius-{key}': t['radius'][key] for key in ('control', 'row')})
     measures.update({f'{key}-{mode}': t['control'][mode][key]
-                     for mode in ('pointer', 'touch') for key in ('target', 'field', 'row', 'settingsRow', 'switchWidth', 'icon')})
+                     for mode in ('pointer', 'touch') for key in ('target', 'field', 'row', 'settingsRow', 'icon')})
     measures.update({
         'settings-width': t['window']['settingsWidth'],
         'settings-height': t['window']['settingsHeight'],
@@ -425,7 +425,6 @@ def settings_h5_text(t, variants, s):
         'breakpoint-medium': t['breakpoint']['medium'],
     })
     geometry = {key: f'{value}px' for key, value in measures.items()}
-    geometry['appearance-narrow'] = f"{t['layout']['settingsAppearanceNarrow'] / 16:g}rem"
     sample_roles = {'s': 'surface', 'c': 'container', 'l': 'outline',
                     'p': 'primary', 'b': 'blue-c', 't': 'teal-c',
                     'r': 'rose-c', 'o': 'orange-c'}
