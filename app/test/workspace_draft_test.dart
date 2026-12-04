@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Tristate;
 
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kSecondaryMouseButton;
@@ -414,6 +415,135 @@ void main() {
     expect(editing.image, original.image);
     expect(editing.color, isNull);
     expect(inside(editor, find.text('自')), findsNothing);
+  });
+
+  Future<void> press(WidgetTester t, LogicalKeyboardKey key) async {
+    await t.sendKeyEvent(key);
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('工作区菜单再次点击排序触发器关闭', (t) async {
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'workspace-sort');
+    expect(find.byType(KMenuRow), findsWidgets);
+    await tapWorkspace(t, 'workspace-sort');
+    expect(find.byType(KMenuRow), findsNothing);
+  });
+
+  testWidgets('工作区菜单点击空白归焦，点击搜索保留输入焦点', (t) async {
+    await mountWorkspace(t, api);
+    final sort = t
+        .widget<KIconAction>(workspaceKey('workspace-sort'))
+        .focusNode!;
+    await tapWorkspace(t, 'workspace-sort');
+    await t.tapAt(const Offset(1000, 720));
+    await t.pumpAndSettle();
+    expect(find.byType(KMenuRow), findsNothing);
+    expect(sort.hasPrimaryFocus, isTrue);
+    await tapWorkspace(t, 'workspace-sort');
+    FocusManager.instance.primaryFocus!.unfocus();
+    await t.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus, isA<FocusScopeNode>());
+    await t.tapAt(const Offset(1000, 720));
+    await t.pumpAndSettle();
+    expect(sort.hasPrimaryFocus, isTrue);
+    await tapWorkspace(t, 'workspace-sort');
+    final search = field('workspace-search');
+    await t.tap(search);
+    await t.pumpAndSettle();
+    expect(find.byType(KMenuRow), findsNothing);
+    expect(t.widget<EditableText>(search).focusNode.hasPrimaryFocus, isTrue);
+  });
+
+  testWidgets('工作区菜单关闭后保留按钮和 Tab 焦点', (t) async {
+    await mountWorkspace(t, api);
+    final sort = t
+        .widget<KIconAction>(workspaceKey('workspace-sort'))
+        .focusNode!;
+    sort.requestFocus();
+    await t.pumpAndSettle();
+    await press(t, LogicalKeyboardKey.tab);
+    final next = FocusManager.instance.primaryFocus;
+    expect(next, isNot(sort));
+    await tapWorkspace(t, 'workspace-sort');
+    await press(t, LogicalKeyboardKey.tab);
+    expect(find.byType(KMenuRow), findsNothing);
+    expect(FocusManager.instance.primaryFocus, same(next));
+    await tapWorkspace(t, 'workspace-sort');
+    await tapWorkspace(t, 'workspace-favorites');
+    expect(find.byType(KMenuRow), findsNothing);
+    expect(
+      t
+          .getSemantics(workspaceKey('workspace-favorites'))
+          .flagsCollection
+          .isFocused,
+      Tristate.isTrue,
+    );
+  });
+
+  testWidgets('工作区菜单标签空态可用 Escape 和 Tab 退出', (t) async {
+    final original = api.workspaceTags;
+    api.workspaceTags = const [];
+    addTearDown(() => api.workspaceTags = original);
+    await mountWorkspace(t, api);
+    final trigger = t
+        .widget<KListAction>(
+          inside(workspaceKey('workspace-tags'), find.byType(KListAction)),
+        )
+        .focusNode!;
+    trigger.requestFocus();
+    await t.pumpAndSettle();
+    await press(t, LogicalKeyboardKey.tab);
+    final next = FocusManager.instance.primaryFocus;
+    expect(next, isNot(trigger));
+    await tapWorkspace(t, 'workspace-tags');
+    expect(find.text('暂无标签'), findsOneWidget);
+    await press(t, LogicalKeyboardKey.escape);
+    expect(find.text('暂无标签'), findsNothing);
+    expect(trigger.hasPrimaryFocus, isTrue);
+    await press(t, LogicalKeyboardKey.enter);
+    expect(find.text('暂无标签'), findsOneWidget);
+    await press(t, LogicalKeyboardKey.tab);
+    expect(find.text('暂无标签'), findsNothing);
+    expect(FocusManager.instance.primaryFocus, same(next));
+  });
+
+  testWidgets('工作区菜单模板键盘导航和选中语义', (t) async {
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'workspace-new-entry');
+    await tapWorkspace(t, 'workspace-draft-template');
+    final login = find.widgetWithText(KMenuRow, '登录账号');
+    final note = find.widgetWithText(KMenuRow, '安全笔记');
+    expect(t.getSemantics(login).flagsCollection.isSelected, Tristate.isTrue);
+    expect(t.widget<KMenuRow>(login).focusNode?.hasPrimaryFocus, isTrue);
+    await press(t, LogicalKeyboardKey.arrowDown);
+    expect(t.widget<KMenuRow>(note).focusNode?.hasPrimaryFocus, isTrue);
+    expect(t.getSemantics(note).flagsCollection.isSelected, Tristate.isFalse);
+    await press(t, LogicalKeyboardKey.enter);
+    expect(api.updates.last.change.template, DraftTemplateView.secureNote);
+  });
+
+  testWidgets('工作区菜单标签聚焦当前项并支持键盘筛选', (t) async {
+    await mountWorkspace(t, api);
+    await tapWorkspace(t, 'workspace-tags');
+    final team = workspaceKey('workspace-tag-团队');
+    final work = workspaceKey('workspace-tag-工作');
+    expect(t.widget<KMenuRow>(team).focusNode?.hasPrimaryFocus, isTrue);
+    await press(t, LogicalKeyboardKey.arrowDown);
+    expect(t.widget<KMenuRow>(work).focusNode?.hasPrimaryFocus, isTrue);
+    await press(t, LogicalKeyboardKey.enter);
+    await tapWorkspace(t, 'workspace-tags');
+    expect(t.widget<KMenuRow>(work).focusNode?.hasPrimaryFocus, isTrue);
+    expect(t.getSemantics(work).flagsCollection.isSelected, Tristate.isTrue);
+    await press(t, LogicalKeyboardKey.home);
+    final cancel = find.widgetWithText(KMenuRow, '取消筛选');
+    expect(t.widget<KMenuRow>(cancel).focusNode?.hasPrimaryFocus, isTrue);
+    await press(t, LogicalKeyboardKey.end);
+    expect(t.widget<KMenuRow>(work).focusNode?.hasPrimaryFocus, isTrue);
+    await press(t, LogicalKeyboardKey.escape);
+    expect(cancel, findsNothing);
+    await press(t, LogicalKeyboardKey.enter);
+    expect(cancel, findsOneWidget);
   });
 
   testWidgets('新建模板选择器在文字后显示箭头', (t) async {
@@ -1041,6 +1171,13 @@ void main() {
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pumpAndSettle();
     expect(api.updates, hasLength(1));
+    expect(
+      t
+          .widget<KButton>(workspaceKey('workspace-draft-template'))
+          .focusNode!
+          .hasPrimaryFocus,
+      isTrue,
+    );
     expect(totp, findsOneWidget);
     await tapWorkspace(t, 'workspace-draft-template');
     await t.tap(find.text('安全笔记'));

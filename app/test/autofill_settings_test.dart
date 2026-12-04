@@ -137,6 +137,28 @@ void main() {
     expect(find.text('本机连接服务已停止。'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
+  testWidgets('已关闭自动填充时撤销目录后，回车启用自动填充', (t) async {
+    api.view = _view(authorized: true);
+    await open(t);
+    final directory = t.widget<KButton>(settingsKey('autofill-directory'));
+    directory.focusNode!.requestFocus();
+    await t.pumpAndSettle();
+    Future<void> press(LogicalKeyboardKey key) async {
+      await t.sendKeyEvent(key);
+      await t.pumpAndSettle();
+    }
+
+    await press(LogicalKeyboardKey.enter);
+    await press(LogicalKeyboardKey.escape);
+    await press(LogicalKeyboardKey.enter);
+    expect(find.byType(KConfirmation), findsOneWidget);
+    api.replyView = _view();
+    await press(LogicalKeyboardKey.tab);
+    await press(LogicalKeyboardKey.enter);
+    await press(LogicalKeyboardKey.enter);
+    expect(api.calls, ['revoke directory', 'enable true']);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
   testWidgets('目录授权失败后可重选，操作期间阻止重复请求', (t) async {
     api.view = _view(
       enabled: true,

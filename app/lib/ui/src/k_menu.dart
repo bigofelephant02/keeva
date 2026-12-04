@@ -88,6 +88,11 @@ class KOptionMenu<T extends Object> extends StatefulWidget {
     required this.options,
     required this.onChanged,
     required this.builder,
+    this.focusNode,
+    this.optionKey,
+    this.optionLeading,
+    this.footer,
+    this.alignBeside = false,
     this.width,
     this.outerWidth,
     this.maxHeight,
@@ -97,6 +102,11 @@ class KOptionMenu<T extends Object> extends StatefulWidget {
     this.openOnArrow = false,
   });
 
+  final FocusNode? focusNode;
+  final Key? Function(T)? optionKey;
+  final Widget Function(T)? optionLeading;
+  final Widget? footer;
+  final bool alignBeside;
   final T value;
   final Map<T, String> options;
   final ValueChanged<T> onChanged;
@@ -111,7 +121,8 @@ class KOptionMenu<T extends Object> extends StatefulWidget {
 
 class _KOptionMenuState<T extends Object> extends State<KOptionMenu<T>> {
   final _controller = MenuController();
-  final _trigger = FocusNode();
+  FocusNode? _ownedTrigger;
+  FocusNode get _trigger => widget.focusNode ?? (_ownedTrigger ??= FocusNode());
   final _rows = <T, FocusNode>{};
 
   @override
@@ -124,7 +135,7 @@ class _KOptionMenuState<T extends Object> extends State<KOptionMenu<T>> {
 
   @override
   void dispose() {
-    _trigger.dispose();
+    _ownedTrigger?.dispose();
     for (final node in _rows.values) {
       node.dispose();
     }
@@ -139,7 +150,24 @@ class _KOptionMenuState<T extends Object> extends State<KOptionMenu<T>> {
 
   void _onOpen() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _controller.isOpen) _focus(widget.value);
+      if (!mounted || !_controller.isOpen) return;
+      final initial = widget.options.containsKey(widget.value)
+          ? widget.value
+          : widget.options.keys.firstOrNull;
+      if (initial != null) _focus(initial);
+    });
+  }
+
+  void _onClose() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _controller.isOpen) return;
+      FocusManager.instance.applyFocusChangesIfNeeded();
+      final focus = FocusManager.instance.primaryFocus;
+      if (focus == null ||
+          focus is FocusScopeNode ||
+          _rows.containsValue(focus)) {
+        _trigger.requestFocus();
+      }
     });
   }
 
@@ -160,10 +188,18 @@ class _KOptionMenuState<T extends Object> extends State<KOptionMenu<T>> {
   @override
   Widget build(BuildContext context) {
     final keys = widget.options.keys.toList();
+    final traversal = {
+      const SingleActivator(LogicalKeyboardKey.tab): () =>
+          _traverse(forward: true),
+      const SingleActivator(LogicalKeyboardKey.tab, shift: true): () =>
+          _traverse(forward: false),
+    };
     return KMenuAnchor(
       controller: _controller,
       childFocusNode: _trigger,
       onOpen: _onOpen,
+      onClose: _onClose,
+      alignBeside: widget.alignBeside,
       width: widget.width,
       outerWidth: widget.outerWidth,
       alignEnd: widget.alignEnd,
@@ -181,14 +217,13 @@ class _KOptionMenuState<T extends Object> extends State<KOptionMenu<T>> {
               const SingleActivator(LogicalKeyboardKey.end): () =>
                   _focus(keys.last),
               const SingleActivator(LogicalKeyboardKey.escape): _close,
-              const SingleActivator(LogicalKeyboardKey.tab): () =>
-                  _traverse(forward: true),
-              const SingleActivator(LogicalKeyboardKey.tab, shift: true): () =>
-                  _traverse(forward: false),
+              ...traversal,
             },
             child: Semantics(
               selected: keys[i] == widget.value,
               child: KMenuRow(
+                key: widget.optionKey?.call(keys[i]),
+                leading: widget.optionLeading?.call(keys[i]),
                 focusNode: _rows.putIfAbsent(keys[i], FocusNode.new),
                 label: widget.options[keys[i]]!,
                 selected: keys[i] == widget.value,
@@ -202,9 +237,13 @@ class _KOptionMenuState<T extends Object> extends State<KOptionMenu<T>> {
               ),
             ),
           ),
+        ?widget.footer,
       ],
       builder: (context, menu) {
         final trigger = widget.builder(context, menu, _trigger);
+        if (keys.isEmpty && menu.isOpen) {
+          return CallbackShortcuts(bindings: traversal, child: trigger);
+        }
         if (!widget.openOnArrow) return trigger;
         return CallbackShortcuts(
           bindings: {

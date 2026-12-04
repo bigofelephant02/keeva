@@ -60,10 +60,14 @@ class _AutofillSettingsState extends State<AutofillSettings> {
       action: authorized ? '撤销授权' : '授权此目录',
       danger: authorized,
     );
-    if (!confirmed || !mounted) return;
-    await _run(
-      authorized ? autofillRevokeDirectory : autofillAuthorizeDirectory,
-    );
+    if (!mounted) return;
+    if (confirmed) {
+      await _run(
+        authorized ? autofillRevokeDirectory : autofillAuthorizeDirectory,
+      );
+    }
+    if (!mounted) return;
+    restoreSettingsFocus(context, [_directoryFocus, _enabledFocus]);
   }
 
   Future<void> _revokeClient(String id, String label, FocusNode trigger) async {

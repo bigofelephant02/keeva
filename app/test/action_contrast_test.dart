@@ -37,35 +37,36 @@ void main() {
   RustLib.initMock(api: api);
   for (final style in KColorStyle.values) {
     for (final brightness in Brightness.values) {
-      testWidgets('${style.name} ${brightness.name} 液态主按钮按下时文字可读', (t) async {
-        await t.pumpWidget(
-          MaterialApp(
-            theme: keeluneTheme(
-              brightness: brightness,
-              style: style,
-              surfaceMaterial: KSurfaceMaterial.liquid,
-            ),
-            home: Scaffold(
-              body: KButton(
-                '填入密码',
-                kind: KButtonKind.primary,
-                onPressed: () {},
+      for (final kind in [KButtonKind.primary, KButtonKind.destructive]) {
+        testWidgets(
+          '${style.name} ${brightness.name} 液态 ${kind.name} 按钮按下时文字可读',
+          (t) async {
+            await t.pumpWidget(
+              MaterialApp(
+                theme: keeluneTheme(
+                  brightness: brightness,
+                  style: style,
+                  surfaceMaterial: KSurfaceMaterial.liquid,
+                ),
+                home: Scaffold(
+                  body: KButton('填入密码', kind: kind, onPressed: () {}),
+                ),
               ),
-            ),
-          ),
+            );
+            final button = find.byType(KButton);
+            final press = await t.startGesture(t.getCenter(button));
+            await t.pump(kPressTimeout);
+            await t.pump();
+            _expectContrast(
+              t,
+              button,
+              t.widget<Text>(find.text('填入密码')).style!.color!,
+              4.5,
+            );
+            await press.up();
+          },
         );
-        final button = find.byType(KButton);
-        final press = await t.startGesture(t.getCenter(button));
-        await t.pump(kPressTimeout);
-        await t.pump();
-        _expectContrast(
-          t,
-          button,
-          t.widget<Text>(find.text('填入密码')).style!.color!,
-          4.5,
-        );
-        await press.up();
-      });
+      }
     }
     for (final material in KSurfaceMaterial.values) {
       testWidgets('${style.name} ${material.name} 收藏反馈保留图标对比度', (t) async {

@@ -826,6 +826,7 @@ class _WorkspaceState extends State<Workspace> {
               builder: (context) {
                 final hasBanner = _saveBlock != null && draft == null;
                 final chrome = KWindowChrome.directionalPaddingOf(context);
+                final direction = Directionality.of(context);
                 final workspaceStack = Stack(
                   fit: StackFit.expand,
                   children: [
@@ -895,37 +896,42 @@ class _WorkspaceState extends State<Workspace> {
                                   ),
                                   paneDivider,
                                 ],
-                              if (draft != null)
+                              if (draft != null || !single || !showList)
                                 Expanded(
                                   child: KGlassSurface.workspaceStage(
                                     ui,
-                                    child: _WorkspaceDraftEditor(
-                                      key: _editorKey,
-                                      session: _start!.session,
-                                      host: widget.host,
-                                      draft: draft,
-                                      root: _start!.groups,
-                                      tags: _start!.tags,
-                                      entry: _selected?.id == draft.entryId
-                                          ? _selected
-                                          : null,
-                                      compact: compact,
-                                      single: single,
-                                      onClose: _closeDraft,
-                                      onSave: _saveDraft,
-                                      saveBlock: _saveBlock,
-                                      onReloadLatest: _reloadLatest,
-                                      onOpenGenerator: _openDraftGenerator,
-                                      onHistoryChanged:
-                                          widget.onEditMenuChanged,
+                                    child: KWindowChrome.consume(
+                                      left:
+                                          !compact &&
+                                          direction == TextDirection.ltr,
+                                      right:
+                                          !compact &&
+                                          direction == TextDirection.rtl,
+                                      child: draft == null
+                                          ? reader
+                                          : _WorkspaceDraftEditor(
+                                              key: _editorKey,
+                                              session: _start!.session,
+                                              host: widget.host,
+                                              draft: draft,
+                                              root: _start!.groups,
+                                              tags: _start!.tags,
+                                              entry:
+                                                  _selected?.id == draft.entryId
+                                                  ? _selected
+                                                  : null,
+                                              compact: compact,
+                                              single: single,
+                                              onClose: _closeDraft,
+                                              onSave: _saveDraft,
+                                              saveBlock: _saveBlock,
+                                              onReloadLatest: _reloadLatest,
+                                              onOpenGenerator:
+                                                  _openDraftGenerator,
+                                              onHistoryChanged:
+                                                  widget.onEditMenuChanged,
+                                            ),
                                     ),
-                                  ),
-                                )
-                              else if (!single || !showList)
-                                Expanded(
-                                  child: KGlassSurface.workspaceStage(
-                                    ui,
-                                    child: reader,
                                   ),
                                 ),
                             ],

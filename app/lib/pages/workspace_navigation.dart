@@ -125,7 +125,7 @@ extension on _WorkspaceState {
     );
     if (!drawer && !rail) rows.add(const SizedBox(height: KSpace.xs));
     final tags = start?.tags ?? [];
-    Widget tagRow(VoidCallback press) => _NavigationRow(
+    Widget tagRow(VoidCallback press, [FocusNode? focus]) => _NavigationRow(
       key: const Key('workspace-tags'),
       label: '标签',
       icon: const IdentityGlyphIcon(IdentityGlyph.tag),
@@ -136,19 +136,26 @@ extension on _WorkspaceState {
       drawer: drawer,
       selected: _scope.kind == ScopeKindView.tag,
       onTap: press,
+      focusNode: focus,
     );
     addAction(
       drawer
           ? tagRow(_openTagSheet)
-          : KMenuAnchor(
+          : KOptionMenu<BrowseScopeView>(
               alignBeside: true,
               width: KPopover.tagFilterWidth,
               maxHeight:
                   MediaQuery.sizeOf(context).height *
                   KLayout.tagMenuViewportFraction,
-              menuChildren: _tagFilterRows(ui, tags, _scope, _navigate),
-              builder: (_, menu) =>
-                  tagRow(() => menu.isOpen ? menu.close() : menu.open()),
+              value: _scope,
+              options: _tagFilterOptions(tags, _scope),
+              optionKey: _tagOptionKey,
+              optionLeading: (option) => _tagOptionIcon(ui, option),
+              footer: tags.isEmpty ? const KMenuRow(label: '暂无标签') : null,
+              onChanged: _navigate,
+              openOnArrow: true,
+              builder: (_, menu, focus) =>
+                  tagRow(() => menu.isOpen ? menu.close() : menu.open(), focus),
             ),
       railGap: KSpace.xs,
     );
@@ -708,53 +715,27 @@ class _NavigationIcon extends StatelessWidget {
   );
 }
 
-List<Widget> _tagFilterRows(
-  KUi ui,
+Map<BrowseScopeView, String> _tagFilterOptions(
   List<String> tags,
   BrowseScopeView scope,
-  ValueChanged<BrowseScopeView> onPick, {
-  FocusNode? initialFocus,
-}) {
-  final c = ui.colors;
-  final filtering = scope.kind == ScopeKindView.tag;
-  final current = filtering && tags.contains(scope.value) ? scope.value : null;
-  final initialTag = filtering ? current : tags.firstOrNull;
-  return [
-    if (filtering)
-      KMenuRow(
-        label: '取消筛选',
-        leading: _NavigationIcon(
-          fill: c.blueC,
-          ink: c.onBlueC,
-          child: const IdentityGlyphIcon(IdentityGlyph.vault),
-        ),
-        focusNode: current == null ? initialFocus : null,
-        onPressed: () => onPick(const BrowseScopeView(kind: ScopeKindView.all)),
-      ),
-    if (tags.isEmpty)
-      Focus(
-        focusNode: filtering ? null : initialFocus,
-        canRequestFocus: !filtering && initialFocus != null,
-        child: const KMenuRow(label: '暂无标签'),
-      ),
-    for (final tag in tags)
-      Semantics(
-        selected: tag == current,
-        child: KMenuRow(
-          key: Key('workspace-tag-$tag'),
-          label: tag,
-          leading: _NavigationIcon(
-            fill: c.tealC,
-            ink: c.onTealC,
-            child: const IdentityGlyphIcon(IdentityGlyph.tag),
-          ),
-          selected: tag == current,
-          focusNode: tag == initialTag ? initialFocus : null,
-          onPressed: () =>
-              onPick(BrowseScopeView(kind: ScopeKindView.tag, value: tag)),
-        ),
-      ),
-  ];
+) => {
+  if (scope.kind == ScopeKindView.tag)
+    const BrowseScopeView(kind: ScopeKindView.all): '取消筛选',
+  for (final tag in tags)
+    BrowseScopeView(kind: ScopeKindView.tag, value: tag): tag,
+};
+
+Key? _tagOptionKey(BrowseScopeView option) => option.kind == ScopeKindView.tag
+    ? Key('workspace-tag-${option.value}')
+    : null;
+
+Widget _tagOptionIcon(KUi ui, BrowseScopeView option) {
+  final tag = option.kind == ScopeKindView.tag;
+  return _NavigationIcon(
+    fill: tag ? ui.colors.tealC : ui.colors.blueC,
+    ink: tag ? ui.colors.onTealC : ui.colors.onBlueC,
+    child: IdentityGlyphIcon(tag ? IdentityGlyph.tag : IdentityGlyph.vault),
+  );
 }
 
 class _TagSheet extends StatefulWidget {
@@ -797,6 +778,10 @@ class _TagSheetState extends State<_TagSheet> {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
+    final options = _tagFilterOptions(widget.tags, widget.scope);
+    final initial = options.containsKey(widget.scope)
+        ? widget.scope
+        : options.keys.firstOrNull;
     return KDialogShell(
       semanticLabel: '标签',
       showClose: false,
@@ -808,13 +793,28 @@ class _TagSheetState extends State<_TagSheet> {
       bodyPadding: const EdgeInsets.all(KControlShared.menuInset),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        children: _tagFilterRows(
-          ui,
-          widget.tags,
-          widget.scope,
-          widget.onPick,
-          initialFocus: _initialFocus,
-        ),
+        children: [
+          for (final entry in options.entries)
+            Semantics(
+              selected: entry.key.kind == ScopeKindView.tag
+                  ? entry.key == widget.scope
+                  : null,
+              child: KMenuRow(
+                key: _tagOptionKey(entry.key),
+                label: entry.value,
+                leading: _tagOptionIcon(ui, entry.key),
+                selected: entry.key == widget.scope,
+                focusNode: entry.key == initial ? _initialFocus : null,
+                onPressed: () => widget.onPick(entry.key),
+              ),
+            ),
+          if (widget.tags.isEmpty)
+            Focus(
+              focusNode: options.isEmpty ? _initialFocus : null,
+              canRequestFocus: options.isEmpty,
+              child: const KMenuRow(label: '暂无标签'),
+            ),
+        ],
       ),
     );
   }

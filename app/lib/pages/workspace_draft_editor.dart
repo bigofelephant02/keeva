@@ -632,30 +632,26 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
           ),
         ),
         if (_draft.template case final template? when _draft.entryId == null)
-          KMenuAnchor(
-            childFocusNode: _templateFocus,
-            menuChildren: [
-              for (final option in _draftTemplates.entries)
-                KMenuRow(
-                  label: option.value,
-                  selected: option.key == template,
-                  onPressed: () => _apply(
-                    DraftChangeView(
-                      kind: DraftChangeKindView.setTemplate,
-                      template: option.key,
-                    ),
-                    templateOrigin: _templateFocus,
-                  ),
-                ),
-            ],
-            builder: (_, menu) => KButton(
+          KOptionMenu<DraftTemplateView>(
+            focusNode: _templateFocus,
+            value: template,
+            options: _draftTemplates,
+            openOnArrow: true,
+            onChanged: (choice) => _apply(
+              DraftChangeView(
+                kind: DraftChangeKindView.setTemplate,
+                template: choice,
+              ),
+              templateOrigin: _templateFocus,
+            ),
+            builder: (_, menu, focus) => KButton(
               _draftTemplates[template]!,
               key: const Key('workspace-draft-template'),
-              focusNode: _templateFocus,
+              focusNode: focus,
               textRole: ui.type.caption,
               kind: KButtonKind.quiet,
               trailingGlyph: Glyph.chevron,
-              onPressed: menu.open,
+              onPressed: () => menu.isOpen ? menu.close() : menu.open(),
             ),
           ),
       ],

@@ -79,6 +79,7 @@ void main() {
     required AccessPhase phase,
     double textScale = 1.0,
     Brightness brightness = Brightness.light,
+    TextDirection direction = TextDirection.ltr,
     FakeViewPadding padding = FakeViewPadding.zero,
     FakeViewPadding viewInsets = FakeViewPadding.zero,
   }) async {
@@ -128,7 +129,10 @@ void main() {
             child: KFocusVisibility(child: child!),
           ),
         ),
-        home: AppShell(key: UniqueKey(), host: host, platform: channel),
+        home: Directionality(
+          textDirection: direction,
+          child: AppShell(key: UniqueKey(), host: host, platform: channel),
+        ),
       ),
     );
     await t.pumpAndSettle();
@@ -208,6 +212,56 @@ void main() {
   setUp(() {
     api.resetDraft();
     api.browseReply = null;
+  });
+
+  group('编辑面板安全区', () {
+    for (final direction in TextDirection.values) {
+      for (final mobile in [false, true]) {
+        testWidgets('编辑确认框在面板安全区居中 $direction mobile=$mobile', (t) async {
+          final ltr = direction == TextDirection.ltr;
+          const start = 48.0;
+          final size = mobile ? const Size(390, 844) : const Size(1280, 800);
+          final padding = FakeViewPadding(
+            left: ltr ? start : 0,
+            right: ltr ? 0 : start,
+          );
+          await mountShell(
+            t,
+            size: size,
+            platform: mobile ? TargetPlatform.iOS : TargetPlatform.macOS,
+            phase: AccessPhase.unlocked,
+            direction: direction,
+            padding: padding,
+          );
+          await tapWorkspace(t, 'entry-synthetic');
+          await tapWorkspace(t, 'workspace-edit-entry');
+          final title = find.descendant(
+            of: workspaceKey('workspace-draft-title'),
+            matching: find.byType(EditableText),
+          );
+          await t.enterText(title, '合成标题');
+          await t.sendKeyEvent(LogicalKeyboardKey.escape);
+          await t.pumpAndSettle();
+          final pane = t.getRect(find.byType(KModalScrim));
+          if (mobile) {
+            expect(pane.width, size.width);
+          } else {
+            expect(
+              pane.overlaps(t.getRect(workspaceKey('workspace-search'))),
+              isFalse,
+            );
+          }
+          final dialog = find.descendant(
+            of: find.byType(KConfirmation),
+            matching: find.byType(KGlassSurface),
+          );
+          final safeCenter =
+              pane.center.dx +
+              (mobile ? (padding.left - padding.right) / 2 : 0);
+          expect(t.getCenter(dialog).dx, closeTo(safeCenter, 0.01));
+        });
+      }
+    }
   });
 
   group('macOS 桌面透明标题栏与交通灯安全避让', () {

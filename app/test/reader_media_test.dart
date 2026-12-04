@@ -103,13 +103,29 @@ void main() {
     expect(panel.right, lessThan(bounds.right));
   }
 
+  testWidgets('指针输入下缩窄窗口仍可从相同行高打开历史', (t) async {
+    await mountWorkspace(t, api, inputPlatform: TargetPlatform.macOS);
+    await tapWorkspace(t, 'entry-synthetic');
+    final history = workspaceKey('workspace-history');
+    final wideHeight = t.getSize(history).height;
+    t.view.physicalSize = const Size(390, 800);
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(
+      history,
+      250,
+      scrollable: find.descendant(
+        of: find.byKey(const PageStorageKey('reader-synthetic')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(t.getSize(history).height, wideHeight);
+    await tapWorkspace(t, 'workspace-history');
+    expect(workspaceKey('history-version-0').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('历史版显示和复制转发所选版本，切换版本清除已显示值', (t) async {
     await mountWorkspace(t, api);
     await tapWorkspace(t, 'entry-synthetic');
-    expect(
-      t.getSize(workspaceKey('workspace-history')).height,
-      KLayout.historyRowHeight,
-    );
     await tapWorkspace(t, 'workspace-history');
     expect(t.getSize(mediaSurface()).width, KReadMedia.historyWidth);
     final dialog = find.byType(KDialogShell);
@@ -282,7 +298,13 @@ void main() {
     );
     await tapWorkspace(t, 'workspace-history');
     expect(workspaceKey('history-version-0').hitTestable(), findsOneWidget);
-    final versionPosition = t.getTopLeft(workspaceKey('history-version-0'));
+    final preview = find.descendant(
+      of: find.byType(KDialogShell),
+      matching: find.byWidgetPredicate(
+        (w) => w is Text && w.data == title && w.maxLines == 2,
+      ),
+    );
+    final previewHeight = t.getSize(preview).height;
     await t.tap(find.text('查看完整标题'));
     await t.pumpAndSettle();
     final fullTitle = find.descendant(
@@ -291,12 +313,13 @@ void main() {
         (w) => w is Text && w.data == title && w.maxLines == null,
       ),
     );
-    expect(t.getTopLeft(workspaceKey('history-version-0')), versionPosition);
     final scrollable = Scrollable.of(t.element(fullTitle));
     expect(scrollable.position.maxScrollExtent, greaterThan(0));
     final titleViewport = find
         .ancestor(of: fullTitle, matching: find.byType(SingleChildScrollView))
         .first;
+    expect(t.getSize(titleViewport).height, greaterThan(previewHeight));
+    expect(t.takeException(), isNull);
     await t.drag(titleViewport, const Offset(0, -2000));
     await t.pumpAndSettle();
     expect(scrollable.position.extentAfter, 0);
@@ -312,7 +335,13 @@ void main() {
   });
 
   testWidgets('手机先显示版本列表，返回版本列表仍能选择前一个版本', (t) async {
-    await mountWorkspace(t, api, size: const Size(390, 844), textScale: 1.3);
+    await mountWorkspace(
+      t,
+      api,
+      size: const Size(390, 844),
+      inputPlatform: TargetPlatform.iOS,
+      textScale: 1.3,
+    );
     await tapWorkspace(t, 'entry-synthetic');
     await t.scrollUntilVisible(
       workspaceKey('workspace-history'),

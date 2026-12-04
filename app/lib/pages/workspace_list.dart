@@ -244,7 +244,8 @@ extension on _WorkspaceState {
                           glyph: Glyph.sort,
                           label:
                               '排序：${_orderLabel(_order)}，${_descending ? '降序' : '升序'}',
-                          onPressed: menu.open,
+                          onPressed: () =>
+                              menu.isOpen ? menu.close() : menu.open(),
                         ),
                       ),
                     ),

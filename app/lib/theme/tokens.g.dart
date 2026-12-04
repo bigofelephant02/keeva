@@ -1110,6 +1110,7 @@ abstract final class KGenerator {
 abstract final class KReadMedia {
   static const double historyWidth = 660.0;
   static const double historyHeight = 580.0;
+  static const double historyTitleExpandedHeight = 112.0;
   static const double versionListWidth = 170.0;
 }
 

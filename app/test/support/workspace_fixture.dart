@@ -190,6 +190,7 @@ mixin WorkspaceFixtureResponses {
     required String entryId,
   }) => const [];
 
+  List<String> workspaceTags = const ['团队', '工作'];
   BrowseScopeView initialWorkspaceScope = const BrowseScopeView(
     kind: ScopeKindView.all,
   );
@@ -215,7 +216,7 @@ mixin WorkspaceFixtureResponses {
       WorkspaceStartView(
         session: 'fixture-session',
         groups: workspaceRoot,
-        tags: const ['团队', '工作'],
+        tags: workspaceTags,
         scope: initialWorkspaceScope,
         writeRestriction: workspaceWriteRestriction,
         totalEntries: 5,

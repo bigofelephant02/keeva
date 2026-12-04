@@ -360,12 +360,12 @@ class KButton extends StatelessWidget {
         Widget surface = _surface(
           ui: ui,
           fill: inverted ? c.primary : fill,
-          // 主按钮渐变已混入文字色。反馈使用主色容器的前景色，保留文字对比度。
-          foreground: glass && kind == KButtonKind.primary
-              ? c.onPrimaryContainer
-              : inverted
-              ? c.onPrimary
-              : ink,
+          // 渐变已混入文字色。按压时使用容器前景色，保留文字对比度。
+          foreground: switch (kind) {
+            KButtonKind.primary when glass => c.onPrimaryContainer,
+            KButtonKind.destructive when glass => c.onErrorContainer,
+            _ => inverted ? c.onPrimary : ink,
+          },
           hovered: hovered && !inverted,
           pressed: pressed,
           focusRing: ring,

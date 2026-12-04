@@ -77,12 +77,9 @@ class _WorkspaceReaderMediaState extends State<_WorkspaceReaderMedia> {
     final ui = KUi.of(context);
     final c = ui.colors;
     final count = '${_versions.length} 个版本';
-    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
     final historyRow = ConstrainedBox(
       constraints: BoxConstraints(
-        minHeight: compact || ui.touch
-            ? math.max(KControlMetrics.touch.target, KLayout.historyRowHeight)
-            : KLayout.historyRowHeight,
+        minHeight: math.max(ui.metrics.target, KLayout.historyRowHeight),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: KSpace.sm),
@@ -694,7 +691,6 @@ class _HistoryEntryTitleState extends State<_HistoryEntryTitle> {
         maxLines: previewLines,
       )..layout(maxWidth: box.maxWidth);
       final truncated = metrics.didExceedMaxLines;
-      final previewHeight = metrics.height;
       metrics.dispose();
       if (!truncated) return Text(widget.title, style: style);
       final action = _expanded ? '收起标题' : '查看完整标题';
@@ -703,7 +699,9 @@ class _HistoryEntryTitleState extends State<_HistoryEntryTitle> {
         children: [
           if (_expanded)
             ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: previewHeight),
+              constraints: const BoxConstraints(
+                maxHeight: KReadMedia.historyTitleExpandedHeight,
+              ),
               child: SingleChildScrollView(
                 primary: false,
                 child: Text(widget.title, style: style),
