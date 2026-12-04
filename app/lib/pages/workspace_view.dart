@@ -24,8 +24,7 @@ typedef _ListLocation = ({BrowseScopeView scope, int page, double offset});
 
 class _WorkspaceState extends State<Workspace> {
   final _scaffold = GlobalKey<ScaffoldState>();
-  final _workspaceInfo = OverlayPortalController();
-  final _workspaceInfoFocus = FocusNode();
+  VoidCallback? _dismissVaultInfo;
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
   final _drawerFocus = FocusNode();
@@ -57,7 +56,7 @@ class _WorkspaceState extends State<Workspace> {
   bool get _menuModal {
     final editor = _editorKey.currentState;
     return _hasPanel ||
-        _workspaceInfo.isShowing ||
+        _dismissVaultInfo != null ||
         editor?._prompt != null ||
         editor?._customField == true ||
         editor?._attachmentDecision != null;
@@ -342,18 +341,10 @@ class _WorkspaceState extends State<Workspace> {
     setState(() => _tagSheet = true);
   }
 
-  void _toggleVaultInfo() {
-    if (_workspaceInfo.isShowing) {
-      _closeVaultInfo(restoreFocus: true);
-    } else {
-      setState(_workspaceInfo.show);
-    }
-  }
-
-  void _closeVaultInfo({bool restoreFocus = false}) {
-    if (!_workspaceInfo.isShowing) return;
-    setState(_workspaceInfo.hide);
-    if (restoreFocus) _workspaceInfoFocus.requestFocus();
+  void _vaultInfoVisibilityChanged(VoidCallback dismiss, bool visible) {
+    if (!visible && _dismissVaultInfo != dismiss) return;
+    _dismissVaultInfo = visible ? dismiss : null;
+    widget.onEditMenuChanged?.call();
   }
 
   void _closeTagSheet() {
@@ -726,7 +717,6 @@ class _WorkspaceState extends State<Workspace> {
     _debounce?.cancel();
     _searchFocus.dispose();
     _drawerFocus.dispose();
-    _workspaceInfoFocus.dispose();
     _generatorFocus.dispose();
     _newEntryFocus.dispose();
     _editEntryFocus.dispose();
@@ -841,7 +831,7 @@ class _WorkspaceState extends State<Workspace> {
                               : ui.colors.surface,
                           drawerScrimColor: ui.colors.scrim,
                           onDrawerChanged: (opened) {
-                            if (!opened) _closeVaultInfo();
+                            if (!opened) _dismissVaultInfo?.call();
                           },
                           drawer: compact
                               ? Drawer(

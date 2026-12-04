@@ -20,7 +20,6 @@ class VaultInfoPanel extends StatelessWidget {
     this.beside,
     this.alignLeft,
     this.status,
-    this.onSettings,
   });
   final VaultSummary vault;
   final Rect anchor;
@@ -31,7 +30,6 @@ class VaultInfoPanel extends StatelessWidget {
   final VoidCallback? onReveal;
   final bool showReveal;
   final String? status;
-  final VoidCallback? onSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -183,17 +181,6 @@ class VaultInfoPanel extends StatelessWidget {
               if (status case final reason?) ...[
                 const SizedBox(height: KSpace.sm),
                 Text(reason, style: muted),
-              ],
-              if (onSettings case final openSettings?) ...[
-                const SizedBox(height: KSpace.sm),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: KButton(
-                    '当前库设置',
-                    key: const Key('workspace-library-settings'),
-                    onPressed: openSettings,
-                  ),
-                ),
               ],
             ],
           ),

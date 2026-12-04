@@ -435,8 +435,9 @@ extension on _WorkspaceState {
     );
     final info = vault == null
         ? null
-        : _vaultInfo(
-            vault,
+        : _WorkspaceVaultInfo(
+            vault: vault,
+            onVisibilityChanged: _vaultInfoVisibilityChanged,
             rail: rail,
             status: switch (restriction) {
               WriteRestrictionView.safePublicationUnavailable => '此位置无法安全写入',
@@ -479,46 +480,82 @@ extension on _WorkspaceState {
       ],
     );
   }
+}
 
-  Widget _vaultInfo(
-    VaultSummary vault, {
-    required bool rail,
-    required String? status,
-  }) {
+class _WorkspaceVaultInfo extends StatefulWidget {
+  const _WorkspaceVaultInfo({
+    required this.vault,
+    required this.rail,
+    required this.status,
+    required this.onVisibilityChanged,
+  });
+
+  final VaultSummary vault;
+  final bool rail;
+  final String? status;
+  final void Function(VoidCallback dismiss, bool visible) onVisibilityChanged;
+
+  @override
+  State<_WorkspaceVaultInfo> createState() => _WorkspaceVaultInfoState();
+}
+
+class _WorkspaceVaultInfoState extends State<_WorkspaceVaultInfo> {
+  final _portal = OverlayPortalController();
+  final _focus = FocusNode();
+
+  void _dismiss() {
+    if (!_portal.isShowing) return;
+    setState(_portal.hide);
+    widget.onVisibilityChanged(_dismiss, false);
+  }
+
+  void _close() {
+    _dismiss();
+    _focus.requestFocus();
+  }
+
+  void _toggle() {
+    if (_portal.isShowing) return _close();
+    setState(_portal.show);
+    widget.onVisibilityChanged(_dismiss, true);
+  }
+
+  @override
+  void dispose() {
+    widget.onVisibilityChanged(_dismiss, false);
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return OverlayPortal.overlayChildLayoutBuilder(
-      controller: _workspaceInfo,
+      controller: _portal,
       overlayChildBuilder: (context, info) {
         final anchor = MatrixUtils.transformRect(
           info.childPaintTransform,
           Offset.zero & info.childSize,
         );
         return VaultInfoPanel(
-          vault: vault,
+          vault: widget.vault,
           anchor: anchor,
-          beside: rail ? KLayout.rail : null,
+          beside: widget.rail ? KLayout.rail : null,
           alignLeft: KSpace.sm,
-          groupId: _workspaceInfo,
-          status: status,
-          onClose: () => _closeVaultInfo(restoreFocus: true),
+          groupId: _portal,
+          status: widget.status,
+          onClose: _close,
           showReveal: false,
-          onSettings: widget.onSettings == null
-              ? null
-              : () {
-                  _closeVaultInfo();
-                  _scaffold.currentState?.closeDrawer();
-                  widget.onSettings!();
-                },
         );
       },
       child: TapRegion(
-        groupId: _workspaceInfo,
+        groupId: _portal,
         child: KIconAction(
           key: const Key('workspace-library-info'),
           glyph: Glyph.info,
           label: '密码库信息',
-          focusNode: _workspaceInfoFocus,
-          selected: _workspaceInfo.isShowing,
-          onPressed: _toggleVaultInfo,
+          focusNode: _focus,
+          selected: _portal.isShowing,
+          onPressed: _toggle,
         ),
       ),
     );
