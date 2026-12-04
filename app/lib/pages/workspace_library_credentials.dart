@@ -25,7 +25,9 @@ class _LibraryCredentialsForm extends StatefulWidget {
   final bool enabled;
   final bool verifying;
   final String? existingKeyFileName;
-  final VoidCallback onStateChanged, onSaved;
+  final void Function({required bool busy, required String? issue})
+  onStateChanged;
+  final VoidCallback onSaved;
   final Future<_LibraryKeyFile?> Function() onPickKeyFile, onGenerateKeyFile;
   final Future<void> Function(BigInt reference) onReleaseKeyFile;
   final Future<_CredentialSaveResult> Function({
@@ -84,7 +86,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
 
   void _change(VoidCallback update) {
     setState(update);
-    widget.onStateChanged();
+    widget.onStateChanged(busy: busy, issue: _issue);
   }
 
   bool get _generatingKeyFile => _policy == _LibraryKeyFilePolicy.generate;
@@ -189,7 +191,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
           builder: (context, menu, focus) => KSelectionTrigger(
             label: label,
             semanticLabel: '密钥文件，$label',
-            field: true,
+            style: KSelectionTriggerStyle.field,
             fullWidth: widget.compact,
             open: menu.isOpen,
             muted: !_editable,

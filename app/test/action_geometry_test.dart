@@ -38,7 +38,11 @@ void main() {
                   style: style,
                   onPressed: () => activations++,
                 ),
-              KButton('新建', compact: true, onPressed: () => activations++),
+              KButton(
+                '新建',
+                layout: KButtonLayout.compact,
+                onPressed: () => activations++,
+              ),
               KFileButton(
                 label: '合成.key',
                 actionLabel: '更换合成文件',
@@ -114,7 +118,7 @@ void main() {
     const label = '保存并关闭\n合成条目';
     await t.pumpWidget(
       _host(
-        KButton(label, confirmation: true, onPressed: () {}),
+        KButton(label, layout: KButtonLayout.confirmation, onPressed: () {}),
         TargetPlatform.macOS,
       ),
     );

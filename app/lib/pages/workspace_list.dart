@@ -166,7 +166,7 @@ extension on _WorkspaceState {
                           glyph: Glyph.plus,
                           kind: KButtonKind.tonal,
                           invertOnHover: true,
-                          compact: true,
+                          layout: KButtonLayout.compact,
                           onPressed: () => _beginDraft(),
                         )
                       else if (_canWrite &&

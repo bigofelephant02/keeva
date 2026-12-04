@@ -463,7 +463,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               key: const Key('open'),
               kind: KButtonKind.primary,
               glyph: Glyph.folder,
-              form: true,
+              layout: KButtonLayout.form,
               onPressed: _enabled(AccessIntentKind.openFile) ? _open : null,
             ),
             const SizedBox(height: KSpace.md),
@@ -472,7 +472,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               key: const Key('create'),
               kind: KButtonKind.tonal,
               glyph: Glyph.plus,
-              form: true,
+              layout: KButtonLayout.form,
               onPressed: _busy ? null : _startCreate,
             ),
           ] else if (current.unavailable) ...[
@@ -530,7 +530,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               _busy ? '正在解锁' : '解锁',
               key: const Key('unlock'),
               kind: KButtonKind.primary,
-              form: true,
+              layout: KButtonLayout.form,
               busy: _busy,
               onPressed: canUnlock ? _unlock : null,
             ),
@@ -546,7 +546,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                 '使用 ${biometricName(widget.view.biometric) ?? '设备验证'} 解锁',
                 key: quick == null ? null : const Key('quick-unlock'),
                 kind: KButtonKind.tonal,
-                form: true,
+                layout: KButtonLayout.form,
                 glyph: Glyph.fingerprint,
                 onPressed: quick?.enabled == true && !_busy
                     ? () => _send(AccessIntentKind.quickUnlock, id: current.id)
@@ -567,7 +567,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
           key: const Key('reauthorize'),
           kind: KButtonKind.primary,
           glyph: Glyph.folder,
-          form: true,
+          layout: KButtonLayout.form,
           onPressed: _enabled(AccessIntentKind.reauthorize, current.id)
               ? () => _send(AccessIntentKind.reauthorize, id: current.id)
               : null,
@@ -581,7 +581,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
           '重试',
           key: const Key('retry'),
           kind: KButtonKind.primary,
-          form: true,
+          layout: KButtonLayout.form,
           onPressed: retry.enabled
               ? () => _send(retry.kind, id: current.id)
               : null,
@@ -593,7 +593,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         key: const Key('reselect'),
         kind: retry == null ? KButtonKind.primary : KButtonKind.tonal,
         glyph: Glyph.folder,
-        form: true,
+        layout: KButtonLayout.form,
         onPressed: _enabled(AccessIntentKind.openFile) ? _open : null,
       ),
     ];

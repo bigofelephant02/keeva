@@ -343,9 +343,7 @@ def theme_palettes(t, variants):
     }}
 
 
-def h5_text(t, variants):
-    s = H5.read_text(encoding='utf-8'); a = s.index(H5_START); b = s.index(H5_END)
-    s = s[:a] + css(t) + s[b:]
+def _verify_h5_token_bindings(s):
     for selector, properties in {
         '.vs-num-wrap': {'gap': 'var(--k-space-historyUnitGap)'},
         '.vs-field > label': {'font-weight': 'var(--k-type-weight-semibold)'},
@@ -359,20 +357,25 @@ def h5_text(t, variants):
             'padding': '0 var(--k-space-editorFooterButtonInset)',
         },
     }.items():
-        def bind_properties(match):
-            body = match['body']
-            for name, value in properties.items():
-                declaration = rf'(?<![\w-])({re.escape(name)}\s*:\s*)[^;}}]+(?=;|$)'
-                body, count = re.subn(declaration, lambda prop: prop[1] + value, body)
-                if count != 1:
-                    sys.exit(f'expected one {name} declaration in H5 rule {selector}, found {count}')
-            return match['opening'] + body + '}'
-
         # Match the complete selector. Compact preview rules can end in the same class.
-        rule = rf'(?P<opening>(?:^|(?<=[{{}}]))[ \t]*{re.escape(selector)}\s*\{{)(?P<body>[^{{}}]*)\}}'
-        s, count = re.subn(rule, bind_properties, s, flags=re.MULTILINE)
-        if count != 1:
-            sys.exit(f'expected one H5 rule for {selector}, found {count}')
+        rule = rf'(?:^|(?<=[{{}}]))[ \t]*{re.escape(selector)}\s*\{{([^{{}}]*)\}}'
+        bodies = re.findall(rule, s, flags=re.MULTILINE)
+        if len(bodies) != 1:
+            sys.exit(f'expected one H5 rule for {selector}, found {len(bodies)}')
+        for name, expected in properties.items():
+            declaration = rf'(?:^|;)\s*{re.escape(name)}\s*:\s*([^;]*)'
+            values = re.findall(declaration, bodies[0])
+            if len(values) != 1:
+                sys.exit(f'expected one {name} declaration in H5 rule {selector}, found {len(values)}')
+            actual = values[0].strip()
+            if actual != expected:
+                sys.exit(f'H5 rule {selector}, {name}: expected {expected!r}, found {actual!r}')
+
+
+def h5_text(t, variants):
+    s = H5.read_text(encoding='utf-8'); a = s.index(H5_START); b = s.index(H5_END)
+    _verify_h5_token_bindings(s)
+    s = s[:a] + css(t) + s[b:]
     palettes = theme_palettes(t, variants)
     lines = [PRESETS_START]
     roots = ':where(body,#access-view,#standards-view,#settings-view,#vault-settings-view)'

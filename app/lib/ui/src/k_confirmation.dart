@@ -200,7 +200,7 @@ class KConfirmation extends StatelessWidget {
       final label? => KButton(
         label,
         kind: KButtonKind.neutral,
-        confirmation: true,
+        layout: KButtonLayout.confirmation,
         autofocus: true,
         onPressed: onCancel,
       ),
@@ -210,7 +210,7 @@ class KConfirmation extends StatelessWidget {
       final choice? => KButton(
         choice.label,
         kind: KButtonKind.danger,
-        confirmation: true,
+        layout: KButtonLayout.confirmation,
         onPressed: choice.onPressed,
       ),
       null => null,
@@ -219,7 +219,7 @@ class KConfirmation extends StatelessWidget {
       action,
       autofocus: cancel == null,
       kind: danger ? KButtonKind.destructive : KButtonKind.primary,
-      confirmation: true,
+      layout: KButtonLayout.confirmation,
       onPressed: onAction,
     );
     return Dialog(

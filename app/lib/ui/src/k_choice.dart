@@ -391,8 +391,9 @@ class KSelectRow<T extends Object> extends StatelessWidget {
                   onChanged: onChanged,
                   openOnArrow: true,
                   builder: (context, controller, focus) => KSelectionTrigger(
-                    field: !compact,
-                    compact: compact,
+                    style: compact
+                        ? KSelectionTriggerStyle.compactField
+                        : KSelectionTriggerStyle.field,
                     focusNode: focus,
                     open: controller.isOpen,
                     label: valueLabel,

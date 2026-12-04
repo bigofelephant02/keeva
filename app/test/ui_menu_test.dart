@@ -94,8 +94,7 @@ void main() {
           SizedBox(
             width: width,
             child: KSelectionTrigger(
-              field: true,
-              compact: true,
+              style: KSelectionTriggerStyle.compactField,
               fullWidth: true,
               label: '选项',
               onPressed: () => presses++,
@@ -111,7 +110,7 @@ void main() {
       );
       final surface = t.getRect(find.byKey(const Key('k-action-surface')));
       expect(target.width, width);
-      expect(target.height, greaterThanOrEqualTo(ui.fieldExtent));
+      expect(target.height, greaterThanOrEqualTo(ui.metrics.target));
       expect(surface.height, lessThan(target.height));
       await t.tapAt(Offset(target.center.dx, (target.top + surface.top) / 2));
       await t.pumpAndSettle();

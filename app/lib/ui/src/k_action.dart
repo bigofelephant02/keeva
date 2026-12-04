@@ -231,6 +231,8 @@ Widget _surface({
   return box;
 }
 
+enum KButtonLayout { standard, form, compact, editorFooter, confirmation }
+
 /// 文字按钮。`form` 与输入框等高，`confirmation` 使用确认框的排版和热区。
 class KButton extends StatelessWidget {
   const KButton(
@@ -242,10 +244,7 @@ class KButton extends StatelessWidget {
     this.glyph,
     this.trailingGlyph,
     this.busy = false,
-    this.form = false,
-    this.compact = false,
-    this.editorFooter = false,
-    this.confirmation = false,
+    this.layout = KButtonLayout.standard,
     this.textRole,
     this.invertOnHover = false,
     this.capsule = false,
@@ -264,14 +263,8 @@ class KButton extends StatelessWidget {
   final IconData? icon;
   final Glyph? glyph, trailingGlyph;
   final FocusNode? focusNode;
-  final bool busy,
-      form,
-      compact,
-      editorFooter,
-      confirmation,
-      autofocus,
-      invertOnHover,
-      capsule;
+  final KButtonLayout layout;
+  final bool busy, autofocus, invertOnHover, capsule;
 
   @override
   Widget build(BuildContext context) {
@@ -315,7 +308,7 @@ class KButton extends StatelessWidget {
         disabled ? ui.disabled : c.primary,
         BorderSide.none,
       ),
-      KButtonKind.danger when confirmation => (
+      KButtonKind.danger when layout == KButtonLayout.confirmation => (
         disabled ? c.containerHigh : c.errorContainer,
         disabled ? ui.disabled : c.onErrorContainer,
         BorderSide(
@@ -342,7 +335,7 @@ class KButton extends StatelessWidget {
     };
     final pill =
         capsule ||
-        confirmation ||
+        layout == KButtonLayout.confirmation ||
         (ui.liquid &&
             kind != KButtonKind.quiet &&
             kind != KButtonKind.danger &&
@@ -380,7 +373,8 @@ class KButton extends StatelessWidget {
           shadow: face?.boxShadow,
           child: _body(context, ui, inverted ? c.onPrimary : ink),
         );
-        if (compact || editorFooter) {
+        if (layout == KButtonLayout.compact ||
+            layout == KButtonLayout.editorFooter) {
           surface = ConstrainedBox(
             constraints: BoxConstraints(minHeight: ui.metrics.target),
             child: Center(widthFactor: 1, heightFactor: 1, child: surface),
@@ -471,7 +465,7 @@ class KButton extends StatelessWidget {
         ),
       );
     }
-    if (kind == KButtonKind.danger && confirmation) {
+    if (kind == KButtonKind.danger && layout == KButtonLayout.confirmation) {
       return BoxDecoration(
         gradient: _actionGradient(
           Color.lerp(fill, c.surface, KStateOpacity.subtleTop)!,
@@ -485,6 +479,7 @@ class KButton extends StatelessWidget {
 
   Widget _body(BuildContext context, KUi ui, Color ink) {
     final m = ui.metrics;
+    final confirmation = layout == KButtonLayout.confirmation;
     final role = confirmation
         ? ui.type.confirmAction
         : textRole ?? ui.type.control;
@@ -492,17 +487,23 @@ class KButton extends StatelessWidget {
         .style(role, color: ink)
         .copyWith(fontWeight: confirmation ? role.weight : KTypeTokens.medium);
     final line = ui.line(role);
-    final extent = confirmation
-        ? max(
-            ui.touch ? KConfirm.touchActionHeight : m.target,
-            line + 2 * m.buttonPadV,
-          )
-        : ui.actionExtent;
-    final padding = editorFooter
+    final extent = switch (layout) {
+      KButtonLayout.standard => ui.actionExtent,
+      KButtonLayout.form => ui.fieldExtent,
+      KButtonLayout.compact => KControlShared.tonalFace,
+      KButtonLayout.editorFooter => m.editorFooterHeight,
+      KButtonLayout.confirmation => max(
+        ui.touch ? KConfirm.touchActionHeight : m.target,
+        line + 2 * m.buttonPadV,
+      ),
+    };
+    final padding = layout == KButtonLayout.editorFooter
         ? const EdgeInsets.symmetric(horizontal: KSpace.editorFooterButtonInset)
         : EdgeInsets.symmetric(
             horizontal: confirmation ? KSpace.lg : m.buttonPadH,
-            vertical: compact ? KSpace.xs : m.buttonPadV,
+            vertical: layout == KButtonLayout.compact
+                ? KSpace.xs
+                : m.buttonPadV,
           );
     final labelText = Text(
       label,
@@ -556,13 +557,7 @@ class KButton extends StatelessWidget {
         minWidth: confirmation
             ? KConfirm.actionMinWidth
             : KControlShared.buttonMinWidth,
-        minHeight: form
-            ? ui.fieldExtent
-            : editorFooter
-            ? m.editorFooterHeight
-            : compact
-            ? KControlShared.tonalFace
-            : extent,
+        minHeight: extent,
       ),
       child: Padding(
         padding: padding,

@@ -525,6 +525,8 @@ class KVaultBadge extends StatelessWidget {
   );
 }
 
+enum KSelectionTriggerStyle { picker, field, compactField }
+
 /// 居中的下拉触发器。非字段触发器可在标签前显示图标徽标。
 class KSelectionTrigger extends StatelessWidget {
   const KSelectionTrigger({
@@ -533,10 +535,9 @@ class KSelectionTrigger extends StatelessWidget {
     this.onPressed,
     this.open = false,
     this.muted = false,
-    this.field = false,
+    this.style = KSelectionTriggerStyle.picker,
     this.wrapLabel = false,
     this.fullWidth = false,
-    this.compact = false,
     this.semanticLabel,
     this.leadingGlyph,
     this.leadingTone,
@@ -547,7 +548,8 @@ class KSelectionTrigger extends StatelessWidget {
   final String label;
   final String? semanticLabel;
   final VoidCallback? onPressed;
-  final bool open, muted, field, wrapLabel, fullWidth, compact;
+  final KSelectionTriggerStyle style;
+  final bool open, muted, wrapLabel, fullWidth;
   final IdentityGlyph? leadingGlyph;
   final KStatusTone? leadingTone;
 
@@ -561,7 +563,7 @@ class KSelectionTrigger extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final c = ui.colors;
-    final fieldStyle = field || compact;
+    final fieldStyle = style != KSelectionTriggerStyle.picker;
     final liquidTrigger = !fieldStyle && ui.liquid;
     final side = fieldStyle
         ? BorderSide(color: ui.liquid ? ui.workspaceRim : c.outlineStrong)
@@ -623,11 +625,12 @@ class KSelectionTrigger extends StatelessWidget {
               sheen: liquidTrigger,
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  minHeight: compact
-                      ? KControlShared.selectFace
-                      : field
-                      ? ui.fieldExtent
-                      : ui.actionExtent,
+                  minHeight: switch (style) {
+                    KSelectionTriggerStyle.picker => ui.actionExtent,
+                    KSelectionTriggerStyle.field => ui.fieldExtent,
+                    KSelectionTriggerStyle.compactField =>
+                      KControlShared.selectFace,
+                  },
                 ),
                 child: Padding(
                   padding: fieldStyle
@@ -682,11 +685,9 @@ class KSelectionTrigger extends StatelessWidget {
                 ),
               ),
             );
-            if (!compact) return surface;
+            if (style != KSelectionTriggerStyle.compactField) return surface;
             return ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: field ? ui.fieldExtent : ui.metrics.target,
-              ),
+              constraints: BoxConstraints(minHeight: ui.metrics.target),
               child: Center(widthFactor: 1, heightFactor: 1, child: surface),
             );
           },

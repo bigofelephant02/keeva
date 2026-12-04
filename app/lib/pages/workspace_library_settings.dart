@@ -112,8 +112,8 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
 
   bool _saving = false;
   bool _reportedBusy = false;
-  bool get _busy =>
-      _saving || _preview != null || (_credentials.currentState?.busy ?? false);
+  bool _credentialBusy = false;
+  bool get _busy => _saving || _preview != null || _credentialBusy;
   bool get _editable =>
       widget.writable &&
       widget.saveBlock == null &&
@@ -123,8 +123,8 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
 
   String? _credentialIssue;
 
-  void _credentialChanged() {
-    final issue = _credentials.currentState?._issue;
+  void _credentialChanged({required bool busy, required String? issue}) {
+    _credentialBusy = busy;
     if (_credentialIssue != issue) setState(() => _credentialIssue = issue);
     _busyChanged();
   }
