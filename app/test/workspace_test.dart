@@ -291,6 +291,38 @@ void main() {
     expect(card, findsNothing);
   });
 
+  testWidgets('手动切换侧栏后可打开和关闭库信息', (t) async {
+    await mountWorkspace(t, api);
+    final trigger = workspaceKey('workspace-library-info');
+    final panel = workspaceKey('vault-info-panel');
+    for (var i = 0; i < 2; i++) {
+      await tapWorkspace(t, 'workspace-drawer');
+      await tapWorkspace(t, 'workspace-library-info');
+      expect(panel, findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(panel, findsNothing);
+      expect(t.widget<KIconAction>(trigger).focusNode!.hasFocus, isTrue);
+    }
+  });
+
+  testWidgets('库信息打开时跨过侧栏断点可关闭并重开', (t) async {
+    await mountWorkspace(t, api);
+    final panel = workspaceKey('vault-info-panel');
+    await tapWorkspace(t, 'workspace-library-info');
+    expect(api.menuContexts.last.modal, isTrue);
+    t.view.physicalSize = const Size(1120, 760);
+    await t.pumpAndSettle();
+    expect(panel, findsNothing);
+    expect(api.menuContexts.last.modal, isFalse);
+    await tapWorkspace(t, 'workspace-library-info');
+    expect(panel, findsOneWidget);
+    expect(api.menuContexts.last.modal, isTrue);
+    await tapWorkspace(t, 'vault-info-close');
+    expect(panel, findsNothing);
+    expect(api.menuContexts.last.modal, isFalse);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
   testWidgets('手机库信息卡跟随抽屉关闭', (t) async {
     await mountWorkspace(t, api, size: const Size(390, 844), textScale: 1.3);
     await tapWorkspace(t, 'workspace-drawer');
@@ -315,8 +347,11 @@ void main() {
       await tapWorkspace(t, 'workspace-library-info');
       expect(find.text('此位置无法安全写入'), findsOneWidget);
       expect(
-        workspaceKey('workspace-library-settings').hitTestable(),
-        findsOneWidget,
+        find.descendant(
+          of: workspaceKey('vault-info-panel'),
+          matching: find.text('当前库设置'),
+        ),
+        findsNothing,
       );
       expect(workspaceKey('workspace-new-entry'), findsNothing);
     } finally {
