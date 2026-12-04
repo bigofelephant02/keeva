@@ -158,10 +158,6 @@ impl FileFailure {
         Self { kind, system: None }
     }
 
-    pub const fn with_system(kind: FileError, system: Option<SystemErrorDetail>) -> Self {
-        Self { kind, system }
-    }
-
     pub fn with_whitelisted(kind: FileError, domain: &str, code: i32) -> Self {
         Self {
             kind,
@@ -209,10 +205,6 @@ pub struct KeychainFailure {
 impl KeychainFailure {
     pub const fn new(kind: KeychainError) -> Self {
         Self { kind, system: None }
-    }
-
-    pub const fn with_system(kind: KeychainError, system: Option<SystemErrorDetail>) -> Self {
-        Self { kind, system }
     }
 
     pub fn with_whitelisted(kind: KeychainError, domain: &str, code: i32) -> Self {

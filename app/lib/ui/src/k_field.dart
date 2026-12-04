@@ -30,7 +30,6 @@ class KInputSurface extends StatefulWidget {
     this.semanticLabel,
     this.keyboardType,
     this.textAlign = TextAlign.start,
-    this.lines = 1,
     this.grow = false,
     this.pill = false,
     this.readOnly = false,
@@ -46,9 +45,8 @@ class KInputSurface extends StatefulWidget {
   final TextAlign textAlign;
   final Widget? leading, trailing;
   final ValueChanged<String>? onChanged, onSubmitted;
-  final int lines;
 
-  /// 非遮挡字段随内容增高，最少显示 [lines] 行。
+  /// 非遮挡字段随内容增高，最少显示一行。
   final bool grow, pill;
 
   /// 与显示文字共用行高，不给文字增加边框或内边距。
@@ -118,10 +116,7 @@ class _KInputSurfaceState extends State<KInputSurface> {
       color: widget.enabled ? c.onSurface : ui.disabled,
     );
     final growing = widget.grow && !widget.obscure;
-    final line = ui.line(role);
-    final extent = inline
-        ? widget.lines * line
-        : ui.fieldExtent + (widget.lines - 1) * line;
+    final extent = inline ? ui.line(role) : ui.fieldExtent;
     final borderExtra = width - KStroke.border;
     final outline = Border.all(color: color, width: width);
     final liquidPill = widget.pill && ui.liquid && !inline;
@@ -223,10 +218,8 @@ class _KInputSurfaceState extends State<KInputSurface> {
                     undoController: _history,
                     obscureText: widget.obscure,
                     readOnly: widget.readOnly,
-                    minLines: growing ? widget.lines : null,
-                    maxLines: growing
-                        ? null
-                        : (widget.obscure ? 1 : widget.lines),
+                    minLines: growing ? 1 : null,
+                    maxLines: growing ? null : 1,
                     enabled: widget.enabled,
                     autofocus: widget.autofocus,
                     onChanged: widget.onChanged,
@@ -304,7 +297,6 @@ class KField extends StatelessWidget {
     required this.controller,
     this.focusNode,
     this.error,
-    this.help,
     this.hint,
     this.obscure = false,
     this.enabled = true,
@@ -316,13 +308,12 @@ class KField extends StatelessWidget {
     this.onChanged,
     this.onSubmitted,
     this.fieldKey,
-    this.helpKey,
   });
 
   final String label;
   final TextEditingController controller;
   final FocusNode? focusNode;
-  final String? error, help, hint;
+  final String? error, hint;
   final bool obscure, enabled, autofocus;
   final Widget? trailing;
 
@@ -334,9 +325,6 @@ class KField extends StatelessWidget {
 
   /// 给内部输入框的 key（测试和集成测试按它找到输入框）。
   final Key? fieldKey;
-
-  /// 给说明文字的 key（错误时不使用）。
-  final Key? helpKey;
 
   @override
   Widget build(BuildContext context) {
@@ -375,27 +363,13 @@ class KField extends StatelessWidget {
           )
         else
           input,
-        if (reserveValidationSpace || error != null || help != null) ...[
+        if (reserveValidationSpace || error != null) ...[
           const SizedBox(height: KSpace.xs),
-          // 错误和说明可同时出现，长文案自然换行。
           ConstrainedBox(
             constraints: BoxConstraints(minHeight: ui.line(caption)),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (error != null)
-                  Text(error!, style: ui.style(caption, color: c.error)),
-                if (help != null)
-                  Text(
-                    help!,
-                    key: helpKey,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: ui.style(caption, color: c.onSurfaceVariant),
-                  ),
-              ],
-            ),
+            child: error == null
+                ? null
+                : Text(error!, style: ui.style(caption, color: c.error)),
           ),
         ],
       ],

@@ -239,50 +239,6 @@ abstract final class KWindowChrome {
     };
   }
 
-  /// 返回标题栏内系统控制区在窗口左右两侧占据的水平避让宽度。
-  static EdgeInsets titlebarPaddingOf(BuildContext context) {
-    final insets = insetsOf(context);
-    if (!insets.extendsIntoTitlebar ||
-        _KChromeScope.topConsumedOf(context) ||
-        insets.controlRects.isEmpty) {
-      return EdgeInsets.zero;
-    }
-    final width = MediaQuery.sizeOf(context).width;
-    if (width <= 0) return EdgeInsets.zero;
-    var left = 0.0;
-    var right = 0.0;
-    final mid = width / 2;
-    for (final rect in insets.controlRects) {
-      if (rect.center.dx <= mid) {
-        left = math.max(left, rect.right);
-      } else {
-        right = math.max(right, width - rect.left);
-      }
-    }
-    return EdgeInsets.fromLTRB(left, 0, right, 0);
-  }
-
-  /// 按当前文本方向返回标题栏内系统控制区的起始/末尾避让宽度。
-  static EdgeInsetsDirectional directionalTitlebarPaddingOf(
-    BuildContext context,
-  ) {
-    final physical = titlebarPaddingOf(context);
-    return switch (Directionality.of(context)) {
-      TextDirection.ltr => EdgeInsetsDirectional.fromSTEB(
-        physical.left,
-        0,
-        physical.right,
-        0,
-      ),
-      TextDirection.rtl => EdgeInsetsDirectional.fromSTEB(
-        physical.right,
-        0,
-        physical.left,
-        0,
-      ),
-    };
-  }
-
   /// 计算顶栏内容应有的顶部内边距，避开透明标题栏控制区与移动端状态栏。
   static double topBarSpacing(
     BuildContext context, {

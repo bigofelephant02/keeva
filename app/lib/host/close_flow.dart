@@ -19,7 +19,6 @@ Future<bool> handleCloseRequest(
   required bool Function() hasUnsubmittedInput,
 }) async {
   if (!canRequestClose()) return false;
-  final window = scope == CloseScopeView.window;
   final cancelled = Completer<void>();
   DialogRoute<CloseDecisionView>? dialog;
 
@@ -61,32 +60,10 @@ Future<bool> handleCloseRequest(
             decide(CloseDecisionView.continueEditing);
             return false;
           }
-          final discard = window ? '放弃并关闭' : '放弃并退出';
-          final route = confirmationRoute<CloseDecisionView>(
+          final route = closeConfirmationRoute(
             context,
-            cancelled: CloseDecisionView.continueEditing,
-            builder: (choose) => KConfirmation(
-              key: const Key('close-confirmation'),
-              title: switch ((window, canSave)) {
-                (true, true) => '关闭窗口前保存修改？',
-                (true, false) => '放弃修改并关闭窗口？',
-                (false, true) => '退出应用前保存修改？',
-                (false, false) => '放弃修改并退出应用？',
-              },
-              cancel: '继续编辑',
-              onCancel: () => choose(CloseDecisionView.continueEditing),
-              action: canSave ? (window ? '保存并关闭' : '保存并退出') : discard,
-              onAction: () => choose(
-                canSave ? CloseDecisionView.save : CloseDecisionView.discard,
-              ),
-              danger: !canSave,
-              alternative: canSave
-                  ? (
-                      label: discard,
-                      onPressed: () => choose(CloseDecisionView.discard),
-                    )
-                  : null,
-            ),
+            scope: scope,
+            canSave: canSave,
           );
           dialog = route;
           final choice = await Future.any<CloseDecisionView?>([
@@ -137,4 +114,36 @@ Future<bool> handleCloseRequest(
   } finally {
     unawaited(subscription.cancel());
   }
+}
+
+DialogRoute<CloseDecisionView> closeConfirmationRoute(
+  BuildContext context, {
+  required CloseScopeView scope,
+  required bool canSave,
+}) {
+  final window = scope == CloseScopeView.window;
+  final discard = window ? '放弃并关闭' : '放弃并退出';
+  return confirmationRoute<CloseDecisionView>(
+    context,
+    cancelled: CloseDecisionView.continueEditing,
+    builder: (choose) => KConfirmation(
+      key: const Key('close-confirmation'),
+      title: switch ((window, canSave)) {
+        (true, true) => '关闭窗口前保存修改？',
+        (true, false) => '放弃修改并关闭窗口？',
+        (false, true) => '退出应用前保存修改？',
+        (false, false) => '放弃修改并退出应用？',
+      },
+      detail: canSave ? '放弃后，未保存的修改将丢失。' : '未保存的修改将丢失。',
+      cancel: '继续编辑',
+      onCancel: () => choose(CloseDecisionView.continueEditing),
+      action: canSave ? (window ? '保存并关闭' : '保存并退出') : discard,
+      onAction: () =>
+          choose(canSave ? CloseDecisionView.save : CloseDecisionView.discard),
+      danger: !canSave,
+      alternative: canSave
+          ? (label: discard, onPressed: () => choose(CloseDecisionView.discard))
+          : null,
+    ),
+  );
 }

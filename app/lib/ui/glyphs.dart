@@ -1,7 +1,5 @@
-// 按统一 H5 的原始视窗绘制四套图标和条目图形。
+// 按统一 H5 的原始视窗绘制四套图标。
 // pubspec 无 svg 包，用最小 SVG path 解析 + CustomPainter 绘制，不加依赖。
-
-import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -85,10 +83,8 @@ class GlyphIcon extends StatelessWidget {
     this.size,
     this.color,
     this.filled = false,
-    this.pack,
   });
   final Glyph glyph;
-  final KIconPack? pack;
 
   /// 描边路径同时填充（H5 .favorite[aria-pressed=true] svg：fill + stroke-width 1.2）。
   final bool filled;
@@ -103,8 +99,7 @@ class GlyphIcon extends StatelessWidget {
       dimension: s,
       child: CustomPaint(
         painter: _GlyphPainter(
-          _fixedGlyphs[glyph] ??
-              _packGlyphs[pack ?? _themePack(context)]![glyph]!,
+          _fixedGlyphs[glyph] ?? _packGlyphs[_themePack(context)]![glyph]!,
           color ??
               theme.color ??
               Theme.of(context).colorScheme.onSurfaceVariant,
@@ -180,137 +175,6 @@ class _GlyphPainter extends CustomPainter {
   @override
   bool shouldRepaint(_GlyphPainter old) =>
       old.def != def || old.color != color || old.filled != filled;
-}
-
-// ---------- 条目实心图形（32 视窗） ----------
-
-enum EntryArt { key, keyFile, card, note, identity, wifi, terminal }
-
-typedef _ArtDef = ({
-  Matrix4? transform,
-  List<_Shape> solid,
-  List<_Shape> cutout,
-});
-
-Matrix4 _translate(double x, double y) => Matrix4.translationValues(x, y, 0);
-
-/// H5：translate(2 1) rotate(37 10 11)
-Matrix4 _keyTransform() => _translate(2, 1)
-  ..multiply(_translate(10, 11))
-  ..multiply(Matrix4.rotationZ(37 * math.pi / 180))
-  ..multiply(_translate(-10, -11));
-
-final Map<EntryArt, _ArtDef> _art = {
-  EntryArt.key: (
-    transform: _keyTransform(),
-    solid: const [
-      _P(
-        'M13 8.5h15.1a1.6 1.6 0 0 1 1.6 1.6v2.2a1.1 1.1 0 0 1-1.1 1.1H27v2.2a1.1 1.1 0 0 1-1.1 1.1h-2.3a1 1 0 0 1-1-1v-2.3H20v1.5a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-1.5h-3z',
-      ),
-      _C(10, 11, 8.3),
-    ],
-    cutout: const [_C(10, 11, 3.35)],
-  ),
-  EntryArt.keyFile: (
-    transform: null,
-    solid: const [
-      _P('M8 2h11l9 9v15a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4z'),
-    ],
-    cutout: const [_C(16, 15, 4), _R(14, 16, 4, 7, 1.4)],
-  ),
-  EntryArt.card: (
-    transform: null,
-    solid: const [_R(2, 6, 28, 20, 5)],
-    cutout: const [
-      _R(6, 11, 20, 2.4, 1.2),
-      _R(7, 17, 7, 4.4, 1.4),
-      _R(21, 19, 4, 2.4, 1.2),
-    ],
-  ),
-  EntryArt.note: (
-    transform: _translate(.75, 0),
-    solid: const [
-      _P('M8 3h12.2L27 9.8V25a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z'),
-    ],
-    cutout: const [
-      _P('M20 4.5 25.5 10H22a2 2 0 0 1-2-2z'),
-      _R(9, 14, 13, 2.6, 1.3),
-      _R(9, 20, 9, 2.6, 1.3),
-    ],
-  ),
-  EntryArt.identity: (
-    transform: null,
-    solid: const [_R(2, 6, 28, 21, 5), _R(12, 3, 8, 6, 2)],
-    cutout: const [
-      _C(10, 14, 3),
-      _P('M5 22a5 5 0 0 1 10 0v1H5z'),
-      _R(18, 13, 8, 2.5, 1.25),
-      _R(18, 19, 6, 2.5, 1.25),
-    ],
-  ),
-  EntryArt.wifi: (
-    transform: _translate(0, 1),
-    solid: const [
-      _P('M2.2 9.5a21 21 0 0 1 27.6 0l-2.7 3.2a17 17 0 0 0-22.2 0z'),
-      _P('M7.5 15.7a13 13 0 0 1 17 0l-2.7 3.1a9 9 0 0 0-11.6 0z'),
-      _P('M12.3 21.4a5.5 5.5 0 0 1 7.4 0L16 26z'),
-    ],
-    cutout: const [],
-  ),
-  EntryArt.terminal: (
-    transform: null,
-    solid: const [_R(2, 5, 28, 22, 5)],
-    cutout: const [
-      _P('m8.5 11.5 5.5 4.5-5.5 4.5L7 18.5l3.1-2.5L7 13.5z'),
-      _R(16, 18, 8, 2.5, 1.25),
-    ],
-  ),
-};
-
-/// 条目实心图形：实心用前景色，挖空用槽位底色（H5 .art-cutout）。
-class EntryArtIcon extends StatelessWidget {
-  const EntryArtIcon(
-    this.art, {
-    super.key,
-    required this.size,
-    required this.color,
-    required this.cutout,
-  });
-  final EntryArt art;
-  final double size;
-  final Color color;
-  final Color cutout;
-
-  @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: size,
-    child: CustomPaint(painter: _ArtPainter(_art[art]!, color, cutout)),
-  );
-}
-
-class _ArtPainter extends CustomPainter {
-  _ArtPainter(this.def, this.color, this.cutout);
-  final _ArtDef def;
-  final Color color;
-  final Color cutout;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 32, size.height / 32);
-    if (def.transform case final t?) canvas.transform(t.storage);
-    final solid = Paint()..color = color;
-    for (final s in def.solid) {
-      canvas.drawPath(s.path(), solid);
-    }
-    final hole = Paint()..color = cutout;
-    for (final s in def.cutout) {
-      canvas.drawPath(s.path(), hole);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ArtPainter old) =>
-      old.def != def || old.color != color || old.cutout != cutout;
 }
 
 // ---------- 最小 SVG path 解析 ----------

@@ -7,13 +7,11 @@ class KCheckChoice extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onChanged,
-    this.semanticLabel,
     this.trailing = false,
     this.cardRow = false,
   });
 
   final String label;
-  final String? semanticLabel;
   final bool value, trailing, cardRow;
   final ValueChanged<bool>? onChanged;
 
@@ -34,7 +32,7 @@ class KCheckChoice extends StatelessWidget {
     return Semantics(
       checked: value,
       child: _KPressable(
-        semanticLabel: semanticLabel ?? label,
+        semanticLabel: label,
         onPressed: onChanged == null ? null : () => onChanged!(!value),
         builder: (_, hovered, pressed, ring) => _surface(
           ui: ui,
