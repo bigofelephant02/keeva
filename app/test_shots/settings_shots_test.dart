@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/src/rust/api/access.dart';
+import 'package:keelune/src/rust/api/autofill.dart';
 import 'package:keelune/src/rust/api/diagnostics.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
@@ -11,10 +12,21 @@ import 'package:material_ui/material_ui.dart';
 import '../test/support/credentials_fixture.dart';
 import '../test/support/workspace_harness.dart';
 import 'settings_harness.dart';
-import 'workspace_shots_test.dart' show capture, destination, loadFonts;
+import 'workspace_shots_test.dart'
+    show appearance, capture, destination, loadFonts;
 
 class _SettingsShotApi extends CredentialsFixture {
   bool hasLogs = true;
+  AutofillPairingView? pending;
+
+  @override
+  AutofillView crateApiAutofillAutofillView() => AutofillView(
+    enabled: true,
+    listening: true,
+    busy: false,
+    clientIds: const ['client01-synthetic'],
+    pairing: pending,
+  );
 
   @override
   DiagnosticStatusView crateApiDiagnosticsDiagnosticStatus() =>
@@ -36,6 +48,7 @@ void main() {
   setUp(() {
     api.resetCredentials();
     api.hasLogs = true;
+    api.pending = null;
   });
 
   for (final (name, size, textScale, mobile) in const [
@@ -57,10 +70,11 @@ void main() {
         if (mobile) {
           await capture(tester, boundary, 'phone', prefix: 'settings-');
         }
-        for (final category in const [
+        for (final category in [
           'appearance',
           'security',
           'clipboard',
+          if (!mobile) 'autofill',
           'diagnostics',
           'general',
           'history',
@@ -80,6 +94,25 @@ void main() {
       ),
     );
   }
+
+  testWidgets('桌面首次浏览器连接授权', (tester) async {
+    await tester.runAsync(loadFonts);
+    api.pending = const AutofillPairingView(id: 'synthetic-request');
+    final boundary = await mountWorkspace(
+      tester,
+      api,
+      theme: appearance(Brightness.light, false, KColorStyle.ocean),
+      size: minimumSettingsWindowSize,
+      textScale: 1.3,
+    );
+    expect(find.text('允许新的浏览器扩展连接？'), findsOneWidget);
+    await capture(
+      tester,
+      boundary,
+      'browser-authorization',
+      prefix: 'settings-',
+    );
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('设置平板侧栏', (tester) async {
     await tester.runAsync(loadFonts);

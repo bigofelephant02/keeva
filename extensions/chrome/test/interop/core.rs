@@ -17,14 +17,6 @@ use support::{Fixture, PASSWORD};
 fn extension_pairs_unlocks_and_releases_one_field_once() {
     let mut fixture = Fixture::new();
     let library = fixture.open("/syn/a.kdbx");
-    let hosts = "/syn/NativeMessagingHosts";
-    fixture.platform.add_directory(hosts);
-    fixture.platform.next_directory = Some(hosts.into());
-    fixture
-        .platform
-        .bundle_executables
-        .insert("KeeluneNativeMessagingHost".into());
-    fixture.run(fixture.core.autofill_authorize_directory());
     fixture.run(fixture.core.autofill_set_enabled(true));
     assert!(fixture.core.autofill_view().listening);
     let connection = fixture.platform.connect("ipc.sock").unwrap();
@@ -58,10 +50,7 @@ fn extension_pairs_unlocks_and_releases_one_field_once() {
             ),
             "approve" => {
                 let prompt = fixture.core.autofill_view().pairing.expect("native prompt");
-                assert!(
-                    message["code"] == prompt.code,
-                    "pairing displays must agree"
-                );
+                assert!(fixture.core.autofill_view().client_ids.is_empty());
                 fixture
                     .core
                     .autofill_decide_pairing(&prompt.pairing_id, true)

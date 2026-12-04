@@ -26,7 +26,6 @@
     query: params => send('query', params),
     release: params => send('release', params),
     unlock: () => send('unlock'),
-    approve: params => send('approve', params),
     cancelPairing: params => send('cancelPairing', params),
     retry: () => send('retry'),
     close() { dismiss(); window.close(); },
@@ -36,6 +35,8 @@
     if (message?.action === 'popupChanged') {
       opening = false;
       menu.show(message.view);
+    } else if (message?.action === 'pairingEnded') {
+      menu.pairingEnded(message);
     } else if (message?.action === 'appearanceChanged') {
       KeeluneUI.applyAppearance(container, message.appearance);
     }

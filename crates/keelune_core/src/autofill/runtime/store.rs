@@ -68,16 +68,33 @@ impl Runtime {
         });
     }
 
-    pub(crate) fn claim_write(&mut self, token: Token) -> Option<bool> {
+    pub(crate) fn claim_write(&mut self, token: Token, now: u64) -> Option<bool> {
         let Some(Operation::Write {
             token: expected,
             claimed,
+            purpose,
             ..
         }) = &mut self.store
         else {
             return None;
         };
-        (*expected == token).then(|| !std::mem::replace(claimed, true))
+        if *expected != token {
+            return None;
+        }
+        if *claimed {
+            return Some(false);
+        }
+        if let Purpose::Enroll { owner, .. } = purpose
+            && !self
+                .links
+                .values()
+                .any(|link| link.serial == *owner && !link.expired(now))
+        {
+            self.store = None;
+            return Some(false);
+        }
+        *claimed = true;
+        Some(true)
     }
 
     pub(crate) fn report_keychain(

@@ -21,18 +21,6 @@ function decode(value, size) {
   return bytes;
 }
 
-async function digest(label, ...parts) {
-  const prefix = utf8.encode(label);
-  const input = new Uint8Array(prefix.length + parts.reduce((sum, bytes) => sum + bytes.length, 0));
-  input.set(prefix);
-  let offset = prefix.length;
-  for (const bytes of parts) {
-    input.set(bytes, offset);
-    offset += bytes.length;
-  }
-  return new Uint8Array(await crypto.subtle.digest('SHA-256', input));
-}
-
 function isControl(message, type, field) {
   return message.type === type && Object.keys(message).length === (field ? 2 : 1) && (!field || Object.hasOwn(message, field));
 }
@@ -108,35 +96,18 @@ export class EncryptedConnection {
         return;
       }
       if (!this.pair) throw new Error(this.identity.pin ? 'revoked' : 'unpaired');
-      this.clientNonce = crypto.getRandomValues(new Uint8Array(32));
-      const commitment = await digest('Keelune/pair-commit/v1', Uint8Array.of(1), this.binding.hash, this.clientNonce);
-      this.requirePhase('auth');
-      this.phase = 'commit';
-      this.sendJson({type: 'pairCommit', digest: encode(commitment)});
+      this.pairingId = encode(crypto.getRandomValues(new Uint8Array(16)));
+      this.phase = 'pairing';
+      this.sendJson({type: 'pairRequest'});
+      this.onState({status: 'pairing', pairingId: this.pairingId});
       return;
     }
-    if (this.phase === 'commit' && isControl(message, 'pairCommit', 'digest')) {
-      this.serverCommit = decode(message.digest, 32);
-      this.phase = 'reveal';
-      this.sendJson({type: 'pairReveal', nonce: encode(this.clientNonce)});
-      return;
-    }
-    if (this.phase === 'reveal' && isControl(message, 'pairReveal', 'nonce')) {
-      const nonce = decode(message.nonce, 32);
-      const commitment = await digest('Keelune/pair-commit/v1', Uint8Array.of(2), this.binding.hash, nonce);
-      if (!equal(commitment, this.serverCommit)) throw invalid();
-      const sas = await digest('Keelune/pair-sas/v1', this.binding.hash, this.clientNonce, nonce);
-      this.requirePhase('reveal');
-      this.phase = 'confirmation';
-      const digits = new DataView(sas.buffer).getUint32(0) % 1_000_000;
-      this.confirmation = {code: String(digits).padStart(6, '0'), pairingId: encode(crypto.getRandomValues(new Uint8Array(16)))};
-      this.onState({status: 'pairing', ...this.confirmation});
-      return;
-    }
-    if (this.phase === 'confirmation' && isControl(message, 'paired')) {
-      if (this.nativeApproved) throw invalid();
-      this.nativeApproved = true;
-      await this.finishPairing();
+    if (this.phase === 'pairing' && isControl(message, 'paired')) {
+      this.phase = 'saving';
+      await this.savePin(this.identity.privateKey, this.binding.remote, this.lifetime.signal);
+      if (this.phase !== 'saving') throw invalid();
+      this.phase = 'waitingReady';
+      this.sendJson({type: 'pairAck'});
       return;
     }
     if (this.phase === 'waitingReady' && isControl(message, 'ready')) {
@@ -148,40 +119,10 @@ export class EncryptedConnection {
     throw invalid();
   }
 
-  async approve({code, pairingId} = {}) {
-    if (this.phase !== 'confirmation' || this.approved ||
-        this.confirmation.code !== code || this.confirmation.pairingId !== pairingId) {
-      throw new Error('Pairing confirmation expired');
-    }
-    this.approved = true;
-    this.onState({status: 'pairing', ...this.confirmation, approved: true});
-    try {
-      await this.finishPairing();
-    } catch (error) {
-      this.close();
-      this.onFailure?.();
-      throw error;
-    }
-  }
-
   cancelPairing(pairingId) {
-    if (!['confirmation', 'saving'].includes(this.phase) || pairingId !== this.confirmation?.pairingId) return false;
+    if (!['pairing', 'saving'].includes(this.phase) || pairingId !== this.pairingId) return false;
     this.close();
     return true;
-  }
-
-  async finishPairing() {
-    if (!this.approved || !this.nativeApproved) return;
-    this.requirePhase('confirmation');
-    this.phase = 'saving';
-    await this.savePin(this.identity.privateKey, this.binding.remote, this.lifetime.signal);
-    this.requirePhase('saving');
-    this.phase = 'waitingReady';
-    this.sendJson({type: 'pairAck'});
-  }
-
-  requirePhase(phase) {
-    if (this.phase !== phase) throw invalid();
   }
 
   sendJson(message) {
@@ -259,7 +200,6 @@ export class EncryptedConnection {
     this.phase = 'closed';
     this.lifetime.abort();
     this.noise = null;
-    this.clientNonce?.fill(0);
     this.identity.privateKey.fill(0);
     this.rejectAll();
   }

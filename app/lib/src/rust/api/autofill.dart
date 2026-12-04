@@ -6,13 +6,11 @@
 import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
-import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'session.dart';
 import 'workspace_draft.dart';
 import 'workspace_save.dart';
 import 'workspace_structure.dart';
-part 'autofill.freezed.dart';
 
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
 
@@ -21,12 +19,6 @@ AutofillView autofillView() =>
 
 ReplyView autofillSetEnabled({required bool enabled}) =>
     RustLib.instance.api.crateApiAutofillAutofillSetEnabled(enabled: enabled);
-
-ReplyView autofillAuthorizeDirectory() =>
-    RustLib.instance.api.crateApiAutofillAutofillAuthorizeDirectory();
-
-ReplyView autofillRevokeDirectory() =>
-    RustLib.instance.api.crateApiAutofillAutofillRevokeDirectory();
 
 ReplyView autofillDecidePairing({required String id, required bool approved}) =>
     RustLib.instance.api.crateApiAutofillAutofillDecidePairing(
@@ -68,37 +60,26 @@ ReplyView autofillLocalDisconnected({
   nowMs: nowMs,
 );
 
-@freezed
-sealed class AutofillIssueView with _$AutofillIssueView {
-  const AutofillIssueView._();
-
-  const factory AutofillIssueView.directory({required FileErrorView error}) =
-      AutofillIssueView_Directory;
-  const factory AutofillIssueView.secureStore() = AutofillIssueView_SecureStore;
-  const factory AutofillIssueView.connection() = AutofillIssueView_Connection;
-}
+enum AutofillIssueView { secureStore, connection }
 
 class AutofillPairingView {
   final String id;
-  final String code;
 
-  const AutofillPairingView({required this.id, required this.code});
+  const AutofillPairingView({required this.id});
 
   @override
-  int get hashCode => id.hashCode ^ code.hashCode;
+  int get hashCode => id.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is AutofillPairingView &&
           runtimeType == other.runtimeType &&
-          id == other.id &&
-          code == other.code;
+          id == other.id;
 }
 
 class AutofillView {
   final bool enabled;
-  final bool authorized;
   final bool listening;
   final bool busy;
   final AutofillIssueView? issue;
@@ -107,7 +88,6 @@ class AutofillView {
 
   const AutofillView({
     required this.enabled,
-    required this.authorized,
     required this.listening,
     required this.busy,
     this.issue,
@@ -118,7 +98,6 @@ class AutofillView {
   @override
   int get hashCode =>
       enabled.hashCode ^
-      authorized.hashCode ^
       listening.hashCode ^
       busy.hashCode ^
       issue.hashCode ^
@@ -131,7 +110,6 @@ class AutofillView {
       other is AutofillView &&
           runtimeType == other.runtimeType &&
           enabled == other.enabled &&
-          authorized == other.authorized &&
           listening == other.listening &&
           busy == other.busy &&
           issue == other.issue &&

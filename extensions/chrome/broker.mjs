@@ -25,6 +25,27 @@ const cancelled = () => ({ status: 'cancelled' });
 const MAX_AGE = 60_000;
 const sameContext = (a, b) => b && Object.keys(a).every((key) => a[key] === b[key]);
 
+export function connectionView(state, pair) {
+  if (state.status === 'pairing') {
+    return pair && state.pairingId
+      ? { status: 'pairing', pairingId: state.pairingId }
+      : { status: 'unpaired' };
+  }
+  return { status: state.status };
+}
+
+export async function cancelPairing(channel, pairingId) {
+  try {
+    await channel.cancelPairing({ pairingId });
+  } catch {
+    // Native approval may have finished before this click reached the worker.
+    const state = channel.state;
+    if (state.status === 'ready') return { status: 'paired' };
+    if (pairingId && state.status === 'pairing' && state.pairingId === pairingId) return state;
+  }
+  return cancelled();
+}
+
 export class AutofillBroker {
   constructor(browser, channel) {
     this.browser = browser;
@@ -134,6 +155,7 @@ export class AutofillBroker {
       msg.marker.length > 128
     )
       return cancelled();
+    if (msg.op === 'cancelPairing') return cancelPairing(this.channel, msg.pairingId);
     const intent = msg.intent ?? 'fill';
     if (intent !== 'fill' && !(intent === 'copyTotp' && msg.fieldSet === 'totp')) return cancelled();
     let payload;
@@ -192,12 +214,11 @@ export class AutofillBroker {
     }
     req.busy = true;
     try {
-      const state = await this.channel.connect();
+      const pair = msg.op === 'query' && msg.pair === true;
+      const state = await this.channel.connect({ pair });
       if (state.status !== 'ready') {
         this.drop(req, false);
-        return ['pairing', 'revoked'].includes(state.status)
-          ? { status: 'useToolbar' }
-          : { status: state.status };
+        return connectionView(state, pair);
       }
       const current = async () =>
         sameContext(context, await this.context(sender)) && this.requests.get(key) === req;

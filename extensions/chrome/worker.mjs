@@ -40,12 +40,17 @@ function invalidate() {
   void broadcast({ action: 'invalidate' }).catch(() => {});
   void chrome.runtime.sendMessage({ action: 'popupChanged', view: { status: 'cancelled' } }).catch(() => {});
 }
-let wasReady = false;
+let previousState;
 const channel = new NativeChannel({
   onEvent,
   onState(state) {
-    if (wasReady && state.status !== 'ready') invalidate();
-    wasReady = state.status === 'ready';
+    if (previousState?.status === 'ready' && state.status !== 'ready') invalidate();
+    if (previousState?.pairingId && previousState.pairingId !== state.pairingId) {
+      const status = state.status === 'ready' ? 'paired' : state.status === 'pairing' ? 'cancelled' : state.status;
+      const message = { action: 'pairingEnded', pairingId: previousState.pairingId, status };
+      void Promise.allSettled([chrome.runtime.sendMessage(message), broadcast(message)]);
+    }
+    previousState = state;
   },
 });
 const broker = new AutofillBroker(chrome, channel);

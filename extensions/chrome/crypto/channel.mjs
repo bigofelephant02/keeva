@@ -93,7 +93,7 @@ export class NativeChannel {
   #notify(attempt, state) {
     if (this.#attempt !== attempt) return;
     if (state.status === 'ready') clearTimeout(attempt.timer);
-    if (state.status === 'pairing' && state.code && !state.approved) this.#timeout(attempt, PAIR_TIMEOUT);
+    if (state.status === 'pairing' && state.pairingId) this.#timeout(attempt, PAIR_TIMEOUT);
     this.#publish(attempt, state);
   }
 
@@ -119,17 +119,9 @@ export class NativeChannel {
     this.#publish(attempt, {status});
   }
 
-  async approve(displayed) {
-    const attempt = this.#attempt;
-    if (!attempt?.connection) throw new Error('Pairing confirmation expired');
-    await attempt.connection.approve(displayed);
-    if (this.#attempt !== attempt) throw new Error('Pairing confirmation expired');
-    return this.state;
-  }
-
   cancelPairing({pairingId} = {}) {
     const attempt = this.#attempt;
-    if (!attempt?.connection?.cancelPairing(pairingId)) throw new Error('Pairing confirmation expired');
+    if (!attempt?.connection?.cancelPairing(pairingId)) throw new Error('Connection request expired');
     this.#end(attempt, 'pairing');
     return this.state;
   }

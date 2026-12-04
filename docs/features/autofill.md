@@ -22,12 +22,12 @@ macOS 上的 Chrome 扩展采用清单版本 3（MV3）。Chrome 通过原生消
 
 | 层 | 职责 | 禁止项 |
 | --- | --- | --- |
-| `keelune_core` | Rust 编解码自有协议。Rust 协商版本和能力。Rust 处理端到端加密和配对状态。Rust 执行网址匹配和搜索。Rust 管理两阶段和最小字段释放。Rust 计算 TOTP。Rust 管理解锁续接和请求撤销。Rust 生成 Chrome 的原生消息主机清单。Rust 同步当前主题配置。 | 平台条件编译、`unsafe`、套接字、异步运行时、读取未保存草稿。 |
+| `keelune_core` | Rust 编解码自有协议。Rust 协商版本和能力。Rust 处理端到端加密和配对状态。Rust 执行网址匹配和搜索。Rust 管理两阶段和最小字段释放。Rust 计算 TOTP。Rust 管理解锁续接和请求撤销。Rust 同步当前主题配置。 | 平台条件编译、`unsafe`、套接字、异步运行时、读取未保存草稿。 |
 | `keelune_platform` | 该层定义系统原子能力、`Effect` 和 `Outcome`。 | [平台层禁用词](../architecture.md#禁止出现在平台层的内容)。 |
-| `keelune_facade` | 门面提供开关、目录授权和配对确认接口。门面提供配对列表和撤销接口。门面提供解锁状态。 | 业务判断、匹配、加密。 |
-| Flutter | Flutter 显示设置开关和目录授权指引。Flutter 显示配对确认和配对列表。Flutter 显示解锁界面。 | 存储配对密钥、解析协议载荷、决定凭证释放。 |
-| macOS 平台层 | 平台启动 App Group 的 Unix 套接字服务端。平台校验桥接进程身份。平台激活主窗口。平台处理目录书签和目录内的原子文件操作。 | 解析业务消息、保存会话或配对状态、读取明文凭证。 |
-| 桥接进程 | 桥接进程是 macOS 构建中的 Swift 辅助目标。Keelune 打包该目标至 `Keelune.app/Contents/Helpers/`。该目标与主应用使用同一 App Group 签名配置。桥接进程转发 `stdin/stdout` 与套接字间的字节。Chrome 的消息帧以四字节长度开头。 | 业务判断、加密或解密、缓存业务消息、访问 KDBX。 |
+| `keelune_facade` | 门面提供开关和配对确认接口。门面提供配对列表和撤销接口。门面提供解锁状态。 | 业务判断、匹配、加密。 |
+| Flutter | Flutter 显示设置开关。Flutter 显示配对确认和配对列表。Flutter 显示解锁界面。 | 存储配对密钥、解析协议载荷、决定凭证释放。 |
+| macOS 平台层 | 平台启动 App Group 的 Unix 套接字服务端。平台校验桥接进程身份。平台激活主窗口。 | 解析业务消息、保存会话或配对状态、读取明文凭证。 |
+| 桥接进程 | 桥接进程是 macOS 构建中的 Swift 辅助目标。应用包的 `Contents/Helpers/` 包含该目标。该目标与主应用使用同一 App Group 签名配置。桥接进程转发 `stdin/stdout` 与套接字间的字节。Chrome 的消息帧以四字节长度开头。 | 业务判断、加密或解密、缓存业务消息、访问 KDBX。 |
 | Chrome 扩展（`extensions/chrome/`） | 扩展识别实际表单和目标来源，提交所需字段及用户意图。扩展处理客户端加密与标签页内的同源接力。 | 持久化凭证或跨页缓存明文密码、自行决定网址匹配、静默填充。 |
 
 ```mermaid
@@ -50,11 +50,7 @@ Chrome 扩展和 Rust 在两端处理加密。
 | --- | --- | --- |
 | 本地进程间通信 | `localIpcListen(endpoint)`、`localIpcStop(endpoint)`、`localIpcSend(connectionId, bytes)`、`localIpcClose(connectionId)` | `localIpcConnected(connectionId, peer)`、`localIpcMessage(connectionId, bytes)`、`localIpcDisconnected(connectionId)` |
 | 窗口激活 | `activateWindow` | 无 |
-| 包内辅助程序 | `bundleExecutablePath(name)` | 无 |
-| 目录授权和文件 | `pickDirectory(suggestedPath)`、`writeDirectoryFile(dirRef, fileName, bytes)`、`deleteDirectoryFile(dirRef, fileName)` | 无 |
 
-平台复用 `releaseReference` 释放目录引用。
-平台只在已授权目录内操作指定文件。
 能力名称和参数只表达系统语义。
 每项能力只执行一次系统操作。
 平台只持有系统句柄。
@@ -67,7 +63,12 @@ Chrome 扩展和 Rust 在两端处理加密。
 
 - macOS 平台层核对桥接进程的用户标识。
 - macOS 平台层核对桥接进程的开发团队签名。
-- Rust 要求用户确认六位配对码。
+- 用户主动点击扩展后，扩展才可请求首次配对。
+- Keelune 只在首次配对时询问是否允许。首次请求无法证明对端来自 Chrome。
+- 用户仅在刚主动点击扩展时允许。意外出现提示时应拒绝。
+- 允许后，Rust 和扩展各自固定对端公钥。重连时双方核对公钥。
+- 升级期间，双方已固定对端公钥的客户端可继续重连。
+- 首次配对或撤销后再次连接前，请更新应用和扩展。两端均更新后，再发起配对。
 - Rust 与扩展使用 `X25519` 协商密钥。
 - Rust 与扩展使用带关联数据的认证加密（AEAD）。
 - Rust 将配对密钥存入本机安全存储。
@@ -153,9 +154,11 @@ Rust 在请求时计算当前验证码。填写只释放本次验证码。复制
 
 已锁定时，Rust 保留一次挂起请求，并请求 `activateWindow`。解锁成功后，Rust 重新核对当前客户端、目标来源和库会话，再生成候选。后续释放仍须用户选择。取消、切库或超时会作废挂起请求。桥接进程遇到应用未运行的错误时，只向扩展返回断开状态。
 
-### 清单写入与清理
+### 主机清单和本地通信
 
-用户通过系统面板授权 `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/`。Rust 保留目录授权书签，生成包含允许的扩展来源及桥接进程路径的原生消息主机清单。平台在授权目录内原子写入指定文件。关闭功能时，Rust 请求停止本地通信，并通过目录引用清理 Keelune 自己的清单。已签名应用的目录授权、原子写入和清理均待实机验证。
+macOS 安装包将 `tech.taicheng.keelune.json` 登记在 `/Library/Google/Chrome/NativeMessagingHosts/`。清单指定允许的扩展来源和桥接程序的绝对路径。升级时安装包更新应用和清单。卸载时一并移除。应用和桥接程序保留沙箱与签名。
+
+应用设置只启停本地进程间通信（IPC）。旧版用户级清单可能覆盖系统级清单。旧版自定义目录须由原用户检查。操作见[升级和卸载](../user-guide.zh-CN.md#升级和卸载)。
 
 ## 6. 验收门禁
 
@@ -167,7 +170,7 @@ Rust 在请求时计算当前验证码。填写只释放本次验证码。复制
 | --- | --- |
 | 假平台业务测试 | 测试协议协商、配对确认和端到端加密。测试主机名、注册域名和 HTTPS 降级限制。测试嵌入式网页和手动搜索。测试两阶段与最小字段释放（仅用户名不释放密码、仅密码、账密、单次验证码）及草稿隔离。测试 TOTP 计算和剪贴板清除。测试解锁续接及锁定或切库撤销。 |
 | 平台合约测试 | 测试双向核对能力清单与 Swift、Dart 通道。测试核对能力名称的禁用词。 |
-| macOS 与 Chrome 实机验收 | 验证沙箱内的目录授权及清单写入和清理。验证 Chrome 启动桥接进程。验证用户标识和签名校验。验证 6 种表单组合的单入口显示、焦点切换与两步登录跨页接力。验证改密、只读和禁用框不显示按钮。验证锁定时激活窗口及 Touch ID 解锁。验证跨站嵌入式网页未经授权不能填充。验证敏感剪贴板清除。验证首次离线、同步后断开、重连和客户端切换外观。 |
+| macOS 与 Chrome 实机验收 | 验证安装、升级和卸载时的系统级清单。验证开关只启停通信。验证主动发起首次配对、拒绝及允许后的重连。验证用户级旧清单的覆盖。验证 Chrome 启动桥接进程。验证用户标识和签名校验。验证 6 种表单组合的单入口显示、焦点切换与两步登录跨页接力。验证改密、只读和禁用框不显示按钮。验证锁定时激活窗口及 Touch ID 解锁。验证跨站嵌入式网页未经授权不能填充。验证敏感剪贴板清除。验证首次离线、同步后断开、重连和客户端切换外观。 |
 
 假平台通过同一宿主接口传入本地消息。
 假平台测试不需要 macOS 或 Chrome。

@@ -59,32 +59,18 @@ async function startPairing() {
   return {...endpoint, saved};
 }
 
-test('pairing derives the same six digits and requires both confirmations to save the pin', async () => {
-  const {createHash} = await import('node:crypto');
+test('an explicit request waits for Keelune to authorize and acknowledge the connection', async () => {
   const {connection, saved, sent, states} = await startPairing();
-  const nonce = Buffer.alloc(32, 41);
-  const digest = createHash('sha256').update('Keelune/pair-commit/v1').update(Buffer.of(2)).update(hash).update(nonce).digest('base64url');
-  const commit = payloadOf(sent.at(-1));
-  assert.equal(commit.type, 'pairCommit');
-  await connection.receive(control({type: 'pairCommit', digest}));
-  const clientNonce = Buffer.from(payloadOf(sent.at(-1)).nonce, 'base64url');
-  assert.equal(createHash('sha256').update('Keelune/pair-commit/v1').update(Buffer.of(1)).update(hash).update(clientNonce).digest('base64url'), commit.digest);
-  await connection.receive(control({type: 'pairReveal', nonce: nonce.toString('base64url')}));
-  const sas = createHash('sha256').update('Keelune/pair-sas/v1').update(hash).update(clientNonce).update(nonce).digest().readUInt32BE() % 1_000_000;
-  const displayed = states.at(-1);
-  assert.equal(displayed.status, 'pairing');
-  assert.equal(displayed.code, String(sas).padStart(6, '0'));
-  assert.match(displayed.pairingId, /^[A-Za-z0-9_-]{22}$/);
-  assert.equal(saved.length, 0);
+  const waiting = states.at(-1);
+  assert.deepEqual(payloadOf(sent.at(-1)), {type: 'pairRequest'});
+  assert.match(waiting.pairingId, /^[A-Za-z0-9_-]{22}$/);
+  assert.deepEqual(waiting, {status: 'pairing', pairingId: waiting.pairingId});
+  assert.deepEqual(saved, []);
   assert.throws(() => connection.request({type: 'query', requestId: id}));
   await connection.receive(control({type: 'paired'}));
-  assert.deepEqual(saved, []);
-  await assert.rejects(connection.approve({...displayed, pairingId: 'stale'}));
-  await assert.rejects(connection.approve({...displayed, code: 'invalid'}));
-  assert.deepEqual(saved, []);
-  await connection.approve(displayed);
   assert.deepEqual(saved, [remote]);
   assert.deepEqual(payloadOf(sent.at(-1)), {type: 'pairAck'});
+  assert.throws(() => connection.request({type: 'query', requestId: id}));
   await connection.receive(control({type: 'ready'}));
   assert.deepEqual(states.at(-1), {status: 'ready'});
   connection.close();
@@ -106,19 +92,29 @@ test('denied trusted storage closes the channel before it opens a native port', 
 });
 
 
-test('cancelling the displayed comparison discards both confirmations', async () => {
-  const {createHash} = await import('node:crypto');
+test('only the pending request identifier can cancel pairing', async () => {
   const {connection, saved, states} = await startPairing();
-  const nonce = Buffer.alloc(32, 27);
-  const digest = createHash('sha256').update('Keelune/pair-commit/v1').update(Buffer.of(2)).update(hash).update(nonce).digest('base64url');
-  await connection.receive(control({type: 'pairCommit', digest}));
-  await connection.receive(control({type: 'pairReveal', nonce: nonce.toString('base64url')}));
-  const displayed = states.at(-1);
-  await connection.approve(displayed);
   assert.equal(connection.cancelPairing('stale'), false);
-  assert.equal(connection.cancelPairing(displayed.pairingId), true);
+  assert.equal(connection.cancelPairing(states.at(-1).pairingId), true);
   await assert.rejects(connection.receive(control({type: 'paired'})));
   assert.deepEqual(saved, []);
+});
+
+test('a cancelled pin write cannot acknowledge a connection', async () => {
+  let finishWrite;
+  let signal;
+  const {connection, sent, states} = setup({pin: null, pair: true, savePin: (_identity, _host, lifetime) => {
+    signal = lifetime;
+    return new Promise(resolve => { finishWrite = resolve; });
+  }});
+  await connection.receive(frame('handshake', Uint8Array.of(0, 0, 0, 15)));
+  await connection.receive(control({type: 'auth', pinned: false}));
+  const saving = connection.receive(control({type: 'paired'}));
+  assert.equal(connection.cancelPairing(states.at(-1).pairingId), true);
+  assert.equal(signal.aborted, true);
+  finishWrite();
+  await assert.rejects(saving);
+  assert.deepEqual(payloadOf(sent.at(-1)), {type: 'pairRequest'});
 });
 
 test('a different Chrome extension ID cannot use the packaged Noise prologue', async t => {
@@ -163,11 +159,26 @@ test('malformed authenticated input closes the connection and discards its outst
   }
 });
 
-test('a substituted nonce never produces a code or a host pin', async () => {
-  const {connection, states, saved} = await startPairing();
-  const fake = Buffer.alloc(32, 17).toString('base64url');
-  await connection.receive(control({type: 'pairCommit', digest: fake}));
-  await assert.rejects(connection.receive(control({type: 'pairReveal', nonce: fake})));
-  assert.deepEqual(states, []);
+test('ready before native approval fails closed', async () => {
+  const {connection, saved} = await startPairing();
+  await assert.rejects(connection.receive(control({type: 'ready'})));
   assert.deepEqual(saved, []);
+  assert.throws(() => connection.request({type: 'query', requestId: id}));
+});
+
+test('a revoked peer needs a new explicit request to pair with the same host', async () => {
+  for (const pair of [false, true]) {
+    const {connection, sent, states} = setup({pair});
+    await connection.receive(frame('handshake', Uint8Array.of(0, 0, 0, 15)));
+    const auth = connection.receive(control({type: 'auth', pinned: false}));
+    if (pair) {
+      await auth;
+      assert.deepEqual(payloadOf(sent.at(-1)), {type: 'pairRequest'});
+      assert.equal(states.at(-1).status, 'pairing');
+    } else {
+      await assert.rejects(auth, /revoked/);
+      assert.deepEqual(payloadOf(sent.at(-1)), {type: 'auth', pinned: true});
+      assert.deepEqual(states, []);
+    }
+  }
 });

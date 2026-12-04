@@ -1245,7 +1245,6 @@ abstract final class KTypeTokens {
   static const totpCode = KTypeRole(19.0, 26.0, FontWeight(650));
   static const settingsCategory = KTypeRole(14.0, 20.3, FontWeight.w600);
   static const settingsCategoryGroup = KTypeRole(12.0, 17.4, FontWeight.w600);
-  static const pairingCode = KTypeRole(24.0, 33.6, FontWeight.w600);
   static const settingsTitle = KTypeRole(21.0, 28.0, FontWeight(650));
   static const settingsSection = KTypeRole(13.0, 18.0, FontWeight(650));
   static const settingsRowTitle = KTypeRole(14.0, 20.3, FontWeight.w600);
@@ -1255,7 +1254,6 @@ abstract final class KTypeTokens {
   static const infoLabel = KTypeRole(12.0, 16.8, FontWeight.w400);
   static const infoValue = KTypeRole(14.0, 19.6, FontWeight.w400);
   static const protectionLabel = KTypeRole(12.5, 17.5, FontWeight.w500);
-  static const pairingCodeSpacing = 1.92;
   static const totpCodeSpacing = 1.5;
   static const medium = FontWeight.w500;
   static const semibold = FontWeight.w600;

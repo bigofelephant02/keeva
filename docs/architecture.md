@@ -54,9 +54,6 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | --- | --- |
 | 文件选择 | `pickOpenFile` 返回文件引用。`pickSaveFile` 返回临时保存授权，不创建文件。回执提供系统显示名 `displayName`。宿主和界面不从路径解析显示名。 |
 | 应用目录 | `applicationSupportDirectory` 返回应用的系统支持目录。 |
-| 包内辅助程序 | `bundleExecutablePath(name)` 在当前应用的 `Contents/Helpers` 内解析单个文件名。仅返回包内真实可执行文件的绝对路径。 |
-| 目录授权 | `pickDirectory(suggestedPath)` 通过系统面板签发可持久使用的目录引用。取消时返回空值。`releaseReference` 释放引用。 |
-| 目录文件 | `writeDirectoryFile(dirRef, fileName, bytes)` 在已授权目录内原子写入一个文件。`deleteDirectoryFile(dirRef, fileName)` 删除指定文件。以目录描述符约束操作范围，拒绝路径分隔符、目录跳转和符号链接逃逸。 |
 | 本地进程通信 | `localIpcListen(endpoint)` 和 `localIpcStop(endpoint)` 启停本地监听。`localIpcSend(connectionId, bytes)` 发送一帧。`localIpcClose(connectionId)` 关闭连接。双方核验对端用户、签名、团队和程序标识。macOS 还核验对端的沙箱权限和 `$(TeamIdentifierPrefix)keelune` 应用组。宿主报告 `localIpcConnected(connectionId, peer)`、`localIpcMessage(connectionId, bytes)` 和 `localIpcDisconnected(connectionId)`。 |
 | 文件引用与拖入 | `createReference` 为拖入句柄签发引用。`releaseReference` 释放引用。`discardHandle` 归还未消费的拖入句柄。 |
 | 文件读写 | `readFile(ref, maxBytes)` 在同一打开对象上限量读取并取得文件身份。回执包含字节、身份和可写状态。平台在返回前关闭文件并结束访问。`atomicReplace(ref, bytes)` 在同卷暂存、同步并原子替换，保留原权限。同步父目录后返回新文件身份。macOS 对候选执行 `F_FULLFSYNC`。 |

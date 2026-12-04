@@ -30,7 +30,6 @@ impl Service {
         let reg = self.registration.as_ref();
         AutofillView {
             enabled: reg.is_some_and(Registration::enabled),
-            authorized: reg.is_some_and(Registration::authorized),
             listening: reg.is_some_and(Registration::accepts_ipc),
             busy: reg.is_some_and(Registration::busy) || self.runtime.busy(),
             issue: reg
@@ -123,19 +122,6 @@ impl Core {
         self.autofill_action(None, |_, _, reply| reply.append(shutdown()))
     }
 
-    fn registration_action(
-        &self,
-        action: impl FnOnce(&mut Registration, Token) -> Vec<super::Effect>,
-    ) -> Reply {
-        self.autofill_action(None, |s, _, reply| {
-            if !s.stopped
-                && let Some(reg) = &mut s.registration
-            {
-                reply.effects.extend(action(reg, self.autofill_token()));
-            }
-        })
-    }
-
     pub fn autofill_set_enabled(&self, enabled: bool) -> Reply {
         self.autofill_action(None, |s, now, reply| {
             if !s.stopped
@@ -149,12 +135,6 @@ impl Core {
                 }
             }
         })
-    }
-    pub fn autofill_authorize_directory(&self) -> Reply {
-        self.registration_action(Registration::authorize)
-    }
-    pub fn autofill_revoke_directory(&self) -> Reply {
-        self.registration_action(Registration::revoke_directory)
     }
     pub fn autofill_sync_appearance(&self) -> Reply {
         self.autofill_action(None, |s, now, r| s.runtime.appearance_changed(self, now, r))
@@ -209,12 +189,7 @@ impl Core {
     pub(super) fn autofill_outcome(&self, outcome: &Outcome, now_ms: u64) -> (bool, Reply) {
         let mut handled = true;
         let reply = self.autofill_action(Some(now_ms), |s, now, r| match outcome {
-            Outcome::DirectoryPicked { .. }
-            | Outcome::BundleExecutablePathResolved { .. }
-            | Outcome::DirectoryFileWritten { .. }
-            | Outcome::DirectoryFileDeleted { .. }
-            | Outcome::LocalIpcListening { .. }
-            | Outcome::LocalIpcStopped { .. } => {
+            Outcome::LocalIpcListening { .. } | Outcome::LocalIpcStopped { .. } => {
                 if let Some(reg) = &mut s.registration {
                     r.effects
                         .extend(reg.outcome(outcome, self.autofill_token()));
@@ -251,13 +226,10 @@ impl Core {
 
     pub(super) fn autofill_claim(&self, token: Token) -> Option<bool> {
         let mut s = self.autofill.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(result) = s.registration.as_mut().and_then(|r| r.claim_write(token)) {
-            return Some(result);
-        }
-        if let Some(result) = s.runtime.claim_write(token) {
-            return Some(result);
-        }
         let now = s.now(None);
+        if let Some(result) = s.runtime.claim_write(token, now) {
+            return Some(result);
+        }
         if let Some(result) = s.runtime.claim_copy(self, token, now) {
             return Some(result);
         }

@@ -26,8 +26,6 @@ pub struct FakePlatform {
     directories: BTreeSet<String>,
     references: BTreeMap<String, String>,
     handles: BTreeMap<String, String>,
-    pub bundle_executables: BTreeSet<String>,
-    pub next_directory: Option<String>,
     listeners: BTreeSet<String>,
     connections: BTreeMap<String, String>,
     pub sent_frames: Vec<(String, Zeroizing<Vec<u8>>)>,
@@ -145,20 +143,6 @@ impl FakePlatform {
         self.finish_file(result)
     }
 
-    fn directory_file(&self, dir_ref: &str, file_name: &str) -> Result<String, FileError> {
-        validate_name(file_name)?;
-        let directory = self.path_for(dir_ref)?;
-        if !self.directories.contains(directory) {
-            return Err(FileError::InvalidReference);
-        }
-        let path = Path::new(directory).join(file_name);
-        let path = path.to_str().ok_or(FileError::InvalidReference)?;
-        if self.directories.contains(path) {
-            return Err(FileError::PermissionDenied);
-        }
-        Ok(path.to_owned())
-    }
-
     pub fn connect(&mut self, endpoint: &str) -> Result<String, FileError> {
         if !self.listeners.contains(endpoint) {
             return Err(FileError::NotFound);
@@ -265,49 +249,6 @@ fn validate_name(name: &str) -> Result<(), FileError> {
 }
 
 impl Platform for FakePlatform {
-    fn bundle_executable_path(&mut self, name: &str) -> Result<String, FileError> {
-        self.file_operation(|host| {
-            validate_name(name)?;
-            if !host.bundle_executables.contains(name) {
-                return Err(FileError::NotFound);
-            }
-            Ok(format!("/fixture/app/Contents/Helpers/{name}"))
-        })
-    }
-
-    fn pick_directory(&mut self, _suggested_path: &str) -> Result<Option<String>, FileError> {
-        self.file_operation(|host| {
-            let Some(path) = host.next_directory.take() else {
-                return Ok(None);
-            };
-            if !host.directories.contains(&path) {
-                return Err(FileError::NotFound);
-            }
-            Ok(Some(host.new_reference(path)))
-        })
-    }
-
-    fn write_directory_file(
-        &mut self,
-        dir_ref: &str,
-        file_name: &str,
-        bytes: &[u8],
-    ) -> Result<(), FileError> {
-        self.file_operation(|host| {
-            let path = host.directory_file(dir_ref, file_name)?;
-            host.insert_file(path, bytes, true);
-            host.write_result()
-        })
-    }
-
-    fn delete_directory_file(&mut self, dir_ref: &str, file_name: &str) -> Result<(), FileError> {
-        self.file_operation(|host| {
-            let path = host.directory_file(dir_ref, file_name)?;
-            host.files.remove(&path).ok_or(FileError::NotFound)?;
-            host.write_result()
-        })
-    }
-
     fn local_ipc_listen(&mut self, endpoint: &str) -> Result<(), FileError> {
         self.file_operation(|host| {
             validate_name(endpoint)?;

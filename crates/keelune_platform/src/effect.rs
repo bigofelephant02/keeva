@@ -18,25 +18,6 @@ pub enum Effect {
         suggested_name: String,
         extensions: Vec<String>,
     },
-    BundleExecutablePath {
-        token: Token,
-        name: String,
-    },
-    PickDirectory {
-        token: Token,
-        suggested_path: String,
-    },
-    WriteDirectoryFile {
-        token: Token,
-        dir_ref: String,
-        file_name: String,
-        bytes: Zeroizing<Vec<u8>>,
-    },
-    DeleteDirectoryFile {
-        token: Token,
-        dir_ref: String,
-        file_name: String,
-    },
     LocalIpcListen {
         token: Token,
         endpoint: String,
@@ -138,10 +119,6 @@ impl Effect {
         Some(match self {
             Self::PickOpenFile { .. } => "pickOpenFile",
             Self::PickSaveFile { .. } => "pickSaveFile",
-            Self::BundleExecutablePath { .. } => "bundleExecutablePath",
-            Self::PickDirectory { .. } => "pickDirectory",
-            Self::WriteDirectoryFile { .. } => "writeDirectoryFile",
-            Self::DeleteDirectoryFile { .. } => "deleteDirectoryFile",
             Self::LocalIpcListen { .. } => "localIpcListen",
             Self::LocalIpcStop { .. } => "localIpcStop",
             Self::LocalIpcSend { .. } => "localIpcSend",
@@ -190,22 +167,6 @@ pub enum Outcome {
     SaveFilePicked {
         token: Token,
         result: Result<Option<SaveGrant>, FileError>,
-    },
-    BundleExecutablePathResolved {
-        token: Token,
-        result: Result<String, FileError>,
-    },
-    DirectoryPicked {
-        token: Token,
-        result: Result<Option<String>, FileError>,
-    },
-    DirectoryFileWritten {
-        token: Token,
-        result: Result<(), FileError>,
-    },
-    DirectoryFileDeleted {
-        token: Token,
-        result: Result<(), FileError>,
     },
     LocalIpcListening {
         token: Token,
@@ -325,10 +286,6 @@ impl fmt::Debug for Outcome {
         f.write_str(match self {
             Self::OpenFilePicked { .. } => "OpenFilePicked",
             Self::SaveFilePicked { .. } => "SaveFilePicked",
-            Self::BundleExecutablePathResolved { .. } => "BundleExecutablePathResolved",
-            Self::DirectoryPicked { .. } => "DirectoryPicked",
-            Self::DirectoryFileWritten { .. } => "DirectoryFileWritten",
-            Self::DirectoryFileDeleted { .. } => "DirectoryFileDeleted",
             Self::LocalIpcListening { .. } => "LocalIpcListening",
             Self::LocalIpcStopped { .. } => "LocalIpcStopped",
             Self::LocalIpcSent { .. } => "LocalIpcSent",

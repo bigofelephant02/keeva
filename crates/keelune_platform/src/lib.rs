@@ -16,10 +16,6 @@ pub use types::{
 pub const CAPABILITIES: &[&str] = &[
     "pickOpenFile",
     "pickSaveFile",
-    "bundleExecutablePath",
-    "pickDirectory",
-    "writeDirectoryFile",
-    "deleteDirectoryFile",
     "localIpcListen",
     "localIpcStop",
     "localIpcSend",

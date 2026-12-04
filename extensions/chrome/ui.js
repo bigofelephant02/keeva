@@ -26,6 +26,8 @@
     let editing = false;
     let relayCard = true;
     let displayedStatus;
+    let pendingPairingId;
+    let lastPairingResult;
 
     function node(tag, className, text) {
       const el = doc.createElement(tag);
@@ -117,7 +119,10 @@
       let next;
       try { next = await options[op](params); }
       catch { next = { status: 'offline' }; }
-      if (pending === version && !disposed) render(next);
+      if (pending === version && !disposed) {
+        if (op === 'cancelPairing' && next?.status === 'offline') next = { ...next, pairingId: params.pairingId };
+        render(next);
+      }
     }
     function closeMenu() {
       if (priorFocus?.isConnected) focus(priorFocus);
@@ -160,6 +165,11 @@
     }
     function render(view) {
       if (disposed) return;
+      pendingPairingId = view?.status === 'pairing' ? view.pairingId : undefined;
+      if (pendingPairingId && lastPairingResult?.pairingId === pendingPairingId) {
+        view = { ...view, status: lastPairingResult.status };
+        pendingPairingId = undefined;
+      }
       version++;
       scene++;
       busy = false;
@@ -180,11 +190,6 @@
       heading.textContent = intent === 'copyTotp' ? '选择账号以复制验证码' : (fieldNames[fieldSet] ? `填写${fieldNames[fieldSet]}` : 'Keelune');
       source.textContent = origin || '';
       let first = close;
-      if (view?.status === 'useToolbar' || (options.surface !== 'popup' && ['unpaired', 'pairing', 'revoked'].includes(view?.status))) {
-        notice(view.status === 'revoked' ? '配对已撤销' : 'Chrome 扩展未配对', '请从 Chrome 工具栏打开 Keelune 以配对。');
-        focus(close);
-        return;
-      }
       switch (view?.status) {
         case 'ready': {
           if (!keepSearch) {
@@ -240,30 +245,17 @@
         }
         case 'connecting': notice('正在连接 Keelune…', ''); break;
         case 'unpaired':
-          notice('Chrome 扩展未配对');
-          first = button('开始配对', () => request('approve'), 'kl-primary');
-          actions(first);
+          notice('Chrome 扩展尚未连接', '请点击字段旁的 K 图标或工具栏图标。');
           break;
-        case 'pairing': {
-          notice(view.approved ? '请在 Keelune 中完成确认。' : '核对 Keelune 与扩展的配对码');
-          const items = [];
-          if (view.pairingId && options.cancelPairing) {
-            first = button('取消配对', () => request('cancelPairing', { pairingId: view.pairingId }));
-            items.push(first);
+        case 'pairing':
+          notice('请在 Keelune 中允许连接');
+          if (pendingPairingId) {
+            first = button('取消连接请求', () => request('cancelPairing', { pairingId: view.pairingId }));
+            actions(first);
           }
-          items.push(button('刷新配对状态', () => request('retry')));
-          if (typeof view.code === 'string' && /^\d{6}$/.test(view.code) && view.pairingId) {
-            body.append(node('strong', 'kl-code', `${view.code.slice(0, 3)} ${view.code.slice(3)}`));
-            if (!view.approved) {
-              const confirm = () => request('approve', { code: view.code, pairingId: view.pairingId });
-              items.push(button('两端配对码一致', confirm, 'kl-primary'));
-            }
-          }
-          actions(...items);
           break;
-        }
         case 'paired':
-          notice('已配对', '');
+          notice('Chrome 扩展已连接');
           first = button('查看账号', () => request('retry'), 'kl-primary');
           actions(first);
           break;
@@ -273,14 +265,13 @@
           actions(first);
           break;
         case 'offline':
-          notice('Keelune 未运行', '请先打开 Keelune');
+          if (view.pairingId) notice('连接未获允许或已断开。');
+          else notice('无法连接到 Keelune', '请打开 Keelune 后重试。');
           first = button('重试连接', () => request('retry'));
           actions(first);
           break;
         case 'revoked':
-          notice('配对已撤销');
-          first = button('重新配对', () => request('approve'));
-          actions(first);
+          notice('连接授权已撤销', '请点击字段旁的 K 图标或工具栏图标以重新连接。');
           break;
         case 'unsupported': notice('此页面不支持填充'); break;
         case 'busy':
@@ -305,7 +296,11 @@
       body.replaceChildren();
       panel.remove();
     }
-    return { show, destroy };
+    function pairingEnded(result) {
+      lastPairingResult = result;
+      if (pendingPairingId === result.pairingId) show(result);
+    }
+    return { show, destroy, pairingEnded };
   }
   globalThis.KeeluneUI = Object.freeze({ mount, applyAppearance });
 })();

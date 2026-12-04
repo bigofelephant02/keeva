@@ -140,82 +140,37 @@ void main() {
     messenger.setMockMethodCallHandler(channel, null);
   });
 
-  test('目录与本地通信端口原样传递参数', () async {
+  test('本地通信端口原样传递参数', () async {
     final calls = <MethodCall>[];
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
-      return switch (call.method) {
-        'bundleExecutablePath' => '/synthetic/helper',
-        'pickDirectory' => 'dir-42',
-        _ => null,
-      };
+      return null;
     });
     final bytes = Uint8List.fromList([0, 255, 13]);
-    final writeBytes = Uint8List.fromList(bytes);
     final sendBytes = Uint8List.fromList(bytes);
-    final tokens = List.generate(8, (i) => token - BigInt.from(i));
-    api.available.addAll([tokens[2], tokens[5]]);
+    final tokens = List.generate(4, (i) => token - BigInt.from(i));
+    api.available.add(tokens[1]);
     await host().run(
       reply([
-        EffectView.bundleExecutablePath(token: tokens[0], name: 'helper'),
-        EffectView.pickDirectory(
-          token: tokens[1],
-          suggestedPath: '/synthetic/pick',
-        ),
-        EffectView.writeDirectoryFile(
-          token: tokens[2],
-          dirRef: 'dir-42',
-          fileName: 'sample',
-          bytes: writeBytes,
-        ),
-        EffectView.deleteDirectoryFile(
-          token: tokens[3],
-          dirRef: 'dir-42',
-          fileName: 'sample',
-        ),
-        EffectView.localIpcListen(token: tokens[4], endpoint: 'ep'),
+        EffectView.localIpcListen(token: tokens[0], endpoint: 'ep'),
         EffectView.localIpcSend(
-          token: tokens[5],
+          token: tokens[1],
           connectionId: 'c-42',
           bytes: sendBytes,
         ),
-        EffectView.localIpcClose(token: tokens[6], connectionId: 'c-42'),
-        EffectView.localIpcStop(token: tokens[7], endpoint: 'ep'),
+        EffectView.localIpcClose(token: tokens[2], connectionId: 'c-42'),
+        EffectView.localIpcStop(token: tokens[3], endpoint: 'ep'),
       ]),
     );
     expect(api.outcomes, [
-      OutcomeInput.bundleExecutablePathResolved(
-        token: tokens[0],
-        path: '/synthetic/helper',
-      ),
-      OutcomeInput.directoryPicked(token: tokens[1], dirRef: 'dir-42'),
-      OutcomeInput.directoryFileWritten(token: tokens[2]),
-      OutcomeInput.directoryFileDeleted(token: tokens[3]),
-      OutcomeInput.localIpcListening(token: tokens[4]),
-      OutcomeInput.localIpcSent(token: tokens[5]),
-      OutcomeInput.localIpcClosed(token: tokens[6]),
-      OutcomeInput.localIpcStopped(token: tokens[7]),
+      OutcomeInput.localIpcListening(token: tokens[0]),
+      OutcomeInput.localIpcSent(token: tokens[1]),
+      OutcomeInput.localIpcClosed(token: tokens[2]),
+      OutcomeInput.localIpcStopped(token: tokens[3]),
     ]);
-    expect(api.claims, [tokens[2], tokens[5]]);
-    expect(writeBytes, Uint8List(3));
+    expect(api.claims, [tokens[1]]);
     expect(sendBytes, Uint8List(3));
     expect(calls.map((c) => [c.method, c.arguments]), [
-      [
-        'bundleExecutablePath',
-        {'name': 'helper'},
-      ],
-      [
-        'pickDirectory',
-        {'suggestedPath': '/synthetic/pick'},
-      ],
-      [
-        'writeDirectoryFile',
-        {'dirRef': 'dir-42', 'fileName': 'sample', 'bytes': bytes},
-      ],
-      [
-        'deleteDirectoryFile',
-        {'dirRef': 'dir-42', 'fileName': 'sample'},
-      ],
       [
         'localIpcListen',
         {'endpoint': 'ep'},
@@ -235,31 +190,17 @@ void main() {
     ]);
   });
 
-  test('取消选目录、畸形返回和平台失败分别交回 Rust', () async {
-    var picks = 0;
+  test('本地监听失败交回系统错误', () async {
     messenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'pickDirectory') return picks++ == 0 ? null : 4;
-      if (call.method == 'bundleExecutablePath') return '';
       throw PlatformException(
         code: 'permissionDenied',
         details: {'domain': 'posix', 'code': 13},
       );
     });
     await host().run(
-      reply([
-        EffectView.pickDirectory(token: token, suggestedPath: 'p'),
-        EffectView.pickDirectory(token: token, suggestedPath: 'p'),
-        EffectView.bundleExecutablePath(token: token, name: 'n'),
-        EffectView.localIpcListen(token: token, endpoint: 'ep'),
-      ]),
+      reply([EffectView.localIpcListen(token: token, endpoint: 'ep')]),
     );
     expect(api.outcomes, [
-      OutcomeInput.directoryPicked(token: token),
-      OutcomeInput.directoryPicked(token: token, error: FileErrorView.io),
-      OutcomeInput.bundleExecutablePathResolved(
-        token: token,
-        error: FileErrorView.io,
-      ),
       OutcomeInput.localIpcListening(
         token: token,
         error: FileErrorView.permissionDenied,
@@ -271,27 +212,19 @@ void main() {
     ]);
   });
 
-  test('撤销目录写入和发送均清空缓冲，丢帧交回原操作号', () async {
+  test('撤销发送时清空缓冲并交回原操作号', () async {
     final calls = <String>[];
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call.method);
       return null;
     });
-    final file = Uint8List.fromList([1, 2]);
     final frame = Uint8List.fromList([3, 4]);
     await host().run(
       reply([
-        EffectView.writeDirectoryFile(
-          token: token,
-          dirRef: 'dir',
-          fileName: 'f',
-          bytes: file,
-        ),
         EffectView.localIpcSend(token: token, connectionId: 'id', bytes: frame),
       ]),
     );
     expect(calls, isEmpty);
-    expect(file, Uint8List(2));
     expect(frame, Uint8List(2));
     expect(api.outcomes, [
       OutcomeInput.localIpcSent(

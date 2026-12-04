@@ -42,13 +42,10 @@
 		AD3FC31A08B144FFB74971B7 /* SettingsWindowTokens.g.swift in Sources */ = {isa = PBXBuildFile; fileRef = 616CA2589FB64141973F6705 /* SettingsWindowTokens.g.swift */; };
 		AFE096A8C40A6634F1260A86 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F02305428C799134C7EC00D1 /* Cocoa.framework */; };
 		C5C7869D386928C2862DA652 /* ScopedFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = F86814F07F40BCBDFE9BB588 /* ScopedFiles.swift */; };
-		B0E6948B85574FC484941E71 /* DirectoryFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FF6B0AA3D694630AEB5CD2B /* DirectoryFiles.swift */; };
 		28096A7B8DD849E3A044217A /* LocalIPC.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBF5894B41D94AC7A2A792E0 /* LocalIPC.swift */; };
 		66C9EB2B08504A129782EA71 /* LocalIPCTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D5C9FE34E5341AFAB34C269 /* LocalIPCTransport.swift */; };
-		9330A2BF4380456E9D047CC3 /* DirectoryFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FF6B0AA3D694630AEB5CD2B /* DirectoryFiles.swift */; };
 		6F60437AA7D1496EB85AB21E /* LocalIPC.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBF5894B41D94AC7A2A792E0 /* LocalIPC.swift */; };
 		4584C3F9B8164C87A6F6A1A1 /* LocalIPCTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D5C9FE34E5341AFAB34C269 /* LocalIPCTransport.swift */; };
-		5226F7F9A68F4FAD9A72A8E6 /* DirectoryFilesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91C8D3A2E8704993BCF40D60 /* DirectoryFilesTests.swift */; };
 		01B49DB4591B4EF0B4BBDF0D /* LocalIPCTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EB8B0183A6D4C9DBB07740A /* LocalIPCTests.swift */; };
 		3AC2159CF32E434E9E867BD2 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 330907B6AC354684A40080D6 /* main.swift */; };
 		2740DC5B9E71414CA5497E65 /* LocalIPCTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D5C9FE34E5341AFAB34C269 /* LocalIPCTransport.swift */; };
@@ -134,10 +131,8 @@
 		F02305428C799134C7EC00D1 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
 		F86814F07F40BCBDFE9BB588 /* ScopedFiles.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScopedFiles.swift; sourceTree = "<group>"; };
 		A64C4742EE5D42B09AA94F77 /* KeeluneNativeMessagingHost */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = KeeluneNativeMessagingHost; sourceTree = BUILT_PRODUCTS_DIR; };
-		1FF6B0AA3D694630AEB5CD2B /* DirectoryFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectoryFiles.swift; sourceTree = "<group>"; };
 		EBF5894B41D94AC7A2A792E0 /* LocalIPC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalIPC.swift; sourceTree = "<group>"; };
 		0D5C9FE34E5341AFAB34C269 /* LocalIPCTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalIPCTransport.swift; sourceTree = "<group>"; };
-		91C8D3A2E8704993BCF40D60 /* DirectoryFilesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectoryFilesTests.swift; sourceTree = "<group>"; };
 		5EB8B0183A6D4C9DBB07740A /* LocalIPCTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalIPCTests.swift; sourceTree = "<group>"; };
 		330907B6AC354684A40080D6 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		7F9CCF4F0A9E4BCAB6C77350 /* Helper.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Helper.entitlements; sourceTree = "<group>"; };
@@ -173,7 +168,6 @@
 		331C80D6294CF71000263BE5 /* RunnerTests */ = {
 			isa = PBXGroup;
 			children = (
-				91C8D3A2E8704993BCF40D60 /* DirectoryFilesTests.swift */,
 				5EB8B0183A6D4C9DBB07740A /* LocalIPCTests.swift */,
 				331C80D7294CF71000263BE5 /* RunnerTests.swift */,
 				DC52288257196C55B4BD9992 /* Host */,
@@ -253,7 +247,6 @@
 				33CC11242044D66E0003C045 /* Resources */,
 				33BA886A226E78AF003329D5 /* Configs */,
 				F86814F07F40BCBDFE9BB588 /* ScopedFiles.swift */,
-				1FF6B0AA3D694630AEB5CD2B /* DirectoryFiles.swift */,
 				EBF5894B41D94AC7A2A792E0 /* LocalIPC.swift */,
 				EDB5FDA3457BA1959B337931 /* SecureStore.swift */,
 			);
@@ -529,10 +522,8 @@
 				293CD5FEDE11402D965F216A /* AppCloseRequests.swift in Sources */,
 				44DF8AF62BA04C98AC1F5AFE /* MenuWindow.swift in Sources */,
 				7684323D94F6318DCC3C2B33 /* ScopedFiles.swift in Sources */,
-				9330A2BF4380456E9D047CC3 /* DirectoryFiles.swift in Sources */,
 				6F60437AA7D1496EB85AB21E /* LocalIPC.swift in Sources */,
 				4584C3F9B8164C87A6F6A1A1 /* LocalIPCTransport.swift in Sources */,
-				5226F7F9A68F4FAD9A72A8E6 /* DirectoryFilesTests.swift in Sources */,
 				01B49DB4591B4EF0B4BBDF0D /* LocalIPCTests.swift in Sources */,
 				993F7F7C90D43D64E087BF8A /* SecureStore.swift in Sources */,
 			);
@@ -550,7 +541,6 @@
 				2831B27D65294DC3AAE541ED /* MenuWindow.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 				C5C7869D386928C2862DA652 /* ScopedFiles.swift in Sources */,
-				B0E6948B85574FC484941E71 /* DirectoryFiles.swift in Sources */,
 				28096A7B8DD849E3A044217A /* LocalIPC.swift in Sources */,
 				66C9EB2B08504A129782EA71 /* LocalIPCTransport.swift in Sources */,
 				4F13D57004D2A9B5D498F96F /* SecureStore.swift in Sources */,

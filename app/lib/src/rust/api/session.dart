@@ -157,25 +157,6 @@ sealed class EffectView with _$EffectView {
     required String suggestedName,
     required List<String> extensions,
   }) = EffectView_PickSaveFile;
-  const factory EffectView.bundleExecutablePath({
-    required BigInt token,
-    required String name,
-  }) = EffectView_BundleExecutablePath;
-  const factory EffectView.pickDirectory({
-    required BigInt token,
-    required String suggestedPath,
-  }) = EffectView_PickDirectory;
-  const factory EffectView.writeDirectoryFile({
-    required BigInt token,
-    required String dirRef,
-    required String fileName,
-    required Uint8List bytes,
-  }) = EffectView_WriteDirectoryFile;
-  const factory EffectView.deleteDirectoryFile({
-    required BigInt token,
-    required String dirRef,
-    required String fileName,
-  }) = EffectView_DeleteDirectoryFile;
   const factory EffectView.localIpcListen({
     required BigInt token,
     required String endpoint,
@@ -451,28 +432,6 @@ sealed class OutcomeInput with _$OutcomeInput {
     FileErrorView? error,
     SystemErrorView? systemError,
   }) = OutcomeInput_SaveFilePicked;
-  const factory OutcomeInput.bundleExecutablePathResolved({
-    required BigInt token,
-    String? path,
-    FileErrorView? error,
-    SystemErrorView? systemError,
-  }) = OutcomeInput_BundleExecutablePathResolved;
-  const factory OutcomeInput.directoryPicked({
-    required BigInt token,
-    String? dirRef,
-    FileErrorView? error,
-    SystemErrorView? systemError,
-  }) = OutcomeInput_DirectoryPicked;
-  const factory OutcomeInput.directoryFileWritten({
-    required BigInt token,
-    FileErrorView? error,
-    SystemErrorView? systemError,
-  }) = OutcomeInput_DirectoryFileWritten;
-  const factory OutcomeInput.directoryFileDeleted({
-    required BigInt token,
-    FileErrorView? error,
-    SystemErrorView? systemError,
-  }) = OutcomeInput_DirectoryFileDeleted;
   const factory OutcomeInput.localIpcListening({
     required BigInt token,
     FileErrorView? error,

@@ -358,27 +358,6 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
         try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                     appropriateFor: nil, create: true).path
       }
-    case "pickDirectory":
-      guard let path = args["suggestedPath"] as? String else { return result(invalid()) }
-      pickDirectory(suggestedPath: path, result)
-    case "bundleExecutablePath":
-      guard let name = args["name"] as? String else { return result(invalid()) }
-      Self.fileOperation(result) { try DirectoryFiles.executable(named: name) }
-    case "writeDirectoryFile":
-      guard let directory = reference(args, key: "dirRef"), let name = args["fileName"] as? String,
-            let bytes = args["bytes"] as? FlutterStandardTypedData else { return result(invalid()) }
-      Self.fileOperation(result) {
-        try DirectoryFiles.write(directory, fileName: name, bytes: bytes.data)
-        return nil
-      }
-    case "deleteDirectoryFile":
-      guard let directory = reference(args, key: "dirRef"), let name = args["fileName"] as? String else {
-        return result(invalid())
-      }
-      Self.fileOperation(result) {
-        try DirectoryFiles.delete(directory, fileName: name)
-        return nil
-      }
     case "localIpcListen":
       guard let endpoint = args["endpoint"] as? String else { return result(invalid()) }
       ipcOperation(result) { try $0.listen(endpoint: endpoint) }
@@ -625,21 +604,6 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
     FlutterError(code: "notFound", message: nil, details: nil)
   }
 
-  private func pickDirectory(suggestedPath: String, _ result: @escaping FlutterResult) {
-    let panel = NSOpenPanel()
-    panel.canChooseFiles = false
-    panel.canChooseDirectories = true
-    panel.allowsMultipleSelection = false
-    panel.canCreateDirectories = true
-    if !suggestedPath.isEmpty {
-      panel.directoryURL = URL(fileURLWithPath: (suggestedPath as NSString).expandingTildeInPath, isDirectory: true)
-    }
-    present(panel) { response in
-      guard response == .OK, let url = panel.url else { return result(nil) }
-      Self.fileOperation(result) { try DirectoryFiles.bookmark(for: url).base64EncodedString() }
-    }
-  }
-
   private func pickOpenFile(extensions: [String], _ result: @escaping FlutterResult) {
     let panel = NSOpenPanel()
     panel.canChooseFiles = true
@@ -719,8 +683,8 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
     for panel in Array(panels.values) { panel.cancel(nil) }
   }
 
-  private func reference(_ args: [String: Any], key: String = "reference") -> Data? {
-    guard let text = args[key] as? String, text.utf8.count <= Self.maxReferenceBytes else { return nil }
+  private func reference(_ args: [String: Any]) -> Data? {
+    guard let text = args["reference"] as? String, text.utf8.count <= Self.maxReferenceBytes else { return nil }
     return Data(base64Encoded: text)
   }
 

@@ -4,7 +4,6 @@ use crate::{Core, Effect, KeychainError, Outcome, Reply, Token, Zeroizing};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use keelune_platform::LocalIpcEvent;
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use snow::{Builder, HandshakeState, TransportState};
 
 const CONNECTION: &str = "synthetic-helper-1";
@@ -119,8 +118,8 @@ impl Host {
         let Effect::KeychainPut { token, bytes, .. } = self.take_effect("keychainPut") else {
             unreachable!()
         };
-        assert_eq!(self.runtime.claim_write(token), Some(true));
-        assert_ne!(self.runtime.claim_write(token), Some(true));
+        assert_eq!(self.runtime.claim_write(token, self.now), Some(true));
+        assert_ne!(self.runtime.claim_write(token, self.now), Some(true));
         (token, bytes)
     }
 
@@ -153,7 +152,6 @@ impl Host {
 /// receipts enter the runtime. No test accesses its identity or connection map.
 struct Client<'a> {
     id: &'a str,
-    handshake_hash: Vec<u8>,
     host_key: Vec<u8>,
     transport: TransportState,
 }
@@ -182,7 +180,6 @@ impl<'a> Client<'a> {
         host.packet(id, "handshake", &buf[..size]);
         Self {
             id,
-            handshake_hash: hs.get_handshake_hash().to_vec(),
             host_key: hs.get_remote_static().unwrap().to_vec(),
             transport: hs.into_transport_mode().unwrap(),
         }
@@ -210,36 +207,8 @@ impl<'a> Client<'a> {
     fn prompt(&mut self, host: &mut Host) -> PairingPrompt {
         self.send(host, json!({"type":"auth","pinned":false}));
         assert_eq!(self.receive(host), json!({"type":"auth","pinned":false}));
-        let nonce = [0x33; 32];
-        let digest = Sha256::new()
-            .chain_update(b"Keelune/pair-commit/v1")
-            .chain_update([1])
-            .chain_update(&self.handshake_hash)
-            .chain_update(nonce)
-            .finalize();
-        self.send(
-            host,
-            json!({"type":"pairCommit","digest":URL_SAFE_NO_PAD.encode(digest)}),
-        );
-        assert_eq!(self.receive(host)["type"], "pairCommit");
-        self.send(
-            host,
-            json!({"type":"pairReveal","nonce":URL_SAFE_NO_PAD.encode(nonce)}),
-        );
-        let reveal = self.receive(host);
-        let remote_nonce = URL_SAFE_NO_PAD
-            .decode(reveal["nonce"].as_str().unwrap())
-            .unwrap();
-        let digest = Sha256::new()
-            .chain_update(b"Keelune/pair-sas/v1")
-            .chain_update(&self.handshake_hash)
-            .chain_update(nonce)
-            .chain_update(remote_nonce)
-            .finalize();
-        let digits = u32::from_be_bytes(digest[..4].try_into().unwrap()) % 1_000_000;
-        let prompt = host.runtime.prompt().expect("pending local confirmation");
-        assert!(prompt.code == format!("{digits:06}"));
-        prompt
+        self.send(host, json!({"type":"pairRequest"}));
+        host.runtime.prompt().expect("pending local confirmation")
     }
 
     fn approve(&mut self, host: &mut Host) -> (Token, Zeroizing<Vec<u8>>) {
@@ -339,6 +308,46 @@ fn rejection_and_timeout_discard_the_prompt_without_enrollment() {
         assert!(!host.has("keychainPut") && !host.has("localIpcSend"));
         assert!(host.runtime.clients().is_empty());
     }
+}
+
+#[test]
+fn disconnected_prompt_cannot_approve_a_reused_connection_id() {
+    let mut host = Host::load(Identity::generate().unwrap().encode());
+    let mut first = Client::connect(&mut host, CONNECTION, 7);
+    let stale = first.prompt(&mut host);
+    host.ipc(LocalIpcEvent::Disconnected {
+        connection_id: CONNECTION.into(),
+    });
+    let mut second = Client::connect(&mut host, CONNECTION, 7);
+    let current = second.prompt(&mut host);
+    assert!(current.pairing_id != stale.pairing_id);
+    host.decide(&stale, true);
+    assert!(host.runtime.prompt() == Some(current.clone()));
+    assert!(!host.has("localIpcSend") && !host.has("keychainPut"));
+    host.decide(&current, true);
+    assert_eq!(second.receive(&mut host)["type"], "paired");
+    host.decide(&current, true);
+    assert!(!host.has("localIpcSend") && !host.has("keychainPut"));
+    host.ipc(LocalIpcEvent::Disconnected {
+        connection_id: CONNECTION.into(),
+    });
+    assert!(host.runtime.clients().is_empty());
+}
+
+#[test]
+fn expired_enrollment_cannot_claim_a_pending_identity_write() {
+    let mut host = Host::load(Identity::generate().unwrap().encode());
+    let mut client = Client::connect(&mut host, CONNECTION, 7);
+    let prompt = client.prompt(&mut host);
+    host.decide(&prompt, true);
+    assert_eq!(client.receive(&mut host)["type"], "paired");
+    client.send(&mut host, json!({"type":"pairAck"}));
+    let Effect::KeychainPut { token, .. } = host.take_effect("keychainPut") else {
+        unreachable!()
+    };
+    host.now += super::ENROLLMENT_MS;
+    assert_ne!(host.runtime.claim_write(token, host.now), Some(true));
+    assert!(host.runtime.clients().is_empty());
 }
 
 #[test]
@@ -586,7 +595,7 @@ fn failed_revocation_reloads_the_committed_identity_before_retrying() {
     host.stored(token, Ok(()));
     assert!(host.runtime.busy());
     assert_eq!(host.runtime.clients(), clients);
-    assert_eq!(host.runtime.claim_write(token), Some(true));
+    assert_eq!(host.runtime.claim_write(token, host.now), Some(true));
     host.stored(token, Ok(()));
     assert!(host.runtime.clients().is_empty());
     assert!(!host.runtime.busy() && host.runtime.issue().is_none());
