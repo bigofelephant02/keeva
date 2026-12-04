@@ -71,31 +71,26 @@ class _AmbientPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final bounds = Offset.zero & size;
-    if (!liquid) {
-      if (kind != _CanvasKind.settings) {
-        canvas.drawRect(bounds, Paint()..color = colors.container);
-      }
-      return;
-    }
-    canvas.save();
-    canvas.clipRect(bounds);
     final base = Paint();
     switch (kind) {
-      case _CanvasKind.workspace:
-        base.shader = KSurfaceGradient(
-          KLiquid.workspaceCanvasAngle,
-          colors: [colors.surface, colors.container],
-        ).createShader(bounds);
       case _CanvasKind.settings:
         base.color = Color.lerp(
           colors.container,
           colors.surface,
-          KLiquid.settingsCanvasMix,
+          KStateOpacity.settingsCanvasSurface,
         )!;
-      case _CanvasKind.access:
-        base.color = colors.containerHigh;
+      case _CanvasKind.workspace when liquid:
+        base.shader = KSurfaceGradient(
+          KLiquid.workspaceCanvasAngle,
+          colors: [colors.surface, colors.container],
+        ).createShader(bounds);
+      case _CanvasKind.workspace || _CanvasKind.access:
+        base.color = liquid ? colors.containerHigh : colors.container;
     }
     canvas.drawRect(bounds, base);
+    if (!liquid) return;
+    canvas.save();
+    canvas.clipRect(bounds);
     canvas.scale(size.width, size.height);
 
     // 按 H5 的窗口比例绘制椭圆。第一层主色最后绘制。

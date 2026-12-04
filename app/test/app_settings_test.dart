@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:ui' show CheckedState, Tristate;
+
 // 应用设置页交互测试（product.md §11、§2.5）。
 // 验证布局变化与焦点，以及 Rust 设置状态在界面中的呈现。
 
@@ -229,6 +230,7 @@ void main() {
     WidgetTester tester, {
     VoidCallback? onSettingsChanged,
     bool openSecurity = false,
+    KSurfaceMaterial material = KSurfaceMaterial.liquid,
     bool pushSettings = false,
     Size size = const Size(900, 600),
     String? quickUnlockMethod = 'Touch ID',
@@ -259,8 +261,10 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         navigatorKey: navigator,
-        theme: keeluneTheme(brightness: Brightness.light)
-            .copyWith(platform: platform),
+        theme: keeluneTheme(
+          brightness: Brightness.light,
+          surfaceMaterial: material,
+        ).copyWith(platform: platform),
         builder: (context, child) => KFocusVisibility(
           child: MediaQuery(
             data: MediaQuery.of(context)
@@ -310,6 +314,68 @@ void main() {
       ..clipboard = ClipboardTimeoutView.thirtySeconds
       ..saved.clear(),
   );
+
+  testWidgets('标准材质使用混色画布承托设置行组', (tester) async {
+    await pump(tester, openSecurity: true, material: KSurfaceMaterial.standard);
+    const colors = KColors.light;
+    final canvas = Color.lerp(
+      colors.container,
+      colors.surface,
+      KStateOpacity.settingsCanvasSurface,
+    )!;
+    expect(find.byType(KAmbientCanvas), paints..rect(color: canvas));
+    final overlay = find
+        .ancestor(
+          of: keyed('settings-detail-security'),
+          matching: find.byType(ColoredBox),
+        )
+        .first;
+    final detail = Color.alphaBlend(
+      tester.widget<ColoredBox>(overlay).color,
+      canvas,
+    );
+    expect(detail, canvas);
+    final group = find.byType(SettingsRows).first;
+    expect(group, paints..rect(color: colors.surface));
+    expect(detail, isNot(colors.surface));
+  });
+
+  testWidgets('配色缩略图使用规范栏宽、线宽与色块间距', (tester) async {
+    await pump(tester);
+    final choice = tester.widget<KChoice>(keyed('settings-palette-ocean'));
+    final preview = find.byWidget(choice.preview!);
+    final rail = find.descendant(
+      of: preview,
+      matching: find.byWidgetPredicate(
+        (w) => w is ColoredBox && w.color == KColors.light.container,
+      ),
+    );
+    Finder mark(Color color) => find.descendant(
+      of: preview,
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is DecoratedBox &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).color == color,
+      ),
+    );
+    final first = tester.getRect(mark(KColors.light.blueC));
+    final second = tester.getRect(mark(KColors.light.tealC));
+    final last = tester.getRect(mark(KColors.light.orangeC));
+    final line = tester.getSize(mark(KColors.light.outline).last);
+    expect(
+      tester.getSize(rail).width / tester.getSize(preview).width,
+      closeTo(KLayout.settingsPaletteRailFraction, .001),
+    );
+    expect(
+      line.width / (last.right - first.left),
+      closeTo(KLayout.settingsPaletteLineFraction, .001),
+    );
+    expect(
+      second.left - first.right,
+      closeTo(KSpace.settingsPaletteSwatchGap, .001),
+    );
+  });
 
   for (final compact in [false, true]) {
     testWidgets('六套主题卡片对齐且深浅色保持同一行（窄屏 $compact）', (tester) async {

@@ -42,8 +42,8 @@ class KFileButton extends StatelessWidget {
               : hovered
               ? c.onPrimaryContainer
               : c.primary;
-          final style = DefaultTextStyle.of(context).style
-              .merge(ui.style(ui.type.caption, color: ink))
+          final style = ui
+              .style(ui.type.caption, color: ink)
               .copyWith(fontWeight: KTypeTokens.medium);
           return _surface(
             ui: ui,
@@ -73,25 +73,7 @@ class KFileButton extends StatelessWidget {
                           cutout: fill,
                         ),
                       const SizedBox(width: KSpace.iconLabel),
-                      Flexible(
-                        child: LayoutBuilder(
-                          builder: (context, box) {
-                            final text = _fitFileName(
-                              context,
-                              label,
-                              style,
-                              box.maxWidth,
-                            );
-                            return Text(
-                              text,
-                              style: style,
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.clip,
-                            );
-                          },
-                        ),
-                      ),
+                      Flexible(child: KFileNameText(label, style: style)),
                     ],
                   ),
                 ),
@@ -99,6 +81,32 @@ class KFileButton extends StatelessWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// 按可用宽度省略文件名中部，读屏始终提供完整名称。
+class KFileNameText extends StatelessWidget {
+  const KFileNameText(this.name, {super.key, required this.style});
+
+  final String name;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
+    return LayoutBuilder(
+      builder: (context, constraints) => Semantics(
+        label: name,
+        excludeSemantics: true,
+        child: Text(
+          _fitFileName(context, name, effectiveStyle, constraints.maxWidth),
+          style: effectiveStyle,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.clip,
+        ),
       ),
     );
   }

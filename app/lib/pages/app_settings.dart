@@ -429,7 +429,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                                       alpha:
                                           KStateOpacity.settingsDetailSurface,
                                     )
-                                  : ui.colors.surface,
+                                  : Colors.transparent,
                               child: Stack(
                                 fit: StackFit.expand,
                                 children: [
@@ -1107,7 +1107,6 @@ class _PalettePreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const sampleDetailFlex = 3;
     return SizedBox(
       height: KLayout.settingsPalettePreviewHeight,
       child: DecoratedBox(
@@ -1118,71 +1117,80 @@ class _PalettePreview extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(KRadius.chip),
-          child: Row(
-            children: [
-              Expanded(
-                child: ColoredBox(
-                  color: colors.container,
-                  child: Padding(
-                    padding: const EdgeInsets.all(KSpace.settingsPaletteInset),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _PreviewMark(color: colors.primary),
-                        const SizedBox(height: KSpace.xs),
-                        _PreviewMark(color: colors.outline),
-                        const SizedBox(height: KSpace.xs),
-                        _PreviewMark(color: colors.outline),
-                      ],
+          child: LayoutBuilder(
+            builder: (context, box) => Row(
+              children: [
+                SizedBox(
+                  width: box.maxWidth * KLayout.settingsPaletteRailFraction,
+                  child: ColoredBox(
+                    color: colors.container,
+                    child: Padding(
+                      padding: const EdgeInsets.all(
+                        KSpace.settingsPaletteInset,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          _PreviewMark(color: colors.primary),
+                          const SizedBox(height: KSpace.xs),
+                          _PreviewMark(color: colors.outline),
+                          const SizedBox(height: KSpace.xs),
+                          _PreviewMark(color: colors.outline),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Expanded(
-                flex: sampleDetailFlex,
-                child: ColoredBox(
-                  color: colors.surface,
-                  child: Padding(
-                    padding: const EdgeInsets.all(KSpace.settingsPaletteInset),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        FractionallySizedBox(
-                          widthFactor: .5,
-                          child: _PreviewMark(color: colors.outline),
-                        ),
-                        const SizedBox(height: KSpace.xs),
-                        Row(
-                          children: [
-                            for (final (index, color) in [
-                              colors.blueC,
-                              colors.tealC,
-                              colors.roseC,
-                              colors.orangeC,
-                            ].indexed) ...[
-                              if (index != 0) const SizedBox(width: KSpace.xs),
-                              Expanded(
-                                child: _PreviewMark(
-                                  color: color,
-                                  height: KLayout.settingsPaletteSwatchHeight,
+                Expanded(
+                  child: ColoredBox(
+                    color: colors.surface,
+                    child: Padding(
+                      padding: const EdgeInsets.all(
+                        KSpace.settingsPaletteInset,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          FractionallySizedBox(
+                            widthFactor: KLayout.settingsPaletteLineFraction,
+                            child: _PreviewMark(color: colors.outline),
+                          ),
+                          const SizedBox(height: KSpace.xs),
+                          Row(
+                            children: [
+                              for (final (index, color) in [
+                                colors.blueC,
+                                colors.tealC,
+                                colors.roseC,
+                                colors.orangeC,
+                              ].indexed) ...[
+                                if (index != 0)
+                                  const SizedBox(
+                                    width: KSpace.settingsPaletteSwatchGap,
+                                  ),
+                                Expanded(
+                                  child: _PreviewMark(
+                                    color: color,
+                                    height: KLayout.settingsPaletteSwatchHeight,
+                                  ),
                                 ),
-                              ),
+                              ],
                             ],
-                          ],
-                        ),
-                        const SizedBox(height: KSpace.xs),
-                        FractionallySizedBox(
-                          widthFactor: .5,
-                          child: _PreviewMark(color: colors.outline),
-                        ),
-                      ],
+                          ),
+                          const SizedBox(height: KSpace.xs),
+                          FractionallySizedBox(
+                            widthFactor: KLayout.settingsPaletteLineFraction,
+                            child: _PreviewMark(color: colors.outline),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -293,6 +293,8 @@ def css(t):
     for role, (font_size, line, weight) in t['type']['roles'].items():
         size.update({f'type-{role}-size': f'{font_size}px', f'type-{role}-line': f'{line}px',
                      f'type-{role}-height': f'{line / font_size:.12g}', f'type-{role}-weight': weight})
+    for key, value in t['type']['weights'].items():
+        size[f'type-weight-{key}'] = value
     for key, value in t['type']['spacing'].items():
         font_size = t['type']['roles'][key.removesuffix('Spacing')][0]
         size[f'type-{key}'] = f'{value / font_size:g}em'

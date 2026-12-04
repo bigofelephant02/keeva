@@ -104,6 +104,13 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
     return _new.text.isNotEmpty || changingKeyFile;
   }
 
+  Widget _fieldLabel(KUi ui, String label) => Text(
+    label,
+    style: ui
+        .style(ui.type.fieldLabel)
+        .copyWith(fontWeight: KTypeTokens.semibold),
+  );
+
   Widget _passwordField({
     required String label,
     required String key,
@@ -119,7 +126,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: KSpace.settingsCredentialFieldGap,
       children: [
-        Text(label, style: ui.style(ui.type.fieldLabel)),
+        _fieldLabel(ui, label),
         KInputSurface(
           key: Key(key),
           semanticLabel: label,
@@ -173,7 +180,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
           : CrossAxisAlignment.start,
       spacing: KSpace.settingsCredentialFieldGap,
       children: [
-        Text('密钥文件', style: ui.style(ui.type.fieldLabel)),
+        _fieldLabel(ui, '密钥文件'),
         KOptionMenu<_LibraryKeyFilePolicy>(
           value: _policy,
           options: options,
@@ -445,7 +452,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
               actionLabel: _generatingKeyFile
                   ? (picked == null ? '生成密钥文件' : '重新生成密钥文件 · ${picked.name}')
                   : (picked == null ? '选择密钥文件' : '更换密钥文件 · ${picked.name}'),
-              art: EntryArt.keyFile,
+              identityGlyph: IdentityGlyph.keyFile,
               focusNode: _keyFileFocus,
               onPressed: _editable ? _pickKeyFile : null,
             ),
@@ -468,13 +475,15 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
                 ),
               ),
           ] else if (_policy == _LibraryKeyFilePolicy.keep && existing != null)
-            Text(
-              existing,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: ui.style(
-                ui.type.caption,
-                color: ui.colors.onSurfaceVariant,
+            KTooltip(
+              message: existing,
+              excludeFromSemantics: true,
+              child: KFileNameText(
+                existing,
+                style: ui.style(
+                  ui.type.caption,
+                  color: ui.colors.onSurfaceVariant,
+                ),
               ),
             ),
         ],

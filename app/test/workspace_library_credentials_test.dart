@@ -3,13 +3,16 @@ import 'dart:async';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
+import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keelune/theme/theme.dart';
+import 'package:keelune/ui/glyphs.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart'
-    show EditableText, FocusNode, Size, SizedBox;
+    show EditableText, FocusNode, Size, SizedBox, Text;
 
 import 'support/credentials_fixture.dart';
 import 'support/library_settings_harness.dart';
@@ -136,6 +139,52 @@ void main() {
   final api = _CredentialsRetryFixture();
   RustLib.initMock(api: api);
   setUp(api.resetCredentials);
+
+  testWidgets('凭据字段标签使用设计规定的半粗字重', (t) async {
+    await _openCredentials(t, api);
+    for (final label in ['当前主密码', '新主密码', '确认新主密码', '密钥文件']) {
+      expect(
+        t.widget<Text>(find.text(label)).style?.fontWeight,
+        KTypeTokens.semibold,
+      );
+    }
+  });
+
+  testWidgets('更换和生成按所选图标包显示密钥文件', (t) async {
+    await _openCredentials(t, api);
+    for (final policy in ['更换密钥文件', '生成新密钥文件']) {
+      await _chooseKeyPolicy(t, policy);
+      final icon = find.descendant(
+        of: find.byType(KFileButton),
+        matching: find.byType(IdentityGlyphIcon),
+      );
+      expect(t.widget<IdentityGlyphIcon>(icon).glyph, IdentityGlyph.keyFile);
+      expect(t.widget<IdentityGlyphIcon>(icon).pack, isNull);
+    }
+  });
+
+  testWidgets('只读长密钥文件名保留扩展名并提供完整名称', (t) async {
+    final host = await _openCredentials(t, api, phone: true, readOnly: true);
+    final name = '${'synthetic-' * 15}fixture.keyx';
+    final vault = api.target!;
+    api.target = VaultSummary(
+      id: vault.id,
+      fileName: vault.fileName,
+      directory: vault.directory,
+      readOnly: true,
+      keyFileName: name,
+    );
+    await host.notifyChanged();
+    await t.pumpAndSettle();
+    final abbreviated = find.textContaining(RegExp(r'^.*….*\.keyx$'));
+    expect(abbreviated, findsOneWidget);
+    await t.ensureVisible(abbreviated);
+    await t.pumpAndSettle();
+    expect(find.bySemanticsLabel(name), findsOneWidget);
+    await t.longPress(abbreviated);
+    await t.pumpAndSettle();
+    expect(find.text(name), findsOneWidget);
+  });
 
   testWidgets('取消更新保留输入并阻止凭据提交', (t) async {
     await _openCredentials(t, api);

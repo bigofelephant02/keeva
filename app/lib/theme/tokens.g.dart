@@ -734,6 +734,7 @@ abstract final class KSpace {
   static const double entryInsetDesktop = 20.0;
   static const double entryRowCompact = 11.0;
   static const double settingsPaletteInset = 5.0;
+  static const double settingsPaletteSwatchGap = 2.0;
   static const double settingsCategoryDividerStart = 52.0;
   static const double settingsCategoryDividerEnd = 14.0;
   static const double settingsCredentialGap = 10.0;
@@ -805,7 +806,6 @@ abstract final class KLiquid {
   static const double searchAngle = 125.0;
   static const double searchSheenStop = 0.6;
   static const double workspaceCanvasAngle = 138.0;
-  static const double settingsCanvasMix = 0.65;
   static const double sidebarSheenAngle = 155.0;
   static const double sidebarSheenStop = 0.36;
   static const double panelSheenAngle = 148.0;
@@ -997,6 +997,7 @@ abstract final class KStateOpacity {
   static const double switchTop = 0.12;
   static const double choiceSelected = 0.78;
   static const double choiceFill = 0.9;
+  static const double settingsCanvasSurface = 0.65;
   static const double settingsDetailSurface = 0.28;
   static const double navigationDivider = 0.6;
   static const double historyListFill = 0.62;
@@ -1024,6 +1025,8 @@ abstract final class KLayout {
   static const double rail = 80.0;
   static const double entryList = 312.0;
   static const double settingsPalettePreviewHeight = 56.0;
+  static const double settingsPaletteRailFraction = 0.28;
+  static const double settingsPaletteLineFraction = 0.65;
   static const double settingsAppearanceNarrow = 320.0;
   static const double librarySettingsContentMax = 992.0;
   static const double librarySettingsSectionHeadingMin = 144.0;
