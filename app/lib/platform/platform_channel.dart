@@ -526,10 +526,6 @@ class PlatformChannel {
     }
   }
 
-  /// 查询宿主窗口顶部避让尺寸与系统控制区矩形。未实现的平台返回零边距。
-  Future<WindowInsets> windowInsets() async =>
-      (await probeWindowInsets()) ?? WindowInsets.zero;
-
   Stream<WindowInsets> windowInsetsChanges() => _stream
       .where((e) => e is Map && e['event'] == 'windowInsetsChanged')
       .map((e) {

@@ -7,13 +7,11 @@ class KChoice extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onPressed,
-    this.subtitle,
     this.preview,
     this.trailingCheck = false,
   });
 
   final String label;
-  final String? subtitle;
   final Widget? preview;
   final bool trailingCheck;
   final bool selected;
@@ -85,18 +83,6 @@ class KChoice extends StatelessWidget {
               const SizedBox(height: KSpace.sm),
             ],
             content,
-            if (subtitle != null)
-              Padding(
-                padding: hasPreview
-                    ? EdgeInsets.zero
-                    : const EdgeInsetsDirectional.only(
-                        start: KControlShared.radioMark + KSpace.iconLabel,
-                      ),
-                child: Text(
-                  subtitle!,
-                  style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
-                ),
-              ),
           ],
         ),
       ),
@@ -106,7 +92,7 @@ class KChoice extends StatelessWidget {
       inMutuallyExclusiveGroup: true,
       child: _KPressable(
         onPressed: onPressed,
-        semanticLabel: subtitle == null ? label : '$label，$subtitle',
+        semanticLabel: label,
         builder: (context, hovered, pressed, ring) => _surface(
           ui: ui,
           fill: fill,
@@ -195,7 +181,6 @@ class KNavigationItem extends StatelessWidget {
     super.key,
     required this.label,
     this.glyph,
-    this.icon,
     this.actionGlyph,
     required this.iconFill,
     required this.iconInk,
@@ -203,14 +188,10 @@ class KNavigationItem extends StatelessWidget {
     this.selected = false,
     this.drillIn = false,
     this.focusNode,
-  }) : assert(
-         (glyph != null && icon == null && actionGlyph == null) ||
-             (glyph == null && (icon != null) != (actionGlyph != null)),
-       );
+  }) : assert((glyph == null) != (actionGlyph == null));
 
   final String label;
   final IdentityGlyph? glyph;
-  final IconData? icon;
   final Glyph? actionGlyph;
   final Color iconFill, iconInk;
   final VoidCallback? onPressed;
@@ -247,9 +228,7 @@ class KNavigationItem extends StatelessWidget {
         child: Center(
           child: glyph != null
               ? IdentityGlyphIcon(glyph!, size: ui.metrics.icon, color: iconInk)
-              : actionGlyph != null
-              ? GlyphIcon(actionGlyph!, size: ui.metrics.icon, color: iconInk)
-              : Icon(icon, size: ui.metrics.icon, color: iconInk),
+              : GlyphIcon(actionGlyph!, size: ui.metrics.icon, color: iconInk),
         ),
       ),
     );
@@ -321,17 +300,13 @@ class KSelectRow<T extends Object> extends StatelessWidget {
     required this.value,
     required this.options,
     required this.onChanged,
-    this.subtitle,
     this.fill,
     this.compact = false,
-    this.padding,
   });
 
   final Color? fill;
   final bool compact;
-  final EdgeInsetsGeometry? padding;
   final String title;
-  final String? subtitle;
   final T value;
   final Map<T, String> options;
   final ValueChanged<T> onChanged;
@@ -339,23 +314,6 @@ class KSelectRow<T extends Object> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    final titleBlock = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(title, style: ui.style(ui.type.rowTitle)),
-        if (subtitle != null) ...[
-          const SizedBox(height: KSpace.xs),
-          Text(
-            subtitle!,
-            style: ui.style(
-              ui.type.rowSubtitle,
-              color: ui.colors.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ],
-    );
     final valueLabel = options[value]!;
     final view = MediaQuery.of(context);
     final optionsHeight =
@@ -373,8 +331,7 @@ class KSelectRow<T extends Object> extends StatelessWidget {
           minHeight: compact ? ui.metrics.target : ui.metrics.settingsRow,
         ),
         child: Padding(
-          padding:
-              padding ?? (compact ? EdgeInsets.zero : ui.settingsRowPadding),
+          padding: compact ? EdgeInsets.zero : ui.settingsRowPadding,
           child: LayoutBuilder(
             builder: (context, constraints) => Wrap(
               alignment: WrapAlignment.spaceBetween,
@@ -382,7 +339,7 @@ class KSelectRow<T extends Object> extends StatelessWidget {
               spacing: KSpace.lg,
               runSpacing: KSpace.sm,
               children: [
-                titleBlock,
+                Text(title, style: ui.style(ui.type.rowTitle)),
                 KOptionMenu<T>(
                   width: constraints.maxWidth.clamp(0.0, ui.metrics.menuWidth),
                   maxHeight: optionsHeight,

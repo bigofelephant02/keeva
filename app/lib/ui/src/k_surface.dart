@@ -449,13 +449,11 @@ class KModalScrim extends StatelessWidget {
     super.key,
     this.onDismiss,
     this.dismissible = true,
-    this.color,
     this.semanticsLabel,
   });
 
   final VoidCallback? onDismiss;
   final bool dismissible;
-  final Color? color;
   final String? semanticsLabel;
 
   @override
@@ -471,7 +469,7 @@ class KModalScrim extends StatelessWidget {
         child: ModalBarrier(
           dismissible: dismissible,
           onDismiss: onDismiss,
-          color: color ?? ui.colors.scrim,
+          color: ui.colors.scrim,
           semanticsLabel: semanticsLabel,
         ),
       ),

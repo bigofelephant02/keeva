@@ -34,7 +34,7 @@ void main() {
                 KIconAction(
                   key: ValueKey(style),
                   label: style.name,
-                  icon: Icons.close,
+                  glyph: Glyph.close,
                   style: style,
                   onPressed: () => activations++,
                 ),
@@ -93,7 +93,7 @@ void main() {
       _host(
         KIconAction(
           label: '关闭',
-          icon: Icons.close,
+          glyph: Glyph.close,
           style: KIconActionStyle.frostedClose,
           onPressed: () {},
         ),
@@ -103,7 +103,7 @@ void main() {
     final button = find.byType(KIconAction);
     final colors = KUi.of(t.element(button)).colors;
     expect(
-      t.widget<Icon>(find.byIcon(Icons.close)).color,
+      t.widget<GlyphIcon>(find.byType(GlyphIcon)).color,
       colors.onSurfaceVariant,
     );
     final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
@@ -111,7 +111,7 @@ void main() {
     addTearDown(mouse.removePointer);
     await mouse.moveTo(t.getCenter(button));
     await t.pump();
-    expect(t.widget<Icon>(find.byIcon(Icons.close)).color, colors.onSurface);
+    expect(t.widget<GlyphIcon>(find.byType(GlyphIcon)).color, colors.onSurface);
   });
 
   testWidgets('换行按钮在文字上下保留内边距', (t) async {

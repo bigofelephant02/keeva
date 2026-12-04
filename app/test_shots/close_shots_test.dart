@@ -1,5 +1,3 @@
-import 'package:keelune/src/rust/api/session.dart';
-
 // Component review of the production confirmation over a synthetic draft.
 // The close-flow tests cover close requests and save outcomes with fixtures.
 import 'dart:async';
@@ -7,11 +5,12 @@ import 'dart:io';
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/host/close_flow.dart';
 import 'package:keelune/pages/app_shell.dart';
+import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart' show KDurations;
-import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test/support/draft_fixture.dart';
@@ -61,13 +60,14 @@ void main() {
         ('phone', Size(390, 844)),
       ]) {
         final boundary = await mountDirtyDraft(t, size, theme);
+        final context = t.element(find.byType(AppShell));
         unawaited(
-          confirmClose(
-            t.element(find.byType(AppShell)),
-            title: '关闭窗口前保存修改？',
-            cancel: '继续编辑',
-            discard: '放弃并关闭',
-            save: '保存并关闭',
+          Navigator.of(context).push(
+            closeConfirmationRoute(
+              context,
+              scope: CloseScopeView.window,
+              canSave: true,
+            ),
           ),
         );
         await t.pumpAndSettle();

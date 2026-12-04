@@ -319,11 +319,9 @@ class KMenuRow extends StatelessWidget {
     this.destructive = false,
     this.leading,
     this.status,
-    this.trailingAction,
     this.trailingActions = const [],
     this.focusNode,
     this.closeOnPressed = true,
-    this.fill,
     this.settingsRow = false,
     this.minHeight,
   });
@@ -334,13 +332,11 @@ class KMenuRow extends StatelessWidget {
   /// 多个尾部操作（如 ⓘ 与 ×）：并排贴右缘，命中区都等于行高。
   final List<Widget> trailingActions;
 
-  /// 未选中时的行底色（如库的散列色）；悬停、按下仍按统一规则叠加前景色。
-  final Color? fill;
   final String label;
   final VoidCallback? onPressed;
   final bool leadingCheck;
   final bool selected, muted, destructive, closeOnPressed, settingsRow;
-  final Widget? leading, status, trailingAction;
+  final Widget? leading, status;
   final FocusNode? focusNode;
 
   @override
@@ -354,9 +350,7 @@ class KMenuRow extends StatelessWidget {
         : selected
         ? c.onPrimaryContainer
         : c.onSurface;
-    final fill = selected
-        ? c.primaryContainer
-        : this.fill ?? c.surface.withValues(alpha: 0);
+    final fill = selected ? c.primaryContainer : c.surface.withValues(alpha: 0);
     final menu = MenuController.maybeOf(context);
     final extent = max(
       settingsRow ? ui.metrics.settingsRow : ui.metrics.menuRow,
@@ -439,12 +433,12 @@ class KMenuRow extends StatelessWidget {
                     color: c.onPrimaryContainer,
                   ),
                 ],
-                if (trailingAction != null || trailingActions.isNotEmpty)
+                if (trailingActions.isNotEmpty)
                   _KCompactExtent(
                     extent: extent,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
-                      children: [?trailingAction, ...trailingActions],
+                      children: trailingActions,
                     ),
                   )
                 else

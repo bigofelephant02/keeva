@@ -79,6 +79,7 @@ void main() {
     expect(api.unsubmittedInputs, [true]);
     expect(find.text('保存并关闭'), findsNothing);
     expect(find.text('放弃并关闭'), findsOneWidget);
+    expect(find.text('未保存的修改将丢失。'), findsOneWidget);
     await t.tap(find.text('继续编辑'));
     await t.pumpAndSettle();
     expect(await pending, isFalse);
@@ -92,6 +93,7 @@ void main() {
     expect(await request(scope: CloseScopeView.process), isFalse);
     expect(find.byKey(const Key('close-confirmation')), findsOneWidget);
     expect(api.requests, ['close-id']);
+    expect(find.text('放弃后，未保存的修改将丢失。'), findsOneWidget);
     await t.tap(find.text('继续编辑'));
     await t.pumpAndSettle();
     expect(await pending, isFalse);

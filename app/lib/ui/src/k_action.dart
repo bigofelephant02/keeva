@@ -240,7 +240,6 @@ class KButton extends StatelessWidget {
     super.key,
     this.onPressed,
     this.kind = KButtonKind.secondary,
-    this.icon,
     this.glyph,
     this.trailingGlyph,
     this.busy = false,
@@ -251,7 +250,7 @@ class KButton extends StatelessWidget {
     this.reserveLabel,
     this.autofocus = false,
     this.focusNode,
-  }) : assert(icon == null || glyph == null);
+  });
 
   final String label;
 
@@ -260,7 +259,6 @@ class KButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final KButtonKind kind;
   final KTypeRole? textRole;
-  final IconData? icon;
   final Glyph? glyph, trailingGlyph;
   final FocusNode? focusNode;
   final KButtonLayout layout;
@@ -533,14 +531,12 @@ class KButton extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        if (icon != null || glyph != null) ...[
+        if (glyph case final glyph?) ...[
           SizedBox(
             width: m.buttonIcon,
             height: line,
             child: Center(
-              child: glyph == null
-                  ? Icon(icon, size: m.buttonIcon, color: ink)
-                  : GlyphIcon(glyph!, size: m.buttonIcon, color: ink),
+              child: GlyphIcon(glyph, size: m.buttonIcon, color: ink),
             ),
           ),
           const SizedBox(width: KSpace.iconLabel),
@@ -623,8 +619,7 @@ enum KIconActionStyle {
 class KIconAction extends StatelessWidget {
   const KIconAction({
     super.key,
-    this.icon,
-    this.glyph,
+    required this.glyph,
     required this.label,
     this.style = KIconActionStyle.standard,
     this.onPressed,
@@ -632,16 +627,14 @@ class KIconAction extends StatelessWidget {
     this.preventRepeat = false,
     this.focusNode,
     this.autofocus = false,
-  }) : _selection = selected,
-       assert((icon == null) != (glyph == null));
+  }) : _selection = selected;
 
   /// 浮层打开时把焦点放在这个按钮上（如关闭按钮）。
   final bool autofocus;
 
   /// 外部焦点：关闭浮层后把焦点还给这个按钮。
   final FocusNode? focusNode;
-  final IconData? icon;
-  final Glyph? glyph;
+  final Glyph glyph;
   final String label;
   final VoidCallback? onPressed;
 
@@ -783,14 +776,12 @@ class KIconAction extends StatelessWidget {
             child: SizedBox.square(
               dimension: faceSize,
               child: Center(
-                child: glyph == null
-                    ? Icon(icon, size: iconSize, color: foreground)
-                    : GlyphIcon(
-                        glyph!,
-                        size: iconSize,
-                        color: foreground,
-                        filled: starred,
-                      ),
+                child: GlyphIcon(
+                  glyph,
+                  size: iconSize,
+                  color: foreground,
+                  filled: starred,
+                ),
               ),
             ),
           );

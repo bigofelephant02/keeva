@@ -36,12 +36,14 @@ class _MenuState extends State<_Menu> {
         label: '个人',
         selected: true,
         onPressed: widget.onChoose,
-        trailingAction: KIconAction(
-          key: const Key('info-a'),
-          icon: Icons.info_outline,
-          label: '信息',
-          onPressed: widget.onInfo,
-        ),
+        trailingActions: [
+          KIconAction(
+            key: const Key('info-a'),
+            glyph: Glyph.info,
+            label: '信息',
+            onPressed: widget.onInfo,
+          ),
+        ],
       ),
       KMenuRow(key: const Key('row-b'), label: '团队', onPressed: () {}),
     ],
@@ -252,13 +254,13 @@ void main() {
           rowWith([
             KIconAction(
               key: const Key('a1'),
-              icon: Icons.info_outline,
+              glyph: Glyph.info,
               label: '信息',
               onPressed: () {},
             ),
             KIconAction(
               key: const Key('a2'),
-              icon: Icons.close,
+              glyph: Glyph.close,
               label: '移除',
               onPressed: () {},
             ),
@@ -288,7 +290,7 @@ void main() {
       _host(
         KIconAction(
           key: const Key('i'),
-          icon: Icons.info_outline,
+          glyph: Glyph.info,
           label: '信息',
           focusNode: node,
           onPressed: () {},
@@ -337,7 +339,7 @@ void main() {
       _host(
         KIconAction(
           key: const Key('i'),
-          icon: Icons.close,
+          glyph: Glyph.close,
           label: '关闭',
           autofocus: true,
           onPressed: () {},
@@ -345,6 +347,6 @@ void main() {
       ),
     );
     await t.pump();
-    expect(Focus.of(t.element(find.byType(Icon))).hasFocus, isTrue);
+    expect(Focus.of(t.element(find.byType(GlyphIcon))).hasFocus, isTrue);
   });
 }

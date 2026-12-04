@@ -239,7 +239,6 @@ void main() {
         StatefulBuilder(
           builder: (_, set) => KChoice(
             label: '浅色',
-            subtitle: '背景',
             selected: selected,
             onPressed: () => set(() => selected = true),
           ),
@@ -255,11 +254,10 @@ void main() {
             (w.decoration as BoxDecoration).shape == BoxShape.circle,
       ),
     );
-    final semantics = find.semantics.byLabel('浅色，背景');
+    final semantics = find.semantics.byLabel('浅色');
     expect(circles, findsOneWidget);
     final ring = t.getRect(circles);
     expect(ring.size, const Size.square(KControlShared.radioMark));
-    expect(t.getTopLeft(find.text('浅色')).dx, t.getTopLeft(find.text('背景')).dx);
     expect(
       semantics.evaluate().single.flagsCollection.isChecked,
       CheckedState.isFalse,
@@ -844,7 +842,7 @@ void main() {
     await t.pumpWidget(
       _host(
         KIconAction(
-          icon: Icons.copy,
+          glyph: Glyph.copy,
           label: '复制',
           preventRepeat: true,
           onPressed: () => n++,

@@ -116,23 +116,27 @@ void main() {
   });
 
   testWidgets('全部动作图和身份图均可绘制', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Wrap(
-          children: [
-            for (final pack in KIconPack.values) ...[
-              for (final glyph in Glyph.values) GlyphIcon(glyph, pack: pack),
+    for (final pack in KIconPack.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: keeluneTheme(brightness: Brightness.light, iconPack: pack),
+          themeAnimationDuration: Duration.zero,
+          home: Wrap(
+            children: [
+              for (final glyph in Glyph.values) GlyphIcon(glyph),
               for (final glyph in IdentityGlyph.values)
-                IdentityGlyphIcon(glyph, pack: pack),
+                IdentityGlyphIcon(glyph),
             ],
-          ],
+          ),
         ),
-      ),
-    );
-    expect(
-      find.byType(IdentityGlyphIcon),
-      findsNWidgets(IdentityGlyph.values.length * KIconPack.values.length),
-    );
-    expect(tester.takeException(), isNull);
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(GlyphIcon), findsNWidgets(Glyph.values.length));
+      expect(
+        find.byType(IdentityGlyphIcon),
+        findsNWidgets(IdentityGlyph.values.length),
+      );
+      expect(tester.takeException(), isNull, reason: pack.name);
+    }
   });
 }

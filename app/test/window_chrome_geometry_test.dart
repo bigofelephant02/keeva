@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kPrimaryMouseButton;
 import 'package:flutter/services.dart'
-    show EventChannel, MethodCall, MethodChannel;
+    show EventChannel, MethodCall, MethodChannel, MissingPluginException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/theme/theme.dart';
@@ -34,7 +34,7 @@ void main() {
   }
 
   group('PlatformChannel 窗口外框与事件协议', () {
-    testWidgets('windowInsets 解码顶栏边距与控件矩形，未返回时回退为零边距', (t) async {
+    testWidgets('probeWindowInsets 解码顶栏信息，区分空响应和缺失端口', (t) async {
       const channel = PlatformChannel();
       mockMethodChannel(
         t,
@@ -51,7 +51,7 @@ void main() {
         },
       );
 
-      final parsed = await channel.windowInsets();
+      final parsed = (await channel.probeWindowInsets())!;
       expect(parsed.topInset, 38.0);
       expect(parsed.extendsIntoTitlebar, isTrue);
       expect(parsed.controlRects, const [
@@ -60,10 +60,10 @@ void main() {
       ]);
 
       mockMethodChannel(t, onCall: (_) async => null);
-      final fallback = await channel.windowInsets();
-      expect(fallback, WindowInsets.zero);
-      expect(fallback.extendsIntoTitlebar, isFalse);
-      expect(fallback.topInset, 0);
+      expect(await channel.probeWindowInsets(), WindowInsets.zero);
+
+      mockMethodChannel(t, onCall: (_) async => throw MissingPluginException());
+      expect(await channel.probeWindowInsets(), isNull);
     });
 
     testWidgets('windowInsetsChanges 实时转发全屏、缩放与控制区变化', (t) async {
@@ -167,40 +167,29 @@ void main() {
       t.view
         ..devicePixelRatio = 1
         ..physicalSize = const Size(900, 640)
-        ..padding = FakeViewPadding.zero;
+        ..padding = const FakeViewPadding(left: 12, right: 4);
       addTearDown(t.view.reset);
 
-      late EdgeInsets padding;
-      late EdgeInsetsDirectional titlebarDir;
-
+      late EdgeInsetsDirectional padding;
       Widget buildProbe(WindowInsets insets, TextDirection dir) => wrapApp(
         insets: insets,
         direction: dir,
         child: Builder(
           builder: (context) {
-            padding = KWindowChrome.paddingOf(context);
-            titlebarDir = KWindowChrome.directionalTitlebarPaddingOf(context);
+            padding = KWindowChrome.directionalPaddingOf(context);
             return const SizedBox.expand();
           },
         ),
       );
 
-      // LTR macOS windowed
       await t.pumpWidget(buildProbe(macInsets, TextDirection.ltr));
-      expect(padding.top, 38);
-      expect(titlebarDir.start, 68);
-      expect(titlebarDir.end, 0);
+      expect(padding, const EdgeInsetsDirectional.fromSTEB(12, 38, 4, 0));
 
-      // RTL with top-left system controls flips physical left to directional end
       await t.pumpWidget(buildProbe(macInsets, TextDirection.rtl));
-      expect(padding.top, 38);
-      expect(titlebarDir.start, 0);
-      expect(titlebarDir.end, 68);
+      expect(padding, const EdgeInsetsDirectional.fromSTEB(4, 38, 12, 0));
 
-      // Fullscreen clears desktop titlebar inset
       await t.pumpWidget(buildProbe(WindowInsets.zero, TextDirection.ltr));
-      expect(padding.top, 0);
-      expect(titlebarDir, EdgeInsetsDirectional.zero);
+      expect(padding, const EdgeInsetsDirectional.fromSTEB(12, 0, 4, 0));
     });
 
     testWidgets('Windows/Linux 回退保持零顶栏边距，iOS/Android 使用系统安全区', (t) async {

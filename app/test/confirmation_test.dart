@@ -1,13 +1,15 @@
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/host/close_flow.dart';
+import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/theme/theme.dart';
 import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('关闭确认将初始键盘焦点放在继续编辑，Escape 保留修改', (t) async {
-    bool? discarded;
-    await t.pumpWidget(_harness((value) => discarded = value));
+    CloseDecisionView? decision;
+    await t.pumpWidget(_harness((value) => decision = value));
     await t.tap(find.text('关闭窗口'));
     await t.pumpAndSettle();
     final cancellation = find.descendant(
@@ -26,10 +28,10 @@ void main() {
     );
     await t.tapAt(const Offset(4, 4));
     await t.pumpAndSettle();
-    expect(discarded, isNull);
+    expect(decision, isNull);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pumpAndSettle();
-    expect(discarded, false);
+    expect(decision, CloseDecisionView.continueEditing);
     expect(find.byType(Dialog), findsNothing);
   });
 
@@ -42,8 +44,8 @@ void main() {
       ..padding = padding
       ..viewPadding = padding;
     addTearDown(t.view.reset);
-    bool? discarded;
-    await t.pumpWidget(_harness((value) => discarded = value));
+    CloseDecisionView? decision;
+    await t.pumpWidget(_harness((value) => decision = value));
     await t.tap(find.text('关闭窗口'));
     await t.pumpAndSettle();
     final bounds = t.getRect(find.byType(KGlassSurface));
@@ -52,17 +54,17 @@ void main() {
     expect(t.getRect(find.byType(KModalScrim)), Offset.zero & size);
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
     await t.pumpAndSettle();
-    expect(discarded, isFalse);
+    expect(decision, CloseDecisionView.continueEditing);
   });
 
   testWidgets('明确放弃才批准关闭', (t) async {
-    bool? discarded;
-    await t.pumpWidget(_harness((value) => discarded = value));
+    CloseDecisionView? decision;
+    await t.pumpWidget(_harness((value) => decision = value));
     await t.tap(find.text('关闭窗口'));
     await t.pumpAndSettle();
     await t.tap(find.text('放弃并关闭'));
     await t.pumpAndSettle();
-    expect(discarded, true);
+    expect(decision, CloseDecisionView.discard);
     expect(find.byType(Dialog), findsNothing);
   });
 
@@ -71,28 +73,8 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.resetPhysicalSize);
     addTearDown(t.view.resetDevicePixelRatio);
-    CloseConfirmationChoice? decision;
-    await t.pumpWidget(
-      MaterialApp(
-        theme: keeluneTheme(brightness: Brightness.light),
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => KButton(
-              '关闭窗口',
-              onPressed: () async {
-                decision = await confirmClose(
-                  context,
-                  title: '关闭窗口前保存修改？',
-                  cancel: '继续编辑',
-                  discard: '放弃并关闭',
-                  save: '保存并关闭',
-                );
-              },
-            ),
-          ),
-        ),
-      ),
-    );
+    CloseDecisionView? decision;
+    await t.pumpWidget(_harness((value) => decision = value, canSave: true));
     await t.tap(find.text('关闭窗口'));
     await t.pumpAndSettle();
     final cancellation = find.descendant(
@@ -113,7 +95,7 @@ void main() {
     expect(t.getTopLeft(discard).dy, lessThan(t.getTopLeft(keep).dy));
     await t.tap(find.widgetWithText(KButton, '保存并关闭'));
     await t.pumpAndSettle();
-    expect(decision, CloseConfirmationChoice.save);
+    expect(decision, CloseDecisionView.save);
   });
 
   for (final material in KSurfaceMaterial.values) {
@@ -126,25 +108,7 @@ void main() {
           surfaceMaterial: material,
           highContrast: highContrast,
         );
-        await t.pumpWidget(
-          MaterialApp(
-            theme: theme,
-            home: Scaffold(
-              body: Builder(
-                builder: (context) => KButton(
-                  '关闭窗口',
-                  onPressed: () => confirmClose(
-                    context,
-                    title: '保存修改？',
-                    cancel: '继续编辑',
-                    discard: '放弃',
-                    save: '保存',
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
+        await t.pumpWidget(_harness((_) {}, theme: theme, canSave: true));
         await t.tap(find.text('关闭窗口'));
         await t.pumpAndSettle();
         final glass = material == KSurfaceMaterial.liquid && !highContrast;
@@ -160,7 +124,7 @@ void main() {
         );
         final c = KeeluneTokens.of(t.element(find.byType(KConfirmation)))
             .colors;
-        for (final label in ['继续编辑', '放弃', '保存']) {
+        for (final label in ['继续编辑', '放弃并关闭', '保存并关闭']) {
           final finder = find.descendant(
             of: find.widgetWithText(KButton, label),
             matching: find.byKey(const Key('k-action-surface')),
@@ -168,7 +132,7 @@ void main() {
           final face =
               t.widget<DecoratedBox>(finder).decoration as BoxDecoration;
           expect(face.gradient != null, glass);
-          if (label == '放弃') {
+          if (label == '放弃并关闭') {
             expect(face.color, c.errorContainer);
             expect(
               t.widget<Text>(find.text(label)).style?.color,
@@ -299,19 +263,24 @@ void main() {
   });
 }
 
-Widget _harness(ValueChanged<bool> onDecide) {
+Widget _harness(
+  ValueChanged<CloseDecisionView?> onDecide, {
+  ThemeData? theme,
+  bool canSave = false,
+}) {
   return MaterialApp(
-    theme: keeluneTheme(brightness: Brightness.light),
+    theme: theme ?? keeluneTheme(brightness: Brightness.light),
     home: Scaffold(
       body: Builder(
         builder: (context) => KButton(
           '关闭窗口',
           onPressed: () async => onDecide(
-            await confirmDiscard(
-              context,
-              title: '放弃修改并关闭窗口？',
-              cancel: '继续编辑',
-              discard: '放弃并关闭',
+            await Navigator.of(context).push(
+              closeConfirmationRoute(
+                context,
+                scope: CloseScopeView.window,
+                canSave: canSave,
+              ),
             ),
           ),
         ),
