@@ -314,7 +314,7 @@ class KNavigationItem extends StatelessWidget {
 }
 
 /// 设置选项行。空间不足时，选择控件落到下一行。
-class KSelectRow<T extends Object> extends StatefulWidget {
+class KSelectRow<T extends Object> extends StatelessWidget {
   const KSelectRow({
     super.key,
     required this.title,
@@ -337,31 +337,17 @@ class KSelectRow<T extends Object> extends StatefulWidget {
   final ValueChanged<T> onChanged;
 
   @override
-  State<KSelectRow<T>> createState() => _KSelectRowState<T>();
-}
-
-class _KSelectRowState<T extends Object> extends State<KSelectRow<T>> {
-  bool _open = false;
-  final _triggerFocus = FocusNode();
-
-  @override
-  void dispose() {
-    _triggerFocus.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    final title = Column(
+    final titleBlock = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(widget.title, style: ui.style(ui.type.rowTitle)),
-        if (widget.subtitle != null) ...[
+        Text(title, style: ui.style(ui.type.rowTitle)),
+        if (subtitle != null) ...[
           const SizedBox(height: KSpace.xs),
           Text(
-            widget.subtitle!,
+            subtitle!,
             style: ui.style(
               ui.type.rowSubtitle,
               color: ui.colors.onSurfaceVariant,
@@ -370,7 +356,7 @@ class _KSelectRowState<T extends Object> extends State<KSelectRow<T>> {
         ],
       ],
     );
-    final valueLabel = widget.options[widget.value]!;
+    final valueLabel = options[value]!;
     final view = MediaQuery.of(context);
     final optionsHeight =
         (view.size.height - view.padding.vertical - KSpace.xxl).clamp(
@@ -379,19 +365,16 @@ class _KSelectRowState<T extends Object> extends State<KSelectRow<T>> {
         );
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: widget.fill ?? ui.colors.container,
+        color: fill ?? ui.colors.container,
         borderRadius: BorderRadius.circular(KRadius.row),
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          minHeight: widget.compact
-              ? ui.metrics.target
-              : ui.metrics.settingsRow,
+          minHeight: compact ? ui.metrics.target : ui.metrics.settingsRow,
         ),
         child: Padding(
           padding:
-              widget.padding ??
-              (widget.compact ? EdgeInsets.zero : ui.settingsRowPadding),
+              padding ?? (compact ? EdgeInsets.zero : ui.settingsRowPadding),
           child: LayoutBuilder(
             builder: (context, constraints) => Wrap(
               alignment: WrapAlignment.spaceBetween,
@@ -399,41 +382,21 @@ class _KSelectRowState<T extends Object> extends State<KSelectRow<T>> {
               spacing: KSpace.lg,
               runSpacing: KSpace.sm,
               children: [
-                title,
-                KMenuAnchor(
+                titleBlock,
+                KOptionMenu<T>(
                   width: constraints.maxWidth.clamp(0.0, ui.metrics.menuWidth),
-                  childFocusNode: _triggerFocus,
-                  onOpen: () => setState(() => _open = true),
-                  onClose: () => setState(() => _open = false),
-                  menuChildren: [
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxHeight: optionsHeight),
-                      child: SingleChildScrollView(
-                        primary: false,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final option in widget.options.entries)
-                              KMenuRow(
-                                label: option.value,
-                                selected: option.key == widget.value,
-                                onPressed: () {
-                                  _triggerFocus.requestFocus();
-                                  widget.onChanged(option.key);
-                                },
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                  builder: (context, controller) => KSelectionTrigger(
-                    field: !widget.compact,
-                    compact: widget.compact,
-                    focusNode: _triggerFocus,
-                    open: _open,
+                  maxHeight: optionsHeight,
+                  value: value,
+                  options: options,
+                  onChanged: onChanged,
+                  openOnArrow: true,
+                  builder: (context, controller, focus) => KSelectionTrigger(
+                    field: !compact,
+                    compact: compact,
+                    focusNode: focus,
+                    open: controller.isOpen,
                     label: valueLabel,
-                    semanticLabel: '${widget.title}，$valueLabel',
+                    semanticLabel: '$title，$valueLabel',
                     onPressed: () {
                       if (controller.isOpen) {
                         controller.close();

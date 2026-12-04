@@ -80,6 +80,144 @@ class KMenuAnchor extends StatelessWidget {
   }
 }
 
+/// 单选菜单。触发器和选项共用焦点管理，方向键只移动选项焦点。
+class KOptionMenu<T extends Object> extends StatefulWidget {
+  const KOptionMenu({
+    super.key,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    required this.builder,
+    this.width,
+    this.outerWidth,
+    this.maxHeight,
+    this.alignEnd = false,
+    this.leadingCheck = false,
+    this.selectedStatus,
+    this.openOnArrow = false,
+  });
+
+  final T value;
+  final Map<T, String> options;
+  final ValueChanged<T> onChanged;
+  final Widget Function(BuildContext, MenuController, FocusNode) builder;
+  final double? width, outerWidth, maxHeight;
+  final bool alignEnd, leadingCheck, openOnArrow;
+  final Widget? selectedStatus;
+
+  @override
+  State<KOptionMenu<T>> createState() => _KOptionMenuState<T>();
+}
+
+class _KOptionMenuState<T extends Object> extends State<KOptionMenu<T>> {
+  final _controller = MenuController();
+  final _trigger = FocusNode();
+  final _rows = <T, FocusNode>{};
+
+  @override
+  void didUpdateWidget(KOptionMenu<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    for (final key in _rows.keys.toList()) {
+      if (!widget.options.containsKey(key)) _rows.remove(key)!.dispose();
+    }
+  }
+
+  @override
+  void dispose() {
+    _trigger.dispose();
+    for (final node in _rows.values) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  void _focus(T value) {
+    final node = _rows[value]!;
+    node.requestFocus();
+    if (node.context != null) Scrollable.ensureVisible(node.context!);
+  }
+
+  void _onOpen() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _controller.isOpen) _focus(widget.value);
+    });
+  }
+
+  void _close() {
+    _controller.close();
+    _trigger.requestFocus();
+  }
+
+  void _traverse({required bool forward}) {
+    _close();
+    if (forward) {
+      _trigger.nextFocus();
+    } else {
+      _trigger.previousFocus();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final keys = widget.options.keys.toList();
+    return KMenuAnchor(
+      controller: _controller,
+      childFocusNode: _trigger,
+      onOpen: _onOpen,
+      width: widget.width,
+      outerWidth: widget.outerWidth,
+      alignEnd: widget.alignEnd,
+      maxHeight: widget.maxHeight,
+      menuChildren: [
+        for (var i = 0; i < keys.length; i++)
+          CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                  _focus(keys[(i - 1) % keys.length]),
+              const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                  _focus(keys[(i + 1) % keys.length]),
+              const SingleActivator(LogicalKeyboardKey.home): () =>
+                  _focus(keys.first),
+              const SingleActivator(LogicalKeyboardKey.end): () =>
+                  _focus(keys.last),
+              const SingleActivator(LogicalKeyboardKey.escape): _close,
+              const SingleActivator(LogicalKeyboardKey.tab): () =>
+                  _traverse(forward: true),
+              const SingleActivator(LogicalKeyboardKey.tab, shift: true): () =>
+                  _traverse(forward: false),
+            },
+            child: Semantics(
+              selected: keys[i] == widget.value,
+              child: KMenuRow(
+                focusNode: _rows.putIfAbsent(keys[i], FocusNode.new),
+                label: widget.options[keys[i]]!,
+                selected: keys[i] == widget.value,
+                leadingCheck: widget.leadingCheck,
+                status: keys[i] == widget.value ? widget.selectedStatus : null,
+                closeOnPressed: false,
+                onPressed: () {
+                  _close();
+                  widget.onChanged(keys[i]);
+                },
+              ),
+            ),
+          ),
+      ],
+      builder: (context, menu) {
+        final trigger = widget.builder(context, menu, _trigger);
+        if (!widget.openOnArrow) return trigger;
+        return CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.arrowUp): menu.open,
+            const SingleActivator(LogicalKeyboardKey.arrowDown): menu.open,
+          },
+          child: trigger,
+        );
+      },
+    );
+  }
+}
+
 /// 菜单分组标题，右侧可带计数等说明。
 class KMenuHeader extends StatelessWidget {
   const KMenuHeader({

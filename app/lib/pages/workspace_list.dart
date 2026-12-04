@@ -224,25 +224,22 @@ extension on _WorkspaceState {
                       const Spacer()
                     else
                       const SizedBox(width: KSpace.sm),
-                    KMenuAnchor(
+                    KOptionMenu<BrowseOrderView>(
                       alignEnd: true,
                       outerWidth: KPopover.sortWidth,
-                      menuChildren: [
+                      value: _order,
+                      options: {
                         for (final order in BrowseOrderView.values)
-                          KMenuRow(
-                            label: _orderLabel(order),
-                            selected: _order == order,
-                            leadingCheck: true,
-                            status: _order == order
-                                ? Text(_descending ? '降序' : '升序')
-                                : null,
-                            onPressed: () => _sort(order),
-                          ),
-                      ],
-                      builder: (_, menu) => SizedBox.square(
+                          order: _orderLabel(order),
+                      },
+                      onChanged: _sort,
+                      leadingCheck: true,
+                      selectedStatus: Text(_descending ? '降序' : '升序'),
+                      builder: (_, menu, focus) => SizedBox.square(
                         dimension: ui.fieldExtent,
                         child: KIconAction(
                           key: const Key('workspace-sort'),
+                          focusNode: focus,
                           style: KIconActionStyle.liquidToolbar,
                           glyph: Glyph.sort,
                           label:

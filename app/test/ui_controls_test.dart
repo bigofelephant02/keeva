@@ -554,6 +554,60 @@ void main() {
     }
   });
 
+  testWidgets('时长菜单内左右键保留焦点，Tab 关闭并继续遍历', (t) async {
+    final before = FocusNode();
+    final after = FocusNode();
+    addTearDown(before.dispose);
+    addTearDown(after.dispose);
+    await t.pumpWidget(
+      _host(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            KIconAction(
+              label: '前一项',
+              glyph: Glyph.info,
+              focusNode: before,
+              onPressed: () {},
+            ),
+            KSelectRow(
+              title: '时长',
+              value: 5,
+              options: const {1: '一分钟', 5: '五分钟'},
+              onChanged: (_) => fail('Tab 不得提交选项'),
+            ),
+            KIconAction(
+              label: '后一项',
+              glyph: Glyph.info,
+              focusNode: after,
+              onPressed: () {},
+            ),
+          ],
+        ),
+      ),
+    );
+    for (final reverse in [false, true]) {
+      await t.tap(find.byType(KSelectionTrigger));
+      await t.pumpAndSettle();
+      final rows = find.byType(KMenuRow);
+      final current = t.widget<KMenuRow>(rows.last).focusNode!;
+      for (final key in [
+        LogicalKeyboardKey.arrowLeft,
+        LogicalKeyboardKey.arrowRight,
+      ]) {
+        await t.sendKeyEvent(key);
+        await t.pumpAndSettle();
+        expect(current.hasPrimaryFocus, isTrue);
+      }
+      if (reverse) await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      if (reverse) await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await t.pumpAndSettle();
+      expect(rows, findsNothing);
+      expect((reverse ? before : after).hasPrimaryFocus, isTrue);
+    }
+  });
+
   testWidgets('下拉菜单先处理 Escape，关闭后可从原触发器再次打开', (t) async {
     var pageEscape = 0;
     await t.pumpWidget(

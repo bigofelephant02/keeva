@@ -1,8 +1,9 @@
 import 'dart:async';
-import 'dart:ui' show CheckedState;
+import 'dart:ui' show CheckedState, Tristate;
 // 应用设置页交互测试（product.md §11、§2.5）。
 // 验证布局变化与焦点，以及 Rust 设置状态在界面中的呈现。
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart' show EventChannel, LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
@@ -26,6 +27,7 @@ class _FakeApi implements RustLibApi {
   SurfaceMaterialView material = SurfaceMaterialView.liquid;
   IconPackView pack = IconPackView.mingcute;
   bool screenLock = true, writeSucceeds = true;
+  int screenLockWrites = 0;
   IdleTimeoutView idle = IdleTimeoutView.fiveMinutes;
   ClipboardTimeoutView clipboard = ClipboardTimeoutView.thirtySeconds;
 
@@ -77,6 +79,7 @@ class _FakeApi implements RustLibApi {
 
   @override
   bool crateApiVaultSetLockOnScreenSleep({required bool enabled}) {
+    screenLockWrites++;
     if (writeSucceeds) screenLock = enabled;
     return writeSucceeds;
   }
@@ -300,6 +303,7 @@ void main() {
       ..mode = AppearanceModeView.system
       ..material = SurfaceMaterialView.liquid
       ..pack = IconPackView.mingcute
+      ..screenLockWrites = 0
       ..screenLock = true
       ..writeSucceeds = true
       ..idle = IdleTimeoutView.fiveMinutes
@@ -698,6 +702,78 @@ void main() {
     expect(keyed('settings-detail-clipboard'), findsOneWidget);
     expect(keyed('settings-category-clipboard'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  for (final activation in [
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.space,
+  ]) {
+    testWidgets(
+      '闲置时长菜单拦截方向键与 ${activation.keyLabel}',
+      (tester) async {
+        api.idle = IdleTimeoutView.fifteenMinutes;
+        await pump(tester, openSecurity: true, platform: defaultTargetPlatform);
+        final trigger = find.descendant(
+          of: keyed('settings-idle'),
+          matching: find.byType(KSelectionTrigger),
+        );
+        await tester.tap(trigger);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(activation);
+        await tester.pumpAndSettle();
+        expect(api.screenLockWrites, 0);
+        expect(api.screenLock, isTrue);
+        expect(api.idle, IdleTimeoutView.thirtyMinutes);
+        expect(find.byType(KMenuRow), findsNothing);
+        expect(
+          Focus.of(tester.element(find.text('30 分钟'))).hasPrimaryFocus,
+          isTrue,
+        );
+      },
+      variant: TargetPlatformVariant({
+        TargetPlatform.macOS,
+        TargetPlatform.android,
+      }),
+    );
+  }
+
+  testWidgets('时长触发器支持上下键展开，取消后回焦', (t) async {
+    api.idle = IdleTimeoutView.fifteenMinutes;
+    await pump(t, openSecurity: true);
+    final trigger = find.descendant(
+      of: keyed('settings-idle'),
+      matching: find.byType(KSelectionTrigger),
+    );
+    final focus = t.widget<KSelectionTrigger>(trigger).focusNode!;
+    focus.requestFocus();
+    await t.pumpAndSettle();
+    for (final arrow in [
+      LogicalKeyboardKey.arrowUp,
+      LogicalKeyboardKey.arrowDown,
+    ]) {
+      await t.sendKeyEvent(arrow);
+      await t.pumpAndSettle();
+      expect(t.widget<KSelectionTrigger>(trigger).open, isTrue);
+      final rows = find.byType(KMenuRow);
+      expect(t.widget<KMenuRow>(rows.at(2)).focusNode!.hasPrimaryFocus, isTrue);
+      expect(
+        t.getSemantics(rows.at(2)).flagsCollection.isSelected,
+        Tristate.isTrue,
+      );
+      expect(
+        t.getSemantics(rows.first).flagsCollection.isSelected,
+        Tristate.isFalse,
+      );
+      await t.sendKeyEvent(LogicalKeyboardKey.home);
+      await t.pumpAndSettle();
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(rows, findsNothing);
+      expect(focus.hasPrimaryFocus, isTrue);
+      expect(api.idle, IdleTimeoutView.fifteenMinutes);
+    }
   });
 
   testWidgets('锁定和剪贴板设置提交实际意图', (tester) async {

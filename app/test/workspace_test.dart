@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
@@ -332,6 +334,58 @@ void main() {
     expect(t.getCenter(glyph), t.getCenter(reveal));
     expect(t.getRect(copy).overlaps(t.getRect(reveal)), isFalse);
     expect(t.getSize(copy), t.getSize(reveal));
+  });
+
+  testWidgets('排序菜单聚焦当前项，方向键循环，提交和取消后回焦', (t) async {
+    await mountWorkspace(t, api);
+    final trigger = workspaceKey('workspace-sort');
+    final focus = t.widget<KIconAction>(trigger).focusNode!;
+    final rows = find.byType(KMenuRow);
+    Future<void> press(LogicalKeyboardKey key) async {
+      await t.sendKeyEvent(key);
+      await t.pumpAndSettle();
+    }
+
+    void expectFocus(int index) => expect(
+      t.widget<KMenuRow>(rows.at(index)).focusNode!.hasPrimaryFocus,
+      isTrue,
+    );
+
+    await tapWorkspace(t, 'workspace-sort');
+    await t.tap(find.text('修改时间'));
+    await t.pumpAndSettle();
+    expect(focus.hasPrimaryFocus, isTrue);
+    await press(LogicalKeyboardKey.enter);
+    expectFocus(2);
+    expect(
+      t.getSemantics(rows.at(2)).flagsCollection.isSelected,
+      Tristate.isTrue,
+    );
+    await press(LogicalKeyboardKey.arrowDown);
+    expectFocus(0);
+    await press(LogicalKeyboardKey.arrowUp);
+    expectFocus(2);
+    await press(LogicalKeyboardKey.home);
+    expectFocus(0);
+    await press(LogicalKeyboardKey.end);
+    expectFocus(2);
+    await press(LogicalKeyboardKey.arrowUp);
+    expectFocus(1);
+    expect(
+      t.getSemantics(rows.at(1)).flagsCollection.isSelected,
+      Tristate.isFalse,
+    );
+    await press(LogicalKeyboardKey.space);
+    expect(api.workspaceQueries.last.order, BrowseOrderView.created);
+    expect(rows, findsNothing);
+    expect(focus.hasPrimaryFocus, isTrue);
+    await press(LogicalKeyboardKey.enter);
+    expectFocus(1);
+    await press(LogicalKeyboardKey.home);
+    await press(LogicalKeyboardKey.escape);
+    expect(api.workspaceQueries.last.order, BrowseOrderView.created);
+    expect(rows, findsNothing);
+    expect(focus.hasPrimaryFocus, isTrue);
   });
 
   testWidgets('点排序项提交顺序，再点同一项反转，翻页传回当前查询', (t) async {
