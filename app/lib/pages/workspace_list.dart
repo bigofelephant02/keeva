@@ -107,7 +107,7 @@ extension on _WorkspaceState {
                                       ui.type.caption,
                                       color: c.onSurfaceVariant,
                                     )
-                                    .copyWith(fontWeight: FontWeight.w500),
+                                    .copyWith(fontWeight: KTypeTokens.medium),
                               ),
                             Flexible(
                               child: Text(
@@ -119,7 +119,7 @@ extension on _WorkspaceState {
                                     : ui
                                           .style(ui.type.title)
                                           .copyWith(
-                                            fontWeight: FontWeight.w600,
+                                            fontWeight: KTypeTokens.semibold,
                                           ),
                               ),
                             ),
@@ -688,7 +688,9 @@ class _SummaryLine extends StatelessWidget {
           Flexible(child: usernameLine()),
           const SizedBox(width: KSpace.xs),
           ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: box.maxWidth * .4),
+            constraints: BoxConstraints(
+              maxWidth: box.maxWidth * KLayout.entrySubtitleGroupFraction,
+            ),
             child: line('· $group'),
           ),
         ],
@@ -855,7 +857,7 @@ class _EntryBadgeState extends State<_EntryBadge> {
             : c.neutralC,
         border: inverted
             ? Border.all(
-                color: solid.withValues(alpha: .24),
+                color: solid.withValues(alpha: KStateOpacity.selectionRim),
                 width: KStroke.border,
               )
             : null,

@@ -87,7 +87,7 @@ extension on _WorkspaceState {
                           ui.type.navigation,
                           color: _scope == scope ? solid : ink,
                         )
-                        .copyWith(fontWeight: FontWeight.w600),
+                        .copyWith(fontWeight: KTypeTokens.semibold),
                   ),
                 ),
           fill,
@@ -143,7 +143,9 @@ extension on _WorkspaceState {
           : KMenuAnchor(
               alignBeside: true,
               width: KPopover.tagFilterWidth,
-              maxHeight: MediaQuery.sizeOf(context).height * .6,
+              maxHeight:
+                  MediaQuery.sizeOf(context).height *
+                  KLayout.tagMenuViewportFraction,
               menuChildren: _tagFilterRows(ui, tags, _scope, _navigate),
               builder: (_, menu) =>
                   tagRow(() => menu.isOpen ? menu.close() : menu.open()),
@@ -227,7 +229,7 @@ extension on _WorkspaceState {
                     '分组',
                     style: ui
                         .style(ui.type.caption)
-                        .copyWith(fontWeight: FontWeight.w600),
+                        .copyWith(fontWeight: KTypeTokens.semibold),
                   ),
                 ),
                 ?addGroup,
@@ -327,7 +329,9 @@ extension on _WorkspaceState {
                   Divider(
                     key: const Key('workspace-navigation-footer-rule'),
                     color: ui.liquid || drawer
-                        ? c.outline.withValues(alpha: .6)
+                        ? c.outline.withValues(
+                            alpha: KStateOpacity.navigationDivider,
+                          )
                         : c.outline,
                     thickness: KStroke.border,
                     height: KStroke.border,
@@ -563,7 +567,9 @@ class _NavigationRow extends StatelessWidget {
           : selected
           ? selectedInk
           : ink,
-      border: selected ? selectedInk.withValues(alpha: .24) : null,
+      border: selected
+          ? selectedInk.withValues(alpha: KStateOpacity.selectionRim)
+          : null,
       child: icon,
     );
     Widget row = KListAction(
@@ -607,7 +613,7 @@ class _NavigationRow extends StatelessWidget {
                           )
                           .copyWith(
                             fontWeight: tonalCommand || selected
-                                ? FontWeight.w500
+                                ? KTypeTokens.medium
                                 : null,
                           ),
                     ),
@@ -638,16 +644,30 @@ class _NavigationRow extends StatelessWidget {
           color: fill,
           gradient: liquidLock
               ? KSurfaceGradient(
-                  165,
+                  KLiquid.actionAngle,
                   colors: [
-                    Color.lerp(c.primaryContainer, c.surface, .12)!,
-                    Color.lerp(c.primaryContainer, c.primary, .20)!,
+                    Color.lerp(
+                      c.primaryContainer,
+                      c.surface,
+                      KStateOpacity.buttonTop,
+                    )!,
+                    Color.lerp(
+                      c.primaryContainer,
+                      c.primary,
+                      KStateOpacity.tonalBottom,
+                    )!,
                   ],
                 )
               : null,
           borderRadius: BorderRadius.circular(radius),
           border: liquidLock
-              ? Border.all(color: Color.lerp(ui.workspaceRim, c.primary, .22)!)
+              ? Border.all(
+                  color: Color.lerp(
+                    ui.workspaceRim,
+                    c.primary,
+                    KStateOpacity.tonalRim,
+                  )!,
+                )
               : null,
         ),
         child: row,
@@ -783,7 +803,8 @@ class _TagSheetState extends State<_TagSheet> {
       compact: false,
       onClose: widget.onClose,
       maxWidth: KPopover.tagFilterWidth,
-      maxHeight: MediaQuery.sizeOf(context).height * .65,
+      maxHeight:
+          MediaQuery.sizeOf(context).height * KLayout.tagSheetViewportFraction,
       bodyPadding: const EdgeInsets.all(KControlShared.menuInset),
       child: Column(
         mainAxisSize: MainAxisSize.min,

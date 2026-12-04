@@ -469,7 +469,9 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
         ? null
         : ColoredBox(
             color: ui.liquid && !compact
-                ? ui.colors.container.withValues(alpha: .62)
+                ? ui.colors.container.withValues(
+                    alpha: KStateOpacity.historyListFill,
+                  )
                 : ui.colors.container,
             child: ListView.builder(
               key: const PageStorageKey('workspace-history-version-list'),
@@ -503,7 +505,9 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
                                     : ui.colors.onSurface,
                               )
                               .copyWith(
-                                fontWeight: selected ? FontWeight.w600 : null,
+                                fontWeight: selected
+                                    ? KTypeTokens.semibold
+                                    : null,
                                 fontFeatures: const [
                                   FontFeature.tabularFigures(),
                                 ],
@@ -888,7 +892,7 @@ class _WorkspaceHistoryDetailState extends State<_WorkspaceHistoryDetail> {
                     '附件',
                     style: ui
                         .style(ui.type.control)
-                        .copyWith(fontWeight: FontWeight.w600),
+                        .copyWith(fontWeight: KTypeTokens.semibold),
                   ),
                   const SizedBox(height: KSpace.xs),
                   _workspaceGlassRows(ui, [

@@ -145,7 +145,7 @@ extension on _WorkspaceDraftEditorState {
                         ui.type.fieldLabel,
                         color: ui.colors.onSurfaceVariant,
                       )
-                      .copyWith(fontWeight: FontWeight.w500),
+                      .copyWith(fontWeight: KTypeTokens.medium),
                 ),
                 Text(
                   '已移除',

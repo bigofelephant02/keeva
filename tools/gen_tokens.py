@@ -281,7 +281,15 @@ def css(t):
         size[f'control-{key}'] = t['control'][key]
     for group in ('popover', 'layout', 'brand'):
         for key, value in t[group].items():
-            size[f'{group}-{key}'] = f'{value * 100:g}%' if key.endswith('Fraction') else f'{value}px'
+            if key.endswith('ViewportFraction'):
+                css_value = f'{value * 100:g}dvh'
+            elif key.endswith('Fraction'):
+                css_value = f'{value * 100:g}%'
+            elif key.endswith('Scale'):
+                css_value = value
+            else:
+                css_value = f'{value}px'
+            size[f'{group}-{key}'] = css_value
     for role, (font_size, line, weight) in t['type']['roles'].items():
         size.update({f'type-{role}-size': f'{font_size}px', f'type-{role}-line': f'{line}px',
                      f'type-{role}-height': f'{line / font_size:.12g}', f'type-{role}-weight': weight})
@@ -294,7 +302,8 @@ def css(t):
         size[f'shadow-{role}'] = '0 ' + ' '.join(f'{geometry[key]}px' for key in ('y', 'blur', 'spread'))
     for role, points in t['curves'].items():
         size[f'curve-{role}'] = 'cubic-bezier(' + ','.join(map(str, points)) + ')'
-    size['motion-press'] = f"{t['motionMs']['press']}ms"
+    for role, value in t['motionMs'].items():
+        size[f'motion-{role}'] = f'{value}ms'
     confirm = t['confirm']
     pointer, touch = t['control']['pointer'], t['control']['touch']
     size.update({
@@ -313,7 +322,8 @@ def css(t):
     compact = {'confirm-max': f"{confirm['compactMax']}px",
                'confirm-inset': f"{touch['pageInset']}px",
                'confirm-edge': 'var(--k-space-xl)'}
-    touch_actions = {'confirm-actionHeight': f"{confirm['touchActionHeight']}px",
+    touch_actions = {'control-editorFooterHeight': f"{touch['editorFooterHeight']}px",
+                     'confirm-actionHeight': f"{confirm['touchActionHeight']}px",
                     **confirm_type('action', t['type']['byInput']['touch']['confirmAction'])}
     return '\n'.join([
         H5_START + ' (GENERATED from design/tokens.json by tools/gen_tokens.py; do not edit) ===== */',
@@ -334,6 +344,24 @@ def theme_palettes(t, variants):
 def h5_text(t, variants):
     s = H5.read_text(encoding='utf-8'); a = s.index(H5_START); b = s.index(H5_END)
     s = s[:a] + css(t) + s[b:]
+    for selector, geometry in {
+        '.vs-num-wrap': {'gap': 'var(--k-space-historyUnitGap)'},
+        '#dashboard-view .editor-footer button': {
+            'min-height': 'var(--k-control-editorFooterHeight)',
+            'height': 'var(--k-control-editorFooterHeight)',
+            'padding': '0 var(--k-space-editorFooterButtonInset)',
+        },
+    }.items():
+        # Rewrite only geometry in the original rule. Keep its scope, order and typography.
+        def bind_geometry(match):
+            other = [item.strip() for item in match[1].split(';')
+                     if item.strip() and item.partition(':')[0].strip() not in geometry]
+            declarations = other + [f'{key}:{value}' for key, value in geometry.items()]
+            return selector + ' { ' + '; '.join(declarations) + '; }'
+
+        s, count = re.subn(re.escape(selector) + r'\s*\{([^{}]*)\}', bind_geometry, s)
+        if count != 1:
+            sys.exit(f'expected one H5 rule for {selector}, found {count}')
     palettes = theme_palettes(t, variants)
     lines = [PRESETS_START]
     roots = ':where(body,#access-view,#standards-view,#settings-view,#vault-settings-view)'

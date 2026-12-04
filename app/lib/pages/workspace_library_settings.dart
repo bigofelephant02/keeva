@@ -799,7 +799,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
             Text(label, style: ui.style(KTypeTokens.settingsRowTitle)),
             Row(
               mainAxisSize: MainAxisSize.min,
-              spacing: KSpace.related,
+              spacing: KSpace.historyUnitGap,
               children: [
                 SizedBox(width: KControlShared.numberFieldWidth, child: input),
                 Flexible(

@@ -90,7 +90,7 @@ class VaultInfoPanel extends StatelessWidget {
               'KDBX 4.$minor',
               style: ui
                   .style(KTypeTokens.infoValue, color: colors.onTealC)
-                  .copyWith(fontWeight: FontWeight.w600),
+                  .copyWith(fontWeight: KTypeTokens.semibold),
             ),
           );
 

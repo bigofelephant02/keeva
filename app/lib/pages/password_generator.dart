@@ -368,7 +368,7 @@ class _PasswordGeneratorPanelState extends State<PasswordGeneratorPanel> {
                       .style(ui.type.fieldLabel, color: c.primary)
                       .copyWith(
                         fontFeatures: const [FontFeature.tabularFigures()],
-                        fontWeight: FontWeight.w600,
+                        fontWeight: KTypeTokens.semibold,
                       ),
                 ),
               ],

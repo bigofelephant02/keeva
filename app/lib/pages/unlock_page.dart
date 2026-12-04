@@ -143,10 +143,9 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   /// 冷启动淡入，加载/欢迎/解锁/新建之间交叉淡入，避免一闪而过的硬切。
   /// 减少动态效果时不做动画。
   // 闪屏最短停留，避免 Rust 读得快时一闪而过。
-  static const _splashMin = Duration(milliseconds: 600);
   // 用动画控制器计时（而非 Timer），停留期间持续出帧，pumpAndSettle 也能等到它结束。
   late final AnimationController _hold =
-      AnimationController(vsync: this, duration: _splashMin)
+      AnimationController(vsync: this, duration: KDurations.splashHold)
         ..forward().whenCompleteOrCancel(() {
           if (mounted) setState(() => _splashHold = false);
         });
@@ -155,7 +154,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   /// 开场时标志移到表单位置，表单随后淡入。
   late final AnimationController _intro = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 700),
+    duration: KDurations.logoTravel,
   );
   bool _introStarted = false;
   final _formLogo = GlobalKey();
@@ -182,9 +181,11 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
           final done = !splash && _introDone(context);
           final t = splash ? 0.0 : (still ? 1.0 : _intro.value);
           final fly = Curves.easeInOutCubic.transform(t);
-          final formT = Curves.easeOut.transform(
-            ((t - 0.4) / 0.6).clamp(0.0, 1.0),
-          );
+          final formT = const Interval(
+            KBrand.formRevealStartFraction,
+            1,
+            curve: Curves.easeOut,
+          ).transform(t);
           final start = Rect.fromCenter(
             center: box.biggest.center(Offset.zero),
             width: KBrand.markSplash,
@@ -222,12 +223,14 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                       key: const Key('splash'),
                       // 闪屏出现：轻微放大淡入。
                       tween: Tween(begin: 0, end: 1),
-                      duration: Duration(milliseconds: still ? 0 : 400),
+                      duration: still ? Duration.zero : KDurations.logoFade,
                       curve: Curves.easeOutCubic,
                       builder: (context, a, child) => Opacity(
                         opacity: a,
                         child: Transform.scale(
-                          scale: 0.92 + 0.08 * a,
+                          scale:
+                              KBrand.splashStartScale +
+                              (1 - KBrand.splashStartScale) * a,
                           child: child,
                         ),
                       ),
@@ -1003,7 +1006,7 @@ class _RecoveryCard extends StatelessWidget {
                     copy.title,
                     style: ui
                         .style(ui.type.control, color: ink)
-                        .copyWith(fontWeight: FontWeight.w600),
+                        .copyWith(fontWeight: KTypeTokens.semibold),
                   ),
                   const SizedBox(height: 2),
                   Text(

@@ -504,6 +504,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
     key: const Key('workspace-draft-save'),
     kind: KButtonKind.primary,
     capsule: true,
+    editorFooter: !widget.compact,
     reserveLabel: widget.compact ? null : '重试保存',
     busy: _saving,
     onPressed:
@@ -875,6 +876,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                                   '取消',
                                   key: const Key('workspace-draft-cancel'),
                                   capsule: true,
+                                  editorFooter: true,
                                   kind: KButtonKind.secondary,
                                   onPressed: _busy ? null : cancel,
                                 ),

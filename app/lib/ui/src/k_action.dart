@@ -243,6 +243,7 @@ class KButton extends StatelessWidget {
     this.busy = false,
     this.form = false,
     this.compact = false,
+    this.editorFooter = false,
     this.confirmation = false,
     this.textRole,
     this.invertOnHover = false,
@@ -265,6 +266,7 @@ class KButton extends StatelessWidget {
   final bool busy,
       form,
       compact,
+      editorFooter,
       confirmation,
       autofocus,
       invertOnHover,
@@ -377,7 +379,7 @@ class KButton extends StatelessWidget {
           shadow: face?.boxShadow,
           child: _body(context, ui, inverted ? c.onPrimary : ink),
         );
-        if (compact) {
+        if (compact || editorFooter) {
           surface = ConstrainedBox(
             constraints: BoxConstraints(minHeight: ui.metrics.target),
             child: Center(widthFactor: 1, heightFactor: 1, child: surface),
@@ -495,6 +497,12 @@ class KButton extends StatelessWidget {
             line + 2 * m.buttonPadV,
           )
         : ui.actionExtent;
+    final padding = editorFooter
+        ? const EdgeInsets.symmetric(horizontal: KSpace.editorFooterButtonInset)
+        : EdgeInsets.symmetric(
+            horizontal: confirmation ? KSpace.lg : m.buttonPadH,
+            vertical: compact ? KSpace.xs : m.buttonPadV,
+          );
     final labelText = Text(
       label,
       style: textStyle,
@@ -549,15 +557,14 @@ class KButton extends StatelessWidget {
             : KControlShared.buttonMinWidth,
         minHeight: form
             ? ui.fieldExtent
+            : editorFooter
+            ? m.editorFooterHeight
             : compact
             ? KControlShared.tonalFace
             : extent,
       ),
       child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: confirmation ? KSpace.lg : m.buttonPadH,
-          vertical: compact ? KSpace.xs : m.buttonPadV,
-        ),
+        padding: padding,
         child: Center(
           widthFactor: 1,
           heightFactor: 1,

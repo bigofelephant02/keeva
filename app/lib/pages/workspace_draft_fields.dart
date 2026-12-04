@@ -230,7 +230,7 @@ class _DraftFieldRow extends StatelessWidget {
             label,
             style: ui
                 .style(ui.type.fieldLabel, color: ui.colors.onSurfaceVariant)
-                .copyWith(fontWeight: FontWeight.w500),
+                .copyWith(fontWeight: KTypeTokens.medium),
           )
         : _DraftText(
             identity: (identity, true),

@@ -743,6 +743,8 @@ abstract final class KSpace {
   static const double listSectionTop = 13.0;
   static const double settingsCredentialFieldGap = 5.0;
   static const double settingsCredentialCardInset = 14.0;
+  static const double historyUnitGap = 6.0;
+  static const double editorFooterButtonInset = 18.0;
 }
 
 /// 圆角。
@@ -996,6 +998,10 @@ abstract final class KStateOpacity {
   static const double choiceSelected = 0.78;
   static const double choiceFill = 0.9;
   static const double settingsDetailSurface = 0.28;
+  static const double navigationDivider = 0.6;
+  static const double historyListFill = 0.62;
+  static const double emptyMarkFill = 0.62;
+  static const double emptyMarkOutline = 0.48;
 }
 
 /// 布局宽度档下限（Material 3 窗口尺寸分级）。
@@ -1028,6 +1034,9 @@ abstract final class KLayout {
   static const double settingsNameInputMax = 300.0;
   static const double settingsPaletteSwatchHeight = 13.0;
   static const double settingsFeedbackMaxFraction = 0.36;
+  static const double tagMenuViewportFraction = 0.6;
+  static const double tagSheetViewportFraction = 0.65;
+  static const double entrySubtitleGroupFraction = 0.46;
 }
 
 /// 原生窗口内容区尺寸。
@@ -1050,6 +1059,8 @@ abstract final class KBrand {
   static const double markRadiusSplash = 18.0;
   static const double introRise = 8.0;
   static const double markFormCompact = 48.0;
+  static const double formRevealStartFraction = 0.4;
+  static const double splashStartScale = 0.92;
 }
 
 /// 信息浮层几何。
@@ -1111,6 +1122,9 @@ abstract final class KDurations {
   static const actionToast = Duration(milliseconds: 8000);
   static const fieldCopied = Duration(milliseconds: 1200);
   static const press = Duration(milliseconds: 140);
+  static const splashHold = Duration(milliseconds: 600);
+  static const logoTravel = Duration(milliseconds: 700);
+  static const logoFade = Duration(milliseconds: 400);
 }
 
 /// 与输入方式无关的控件几何。
@@ -1187,6 +1201,7 @@ class KControlMetrics {
     required this.buttonPadV,
     required this.fieldPadH,
     required this.fieldPadV,
+    required this.editorFooterHeight,
   });
   final double target;
   final double field;
@@ -1203,6 +1218,7 @@ class KControlMetrics {
   final double buttonPadV;
   final double fieldPadH;
   final double fieldPadV;
+  final double editorFooterHeight;
   static const pointer = KControlMetrics._(
     target: 36.0,
     field: 40.0,
@@ -1219,6 +1235,7 @@ class KControlMetrics {
     buttonPadV: 8.0,
     fieldPadH: 12.0,
     fieldPadV: 8.0,
+    editorFooterHeight: 34.0,
   );
   static const touch = KControlMetrics._(
     target: 44.0,
@@ -1236,6 +1253,7 @@ class KControlMetrics {
     buttonPadV: 11.0,
     fieldPadH: 12.0,
     fieldPadV: 11.0,
+    editorFooterHeight: 44.0,
   );
 }
 

@@ -1071,12 +1071,14 @@ class _EmptyReader extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: ui.liquid
-                      ? c.surface.withValues(alpha: .62)
+                      ? c.surface.withValues(alpha: KStateOpacity.emptyMarkFill)
                       : c.containerHigh,
                   borderRadius: BorderRadius.circular(KRadius.emptyMark),
                   border: Border.all(
                     color: ui.liquid
-                        ? c.outline.withValues(alpha: .48)
+                        ? c.outline.withValues(
+                            alpha: KStateOpacity.emptyMarkOutline,
+                          )
                         : c.outline,
                   ),
                 ),

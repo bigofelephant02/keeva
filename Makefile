@@ -17,6 +17,7 @@ check-tokens:
 	fenv exec python3 tools/gen_tokens.py --check
 
 check-ui:
+	fenv exec python3 tools/test_check_ui.py
 	fenv exec python3 tools/check_ui.py
 
 check-rust:

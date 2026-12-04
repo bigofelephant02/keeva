@@ -443,7 +443,7 @@ class _WorkspaceFieldsHeading extends StatelessWidget {
               '字段',
               style: ui
                   .style(ui.type.control, color: ui.colors.onSurfaceVariant)
-                  .copyWith(fontWeight: FontWeight.w500),
+                  .copyWith(fontWeight: KTypeTokens.medium),
             ),
           ),
           ?trailing,
