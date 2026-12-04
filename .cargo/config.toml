@@ -1,4 +1,0 @@
-[env]
-# Rust tests share process-wide registries, the real keychain and the
-# panic boundary that invalidates every host; run them serially.
-RUST_TEST_THREADS = "1"

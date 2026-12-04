@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420">
-  <rect width="640" height="420" fill="#f4f6f2"/>
-  <circle cx="616" cy="20" r="180" fill="#e5eddf"/>
-  <circle cx="6" cy="440" r="170" fill="#e9efe4"/>
-  <text x="320" y="65" text-anchor="middle" font-family="-apple-system,Helvetica Neue,sans-serif" font-size="30" font-weight="600" fill="#263d31">Keelune</text>
-  <text x="320" y="101" text-anchor="middle" font-family="PingFang SC,sans-serif" font-size="16" fill="#526258">拖动 Keelune 到“应用程序”，完成安装</text>
-  <path d="M282 200h70m-13-13 13 13-13 13" fill="none" stroke="#708b71" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="320" y="351" text-anchor="middle" font-family="PingFang SC,sans-serif" font-size="14" fill="#657469">你的密码，留在你的 Mac。</text>
-</svg>
