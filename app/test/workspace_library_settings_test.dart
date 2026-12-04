@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/workspace_library_settings.dart';
@@ -157,6 +158,29 @@ void main() {
       api.settingsEdits.last,
       const LibrarySettingsEditView(historyMaxItems: 1),
     );
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('窄屏放大字体后历史上限单位完整显示在一行', (t) async {
+    await mountLibrarySettings(
+      t,
+      api,
+      section: 'history',
+      size: const Size(320, 640),
+      textScale: 1.3,
+    );
+    for (final unit in ['个版本', 'MiB']) {
+      final paragraph = t.renderObject<RenderParagraph>(find.text(unit));
+      expect(paragraph.textScaler.scale(10), 13);
+      final boxes = paragraph.getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: unit.length),
+      );
+      expect(boxes.map((box) => box.top).toSet(), hasLength(1), reason: unit);
+      expect(
+        paragraph.size.width,
+        greaterThanOrEqualTo(paragraph.getMaxIntrinsicWidth(double.infinity)),
+      );
+    }
     expect(t.takeException(), isNull);
   });
 

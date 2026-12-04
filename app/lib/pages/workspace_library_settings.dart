@@ -786,16 +786,22 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
         }
       },
     );
-    return _row(
-      ui,
-      label,
-      unit == null
-          ? input
-          : Row(
+    if (unit == null) return _row(ui, label, input, name: true);
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
+      child: Padding(
+        padding: ui.settingsRowPadding,
+        child: OverflowBar(
+          alignment: MainAxisAlignment.spaceBetween,
+          spacing: KSpace.md,
+          overflowSpacing: KSpace.xs,
+          children: [
+            Text(label, style: ui.style(KTypeTokens.settingsRowTitle)),
+            Row(
               mainAxisSize: MainAxisSize.min,
+              spacing: KSpace.related,
               children: [
                 SizedBox(width: KControlShared.numberFieldWidth, child: input),
-                const SizedBox(width: KSpace.related),
                 Flexible(
                   child: Text(
                     unit,
@@ -807,7 +813,9 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
                 ),
               ],
             ),
-      name: field == _Field.name,
+          ],
+        ),
+      ),
     );
   }
 

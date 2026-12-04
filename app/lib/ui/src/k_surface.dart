@@ -509,8 +509,8 @@ class KDialogShell extends StatelessWidget {
     required this.child,
   });
 
-  final String? title, subtitle, semanticLabel;
-  final Widget? leading, trailing, footer;
+  final String? title, semanticLabel;
+  final Widget? subtitle, leading, trailing, footer;
   final VoidCallback? onClose;
   final Key? closeKey;
   final String closeLabel;
@@ -533,14 +533,7 @@ class KDialogShell extends StatelessWidget {
             children: [
               if (title != null)
                 Text(title!, style: ui.style(KTypeTokens.dialogTitle)),
-              if (subtitle != null)
-                Text(
-                  subtitle!,
-                  style: ui.style(
-                    ui.type.caption,
-                    color: ui.colors.onSurfaceVariant,
-                  ),
-                ),
+              ?subtitle,
             ],
           ),
         ),

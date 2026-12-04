@@ -549,7 +549,10 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
         ui.colors.blueC,
         ui.colors.onBlueC,
       ),
-      subtitle: widget.request.title,
+      subtitle: switch (widget.request.title) {
+        final title? => _HistoryEntryTitle(title: title),
+        null => null,
+      },
       maxWidth: KReadMedia.historyWidth,
       maxHeight: KReadMedia.historyHeight,
       scrollable: false,
@@ -657,6 +660,70 @@ class _WorkspaceHistoryPanelState extends State<_WorkspaceHistoryPanel> {
       ],
     );
   }
+}
+
+class _HistoryEntryTitle extends StatefulWidget {
+  const _HistoryEntryTitle({required this.title});
+
+  final String title;
+
+  @override
+  State<_HistoryEntryTitle> createState() => _HistoryEntryTitleState();
+}
+
+class _HistoryEntryTitleState extends State<_HistoryEntryTitle> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final ui = KUi.of(context);
+      final style = ui.style(
+        ui.type.caption,
+        color: ui.colors.onSurfaceVariant,
+      );
+      const previewLines = 2;
+      final metrics = TextPainter(
+        text: TextSpan(text: widget.title, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: previewLines,
+      )..layout(maxWidth: box.maxWidth);
+      final truncated = metrics.didExceedMaxLines;
+      final expandedHeight = 4 * metrics.preferredLineHeight;
+      metrics.dispose();
+      if (!truncated) return Text(widget.title, style: style);
+      final action = _expanded ? '收起标题' : '查看完整标题';
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_expanded)
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: expandedHeight),
+              child: SingleChildScrollView(
+                primary: false,
+                child: Text(widget.title, style: style),
+              ),
+            )
+          else
+            Text(
+              widget.title,
+              style: style,
+              maxLines: previewLines,
+              overflow: TextOverflow.ellipsis,
+            ),
+          KListAction(
+            label: action,
+            onPressed: () => setState(() => _expanded = !_expanded),
+            child: Text(
+              action,
+              style: ui.style(ui.type.control, color: ui.colors.primary),
+            ),
+          ),
+        ],
+      );
+    },
+  );
 }
 
 String _historyDate(WorkspaceHistoryVersionView version) {

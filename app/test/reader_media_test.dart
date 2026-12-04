@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/totp.dart';
+import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_media.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
@@ -12,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/reader_media_fixture.dart';
 import 'support/structure_fixture.dart';
+import 'support/workspace_fixture.dart';
 import 'support/workspace_harness.dart';
 
 Future<void> _openImagePreview(WidgetTester t, Finder ready) async {
@@ -247,6 +249,64 @@ void main() {
     expect(workspaceKey('workspace-history-detail'), findsNothing);
     await tapWorkspace(t, 'workspace-media-close');
     expect(find.byType(KDialogShell), findsNothing);
+  });
+
+  testWidgets('长标题可完整查看且首个历史版本可选', (t) async {
+    final title = '${'甲' * 767}乙';
+    api.browseReply = (call) => workspacePage(
+      selectedMatches: call.selectedId != null,
+      entries: [
+        BrowseEntryView(
+          id: 'synthetic',
+          title: title,
+          groupId: 'root',
+          titleSection: 'J',
+          groupName: '合成分组',
+          favorite: false,
+          recycled: false,
+          safeNote: false,
+        ),
+      ],
+    );
+    await mountWorkspace(t, api, size: const Size(700, 600), textScale: 1.3);
+    await tapWorkspace(t, 'entry-synthetic');
+    await t.scrollUntilVisible(
+      workspaceKey('workspace-history'),
+      320,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const PageStorageKey('reader-synthetic')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tapWorkspace(t, 'workspace-history');
+    expect(workspaceKey('history-version-0').hitTestable(), findsOneWidget);
+    await t.tap(find.text('查看完整标题'));
+    await t.pumpAndSettle();
+    final fullTitle = find.descendant(
+      of: find.byType(KDialogShell),
+      matching: find.byWidgetPredicate(
+        (w) => w is Text && w.data == title && w.maxLines == null,
+      ),
+    );
+    final scrollable = Scrollable.of(t.element(fullTitle));
+    expect(scrollable.position.maxScrollExtent, greaterThan(0));
+    final titleViewport = find
+        .ancestor(of: fullTitle, matching: find.byType(SingleChildScrollView))
+        .first;
+    await t.drag(titleViewport, const Offset(0, -2000));
+    await t.pumpAndSettle();
+    expect(scrollable.position.extentAfter, 0);
+    expect(workspaceKey('history-version-0').hitTestable(), findsOneWidget);
+    await t.tap(find.text('收起标题'));
+    await t.pumpAndSettle();
+    await tapWorkspace(t, 'history-version-1');
+    final firstVersion = workspaceKey('history-version-0').hitTestable();
+    expect(t.widget<KListAction>(firstVersion).selected, isFalse);
+    await t.tap(firstVersion);
+    await t.pumpAndSettle();
+    expect(t.widget<KListAction>(firstVersion).selected, isTrue);
   });
 
   testWidgets('手机先显示版本列表，返回版本列表仍能选择前一个版本', (t) async {

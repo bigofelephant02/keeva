@@ -113,44 +113,62 @@ class _WorkspaceRelatedFieldsState extends State<_WorkspaceRelatedFields>
 
     return Padding(
       padding: EdgeInsets.symmetric(vertical: _workspaceFieldRowInset(context)),
-      child: Row(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: KSpace.sm,
+        runSpacing: KSpace.xs,
         children: [
-          _workspaceFieldBadge(
-            context,
-            const IdentityGlyphIcon(IdentityGlyph.timer),
-            colors.tealC,
-            colors.onTealC,
-          ),
-          const SizedBox(width: KSpace.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('一次性验证码', style: labelStyle),
-                Text(display, style: codeStyle),
-              ],
-            ),
-          ),
-          const SizedBox(width: KSpace.sm),
-          Stack(
-            alignment: AlignmentDirectional.centerEnd,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: KSpace.sm,
             children: [
-              ExcludeSemantics(
-                child: Opacity(
-                  opacity: 0,
-                  child: Text('剩 000 秒', style: timerStyle),
+              _workspaceFieldBadge(
+                context,
+                const IdentityGlyphIcon(IdentityGlyph.timer),
+                colors.tealC,
+                colors.onTealC,
+              ),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('一次性验证码', style: labelStyle),
+                    Text(display, style: codeStyle),
+                  ],
                 ),
               ),
-              Text('剩 $amount 秒', style: timerStyle),
             ],
           ),
-          const SizedBox(width: KSpace.sm),
-          _ReaderCopyAction(
-            actionKey: const Key('workspace-copy-totp'),
-            label: '复制验证码',
-            onCopy: () => widget.host.run(
-              workspaceCopyTotp(session: widget.session, id: widget.entryId),
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: KSpace.sm,
+            children: [
+              Flexible(
+                child: Stack(
+                  alignment: AlignmentDirectional.centerEnd,
+                  children: [
+                    ExcludeSemantics(
+                      child: Opacity(
+                        opacity: 0,
+                        child: Text('剩 000 秒', style: timerStyle),
+                      ),
+                    ),
+                    Text('剩 $amount 秒', style: timerStyle),
+                  ],
+                ),
+              ),
+              _ReaderCopyAction(
+                actionKey: const Key('workspace-copy-totp'),
+                label: '复制验证码',
+                onCopy: () => widget.host.run(
+                  workspaceCopyTotp(
+                    session: widget.session,
+                    id: widget.entryId,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
