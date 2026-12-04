@@ -556,7 +556,7 @@ class _DraftTextPromptState extends State<_DraftTextPrompt> {
       reserveValidationSpace: false,
       autofocus: true,
       obscure: widget.obscure,
-      error: _error ? '请检查${widget.field}' : null,
+      error: _error ? '${widget.field}格式无效' : null,
       onChanged: (_) => setState(() => _error = false),
       onSubmitted: (_) => _submit(),
     ),
@@ -807,12 +807,17 @@ class _DraftGroupPickerState extends State<_DraftGroupPicker> {
               ),
             ],
           ),
-          if (_children == null)
+          if (_children == null) ...[
+            Text(
+              '无法读取分组列表',
+              style: ui.style(ui.type.caption, color: ui.colors.error),
+            ),
             KButton(
               '重试',
               onPressed: () =>
                   setState(() => _read(_id, _name, fromParent: _parent)),
             ),
+          ],
           for (final child in _children ?? const <GroupNodeView>[])
             _WorkspaceGroupPickerRow(
               name: child.name,

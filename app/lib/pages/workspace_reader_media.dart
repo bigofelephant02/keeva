@@ -152,9 +152,13 @@ class _WorkspaceReaderMediaState extends State<_WorkspaceReaderMedia> {
                   ),
             ],
           ),
-          if (_error != null)
-            KButton('重试读取附件和历史', onPressed: () => setState(_load))
-          else if (_versions.isEmpty)
+          if (_error case final error?) ...[
+            Text(
+              errorText(error),
+              style: ui.style(ui.type.caption, color: c.error),
+            ),
+            KButton('重试读取附件和历史', onPressed: () => setState(_load)),
+          ] else if (_versions.isEmpty)
             Semantics(
               key: const Key('workspace-history'),
               label: '条目历史，$count',
@@ -1065,11 +1069,11 @@ class _WorkspaceAttachmentPreviewState
         ),
       );
     }
-    if (_decoding) return const _WorkspaceMessage('正在解码图片');
+    if (_decoding) return const _WorkspaceMessage('正在加载图片');
     if (_decodeFailed) {
       return const KeyedSubtree(
         key: Key('workspace-attachment-decode-error'),
-        child: _WorkspaceMessage('无法解码此图片'),
+        child: _WorkspaceMessage('无法显示此图片'),
       );
     }
     final error = _error;

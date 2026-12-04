@@ -1272,8 +1272,7 @@ void main() {
       _v('b'),
     ]);
     expect(find.text('需要文件访问权限'), findsOneWidget);
-    expect(find.text('需要重新授权此文件'), findsOneWidget);
-    expect(find.text('选择原密码库文件以恢复访问权限。'), findsOneWidget);
+    expect(find.text('Keelune 无权读取此密码库。'), findsOneWidget);
     expect(find.text('a.kdbx'), findsOneWidget);
     expectUnlockFormHidden();
     expect(recoveryOrder(tester), ['reauthorize']);
@@ -1295,16 +1294,14 @@ void main() {
     expect(find.byKey(const Key('reauthorize')), findsNothing);
     expect(recoveryOrder(tester), ['retry', 'reselect']);
     expect(find.text('找不到密码库文件'), findsOneWidget);
-    expect(find.text('找不到这个文件'), findsOneWidget);
-    expect(find.text('原文件可能已移动或删除，可重试或重选。'), findsOneWidget);
+    expect(find.text('原文件可能已移动或删除。'), findsOneWidget);
     expectUnlockFormHidden();
   });
 
   testWidgets('文件无法读取：显示原因和恢复操作，不显示解锁表单', (tester) async {
     await pump(tester, [_v('a', unavailable: true)]);
     expect(find.text('无法读取密码库'), findsOneWidget);
-    expect(find.text('当前文件无法读取'), findsOneWidget);
-    expect(find.text('检查磁盘或同步状态后重试，或重新选择。'), findsOneWidget);
+    expect(find.text('请检查磁盘或同步状态。'), findsOneWidget);
     expectUnlockFormHidden();
   });
 

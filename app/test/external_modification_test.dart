@@ -63,7 +63,7 @@ void main() {
         expect(find.byType(ModalBarrier), findsNWidgets(barriers));
         final action = find.descendant(
           of: banner,
-          matching: find.text(reload ? '重新加载最新库' : '放弃修改'),
+          matching: find.text(reload ? '重新加载密码库' : '放弃修改'),
         );
         await t.ensureVisible(action);
         await t.tap(action);
@@ -75,7 +75,7 @@ void main() {
         } else {
           expect(api.discarded, hasLength(1));
           expect(api.reloaded, isEmpty);
-          expect(find.text('重新加载最新库'), findsOneWidget);
+          expect(find.text('重新加载密码库'), findsOneWidget);
           final rect = t.getRect(banner);
           expect(rect.top, KSpace.md);
           expect(rect.left, KSpace.md);

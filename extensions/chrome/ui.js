@@ -74,7 +74,7 @@
     const input = node('input', 'kl-search');
     input.type = 'search';
     input.placeholder = '搜索标题或用户名';
-    input.setAttribute('aria-label', '搜索条目标题或用户名');
+    input.setAttribute('aria-label', input.placeholder);
     input.autocomplete = 'off';
     input.spellcheck = false;
     const results = node('div', 'kl-results');
@@ -217,17 +217,17 @@
             if (first === close) first = row;
           }
           if (first === close) {
-            results.append(node('p', 'kl-description', search ? '没有搜索结果。请尝试其他标题或用户名。' : '没有匹配的条目。可搜索标题或用户名。'));
+            results.append(node('p', 'kl-description', search ? '没有搜索结果' : '没有匹配的账号'));
             first = input;
           }
           break;
         }
         case 'confirmation': {
-          notice('确认目标来源', '请核对接收信息的网站。');
+          notice('核对接收信息的网站');
           if (view.topOrigin && view.topOrigin !== view.targetOrigin) {
             body.append(node('small', 'kl-group', '顶层来源'), node('bdi', 'kl-destination', view.topOrigin));
           }
-          body.append(node('small', 'kl-group', '接收信息的来源'));
+          body.append(node('small', 'kl-group', '目标来源'));
           const destination = node('bdi', 'kl-destination', view.targetOrigin);
           destination.dir = 'ltr';
           body.append(destination);
@@ -240,12 +240,12 @@
         }
         case 'connecting': notice('正在连接 Keelune…', ''); break;
         case 'unpaired':
-          notice('Chrome 扩展未配对', '开始配对后，请在 Keelune 中核对配对码。');
+          notice('Chrome 扩展未配对');
           first = button('开始配对', () => request('approve'), 'kl-primary');
           actions(first);
           break;
         case 'pairing': {
-          notice('核对配对码', view.approved ? '请在 Keelune 中完成确认。' : '请核对 Keelune 和扩展中显示的六位配对码。');
+          notice(view.approved ? '请在 Keelune 中完成确认。' : '核对 Keelune 与扩展的配对码');
           const items = [];
           if (view.pairingId && options.cancelPairing) {
             first = button('取消配对', () => request('cancelPairing', { pairingId: view.pairingId }));
@@ -268,23 +268,23 @@
           actions(first);
           break;
         case 'locked':
-          notice('密码库已锁定', '解锁后可选择要填写的条目。');
-          first = button('唤醒 Keelune', () => request('unlock'), 'kl-primary');
+          notice('密码库已锁定');
+          first = button('打开 Keelune', () => request('unlock'), 'kl-primary');
           actions(first);
           break;
         case 'offline':
-          notice('Keelune 未运行', '打开 Keelune 后，再试一次。');
+          notice('Keelune 未运行', '请先打开 Keelune');
           first = button('重试连接', () => request('retry'));
           actions(first);
           break;
         case 'revoked':
-          notice('配对已撤销', '再次配对后，此浏览器才能请求账号。');
+          notice('配对已撤销');
           first = button('重新配对', () => request('approve'));
           actions(first);
           break;
-        case 'unsupported': notice('此页面不支持填充', '请在受支持的登录表单中使用自动填充。'); break;
+        case 'unsupported': notice('此页面不支持填充'); break;
         case 'busy':
-          notice('Keelune 正忙', '请稍后重试。');
+          notice('Keelune 正忙');
           first = button('重试', () => request('retry'));
           actions(first);
           break;

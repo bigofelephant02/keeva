@@ -35,7 +35,7 @@ String errorText(OpenErrorView? e) => switch (e) {
   OpenErrorView.notKdbx => '所选文件不是可读取的密码库。',
   OpenErrorView.unsupportedVersion => '只支持 KDBX 4.0 和 4.1。',
   OpenErrorView.tooLarge => '所选密码库超过可处理的大小。',
-  OpenErrorView.passwordTooLong => '密码太长。',
+  OpenErrorView.passwordTooLong => '主密码超出长度限制。',
   OpenErrorView.resourceLimit => '打开此密码库所需资源超过限制。',
   OpenErrorView.corrupted => '密码库文件结构损坏。',
   OpenErrorView.notFound => '找不到这个密码库文件。',
@@ -43,7 +43,7 @@ String errorText(OpenErrorView? e) => switch (e) {
   OpenErrorView.busy => '正在解锁。',
   OpenErrorView.staleSession => '密码库已锁定。',
   OpenErrorView.noSuchItem => '条目不存在。',
-  OpenErrorView.invalidWebsite => '网址无效',
+  OpenErrorView.invalidWebsite => '网址无效。',
   OpenErrorView.invalidKeyFile => '密钥文件格式无效，请重新选择。',
   OpenErrorView.emptyPassword => '请输入主密码。',
   OpenErrorView.alreadyExists => '文件已存在，请选择新的文件名。',
@@ -76,24 +76,19 @@ String? lockReasonText(LockReasonView? r) => switch (r) {
 };
 
 /// 当前库的恢复文案；可执行的动作来自 Rust。
-({String heading, String title, String description}) unavailableCopy(
+({String heading, String description}) unavailableCopy(
   UnavailableReasonView? reason,
 ) => switch (reason) {
   UnavailableReasonView.permissionDenied => (
     heading: '需要文件访问权限',
-    title: '需要重新授权此文件',
-    description: '选择原密码库文件以恢复访问权限。',
+    description: 'Keelune 无权读取此密码库。',
   ),
   UnavailableReasonView.notFound => (
     heading: '找不到密码库文件',
-    title: '找不到这个文件',
-    description: '原文件可能已移动或删除，可重试或重选。',
+    description: '原文件可能已移动或删除。',
   ),
-  UnavailableReasonView.unreadable || null => (
-    heading: '无法读取密码库',
-    title: '当前文件无法读取',
-    description: '检查磁盘或同步状态后重试，或重新选择。',
-  ),
+  UnavailableReasonView.unreadable ||
+  null => (heading: '无法读取密码库', description: '请检查磁盘或同步状态。'),
 };
 
 String? accessToastText(AccessIssue issue, String? biometricName) =>
@@ -102,7 +97,7 @@ String? accessToastText(AccessIssue issue, String? biometricName) =>
       AccessIssueKind.differentFile => '所选文件与原密码库不一致。',
       AccessIssueKind.open => errorText(issue.openError),
       AccessIssueKind.unavailable => kLostText,
-      AccessIssueKind.saveFailed => '最近记录未能保存。',
+      AccessIssueKind.saveFailed => '最近记录未能保存',
       AccessIssueKind.quick => switch (issue.quickError) {
         QuickUnlockErrorView.cancelled => null,
         QuickUnlockErrorView.invalidated => '快速解锁已失效，请用主密码解锁后重新开启。',

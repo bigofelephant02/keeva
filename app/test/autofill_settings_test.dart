@@ -126,7 +126,7 @@ void main() {
     api.replyView = _view(enabled: true, authorized: true, listening: true);
     await tapSettings(t, 'autofill-directory');
     await choose(t, '授权此目录');
-    expect(find.text('本机连接服务已启动。'), findsOneWidget);
+    expect(find.text('暂无已配对的客户端。'), findsOneWidget);
     await tapSettings(t, 'autofill-directory');
     await choose(t, '取消');
     expect(api.calls.where((c) => c == 'revoke directory'), isEmpty);
@@ -134,7 +134,10 @@ void main() {
     await tapSettings(t, 'autofill-directory');
     await choose(t, '撤销授权');
     expect(api.calls.last, 'revoke directory');
-    expect(find.text('本机连接服务已停止。'), findsOneWidget);
+    expect(
+      t.widget<KSwitchRow>(settingsKey('autofill-enabled')).value,
+      isFalse,
+    );
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('已关闭自动填充时撤销目录后，回车启用自动填充', (t) async {
@@ -196,10 +199,10 @@ void main() {
       issue: const AutofillIssueView.connection(),
     );
     await open(t);
-    expect(find.text('无法连接本机自动填充服务。'), findsOneWidget);
+    expect(find.text('无法连接自动填充服务。'), findsOneWidget);
     api.replyView = _view(enabled: true, authorized: true, listening: true);
     await tapSettings(t, 'autofill-retry');
-    expect(find.text('本机连接服务已启动。'), findsOneWidget);
+    expect(find.text('暂无已配对的客户端。'), findsOneWidget);
     expect(settingsKey('autofill-retry'), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 

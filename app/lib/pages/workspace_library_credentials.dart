@@ -399,7 +399,6 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
             key: 'library-current-password',
             controller: _current,
             focusNode: _currentFocus,
-            hint: '输入当前主密码',
             onSubmitted: (_) => _newFocus.requestFocus(),
           ),
           DecoratedBox(
@@ -429,7 +428,6 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
                   _passwordField(
                     label: '确认新主密码',
                     key: 'library-confirm-password',
-                    hint: '再次输入新主密码',
                     controller: _confirmation,
                     focusNode: _confirmationFocus,
                     onSubmitted: (_) {
@@ -471,8 +469,8 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
                 ),
                 child: Text(
                   picked == null
-                      ? '先选择位置并生成密钥文件，再保存凭据。请分开保管密钥文件和密码库。'
-                      : '请保存凭据以使用此文件。放弃修改不会删除此文件。请分开保管密钥文件和密码库。',
+                      ? '请分开保管密钥文件和密码库。'
+                      : '放弃修改不会删除此文件。请分开保管密钥文件和密码库。',
                   style: ui.style(ui.type.caption, color: ui.colors.onTealC),
                 ),
               ),

@@ -46,7 +46,7 @@ final class RunnerTests: XCTestCase {
     let file = try XCTUnwrap(menus.first { $0.attribute(forName: "title")?.stringValue == "文件" })
     let items = try XCTUnwrap(file.nodes(forXPath: "items/menuItem[@title]") as? [XMLElement])
     XCTAssertEqual(items.map { $0.attribute(forName: "title")?.stringValue },
-                   ["新建条目", "保存", "新建密码库…", "打开密码库…", "当前密码库设置…", "重新加载最新库", "锁定密码库", "关闭窗口"])
+                   ["新建条目", "保存", "新建密码库…", "打开密码库…", "当前密码库设置…", "重新加载密码库", "锁定密码库", "关闭窗口"])
     XCTAssertEqual(items.map { $0.attribute(forName: "keyEquivalent")?.stringValue ?? "" },
                    ["n", "s", "N", "o", "", "", "l", "w"])
     let edit = try XCTUnwrap(menus.first { $0.attribute(forName: "title")?.stringValue == "编辑" })

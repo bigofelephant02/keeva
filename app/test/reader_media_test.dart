@@ -437,7 +437,7 @@ void main() {
     await tapWorkspace(t, 'entry-synthetic');
     final error = workspaceKey('workspace-attachment-decode-error');
     await _openImagePreview(t, error);
-    expect(error, findsOneWidget);
+    expect(find.text('无法显示此图片'), findsOneWidget);
     expect(workspaceKey('workspace-attachment-image'), findsNothing);
     expect(api.imagePreviewBytes, everyElement(0));
     expect(t.takeException(), isNull);

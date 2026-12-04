@@ -92,10 +92,10 @@ const _materialLabels = {
 };
 
 const _packs = {
-  IconPackView.solar: (KIconPack.solar, '① Solar 双层'),
-  IconPackView.phosphor: (KIconPack.phosphor, '② Phosphor 双色'),
-  IconPackView.mingcute: (KIconPack.mingcute, '③ MingCute 柔润'),
-  IconPackView.hugeicons: (KIconPack.hugeicons, '④ Hugeicons'),
+  IconPackView.solar: (KIconPack.solar, 'Solar 双层'),
+  IconPackView.phosphor: (KIconPack.phosphor, 'Phosphor 双色'),
+  IconPackView.mingcute: (KIconPack.mingcute, 'MingCute 柔润'),
+  IconPackView.hugeicons: (KIconPack.hugeicons, 'Hugeicons'),
 };
 
 class AppSettingsPageState extends State<AppSettingsPage> {
@@ -206,10 +206,6 @@ class AppSettingsPageState extends State<AppSettingsPage> {
     switch (e) {
       case EventView_QuickUnlockEnabled():
         _busy = false;
-        _toast(
-          method == null ? '已开启快速解锁。' : '已开启 $method 解锁。',
-          tone: KToastTone.success,
-        );
       case EventView_QuickUnlockEnableFailed(:final error):
         _busy = false;
         _toast(switch (error) {
@@ -492,7 +488,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
             _categoryGroup(
               ui,
               compact,
-              '当前库 · ${library.name ?? _access.target!.label}',
+              '当前密码库 · ${library.name ?? _access.target!.label}',
               _Category.values.where((c) => c.section != null),
               readOnly: !_writable,
             ),

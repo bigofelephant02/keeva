@@ -80,7 +80,7 @@ void main() {
     api.websiteError = OpenErrorView.invalidWebsite;
     await tapWorkspace(t, 'workspace-open-website');
     expect(api.websiteRequests.single, ('fixture-session', 'synthetic'));
-    expect(find.text('网址无效'), findsOneWidget);
+    expect(find.text('网址无效。'), findsOneWidget);
     expect(workspaceKey('copy-URL'), findsOneWidget);
   });
 

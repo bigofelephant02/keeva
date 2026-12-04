@@ -36,9 +36,9 @@ void main() {
     await _mount(t, page);
     final desktopMark = mark();
     final desktopGap = titleGap();
-    final subtitle = t.getRect(find.text('管理本地密码库'));
+    final title = t.getRect(find.text('Keelune'));
     final open = t.getRect(find.byKey(const Key('open')));
-    expect(open.top - subtitle.bottom, greaterThan(subtitle.height));
+    expect(open.top - title.bottom, closeTo(KSpace.welcomeActionGap, 1));
     t.view.physicalSize = const Size(390, 850);
     await t.pumpAndSettle();
     expect(mark().width, lessThan(desktopMark.width));

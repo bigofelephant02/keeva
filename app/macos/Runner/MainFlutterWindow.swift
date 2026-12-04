@@ -754,7 +754,7 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
   private func ipcOperation(_ result: @escaping FlutterResult, _ work: @escaping (LocalIPC) throws -> Void) {
     let main = (NSApp.delegate as? AppDelegate)?.mainFlutterWindow as? MainFlutterWindow
     guard let service = main?.platform?.ipcSubscription?.service else {
-      return result(FlutterError(code: "unavailable", message: "IPC event receiver unavailable", details: nil))
+      return result(FlutterError(code: "unavailable", message: nil, details: nil))
     }
     Self.fileOperation(result, on: Self.ipcQueue) {
       try work(service)

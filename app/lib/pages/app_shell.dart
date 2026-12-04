@@ -270,10 +270,10 @@ class AppShellState extends State<AppShell> {
       case EventView_WebsiteOpenFailed():
         KStatusToast.show(context, '无法打开网址', tone: KToastTone.error);
       case EventView_ClipboardCleared():
-        KStatusToast.show(context, '剪贴板已清除。', tone: KToastTone.success);
+        KStatusToast.show(context, '剪贴板已清除', tone: KToastTone.success);
       case EventView_RecentSaveFailed() ||
           EventView_Save(event: SaveEventView_RecentSaveFailed()):
-        KStatusToast.show(context, '最近记录未能保存。', tone: KToastTone.error);
+        KStatusToast.show(context, '最近记录未能保存', tone: KToastTone.error);
       case EventView_Unlocked() ||
           EventView_Save() ||
           EventView_AttachmentPicker() ||

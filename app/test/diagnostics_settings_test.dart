@@ -214,7 +214,7 @@ void main() {
     expect(await settings.canLeave(), isTrue);
     expectLogActions(tester, enabled: true);
     expect(toggle(tester).value, isFalse);
-    expect(find.textContaining('已取消'), findsOneWidget);
+    expect(find.textContaining('已取消'), findsNothing);
   });
 
   for (final (outcome, feedback) in [
@@ -308,7 +308,10 @@ void main() {
         expect(api.clears, 1);
         expectLogActions(tester, enabled: failure);
         expect(toggle(tester).value, isTrue);
-        expect(find.textContaining(failure ? '未能清除' : '已清除'), findsOneWidget);
+        expect(
+          find.textContaining(failure ? '未能清除' : '暂无诊断日志'),
+          findsOneWidget,
+        );
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pumpAndSettle();
         if (failure) {
