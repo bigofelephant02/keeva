@@ -1044,7 +1044,7 @@ abstract final class KLayout {
 
 /// 原生窗口内容区尺寸。
 abstract final class KWindow {
-  static const double width = 1120.0;
+  static const double width = 1240.0;
   static const double height = 760.0;
   static const double minWidth = 700.0;
   static const double minHeight = 600.0;

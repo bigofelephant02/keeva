@@ -22,8 +22,8 @@ class MainFlutterWindow: MenuWindow, NSWindowDelegate {
     titleVisibility = .hidden
     isMovableByWindowBackground = false
 
-    // 与老版一致：内容区默认 1120×760、最小 700×600，记住上次位置。
-    let standardContentSize = NSSize(width: 1120, height: 760)
+    // 内容区默认 1240×760，最小 700×600。优先恢复上次窗口。
+    let standardContentSize = NSSize(width: 1240, height: 760)
     let standardMinimumSize = NSSize(width: 700, height: 600)
     contentMinSize = standardMinimumSize
     let restored = setFrameUsingName("KeeluneMainWindow")
