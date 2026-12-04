@@ -524,6 +524,38 @@ void main() {
     expect(find.byType(AppSettingsPage), findsNothing);
   });
 
+  testWidgets('桌面可用 Tab 从分类进入安全设置并返回', (tester) async {
+    await pump(tester, openSecurity: true);
+    final trigger = tester.widget<KSelectionTrigger>(
+      find.descendant(
+        of: keyed('settings-idle'),
+        matching: find.byType(KSelectionTrigger),
+      ),
+    );
+    final focus = FocusManager.instance;
+    Future<void> tabUntil(bool Function() reached) async {
+      final visited = <FocusNode?>{};
+      while (!reached() && visited.add(focus.primaryFocus)) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+      }
+      expect(reached(), isTrue, reason: 'Tab 应跨越分类与详情的边界');
+    }
+
+    await tabUntil(() => trigger.focusNode!.hasPrimaryFocus);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    try {
+      await tabUntil(
+        () =>
+            focus.primaryFocus?.context
+                ?.findAncestorWidgetOfExactType<KNavigationItem>() !=
+            null,
+      );
+    } finally {
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    }
+  });
+
   testWidgets('分类随宽度重排，保留详情、选择和焦点', (tester) async {
     await pump(tester, size: const Size(599, 600));
     expect(keyed('settings-category-list'), findsOneWidget);

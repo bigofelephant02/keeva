@@ -121,7 +121,10 @@ class AppSettingsPageState extends State<AppSettingsPage> {
   _Category _selected = _Category.appearance;
   bool? _wasCompact;
   bool _compactDetail = false;
-  final _navScope = FocusScopeNode(debugLabel: 'settings-navigation');
+  final _navScope = FocusScopeNode(
+    debugLabel: 'settings-navigation',
+    traversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
+  );
   final _navFocus = {
     for (final category in _Category.values)
       category: FocusNode(debugLabel: 'settings-category-${category.name}'),
