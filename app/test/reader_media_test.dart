@@ -282,6 +282,7 @@ void main() {
     );
     await tapWorkspace(t, 'workspace-history');
     expect(workspaceKey('history-version-0').hitTestable(), findsOneWidget);
+    final versionPosition = t.getTopLeft(workspaceKey('history-version-0'));
     await t.tap(find.text('查看完整标题'));
     await t.pumpAndSettle();
     final fullTitle = find.descendant(
@@ -290,6 +291,7 @@ void main() {
         (w) => w is Text && w.data == title && w.maxLines == null,
       ),
     );
+    expect(t.getTopLeft(workspaceKey('history-version-0')), versionPosition);
     final scrollable = Scrollable.of(t.element(fullTitle));
     expect(scrollable.position.maxScrollExtent, greaterThan(0));
     final titleViewport = find

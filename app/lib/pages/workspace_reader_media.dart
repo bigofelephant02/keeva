@@ -694,7 +694,7 @@ class _HistoryEntryTitleState extends State<_HistoryEntryTitle> {
         maxLines: previewLines,
       )..layout(maxWidth: box.maxWidth);
       final truncated = metrics.didExceedMaxLines;
-      final expandedHeight = 4 * metrics.preferredLineHeight;
+      final previewHeight = metrics.height;
       metrics.dispose();
       if (!truncated) return Text(widget.title, style: style);
       final action = _expanded ? '收起标题' : '查看完整标题';
@@ -703,7 +703,7 @@ class _HistoryEntryTitleState extends State<_HistoryEntryTitle> {
         children: [
           if (_expanded)
             ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: expandedHeight),
+              constraints: BoxConstraints(maxHeight: previewHeight),
               child: SingleChildScrollView(
                 primary: false,
                 child: Text(widget.title, style: style),
