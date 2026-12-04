@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/src/rust/api/vault.dart';
@@ -16,6 +18,24 @@ import 'support/workspace_harness.dart';
 void main() {
   final api = AccessFixture();
   RustLib.initMock(api: api);
+
+  testWidgets('读屏区分收藏状态与当前浏览条目', (t) async {
+    await mountWorkspace(t, api);
+    final favorite = workspaceKey('entry-synthetic');
+    final other = workspaceKey('entry-aurora');
+    await tapWorkspace(t, 'entry-aurora');
+    expect(t.getSemantics(favorite).label, contains('已收藏'));
+    expect(
+      t.getSemantics(favorite).flagsCollection.isSelected,
+      Tristate.isFalse,
+    );
+    expect(t.getSemantics(other).label, isNot(contains('已收藏')));
+    expect(t.getSemantics(other).flagsCollection.isSelected, Tristate.isTrue);
+    final button = workspaceKey('workspace-favorite');
+    expect(t.getSemantics(button).flagsCollection.isSelected, Tristate.isFalse);
+    await tapWorkspace(t, 'entry-synthetic');
+    expect(t.getSemantics(button).flagsCollection.isSelected, Tristate.isTrue);
+  });
 
   for (final (label, size, scale, metrics) in [
     ('窄屏', const Size(320, 844), 1.3, KControlMetrics.touch),

@@ -39,6 +39,7 @@ class _KPressable extends StatefulWidget {
     this.autofocus = false,
     this.preventRepeat = false,
     this.semanticLabel,
+    this.selected,
     this.focusNode,
   });
 
@@ -46,6 +47,7 @@ class _KPressable extends StatefulWidget {
   final FocusNode? focusNode;
   final bool autofocus, preventRepeat;
   final String? semanticLabel;
+  final bool? selected;
 
   /// (hovered, pressed, keyboardFocused)
   final Widget Function(BuildContext, bool, bool, bool) builder;
@@ -99,6 +101,7 @@ class _KPressableState extends State<_KPressable> {
       button: true,
       enabled: _enabled,
       label: widget.semanticLabel,
+      selected: widget.selected,
       child: FocusableActionDetector(
         focusNode: _focus,
         enabled: _enabled,
@@ -354,7 +357,12 @@ class KButton extends StatelessWidget {
         Widget surface = _surface(
           ui: ui,
           fill: inverted ? c.primary : fill,
-          foreground: inverted ? c.onPrimary : ink,
+          // 主按钮渐变已混入文字色。反馈使用主色容器的前景色，保留文字对比度。
+          foreground: glass && kind == KButtonKind.primary
+              ? c.onPrimaryContainer
+              : inverted
+              ? c.onPrimary
+              : ink,
           hovered: hovered && !inverted,
           pressed: pressed,
           focusRing: ring,
@@ -617,11 +625,12 @@ class KIconAction extends StatelessWidget {
     required this.label,
     this.style = KIconActionStyle.standard,
     this.onPressed,
-    this.selected = false,
+    bool? selected,
     this.preventRepeat = false,
     this.focusNode,
     this.autofocus = false,
-  }) : assert((icon == null) != (glyph == null));
+  }) : _selection = selected,
+       assert((icon == null) != (glyph == null));
 
   /// 浮层打开时把焦点放在这个按钮上（如关闭按钮）。
   final bool autofocus;
@@ -632,7 +641,10 @@ class KIconAction extends StatelessWidget {
   final Glyph? glyph;
   final String label;
   final VoidCallback? onPressed;
-  final bool selected;
+
+  /// 仅可选择的按钮向读屏提供选中和未选中状态。
+  final bool? _selection;
+  bool get selected => _selection == true;
   final KIconActionStyle style;
 
   /// 复制、打开网址这类一次性操作：250ms 内只执行一次。
@@ -674,6 +686,7 @@ class KIconAction extends StatelessWidget {
         onPressed: onPressed,
         preventRepeat: preventRepeat,
         semanticLabel: label,
+        selected: _selection,
         builder: (context, hovered, pressed, ring) {
           final removing =
               (glyph == Glyph.removeCircle || glyph == Glyph.removeItem) &&

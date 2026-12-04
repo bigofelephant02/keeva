@@ -372,13 +372,7 @@ extension on _WorkspaceState {
                                 compact: compact,
                                 selected: selected,
                               ),
-                              trailing: entry.favorite
-                                  ? IdentityGlyphIcon(
-                                      IdentityGlyph.star,
-                                      size: KIconSize.md,
-                                      color: c.favorite,
-                                    )
-                                  : null,
+                              favorite: entry.favorite,
                               onTap: () => _select(entry),
                             );
                             return Column(
@@ -516,6 +510,7 @@ class _WorkspaceItem extends StatelessWidget {
     this.subtitle,
     this.group,
     this.trailing,
+    this.favorite = false,
     this.selected = false,
     this.compactGroup = false,
   });
@@ -524,16 +519,25 @@ class _WorkspaceItem extends StatelessWidget {
   final String? subtitle, group;
   final Widget leading;
   final Widget? trailing;
+  final bool favorite;
   final bool selected;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
+    final trailing = favorite
+        ? IdentityGlyphIcon(
+            IdentityGlyph.star,
+            size: KIconSize.md,
+            color: ui.colors.favorite,
+          )
+        : this.trailing;
     return KListAction(
       label: [
         title,
         if (subtitle?.isNotEmpty ?? false) subtitle!,
         if (group?.isNotEmpty ?? false) group!,
+        if (favorite) '已收藏',
       ].join('，'),
       selected: selected,
       liquidSelection: true,
@@ -578,7 +582,7 @@ class _WorkspaceItem extends StatelessWidget {
             ),
             if (trailing != null) ...[
               const SizedBox(width: KSpace.xs),
-              trailing!,
+              trailing,
             ],
           ],
         ),
