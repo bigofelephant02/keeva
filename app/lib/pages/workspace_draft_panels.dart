@@ -529,31 +529,22 @@ class _DraftTextPromptState extends State<_DraftTextPrompt> {
       KSpace.xs,
     ),
     showClose: false,
-    trailing: SizedBox.square(
-      dimension: KControlMetrics.touch.target,
-      child: KIconAction(
-        label: '关闭',
-        glyph: Glyph.close,
-        style: KIconActionStyle.frostedClose,
-        onPressed: widget.onClose,
-      ),
+    trailing: KIconAction(
+      label: '关闭',
+      glyph: Glyph.close,
+      style: KIconActionStyle.frostedClose,
+      onPressed: widget.onClose,
     ),
     footer: Wrap(
       alignment: WrapAlignment.end,
       spacing: KSpace.sm,
       runSpacing: KSpace.sm,
       children: [
-        ConstrainedBox(
-          constraints: BoxConstraints(minHeight: KControlMetrics.touch.target),
-          child: KButton('取消', capsule: true, onPressed: widget.onClose),
-        ),
-        ConstrainedBox(
-          constraints: BoxConstraints(minHeight: KControlMetrics.touch.target),
-          child: KButton(
-            widget.action,
-            kind: KButtonKind.primary,
-            onPressed: _input.text.trim().isEmpty ? null : _submit,
-          ),
+        KButton('取消', capsule: true, onPressed: widget.onClose),
+        KButton(
+          widget.action,
+          kind: KButtonKind.primary,
+          onPressed: _input.text.trim().isEmpty ? null : _submit,
         ),
       ],
     ),

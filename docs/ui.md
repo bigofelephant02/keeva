@@ -490,6 +490,7 @@ macOS 常驻菜单可在未选库或锁库时打开独立生成器。解锁后�
 | --- | --- | --- | --- | --- | --- |
 | KButton | `k_action.dart` | `components.dart`、`controls/actions.dart` 的 KPrimaryAction | 18 | 表单主操作、次操作 | 已迁 |
 | KIconAction | `k_action.dart` | `components.dart`、`controls/actions.dart` 的 KIconButton | 40 | 行内图标按钮、工具栏 | 已迁 |
+| KFileNameText | `k_file_button.dart` | 新增 | — | 文件选择按钮与库凭据摘要。省略文件名中部，读屏读出全名 | 已接入 |
 | KFileButton | `k_file_button.dart` | 新增 | — | 解锁与修改库凭据时选择密钥文件 | 已接入 |
 | KListAction | `k_list_action.dart` | 新增 | — | 分组导航、条目列表、附件行 | 已接入 |
 | KSelectionTrigger | `k_menu.dart` | `controls/actions.dart` | — | 切换库的菜单入口 | 已迁 |
@@ -502,7 +503,8 @@ macOS 常驻菜单可在未选库或锁库时打开独立生成器。解锁后�
 | KSwitchRow | `k_switch.dart` | `controls/selection.dart` | — | 应用设置、库设置的开关 | 已迁 |
 | KChoice | `k_choice.dart` | `controls/selection.dart` | 14 | 应用设置中的互斥选项 | 已迁 |
 | KNavigationItem | `k_choice.dart` | 新增 | — | 设置分类导航 | 已接入 |
-| KSelectRow | `k_choice.dart` | 新增 | — | 应用设置、密码生成器与库凭据的下拉选项 | 已接入 |
+| KSelectRow | `k_choice.dart` | 新增 | — | 应用设置与密码生成器中带标签的下拉选项行 | 已接入 |
+| KOptionMenu | `k_menu.dart` | 新增 | — | 下拉选项行、条目排序、模板选择、桌面标签筛选与密钥文件策略 | 已接入 |
 | KSlider、KSegmentedChoice | `k_selection.dart` | `controls/selection.dart` | 2 | 滑块调密码长度，分段选项切换生成模式或外观模式 | 已迁 |
 | KCheckChoice | `k_selection.dart` | 新增 | — | 条目编辑时勾选字段保护或标签 | 已接入 |
 | KToggleChoice | `k_selection.dart` | 新增 | — | 选择随机密码使用的字符类别 | 已接入 |

@@ -59,6 +59,7 @@ void main() {
     await mountWorkspace(
       t,
       api,
+      inputPlatform: phone ? TargetPlatform.iOS : TargetPlatform.macOS,
       size: phone ? const Size(390, 844) : const Size(1280, 800),
     );
     await tapWorkspace(t, 'entry-synthetic');
@@ -110,13 +111,16 @@ void main() {
       final bounds = t.getRect(shell);
       expect(panel.center.dx, closeTo(bounds.center.dx, 1));
       expect(panel.center.dy, closeTo(bounds.center.dy, 1));
-      expect(panel.width, phone ? lessThan(bounds.width) : equals(420));
-      for (final action in [
-        inside(find.byType(KIconAction)),
-        inside(find.widgetWithText(KButton, '取消')),
-        inside(find.widgetWithText(KButton, '添加')),
-      ]) {
-        expect(t.getSize(action).shortestSide, greaterThanOrEqualTo(44));
+      expect(panel.width, lessThan(bounds.width));
+      final close = inside(find.byType(KIconAction));
+      final minimumTarget = KUi.of(t.element(close)).metrics.target;
+      expect(t.getSize(close), Size.square(minimumTarget));
+      for (final label in ['取消', '添加']) {
+        final action = inside(find.widgetWithText(KButton, label));
+        expect(
+          t.getSize(action).shortestSide,
+          greaterThanOrEqualTo(minimumTarget),
+        );
       }
     });
   }

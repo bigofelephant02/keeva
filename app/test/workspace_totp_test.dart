@@ -85,7 +85,10 @@ void main() {
       );
     }
     expect(paragraph.textScaler.scale(1), 2);
-    expect(tester.getSize(copy).shortestSide, greaterThanOrEqualTo(44));
+    expect(
+      tester.getSize(copy).shortestSide,
+      greaterThanOrEqualTo(KControlMetrics.touch.target),
+    );
     await tester.tap(copy);
     await tester.pumpAndSettle();
     expect(api.totpCopies, hasLength(1));

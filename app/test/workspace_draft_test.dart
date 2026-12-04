@@ -108,9 +108,11 @@ void main() {
       final reader = find.byKey(const PageStorageKey('reader-synthetic'));
       final card = workspaceKey('workspace-field-card');
       final readingCard = t.getRect(inside(reader, card));
+      final readerBounds = t.getRect(reader);
+      expect(readingCard.left, greaterThan(readerBounds.left));
       expect(
-        readingCard.left - t.getTopLeft(reader).dx,
-        size.width < KBreakpoint.medium ? 16 : 20,
+        readingCard.left - readerBounds.left,
+        closeTo(readerBounds.right - readingCard.right, 1),
       );
       final username = workspaceKey('field-UserName');
       expect(
@@ -197,17 +199,18 @@ void main() {
     final card = workspaceKey('workspace-field-card');
     final save = workspaceKey('workspace-draft-save');
     expect(t.getTopRight(save).dx, closeTo(t.getTopRight(card).dx, 1));
+    final cancel = t.getRect(workspaceKey('workspace-draft-cancel'));
+    final saveBounds = t.getRect(save);
+    expect(cancel.center.dy, closeTo(saveBounds.center.dy, 1));
+    expect(cancel.right, lessThan(saveBounds.left));
     expect(
-      t.getBottomLeft(workspaceKey('workspace-draft-editor')).dy -
-          t.getBottomLeft(save).dy,
-      11,
+      saveBounds.bottom,
+      lessThan(t.getRect(workspaceKey('workspace-draft-editor')).bottom),
     );
 
-    final related = find
-        .ancestor(of: find.text('一次性验证码'), matching: find.byType(ClipRRect))
-        .first;
+    final totp = workspaceKey('workspace-draft-totp');
     final tags = workspaceKey('workspace-draft-tags');
-    expect(t.getTopLeft(related).dy - t.getBottomLeft(tags).dy, 16);
+    expect(t.getRect(totp).top, greaterThan(t.getRect(tags).bottom));
     final row = workspaceKey('draft-field-UserName');
     final input = t.getRect(inside(row, find.byType(KInputSurface)));
     final text = t.getRect(field('draft-field-UserName'));

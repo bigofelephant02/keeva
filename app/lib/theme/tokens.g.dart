@@ -1151,7 +1151,7 @@ abstract final class KControlShared {
   static const double switchTrackHeight = 26.0;
   static const double switchThumb = 20.0;
   static const double switchPad = 2.0;
-  static const double checkBox = 20.0;
+  static const double checkBox = 18.0;
   static const double previewCheck = 20.0;
   static const double sliderTrack = 6.0;
   static const double sliderThumb = 18.0;
