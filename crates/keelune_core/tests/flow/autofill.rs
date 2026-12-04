@@ -1,14 +1,11 @@
 use super::support::{FakePlatform, Fixture, PASSWORD, SENTINEL, drive, entries};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use keelune_core::{
-    AccessIntent, Effect, LocalIpcEvent, Outcome, Reply, Zeroizing,
-    autofill::{EXTENSION_ORIGIN, MANIFEST_FILENAME},
-    draft,
-    workspace::Scope,
+    AccessIntent, Effect, LocalIpcEvent, Outcome, Reply, Zeroizing, autofill::EXTENSION_ORIGIN,
+    draft, workspace::Scope,
 };
 use keepass::{Database, DatabaseKey, config::KdfConfig, db::fields};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use snow::{Builder, TransportState};
 
 /// The synthetic initiator uses only the public v1 messages and native session API.
@@ -30,7 +27,6 @@ fn body(packet: &[u8]) -> Vec<u8> {
 }
 
 const NOW: u64 = 59_000;
-const DIRECTORY: &str = "/syn/chrome-hosts";
 
 fn inbound(f: &Fixture, connection_id: &str, bytes: Vec<u8>, now: u64) -> Reply {
     f.core.autofill_local_event(
@@ -54,17 +50,6 @@ fn frame(platform: &mut FakePlatform, connection_id: &str) -> Zeroizing<Vec<u8>>
 
 impl Client {
     fn pair(f: &mut Fixture) -> Self {
-        f.platform.add_directory(DIRECTORY);
-        f.platform.next_directory = Some(DIRECTORY.into());
-        f.platform
-            .bundle_executables
-            .insert("KeeluneNativeMessagingHost".into());
-        drive(
-            &f.core,
-            &mut f.platform,
-            f.core.autofill_authorize_directory(),
-            NOW,
-        );
         drive(
             &f.core,
             &mut f.platform,
@@ -72,14 +57,7 @@ impl Client {
             NOW,
         );
         let view = f.core.autofill_view();
-        assert!(
-            view.authorized && view.enabled && view.listening && !view.busy && view.issue.is_none()
-        );
-        assert!(
-            f.platform
-                .file_bytes(&format!("{DIRECTORY}/{MANIFEST_FILENAME}"))
-                .is_some()
-        );
+        assert!(view.enabled && view.listening && !view.busy && view.issue.is_none());
         let connection_id = f.platform.connect("ipc.sock").unwrap();
         let reply = f.core.autofill_local_event(
             LocalIpcEvent::Connected {
@@ -106,7 +84,6 @@ impl Client {
         let n = hs.write_message(&[], &mut buf).unwrap();
         let reply = inbound(f, &connection_id, packet("handshake", &buf[..n]), NOW);
         drive(&f.core, &mut f.platform, reply, NOW);
-        let hash = hs.get_handshake_hash().to_vec();
         let mut client = Self {
             transport: hs.into_transport_mode().unwrap(),
             connection_id,
@@ -114,51 +91,29 @@ impl Client {
         };
         let answer = client.exchange(f, json!({"type":"auth","pinned":false}));
         assert!(answer["type"] == "auth");
-        let nonce = [7; 32];
-        let digest = Sha256::new()
-            .chain_update(b"Keelune/pair-commit/v1")
-            .chain_update([1])
-            .chain_update(&hash)
-            .chain_update(nonce)
-            .finalize();
-        let answer = client.exchange(
-            f,
-            json!({"type":"pairCommit","digest":URL_SAFE_NO_PAD.encode(digest)}),
-        );
-        let commit = answer["digest"].as_str().unwrap();
-        let answer = client.exchange(
-            f,
-            json!({"type":"pairReveal","nonce":URL_SAFE_NO_PAD.encode(nonce)}),
-        );
+        f.platform.window_visible = false;
+        let reply = client.send(f, json!({"type":"pairRequest"}));
+        drive(&f.core, &mut f.platform, reply, NOW);
         assert!(f.platform.window_visible);
-        let server_nonce = URL_SAFE_NO_PAD
-            .decode(answer["nonce"].as_str().unwrap())
-            .unwrap();
-        let expected = Sha256::new()
-            .chain_update(b"Keelune/pair-commit/v1")
-            .chain_update([2])
-            .chain_update(&hash)
-            .chain_update(&server_nonce)
-            .finalize();
-        assert!(commit == URL_SAFE_NO_PAD.encode(expected));
-        let code = Sha256::new()
-            .chain_update(b"Keelune/pair-sas/v1")
-            .chain_update(hash)
-            .chain_update(nonce)
-            .chain_update(server_nonce)
-            .finalize();
+        assert!(f.platform.sent_frames.is_empty());
         let prompt = f.core.autofill_view().pairing.unwrap();
-        assert!(
-            prompt.code
-                == format!(
-                    "{:06}",
-                    u32::from_be_bytes(code[..4].try_into().unwrap()) % 1_000_000
-                )
-        );
         let reply = f.core.autofill_decide_pairing(&prompt.pairing_id, true);
         drive(&f.core, &mut f.platform, reply, NOW);
         assert!(client.read(&mut f.platform)["type"] == "paired");
-        let ready = client.exchange(f, json!({"type":"pairAck"}));
+        assert!(f.core.autofill_view().client_ids.is_empty());
+        let ack = client.send(f, json!({"type":"pairAck"}));
+        assert!(
+            ack.effects
+                .iter()
+                .any(|effect| matches!(effect, Effect::KeychainPut { .. }))
+        );
+        assert!(
+            !ack.effects
+                .iter()
+                .any(|effect| matches!(effect, Effect::LocalIpcSend { .. }))
+        );
+        drive(&f.core, &mut f.platform, ack, NOW);
+        let ready = client.read(&mut f.platform);
         assert!(ready["type"] == "ready");
         assert!(client.read(&mut f.platform)["appearanceMode"] == "system");
         assert!(f.core.autofill_view().pairing.is_none());
@@ -311,18 +266,21 @@ fn authenticated_autofill_reads_committed_fields_and_expires_with_the_vault() {
         client.now,
     );
     assert!(!f.core.autofill_view().listening);
-    assert!(
-        f.platform
-            .file_bytes(&format!("{DIRECTORY}/{MANIFEST_FILENAME}"))
-            .is_none()
-    );
+    assert!(f.platform.connect("ipc.sock").is_err());
+    f.run(f.core.shutdown());
+    f.restart();
+    assert!(!f.core.autofill_view().enabled);
     drive(
         &f.core,
         &mut f.platform,
         f.core.autofill_set_enabled(true),
         client.now,
     );
-    assert!(f.core.autofill_view().client_ids == paired);
+    f.run(f.core.shutdown());
+    f.restart();
+    let view = f.core.autofill_view();
+    assert!(view.enabled && view.listening);
+    assert!(view.client_ids == paired);
 }
 
 #[test]

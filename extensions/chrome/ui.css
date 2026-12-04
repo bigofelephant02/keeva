@@ -180,8 +180,7 @@ body.kl-popup { margin: 0; inline-size: 352px; }
 .kl-actions .kl-primary:focus-visible { outline-color: var(--kl-on-accent); outline-offset: -4px; }
 .kl-actions .kl-action { background: var(--kl-container); }
 .kl-copy::before { content: ''; display: inline-block; width: 15px; height: 15px; vertical-align: text-bottom; margin-inline-end: 4px; background: currentColor; -webkit-mask: var(--kl-clipboard) center / contain no-repeat; }
-.kl-code, .kl-destination { display: block; padding: 8px 10px; border-radius: 9px; color: var(--kl-on-tint); background: var(--kl-tint); font-family: ui-monospace, monospace; }
-.kl-code { margin-top: 8px; font-size: 22px; text-align: center; letter-spacing: .08em; }
+.kl-destination { display: block; padding: 8px 10px; border-radius: 9px; color: var(--kl-on-tint); background: var(--kl-tint); font-family: ui-monospace, monospace; }
 .kl-panel[aria-busy="true"] .kl-actions { cursor: progress; }
 @media (pointer: coarse) { .kl-panel :is(button,input) { min-height: 44px; } }
 @media (forced-colors: active) {

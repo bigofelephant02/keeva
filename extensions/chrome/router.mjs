@@ -1,3 +1,5 @@
+import { cancelPairing, connectionView } from './broker.mjs';
+
 export function createRouter(browser, broker, channel, readAppearance) {
   const popups = new Map();
   const focused = new Map();
@@ -49,34 +51,19 @@ export function createRouter(browser, broker, channel, readAppearance) {
       msg.contextKey.length > 128
     )
       return cancelled();
-    // Pairing identities and the comparison code stay on the extension origin.
-    function pairingView(state) {
-      return state.status === 'pairing' && !state.code ? { status: 'unpaired' } : state;
-    }
-    if (msg.op === 'cancelPairing') {
-      await channel.cancelPairing({ pairingId: msg.pairingId });
-      return { status: 'unpaired' };
-    }
-    if (msg.op === 'approve') {
-      const state =
-        msg.pairingId || msg.code
-          ? await channel.approve({ pairingId: msg.pairingId, code: msg.code })
-          : await channel.connect({ pair: true });
-      return state.status === 'ready' ? { status: 'paired' } : pairingView(state);
-    }
+    if (msg.op === 'cancelPairing') return cancelPairing(channel, msg.pairingId);
     const tabId = await activeTab();
     const key = msg.contextKey;
     let target = popups.get(key);
     const opening = msg.op === 'open' || (!target && msg.op === 'retry');
     if (opening) {
       if (target) popups.delete(key);
-      target = await choose(tabId);
+      target = await choose(tabId).catch(() => null);
       if (!target) {
-        const state = await channel.connect();
-        return {
-          ...(['pairing', 'revoked'].includes(state.status) ? pairingView(state) : { status: 'unsupported' }),
-          appearance: await readAppearance(),
-        };
+        const pair = msg.op === 'open';
+        const state = await channel.connect({ pair });
+        const view = state.status === 'ready' ? { status: 'unsupported' } : connectionView(state, pair);
+        return { ...view, appearance: await readAppearance() };
       }
       for (const [oldKey, old] of popups) if (old.tabId === tabId) popups.delete(oldKey);
       popups.set(key, target);
@@ -84,22 +71,20 @@ export function createRouter(browser, broker, channel, readAppearance) {
     if (
       !target ||
       target.tabId !== tabId ||
-      !['open', 'retry', 'approve', 'query', 'release', 'unlock', 'close'].includes(msg.op)
+      !['open', 'retry', 'query', 'release', 'unlock', 'close'].includes(msg.op)
     )
       return cancelled();
     if (msg.op === 'close') popups.delete(key);
-    const view = await deliver(target, {
+    return deliver(target, {
       op: 'popup',
       command: opening ? 'open' : msg.op,
+      pair: msg.op === 'open',
       contextKey: key,
       intent: msg.intent,
       search: msg.search,
       entryToken: msg.entryToken,
       confirmationToken: msg.confirmationToken,
     });
-    return view?.status === 'useToolbar'
-      ? { ...pairingView(channel.state), origin: view.origin, appearance: await readAppearance() }
-      : view;
   }
 
   function navigate(tabId, frameId, url) {

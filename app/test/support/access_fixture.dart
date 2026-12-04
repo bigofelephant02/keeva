@@ -16,7 +16,6 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   @override
   AutofillView crateApiAutofillAutofillView() => const AutofillView(
     enabled: false,
-    authorized: false,
     listening: false,
     busy: false,
     clientIds: [],

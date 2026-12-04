@@ -1,7 +1,7 @@
 part of 'app_shell.dart';
 
 /// The main window presents one Rust pairing request. Rust decides whether its
-/// reference can still approve the client that produced the displayed code.
+/// request ID still identifies the client awaiting authorization.
 class _PairingConfirmation {
   _PairingConfirmation(this.shell);
   final AppShellState shell;
@@ -40,18 +40,11 @@ class _PairingConfirmation {
       context,
       cancelled: false,
       builder: (close) => KConfirmation(
-        title: '与 Chrome 扩展配对？',
-        subject: '${pending.code.substring(0, 3)} ${pending.code.substring(3)}',
-        subjectStyle: KUi.of(context)
-            .monospace(KTypeTokens.pairingCode)
-            .copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
-              letterSpacing: KTypeTokens.pairingCodeSpacing,
-            ),
-        detail: '请核对扩展中显示的六位配对码。',
+        title: '允许新的浏览器扩展连接？',
+        detail: '仅在你刚在 Chrome 中点击 Keelune 扩展时允许。允许后，该客户端可在密码库解锁时请求自动填充。',
         cancel: '拒绝',
         onCancel: () => close(false),
-        action: '确认配对',
+        action: '允许',
         onAction: () => close(true),
       ),
     );

@@ -185,39 +185,6 @@ class PlatformChannel {
     return r == null ? null : PickedFile.fromMap(r);
   }
 
-  Future<String> bundleExecutablePath(String name) async {
-    final path = await _methods.invokeMethod<Object?>('bundleExecutablePath', {
-      'name': name,
-    });
-    if (path is String && path.isNotEmpty) return path;
-    throw PlatformException(code: 'malformedResponse');
-  }
-
-  Future<String?> pickDirectory(String suggestedPath) async {
-    final dirRef = await _methods.invokeMethod<Object?>('pickDirectory', {
-      'suggestedPath': suggestedPath,
-    });
-    if (dirRef == null) return null;
-    if (dirRef is String && dirRef.isNotEmpty) return dirRef;
-    throw PlatformException(code: 'malformedResponse');
-  }
-
-  Future<void> writeDirectoryFile(
-    String dirRef,
-    String fileName,
-    Uint8List bytes,
-  ) => _methods.invokeMethod<void>('writeDirectoryFile', {
-    'dirRef': dirRef,
-    'fileName': fileName,
-    'bytes': bytes,
-  });
-
-  Future<void> deleteDirectoryFile(String dirRef, String fileName) =>
-      _methods.invokeMethod<void>('deleteDirectoryFile', {
-        'dirRef': dirRef,
-        'fileName': fileName,
-      });
-
   Future<void> localIpcListen(String endpoint) =>
       _methods.invokeMethod<void>('localIpcListen', {'endpoint': endpoint});
 

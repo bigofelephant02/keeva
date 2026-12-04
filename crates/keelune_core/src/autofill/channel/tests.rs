@@ -41,13 +41,6 @@ fn chrome_v1_responder_vectors() {
         "c84510cdb41da99f2d84ead62432d2e3c5d5999ac4f4831b8ed64a162324fa728fda384d5677445d27662cbd3de2d29a228f33ad7bf44912236fac8a8a99ba34",
     );
     assert!(ch.receive(&last, &identity).unwrap().outbound.is_empty());
-    let Phase::Encrypted(state) = &ch.phase else {
-        panic!("handshake incomplete")
-    };
-    assert_eq!(
-        hex::encode(state.hash),
-        "1459f87e6d44b7ed04e1397422782257fb492e1db26e75eb86183a4f3dc5602d"
-    );
     let auth = inbound(
         Kind::Transport,
         "106f862ab49da0a22344622647e09084bdf635d96154d58f783071e4285f7c5164b93b08fe279513897861bacb",
@@ -83,31 +76,9 @@ fn chrome_v1_responder_vectors() {
     assert!(ch.authorized_client(&identity).is_none());
 }
 
-// Independent SHA-256 digests for the pair-commit descriptor in the browser protocol.
-#[test]
-fn browser_commitments_bind_role_and_noise_transcript() {
-    let hash: [u8; 32] =
-        hex::decode("1459f87e6d44b7ed04e1397422782257fb492e1db26e75eb86183a4f3dc5602d")
-            .unwrap()
-            .try_into()
-            .unwrap();
-    let client = std::array::from_fn(|n| n as u8);
-    let host = std::array::from_fn(|n| (32 + n) as u8);
-    assert_eq!(
-        hex::encode(commitment(1, &hash, &client)),
-        "306465de33b3dea49073a0d1a6fc9dbb81bb60bf323a2a1be1af409d885b6967"
-    );
-    assert_eq!(
-        hex::encode(commitment(2, &hash, &host)),
-        "40537eeca5730030cd56b2890d9370e71ae2a3b2c14d59dbd8ad2c546341fa4d"
-    );
-    assert_eq!(digest_for_digits(&hash, &client, &host), "843303");
-}
-
 struct Exchange {
     ch: Channel,
     client: TransportState,
-    hash: [u8; 32],
 }
 impl Exchange {
     fn new(identity: &Identity, private: &[u8; 32]) -> Self {
@@ -132,11 +103,9 @@ impl Exchange {
         let len = hs.write_message(&[], &mut data).unwrap();
         ch.receive(&packet(Kind::Handshake, &data[..len]).unwrap(), identity)
             .unwrap();
-        let hash = hs.get_handshake_hash().try_into().unwrap();
         Self {
             ch,
             client: hs.into_transport_mode().unwrap(),
-            hash,
         }
     }
 
@@ -163,42 +132,16 @@ impl Exchange {
             self.read(&step.outbound[0]),
             json!({"type":"auth", "pinned": false})
         );
-        let nonce = [12; 32];
-        let dc = b64(&commitment(1, &self.hash, &nonce));
-        let step = self
-            .send(identity, json!({"type":"pairCommit","digest":dc}))
-            .unwrap();
-        let digest = self.read(&step.outbound[0])["digest"]
-            .as_str()
-            .unwrap()
-            .to_owned();
-        let step = self
-            .send(identity, json!({"type":"pairReveal","nonce":b64(&nonce)}))
-            .unwrap();
-        let host_nonce = decode32(self.read(&step.outbound[0])["nonce"].as_str().unwrap()).unwrap();
-        assert!(b64(&commitment(2, &self.hash, &host_nonce)) == digest);
-        let sas = digest_for_digits(&self.hash, &nonce, &host_nonce);
-        let prompt = step.prompt.unwrap();
-        assert!(prompt.code == sas);
-        prompt
+        let step = self.send(identity, json!({"type":"pairRequest"})).unwrap();
+        assert!(step.outbound.is_empty());
+        assert!(step.persist.is_none());
+        assert!(!step.ready);
+        step.prompt.unwrap()
     }
 }
 
-fn digest_for_digits(hash: &[u8; 32], client: &[u8; 32], host: &[u8; 32]) -> String {
-    let bytes = Sha256::new()
-        .chain_update(b"Keelune/pair-sas/v1")
-        .chain_update(hash)
-        .chain_update(client)
-        .chain_update(host)
-        .finalize();
-    format!(
-        "{:06}",
-        u32::from_be_bytes(bytes[..4].try_into().unwrap()) % 1_000_000
-    )
-}
-
 #[test]
-fn both_confirmations_and_keychain_receipt_precede_access() {
+fn native_approval_ack_and_keychain_receipt_precede_access() {
     let identity = Identity::generate().unwrap();
     let mut flow = Exchange::new(&identity, &[9; 32]);
     let prompt = flow.prompt(&identity);
@@ -232,29 +175,71 @@ fn both_confirmations_and_keychain_receipt_precede_access() {
 }
 
 #[test]
-fn rejects_premature_ack_bad_reveal_and_expired_confirmation() {
+fn rejects_premature_messages_and_expired_confirmation() {
     let id = Identity::generate().unwrap();
     let mut early = Exchange::new(&id, &[5; 32]);
     early.prompt(&id);
     assert!(early.send(&id, json!({"type":"pairAck"})).is_err());
-    let mut forged = Exchange::new(&id, &[5; 32]);
-    forged
-        .send(&id, json!({"type":"auth","pinned":true}))
-        .unwrap();
-    forged
-        .send(&id, json!({"type":"pairCommit","digest":b64(&[0;32])}))
-        .unwrap();
-    assert!(
-        forged
-            .send(&id, json!({"type":"pairReveal","nonce":b64(&[1;32])}))
-            .is_err()
-    );
+    for message in [
+        json!({"type":"pairRequest"}),
+        json!({"type":"query"}),
+        json!({"type":"release"}),
+    ] {
+        let mut waiting = Exchange::new(&id, &[5; 32]);
+        let prompt = waiting.prompt(&id);
+        assert!(waiting.ch.send(b"synthetic", &id).is_err());
+        assert!(waiting.send(&id, message).is_err());
+        assert!(waiting.ch.approve(&prompt.pairing_id).is_err());
+    }
     let mut expired = Exchange::new(&id, &[5; 32]);
     let prompt = expired.prompt(&id);
     expired.ch.deadline = Instant::now();
     assert!(expired.ch.expired());
     assert!(expired.ch.approve(&prompt.pairing_id).is_err());
     assert!(expired.send(&id, json!({"type":"pairAck"})).is_err());
+}
+
+#[test]
+fn receipt_must_match_the_proposed_revision() {
+    let initial = Identity::generate().unwrap();
+    let mut flow = Exchange::new(&initial, &[5; 32]);
+    let prompt = flow.prompt(&initial);
+    flow.ch.approve(&prompt.pairing_id).unwrap();
+    let proposal = flow
+        .send(&initial, json!({"type":"pairAck"}))
+        .unwrap()
+        .persist
+        .unwrap();
+    let other_peer = MontgomeryPoint::mul_base_clamped([9; 32]).to_bytes();
+    let (other_revision, _) = proposal.enroll(other_peer).unwrap();
+    assert!(flow.ch.finish_pairing(&other_revision).is_err());
+    assert!(flow.ch.authorized_client(&other_revision).is_none());
+}
+
+#[test]
+fn one_sided_pins_require_an_explicit_pair_request() {
+    let private = [5; 32];
+    let peer = MontgomeryPoint::mul_base_clamped(private).to_bytes();
+    let initial = Identity::generate().unwrap();
+    let (known, _) = initial.enroll(peer).unwrap();
+    for (identity, host_pinned, client_pinned) in [(&initial, false, true), (&known, true, false)] {
+        let mut flow = Exchange::new(identity, &private);
+        let auth = flow
+            .send(identity, json!({"type":"auth", "pinned":client_pinned}))
+            .unwrap();
+        assert_eq!(
+            flow.read(&auth.outbound[0]),
+            json!({"type":"auth", "pinned":host_pinned})
+        );
+        assert!(!auth.ready && auth.prompt.is_none());
+        assert!(flow.ch.authorized_client(identity).is_none());
+        assert!(
+            flow.send(identity, json!({"type":"pairRequest"}))
+                .unwrap()
+                .prompt
+                .is_some()
+        );
+    }
 }
 
 #[test]

@@ -18,7 +18,6 @@ class _PairingFixture extends WorkspaceStructureFixture {
   @override
   AutofillView crateApiAutofillAutofillView() => AutofillView(
     enabled: true,
-    authorized: true,
     listening: true,
     busy: false,
     pairing: pending,
@@ -42,10 +41,7 @@ void main() {
   setUp(() {
     api.resetStructure();
     api.decisions.clear();
-    api.pending = const AutofillPairingView(
-      id: 'synthetic-request-a',
-      code: '037819',
-    );
+    api.pending = const AutofillPairingView(id: 'synthetic-request-a');
   });
   final macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
   Future<void> mount(WidgetTester tester) async {
@@ -56,11 +52,14 @@ void main() {
     await mountWorkspace(tester, api);
   }
 
-  testWidgets('六位配对码分组，初始焦点为拒绝', (t) async {
+  testWidgets('新浏览器请求连接时默认聚焦拒绝', (t) async {
     await mount(t);
-    expect(find.text('与 Chrome 扩展配对？'), findsOneWidget);
-    expect(find.text('请核对扩展中显示的六位配对码。'), findsOneWidget);
-    expect(find.text('037 819'), findsOneWidget);
+    expect(find.text('允许新的浏览器扩展连接？'), findsOneWidget);
+    expect(
+      find.text('仅在你刚在 Chrome 中点击 Keelune 扩展时允许。允许后，该客户端可在密码库解锁时请求自动填充。'),
+      findsOneWidget,
+    );
+    expect(find.byType(KConfirmation), findsOneWidget);
     final focus = find.descendant(
       of: find.widgetWithText(KButton, '拒绝'),
       matching: find.byType(FocusableActionDetector),
@@ -79,44 +78,41 @@ void main() {
     expect(find.byType(KConfirmation), findsNothing);
   }, variant: macOS);
 
-  testWidgets('Rust 撤回旧配对时关闭弹窗并保留当前页面', (t) async {
+  testWidgets('Rust 撤回旧请求时关闭弹窗并保留当前页面', (t) async {
     await mount(t);
     final host = t.widget<AppShell>(find.byType(AppShell)).host;
-    expect(find.text('037 819'), findsOneWidget);
+    expect(find.byType(KConfirmation), findsOneWidget);
     api.pending = null;
     await host.notifyChanged();
     await t.pumpAndSettle();
     expect(find.byType(KConfirmation), findsNothing);
     expect(api.decisions, isEmpty);
-    api.pending = const AutofillPairingView(
-      id: 'synthetic-request-b',
-      code: '918270',
-    );
+    api.pending = const AutofillPairingView(id: 'synthetic-request-b');
     await host.notifyChanged();
     await t.pumpAndSettle();
-    expect(find.text('918 270'), findsOneWidget);
-    await t.tap(find.text('确认配对'));
+    expect(find.byType(KConfirmation), findsOneWidget);
+    await t.tap(find.text('允许'));
     await t.pumpAndSettle();
     expect(api.decisions, [('synthetic-request-b', true)]);
   }, variant: macOS);
 
-  testWidgets('相同配对码的新请求只提交新决定', (t) async {
+  testWidgets('新请求替换旧请求时只提交新决定', (t) async {
     await mount(t);
     final host = t.widget<AppShell>(find.byType(AppShell)).host;
     final oldDialog = t.element(find.byType(KConfirmation));
-    api.pending = const AutofillPairingView(id: 'replacement', code: '037819');
+    api.pending = const AutofillPairingView(id: 'replacement');
     await host.notifyChanged();
     await t.pumpAndSettle();
     expect(oldDialog.mounted, isFalse);
-    expect(find.text('037 819'), findsOneWidget);
+    expect(find.byType(KConfirmation), findsOneWidget);
     expect(api.decisions, isEmpty);
-    await t.tap(find.text('确认配对'));
+    await t.tap(find.text('允许'));
     await t.pumpAndSettle();
     expect(api.decisions, [('replacement', true)]);
     expect(find.byType(KConfirmation), findsNothing);
   }, variant: macOS);
 
-  testWidgets('先完成正在操作的弹窗，再核对配对码', (t) async {
+  testWidgets('先完成当前操作，再处理授权请求', (t) async {
     api.pending = null;
     await mount(t);
     final context = t.element(find.byType(AppShell));
@@ -133,13 +129,13 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    api.pending = const AutofillPairingView(id: 'deferred', code: '038017');
+    api.pending = const AutofillPairingView(id: 'deferred');
     await host.notifyChanged();
     await t.pumpAndSettle();
-    expect(find.text('038 017'), findsNothing);
+    expect(find.byType(KConfirmation), findsNothing);
     await t.tap(find.text('完成原任务'));
     await t.pumpAndSettle();
-    expect(find.text('038 017'), findsOneWidget);
+    expect(find.byType(KConfirmation), findsOneWidget);
     expect(api.decisions, isEmpty);
     await t.tap(find.text('拒绝'));
     await t.pumpAndSettle();

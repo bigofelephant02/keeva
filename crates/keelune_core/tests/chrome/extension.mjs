@@ -55,11 +55,13 @@ async function run() {
   connection.start();
   await pump();
   assert.equal(state.status, 'pairing');
-  await receive(await exchange({ op: 'approve', code: state.code }));
-  assert.equal(pins, 0, 'one confirmation must leave the host unpinned');
-  await connection.approve(state);
-  await pump();
+  const query = { type: 'query', requestId: 'AAAAAAAAAAAAAAAAAAAAAA' };
+  assert.equal(pins, 0);
+  assert.throws(() => connection.request(query), /Native channel unavailable/);
+  await receive(await exchange({ op: 'approve' }));
   assert.equal(pins, 1);
+  assert.throws(() => connection.request(query), /Native channel unavailable/);
+  await pump();
   assert.equal(state.status, 'ready');
 
   const origin = 'https://login.fixture.test';

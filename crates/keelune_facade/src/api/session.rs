@@ -382,25 +382,6 @@ pub enum EffectView {
         suggested_name: String,
         extensions: Vec<String>,
     },
-    BundleExecutablePath {
-        token: u64,
-        name: String,
-    },
-    PickDirectory {
-        token: u64,
-        suggested_path: String,
-    },
-    WriteDirectoryFile {
-        token: u64,
-        dir_ref: String,
-        file_name: String,
-        bytes: Vec<u8>,
-    },
-    DeleteDirectoryFile {
-        token: u64,
-        dir_ref: String,
-        file_name: String,
-    },
     LocalIpcListen {
         token: u64,
         endpoint: String,
@@ -509,36 +490,6 @@ impl From<Effect> for EffectView {
                 token,
                 suggested_name,
                 extensions,
-            },
-            Effect::BundleExecutablePath { token, name } => {
-                Self::BundleExecutablePath { token, name }
-            }
-            Effect::PickDirectory {
-                token,
-                suggested_path,
-            } => Self::PickDirectory {
-                token,
-                suggested_path,
-            },
-            Effect::WriteDirectoryFile {
-                token,
-                dir_ref,
-                file_name,
-                mut bytes,
-            } => Self::WriteDirectoryFile {
-                token,
-                dir_ref,
-                file_name,
-                bytes: std::mem::take(&mut *bytes),
-            },
-            Effect::DeleteDirectoryFile {
-                token,
-                dir_ref,
-                file_name,
-            } => Self::DeleteDirectoryFile {
-                token,
-                dir_ref,
-                file_name,
             },
             Effect::LocalIpcListen { token, endpoint } => Self::LocalIpcListen { token, endpoint },
             Effect::LocalIpcStop { token, endpoint } => Self::LocalIpcStop { token, endpoint },
@@ -722,28 +673,6 @@ pub enum OutcomeInput {
         error: Option<FileErrorView>,
         system_error: Option<SystemErrorView>,
     },
-    BundleExecutablePathResolved {
-        token: u64,
-        path: Option<String>,
-        error: Option<FileErrorView>,
-        system_error: Option<SystemErrorView>,
-    },
-    DirectoryPicked {
-        token: u64,
-        dir_ref: Option<String>,
-        error: Option<FileErrorView>,
-        system_error: Option<SystemErrorView>,
-    },
-    DirectoryFileWritten {
-        token: u64,
-        error: Option<FileErrorView>,
-        system_error: Option<SystemErrorView>,
-    },
-    DirectoryFileDeleted {
-        token: u64,
-        error: Option<FileErrorView>,
-        system_error: Option<SystemErrorView>,
-    },
     LocalIpcListening {
         token: u64,
         error: Option<FileErrorView>,
@@ -864,36 +793,6 @@ impl From<OutcomeInput> for Outcome {
                 result: error.map_or_else(|| Ok(grant.map(Into::into)), |error| Err(error.into())),
             }
             .with_system_error(error.and(system_error).map(Into::into)),
-            OutcomeInput::BundleExecutablePathResolved {
-                token,
-                path,
-                error,
-                system_error,
-            } => file_receipt(path.ok_or(FileError::Io), error, system_error, |result| {
-                Self::BundleExecutablePathResolved { token, result }
-            }),
-            OutcomeInput::DirectoryPicked {
-                token,
-                dir_ref,
-                error,
-                system_error,
-            } => file_receipt(Ok(dir_ref), error, system_error, |result| {
-                Self::DirectoryPicked { token, result }
-            }),
-            OutcomeInput::DirectoryFileWritten {
-                token,
-                error,
-                system_error,
-            } => file_receipt(Ok(()), error, system_error, |result| {
-                Self::DirectoryFileWritten { token, result }
-            }),
-            OutcomeInput::DirectoryFileDeleted {
-                token,
-                error,
-                system_error,
-            } => file_receipt(Ok(()), error, system_error, |result| {
-                Self::DirectoryFileDeleted { token, result }
-            }),
             OutcomeInput::LocalIpcListening {
                 token,
                 error,
@@ -1279,44 +1178,6 @@ pub fn report_system_event(event: SystemEventView) -> ReplyView {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn directory_picker_cancellation_and_missing_helper_path_have_distinct_receipts() {
-        let detail = Some(SystemErrorView {
-            domain: SystemErrorDomainView::Posix,
-            code: 2,
-        });
-        let cancelled = Outcome::from(OutcomeInput::DirectoryPicked {
-            token: 1,
-            dir_ref: None,
-            error: None,
-            system_error: detail,
-        });
-        assert_eq!(
-            cancelled,
-            Outcome::DirectoryPicked {
-                token: 1,
-                result: Ok(None)
-            }
-        );
-
-        let missing = Outcome::from(OutcomeInput::BundleExecutablePathResolved {
-            token: 2,
-            path: None,
-            error: None,
-            system_error: detail,
-        });
-        assert_eq!(
-            missing.into_parts(),
-            (
-                Outcome::BundleExecutablePathResolved {
-                    token: 2,
-                    result: Err(FileError::Io)
-                },
-                detail.map(Into::into),
-            )
-        );
-    }
 
     #[test]
     fn outcome_input_maps_system_errors_and_clipboard_cleared() {

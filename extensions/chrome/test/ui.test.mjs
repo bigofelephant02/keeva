@@ -116,31 +116,20 @@ test('search hides stale candidates immediately and discards results after clear
   assert.ok(root.text.includes('密码库已锁定'));
 });
 
-test('pairing starts on user request and a locked vault returns candidates without filling', async () => {
-  const actions = [];
-  const { menu, root, button } = fixture({ surface: 'popup',
-    approve: async params => {
-      actions.push(params || 'start');
-      return { status: 'pairing', code: '035718', pairingId: 'fixture-pair', approved: Boolean(params) };
-    },
+test('desktop approval restores the account action only for its pending request', async () => {
+  const { menu, root, button } = fixture({
     retry: async () => ({ status: 'locked' }), unlock: async () => ready(),
-    release: async () => { actions.push('release'); },
   });
-  menu.show({ status: 'unpaired' });
-  button('开始配对').emit('click');
-  await settle();
-  assert.match(root.text, /035\s?718/);
-  button('两端配对码一致').emit('click', { isTrusted: false });
-  assert.deepEqual(actions, ['start']);
-  button('两端配对码一致').emit('click');
-  await settle();
-  assert.ok(!button('两端配对码一致'));
-  button('刷新').emit('click');
+  menu.show({ status: 'pairing', pairingId: 'fixture-pair' });
+  menu.pairingEnded({ status: 'paired', pairingId: 'older-request' });
+  assert.ok(root.text.includes('请在 Keelune 中允许连接'));
+  assert.ok(!button('查看账号'));
+  menu.pairingEnded({ status: 'paired', pairingId: 'fixture-pair' });
+  button('查看账号').emit('click');
   await settle();
   button('打开 Keelune').emit('click');
   await settle();
   assert.ok(button('Fixture'));
-  assert.deepEqual(actions, ['start', { code: '035718', pairingId: 'fixture-pair' }]);
 });
 
 test('Tab stays in the dialog and only a trusted Escape closes it', () => {
@@ -174,16 +163,29 @@ test('the menu and field button use the same validated client appearance', () =>
 });
 
 
-test('the in-page menu directs pairing to the toolbar without showing its code', () => {
-  const { menu, root, button } = fixture();
-  for (const status of ['useToolbar', 'unpaired', 'pairing', 'revoked']) {
-    menu.show({ status, code: '035718', pairingId: 'fixture-pair' });
-    assert.ok(root.text.includes('工具栏'));
-    assert.doesNotMatch(root.text, /035\s?718/);
-    assert.ok(!button('配对'));
-  }
+test('an approval that arrives before the opening response still updates the menu', () => {
+  const { menu, root } = fixture();
+  menu.pairingEnded({ status: 'paired', pairingId: 'fixture-pair' });
+  menu.show({ status: 'pairing', pairingId: 'fixture-pair' });
+  assert.ok(root.text.includes('Chrome 扩展已连接'));
 });
 
+test('a disconnected authorization shows the same retry action in either event order', async () => {
+  for (const endedFirst of [true, false]) {
+    let retries = 0;
+    const { menu, root, button } = fixture({ retry: async () => { retries++; return ready(); } });
+    const waiting = { status: 'pairing', pairingId: 'fixture-request' };
+    const ended = { ...waiting, status: 'offline' };
+    if (endedFirst) menu.pairingEnded(ended);
+    menu.show(waiting);
+    if (!endedFirst) menu.pairingEnded(ended);
+    assert.ok(root.text.includes('连接未获允许或已断开。'));
+    button('重试连接').emit('click');
+    await settle();
+    assert.equal(retries, 1);
+    assert.ok(button('Fixture'));
+  }
+});
 
 test('an associated account opens its code card and users can choose another account', async () => {
   const released = [];
@@ -201,26 +203,27 @@ test('an associated account opens its code card and users can choose another acc
   assert.deepEqual(released, [{ entryToken: 'second', intent: 'fill' }]);
 });
 
-test('pairing cancellation is explicit and bound to the displayed challenge', async () => {
+test('cancellation uses the displayed request ID and renders the returned authorization state', async () => {
   const calls = [];
   const { menu, button } = fixture({ surface: 'popup', cancelPairing: async params => {
     calls.push(params);
-    return { status: 'unpaired' };
+    return { status: 'paired' };
   } });
-  menu.show({ status: 'pairing', code: '123456', pairingId: 'challenge' });
-  button('取消配对').emit('click', { isTrusted: false });
+  menu.show({ status: 'pairing', pairingId: 'challenge' });
+  button('取消连接请求').emit('click', { isTrusted: false });
   assert.deepEqual(calls, []);
-  button('取消配对').emit('click');
+  button('取消连接请求').emit('click');
   await settle();
   assert.deepEqual(calls, [{ pairingId: 'challenge' }]);
-  assert.ok(button('开始配对'));
+  assert.ok(button('查看账号'));
+  assert.ok(!button('取消连接请求'));
 });
 
 test('after pairing the toolbar waits for the user before querying accounts', async () => {
   let retries = 0;
   const { menu, root, button } = fixture({ surface: 'popup', retry: async () => { retries++; return ready(); } });
   menu.show({ status: 'paired' });
-  assert.ok(root.text.includes('已配对'));
+  assert.ok(root.text.includes('已连接'));
   assert.equal(retries, 0);
   button('查看账号').emit('click');
   await settle();

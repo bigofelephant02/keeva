@@ -7,9 +7,6 @@ import '../theme/theme.dart';
 import '../ui/settings_section.dart';
 import '../ui/ui.dart';
 
-const _chromeDirectory =
-    '~/Library/Application Support/Google/Chrome/NativeMessagingHosts/';
-
 class AutofillSettings extends StatefulWidget {
   const AutofillSettings({
     super.key,
@@ -25,14 +22,12 @@ class AutofillSettings extends StatefulWidget {
 }
 
 class _AutofillSettingsState extends State<AutofillSettings> {
-  final _directoryFocus = FocusNode();
   final _enabledFocus = FocusNode();
   final _confirmation = KConfirmationController();
   bool _running = false;
 
   @override
   void dispose() {
-    _directoryFocus.dispose();
     _enabledFocus.dispose();
     _confirmation.dispose();
     super.dispose();
@@ -51,47 +46,19 @@ class _AutofillSettingsState extends State<AutofillSettings> {
     }
   }
 
-  Future<void> _directory(bool authorized) async {
-    final confirmed = await _confirmation.ask(
-      context,
-      title: authorized ? '撤销 Chrome 清单目录授权？' : '授权 Chrome 清单目录？',
-      subject: _chromeDirectory,
-      detail: authorized ? '撤销后将暂停自动填充，重新授权后可恢复。' : '授权后 Keelune 可在此目录写入连接清单。',
-      action: authorized ? '撤销授权' : '授权此目录',
-      danger: authorized,
-    );
-    if (!mounted) return;
-    if (confirmed) {
-      await _run(
-        authorized ? autofillRevokeDirectory : autofillAuthorizeDirectory,
-      );
-    }
-    if (!mounted) return;
-    restoreSettingsFocus(context, [_directoryFocus, _enabledFocus]);
-  }
-
   Future<void> _revokeClient(String id, String label, FocusNode trigger) async {
     final confirmed = await _confirmation.ask(
       context,
-      title: '撤销此客户端的配对？',
+      title: '撤销此浏览器的授权？',
       subject: label,
-      detail: '此客户端须重新配对才能请求填充。',
-      action: '撤销配对',
+      detail: '此浏览器需要重新授权才能请求自动填充。',
+      action: '撤销授权',
       danger: true,
     );
     if (!mounted) return;
     if (confirmed) await _run(() => autofillRevokeClient(id: id));
     if (!mounted) return;
-    restoreSettingsFocus(context, [trigger, _directoryFocus, _enabledFocus]);
-  }
-
-  Future<void> _retry(AutofillView view) {
-    if (view.issue is AutofillIssueView_Directory &&
-        view.enabled &&
-        !view.authorized) {
-      return _directory(false);
-    }
-    return _run(() => autofillSetEnabled(enabled: view.enabled));
+    restoreSettingsFocus(context, [trigger, _enabledFocus]);
   }
 
   @override
@@ -99,12 +66,11 @@ class _AutofillSettingsState extends State<AutofillSettings> {
     final ui = KUi.of(context);
     final view = autofillView();
     final busy = _running || view.busy;
-    final status = switch ((view.enabled, view.authorized, view.listening)) {
-      (_, _, _) when busy => '正在更新自动填充服务…',
-      (_, _, true) || (false, _, _) => null,
-      (true, false, _) => '请授权 Chrome 清单目录。',
-      _ => '自动填充服务尚未启动。',
-    };
+    final status = busy
+        ? '正在更新自动填充服务…'
+        : view.enabled && !view.listening
+        ? '自动填充服务尚未启动。'
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -124,20 +90,6 @@ class _AutofillSettingsState extends State<AutofillSettings> {
                     : (enabled) =>
                           _run(() => autofillSetEnabled(enabled: enabled)),
               ),
-              _AutofillRow(
-                title: 'Chrome 清单目录',
-                detail:
-                    '${view.authorized ? '已授权' : '待授权'} · $_chromeDirectory',
-                action: KButton(
-                  view.authorized ? '撤销授权' : '授权目录',
-                  key: const Key('autofill-directory'),
-                  focusNode: _directoryFocus,
-                  kind: KButtonKind.neutral,
-                  onPressed: busy || (!view.authorized && !view.enabled)
-                      ? null
-                      : () => _directory(view.authorized),
-                ),
-              ),
               if (view.issue case final issue?)
                 _AutofillRow(
                   title: _issueText(issue),
@@ -145,7 +97,11 @@ class _AutofillSettingsState extends State<AutofillSettings> {
                     '重试',
                     key: const Key('autofill-retry'),
                     kind: KButtonKind.neutral,
-                    onPressed: busy ? null : () => _retry(view),
+                    onPressed: busy
+                        ? null
+                        : () => _run(
+                            () => autofillSetEnabled(enabled: view.enabled),
+                          ),
                   ),
                 ),
             ],
@@ -153,19 +109,19 @@ class _AutofillSettingsState extends State<AutofillSettings> {
         ),
         SizedBox(height: ui.touch ? KSpace.xl : KSpace.lg),
         SettingsSection(
-          title: '扩展客户端',
+          title: '已授权的浏览器',
           child: SettingsRows(
             children: [
               if (view.clientIds.isEmpty)
                 _AutofillRow(
                   title: !view.listening
-                      ? '启动自动填充服务后可查看已配对的客户端。'
-                      : view.issue is AutofillIssueView_SecureStore || view.busy
-                      ? '已配对的客户端列表暂不可用。'
-                      : '暂无已配对的客户端。',
+                      ? '启动自动填充服务后可查看已授权的浏览器。'
+                      : view.issue == AutofillIssueView.secureStore || view.busy
+                      ? '已授权的浏览器列表暂不可用。'
+                      : '暂无已授权的浏览器。',
                 ),
               for (final id in view.clientIds)
-                _PairedClientRow(
+                _AuthorizedBrowserRow(
                   key: ValueKey(id),
                   id: id,
                   onRevoke: busy ? null : _revokeClient,
@@ -178,31 +134,26 @@ class _AutofillSettingsState extends State<AutofillSettings> {
   }
 
   String _issueText(AutofillIssueView issue) => switch (issue) {
-    AutofillIssueView_Directory(:final error) => switch (error) {
-      FileErrorView.invalidReference => '目录授权已失效，请重新选择 Chrome 清单目录。',
-      FileErrorView.notFound => '找不到 Chrome 清单目录。',
-      FileErrorView.permissionDenied => '没有权限访问 Chrome 清单目录。',
-      FileErrorView.alreadyExists => '目标清单已存在。',
-      FileErrorView.outcomeUncertain => '无法确认清单操作结果。',
-      FileErrorView.unsupported => '此系统不支持清单目录操作。',
-      _ => '无法更新 Chrome 连接清单。',
-    },
-    AutofillIssueView_SecureStore() => '无法访问系统钥匙串。',
-    AutofillIssueView_Connection() => '无法连接自动填充服务。',
+    AutofillIssueView.secureStore => '无法访问系统钥匙串。',
+    AutofillIssueView.connection => '无法连接自动填充服务。',
   };
 }
 
-class _PairedClientRow extends StatefulWidget {
-  const _PairedClientRow({super.key, required this.id, required this.onRevoke});
+class _AuthorizedBrowserRow extends StatefulWidget {
+  const _AuthorizedBrowserRow({
+    super.key,
+    required this.id,
+    required this.onRevoke,
+  });
 
   final String id;
   final void Function(String id, String label, FocusNode trigger)? onRevoke;
 
   @override
-  State<_PairedClientRow> createState() => _PairedClientRowState();
+  State<_AuthorizedBrowserRow> createState() => _AuthorizedBrowserRowState();
 }
 
-class _PairedClientRowState extends State<_PairedClientRow> {
+class _AuthorizedBrowserRowState extends State<_AuthorizedBrowserRow> {
   final _revokeFocus = FocusNode();
 
   @override
@@ -220,7 +171,7 @@ class _PairedClientRowState extends State<_PairedClientRow> {
     return _AutofillRow(
       title: label,
       action: KButton(
-        '撤销配对',
+        '撤销授权',
         key: ValueKey('autofill-revoke-$id'),
         focusNode: _revokeFocus,
         kind: KButtonKind.neutral,
@@ -233,9 +184,8 @@ class _PairedClientRowState extends State<_PairedClientRow> {
 }
 
 class _AutofillRow extends StatelessWidget {
-  const _AutofillRow({required this.title, this.detail, this.action});
+  const _AutofillRow({required this.title, this.action});
   final String title;
-  final String? detail;
   final Widget? action;
 
   @override
@@ -250,21 +200,7 @@ class _AutofillRow extends StatelessWidget {
 
           children: [
             Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: ui.style(KTypeTokens.settingsRowTitle)),
-                  if (detail != null)
-                    Text(
-                      detail!,
-                      style: ui.style(
-                        KTypeTokens.settingsRowSubtitle,
-                        color: ui.colors.onSurfaceVariant,
-                      ),
-                    ),
-                ],
-              ),
+              child: Text(title, style: ui.style(KTypeTokens.settingsRowTitle)),
             ),
             ?action,
           ],

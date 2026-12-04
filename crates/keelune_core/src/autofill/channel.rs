@@ -1,4 +1,4 @@
-//! Noise XX responder and the two-sided pairing ceremony for a single connection.
+//! Noise XX responder and native pairing approval for a single connection.
 mod identity;
 pub use identity::Identity;
 
@@ -6,7 +6,6 @@ use super::EXTENSION_ORIGIN;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use curve25519_dalek::montgomery::MontgomeryPoint;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use snow::{Builder, HandshakeState, TransportState};
 use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
@@ -36,35 +35,11 @@ fn random<const N: usize>() -> Result<[u8; N], ChannelError> {
 fn b64(bytes: &[u8]) -> String {
     URL_SAFE_NO_PAD.encode(bytes)
 }
-fn decode32(value: &str) -> Result<[u8; 32], ChannelError> {
-    let mut result = [0; 32];
-    if URL_SAFE_NO_PAD
-        .decode_slice(value, &mut result)
-        .map_err(|_| ChannelError)?
-        != 32
-    {
-        return Err(ChannelError);
-    }
-    Ok(result)
-}
 
 fn valid_public_key(key: &[u8; 32]) -> bool {
     // RFC 7748 §6.1: small-order inputs yield zero with any clamped scalar.
     // This probe uses a public constant, independent of the host private key.
     MontgomeryPoint(*key).mul_clamped([0x42; 32]).to_bytes() != [0; 32]
-}
-
-fn digest(label: &[u8], parts: &[&[u8]]) -> [u8; 32] {
-    let mut d = Sha256::new();
-    d.update(label);
-    for part in parts {
-        d.update(part);
-    }
-    d.finalize().into()
-}
-
-fn commitment(role: u8, hash: &[u8; 32], nonce: &[u8; 32]) -> [u8; 32] {
-    digest(b"Keelune/pair-commit/v1", &[&[role], hash, nonce])
 }
 
 #[derive(Serialize, Deserialize, PartialEq, Eq, Copy, Clone)]
@@ -95,8 +70,7 @@ fn packet(kind: Kind, bytes: &[u8]) -> Result<Vec<u8>, ChannelError> {
 #[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
 enum Control {
     Auth { pinned: bool },
-    PairCommit { digest: String },
-    PairReveal { nonce: String },
+    PairRequest {},
     Paired {},
     PairAck {},
     Ready {},
@@ -105,7 +79,6 @@ enum Control {
 #[derive(Clone, PartialEq, Eq)]
 pub struct PairingPrompt {
     pub pairing_id: String,
-    pub code: String,
 }
 
 #[derive(Default)]
@@ -127,20 +100,13 @@ enum Phase {
 struct Encrypted {
     transport: TransportState,
     peer: [u8; 32],
-    hash: [u8; 32],
     auth: Auth,
 }
 
 enum Auth {
     New,
-    Commit,
-    Reveal {
-        client_commit: [u8; 32],
-        nonce: [u8; 32],
-    },
-    Confirmation {
-        pairing_id: String,
-    },
+    AwaitRequest,
+    Confirmation { pairing_id: String },
     Ack,
     Saving([u8; 16]),
     Ready([u8; 16]),
@@ -288,15 +254,10 @@ impl Channel {
         if len != 0 || !valid_public_key(&peer) {
             return Err(ChannelError);
         }
-        let hash = hs
-            .get_handshake_hash()
-            .try_into()
-            .map_err(|_| ChannelError)?;
         let transport = hs.into_transport_mode()?;
         self.phase = Phase::Encrypted(Box::new(Encrypted {
             transport,
             peer,
-            hash,
             auth: Auth::New,
         }));
         Ok(ChannelStep::default())
@@ -321,7 +282,10 @@ impl Channel {
     }
 
     pub fn finish_pairing(&mut self, identity: &Identity) -> Result<ChannelStep, ChannelError> {
-        if self.expired() || self.host_public != identity.public {
+        if self.expired()
+            || self.host_public != identity.public
+            || self.revision.checked_add(1) != Some(identity.revision)
+        {
             return Err(ChannelError);
         }
         let Phase::Encrypted(ch) = &mut self.phase else {
@@ -384,43 +348,13 @@ impl Encrypted {
                     step.ready = true;
                     self.auth = Auth::Ready(id);
                 } else {
-                    self.auth = Auth::Commit;
+                    self.auth = Auth::AwaitRequest;
                 }
             }
-            (Auth::Commit, Control::PairCommit { digest }) => {
-                let client_commit = decode32(&digest)?;
-                let nonce = random()?;
-                let digest = b64(&commitment(2, &self.hash, &nonce));
-                step.outbound
-                    .push(self.encrypt_control(Control::PairCommit { digest })?);
-                self.auth = Auth::Reveal {
-                    client_commit,
-                    nonce,
-                };
-            }
-            (
-                Auth::Reveal {
-                    client_commit,
-                    nonce,
-                },
-                Control::PairReveal {
-                    nonce: client_nonce,
-                },
-            ) => {
-                let client_nonce = decode32(&client_nonce)?;
-                if commitment(1, &self.hash, &client_nonce) != *client_commit {
-                    return Err(ChannelError);
-                }
-                let sas = digest(b"Keelune/pair-sas/v1", &[&self.hash, &client_nonce, nonce]);
-                let digits =
-                    u32::from_be_bytes(sas[..4].try_into().map_err(|_| ChannelError)?) % 1_000_000;
+            (Auth::AwaitRequest, Control::PairRequest {}) => {
                 let pairing_id = b64(&random::<16>()?);
-                let nonce = b64(nonce);
-                step.outbound
-                    .push(self.encrypt_control(Control::PairReveal { nonce })?);
                 step.prompt = Some(PairingPrompt {
                     pairing_id: pairing_id.clone(),
-                    code: format!("{digits:06}"),
                 });
                 self.auth = Auth::Confirmation { pairing_id };
             }

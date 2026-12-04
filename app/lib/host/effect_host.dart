@@ -251,36 +251,6 @@ class EffectHost {
                     directory: grant.directory,
                   ),
           );
-        case EffectView_BundleExecutablePath(:final token, :final name):
-          return OutcomeInput.bundleExecutablePathResolved(
-            token: token,
-            path: await _platform.bundleExecutablePath(name),
-          );
-        case EffectView_PickDirectory(:final token, :final suggestedPath):
-          return OutcomeInput.directoryPicked(
-            token: token,
-            dirRef: await _platform.pickDirectory(suggestedPath),
-          );
-        case EffectView_WriteDirectoryFile(
-          :final token,
-          :final dirRef,
-          :final fileName,
-          :final bytes,
-        ):
-          try {
-            if (!claimEffect(token: token)) return null;
-            await _platform.writeDirectoryFile(dirRef, fileName, bytes);
-            return OutcomeInput.directoryFileWritten(token: token);
-          } finally {
-            wipeBytes(bytes);
-          }
-        case EffectView_DeleteDirectoryFile(
-          :final token,
-          :final dirRef,
-          :final fileName,
-        ):
-          await _platform.deleteDirectoryFile(dirRef, fileName);
-          return OutcomeInput.directoryFileDeleted(token: token);
         case EffectView_LocalIpcListen(:final token, :final endpoint):
           await _platform.localIpcListen(endpoint);
           return OutcomeInput.localIpcListening(token: token);
@@ -507,29 +477,6 @@ class EffectHost {
       error: _fileError(code),
       systemError: systemError,
     ),
-    EffectView_BundleExecutablePath(:final token) =>
-      OutcomeInput.bundleExecutablePathResolved(
-        token: token,
-        error: _fileError(code),
-        systemError: systemError,
-      ),
-    EffectView_PickDirectory(:final token) => OutcomeInput.directoryPicked(
-      token: token,
-      error: _fileError(code),
-      systemError: systemError,
-    ),
-    EffectView_WriteDirectoryFile(:final token) =>
-      OutcomeInput.directoryFileWritten(
-        token: token,
-        error: _fileError(code, write: true),
-        systemError: systemError,
-      ),
-    EffectView_DeleteDirectoryFile(:final token) =>
-      OutcomeInput.directoryFileDeleted(
-        token: token,
-        error: _fileError(code, write: true),
-        systemError: systemError,
-      ),
     EffectView_LocalIpcListen(:final token) => OutcomeInput.localIpcListening(
       token: token,
       error: _fileError(code),

@@ -147,6 +147,8 @@
       marker: current.marker,
       fieldSet: current.plan.fieldSet,
       intent: current.intent,
+      pair: params.pair === true,
+      pairingId: params.pairingId,
       search: params.search,
       entryToken: params.entryToken,
       confirmationToken: params.confirmationToken,
@@ -164,7 +166,7 @@
     return { ...view, origin: location.origin, fieldSet: current.plan.fieldSet, appearance };
   }
 
-  async function openMenu() {
+  async function openMenu(pair = false) {
     if (!begin()) return;
     const current = selection;
     panel.hidden = false;
@@ -177,9 +179,10 @@
       release: (params) => operate('release', params),
       unlock: () => operate('unlock'),
       retry: () => operate('retry'),
+      cancelPairing: (params) => operate('cancelPairing', params),
       close: () => close(true),
     });
-    const view = await operate('query');
+    const view = await operate('query', { pair });
     if (current === selection) menu?.show(view);
   }
 
@@ -205,7 +208,7 @@
   }
 
   trigger.addEventListener('click', (event) => {
-    if (event.isTrusted) menu ? close(true) : void openMenu();
+    if (event.isTrusted) menu ? close(true) : void openMenu(true);
   });
   document.addEventListener(
     'pointerdown',
@@ -273,6 +276,10 @@
     if (sender.id !== chrome.runtime.id || sender.tab) return;
     if (msg.action === 'appearanceChanged') {
       theme(msg.appearance);
+      return;
+    }
+    if (msg.action === 'pairingEnded') {
+      menu?.pairingEnded(msg);
       return;
     }
     if (msg.action === 'invalidate') {

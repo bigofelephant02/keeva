@@ -174,6 +174,7 @@ test('page load and synthetic clicks do not request or fill credentials', async 
   page.trigger.emit('click');
   await settle();
   assert.equal(page.stage, 'ready');
+  assert.equal(page.sent.at(-1).pair, true);
   assert.equal(page.sent.at(-1).fieldSet, 'usernamePassword');
   assert.deepEqual(
     page.fields.map((f) => f.value),
@@ -228,4 +229,15 @@ test('an already applied selection cannot write into a form again', async () => 
   page.user.value = 'updated-by-user';
   assert.equal((await page.documentMessage(message)).valid,false);
   assert.equal(page.user.value,'updated-by-user');
+});
+
+
+test('shortcut, search and retry queries keep authorization prompts silent', async () => {
+  const page = documentPort();
+  await page.documentMessage({ op: 'shortcut' });
+  await settle();
+  await page.options.query({ search: 'fixture' });
+  await page.options.retry();
+  assert.deepEqual(page.sent.filter(message => message.op === 'query').map(message => message.pair),
+    [false, false, false]);
 });

@@ -95,3 +95,26 @@ test-ui: build-rust
 	mkdir -p $(dir $(SYNTHETIC_VAULT))
 	cargo run $(CARGO_ARGS) --locked -q -p keelune_platform --example synthetic_vault -- "$(SYNTHETIC_VAULT)" "$(COMPOUND_FIXTURE)"
 	cd $(DESKTOP) && $(FLUTTER) test integration_test -d macos --dart-define=SYNTHETIC_VAULT_B64=$$(base64 -i "$(SYNTHETIC_VAULT)" | tr -d "\n") --dart-define=COMPOUND_FIXTURE_B64=$$(base64 -i "$(COMPOUND_FIXTURE)" | tr -d "\n")
+
+# 打包现有签名应用。INSTALLER_IDENTITY 指定 Developer ID Installer 证书。
+# NOTARY_PROFILE 指定 notarytool 钥匙串配置。两者均留空时仅供本地验包。
+APP_BUNDLE ?= $(CURDIR)/app/build/macos/Build/Products/Release/Keelune Next.app
+PKG_OUTPUT ?= $(CURDIR)/target/package/Keelune.pkg
+DEV_APP_BUNDLE ?= $(CURDIR)/app/build/macos/Build/Products/Debug/Keelune Next.app
+export INSTALLER_IDENTITY NOTARY_PROFILE
+
+.PHONY: package-macos test-package-macos register-chrome-dev unregister-chrome-dev uninstall-macos
+package-macos:
+	python3 tools/macos/package.py "$(APP_BUNDLE)" "$(PKG_OUTPUT)"
+
+test-package-macos: package-macos
+	python3 tools/macos/test_package.py "$(PKG_OUTPUT)"
+
+register-chrome-dev:
+	python3 tools/macos/chrome_host.py register "$(DEV_APP_BUNDLE)"
+
+unregister-chrome-dev:
+	python3 tools/macos/chrome_host.py unregister
+
+uninstall-macos:
+	./tools/macos/uninstall.sh

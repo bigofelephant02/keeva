@@ -225,3 +225,31 @@ test('requesting another origin in the same tab forgets the previous account', a
   await f.operation('query');
   assert.equal(Object.hasOwn(f.sent.at(-1), 'relayRef'), false);
 });
+
+
+test('the field trigger can authorize, while a normal query cannot open or cancel a prompt', async () => {
+  const f = fixture();
+  const calls = [];
+  const waiting = { status: 'pairing', pairingId: 'fixture-request' };
+  f.native.connect = async options => { calls.push(options); return waiting; };
+  f.native.cancelPairing = async request => calls.push(request);
+  assert.deepEqual(await f.operation('query'), { status: 'unpaired' });
+  assert.deepEqual(await f.operation('query', { pair: true }), waiting);
+  await f.operation('cancelPairing', { pairingId: waiting.pairingId });
+  assert.deepEqual(calls, [{ pair: false }, { pair: true }, { pairingId: waiting.pairingId }]);
+  assert.deepEqual(f.sent, []);
+});
+
+
+test('a late field cancellation preserves the pending request and a completed approval', async () => {
+  const f = fixture();
+  const pairingId = 'fixture-current';
+  const cancel = () => f.operation('cancelPairing', { pairingId });
+  f.native.cancelPairing = async () => { throw Error('Connection request expired'); };
+  f.native.state = { status: 'pairing', pairingId };
+  assert.deepEqual(await cancel(), f.native.state);
+  f.native.state = { status: 'ready' };
+  assert.deepEqual(await cancel(), { status: 'paired' });
+  f.native.state = { status: 'pairing', pairingId: 'another-request' };
+  assert.deepEqual(await cancel(), { status: 'cancelled' });
+});
