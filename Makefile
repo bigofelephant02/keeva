@@ -82,8 +82,8 @@ SHOT_FONT_HAN ?= $(firstword $(wildcard /System/Library/AssetsV2/com_apple_Mobil
 
 shots:
 	@test -n "$(SHOT_FONT_HAN)" || { echo "未找到 PingFang.ttc，请设置 SHOT_FONT_HAN"; exit 1; }
-	mkdir -p $(SHOTS_DIR)
-	cd $(DESKTOP) && $(FLUTTER) test test_shots --dart-define=SHOTS_DIR=$(SHOTS_DIR) --dart-define=FONT_LATIN=$(SHOT_FONT_LATIN) --dart-define=FONT_HAN=$(SHOT_FONT_HAN)
+	mkdir -p "$(SHOTS_DIR)"
+	cd $(DESKTOP) && $(FLUTTER) test test_shots --dart-define="SHOTS_DIR=$(SHOTS_DIR)" --dart-define="FONT_LATIN=$(SHOT_FONT_LATIN)" --dart-define="FONT_HAN=$(SHOT_FONT_HAN)"
 	@echo "截图：$(SHOTS_DIR)"
 
 # 真实窗口验收（会弹出窗口并抢焦点）。
