@@ -107,15 +107,12 @@ DialogRoute<T> confirmationRoute<T>(
       fit: StackFit.expand,
       children: [
         const KModalScrim(dismissible: false),
-        Padding(
-          padding: KWindowChrome.paddingOf(context),
-          child: CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.escape): () =>
-                  close(cancelled),
-            },
-            child: builder(close),
-          ),
+        CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.escape): () =>
+                close(cancelled),
+          },
+          child: builder(close),
         ),
       ],
     );
@@ -230,7 +227,9 @@ class KConfirmation extends StatelessWidget {
       elevation: 0,
       shadowColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
-      insetPadding: EdgeInsets.all(compact ? KSpace.xl : KSpace.lg),
+      insetPadding:
+          KWindowChrome.paddingOf(context) +
+          EdgeInsets.all(compact ? KSpace.xl : KSpace.lg),
       constraints: BoxConstraints(
         maxWidth: compact ? KConfirm.compactMax : KLayout.dialogMax,
       ),

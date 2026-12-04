@@ -196,6 +196,43 @@ void main() {
     expect(api.cancelled, [BigInt.from(27)]);
   });
 
+  testWidgets('永久删除确认框随左右安全区变化', (t) async {
+    const size = Size(390, 844);
+    api.initialWorkspaceScope = const BrowseScopeView(
+      kind: ScopeKindView.recycle,
+    );
+    api.browseReply = (_) =>
+        workspacePage(entries: [recycledWorkspaceEntry], inRecycle: true);
+    await mountWorkspace(t, api, size: size);
+    await tapWorkspace(t, 'entry-retired');
+    await tapWorkspace(t, 'workspace-entry-actions');
+    await tapWorkspace(t, 'workspace-entry-remove');
+    final panel = find.descendant(
+      of: find.byType(KConfirmation),
+      matching: find.byType(KGlassSurface),
+    );
+    for (final padding in [
+      const FakeViewPadding(left: 60),
+      const FakeViewPadding(right: 60),
+    ]) {
+      t.view
+        ..padding = padding
+        ..viewPadding = padding;
+      await t.pumpAndSettle();
+      final bounds = t.getRect(panel);
+      expect(bounds.left, padding.left + KSpace.xl);
+      expect(size.width - bounds.right, padding.right + KSpace.xl);
+      expect(
+        find.widgetWithText(KButton, '永久删除').hitTestable(),
+        findsOneWidget,
+      );
+    }
+    await t.tap(find.widgetWithText(KButton, '取消'));
+    await t.pumpAndSettle();
+    expect(api.cancelled, [BigInt.from(27)]);
+    expect(api.committed, isEmpty);
+  });
+
   testWidgets('恢复成功后提示 Rust 已确认的原分组', (t) async {
     api.restoreDestination = const StructureDestinationChoiceView(
       id: 'original',

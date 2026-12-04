@@ -3,6 +3,19 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/theme.dart';
 import 'ui.dart';
 
+/// Focus the first available control after the detail pane rebuilds.
+void restoreSettingsFocus(BuildContext context, List<FocusNode> targets) {
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!context.mounted || ModalRoute.isCurrentOf(context) == false) return;
+    for (final target in targets) {
+      if (target.parent != null && target.canRequestFocus) {
+        target.requestFocus();
+        return;
+      }
+    }
+  });
+}
+
 class SettingsSection extends StatelessWidget {
   const SettingsSection({super.key, required this.title, required this.child});
 

@@ -301,17 +301,21 @@ void main() {
         if (failure) api.clearError = DiagnosticClearErrorView.io;
         await open(tester, AccessPhase.locked);
         await tapSettings(tester, 'diagnostics-clear');
-        await tester.tap(
-          find.descendant(
-            of: find.byType(KConfirmation),
-            matching: find.text('清除日志'),
-          ),
-        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pumpAndSettle();
         expect(api.clears, 1);
         expectLogActions(tester, enabled: failure);
         expect(toggle(tester).value, isTrue);
         expect(find.textContaining(failure ? '未能清除' : '已清除'), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        if (failure) {
+          expect(find.byType(KConfirmation), findsOneWidget);
+        } else {
+          expect(api.toggles, [false]);
+        }
       },
     );
   }

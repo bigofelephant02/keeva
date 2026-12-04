@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/app_settings.dart';
@@ -203,11 +204,48 @@ void main() {
       listening: true,
       clients: [other],
     );
-    await tapSettings(t, 'autofill-revoke-$first');
-    await choose(t, '撤销配对');
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
     expect(api.calls, ['revoke $first']);
     expect(settingsKey('autofill-revoke-$other'), findsOneWidget);
     expect(settingsKey('autofill-revoke-$first'), findsNothing);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(api.calls, ['revoke $first', 'revoke directory']);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('撤销配对后目录不可用时聚焦自动填充开关', (t) async {
+    const id = 'client01-synthetic';
+    api.view = _view(clients: [id]);
+    await open(t);
+    final sidebar = t.widget<KNavigationItem>(
+      settingsKey('settings-category-autofill'),
+    );
+    sidebar.focusNode!.requestFocus();
+    await t.pumpAndSettle();
+    t.semantics.tap(find.semantics.byLabel('撤销配对'));
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(find.byType(KConfirmation), findsOneWidget);
+    api.replyView = _view();
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(api.calls, ['revoke $id', 'enable true']);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('macOS 在应用设置中提供自动填充分类', (tester) async {

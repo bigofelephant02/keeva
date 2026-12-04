@@ -29,6 +29,8 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
   late final AppLifecycleListener _lifecycle;
   String? _feedback;
   bool _exporting = false;
+  final _clearFocus = FocusNode();
+  final _recordingFocus = FocusNode();
   final _confirmation = KConfirmationController();
 
   @override
@@ -41,6 +43,8 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
 
   @override
   void dispose() {
+    _clearFocus.dispose();
+    _recordingFocus.dispose();
     _confirmation.dispose();
     _changes.cancel();
     _lifecycle.dispose();
@@ -106,7 +110,9 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
       action: '清除日志',
       danger: true,
     );
-    if (!confirmed || !mounted) return;
+    if (!mounted) return;
+    restoreSettingsFocus(context, [_clearFocus, _recordingFocus]);
+    if (!confirmed) return;
     try {
       clearDiagnosticLogs();
       _feedback = '已清除诊断日志。';
@@ -137,6 +143,7 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
             children: [
               KSwitchRow(
                 key: const Key('diagnostics-enabled'),
+                focusNode: _recordingFocus,
                 fill: Colors.transparent,
                 title: '记录诊断日志',
                 subtitle: '仅在本机记录脱敏事件。日志省略密码、文件名和路径。',
@@ -183,6 +190,7 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
                           KButton(
                             '清除日志',
                             key: const Key('diagnostics-clear'),
+                            focusNode: _clearFocus,
                             kind: KButtonKind.neutral,
                             onPressed: canUseLogs ? _clear : null,
                           ),

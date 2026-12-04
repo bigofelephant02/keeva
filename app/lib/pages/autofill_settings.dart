@@ -25,11 +25,15 @@ class AutofillSettings extends StatefulWidget {
 }
 
 class _AutofillSettingsState extends State<AutofillSettings> {
+  final _directoryFocus = FocusNode();
+  final _enabledFocus = FocusNode();
   final _confirmation = KConfirmationController();
   bool _running = false;
 
   @override
   void dispose() {
+    _directoryFocus.dispose();
+    _enabledFocus.dispose();
     _confirmation.dispose();
     super.dispose();
   }
@@ -62,7 +66,7 @@ class _AutofillSettingsState extends State<AutofillSettings> {
     );
   }
 
-  Future<void> _revokeClient(String id, String label) async {
+  Future<void> _revokeClient(String id, String label, FocusNode trigger) async {
     final confirmed = await _confirmation.ask(
       context,
       title: '撤销此客户端的配对？',
@@ -71,7 +75,10 @@ class _AutofillSettingsState extends State<AutofillSettings> {
       action: '撤销配对',
       danger: true,
     );
-    if (confirmed && mounted) await _run(() => autofillRevokeClient(id: id));
+    if (!mounted) return;
+    if (confirmed) await _run(() => autofillRevokeClient(id: id));
+    if (!mounted) return;
+    restoreSettingsFocus(context, [trigger, _directoryFocus, _enabledFocus]);
   }
 
   Future<void> _retry(AutofillView view) {
@@ -104,6 +111,7 @@ class _AutofillSettingsState extends State<AutofillSettings> {
             children: [
               KSwitchRow(
                 key: const Key('autofill-enabled'),
+                focusNode: _enabledFocus,
                 fill: Colors.transparent,
                 title: '启用自动填充',
                 subtitle: status,
@@ -120,6 +128,7 @@ class _AutofillSettingsState extends State<AutofillSettings> {
                 action: KButton(
                   view.authorized ? '撤销授权' : '授权目录',
                   key: const Key('autofill-directory'),
+                  focusNode: _directoryFocus,
                   kind: KButtonKind.neutral,
                   onPressed: busy || (!view.authorized && !view.enabled)
                       ? null
@@ -152,26 +161,16 @@ class _AutofillSettingsState extends State<AutofillSettings> {
                       ? '已配对的客户端列表暂不可用。'
                       : '暂无已配对的客户端。',
                 ),
-              for (final id in view.clientIds) _client(id, busy),
+              for (final id in view.clientIds)
+                _PairedClientRow(
+                  key: ValueKey(id),
+                  id: id,
+                  onRevoke: busy ? null : _revokeClient,
+                ),
             ],
           ),
         ),
       ],
-    );
-  }
-
-  Widget _client(String id, bool busy) {
-    final abbreviation = id.length <= 8 ? id : id.substring(0, 8);
-    final label = 'Chrome 扩展 · $abbreviation';
-    return _AutofillRow(
-      title: label,
-      detail: '已配对',
-      action: KButton(
-        '撤销配对',
-        key: ValueKey('autofill-revoke-$id'),
-        kind: KButtonKind.neutral,
-        onPressed: busy ? null : () => _revokeClient(id, label),
-      ),
     );
   }
 
@@ -188,6 +187,47 @@ class _AutofillSettingsState extends State<AutofillSettings> {
     AutofillIssueView_SecureStore() => '无法访问本机安全存储。',
     AutofillIssueView_Connection() => '无法连接本机自动填充服务。',
   };
+}
+
+class _PairedClientRow extends StatefulWidget {
+  const _PairedClientRow({super.key, required this.id, required this.onRevoke});
+
+  final String id;
+  final void Function(String id, String label, FocusNode trigger)? onRevoke;
+
+  @override
+  State<_PairedClientRow> createState() => _PairedClientRowState();
+}
+
+class _PairedClientRowState extends State<_PairedClientRow> {
+  final _revokeFocus = FocusNode();
+
+  @override
+  void dispose() {
+    _revokeFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final id = widget.id;
+    final abbreviation = id.length <= 8 ? id : id.substring(0, 8);
+    final label = 'Chrome 扩展 · $abbreviation';
+    final onRevoke = widget.onRevoke;
+    return _AutofillRow(
+      title: label,
+      detail: '已配对',
+      action: KButton(
+        '撤销配对',
+        key: ValueKey('autofill-revoke-$id'),
+        focusNode: _revokeFocus,
+        kind: KButtonKind.neutral,
+        onPressed: onRevoke == null
+            ? null
+            : () => onRevoke(id, label, _revokeFocus),
+      ),
+    );
+  }
 }
 
 class _AutofillRow extends StatelessWidget {

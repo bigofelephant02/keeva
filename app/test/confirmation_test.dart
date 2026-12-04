@@ -33,6 +33,28 @@ void main() {
     expect(find.byType(Dialog), findsNothing);
   });
 
+  testWidgets('路由确认框只扣除一次左右安全区', (t) async {
+    const size = Size(390, 844);
+    const padding = FakeViewPadding(left: 60, right: 32);
+    t.view
+      ..devicePixelRatio = 1
+      ..physicalSize = size
+      ..padding = padding
+      ..viewPadding = padding;
+    addTearDown(t.view.reset);
+    bool? discarded;
+    await t.pumpWidget(_harness((value) => discarded = value));
+    await t.tap(find.text('关闭窗口'));
+    await t.pumpAndSettle();
+    final bounds = t.getRect(find.byType(KGlassSurface));
+    expect(bounds.left, padding.left + KSpace.xl);
+    expect(size.width - bounds.right, padding.right + KSpace.xl);
+    expect(t.getRect(find.byType(KModalScrim)), Offset.zero & size);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(discarded, isFalse);
+  });
+
   testWidgets('明确放弃才批准关闭', (t) async {
     bool? discarded;
     await t.pumpWidget(_harness((value) => discarded = value));

@@ -11,12 +11,14 @@ class KSwitchRow extends StatelessWidget {
     required this.title,
     required this.value,
     required this.onChanged,
+    this.focusNode,
     this.subtitle,
     this.fill,
     this.padding,
     this.compact = false,
   });
 
+  final FocusNode? focusNode;
   final String title;
   final String? subtitle;
   final Color? fill;
@@ -29,6 +31,7 @@ class KSwitchRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     return _SwitchAction(
+      focusNode: focusNode,
       label: title,
       hint: subtitle,
       fill: fill ?? ui.colors.container,
@@ -150,6 +153,7 @@ class KCompactSwitch extends StatelessWidget {
 
 class _SwitchAction extends StatefulWidget {
   const _SwitchAction({
+    this.focusNode,
     required this.label,
     this.hint,
     this.compact = false,
@@ -160,6 +164,7 @@ class _SwitchAction extends StatefulWidget {
   });
 
   final String label;
+  final FocusNode? focusNode;
   final String? hint;
   final bool compact;
   final Color fill;
@@ -199,6 +204,7 @@ class _SwitchActionState extends State<_SwitchAction> {
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
+          focusNode: widget.focusNode,
           onTap: enabled ? () => widget.onChanged!(!widget.value) : null,
           onFocusChange: (focused) => setState(() => _focused = focused),
           statesController: _states,
