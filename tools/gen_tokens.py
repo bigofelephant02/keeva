@@ -346,22 +346,31 @@ def theme_palettes(t, variants):
 def h5_text(t, variants):
     s = H5.read_text(encoding='utf-8'); a = s.index(H5_START); b = s.index(H5_END)
     s = s[:a] + css(t) + s[b:]
-    for selector, geometry in {
+    for selector, properties in {
         '.vs-num-wrap': {'gap': 'var(--k-space-historyUnitGap)'},
+        '.vs-field > label': {'font-weight': 'var(--k-type-weight-semibold)'},
+        '.device': {'--canvas': 'color-mix(in srgb, var(--surface) var(--k-opacity-settingsCanvasSurface), var(--container))'},
+        '.mini': {'grid-template-columns': 'var(--k-layout-settingsPaletteRailFraction) minmax(0,1fr)'},
+        '.sheet > i': {'width': 'var(--k-layout-settingsPaletteLineFraction)'},
+        '.chips4': {'gap': 'var(--k-space-settingsPaletteSwatchGap)'},
         '#dashboard-view .editor-footer button': {
             'min-height': 'var(--k-control-editorFooterHeight)',
             'height': 'var(--k-control-editorFooterHeight)',
             'padding': '0 var(--k-space-editorFooterButtonInset)',
         },
     }.items():
-        # Rewrite only geometry in the original rule. Keep its scope, order and typography.
-        def bind_geometry(match):
-            other = [item.strip() for item in match[1].split(';')
-                     if item.strip() and item.partition(':')[0].strip() not in geometry]
-            declarations = other + [f'{key}:{value}' for key, value in geometry.items()]
-            return selector + ' { ' + '; '.join(declarations) + '; }'
+        def bind_properties(match):
+            body = match['body']
+            for name, value in properties.items():
+                declaration = rf'(?<![\w-])({re.escape(name)}\s*:\s*)[^;}}]+(?=;|$)'
+                body, count = re.subn(declaration, lambda prop: prop[1] + value, body)
+                if count != 1:
+                    sys.exit(f'expected one {name} declaration in H5 rule {selector}, found {count}')
+            return match['opening'] + body + '}'
 
-        s, count = re.subn(re.escape(selector) + r'\s*\{([^{}]*)\}', bind_geometry, s)
+        # Match the complete selector. Compact preview rules can end in the same class.
+        rule = rf'(?P<opening>(?:^|(?<=[{{}}]))[ \t]*{re.escape(selector)}\s*\{{)(?P<body>[^{{}}]*)\}}'
+        s, count = re.subn(rule, bind_properties, s, flags=re.MULTILINE)
         if count != 1:
             sys.exit(f'expected one H5 rule for {selector}, found {count}')
     palettes = theme_palettes(t, variants)

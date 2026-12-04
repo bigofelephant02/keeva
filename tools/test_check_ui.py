@@ -1,4 +1,5 @@
 """Exercise the UI gate through its normal command line using a synthetic app."""
+import re
 import shutil
 import subprocess
 import sys
@@ -116,6 +117,40 @@ FontWeight.bold; height: 42""";
         self.assertEqual(result.returncode, 1)
         self.assertIn('app/lib/pages/page.dart:1:', result.stdout)
         self.assertNotIn('app/lib/ui/control.dart', result.stdout)
+
+
+class H5TokenTest(unittest.TestCase):
+    def test_settings_bindings_survive_regeneration(self):
+        repo = Path(__file__).resolve().parents[1]
+        files = ('tools/gen_tokens.py', 'design/tokens.json', 'design/keelune-review.html',
+                 'app/lib/ui/glyphs.g.dart', 'app/lib/theme/tokens.g.dart',
+                 'app/macos/Runner/SettingsWindowTokens.g.swift')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in files:
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(repo / name, root / name)
+            preview = root / 'design/keelune-review.html'
+            original = preview.read_text(encoding='utf-8')
+            edited = original
+            for selector, role, literal in [
+                ('.vs-field > label', 'type-weight-semibold', '500'),
+                ('.device', 'opacity-settingsCanvasSurface', '70%'),
+                ('.mini', 'layout-settingsPaletteRailFraction', '25%'),
+                ('.sheet > i', 'layout-settingsPaletteLineFraction', '50%'),
+                ('.chips4', 'space-settingsPaletteSwatchGap', '4px'),
+            ]:
+                rule = rf'(?m)^({re.escape(selector)}\s*\{{[^{{}}]*?)' + re.escape(f'var(--k-{role})')
+                edited, count = re.subn(rule, lambda match: match[1] + literal, edited)
+                self.assertEqual(count, 1, selector)
+            preview.write_text(edited, encoding='utf-8')
+            generator = [sys.executable, root / 'tools/gen_tokens.py']
+            check = subprocess.run([*generator, '--check'], capture_output=True, text=True)
+            self.assertNotEqual(check.returncode, 0)
+            self.assertIn('stale: design/keelune-review.html', check.stderr)
+            subprocess.run(generator, check=True, capture_output=True, text=True)
+            self.assertTrue(preview.read_text(encoding='utf-8') == original,
+                            'Regeneration must restore the settings rules and preserve the other CSS')
 
 
 if __name__ == '__main__':
