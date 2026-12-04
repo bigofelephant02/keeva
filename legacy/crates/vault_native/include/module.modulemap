@@ -1,4 +1,0 @@
-module KeepluneNative {
-    header "keeplune.h"
-    export *
-}

@@ -35,7 +35,7 @@
 | [docs/design/](design/) | 设计稿说明、设计参考与走查清单 |
 | [docs/agents/](agents/) | 代理使用的议题、标签与领域文档约定 |
 | `docs/adr/` | 架构决策记录。需要记录第一项决策时创建。 |
-| 各包的 `README.md` | 本包职责、入口与接入方式。[旧包文档](../legacy/docs/)仅供迁移对照。 |
+| 各包的 `README.md` | 本包职责、入口与接入方式。 |
 | [design/](../design/) | 统一 H5 设计稿、设计令牌与品牌图 |
 | [handoff/](../handoff/) | 跨会话交接材料 |
 | [tools/](../tools/) | 开发、生成与检查脚本 |

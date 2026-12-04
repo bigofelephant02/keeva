@@ -1,4 +1,4 @@
-# 门禁入口（新代码）。旧代码在 legacy/，不参与这里的检查。
+# 门禁入口。
 # 提交前手动运行 make quick；功能完成运行 make check && make test。
 CARGO_ARGS ?= $(KEEPLUNE_CARGO_ARGS)
 FLUTTER ?= fenv exec flutter

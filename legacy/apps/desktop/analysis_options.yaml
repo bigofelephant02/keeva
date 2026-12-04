@@ -1,6 +1,0 @@
-analyzer:
-  errors:
-    unused_import: error
-  exclude:
-    - build/**
-    - macos/**

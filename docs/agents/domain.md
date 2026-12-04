@@ -20,8 +20,7 @@
 │   ├── 0001-<decision>.md
 │   └── 0002-<decision>.md
 ├── crates/
-├── app/
-└── legacy/        # 旧实现，只读
+└── app/
 ```
 
 ## 使用术语表的用词

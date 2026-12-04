@@ -1,3 +1,0 @@
-rust_input: crate::api
-rust_root: crates/vault_native
-dart_output: apps/desktop/lib/src/rust

@@ -29,7 +29,6 @@ Debug 构建产物为 `app/build/macos/Build/Products/Debug/Keelune Next.app`。
 | `crates/keelune_platform` | 平台原子能力清单 |
 | `vendor/keepass` | 带本地补丁的 keepass-rs |
 | `tools/` | 设计令牌生成器与界面规范检查脚本 |
-| `legacy/` | 重写前的旧实现，只读参考，迁完后删除 |
 | `design/` | 统一 H5 设计稿、设计令牌与品牌图 |
 | `docs/` | 长期规范、功能设计与设计说明 |
 | `handoff/` | 跨会话交接文档 |

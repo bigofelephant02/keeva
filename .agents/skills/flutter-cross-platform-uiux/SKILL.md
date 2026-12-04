@@ -22,7 +22,7 @@ The user's current instructions take precedence. Historical Dashboard HTML, scre
 
 ## Apply the design
 
-Identify the user task, affected states, approved reference, existing semantic components, and data/command source. Reuse `packages/keeplune_ui`; fix shared styling and feedback at the component level. Keep selection, focus, and unsubmitted form input in Flutter; business validation, persisted state, and policies belong in Rust. Platform differences enter through capability injection.
+Identify the user task, affected states, approved reference, existing semantic components, and data/command source. Reuse `app/lib/ui`; fix shared styling and feedback at the component level. Keep selection, focus, and unsubmitted form input in Flutter; business validation, persisted state, and policies belong in Rust. Platform differences enter through capability injection.
 
 When design changes need review, update the unified HTML first. Once approved, align Flutter with it. An already approved design or an explicitly authorized repair does not require asking for approval again. Preview fixtures and demo controls stay outside the product.
 

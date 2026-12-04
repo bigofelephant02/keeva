@@ -154,18 +154,18 @@ Flutter 管理光标、选区和未提交输入。Rust 管理解锁会话中的�
 
 ## 8. 旧版逐项核对
 
-| 旧版正式路径 | 新版取舍 |
+| 旧版功能 | 新版取舍 |
 | --- | --- |
-| [导航位置](../../legacy/apps/desktop/lib/application/window_navigation.dart) · [位置类型](../../legacy/apps/desktop/lib/application/vault_navigation_location.dart) · [本机数据](../../legacy/crates/vault_native/src/workspace_metadata.rs) | 沿用按库关联及迟到恢复不能抢走当前导航。去掉恢复位置的偏好开关。深层分组保留真实身份。 |
-| [列表查询](../../legacy/crates/vault_application/src/workspace_entries.rs) · [KDBX 匹配](../../legacy/crates/vault_kdbx/src/lib.rs) · [旧分组路径索引](../../legacy/crates/vault_kdbx/src/search_groups.rs) | 旧版可匹配分组路径，查询也能组合标签与分组。新版用互斥范围，分组搜索覆盖后代，只匹配三种未受保护字段。普通查询排除回收站。保留旧版中文标题排序经验。 |
-| [侧栏](../../legacy/apps/desktop/lib/vault_sidebar.dart) · [正式命令绑定](../../legacy/apps/desktop/lib/main.dart) | 保留菜单和输入方式共享命令。侧栏最多展示三层；内容区可继续下钻。收起侧栏、窄屏及切换输入方式不改变命令含义。 |
-| [模板和字段保护](../../legacy/crates/vault_native/src/interaction_policy.rs) · [草稿保存](../../legacy/apps/desktop/lib/application/draft_save.dart) · [KDBX 附件修改](../../legacy/crates/vault_kdbx/src/attachments.rs) | 使用五种模板和真实保护位。字段和附件一并保存。旧版另有阅读页附件写命令，新版收归编辑草稿。 |
-| [历史面板](../../legacy/apps/desktop/lib/history_dialog.dart) · [旧版历史与附件读取](../../legacy/crates/vault_native/src/typed_history_reads.rs) | 旧版历史读取和删除可参考。删去整条恢复的产品命令、入口和专属绑定。新增指定历史版本的附件导出，当前附件导出不能冒充它。 |
-| [显示字段](../../legacy/apps/desktop/lib/application/entry_field_reveal.dart) · [网址打开](../../legacy/crates/vault_native/src/typed_website.rs) · [验证码](../../legacy/crates/vault_application/src/totp.rs) | 沿用按需取值、30 秒隐藏、校验网址和按周期生成验证码。分别覆盖锁定时的在途请求。 |
-| [恢复目的地](../../legacy/crates/vault_application/src/recycle_restore.rs) · [回收站结构](../../legacy/crates/vault_kdbx/src/recycle.rs) · [结构撤销](../../legacy/crates/vault_application/src/save/structural_history.rs) | 继续核验原父组和循环移动。删除非空组须显示整棵子树的影响。旧数据结构支持的批量命令不纳入新版。 |
-| [保存](../../legacy/crates/vault_native/src/safe_save_flow.rs) · [中断恢复](../../legacy/crates/vault_application/src/save/recovery.rs) · [只读判定](../../legacy/crates/vault_kdbx/src/write_safety.rs) | 保留基于原件、候选和实际磁盘结果的判断。旧版锁定会清除编辑器与暂存附件。锁后续编需单独实现。正式写入仍需独立客户端验证。 |
+| 导航位置 · 位置类型 · 本机数据 | 沿用按库关联及迟到恢复不能抢走当前导航。去掉恢复位置的偏好开关。深层分组保留真实身份。 |
+| 列表查询 · KDBX 匹配 · 旧分组路径索引 | 旧版可匹配分组路径，查询也能组合标签与分组。新版用互斥范围，分组搜索覆盖后代，只匹配三种未受保护字段。普通查询排除回收站。保留旧版中文标题排序经验。 |
+| 侧栏 · 正式命令绑定 | 保留菜单和输入方式共享命令。侧栏最多展示三层；内容区可继续下钻。收起侧栏、窄屏及切换输入方式不改变命令含义。 |
+| 模板和字段保护 · 草稿保存 · KDBX 附件修改 | 使用五种模板和真实保护位。字段和附件一并保存。旧版另有阅读页附件写命令，新版收归编辑草稿。 |
+| 历史面板 · 旧版历史与附件读取 | 旧版历史读取和删除可参考。删去整条恢复的产品命令、入口和专属绑定。新增指定历史版本的附件导出，当前附件导出不能冒充它。 |
+| 显示字段 · 网址打开 · 验证码 | 沿用按需取值、30 秒隐藏、校验网址和按周期生成验证码。分别覆盖锁定时的在途请求。 |
+| 恢复目的地 · 回收站结构 · 结构撤销 | 继续核验原父组和循环移动。删除非空组须显示整棵子树的影响。旧数据结构支持的批量命令不纳入新版。 |
+| 保存 · 中断恢复 · 只读判定 | 保留基于原件、候选和实际磁盘结果的判断。旧版锁定会清除编辑器与暂存附件。锁后续编需单独实现。正式写入仍需独立客户端验证。 |
 
-另见[系统锁定与编辑器收尾](../../legacy/apps/desktop/lib/main.dart)和[停用回收站时的旧版行为](../../legacy/apps/desktop/lib/vault_settings_dialog.dart)。技术资源护栏仍由 Rust 执行；侧栏的三层显示限制不应传给 KDBX 写入器或用于截断子树。
+迁移时也核对了系统锁定后的编辑器清理，以及停用回收站后的删除行为。技术资源护栏仍由 Rust 执行；侧栏的三层显示限制不应传给 KDBX 写入器或用于截断子树。
 
 ## 9. 怎样验收
 
