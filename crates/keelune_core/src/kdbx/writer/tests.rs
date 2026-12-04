@@ -5,6 +5,11 @@ use keepass::{
     db::{CustomDataItem, CustomDataValue, Times, Value, fields},
 };
 use sha2::Sha512;
+use std::{
+    ffi::OsString,
+    fs,
+    process::{Command, Stdio},
+};
 use zeroize::Zeroizing;
 
 pub(super) const PASSWORD: &str = "synthetic candidate password";
@@ -240,55 +245,192 @@ pub(super) fn check_keepassxc(
     attachment: &str,
     expected: &[u8],
 ) {
-    use std::{
-        fs,
-        path::PathBuf,
-        process::{Command, Stdio},
-    };
-
-    let Some(cli) = std::env::var_os("KEELUNE_KEEPASSXC_CLI") else {
+    let Some(client) = KeePassXc::configured() else {
         return;
     };
-    struct Scratch(PathBuf);
-    impl Drop for Scratch {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
-    let directory = std::env::temp_dir().join(format!("keelune-interop-{}", uuid::Uuid::new_v4()));
-    fs::create_dir(&directory).unwrap();
-    let directory = Scratch(directory);
-    let database = directory.0.join("synthetic.kdbx");
-    let exported = directory.0.join("attachment.bin");
-    fs::write(&database, encrypted).unwrap();
-    let mut command = Command::new(cli);
-    command.args(["attachment-export", "-q"]);
+    fs::write(client.directory.path().join("synthetic.kdbx"), encrypted).unwrap();
+    let mut args = vec![];
     if let Some(keyfile) = keyfile {
-        let path = directory.0.join("synthetic.key");
-        fs::write(&path, keyfile).unwrap();
-        command.arg("-k").arg(path);
+        fs::write(client.directory.path().join("synthetic.key"), keyfile).unwrap();
+        args.extend(["-k", "synthetic.key"]);
     }
-    let mut child = command
-        .arg(database)
-        .arg(entry)
-        .arg(attachment)
-        .arg(&exported)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
+    client.check_attachment(&args, password, entry, attachment, expected);
+}
+
+struct KeePassXc {
+    cli: OsString,
+    directory: tempfile::TempDir,
+}
+
+impl KeePassXc {
+    fn configured() -> Option<Self> {
+        Some(Self {
+            cli: std::env::var_os("KEELUNE_KEEPASSXC_CLI")?,
+            directory: tempfile::tempdir().unwrap(),
+        })
+    }
+
+    fn run(&self, operation: &str, args: &[&str], inputs: &[&str]) -> Vec<u8> {
+        let mut child = Command::new(&self.cli)
+            .current_dir(self.directory.path())
+            .args([operation, "-q"])
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        for input in inputs {
+            writeln!(stdin, "{input}").unwrap();
+        }
+        drop(stdin);
+        let result = child.wait_with_output().unwrap();
+        assert!(result.status.success(), "KeePassXC {operation} failed");
+        result.stdout
+    }
+
+    fn check_attachment(
+        &self,
+        options: &[&str],
+        password: &str,
+        entry: &str,
+        name: &str,
+        expected: &[u8],
+    ) {
+        let mut args = options.to_vec();
+        args.extend(["synthetic.kdbx", entry, name, "exported.bin"]);
+        self.run("attachment-export", &args, &[password]);
+        let path = self.directory.path().join("exported.bin");
+        let exported = fs::read(&path).unwrap();
+        fs::remove_file(path).unwrap();
+        assert!(
+            exported == expected,
+            "KeePassXC exported different attachment bytes"
+        );
+    }
+}
+
+#[test]
+fn keepassxc_created_database_round_trips_through_keelune_edit() {
+    let Some(client) = KeePassXc::configured() else {
+        return;
+    };
+    const ENTRY: &str = "Group/Entry";
+    const ORIGINAL_USER: &str = "synthetic original user";
+    const ORIGINAL_PASSWORD: &str = "synthetic original field";
+    const URL: &str = "https://synthetic.example.invalid/";
+    const NOTES: &str = "synthetic notes";
+    const EDITED_USER: &str = "synthetic edited user";
+    const EDITED_PASSWORD: &str = "synthetic edited field";
+    const ORIGINAL_ATTACHMENT: &[u8] = &[0, 201, 10, 255];
+    const NEW_ATTACHMENT: &[u8] = &[13, 255, 0, 98];
+
+    let dir = client.directory.path();
+    // Group tags require KDBX 4.1. KeePassXC chooses the output version on import.
+    fs::write(dir.join("source.xml"), "<KeePassFile><Meta/><Root><Group><Name>Root</Name><Group><Name>Group</Name><Tags>interop</Tags></Group></Group></Root></KeePassFile>").unwrap();
+    client.run(
+        "import",
+        &["-p", "-t", "100", "source.xml", "synthetic.kdbx"],
+        &[PASSWORD, PASSWORD],
+    );
+    client.run(
+        "add",
+        &[
+            "-u",
+            ORIGINAL_USER,
+            "--url",
+            URL,
+            "--notes",
+            NOTES,
+            "-p",
+            "synthetic.kdbx",
+            ENTRY,
+        ],
+        &[PASSWORD, ORIGINAL_PASSWORD],
+    );
+    fs::write(dir.join("source.bin"), ORIGINAL_ATTACHMENT).unwrap();
+    client.run(
+        "attachment-import",
+        &["synthetic.kdbx", ENTRY, "original.bin", "source.bin"],
+        &[PASSWORD],
+    );
+
+    let file = dir.join("synthetic.kdbx");
+    let encrypted = fs::read(&file).unwrap();
+    assert_eq!(encrypted.get(8..12), Some([1, 0, 4, 0].as_slice()));
+    let original = super::super::read(&encrypted, PASSWORD).unwrap();
+    let root = original.root();
+    let group = root.group_by_name("Group").expect("source group missing");
+    assert!(
+        group.tags.iter().any(|tag| tag == "interop"),
+        "source group tag missing"
+    );
+    let entry = group.entry_by_name("Entry").expect("source entry missing");
+    assert!(
+        entry.get_username() == Some(ORIGINAL_USER),
+        "source username differs"
+    );
+    assert!(
+        entry.get_password() == Some(ORIGINAL_PASSWORD),
+        "source password differs"
+    );
+    assert!(entry.get_url() == Some(URL), "source URL differs");
+    assert!(
+        entry.get(fields::NOTES) == Some(NOTES),
+        "source notes differ"
+    );
+    assert!(entry.fields[fields::PASSWORD].is_protected());
+    assert!(
+        entry
+            .attachments_named()
+            .any(|(name, binary)| name == "original.bin"
+                && binary.data.as_slice() == ORIGINAL_ATTACHMENT),
+        "source attachment differs"
+    );
+    let id = entry.id();
+    let candidate = CertifiedSource::open(&encrypted, &digest(), None)
+        .unwrap()
+        .prepare(|database| {
+            let mut edit = database.entry_mut(id).ok_or(WriteError::Edit)?;
+            edit.set_unprotected(fields::USERNAME, EDITED_USER);
+            edit.set_protected(fields::PASSWORD, EDITED_PASSWORD);
+            edit.add_attachment("new.bin", Value::protected(NEW_ATTACHMENT.to_vec()));
+            Ok(())
+        })
         .unwrap();
-    let mut stdin = child.stdin.take().unwrap();
-    writeln!(stdin, "{password}").unwrap();
-    drop(stdin);
+    fs::write(&file, candidate.encrypted_bytes()).unwrap();
+    let reopened = super::super::read(&fs::read(&file).unwrap(), PASSWORD).unwrap();
+    let root = reopened.root();
+    let group = root.group_by_name("Group").expect("edited group missing");
     assert!(
-        child.wait().unwrap().success(),
-        "KeePassXC did not export the candidate attachment"
+        group.tags.iter().any(|tag| tag == "interop"),
+        "edited group tag missing"
+    );
+    assert!(reopened.entry(id).unwrap().fields[fields::PASSWORD].is_protected());
+    let shown = client.run(
+        "show",
+        &[
+            "-s",
+            "-a",
+            "UserName",
+            "-a",
+            "Password",
+            "-a",
+            "URL",
+            "-a",
+            "Notes",
+            "synthetic.kdbx",
+            ENTRY,
+        ],
+        &[PASSWORD],
     );
     assert!(
-        fs::read(exported).unwrap() == expected,
-        "KeePassXC exported different attachment bytes"
+        shown == format!("{EDITED_USER}\n{EDITED_PASSWORD}\n{URL}\n{NOTES}\n").as_bytes(),
+        "KeePassXC read different edited fields"
     );
+    client.check_attachment(&[], PASSWORD, ENTRY, "original.bin", ORIGINAL_ATTACHMENT);
+    client.check_attachment(&[], PASSWORD, ENTRY, "new.bin", NEW_ATTACHMENT);
 }
 
 #[test]
