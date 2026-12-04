@@ -1,0 +1,322 @@
+// Synthetic view and replies for page tests. Rust flow tests own file and KDBX behavior.
+import 'package:keelune/src/rust/api/access.dart';
+import 'package:keelune/src/rust/api/autofill.dart';
+import 'package:keelune/src/rust/api/menu.dart';
+import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/vault.dart';
+import 'package:keelune/src/rust/api/workspace_save.dart';
+import 'package:keelune/src/rust/frb_generated.dart';
+
+import 'workspace_fixture.dart';
+
+const unchanged = ReplyView(changed: false, effects: [], events: []);
+const changed = ReplyView(changed: true, effects: [], events: []);
+
+class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
+  @override
+  AutofillView crateApiAutofillAutofillView() => const AutofillView(
+    enabled: false,
+    authorized: false,
+    listening: false,
+    busy: false,
+    clientIds: [],
+  );
+
+  int appearanceSyncs = 0;
+
+  @override
+  ReplyView crateApiAutofillAutofillSyncAppearance() {
+    appearanceSyncs++;
+    return unchanged;
+  }
+
+  // Tests supply the Rust projection and resolution independently. Keep all
+  // command policy, history selection and stale-reference checks in Rust.
+  List<BoundMenuItemView> menuItems = const [];
+  final menuContexts = <MenuContextView>[];
+  final menuExecutions = <({String reference, MenuContextView context})>[];
+  final menuResults = <String, MenuResultView Function()>{};
+
+  void resetMenu() {
+    menuItems = const [];
+    menuContexts.clear();
+    menuExecutions.clear();
+    menuResults.clear();
+  }
+
+  @override
+  MenuSnapshotView crateApiMenuMenuSnapshot({
+    required MenuContextView context,
+  }) {
+    menuContexts.add(context);
+    return MenuSnapshotView(items: menuItems, reply: unchanged);
+  }
+
+  @override
+  MenuResultView crateApiMenuMenuExecute({
+    required String reference,
+    required MenuContextView context,
+  }) {
+    menuExecutions.add((reference: reference, context: context));
+    return menuResults[reference]?.call() ??
+        const MenuResultView(reply: unchanged);
+  }
+
+  List<VaultSummary> recent = const [];
+  VaultSummary? target;
+  AccessPhase phase = AccessPhase.welcome;
+  BiometricMethod? biometric = BiometricMethod.touchId;
+  AccessIssue? issue;
+  final intents = <AccessIntent>[];
+  final drops = <String>[];
+  final created = <(String, String)>[];
+  final createRequests = <({String name, bool generateKeyFile})>[];
+  String? _pendingCreateName;
+  SaveBlockKindView? saveBlock;
+  final reloaded = <String>[];
+
+  final systemReports = <SystemEventView>[];
+  bool hang = false;
+  bool quick = false;
+  bool paused = false;
+  int reschedules = 0;
+  OpenErrorView? unlockError = OpenErrorView.wrongPassword;
+  ColorStyleView settingsStyle = ColorStyleView.ocean;
+  AppearanceModeView settingsMode = AppearanceModeView.system;
+  SurfaceMaterialView settingsMaterial = SurfaceMaterialView.liquid;
+  IconPackView settingsPack = IconPackView.mingcute;
+  List<AccessIntentKind> recovery = [AccessIntentKind.retry];
+  int _serial = 0;
+
+  List<String> submitted(AccessIntentKind kind) => [
+    for (final i in intents)
+      if (i.kind == kind) i.id!,
+  ];
+
+  set startup(String? id) {
+    target = recent.where((v) => v.id == id).firstOrNull;
+    phase = target == null ? AccessPhase.welcome : AccessPhase.locked;
+    issue = null;
+    paused = false;
+  }
+
+  // A bridge projection, not a second implementation of the strength estimator.
+  int strengthScore = 2;
+
+  @override
+  StrengthView crateApiVaultPasswordStrength({required String password}) =>
+      StrengthView(score: strengthScore, guessesLog10: 0);
+
+  @override
+  AccessView crateApiAccessAccessView() {
+    final vault = target;
+    final unavailable = vault?.unavailableReason != null;
+    final interactive =
+        phase == AccessPhase.locked || phase == AccessPhase.welcome;
+    return AccessView(
+      phase: phase,
+      target: vault,
+      recent: recent,
+      issue: issue,
+      biometric: biometric,
+      actions: [
+        AccessAction(kind: AccessIntentKind.openFile, enabled: interactive),
+        for (final row in recent)
+          for (final kind in [
+            AccessIntentKind.selectRecent,
+            AccessIntentKind.revealRecent,
+            AccessIntentKind.forgetRecent,
+          ])
+            AccessAction(kind: kind, id: row.id, enabled: interactive),
+        if (vault != null) ...[
+          AccessAction(
+            kind: AccessIntentKind.unlockWithPassword,
+            id: vault.id,
+            enabled: interactive && !unavailable,
+          ),
+          if (quick)
+            AccessAction(
+              kind: AccessIntentKind.quickUnlock,
+              id: vault.id,
+              enabled: interactive && !unavailable && !paused,
+            ),
+          AccessAction(
+            kind: AccessIntentKind.chooseKeyFile,
+            id: vault.id,
+            enabled: interactive && !unavailable,
+          ),
+          if (vault.keyFileName != null)
+            AccessAction(
+              kind: AccessIntentKind.clearKeyFile,
+              id: vault.id,
+              enabled: interactive,
+            ),
+          if (unavailable)
+            for (final kind in recovery)
+              AccessAction(kind: kind, id: vault.id, enabled: interactive),
+        ],
+      ],
+    );
+  }
+
+  void fail(
+    AccessIssueKind kind, {
+    OpenErrorView? error,
+    QuickUnlockErrorView? quickError,
+  }) {
+    issue = AccessIssue(
+      kind: kind,
+      id: target?.id,
+      serial: BigInt.from(++_serial),
+      openError: error,
+      quickError: quickError,
+    );
+  }
+
+  @override
+  Future<ReplyView> crateApiAccessSubmitAccess({
+    required AccessIntent intent,
+  }) async {
+    // Record the target and kind only. An assertion failure must not print credentials.
+    intents.add(AccessIntent(kind: intent.kind, id: intent.id));
+    switch (intent.kind) {
+      case AccessIntentKind.quickUnlock:
+        phase = AccessPhase.unlocking;
+      case AccessIntentKind.selectRecent:
+        startup = intent.id;
+      case AccessIntentKind.forgetRecent:
+        recent = recent.where((v) => v.id != intent.id).toList();
+      case AccessIntentKind.unlockWithPassword:
+        if (hang) {
+          phase = AccessPhase.unlocking;
+        } else if (intent.secret?.isEmpty ?? true) {
+          fail(AccessIssueKind.password, error: OpenErrorView.emptyPassword);
+        } else if (unlockError == OpenErrorView.notFound ||
+            unlockError == OpenErrorView.permissionDenied) {
+          fail(AccessIssueKind.unavailable, error: unlockError);
+        } else if (unlockError != null) {
+          fail(AccessIssueKind.password, error: unlockError);
+        }
+      case AccessIntentKind.openFile:
+        fail(AccessIssueKind.open, error: OpenErrorView.permissionDenied);
+      default:
+        break;
+    }
+    return changed;
+  }
+
+  @override
+  Future<ReplyView> crateApiAccessFileDropped({required String handle}) async {
+    drops.add(handle);
+    return unchanged;
+  }
+
+  @override
+  AppSettingsView crateApiVaultAppSettings() => AppSettingsView(
+    colorStyle: settingsStyle,
+    appearanceMode: settingsMode,
+    surfaceMaterial: settingsMaterial,
+    iconPack: settingsPack,
+    idleTimeout: IdleTimeoutView.fiveMinutes,
+    lockOnScreenSleep: true,
+    clipboardTimeout: ClipboardTimeoutView.thirtySeconds,
+  );
+
+  @override
+  ReplyView crateApiVaultRescheduleSettingsTimers() {
+    reschedules++;
+    return unchanged;
+  }
+
+  @override
+  ReplyView crateApiSessionReportSystemEvent({required SystemEventView event}) {
+    systemReports.add(event);
+    return unchanged;
+  }
+
+  @override
+  ReplyView crateApiSessionLock() {
+    phase = AccessPhase.locked;
+    return const ReplyView(
+      changed: true,
+      effects: [],
+      events: [EventView.locked(reason: LockReasonView.manual)],
+    );
+  }
+
+  @override
+  ReplyView crateApiSessionReportActivity({required BigInt nowMs}) => unchanged;
+  @override
+  LibrarySettingsView crateApiWorkspaceSaveWorkspaceLibrarySettings({
+    required String session,
+  }) => LibrarySettingsView(
+    name: target?.displayName,
+    historyEnabled: true,
+    historyMaxItems: 10,
+    historyMaxSize: 6 * 1024 * 1024,
+    recycleEnabled: true,
+  );
+
+  @override
+  SaveBlockKindView? crateApiWorkspaceSaveSaveBlockKind() => saveBlock;
+
+  @override
+  ReplyView crateApiWorkspaceSaveWorkspaceReloadAfterSaveBlock({
+    required String session,
+  }) {
+    reloaded.add(session);
+    saveBlock = null;
+    return crateApiSessionLock();
+  }
+
+  @override
+  Future<ReplyView> crateApiSessionCreateVault({
+    required String name,
+    required String master,
+    required bool generateKeyFile,
+  }) async {
+    createRequests.add((name: name, generateKeyFile: generateKeyFile));
+    _pendingCreateName = name;
+    return ReplyView(
+      changed: false,
+      events: const [],
+      effects: [
+        EffectView.pickSaveFile(
+          token: BigInt.one,
+          suggestedName: '$name.kdbx',
+          extensions: const ['kdbx'],
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<ReplyView> crateApiSessionReportEffect({
+    required OutcomeInput outcome,
+    required BigInt nowMs,
+  }) async {
+    if (outcome is! OutcomeInput_SaveFilePicked) return unchanged;
+    final name = _pendingCreateName;
+    _pendingCreateName = null;
+    final grant = outcome.grant;
+    if (grant == null || name == null) return unchanged;
+    created.add((grant.token, name));
+    final row = VaultSummary(
+      id: 'created',
+      displayName: name,
+      fileName: 'New.kdbx',
+      directory: '/synthetic',
+      readOnly: false,
+    );
+    recent = [...recent, row];
+    startup = row.id;
+    return const ReplyView(
+      changed: true,
+      effects: [],
+      events: [EventView.created()],
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

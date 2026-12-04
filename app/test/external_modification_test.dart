@@ -1,0 +1,91 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/workspace_save.dart';
+import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keelune/theme/theme.dart' show KSpace;
+import 'package:keelune/ui/ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support/draft_fixture.dart';
+import 'support/workspace_harness.dart';
+
+void main() {
+  final api = WorkspaceDraftFixture();
+  RustLib.initMock(api: api);
+  setUp(api.resetDraft);
+
+  for (final (kind, issue, message) in [
+    (
+      SaveBlockKindView.externalModification,
+      DraftSaveIssueView.externalModification,
+      '密码库已被其他应用修改',
+    ),
+    (
+      SaveBlockKindView.outcomeUncertain,
+      DraftSaveIssueView.outcomeUncertain,
+      '无法确认本次保存是否写入文件',
+    ),
+  ]) {
+    for (final reload in [true, false]) {
+      testWidgets('$kind 保留草稿，可${reload ? '重新加载' : '放弃修改'}', (t) async {
+        api.saveReply = (_) async {
+          api.saveBlock = kind;
+          return ReplyView(
+            changed: true,
+            effects: const [],
+            events: [EventView.save(event: SaveEventView.failed(issue: issue))],
+          );
+        };
+        await mountWorkspace(t, api);
+        await tapWorkspace(t, 'entry-synthetic');
+        await tapWorkspace(t, 'workspace-edit-entry');
+        final title = find.descendant(
+          of: workspaceKey('workspace-draft-title'),
+          matching: find.byType(EditableText),
+        );
+        await t.enterText(title, '保留合成草稿');
+        await t.pumpAndSettle();
+        final barriers = find.byType(ModalBarrier).evaluate().length;
+        await tapWorkspace(t, 'workspace-draft-save');
+        final banner = workspaceKey('workspace-save-block');
+        expect(
+          find.descendant(of: banner, matching: find.textContaining(message)),
+          findsOneWidget,
+        );
+        expect(find.textContaining('重新加载会放弃当前草稿'), findsOneWidget);
+        final field = t.widget<EditableText>(title);
+        expect(field.controller.text, '保留合成草稿');
+        expect(field.enableInteractiveSelection, isTrue);
+        expect(
+          t.widget<KButton>(workspaceKey('workspace-draft-save')).onPressed,
+          isNull,
+        );
+        expect(find.byType(ModalBarrier), findsNWidgets(barriers));
+        final action = find.descendant(
+          of: banner,
+          matching: find.text(reload ? '重新加载最新库' : '放弃修改'),
+        );
+        await t.ensureVisible(action);
+        await t.tap(action);
+        await t.pumpAndSettle();
+        expect(workspaceKey('workspace-draft-editor'), findsNothing);
+        if (reload) {
+          expect(api.reloaded, hasLength(1));
+          expect(api.discarded, isEmpty);
+        } else {
+          expect(api.discarded, hasLength(1));
+          expect(api.reloaded, isEmpty);
+          expect(find.text('重新加载最新库'), findsOneWidget);
+          final rect = t.getRect(banner);
+          expect(rect.top, KSpace.md);
+          expect(rect.left, KSpace.md);
+          expect(t.view.physicalSize.width - rect.right, KSpace.md);
+          expect(
+            t.widget<Container>(banner).padding,
+            const EdgeInsets.all(KSpace.md),
+          );
+        }
+      });
+    }
+  }
+}

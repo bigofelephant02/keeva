@@ -1,0 +1,21 @@
+[package]
+name = "keelune_facade"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["rlib", "staticlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+keelune_core.workspace = true
+zeroize.workspace = true
+flutter_rust_bridge = "=2.13.0"
+
+[dev-dependencies]
+tempfile = "3"
+keepass = { workspace = true, features = ["save_kdbx4"] }

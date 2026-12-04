@@ -1,0 +1,348 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/theme/theme.dart';
+import 'package:keelune/ui/ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+double _contrast(Color a, Color b) {
+  final la = a.computeLuminance(), lb = b.computeLuminance();
+  final hi = la > lb ? la : lb, lo = la > lb ? lb : la;
+  return (hi + .05) / (lo + .05);
+}
+
+void main() {
+  test('Apple 平台用系统字体，其他平台用鸿蒙字体', () {
+    for (final p in TargetPlatform.values) {
+      final apple = p == TargetPlatform.macOS || p == TargetPlatform.iOS;
+      expect(
+        platformFontFamily(p),
+        apple ? isNull : kHarmonyFontFamily,
+        reason: p.name,
+      );
+    }
+  });
+
+  test('字体族用到全部文字样式，含按钮', () {
+    final theme = keeluneTheme(
+      brightness: Brightness.light,
+      highContrast: false,
+      fontFamily: 'F',
+      fontFamilyFallback: const ['G'],
+    );
+    final styles = {
+      'bodyMedium': theme.textTheme.bodyMedium,
+      'labelLarge': theme.textTheme.labelLarge,
+      'filledButton': theme.filledButtonTheme.style!.textStyle!.resolve({}),
+      'textButton': theme.textButtonTheme.style!.textStyle!.resolve({}),
+    };
+    for (final MapEntry(key: name, value: s) in styles.entries) {
+      expect(s!.fontFamily, 'F', reason: name);
+      expect(s.fontFamilyFallback, ['G'], reason: name);
+    }
+  });
+
+  test('默认使用液态材质和 MingCute 身份图标', () {
+    final tokens = keeluneTheme(brightness: Brightness.light)
+        .extension<KeeluneTokens>()!;
+    expect(tokens.surfaceMaterial, KSurfaceMaterial.liquid);
+    expect(tokens.iconPack, KIconPack.mingcute);
+    final changed = tokens.copyWith(
+      surfaceMaterial: KSurfaceMaterial.standard,
+      iconPack: KIconPack.solar,
+    );
+    expect(changed.colors, same(tokens.colors));
+    expect(changed.surfaceMaterial, KSurfaceMaterial.standard);
+    expect(changed.iconPack, KIconPack.solar);
+  });
+
+  testWidgets('液态表面只在圆角裁剪内模糊，标准材质与增强对比使用实色', (tester) async {
+    for (final brightness in Brightness.values) {
+      for (final (material, highContrast) in [
+        (KSurfaceMaterial.liquid, false),
+        (KSurfaceMaterial.standard, false),
+        (KSurfaceMaterial.liquid, true),
+      ]) {
+        final liquid = material == KSurfaceMaterial.liquid && !highContrast;
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(highContrast: highContrast),
+            child: Theme(
+              data: keeluneTheme(
+                brightness: brightness,
+                highContrast: highContrast,
+                surfaceMaterial: material,
+                iconPack: KIconPack.phosphor,
+              ),
+              child: KAmbientCanvas(
+                child: Column(
+                  children: [
+                    for (final kind in KGlassKind.values)
+                      KGlassSurface(
+                        kind: kind,
+                        child: const SizedBox(width: 100, height: 44),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        final ui = KUi.of(tester.element(find.byType(KAmbientCanvas)));
+        expect(ui.liquid, liquid);
+        expect(ui.iconPack, KIconPack.phosphor);
+        expect(
+          ui.liquidTone,
+          brightness == Brightness.light ? KLiquidTone.light : KLiquidTone.dark,
+        );
+        for (final kind in KGlassKind.values) {
+          final surface = find.byWidgetPredicate(
+            (w) => w is KGlassSurface && w.kind == kind,
+          );
+          final clip = find.descendant(
+            of: surface,
+            matching: find.byType(ClipRRect),
+          );
+          expect(clip, findsOneWidget);
+          expect(
+            find.descendant(of: clip, matching: find.byType(BackdropFilter)),
+            liquid ? findsOneWidget : findsNothing,
+          );
+          final base = ui.colors.surface;
+          if (liquid) {
+            final fill = tester.widget<ColoredBox>(
+              find.descendant(of: clip, matching: find.byType(ColoredBox)),
+            );
+            final alpha = switch (kind) {
+              KGlassKind.card => ui.liquidTone.main,
+              KGlassKind.menu => ui.liquidTone.menu,
+              KGlassKind.toast => ui.liquidTone.toast,
+              KGlassKind.dialog => ui.liquidTone.dialog,
+            };
+            expect(fill.color, base.withValues(alpha: alpha));
+          } else {
+            final fill = tester.widget<DecoratedBox>(
+              find.descendant(of: surface, matching: find.byType(DecoratedBox)),
+            );
+            final decoration = fill.decoration as BoxDecoration;
+            expect(decoration.color, base);
+            if (kind == KGlassKind.toast) {
+              expect(
+                decoration.border,
+                Border.all(
+                  color: highContrast
+                      ? ui.colors.outlineStrong
+                      : ui.colors.outline,
+                  width: highContrast ? KStroke.progress : KStroke.border,
+                ),
+              );
+            }
+          }
+        }
+      }
+    }
+  });
+
+  const variants = {
+    'ocean-light': (Brightness.light, KColorStyle.ocean, false, KColors.light),
+    'ocean-dark': (Brightness.dark, KColorStyle.ocean, false, KColors.dark),
+    'violet-light': (
+      Brightness.light,
+      KColorStyle.violet,
+      false,
+      KColors.violetLight,
+    ),
+    'violet-dark': (
+      Brightness.dark,
+      KColorStyle.violet,
+      false,
+      KColors.violetDark,
+    ),
+    'emerald-light': (
+      Brightness.light,
+      KColorStyle.emerald,
+      false,
+      KColors.emeraldLight,
+    ),
+    'emerald-dark': (
+      Brightness.dark,
+      KColorStyle.emerald,
+      false,
+      KColors.emeraldDark,
+    ),
+    'terracotta-light': (
+      Brightness.light,
+      KColorStyle.terracotta,
+      false,
+      KColors.terracottaLight,
+    ),
+    'terracotta-dark': (
+      Brightness.dark,
+      KColorStyle.terracotta,
+      false,
+      KColors.terracottaDark,
+    ),
+    'amber-light': (
+      Brightness.light,
+      KColorStyle.amber,
+      false,
+      KColors.amberLight,
+    ),
+    'amber-dark': (
+      Brightness.dark,
+      KColorStyle.amber,
+      false,
+      KColors.amberDark,
+    ),
+    'berry-light': (
+      Brightness.light,
+      KColorStyle.berry,
+      false,
+      KColors.berryLight,
+    ),
+    'berry-dark': (
+      Brightness.dark,
+      KColorStyle.berry,
+      false,
+      KColors.berryDark,
+    ),
+    'hc-light': (
+      Brightness.light,
+      KColorStyle.ocean,
+      true,
+      KColors.highContrastLight,
+    ),
+    'hc-dark': (
+      Brightness.dark,
+      KColorStyle.ocean,
+      true,
+      KColors.highContrastDark,
+    ),
+  };
+
+  for (final MapEntry(key: name, value: (brightness, style, hc, colors))
+      in variants.entries) {
+    group(name, () {
+      final theme = keeluneTheme(
+        brightness: brightness,
+        highContrast: hc,
+        style: style,
+      );
+
+      test('颜色角色取自生成的 token', () {
+        expect(theme.colorScheme.primary, colors.primary);
+        expect(theme.colorScheme.surface, colors.surface);
+        expect(theme.colorScheme.onSurface, colors.onSurface);
+        expect(theme.colorScheme.primaryContainer, colors.primaryContainer);
+        expect(theme.scaffoldBackgroundColor, colors.container);
+        expect(theme.extension<KeeluneTokens>()!.colors, same(colors));
+      });
+
+      test('文字对比度不低于 WCAG AA', () {
+        final c = colors;
+        final pairs = {
+          'onSurface/surface': (c.onSurface, c.surface),
+          'onSurfaceVariant/surface': (c.onSurfaceVariant, c.surface),
+          'onSurfaceVariant/container': (c.onSurfaceVariant, c.container),
+          'onSurfaceVariant/containerHigh': (
+            c.onSurfaceVariant,
+            c.containerHigh,
+          ),
+          'onPrimary/primary': (c.onPrimary, c.primary),
+          'onPrimary/pressed primary': (
+            c.onPrimary,
+            Color.alphaBlend(
+              c.onPrimary.withValues(alpha: KStateOpacity.pressed),
+              c.primary,
+            ),
+          ),
+          'onPrimaryContainer/primaryContainer': (
+            c.onPrimaryContainer,
+            c.primaryContainer,
+          ),
+          'primary/container': (c.primary, c.container),
+          'primary/containerHigh': (c.primary, c.containerHigh),
+          'error/surface': (c.error, c.surface),
+          'onError/error': (theme.colorScheme.onError, theme.colorScheme.error),
+          'onErrorContainer/errorContainer': (
+            c.onErrorContainer,
+            c.errorContainer,
+          ),
+          'onInverse/inverse': (c.onInverse, c.inverse),
+          'onBlueC/blueC': (c.onBlueC, c.blueC),
+          'onTealC/tealC': (c.onTealC, c.tealC),
+          'onRoseC/roseC': (c.onRoseC, c.roseC),
+          'onOrangeC/orangeC': (c.onOrangeC, c.orangeC),
+          'onNeutralC/neutralC': (c.onNeutralC, c.neutralC),
+        };
+        for (final MapEntry(key: label, value: (fg, bg)) in pairs.entries) {
+          expect(_contrast(fg, bg), greaterThanOrEqualTo(4.5), reason: label);
+        }
+      });
+
+      test('收藏图标和控件边界的对比度至少为 3:1', () {
+        final c = colors;
+        final pairs = {
+          'favorite/surface': (c.favorite, c.surface),
+          'favorite/primaryContainer': (c.favorite, c.primaryContainer),
+          'favorite/favoriteContainer': (c.favorite, c.favoriteContainer),
+          'outlineStrong/surface': (c.outlineStrong, c.surface),
+          'outlineStrong/container': (c.outlineStrong, c.container),
+        };
+        for (final MapEntry(key: label, value: (fg, bg)) in pairs.entries) {
+          expect(_contrast(fg, bg), greaterThanOrEqualTo(3), reason: label);
+        }
+      });
+    });
+  }
+
+  test('系统增强对比配色与当前配色风格独立', () {
+    for (final brightness in Brightness.values) {
+      final colors = keeluneColors(brightness: brightness, highContrast: true);
+      for (final style in KColorStyle.values) {
+        expect(
+          keeluneColors(
+            brightness: brightness,
+            highContrast: true,
+            style: style,
+          ),
+          same(colors),
+          reason: style.name,
+        );
+      }
+      expect(colors.outlineStrong, colors.outline);
+    }
+  });
+
+  test('默认排版和控件使用生成的设计令牌', () {
+    final theme = keeluneTheme(brightness: Brightness.light);
+    const type = KTypeScale.pointer;
+    final t = theme.textTheme;
+    for (final (style, role) in [
+      (t.displaySmall!, KTypeTokens.pageTitle),
+      (t.headlineSmall!, KTypeTokens.dialogTitle),
+      (t.titleMedium!, KTypeTokens.workspaceHeading),
+      (t.titleSmall!, KTypeTokens.workspaceVaultTitle),
+      (t.bodyLarge!, type.body),
+      (t.bodyMedium!, type.body),
+      (t.bodySmall!, type.caption),
+      (t.labelLarge!, KTypeTokens.confirmSubject),
+      (t.labelMedium!, type.control),
+      (t.labelSmall!, type.fieldLabel),
+    ]) {
+      expect(style.fontSize, role.size);
+      expect(style.fontWeight, role.weight);
+      expect(style.height, role.line / role.size);
+    }
+    final input = theme.inputDecorationTheme;
+    expect(
+      (input.border! as OutlineInputBorder).borderRadius,
+      BorderRadius.circular(KRadius.control),
+    );
+    expect(input.focusedBorder!.borderSide.width, KStroke.focus);
+    final button = theme.filledButtonTheme.style!;
+    expect(
+      button.minimumSize!.resolve({})!.height,
+      KControlMetrics.pointer.target,
+    );
+    expect(theme.iconTheme.size, KIconSize.md);
+  });
+}

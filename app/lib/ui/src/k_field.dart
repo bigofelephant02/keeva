@@ -1,0 +1,404 @@
+import 'dart:ui' show ImageFilter;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../theme/theme.dart';
+import 'k_context.dart';
+import 'k_surface.dart' show KSurfaceGradient;
+
+/// 编辑中的输入框更新了撤销或重做状态。
+class KTextHistoryChanged extends Notification {
+  const KTextHistoryChanged();
+}
+
+/// 输入框外框：底色、描边、高度与内边距都由这里决定。
+/// 里面的文字编辑用无装饰的 TextField，MD3 的标签、提示行和内边距不参与布局。
+class KInputSurface extends StatefulWidget {
+  const KInputSurface({
+    super.key,
+    required this.controller,
+    this.focusNode,
+    this.obscure = false,
+    this.enabled = true,
+    this.autofocus = false,
+    this.error = false,
+    this.hint,
+    this.leading,
+    this.trailing,
+    this.onChanged,
+    this.onSubmitted,
+    this.semanticLabel,
+    this.keyboardType,
+    this.textAlign = TextAlign.start,
+    this.lines = 1,
+    this.grow = false,
+    this.pill = false,
+    this.readOnly = false,
+    this.inlineTextRole,
+    this.contextMenuBuilder,
+  });
+
+  final TextEditingController controller;
+  final FocusNode? focusNode;
+  final bool obscure, enabled, autofocus, error, readOnly;
+  final String? hint, semanticLabel;
+  final TextInputType? keyboardType;
+  final TextAlign textAlign;
+  final Widget? leading, trailing;
+  final ValueChanged<String>? onChanged, onSubmitted;
+  final int lines;
+
+  /// 非遮挡字段随内容增高，最少显示 [lines] 行。
+  final bool grow, pill;
+
+  /// 与显示文字共用行高，不给文字增加边框或内边距。
+  final KTypeRole? inlineTextRole;
+  final EditableTextContextMenuBuilder? contextMenuBuilder;
+
+  @override
+  State<KInputSurface> createState() => _KInputSurfaceState();
+}
+
+class _KInputSurfaceState extends State<KInputSurface> {
+  final _history = UndoHistoryController();
+  FocusNode? _own;
+  FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_changed);
+    _history.addListener(_historyChanged);
+  }
+
+  @override
+  void didUpdateWidget(KInputSurface old) {
+    super.didUpdateWidget(old);
+    if (old.focusNode != widget.focusNode) {
+      (old.focusNode ?? _own)?.removeListener(_changed);
+      _focus.addListener(_changed);
+    }
+  }
+
+  void _changed() => setState(() {});
+
+  void _historyChanged() {
+    if (_focus.hasFocus) const KTextHistoryChanged().dispatch(context);
+  }
+
+  @override
+  void dispose() {
+    _history.dispose();
+    _focus.removeListener(_changed);
+    _own?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final c = ui.colors;
+    final m = ui.metrics;
+    final focused = _focus.hasFocus && widget.enabled;
+    final hc = MediaQuery.highContrastOf(context);
+    final color = widget.error
+        ? c.error
+        : focused
+        ? c.primary
+        : widget.enabled
+        ? (hc ? c.outlineStrong : c.outline)
+        : c.outline;
+    final width = focused || widget.error || (hc && widget.enabled)
+        ? KStroke.focus
+        : KStroke.border;
+    final inline = widget.inlineTextRole != null;
+    final role = widget.inlineTextRole ?? ui.type.body;
+    final body = ui.style(
+      role,
+      color: widget.enabled ? c.onSurface : ui.disabled,
+    );
+    final growing = widget.grow && !widget.obscure;
+    final line = ui.line(role);
+    final extent = inline
+        ? widget.lines * line
+        : ui.fieldExtent + (widget.lines - 1) * line;
+    final borderExtra = width - KStroke.border;
+    final outline = Border.all(color: color, width: width);
+    final liquidPill = widget.pill && ui.liquid && !inline;
+    final radius = BorderRadius.circular(
+      liquidPill
+          ? KRadius.pill
+          : ui.liquid && !inline
+          ? KRadius.liquidField
+          : KRadius.control,
+    );
+    final restingFill = ui.liquid
+        ? Color.lerp(c.container, c.surface, ui.liquidTone.input)!
+        : c.container;
+    final searchFill = c.surface.withValues(alpha: ui.liquidTone.searchFill);
+    final field = Container(
+      key: const Key('k-input-surface'),
+      height: growing ? null : extent,
+      constraints: growing ? BoxConstraints(minHeight: extent) : null,
+      foregroundDecoration: inline
+          ? BoxDecoration(
+              border: focused || widget.error ? outline : null,
+              borderRadius: radius,
+            )
+          : null,
+      decoration: inline
+          ? null
+          : BoxDecoration(
+              gradient: liquidPill && widget.enabled
+                  ? KSurfaceGradient(
+                      KLiquid.searchAngle,
+                      colors: [
+                        Color.alphaBlend(ui.workspaceSheen, searchFill),
+                        searchFill,
+                      ],
+                      stops: const [0, KLiquid.searchSheenStop],
+                    )
+                  : null,
+              color: liquidPill && widget.enabled
+                  ? null
+                  : focused
+                  ? c.surface
+                  : widget.enabled
+                  ? restingFill
+                  : c.containerHigh,
+              borderRadius: radius,
+              border: outline,
+            ),
+      // 描边加粗时内边距减掉多出的宽度，文字位置不跳。
+      padding: inline
+          ? EdgeInsets.zero
+          : EdgeInsetsDirectional.only(
+              start: m.fieldPadH - borderExtra,
+              top: growing ? m.fieldPadV - borderExtra : 0,
+              end:
+                  (widget.trailing != null ? KSpace.xs : m.fieldPadH) -
+                  borderExtra,
+              bottom: growing ? m.fieldPadV - borderExtra : 0,
+            ),
+      child: Row(
+        crossAxisAlignment: growing
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
+        children: [
+          if (widget.leading != null) ...[
+            widget.leading!,
+            const SizedBox(width: KSpace.sm),
+          ],
+          Expanded(
+            child: Stack(
+              alignment: growing
+                  ? AlignmentDirectional.topStart
+                  : AlignmentDirectional.centerStart,
+              children: [
+                if (widget.hint != null)
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: widget.controller,
+                    builder: (context, v, _) => v.text.isEmpty
+                        ? ExcludeSemantics(
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: Text(
+                                widget.hint!,
+                                textAlign: widget.textAlign,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: body.copyWith(color: c.onSurfaceVariant),
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                Semantics(
+                  label: widget.semanticLabel,
+                  hint: widget.hint,
+                  textField: true,
+                  child: TextField(
+                    controller: widget.controller,
+                    focusNode: _focus,
+                    undoController: _history,
+                    obscureText: widget.obscure,
+                    readOnly: widget.readOnly,
+                    minLines: growing ? widget.lines : null,
+                    maxLines: growing
+                        ? null
+                        : (widget.obscure ? 1 : widget.lines),
+                    enabled: widget.enabled,
+                    autofocus: widget.autofocus,
+                    onChanged: widget.onChanged,
+                    onSubmitted: widget.onSubmitted,
+                    keyboardType: widget.keyboardType,
+                    textAlign: widget.textAlign,
+                    style: body,
+                    cursorColor: c.primary,
+                    textAlignVertical: growing
+                        ? TextAlignVertical.top
+                        : TextAlignVertical.center,
+                    autocorrect: false,
+                    enableSuggestions: !widget.obscure,
+                    enableIMEPersonalizedLearning: false,
+                    contextMenuBuilder:
+                        widget.contextMenuBuilder ?? _defaultContextMenu,
+                    // collapsed 只清掉 border；其余状态边框为 null 时会用主题的
+                    // focusedBorder 补上，在外框里再画一圈内框。这里全部显式关掉。
+                    // 不用 InputDecorator：它在 macOS 系统字体下按基线把文字区下推约 4，光标偏下。
+                    decoration: null,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ?widget.trailing,
+        ],
+      ),
+    );
+    final surface = widget.pill && !inline
+        ? ClipRRect(
+            borderRadius: radius,
+            child: BackdropFilter(
+              enabled: liquidPill,
+              filter: ImageFilter.blur(
+                sigmaX: KLiquid.searchBlur,
+                sigmaY: KLiquid.searchBlur,
+              ),
+              child: field,
+            ),
+          )
+        : field;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: !hc && focused
+            ? [
+                KShadow.fieldFocus.resolve(
+                  color.withValues(alpha: KStateOpacity.fieldFocusShadow),
+                ),
+              ]
+            : null,
+      ),
+      child: surface,
+    );
+  }
+
+  static Widget _defaultContextMenu(
+    BuildContext context,
+    EditableTextState field,
+  ) {
+    if (SystemContextMenu.isSupportedByField(field)) {
+      return SystemContextMenu.editableText(editableTextState: field);
+    }
+    return AdaptiveTextSelectionToolbar.editableText(editableTextState: field);
+  }
+}
+
+/// 带标签和校验行的字段。默认预留校验行，避免短错误移动下方控件。
+class KField extends StatelessWidget {
+  const KField({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.focusNode,
+    this.error,
+    this.help,
+    this.hint,
+    this.obscure = false,
+    this.enabled = true,
+    this.autofocus = false,
+    this.trailing,
+    this.besideInput,
+    this.reserveValidationSpace = true,
+    this.labelGap = KSpace.labelField,
+    this.onChanged,
+    this.onSubmitted,
+    this.fieldKey,
+    this.helpKey,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final FocusNode? focusNode;
+  final String? error, help, hint;
+  final bool obscure, enabled, autofocus;
+  final Widget? trailing;
+
+  /// 输入框外的同行操作，与输入框垂直居中。
+  final Widget? besideInput;
+  final bool reserveValidationSpace;
+  final double labelGap;
+  final ValueChanged<String>? onChanged, onSubmitted;
+
+  /// 给内部输入框的 key（测试和集成测试按它找到输入框）。
+  final Key? fieldKey;
+
+  /// 给说明文字的 key（错误时不使用）。
+  final Key? helpKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final c = ui.colors;
+    final caption = ui.type.caption;
+    final input = KInputSurface(
+      key: fieldKey,
+      controller: controller,
+      focusNode: focusNode,
+      obscure: obscure,
+      enabled: enabled,
+      autofocus: autofocus,
+      error: error != null,
+      hint: hint,
+      trailing: trailing,
+      onChanged: onChanged,
+      onSubmitted: onSubmitted,
+      semanticLabel: label,
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (label.isNotEmpty) ...[
+          Text(label, style: ui.style(ui.type.fieldLabel)),
+          SizedBox(height: labelGap),
+        ],
+        if (besideInput case final action?)
+          Row(
+            spacing: KSpace.sm,
+            children: [
+              Expanded(child: input),
+              action,
+            ],
+          )
+        else
+          input,
+        if (reserveValidationSpace || error != null || help != null) ...[
+          const SizedBox(height: KSpace.xs),
+          // 错误和说明可同时出现，长文案自然换行。
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: ui.line(caption)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (error != null)
+                  Text(error!, style: ui.style(caption, color: c.error)),
+                if (help != null)
+                  Text(
+                    help!,
+                    key: helpKey,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: ui.style(caption, color: c.onSurfaceVariant),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}

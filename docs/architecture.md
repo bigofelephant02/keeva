@@ -1,0 +1,161 @@
+# 第一原则与架构边界
+
+本文定义重构目标。阶段 2 至 6 逐步接通。当前状态见[产品清单](product.md#1-功能清单)。
+
+产品范围见 [产品清单](product.md)。界面规范见 [UI 标准](ui.md)。设计如何落实到每次提交，见 [规范索引](README.md)。
+
+欢迎与解锁的目标接口见[解锁页接口设计](features/unlock.md)。Chrome 自动填充所需的本地通信、窗口激活和目录操作见[规划新增的平台原子能力](features/autofill.md#3-规划新增的平台原子能力)。实施时再登记到本文的能力清单。
+
+## 第一原则的目标：UI 可替换，平台可扩展
+
+2026-11-14 用户明确：未来不用 Flutter，只需换一层 UI；未来支持新平台，只需补充原子级平台能力。这是分层的验收条件。
+
+- **替换 UI**：新 UI 通过类型化应用接口提交用户意图、呈现状态与结果，复用现有 Rust 业务规则、状态、持久化及完整业务流程。UI 技术对应的桥接和装配可以调整，不能要求新 UI 重写选库、解锁、保存、恢复、授权接受、重试、取消或失败收尾的业务决策。
+- **增加平台**：实现并装配文件访问、安全存储、剪贴板、窗口等操作系统原子能力，即可接入共享业务流程。平台负责完成系统操作并返回事实或类型化回执，Rust 决定业务上下一步做什么；不按平台各写一套产品规则、状态或流程。
+
+UI 可以管理页面导航、弹窗开合、焦点、未提交输入等交互状态，也可以执行 Rust 请求的系统调用和传回回执；这些接线不能自行决定业务步骤及成功、失败、撤销的语义。需要用户选择时，由 Rust 给出业务状态和可用决策，UI 收集选择后交回 Rust。Domain/Application 不依赖 UI 框架、其组件生命周期或平台具体类型。
+
+每次改动都沿完整用户任务核对：去掉 Flutter 后，是否仍能通过同一 Rust 应用入口完成业务；换一个平台适配器后，是否仍走同一套业务状态转换。若答案需要“在新 UI 或新平台再实现一遍判断”，该判断的归属就不符合第一原则。共用底层函数或已有 Rust API 不能替代此检查。
+
+## 职责与依赖
+
+| 层 | 负责 |
+| --- | --- |
+| Flutter | 一套产品页面、语义组件、响应式布局、导航与用户交互。维护焦点、加载、选择和未提交草稿，发起类型化请求并呈现结果。 |
+| Rust | 跨平台业务规则、业务状态和应用数据持久化。拥有授权判定、校验、密码库读写、保存验证和会话生命周期。排序、去重、上限、重试与清理规则各有一个执行点。 |
+| 平台适配 | 只执行下方“平台原子能力”清单中的单项系统操作，持有完成该操作所需的系统句柄，并如实返回事实或类型化回执。句柄何时打开、何时释放、是否仍有效，由 Rust 决定。 |
+| 平台通道（Dart，迁入时登记目录） | 能力清单的带类型薄代理：编解码参数、转发调用与事件。不含分支、重试、状态或流程顺序，按能力命名，不按业务流程命名。 |
+
+Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类型在适配或桥接层转换。Flutter 正式页面走共享应用入口，平台选择留在装配层，布局按可用空间和输入方式调整。能力接口表达单项操作和类型化回执。同一个用户任务增加平台时，接入对应系统操作即可运行共享流程。缺失能力在接入点标记 TODO，并在调用时明确失败。
+
+## 平台原子能力
+
+### 判定条件（全部满足才算原子能力）
+
+1. **系统语义**：只用操作系统名词就能描述。方法名、参数、事件名和存储字段不得出现产品概念。
+2. **单次操作**：一次调用对应一次系统操作。先后顺序、组合、失败回滚由 Rust 决定。
+3. **无业务状态**：只持有系统句柄，句柄以不透明 ID 交给 Rust。不保存 epoch、generation、selection、会话、流程步骤或应用数据。
+4. **如实返回**：返回原始结果或结构化错误。不重试，不降级，不伪造成功，不改写成用户文案。
+5. **可独立实现**：新平台的实现者只看能力清单和合约测试就能实现，不需要理解产品流程。
+
+上述条件也适用于参数默认值、回执类型和错误分支。平台可以接受扩展名过滤器、打开模式或系统访问策略。Rust 决定传什么值，并解释操作结果。例如，安全存储报告指定键不存在。该事实对当前操作意味着什么，由 Rust 判定。原子能力的合约测试使用系统资源即可运行。
+
+### 调用方向：效果指令
+
+- UI 只向 Rust 提交用户意图（如“打开库”“解锁”“新建库”“导出附件”），并呈现 Rust 给出的状态和可用决策。
+- Rust 的流程状态机决定下一步需要哪项平台能力，以“效果指令”的形式返回：能力名、参数、不透明 token。
+- 宿主执行器按能力名调用对应平台实现，把结果和原 token 原样交回 Rust。宿主执行器是通用代码，不认识任何流程。
+- token 是否过期（lock、shutdown、切库后的 epoch/generation 撤销）只由 Rust 判定。平台和 UI 不比较 token，也不丢弃回执。
+- FFI 只在宿主调用 Rust 这一个方向。Rust 不跨 FFI 回调平台。
+
+### 能力清单
+
+| 能力组 | 原子操作 |
+| --- | --- |
+| 文件选择 | `pickOpenFile` 返回文件引用。`pickSaveFile` 返回临时保存授权，不创建文件。回执提供系统显示名 `displayName`。宿主和界面不从路径解析显示名。 |
+| 应用目录 | `applicationSupportDirectory` 返回应用的系统支持目录。 |
+| 包内辅助程序 | `bundleExecutablePath(name)` 在当前应用的 `Contents/Helpers` 内解析单个文件名。仅返回包内真实可执行文件的绝对路径。 |
+| 目录授权 | `pickDirectory(suggestedPath)` 通过系统面板签发可持久使用的目录引用。取消时返回空值。`releaseReference` 释放引用。 |
+| 目录文件 | `writeDirectoryFile(dirRef, fileName, bytes)` 在已授权目录内原子写入一个文件。`deleteDirectoryFile(dirRef, fileName)` 删除指定文件。以目录描述符约束操作范围，拒绝路径分隔符、目录跳转和符号链接逃逸。 |
+| 本地进程通信 | `localIpcListen(endpoint)` 和 `localIpcStop(endpoint)` 启停本地监听。`localIpcSend(connectionId, bytes)` 发送一帧。`localIpcClose(connectionId)` 关闭连接。双方核验对端用户、签名、团队和程序标识。macOS 还核验对端的沙箱权限和 `$(TeamIdentifierPrefix)keelune` 应用组。宿主报告 `localIpcConnected(connectionId, peer)`、`localIpcMessage(connectionId, bytes)` 和 `localIpcDisconnected(connectionId)`。 |
+| 文件引用与拖入 | `createReference` 为拖入句柄签发引用。`releaseReference` 释放引用。`discardHandle` 归还未消费的拖入句柄。 |
+| 文件读写 | `readFile(ref, maxBytes)` 在同一打开对象上限量读取并取得文件身份。回执包含字节、身份和可写状态。平台在返回前关闭文件并结束访问。`atomicReplace(ref, bytes)` 在同卷暂存、同步并原子替换，保留原权限。同步父目录后返回新文件身份。macOS 对候选执行 `F_FULLFSYNC`。 |
+| 新文件 | `writeNewFile(grant, bytes)` 使用临时授权原子创建并同步文件。目标已存在时拒绝写入。成功后返回持久引用、身份和显示名。新建库和导出附件共用此操作。`discardSaveGrant(grant)` 释放未消费的授权。 |
+| 安全存储 | `keychainPut` 按传入的访问策略存储字节。`biometryCurrentSet` 要求当前生物识别集合。重新登记失效的生物识别条目时，按需先删后写。`whenUnlockedThisDeviceOnly` 要求设备已解锁。该策略只存于本机，同一策略下原子更新现有条目。`keychainGet` 按系统策略读取。空提示语禁止认证界面。非空提示语用于调用方明确请求的认证。`keychainDelete` 删除指定条目。`keychainList` 只列出本应用条目的键，不读内容或触发验证。 |
+| 身份验证 | `biometricCapability` 查询当前可用方式，不发起验证。 |
+| 剪贴板 | `clipboardWrite(text, concealed)` 返回所有权标识。敏感写入只留在本机。`clipboardClearIfToken(token)` 只清除所有权标识仍匹配的内容。宿主按原请求回报已清除、所有者已变化或平台失败。 |
+| 桌面窗口 | `openWindow(main, id, title)` 打开附加窗口。相同标识的窗口已打开时，将它置前。`closeWindow` 关闭调用方的附加窗口。宿主在销毁窗口引擎前通知 `windowWillClose`。 |
+| 窗口外框（仅 UI 通道） | 与 `openWindow`、`closeWindow`、`stateChanged` 同属仅 UI 使用的窗口端口，不作为 Rust 效果指令。`windowInsets` 查询顶栏边距、窗口坐标下的系统控制区矩形列表，以及画布是否延伸至标题栏下；未实现的平台返回零边距与 `false`。`windowInsetsChanged` 在缩放、全屏、分辨率变化或按钮布局变化时由宿主主动推送新尺寸。`startWindowDrag` 从当前指针按下发起系统窗口拖动。`performTitlebarDoubleClick` 执行系统标题栏双击动作（macOS 读取用户 `AppleActionOnDoubleClick` 设置）。Windows 与 Linux 宿主后续按同一端口接入，不修改 Flutter 布局代码。 |
+| 窗口间通知 | `stateChanged` 通知其他窗口重新读取共享状态。通知不携带业务数据。各窗口从同一 Rust 会话获取最新投影。 |
+| 常驻菜单 | `setStatusItem` 以只读标题和动作列表（`id`、`title`、`enabled`）安装或更新系统图标。空值移除图标。选择动作沿用 `menuSelected`，返回不透明引用。 |
+| 主窗口 | `activateWindow` 显示主窗口并置前。`hideWindow` 隐藏主窗口并保留引擎。Rust 放行主窗口关闭时先锁库。获准退出后移除图标，再结束进程。 |
+| 附加窗口参数 | `openWindow` 可带不透明 `argument`。窗口收到参数后由 UI 解释。未带参数时只打开或聚焦窗口。 |
+| 菜单与退出 | `setMenuItems` 应用 Rust 返回的菜单状态。宿主上报 `menuSelected`、菜单打开、快捷键和 `requestClose(requestId, scope)`。`requestApplicationTermination` 向系统提交退出请求。 |
+| 系统事件 | 宿主上报锁屏、睡眠、唤醒、激活和失活。`fileDropped` 只上报文件的不透明句柄，不接收目录。 |
+| 外部打开 | `openURL` 只接受 `http` 和 `https`。`revealInFileManager` 显示并选中文件。引用解析在后台执行。 |
+
+新增能力要先更新本清单。双向核对清单、Swift 和 Dart 的通道方法。
+
+**保存合同。** Rust 在替换前通过 `readFile` 核对原件身份和内容哈希。核对一致才请求 `atomicReplace`。Rust 读回并验证候选后才报告成功。核对发现外改时停止写入，并保留草稿。用户可复制修改，再选择重新加载或放弃。
+
+> [!WARNING]
+> 核对与替换不是同一个原子操作。其他进程若在两步之间写入，Keelune 可能覆盖其修改。读回验证不能发现已被覆盖的写入。
+
+**关闭与退出。** Rust 根据请求范围、草稿与在途保存返回 `Allow`、`Confirm` 或 `Saving`。用户选择继续编辑或保存失败时，宿主回报取消。保存须等待读回验证。宿主按原请求标识完成系统回执。同一请求只完成一次。回复故障或超时应取消本次请求，不得把未知结果当成放行。宿主超时时上报 `closeRequestCancelled` 和原请求标识。放行关闭主窗口时锁定当前库。关闭附加窗口只结束该窗口的展示。仅在批准退出后执行 `shutdown`。
+
+### 诊断日志边界
+
+[诊断日志](features/diagnostic-logging.md)是设计目标。Rust 管理持久开关、本地文件、轮转、导出快照和清除。Flutter 转发回执并呈现开关与动作可用性。平台在失败回执中提供错误分类，可附白名单系统错误域和数字错误码。例：文件访问可映射 Cocoa、POSIX，身份验证可映射 LocalAuthentication 和 OSStatus。白名单使用枚举。未知域保留通用分类，不传原始域名或异常文本。系统错误对象、路径、书签及访问令牌不得写入日志。
+
+应用支持目录和独占新文件使用已有能力。扩展错误回执时核对 Swift、Dart 和 Rust 类型并更新合约测试。此设计不增加平台写日志、读日志或清理日志的业务端口。
+
+### 禁止出现在平台层的内容
+
+- **禁用词**（方法名、参数、事件名、存储字段）：vault、unlock、lock（系统锁屏事件除外）、entry、recycle、attachment、creation、recovery、cleanup、backup、preference、quickUnlock、editing、history、undo/redo 的文案、epoch、generation、selection、session。自动填充也遵守此约束。平台接口禁用 `browser`、`chrome`、`autofill`、`credential`。
+- **禁止持有的状态**：当前库、选择、流程步骤、待关闭标志、会话 token、应用偏好、最近记录、导航位置、窗格宽度、迁移数据。
+- **禁止的行为**：比较 epoch/generation，调用 `kl_scoped_*` 等流程原语，决定是否拦截关闭，计算菜单可用性，生成用户文案。
+
+例外只能登记在端口配置的豁免表中，并写明原因和退出计划。
+
+## 完成标准
+
+第一原则的落实以三道门验收：
+
+1. **静态检查**：暂不设脚本（见 [测试规则](testing.md)），由代码审查对平台层核对禁用词、禁用状态和禁止调用，且端口配置中只有能力清单条目。
+2. **合约测试**：每项原子能力有一份与平台无关的合约测试，各平台实现都要通过。
+3. **假平台**：只实现能力清单的假平台能跑通全部产品流程。这证明加平台不需要复制流程。
+
+## 容易混淆的决定
+
+- 标签在同一个字段显示是布局。条目标签的去重与匹配是 Rust 规则。最近库、收藏、恢复浏览位置和分栏偏好属于应用数据。平台签发的文件访问引用、系统窗口几何属于平台资源。
+- 认证、授权接受、回执领取和失败撤销属于同一会话流程。平台提供系统访问和资源释放，Flutter 发布页面。共用密码验证函数只能证明认证环节共用。
+- 自动锁定期限由 Rust 判定，Flutter 采集活动、安排唤醒和更新界面。敏感剪贴板有效窗由 Rust 决定，到期时 Rust 发出“仅当剪贴板仍是该 token 写入的内容时清除”指令，平台原子执行并回报结果，不自行计时或判断是否敏感。
+- 迁移必须保留文件权限、事务和 epoch/generation 撤销合同。退役功能要清除专用页面入口、桥接、原生通道和对应测试。复用仍为现行功能服务的代码。
+
+核对实现时沿正式入口追到 Rust 规则执行点和平台能力装配，不能由旧文档推断流程已收敛。
+
+## 持续成立的约束
+
+业务结果只能由对应会话与操作发布。锁定、关闭、切库后，在途结果服从 epoch/generation 撤销；界面卸载不能代替业务撤销。平台资源生命周期由 Rust 通过效果指令和不透明 token 驱动，平台只执行打开、释放并回报结果。
+
+保存结果、恢复和撤销遵循产品规范中的用户承诺。实现改动按本次调用链核对 Rust 业务决定与平台原子能力，具体事务行为以当前源码为准。
+
+架构原则在迁移完成前同样适用。遇到已有例外，应在本轮交付中说明其范围，不能成为新功能复制旧路径的理由。新增平台只补能力，能力未实现时保留明确 TODO，不建立替代业务流程。
+
+实现变化通过 Git 追溯，独立验证报告只说明对应版本与场景。
+
+## 目录结构
+
+生产依赖方向：`keelune_facade` → `keelune_core` → `keelune_platform`。
+
+`keelune_platform` 定义能力清单、`Platform` trait 及统一 `Effect` / `Outcome`。假平台与合约验证只用于测试。
+
+`keelune_core` 管理统一的业务状态转换。不依赖 FRB，不含平台专属代码或 `unsafe`。`keelune_facade` 只做 FRB 适配。
+
+所有平台共用一个 Flutter 应用。加平台只增加 `app/<平台>/` 下的原子能力实现和能力清单条目，不复制流程，`crates/` 不按平台拆分。
+
+```
+keelune/
+├── Cargo.toml / Makefile / flutter_rust_bridge.yaml
+├── crates/
+│   ├── keelune_core/      # 业务规则、KDBX 读写、会话、epoch/generation
+│   ├── keelune_facade/    # UI 唯一入口（FRB），编为静态库
+│   └── keelune_platform/  # 底层平台契约与能力清单
+├── app/                   # 唯一的 Flutter 应用
+│   ├── lib/               # 共享 UI；lib/src/rust 为 FRB 生成代码
+│   ├── macos/Runner/      # Swift 原子能力
+│   └── windows/ linux/ ios/ android/   # TODO：接入时新增
+├── vendor/keepass/        # keepass-rs 0.17.0 本地补丁版（资源上限解析）
+├── design/                # 统一 H5、品牌图和设计 token
+├── docs/                  # 产品、架构、UI 和测试规范
+│   ├── features/          # 解锁、Dashboard、自动填充和诊断日志设计
+│   └── design/            # 设计说明与评审对照清单
+├── handoff/               # 交接文档
+└── tools/                 # 设计令牌生成和界面规范检查
+```
+
+## 运行流程
+
+1. `make build-<平台>` 先用 cargo 编 `keelune_facade` 库，再执行 `flutter build`。只执行 `flutter build` 不会重编 Rust。
+2. 平台宿主启动 Flutter 引擎。Dart 经 FRB 加载 Rust，调用 `init(app_data_dir)`。
+3. UI 提交意图，Rust 返回状态和效果指令。宿主执行指令，把结果和 token 经 `report_effect` 原样交回 Rust。

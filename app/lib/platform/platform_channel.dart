@@ -1,0 +1,560 @@
+// 平台原子能力的带类型薄代理（docs/architecture.md「能力清单」）。
+// 只编解码与转发：不含分支、重试、状态或流程顺序。
+
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/services.dart';
+
+/// 宿主上报的窗口顶部避让尺寸与系统控制区矩形（内容视图左上角原点逻辑坐标）。
+class WindowInsets {
+  const WindowInsets({
+    required this.topInset,
+    required this.extendsIntoTitlebar,
+    required this.controlRects,
+  });
+
+  static const zero = WindowInsets(
+    topInset: 0,
+    extendsIntoTitlebar: false,
+    controlRects: [],
+  );
+
+  final double topInset;
+  final bool extendsIntoTitlebar;
+  final List<Rect> controlRects;
+
+  factory WindowInsets.fromPlatform(Map<Object?, Object?> raw) {
+    final rects = <Rect>[];
+    final rawRects = raw['controlRects'];
+    if (rawRects is List) {
+      for (final item in rawRects) {
+        if (item is Map) {
+          final x = (item['x'] as num?)?.toDouble() ?? 0;
+          final y = (item['y'] as num?)?.toDouble() ?? 0;
+          final width = (item['width'] as num?)?.toDouble() ?? 0;
+          final height = (item['height'] as num?)?.toDouble() ?? 0;
+          if (width > 0 && height > 0) {
+            rects.add(Rect.fromLTWH(x, y, width, height));
+          }
+        }
+      }
+    }
+    final top = (raw['topInset'] as num?)?.toDouble() ?? 0;
+    return WindowInsets(
+      topInset: top > 0 ? top : 0,
+      extendsIntoTitlebar: raw['extendsIntoTitlebar'] == true,
+      controlRects: List.unmodifiable(rects),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WindowInsets &&
+          topInset == other.topInset &&
+          extendsIntoTitlebar == other.extendsIntoTitlebar &&
+          listEquals(controlRects, other.controlRects);
+
+  @override
+  int get hashCode =>
+      Object.hash(topInset, extendsIntoTitlebar, Object.hashAll(controlRects));
+}
+
+/// Cleans up writable buffers without copying read-only views.
+void wipeBytes(Uint8List? bytes) {
+  if (bytes == null || bytes.isEmpty) return;
+  try {
+    bytes.fillRange(0, bytes.length, 0);
+  } on UnsupportedError {
+    // The platform codec can return an unmodifiable typed-data view.
+  }
+}
+
+class PickedFile {
+  const PickedFile(
+    this.reference, {
+    required this.displayName,
+    this.directory,
+    this.writable,
+  });
+  factory PickedFile.fromMap(Map<String, Object?> value) => PickedFile(
+    value['reference']! as String,
+    displayName: value['displayName']! as String,
+    directory: value['directory'] as String?,
+    writable: value['writable'] as bool?,
+  );
+  final String reference;
+  final String displayName;
+  final String? directory;
+  final bool? writable;
+}
+
+class SaveGrant {
+  const SaveGrant(this.token, this.displayName, {this.directory});
+  final String token;
+  final String displayName;
+  final String? directory;
+}
+
+class FileIdentity {
+  const FileIdentity(this.scope, this.value);
+  final String scope;
+  final String value;
+
+  static FileIdentity? decode(Object? raw, {required String error}) {
+    if (raw == null) return null;
+    if (raw case {'scope': final String scope, 'value': final String value}
+        when scope.isNotEmpty && value.isNotEmpty) {
+      return FileIdentity(scope, value);
+    }
+    throw PlatformException(code: error);
+  }
+}
+
+class PlatformFileRead {
+  const PlatformFileRead(this.bytes, {this.identity, this.writable});
+  final Uint8List bytes;
+  final FileIdentity? identity;
+  final bool? writable;
+}
+
+class PlatformCreatedFile {
+  const PlatformCreatedFile(
+    this.reference,
+    this.displayName, {
+    this.directory,
+    this.identity,
+  });
+  final String reference;
+  final String displayName;
+  final String? directory;
+  final FileIdentity? identity;
+}
+
+/// 系统拖入的文件只携带不透明句柄。
+class DroppedFile {
+  const DroppedFile(this.handle);
+  final String handle;
+}
+
+sealed class LocalIpcEvent {
+  const LocalIpcEvent(this.connectionId);
+  final String connectionId;
+}
+
+final class LocalIpcConnected extends LocalIpcEvent {
+  const LocalIpcConnected(super.connectionId, this.peer);
+  final String peer;
+}
+
+final class LocalIpcMessage extends LocalIpcEvent {
+  const LocalIpcMessage(super.connectionId, this.bytes);
+  final Uint8List bytes;
+}
+
+final class LocalIpcDisconnected extends LocalIpcEvent {
+  const LocalIpcDisconnected(super.connectionId);
+}
+
+enum BiometricCapability {
+  touchId,
+  faceId,
+  fingerprint,
+  windowsHello,
+  other,
+  unavailable,
+}
+
+class PlatformChannel {
+  const PlatformChannel();
+
+  static const _methods = MethodChannel('keelune/platform');
+  static const _events = EventChannel('keelune/platform/events');
+
+  /// 全应用共用一个原生订阅；系统事件与拖入按类型分流。
+  static final Stream<Object?> _stream = _events.receiveBroadcastStream();
+
+  Future<String> applicationSupportDirectory() async =>
+      (await _methods.invokeMethod<String>('applicationSupportDirectory'))!;
+
+  /// 为拖入句柄签发文件引用。句柄失效时抛 notFound。
+  Future<PickedFile?> createReference(String handle) async {
+    final r = await _methods.invokeMapMethod<String, Object?>(
+      'createReference',
+      {'handle': handle},
+    );
+    return r == null ? null : PickedFile.fromMap(r);
+  }
+
+  Future<String> bundleExecutablePath(String name) async {
+    final path = await _methods.invokeMethod<Object?>('bundleExecutablePath', {
+      'name': name,
+    });
+    if (path is String && path.isNotEmpty) return path;
+    throw PlatformException(code: 'malformedResponse');
+  }
+
+  Future<String?> pickDirectory(String suggestedPath) async {
+    final dirRef = await _methods.invokeMethod<Object?>('pickDirectory', {
+      'suggestedPath': suggestedPath,
+    });
+    if (dirRef == null) return null;
+    if (dirRef is String && dirRef.isNotEmpty) return dirRef;
+    throw PlatformException(code: 'malformedResponse');
+  }
+
+  Future<void> writeDirectoryFile(
+    String dirRef,
+    String fileName,
+    Uint8List bytes,
+  ) => _methods.invokeMethod<void>('writeDirectoryFile', {
+    'dirRef': dirRef,
+    'fileName': fileName,
+    'bytes': bytes,
+  });
+
+  Future<void> deleteDirectoryFile(String dirRef, String fileName) =>
+      _methods.invokeMethod<void>('deleteDirectoryFile', {
+        'dirRef': dirRef,
+        'fileName': fileName,
+      });
+
+  Future<void> localIpcListen(String endpoint) =>
+      _methods.invokeMethod<void>('localIpcListen', {'endpoint': endpoint});
+
+  Future<void> localIpcStop(String endpoint) =>
+      _methods.invokeMethod<void>('localIpcStop', {'endpoint': endpoint});
+
+  Future<void> localIpcSend(String connectionId, Uint8List bytes) =>
+      _methods.invokeMethod<void>('localIpcSend', {
+        'connectionId': connectionId,
+        'bytes': bytes,
+      });
+
+  Future<void> localIpcClose(String connectionId) => _methods
+      .invokeMethod<void>('localIpcClose', {'connectionId': connectionId});
+
+  Stream<LocalIpcEvent> localIpcEvents() => _stream
+      .where(
+        (e) =>
+            e is Map &&
+            (e['event'] == 'localIpcConnected' ||
+                e['event'] == 'localIpcMessage' ||
+                e['event'] == 'localIpcDisconnected'),
+      )
+      .map(
+        (e) => switch (e) {
+          {
+            'event': 'localIpcConnected',
+            'connectionId': final String id,
+            'peer': final String peer,
+          } =>
+            LocalIpcConnected(id, peer),
+          {
+            'event': 'localIpcMessage',
+            'connectionId': final String id,
+            'bytes': final Uint8List bytes,
+          } =>
+            LocalIpcMessage(id, bytes),
+          {'event': 'localIpcDisconnected', 'connectionId': final String id} =>
+            LocalIpcDisconnected(id),
+          _ => throw const FormatException('Invalid local IPC event'),
+        },
+      );
+
+  /// 上报原生菜单动作（如 appSettings）或打开菜单。
+  Stream<String> menuSelections() => _stream
+      .where((e) => e is Map && e['event'] == 'menuSelected')
+      .map((e) => (e! as Map)['item']! as String);
+
+  Stream<void> stateChanges() =>
+      _stream.where((e) => e is Map && e['event'] == 'stateChanged');
+
+  Future<void> notifyStateChanged() =>
+      _methods.invokeMethod<void>('stateChanged');
+
+  /// 应用各菜单项的可用状态。
+  Future<void> setMenuItems(
+    Map<String, bool> items, {
+    Map<String, String> references = const {},
+  }) => _methods.invokeMethod<void>('setMenuItems', {
+    'items': [
+      for (final item in items.entries)
+        {
+          'id': item.key,
+          'enabled': item.value,
+          'reference': ?references[item.key],
+        },
+    ],
+  });
+
+  Future<void> setStatusItem(Map<String, Object?>? item) =>
+      _methods.invokeMethod<void>('setStatusItem', item);
+
+  Future<void> activateWindow() =>
+      _methods.invokeMethod<void>('activateWindow');
+
+  Future<void> hideWindow() => _methods.invokeMethod<void>('hideWindow');
+
+  Stream<String> windowArguments() => _stream
+      .where((e) => e is Map && e['event'] == 'windowArgument')
+      .map((e) => (e! as Map)['argument']! as String);
+
+  Future<void> requestApplicationTermination() =>
+      _methods.invokeMethod<void>('requestApplicationTermination');
+
+  void setCloseHandler(
+    String method,
+    Future<void> Function() handler, {
+    Future<bool> Function(String id, String scope)? onRequest,
+  }) {
+    _methods.setMethodCallHandler((call) async {
+      if (call.method == 'requestClose' && onRequest != null) {
+        final arguments = call.arguments as Map<Object?, Object?>;
+        return onRequest(
+          arguments['id']! as String,
+          arguments['scope']! as String,
+        );
+      }
+      if (call.method != method) throw MissingPluginException(call.method);
+      await handler();
+      return true;
+    });
+  }
+
+  /// 打开或聚焦由 Dart 入口 [main] 驱动的窗口；同一 [id] 只开一个。桌面可选能力。
+  Future<void> openWindow(
+    String main,
+    String id, {
+    required String title,
+    String? argument,
+  }) => _methods.invokeMethod<void>('openWindow', {
+    'main': main,
+    'id': id,
+    'title': title,
+    'argument': ?argument,
+  });
+
+  /// 关闭发起调用的附加窗口。
+  Future<void> closeWindow() => _methods.invokeMethod<void>('closeWindow');
+
+  /// 文件拖入事件。
+  Stream<DroppedFile> fileDrops() =>
+      _stream.where((e) => e is Map && e['event'] == 'fileDropped').map((e) {
+        final m = e! as Map;
+        return DroppedFile(m['handle']! as String);
+      });
+
+  Future<PickedFile?> pickOpenFile(List<String> allowedExtensions) async {
+    final r = await _methods.invokeMapMethod<String, Object?>('pickOpenFile', {
+      'allowedExtensions': allowedExtensions,
+    });
+    return r == null ? null : PickedFile.fromMap(r);
+  }
+
+  Future<PlatformFileRead> readFile(String reference, int maxBytes) async {
+    final raw = await _methods.invokeMethod<Object?>('readFile', {
+      'reference': reference,
+      'maxBytes': maxBytes,
+    });
+    if (raw case {'bytes': final Uint8List bytes}) {
+      final writable = raw['writable'];
+      if (writable == null || writable is bool) {
+        try {
+          return PlatformFileRead(
+            bytes,
+            identity: FileIdentity.decode(raw['identity'], error: 'io'),
+            writable: writable as bool?,
+          );
+        } on PlatformException {
+          wipeBytes(bytes);
+          rethrow;
+        }
+      }
+      wipeBytes(bytes);
+    }
+    throw PlatformException(code: 'io');
+  }
+
+  Future<void> discardHandle(String handle) =>
+      _methods.invokeMethod<void>('discardHandle', {'handle': handle});
+
+  Future<bool> openUrl(String url) async =>
+      (await _methods.invokeMethod<bool>('openURL', {'url': url})) ?? false;
+
+  Future<void> revealInFileManager(String reference) => _methods
+      .invokeMethod<void>('revealInFileManager', {'reference': reference});
+
+  Future<void> releaseReference(String reference) =>
+      _methods.invokeMethod<void>('releaseReference', {'reference': reference});
+
+  Future<SaveGrant?> pickSaveFile(
+    String suggestedName,
+    List<String> allowedExtensions,
+  ) async {
+    final raw = await _methods.invokeMethod<Object?>('pickSaveFile', {
+      'suggestedName': suggestedName,
+      'allowedExtensions': allowedExtensions,
+    });
+    if (raw == null) return null;
+    if (raw
+        case {
+          'token': final String token,
+          'displayName': final String displayName,
+        }
+        when token.isNotEmpty) {
+      final directory = raw['directory'];
+      if (directory == null || directory is String) {
+        return SaveGrant(token, displayName, directory: directory as String?);
+      }
+    }
+    throw PlatformException(code: 'io');
+  }
+
+  Future<FileIdentity?> atomicReplace(String reference, Uint8List bytes) async {
+    final raw = await _methods.invokeMethod<Object?>('atomicReplace', {
+      'reference': reference,
+      'bytes': bytes,
+    });
+    return FileIdentity.decode(raw, error: 'outcomeUncertain');
+  }
+
+  Future<PlatformCreatedFile> writeNewFile(
+    String grant,
+    Uint8List bytes,
+  ) async {
+    final raw = await _methods.invokeMethod<Object?>('writeNewFile', {
+      'grant': grant,
+      'bytes': bytes,
+    });
+    if (raw
+        case {
+          'reference': final String reference,
+          'displayName': final String displayName,
+        }
+        when reference.isNotEmpty) {
+      final directory = raw['directory'];
+      if (directory == null || directory is String) {
+        return PlatformCreatedFile(
+          reference,
+          displayName,
+          directory: directory as String?,
+          identity: FileIdentity.decode(
+            raw['identity'],
+            error: 'outcomeUncertain',
+          ),
+        );
+      }
+    }
+    throw PlatformException(code: 'outcomeUncertain');
+  }
+
+  Future<void> discardSaveGrant(String grant) =>
+      _methods.invokeMethod<void>('discardSaveGrant', {'grant': grant});
+
+  Future<String> clipboardWrite(String text, {required bool concealed}) async {
+    final token = await _methods.invokeMethod<Object?>('clipboardWrite', {
+      'text': text,
+      'concealed': concealed,
+    });
+    if (token is String && token.isNotEmpty) return token;
+    throw PlatformException(code: 'io');
+  }
+
+  Future<bool> clipboardClearIfToken(String clipboardToken) async {
+    final result = await _methods.invokeMethod<Object?>(
+      'clipboardClearIfToken',
+      {'clipboardToken': clipboardToken},
+    );
+    if (result is bool) return result;
+    throw PlatformException(code: 'malformedResponse');
+  }
+
+  /// 写入本机 Keychain，同 account 覆盖。访问策略标识由 Rust 指定，平台只映射。
+  Future<void> keychainPut(String account, Uint8List bytes, String policy) =>
+      _methods.invokeMethod<void>('keychainPut', {
+        'account': account,
+        'bytes': bytes,
+        'policy': policy,
+      });
+
+  /// 读取 Keychain；系统按访问策略要求生物识别。
+  Future<Uint8List> keychainGet(
+    String account, {
+    required String prompt,
+  }) async {
+    final bytes = await _methods.invokeMethod<Object?>('keychainGet', {
+      'account': account,
+      'prompt': prompt,
+    });
+    if (bytes is Uint8List) return bytes;
+    throw PlatformException(code: 'failed');
+  }
+
+  /// 删除受保护项；系统以 notFound 区分不存在。
+  Future<void> keychainDelete(String account) =>
+      _methods.invokeMethod<void>('keychainDelete', {'account': account});
+
+  /// 列出本应用条目的 account，不读内容、不触发验证。
+  Future<List<String>> keychainList() async =>
+      (await _methods.invokeListMethod<String>('keychainList'))!;
+
+  /// 查询可用的生物识别方式，不发起验证。
+  Future<BiometricCapability> biometricCapability() async =>
+      switch (await _methods.invokeMethod<String>('biometricCapability')) {
+        'touchId' => BiometricCapability.touchId,
+        'faceId' => BiometricCapability.faceId,
+        'other' => BiometricCapability.other,
+        'windowsHello' => BiometricCapability.windowsHello,
+        'fingerprint' => BiometricCapability.fingerprint,
+        'unavailable' => BiometricCapability.unavailable,
+        _ => throw PlatformException(code: 'invalidBiometricCapability'),
+      };
+
+  Stream<String> closeRequestCancellations() => _stream
+      .where((e) => e is Map && e['event'] == 'closeRequestCancelled')
+      .map((e) => (e! as Map)['id']! as String);
+
+  /// 查询宿主窗口顶部避让尺寸与系统控制区矩形；若宿主未实现此端口则返回 `null`。
+  Future<WindowInsets?> probeWindowInsets() async {
+    try {
+      final raw = await _methods.invokeMapMethod<Object?, Object?>(
+        'windowInsets',
+      );
+      return raw == null ? WindowInsets.zero : WindowInsets.fromPlatform(raw);
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  /// 查询宿主窗口顶部避让尺寸与系统控制区矩形。未实现的平台返回零边距。
+  Future<WindowInsets> windowInsets() async =>
+      (await probeWindowInsets()) ?? WindowInsets.zero;
+
+  Stream<WindowInsets> windowInsetsChanges() => _stream
+      .where((e) => e is Map && e['event'] == 'windowInsetsChanged')
+      .map((e) {
+        final raw = (e! as Map)['insets'];
+        return raw is Map ? WindowInsets.fromPlatform(raw) : WindowInsets.zero;
+      })
+      .handleError((_) {}, test: (e) => e is MissingPluginException);
+
+  Future<void> startWindowDrag() async {
+    try {
+      await _methods.invokeMethod<void>('startWindowDrag');
+    } on MissingPluginException {
+      // 未实现窗口外框端口的平台保持静默回退。
+    }
+  }
+
+  Future<void> performTitlebarDoubleClick() async {
+    try {
+      await _methods.invokeMethod<void>('performTitlebarDoubleClick');
+    } on MissingPluginException {
+      // 未实现窗口外框端口的平台保持静默回退。
+    }
+  }
+
+  /// screenLocked、willSleep、didWake、appActivated、appDeactivated。
+  Stream<String> systemEvents() =>
+      _stream.where((e) => e is String).cast<String>();
+}

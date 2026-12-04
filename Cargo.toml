@@ -1,0 +1,43 @@
+[workspace]
+resolver = "3"
+members = [
+  "crates/keelune_core",
+  "crates/keelune_facade",
+  "crates/keelune_platform",
+]
+exclude = ["legacy", "vendor/keepass"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+[workspace.dependencies]
+keelune_core = { path = "crates/keelune_core" }
+keelune_platform = { path = "crates/keelune_platform" }
+keepass = { version = "=0.17.0", default-features = false }
+zeroize = "1"
+quick-xml = "=0.42.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# 与 vendor/keepass 相同版本，只用于构造 KdfConfig::Argon2id 的版本参数。
+rust-argon2 = "3.0"
+# 与 vendor/keepass 相同版本，只用于计算快速解锁因子（主密码 SHA-256，product.md §2.5）。
+sha2 = "=0.11.1"
+# 主密码强度评估（product.md §2.1 新建库强度条）。关掉 builder 特性，不引入 derive_builder。
+zxcvbn = { version = "3.1", default-features = false }
+
+[patch.crates-io]
+keepass = { path = "vendor/keepass" }
+
+[workspace.lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
+unsafe_op_in_unsafe_fn = "deny"
+
+[profile.release]
+panic = "unwind"
+lto = "thin"
+# 锁定工具链 strip Mach-O 时会使 proc-macro 的 LINKEDIT 错位，dyld 拒绝加载
+# （rust-lang/rust#157750）。产物不 strip，最终符号由 Xcode 处理。
+strip = "none"

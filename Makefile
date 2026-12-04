@@ -1,0 +1,97 @@
+# 门禁入口。
+# 提交前手动运行 make quick；功能完成运行 make check && make test。
+CARGO_ARGS ?= $(KEEPLUNE_CARGO_ARGS)
+FLUTTER ?= fenv exec flutter
+DART ?= fenv exec dart
+DESKTOP := app
+MACOS_TARGET ?= 12.0
+
+.PHONY: quick check check-rust check-desktop check-tokens check-ui test test-rust test-desktop test-swift build-rust build-macos test-ui shots tokens frb
+
+# 迭代：与 check 相同，范围很小，全量检查即可。
+quick: check
+
+check: check-tokens check-ui check-rust check-desktop
+
+check-tokens:
+	fenv exec python3 tools/gen_tokens.py --check
+
+check-ui:
+	fenv exec python3 tools/check_ui.py
+
+check-rust:
+	cargo fmt --all -- --check
+	cargo clippy $(CARGO_ARGS) --workspace --all-targets --locked -- -D warnings
+
+check-desktop:
+	cd $(DESKTOP) && $(DART) format --output=none --set-exit-if-changed lib test test_shots integration_test
+	cd $(DESKTOP) && $(FLUTTER) analyze --fatal-infos
+
+test: test-rust test-desktop
+
+test-rust:
+	cargo test $(CARGO_ARGS) --workspace --locked
+
+test-desktop:
+	cd $(DESKTOP) && $(FLUTTER) test $(FLUTTER_TEST_ARGS)
+
+SWIFT_TEST_DIR ?= $(CURDIR)/target/native-tests
+SWIFT_TEST_RESULT ?= $(SWIFT_TEST_DIR)/$(shell uuidgen).xcresult
+
+test-swift: result_path := $(SWIFT_TEST_RESULT)
+test-swift:
+	@mkdir -p "$(SWIFT_TEST_DIR)"
+	xcodebuild test -project app/macos/Runner.xcodeproj -scheme PlatformContracts \
+		-destination 'platform=macOS,arch=arm64' -parallel-testing-enabled NO \
+		-derivedDataPath "$(SWIFT_TEST_DIR)/build" -resultBundlePath "$(result_path)"
+	@xcrun xcresulttool get test-results summary --path "$(result_path)" | \
+		python3 -c 'import json, sys; result = json.load(sys.stdin); print("Swift tests:", result["passedTests"], "passed,", result["skippedTests"], "skipped"); sys.exit(result["passedTests"] == 0)'
+
+.PHONY: build-extension test-extension
+
+# Chrome 加载 extensions/chrome 中的清单和本机构建的 WASM。
+build-extension:
+	./extensions/chrome/crypto/build.sh
+
+test-extension: build-extension
+	cd extensions/chrome && node --test test/*.test.mjs
+	cargo test $(CARGO_ARGS) --locked --manifest-path extensions/chrome/test/interop/Cargo.toml --target-dir target --test chrome_core
+
+# 由设计稿重新生成 Flutter 颜色 token。
+tokens:
+	fenv exec python3 tools/gen_tokens.py
+
+# 改了 facade 的 api 后重新生成 FRB 绑定，并按 rustfmt / dart format 规范化。
+frb:
+	fenv exec flutter_rust_bridge_codegen generate
+	cargo fmt --all
+	cd $(DESKTOP) && $(DART) format lib/src/rust >/dev/null
+
+# 应用链接的 Rust 静态库。strip 关闭见 Cargo.toml（rust-lang/rust#157750）。
+build-rust:
+	MACOSX_DEPLOYMENT_TARGET=$(MACOS_TARGET) cargo build $(CARGO_ARGS) --locked -p keelune_facade --release
+
+# 改了 Swift/Xcode 工程或要交付构建时运行。
+build-macos: build-rust
+	cd $(DESKTOP) && $(FLUTTER) build macos --debug
+
+# 评审截图：无窗口渲染 PNG 到 target/shots，不进 make test，仅 macOS（系统字体）。
+SHOTS_DIR ?= $(CURDIR)/target/shots
+SHOT_FONT_LATIN ?= /System/Library/Fonts/SFNS.ttf
+SHOT_FONT_HAN ?= $(firstword $(wildcard /System/Library/AssetsV2/com_apple_MobileAsset_Font*/*.asset/AssetData/PingFang.ttc))
+
+shots:
+	@test -n "$(SHOT_FONT_HAN)" || { echo "未找到 PingFang.ttc，请设置 SHOT_FONT_HAN"; exit 1; }
+	mkdir -p "$(SHOTS_DIR)"
+	cd $(DESKTOP) && $(FLUTTER) test test_shots --dart-define="SHOTS_DIR=$(SHOTS_DIR)" --dart-define="FONT_LATIN=$(SHOT_FONT_LATIN)" --dart-define="FONT_HAN=$(SHOT_FONT_HAN)"
+	@echo "截图：$(SHOTS_DIR)"
+
+# 真实窗口验收（会弹出窗口并抢焦点）。
+SYNTHETIC_VAULT ?= $(CURDIR)/target/test-ui/synthetic.kdbx
+
+COMPOUND_FIXTURE ?= $(dir $(SYNTHETIC_VAULT))with-key.kdbx
+
+test-ui: build-rust
+	mkdir -p $(dir $(SYNTHETIC_VAULT))
+	cargo run $(CARGO_ARGS) --locked -q -p keelune_platform --example synthetic_vault -- "$(SYNTHETIC_VAULT)" "$(COMPOUND_FIXTURE)"
+	cd $(DESKTOP) && $(FLUTTER) test integration_test -d macos --dart-define=SYNTHETIC_VAULT_B64=$$(base64 -i "$(SYNTHETIC_VAULT)" | tr -d "\n") --dart-define=COMPOUND_FIXTURE_B64=$$(base64 -i "$(COMPOUND_FIXTURE)" | tr -d "\n")

@@ -1,0 +1,470 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as engine;
+
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/services.dart'
+    show
+        HardwareKeyboard,
+        KeyDownEvent,
+        KeyEvent,
+        LogicalKeyboardKey,
+        MissingPluginException,
+        PlatformException;
+import 'package:material_ui/material_ui.dart';
+
+import '../host/effect_host.dart';
+import '../platform/platform_channel.dart';
+import '../src/rust/api/access.dart';
+import '../src/rust/api/autofill.dart';
+import '../src/rust/api/session.dart';
+import '../src/rust/api/totp.dart';
+import '../src/rust/api/vault.dart';
+import '../src/rust/api/workspace.dart';
+import '../src/rust/api/workspace_draft.dart';
+import '../src/rust/api/workspace_media.dart';
+import '../src/rust/api/workspace_save.dart';
+import '../src/rust/api/workspace_structure.dart';
+import '../theme/theme.dart';
+import '../ui/glyphs.dart';
+import '../ui/ui.dart';
+import 'access_feedback.dart';
+import 'app_settings.dart';
+import 'draft_save_feedback.dart';
+import 'native_menu.dart';
+import 'password_generator.dart';
+import 'unlock_page.dart';
+import 'vault_info_panel.dart';
+
+export 'access_feedback.dart';
+
+part 'autofill_pairing.dart';
+part 'workspace_view.dart';
+part 'workspace_structure.dart';
+part 'workspace_navigation.dart';
+part 'workspace_list.dart';
+part 'workspace_reader.dart';
+part 'workspace_reader_fields.dart';
+part 'workspace_reader_media.dart';
+part 'workspace_totp.dart';
+part 'workspace_draft_editor.dart';
+part 'workspace_draft_fields.dart';
+part 'workspace_draft_panels.dart';
+
+class AppShell extends StatefulWidget {
+  const AppShell({super.key, required this.host, required this.platform});
+  final EffectHost host;
+  final PlatformChannel platform;
+
+  @override
+  State<AppShell> createState() => AppShellState();
+}
+
+class AppShellState extends State<AppShell> {
+  late final StreamSubscription<void> _updates;
+  late final StreamSubscription<EventView> _events;
+  late AccessView _view;
+  GlobalKey<_WorkspaceState> _workspaceKey = GlobalKey<_WorkspaceState>();
+  (String?, Key)? _workspaceIdentity;
+  final _nativeMenu = GlobalKey<NativeMenuHostState>();
+  late final _pairing = _PairingConfirmation(this);
+  bool _generator = false;
+  MaterialPageRoute<void>? _settingsRoute;
+  // Locking also discards any form behind settings.
+  Key _unlockForm = UniqueKey();
+  bool _creating = false;
+  bool _creatingBusy = false;
+  String? _createError;
+
+  @override
+  void initState() {
+    super.initState();
+    _updates = widget.host.changes.listen((_) {
+      if (!mounted) return;
+      final wasUnlocked = _view.phase == AccessPhase.unlocked;
+      setState(() {
+        _readAccess();
+        if (wasUnlocked && _view.phase != AccessPhase.unlocked) _resetForms();
+      });
+      if (wasUnlocked && _view.phase != AccessPhase.unlocked) {
+        _dismissSettings();
+      }
+    });
+    _events = widget.host.events.listen(_onEvent);
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      FocusManager.instance.addListener(_pairing.schedule);
+    }
+    _readAccess();
+  }
+
+  void _readAccess() {
+    _view = accessView();
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      _pairing.refresh(autofillView().pairing);
+    }
+  }
+
+  void _resetForms() {
+    _creating = false;
+    _creatingBusy = false;
+    _createError = null;
+    _generator = false;
+    _unlockForm = UniqueKey();
+  }
+
+  _WorkspaceState? get _activeWorkspace =>
+      _view.phase == AccessPhase.unlocked ? _workspaceKey.currentState : null;
+
+  bool get hasUnsubmittedInput =>
+      _activeWorkspace?._editorKey.currentState?._unaccepted.isNotEmpty ??
+      false;
+
+  bool get _composing =>
+      hasUnsubmittedInput &&
+      _focusedEditField?.controller.value.composing.isCollapsed == false;
+
+  NativeMenuContext _menuContext() {
+    final focus = FocusManager.instance.primaryFocus?.context;
+    final menuOpen =
+        focus != null && MenuController.maybeOf(focus)?.isOpen == true;
+    final workspace = _activeWorkspace;
+    final editor = workspace?._editorKey.currentState;
+    return NativeMenuContext(
+      window: 'main',
+      modal:
+          _generator ||
+          menuOpen ||
+          _settingsRoute != null ||
+          workspace?._menuModal == true,
+      busy:
+          _creatingBusy ||
+          workspace?._undoBusy == true ||
+          editor?._busy == true ||
+          _composing,
+      unsubmitted: hasUnsubmittedInput,
+      session: workspace?._start?.session,
+      entry: workspace?._selected?.id,
+      group: workspace?._scope.kind == ScopeKindView.group
+          ? workspace?._scope.value
+          : null,
+      inRecycle: workspace?._inRecycle ?? false,
+    );
+  }
+
+  bool get canRequestClose =>
+      mounted &&
+      !_menuContext().modal &&
+      !_creatingBusy &&
+      !_composing &&
+      ModalRoute.of(context)?.isCurrent == true;
+
+  void _queueMenuItems() {
+    _nativeMenu.currentState?.queueRefresh();
+    _pairing.schedule();
+  }
+
+  Future<void> _onMenu(String action) async {
+    final workspace = _activeWorkspace;
+    switch (action) {
+      case 'appSettings':
+        await _settings();
+      case 'vaultSettings':
+        await _settings('vault-general');
+      case 'closeWindow':
+        await widget.platform.closeWindow();
+      case 'newVault':
+        setState(() {
+          _creating = true;
+          _createError = null;
+          _unlockForm = UniqueKey();
+        });
+      case 'openVault':
+        setState(() {
+          _creating = false;
+          _unlockForm = UniqueKey();
+        });
+        await widget.host.run(
+          submitAccess(
+            intent: const AccessIntent(kind: AccessIntentKind.openFile),
+          ),
+        );
+      case 'generator':
+        setState(() => _generator = true);
+      case 'newEntry':
+        workspace?._beginDraft();
+      case 'editEntry':
+        if (workspace?._selected?.id case final id?) {
+          workspace!._beginDraft(entryId: id);
+        }
+      case 'recycleEntry':
+        if (workspace?._selected?.id case final id?) {
+          workspace!._openStructure(
+            _StructureRequest.entry(StructureIntentKindView.remove, id),
+          );
+        }
+      case 'save':
+        await workspace?._editorKey.currentState?._save();
+      case 'reload':
+        await workspace?._reloadLatest();
+      case 'search':
+        workspace?._find();
+      case 'toggleSidebar':
+        workspace?._toggleSidebar();
+      case 'undo':
+        workspace?._runEditHistory(redo: false);
+      case 'redo':
+        workspace?._runEditHistory(redo: true);
+    }
+  }
+
+  void _onEvent(EventView event) {
+    if (!mounted) return;
+    switch (event) {
+      case EventView_Created():
+        setState(() {
+          _creating = false;
+          _creatingBusy = false;
+          _createError = null;
+          _view = accessView();
+        });
+      case EventView_CreateFailed(:final error, :final keyFile):
+        setState(() {
+          _creatingBusy = false;
+          _createError = createFailureText(error, keyFile);
+        });
+      case EventView_Locked(:final reason):
+        KStatusToast.dismiss(context);
+        _dismissSettings();
+        setState(_resetForms);
+        // A hidden main window does not schedule Flutter frames.
+        unawaited(_nativeMenu.currentState?.publish());
+        final message = lockReasonText(reason);
+        if (message != null) {
+          KStatusToast.show(context, message);
+        }
+      case EventView_ClipboardCopied(
+        :final source,
+        :final field,
+        :final clearAfterMs,
+      ):
+        if (!_generator && _activeWorkspace?.suppressesCopyToast != true) {
+          KStatusToast.show(
+            context,
+            clipboardCopyText(source, field),
+            tone: KToastTone.success,
+            clearAfter: Duration(milliseconds: clearAfterMs.toInt()),
+          );
+        }
+      case EventView_ClipboardCopyFailed():
+        KStatusToast.show(context, '复制失败', tone: KToastTone.error);
+      case EventView_AttachmentExported():
+        KStatusToast.show(context, '附件已保存', tone: KToastTone.success);
+      case EventView_AttachmentExportFailed(:final error):
+        final message = switch (error) {
+          FileErrorView.alreadyExists => '文件已存在，请选择新的文件名',
+          FileErrorView.unsupported => '此位置不支持安全保存',
+          _ => '附件保存失败',
+        };
+        KStatusToast.show(context, message, tone: KToastTone.error);
+      case EventView_WebsiteOpenFailed():
+        KStatusToast.show(context, '无法打开网址', tone: KToastTone.error);
+      case EventView_ClipboardCleared():
+        KStatusToast.show(context, '剪贴板已清除。', tone: KToastTone.success);
+      case EventView_RecentSaveFailed() ||
+          EventView_Save(event: SaveEventView_RecentSaveFailed()):
+        KStatusToast.show(context, '最近记录未能保存。', tone: KToastTone.error);
+      case EventView_Unlocked() ||
+          EventView_Save() ||
+          EventView_AttachmentPicker() ||
+          EventView_QuickUnlockEnabled() ||
+          EventView_QuickUnlockEnableFailed() ||
+          EventView_QuickUnlockDisabled() ||
+          EventView_QuickUnlockFailed():
+        break;
+    }
+  }
+
+  Future<void> _settings([String? argument]) async {
+    if (usesDesktopWindows(Theme.of(context).platform)) {
+      try {
+        // TODO: 接入 Windows 和 Linux Runner 的原生窗口端口。
+        await widget.platform.openWindow(
+          'settingsMain',
+          'settings',
+          title: '设置',
+          argument: argument,
+        );
+      } on MissingPluginException {
+        if (mounted) {
+          KStatusToast.show(context, '此平台暂不支持设置窗口', tone: KToastTone.error);
+        }
+      } on PlatformException {
+        if (mounted) {
+          KStatusToast.show(context, '无法打开设置窗口', tone: KToastTone.error);
+        }
+      }
+      return;
+    }
+    if (_settingsRoute != null || ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    final route = MaterialPageRoute<void>(
+      builder: (_) => AppSettingsPage(host: widget.host),
+    );
+    _settingsRoute = route;
+    _queueMenuItems();
+    try {
+      await Navigator.of(context).push(route);
+    } finally {
+      _settingsRoute = null;
+      if (mounted) _queueMenuItems();
+    }
+  }
+
+  void _dismissSettings() {
+    final route = _settingsRoute;
+    if (route != null && route.isActive) route.navigator?.removeRoute(route);
+  }
+
+  Future<void> _create(String name, String master, bool generateKeyFile) async {
+    setState(() {
+      _creatingBusy = true;
+      _createError = null;
+    });
+    try {
+      await widget.host.run(
+        createVault(
+          name: name,
+          master: master,
+          generateKeyFile: generateKeyFile,
+        ),
+      );
+    } finally {
+      if (mounted && _creatingBusy) {
+        setState(() => _creatingBusy = false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeListener(_pairing.schedule);
+    _pairing.dispose();
+    _updates.cancel();
+    _events.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // A pending pairing waits while the foreground task has a modal route.
+    if (ModalRoute.isCurrentOf(context) == true) _pairing.schedule();
+    final ui = KUi.of(context);
+    final unlocked = _view.phase == AccessPhase.unlocked;
+    final Widget page;
+    if (unlocked) {
+      final identity = (_view.target?.id, _unlockForm);
+      if (identity != _workspaceIdentity) {
+        _workspaceIdentity = identity;
+        _workspaceKey = GlobalKey<_WorkspaceState>();
+      }
+      page = Workspace(
+        key: _workspaceKey,
+        target: _view.target,
+        onSettings: _settings,
+        onEditMenuChanged: _queueMenuItems,
+        host: widget.host,
+        onLock: () => widget.host.run(lock()),
+      );
+    } else if (_creating) {
+      page = CreateVaultForm(
+        key: _unlockForm,
+        busy: _creatingBusy,
+        error: _createError,
+        onSubmit: _create,
+        onCancel: () => setState(() => _creating = false),
+      );
+    } else {
+      page = UnlockPage(
+        key: _unlockForm,
+        view: _view,
+        onIntent: (intent) => widget.host.run(submitAccess(intent: intent)),
+        onCreate: () => setState(() {
+          _creating = true;
+          _createError = null;
+        }),
+      );
+    }
+    final showTouchSettings = ui.touch && !_creating && !unlocked;
+    final chrome = KWindowChrome.directionalPaddingOf(context);
+    final Widget content;
+    if (showTouchSettings) {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: AlignmentDirectional.topEnd,
+            child: Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                KSpace.sm + chrome.start,
+                KSpace.sm + chrome.top,
+                KSpace.sm + chrome.end,
+                KSpace.sm,
+              ),
+              child: KIconAction(
+                key: const Key('app-settings'),
+                label: '设置',
+                glyph: Glyph.settings,
+                onPressed: _settings,
+              ),
+            ),
+          ),
+          Expanded(child: KWindowChrome.consume(top: true, child: page)),
+        ],
+      );
+    } else {
+      content = page;
+    }
+    final scaffold = KWindowChrome.systemOverlay(
+      brightness: Theme.of(context).brightness,
+      child: Scaffold(
+        body: unlocked
+            ? KAmbientCanvas.workspace(child: content)
+            : KAmbientCanvas(child: content),
+      ),
+    );
+    return NativeMenuHost(
+      key: _nativeMenu,
+      platform: widget.platform,
+      host: widget.host,
+      contextForMenu: _menuContext,
+      onAction: _onMenu,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ExcludeFocus(
+            excluding: _generator,
+            child: ExcludeSemantics(excluding: _generator, child: scaffold),
+          ),
+          if (_generator) ...[
+            KModalScrim(semanticsLabel: '关闭密码生成器', onDismiss: _closeGenerator),
+            CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.escape):
+                    _closeGenerator,
+              },
+              child: PasswordGeneratorPanel.standalone(
+                host: widget.host,
+                compact: MediaQuery.sizeOf(context).width < KBreakpoint.medium,
+                onClose: _closeGenerator,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _closeGenerator() => setState(() => _generator = false);
+}

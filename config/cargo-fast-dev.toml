@@ -1,0 +1,22 @@
+# Explicit opt-in only; not loaded by normal builds or verification.
+# Keep workspace backtrace file/line information while omitting variable/type
+# debug information. All other dev/test settings remain unchanged.
+# First use changes Cargo fingerprints and recompiles affected artifacts.
+# Do not use a new target directory or clear existing caches when measuring.
+# Example (from repository root):
+# cargo test --config config/cargo-china.toml --config config/cargo-fast-dev.toml \
+#   --locked -p vault_kdbx --features local-write --lib metadata
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.test]
+debug = "line-tables-only"
+
+# Cargo's '*' package override applies only to non-workspace dependencies;
+# workspace members retain the file/line debug information configured above.
+[profile.dev.package."*"]
+debug = false
+
+[profile.test.package."*"]
+debug = false

@@ -1,0 +1,99 @@
+//! Public save errors and events routed through the shared session reply.
+use sha2::{Digest, Sha256};
+
+use super::super::{FileError, FileIdentity, Token, structure};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileVersion {
+    pub identity: FileIdentity,
+    pub digest: [u8; 32],
+}
+
+impl FileVersion {
+    pub fn observed(identity: FileIdentity, bytes: &[u8]) -> Self {
+        Self {
+            identity,
+            digest: Sha256::digest(bytes).into(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SaveBlockKind {
+    ExternalModification,
+    OutcomeUncertain,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Error {
+    Busy,
+    Unavailable,
+    Stale,
+    NoChanges,
+    TitleRequired,
+    Conflict,
+    ExternalModification,
+    OutcomeUncertain,
+    Read(FileError),
+    Unsupported,
+    Limit,
+    Candidate,
+    Publish(FileError),
+    ReadbackUnavailable,
+    Structure(structure::CommandError),
+    HistoryConfirmationRequired,
+    HistoryUnavailable,
+    SettingsInvalidName,
+    SettingsInvalidHistoryLimit,
+    SettingsConfirmationRequired,
+    SettingsExpired,
+    CredentialEmptyPassword,
+    CredentialPasswordTooLong,
+    CredentialConfirmationMismatch,
+    CredentialCurrentRejected,
+    CredentialKeyFile,
+    CredentialSameFile,
+    CredentialExpired,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Event {
+    Failed(Error),
+    Saved {
+        entry: String,
+        group: String,
+    },
+    StructureSaved {
+        reference: Token,
+        action: structure::Action,
+        entry: Option<String>,
+        group: Option<String>,
+    },
+    HistoryDeleted {
+        entry: String,
+        version: String,
+    },
+    LibrarySettingsSaved {
+        reference: Token,
+    },
+    CredentialsSaved {
+        reference: Token,
+    },
+    CredentialKeyFilePicked(super::CredentialKeyFileSelection),
+    CredentialKeyFileFailed(Error),
+    RecentSaveFailed,
+}
+
+impl Event {
+    pub(in crate::session) fn changes_visible_state(&self) -> bool {
+        matches!(
+            self,
+            Self::Saved { .. }
+                | Self::StructureSaved { .. }
+                | Self::HistoryDeleted { .. }
+                | Self::LibrarySettingsSaved { .. }
+                | Self::CredentialsSaved { .. }
+                | Self::Failed(Error::ExternalModification | Error::OutcomeUncertain)
+        )
+    }
+}

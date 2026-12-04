@@ -1,0 +1,5 @@
+#include "../../Flutter/Flutter-Release.xcconfig"
+#include "Warnings.xcconfig"
+
+// Dart resolves the bridge by name at runtime. Keep its C entry points during linking.
+OTHER_LDFLAGS = $(inherited) -Wl,-exported_symbol,_frb_* -Wl,-exported_symbol,_store_dart_post_cobject

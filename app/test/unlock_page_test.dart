@@ -1,0 +1,837 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/pages/unlock_page.dart';
+import 'package:keelune/src/rust/api/access.dart';
+import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/vault.dart';
+import 'package:keelune/theme/theme.dart';
+import 'package:keelune/ui/glyphs.dart' show IdentityGlyph, IdentityGlyphIcon;
+import 'package:keelune/ui/ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  const target = VaultSummary(
+    id: 'a',
+    fileName: 'A.kdbx',
+    directory: '',
+    readOnly: false,
+  );
+  const other = VaultSummary(
+    id: 'b',
+    fileName: 'A.kdbx',
+    directory: '',
+    readOnly: false,
+  );
+  const password = AccessAction(
+    kind: AccessIntentKind.unlockWithPassword,
+    id: 'a',
+    enabled: true,
+  );
+  const quick = AccessAction(
+    kind: AccessIntentKind.quickUnlock,
+    id: 'a',
+    enabled: true,
+  );
+  const paused = AccessAction(
+    kind: AccessIntentKind.quickUnlock,
+    id: 'a',
+    enabled: false,
+  );
+
+  Future<void> showAccess(
+    WidgetTester t,
+    AccessView view,
+    ValueChanged<AccessIntent> onIntent, {
+    VoidCallback? onCreate,
+  }) => t.pumpWidget(
+    MaterialApp(
+      theme: keeluneTheme(brightness: Brightness.light),
+      home: Scaffold(
+        body: UnlockPage(
+          view: view,
+          onIntent: onIntent,
+          onCreate: onCreate ?? () {},
+        ),
+      ),
+    ),
+  );
+
+  Finder control(String name) => find.byKey(Key(name));
+  EditableText editor(WidgetTester t) => t.widget<EditableText>(
+    find.descendant(
+      of: control('password'),
+      matching: find.byType(EditableText),
+    ),
+  );
+
+  testWidgets('切换密码库时清除草稿并恢复密码输入焦点', (t) async {
+    final intents = <AccessIntent>[];
+    AccessView locked(VaultSummary row, {AccessIssue? issue}) => AccessView(
+      phase: AccessPhase.locked,
+      target: row,
+      recent: const [target, other],
+      actions: [AccessAction(kind: password.kind, id: row.id, enabled: true)],
+      issue: issue,
+    );
+    AccessIssue wrong(String id, BigInt serial) => AccessIssue(
+      kind: AccessIssueKind.password,
+      openError: OpenErrorView.wrongPassword,
+      id: id,
+      serial: serial,
+    );
+    final feedback = find.text('请检查主密码和密钥文件。密码库文件也可能已更改。');
+    await showAccess(
+      t,
+      locked(target, issue: wrong('a', BigInt.one)),
+      intents.add,
+    );
+    await t.pumpAndSettle();
+    expect(feedback, findsOneWidget);
+    await t.enterText(control('password'), 'synthetic-a');
+    await t.tap(control('toggle-password-visibility'));
+    await t.pump();
+    expect(feedback, findsNothing);
+    expect(editor(t).obscureText, isFalse);
+    await showAccess(t, locked(other), intents.add);
+    await t.pumpAndSettle();
+    expect(editor(t).controller.text.isEmpty, isTrue);
+    expect(editor(t).obscureText, isTrue);
+    expect(editor(t).focusNode.hasFocus, isTrue);
+    await showAccess(
+      t,
+      locked(other, issue: wrong('b', BigInt.two)),
+      intents.add,
+    );
+    await t.pumpAndSettle();
+    expect(feedback, findsOneWidget);
+    await t.enterText(control('password'), 'synthetic-b');
+    await t.tap(control('unlock'));
+    expect((intents.single.kind, intents.single.id), (password.kind, 'b'));
+    expect(intents.single.secret == 'synthetic-b', isTrue);
+  });
+
+  testWidgets('同一密码库恢复解锁权限后可用完成键提交草稿', (t) async {
+    final intents = <AccessIntent>[];
+    AccessView locked(bool enabled) => AccessView(
+      phase: AccessPhase.locked,
+      target: target,
+      recent: const [target],
+      actions: [AccessAction(kind: password.kind, id: 'a', enabled: enabled)],
+    );
+    await showAccess(t, locked(true), intents.add);
+    await t.pumpAndSettle();
+    await t.enterText(control('password'), 'synthetic');
+    await t.tap(control('toggle-password-visibility'));
+    await t.pump();
+    expect(editor(t).obscureText, isFalse);
+    await showAccess(t, locked(false), intents.add);
+    await t.pump();
+    await t.tap(control('unlock'));
+    expect(intents.isEmpty, isTrue);
+    expect(editor(t).obscureText, isTrue);
+    expect(editor(t).controller.text == 'synthetic', isTrue);
+    await showAccess(t, locked(true), intents.add);
+    await t.showKeyboard(control('password'));
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pump();
+    expect((intents.single.kind, intents.single.id), (password.kind, 'a'));
+    expect(intents.single.secret == 'synthetic', isTrue);
+    expect(editor(t).controller.text.isEmpty, isTrue);
+    expect(editor(t).obscureText, isTrue);
+  });
+
+  testWidgets('检查期间阻止密码解锁、快速解锁和选库', (t) async {
+    final intents = <AccessIntent>[];
+    AccessView view(AccessPhase phase) => AccessView(
+      phase: phase,
+      target: target,
+      recent: const [target],
+      actions: const [password, quick],
+    );
+    await showAccess(t, view(AccessPhase.locked), intents.add);
+    await t.pumpAndSettle();
+    await showAccess(t, view(AccessPhase.checking), intents.add);
+    await t.pump();
+    for (final name in ['unlock', 'quick-unlock', 'vault-trigger']) {
+      await t.tap(control(name));
+    }
+    await t.pump();
+    expect(intents.isEmpty, isTrue);
+    expect(control('recent-list'), findsNothing);
+    await showAccess(t, view(AccessPhase.locked), intents.add);
+    await t.pumpAndSettle();
+    await t.enterText(control('password'), 'synthetic');
+    await t.tap(control('unlock'));
+    await t.tap(control('quick-unlock'));
+    await t.tap(control('vault-trigger'));
+    await t.pumpAndSettle();
+    expect(intents.map((i) => (i.kind, i.id)), [
+      (password.kind, 'a'),
+      (quick.kind, 'a'),
+    ]);
+    expect(control('recent-list'), findsOneWidget);
+  });
+
+  testWidgets('系统返回依次关闭密码库信息和菜单并恢复焦点', (t) async {
+    await showAccess(
+      t,
+      const AccessView(
+        phase: AccessPhase.locked,
+        target: target,
+        recent: [target],
+        actions: [password],
+      ),
+      (_) {},
+    );
+    await t.pumpAndSettle();
+    await t.tap(control('vault-trigger'));
+    await t.pumpAndSettle();
+    await t.tap(control('info-a'));
+    await t.pumpAndSettle();
+    expect(control('vault-info-panel'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(control('vault-info-panel'), findsNothing);
+    expect(control('recent-list'), findsOneWidget);
+    expect(
+      t.widget<KIconAction>(control('info-a')).focusNode!.hasFocus,
+      isTrue,
+    );
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(control('recent-list'), findsNothing);
+    expect(
+      t.widget<KSelectionTrigger>(control('vault-trigger')).focusNode!.hasFocus,
+      isTrue,
+    );
+  });
+
+  testWidgets('欢迎页支持从最近记录选库和新建密码库', (t) async {
+    final intents = <AccessIntent>[];
+    var creates = 0;
+    await showAccess(
+      t,
+      const AccessView(
+        phase: AccessPhase.welcome,
+        recent: [target, other],
+        actions: [
+          AccessAction(
+            kind: AccessIntentKind.selectRecent,
+            id: 'b',
+            enabled: true,
+          ),
+        ],
+      ),
+      intents.add,
+      onCreate: () => creates++,
+    );
+    await t.pumpAndSettle();
+    expect(control('password'), findsNothing);
+    await t.tap(control('vault-trigger'));
+    await t.pumpAndSettle();
+    await t.tap(control('recent-b'));
+    await t.pumpAndSettle();
+    expect(
+      (intents.single.kind, intents.single.id),
+      (AccessIntentKind.selectRecent, 'b'),
+    );
+    await t.tap(control('create'));
+    expect(creates, 1);
+  });
+
+  testWidgets('开场标志经过密码框时仍可点入输入框', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: UnlockPage(
+            view: const AccessView(
+              phase: AccessPhase.locked,
+              target: target,
+              recent: [target],
+              actions: [password],
+            ),
+            onIntent: (_) {},
+            onCreate: () {},
+          ),
+        ),
+      ),
+    );
+    await t.pump(const Duration(milliseconds: 600));
+    final field = find.byKey(const Key('password'));
+    for (int frame = 0; frame < 7; frame++) {
+      await t.pump(const Duration(milliseconds: 80));
+      expect(field.hitTestable(), findsOneWidget);
+    }
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('当前目标独立于最近记录；提交携带明确的目标 ID', (t) async {
+    final intents = <AccessIntent>[];
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: UnlockPage(
+            view: const AccessView(
+              biometric: BiometricMethod.touchId,
+              phase: AccessPhase.locked,
+              target: target,
+              recent: [other],
+              actions: [password],
+            ),
+            onIntent: intents.add,
+            onCreate: () {},
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('password')), 'synthetic');
+    await t.tap(find.byKey(const Key('unlock')));
+    expect(intents.single.kind, AccessIntentKind.unlockWithPassword);
+    expect(intents.single.id, 'a');
+  });
+
+  testWidgets('快速解锁失败只提示一次，焦点、草稿和控件位置保持稳定', (t) async {
+    final view = ValueNotifier(
+      const AccessView(
+        biometric: BiometricMethod.touchId,
+        phase: AccessPhase.locked,
+        target: target,
+        recent: [target],
+        actions: [password, quick],
+      ),
+    );
+    addTearDown(view.dispose);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: ValueListenableBuilder(
+            valueListenable: view,
+            builder: (_, v, _) =>
+                UnlockPage(view: v, onCreate: () {}, onIntent: (_) {}),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    final field = find.byKey(const Key('password'));
+    await t.enterText(field, 'synthetic');
+    final rect = t.getRect(field);
+    view.value = const AccessView(
+      phase: AccessPhase.unlocking,
+      target: target,
+      recent: [target],
+      actions: [paused],
+      biometric: BiometricMethod.touchId,
+    );
+    await t.pump();
+    view.value = AccessView(
+      phase: AccessPhase.locked,
+      target: target,
+      recent: const [target],
+      actions: const [password, quick],
+      biometric: BiometricMethod.touchId,
+      issue: AccessIssue(
+        serial: BigInt.zero,
+        id: 'a',
+        kind: AccessIssueKind.quick,
+        quickError: QuickUnlockErrorView.cancelled,
+      ),
+    );
+    await t.pumpAndSettle();
+    final restored = t.widget<EditableText>(
+      find.descendant(of: field, matching: find.byType(EditableText)),
+    );
+    expect(restored.controller.text.isNotEmpty, isTrue);
+    expect(restored.focusNode.hasFocus, isTrue);
+    expect(
+      t.widget<KButton>(find.byKey(const Key('quick-unlock'))).onPressed,
+      isNotNull,
+    );
+    expect(find.byType(KStatusToast), findsNothing);
+    view.value = AccessView(
+      biometric: BiometricMethod.touchId,
+      phase: AccessPhase.locked,
+      target: target,
+      recent: const [target],
+      actions: const [password, paused],
+      issue: AccessIssue(
+        serial: BigInt.one,
+        id: 'a',
+        kind: AccessIssueKind.requiresPassword,
+      ),
+    );
+    await t.pumpAndSettle();
+    final editable = t.widget<EditableText>(
+      find.descendant(of: field, matching: find.byType(EditableText)),
+    );
+    expect(editable.controller.text, 'synthetic');
+    expect(editable.focusNode.hasFocus, isTrue);
+    expect(t.getRect(field), rect);
+    expect(find.byType(KStatusToast), findsOneWidget);
+    final live = find.ancestor(
+      of: find.byKey(const Key('k-toast-text')),
+      matching: find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.liveRegion == true,
+      ),
+    );
+    expect(live, findsOneWidget);
+    expect(
+      t.widget<KButton>(find.byKey(const Key('quick-unlock'))).onPressed,
+      isNull,
+    );
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    expect(find.byType(KStatusToast), findsNothing);
+    expect(t.getRect(field), rect);
+    final same = view.value;
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: UnlockPage(view: same, onIntent: (_) {}, onCreate: () {}),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.byType(KStatusToast), findsNothing);
+    expect(
+      t.widget<KButton>(find.byKey(const Key('quick-unlock'))).onPressed,
+      isNull,
+    );
+  });
+
+  for (final (displayName, fileName, expected) in [
+    ('库内名称', 'other.kdbx', '库内名称'),
+    (null, 'family.2026.kdbx', 'family.2026'),
+    (null, '.kdbx', '.kdbx'),
+  ]) {
+    testWidgets('库名显示为 $expected', (t) async {
+      final row = VaultSummary(
+        id: 'a',
+        displayName: displayName,
+        fileName: fileName,
+        directory: '/synthetic',
+        readOnly: false,
+      );
+      await t.pumpWidget(
+        MaterialApp(
+          theme: keeluneTheme(brightness: Brightness.light),
+          home: Scaffold(
+            body: UnlockPage(
+              view: AccessView(
+                phase: AccessPhase.locked,
+                target: row,
+                recent: [row],
+                actions: const [password],
+              ),
+              onIntent: (_) {},
+              onCreate: () {},
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(
+        t.widget<Text>(find.byKey(const Key('selected-vault'))).data,
+        expected,
+      );
+    });
+  }
+
+  testWidgets('窄屏放大文字：恢复按钮等宽等高且可操作', (t) async {
+    t.view.physicalSize = const Size(320, 640);
+    t.view.devicePixelRatio = 1;
+    t.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    const unavailable = VaultSummary(
+      id: 'a',
+      fileName: 'A.kdbx',
+      directory: '',
+      readOnly: false,
+      unavailableReason: UnavailableReasonView.unreadable,
+    );
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light)
+            .copyWith(platform: TargetPlatform.iOS),
+        home: Scaffold(
+          body: UnlockPage(
+            view: const AccessView(
+              phase: AccessPhase.locked,
+              target: unavailable,
+              recent: [unavailable],
+              actions: [
+                AccessAction(
+                  kind: AccessIntentKind.retry,
+                  id: 'a',
+                  enabled: true,
+                ),
+                AccessAction(kind: AccessIntentKind.openFile, enabled: true),
+              ],
+            ),
+            onIntent: (_) {},
+            onCreate: () {},
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    final retry = find.byKey(const Key('retry'));
+    final reselect = find.byKey(const Key('reselect'));
+    expect(t.getSize(retry), t.getSize(reselect));
+    expect(t.getRect(retry).bottom, lessThan(t.getRect(reselect).top));
+    expect(t.getRect(retry).left, t.getRect(reselect).left);
+    expect(t.widget<KButton>(retry).kind, KButtonKind.primary);
+    expect(t.widget<KButton>(reselect).kind, KButtonKind.tonal);
+    expect(retry.hitTestable(), findsOneWidget);
+    expect(reselect.hitTestable(), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('同名库重新授权带原目标；普通打开不指定目标', (t) async {
+    const filename = 'synthetic-file-number-one-with-a-long-recovery-name.kdbx';
+    const row = VaultSummary(
+      id: 'a',
+      displayName: '库内名称',
+      fileName: filename,
+      directory: '/old',
+      readOnly: false,
+      unavailableReason: UnavailableReasonView.permissionDenied,
+    );
+    const sameName = VaultSummary(
+      id: 'b',
+      fileName: filename,
+      directory: '/different',
+      readOnly: false,
+    );
+    t.view.physicalSize = const Size(320, 640);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final intents = <AccessIntent>[];
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: UnlockPage(
+            view: const AccessView(
+              phase: AccessPhase.locked,
+              target: row,
+              recent: [sameName, row],
+              actions: [
+                AccessAction(
+                  kind: AccessIntentKind.reauthorize,
+                  id: 'a',
+                  enabled: true,
+                ),
+                AccessAction(kind: AccessIntentKind.openFile, enabled: true),
+              ],
+            ),
+            onIntent: intents.add,
+            onCreate: () {},
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    final label = find.text(filename);
+    final paragraph = t.renderObject<RenderParagraph>(label);
+    // 长文件名在窄窗口可换行，最后的扩展名也必须可见。
+    expect(
+      paragraph.getBoxesForSelection(
+        TextSelection(
+          baseOffset: filename.length - 5,
+          extentOffset: filename.length,
+        ),
+      ),
+      isNotEmpty,
+    );
+    await t.tap(find.text('选择原文件…'));
+    await t.tap(find.byKey(const Key('vault-trigger')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('open')));
+    expect(intents.map((i) => (i.kind, i.id)), [
+      (AccessIntentKind.reauthorize, 'a'),
+      (AccessIntentKind.openFile, null),
+    ]);
+  });
+
+  for (final (platform, size) in [
+    (TargetPlatform.macOS, const Size(800, 640)),
+    (TargetPlatform.iOS, const Size(320, 640)),
+  ]) {
+    testWidgets('密钥文件选择、更换和移除保留输入与控件位置（${platform.name}）', (t) async {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      t.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      final intents = <AccessIntent>[];
+
+      Future<void> showFile(String? name) async {
+        final row = VaultSummary(
+          id: target.id,
+          fileName: target.fileName,
+          directory: target.directory,
+          readOnly: false,
+          keyFileName: name,
+        );
+        await t.pumpWidget(
+          MaterialApp(
+            theme: keeluneTheme(brightness: Brightness.light)
+                .copyWith(platform: platform),
+            home: Scaffold(
+              body: UnlockPage(
+                view: AccessView(
+                  phase: AccessPhase.locked,
+                  target: row,
+                  recent: [row],
+                  biometric: BiometricMethod.touchId,
+                  actions: [
+                    password,
+                    name == null ? quick : paused,
+                    const AccessAction(
+                      kind: AccessIntentKind.chooseKeyFile,
+                      id: 'a',
+                      enabled: true,
+                    ),
+                    if (name != null)
+                      const AccessAction(
+                        kind: AccessIntentKind.clearKeyFile,
+                        id: 'a',
+                        enabled: true,
+                      ),
+                  ],
+                ),
+                onIntent: intents.add,
+                onCreate: () {},
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+      }
+
+      await showFile(null);
+      final field = find.byKey(const Key('password'));
+      await t.enterText(field, 'synthetic');
+      final pick = find.byKey(const Key('choose-key-file'));
+      final clear = find.byKey(const Key('clear-key-file'));
+      final anchors = ['password', 'unlock', 'quick-unlock'];
+      List<Rect> positions() => [
+        for (final key in anchors) t.getRect(find.byKey(Key(key))),
+      ];
+      final initial = positions();
+      final icon = find.descendant(
+        of: pick,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is IdentityGlyphIcon &&
+              widget.glyph == IdentityGlyph.keyFile,
+        ),
+      );
+      expect(icon.hitTestable(), findsOneWidget, reason: '图标应在文件选择入口内');
+      final iconRect = t.getRect(icon);
+      final pickOrigin = t.getTopLeft(pick);
+      final textOrigin = t.getTopLeft(find.text('密钥文件'));
+      // 点文字本身即可选择。用户取消后，同一处仍能操作。
+      expect(clear, findsNothing);
+      await t.tap(find.text('密钥文件'));
+      expect(intents.single.kind, AccessIntentKind.chooseKeyFile);
+      await showFile(null);
+      expect(positions(), initial);
+      expect(t.getTopLeft(pick), pickOrigin);
+      await t.tap(icon);
+      const filename =
+          'synthetic-annual-backup-for-projects-and-archived-design-files-2026-11.keyx';
+      await showFile(filename);
+      expect(positions(), initial);
+      expect(t.getRect(icon), iconRect);
+      expect(t.getTopLeft(pick), pickOrigin);
+      expect(
+        find.bySemanticsLabel(RegExp(RegExp.escape(filename))),
+        findsOneWidget,
+      );
+
+      final shortened = find.descendant(
+        of: pick,
+        matching: find.textContaining('…'),
+      );
+      final paragraph = t.renderObject<RenderParagraph>(shortened);
+      final visibleName = paragraph.text.toPlainText();
+      expect(visibleName, startsWith('s'));
+      final suffix = platform == TargetPlatform.macOS
+          ? '2026-11.keyx'
+          : '11.keyx';
+      expect(visibleName, endsWith(suffix));
+      expect(t.getTopLeft(shortened).dx, textOrigin.dx);
+      // 点末尾字符时也应打开面板，扩展名不能落在按钮外。
+      final suffixBox = paragraph
+          .getBoxesForSelection(
+            TextSelection(
+              baseOffset: visibleName.length - suffix.length,
+              extentOffset: visibleName.length,
+            ),
+          )
+          .single
+          .toRect()
+          .shift(paragraph.localToGlobal(Offset.zero));
+      expect(suffixBox.right, lessThanOrEqualTo(t.getRect(pick).right));
+      await t.tapAt(suffixBox.center);
+      await showFile('another.keyx');
+      expect(positions(), initial);
+      expect(t.getRect(icon), iconRect);
+      expect(t.getTopLeft(pick), pickOrigin);
+      await t.tap(clear);
+      await showFile(null);
+      expect(positions(), initial);
+      expect(t.getRect(icon), iconRect);
+      expect(t.getTopLeft(find.text('密钥文件')), textOrigin);
+      // 移除以后，回车直接打开文件选择器。
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pump();
+      // 移除密钥文件后，用户仍能用刚才输入的主密码提交。
+      await t.tap(find.byKey(const Key('unlock')));
+      expect(intents.map((i) => (i.kind, i.id)), [
+        (AccessIntentKind.chooseKeyFile, 'a'),
+        (AccessIntentKind.chooseKeyFile, 'a'),
+        (AccessIntentKind.chooseKeyFile, 'a'),
+        (AccessIntentKind.clearKeyFile, 'a'),
+        (AccessIntentKind.chooseKeyFile, 'a'),
+        (AccessIntentKind.unlockWithPassword, 'a'),
+      ]);
+      expect(intents.last.secret?.isNotEmpty, isTrue);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('密钥文件错误指向文件，重新选择和清除都针对当前库', (t) async {
+    const row = VaultSummary(
+      id: 'a',
+      fileName: 'A.kdbx',
+      directory: '/synthetic',
+      readOnly: false,
+      keyFileName: 'personal.keyx',
+    );
+    final intents = <AccessIntent>[];
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: UnlockPage(
+            view: AccessView(
+              phase: AccessPhase.locked,
+              target: row,
+              recent: const [other],
+              actions: const [
+                password,
+                AccessAction(
+                  kind: AccessIntentKind.chooseKeyFile,
+                  id: 'a',
+                  enabled: true,
+                ),
+                AccessAction(
+                  kind: AccessIntentKind.clearKeyFile,
+                  id: 'a',
+                  enabled: true,
+                ),
+              ],
+              issue: AccessIssue(
+                serial: BigInt.one,
+                id: 'a',
+                kind: AccessIssueKind.keyFile,
+                openError: OpenErrorView.invalidKeyFile,
+              ),
+            ),
+            onIntent: intents.add,
+            onCreate: () {},
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    final field = find.byKey(const Key('password'));
+    expect(find.bySemanticsLabel(RegExp(r'personal\.keyx')), findsOneWidget);
+    expect(
+      t.getTopLeft(find.byKey(const Key('key-file-error'))).dy,
+      greaterThan(t.getBottomLeft(find.byKey(const Key('choose-key-file'))).dy),
+    );
+    expect(find.text('密钥文件格式无效，请重新选择。'), findsOneWidget);
+    await t.enterText(field, 'local draft');
+    await t.tap(find.byKey(const Key('choose-key-file')));
+    await t.tap(find.byKey(const Key('clear-key-file')));
+    expect(intents.map((i) => (i.kind, i.id, i.secret == null)), [
+      (AccessIntentKind.chooseKeyFile, 'a', true),
+      (AccessIntentKind.clearKeyFile, 'a', true),
+    ]);
+  });
+
+  testWidgets('主密码可切换显示状态且提交后恢复隐藏，密钥文件与解锁按钮分组明确', (t) async {
+    final intents = <AccessIntent>[];
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: UnlockPage(
+            view: const AccessView(
+              phase: AccessPhase.locked,
+              target: target,
+              recent: [target],
+              actions: [
+                password,
+                AccessAction(
+                  kind: AccessIntentKind.chooseKeyFile,
+                  id: 'a',
+                  enabled: true,
+                ),
+              ],
+            ),
+            onIntent: intents.add,
+            onCreate: () {},
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    final passwordGroup = t.getRect(
+      find.ancestor(
+        of: find.byKey(const Key('password')),
+        matching: find.byType(KField),
+      ),
+    );
+    final keyFileRect = t.getRect(find.byKey(const Key('choose-key-file')));
+    final unlockRect = t.getRect(find.byKey(const Key('unlock')));
+    expect(
+      unlockRect.top - keyFileRect.bottom,
+      greaterThan(keyFileRect.top - passwordGroup.bottom),
+      reason: '密钥文件紧接主密码校验行，解锁按钮独立分组',
+    );
+
+    expect(unlockRect.top - keyFileRect.bottom, closeTo(KSpace.lg, 1));
+
+    TextField passwordField() => t.widget<TextField>(
+      find.descendant(
+        of: find.byKey(const Key('password')),
+        matching: find.byType(TextField),
+      ),
+    );
+
+    expect(passwordField().obscureText, isTrue);
+    await t.enterText(find.byKey(const Key('password')), 'synthetic');
+    await t.tap(find.byKey(const Key('toggle-password-visibility')));
+    await t.pump();
+    expect(passwordField().obscureText, isFalse);
+
+    await t.tap(find.byKey(const Key('unlock')));
+    await t.pump();
+    expect(intents.single.kind, AccessIntentKind.unlockWithPassword);
+    expect(passwordField().obscureText, isTrue);
+  });
+}

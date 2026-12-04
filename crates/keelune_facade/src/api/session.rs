@@ -1,0 +1,1406 @@
+//! 会话接口：解锁、锁定、平台结果回传、用户活动、状态。
+//! 只暴露 facade 自有的视图类型；core 与 keepass 类型不出现在签名中。
+
+use std::{
+    sync::OnceLock,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use keelune_core::{
+    ClipboardClearResult, ClipboardField, ClipboardSource, Core, CreatedFile, CreatedKeyFileState,
+    Effect, Event, FileError, FileIdentity, FileRead, FileSelection, KeychainError, LockReason,
+    OpenError, Outcome, QuickUnlockError, ReadError, Reply, SaveGrant, SystemErrorDetail,
+    SystemErrorDomain, SystemEvent, Zeroizing, close,
+};
+
+use super::{
+    access::BiometricMethod, workspace_draft::DraftAttachmentStatusView,
+    workspace_save::SaveEventView,
+};
+
+/// Keychain 操作的失败代码，与 platform_channel.dart 的 PlatformException.code 对应。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeychainErrorView {
+    Cancelled,
+    NotFound,
+    Unavailable,
+    Failed,
+}
+
+impl From<KeychainErrorView> for KeychainError {
+    fn from(e: KeychainErrorView) -> Self {
+        match e {
+            KeychainErrorView::Cancelled => Self::Cancelled,
+            KeychainErrorView::NotFound => Self::NotFound,
+            KeychainErrorView::Unavailable => Self::Unavailable,
+            KeychainErrorView::Failed => Self::Failed,
+        }
+    }
+}
+
+/// 快速解锁失败的分类，UI 按它选择文案（§2.5）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QuickUnlockErrorView {
+    Cancelled,
+    /// 设备不具备能力，或 Keychain 条目不存在。
+    Unavailable,
+    Failed,
+    /// 未解锁或库不在最近列表。
+    NotAvailable,
+    /// 登记已失效并清除，需用主密码重新开启。
+    Invalidated,
+    Busy,
+}
+
+impl From<QuickUnlockError> for QuickUnlockErrorView {
+    fn from(e: QuickUnlockError) -> Self {
+        match e {
+            QuickUnlockError::Keychain(KeychainError::Cancelled) => Self::Cancelled,
+            QuickUnlockError::Keychain(KeychainError::NotFound | KeychainError::Unavailable) => {
+                Self::Unavailable
+            }
+            QuickUnlockError::Keychain(KeychainError::Failed) => Self::Failed,
+            QuickUnlockError::NotAvailable => Self::NotAvailable,
+            QuickUnlockError::Invalidated => Self::Invalidated,
+            QuickUnlockError::Busy => Self::Busy,
+        }
+    }
+}
+
+pub(crate) fn core() -> &'static Core {
+    static CORE: OnceLock<Core> = OnceLock::new();
+    CORE.get_or_init(Core::new)
+}
+
+#[derive(Clone, Copy)]
+pub enum CloseScopeView {
+    Window,
+    Process,
+}
+
+pub enum CloseDecisionView {
+    ContinueEditing,
+    Discard,
+    Save,
+}
+
+pub enum CloseReplyView {
+    Allow { reply: ReplyView },
+    Cancel,
+    Confirm { can_save: bool },
+    StartSave { reply: ReplyView },
+    WaitForSave,
+}
+
+impl From<close::CloseReply> for CloseReplyView {
+    fn from(value: close::CloseReply) -> Self {
+        match value {
+            close::CloseReply::Allow(reply) => Self::Allow {
+                reply: reply.into(),
+            },
+            close::CloseReply::Cancel => Self::Cancel,
+            close::CloseReply::Confirm { can_save } => Self::Confirm { can_save },
+            close::CloseReply::StartSave(reply) => Self::StartSave {
+                reply: reply.into(),
+            },
+            close::CloseReply::WaitForSave => Self::WaitForSave,
+        }
+    }
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn request_close(
+    request_id: String,
+    scope: CloseScopeView,
+    unsubmitted: Option<bool>,
+) -> CloseReplyView {
+    let scope = match scope {
+        CloseScopeView::Window => keelune_core::CloseScope::Window,
+        CloseScopeView::Process => keelune_core::CloseScope::Process,
+    };
+    core()
+        .request_close_with_input(request_id, scope, unsubmitted.unwrap_or(false))
+        .into()
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn decide_close(request_id: String, decision: CloseDecisionView) -> CloseReplyView {
+    use keelune_core::close::Decision;
+    let decision = match decision {
+        CloseDecisionView::ContinueEditing => Decision::Continue,
+        CloseDecisionView::Discard => Decision::Discard,
+        CloseDecisionView::Save => Decision::Save,
+    };
+    core().choose_close(&request_id, decision).into()
+}
+
+/// 打开或解锁失败的分类。UI 按它选择文案。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenErrorView {
+    TooLarge,
+    PasswordTooLong,
+    NotKdbx,
+    UnsupportedVersion,
+    ResourceLimit,
+    /// KDBX 认证失败。原因可能是主密码、密钥文件或文件内容变化。
+    WrongPassword,
+    Corrupted,
+    InvalidKeyFile,
+    NotFound,
+    PermissionDenied,
+    Io,
+    StaleSession,
+    Busy,
+    /// id 不存在或在回收站中。
+    NoSuchItem,
+    /// 新建时主密码为空。
+    EmptyPassword,
+    InvalidWebsite,
+    AlreadyExists,
+    Unsupported,
+    OutcomeUncertain,
+}
+
+impl From<OpenError> for OpenErrorView {
+    fn from(e: OpenError) -> Self {
+        match e {
+            OpenError::Read(r) => match r {
+                ReadError::TooLarge => Self::TooLarge,
+                ReadError::PasswordTooLong => Self::PasswordTooLong,
+                ReadError::NotKdbx => Self::NotKdbx,
+                ReadError::UnsupportedVersion => Self::UnsupportedVersion,
+                ReadError::ResourceLimit => Self::ResourceLimit,
+                ReadError::WrongPassword => Self::WrongPassword,
+                ReadError::Corrupted => Self::Corrupted,
+                ReadError::InvalidKeyFile => Self::InvalidKeyFile,
+            },
+            OpenError::NotFound => Self::NotFound,
+            OpenError::PermissionDenied => Self::PermissionDenied,
+            OpenError::Io => Self::Io,
+            OpenError::StaleSession => Self::StaleSession,
+            OpenError::Busy => Self::Busy,
+            OpenError::NoSuchItem => Self::NoSuchItem,
+            OpenError::EmptyPassword => Self::EmptyPassword,
+            OpenError::InvalidWebsite => Self::InvalidWebsite,
+            OpenError::AlreadyExists => Self::AlreadyExists,
+            OpenError::Unsupported => Self::Unsupported,
+            OpenError::OutcomeUncertain => Self::OutcomeUncertain,
+        }
+    }
+}
+
+/// 锁定原因。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LockReasonView {
+    Manual,
+    Idle,
+    ScreenLocked,
+    Sleep,
+    Switched,
+}
+
+impl From<LockReason> for LockReasonView {
+    fn from(r: LockReason) -> Self {
+        use LockReason as R;
+        match r {
+            R::Manual => Self::Manual,
+            R::Idle => Self::Idle,
+            R::ScreenLocked => Self::ScreenLocked,
+            R::Sleep => Self::Sleep,
+            R::Switched => Self::Switched,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileErrorView {
+    InvalidReference,
+    NotFound,
+    PermissionDenied,
+    TooLarge,
+    AlreadyExists,
+    OutcomeUncertain,
+    Unsupported,
+    Io,
+}
+
+impl From<FileErrorView> for FileError {
+    fn from(value: FileErrorView) -> Self {
+        match value {
+            FileErrorView::InvalidReference => Self::InvalidReference,
+            FileErrorView::NotFound => Self::NotFound,
+            FileErrorView::PermissionDenied => Self::PermissionDenied,
+            FileErrorView::TooLarge => Self::TooLarge,
+            FileErrorView::AlreadyExists => Self::AlreadyExists,
+            FileErrorView::OutcomeUncertain => Self::OutcomeUncertain,
+            FileErrorView::Unsupported => Self::Unsupported,
+            FileErrorView::Io => Self::Io,
+        }
+    }
+}
+
+impl From<FileError> for FileErrorView {
+    fn from(value: FileError) -> Self {
+        match value {
+            FileError::InvalidReference => Self::InvalidReference,
+            FileError::NotFound => Self::NotFound,
+            FileError::PermissionDenied => Self::PermissionDenied,
+            FileError::TooLarge => Self::TooLarge,
+            FileError::AlreadyExists => Self::AlreadyExists,
+            FileError::OutcomeUncertain => Self::OutcomeUncertain,
+            FileError::Unsupported => Self::Unsupported,
+            FileError::Io => Self::Io,
+        }
+    }
+}
+
+pub struct FileIdentityView {
+    pub scope: String,
+    pub value: String,
+}
+
+impl From<FileIdentityView> for FileIdentity {
+    fn from(value: FileIdentityView) -> Self {
+        let FileIdentityView { scope, value } = value;
+        Self { scope, value }
+    }
+}
+
+pub struct FileSelectionView {
+    pub reference: String,
+    pub display_name: String,
+    pub directory: Option<String>,
+    pub writable: Option<bool>,
+}
+
+impl From<FileSelectionView> for FileSelection {
+    fn from(value: FileSelectionView) -> Self {
+        let FileSelectionView {
+            reference,
+            display_name,
+            directory,
+            writable,
+        } = value;
+        Self {
+            reference,
+            display_name,
+            directory,
+            writable,
+        }
+    }
+}
+
+pub struct SaveGrantView {
+    pub token: String,
+    pub display_name: String,
+    pub directory: Option<String>,
+}
+
+impl From<SaveGrantView> for SaveGrant {
+    fn from(value: SaveGrantView) -> Self {
+        let SaveGrantView {
+            token,
+            display_name,
+            directory,
+        } = value;
+        Self {
+            token,
+            display_name,
+            directory,
+        }
+    }
+}
+
+pub struct CreatedFileView {
+    pub reference: String,
+    pub display_name: String,
+    pub directory: Option<String>,
+    pub identity: Option<FileIdentityView>,
+}
+
+impl From<CreatedFileView> for CreatedFile {
+    fn from(value: CreatedFileView) -> Self {
+        let CreatedFileView {
+            reference,
+            display_name,
+            directory,
+            identity,
+        } = value;
+        Self {
+            reference,
+            display_name,
+            directory,
+            identity: identity.map(Into::into),
+        }
+    }
+}
+
+pub struct FileReadView {
+    pub bytes: Vec<u8>,
+    pub identity: Option<FileIdentityView>,
+    pub writable: Option<bool>,
+}
+
+impl From<FileReadView> for FileRead {
+    fn from(value: FileReadView) -> Self {
+        let FileReadView {
+            bytes,
+            identity,
+            writable,
+        } = value;
+        Self {
+            bytes: Zeroizing::new(bytes),
+            identity: identity.map(Into::into),
+            writable,
+        }
+    }
+}
+
+pub struct MenuItemView {
+    pub id: String,
+    pub enabled: bool,
+}
+
+pub struct StatusItemActionView {
+    pub id: String,
+    pub title: String,
+    pub enabled: bool,
+}
+
+pub struct StatusItemView {
+    pub header: String,
+    pub actions: Vec<StatusItemActionView>,
+}
+
+pub enum EffectView {
+    PickOpenFile {
+        token: u64,
+        extensions: Vec<String>,
+    },
+    PickSaveFile {
+        token: u64,
+        suggested_name: String,
+        extensions: Vec<String>,
+    },
+    BundleExecutablePath {
+        token: u64,
+        name: String,
+    },
+    PickDirectory {
+        token: u64,
+        suggested_path: String,
+    },
+    WriteDirectoryFile {
+        token: u64,
+        dir_ref: String,
+        file_name: String,
+        bytes: Vec<u8>,
+    },
+    DeleteDirectoryFile {
+        token: u64,
+        dir_ref: String,
+        file_name: String,
+    },
+    LocalIpcListen {
+        token: u64,
+        endpoint: String,
+    },
+    LocalIpcStop {
+        token: u64,
+        endpoint: String,
+    },
+    LocalIpcSend {
+        token: u64,
+        connection_id: String,
+        bytes: Vec<u8>,
+    },
+    LocalIpcClose {
+        token: u64,
+        connection_id: String,
+    },
+    CreateReference {
+        token: u64,
+        handle: String,
+    },
+    ReleaseReference {
+        reference: String,
+    },
+    DiscardHandle {
+        handle: String,
+    },
+    ReadFile {
+        token: u64,
+        reference: String,
+        max_bytes: u64,
+    },
+    AtomicReplace {
+        token: u64,
+        reference: String,
+        bytes: Vec<u8>,
+    },
+    WriteNewFile {
+        token: u64,
+        grant: String,
+        bytes: Vec<u8>,
+    },
+    DiscardSaveGrant {
+        grant: String,
+    },
+    KeychainPut {
+        token: u64,
+        account: String,
+        policy: String,
+        bytes: Vec<u8>,
+    },
+    KeychainGet {
+        token: u64,
+        account: String,
+        prompt: String,
+    },
+    KeychainDelete {
+        token: u64,
+        account: String,
+    },
+    KeychainList {
+        token: u64,
+    },
+    BiometricCapability {
+        token: u64,
+    },
+    ClipboardWrite {
+        token: u64,
+        text: String,
+        concealed: bool,
+    },
+    ClipboardClearIfToken {
+        token: u64,
+        clipboard_token: String,
+    },
+    OpenUrl {
+        token: u64,
+        url: String,
+    },
+    RevealInFileManager {
+        reference: String,
+    },
+    SetMenuItems {
+        items: Vec<MenuItemView>,
+    },
+    SetStatusItem {
+        item: Option<StatusItemView>,
+    },
+    ActivateWindow,
+    HideWindow,
+    RequestApplicationTermination,
+    WakeAt {
+        at_ms: u64,
+    },
+}
+
+impl From<Effect> for EffectView {
+    fn from(value: Effect) -> Self {
+        match value {
+            Effect::PickOpenFile { token, extensions } => Self::PickOpenFile { token, extensions },
+            Effect::PickSaveFile {
+                token,
+                suggested_name,
+                extensions,
+            } => Self::PickSaveFile {
+                token,
+                suggested_name,
+                extensions,
+            },
+            Effect::BundleExecutablePath { token, name } => {
+                Self::BundleExecutablePath { token, name }
+            }
+            Effect::PickDirectory {
+                token,
+                suggested_path,
+            } => Self::PickDirectory {
+                token,
+                suggested_path,
+            },
+            Effect::WriteDirectoryFile {
+                token,
+                dir_ref,
+                file_name,
+                mut bytes,
+            } => Self::WriteDirectoryFile {
+                token,
+                dir_ref,
+                file_name,
+                bytes: std::mem::take(&mut *bytes),
+            },
+            Effect::DeleteDirectoryFile {
+                token,
+                dir_ref,
+                file_name,
+            } => Self::DeleteDirectoryFile {
+                token,
+                dir_ref,
+                file_name,
+            },
+            Effect::LocalIpcListen { token, endpoint } => Self::LocalIpcListen { token, endpoint },
+            Effect::LocalIpcStop { token, endpoint } => Self::LocalIpcStop { token, endpoint },
+            Effect::LocalIpcSend {
+                token,
+                connection_id,
+                mut bytes,
+            } => Self::LocalIpcSend {
+                token,
+                connection_id,
+                bytes: std::mem::take(&mut *bytes),
+            },
+            Effect::LocalIpcClose {
+                token,
+                connection_id,
+            } => Self::LocalIpcClose {
+                token,
+                connection_id,
+            },
+            Effect::CreateReference { token, handle } => Self::CreateReference { token, handle },
+            Effect::ReleaseReference { reference } => Self::ReleaseReference { reference },
+            Effect::DiscardHandle { handle } => Self::DiscardHandle { handle },
+            Effect::ReadFile {
+                token,
+                reference,
+                max_bytes,
+            } => Self::ReadFile {
+                token,
+                reference,
+                max_bytes,
+            },
+            Effect::AtomicReplace {
+                token,
+                reference,
+                bytes,
+            } => Self::AtomicReplace {
+                token,
+                reference,
+                bytes: bytes.to_vec(),
+            },
+            Effect::WriteNewFile {
+                token,
+                grant,
+                bytes,
+            } => Self::WriteNewFile {
+                token,
+                grant,
+                bytes: bytes.to_vec(),
+            },
+            Effect::DiscardSaveGrant { grant } => Self::DiscardSaveGrant { grant },
+            Effect::KeychainPut {
+                token,
+                account,
+                policy,
+                bytes,
+            } => Self::KeychainPut {
+                token,
+                account,
+                policy: policy.as_str().to_owned(),
+                bytes: bytes.to_vec(),
+            },
+            Effect::KeychainGet {
+                token,
+                account,
+                prompt,
+            } => Self::KeychainGet {
+                token,
+                account,
+                prompt,
+            },
+            Effect::KeychainDelete { token, account } => Self::KeychainDelete { token, account },
+            Effect::KeychainList { token } => Self::KeychainList { token },
+            Effect::BiometricCapability { token } => Self::BiometricCapability { token },
+            Effect::ClipboardWrite {
+                token,
+                text,
+                concealed,
+            } => Self::ClipboardWrite {
+                token,
+                text: text.to_string(),
+                concealed,
+            },
+            Effect::ClipboardClearIfToken {
+                token,
+                clipboard_token,
+            } => Self::ClipboardClearIfToken {
+                token,
+                clipboard_token,
+            },
+            Effect::OpenUrl { token, url } => Self::OpenUrl { token, url },
+            Effect::RevealInFileManager { reference } => Self::RevealInFileManager { reference },
+            Effect::SetMenuItems { items } => Self::SetMenuItems {
+                items: items
+                    .into_iter()
+                    .map(|item| MenuItemView {
+                        id: item.id,
+                        enabled: item.enabled,
+                    })
+                    .collect(),
+            },
+            Effect::SetStatusItem { item } => Self::SetStatusItem {
+                item: item.map(|item| StatusItemView {
+                    header: item.header,
+                    actions: item
+                        .actions
+                        .into_iter()
+                        .map(|action| StatusItemActionView {
+                            id: action.id,
+                            title: action.title,
+                            enabled: action.enabled,
+                        })
+                        .collect(),
+                }),
+            },
+            Effect::ActivateWindow => Self::ActivateWindow,
+            Effect::HideWindow => Self::HideWindow,
+            Effect::RequestApplicationTermination => Self::RequestApplicationTermination,
+            Effect::WakeAt { at_ms } => Self::WakeAt { at_ms },
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SystemErrorDomainView {
+    Cocoa,
+    Posix,
+    LocalAuthentication,
+    OsStatus,
+}
+
+impl From<SystemErrorDomainView> for SystemErrorDomain {
+    fn from(value: SystemErrorDomainView) -> Self {
+        match value {
+            SystemErrorDomainView::Cocoa => Self::Cocoa,
+            SystemErrorDomainView::Posix => Self::Posix,
+            SystemErrorDomainView::LocalAuthentication => Self::LocalAuthentication,
+            SystemErrorDomainView::OsStatus => Self::OsStatus,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SystemErrorView {
+    pub domain: SystemErrorDomainView,
+    pub code: i32,
+}
+
+impl From<SystemErrorView> for SystemErrorDetail {
+    fn from(value: SystemErrorView) -> Self {
+        Self::new(value.domain.into(), value.code)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClipboardClearResultView {
+    Cleared,
+    OwnerChanged,
+    Failed,
+}
+
+impl From<ClipboardClearResultView> for ClipboardClearResult {
+    fn from(result: ClipboardClearResultView) -> Self {
+        match result {
+            ClipboardClearResultView::Cleared => Self::Cleared,
+            ClipboardClearResultView::OwnerChanged => Self::OwnerChanged,
+            ClipboardClearResultView::Failed => Self::Failed,
+        }
+    }
+}
+
+pub enum OutcomeInput {
+    OpenFilePicked {
+        token: u64,
+        file: Option<FileSelectionView>,
+        error: Option<FileErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    SaveFilePicked {
+        token: u64,
+        grant: Option<SaveGrantView>,
+        error: Option<FileErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    BundleExecutablePathResolved {
+        token: u64,
+        path: Option<String>,
+        error: Option<FileErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    DirectoryPicked {
+        token: u64,
+        dir_ref: Option<String>,
+        error: Option<FileErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    DirectoryFileWritten {
+        token: u64,
+        error: Option<FileErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    DirectoryFileDeleted {
+        token: u64,
+        error: Option<FileErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    LocalIpcListening {
+        token: u64,
+        error: Option<FileErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    LocalIpcStopped {
+        token: u64,
+        error: Option<FileErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    LocalIpcSent {
+        token: u64,
+        error: Option<FileErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    LocalIpcClosed {
+        token: u64,
+        error: Option<FileErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    ReferenceCreated {
+        token: u64,
+        file: Option<FileSelectionView>,
+        error: Option<FileErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    FileRead {
+        token: u64,
+        read: Option<FileReadView>,
+        error: Option<FileErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    FileReplaced {
+        token: u64,
+        identity: Option<FileIdentityView>,
+        error: Option<FileErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    NewFileWritten {
+        token: u64,
+        created: Option<CreatedFileView>,
+        error: Option<FileErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    KeychainStored {
+        token: u64,
+        error: Option<KeychainErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    KeychainRead {
+        token: u64,
+        bytes: Option<Vec<u8>>,
+        error: Option<KeychainErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    KeychainDeleted {
+        token: u64,
+        error: Option<KeychainErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    KeychainListed {
+        token: u64,
+        accounts: Option<Vec<String>>,
+        error: Option<KeychainErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    BiometricCapability {
+        token: u64,
+        method: Option<BiometricMethod>,
+    },
+    ClipboardWritten {
+        token: u64,
+        clipboard_token: Option<String>,
+    },
+    ClipboardCleared {
+        token: u64,
+        result: ClipboardClearResultView,
+        system_error: Option<SystemErrorView>,
+    },
+    UrlOpened {
+        token: u64,
+        opened: bool,
+    },
+    Woke,
+}
+
+fn file_receipt<T>(
+    value: Result<T, FileError>,
+    error: Option<FileErrorView>,
+    system_error: Option<SystemErrorView>,
+    outcome: impl FnOnce(Result<T, FileError>) -> Outcome,
+) -> Outcome {
+    let result = error.map_or(value, |error| Err(error.into()));
+    let detail = result.as_ref().err().and(system_error).map(Into::into);
+    outcome(result).with_system_error(detail)
+}
+
+impl From<OutcomeInput> for Outcome {
+    fn from(value: OutcomeInput) -> Self {
+        match value {
+            OutcomeInput::OpenFilePicked {
+                token,
+                file,
+                error,
+                system_error,
+            } => Self::OpenFilePicked {
+                token,
+                result: error.map_or_else(|| Ok(file.map(Into::into)), |error| Err(error.into())),
+            }
+            .with_system_error(error.and(system_error).map(Into::into)),
+            OutcomeInput::SaveFilePicked {
+                token,
+                grant,
+                error,
+                system_error,
+            } => Self::SaveFilePicked {
+                token,
+                result: error.map_or_else(|| Ok(grant.map(Into::into)), |error| Err(error.into())),
+            }
+            .with_system_error(error.and(system_error).map(Into::into)),
+            OutcomeInput::BundleExecutablePathResolved {
+                token,
+                path,
+                error,
+                system_error,
+            } => file_receipt(path.ok_or(FileError::Io), error, system_error, |result| {
+                Self::BundleExecutablePathResolved { token, result }
+            }),
+            OutcomeInput::DirectoryPicked {
+                token,
+                dir_ref,
+                error,
+                system_error,
+            } => file_receipt(Ok(dir_ref), error, system_error, |result| {
+                Self::DirectoryPicked { token, result }
+            }),
+            OutcomeInput::DirectoryFileWritten {
+                token,
+                error,
+                system_error,
+            } => file_receipt(Ok(()), error, system_error, |result| {
+                Self::DirectoryFileWritten { token, result }
+            }),
+            OutcomeInput::DirectoryFileDeleted {
+                token,
+                error,
+                system_error,
+            } => file_receipt(Ok(()), error, system_error, |result| {
+                Self::DirectoryFileDeleted { token, result }
+            }),
+            OutcomeInput::LocalIpcListening {
+                token,
+                error,
+                system_error,
+            } => file_receipt(Ok(()), error, system_error, |result| {
+                Self::LocalIpcListening { token, result }
+            }),
+            OutcomeInput::LocalIpcStopped {
+                token,
+                error,
+                system_error,
+            } => file_receipt(Ok(()), error, system_error, |result| {
+                Self::LocalIpcStopped { token, result }
+            }),
+            OutcomeInput::LocalIpcSent {
+                token,
+                error,
+                system_error,
+            } => file_receipt(Ok(()), error, system_error, |result| Self::LocalIpcSent {
+                token,
+                result,
+            }),
+            OutcomeInput::LocalIpcClosed {
+                token,
+                error,
+                system_error,
+            } => file_receipt(Ok(()), error, system_error, |result| Self::LocalIpcClosed {
+                token,
+                result,
+            }),
+            OutcomeInput::ReferenceCreated {
+                token,
+                file,
+                error,
+                system_error,
+            } => {
+                let failed = error.is_some() || file.is_none();
+                Self::ReferenceCreated {
+                    token,
+                    result: error.map_or_else(
+                        || file.map(Into::into).ok_or(FileError::Io),
+                        |error| Err(error.into()),
+                    ),
+                }
+                .with_system_error(failed.then_some(system_error).flatten().map(Into::into))
+            }
+            OutcomeInput::FileRead {
+                token,
+                read,
+                error,
+                system_error,
+            } => {
+                let read = read.map(FileRead::from);
+                let failed = error.is_some() || read.is_none();
+                Self::FileRead {
+                    token,
+                    result: error
+                        .map_or_else(|| read.ok_or(FileError::Io), |error| Err(error.into())),
+                }
+                .with_system_error(failed.then_some(system_error).flatten().map(Into::into))
+            }
+            OutcomeInput::FileReplaced {
+                token,
+                identity,
+                error,
+                system_error,
+            } => Self::FileReplaced {
+                token,
+                result: error
+                    .map_or_else(|| Ok(identity.map(Into::into)), |error| Err(error.into())),
+            }
+            .with_system_error(error.and(system_error).map(Into::into)),
+            OutcomeInput::NewFileWritten {
+                token,
+                created,
+                error,
+                system_error,
+            } => {
+                let failed = error.is_some() || created.is_none();
+                Self::NewFileWritten {
+                    token,
+                    result: error.map_or_else(
+                        || created.map(Into::into).ok_or(FileError::OutcomeUncertain),
+                        |error| Err(error.into()),
+                    ),
+                }
+                .with_system_error(failed.then_some(system_error).flatten().map(Into::into))
+            }
+            OutcomeInput::KeychainStored {
+                token,
+                error,
+                system_error,
+            } => Self::KeychainStored {
+                token,
+                result: error.map_or_else(|| Ok(()), |error| Err(error.into())),
+            }
+            .with_system_error(error.and(system_error).map(Into::into)),
+            OutcomeInput::KeychainRead {
+                token,
+                bytes,
+                error,
+                system_error,
+            } => {
+                let bytes = bytes.map(Zeroizing::new);
+                let failed = error.is_some() || bytes.is_none();
+                Self::KeychainRead {
+                    token,
+                    result: error.map_or_else(
+                        || bytes.ok_or(KeychainError::Failed),
+                        |error| Err(error.into()),
+                    ),
+                }
+                .with_system_error(failed.then_some(system_error).flatten().map(Into::into))
+            }
+            OutcomeInput::KeychainDeleted {
+                token,
+                error,
+                system_error,
+            } => Self::KeychainDeleted {
+                token,
+                result: error.map_or_else(|| Ok(()), |error| Err(error.into())),
+            }
+            .with_system_error(error.and(system_error).map(Into::into)),
+            OutcomeInput::KeychainListed {
+                token,
+                accounts,
+                error,
+                system_error,
+            } => {
+                let failed = error.is_some() || accounts.is_none();
+                Self::KeychainListed {
+                    token,
+                    result: error.map_or_else(
+                        || accounts.ok_or(KeychainError::Failed),
+                        |error| Err(error.into()),
+                    ),
+                }
+                .with_system_error(failed.then_some(system_error).flatten().map(Into::into))
+            }
+            OutcomeInput::BiometricCapability { token, method } => Self::BiometricCapability {
+                token,
+                method: method.map(Into::into),
+            },
+            OutcomeInput::ClipboardWritten {
+                token,
+                clipboard_token,
+            } => Self::ClipboardWritten {
+                token,
+                clipboard_token,
+            },
+            OutcomeInput::ClipboardCleared {
+                token,
+                result,
+                system_error,
+            } => {
+                let failed = result == ClipboardClearResultView::Failed;
+                Self::ClipboardCleared {
+                    token,
+                    result: result.into(),
+                }
+                .with_system_error(failed.then_some(system_error).flatten().map(Into::into))
+            }
+            OutcomeInput::UrlOpened { token, opened } => Self::UrlOpened { token, opened },
+            OutcomeInput::Woke => Self::Woke,
+        }
+    }
+}
+
+pub enum CreatedKeyFileStateView {
+    Saved { display_name: String },
+    Uncertain { display_name: String },
+}
+
+impl From<CreatedKeyFileState> for CreatedKeyFileStateView {
+    fn from(value: CreatedKeyFileState) -> Self {
+        match value {
+            CreatedKeyFileState::Saved { display_name } => Self::Saved { display_name },
+            CreatedKeyFileState::Uncertain { display_name } => Self::Uncertain { display_name },
+        }
+    }
+}
+
+pub enum ClipboardSourceView {
+    Entry,
+    History,
+    Generator,
+}
+
+impl From<ClipboardSource> for ClipboardSourceView {
+    fn from(source: ClipboardSource) -> Self {
+        match source {
+            ClipboardSource::Entry => Self::Entry,
+            ClipboardSource::History => Self::History,
+            ClipboardSource::Generator => Self::Generator,
+        }
+    }
+}
+
+pub enum ClipboardFieldView {
+    Username,
+    Password,
+    Url,
+    Notes,
+    Totp,
+    GeneratedPassword,
+    Custom(String),
+}
+
+impl From<ClipboardField> for ClipboardFieldView {
+    fn from(field: ClipboardField) -> Self {
+        match field {
+            ClipboardField::Username => Self::Username,
+            ClipboardField::Password => Self::Password,
+            ClipboardField::Url => Self::Url,
+            ClipboardField::Notes => Self::Notes,
+            ClipboardField::Totp => Self::Totp,
+            ClipboardField::GeneratedPassword => Self::GeneratedPassword,
+            ClipboardField::Custom(name) => Self::Custom(name),
+        }
+    }
+}
+
+pub enum EventView {
+    Unlocked,
+    Locked {
+        reason: LockReasonView,
+    },
+    ClipboardCleared,
+    ClipboardCopied {
+        source: ClipboardSourceView,
+        field: ClipboardFieldView,
+        clear_after_ms: u64,
+    },
+    ClipboardCopyFailed,
+    WebsiteOpenFailed,
+    AttachmentExported,
+    AttachmentExportFailed {
+        error: FileErrorView,
+    },
+    AttachmentPicker {
+        status: DraftAttachmentStatusView,
+    },
+    Save {
+        event: SaveEventView,
+    },
+    RecentSaveFailed,
+    Created,
+    CreateFailed {
+        error: OpenErrorView,
+        key_file: Option<CreatedKeyFileStateView>,
+    },
+    QuickUnlockEnabled,
+    QuickUnlockEnableFailed {
+        error: QuickUnlockErrorView,
+    },
+    QuickUnlockDisabled,
+    QuickUnlockFailed {
+        error: QuickUnlockErrorView,
+    },
+}
+
+pub struct ReplyView {
+    pub changed: bool,
+    pub effects: Vec<EffectView>,
+    pub events: Vec<EventView>,
+}
+
+impl From<Reply> for ReplyView {
+    fn from(reply: Reply) -> Self {
+        Self {
+            changed: reply.changed(),
+            effects: reply.effects.into_iter().map(Into::into).collect(),
+            events: reply
+                .events
+                .into_iter()
+                .filter_map(|event| {
+                    Some(match event {
+                        Event::AccessChanged | Event::AutofillChanged => return None,
+                        Event::Unlocked => EventView::Unlocked,
+                        Event::Locked(reason) => EventView::Locked {
+                            reason: reason.into(),
+                        },
+                        Event::ClipboardCleared => EventView::ClipboardCleared,
+                        Event::ClipboardCopied(info) => EventView::ClipboardCopied {
+                            source: info.source.into(),
+                            field: info.field.into(),
+                            clear_after_ms: info.clear_after_ms,
+                        },
+                        Event::ClipboardCopyFailed => EventView::ClipboardCopyFailed,
+                        Event::WebsiteOpenFailed => EventView::WebsiteOpenFailed,
+                        Event::AttachmentExported => EventView::AttachmentExported,
+                        Event::AttachmentExportFailed(error) => EventView::AttachmentExportFailed {
+                            error: error.into(),
+                        },
+                        Event::AttachmentPicker(status) => EventView::AttachmentPicker {
+                            status: status.into(),
+                        },
+                        Event::Save(event) => EventView::Save {
+                            event: event.into(),
+                        },
+                        Event::RecentSaveFailed => EventView::RecentSaveFailed,
+                        Event::Created => EventView::Created,
+                        Event::CreateFailed { error, key_file } => EventView::CreateFailed {
+                            error: error.into(),
+                            key_file: key_file.map(Into::into),
+                        },
+                        Event::QuickUnlockEnabled => EventView::QuickUnlockEnabled,
+                        Event::QuickUnlockEnableFailed(error) => {
+                            EventView::QuickUnlockEnableFailed {
+                                error: error.into(),
+                            }
+                        }
+                        Event::QuickUnlockDisabled => EventView::QuickUnlockDisabled,
+                        Event::QuickUnlockFailed(error) => EventView::QuickUnlockFailed {
+                            error: error.into(),
+                        },
+                    })
+                })
+                .collect(),
+        }
+    }
+}
+
+pub(super) fn now_ms_i64() -> Result<i64, OpenErrorView> {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|_| OpenErrorView::Io)?
+        .as_millis()
+        .try_into()
+        .map_err(|_| OpenErrorView::Io)
+}
+
+pub fn create_vault(name: String, master: String, generate_key_file: bool) -> ReplyView {
+    core()
+        .create_vault(&name, &Zeroizing::new(master), generate_key_file)
+        .into()
+}
+
+pub fn report_effect(outcome: OutcomeInput, now_ms: u64) -> ReplyView {
+    core().report(outcome.into(), now_ms).into()
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn claim_effect(token: u64) -> bool {
+    core().claim_effect(token)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn lock() -> ReplyView {
+    core().lock().into()
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn report_activity(now_ms: u64) -> ReplyView {
+    core().activity(now_ms).into()
+}
+
+/// 平台上报的系统事件，与 platform_channel.dart 的事件名对应。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SystemEventView {
+    ScreenLocked,
+    WillSleep,
+    DidWake,
+    AppActivated,
+    AppDeactivated,
+}
+
+/// 宿主原样转交系统事件；是否锁定由 Rust 判定。
+#[flutter_rust_bridge::frb(sync)]
+pub fn report_system_event(event: SystemEventView) -> ReplyView {
+    use SystemEvent as E;
+    core()
+        .system_event(match event {
+            SystemEventView::ScreenLocked => E::ScreenLocked,
+            SystemEventView::WillSleep => E::WillSleep,
+            SystemEventView::DidWake => E::DidWake,
+            SystemEventView::AppActivated => E::AppActivated,
+            SystemEventView::AppDeactivated => E::AppDeactivated,
+        })
+        .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn directory_picker_cancellation_and_missing_helper_path_have_distinct_receipts() {
+        let detail = Some(SystemErrorView {
+            domain: SystemErrorDomainView::Posix,
+            code: 2,
+        });
+        let cancelled = Outcome::from(OutcomeInput::DirectoryPicked {
+            token: 1,
+            dir_ref: None,
+            error: None,
+            system_error: detail,
+        });
+        assert_eq!(
+            cancelled,
+            Outcome::DirectoryPicked {
+                token: 1,
+                result: Ok(None)
+            }
+        );
+
+        let missing = Outcome::from(OutcomeInput::BundleExecutablePathResolved {
+            token: 2,
+            path: None,
+            error: None,
+            system_error: detail,
+        });
+        assert_eq!(
+            missing.into_parts(),
+            (
+                Outcome::BundleExecutablePathResolved {
+                    token: 2,
+                    result: Err(FileError::Io)
+                },
+                detail.map(Into::into),
+            )
+        );
+    }
+
+    #[test]
+    fn outcome_input_maps_system_errors_and_clipboard_cleared() {
+        let cases = [
+            (SystemErrorDomainView::Cocoa, SystemErrorDomain::Cocoa, -100),
+            (SystemErrorDomainView::Posix, SystemErrorDomain::Posix, 13),
+            (
+                SystemErrorDomainView::LocalAuthentication,
+                SystemErrorDomain::LocalAuthentication,
+                -2,
+            ),
+            (
+                SystemErrorDomainView::OsStatus,
+                SystemErrorDomain::OsStatus,
+                -25300,
+            ),
+        ];
+        for (domain_view, domain_core, code) in cases {
+            let outcome: Outcome = OutcomeInput::FileRead {
+                token: 7,
+                read: None,
+                error: Some(FileErrorView::PermissionDenied),
+                system_error: Some(SystemErrorView {
+                    domain: domain_view,
+                    code,
+                }),
+            }
+            .into();
+            assert_eq!(
+                outcome.system_error(),
+                Some(SystemErrorDetail::new(domain_core, code))
+            );
+            assert_eq!(
+                outcome.into_parts().0,
+                Outcome::FileRead {
+                    token: 7,
+                    result: Err(FileError::PermissionDenied),
+                }
+            );
+        }
+
+        // Success outcome discards any spurious system_error.
+        let ok_outcome: Outcome = OutcomeInput::OpenFilePicked {
+            token: 8,
+            file: None,
+            error: None,
+            system_error: Some(SystemErrorView {
+                domain: SystemErrorDomainView::Posix,
+                code: 5,
+            }),
+        }
+        .into();
+        assert_eq!(ok_outcome.system_error(), None);
+
+        for (view, result) in [
+            (
+                ClipboardClearResultView::Cleared,
+                ClipboardClearResult::Cleared,
+            ),
+            (
+                ClipboardClearResultView::OwnerChanged,
+                ClipboardClearResult::OwnerChanged,
+            ),
+            (
+                ClipboardClearResultView::Failed,
+                ClipboardClearResult::Failed,
+            ),
+        ] {
+            let outcome: Outcome = OutcomeInput::ClipboardCleared {
+                token: 9,
+                result: view,
+                system_error: Some(SystemErrorView {
+                    domain: SystemErrorDomainView::Posix,
+                    code: 5,
+                }),
+            }
+            .into();
+            let (receipt, detail) = outcome.into_parts();
+            assert_eq!(receipt, Outcome::ClipboardCleared { token: 9, result });
+            assert_eq!(
+                detail,
+                (result == ClipboardClearResult::Failed)
+                    .then_some(SystemErrorDetail::new(SystemErrorDomain::Posix, 5))
+            );
+        }
+    }
+}

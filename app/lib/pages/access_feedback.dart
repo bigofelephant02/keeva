@@ -1,0 +1,130 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../src/rust/api/access.dart';
+import '../src/rust/api/session.dart';
+import '../src/rust/api/vault.dart';
+import '../ui/ui.dart';
+
+/// 共享浮动 Toast：限宽悬浮、替换上一条，不遮挡侧栏底部的锁定。
+void showToast(
+  BuildContext context,
+  String text, {
+  KToastTone tone = KToastTone.info,
+}) => KStatusToast.show(context, text, tone: tone);
+
+String clipboardCopyText(ClipboardSourceView source, ClipboardFieldView field) {
+  final label = switch (field) {
+    ClipboardFieldView_Username() => '用户名',
+    ClipboardFieldView_Password() => '密码',
+    ClipboardFieldView_Url() => '网址',
+    ClipboardFieldView_Notes() => '备注',
+    ClipboardFieldView_Totp() => '验证码',
+    ClipboardFieldView_GeneratedPassword() => '候选密码',
+    ClipboardFieldView_Custom(:final field0) => '「$field0」',
+  };
+  return source == ClipboardSourceView.history
+      ? '已复制历史版本 · $label'
+      : '已复制$label';
+}
+
+/// H5 lost：解锁时当前库文件失效的浮动提示。
+const kLostText = '当前密码库已无法访问。';
+
+String errorText(OpenErrorView? e) => switch (e) {
+  OpenErrorView.wrongPassword => '请检查主密码和密钥文件。密码库文件也可能已更改。',
+  OpenErrorView.notKdbx => '所选文件不是可读取的密码库。',
+  OpenErrorView.unsupportedVersion => '只支持 KDBX 4.0 和 4.1。',
+  OpenErrorView.tooLarge => '所选密码库超过可处理的大小。',
+  OpenErrorView.passwordTooLong => '密码太长。',
+  OpenErrorView.resourceLimit => '打开此密码库所需资源超过限制。',
+  OpenErrorView.corrupted => '密码库文件结构损坏。',
+  OpenErrorView.notFound => '找不到这个密码库文件。',
+  OpenErrorView.permissionDenied => '没有权限读取所选密码库。',
+  OpenErrorView.busy => '正在解锁。',
+  OpenErrorView.staleSession => '密码库已锁定。',
+  OpenErrorView.noSuchItem => '条目不存在。',
+  OpenErrorView.invalidWebsite => '网址无效',
+  OpenErrorView.invalidKeyFile => '密钥文件格式无效，请重新选择。',
+  OpenErrorView.emptyPassword => '请输入主密码。',
+  OpenErrorView.alreadyExists => '文件已存在，请选择新的文件名。',
+  OpenErrorView.unsupported => '此位置不支持安全保存。',
+  OpenErrorView.outcomeUncertain => '无法确认文件是否已创建。请检查所选位置。',
+  OpenErrorView.io || null => '读取失败。',
+};
+
+/// 部分发布的状态由 Rust 提供；界面只映射为反馈。
+String createFailureText(
+  OpenErrorView error,
+  CreatedKeyFileStateView? keyFile,
+) {
+  final detail = switch (keyFile) {
+    CreatedKeyFileStateView_Saved(:final displayName) =>
+      '密钥文件「$displayName」已保存。应用未自动删除此文件。',
+    CreatedKeyFileStateView_Uncertain(:final displayName) =>
+      '密钥文件「$displayName」可能存在。请检查所选目录。',
+    null => null,
+  };
+  return detail == null ? errorText(error) : '${errorText(error)}\n$detail';
+}
+
+/// 锁定原因的浮动提示；null 表示不提示。
+String? lockReasonText(LockReasonView? r) => switch (r) {
+  LockReasonView.idle => '闲置后已自动锁定。',
+  LockReasonView.screenLocked => '锁屏后已自动锁定。',
+  LockReasonView.sleep => '睡眠后已自动锁定。',
+  LockReasonView.manual || LockReasonView.switched || null => null,
+};
+
+/// 当前库的恢复文案；可执行的动作来自 Rust。
+({String heading, String title, String description}) unavailableCopy(
+  UnavailableReasonView? reason,
+) => switch (reason) {
+  UnavailableReasonView.permissionDenied => (
+    heading: '需要文件访问权限',
+    title: '需要重新授权此文件',
+    description: '选择原密码库文件以恢复访问权限。',
+  ),
+  UnavailableReasonView.notFound => (
+    heading: '找不到密码库文件',
+    title: '找不到这个文件',
+    description: '原文件可能已移动或删除，可重试或重选。',
+  ),
+  UnavailableReasonView.unreadable || null => (
+    heading: '无法读取密码库',
+    title: '当前文件无法读取',
+    description: '检查磁盘或同步状态后重试，或重新选择。',
+  ),
+};
+
+String? accessToastText(AccessIssue issue, String? biometricName) =>
+    switch (issue.kind) {
+      AccessIssueKind.requiresPassword => '身份验证已通过，但未能打开密码库。请用主密码解锁。',
+      AccessIssueKind.differentFile => '所选文件与原密码库不一致。',
+      AccessIssueKind.open => errorText(issue.openError),
+      AccessIssueKind.unavailable => kLostText,
+      AccessIssueKind.saveFailed => '最近记录未能保存。',
+      AccessIssueKind.quick => switch (issue.quickError) {
+        QuickUnlockErrorView.cancelled => null,
+        QuickUnlockErrorView.invalidated => '快速解锁已失效，请用主密码解锁后重新开启。',
+        _ => '${biometricName ?? '快速解锁'} 暂不可用，请用主密码解锁。',
+      },
+      AccessIssueKind.password || AccessIssueKind.keyFile => null,
+    };
+
+String? biometricName(BiometricMethod? method) => switch (method) {
+  BiometricMethod.touchId => 'Touch ID',
+  BiometricMethod.faceId => 'Face ID',
+  BiometricMethod.windowsHello => 'Windows Hello',
+  BiometricMethod.fingerprint => '指纹',
+  BiometricMethod.device => '设备验证',
+  null => null,
+};
+
+extension VaultLabel on VaultSummary {
+  String get label {
+    final name = displayName;
+    if (name != null && name.trim().isNotEmpty) return name;
+    final extension = fileName.lastIndexOf('.');
+    return extension > 0 ? fileName.substring(0, extension) : fileName;
+  }
+}

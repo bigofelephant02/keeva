@@ -1,0 +1,920 @@
+use keelune_platform::CAPABILITIES;
+
+#[test]
+fn contract_uses_bounded_reads_instead_of_transferring_descriptors() {
+    assert!(CAPABILITIES.contains(&"readFile"));
+    assert!(!CAPABILITIES.contains(&"openFd"));
+}
+
+#[path = "support/fake.rs"]
+mod fake;
+
+use fake::FakePlatform;
+use keelune_platform::{
+    BANNED_WORDS, ClipboardClearResult, Effect, FileError, FileFailure, FileRead, KeychainError,
+    KeychainFailure, KeychainPolicy, Outcome, Platform, SystemErrorDetail, SystemErrorDomain,
+    drive_effects, execute_effect,
+};
+use std::collections::BTreeSet;
+use zeroize::Zeroizing;
+
+#[test]
+fn status_item_survives_window_visibility_changes_until_removed() {
+    use keelune_platform::{StatusItem, StatusItemAction};
+    let mut host = FakePlatform::default();
+    let menu = StatusItem {
+        header: "synthetic".into(),
+        actions: vec![StatusItemAction {
+            id: "action-1".into(),
+            title: "Show".into(),
+            enabled: true,
+        }],
+    };
+    execute_effect(
+        &mut host,
+        Effect::SetStatusItem {
+            item: Some(menu.clone()),
+        },
+    );
+    execute_effect(&mut host, Effect::ActivateWindow);
+    assert!(host.window_visible);
+    execute_effect(&mut host, Effect::HideWindow);
+    assert!(!host.window_visible);
+    assert_eq!(host.status_item.as_ref(), Some(&menu));
+    assert!(!host.termination_requested);
+    execute_effect(&mut host, Effect::SetStatusItem { item: None });
+    assert!(host.status_item.is_none());
+}
+
+#[test]
+fn capability_inventory_matches_effects() {
+    use Effect::*;
+    let token = 0;
+    let reference = String::new();
+    let account = String::new();
+    let effects = [
+        PickOpenFile {
+            token,
+            extensions: vec![],
+        },
+        PickSaveFile {
+            token,
+            suggested_name: String::new(),
+            extensions: vec![],
+        },
+        BundleExecutablePath {
+            token,
+            name: String::new(),
+        },
+        PickDirectory {
+            token,
+            suggested_path: String::new(),
+        },
+        WriteDirectoryFile {
+            token,
+            dir_ref: String::new(),
+            file_name: String::new(),
+            bytes: Zeroizing::default(),
+        },
+        DeleteDirectoryFile {
+            token,
+            dir_ref: String::new(),
+            file_name: String::new(),
+        },
+        LocalIpcListen {
+            token,
+            endpoint: String::new(),
+        },
+        LocalIpcStop {
+            token,
+            endpoint: String::new(),
+        },
+        LocalIpcSend {
+            token,
+            connection_id: String::new(),
+            bytes: Zeroizing::default(),
+        },
+        LocalIpcClose {
+            token,
+            connection_id: String::new(),
+        },
+        CreateReference {
+            token,
+            handle: String::new(),
+        },
+        ReleaseReference {
+            reference: reference.clone(),
+        },
+        DiscardHandle {
+            handle: String::new(),
+        },
+        ReadFile {
+            token,
+            reference: reference.clone(),
+            max_bytes: 0,
+        },
+        AtomicReplace {
+            token,
+            reference: reference.clone(),
+            bytes: Zeroizing::default(),
+        },
+        WriteNewFile {
+            token,
+            grant: String::new(),
+            bytes: Zeroizing::default(),
+        },
+        DiscardSaveGrant {
+            grant: String::new(),
+        },
+        KeychainPut {
+            token,
+            account: account.clone(),
+            policy: KeychainPolicy::BiometryCurrentSet,
+            bytes: Zeroizing::default(),
+        },
+        KeychainGet {
+            token,
+            account: account.clone(),
+            prompt: String::new(),
+        },
+        KeychainDelete { token, account },
+        KeychainList { token },
+        BiometricCapability { token },
+        ClipboardWrite {
+            token,
+            text: Zeroizing::default(),
+            concealed: true,
+        },
+        ClipboardClearIfToken {
+            token,
+            clipboard_token: String::new(),
+        },
+        OpenUrl {
+            token,
+            url: String::new(),
+        },
+        RevealInFileManager { reference },
+        SetMenuItems { items: vec![] },
+        SetStatusItem { item: None },
+        ActivateWindow,
+        HideWindow,
+        RequestApplicationTermination,
+    ];
+    let declared: BTreeSet<_> = CAPABILITIES.iter().copied().collect();
+    assert_eq!(declared.len(), CAPABILITIES.len());
+    for name in &declared {
+        let lower = name.to_ascii_lowercase();
+        assert!(BANNED_WORDS.iter().all(|word| !lower.contains(word)));
+    }
+    let dispatched: BTreeSet<_> = effects
+        .iter()
+        .map(|e| e.capability_name().unwrap())
+        .collect();
+    assert_eq!(dispatched.len(), effects.len());
+    assert_eq!(
+        dispatched,
+        declared
+            .into_iter()
+            .filter(|name| *name != "applicationSupportDirectory")
+            .collect()
+    );
+    assert_eq!(WakeAt { at_ms: 0 }.capability_name(), None);
+}
+
+#[test]
+fn native_and_flutter_channel_methods_match_the_capability_inventory() {
+    let swift = include_str!("../../../app/macos/Runner/MainFlutterWindow.swift");
+    let dart = include_str!("../../../app/lib/platform/platform_channel.dart");
+    let (_, handler) = swift.split_once("switch call.method {").unwrap();
+    let (handler, _) = handler.split_once("default:").unwrap();
+    let native_calls: BTreeSet<_> = handler
+        .lines()
+        .filter_map(|line| line.trim_start().strip_prefix("case \""))
+        .map(|line| line.split_once('"').unwrap().0)
+        .collect();
+    let flutter_calls: BTreeSet<_> = [".invokeMethod", ".invokeMapMethod", ".invokeListMethod"]
+        .into_iter()
+        .flat_map(|name| dart.match_indices(name))
+        .map(|(index, _)| {
+            let (_, args) = dart[index..].split_once('(').unwrap();
+            let (name, rest) = args
+                .trim_start()
+                .strip_prefix('\'')
+                .expect("literal channel method")
+                .split_once('\'')
+                .unwrap();
+            assert!(
+                rest.trim_start().starts_with([',', ')']),
+                "literal channel method"
+            );
+            name
+        })
+        .collect();
+    // UI-only window ports accompany the Rust effect inventory.
+    let expected: BTreeSet<_> = CAPABILITIES
+        .iter()
+        .copied()
+        .chain([
+            "openWindow",
+            "closeWindow",
+            "stateChanged",
+            "windowInsets",
+            "startWindowDrag",
+            "performTitlebarDoubleClick",
+        ])
+        .collect();
+    assert_eq!(native_calls, expected);
+    assert_eq!(flutter_calls, expected);
+    for callback in [
+        "requestClose",
+        "windowWillClose",
+        "applicationWillTerminate",
+    ] {
+        assert!(!flutter_calls.contains(callback));
+    }
+}
+
+#[test]
+fn native_and_flutter_channel_events_match_bidirectionally() {
+    let swift = include_str!("../../../app/macos/Runner/MainFlutterWindow.swift");
+    let dart = include_str!("../../../app/lib/platform/platform_channel.dart");
+    let native_events: BTreeSet<_> = swift
+        .match_indices("\"event\": \"")
+        .map(|(index, prefix)| {
+            let rest = &swift[index + prefix.len()..];
+            rest.split_once('"').unwrap().0
+        })
+        .collect();
+    let flutter_events: BTreeSet<_> = dart
+        .match_indices("e['event'] == '")
+        .map(|(index, prefix)| {
+            let rest = &dart[index + prefix.len()..];
+            rest.split_once('\'').unwrap().0
+        })
+        .collect();
+    use keelune_platform::LocalIpcEvent;
+    let ipc_events = [
+        LocalIpcEvent::Connected {
+            connection_id: String::new(),
+            peer: String::new(),
+        },
+        LocalIpcEvent::Message {
+            connection_id: String::new(),
+            bytes: Zeroizing::default(),
+        },
+        LocalIpcEvent::Disconnected {
+            connection_id: String::new(),
+        },
+    ];
+    let expected: BTreeSet<_> = [
+        "closeRequestCancelled",
+        "fileDropped",
+        "menuSelected",
+        "stateChanged",
+        "windowInsetsChanged",
+        "windowArgument",
+    ]
+    .into_iter()
+    .chain(ipc_events.iter().map(LocalIpcEvent::channel_name))
+    .collect();
+    assert_eq!(native_events, expected);
+    assert_eq!(flutter_events, expected);
+}
+
+fn run_platform_contract(platform: &mut impl Platform) {
+    let f = platform.pick_open_file(&[]).unwrap().unwrap();
+    let original = platform.read_file(&f.reference, 3).unwrap();
+    assert_eq!(original.bytes.as_slice(), b"old");
+    assert_eq!(original.writable, Some(true));
+    assert_eq!(
+        platform.read_file(&f.reference, 2),
+        Err(FileError::TooLarge)
+    );
+    let new_identity = platform.atomic_replace(&f.reference, b"new").unwrap();
+    assert_ne!(new_identity, original.identity);
+    let readback = platform.read_file(&f.reference, 3).unwrap();
+    assert_eq!(readback.bytes.as_slice(), b"new");
+    assert_eq!(readback.identity, new_identity);
+    platform.release_reference(&f.reference);
+    assert_eq!(
+        platform.read_file(&f.reference, 3),
+        Err(FileError::InvalidReference)
+    );
+    assert_eq!(
+        platform.atomic_replace(&f.reference, b"old"),
+        Err(FileError::InvalidReference)
+    );
+
+    platform
+        .keychain_put("fixture", b"test", KeychainPolicy::BiometryCurrentSet)
+        .unwrap();
+    assert_eq!(platform.keychain_list().unwrap(), ["fixture"]);
+    assert_eq!(
+        platform
+            .keychain_get("fixture", "Synthetic prompt")
+            .unwrap()
+            .as_slice(),
+        b"test"
+    );
+    platform.keychain_delete("fixture").unwrap();
+    assert_eq!(
+        platform.keychain_get("fixture", "Synthetic prompt"),
+        Err(KeychainError::NotFound)
+    );
+
+    let previous = platform.clipboard_write("synthetic one", true).unwrap();
+    let current = platform.clipboard_write("synthetic two", true).unwrap();
+    assert_eq!(
+        platform.clipboard_clear_if_token(&previous),
+        ClipboardClearResult::OwnerChanged
+    );
+    assert_eq!(
+        platform.clipboard_clear_if_token(&current),
+        ClipboardClearResult::Cleared
+    );
+    assert_eq!(
+        platform.clipboard_clear_if_token(&current),
+        ClipboardClearResult::OwnerChanged
+    );
+}
+
+#[test]
+fn clipboard_clear_reports_each_result_with_the_request_token() {
+    let mut platform = FakePlatform::default();
+    let owner = platform.clipboard_write("synthetic", true).unwrap();
+    platform.fail_next_clipboard_clear = true;
+    platform.inject_raw_system_error("Posix", 5);
+    for (token, result) in [
+        (21, ClipboardClearResult::Failed),
+        (22, ClipboardClearResult::Cleared),
+        (23, ClipboardClearResult::OwnerChanged),
+    ] {
+        let (receipt, _) = execute_effect(
+            &mut platform,
+            Effect::ClipboardClearIfToken {
+                token,
+                clipboard_token: owner.clone(),
+            },
+        );
+        let (receipt, detail) = receipt.unwrap().into_parts();
+        assert_eq!(receipt, Outcome::ClipboardCleared { token, result });
+        assert_eq!(
+            detail,
+            (result == ClipboardClearResult::Failed)
+                .then_some(SystemErrorDetail::new(SystemErrorDomain::Posix, 5))
+        );
+    }
+}
+
+#[test]
+fn in_memory_adapter_satisfies_shared_contract() {
+    let mut platform = FakePlatform::default();
+    platform.add_file("/case/existing", b"old", true);
+    platform.next_open = Some("/case/existing".into());
+    run_platform_contract(&mut platform);
+}
+
+#[test]
+fn readonly_reference_remains_readable_and_unchanged() {
+    let mut platform = FakePlatform::default();
+    platform.add_file("/case/readonly", b"old", false);
+    let handle = platform.drop_handle("/case/readonly");
+    let reference = platform.create_reference(&handle).unwrap().reference;
+    let before = platform.read_file(&reference, 3).unwrap();
+    assert_eq!(before.writable, Some(false));
+    assert_eq!(
+        platform.atomic_replace(&reference, b"new"),
+        Err(FileError::PermissionDenied)
+    );
+    assert_eq!(platform.read_file(&reference, 3).unwrap(), before);
+}
+
+fn save_grant(platform: &mut FakePlatform, path: &str) -> String {
+    platform.next_save = Some(path.into());
+    platform
+        .pick_save_file("suggestion", &[])
+        .unwrap()
+        .unwrap()
+        .token
+}
+
+#[test]
+fn new_file_only_appears_on_exclusive_write() {
+    let mut platform = FakePlatform::default();
+    let grant = save_grant(&mut platform, "/case/new");
+    let handle = platform.drop_handle("/case/new");
+    assert_eq!(platform.create_reference(&handle), Err(FileError::NotFound));
+    let created = platform.write_new_file(&grant, b"new").unwrap();
+    let contents = platform.read_file(&created.reference, 3).unwrap();
+    assert_eq!(contents.bytes.as_slice(), b"new");
+    assert_eq!(contents.identity, created.identity);
+    assert!(platform.write_new_file(&grant, b"bad").is_err());
+    let competing_grant = save_grant(&mut platform, "/case/competing");
+    platform.add_file("/case/competing", b"old", true);
+    assert_eq!(
+        platform.write_new_file(&competing_grant, b"bad"),
+        Err(FileError::AlreadyExists)
+    );
+    let discarded = save_grant(&mut platform, "/case/discarded");
+    platform.discard_save_grant(&discarded);
+    assert!(platform.write_new_file(&discarded, b"bad").is_err());
+}
+
+#[test]
+fn uncertain_receipt_can_follow_an_effective_write() {
+    let mut platform = FakePlatform::default();
+    platform.add_file("/case/replaced", b"old", true);
+    let handle = platform.drop_handle("/case/replaced");
+    let reference = platform.create_reference(&handle).unwrap().reference;
+    platform.write_uncertain = true;
+    let (receipt, wake) = execute_effect(
+        &mut platform,
+        Effect::AtomicReplace {
+            token: 5,
+            reference: reference.clone(),
+            bytes: Zeroizing::new(b"new".to_vec()),
+        },
+    );
+    assert_eq!(wake, None);
+    assert_eq!(
+        receipt,
+        Some(Outcome::FileReplaced {
+            token: 5,
+            result: Err(FileError::OutcomeUncertain)
+        })
+    );
+    assert_eq!(
+        platform.read_file(&reference, 3).unwrap().bytes.as_slice(),
+        b"new"
+    );
+
+    let grant = save_grant(&mut platform, "/case/new");
+    platform.write_uncertain = true;
+    assert_eq!(
+        platform.write_new_file(&grant, b"new"),
+        Err(FileError::OutcomeUncertain)
+    );
+    assert!(platform.write_new_file(&grant, b"bad").is_err());
+    let handle = platform.drop_handle("/case/new");
+    let reference = platform.create_reference(&handle).unwrap().reference;
+    assert_eq!(
+        platform.read_file(&reference, 3).unwrap().bytes.as_slice(),
+        b"new"
+    );
+}
+
+#[test]
+fn drop_handles_reject_directories_and_are_single_use() {
+    let mut platform = FakePlatform::default();
+    platform.add_directory("/case/dir");
+    let directory = platform.drop_handle("/case/dir");
+    assert_eq!(
+        platform.create_reference(&directory),
+        Err(FileError::PermissionDenied)
+    );
+    platform.add_file("/case/file", b"x", true);
+    let handle = platform.drop_handle("/case/file");
+    platform.discard_handle(&handle);
+    assert!(platform.create_reference(&handle).is_err());
+}
+
+fn receipt(host: &mut FakePlatform, effect: Effect) -> Outcome {
+    let (outcome, wake) = execute_effect(host, effect);
+    assert!(wake.is_none());
+    outcome.expect("an atomic operation returns a receipt")
+}
+
+#[test]
+fn bundle_paths_resolve_only_configured_single_names() {
+    let mut host = FakePlatform::default();
+    host.bundle_executables.insert("fixture".to_owned());
+    for (token, name, result) in [
+        (
+            7,
+            "fixture",
+            Ok("/fixture/app/Contents/Helpers/fixture".to_owned()),
+        ),
+        (10, "absent", Err(FileError::NotFound)),
+        (11, "../fixture", Err(FileError::InvalidReference)),
+    ] {
+        assert_eq!(
+            receipt(
+                &mut host,
+                Effect::BundleExecutablePath {
+                    token,
+                    name: name.into()
+                }
+            ),
+            Outcome::BundleExecutablePathResolved { token, result }
+        );
+    }
+}
+
+#[test]
+fn directory_receipts_preserve_cancellation_scope_and_tokens() {
+    let mut host = FakePlatform::default();
+    let pick = |token| Effect::PickDirectory {
+        token,
+        suggested_path: "/fixture/suggestion".into(),
+    };
+    assert_eq!(
+        receipt(&mut host, pick(3)),
+        Outcome::DirectoryPicked {
+            token: 3,
+            result: Ok(None)
+        }
+    );
+    host.add_directory("/fixture/chosen");
+    host.next_directory = Some("/fixture/chosen".into());
+    let Outcome::DirectoryPicked {
+        token: 5,
+        result: Ok(Some(dir_ref)),
+    } = receipt(&mut host, pick(5))
+    else {
+        panic!("expected a directory reference")
+    };
+    let write = |token, name: &str, bytes: &[u8]| Effect::WriteDirectoryFile {
+        token,
+        dir_ref: dir_ref.clone(),
+        file_name: name.into(),
+        bytes: bytes.to_vec().into(),
+    };
+    let delete = |token, name: &str| Effect::DeleteDirectoryFile {
+        token,
+        dir_ref: dir_ref.clone(),
+        file_name: name.into(),
+    };
+    for name in ["", ".", "..", "x/y", "x\\y", "x\0y"] {
+        assert_eq!(
+            receipt(&mut host, write(9, name, b"")),
+            Outcome::DirectoryFileWritten {
+                token: 9,
+                result: Err(FileError::InvalidReference)
+            }
+        );
+        assert_eq!(
+            receipt(&mut host, delete(2, name)),
+            Outcome::DirectoryFileDeleted {
+                token: 2,
+                result: Err(FileError::InvalidReference)
+            }
+        );
+    }
+    for bytes in [&b"old"[..], &[0, 254, 1]] {
+        assert_eq!(
+            receipt(&mut host, write(19, "fixture", bytes)),
+            Outcome::DirectoryFileWritten {
+                token: 19,
+                result: Ok(())
+            }
+        );
+        host.next_open = Some("/fixture/chosen/fixture".into());
+        let file = host.pick_open_file(&[]).unwrap().unwrap();
+        assert_eq!(
+            host.read_file(&file.reference, 3).unwrap().bytes.as_slice(),
+            bytes
+        );
+    }
+    assert_eq!(
+        receipt(&mut host, delete(23, "fixture")),
+        Outcome::DirectoryFileDeleted {
+            token: 23,
+            result: Ok(())
+        }
+    );
+    host.next_open = Some("/fixture/chosen/fixture".into());
+    assert_eq!(host.pick_open_file(&[]), Err(FileError::NotFound));
+    host.release_reference(&dir_ref);
+    assert_eq!(
+        receipt(&mut host, write(29, "fixture", b"")),
+        Outcome::DirectoryFileWritten {
+            token: 29,
+            result: Err(FileError::InvalidReference)
+        }
+    );
+}
+
+#[test]
+fn local_transport_receipts_follow_the_connection_lifetime() {
+    let mut host = FakePlatform::default();
+    let endpoint = "fixture";
+    assert_eq!(
+        receipt(
+            &mut host,
+            Effect::LocalIpcListen {
+                token: 12,
+                endpoint: endpoint.into()
+            }
+        ),
+        Outcome::LocalIpcListening {
+            token: 12,
+            result: Ok(())
+        }
+    );
+    let connection_id = host.connect(endpoint).unwrap();
+    let send = |token, id: &str| Effect::LocalIpcSend {
+        token,
+        connection_id: id.into(),
+        bytes: vec![0, 255, 0, 7].into(),
+    };
+    assert_eq!(
+        receipt(&mut host, send(2, &connection_id)),
+        Outcome::LocalIpcSent {
+            token: 2,
+            result: Ok(())
+        }
+    );
+    assert_eq!(host.sent_frames.len(), 1);
+    assert_eq!(host.sent_frames[0].0, connection_id);
+    assert_eq!(host.sent_frames[0].1.as_slice(), &[0, 255, 0, 7]);
+    assert_eq!(
+        receipt(
+            &mut host,
+            Effect::LocalIpcClose {
+                token: 6,
+                connection_id: connection_id.clone()
+            }
+        ),
+        Outcome::LocalIpcClosed {
+            token: 6,
+            result: Ok(())
+        }
+    );
+    assert_eq!(
+        receipt(&mut host, send(3, &connection_id)),
+        Outcome::LocalIpcSent {
+            token: 3,
+            result: Err(FileError::NotFound)
+        }
+    );
+    let second = host.connect(endpoint).unwrap();
+    assert_eq!(
+        receipt(
+            &mut host,
+            Effect::LocalIpcStop {
+                token: 30,
+                endpoint: endpoint.into()
+            }
+        ),
+        Outcome::LocalIpcStopped {
+            token: 30,
+            result: Ok(())
+        }
+    );
+    assert_eq!(host.connect(endpoint), Err(FileError::NotFound));
+    assert_eq!(
+        receipt(&mut host, send(33, &second)),
+        Outcome::LocalIpcSent {
+            token: 33,
+            result: Err(FileError::NotFound)
+        }
+    );
+    assert_eq!(host.sent_frames.len(), 1);
+}
+
+#[test]
+fn biometric_change_invalidates_material_and_allows_reenrollment() {
+    let mut platform = FakePlatform::default();
+    let policy = KeychainPolicy::BiometryCurrentSet;
+    let device = KeychainPolicy::WhenUnlockedThisDeviceOnly;
+    assert_eq!(device.as_str(), "whenUnlockedThisDeviceOnly");
+    platform.keychain_put("device", b"one", device).unwrap();
+    platform.keychain_put("device", b"two", device).unwrap();
+    platform.keychain_put("fixture", b"old", policy).unwrap();
+    platform.change_biometry();
+    assert_eq!(
+        platform.keychain_get("device", "").unwrap().as_slice(),
+        b"two"
+    );
+    assert_eq!(
+        platform.keychain_get("fixture", "Synthetic prompt"),
+        Err(KeychainError::NotFound)
+    );
+    assert_eq!(platform.last_prompt.as_deref(), Some("Synthetic prompt"));
+    platform.keychain_put("fixture", b"new", policy).unwrap();
+    assert_eq!(
+        platform
+            .keychain_get("fixture", "Synthetic prompt")
+            .unwrap()
+            .as_slice(),
+        b"new"
+    );
+}
+
+#[test]
+fn clipboard_concealment_and_external_open_are_forwarded() {
+    let mut platform = FakePlatform::default();
+    let (outcome, _) = execute_effect(
+        &mut platform,
+        Effect::ClipboardWrite {
+            token: 5,
+            text: Zeroizing::new("synthetic text".into()),
+            concealed: true,
+        },
+    );
+    assert!(matches!(
+        outcome,
+        Some(Outcome::ClipboardWritten {
+            token: 5,
+            clipboard_token: Some(_)
+        })
+    ));
+    assert_eq!(platform.clipboard(), Some(("synthetic text", true)));
+    for url in ["http://example.invalid", "https://example.invalid"] {
+        assert!(platform.open_url(url));
+    }
+    for url in ["file:///example", "smb://example.invalid/share"] {
+        assert!(!platform.open_url(url));
+    }
+}
+
+#[test]
+fn effects_from_receipts_join_end_of_fifo_queue() {
+    let mut platform = FakePlatform::default();
+    let request = |token| Effect::OpenUrl {
+        token,
+        url: "https://example.invalid".into(),
+    };
+    let (order, wake) = drive_effects(&mut platform, vec![request(1), request(2)], |result| {
+        let Outcome::UrlOpened {
+            token,
+            opened: true,
+        } = result
+        else {
+            panic!("unexpected receipt")
+        };
+        let next = match token {
+            1 => vec![request(3), request(4)],
+            2 => vec![request(5), Effect::WakeAt { at_ms: 90 }],
+            3 => vec![request(6)],
+            _ => vec![],
+        };
+        (next, vec![token])
+    });
+    assert_eq!(order, [1, 2, 3, 4, 5, 6]);
+    assert_eq!(wake, Some(90));
+}
+
+#[test]
+fn debug_output_omits_secret_buffers() {
+    let sentinel = "synthetic-sensitive-sentinel";
+    let bytes = Zeroizing::new(sentinel.as_bytes().to_vec());
+    let numbers = format!("{:?}", bytes.as_slice());
+    let effect = Effect::ClipboardWrite {
+        token: 0,
+        text: Zeroizing::new(sentinel.into()),
+        concealed: true,
+    };
+    let put = Effect::KeychainPut {
+        token: 0,
+        account: "fixture".into(),
+        policy: KeychainPolicy::BiometryCurrentSet,
+        bytes: bytes.clone(),
+    };
+    let receipt = Outcome::KeychainRead {
+        token: 0,
+        result: Ok(bytes.clone()),
+    };
+    let ipc_event = keelune_platform::LocalIpcEvent::Message {
+        connection_id: sentinel.into(),
+        bytes: bytes.clone(),
+    };
+    let file = FileRead {
+        bytes,
+        identity: None,
+        writable: None,
+    };
+    for text in [
+        format!("{ipc_event:?}"),
+        format!("{effect:?}"),
+        format!("{put:?}"),
+        format!("{receipt:?}"),
+        format!("{file:?}"),
+        format!(
+            "{:?}",
+            receipt.with_system_error(SystemErrorDetail::from_whitelisted("Posix", 13))
+        ),
+    ] {
+        assert!(!text.contains(sentinel));
+        assert!(!text.contains(&numbers));
+    }
+}
+
+#[test]
+fn system_error_whitelist_accepts_known_domains_and_discards_unknown() {
+    for (raw, expected) in [
+        ("cocoa", SystemErrorDomain::Cocoa),
+        ("NSCocoaErrorDomain", SystemErrorDomain::Cocoa),
+        ("posix", SystemErrorDomain::Posix),
+        ("NSPOSIXErrorDomain", SystemErrorDomain::Posix),
+        (
+            "local_authentication",
+            SystemErrorDomain::LocalAuthentication,
+        ),
+        ("LAErrorDomain", SystemErrorDomain::LocalAuthentication),
+        ("os_status", SystemErrorDomain::OsStatus),
+        ("NSOSStatusErrorDomain", SystemErrorDomain::OsStatus),
+    ] {
+        assert_eq!(SystemErrorDomain::parse(raw), Some(expected));
+        assert_eq!(
+            SystemErrorDetail::from_whitelisted(raw, -25300),
+            Some(SystemErrorDetail::new(expected, -25300))
+        );
+    }
+
+    for unknown in ["", "CustomDomain", "CFErrorDomainMach", "sqlite", "cocoa "] {
+        assert_eq!(SystemErrorDomain::parse(unknown), None);
+        assert_eq!(SystemErrorDetail::from_whitelisted(unknown, 998877), None);
+    }
+
+    let file_fail = FileFailure::with_whitelisted(FileError::PermissionDenied, "Posix", 13);
+    assert_eq!(file_fail.kind, FileError::PermissionDenied);
+    assert_eq!(
+        file_fail.system,
+        Some(SystemErrorDetail::new(SystemErrorDomain::Posix, 13))
+    );
+    let unknown_keychain =
+        KeychainFailure::with_whitelisted(KeychainError::Failed, "UnknownDomain", -42);
+    assert_eq!(unknown_keychain.kind, KeychainError::Failed);
+    assert_eq!(unknown_keychain.system, None);
+}
+
+#[test]
+fn execute_effect_attaches_only_whitelisted_system_error_on_failure() {
+    let mut platform = FakePlatform::default();
+    platform.inject_file_failure(FileError::Io, "NSPOSIXErrorDomain", 5);
+    let (receipt, _) = execute_effect(
+        &mut platform,
+        Effect::ReadFile {
+            token: 10,
+            reference: "missing".into(),
+            max_bytes: 64,
+        },
+    );
+    let receipt = receipt.unwrap();
+    assert_eq!(
+        receipt.system_error(),
+        Some(SystemErrorDetail::new(SystemErrorDomain::Posix, 5))
+    );
+    let (inner, detail) = receipt.into_parts();
+    assert_eq!(
+        detail,
+        Some(SystemErrorDetail::new(SystemErrorDomain::Posix, 5))
+    );
+    assert_eq!(
+        inner,
+        Outcome::FileRead {
+            token: 10,
+            result: Err(FileError::Io),
+        }
+    );
+
+    platform.inject_file_failure(FileError::Io, "UntrustedDomain", 77777);
+    let (receipt, _) = execute_effect(
+        &mut platform,
+        Effect::ReadFile {
+            token: 11,
+            reference: "missing".into(),
+            max_bytes: 64,
+        },
+    );
+    assert_eq!(
+        receipt,
+        Some(Outcome::FileRead {
+            token: 11,
+            result: Err(FileError::Io),
+        })
+    );
+
+    platform.inject_raw_system_error("Posix", 22);
+    platform.next_open = Some("/missing.kdbx".into());
+    let (receipt, _) = execute_effect(
+        &mut platform,
+        Effect::PickOpenFile {
+            token: 12,
+            extensions: vec![],
+        },
+    );
+    assert_eq!(
+        receipt.unwrap().system_error(),
+        Some(SystemErrorDetail::new(SystemErrorDomain::Posix, 22))
+    );
+
+    platform.inject_keychain_failure(KeychainError::Failed, "LAErrorDomain", -2);
+    let (receipt, _) = execute_effect(
+        &mut platform,
+        Effect::KeychainGet {
+            token: 13,
+            account: "fixture".into(),
+            prompt: "Synthetic".into(),
+        },
+    );
+    let receipt = receipt.unwrap();
+    assert_eq!(
+        receipt.system_error(),
+        Some(SystemErrorDetail::new(
+            SystemErrorDomain::LocalAuthentication,
+            -2
+        ))
+    );
+}

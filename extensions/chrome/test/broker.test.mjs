@@ -1,0 +1,227 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { AutofillBroker } from '../broker.mjs';
+
+function fixture() {
+  const top = { documentId: 'top-doc', url: 'https://login.fixture.test/', documentLifecycle: 'active' };
+  const frame = { ...top, documentId: 'frame-doc' };
+  const sender = {
+    id: 'test-extension',
+    tab: { id: 4 },
+    frameId: 2,
+    documentId: frame.documentId,
+    origin: 'https://login.fixture.test',
+    url: frame.url,
+  };
+  const sent = [],
+    deliveries = [];
+  const native = {
+    state: { status: 'ready' },
+    connect: async () => native.state,
+    request: async (msg) => {
+      sent.push(msg);
+      if (msg.type === 'query')
+        return {
+          type: 'candidates',
+          requestId: msg.requestId,
+          items: [
+            { entryToken: 'pick', title: 'Fixture', username: 'user', hasTotp: false, matchLevel: 'host' },
+          ],
+        };
+      return {
+        type: 'released',
+        requestId: msg.requestId,
+        fields: { password: 'fixture-pass' },
+        relayRef: 'opaque-hint',
+      };
+    },
+  };
+  const browser = {
+    runtime: { id: sender.id },
+    webNavigation: { getFrame: async ({ frameId }) => (frameId === 0 ? top : frame) },
+    tabs: {
+      get: async () => ({ active: true }),
+      sendMessage: async (tabId, msg, options) => {
+        deliveries.push({ tabId, msg, options });
+        if (msg.op === 'attest') return { origin: new URL(top.url).origin, documentId: top.documentId };
+        return { valid: true };
+      },
+    },
+  };
+  const broker = new AutofillBroker(browser, native);
+  const operation = (op, extra = {}) =>
+    broker.handle(sender, { op, marker: 'form-one', fieldSet: 'password', intent: 'fill', ...extra });
+  return { sender, top, frame, operation, native, sent, deliveries, broker };
+}
+
+test('query binds the actual tab and both Chrome documents, ignoring supplied origin', async () => {
+  const f = fixture();
+  const view = await f.operation('query', { topOrigin: 'https://other.fixture.test', context: { tabId: 9 } });
+  assert.equal(view.status, 'ready');
+  assert.deepEqual(f.sent[0].context, {
+    tabId: 4,
+    frameId: 2,
+    topDocumentId: 'top-doc',
+    documentId: 'frame-doc',
+    frameOrigin: 'https://login.fixture.test',
+    topOrigin: 'https://login.fixture.test',
+  });
+  assert.equal(
+    f.deliveries.some((d) => d.msg.op === 'apply'),
+    false,
+  );
+});
+
+test('only a listed account can be released once into the exact document and fields', async () => {
+  const f = fixture();
+  await f.operation('query');
+  assert.equal((await f.operation('release', { entryToken: 'forged' })).status, 'cancelled');
+  assert.equal((await f.operation('release', { entryToken: 'pick' })).status, 'filled');
+  const delivery = f.deliveries.find((d) => d.msg.op === 'apply');
+  assert.deepEqual(delivery.options, { documentId: 'frame-doc' });
+  assert.deepEqual(delivery.msg.fields, { password: 'fixture-pass' });
+  assert.equal((await f.operation('release', { entryToken: 'pick' })).status, 'cancelled');
+  await f.operation('query');
+  assert.equal(f.sent.at(-1).relayRef, 'opaque-hint');
+});
+
+test('navigation and invalidation while the native response is pending discard secrets', async () => {
+  for (const change of [
+    (f) => {
+      f.top.documentId = 'replacement';
+    },
+    (f) => {
+      f.frame.documentId = 'replacement';
+    },
+    (f) => {
+      f.broker.invalidate();
+    },
+  ]) {
+    const f = fixture();
+    await f.operation('query');
+    f.native.request = async (msg) => {
+      change(f);
+      return { type: 'released', requestId: msg.requestId, fields: { password: 'synthetic' } };
+    };
+    assert.equal((await f.operation('release', { entryToken: 'pick' })).status, 'cancelled');
+    assert.equal(
+      f.deliveries.some((d) => d.msg.op === 'apply'),
+      false,
+    );
+  }
+});
+
+test('an opaque or stale sender cannot query, and an over-broad response never reaches a page', async () => {
+  const f = fixture();
+  const real = f.sender.origin;
+  f.sender.origin = 'null';
+  assert.equal((await f.operation('query')).status, 'cancelled');
+  assert.equal(f.sent.length, 0);
+  f.sender.origin = real;
+  await f.operation('query');
+  f.native.request = async (msg) => ({
+    type: 'released',
+    requestId: msg.requestId,
+    fields: { password: 'synthetic', totp: '012345' },
+  });
+  assert.equal((await f.operation('release', { entryToken: 'pick' })).status, 'cancelled');
+  assert.equal(
+    f.deliveries.some((d) => d.msg.op === 'apply'),
+    false,
+  );
+});
+
+test('cross-origin confirmation is bound to the selected entry, request and actual target', async () => {
+  const f = fixture();
+  f.top.url = 'https://top.other.test';
+  await f.operation('query');
+  f.native.request = async (msg) => {
+    f.sent.push(msg);
+    return msg.confirmationToken
+      ? { type: 'released', requestId: msg.requestId, fields: { password: 'fixture' } }
+      : {
+          type: 'confirmOrigin',
+          requestId: msg.requestId,
+          confirmationToken: 'second-choice',
+          ...msg.context,
+        };
+  };
+  assert.equal(
+    (await f.operation('release', { entryToken: 'pick', confirmationToken: 'forged' })).status,
+    'cancelled',
+  );
+  const view = await f.operation('release', { entryToken: 'pick' });
+  assert.equal(view.status, 'confirmation');
+  assert.equal(view.targetOrigin, 'https://login.fixture.test');
+  assert.equal(
+    f.deliveries.some((d) => d.msg.op === 'apply'),
+    false,
+  );
+  assert.equal(
+    (await f.operation('release', { entryToken: 'pick', confirmationToken: 'second-choice' })).status,
+    'filled',
+  );
+});
+
+test('opaque top document cannot assert a normal top origin through its displayed URL', async () => {
+  const f = fixture();
+  const original = f.broker.browser.tabs.sendMessage;
+  f.broker.browser.tabs.sendMessage = async (id, msg, options) =>
+    msg.op === 'attest' ? { origin: 'null', documentId: f.top.documentId } : original(id, msg, options);
+  assert.equal((await f.operation('query')).status, 'cancelled');
+  assert.equal(f.sent.length, 0);
+});
+
+test('switching origin clears an iframe relay even when the new top origin equals the old frame', async () => {
+  const f = fixture();
+  f.top.url = 'https://outer.fixture.test';
+  await f.operation('query');
+  await f.operation('release', { entryToken: 'pick' });
+  f.broker.navigate(4, 0, 'https://login.fixture.test');
+  f.broker.navigate(4, 0, f.top.url);
+  await f.operation('query');
+  assert.equal(Object.hasOwn(f.sent.at(-1), 'relayRef'), false);
+});
+
+test('copying a code sends no credential data to the page', async () => {
+  const f = fixture();
+  const op = (name, extra = {}) => f.operation(name, { fieldSet: 'totp', intent: 'copyTotp', ...extra });
+  f.native.request = async (msg) =>
+    msg.type === 'query'
+      ? { type: 'candidates', requestId: msg.requestId, items: [{ entryToken: 'code-only', hasTotp: true }] }
+      : { type: 'copied', requestId: msg.requestId };
+  assert.equal((await op('query')).status, 'ready');
+  assert.equal((await op('release', { entryToken: 'code-only' })).status, 'copied');
+  assert.equal(
+    f.deliveries.some((d) => d.msg.op === 'apply'),
+    false,
+  );
+});
+
+test('locked query resumes with candidates and a separate click releases the password', async () => {
+  const f = fixture();
+  const original = f.native.request;
+  f.native.request = async (msg) =>
+    msg.type === 'query' ? { type: 'locked', requestId: msg.requestId } : original({ ...msg, type: 'query' });
+  assert.equal((await f.operation('query')).status, 'locked');
+  assert.equal((await f.operation('release', { entryToken: 'pick' })).status, 'cancelled');
+  assert.equal((await f.operation('unlock')).status, 'ready');
+  assert.equal(
+    f.deliveries.some((d) => d.msg.op === 'apply'),
+    false,
+  );
+});
+
+test('requesting another origin in the same tab forgets the previous account', async () => {
+  const f = fixture();
+  await f.operation('query');
+  await f.operation('release', { entryToken: 'pick' });
+  const original = f.frame.url;
+  f.sender.url = f.frame.url = 'https://elsewhere.fixture.test';
+  f.sender.origin = new URL(f.frame.url).origin;
+  await f.operation('query');
+  f.sender.url = f.frame.url = original;
+  f.sender.origin = new URL(original).origin;
+  await f.operation('query');
+  assert.equal(Object.hasOwn(f.sent.at(-1), 'relayRef'), false);
+});
