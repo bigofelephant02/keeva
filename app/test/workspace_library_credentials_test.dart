@@ -201,6 +201,27 @@ void main() {
     expect(api.released, [first]);
   });
 
+  testWidgets('密钥文件菜单用方向键选择，焦点回到触发器', (t) async {
+    await _openCredentials(t, api);
+    final trigger = find.descendant(
+      of: settingsKey('library-credentials-key-policy'),
+      matching: find.byType(KSelectionTrigger),
+    );
+    await t.ensureVisible(trigger);
+    await t.tap(trigger);
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(t.widget<KSelectionTrigger>(trigger).label, '更换密钥文件');
+    expect(
+      t.widget<KSelectionTrigger>(trigger).focusNode!.hasPrimaryFocus,
+      isTrue,
+    );
+    expect(api.submissions, isEmpty);
+  });
+
   testWidgets('仅更换密钥文件时，留空两个新密码框可保存', (t) async {
     final reference = BigInt.from(53);
     api.picks.add(

@@ -52,8 +52,6 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
   final _newFocus = FocusNode();
   final _confirmationFocus = FocusNode();
   final _keyFileFocus = FocusNode();
-  final _policyFocus = FocusNode();
-  bool _policyMenuOpen = false;
   var _policy = _LibraryKeyFilePolicy.keep;
   _LibraryKeyFile? _picked;
   String? _issue;
@@ -176,33 +174,23 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
       spacing: KSpace.settingsCredentialFieldGap,
       children: [
         Text('密钥文件', style: ui.style(ui.type.fieldLabel)),
-        KMenuAnchor(
-          childFocusNode: _policyFocus,
-          onOpen: () => setState(() => _policyMenuOpen = true),
-          onClose: () => setState(() => _policyMenuOpen = false),
-          builder: (context, menu) => KSelectionTrigger(
+        KOptionMenu<_LibraryKeyFilePolicy>(
+          value: _policy,
+          options: options,
+          onChanged: _changePolicy,
+          openOnArrow: _editable,
+          builder: (context, menu, focus) => KSelectionTrigger(
             label: label,
             semanticLabel: '密钥文件，$label',
             field: true,
             fullWidth: widget.compact,
-            open: _policyMenuOpen,
+            open: menu.isOpen,
             muted: !_editable,
-            focusNode: _policyFocus,
+            focusNode: focus,
             onPressed: _editable
                 ? (menu.isOpen ? menu.close : menu.open)
                 : null,
           ),
-          menuChildren: [
-            for (final option in options.entries)
-              KMenuRow(
-                label: option.value,
-                selected: _policy == option.key,
-                onPressed: () {
-                  _policyFocus.requestFocus();
-                  _changePolicy(option.key);
-                },
-              ),
-          ],
         ),
       ],
     );
@@ -384,7 +372,6 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
     _newFocus.dispose();
     _confirmationFocus.dispose();
     _keyFileFocus.dispose();
-    _policyFocus.dispose();
     super.dispose();
   }
 
