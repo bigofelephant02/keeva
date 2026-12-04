@@ -137,7 +137,7 @@ test('pairing starts on user request and a locked vault returns candidates witho
   assert.ok(!button('两端配对码一致'));
   button('刷新').emit('click');
   await settle();
-  button('唤醒 Keelune').emit('click');
+  button('打开 Keelune').emit('click');
   await settle();
   assert.ok(button('Fixture'));
   assert.deepEqual(actions, ['start', { code: '035718', pairingId: 'fixture-pair' }]);

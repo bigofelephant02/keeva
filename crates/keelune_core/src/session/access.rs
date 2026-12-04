@@ -958,7 +958,7 @@ impl Core {
                         reply.effects.push(Effect::KeychainGet {
                             account: q.account.clone(),
                             token,
-                            prompt: "确认身份以解锁密码库".into(),
+                            prompt: "解锁密码库".into(),
                         });
                         s.quick = Some(PendingQuick::Unlock {
                             token,

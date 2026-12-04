@@ -1157,9 +1157,8 @@ class _SaveBlockBanner extends StatelessWidget {
     final message = switch ((kind, onDiscard != null)) {
       (SaveBlockKindView.externalModification, true) => '密码库已被其他应用修改。密码库未被覆盖。',
       (SaveBlockKindView.outcomeUncertain, true) => '无法确认本次保存是否写入文件。草稿已保留。',
-      (SaveBlockKindView.externalModification, false) =>
-        '密码库已被其他应用修改。应用已暂停保存。重新加载后可继续。',
-      (SaveBlockKindView.outcomeUncertain, false) => '无法确认上次保存结果。请重新加载最新库。',
+      (SaveBlockKindView.externalModification, false) => '密码库已被其他应用修改。',
+      (SaveBlockKindView.outcomeUncertain, false) => '无法确认上次保存结果。',
     };
     return Container(
       key: const Key('workspace-save-block'),
@@ -1189,7 +1188,7 @@ class _SaveBlockBanner extends StatelessWidget {
             runSpacing: KSpace.sm,
             children: [
               KButton(
-                '重新加载最新库',
+                '重新加载密码库',
                 kind: KButtonKind.tonal,
                 onPressed: busy ? null : onReload,
               ),

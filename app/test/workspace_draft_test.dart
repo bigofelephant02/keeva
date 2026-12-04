@@ -347,7 +347,7 @@ void main() {
     await t.pump();
     await t.tap(done);
     await t.pumpAndSettle();
-    final error = find.text('请检查密钥或配置链接');
+    final error = find.text('密钥或配置链接格式无效');
     await t.ensureVisible(error);
     expect(error.hitTestable(), findsOneWidget);
     expect(done.hitTestable(), findsOneWidget);

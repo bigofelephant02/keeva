@@ -558,20 +558,28 @@ class _WorkspaceStructureTaskState extends State<_WorkspaceStructureTask> {
       );
     }
     final ui = KUi.of(context);
+    final retrySave =
+        preview != null &&
+        preview.destination != StructureDestinationKindView.choose;
     return KDialogShell(
-      title: _saving ? '正在保存…' : '分组与条目',
+      title: _saving
+          ? '正在保存…'
+          : _issue == null
+          ? '分组与条目'
+          : retrySave
+          ? '保存失败'
+          : '操作失败',
       compact: widget.compact,
       showClose: false,
       footer: _footerActions([
         _cancelButton(),
         if (_issue != null && preview != null)
           KButton(
-            '重试',
+            retrySave ? '重试保存' : '重试读取分组',
             kind: KButtonKind.primary,
-            onPressed:
-                preview.destination == StructureDestinationKindView.choose
-                ? _loadTargets
-                : () => _submit(destination: _submittedDestination),
+            onPressed: retrySave
+                ? () => _submit(destination: _submittedDestination)
+                : _loadTargets,
           ),
       ]),
       child: Text(

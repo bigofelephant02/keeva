@@ -337,7 +337,7 @@ void main() {
     );
     final feedback = find
         .ancestor(
-          of: find.text('密码库已被其他应用修改。请重新加载最新库。'),
+          of: find.text('密码库已被其他应用修改。'),
           matching: find.byType(DecoratedBox),
         )
         .first;

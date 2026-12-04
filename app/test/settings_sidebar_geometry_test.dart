@@ -18,7 +18,7 @@ void main() {
     final next = category('security');
     final firstLabel = tester.getRect(find.text('外观'));
     final appHeading = tester.getRect(find.text('应用'));
-    final vaultHeading = tester.getRect(find.textContaining('当前库 ·'));
+    final vaultHeading = tester.getRect(find.textContaining('当前密码库 ·'));
     final lastApp = category('diagnostics');
     final firstVault = category('general');
 

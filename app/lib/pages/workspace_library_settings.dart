@@ -101,6 +101,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
       return await _confirmation.ask(
         context,
         title: '放弃未完成的修改并$action？',
+        detail: '未保存的修改将丢失。',
         cancel: '继续编辑',
         action: '放弃修改并$action',
         danger: true,
@@ -373,7 +374,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
         throw saveIssue(events);
       }
       _retryEdit = null;
-      if (mounted) showToast(context, '已保存库设置', tone: KToastTone.success);
+      if (mounted) showToast(context, '已保存密码库设置', tone: KToastTone.success);
     } on DraftSaveIssueView catch (issue) {
       if (issue == DraftSaveIssueView.readbackUnavailable) {
         await host.notifyChanged();
@@ -548,12 +549,12 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
         _librarySaveFeedback(
           ui,
           block == SaveBlockKindView.externalModification
-              ? '密码库已被其他应用修改。请重新加载最新库。'
-              : '无法确认上次保存结果。请重新加载最新库。',
+              ? '密码库已被其他应用修改。'
+              : '无法确认上次保存结果。',
         ),
         _libraryRecoveryAction(
           KButton(
-            '重新加载最新库',
+            '重新加载密码库',
             key: const Key('library-settings-reload'),
             onPressed: _busy ? null : _reload,
           ),

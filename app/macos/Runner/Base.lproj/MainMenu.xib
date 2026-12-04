@@ -100,7 +100,7 @@
                                     <action selector="selectCommand:" target="Voe-Tx-rLC" id="vaultSettings-action"/>
                                 </connections>
                             </menuItem>
-                            <menuItem identifier="reload" title="重新加载最新库" id="reload-item">
+                            <menuItem identifier="reload" title="重新加载密码库" id="reload-item">
                                 <connections>
                                     <action selector="selectCommand:" target="Voe-Tx-rLC" id="reload-action"/>
                                 </connections>

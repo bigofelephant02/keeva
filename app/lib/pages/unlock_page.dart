@@ -414,7 +414,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   void _startCreate() => widget.onCreate();
   Widget _access(BuildContext context) {
     final ui = KUi.of(context);
-    final c = ui.colors;
     final current = widget.view.target;
     final issue = widget.view.issue;
     final passwordError =
@@ -434,7 +433,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
       ).heading,
       _ => '解锁密码库',
     };
-    final secondary = ui.style(ui.type.body, color: c.onSurfaceVariant);
     return _AccessCard(
       reserveKeyboardToast: true,
       child: Column(
@@ -448,8 +446,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             showMark: _introDone(context),
           ),
           if (current == null) ...[
-            const SizedBox(height: KSpace.sm),
-            Text('管理本地密码库', textAlign: TextAlign.center, style: secondary),
             // 有历史时显示库选择器（docs/ui.md「欢迎与解锁」）。
             if (_recent.isNotEmpty) ...[
               const SizedBox(height: KSpace.lg),
@@ -527,7 +523,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             ] else
               const SizedBox(height: KSpace.md),
             KButton(
-              _busy ? '正在解锁' : '解锁',
+              _busy ? '正在解锁…' : '解锁',
               key: const Key('unlock'),
               kind: KButtonKind.primary,
               layout: KButtonLayout.form,
@@ -999,21 +995,9 @@ class _RecoveryCard extends StatelessWidget {
             ),
             const SizedBox(width: KSpace.md),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    copy.title,
-                    style: ui
-                        .style(ui.type.control, color: ink)
-                        .copyWith(fontWeight: KTypeTokens.semibold),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    copy.description,
-                    style: ui.style(ui.type.caption, color: ink),
-                  ),
-                ],
+              child: Text(
+                copy.description,
+                style: ui.style(ui.type.body, color: ink),
               ),
             ),
           ],

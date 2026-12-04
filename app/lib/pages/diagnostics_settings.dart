@@ -86,7 +86,7 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
       _status = diagnosticStatus();
       _feedback = switch (_status.lastExport) {
         DiagnosticExportOutcomeView_Succeeded() => '已导出诊断日志。',
-        DiagnosticExportOutcomeView_Cancelled() => '已取消导出。',
+        DiagnosticExportOutcomeView_Cancelled() => null,
         DiagnosticExportOutcomeView_OutcomeUncertain() ||
         null => '无法确认导出结果，请检查目标文件。',
         DiagnosticExportOutcomeView_Failed(:final field0) => _exportError(
@@ -115,7 +115,7 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
     if (!confirmed) return;
     try {
       clearDiagnosticLogs();
-      _feedback = '已清除诊断日志。';
+      _feedback = null;
     } on DiagnosticClearErrorView catch (error) {
       _feedback = error == DiagnosticClearErrorView.busy
           ? '日志操作正在进行，请稍后重试。'
@@ -146,7 +146,7 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
                 focusNode: _recordingFocus,
                 fill: Colors.transparent,
                 title: '记录诊断日志',
-                subtitle: '仅在本机记录脱敏事件。日志省略密码、文件名和路径。',
+                subtitle: '仅在本机记录，不包含密码、文件名和路径。',
                 value: _status.enabled,
                 onChanged: _toggle,
               ),

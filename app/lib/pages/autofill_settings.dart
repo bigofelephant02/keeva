@@ -56,7 +56,7 @@ class _AutofillSettingsState extends State<AutofillSettings> {
       context,
       title: authorized ? '撤销 Chrome 清单目录授权？' : '授权 Chrome 清单目录？',
       subject: _chromeDirectory,
-      detail: authorized ? '重新授权后可继续自动填充。' : '在系统面板中选择此目录，供 Keelune 写入连接清单。',
+      detail: authorized ? '撤销后将暂停自动填充，重新授权后可恢复。' : '授权后 Keelune 可在此目录写入连接清单。',
       action: authorized ? '撤销授权' : '授权此目录',
       danger: authorized,
     );
@@ -100,11 +100,10 @@ class _AutofillSettingsState extends State<AutofillSettings> {
     final view = autofillView();
     final busy = _running || view.busy;
     final status = switch ((view.enabled, view.authorized, view.listening)) {
-      (_, _, _) when busy => '正在更新本机连接服务…',
-      (_, _, true) => '本机连接服务已启动。',
-      (false, _, _) => '本机连接服务已停止。',
+      (_, _, _) when busy => '正在更新自动填充服务…',
+      (_, _, true) || (false, _, _) => null,
       (true, false, _) => '请授权 Chrome 清单目录。',
-      _ => '本机连接服务尚未启动。',
+      _ => '自动填充服务尚未启动。',
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -160,7 +159,7 @@ class _AutofillSettingsState extends State<AutofillSettings> {
               if (view.clientIds.isEmpty)
                 _AutofillRow(
                   title: !view.listening
-                      ? '启动本机服务后可查看已配对的客户端。'
+                      ? '启动自动填充服务后可查看已配对的客户端。'
                       : view.issue is AutofillIssueView_SecureStore || view.busy
                       ? '已配对的客户端列表暂不可用。'
                       : '暂无已配对的客户端。',
@@ -188,8 +187,8 @@ class _AutofillSettingsState extends State<AutofillSettings> {
       FileErrorView.unsupported => '此系统不支持清单目录操作。',
       _ => '无法更新 Chrome 连接清单。',
     },
-    AutofillIssueView_SecureStore() => '无法访问本机安全存储。',
-    AutofillIssueView_Connection() => '无法连接本机自动填充服务。',
+    AutofillIssueView_SecureStore() => '无法访问系统钥匙串。',
+    AutofillIssueView_Connection() => '无法连接自动填充服务。',
   };
 }
 
@@ -220,7 +219,6 @@ class _PairedClientRowState extends State<_PairedClientRow> {
     final onRevoke = widget.onRevoke;
     return _AutofillRow(
       title: label,
-      detail: '已配对',
       action: KButton(
         '撤销配对',
         key: ValueKey('autofill-revoke-$id'),

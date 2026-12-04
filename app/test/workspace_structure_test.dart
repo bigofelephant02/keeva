@@ -367,6 +367,13 @@ void main() {
       final style = t.widget<Text>(issue).style;
       expect(style?.color, ui.colors.error);
       expect(style?.fontSize, ui.type.caption.size);
+      if (!insidePicker) {
+        expect(find.text('操作失败'), findsOneWidget);
+        api.failDestination = false;
+        await t.tap(find.text('重试读取分组'));
+        await t.pumpAndSettle();
+        expect(workspaceKey('workspace-structure-select'), findsOneWidget);
+      }
     });
   }
 
