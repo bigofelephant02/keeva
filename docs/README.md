@@ -23,7 +23,6 @@
 | [窗口与安全区](ui.md#窗口与安全区)、[系统菜单](ui.md#macos-系统菜单)、[常驻菜单与关窗](ui.md#常驻菜单与关窗) | 桌面和手机走查、命令与快捷键状态、关窗和退出 |
 | [统一 H5](../design/keelune-review.html)、[设计稿说明](design/README.md) | 跨页设计稿与走查路径 |
 | [iOS 间距参考](design/ios-spacing.md) | 手机布局与间距的设计参考 |
-| [欢迎页与解锁页 H5 对照清单](design/access-h5-checklist.md) | 逐项对照与验收证据 |
 | [Flutter 应用](../app/README.md) | 页面、共享控件、Rust 绑定与 macOS 宿主的接入位置 |
 
 ## 目录约定
@@ -37,7 +36,7 @@
 | `docs/adr/` | 架构决策记录。需要记录第一项决策时创建。 |
 | 各包的 `README.md` | 本包职责、入口与接入方式。 |
 | [design/](../design/) | 统一 H5 设计稿、设计令牌与品牌图 |
-| [handoff/](../handoff/) | 跨会话交接材料 |
+| `handoff/` | 用户要求交接材料时创建此目录 |
 | [tools/](../tools/) | 开发、生成与检查脚本 |
 
 新版 Rust 包包括 `keelune_core`、`keelune_facade` 和 `keelune_platform`。包文档随实际代码补充。
