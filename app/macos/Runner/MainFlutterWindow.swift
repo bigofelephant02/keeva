@@ -310,6 +310,7 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
     events = FlutterEventChannel(name: "keelune/platform/events", binaryMessenger: messenger)
     self.window = window
     super.init()
+    SecureKeyboardGuard.shared.attach(window)
     methods.setMethodCallHandler { [weak self] call, result in
       self?.handle(call, result) ?? result(FlutterMethodNotImplemented)
     }
@@ -319,6 +320,14 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
   private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
     let args = call.arguments as? [String: Any] ?? [:]
     switch call.method {
+    case "setSecureInputActive":
+      guard let window, let value = args["active"] as? NSNumber,
+            CFGetTypeID(value) == CFBooleanGetTypeID() else { return result(invalid()) }
+      let status = SecureKeyboardGuard.shared.setActive(value.boolValue, for: window)
+      if status != noErr {
+        return result(FlutterError(code: "secure_input_failed", message: nil, details: Int(status)))
+      }
+      result(nil)
     case "setMenuItems":
       guard let items = args["items"] as? [[String: Any]] else { return result(invalid()) }
       var references: [String: String] = [:]
@@ -659,6 +668,7 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
   }
 
   func prepareToClose(windowOnly: Bool, completion: @escaping () -> Void) {
+    if let window { SecureKeyboardGuard.shared.detach(window) }
     let reply = CloseReplyOnce { [self] _ in
       _ = onCancel(withArguments: nil)
       methods.setMethodCallHandler(nil)

@@ -125,6 +125,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                       error: _submitted ? _masterError : null,
                       onChanged: _updateStrength,
                       onSubmitted: (_) => _confirmFocus.requestFocus(),
+                      sensitive: true,
                       obscure: !_revealMaster || widget.busy,
                       enabled: !widget.busy,
                       trailing: KIconAction(
@@ -155,6 +156,7 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                       onChanged: (_) {
                         if (_submitted) setState(() {});
                       },
+                      sensitive: true,
                       obscure: !_revealConfirm || widget.busy,
                       enabled: !widget.busy,
                       trailing: KIconAction(

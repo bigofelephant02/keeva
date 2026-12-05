@@ -283,7 +283,12 @@ class _KeeluneAppState extends State<KeeluneApp> {
             insets: _windowInsets,
             onStartWindowDrag: widget.platform.startWindowDrag,
             onTitlebarDoubleClick: widget.platform.performTitlebarDoubleClick,
-            child: KFocusVisibility(child: child!),
+            child: defaultTargetPlatform == TargetPlatform.macOS
+                ? KSecureInputScope(
+                    setActive: widget.platform.setSecureInputActive,
+                    child: KFocusVisibility(child: child!),
+                  )
+                : KFocusVisibility(child: child!),
           ),
         ),
       ),

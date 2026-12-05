@@ -136,6 +136,7 @@ class _LibraryCredentialsFormState extends State<_LibraryCredentialsForm> {
           controller: controller,
           focusNode: focusNode,
           enabled: _editable,
+          sensitive: true,
           obscure: !visible,
           trailing: KIconAction(
             key: Key('toggle-$key-visibility'),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +12,76 @@ class KTextHistoryChanged extends Notification {
   const KTextHistoryChanged();
 }
 
+/// Publishes the editable sensitive focus of one Flutter engine.
+class KSecureInputScope extends StatefulWidget {
+  const KSecureInputScope({
+    super.key,
+    required this.setActive,
+    required this.child,
+  });
+
+  final Future<void> Function(bool) setActive;
+  final Widget child;
+
+  @override
+  State<KSecureInputScope> createState() => _KSecureInputScopeState();
+}
+
+class _KSecureInputScopeState extends State<KSecureInputScope> {
+  final _focusedFields = <_KInputSurfaceState>{};
+  bool _requested = false;
+  bool _scheduled = false;
+
+  void update(_KInputSurfaceState field, bool active) {
+    final changed = active
+        ? _focusedFields.add(field)
+        : _focusedFields.remove(field);
+    if (!changed || _scheduled) return;
+    _scheduled = true;
+    // Both fields receive focus notifications during a single transfer.
+    scheduleMicrotask(() {
+      _scheduled = false;
+      if (mounted) _publish();
+    });
+  }
+
+  void _publish() {
+    final active = _focusedFields.isNotEmpty;
+    if (_requested == active) return;
+    _requested = active;
+    unawaited(widget.setActive(active));
+  }
+
+  @override
+  void didUpdateWidget(KSecureInputScope old) {
+    super.didUpdateWidget(old);
+    if (old.setActive != widget.setActive && _requested) {
+      unawaited(old.setActive(false));
+      _requested = false;
+      _publish();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_requested) unawaited(widget.setActive(false));
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _SecureInputOwner(owner: this, child: widget.child);
+}
+
+class _SecureInputOwner extends InheritedWidget {
+  const _SecureInputOwner({required this.owner, required super.child});
+
+  final _KSecureInputScopeState owner;
+
+  @override
+  bool updateShouldNotify(_SecureInputOwner old) => owner != old.owner;
+}
+
 /// 输入框外框：底色、描边、高度与内边距都由这里决定。
 /// 里面的文字编辑用无装饰的 TextField，MD3 的标签、提示行和内边距不参与布局。
 class KInputSurface extends StatefulWidget {
@@ -19,6 +90,7 @@ class KInputSurface extends StatefulWidget {
     required this.controller,
     this.focusNode,
     this.obscure = false,
+    this.sensitive = false,
     this.enabled = true,
     this.autofocus = false,
     this.error = false,
@@ -39,7 +111,7 @@ class KInputSurface extends StatefulWidget {
 
   final TextEditingController controller;
   final FocusNode? focusNode;
-  final bool obscure, enabled, autofocus, error, readOnly;
+  final bool obscure, sensitive, enabled, autofocus, error, readOnly;
   final String? hint, semanticLabel;
   final TextInputType? keyboardType;
   final TextAlign textAlign;
@@ -59,6 +131,7 @@ class KInputSurface extends StatefulWidget {
 
 class _KInputSurfaceState extends State<KInputSurface> {
   final _history = UndoHistoryController();
+  _KSecureInputScopeState? _secureInput;
   FocusNode? _own;
   FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
 
@@ -70,15 +143,40 @@ class _KInputSurfaceState extends State<KInputSurface> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final owner = context
+        .dependOnInheritedWidgetOfExactType<_SecureInputOwner>()
+        ?.owner;
+    if (_secureInput != owner) {
+      _secureInput?.update(this, false);
+      _secureInput = owner;
+      _updateSecureInput();
+    }
+  }
+
+  void _updateSecureInput() => _secureInput?.update(
+    this,
+    widget.sensitive &&
+        widget.enabled &&
+        !widget.readOnly &&
+        _focus.hasPrimaryFocus,
+  );
+
+  @override
   void didUpdateWidget(KInputSurface old) {
     super.didUpdateWidget(old);
     if (old.focusNode != widget.focusNode) {
       (old.focusNode ?? _own)?.removeListener(_changed);
       _focus.addListener(_changed);
     }
+    _updateSecureInput();
   }
 
-  void _changed() => setState(() {});
+  void _changed() {
+    _updateSecureInput();
+    setState(() {});
+  }
 
   void _historyChanged() {
     if (_focus.hasFocus) const KTextHistoryChanged().dispatch(context);
@@ -86,6 +184,7 @@ class _KInputSurfaceState extends State<KInputSurface> {
 
   @override
   void dispose() {
+    _secureInput?.update(this, false);
     _history.dispose();
     _focus.removeListener(_changed);
     _own?.dispose();
@@ -299,6 +398,7 @@ class KField extends StatelessWidget {
     this.error,
     this.hint,
     this.obscure = false,
+    this.sensitive = false,
     this.enabled = true,
     this.autofocus = false,
     this.trailing,
@@ -314,7 +414,7 @@ class KField extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode? focusNode;
   final String? error, hint;
-  final bool obscure, enabled, autofocus;
+  final bool obscure, sensitive, enabled, autofocus;
   final Widget? trailing;
 
   /// 输入框外的同行操作，与输入框垂直居中。
@@ -336,6 +436,7 @@ class KField extends StatelessWidget {
       controller: controller,
       focusNode: focusNode,
       obscure: obscure,
+      sensitive: sensitive,
       enabled: enabled,
       autofocus: autofocus,
       error: error != null,

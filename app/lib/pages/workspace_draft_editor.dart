@@ -539,6 +539,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
         readOnly: _busy,
         label: '条目标题',
         focus: _titleFocus,
+        sensitive: title.isProtected,
         obscure: title.isProtected,
         grow: !title.isProtected,
         invalid: _titleIssue != null,

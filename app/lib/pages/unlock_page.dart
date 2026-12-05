@@ -494,6 +494,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               fieldKey: const Key('password'),
               controller: _password,
               focusNode: _passwordFocus,
+              sensitive: true,
               obscure: !_revealPassword || !acceptsPassword,
               autofocus: true,
               enabled: acceptsPassword,

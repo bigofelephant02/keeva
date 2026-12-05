@@ -175,7 +175,7 @@ extension on _WorkspaceDraftEditorState {
       title: _draft.hasTotp ? '更换验证码' : '设置验证码',
       field: '密钥或配置链接',
       action: _draft.hasTotp ? '更换' : '添加',
-      obscure: true,
+      sensitive: true,
       onClose: close,
       onSubmit: (value) => _apply(
         DraftChangeView(kind: DraftChangeKindView.setTotp, text: value),
@@ -488,11 +488,11 @@ class _DraftTextPrompt extends StatefulWidget {
     required this.action,
     required this.onClose,
     required this.onSubmit,
-    this.obscure = false,
+    this.sensitive = false,
   });
 
   final String title, field, action;
-  final bool obscure;
+  final bool sensitive;
   final VoidCallback onClose;
   final bool Function(String) onSubmit;
 
@@ -555,7 +555,8 @@ class _DraftTextPromptState extends State<_DraftTextPrompt> {
       controller: _input,
       reserveValidationSpace: false,
       autofocus: true,
-      obscure: widget.obscure,
+      sensitive: widget.sensitive,
+      obscure: widget.sensitive,
       error: _error ? '${widget.field}格式无效' : null,
       onChanged: (_) => setState(() => _error = false),
       onSubmitted: (_) => _submit(),
