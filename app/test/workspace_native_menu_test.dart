@@ -6,6 +6,7 @@ import 'package:flutter/services.dart'
     show LogicalKeyboardKey, MethodCall, MethodChannel, MissingPluginException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/app_shell.dart';
+import 'package:keelune/pages/native_menu.dart';
 import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/menu.dart';
 import 'package:keelune/src/rust/api/session.dart';
@@ -192,6 +193,46 @@ void main() {
     expect(context.entry, recycledWorkspaceEntry.id);
   });
 
+  testWidgets('无帧时合并原生菜单刷新', (t) async {
+    await setupMenu(t);
+    final menu = t.state<NativeMenuHostState>(find.byType(NativeMenuHost));
+    reports.clear();
+    menu.queueRefresh();
+    menu.queueRefresh();
+    await t.idle();
+    expect(reports, hasLength(1));
+  });
+
+  testWidgets('无帧时同步其他窗口的锁定状态，随后打开生成器', (t) async {
+    await setupMenu(t);
+    expect(api.menuContexts.last.session, isNotNull);
+    reports.clear();
+    api.phase = AccessPhase.locked;
+    api.menuItems = const [
+      BoundMenuItemView(id: 'generator', enabled: true, reference: 'R-24'),
+    ];
+    api.menuResults['R-24'] = () => const MenuResultView(
+      action: 'generator',
+      reply: ReplyView(
+        changed: false,
+        effects: [EffectView.activateWindow()],
+        events: [],
+      ),
+    );
+    events.success({'event': 'stateChanged'});
+    await t.idle();
+    expect(reports, isNotEmpty);
+    expect(api.menuContexts.last.session, isNull);
+    final item = (reports.last['items'] as List).cast<Map>().single;
+    expect(item['enabled'], isTrue);
+    events.success({'event': 'menuSelected', 'item': item['reference']});
+    await t.idle();
+    expect(calls.where((c) => c.method == 'activateWindow'), hasLength(1));
+    expect(api.menuExecutions.single.context.session, isNull);
+    await t.pumpAndSettle();
+    expect(workspaceKey('generator-close').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('前台生成器阻止后台命令，锁定后释放面板和选择', (t) async {
     api.menuItems = const [
       BoundMenuItemView(id: 'generator', enabled: true, reference: 'R-34'),
@@ -209,6 +250,9 @@ void main() {
     expect(api.began, isEmpty);
     final host = t.widget<AppShell>(find.byType(AppShell)).host;
     await host.run(api.crateApiSessionLock());
+    await t.idle();
+    expect(api.menuContexts.last.modal, isFalse);
+    expect(api.menuContexts.last.session, isNull);
     await t.pumpAndSettle();
     expect(workspaceKey('generator-close'), findsNothing);
     expect(workspaceKey('password'), findsOneWidget);

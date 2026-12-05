@@ -34,6 +34,33 @@ class MenuWindow: NSWindow {
     applyScreenCaptureProtection()
   }
 
+  static func statusBarIcon() -> NSImage {
+    let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+      guard let context = NSGraphicsContext.current?.cgContext else { return false }
+      context.beginTransparencyLayer(auxiliaryInfo: nil)
+      context.setFillColor(NSColor.black.cgColor)
+      let tile = CGRect(x: 1, y: 1, width: 16, height: 16)
+      context.addPath(CGPath(roundedRect: tile, cornerWidth: 4, cornerHeight: 4, transform: nil))
+      context.fillPath()
+
+      context.setBlendMode(.destinationOut)
+      context.setStrokeColor(NSColor.black.cgColor)
+      context.setLineWidth(2.2)
+      context.setLineCap(.round)
+      context.setLineJoin(.round)
+      context.move(to: CGPoint(x: 7.5, y: 13.5))
+      context.addLine(to: CGPoint(x: 5.5, y: 4.5))
+      context.move(to: CGPoint(x: 12.5, y: 12.5))
+      context.addLine(to: CGPoint(x: 7, y: 9))
+      context.addLine(to: CGPoint(x: 12, y: 4.5))
+      context.strokePath()
+      context.endTransparencyLayer()
+      return true
+    }
+    image.isTemplate = true
+    return image
+  }
+
   static func permitsStatusAction(_ id: String, in windows: [MenuWindow]) -> Bool {
     windows.allSatisfy { !$0.isVisible || $0.menuReferences[id] != nil }
   }

@@ -90,6 +90,7 @@ class AppShellState extends State<AppShell> {
       if (wasUnlocked && _view.phase != AccessPhase.unlocked) {
         _dismissSettings();
       }
+      _nativeMenu.currentState?.queueRefresh();
     });
     _events = widget.host.events.listen(_onEvent);
     if (defaultTargetPlatform == TargetPlatform.macOS) {
@@ -236,9 +237,11 @@ class AppShellState extends State<AppShell> {
       case EventView_Locked(:final reason):
         KStatusToast.dismiss(context);
         _dismissSettings();
-        setState(_resetForms);
-        // A hidden main window does not schedule Flutter frames.
-        unawaited(_nativeMenu.currentState?.publish());
+        setState(() {
+          _view = accessView();
+          _resetForms();
+        });
+        _nativeMenu.currentState?.queueRefresh();
         final message = lockReasonText(reason);
         if (message != null) {
           KStatusToast.show(context, message);

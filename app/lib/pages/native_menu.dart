@@ -124,14 +124,14 @@ class NativeMenuHostState extends State<NativeMenuHost> {
   void queueRefresh() {
     if (!mounted || _queued || !_native) return;
     _queued = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    // A hidden macOS window receives menu commands without rendering frames.
+    scheduleMicrotask(() {
       _queued = false;
-      if (mounted) unawaited(publish());
+      if (mounted) unawaited(_publish());
     });
-    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  Future<void> publish() async {
+  Future<void> _publish() async {
     if (!mounted || !_native) return;
     final snapshot = menuSnapshot(context: _context());
     final publish = widget.platform.setMenuItems(
@@ -148,7 +148,7 @@ class NativeMenuHostState extends State<NativeMenuHost> {
   Future<void> _onCommand(String reference) async {
     if (!mounted) return;
     if (reference == 'menuOpened') {
-      await publish();
+      await _publish();
       return;
     }
     final result = menuExecute(reference: reference, context: _context());
@@ -159,7 +159,7 @@ class NativeMenuHostState extends State<NativeMenuHost> {
     }
     if (!mounted) return;
     if (action == null) {
-      await publish();
+      await _publish();
       return;
     }
     if (action.startsWith('text')) {

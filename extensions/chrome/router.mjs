@@ -55,12 +55,12 @@ export function createRouter(browser, broker, channel, readAppearance) {
     const tabId = await activeTab();
     const key = msg.contextKey;
     let target = popups.get(key);
+    const pair = msg.op === 'open' || (msg.op === 'retry' && msg.pair === true);
     const opening = msg.op === 'open' || (!target && msg.op === 'retry');
     if (opening) {
       if (target) popups.delete(key);
       target = await choose(tabId).catch(() => null);
       if (!target) {
-        const pair = msg.op === 'open';
         const state = await channel.connect({ pair });
         const view = state.status === 'ready' ? { status: 'unsupported' } : connectionView(state, pair);
         return { ...view, appearance: await readAppearance() };
@@ -78,7 +78,7 @@ export function createRouter(browser, broker, channel, readAppearance) {
     return deliver(target, {
       op: 'popup',
       command: opening ? 'open' : msg.op,
-      pair: msg.op === 'open',
+      pair,
       contextKey: key,
       intent: msg.intent,
       search: msg.search,

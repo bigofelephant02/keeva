@@ -232,12 +232,13 @@ test('an already applied selection cannot write into a form again', async () => 
 });
 
 
-test('shortcut, search and retry queries keep authorization prompts silent', async () => {
+test('only an explicit connection retry can request authorization after a shortcut', async () => {
   const page = documentPort();
   await page.documentMessage({ op: 'shortcut' });
   await settle();
   await page.options.query({ search: 'fixture' });
   await page.options.retry();
+  await page.options.retry({ pair: true });
   assert.deepEqual(page.sent.filter(message => message.op === 'query').map(message => message.pair),
-    [false, false, false]);
+    [false, false, false, true]);
 });

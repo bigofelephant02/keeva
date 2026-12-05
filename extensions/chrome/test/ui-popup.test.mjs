@@ -34,11 +34,13 @@ test('the action popup binds every request to the same opening and closes it on 
   await settle();
   await p.options.query({ search: 'fixture' });
   await p.options.release({ entryToken: 'fixture-token', intent: 'copyTotp' });
+  await p.options.retry({ pair: true });
   p.hide({ isTrusted: true });
-  assert.deepEqual(p.messages.map(message => message.op), ['open', 'query', 'release', 'close']);
+  assert.deepEqual(p.messages.map(message => message.op), ['open', 'query', 'release', 'retry', 'close']);
   assert.ok(p.messages.every(message => message.action === 'popup' && message.contextKey === 'fixture-context'));
   assert.equal(p.messages[1].search, 'fixture');
   assert.equal(p.messages[2].entryToken, 'fixture-token');
+  assert.equal(p.messages[3].pair, true);
 });
 
 test('worker cancellation replaces a pending popup open and tab senders cannot change it', async () => {
