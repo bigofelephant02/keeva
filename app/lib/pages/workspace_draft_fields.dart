@@ -51,6 +51,7 @@ class _DraftText extends StatefulWidget {
     required this.unaccepted,
     required this.nextEditGroup,
     this.focus,
+    this.sensitive = false,
     this.obscure = false,
     this.grow = false,
     this.readOnly = false,
@@ -61,7 +62,7 @@ class _DraftText extends StatefulWidget {
 
   final Object identity;
   final String accepted, label;
-  final bool obscure, grow, readOnly, invalid, title;
+  final bool sensitive, obscure, grow, readOnly, invalid, title;
   final bool Function(String, BigInt) onInput;
   final void Function(Object, bool) unaccepted;
   final BigInt Function() nextEditGroup;
@@ -174,6 +175,7 @@ class _DraftTextState extends State<_DraftText> {
   Widget build(BuildContext context) => KInputSurface(
     controller: _controller,
     focusNode: _focus,
+    sensitive: widget.sensitive,
     obscure: widget.obscure,
     readOnly: widget.readOnly,
     grow: widget.grow,
@@ -291,6 +293,7 @@ class _DraftFieldRow extends StatelessWidget {
       label: label,
       accepted: field.value,
       readOnly: readOnly,
+      sensitive: secret,
       obscure: secret && !revealed,
       grow: name == 'Notes',
       unaccepted: onLocalInput,

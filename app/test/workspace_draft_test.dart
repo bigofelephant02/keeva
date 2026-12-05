@@ -652,6 +652,26 @@ void main() {
     expect(tone(workspaceKey('entry-$id')), draftTone);
   });
 
+  testWidgets('密码保护标记关闭后，显示密码仍使用敏感输入', (t) async {
+    final draft = api.crateApiWorkspaceDraftWorkspaceBeginDraft(
+      session: 'session',
+      entryId: 'synthetic',
+    );
+    api.current = draftProjection(
+      draft,
+      fields: [draftField('Title', '合成标题'), draftField('Password', '合成密码')],
+    );
+    await mountWorkspace(t, api);
+    KInputSurface input(String key) => t.widget<KInputSurface>(
+      inside(workspaceKey(key), find.byType(KInputSurface)),
+    );
+    expect(input('workspace-draft-title').sensitive, isFalse);
+    expect(input('draft-field-Password').sensitive, isTrue);
+    await tapWorkspace(t, 'draft-reveal-Password');
+    expect(input('draft-field-Password').obscure, isFalse);
+    expect(input('draft-field-Password').sensitive, isTrue);
+  });
+
   testWidgets('受保护的草稿标题不产生可见首字', (t) async {
     final draft = api.crateApiWorkspaceDraftWorkspaceBeginDraft(
       session: 'session',

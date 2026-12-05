@@ -88,11 +88,13 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(feedback, findsOneWidget);
+    expect(t.widget<KInputSurface>(control('password')).sensitive, isTrue);
     await t.enterText(control('password'), 'synthetic-a');
     await t.tap(control('toggle-password-visibility'));
     await t.pump();
     expect(feedback, findsNothing);
     expect(editor(t).obscureText, isFalse);
+    expect(t.widget<KInputSurface>(control('password')).sensitive, isTrue);
     await showAccess(t, locked(other), intents.add);
     await t.pumpAndSettle();
     expect(editor(t).controller.text.isEmpty, isTrue);

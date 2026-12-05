@@ -173,6 +173,9 @@ class PlatformChannel {
   /// 全应用共用一个原生订阅；系统事件与拖入按类型分流。
   static final Stream<Object?> _stream = _events.receiveBroadcastStream();
 
+  Future<void> setSecureInputActive(bool active) =>
+      _methods.invokeMethod<void>('setSecureInputActive', {'active': active});
+
   Future<String> applicationSupportDirectory() async =>
       (await _methods.invokeMethod<String>('applicationSupportDirectory'))!;
 

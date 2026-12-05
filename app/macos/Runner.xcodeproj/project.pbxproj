@@ -23,9 +23,12 @@
 /* Begin PBXBuildFile section */
 		293CD5FEDE11402D965F216A /* AppCloseRequests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DAF5943473A43DE91EC1653 /* AppCloseRequests.swift */; };
 		44DF8AF62BA04C98AC1F5AFE /* MenuWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D2BF851C55E46A6A5771045 /* MenuWindow.swift */; };
+		A21A1E20904442E78B6EC4FE /* SecureKeyboardGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ACA437BBD834319A1FE29B4 /* SecureKeyboardGuard.swift */; };
 		2FD65CD4DD32449BA6E30749 /* AppCloseRequests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DAF5943473A43DE91EC1653 /* AppCloseRequests.swift */; };
 		2831B27D65294DC3AAE541ED /* MenuWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D2BF851C55E46A6A5771045 /* MenuWindow.swift */; };
+		8246EFDCB3CB4775AD4C130B /* SecureKeyboardGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ACA437BBD834319A1FE29B4 /* SecureKeyboardGuard.swift */; };
 		331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C80D7294CF71000263BE5 /* RunnerTests.swift */; };
+		833BCB57F8FE479DAB210002 /* SecureKeyboardGuardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8417B03A6E1426D81819210 /* SecureKeyboardGuardTests.swift */; };
 		335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */; };
 		33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC10F02044A3C60003C045 /* AppDelegate.swift */; };
 		33CC10F32044A3C60003C045 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F22044A3C60003C045 /* Assets.xcassets */; };
@@ -104,12 +107,14 @@
 		250B1B7F3C4506EC49C019B0 /* Host.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Host.entitlements; sourceTree = "<group>"; };
 		331C80D5294CF71000263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		331C80D7294CF71000263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
+		F8417B03A6E1426D81819210 /* SecureKeyboardGuardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureKeyboardGuardTests.swift; sourceTree = "<group>"; };
 		333000ED22D3DE5D00554162 /* Warnings.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Warnings.xcconfig; sourceTree = "<group>"; };
 		335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GeneratedPluginRegistrant.swift; sourceTree = "<group>"; };
 		33CC10ED2044A3C60003C045 /* keelune.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = keelune.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		33CC10F02044A3C60003C045 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		4DAF5943473A43DE91EC1653 /* AppCloseRequests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCloseRequests.swift; sourceTree = "<group>"; };
 		9D2BF851C55E46A6A5771045 /* MenuWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuWindow.swift; sourceTree = "<group>"; };
+		0ACA437BBD834319A1FE29B4 /* SecureKeyboardGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureKeyboardGuard.swift; sourceTree = "<group>"; };
 		33CC10F22044A3C60003C045 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Runner/Assets.xcassets; sourceTree = "<group>"; };
 		33CC10F52044A3C60003C045 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
 		33CC10F72044A3C60003C045 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Runner/Info.plist; sourceTree = "<group>"; };
@@ -170,6 +175,7 @@
 			children = (
 				5EB8B0183A6D4C9DBB07740A /* LocalIPCTests.swift */,
 				331C80D7294CF71000263BE5 /* RunnerTests.swift */,
+				F8417B03A6E1426D81819210 /* SecureKeyboardGuardTests.swift */,
 				DC52288257196C55B4BD9992 /* Host */,
 			);
 			path = RunnerTests;
@@ -239,6 +245,7 @@
 				33CC10F02044A3C60003C045 /* AppDelegate.swift */,
 				4DAF5943473A43DE91EC1653 /* AppCloseRequests.swift */,
 				9D2BF851C55E46A6A5771045 /* MenuWindow.swift */,
+				0ACA437BBD834319A1FE29B4 /* SecureKeyboardGuard.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				8048354DB28F4331A88D38AF /* SettingsWindowGeometry.swift */,
 				616CA2589FB64141973F6705 /* SettingsWindowTokens.g.swift */,
@@ -519,8 +526,10 @@
 				F9E07A114D6742EBBC9E2761 /* SettingsWindowGeometry.swift in Sources */,
 				37578E7E65F749959995ECE6 /* SettingsWindowTokens.g.swift in Sources */,
 				331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */,
+				833BCB57F8FE479DAB210002 /* SecureKeyboardGuardTests.swift in Sources */,
 				293CD5FEDE11402D965F216A /* AppCloseRequests.swift in Sources */,
 				44DF8AF62BA04C98AC1F5AFE /* MenuWindow.swift in Sources */,
+				A21A1E20904442E78B6EC4FE /* SecureKeyboardGuard.swift in Sources */,
 				7684323D94F6318DCC3C2B33 /* ScopedFiles.swift in Sources */,
 				6F60437AA7D1496EB85AB21E /* LocalIPC.swift in Sources */,
 				4584C3F9B8164C87A6F6A1A1 /* LocalIPCTransport.swift in Sources */,
@@ -539,6 +548,7 @@
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				2FD65CD4DD32449BA6E30749 /* AppCloseRequests.swift in Sources */,
 				2831B27D65294DC3AAE541ED /* MenuWindow.swift in Sources */,
+				8246EFDCB3CB4775AD4C130B /* SecureKeyboardGuard.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 				C5C7869D386928C2862DA652 /* ScopedFiles.swift in Sources */,
 				28096A7B8DD849E3A044217A /* LocalIPC.swift in Sources */,
