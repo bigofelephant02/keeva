@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AutofillBroker } from '../broker.mjs';
 
-function fixture() {
+function fixture(options) {
   const top = { documentId: 'top-doc', url: 'https://login.fixture.test/', documentLifecycle: 'active' };
   const frame = { ...top, documentId: 'frame-doc' };
   const sender = {
@@ -48,7 +48,7 @@ function fixture() {
       },
     },
   };
-  const broker = new AutofillBroker(browser, native);
+  const broker = new AutofillBroker(browser, native, options);
   const operation = (op, extra = {}) =>
     broker.handle(sender, { op, marker: 'form-one', fieldSet: 'password', intent: 'fill', ...extra });
   return { sender, top, frame, operation, native, sent, deliveries, broker };
@@ -252,4 +252,24 @@ test('a late field cancellation preserves the pending request and a completed ap
   assert.deepEqual(await cancel(), { status: 'paired' });
   f.native.state = { status: 'pairing', pairingId: 'another-request' };
   assert.deepEqual(await cancel(), { status: 'cancelled' });
+});
+
+
+test('search and fill timings expose only stage durations and operation state', async () => {
+  const records = [];
+  const f = fixture({ onTiming: record => records.push(record) });
+  await f.operation('query', { search: 'private search' });
+  await f.operation('release', { entryToken: 'pick' });
+  assert.equal(records.length, 2);
+  for (const [index, record] of records.entries()) {
+    const { op, status, reconnected, ...durations } = record;
+    assert.equal(op, index === 0 ? 'query' : 'release');
+    assert.equal(status, index === 0 ? 'ready' : 'filled');
+    assert.equal(reconnected, false);
+    assert.deepEqual(Object.keys(durations).sort(), ['applyMs', 'connectMs', 'contextMs', 'nativeMs', 'totalMs', 'validateMs']);
+    for (const [stage, duration] of Object.entries(durations)) {
+      if (stage === 'applyMs' && index === 0) assert.equal(duration, null);
+      else assert.ok(Number.isInteger(duration) && duration >= 0);
+    }
+  }
 });

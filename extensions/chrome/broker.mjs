@@ -47,7 +47,8 @@ export async function cancelPairing(channel, pairingId) {
 }
 
 export class AutofillBroker {
-  constructor(browser, channel) {
+  constructor(browser, channel, { onTiming } = {}) {
+    this.onTiming = onTiming;
     this.browser = browser;
     this.channel = channel;
     this.requests = new Map();
@@ -140,7 +141,35 @@ export class AutofillBroker {
   }
 
   async handle(sender, msg) {
+    if (!this.onTiming || !['query', 'release', 'unlock'].includes(msg.op)) {
+      return this.#handle(sender, msg);
+    }
+    const now = () => globalThis.performance?.now?.() ?? Date.now();
+    const elapsed = (start, end) => Math.max(0, Math.round(end - start));
+    const start = now();
+    let previous = start;
+    const timing = {
+      op: msg.op, status: 'error', reconnected: false, totalMs: 0,
+      contextMs: null, connectMs: null, validateMs: null, nativeMs: null, applyMs: null,
+    };
+    const mark = (stage) => {
+      const end = now();
+      timing[stage] = elapsed(previous, end);
+      previous = end;
+    };
+    try {
+      const view = await this.#handle(sender, msg, mark, timing);
+      timing.status = view.status;
+      return view;
+    } finally {
+      timing.totalMs = elapsed(start, now());
+      this.onTiming(timing);
+    }
+  }
+
+  async #handle(sender, msg, mark, timing) {
     const context = await this.context(sender);
+    mark?.('contextMs');
     if (!context) return cancelled();
     const key = `${context.tabId}/${context.frameId}`;
     let req = this.requests.get(key);
@@ -215,7 +244,9 @@ export class AutofillBroker {
     req.busy = true;
     try {
       const pair = msg.op === 'query' && msg.pair === true;
+      if (timing) timing.reconnected = this.channel.state?.status !== 'ready';
       const state = await this.channel.connect({ pair });
+      mark?.('connectMs');
       if (state.status !== 'ready') {
         this.drop(req, false);
         return connectionView(state, pair);
@@ -228,9 +259,13 @@ export class AutofillBroker {
           { action: 'document', op, marker: req.marker, fieldSet: req.fieldSet, ...extra },
           { documentId: context.documentId },
         );
-      if (!(await toDocument('validate'))?.valid || !(await current())) return cancelled();
+      const valid = (await toDocument('validate'))?.valid && (await current());
+      mark?.('validateMs');
+      if (!valid) return cancelled();
       const reply = await this.channel.request({ ...payload, requestId: req.id, context });
-      if (reply?.requestId !== req.id || !(await current())) return cancelled();
+      const validReply = reply?.requestId === req.id && (await current());
+      mark?.('nativeMs');
+      if (!validReply) return cancelled();
       if (reply.type === 'locked') {
         req.locked = true;
         req.tokens.clear();
@@ -296,7 +331,9 @@ export class AutofillBroker {
           wanted.every((name) => typeof fields[name] === 'string')
         ) {
           const applied = await toDocument('apply', { fields });
-          if (applied?.valid && (await current())) {
+          const filled = applied?.valid && (await current());
+          mark?.('applyMs');
+          if (filled) {
             this.remember(context, reply.relayRef);
             this.drop(req, false);
             return { status: 'filled' };
