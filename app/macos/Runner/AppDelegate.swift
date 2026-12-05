@@ -40,7 +40,23 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
       where menu.items.contains(where: { $0.action == #selector(selectCommand(_:)) }) {
       menu.delegate = self
     }
+    #if DEBUG
+    if let menu = NSApp.windowsMenu ?? NSApp.mainMenu?.items.first?.submenu {
+      menu.addItem(.separator())
+      let item = menu.addItem(withTitle: "允许窗口共享（仅 Debug）",
+                              action: #selector(toggleDebugWindowSharing(_:)), keyEquivalent: "")
+      item.target = self
+      item.state = MenuWindow.debugScreenCaptureAllowed ? .on : .off
+    }
+    #endif
   }
+
+  #if DEBUG
+  @objc private func toggleDebugWindowSharing(_ item: NSMenuItem) {
+    MenuWindow.setDebugScreenCaptureAllowed(!MenuWindow.debugScreenCaptureAllowed)
+    item.state = MenuWindow.debugScreenCaptureAllowed ? .on : .off
+  }
+  #endif
 
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
@@ -182,6 +198,12 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
   }
 
   func validateMenuItem(_ item: NSMenuItem) -> Bool {
+    #if DEBUG
+    if item.action == #selector(toggleDebugWindowSharing(_:)) {
+      item.state = MenuWindow.debugScreenCaptureAllowed ? .on : .off
+      return true
+    }
+    #endif
     guard item.action == #selector(selectCommand(_:)) else { return true }
     guard let source = (item.representedObject as? Selection)?.platform else { return false }
     return source === platform(for: item)
