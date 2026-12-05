@@ -163,6 +163,20 @@ void main() {
     expect(workspaceKey('entry-synthetic').hitTestable(), findsOneWidget);
   });
 
+  testWidgets('隐藏的 macOS 窗口收到锁定后立即排帧', (t) async {
+    await setupMenu(t);
+    final host = t.widget<AppShell>(find.byType(AppShell)).host;
+    addTearDown(() {
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    expect(t.binding.framesEnabled, isFalse);
+    await host.run(api.crateApiSessionLock());
+    expect(t.binding.hasScheduledFrame, isTrue);
+    await t.pump();
+    expect(workspaceKey('entry-synthetic'), findsNothing);
+  });
+
   testWidgets('移动端锁定时移除当前设置页', (t) async {
     await setupMenu(t, platform: TargetPlatform.iOS);
     final host = t.widget<AppShell>(find.byType(AppShell)).host;

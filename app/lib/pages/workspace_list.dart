@@ -234,7 +234,17 @@ extension on _WorkspaceState {
                       },
                       onChanged: _sort,
                       leadingCheck: true,
-                      selectedStatus: Text(_descending ? '降序' : '升序'),
+                      selectedStatus: Semantics(
+                        label: _descending ? '降序' : '升序',
+                        child: RotatedBox(
+                          quarterTurns: _descending ? 0 : 2,
+                          child: GlyphIcon(
+                            Glyph.chevron,
+                            size: KIconSize.sm,
+                            color: ui.colors.onPrimaryContainer,
+                          ),
+                        ),
+                      ),
                       builder: (_, menu, focus) => SizedBox.square(
                         dimension: ui.fieldExtent,
                         child: KIconAction(

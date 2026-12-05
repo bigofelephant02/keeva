@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as engine;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/services.dart'
     show
         HardwareKeyboard,
@@ -89,6 +90,7 @@ class AppShellState extends State<AppShell> {
       });
       if (wasUnlocked && _view.phase != AccessPhase.unlocked) {
         _dismissSettings();
+        _paintWhileHidden();
       }
       _nativeMenu.currentState?.queueRefresh();
     });
@@ -216,6 +218,12 @@ class AppShellState extends State<AppShell> {
     }
   }
 
+  // A hidden macOS window keeps its last frame. Repaint the locked state now.
+  void _paintWhileHidden() {
+    final binding = SchedulerBinding.instance;
+    if (!binding.framesEnabled) binding.scheduleForcedFrame();
+  }
+
   void _onEvent(EventView event) {
     if (!mounted) return;
     switch (event) {
@@ -238,6 +246,7 @@ class AppShellState extends State<AppShell> {
           _view = accessView();
           _resetForms();
         });
+        _paintWhileHidden();
         _nativeMenu.currentState?.queueRefresh();
         final message = lockReasonText(reason);
         if (message != null) {
