@@ -182,6 +182,7 @@
       cancelPairing: (params) => operate('cancelPairing', params),
       close: () => close(true),
     });
+    menu.show({ status: 'connecting' });
     const view = await operate('query', { pair });
     if (current === selection) menu?.show(view);
   }
