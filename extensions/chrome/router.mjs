@@ -23,12 +23,19 @@ export function createRouter(browser, broker, channel, readAppearance) {
       frames.find((frame) => frame.documentId === preferred),
       frames.find((frame) => frame.frameId === 0),
     ].filter(Boolean);
-    for (const frame of options) {
+    async function describe(frame) {
       const target = { tabId, frameId: frame.frameId, documentId: frame.documentId };
       const info = await deliver(target, { op: 'describe' }).catch(() => null);
-      if (info?.supported) return target;
+      return info?.supported ? { target, focused: info.focused } : null;
     }
-    return null;
+    const preferredFrames = new Set(options);
+    for (const frame of preferredFrames) {
+      const match = await describe(frame);
+      if (match) return match.target;
+    }
+    const remaining = frames.filter(frame => !preferredFrames.has(frame));
+    const matches = await Promise.all(remaining.map(describe));
+    return (matches.find(match => match?.focused) || matches.find(Boolean))?.target ?? null;
   }
 
   async function message(msg, sender) {
