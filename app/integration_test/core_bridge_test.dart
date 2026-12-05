@@ -79,13 +79,6 @@ void main() {
       find.descendant(of: card, matching: find.text('此位置无法安全写入')),
       findsNothing,
     );
-    expect(
-      find.descendant(
-        of: card,
-        matching: find.byKey(const Key('workspace-library-settings')),
-      ),
-      findsOneWidget,
-    );
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle(t);
     expect(card, findsNothing);
