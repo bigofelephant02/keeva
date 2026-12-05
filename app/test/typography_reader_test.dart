@@ -58,7 +58,7 @@ void main() {
       FontWeight.w500,
     );
     expect(style(find.text('收藏')).fontWeight, ui.type.navigation.weight);
-    expect(style(find.text('锁定密码库')).fontWeight, FontWeight.w500);
+    expect(style(find.text('锁定')).fontWeight, FontWeight.w500);
     for (final label in ['83', '3', '83 个条目', '1 / 2']) {
       expect(
         style(find.text(label)).fontFeatures,

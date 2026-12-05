@@ -956,6 +956,49 @@ void main() {
     expect(api.outcomes, hasLength(2));
   });
 
+  for (final event in ['didWake', 'appActivated']) {
+    testWidgets('$event 后按实际时间处理逾期的唤醒', (t) async {
+      final stream = StreamController<String>.broadcast();
+      var now = BigInt.from(1000);
+      final instance = EffectHost(
+        _Platform(system: stream.stream),
+        clock: () => now,
+      );
+      addTearDown(stream.close);
+      addTearDown(instance.dispose);
+      await instance.run(
+        reply([EffectView.wakeAt(atMs: now + BigInt.from(60000))]),
+      );
+      now += BigInt.from(120000);
+      stream.add(event);
+      await t.pump();
+      await t.pump(Duration.zero);
+      expect(api.outcomes, [const OutcomeInput.woke()]);
+    });
+  }
+
+  testWidgets('后台主窗口在设置变化后重取截止时间', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    final peer = StreamController<void>.broadcast();
+    var now = BigInt.zero;
+    final instance = EffectHost(_Platform(peer: peer.stream), clock: () => now);
+    addTearDown(peer.close);
+    addTearDown(instance.dispose);
+    debugDefaultTargetPlatformOverride = null;
+    await instance.run(reply([EffectView.wakeAt(atMs: BigInt.from(60000))]));
+    api.next = (_) => reply([EffectView.wakeAt(atMs: BigInt.from(5000))]);
+    peer.add(null);
+    await t.pump();
+    expect(api.outcomes, [const OutcomeInput.woke()]);
+    api.next = null;
+    now = BigInt.from(5000);
+    await t.pump(const Duration(seconds: 5));
+    expect(api.outcomes, [
+      const OutcomeInput.woke(),
+      const OutcomeInput.woke(),
+    ]);
+  });
+
   testWidgets('转发系统唤醒，释放宿主时取消计时器', (t) async {
     final stream = StreamController<String>.broadcast();
     final platform = _Platform(system: stream.stream);

@@ -68,7 +68,11 @@ bool usesDesktopWindows(TargetPlatform platform) => switch (platform) {
 };
 
 class EffectHost {
-  EffectHost(this._platform, {bool observeSystemEvents = true}) {
+  EffectHost(
+    this._platform, {
+    bool observeSystemEvents = true,
+    BigInt Function()? clock,
+  }) : _clock = clock ?? _now {
     if (observeSystemEvents) {
       _ipc = _platform.localIpcEvents().listen(_onLocalIpcEvent);
       _system = _platform.systemEvents().listen(_onSystemEvent);
@@ -77,11 +81,19 @@ class EffectHost {
       );
     }
     if (usesDesktopWindows(defaultTargetPlatform)) {
-      _peer = _platform.stateChanges().listen((_) => _changes.add(null));
+      _peer = _platform.stateChanges().listen((_) {
+        if (_disposed) return;
+        _changes.add(null);
+        if (observeSystemEvents && _wakeAt != null) {
+          _wake?.cancel();
+          _reportWake();
+        }
+      });
     }
   }
 
   final PlatformChannel _platform;
+  final BigInt Function() _clock;
   // Deliver the reply's events before the caller starts its next action.
   final _events = StreamController<EventView>.broadcast(sync: true);
   final _changes = StreamController<void>.broadcast();
@@ -109,14 +121,14 @@ class EffectHost {
         reply = autofillLocalConnected(
           connectionId: connectionId,
           peer: peer,
-          nowMs: _now(),
+          nowMs: _clock(),
         );
       case LocalIpcMessage(:final connectionId, :final bytes):
         try {
           reply = autofillLocalMessage(
             connectionId: connectionId,
             bytes: bytes,
-            nowMs: _now(),
+            nowMs: _clock(),
           );
         } finally {
           wipeBytes(bytes);
@@ -124,7 +136,7 @@ class EffectHost {
       case LocalIpcDisconnected(:final connectionId):
         reply = autofillLocalDisconnected(
           connectionId: connectionId,
-          nowMs: _now(),
+          nowMs: _clock(),
         );
     }
     unawaited(_deliverLocalReply(event.connectionId, reply));
@@ -161,6 +173,11 @@ class EffectHost {
       'appDeactivated' => SystemEventView.appDeactivated,
       _ => null,
     };
+    if (event == SystemEventView.didWake ||
+        event == SystemEventView.appActivated) {
+      final atMs = _wakeAt;
+      if (atMs != null) _scheduleWake(atMs, force: true);
+    }
     if (event != null) run(reportSystemEvent(event: event));
   }
 
@@ -215,7 +232,7 @@ class EffectHost {
       };
       final ReplyView reply;
       try {
-        reply = await reportEffect(outcome: outcome, nowMs: _now());
+        reply = await reportEffect(outcome: outcome, nowMs: _clock());
       } finally {
         wipeBytes(bytes);
       }
@@ -224,7 +241,33 @@ class EffectHost {
     return events;
   }
 
-  Future<void> activity() async => await run(reportActivity(nowMs: _now()));
+  void _scheduleWake(BigInt atMs, {bool force = false}) {
+    if (_disposed) return;
+    final current = _clock();
+    final pending = _wakeAt;
+    if (!force && pending != null && pending <= atMs && pending > current) {
+      return;
+    }
+    final target = pending != null && pending < atMs ? pending : atMs;
+    _wake?.cancel();
+    _wakeAt = target;
+    final delta = target - current;
+    _wake = Timer(
+      Duration(milliseconds: delta.isNegative ? 0 : delta.toInt()),
+      _reportWake,
+    );
+  }
+
+  void _reportWake() {
+    _wake = null;
+    _wakeAt = null;
+    if (_disposed) return;
+    unawaited(
+      run(reportEffect(outcome: const OutcomeInput.woke(), nowMs: _clock())),
+    );
+  }
+
+  Future<void> activity() async => await run(reportActivity(nowMs: _clock()));
 
   Future<OutcomeInput?> _execute(EffectView effect) async {
     try {
@@ -433,24 +476,7 @@ class EffectHost {
         case EffectView_RequestApplicationTermination():
           await _platform.requestApplicationTermination();
         case EffectView_WakeAt(:final atMs):
-          if (_disposed || (_wakeAt != null && _wakeAt! <= atMs)) return null;
-          _wake?.cancel();
-          _wakeAt = atMs;
-          final delta = atMs - _now();
-          _wake = Timer(
-            Duration(milliseconds: delta.isNegative ? 0 : delta.toInt()),
-            () {
-              _wakeAt = null;
-              if (!_disposed) {
-                run(
-                  reportEffect(
-                    outcome: const OutcomeInput.woke(),
-                    nowMs: _now(),
-                  ),
-                );
-              }
-            },
-          );
+          _scheduleWake(atMs);
       }
     } on PlatformException catch (error) {
       return _failure(effect, error.code, _systemError(error.details));
