@@ -178,7 +178,7 @@
       query: (params) => operate('query', params),
       release: (params) => operate('release', params),
       unlock: () => operate('unlock'),
-      retry: () => operate('retry'),
+      retry: (params) => operate('retry', params),
       cancelPairing: (params) => operate('cancelPairing', params),
       close: () => close(true),
     });

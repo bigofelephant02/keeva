@@ -346,8 +346,9 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
             app.setStatusItem(call.arguments) else { return result(invalid()) }
       result(nil)
     case "activateWindow":
-      guard let main = (NSApp.delegate as? AppDelegate)?.mainFlutterWindow else { return result(invalid()) }
-      main.activate()
+      guard (NSApp.delegate as? AppDelegate)?.activateMainWindow() == true else {
+        return result(Self.missing())
+      }
       result(nil)
     case "hideWindow":
       guard let main = (NSApp.delegate as? AppDelegate)?.mainFlutterWindow as? MainFlutterWindow else {

@@ -25,6 +25,12 @@ test('toolbar actions stay attached to the document selected when the popup open
   const message = (op) => ({ action: 'popup', op, contextKey: 'fixture-context' });
   assert.equal((await router.message(message('open'), popup)).status, 'ready');
   assert.equal(calls.at(-1).msg.pair, true);
+  await router.message({ ...message('retry'), pair: true }, popup);
+  assert.equal(calls.at(-1).msg.pair, true);
+  await router.message(message('retry'), popup);
+  assert.equal(calls.at(-1).msg.pair, false);
+  await router.message({ ...message('query'), pair: true }, popup);
+  assert.equal(calls.at(-1).msg.pair, false);
   currentTab = 10;
   assert.equal((await router.message(message('release'), popup)).status, 'cancelled');
   assert.equal(
@@ -54,8 +60,9 @@ test('toolbar opening can authorize without a target page and cancellation uses 
   const view = await router.message(message, popup);
   assert.deepEqual(view, { ...waiting, appearance: {} });
   assert.equal((await router.message({ ...message, op: 'retry' }, popup)).status, 'unpaired');
+  assert.deepEqual(await router.message({ ...message, op: 'retry', pair: true }, popup), view);
   await router.message({ ...message, op: 'cancelPairing', pairingId: view.pairingId }, popup);
-  assert.deepEqual(calls, [{ pair: true }, { pair: false }, { pairingId: waiting.pairingId }]);
+  assert.deepEqual(calls, [{ pair: true }, { pair: false }, { pair: true }, { pairingId: waiting.pairingId }]);
 });
 
 

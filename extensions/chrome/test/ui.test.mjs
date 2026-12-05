@@ -170,19 +170,34 @@ test('an approval that arrives before the opening response still updates the men
   assert.ok(root.text.includes('Chrome 扩展已连接'));
 });
 
+test('users can request pairing from the unpaired and revoked menus', async () => {
+  for (const [status, label] of [['unpaired', '连接 Keelune'], ['revoked', '重新连接']]) {
+    const requests = [];
+    const { menu, button } = fixture({ retry: async params => { requests.push(params.pair); return ready(); } });
+    menu.show({ status });
+    button(label).emit('click', { isTrusted: false });
+    assert.deepEqual(requests, []);
+    button(label).emit('click');
+    await settle();
+    assert.deepEqual(requests, [true]);
+  }
+});
+
 test('a disconnected authorization shows the same retry action in either event order', async () => {
   for (const endedFirst of [true, false]) {
-    let retries = 0;
-    const { menu, root, button } = fixture({ retry: async () => { retries++; return ready(); } });
+    const retries = [];
+    const { menu, root, button } = fixture({ retry: async params => { retries.push(params?.pair); return ready(); } });
     const waiting = { status: 'pairing', pairingId: 'fixture-request' };
     const ended = { ...waiting, status: 'offline' };
     if (endedFirst) menu.pairingEnded(ended);
     menu.show(waiting);
     if (!endedFirst) menu.pairingEnded(ended);
     assert.ok(root.text.includes('连接未获允许或已断开。'));
+    button('重试连接').emit('click', { isTrusted: false });
+    assert.deepEqual(retries, []);
     button('重试连接').emit('click');
     await settle();
-    assert.equal(retries, 1);
+    assert.deepEqual(retries, [true]);
     assert.ok(button('Fixture'));
   }
 });

@@ -245,7 +245,9 @@
         }
         case 'connecting': notice('正在连接 Keelune…', ''); break;
         case 'unpaired':
-          notice('Chrome 扩展尚未连接', '请点击字段旁的 K 图标或工具栏图标。');
+          notice('Chrome 扩展尚未连接', '发起请求后，请在 Keelune 中允许连接。');
+          first = button('连接 Keelune', () => request('retry', { pair: true }), 'kl-primary');
+          actions(first);
           break;
         case 'pairing':
           notice('请在 Keelune 中允许连接');
@@ -267,11 +269,13 @@
         case 'offline':
           if (view.pairingId) notice('连接未获允许或已断开。');
           else notice('无法连接到 Keelune', '请打开 Keelune 后重试。');
-          first = button('重试连接', () => request('retry'));
+          first = button('重试连接', () => request('retry', { pair: true }));
           actions(first);
           break;
         case 'revoked':
-          notice('连接授权已撤销', '请点击字段旁的 K 图标或工具栏图标以重新连接。');
+          notice('连接授权已撤销', '发起新请求后，请在 Keelune 中允许连接。');
+          first = button('重新连接', () => request('retry', { pair: true }), 'kl-primary');
+          actions(first);
           break;
         case 'unsupported': notice('此页面不支持填充'); break;
         case 'busy':

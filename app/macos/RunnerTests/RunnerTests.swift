@@ -24,6 +24,13 @@ private final class TestMenuWindow: MenuWindow {
 
 final class RunnerTests: XCTestCase {
   @MainActor
+  func testStatusBarIconHasMenuBarSizeAndUsesSystemTint() {
+    let icon = MenuWindow.statusBarIcon()
+    XCTAssertEqual(icon.size, NSSize(width: 18, height: 18))
+    XCTAssertTrue(icon.isTemplate)
+  }
+
+  @MainActor
   func testMenuWindowDisablesSharingByDefault() {
     let window = MenuWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true)
     XCTAssertEqual(window.sharingType, .none)

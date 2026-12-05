@@ -61,8 +61,14 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
   override func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-    if termination == .running { residentWindow?.activate() }
+    if termination == .running { _ = activateMainWindow() }
     return false
+  }
+
+  func activateMainWindow() -> Bool {
+    guard let window = residentWindow ?? mainFlutterWindow else { return false }
+    window.activate()
+    return true
   }
 
   override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -230,9 +236,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
     statusPresentation = presentation
     if statusItem == nil {
       let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-      let image = NSApp.applicationIconImage.copy() as? NSImage
-      image?.size = NSSize(width: 18, height: 18)
-      item.button?.image = image
+      item.button?.image = MenuWindow.statusBarIcon()
       item.button?.setAccessibilityLabel("Keelune")
       let menu = NSMenu(title: "Keelune")
       menu.delegate = self

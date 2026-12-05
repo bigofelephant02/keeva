@@ -27,7 +27,7 @@
     release: params => send('release', params),
     unlock: () => send('unlock'),
     cancelPairing: params => send('cancelPairing', params),
-    retry: () => send('retry'),
+    retry: params => send('retry', params),
     close() { dismiss(); window.close(); },
   });
   function changed(message, sender) {
