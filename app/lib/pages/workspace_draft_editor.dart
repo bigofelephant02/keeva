@@ -566,35 +566,6 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
         _ => null,
       },
       metadata: _metadata(),
-      actions: widget.single
-          ? null
-          : Align(
-              alignment: AlignmentDirectional.topEnd,
-              child: _historyTools(),
-            ),
-    );
-  }
-
-  Widget _historyTools() {
-    final history = _history;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        KIconAction(
-          key: const Key('workspace-draft-undo'),
-          glyph: Glyph.undo,
-          label: '撤销',
-          style: KIconActionStyle.round,
-          onPressed: history.undo,
-        ),
-        KIconAction(
-          key: const Key('workspace-draft-redo'),
-          glyph: Glyph.redo,
-          label: '重做',
-          style: KIconActionStyle.round,
-          onPressed: history.redo,
-        ),
-      ],
     );
   }
 
@@ -749,36 +720,32 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (widget.single)
+                  if (widget.single && widget.compact)
                     _WorkspaceEntryToolbar(
                       children: [
-                        if (widget.compact)
-                          KIconAction(
-                            key: const Key('workspace-draft-cancel'),
-                            label: '取消',
-                            glyph: Glyph.back,
-                            style: KIconActionStyle.liquidToolbar,
-                            onPressed: _busy ? null : cancel,
+                        KIconAction(
+                          key: const Key('workspace-draft-cancel'),
+                          label: '取消',
+                          glyph: Glyph.back,
+                          style: KIconActionStyle.liquidToolbar,
+                          onPressed: _busy ? null : cancel,
+                        ),
+                        Expanded(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            spacing: KSpace.xs,
+                            children: [
+                              KIconAction(
+                                key: const Key('workspace-draft-lock'),
+                                label: '锁定密码库',
+                                glyph: Glyph.lock,
+                                style: KIconActionStyle.liquidToolbar,
+                                onPressed: () => widget.host.run(lock()),
+                              ),
+                              Flexible(child: _saveButton()),
+                            ],
                           ),
-                        if (!widget.compact) const Spacer(),
-                        _historyTools(),
-                        if (widget.compact)
-                          Expanded(
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              spacing: KSpace.xs,
-                              children: [
-                                KIconAction(
-                                  key: const Key('workspace-draft-lock'),
-                                  label: '锁定密码库',
-                                  glyph: Glyph.lock,
-                                  style: KIconActionStyle.liquidToolbar,
-                                  onPressed: () => widget.host.run(lock()),
-                                ),
-                                Flexible(child: _saveButton()),
-                              ],
-                            ),
-                          ),
+                        ),
                       ],
                     ),
                   if (widget.compact && _issue != null) _issueMessage(ui),
@@ -786,7 +753,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (!widget.single &&
+                        if (!(widget.single && widget.compact) &&
                             KWindowChrome.paddingOf(context).top > 0)
                           SizedBox(
                             height: KWindowChrome.paddingOf(context).top,
@@ -808,7 +775,7 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                                   padding: _workspaceEntryPadding(
                                     context,
                                     ui,
-                                    hasToolbar: widget.single,
+                                    hasToolbar: widget.single && widget.compact,
                                     hasBottomBar: !widget.compact,
                                   ),
                                   keyboardDismissBehavior:

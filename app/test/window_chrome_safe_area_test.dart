@@ -347,13 +347,13 @@ void main() {
       await tapWorkspace(t, 'workspace-edit-entry');
       expectClearOfTrafficLights(
         t,
-        workspaceKey('workspace-draft-undo'),
-        '编辑撤销按钮',
+        workspaceKey('workspace-draft-title'),
+        '编辑标题',
       );
       expectClearOfTrafficLights(
         t,
-        workspaceKey('workspace-draft-redo'),
-        '编辑重做按钮',
+        workspaceKey('workspace-draft-group'),
+        '编辑分组选择',
       );
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pumpAndSettle();
@@ -407,8 +407,8 @@ void main() {
       expect(t.takeException(), isNull);
       expectClearOfTrafficLights(
         t,
-        workspaceKey('workspace-draft-undo'),
-        '最小窗口编辑撤销按钮',
+        workspaceKey('workspace-draft-title'),
+        '最小窗口编辑标题',
       );
       expectClearOfTrafficLights(
         t,

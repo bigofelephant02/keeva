@@ -39,11 +39,6 @@
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="wFC-TO-SCJ"/>
-                            <menuItem title="服务" id="NMo-om-nkz">
-                                <modifierMask key="keyEquivalentModifierMask"/>
-                                <menu key="submenu" title="服务" systemMenu="services" id="hz9-B4-Xy5"/>
-                            </menuItem>
-                            <menuItem isSeparatorItem="YES" id="4je-JR-u6R"/>
                             <menuItem title="隐藏 Keelune" keyEquivalent="h" id="Olw-nP-bQN">
                                 <connections>
                                     <action selector="hide:" target="-1" id="PnN-Uc-m68"/>
@@ -98,11 +93,6 @@
                             <menuItem identifier="vaultSettings" title="当前密码库设置…" id="vaultSettings-item">
                                 <connections>
                                     <action selector="selectCommand:" target="Voe-Tx-rLC" id="vaultSettings-action"/>
-                                </connections>
-                            </menuItem>
-                            <menuItem identifier="reload" title="重新加载密码库" id="reload-item">
-                                <connections>
-                                    <action selector="selectCommand:" target="Voe-Tx-rLC" id="reload-action"/>
                                 </connections>
                             </menuItem>
                             <menuItem identifier="lock" title="锁定密码库" id="lock-item" keyEquivalent="l">
@@ -222,10 +212,6 @@
                             </menuItem>
                         </items>
                     </menu>
-                </menuItem>
-                <menuItem title="帮助" id="EPT-qC-fAb">
-                    <modifierMask key="keyEquivalentModifierMask"/>
-                    <menu key="submenu" title="帮助" systemMenu="help" id="rJ0-wn-3NY"/>
                 </menuItem>
             </items>
             <point key="canvasLocation" x="142" y="-258"/>

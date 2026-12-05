@@ -87,7 +87,6 @@ void main() {
     api.menuItems = const [
       BoundMenuItemView(id: 'appSettings', enabled: true, reference: 'R-41'),
       BoundMenuItemView(id: 'vaultSettings', enabled: true, reference: 'R-16'),
-      BoundMenuItemView(id: 'reload', enabled: false, reference: ''),
     ];
     api.menuResults['R-41'] = () =>
         const MenuResultView(action: 'appSettings', reply: unchanged);
@@ -100,7 +99,6 @@ void main() {
     expect(reports.last['items'], [
       {'id': 'appSettings', 'enabled': true, 'reference': 'R-41'},
       {'id': 'vaultSettings', 'enabled': true, 'reference': 'R-16'},
-      {'id': 'reload', 'enabled': false, 'reference': ''},
     ]);
     expect(api.menuExecutions.map((e) => e.reference), ['R-41', 'R-16']);
     const window = {'main': 'settingsMain', 'id': 'settings', 'title': '设置'};
@@ -112,6 +110,32 @@ void main() {
         {...window, 'argument': 'vault-general'},
       ],
     );
+  });
+
+  testWidgets('排序菜单不阻塞设置，设置命令先关闭浮层', (t) async {
+    api.menuItems = const [
+      BoundMenuItemView(
+        id: 'appSettings',
+        enabled: true,
+        reference: 'R-settings',
+      ),
+    ];
+    api.menuResults['R-settings'] = () =>
+        const MenuResultView(action: 'appSettings', reply: unchanged);
+    await setupMenu(t);
+    await tapWorkspace(t, 'workspace-sort');
+    await select(t, 'menuOpened');
+    expect(api.menuContexts.last.modal, isFalse);
+    final focus = FocusManager.instance.primaryFocus!.context!;
+    final menu = MenuController.maybeOf(focus)!;
+    expect(menu.isOpen, isTrue);
+    await select(t, 'R-settings');
+    expect(menu.isOpen, isFalse);
+    expect(calls.where((c) => c.method == 'openWindow').single.arguments, {
+      'main': 'settingsMain',
+      'id': 'settings',
+      'title': '设置',
+    });
   });
 
   for (final platform in [TargetPlatform.windows, TargetPlatform.linux]) {

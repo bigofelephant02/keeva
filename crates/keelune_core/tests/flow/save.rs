@@ -807,7 +807,7 @@ fn reload_after_save_block_accepts_external_replacement_without_weakening_normal
                 .unwrap()
                 .enabled
         };
-        assert!(enabled("reload"));
+        assert!(!menu.items.iter().any(|item| item.id == "reload"));
         for id in [
             "save",
             "undo",

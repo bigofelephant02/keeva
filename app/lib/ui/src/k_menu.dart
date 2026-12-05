@@ -371,7 +371,7 @@ class KMenuRow extends StatelessWidget {
         hovered: hovered && !destructive,
         pressed: pressed,
         focusRing: ring,
-        cornerRadius: settingsRow ? KRadius.row : KRadius.control,
+        cornerRadius: settingsRow ? KRadius.row : KRadius.tag,
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: extent),
           child: Padding(
@@ -389,10 +389,12 @@ class KMenuRow extends StatelessWidget {
                   SizedBox.square(
                     dimension: ui.metrics.buttonIcon,
                     child: selected
-                        ? GlyphIcon(
-                            Glyph.check,
-                            size: ui.metrics.buttonIcon,
-                            color: ink,
+                        ? Center(
+                            child: GlyphIcon(
+                              Glyph.check,
+                              size: KIconSize.sm,
+                              color: ink,
+                            ),
                           )
                         : null,
                   ),

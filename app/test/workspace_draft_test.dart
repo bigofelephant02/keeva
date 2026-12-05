@@ -142,10 +142,22 @@ void main() {
       await t.tap(workspaceKey('workspace-edit-entry'));
       await t.pumpAndSettle();
       final editor = workspaceKey('workspace-draft-editor');
+      final editingBadge = t.getTopLeft(mark(editor));
+      final verticalShift = editingBadge.dy - readingBadge.dy;
+      expect(editingBadge.dx, readingBadge.dx, reason: '标题徽标左边缘');
+      if (layout == '中宽') {
+        expect(verticalShift, lessThan(0), reason: '删除空工具栏后内容上移');
+      } else {
+        expect(verticalShift, closeTo(0, 1), reason: '保留工具栏的布局不变');
+      }
       final editingCard = t.getRect(inside(editor, card));
       expect(editingCard.left, readingCard.left, reason: '字段卡左边缘');
       expect(editingCard.right, readingCard.right, reason: '字段卡右边缘');
-      expect(editingCard.top, closeTo(readingCard.top, 1), reason: '字段卡顶部');
+      expect(
+        editingCard.top - editingBadge.dy,
+        closeTo(readingCard.top - readingBadge.dy, 1),
+        reason: '字段卡与标题徽标的相对间距',
+      );
       final nameRow = workspaceKey('draft-field-UserName');
       expect(
         t.getTopLeft(inside(nameRow, find.text('用户名')).first).dx,
@@ -154,13 +166,21 @@ void main() {
       final editingTitle = field('workspace-draft-title');
       final editingOrigin = t.getTopLeft(editingTitle);
       expect(editingOrigin.dx, readingTitle.dx, reason: '标题文字左边缘');
-      expect(editingOrigin.dy, closeTo(readingTitle.dy, 1), reason: '标题文字顶部');
+      expect(
+        editingOrigin.dy,
+        closeTo(readingTitle.dy + verticalShift, 1),
+        reason: '标题与徽标共同移动',
+      );
       final editable = t.state<EditableTextState>(editingTitle).renderEditable;
       final editingGlyph = editable.localToGlobal(
         editable.getBoxesForSelection(firstGlyph).single.toRect().topLeft,
       );
       expect(editingGlyph.dx, closeTo(readingGlyph.dx, 1), reason: '首字横坐标');
-      expect(editingGlyph.dy, closeTo(readingGlyph.dy, 1), reason: '首字纵坐标');
+      expect(
+        editingGlyph.dy,
+        closeTo(readingGlyph.dy + verticalShift, 1),
+        reason: '首字与徽标共同移动',
+      );
       final editingStyle = t.widget<EditableText>(editingTitle).style;
       expect(editingStyle.fontSize, readingStyle?.fontSize);
       expect(editingStyle.fontWeight, readingStyle?.fontWeight);
@@ -172,7 +192,6 @@ void main() {
           reason: '${entry.key} 徽标左边缘',
         );
       }
-      expect(t.getTopLeft(mark(editor)), readingBadge, reason: '标题徽标左上角');
       expect(t.takeException(), isNull);
     });
   }
@@ -691,12 +710,12 @@ void main() {
     expect(inside(editor, find.byType(Text)), findsNothing);
   });
 
-  testWidgets('草稿先显示历史工具，无缺少字段时直接展开自定义字段', (t) async {
+  testWidgets('草稿不显示历史按钮，无缺少字段时直接展开自定义字段', (t) async {
     await mountWorkspace(t, api);
     await tapWorkspace(t, 'entry-synthetic');
     await tapWorkspace(t, 'workspace-edit-entry');
-    expect(workspaceKey('workspace-draft-undo'), findsOneWidget);
-    expect(workspaceKey('workspace-draft-redo'), findsOneWidget);
+    expect(workspaceKey('workspace-draft-undo'), findsNothing);
+    expect(workspaceKey('workspace-draft-redo'), findsNothing);
 
     final card = workspaceKey('workspace-field-card');
     await tapWorkspace(t, 'workspace-draft-add-field');
@@ -707,7 +726,16 @@ void main() {
     expect(api.updates, isEmpty);
   });
 
-  testWidgets('草稿历史按钮使用 Rust 的修订与文本焦点组', (t) async {
+  testWidgets('草稿原生菜单使用 Rust 的修订与文本焦点组', (t) async {
+    const channel = MethodChannel('keelune/platform');
+    final reports = <Map<Object?, Object?>>[];
+    final messenger = t.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'setMenuItems') reports.add(call.arguments as Map);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    late MockStreamHandlerEventSink events;
     api.projectUpdate = (_, reply, change) => switch (change.kind) {
       DraftChangeKindView.undo => draftProjection(
         reply,
@@ -722,7 +750,7 @@ void main() {
       ),
       _ => reply,
     };
-    await mountWorkspace(t, api);
+    await mountWorkspace(t, api, onNativeEvents: (sink) => events = sink);
     await tapWorkspace(t, 'entry-synthetic');
     await tapWorkspace(t, 'workspace-edit-entry');
     final title = field('workspace-draft-title');
@@ -733,21 +761,44 @@ void main() {
     final group = api.updates.first.change.editGroup;
     expect(group, isNotNull);
     expect(api.updates.last.change.editGroup, group);
-    final undo = workspaceKey('workspace-draft-undo');
-    expect(t.widget<KIconAction>(undo).onPressed, isNotNull);
+    expect(workspaceKey('workspace-draft-undo'), findsNothing);
+    expect(workspaceKey('workspace-draft-redo'), findsNothing);
+    t.widget<EditableText>(title).focusNode.unfocus();
+    await t.pumpAndSettle();
 
-    await tapWorkspace(t, 'workspace-draft-undo');
+    Future<void> select(String id, String reference) async {
+      api.menuItems = [
+        BoundMenuItemView(id: id, enabled: true, reference: reference),
+      ];
+      api.menuResults[reference] = () =>
+          MenuResultView(action: id, reply: unchanged);
+      events.success({'event': 'menuSelected', 'item': 'menuOpened'});
+      await t.pumpAndSettle();
+      final items = (reports.last['items'] as List).cast<Map>();
+      events.success({
+        'event': 'menuSelected',
+        'item': items.single['reference'],
+      });
+      await t.pumpAndSettle();
+      expect(api.menuExecutions.last.reference, reference);
+      expect(api.menuExecutions.last.context.focus, isNull);
+    }
+
+    await select('undo', 'R-undo');
     expect(api.updates.last.change.kind, DraftChangeKindView.undo);
     expect(api.updates.last.revision, 'fixture-revision-3');
     expect(t.widget<EditableText>(title).controller.text, 'Atlas 工作空间');
-    expect(t.widget<KIconAction>(undo).onPressed, isNull);
+    final acceptedCount = api.updates.length;
+    await select('undo', 'R-disabled-undo');
+    expect(api.updates, hasLength(acceptedCount));
 
-    await tapWorkspace(t, 'workspace-draft-redo');
+    await select('redo', 'R-redo');
     expect(api.updates.last.change.kind, DraftChangeKindView.redo);
+    expect(api.updates.last.revision, 'fixture-revision-4');
     expect(t.widget<EditableText>(title).controller.text, '接受的草稿标题');
     await t.enterText(title, '下一组输入');
     expect(api.updates.last.change.editGroup, isNot(group));
-  });
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
   testWidgets('草稿字段右键撤销和原生重做只编辑当前字段', (t) async {
     const channel = MethodChannel('keelune/platform');
@@ -1003,10 +1054,8 @@ void main() {
     await t.pump();
     expect(api.updates, isEmpty);
     expect(shell.canRequestClose, isFalse);
-    expect(
-      t.widget<KIconAction>(workspaceKey('workspace-draft-undo')).onPressed,
-      isNull,
-    );
+    expect(workspaceKey('workspace-draft-undo'), findsNothing);
+    expect(workspaceKey('workspace-draft-redo'), findsNothing);
     t.testTextInput.updateEditingValue(
       const TextEditingValue(
         text: '组合',

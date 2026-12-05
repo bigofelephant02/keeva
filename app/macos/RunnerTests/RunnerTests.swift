@@ -78,13 +78,14 @@ final class RunnerTests: XCTestCase {
     let runner = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
     let document = try XMLDocument(contentsOf: runner.appendingPathComponent("Runner/Base.lproj/MainMenu.xib"))
     let menus = try XCTUnwrap(document.nodes(forXPath: "//menu[@systemMenu='main']/items/menuItem/menu") as? [XMLElement])
-    XCTAssertEqual(menus.map { $0.attribute(forName: "title")?.stringValue }, ["Keelune", "文件", "编辑", "显示", "窗口", "帮助"])
+    XCTAssertEqual(menus.map { $0.attribute(forName: "title")?.stringValue }, ["Keelune", "文件", "编辑", "显示", "窗口"])
+    XCTAssertTrue(try document.nodes(forXPath: "//menu[@systemMenu='services']").isEmpty)
     let file = try XCTUnwrap(menus.first { $0.attribute(forName: "title")?.stringValue == "文件" })
     let items = try XCTUnwrap(file.nodes(forXPath: "items/menuItem[@title]") as? [XMLElement])
     XCTAssertEqual(items.map { $0.attribute(forName: "title")?.stringValue },
-                   ["新建条目", "保存", "新建密码库…", "打开密码库…", "当前密码库设置…", "重新加载密码库", "锁定密码库", "关闭窗口"])
+                   ["新建条目", "保存", "新建密码库…", "打开密码库…", "当前密码库设置…", "锁定密码库", "关闭窗口"])
     XCTAssertEqual(items.map { $0.attribute(forName: "keyEquivalent")?.stringValue ?? "" },
-                   ["n", "s", "N", "o", "", "", "l", "w"])
+                   ["n", "s", "N", "o", "", "l", "w"])
     let edit = try XCTUnwrap(menus.first { $0.attribute(forName: "title")?.stringValue == "编辑" })
     let editItems = try XCTUnwrap(edit.nodes(forXPath: "items/menuItem[@title]") as? [XMLElement])
     XCTAssertEqual(editItems.map { $0.attribute(forName: "title")?.stringValue },
