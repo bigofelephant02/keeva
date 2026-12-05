@@ -362,7 +362,7 @@ extension on _WorkspaceState {
                   ],
                   _NavigationRow(
                     key: const Key('lock'),
-                    label: '锁定密码库',
+                    label: '锁定',
                     icon: const GlyphIcon(Glyph.lock),
                     fill: c.primaryContainer,
                     ink: c.onPrimaryContainer,

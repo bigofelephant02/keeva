@@ -1325,7 +1325,7 @@ impl Core {
     pub fn system_event(&self, event: SystemEvent) -> Reply {
         self.track_access(|| {
             let mut reply = self.system_event_inner(event);
-            if event == SystemEvent::DidWake {
+            if matches!(event, SystemEvent::DidWake | SystemEvent::AppActivated) {
                 reply.effects.extend(self.with(|state| state.wake()));
                 reply.append(self.autofill_wake());
             }
@@ -1377,19 +1377,24 @@ impl Core {
         })
     }
 
-    /// 用户活动：延后空闲截止时间。
+    /// 只有未到期的会话可以延后空闲截止时间。
     pub fn activity(&self, now_ms: u64) -> Reply {
-        self.with(|s| {
-            let idle = s.idle_ms;
-            if let Some(u) = s.unlocked.as_mut() {
+        let (mut reply, expired) = self.with(|s| {
+            let mut reply = Reply::default();
+            let expired = s.unlocked.as_ref().is_some_and(|u| now_ms >= u.lock_at_ms);
+            if expired {
+                self.lock_state(s, &mut reply, LockReason::Idle);
+            } else if let Some(u) = s.unlocked.as_mut() {
                 u.last_activity_ms = now_ms;
-                u.lock_at_ms = now_ms.saturating_add(idle);
+                u.lock_at_ms = now_ms.saturating_add(s.idle_ms);
             }
-            Reply {
-                effects: s.wake().into_iter().collect(),
-                events: vec![],
-            }
-        })
+            reply.effects.extend(s.wake());
+            (reply, expired)
+        });
+        if expired {
+            self.autofill_session_changed(&mut reply);
+        }
+        reply
     }
 
     fn release_late_file_receipt(
@@ -1993,6 +1998,17 @@ pub(crate) mod tests {
         let r = core.report(Outcome::Woke, 1000 + DEFAULT_IDLE_MS);
         assert_eq!(r.events, vec![Event::Locked(LockReason::Idle)]);
         assert_eq!(core.workspace_start(3).err(), Some(OpenError::StaleSession));
+    }
+
+    #[test]
+    fn activity_at_or_after_idle_deadline_locks_once() {
+        for now in [DEFAULT_IDLE_MS, DEFAULT_IDLE_MS + 1] {
+            let core = unlocked(0);
+            let reply = core.activity(now);
+            assert!(reply.events.contains(&Event::Locked(LockReason::Idle)));
+            assert_eq!(core.workspace_start(3).err(), Some(OpenError::StaleSession));
+            assert!(core.report(Outcome::Woke, now).events.is_empty());
+        }
     }
 
     #[test]
