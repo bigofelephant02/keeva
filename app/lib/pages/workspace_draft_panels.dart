@@ -734,7 +734,6 @@ class _DraftGroupPickerState extends State<_DraftGroupPicker> {
         query: '',
         order: BrowseOrderView.title,
         descending: false,
-        page: 0,
       );
       _name = page.scopeName ?? name;
       _parent = page.parentScope?.value ?? widget.root.id;

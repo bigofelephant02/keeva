@@ -669,7 +669,6 @@ fn leak_sentinel_and_unknown_domain_never_appear_in_retained_or_exported_logs() 
                 text: "SYNTH_MARKER_QUERY",
                 order: Order::Title,
                 descending: false,
-                page: 0,
                 selected: None,
             },
         )
@@ -683,7 +682,6 @@ fn leak_sentinel_and_unknown_domain_never_appear_in_retained_or_exported_logs() 
                 text: "",
                 order: Order::Title,
                 descending: false,
-                page: 0,
                 selected: None,
             },
         )

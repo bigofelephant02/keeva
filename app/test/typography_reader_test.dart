@@ -22,14 +22,12 @@ void main() {
     api.browseReply = null;
   });
 
-  testWidgets('列表标题和导航使用分级字重，计数与页码使用等宽数字', (t) async {
-    api.browseReply = (call) => BrowsePageView(
+  testWidgets('列表标题和导航使用分级字重，计数使用等宽数字', (t) async {
+    api.browseReply = (_) => BrowsePageView(
       inRecycle: false,
       groups: const [],
       entries: [workspaceRows.first],
       total: 83,
-      pages: 2,
-      page: call.page,
       selectedMatches: false,
       totalEntries: 83,
       favoriteEntries: 3,
@@ -59,7 +57,7 @@ void main() {
     );
     expect(style(find.text('收藏')).fontWeight, ui.type.navigation.weight);
     expect(style(find.text('锁定')).fontWeight, FontWeight.w500);
-    for (final label in ['83', '3', '83 个条目', '1 / 2']) {
+    for (final label in ['83', '3', '83 个条目']) {
       expect(
         style(find.text(label)).fontFeatures,
         contains(const FontFeature.tabularFigures()),

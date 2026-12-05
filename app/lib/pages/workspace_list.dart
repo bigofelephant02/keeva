@@ -44,8 +44,7 @@ extension on _WorkspaceState {
     final empty = page == null || (page.groups.isEmpty && page.entries.isEmpty);
     final single = MediaQuery.sizeOf(context).width < KBreakpoint.expanded;
     final chrome = KWindowChrome.directionalPaddingOf(context);
-    final hasFooter =
-        page != null && _error == null && (!compact || page.pages > 1);
+    final hasFooter = page != null && _error == null && !compact;
     const horizontal = KSpace.lg;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -461,35 +460,6 @@ extension on _WorkspaceState {
                             ),
                           ),
                         ),
-                        if (page.pages > 1) ...[
-                          KIconAction(
-                            label: '上一页',
-                            glyph: Glyph.back,
-                            onPressed: _page > 0
-                                ? () => _turnPage(_page - 1)
-                                : null,
-                          ),
-                          Text(
-                            '${_page + 1} / ${page.pages}',
-                            style: ui
-                                .style(ui.type.caption)
-                                .copyWith(
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                          ),
-                          RotatedBox(
-                            quarterTurns: 2,
-                            child: KIconAction(
-                              label: '下一页',
-                              glyph: Glyph.back,
-                              onPressed: _page + 1 < page.pages
-                                  ? () => _turnPage(_page + 1)
-                                  : null,
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                   ),
@@ -744,7 +714,7 @@ class _EntryBadge extends StatefulWidget {
        identity = entry?.id ?? draft?.entryId ?? draft!.draftId,
        glyph = _entryGlyph(entry, draft?.template),
        customIconId = entry?.customIconId,
-       // A resumed draft need not be on the current browse page.
+       // A resumed draft need not be in the current browse scope.
        imageEntry = entry == null
            ? draft?.entryId
            : entry.customIconId == null

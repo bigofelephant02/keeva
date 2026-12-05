@@ -262,7 +262,6 @@ abstract class RustLibApi extends BaseApi {
     required String query,
     required BrowseOrderView order,
     required bool descending,
-    required int page,
     String? selectedId,
   });
 
@@ -1834,7 +1833,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required String query,
     required BrowseOrderView order,
     required bool descending,
-    required int page,
     String? selectedId,
   }) {
     return handler.executeSync(
@@ -1846,7 +1844,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(query, serializer);
           sse_encode_browse_order_view(order, serializer);
           sse_encode_bool(descending, serializer);
-          sse_encode_u_32(page, serializer);
           sse_encode_opt_String(selectedId, serializer);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 50)!;
         },
@@ -1855,7 +1852,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_open_error_view,
         ),
         constMeta: kCrateApiWorkspaceWorkspaceBrowseConstMeta,
-        argValues: [session, scope, query, order, descending, page, selectedId],
+        argValues: [session, scope, query, order, descending, selectedId],
         apiImpl: this,
       ),
     );
@@ -1870,7 +1867,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           "query",
           "order",
           "descending",
-          "page",
           "selectedId",
         ],
       );
@@ -3673,21 +3669,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BrowsePageView dco_decode_browse_page_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 12)
-      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return BrowsePageView(
       groups: dco_decode_list_group_node_view(arr[0]),
       entries: dco_decode_list_browse_entry_view(arr[1]),
       total: dco_decode_u_32(arr[2]),
-      pages: dco_decode_u_32(arr[3]),
-      page: dco_decode_u_32(arr[4]),
-      selectedMatches: dco_decode_bool(arr[5]),
-      selectedPage: dco_decode_opt_box_autoadd_u_32(arr[6]),
-      scopeName: dco_decode_opt_String(arr[7]),
-      parentScope: dco_decode_opt_box_autoadd_browse_scope_view(arr[8]),
-      inRecycle: dco_decode_bool(arr[9]),
-      totalEntries: dco_decode_u_32(arr[10]),
-      favoriteEntries: dco_decode_u_32(arr[11]),
+      selectedMatches: dco_decode_bool(arr[3]),
+      scopeName: dco_decode_opt_String(arr[4]),
+      parentScope: dco_decode_opt_box_autoadd_browse_scope_view(arr[5]),
+      inRecycle: dco_decode_bool(arr[6]),
+      totalEntries: dco_decode_u_32(arr[7]),
+      favoriteEntries: dco_decode_u_32(arr[8]),
     );
   }
 
@@ -6261,10 +6254,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_groups = sse_decode_list_group_node_view(deserializer);
     var var_entries = sse_decode_list_browse_entry_view(deserializer);
     var var_total = sse_decode_u_32(deserializer);
-    var var_pages = sse_decode_u_32(deserializer);
-    var var_page = sse_decode_u_32(deserializer);
     var var_selectedMatches = sse_decode_bool(deserializer);
-    var var_selectedPage = sse_decode_opt_box_autoadd_u_32(deserializer);
     var var_scopeName = sse_decode_opt_String(deserializer);
     var var_parentScope = sse_decode_opt_box_autoadd_browse_scope_view(
       deserializer,
@@ -6276,10 +6266,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       groups: var_groups,
       entries: var_entries,
       total: var_total,
-      pages: var_pages,
-      page: var_page,
       selectedMatches: var_selectedMatches,
-      selectedPage: var_selectedPage,
       scopeName: var_scopeName,
       parentScope: var_parentScope,
       inRecycle: var_inRecycle,
@@ -9542,10 +9529,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_group_node_view(self.groups, serializer);
     sse_encode_list_browse_entry_view(self.entries, serializer);
     sse_encode_u_32(self.total, serializer);
-    sse_encode_u_32(self.pages, serializer);
-    sse_encode_u_32(self.page, serializer);
     sse_encode_bool(self.selectedMatches, serializer);
-    sse_encode_opt_box_autoadd_u_32(self.selectedPage, serializer);
     sse_encode_opt_String(self.scopeName, serializer);
     sse_encode_opt_box_autoadd_browse_scope_view(self.parentScope, serializer);
     sse_encode_bool(self.inRecycle, serializer);

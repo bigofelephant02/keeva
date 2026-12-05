@@ -1399,7 +1399,7 @@ void main() {
     expect(workspaceKey('workspace-edit-entry'), findsNothing);
   });
 
-  testWidgets('保存后用 Rust 所选页，长列表也将新条目滚入视野', (t) async {
+  testWidgets('保存后只读一次完整列表，并将新条目滚入视野', (t) async {
     api.saveReply = (_) async => const ReplyView(
       changed: false,
       effects: [],
@@ -1413,29 +1413,24 @@ void main() {
       if (call.scope.value != 'work') return workspacePage();
       return BrowsePageView(
         groups: [],
-        entries: call.page == 0
-            ? []
-            : [
-                for (var i = 0; i < 35; i++)
-                  BrowseEntryView(
-                    id: 'earlier-$i',
-                    title: '合成条目 $i',
-                    groupId: 'work',
-                    groupName: '工作',
-                    favorite: false,
-                    recycled: false,
-                    safeNote: true,
-                    titleSection: 'A',
-                  ),
-                workspaceRows.first,
-              ],
+        entries: [
+          for (var i = 0; i < 85; i++)
+            BrowseEntryView(
+              id: 'earlier-$i',
+              title: '合成条目 $i',
+              groupId: 'work',
+              groupName: '工作',
+              favorite: false,
+              recycled: false,
+              safeNote: true,
+              titleSection: 'A',
+            ),
+          workspaceRows.first,
+        ],
         total: 86,
         totalEntries: 86,
         favoriteEntries: 2,
-        pages: 2,
-        page: call.page,
-        selectedMatches: true,
-        selectedPage: 1,
+        selectedMatches: call.selectedId == 'synthetic',
         inRecycle: false,
         scopeName: '工作',
       );
@@ -1444,8 +1439,11 @@ void main() {
     await tapWorkspace(t, 'workspace-new-entry');
     await t.enterText(field('workspace-draft-title'), '合成后排标题');
     await t.pumpAndSettle();
+    final queryCount = api.workspaceQueries.length;
     await tapWorkspace(t, 'workspace-draft-save');
-    expect(api.workspaceQueries.last.page, 1);
+    expect(api.workspaceQueries.length, queryCount + 1);
+    expect(api.workspaceQueries.last.scope.value, 'work');
+    expect(api.workspaceQueries.last.selectedId, 'synthetic');
     expect(workspaceKey('entry-synthetic').hitTestable(), findsOneWidget);
   });
 }

@@ -140,7 +140,6 @@ BrowsePageView workspacePage({
   List<BrowseEntryView> entries = workspaceRows,
   List<GroupNodeView> groups = const [],
   bool selectedMatches = false,
-  int? selectedPage,
   String? scopeName,
   BrowseScopeView? parentScope,
   bool inRecycle = false,
@@ -153,10 +152,7 @@ BrowsePageView workspacePage({
   groups: groups,
   entries: entries,
   total: entries.length,
-  pages: 1,
-  page: 0,
   selectedMatches: selectedMatches,
-  selectedPage: selectedPage,
   totalEntries: totalEntries,
   favoriteEntries: favoriteEntries,
 );
@@ -166,7 +162,6 @@ typedef WorkspaceBrowseCall = ({
   String query,
   BrowseOrderView order,
   bool descending,
-  int page,
   String? selectedId,
 });
 
@@ -229,7 +224,6 @@ mixin WorkspaceFixtureResponses {
     required String query,
     required BrowseOrderView order,
     required bool descending,
-    required int page,
     String? selectedId,
   }) {
     final call = (
@@ -237,7 +231,6 @@ mixin WorkspaceFixtureResponses {
       query: query,
       order: order,
       descending: descending,
-      page: page,
       selectedId: selectedId,
     );
     workspaceQueries.add(call);

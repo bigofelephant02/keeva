@@ -14,7 +14,6 @@ fn read(core: &Core, session: &str, scope: &Scope, text: &str) -> Page {
             text,
             order: Order::Title,
             descending: false,
-            page: 0,
             selected: None,
         },
     )
@@ -404,52 +403,65 @@ fn clipboard_feedback_uses_field_identity_and_the_policy_at_write_confirmation()
 }
 
 #[test]
-fn sort_before_paging_and_keep_selection_across_pages() {
+fn browse_returns_all_matching_entries_in_order_and_keeps_selection() {
     let mut f = Fixture::new();
     let mut db = model();
     for n in (0..104).rev() {
         db.root_mut()
             .add_entry()
-            .set_unprotected(fields::TITLE, format!("page-{n:03}"));
+            .set_unprotected(fields::TITLE, format!("entry-{n:03}"));
     }
     let start = open(&mut f, &db, "/syn/a.kdbx");
-    let get = |page, descending, selected| {
+    let get = |descending, selected| {
         f.core
             .workspace_browse(
                 &start.session,
                 Query {
                     scope: &Scope::All,
-                    text: "page-",
+                    text: "entry-",
                     order: Order::Title,
                     descending,
-                    page,
                     selected,
                 },
             )
             .unwrap()
     };
-    let first = get(0, false, None);
-    let selected = &first.entries[0].id;
-    let middle = get(1, false, Some(selected));
-    let last = get(2, false, Some(selected));
-    assert_eq!((first.total, first.pages, last.entries.len()), (104, 3, 4));
-    assert!(last.selected_matches);
-    assert_eq!(last.selected_page, Some(0));
-    assert_eq!(get(0, true, Some(selected)).selected_page, Some(2));
-    assert_eq!(get(0, false, Some("expired/selection")).selected_page, None);
-    let titles: Vec<_> = first
+    let ascending = get(false, None);
+    assert_eq!(ascending.total, 104);
+    assert_eq!(ascending.entries.len(), 104);
+    assert_eq!(
+        (ascending.total_entries, ascending.favorite_entries),
+        (106, 0)
+    );
+    assert!(!ascending.selected_matches);
+    let titles: Vec<_> = ascending
         .entries
         .iter()
-        .chain(&middle.entries)
-        .chain(&last.entries)
-        .map(|e| e.title.as_deref().unwrap())
+        .map(|entry| entry.title.as_deref().unwrap())
         .collect();
-    assert!(titles.windows(2).all(|s| s[0] < s[1]));
-    assert_eq!(
-        get(0, true, None).entries[0].title.as_ref().unwrap(),
-        "page-103"
-    );
-    assert_eq!(get(100, false, None).page, 2);
+    assert!(titles.windows(2).all(|pair| pair[0] < pair[1]));
+    assert!(titles[0] == "entry-000" && titles[103] == "entry-103");
+
+    let selected = &ascending.entries[103].id;
+    assert!(get(false, Some(selected)).selected_matches);
+    let descending = get(true, Some(selected));
+    assert_eq!(descending.entries.len(), 104);
+    assert!(descending.selected_matches);
+    assert!(descending.entries[0].id == *selected);
+    let reverse_ids: Vec<_> = descending.entries.iter().map(|entry| &entry.id).collect();
+    let expected_ids: Vec<_> = ascending
+        .entries
+        .iter()
+        .rev()
+        .map(|entry| &entry.id)
+        .collect();
+    assert!(reverse_ids == expected_ids);
+    assert!(!get(false, Some("expired/selection")).selected_matches);
+    let outside_query = read(&f.core, &start.session, &Scope::All, "Sibling")
+        .entries
+        .remove(0)
+        .id;
+    assert!(!get(false, Some(&outside_query)).selected_matches);
 }
 
 #[test]
@@ -501,7 +513,7 @@ fn read_icons_only_for_the_requested_entry_and_limit_image_dimensions() {
 }
 
 #[test]
-fn date_sorting_precedes_pagination_and_scope_recovery_handles_deleted_groups() {
+fn date_sorting_and_scope_recovery_handle_deleted_groups() {
     let mut db = model();
     {
         let mut root = db.root_mut();
@@ -532,7 +544,6 @@ fn date_sorting_precedes_pagination_and_scope_recovery_handles_deleted_groups() 
                     text: "date-",
                     order,
                     descending,
-                    page: 0,
                     selected: None,
                 },
             )
