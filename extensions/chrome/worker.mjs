@@ -53,7 +53,9 @@ const channel = new NativeChannel({
     previousState = state;
   },
 });
-const broker = new AutofillBroker(chrome, channel);
+const broker = new AutofillBroker(chrome, channel, {
+  onTiming(timing) { console.info('[keelune:timing]', timing); },
+});
 const router = createRouter(chrome, broker, channel, readAppearance);
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (!['field', 'popup', 'appearance', 'focus', 'identity'].includes(msg?.action)) return;
