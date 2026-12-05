@@ -152,7 +152,6 @@ impl Projection {
                 "vaultSettings",
                 ready && matches!(window, "main" | "settings") && session.is_some(),
             ),
-            ("reload", ready && workspace.is_some() && blocked && idle),
             ("search", browse && !ctx.in_recycle),
             ("toggleSidebar", ready && workspace.is_some()),
         ] {

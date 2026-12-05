@@ -427,7 +427,11 @@ class KGlassSurface extends StatelessWidget {
                           ),
                     borderRadius: radius,
                     border: Border.all(
-                      color: workspaceFinish ? ui.workspaceRim : ui.liquidRim,
+                      color: kind == KGlassKind.menu
+                          ? c.outline
+                          : workspaceFinish
+                          ? ui.workspaceRim
+                          : ui.liquidRim,
                       width: KLiquid.rimStroke,
                     ),
                   ),

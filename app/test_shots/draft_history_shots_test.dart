@@ -60,7 +60,6 @@ void main() {
         );
         await t.enterText(title, '合成评审账号');
         await t.pumpAndSettle();
-        await clickVisible(t, 'workspace-draft-undo');
         await capture(t, boundary, 'draft-history-$surface-$name');
         await clickVisible(t, 'draft-remove-Password');
         await capture(t, boundary, 'draft-field-removed-$surface-$name');

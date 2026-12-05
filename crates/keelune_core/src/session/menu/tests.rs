@@ -25,6 +25,22 @@ fn welcome_menu_opens_generator_once_and_disables_lock() {
 }
 
 #[test]
+fn menu_projection_does_not_expose_save_block_reload() {
+    for core in [Core::new(), crate::session::tests::unlocked(0)] {
+        for window in ["main", "settings", "generator", "background"] {
+            let menu = core.menu_snapshot(Context {
+                window: window.into(),
+                ..Default::default()
+            });
+            assert!(
+                menu.items.iter().all(|item| item.id != "reload"),
+                "{window} must not expose the save-block recovery command"
+            );
+        }
+    }
+}
+
+#[test]
 fn approved_main_close_locks_before_hiding_and_reopen_only_activates() {
     let core = crate::session::tests::unlocked(0);
     let CloseReply::Allow(reply) = core.request_close("main-close".into(), CloseScope::Window)

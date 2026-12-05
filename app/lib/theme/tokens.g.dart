@@ -744,7 +744,7 @@ abstract final class KRadius {
   static const double chip = 6.0;
   static const double entryDetail = 14.0;
   static const double authCard = 32.0;
-  static const double liquidMenu = 20.0;
+  static const double liquidMenu = 14.0;
   static const double liquidField = 12.0;
   static const double pill = 999.0;
   static const double liquidRow = 14.0;

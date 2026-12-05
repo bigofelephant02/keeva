@@ -126,18 +126,12 @@ class AppShellState extends State<AppShell> {
       _focusedEditField?.controller.value.composing.isCollapsed == false;
 
   NativeMenuContext _menuContext() {
-    final focus = FocusManager.instance.primaryFocus?.context;
-    final menuOpen =
-        focus != null && MenuController.maybeOf(focus)?.isOpen == true;
     final workspace = _activeWorkspace;
     final editor = workspace?._editorKey.currentState;
     return NativeMenuContext(
       window: 'main',
       modal:
-          _generator ||
-          menuOpen ||
-          _settingsRoute != null ||
-          workspace?._menuModal == true,
+          _generator || _settingsRoute != null || workspace?._menuModal == true,
       busy:
           _creatingBusy ||
           workspace?._undoBusy == true ||
@@ -166,6 +160,11 @@ class AppShellState extends State<AppShell> {
   }
 
   Future<void> _onMenu(String action) async {
+    final focus = FocusManager.instance.primaryFocus?.context;
+    if (focus != null) {
+      final menu = MenuController.maybeOf(focus);
+      if (menu?.isOpen == true) menu!.close();
+    }
     final workspace = _activeWorkspace;
     switch (action) {
       case 'appSettings':
@@ -206,8 +205,6 @@ class AppShellState extends State<AppShell> {
         }
       case 'save':
         await workspace?._editorKey.currentState?._save();
-      case 'reload':
-        await workspace?._reloadLatest();
       case 'search':
         workspace?._find();
       case 'toggleSidebar':
