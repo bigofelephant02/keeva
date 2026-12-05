@@ -82,3 +82,31 @@ test('a toolbar cancellation after the native decision reflects the active conne
   channel.state = { status: 'offline' };
   assert.deepEqual(await cancel(), { status: 'cancelled' });
 });
+
+
+test('toolbar finds login subframes without a prior focus event', async () => {
+  const runtime = { id: 'test', getURL: name => `chrome-extension://test/${name}` };
+  for (const focused of [null, 'second']) {
+    let selected;
+    const frames = ['top', 'first', 'second'].map((documentId, frameId) => ({
+      documentId, frameId, documentLifecycle: 'active', url: 'https://fixture.test',
+    }));
+    const browser = {
+      runtime,
+      webNavigation: { getAllFrames: async () => frames },
+      tabs: {
+        query: async () => [{ id: 1 }],
+        sendMessage: async (_, message, { documentId }) => {
+          if (message.op === 'describe') return { supported: documentId !== 'top', focused: documentId === focused };
+          selected = documentId;
+          return { status: 'ready' };
+        },
+      },
+    };
+    const router = createRouter(browser, {}, {}, async () => ({}));
+    const view = await router.message({ action: 'popup', op: 'open', contextKey: 'fixture' },
+      { id: runtime.id, url: runtime.getURL('popup.html') });
+    assert.equal(view.status, 'ready');
+    assert.equal(selected, focused ?? 'first');
+  }
+});
