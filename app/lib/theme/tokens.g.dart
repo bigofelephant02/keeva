@@ -1055,7 +1055,7 @@ abstract final class KPopover {
   static const double tagFilterWidth = 240.0;
   static const double contextWidth = 184.0;
   static const double contextRow = 38.0;
-  static const double sortWidth = 180.0;
+  static const double sortWidth = 160.0;
   static const double tagRow = 42.0;
 }
 

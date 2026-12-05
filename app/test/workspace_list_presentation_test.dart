@@ -353,13 +353,24 @@ void main() {
     await mountWorkspace(t, api);
     final button = t.getRect(workspaceKey('workspace-sort'));
     await tapWorkspace(t, 'workspace-sort');
-    final direction = find.textContaining(RegExp(r'^[升降]序$'));
-    final directionContext = t.element(direction);
-    final ui = KUi.of(directionContext);
-    final status = DefaultTextStyle.of(directionContext).style;
-    expect(status.fontSize, ui.type.caption.size);
-    expect(status.color, ui.colors.onPrimaryContainer);
     final selected = find.widgetWithText(KMenuRow, '标题');
+    final direction = find.descendant(
+      of: selected,
+      matching: find.byWidgetPredicate(
+        (w) => w is GlyphIcon && w.glyph == Glyph.chevron,
+      ),
+    );
+    final ui = KUi.of(t.element(direction));
+    expect(t.widget<GlyphIcon>(direction).color, ui.colors.onPrimaryContainer);
+    expect(
+      t.getCenter(direction).dx,
+      greaterThan(t.getTopRight(find.text('标题')).dx),
+    );
+    final rotation = find.ancestor(
+      of: direction,
+      matching: find.byType(RotatedBox),
+    );
+    expect(t.widget<RotatedBox>(rotation).quarterTurns, 2);
     final mark = find.descendant(
       of: selected,
       matching: find.byWidgetPredicate(
