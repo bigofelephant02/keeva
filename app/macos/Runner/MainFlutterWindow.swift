@@ -273,11 +273,8 @@ enum ChildWindows {
 extension NSWindow {
   func activate() {
     if isMiniaturized { deminiaturize(nil) }
-    if #available(macOS 14.0, *) {
-      NSApp.activate()
-    } else {
-      NSApp.activate(ignoringOtherApps: true)
-    }
+    NSApp.unhide(nil)
+    NSApp.activate(ignoringOtherApps: true)
     orderFrontRegardless()
     makeKeyAndOrderFront(nil)
   }
