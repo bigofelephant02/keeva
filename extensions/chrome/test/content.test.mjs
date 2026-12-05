@@ -159,6 +159,14 @@ function documentPort() {
   };
 }
 
+test('the inline menu shows its connecting state until the first query resolves', async () => {
+  const page = documentPort();
+  page.trigger.emit('click');
+  assert.equal(page.stage, 'connecting');
+  await settle();
+  assert.equal(page.stage, 'ready');
+});
+
 test('page load and synthetic clicks do not request or fill credentials', async () => {
   const page = documentPort();
   page.trigger.emit('click', { isTrusted: false });
