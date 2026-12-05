@@ -24,6 +24,35 @@ private final class TestMenuWindow: MenuWindow {
 
 final class RunnerTests: XCTestCase {
   @MainActor
+  func testMenuWindowDisablesSharingByDefault() {
+    let window = MenuWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true)
+    XCTAssertEqual(window.sharingType, .none)
+  }
+
+  #if DEBUG
+  @MainActor
+  func testDebugScreenCaptureUpdatesExistingAndNewWindows() {
+    func makeWindow() -> MenuWindow {
+      MenuWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true)
+    }
+    let first = makeWindow()
+    var windows = [first]
+    defer { MenuWindow.setDebugScreenCaptureAllowed(false, in: windows) }
+
+    MenuWindow.setDebugScreenCaptureAllowed(true, in: windows)
+    let second = makeWindow()
+    windows.append(second)
+    XCTAssertEqual(first.sharingType, .readOnly)
+    XCTAssertEqual(second.sharingType, .readOnly)
+
+    MenuWindow.setDebugScreenCaptureAllowed(false, in: windows)
+    XCTAssertEqual(first.sharingType, .none)
+    XCTAssertEqual(second.sharingType, .none)
+    XCTAssertEqual(makeWindow().sharingType, .none)
+  }
+  #endif
+
+  @MainActor
   func testBackgroundChildCanDisableResidentActionsUntilItLeavesOrAcceptsThem() {
     let first = TestMenuWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true)
     let second = TestMenuWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true)
