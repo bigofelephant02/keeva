@@ -103,10 +103,7 @@ pub struct BrowsePageView {
     pub groups: Vec<GroupNodeView>,
     pub entries: Vec<BrowseEntryView>,
     pub total: u32,
-    pub pages: u32,
-    pub page: u32,
     pub selected_matches: bool,
-    pub selected_page: Option<u32>,
     pub scope_name: Option<String>,
     pub parent_scope: Option<BrowseScopeView>,
     pub in_recycle: bool,
@@ -143,7 +140,6 @@ pub fn workspace_browse(
     query: String,
     order: BrowseOrderView,
     descending: bool,
-    page: u32,
     selected_id: Option<String>,
 ) -> Result<BrowsePageView, OpenErrorView> {
     let order = match order {
@@ -158,7 +154,6 @@ pub fn workspace_browse(
             text: &query,
             order,
             descending,
-            page,
             selected: selected_id.as_deref(),
         },
     )?;
@@ -166,10 +161,7 @@ pub fn workspace_browse(
         groups: p.groups.into_iter().map(Into::into).collect(),
         entries: p.entries.into_iter().map(Into::into).collect(),
         total: p.total,
-        pages: p.pages,
-        page: p.page,
         selected_matches: p.selected_matches,
-        selected_page: p.selected_page,
         scope_name: p.scope_name,
         parent_scope: p.parent_scope.map(Into::into),
         in_recycle: p.in_recycle,

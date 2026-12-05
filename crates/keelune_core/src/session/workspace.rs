@@ -18,7 +18,6 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 pub(super) const FIELD_REVEAL_MS: i64 = 30_000;
-const PAGE_SIZE: usize = 50;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Scope {
@@ -105,7 +104,6 @@ pub struct Query<'a> {
     pub text: &'a str,
     pub order: Order,
     pub descending: bool,
-    pub page: u32,
     pub selected: Option<&'a str>,
 }
 pub struct Row {
@@ -127,16 +125,13 @@ pub struct Row {
 pub struct Page {
     pub groups: Vec<GroupNode>,
     pub entries: Vec<Row>,
-    /// Entries matching the query before pagination.
+    /// Entries matching the query.
     pub total: u32,
     /// All entries outside the recycle bin.
     pub total_entries: u32,
     /// Device-local favorites outside the recycle bin.
     pub favorite_entries: u32,
-    pub pages: u32,
-    pub page: u32,
     pub selected_matches: bool,
-    pub selected_page: Option<u32>,
     pub scope_name: Option<String>,
     pub parent_scope: Option<Scope>,
     pub in_recycle: bool,
@@ -385,12 +380,9 @@ fn browse(u: &Unlocked, prefs: &Library, q: Query<'_>) -> Result<Page, OpenError
         (if q.descending { value.reverse() } else { value }).then_with(|| a.id.cmp(&b.id))
     });
     let total = rows.len() as u32;
-    let pages = (rows.len().div_ceil(PAGE_SIZE) as u32).max(1);
-    let page = q.page.min(pages - 1);
-    let selected_page = q
+    let selected_matches = q
         .selected
-        .and_then(|id| rows.iter().position(|(_, entry)| entry.id == id))
-        .map(|offset| (offset / PAGE_SIZE) as u32);
+        .is_some_and(|id| rows.iter().any(|(_, entry)| entry.id == id));
     let group = scope_group.and_then(|id| db.group(id));
     let scope_name = group.as_ref().map(|g| g.name.clone());
     let parent_scope = if let Scope::Group(_) = q.scope {
@@ -412,19 +404,11 @@ fn browse(u: &Unlocked, prefs: &Library, q: Query<'_>) -> Result<Page, OpenError
         scope_name,
         parent_scope,
         groups,
-        entries: rows
-            .into_iter()
-            .skip(page as usize * PAGE_SIZE)
-            .take(PAGE_SIZE)
-            .map(|(_, r)| r)
-            .collect(),
+        entries: rows.into_iter().map(|(_, row)| row).collect(),
         total,
         total_entries,
         favorite_entries,
-        pages,
-        page,
-        selected_matches: selected_page.is_some(),
-        selected_page,
+        selected_matches,
     })
 }
 
@@ -636,7 +620,6 @@ mod metadata_tests {
                     text: "",
                     order: Order::Title,
                     descending: false,
-                    page: 0,
                     selected: None,
                 },
             )

@@ -1655,7 +1655,6 @@ fn wire__crate__api__workspace__workspace_browse_impl(
             let api_query = <String>::sse_decode(&mut deserializer);
             let api_order = <crate::api::workspace::BrowseOrderView>::sse_decode(&mut deserializer);
             let api_descending = <bool>::sse_decode(&mut deserializer);
-            let api_page = <u32>::sse_decode(&mut deserializer);
             let api_selected_id = <Option<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             transform_result_sse::<_, crate::api::session::OpenErrorView>((move || {
@@ -1665,7 +1664,6 @@ fn wire__crate__api__workspace__workspace_browse_impl(
                     api_query,
                     api_order,
                     api_descending,
-                    api_page,
                     api_selected_id,
                 )?;
                 std::result::Result::Ok(output_ok)
@@ -3363,10 +3361,7 @@ impl SseDecode for crate::api::workspace::BrowsePageView {
         let mut var_entries =
             <Vec<crate::api::workspace::BrowseEntryView>>::sse_decode(deserializer);
         let mut var_total = <u32>::sse_decode(deserializer);
-        let mut var_pages = <u32>::sse_decode(deserializer);
-        let mut var_page = <u32>::sse_decode(deserializer);
         let mut var_selectedMatches = <bool>::sse_decode(deserializer);
-        let mut var_selectedPage = <Option<u32>>::sse_decode(deserializer);
         let mut var_scopeName = <Option<String>>::sse_decode(deserializer);
         let mut var_parentScope =
             <Option<crate::api::workspace::BrowseScopeView>>::sse_decode(deserializer);
@@ -3377,10 +3372,7 @@ impl SseDecode for crate::api::workspace::BrowsePageView {
             groups: var_groups,
             entries: var_entries,
             total: var_total,
-            pages: var_pages,
-            page: var_page,
             selected_matches: var_selectedMatches,
-            selected_page: var_selectedPage,
             scope_name: var_scopeName,
             parent_scope: var_parentScope,
             in_recycle: var_inRecycle,
@@ -7089,10 +7081,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::workspace::BrowsePageView {
             self.groups.into_into_dart().into_dart(),
             self.entries.into_into_dart().into_dart(),
             self.total.into_into_dart().into_dart(),
-            self.pages.into_into_dart().into_dart(),
-            self.page.into_into_dart().into_dart(),
             self.selected_matches.into_into_dart().into_dart(),
-            self.selected_page.into_into_dart().into_dart(),
             self.scope_name.into_into_dart().into_dart(),
             self.parent_scope.into_into_dart().into_dart(),
             self.in_recycle.into_into_dart().into_dart(),
@@ -10187,10 +10176,7 @@ impl SseEncode for crate::api::workspace::BrowsePageView {
         <Vec<crate::api::vault::GroupNodeView>>::sse_encode(self.groups, serializer);
         <Vec<crate::api::workspace::BrowseEntryView>>::sse_encode(self.entries, serializer);
         <u32>::sse_encode(self.total, serializer);
-        <u32>::sse_encode(self.pages, serializer);
-        <u32>::sse_encode(self.page, serializer);
         <bool>::sse_encode(self.selected_matches, serializer);
-        <Option<u32>>::sse_encode(self.selected_page, serializer);
         <Option<String>>::sse_encode(self.scope_name, serializer);
         <Option<crate::api::workspace::BrowseScopeView>>::sse_encode(self.parent_scope, serializer);
         <bool>::sse_encode(self.in_recycle, serializer);

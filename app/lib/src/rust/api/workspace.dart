@@ -26,7 +26,6 @@ BrowsePageView workspaceBrowse({
   required String query,
   required BrowseOrderView order,
   required bool descending,
-  required int page,
   String? selectedId,
 }) => RustLib.instance.api.crateApiWorkspaceWorkspaceBrowse(
   session: session,
@@ -34,7 +33,6 @@ BrowsePageView workspaceBrowse({
   query: query,
   order: order,
   descending: descending,
-  page: page,
   selectedId: selectedId,
 );
 
@@ -171,10 +169,7 @@ class BrowsePageView {
   final List<GroupNodeView> groups;
   final List<BrowseEntryView> entries;
   final int total;
-  final int pages;
-  final int page;
   final bool selectedMatches;
-  final int? selectedPage;
   final String? scopeName;
   final BrowseScopeView? parentScope;
   final bool inRecycle;
@@ -185,10 +180,7 @@ class BrowsePageView {
     required this.groups,
     required this.entries,
     required this.total,
-    required this.pages,
-    required this.page,
     required this.selectedMatches,
-    this.selectedPage,
     this.scopeName,
     this.parentScope,
     required this.inRecycle,
@@ -201,10 +193,7 @@ class BrowsePageView {
       groups.hashCode ^
       entries.hashCode ^
       total.hashCode ^
-      pages.hashCode ^
-      page.hashCode ^
       selectedMatches.hashCode ^
-      selectedPage.hashCode ^
       scopeName.hashCode ^
       parentScope.hashCode ^
       inRecycle.hashCode ^
@@ -219,10 +208,7 @@ class BrowsePageView {
           groups == other.groups &&
           entries == other.entries &&
           total == other.total &&
-          pages == other.pages &&
-          page == other.page &&
           selectedMatches == other.selectedMatches &&
-          selectedPage == other.selectedPage &&
           scopeName == other.scopeName &&
           parentScope == other.parentScope &&
           inRecycle == other.inRecycle &&

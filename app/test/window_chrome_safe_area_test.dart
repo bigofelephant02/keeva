@@ -511,7 +511,7 @@ void main() {
         groups: const [],
         entries: [
           workspaceRows.first,
-          for (var i = 1; i < 20; i++)
+          for (var i = 1; i < 40; i++)
             BrowseEntryView(
               id: 'e-$i',
               groupId: 'root',
@@ -524,8 +524,6 @@ void main() {
               titleSection: 'T',
             ),
         ],
-        page: 0,
-        pages: 2,
         total: 40,
         totalEntries: 40,
         favoriteEntries: 0,
@@ -551,11 +549,30 @@ void main() {
         t.getRect(workspaceKey('workspace-new-entry')).top,
         greaterThanOrEqualTo(mobilePadding.top),
       );
-      final nextPage = t.getRect(find.bySemanticsLabel('下一页'));
+      final list = find
+          .descendant(
+            of: find.byType(Workspace),
+            matching: find.byType(Scrollable),
+          )
+          .last;
+      await t.scrollUntilVisible(
+        workspaceKey('entry-e-39'),
+        240,
+        scrollable: list,
+      );
+      await t.pumpAndSettle();
+      final lastEntry = t.getRect(workspaceKey('entry-e-39'));
+      expect(lastEntry.top, greaterThanOrEqualTo(mobilePadding.top));
       expect(
-        nextPage.bottom,
+        lastEntry.bottom,
         lessThanOrEqualTo(mobileSize.height - mobilePadding.bottom),
       );
+      await t.scrollUntilVisible(
+        workspaceKey('entry-synthetic'),
+        -240,
+        scrollable: list,
+      );
+      await t.pumpAndSettle();
 
       // 打开抽屉：背景铺满 0..844，顶部信息与底部锁定按钮避开安全区。
       await tapWorkspace(t, 'workspace-drawer');

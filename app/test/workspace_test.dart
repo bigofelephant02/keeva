@@ -423,18 +423,9 @@ void main() {
     expect(focus.hasPrimaryFocus, isTrue);
   });
 
-  testWidgets('点排序项提交顺序，再点同一项反转，翻页传回当前查询', (t) async {
-    api.browseReply = (call) => BrowsePageView(
-      inRecycle: false,
-      groups: const [],
-      entries: call.page == 0 ? [workspaceRows.first] : [workspaceRows.last],
-      total: 2,
-      pages: 2,
-      page: call.page,
-      selectedMatches: false,
-      totalEntries: 5,
-      favoriteEntries: 2,
-    );
+  testWidgets('点排序项提交顺序，再点同一项反转，并保留当前查询', (t) async {
+    api.browseReply = (_) =>
+        workspacePage(entries: [workspaceRows.first, workspaceRows.last]);
     await mountWorkspace(t, api);
     await searchWorkspace(t, 'studio');
     Future<void> sort() async {
@@ -445,21 +436,23 @@ void main() {
 
     await sort();
     final direction = api.workspaceQueries.last.descending;
+    expect(api.workspaceQueries.last.query, 'studio');
     await sort();
     expect(api.workspaceQueries.last.order, BrowseOrderView.modified);
     expect(api.workspaceQueries.last.descending, !direction);
-    final next = find.bySemanticsLabel('下一页');
-    await t.tap(next);
-    await t.pumpAndSettle();
-    expect(api.workspaceQueries.last.page, 1);
     expect(api.workspaceQueries.last.query, 'studio');
-    expect(workspaceKey('entry-home-wifi'), findsOneWidget);
+    await tapWorkspace(t, 'entry-home-wifi');
+    await tapWorkspace(t, 'reveal-Password');
+    expect(api.fieldRequests.last, ('home-wifi', 'Password'));
     t.view.physicalSize = const Size(390, 844);
     await t.pumpAndSettle();
-    await t.tap(find.bySemanticsLabel('上一页'));
-    await t.pumpAndSettle();
-    expect(api.workspaceQueries.last.page, 0);
+    await tapWorkspace(t, 'workspace-back');
     expect(api.workspaceQueries.last.query, 'studio');
+    final input = find.descendant(
+      of: workspaceKey('workspace-search'),
+      matching: find.byType(EditableText),
+    );
+    expect(t.widget<EditableText>(input).controller.text, 'studio');
   });
 
   testWidgets('缩窄再放大仍能继续阅读同一条目和查询', (t) async {

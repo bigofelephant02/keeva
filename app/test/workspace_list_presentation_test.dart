@@ -520,7 +520,7 @@ void main() {
     }
   });
 
-  testWidgets('默认条目按身份稳定分配三组配色，详情图标采用 56 dp，分页计数跟随列表', (t) async {
+  testWidgets('默认条目按身份稳定分配三组配色，详情图标采用 56 dp，条目计数跟随列表', (t) async {
     final entries = [
       workspaceRows.first,
       for (final id in ['e-0', 'e-1', 'e-2', 'e-3', 'e-4'])

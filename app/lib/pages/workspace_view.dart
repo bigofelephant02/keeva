@@ -20,7 +20,7 @@ class Workspace extends StatefulWidget {
   State<Workspace> createState() => _WorkspaceState();
 }
 
-typedef _ListLocation = ({BrowseScopeView scope, int page, double offset});
+typedef _ListLocation = ({BrowseScopeView scope, double offset});
 
 class _WorkspaceState extends State<Workspace> {
   final _scaffold = GlobalKey<ScaffoldState>();
@@ -79,7 +79,6 @@ class _WorkspaceState extends State<Workspace> {
   DraftView? _draft;
   bool get _canWrite => _start != null && _start!.writeRestriction == null;
   Timer? _debounce;
-  int _page = 0;
   double _offset = 0;
 
   @override
@@ -144,24 +143,15 @@ class _WorkspaceState extends State<Workspace> {
     if (start == null) return;
     try {
       final selectedId = focusedEntry ?? _selected?.id;
-      BrowsePageView browse(int page) => workspaceBrowse(
+      final result = workspaceBrowse(
         session: start.session,
         scope: _scope,
         query: _search.text,
         order: _order,
         descending: _descending,
-        page: page,
         selectedId: selectedId,
       );
-      var result = browse(_page);
-      final selectedPage = result.selectedPage;
-      if (focusedEntry != null &&
-          selectedPage != null &&
-          selectedPage != result.page) {
-        result = browse(selectedPage);
-      }
       _results = result;
-      _page = result.page;
       _error = null;
       if (!result.selectedMatches) {
         _selected = null;
@@ -238,7 +228,6 @@ class _WorkspaceState extends State<Workspace> {
       if (drill) {
         _history.add((
           scope: _scope,
-          page: _page,
           offset: _listScroll.hasClients ? _listScroll.offset : _offset,
         ));
       } else {
@@ -247,7 +236,6 @@ class _WorkspaceState extends State<Workspace> {
     }
     setState(() {
       _scope = scope;
-      _page = restoring?.page ?? 0;
       _showDetail = false;
       _read();
     });
@@ -296,10 +284,7 @@ class _WorkspaceState extends State<Workspace> {
     setState(() {});
     void update() {
       if (!mounted) return;
-      setState(() {
-        _page = 0;
-        _read();
-      });
+      setState(_read);
       _scrollTo(0);
     }
 
@@ -605,7 +590,6 @@ class _WorkspaceState extends State<Workspace> {
         if (_scope != start.scope) {
           _scope = start.scope;
           _history.clear();
-          _page = 0;
         }
         _read();
       });
@@ -633,7 +617,6 @@ class _WorkspaceState extends State<Workspace> {
       _search.clear();
       _scope = BrowseScopeView(kind: ScopeKindView.group, value: group);
       _history.clear();
-      _page = 0;
     }
 
     setState(() {
@@ -688,15 +671,6 @@ class _WorkspaceState extends State<Workspace> {
     setState(() {
       _descending = _order == order && !_descending;
       _order = order;
-      _page = 0;
-      _read();
-    });
-    _scrollTo(0);
-  }
-
-  void _turnPage(int page) {
-    setState(() {
-      _page = page;
       _read();
     });
     _scrollTo(0);

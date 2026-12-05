@@ -143,7 +143,6 @@ pub fn entries(
             text: "",
             order: Order::Title,
             descending: false,
-            page: 0,
             selected: None,
         },
     )
