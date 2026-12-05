@@ -180,8 +180,10 @@ class AppDelegate: FlutterAppDelegate, NSMenuDelegate, NSMenuItemValidation {
   func menuWillOpen(_ menu: NSMenu) {
     // menuNeedsUpdate prepared the items. Freeze them for this tracking session.
     trackingMenu = menu
-    let platform = menu === statusItem?.menu ? mainPlatform : foregroundPlatform
-    platform?.menuSelected("menuOpened")
+    // Refreshing the hidden window here can invalidate the frozen status commands.
+    if menu !== statusItem?.menu {
+      foregroundPlatform?.menuSelected("menuOpened")
+    }
   }
 
   func menuDidClose(_ menu: NSMenu) {
