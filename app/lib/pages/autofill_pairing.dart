@@ -18,11 +18,11 @@ class _PairingConfirmation {
   void schedule() {
     if (_queued || (_pending == null && _route == null)) return;
     _queued = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    // The main window can receive pairing requests while rendering is paused.
+    scheduleMicrotask(() {
       _queued = false;
       if (shell.mounted) unawaited(_present());
     });
-    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   Future<void> _present() async {

@@ -78,6 +78,28 @@ void main() {
     expect(find.byType(KConfirmation), findsNothing);
   }, variant: macOS);
 
+  testWidgets('无帧时推入配对确认路由，用户允许后才提交', (t) async {
+    api.pending = null;
+    await mount(t);
+    final shell = t.element(find.byType(AppShell));
+    final mainRoute = ModalRoute.of(shell)!;
+    final host = t.widget<AppShell>(find.byType(AppShell)).host;
+    expect(mainRoute.isCurrent, isTrue);
+
+    api.pending = const AutofillPairingView(id: 'hidden-request');
+    await host.notifyChanged();
+    await t.idle();
+    expect(mainRoute.isCurrent, isFalse);
+    expect(api.decisions, isEmpty);
+
+    await t.pumpAndSettle();
+    expect(find.byType(KConfirmation), findsOneWidget);
+    await t.tap(find.text('允许'));
+    await t.pumpAndSettle();
+    expect(api.decisions, [('hidden-request', true)]);
+    expect(mainRoute.isCurrent, isTrue);
+  }, variant: macOS);
+
   testWidgets('Rust 撤回旧请求时关闭弹窗并保留当前页面', (t) async {
     await mount(t);
     final host = t.widget<AppShell>(find.byType(AppShell)).host;
