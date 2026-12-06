@@ -13,6 +13,73 @@ class SyntheticPlatform extends PlatformChannel {
   bool denyNextAccess = false;
   bool cancelNextAuthentication = false;
   Completer<void>? beforeNextOpen;
+
+  // Atomic image capabilities. Tests supply bytes and outcomes only.
+  // The platform holds no QR or TOTP logic. Rust decodes the image.
+  Uint8List? clipboardImage;
+  Uint8List? screenImage;
+  // A platform error code: cancelled, empty, tooLarge, permissionDenied or failed.
+  String? clipboardImageError;
+  String? screenImageError;
+  // Holds the next image read until the test completes it.
+  Completer<void>? beforeNextImageRead;
+  // Complete when an image read starts and right before it returns.
+  Completer<void>? onImageReadEntered;
+  Completer<void>? onImageReadFinished;
+  int clipboardImageReads = 0;
+  int screenImageReads = 0;
+
+  Future<Uint8List> _image(
+    Uint8List? bytes,
+    String? error,
+    int maxBytes,
+  ) async {
+    final entered = onImageReadEntered;
+    final finished = onImageReadFinished;
+    if (entered != null && !entered.isCompleted) entered.complete();
+    try {
+      final gate = beforeNextImageRead;
+      beforeNextImageRead = null;
+      if (gate != null) await gate.future;
+      if (error != null) throw PlatformException(code: error);
+      if (bytes == null) throw PlatformException(code: 'empty');
+      if (bytes.length > maxBytes) throw PlatformException(code: 'tooLarge');
+      return Uint8List.fromList(bytes);
+    } finally {
+      if (finished != null && !finished.isCompleted) finished.complete();
+    }
+  }
+
+  @override
+  Future<Uint8List> clipboardReadImage({
+    required int maxEdgePx,
+    required int maxBytes,
+  }) {
+    clipboardImageReads++;
+    return _image(clipboardImage, clipboardImageError, maxBytes);
+  }
+
+  @override
+  Future<Uint8List> captureScreenImage({
+    int? displayId,
+    required bool excludeSelf,
+    required int maxEdgePx,
+    required int maxBytes,
+  }) {
+    screenImageReads++;
+    return _image(screenImage, screenImageError, maxBytes);
+  }
+
+  @override
+  Future<FileIdentity?> atomicReplace(String reference, Uint8List bytes) async {
+    final file =
+        _refs[reference] ?? (throw PlatformException(code: 'invalidReference'));
+    final temp = File('${file.path}.synthetic-replace');
+    await temp.writeAsBytes(bytes, flush: true);
+    await temp.rename(file.path);
+    return _identity(file);
+  }
+
   File? saveTarget;
   bool chooseExport = false;
   final _grants = <String, File>{};

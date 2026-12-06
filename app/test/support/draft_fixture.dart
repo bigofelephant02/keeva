@@ -180,6 +180,7 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
 
   void resetDraft() {
     resetMenu();
+    resetWebTotp();
     resetGenerator();
     workspaceWriteRestriction = null;
     began.clear();

@@ -36,6 +36,16 @@ ReplyView workspaceReloadAfterSaveBlock({required String session}) => RustLib
     .api
     .crateApiWorkspaceSaveWorkspaceReloadAfterSaveBlock(session: session);
 
+/// Retry only the authenticated readback of one unresolved web TOTP bind.
+/// Core never writes again. A wrong bind id returns `Expired`.
+ReplyView workspaceRetryWebTotpReadback({
+  required String session,
+  required String bindId,
+}) => RustLib.instance.api.crateApiWorkspaceSaveWorkspaceRetryWebTotpReadback(
+  session: session,
+  bindId: bindId,
+);
+
 Future<ReplyView> workspaceSaveDraft({
   required String session,
   required String revision,
@@ -366,6 +376,11 @@ sealed class SaveEventView with _$SaveEventView {
     required String entryId,
     required String groupId,
   }) = SaveEventView_Saved;
+  const factory SaveEventView.webTotpSaved({
+    required String bindId,
+    required String entryId,
+    required String groupId,
+  }) = SaveEventView_WebTotpSaved;
   const factory SaveEventView.structureSaved({
     required BigInt reference,
     required StructureActionView action,

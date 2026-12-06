@@ -195,6 +195,30 @@ impl Runtime {
         self.dispatch(core, owner, Some(step), now, r);
         true
     }
+    pub(crate) fn recovered_web_save(
+        &mut self,
+        core: &Core,
+        verified: &crate::session::save::VerifiedWebTotpSave,
+        now: u64,
+        reply: &mut Reply,
+    ) {
+        let Some(identity) = self.identity.as_ref() else {
+            return;
+        };
+        for id in self.authenticated() {
+            if self
+                .links
+                .get_mut(&id)
+                .and_then(|link| link.protocol.as_mut())
+                .is_some_and(|connection| {
+                    connection.recover_web_save(identity, core, verified, now)
+                })
+            {
+                reply.events.push(crate::Event::WebTotpBindChanged);
+            }
+        }
+    }
+
     pub(crate) fn failed_web_save(
         &mut self,
         core: &Core,
@@ -210,7 +234,7 @@ impl Runtime {
                     .get_mut(&id)?
                     .protocol
                     .as_mut()?
-                    .fail_web_save(identity, core, bind_id, code)
+                    .fail_web_save(identity, core, bind_id, code, now)
                     .ok()
             });
             if let Some(step) = step {

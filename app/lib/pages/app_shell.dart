@@ -41,6 +41,7 @@ import 'vault_info_panel.dart';
 export 'access_feedback.dart';
 
 part 'autofill_pairing.dart';
+part 'web_totp_bind.dart';
 part 'workspace_view.dart';
 part 'workspace_structure.dart';
 part 'workspace_navigation.dart';
@@ -71,6 +72,7 @@ class AppShellState extends State<AppShell> {
   (String?, Key)? _workspaceIdentity;
   final _nativeMenu = GlobalKey<NativeMenuHostState>();
   late final _pairing = _PairingConfirmation(this);
+  late final _bind = _WebTotpBindPresenter(this);
   bool _generator = false;
   MaterialPageRoute<void>? _settingsRoute;
   // Locking also discards any form behind settings.
@@ -99,6 +101,7 @@ class AppShellState extends State<AppShell> {
     if (defaultTargetPlatform == TargetPlatform.macOS) {
       FocusManager.instance.addListener(_pairing.schedule);
     }
+    FocusManager.instance.addListener(_bind.schedule);
     _readAccess();
   }
 
@@ -107,6 +110,7 @@ class AppShellState extends State<AppShell> {
     if (defaultTargetPlatform == TargetPlatform.macOS) {
       _pairing.refresh(autofillView().pairing);
     }
+    _bind.schedule();
   }
 
   void _resetForms() {
@@ -160,6 +164,7 @@ class AppShellState extends State<AppShell> {
   void _queueMenuItems() {
     _nativeMenu.currentState?.queueRefresh();
     _pairing.schedule();
+    _bind.schedule();
   }
 
   Future<void> _onMenu(String action) async {
@@ -361,7 +366,9 @@ class AppShellState extends State<AppShell> {
   @override
   void dispose() {
     FocusManager.instance.removeListener(_pairing.schedule);
+    FocusManager.instance.removeListener(_bind.schedule);
     _pairing.dispose();
+    _bind.dispose();
     _updates.cancel();
     _events.cancel();
     super.dispose();
@@ -370,7 +377,10 @@ class AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     // A pending pairing waits while the foreground task has a modal route.
-    if (ModalRoute.isCurrentOf(context) == true) _pairing.schedule();
+    if (ModalRoute.isCurrentOf(context) == true) {
+      _pairing.schedule();
+      _bind.schedule();
+    }
     final ui = KUi.of(context);
     final unlocked = _view.phase == AccessPhase.unlocked;
     final Widget page;

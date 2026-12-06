@@ -732,7 +732,16 @@ impl Connection {
                     filled: *filled,
                 },
                 Phase::Failed(WebTotpBindError::ReadbackUncertain) => {
-                    WebTotpBindPhase::ReadbackUncertain
+                    // Show the retry-readback phase only while Core still holds the
+                    // unresolved save of this exact bind. Otherwise the save block
+                    // has cleared it, and a retry would be rejected.
+                    if state.web_totp_bind_unresolved(&capture.bind_id) {
+                        WebTotpBindPhase::ReadbackUncertain
+                    } else {
+                        WebTotpBindPhase::Failed {
+                            error: WebTotpBindError::ReadbackUncertain,
+                        }
+                    }
                 }
                 Phase::Failed(error) => WebTotpBindPhase::Failed {
                     error: error.clone(),
@@ -1053,14 +1062,107 @@ impl Connection {
         Ok(dispatch)
     }
 
+    pub(crate) fn recover_web_save(
+        &mut self,
+        identity: &Identity,
+        core: &Core,
+        verified: &crate::session::save::VerifiedWebTotpSave,
+        now: u64,
+    ) -> bool {
+        if self.require_paired(identity).is_err() {
+            return false;
+        }
+        core.with(|state| {
+            let Some(open) = state.unlocked.as_ref() else {
+                return false;
+            };
+            let Some(capture) = self.web_totp.as_mut().filter(|capture| {
+                capture.bind_id == verified.bind_id
+                    && matches!(
+                        capture.phase,
+                        Phase::Failed(WebTotpBindError::ReadbackUncertain)
+                    )
+            }) else {
+                return false;
+            };
+            if state.access.stopped
+                || now >= open.lock_at_ms
+                || state.epoch != verified.epoch
+                || capture.epoch != verified.epoch
+                || capture.library != verified.library
+                || state
+                    .access
+                    .target
+                    .as_ref()
+                    .map(|target| target.id.as_str())
+                    != Some(verified.library.as_str())
+                || capture.snapshot != Some(verified.old_snapshot)
+                || open.snapshot != verified.new_snapshot
+            {
+                return false;
+            }
+            // Recovery settles only safe metadata. It never recreates the
+            // browser request or its release authorization.
+            capture.snapshot = Some(verified.new_snapshot);
+            capture.prepared = None;
+            capture
+                .revocation
+                .store(false, std::sync::atomic::Ordering::Release);
+            capture.phase = Phase::Completed {
+                entry: verified.entry_ref.clone(),
+                group: verified.group_ref.clone(),
+                filled: Some(false),
+            };
+            true
+        })
+    }
+
     pub(crate) fn fail_web_save(
         &mut self,
         identity: &Identity,
         core: &Core,
         bind_id: &str,
         code: &'static str,
+        now: u64,
     ) -> Result<Dispatch, ChannelError> {
         let mut dispatch = Dispatch::default();
+        self.require_paired(identity)?;
+        let settled = core.with(|state| {
+            let Some(open) = state.unlocked.as_ref() else {
+                return false;
+            };
+            let Some(capture) = self.web_totp.as_mut().filter(|capture| {
+                capture.bind_id == bind_id
+                    && matches!(
+                        capture.phase,
+                        Phase::Failed(WebTotpBindError::ReadbackUncertain)
+                    )
+            }) else {
+                return false;
+            };
+            if state.access.stopped
+                || now >= open.lock_at_ms
+                || state.epoch != capture.epoch
+                || state
+                    .access
+                    .target
+                    .as_ref()
+                    .map(|target| target.id.as_str())
+                    != Some(capture.library.as_str())
+                || capture.snapshot != Some(open.snapshot)
+            {
+                return false;
+            }
+            capture.fail(WebTotpBindError::from_code(code));
+            true
+        });
+        if settled {
+            dispatch
+                .session
+                .events
+                .push(crate::Event::WebTotpBindChanged);
+            return Ok(dispatch);
+        }
         let Some(id) = self
             .web_totp
             .as_ref()
