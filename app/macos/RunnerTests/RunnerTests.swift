@@ -267,6 +267,39 @@ final class RunnerTests: XCTestCase {
     }
   }
 
+  func testPostPublishFailurePreservesWhitelistedSystemErrorOnOutcomeUncertain() throws {
+    try withSyntheticDirectory { directory in
+      let files = ScopedFiles()
+
+      let whitelistedDest = directory.appendingPathComponent("whitelisted.bin")
+      XCTAssertThrowsError(
+        try files.publish(at: whitelistedDest, bytes: Data([1, 2]), exclusive: true) { _, _ in
+          throw NSError(domain: NSOSStatusErrorDomain, code: -67034)
+        }
+      ) {
+        let failure = $0 as? FileOperationError
+        XCTAssertEqual(failure?.kind, .outcomeUncertain)
+        XCTAssertEqual(
+          failure?.systemError,
+          PlatformSystemErrorDetail(domain: .osStatus, code: -67034)
+        )
+      }
+      XCTAssertEqual(try Data(contentsOf: whitelistedDest), Data([1, 2]))
+
+      let unknownDest = directory.appendingPathComponent("unknown.bin")
+      XCTAssertThrowsError(
+        try files.publish(at: unknownDest, bytes: Data([3, 4]), exclusive: true) { _, _ in
+          throw NSError(domain: "com.example.UntrustedDomain", code: 987654)
+        }
+      ) {
+        let failure = $0 as? FileOperationError
+        XCTAssertEqual(failure?.kind, .outcomeUncertain)
+        XCTAssertNil(failure?.systemError)
+      }
+      XCTAssertEqual(try Data(contentsOf: unknownDest), Data([3, 4]))
+    }
+  }
+
   func testReadFileReturnsIdentityAndRespectsByteBound() throws {
     try withSyntheticDirectory { directory in
       let file = directory.appendingPathComponent("synthetic.bin")
