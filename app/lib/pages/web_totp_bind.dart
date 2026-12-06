@@ -37,13 +37,29 @@ class _WebTotpBindPresenter {
     }
     if (view == null || !shell.canRequestClose) return;
     final context = shell.context;
-    final dialog = confirmationRoute<void>(
-      context,
-      cancelled: null,
-      builder: (close) => _WebTotpBindDialog(
-        initial: view,
-        host: shell.widget.host,
-        onClose: () => close(null),
+    // Esc is handled only inside the dialog. Saving and uncertain phases ignore it.
+    final dialog = DialogRoute<void>(
+      context: context,
+      themes: InheritedTheme.capture(
+        from: context,
+        to: Navigator.of(context, rootNavigator: true).context,
+      ),
+      useSafeArea: false,
+      barrierColor: Colors.transparent,
+      barrierDismissible: false,
+      traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+      builder: (routeContext) => Stack(
+        fit: StackFit.expand,
+        children: [
+          const KModalScrim(dismissible: false),
+          _WebTotpBindDialog(
+            initial: view,
+            host: shell.widget.host,
+            onClose: () {
+              if (routeContext.mounted) Navigator.of(routeContext).pop();
+            },
+          ),
+        ],
       ),
     );
     final id = view.bindId;
@@ -113,6 +129,7 @@ class _WebTotpBindDialogState extends State<_WebTotpBindDialog>
 
   bool get _canSave {
     if (_busy || !_pending) return false;
+    if (_view.validUntilMs != null && _remainingMs <= 0) return false;
     if (_createNew) {
       return _title.text.trim().isNotEmpty &&
           _view.prefillUrl.trim().isNotEmpty &&
@@ -155,7 +172,13 @@ class _WebTotpBindDialogState extends State<_WebTotpBindDialog>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && !_closed && !_busy) _reload();
+    if (_closed) return;
+    if (state == AppLifecycleState.resumed) {
+      if (!_busy) _reload();
+    } else {
+      _timer?.cancel();
+      _timer = null;
+    }
   }
 
   void _leave() {
@@ -382,59 +405,15 @@ class _WebTotpBindDialogState extends State<_WebTotpBindDialog>
     );
   }
 
-  Widget _preview(KUi ui) {
-    const second = Duration.millisecondsPerSecond;
-    final remaining = _remainingMs;
-    final amount = remaining > 0 ? (remaining + second - 1) ~/ second : 0;
-    final code = _view.currentCode;
-    final half = (code?.length ?? 0) ~/ 2;
-    final display = code != null && remaining > 0
-        ? '${code.substring(0, half)} ${code.substring(half)}'
-        : '—';
-    const tabular = [engine.FontFeature.tabularFigures()];
-    Widget metadata(String label, String value) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: ui.style(ui.type.caption, color: ui.colors.onTealC)),
-        Text(value, style: ui.style(ui.type.body, color: ui.colors.onTealC)),
-      ],
-    );
-    return Container(
-      key: const Key('workspace-web-totp-preview'),
-      padding: const EdgeInsets.all(KSpace.md),
-      decoration: BoxDecoration(
-        color: ui.colors.tealC,
-        borderRadius: BorderRadius.circular(KRadius.control),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: KSpace.md,
-        children: [
-          if (_view.issuer case final issuer? when issuer.isNotEmpty)
-            metadata('发行方', issuer),
-          if (_view.account.isNotEmpty) metadata('账户', _view.account),
-          metadata('配置', '${_view.digits} 位 · ${_view.period} 秒'),
-          Text(
-            display,
-            key: const Key('workspace-web-totp-code'),
-            style: ui
-                .style(KTypeTokens.totpCode, color: ui.colors.onTealC)
-                .copyWith(
-                  fontFeatures: tabular,
-                  letterSpacing: KTypeTokens.totpCodeSpacing,
-                ),
-          ),
-          Text(
-            '剩 $amount 秒',
-            key: const Key('workspace-web-totp-countdown'),
-            style: ui
-                .style(ui.type.caption, color: ui.colors.onTealC)
-                .copyWith(fontFeatures: tabular),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _preview(KUi ui) => _TotpPreviewCard(
+    keyPrefix: 'workspace-web-totp',
+    issuer: _view.issuer,
+    account: _view.account,
+    digits: _view.digits,
+    period: _view.period,
+    code: _view.currentCode,
+    remainingMs: _remainingMs,
+  );
 
   Widget _targets(KUi ui) {
     final entries = _view.entries;
@@ -633,28 +612,30 @@ class _WebTotpBindDialogState extends State<_WebTotpBindDialog>
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final (title, body, actions) = _layout(ui);
-    return CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _escape},
-      child: Center(
-        child: KDialogShell(
-          key: const Key('workspace-web-totp-bind'),
-          title: title,
-          showClose: false,
-          footer: actions.isEmpty
-              ? null
-              : Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: KSpace.sm,
-                  runSpacing: KSpace.sm,
-                  children: actions,
-                ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: KSpace.md,
-            children: body,
-          ),
+    final panel = Center(
+      child: KDialogShell(
+        key: const Key('workspace-web-totp-bind'),
+        title: title,
+        showClose: false,
+        footer: actions.isEmpty
+            ? null
+            : Wrap(
+                alignment: WrapAlignment.end,
+                spacing: KSpace.sm,
+                runSpacing: KSpace.sm,
+                children: actions,
+              ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: KSpace.md,
+          children: body,
         ),
       ),
+    );
+    return CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _escape},
+      // Without actions nothing else holds focus. Keep Esc inside this dialog.
+      child: actions.isEmpty ? Focus(autofocus: true, child: panel) : panel,
     );
   }
 }

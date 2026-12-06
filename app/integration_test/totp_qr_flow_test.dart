@@ -1,4 +1,4 @@
-// I-01..03, I-08..09: TOTP QR flow with the real Rust/FRB library. Synthetic data only.
+// I-01..03, I-08: TOTP QR flow with the real Rust/FRB library. Synthetic data only.
 //
 // I-09 boundary. This file does not cover these parts:
 // - The real JS/WASM to Rust Noise_XX flow is tested in

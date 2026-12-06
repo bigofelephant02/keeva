@@ -60,7 +60,8 @@ impl Host {
     }
 
     fn ipc(&mut self, event: LocalIpcEvent) {
-        self.runtime
+        let _ = self
+            .runtime
             .ipc(&self.core, event, self.now, &mut self.reply);
     }
 

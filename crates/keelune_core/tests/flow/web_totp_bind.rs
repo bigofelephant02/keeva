@@ -1930,3 +1930,268 @@ fn c_23_retry_web_totp_readback_original_fails_without_browser_release() {
         "original recovery must not commit the unconfirmed TOTP candidate"
     );
 }
+
+#[test]
+fn c_23_terminal_cancel_and_dismiss_only_clear_metadata_without_browser_frames() {
+    for failed in [false, true] {
+        for dismiss in [false, true] {
+            let (mut f, _, entry) = fixture();
+            let mut client = Client::pair(&mut f);
+            let bind_id = upload(&mut f, &mut client, 54);
+            let request = f
+                .core
+                .confirm_web_totp_bind(confirm(&bind_id, &entry, false, false));
+            if failed {
+                let mut save = SaveDriver::new(request);
+                let read = save.until_file_effect(&mut f, client.now);
+                save.execute(&mut f, read, client.now);
+                let replace = save.until_file_effect(&mut f, client.now);
+                let Effect::AtomicReplace { token, .. } = replace else {
+                    panic!("expected atomic save capability");
+                };
+                assert!(f.core.claim_effect(token));
+                let failure = f.core.report(
+                    Outcome::FileReplaced {
+                        token,
+                        result: Err(FileError::PermissionDenied),
+                    },
+                    client.now,
+                );
+                drive(&f.core, &mut f.platform, failure, client.now);
+                save.finish(&mut f, client.now);
+                assert_no_release(&mut client, &mut f.platform);
+            } else {
+                drive(&f.core, &mut f.platform, request, client.now);
+                assert_bind_release(&mut client, &mut f, 54);
+            }
+            assert!(
+                f.platform.sent_frames.is_empty(),
+                "terminal clear test drains all initial browser frames"
+            );
+            let before = f.core.web_totp_bind_view(NOW as i64).unwrap();
+            let terminal = if failed {
+                matches!(before.phase, WebTotpBindPhase::Failed { .. })
+            } else {
+                matches!(before.phase, WebTotpBindPhase::Completed { .. })
+            };
+            assert!(
+                terminal,
+                "terminal clear test starts from the completed or failed result"
+            );
+            let committed = Zeroizing::new(f.platform.file_bytes(VAULT).unwrap().to_vec());
+            let clear = if dismiss {
+                f.core.dismiss_web_totp_bind(&bind_id)
+            } else {
+                f.core.cancel_web_totp_bind(&bind_id)
+            };
+            assert!(
+                clear
+                    .events
+                    .iter()
+                    .any(|event| matches!(event, Event::WebTotpBindChanged)),
+                "terminal clear must notify UI that result metadata disappeared"
+            );
+            assert!(
+                f.core.web_totp_bind_view(NOW as i64).is_none(),
+                "terminal clear removes only the public result metadata"
+            );
+            assert!(
+                !clear
+                    .effects
+                    .iter()
+                    .any(|effect| matches!(effect, Effect::LocalIpcSend { .. })),
+                "terminal clear must not schedule cancelled or any other browser frame"
+            );
+            drive(&f.core, &mut f.platform, clear, client.now);
+            assert!(
+                f.platform.sent_frames.is_empty(),
+                "terminal clear must not emit any new browser frame"
+            );
+            assert!(
+                f.platform.file_bytes(VAULT) == Some(committed.as_slice()),
+                "terminal clear must preserve the committed database bytes"
+            );
+            assert!(
+                f.core.access_view().phase == AccessPhase::Unlocked,
+                "terminal clear must not lock the database"
+            );
+        }
+    }
+}
+
+fn assert_invalid_new_login_then_valid_retry(
+    title: String,
+    username: String,
+    url: String,
+    expected_issue: save::Error,
+    insecure_page: bool,
+) {
+    let (mut f, session, _) = fixture();
+    let mut client = Client::pair(&mut f);
+    let bind_id = if insecure_page {
+        let image = qr_png(URI);
+        let mut begin = declaration(55, image.len());
+        begin["context"]["topOrigin"] = json!("http://example.com");
+        begin["context"]["frameOrigin"] = json!("http://example.com");
+        begin["pageUrl"] = json!("http://example.com/security/totp");
+        let ack = client.exchange(&mut f, begin);
+        assert!(
+            ack["type"] == "webTotpAck",
+            "validation test starts its valid HTTP-page upload"
+        );
+        finish_upload(&mut f, &mut client, &request_id(55), &image)
+    } else {
+        upload(&mut f, &mut client, 55)
+    };
+    let original = Zeroizing::new(f.platform.file_bytes(VAULT).unwrap().to_vec());
+    let invalid = f.core.confirm_web_totp_bind(WebTotpBindConfirm {
+        bind_id: bind_id.clone(),
+        target: WebTotpBindTarget::NewLogin {
+            title,
+            username,
+            url,
+        },
+        overwrite_confirmed: false,
+        cross_site_confirmed: false,
+    });
+    assert!(
+        invalid.events.iter().any(|event| matches!(event,
+        Event::Save(save::Event::Failed(issue)) if issue == &expected_issue)),
+        "invalid new login must report its typed local save issue without printing field values"
+    );
+    assert!(
+        !invalid.effects.iter().any(|effect| matches!(
+            effect,
+            Effect::LocalIpcSend { .. } | Effect::ReadFile { .. } | Effect::AtomicReplace { .. }
+        )),
+        "invalid new login must not send a browser error or start database save"
+    );
+    drive(&f.core, &mut f.platform, invalid, client.now);
+    assert!(
+        f.platform.sent_frames.is_empty(),
+        "invalid new login must emit zero outbound browser frames"
+    );
+    let pending = f.core.web_totp_bind_view(NOW as i64).unwrap();
+    assert!(
+        pending.bind_id == bind_id && matches!(pending.phase, WebTotpBindPhase::PendingConfirm),
+        "invalid new login must retain the same pending browser request for local correction"
+    );
+    assert!(
+        f.platform.file_bytes(VAULT) == Some(original.as_slice()),
+        "invalid new login must preserve source bytes"
+    );
+    let valid_url = if insecure_page {
+        "http://example.com/security/totp"
+    } else {
+        "https://example.com/security/totp"
+    };
+    let corrected = f.core.confirm_web_totp_bind(WebTotpBindConfirm {
+        bind_id,
+        target: WebTotpBindTarget::NewLogin {
+            title: "Synthetic corrected login".into(),
+            username: "Synthetic corrected user".into(),
+            url: valid_url.into(),
+        },
+        overwrite_confirmed: false,
+        cross_site_confirmed: false,
+    });
+    drive(&f.core, &mut f.platform, corrected, client.now);
+    assert_bind_release(&mut client, &mut f, 55);
+    let all = entries(&f.core, &session, &Scope::All).unwrap();
+    assert_eq!(
+        all.len(),
+        2,
+        "local correction must create exactly one new login"
+    );
+    let saved = all
+        .iter()
+        .find(|row| row.title.as_deref() == Some("Synthetic corrected login"))
+        .unwrap();
+    let code = f
+        .core
+        .workspace_read_totp(&session, &saved.id, NOW as i64)
+        .unwrap()
+        .unwrap();
+    assert!(
+        code.code.as_str() == "94287082",
+        "local correction must authenticate and commit TOTP before browser release"
+    );
+}
+
+#[test]
+fn c_20_invalid_new_login_reports_local_issue_and_keeps_browser_request_for_valid_retry() {
+    for (title, username, url, issue, insecure_page) in [
+        (
+            String::new(),
+            "Synthetic user".into(),
+            "https://example.com/login".into(),
+            save::Error::TitleRequired,
+            false,
+        ),
+        (
+            " ".into(),
+            "Synthetic user".into(),
+            "https://example.com/login".into(),
+            save::Error::TitleRequired,
+            false,
+        ),
+        (
+            "s".repeat(1025),
+            "Synthetic user".into(),
+            "https://example.com/login".into(),
+            save::Error::Limit,
+            false,
+        ),
+        (
+            "Synthetic title".into(),
+            "s".repeat(2049),
+            "https://example.com/login".into(),
+            save::Error::Limit,
+            false,
+        ),
+        (
+            "Synthetic title".into(),
+            "Synthetic user".into(),
+            format!("https://example.com/{}", "s".repeat(2049)),
+            save::Error::Limit,
+            false,
+        ),
+        (
+            "Synthetic\ntitle".into(),
+            "Synthetic user".into(),
+            "https://example.com/login".into(),
+            save::Error::Candidate,
+            false,
+        ),
+        (
+            "Synthetic title".into(),
+            "Synthetic\nuser".into(),
+            "https://example.com/login".into(),
+            save::Error::Candidate,
+            false,
+        ),
+        (
+            "Synthetic title".into(),
+            "Synthetic user".into(),
+            "https://example.com/synthetic\npath".into(),
+            save::Error::Candidate,
+            false,
+        ),
+        (
+            "Synthetic title".into(),
+            "Synthetic user".into(),
+            "synthetic invalid URL".into(),
+            save::Error::Candidate,
+            false,
+        ),
+        (
+            "Synthetic title".into(),
+            "Synthetic user".into(),
+            "https://example.com/login".into(),
+            save::Error::Candidate,
+            true,
+        ),
+    ] {
+        assert_invalid_new_login_then_valid_retry(title, username, url, issue, insecure_page);
+    }
+}

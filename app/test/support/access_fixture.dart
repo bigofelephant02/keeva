@@ -376,5 +376,12 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   }
 
   @override
+  Future<ReplyView> crateApiAutofillAutofillLocalMessage({
+    required String connectionId,
+    required List<int> bytes,
+    required BigInt nowMs,
+  }) async => unchanged;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

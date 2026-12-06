@@ -121,7 +121,7 @@ abstract class RustLibApi extends BaseApi {
     required BigInt nowMs,
   });
 
-  ReplyView crateApiAutofillAutofillLocalMessage({
+  Future<ReplyView> crateApiAutofillAutofillLocalMessage({
     required String connectionId,
     required List<int> bytes,
     required BigInt nowMs,
@@ -764,19 +764,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  ReplyView crateApiAutofillAutofillLocalMessage({
+  Future<ReplyView> crateApiAutofillAutofillLocalMessage({
     required String connectionId,
     required List<int> bytes,
     required BigInt nowMs,
   }) {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(connectionId, serializer);
           sse_encode_list_prim_u_8_loose(bytes, serializer);
           sse_encode_u_64(nowMs, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 9,
+            port: port_,
+          );
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_reply_view,

@@ -44,7 +44,7 @@ ReplyView autofillLocalConnected({
   nowMs: nowMs,
 );
 
-ReplyView autofillLocalMessage({
+Future<ReplyView> autofillLocalMessage({
   required String connectionId,
   required List<int> bytes,
   required BigInt nowMs,

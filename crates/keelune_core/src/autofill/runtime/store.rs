@@ -260,7 +260,8 @@ impl Runtime {
                 };
                 link.protocol = Some(protocol);
                 if let Some(frame) = link.first_frame.take() {
-                    self.message(core, &id, frame, now, r);
+                    // Buffered first frames are handshakes, never authenticated QR jobs.
+                    let _ = self.message(core, &id, frame, now, r);
                 }
             }
         }

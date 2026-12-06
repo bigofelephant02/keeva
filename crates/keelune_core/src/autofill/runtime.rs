@@ -290,7 +290,13 @@ impl Runtime {
         }
     }
 
-    pub(crate) fn ipc(&mut self, core: &Core, event: LocalIpcEvent, now: u64, r: &mut Reply) {
+    pub(crate) fn ipc(
+        &mut self,
+        core: &Core,
+        event: LocalIpcEvent,
+        now: u64,
+        r: &mut Reply,
+    ) -> Option<super::PendingWebDecode> {
         match event {
             LocalIpcEvent::Connected {
                 connection_id: id,
@@ -305,14 +311,14 @@ impl Runtime {
                     || (self.identity.is_none() && self.store.is_none())
                 {
                     self.close(core, &id, r);
-                    return;
+                    return None;
                 }
                 let protocol = match self.identity.as_ref().map(Connection::new).transpose() {
                     Ok(protocol) => protocol,
                     Err(_) => {
                         self.issue = Some(AutofillIssue::Connection);
                         self.close(core, &id, r);
-                        return;
+                        return None;
                     }
                 };
                 self.links.insert(
@@ -329,6 +335,7 @@ impl Runtime {
                     },
                 );
                 self.schedule(r);
+                None
             }
             LocalIpcEvent::Message {
                 connection_id: id,
@@ -338,6 +345,7 @@ impl Runtime {
                 if self.remove(core, &connection_id) {
                     r.events.push(crate::Event::WebTotpBindChanged);
                 }
+                None
             }
         }
     }
@@ -374,13 +382,11 @@ impl Runtime {
         bytes: Zeroizing<Vec<u8>>,
         now: u64,
         r: &mut Reply,
-    ) {
-        let Some(link) = self.links.get_mut(id) else {
-            return;
-        };
+    ) -> Option<super::PendingWebDecode> {
+        let link = self.links.get_mut(id)?;
         if link.expired(now) || bytes.len() > super::channel::MAX_FRAME_BYTES {
             self.close(core, id, r);
-            return;
+            return None;
         }
         let Some(identity) = &self.identity else {
             if link.first_frame.is_some() {
@@ -388,13 +394,62 @@ impl Runtime {
             } else {
                 link.first_frame = Some(bytes);
             }
-            return;
+            return None;
         };
-        let result = link
+        let serial = link.serial;
+        let mut result = link
             .protocol
             .as_mut()
             .and_then(|conn| conn.receive(&bytes, identity, core, now).ok());
+        let job = result
+            .as_mut()
+            .and_then(|step| step.decode.take())
+            .map(|mut job| {
+                job.connection_id = id.to_owned();
+                job.serial = serial;
+                job
+            });
         self.dispatch(core, id, result, now, r);
+        job.filter(|job| {
+            self.links
+                .get(id)
+                .is_some_and(|link| link.serial == job.serial && link.client.is_some())
+        })
+    }
+
+    pub(crate) fn finish_web_decode(
+        &mut self,
+        core: &Core,
+        job: super::PendingWebDecode,
+        decoded: Result<crate::totp::qr::DecodedTotp, crate::totp::qr::DecodeError>,
+        now: u64,
+        reply: &mut Reply,
+    ) {
+        let Some(identity) = self.identity.as_ref() else {
+            return;
+        };
+        let Some(link) = self.links.get_mut(&job.connection_id) else {
+            return;
+        };
+        if link.serial != job.serial
+            || link.client.is_none()
+            || link
+                .client
+                .as_ref()
+                .is_some_and(|client| self.revoked.contains(client))
+        {
+            return;
+        }
+        let Some(connection) = link.protocol.as_mut() else {
+            return;
+        };
+        if connection.authorized_client(identity) != link.client {
+            return;
+        }
+        let step = connection
+            .finish_web_decode(&job, identity, core, decoded, now)
+            .ok();
+        self.dispatch(core, &job.connection_id, step, now, reply);
     }
 
     fn dispatch(&mut self, core: &Core, id: &str, step: Option<Dispatch>, now: u64, r: &mut Reply) {
