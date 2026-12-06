@@ -3,6 +3,7 @@ import { cancelPairing, connectionView } from './broker.mjs';
 export function createRouter(browser, broker, channel, readAppearance) {
   const popups = new Map();
   const focused = new Map();
+  const scans = new Map();
   const cancelled = () => ({ status: 'cancelled' });
   const activeTab = async () => (await browser.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id;
   const deliver = (target, command) =>
@@ -38,6 +39,53 @@ export function createRouter(browser, broker, channel, readAppearance) {
     return (matches.find(match => match?.focused) || matches.find(Boolean))?.target ?? null;
   }
 
+  async function chooseWebTotp(tabId, signal) {
+    if (!Number.isInteger(tabId)) return null;
+    const frames = ((await browser.webNavigation.getAllFrames({ tabId })) || []).filter(
+      frame => frame.documentLifecycle === 'active' && /^https?:\/\//.test(frame.url),
+    );
+    if (signal?.aborted) return null;
+    const top = frames.find(frame => frame.frameId === 0);
+    if (!top) return null;
+    const targetFor = frame => ({ tabId, frameId: frame.frameId, documentId: frame.documentId });
+    const described = await Promise.all(frames.map(async frame => {
+      if (signal?.aborted) return { frame, info: null };
+      const info = await deliver(targetFor(frame), { op: 'describe' }).catch(() => null);
+      return { frame, info: signal?.aborted ? null : info };
+    }));
+    if (signal?.aborted) return null;
+    const preferred = described.find(({ frame, info }) => frame.documentId === focused.get(tabId) && info?.hasTotp === true);
+    const topTotp = described.find(({ frame, info }) => frame.frameId === 0 && info?.hasTotp === true);
+    const children = described.filter(({ frame, info }) => frame.frameId !== 0 && info?.hasTotp === true);
+    const uniqueChild = children.length === 1 && new URL(children[0].frame.url).origin === new URL(top.url).origin
+      ? children[0].frame : null;
+    return targetFor(preferred?.frame || topTotp?.frame || uniqueChild || top);
+  }
+
+  async function scanTotp(tabId, contextKey = 'shortcut') {
+    if (scans.has(contextKey) || broker.webTotp) return { status: 'webTotpError', code: 'busy' };
+    const attempt = { controller: new AbortController(), tabId };
+    scans.set(contextKey, attempt);
+    const { signal } = attempt.controller;
+    try {
+      if (tabId === undefined) tabId = await activeTab();
+      if (signal.aborted) return cancelled();
+      attempt.tabId = tabId;
+      const target = await chooseWebTotp(tabId, signal).catch(() => null);
+      if (signal.aborted || !target) return cancelled();
+      const view = await broker.beginWebTotp(target, contextKey, { signal });
+      return signal.aborted ? cancelled() : view;
+    } finally {
+      if (scans.get(contextKey) === attempt) scans.delete(contextKey);
+    }
+  }
+
+  function abortScan(contextKey, attempt = scans.get(contextKey)) {
+    if (!attempt) return;
+    attempt.controller.abort();
+    if (scans.get(contextKey) === attempt) scans.delete(contextKey);
+  }
+
   async function message(msg, sender) {
     if (!msg || sender.id !== browser.runtime.id) return cancelled();
     if (msg.action === 'appearance') return { appearance: await readAppearance() };
@@ -59,6 +107,12 @@ export function createRouter(browser, broker, channel, readAppearance) {
     )
       return cancelled();
     if (msg.op === 'cancelPairing') return cancelPairing(channel, msg.pairingId);
+    if (msg.op === 'webTotpCancel') {
+      abortScan(msg.contextKey);
+      return broker.cancelWebTotp(msg.contextKey);
+    }
+    if (msg.op === 'webTotpUnlock') return broker.unlockWebTotp(msg.contextKey);
+    if (msg.op === 'webTotpBegin') return scanTotp(undefined, msg.contextKey);
     const tabId = await activeTab();
     const key = msg.contextKey;
     let target = popups.get(key);
@@ -95,6 +149,9 @@ export function createRouter(browser, broker, channel, readAppearance) {
   }
 
   function navigate(tabId, frameId, url) {
+    for (const [key, attempt] of scans) {
+      if (attempt.tabId === undefined || attempt.tabId === tabId) abortScan(key, attempt);
+    }
     broker.navigate(tabId, frameId, url);
     if (frameId === 0) focused.delete(tabId);
     for (const [key, target] of popups) {
@@ -105,6 +162,7 @@ export function createRouter(browser, broker, channel, readAppearance) {
   return {
     message,
     navigate,
+    scanTotp,
     async shortcut(tabId) {
       const target = await choose(tabId ?? (await activeTab()));
       if (target) await deliver(target, { op: 'shortcut' });

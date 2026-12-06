@@ -75,6 +75,150 @@ pub(crate) struct Runtime {
 }
 
 impl Runtime {
+    pub(crate) fn web_view(&self, core: &Core, now: i64) -> Option<crate::WebTotpBindView> {
+        self.links
+            .values()
+            .filter(|l| l.client.is_some())
+            .find_map(|l| l.protocol.as_ref()?.web_view(core, now))
+    }
+    pub(crate) fn confirm_web(
+        &mut self,
+        core: &Core,
+        confirm: crate::WebTotpBindConfirm,
+        now: u64,
+        r: &mut Reply,
+    ) {
+        let Some(id) = self
+            .links
+            .iter()
+            .find(|(_, l)| {
+                l.client.is_some()
+                    && l.protocol.as_ref().and_then(Connection::web_bind_id)
+                        == Some(confirm.bind_id.as_str())
+            })
+            .map(|(id, _)| id.clone())
+        else {
+            return;
+        };
+        if self
+            .links
+            .values()
+            .filter_map(|l| l.protocol.as_ref())
+            .any(|c| c.web_saving().is_some())
+        {
+            return;
+        }
+        let step = self.identity.as_ref().and_then(|identity| {
+            self.links
+                .get_mut(&id)?
+                .protocol
+                .as_mut()?
+                .confirm_web(core, confirm, identity, now)
+                .ok()
+        });
+        self.dispatch(core, &id, step, now, r);
+    }
+    pub(crate) fn cancel_web(&mut self, core: &Core, bind_id: &str, now: u64, r: &mut Reply) {
+        let Some(id) = self
+            .links
+            .iter()
+            .find(|(_, l)| l.protocol.as_ref().and_then(Connection::web_bind_id) == Some(bind_id))
+            .map(|(id, _)| id.clone())
+        else {
+            return;
+        };
+        let step = self.identity.as_ref().and_then(|identity| {
+            self.links
+                .get_mut(&id)?
+                .protocol
+                .as_mut()?
+                .cancel_web(core, bind_id, identity)
+                .ok()
+        });
+        self.dispatch(core, &id, step, now, r);
+    }
+    pub(crate) fn verified_web_save(
+        &mut self,
+        core: &Core,
+        verified: &crate::session::save::VerifiedWebTotpSave,
+        old_epoch: u64,
+        old_open: Option<Token>,
+        now: u64,
+        r: &mut Reply,
+    ) -> bool {
+        if verified.epoch != old_epoch || old_open != Some(verified.old_snapshot) {
+            return false;
+        }
+        let owners: Vec<_> = self
+            .links
+            .iter()
+            .filter(|(_, l)| {
+                l.client.is_some()
+                    && l.protocol
+                        .as_ref()
+                        .and_then(Connection::web_saving)
+                        .is_some()
+            })
+            .map(|(id, _)| id.clone())
+            .collect();
+        if owners.len() != 1 {
+            return false;
+        }
+        let owner = &owners[0];
+        let link = self.links.get(owner).expect("owner link");
+        if link
+            .protocol
+            .as_ref()
+            .and_then(Connection::web_saving)
+            .is_none_or(|c| c.bind_id != verified.bind_id)
+            || link.sending.as_ref().is_some_and(|s| s.guard.is_some())
+            || link.queue.iter().any(|(_, g)| g.is_some())
+        {
+            return false;
+        }
+        let step = self.identity.as_ref().and_then(|identity| {
+            self.links
+                .get_mut(owner)?
+                .protocol
+                .as_mut()?
+                .finish_web_save(identity, core, verified, now)
+                .ok()
+        });
+        let Some(step) = step else {
+            return false;
+        };
+        // Preserve only the owner. Every other connection follows the ordinary
+        // invalidation path, including old query and relay grants.
+        for id in self.authenticated().into_iter().filter(|id| id != owner) {
+            self.invalidate_link(core, &id, now, r);
+        }
+        self.dispatch(core, owner, Some(step), now, r);
+        true
+    }
+    pub(crate) fn failed_web_save(
+        &mut self,
+        core: &Core,
+        bind_id: &str,
+        code: &'static str,
+        now: u64,
+        r: &mut Reply,
+    ) {
+        let ids = self.authenticated();
+        for id in ids {
+            let step = self.identity.as_ref().and_then(|identity| {
+                self.links
+                    .get_mut(&id)?
+                    .protocol
+                    .as_mut()?
+                    .fail_web_save(identity, core, bind_id, code)
+                    .ok()
+            });
+            if let Some(step) = step {
+                self.dispatch(core, &id, Some(step), now, r);
+            }
+        }
+    }
+
     pub(crate) fn busy(&self) -> bool {
         self.store.is_some()
     }
@@ -166,13 +310,19 @@ impl Runtime {
                 connection_id: id,
                 bytes,
             } => self.message(core, &id, bytes, now, r),
-            LocalIpcEvent::Disconnected { connection_id } => self.remove(core, &connection_id),
+            LocalIpcEvent::Disconnected { connection_id } => {
+                if self.remove(core, &connection_id) {
+                    r.events.push(crate::Event::WebTotpBindChanged);
+                }
+            }
         }
     }
 
-    fn remove(&mut self, core: &Core, id: &str) {
+    fn remove(&mut self, core: &Core, id: &str) -> bool {
+        let mut changed = false;
         if let Some(mut link) = self.links.remove(id) {
             if let Some(protocol) = &mut link.protocol {
+                changed = protocol.web_bind_id().is_some();
                 protocol.cancel_pending_copy(core);
             }
             if matches!(&self.store, Some(Operation::Write { purpose: Purpose::Enroll { owner, .. }, claimed: false, .. }) if *owner == link.serial)
@@ -180,10 +330,13 @@ impl Runtime {
                 self.store = None;
             }
         }
+        changed
     }
 
     fn close(&mut self, core: &Core, id: &str, r: &mut Reply) {
-        self.remove(core, id);
+        if self.remove(core, id) {
+            r.events.push(crate::Event::WebTotpBindChanged);
+        }
         r.effects.push(Effect::LocalIpcClose {
             token: core.autofill_token(),
             connection_id: id.into(),
@@ -392,27 +545,39 @@ impl Runtime {
 
     pub(crate) fn invalidate(&mut self, core: &Core, now: u64, r: &mut Reply) {
         for id in self.authenticated() {
-            let link = self.links.get_mut(&id).unwrap();
-            // Noise sequence numbers cannot skip an encrypted frame. Close a link
-            // whose old session data is still queued for transport.
-            if link
-                .sending
-                .as_ref()
-                .is_some_and(|s| s.guard.is_some() && !s.claimed)
-                || link.queue.iter().any(|(_, g)| g.is_some())
-            {
-                self.close(core, &id, r);
-                continue;
-            }
-            let conn = link.protocol.as_mut().unwrap();
-            let step = conn
-                .invalidate(self.identity.as_ref().unwrap(), core)
-                .ok()
-                .map(|packet| Dispatch {
-                    outbound: vec![packet],
-                    ..Default::default()
-                });
-            self.dispatch(core, &id, step, now, r);
+            self.invalidate_link(core, &id, now, r);
+        }
+    }
+    fn invalidate_link(&mut self, core: &Core, id: &str, now: u64, r: &mut Reply) {
+        let Some(link) = self.links.get_mut(id) else {
+            return;
+        };
+        let changed = link
+            .protocol
+            .as_ref()
+            .and_then(Connection::web_bind_id)
+            .is_some();
+        // Noise sequence numbers cannot skip encrypted queued responses.
+        if link
+            .sending
+            .as_ref()
+            .is_some_and(|s| s.guard.is_some() && !s.claimed)
+            || link.queue.iter().any(|(_, g)| g.is_some())
+        {
+            self.close(core, id, r);
+            return;
+        }
+        let step = link
+            .protocol
+            .as_mut()
+            .and_then(|conn| conn.invalidate(self.identity.as_ref().unwrap(), core).ok())
+            .map(|packet| Dispatch {
+                outbound: vec![packet],
+                ..Default::default()
+            });
+        self.dispatch(core, id, step, now, r);
+        if changed {
+            r.events.push(crate::Event::WebTotpBindChanged);
         }
     }
 
@@ -467,8 +632,10 @@ impl Runtime {
         for (id, link) in &mut self.links {
             if link.expired(now) {
                 expired.push(id.clone());
-            } else if let Some(conn) = &mut link.protocol {
-                conn.expire_requests(core, now);
+            } else if let Some(conn) = &mut link.protocol
+                && conn.expire_requests(core, now)
+            {
+                r.events.push(crate::Event::WebTotpBindChanged);
             }
         }
         for id in expired {

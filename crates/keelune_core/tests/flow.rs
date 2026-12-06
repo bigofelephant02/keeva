@@ -341,3 +341,6 @@ mod autofill;
 
 #[path = "flow/totp_qr.rs"]
 mod totp_qr;
+
+#[path = "flow/web_totp_bind.rs"]
+mod web_totp_bind;

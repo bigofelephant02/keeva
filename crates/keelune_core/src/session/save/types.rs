@@ -59,6 +59,11 @@ pub enum Error {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Event {
     Failed(Error),
+    WebTotpSaved {
+        bind_id: String,
+        entry: String,
+        group: String,
+    },
     Saved {
         entry: String,
         group: String,
@@ -89,6 +94,7 @@ impl Event {
         matches!(
             self,
             Self::Saved { .. }
+                | Self::WebTotpSaved { .. }
                 | Self::StructureSaved { .. }
                 | Self::HistoryDeleted { .. }
                 | Self::LibrarySettingsSaved { .. }

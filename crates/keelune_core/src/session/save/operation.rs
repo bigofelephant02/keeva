@@ -17,6 +17,7 @@ pub(super) enum Operation {
     Replay(structure::Replay),
     Settings(SettingsPreview),
     Credentials(Credentials),
+    WebTotpBind(WebTotpBindOperation),
 }
 
 impl Operation {
@@ -51,6 +52,7 @@ impl Operation {
             Self::Replay(replay) => vault.snapshot == replay.reference,
             Self::Settings(settings) => vault.snapshot == settings.snapshot,
             Self::Credentials(credentials) => vault.snapshot == credentials.snapshot,
+            Self::WebTotpBind(operation) => operation.is_current(vault),
         }
     }
 
@@ -63,7 +65,7 @@ impl Operation {
         published: &FileVersion,
     ) {
         match self {
-            Self::Draft { .. } => history.clear(),
+            Self::Draft { .. } | Self::WebTotpBind(_) => history.clear(),
             Self::DeleteHistory(_) | Self::Settings(_) | Self::Credentials(_) => {
                 history.advance(original.digest, published.digest)
             }
@@ -110,6 +112,7 @@ impl Operation {
                     group,
                 })
             }
+            Self::WebTotpBind(operation) => operation.event(db, session),
             Self::Settings(settings) => Some(Event::LibrarySettingsSaved {
                 reference: settings.reference,
             }),
@@ -186,6 +189,7 @@ impl Core {
                 Operation::Replay(replay) => replay.apply(database),
                 Operation::DeleteHistory(deletion) => return deletion.apply(database),
                 Operation::Settings(settings) => return settings.plan.apply(database),
+                Operation::WebTotpBind(operation) => return operation.apply(database),
                 Operation::Draft { .. } | Operation::Credentials(_) => {
                     unreachable!("these operations prepare their own authenticated candidates")
                 }

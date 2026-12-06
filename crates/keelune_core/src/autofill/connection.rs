@@ -8,6 +8,9 @@ use crate::autofill::{
     requests::{Action, Lifetime, Requests, UnlockSlot, Vault},
 };
 use crate::{ClipboardField, ClipboardSource, LockReason, Token};
+#[path = "bind.rs"]
+mod bind;
+use crate::autofill::web_totp::Capture;
 
 #[derive(Default)]
 pub struct Dispatch {
@@ -31,6 +34,7 @@ pub(crate) struct SendGuard {
     library: String,
     generation: Option<Token>,
     lifetime: Lifetime,
+    web_revocation: Option<std::sync::Weak<std::sync::atomic::AtomicBool>>,
 }
 
 impl SendGuard {
@@ -50,10 +54,18 @@ impl SendGuard {
             library: library.to_owned(),
             generation,
             lifetime,
+            web_revocation: None,
         })
     }
 
     pub(crate) fn valid(&self, core: &Core, now: u64) -> bool {
+        if self.web_revocation.as_ref().is_some_and(|lease| {
+            lease
+                .upgrade()
+                .is_none_or(|live| !live.load(std::sync::atomic::Ordering::Acquire))
+        }) {
+            return false;
+        }
         core.with(|state| {
             if !self.lifetime.valid(now)
                 || state
@@ -88,6 +100,7 @@ pub struct Connection {
     requests: Requests,
     pending_copy: Option<(Token, String)>,
     last_appearance: Option<Vec<u8>>,
+    web_totp: Option<Capture>,
 }
 
 fn vault(state: &mut State) -> (Vault<'_>, &mut UnlockSlot) {
@@ -120,6 +133,7 @@ impl Connection {
             requests: Requests::default(),
             pending_copy: None,
             last_appearance: None,
+            web_totp: None,
         })
     }
 
@@ -152,6 +166,9 @@ impl Connection {
         }
         if let Some(request) = step.request {
             self.require_paired(identity)?;
+            if self.receive_web(&request, identity, core, now_ms, &mut dispatch)? {
+                return Ok(dispatch);
+            }
             core.with(|state| {
                 // An incoming packet may race the scheduled wake at the idle deadline.
                 if state
@@ -228,11 +245,17 @@ impl Connection {
     }
 
     pub(crate) fn next_request_deadline(&self) -> Option<u64> {
-        self.requests.next_deadline()
+        self.requests
+            .next_deadline()
+            .into_iter()
+            .chain(self.web_deadline())
+            .min()
     }
 
-    pub(crate) fn expire_requests(&mut self, core: &Core, now: u64) {
+    pub(crate) fn expire_requests(&mut self, core: &Core, now: u64) -> bool {
+        let before = self.web_bind_id().map(str::to_owned);
         core.with(|state| self.expire(state, now));
+        before.as_deref() != self.web_bind_id()
     }
 
     fn expire(&mut self, state: &mut State, now: u64) {
@@ -246,6 +269,7 @@ impl Connection {
             vault(state).0
         };
         self.requests.expire(now, live);
+        self.expire_web(state, now);
         self.retire_cancelled_copy(state);
     }
 
@@ -300,6 +324,7 @@ impl Connection {
     ) -> Result<Vec<u8>, ChannelError> {
         self.cancel_pending_copy(core);
         self.requests.clear();
+        self.clear_web();
         self.channel.send(br#"{"type":"invalidate"}"#, identity)
     }
 
@@ -314,6 +339,7 @@ impl Connection {
         self.require_paired(identity)?;
         let mut dispatch = Dispatch::default();
         core.with(|state| {
+            self.resume_web(identity, state, now_ms, &mut dispatch)?;
             let action = self.requests.resume(vault(state).0, now_ms);
             self.apply(action, identity, state, &mut dispatch)
         })?;

@@ -19,7 +19,7 @@ async function broadcast(message) {
 }
 let appearanceWrite = Promise.resolve();
 function onEvent(event) {
-  if (event.type === 'invalidate') invalidate();
+  if (event.type === 'invalidate') invalidate(event.preserveRequestId);
   if (
     event.type === 'appearance' &&
     Object.entries(settings).every(([key, allowed]) => allowed.includes(event[key]))
@@ -35,9 +35,10 @@ function onEvent(event) {
       .catch(() => {});
   }
 }
-function invalidate() {
-  broker.invalidate();
-  void broadcast({ action: 'invalidate' }).catch(() => {});
+function invalidate(preserveRequestId) {
+  broker.invalidate(preserveRequestId);
+  const message = preserveRequestId ? { action: 'invalidate', preserveRequestId } : { action: 'invalidate' };
+  void broadcast(message).catch(() => {});
   void chrome.runtime.sendMessage({ action: 'popupChanged', view: { status: 'cancelled' } }).catch(() => {});
 }
 let previousState;
@@ -55,6 +56,7 @@ const channel = new NativeChannel({
 });
 const broker = new AutofillBroker(chrome, channel, {
   onTiming(timing) { console.info('[keelune:timing]', timing); },
+  onWebTotp(view) { void chrome.runtime.sendMessage({ action: 'webTotpChanged', view }).catch(() => {}); },
 });
 const router = createRouter(chrome, broker, channel, readAppearance);
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
@@ -74,6 +76,7 @@ chrome.tabs.onRemoved.addListener((tabId) => router.navigate(tabId, 0, null));
 chrome.tabs.onReplaced.addListener((_, removed) => router.navigate(removed, 0, null));
 chrome.commands.onCommand.addListener((command, tab) => {
   if (command === 'open-accounts') void router.shortcut(tab?.id).catch(() => {});
+  if (command === 'scan-totp-qr') void router.scanTotp(tab?.id).catch(() => {});
 });
 // A known peer reconnects to receive settings and revocations while the vault is locked.
 void channel.connect().catch(() => {});

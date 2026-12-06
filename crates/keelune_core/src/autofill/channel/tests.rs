@@ -99,7 +99,7 @@ impl Exchange {
         let len = hs
             .read_message(&body(&step.outbound[0]), &mut data)
             .unwrap();
-        assert_eq!(&data[..len], &15u32.to_be_bytes());
+        assert_eq!(&data[..len], &31u32.to_be_bytes());
         let len = hs.write_message(&[], &mut data).unwrap();
         ch.receive(&packet(Kind::Handshake, &data[..len]).unwrap(), identity)
             .unwrap();
@@ -293,5 +293,40 @@ fn concurrent_proposals_cannot_overwrite_a_committed_peer() {
         swapped
             .send(&host_b, json!({"type":"auth", "pinned":false}))
             .is_err()
+    );
+}
+
+#[test]
+fn legacy_v1_client_keeps_the_original_capability_intersection() {
+    let identity = Identity::generate().unwrap();
+    let mut channel = Channel::new(&identity).unwrap();
+    let prologue = format!("Keelune/Chrome/v1\n{EXTENSION_ORIGIN}");
+    let mut initiator = Builder::new(PROTOCOL.parse().unwrap())
+        .local_private_key(&[0x44; 32])
+        .unwrap()
+        .prologue(prologue.as_bytes())
+        .unwrap()
+        .build_initiator()
+        .unwrap();
+    let mut buffer = [0u8; 256];
+    let size = initiator
+        .write_message(&15u32.to_be_bytes(), &mut buffer)
+        .unwrap();
+    let response = channel
+        .receive(
+            &packet(Kind::Handshake, &buffer[..size]).unwrap(),
+            &identity,
+        )
+        .unwrap();
+    let size = initiator
+        .read_message(&body(&response.outbound[0]), &mut buffer)
+        .unwrap();
+    assert!(
+        buffer[..size] == 15u32.to_be_bytes(),
+        "v1 legacy client only negotiates its original capabilities"
+    );
+    assert!(
+        channel.capabilities() == 15,
+        "web binding is unavailable to legacy clients"
     );
 }

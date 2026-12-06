@@ -13,7 +13,7 @@ use zeroize::Zeroizing;
 const PROTOCOL: &str = "Noise_XX_25519_AESGCM_SHA256";
 pub(super) const MAX_FRAME_BYTES: usize = 96 * 1024;
 const MAX_NOISE: usize = 65535;
-const CAPABILITIES: u32 = 15;
+const CAPABILITIES: u32 = 31;
 pub(super) const ENROLLMENT_TIMEOUT: Duration = Duration::from_secs(90);
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]

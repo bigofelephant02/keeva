@@ -205,6 +205,7 @@ pub struct ClipboardCopyInfo {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Event {
     AutofillChanged,
+    WebTotpBindChanged,
     AccessChanged,
     Unlocked,
     Locked(LockReason),
@@ -354,6 +355,8 @@ struct State {
     standalone_generator: Option<generator::Candidate>,
     unlocked: Option<Unlocked>,
     pending_save: Option<save::Pending>,
+    verified_web_totp_save: Option<save::VerifiedWebTotpSave>,
+    failed_web_totp_save: Option<(String, &'static str)>,
     save_block: Option<save::SaveBlock>,
     close_request: Option<close::PendingClose>,
     menus: menu::Bindings,

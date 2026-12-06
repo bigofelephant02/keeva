@@ -16,6 +16,7 @@ function documentPort() {
       this.style = {};
       this.children = [];
       this.listeners = {};
+      this.events = [];
       this.isConnected = true;
     }
     append(...items) {
@@ -50,6 +51,7 @@ function documentPort() {
       this.listeners[type]?.({ type, target: this, isTrusted: true, ...options });
     }
     dispatchEvent(event) {
+      this.events.push(event);
       this.emit(event.type, { isTrusted: false });
     }
     focus() {
@@ -156,6 +158,11 @@ function documentPort() {
       nextFrame?.();
     },
     documentMessage,
+    deliver(message, sender = { id: 'fixture' }) {
+      let response;
+      worker({ action: 'document', ...message }, sender, value => { response = value; });
+      return response;
+    },
   };
 }
 
@@ -249,4 +256,72 @@ test('only an explicit connection retry can request authorization after a shortc
   await page.options.retry({ pair: true });
   assert.deepEqual(page.sent.filter(message => message.op === 'query').map(message => message.pair),
     [false, false, false, true]);
+});
+
+
+test('a worker can fill a visible explicit OTP without opening a field selection', () => {
+  const page = documentPort();
+  Object.defineProperty(page.otp, 'value', {
+    get() { return this.stored; },
+    set() { throw new Error('page setter must not receive the code'); },
+  });
+  const response = page.deliver({ op: 'fillWebTotp', code: '482619' });
+  assert.equal(response?.filled, true);
+  assert.deepEqual(page.fields.map(field => field.value), ['', '', '482619']);
+  assert.deepEqual(page.otp.events.map(event => [event.type, event.bubbles]), [['input', true], ['change', true]]);
+  assert.equal(page.otp.events[0].composed, true);
+  assert.equal(page.sent.some(message => message.action === 'field'), false);
+});
+
+
+test('document description reports current visible explicit OTP availability', () => {
+  const page = documentPort();
+  assert.equal(page.deliver({ op: 'describe' }).hasTotp, true);
+  page.otp.readOnly = true;
+  assert.equal(page.deliver({ op: 'describe' }).hasTotp, false);
+  page.otp.readOnly = false;
+  page.otp.getBoundingClientRect = () => ({ left: 20, right: 160, top: 800, bottom: 828, width: 140, height: 28 });
+  assert.equal(page.deliver({ op: 'describe' }).hasTotp, false);
+});
+
+
+test('web OTP fill chooses a focused explicit target and rejects unfocused ambiguity', () => {
+  const page = documentPort();
+  page.user.autocomplete = 'one-time-code';
+  assert.equal(page.deliver({ op: 'fillWebTotp', code: '482619' }).filled, false);
+  page.doc.activeElement = page.user;
+  assert.equal(page.deliver({ op: 'fillWebTotp', code: '482619' }).filled, true);
+  assert.deepEqual(page.fields.map(field => field.value), ['482619', '', '']);
+  page.user.autocomplete = '';
+  page.otp.autocomplete = '';
+  assert.equal(page.deliver({ op: 'fillWebTotp', code: '603274' }).filled, false);
+  assert.deepEqual(page.fields.map(field => field.value), ['482619', '', '']);
+});
+
+test('web OTP fill rejects hidden, disconnected, disabled, read-only and offscreen targets', () => {
+  const cases = [
+    page => { page.doc.hidden = true; },
+    page => { page.otp.isConnected = false; },
+    page => { page.otp.hidden = true; },
+    page => { page.otp.disabled = true; },
+    page => { page.otp.readOnly = true; },
+    page => { page.otp.checkVisibility = () => false; },
+    page => { page.otp.getBoundingClientRect = () => ({ left: 800, right: 940, top: 20, bottom: 48, width: 140, height: 28 }); },
+  ];
+  for (const change of cases) {
+    const page = documentPort();
+    change(page);
+    assert.equal(page.deliver({ op: 'fillWebTotp', code: '482619' }).filled, false);
+    assert.equal(page.otp.value, '');
+    assert.equal(page.otp.events.length, 0);
+  }
+});
+
+test('only extension worker messages can fill a web OTP', () => {
+  const page = documentPort();
+  for (const sender of [{ id: 'page' }, { id: 'fixture', tab: { id: 7 } }]) {
+    assert.equal(page.deliver({ op: 'fillWebTotp', code: '482619' }, sender), undefined);
+    assert.equal(page.otp.value, '');
+  }
+  assert.equal(page.sent.some(message => message.action === 'capture' || message.action === 'webTotpBegin'), false);
 });

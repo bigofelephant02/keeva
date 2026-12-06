@@ -18,6 +18,7 @@ mod operation;
 mod readback;
 mod settings;
 mod types;
+mod web_totp;
 pub use credential_picker::CredentialKeyFileSelection;
 use credentials::Credentials;
 pub use credentials::{CredentialChange, CredentialKeyFileChange, CredentialSaveRequest};
@@ -25,6 +26,8 @@ use operation::Operation;
 pub(super) use settings::SettingsPreview;
 pub use settings::{LibrarySettings, LibrarySettingsEdit, LibrarySettingsPreview};
 pub use types::*;
+pub(crate) use web_totp::VerifiedWebTotpSave;
+pub(super) use web_totp::{WebTotpBindOperation, WebTotpTarget};
 
 pub(super) struct SaveBlock {
     pub(super) library: String,
@@ -160,6 +163,15 @@ impl Pending {
         }
     }
 
+    fn note_web_totp_failure(&self, state: &mut State, reason: &'static str) {
+        if self.epoch == state.epoch
+            && let Operation::WebTotpBind(operation) = &self.operation
+        {
+            state.verified_web_totp_save = None;
+            state.failed_web_totp_save = Some((operation.bind_id.clone(), reason));
+        }
+    }
+
     fn finish(self, state: &mut State, reply: &mut Reply, error: Option<Error>) {
         state.close_save_finished(self.id, false);
         let error = match error {
@@ -176,11 +188,27 @@ impl Pending {
             other => other,
         };
         if let Some(error) = error {
+            let reason = if matches!(error, Error::OutcomeUncertain | Error::ReadbackUnavailable) {
+                "readbackUncertain"
+            } else {
+                "saveFailed"
+            };
+            self.note_web_totp_failure(state, reason);
             reply.events.push(SessionEvent::Save(Event::Failed(error)));
         }
     }
 
     fn finish_verified(self, state: &mut State, reply: &mut Reply) {
+        if let Operation::WebTotpBind(operation) = &self.operation
+            && !state
+                .verified_web_totp_save
+                .as_ref()
+                .is_some_and(|verified| {
+                    verified.bind_id == operation.bind_id && verified.epoch == self.epoch
+                })
+        {
+            self.note_web_totp_failure(state, "saveFailed");
+        }
         state.close_save_finished(self.id, true);
         let _ = reply;
     }
@@ -201,6 +229,7 @@ impl Pending {
             };
         }
         if self.epoch == state.epoch {
+            self.note_web_totp_failure(state, "readbackUncertain");
             reply.events.push(SessionEvent::Save(Event::Failed(
                 Error::ReadbackUnavailable,
             )));
@@ -797,6 +826,8 @@ impl State {
             );
             if let Operation::Credentials(credentials) = &mut save.operation {
                 credentials.revoke();
+            } else if let Operation::WebTotpBind(operation) = &mut save.operation {
+                operation.revoke();
             }
             if keep {
                 self.pending_save = Some(save);

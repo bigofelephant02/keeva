@@ -281,12 +281,30 @@ impl Core {
                         .fingerprint(fp),
                     );
                     let snapshot = model.as_ref().map(|_| state.token());
-                    if let Ok(live) = workspace::unlocked_mut(state, &save.session) {
+                    let mut web_totp_receipt = None;
+                    if let Ok(live) = workspace::unlocked_mut(state, &save.session)
+                        && (!matches!(save.operation, Operation::WebTotpBind(_))
+                            || save.operation.is_current(live))
+                    {
                         save.operation.complete(live, &save.original);
                         if let Some((model, snapshot)) = model.zip(snapshot)
                             && let Some(event) =
                                 save.operation.event(&model.database, &save.session)
                         {
+                            if let Operation::WebTotpBind(operation) = &save.operation
+                                && let Event::WebTotpSaved { entry, group, .. } = &event
+                            {
+                                web_totp_receipt = Some(super::VerifiedWebTotpSave {
+                                    bind_id: operation.bind_id.clone(),
+                                    epoch: save.epoch,
+                                    library: save.library.clone(),
+                                    old_snapshot: live.snapshot,
+                                    new_snapshot: snapshot,
+                                    entry_id: operation.entry_id(),
+                                    entry_ref: entry.clone(),
+                                    group_ref: group.clone(),
+                                });
+                            }
                             save.operation.update_history(
                                 &mut live.structure_history,
                                 &live.database,
@@ -311,6 +329,10 @@ impl Core {
                                     .push(SessionEvent::Save(Event::RecentSaveFailed));
                             }
                         }
+                    }
+                    if let Some(receipt) = web_totp_receipt {
+                        state.verified_web_totp_save = Some(receipt);
+                        state.failed_web_totp_save = None;
                     }
                 } else {
                     self.diagnostics.record(

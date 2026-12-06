@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { setImmediate as settle } from 'node:timers/promises';
 
-async function popup() {
+async function popup({ begin } = {}) {
   const messages = [], views = [], themes = [];
   let options, broadcast, hide, resolveOpen;
   const runtime = {
@@ -13,6 +13,7 @@ async function popup() {
     async sendMessage(message) {
       messages.push(message);
       if (message.op === 'open') return new Promise(resolve => { resolveOpen = resolve; });
+      if (message.op === 'webTotpBegin' && begin) return begin();
       return { status: 'cancelled' };
     },
   };
@@ -54,4 +55,40 @@ test('worker cancellation replaces a pending popup open and tab senders cannot c
   assert.equal(p.views.at(-1).status, 'cancelled');
   p.broadcast({ action: 'appearanceChanged', appearance: { appearanceMode: 'dark' } }, { id: 'fixture-extension' });
   assert.equal(p.themes.at(-1).appearanceMode, 'dark');
+});
+
+
+test('the toolbar exposes web OTP begin, cancel and unlock without a normal form selection', async () => {
+  const p = await popup();
+  p.resolveOpen({ status: 'unsupported' });
+  await settle();
+  assert.equal(typeof p.options.webTotp, 'function');
+  await p.options.webTotp();
+  await p.options.unlockWebTotp();
+  await p.options.cancelWebTotp();
+  p.hide({ isTrusted: true });
+  assert.deepEqual(p.messages.map(message => message.op), ['open', 'webTotpBegin', 'webTotpUnlock', 'webTotpCancel', 'close']);
+  assert.ok(p.messages.every(message => message.contextKey === 'fixture-context'));
+});
+
+
+test('live web OTP completion wins over pending replies and normal popup invalidation', async () => {
+  let finish;
+  const p = await popup({ begin: () => new Promise(resolve => { finish = resolve; }) });
+  const pending = p.options.webTotp();
+  p.broadcast({ action: 'webTotpChanged', view: { status: 'webTotpPending' } }, { id: 'fixture-extension', tab: { id: 7 } });
+  assert.equal(p.views.at(-1).status, 'connecting');
+  p.broadcast({ action: 'webTotpChanged', view: { status: 'webTotpPending' } }, { id: 'fixture-extension' });
+  assert.equal(p.views.at(-1).status, 'webTotpPending');
+  p.broadcast({ action: 'popupChanged', view: { status: 'cancelled' } }, { id: 'fixture-extension' });
+  assert.equal(p.views.at(-1).status, 'webTotpPending');
+  p.resolveOpen({ status: 'unsupported' });
+  const saved = { status: 'webTotpSaved', filled: true };
+  p.broadcast({ action: 'webTotpChanged', view: saved }, { id: 'fixture-extension' });
+  finish({ status: 'webTotpPending' });
+  assert.equal((await pending).status, 'webTotpSaved');
+  await settle();
+  assert.equal(p.views.at(-1).status, 'webTotpSaved');
+  p.hide({ isTrusted: true });
+  assert.deepEqual(p.messages.map(message => message.op), ['open', 'webTotpBegin', 'close']);
 });

@@ -4,6 +4,9 @@
   const contextKey = crypto.randomUUID();
   let opening = true;
   let disposed = false;
+  let webFlow = false;
+  let webRevision = 0;
+  let webView;
 
   async function send(op, params) {
     try {
@@ -11,6 +14,18 @@
     } catch {
       return { status: 'offline' };
     }
+  }
+  async function webOperation(op) {
+    opening = false;
+    if (op === 'webTotpBegin') {
+      webFlow = true;
+      webView = undefined;
+    }
+    const revision = webRevision;
+    const reply = await send(op);
+    const view = revision !== webRevision && webView ? webView : reply;
+    webFlow = view?.status?.startsWith('webTotp') === true;
+    return view;
   }
   function dismiss() {
     if (disposed) return;
@@ -23,6 +38,9 @@
   KeeluneUI.applyAppearance(container);
   const menu = KeeluneUI.mount(container, {
     surface: 'popup',
+    webTotp: () => webOperation('webTotpBegin'),
+    cancelWebTotp: () => webOperation('webTotpCancel'),
+    unlockWebTotp: () => webOperation('webTotpUnlock'),
     query: params => send('query', params),
     release: params => send('release', params),
     unlock: () => send('unlock'),
@@ -32,7 +50,14 @@
   });
   function changed(message, sender) {
     if (disposed || sender.id !== chrome.runtime.id || sender.tab) return;
-    if (message?.action === 'popupChanged') {
+    if (message?.action === 'webTotpChanged') {
+      opening = false;
+      webRevision++;
+      webView = message.view;
+      webFlow = message.view?.status?.startsWith('webTotp') === true;
+      menu.show(message.view);
+    } else if (message?.action === 'popupChanged') {
+      if (webFlow) return;
       opening = false;
       menu.show(message.view);
     } else if (message?.action === 'pairingEnded') {
