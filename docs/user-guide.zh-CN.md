@@ -1,6 +1,6 @@
 # Keelune 使用说明
 
-Keelune 是本地密码管理器。本说明适用于 Apple 芯片 Mac，系统需为 macOS 12 或更高版本。Keelune 支持 KDBX 4.0 和 4.1，一次打开一个密码库。
+Keelune 是本地密码管理器。本说明适用于 Apple 芯片 Mac，系统需为 macOS 15 或更高版本。Keelune 支持 KDBX 4.0 和 4.1，一次打开一个密码库。
 
 ## 创建与解锁
 
