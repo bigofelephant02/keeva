@@ -2,6 +2,10 @@
 //! 使用 keepass-rs 模型。加密候选只接受能验证无损往返的内容。
 
 pub mod autofill;
+pub use autofill::web_totp::{
+    WebTotpBindConfirm, WebTotpBindEntry, WebTotpBindError, WebTotpBindPhase, WebTotpBindTarget,
+    WebTotpBindView, WebTotpMatchLevel,
+};
 #[path = "generator.rs"]
 mod credential_generator;
 mod diagnostics;

@@ -75,7 +75,7 @@ export class NativeChannel {
     });
     port.onMessage.addListener(frame => {
       if (this.#attempt !== attempt) return;
-      if (++attempt.queued > 64) {
+      if (++attempt.queued > 16) {
         this.#end(attempt, 'unavailable');
         return;
       }
@@ -126,11 +126,18 @@ export class NativeChannel {
     return this.state;
   }
 
-  async request(payload) {
+  #readyConnection() {
     const connection = this.#attempt?.connection;
     if (!connection || this.state.status !== 'ready') throw new Error('Native channel unavailable');
-    return connection.request(payload);
+    return connection;
   }
+
+  async request(payload) { return this.#readyConnection().request(payload); }
+  async webTotpBegin(payload) { return this.#readyConnection().webTotpBegin(payload); }
+  async webTotpChunk(payload) { return this.#readyConnection().webTotpChunk(payload); }
+  async webTotpUnlock(payload) { return this.#readyConnection().webTotpUnlock(payload); }
+  async awaitWebTotp(requestId) { return this.#readyConnection().awaitWebTotp(requestId); }
+  async webTotpFillResult(payload) { return this.#readyConnection().webTotpFillResult(payload); }
 
   async cancel(requestId) {
     this.#attempt?.connection?.cancel(requestId);

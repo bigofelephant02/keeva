@@ -1177,7 +1177,9 @@ impl From<Reply> for ReplyView {
                 .into_iter()
                 .filter_map(|event| {
                     Some(match event {
-                        Event::AccessChanged | Event::AutofillChanged => return None,
+                        Event::AccessChanged
+                        | Event::AutofillChanged
+                        | Event::WebTotpBindChanged => return None,
                         Event::TotpSetup(status) => EventView::TotpSetup {
                             status: status.into(),
                         },

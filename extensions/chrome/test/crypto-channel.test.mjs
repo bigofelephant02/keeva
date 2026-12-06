@@ -29,9 +29,9 @@ test('a changed host pin terminates the handshake before the client reveals its 
   assert.throws(() => connection.request({type: 'query', requestId: id}));
 });
 
-async function pinnedConnection() {
+async function pinnedConnection(capabilities = 15) {
   const endpoint = setup();
-  await endpoint.connection.receive(frame('handshake', Uint8Array.of(0, 0, 0, 15)));
+  await endpoint.connection.receive(frame('handshake', Uint8Array.of(0, 0, 0, capabilities)));
   await endpoint.connection.receive(control({type: 'auth', pinned: true}));
   await endpoint.connection.receive(control({type: 'ready'}));
   return endpoint;
@@ -181,4 +181,186 @@ test('a revoked peer needs a new explicit request to pair with the same host', a
       assert.deepEqual(states, []);
     }
   }
+});
+
+const beginCapture = (requestId = id, totalBytes = 4) => ({
+  requestId, context: {tabId: 7, frameId: 0, documentId: 'synthetic-document', frameOrigin: 'https://example.test'},
+  pageUrl: 'https://example.test/login', totalBytes,
+  chunkCount: Math.ceil(totalBytes / 32768), mime: 'image/png',
+});
+
+test('web TOTP keeps its final response when it arrives before the caller waits', async () => {
+  const {connection, sent} = await pinnedConnection(31);
+  try {
+    assert.deepEqual(Array.from(Buffer.from(sent[0].body, 'base64url')), [0, 0, 0, 31]);
+    const begin = connection.webTotpBegin(beginCapture());
+    await connection.receive(control({type: 'webTotpAck', requestId: id, nextIndex: 0}));
+    assert.equal((await begin).nextIndex, 0);
+    const chunk = connection.webTotpChunk({requestId: id, index: 0, data: 'iVBORw'});
+    await connection.receive(control({type: 'webTotpPending', requestId: id}));
+    assert.equal((await chunk).type, 'webTotpPending');
+    await connection.receive(control({type: 'webTotpReleased', requestId: id, fields: {totp: '123456'}}));
+    assert.deepEqual(await connection.awaitWebTotp(id), {type: 'webTotpReleased', requestId: id, fields: {totp: '123456'}});
+    connection.webTotpFillResult({requestId: id, filled: true});
+    assert.deepEqual(payloadOf(sent.at(-1)), {type: 'webTotpFillResult', requestId: id, filled: true});
+    assert.throws(() => connection.awaitWebTotp(id), /expired/);
+  } finally { connection.close(); }
+});
+
+test('locked web TOTP preserves only its active request and resumes chunk zero after unlock', async () => {
+  const {connection, events, sent} = await pinnedConnection(31);
+  const other = Buffer.alloc(16, 9).toString('base64url');
+  try {
+    const begin = connection.webTotpBegin(beginCapture());
+    await connection.receive(control({type: 'locked', requestId: id}));
+    assert.equal((await begin).type, 'locked');
+    const ordinary = connection.request({type: 'query', requestId: other});
+    const ordinaryCancelled = assert.rejects(ordinary, /Cancelled/);
+    await connection.receive(control({type: 'invalidate', preserveRequestId: id}));
+    await ordinaryCancelled;
+    assert.deepEqual(events.at(-1), {type: 'invalidate', preserveRequestId: id});
+    const unlock = connection.webTotpUnlock({requestId: id, context: beginCapture().context});
+    assert.deepEqual(payloadOf(sent.at(-1)), {type: 'unlock', requestId: id, context: beginCapture().context});
+    await connection.receive(control({type: 'webTotpReady', requestId: id}));
+    assert.equal((await unlock).type, 'webTotpReady');
+    const chunk = connection.webTotpChunk({requestId: id, index: 0, data: 'iVBORw'});
+    await connection.receive(control({type: 'webTotpPending', requestId: id}));
+    assert.equal((await chunk).type, 'webTotpPending');
+    const final = connection.awaitWebTotp(id);
+    const cancelled = assert.rejects(final, /Cancelled/);
+    connection.cancel(id);
+    await cancelled;
+    await connection.receive(control({type: 'webTotpReleased', requestId: id, fields: {totp: '123456'}}));
+    assert.throws(() => connection.awaitWebTotp(id), /expired/);
+  } finally { connection.close(); }
+});
+
+test('an ordinary or invalid preservation token becomes a plain invalidation', async () => {
+  for (const preserveRequestId of [id, 'bad', `${id}=`, Buffer.alloc(16, 8).toString('base64url')]) {
+    const {connection, events} = await pinnedConnection(31);
+    const pending = connection.request({type: 'query', requestId: id});
+    const cancelled = assert.rejects(pending, /Cancelled/);
+    await connection.receive(control({type: 'invalidate', preserveRequestId}));
+    await cancelled;
+    assert.deepEqual(events, [{type: 'invalidate'}]);
+    connection.close();
+  }
+});
+
+test('a legacy host refuses capture and cannot preserve requests', async () => {
+  const {connection, sent, events} = await pinnedConnection(15);
+  assert.deepEqual(await connection.webTotpBegin(beginCapture()), {type: 'error', requestId: id, code: 'unsupported'});
+  assert.equal(payloadOf(sent.at(-1)).type, 'auth');
+  const ordinary = connection.request({type: 'query', requestId: id});
+  const cancelled = assert.rejects(ordinary, /Cancelled/);
+  await connection.receive(control({type: 'invalidate', preserveRequestId: id}));
+  await cancelled;
+  assert.deepEqual(events, [{type: 'invalidate'}]);
+  connection.close();
+});
+
+test('capture chunks enforce strict IDs, base64url, byte budgets and stop-and-wait', async () => {
+  const {connection, sent} = await pinnedConnection(31);
+  try {
+    for (const payload of [
+      {...beginCapture(), requestId: `${id}=`}, {...beginCapture(), requestId: 'abc'},
+      beginCapture(id, 2097153), {...beginCapture(), chunkCount: 65},
+    ]) assert.throws(() => connection.webTotpBegin(payload));
+    const begin = connection.webTotpBegin(beginCapture(id, 32769));
+    await connection.receive(control({type: 'webTotpAck', requestId: id, nextIndex: 0}));
+    await begin;
+    for (const payload of [
+      {requestId: id, index: 1, data: 'AA'}, {requestId: id, index: 0, data: 'AA=='},
+      {requestId: id, index: 0, data: 'AB'}, {requestId: id, index: 0, data: Buffer.alloc(32769).toString('base64url')},
+    ]) assert.throws(() => connection.webTotpChunk(payload));
+    const first = connection.webTotpChunk({requestId: id, index: 0, data: Buffer.alloc(32768).toString('base64url')});
+    assert.throws(() => connection.webTotpChunk({requestId: id, index: 0, data: Buffer.alloc(32768).toString('base64url')}));
+    assert.ok(Buffer.from(sent.at(-1).body, 'base64url').length <= 65519);
+    await connection.receive(control({type: 'webTotpAck', requestId: id, nextIndex: 1}));
+    assert.equal((await first).nextIndex, 1);
+    const last = connection.webTotpChunk({requestId: id, index: 1, data: 'AA'});
+    await connection.receive(control({type: 'webTotpPending', requestId: id}));
+    await last;
+    const final = connection.awaitWebTotp(id);
+    await connection.receive(control({type: 'error', requestId: id, code: 'invalidUpload'}));
+    assert.equal((await final).code, 'invalidUpload');
+  } finally { connection.close(); }
+});
+
+test('plain invalidation cancels a capture step immediately and ignores late ACKs', async () => {
+  const {connection, events} = await pinnedConnection(31);
+  const begin = connection.webTotpBegin(beginCapture());
+  const cancelled = assert.rejects(begin, /Cancelled/);
+  await connection.receive(control({type: 'invalidate'}));
+  await cancelled;
+  await connection.receive(control({type: 'webTotpAck', requestId: id, nextIndex: 0}));
+  assert.deepEqual(events, [{type: 'invalidate'}]);
+  assert.throws(() => connection.awaitWebTotp(id), /expired/);
+  connection.close();
+});
+
+test('the capture protocol accepts JPEG and variable-sized chunks within declared totals', async () => {
+  const {connection} = await pinnedConnection(31);
+  try {
+    const begin = connection.webTotpBegin({...beginCapture(), mime: 'image/jpeg', chunkCount: 2});
+    await connection.receive(control({type: 'webTotpAck', requestId: id, nextIndex: 0}));
+    await begin;
+    const first = connection.webTotpChunk({requestId: id, index: 0, data: 'AQI'});
+    await connection.receive(control({type: 'webTotpAck', requestId: id, nextIndex: 1}));
+    await first;
+    const last = connection.webTotpChunk({requestId: id, index: 1, data: 'AwQ'});
+    await connection.receive(control({type: 'webTotpPending', requestId: id}));
+    assert.equal((await last).type, 'webTotpPending');
+  } finally { connection.close(); }
+});
+
+test('capture metadata rejects non-HTTP URLs, origin mismatch, controls and overlong URLs', async () => {
+  for (const pageUrl of [
+    'file:///synthetic.png', 'https://other.test/login', 'https://example.test/\nlogin',
+    'https://example.test/\u0085login', `https://example.test/${'a'.repeat(2048)}`,
+  ]) {
+    const {connection} = await pinnedConnection(31);
+    try {
+      assert.throws(() => {
+        const promise = connection.webTotpBegin({...beginCapture(),
+          context: {...beginCapture().context, frameOrigin: 'https://example.test'}, pageUrl});
+        promise.catch(() => {});
+      }, /Invalid native channel message/);
+    } finally { connection.close(); }
+  }
+});
+
+test('a late capture error cannot replace a completed saved TOTP response', async () => {
+  const {connection} = await pinnedConnection(31);
+  try {
+    const begin = connection.webTotpBegin(beginCapture());
+    await connection.receive(control({type: 'webTotpAck', requestId: id, nextIndex: 0}));
+    await begin;
+    const chunk = connection.webTotpChunk({requestId: id, index: 0, data: 'iVBORw'});
+    await connection.receive(control({type: 'webTotpPending', requestId: id}));
+    await chunk;
+    const saved = {type: 'webTotpReleased', requestId: id, fields: {totp: '123456'}};
+    await connection.receive(control(saved));
+    await connection.receive(control({type: 'error', requestId: id, code: 'invalidUpload'}));
+    assert.deepEqual(await connection.awaitWebTotp(id), saved);
+    connection.webTotpFillResult({requestId: id, filled: false});
+  } finally { connection.close(); }
+});
+
+test('a terminal capture response remains available after the response deadline until fill result', async t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const {connection} = await pinnedConnection(31);
+  try {
+    const begin = connection.webTotpBegin(beginCapture());
+    await connection.receive(control({type: 'webTotpAck', requestId: id, nextIndex: 0}));
+    await begin;
+    const chunk = connection.webTotpChunk({requestId: id, index: 0, data: 'iVBORw'});
+    await connection.receive(control({type: 'webTotpPending', requestId: id}));
+    await chunk;
+    await connection.receive(control({type: 'webTotpReleased', requestId: id, fields: {totp: '123456'}}));
+    t.mock.timers.tick(90001);
+    assert.equal((await connection.awaitWebTotp(id)).type, 'webTotpReleased');
+    connection.webTotpFillResult({requestId: id, filled: false});
+    assert.throws(() => connection.awaitWebTotp(id), /expired/);
+  } finally { connection.close(); }
 });

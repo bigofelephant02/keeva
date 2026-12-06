@@ -3,9 +3,10 @@
 pub(crate) mod channel;
 pub(crate) use channel::Identity;
 pub use channel::PairingPrompt;
-mod matching;
+pub(crate) mod matching;
 pub(crate) mod registration;
 pub(crate) mod runtime;
+pub(crate) mod web_totp;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum AutofillIssue {

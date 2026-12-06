@@ -110,3 +110,192 @@ test('toolbar finds login subframes without a prior focus event', async () => {
     assert.equal(selected, focused ?? 'first');
   }
 });
+
+test('capture permission is activeTab and no global capture permission is requested', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const manifest = JSON.parse(await readFile(new URL('../manifest.json', import.meta.url), 'utf8'));
+  assert.equal(manifest.permissions.includes('activeTab'), true);
+  assert.equal(manifest.permissions.includes('<all_urls>'), false);
+  assert.equal(manifest.host_permissions.includes('<all_urls>'), false);
+  assert.equal(manifest.permissions.includes('offscreen'), false);
+  assert.ok(manifest.commands['scan-totp-qr']);
+});
+
+test('scan targets focused TOTP frame, unique TOTP child, or top fallback without guessing', async () => {
+  const runtime = { id: 'extension', getURL: name => `chrome-extension://extension/${name}` };
+  for (const scenario of [
+    { focus: 'child1', totp: ['top', 'child1', 'child2'], expected: 'child1' },
+    { focus: null, totp: ['top', 'child1'], expected: 'top' },
+    { focus: null, totp: ['child2'], expected: 'child2' },
+    { focus: null, totp: ['child1', 'child2'], expected: 'top' },
+    { focus: null, totp: [], expected: 'top' },
+  ]) {
+    let captured;
+    const frames = ['top', 'child1', 'child2'].map((documentId, frameId) => ({
+      documentId, frameId, url: `https://fixture.test/${documentId}`, documentLifecycle: 'active',
+    }));
+    const browser = {
+      runtime, tabs: {
+        query: async () => [{ id: 7 }],
+        sendMessage: async (_, msg, { documentId }) => ({ hasTotp: scenario.totp.includes(documentId), supported: false }),
+      },
+      webNavigation: { getAllFrames: async () => frames },
+    };
+    const broker = {
+      context: async () => ({ tabId: 7, documentId: scenario.focus }),
+      beginWebTotp: async target => { captured = target; return { status: 'webTotpPending' }; },
+    };
+    const router = createRouter(browser, broker, {}, async () => ({}));
+    if (scenario.focus) await router.message({ action: 'focus' }, { id: runtime.id, tab: { id: 7 } });
+    const view = await router.message({ action: 'popup', op: 'webTotpBegin', contextKey: 'popup' },
+      { id: runtime.id, url: runtime.getURL('popup.html') });
+    assert.equal(view.status, 'webTotpPending');
+    assert.equal(captured.documentId, scenario.expected);
+  }
+});
+
+test('content cannot request page capture and popup close does not cancel accepted binding', async () => {
+  const runtime = { id: 'extension', getURL: name => `chrome-extension://extension/${name}` };
+  let cancelled = 0, began = 0;
+  const browser = { runtime, tabs: { query: async () => [{ id: 7 }], sendMessage: async () => ({ hasTotp: false }) }, webNavigation: {
+    getAllFrames: async () => [{ frameId: 0, documentId: 'top', url: 'https://fixture.test', documentLifecycle: 'active' }],
+  } };
+  const broker = {
+    beginWebTotp: async () => { began++; return { status: 'webTotpPending' }; },
+    cancelWebTotp: () => { cancelled++; return { status: 'cancelled' }; },
+  };
+  const router = createRouter(browser, broker, {}, async () => ({}));
+  const popup = { id: runtime.id, url: runtime.getURL('popup.html') };
+  const msg = { action: 'popup', op: 'webTotpBegin', contextKey: 'popup' };
+  assert.equal((await router.message(msg, { ...popup, tab: { id: 7 } })).status, 'cancelled');
+  assert.equal(began, 0);
+  assert.equal((await router.message(msg, popup)).status, 'webTotpPending');
+  assert.equal(began, 1);
+  await router.message({ ...msg, op: 'close' }, popup);
+  assert.equal(cancelled, 0);
+  await router.message({ ...msg, op: 'webTotpCancel' }, popup);
+  assert.equal(cancelled, 1);
+});
+
+test('unfocused cross-origin TOTP child falls back to top but a focused child remains eligible', async () => {
+  const runtime = { id: 'extension', getURL: name => `chrome-extension://extension/${name}` };
+  for (const { focused, mixed } of [{ focused: false }, { focused: true }, { focused: false, mixed: true }]) {
+    let selected;
+    const frames = [
+      { frameId: 0, documentId: 'top', url: 'https://fixture.test', documentLifecycle: 'active' },
+      { frameId: 2, documentId: 'cross-child', url: 'https://child.fixture.test', documentLifecycle: 'active' },
+      ...(mixed ? [{ frameId: 3, documentId: 'same-child', url: 'https://fixture.test/child', documentLifecycle: 'active' }] : []),
+    ];
+    const browser = {
+      runtime, tabs: { query: async () => [{ id: 7 }],
+        sendMessage: async (_, __, { documentId }) => ({ hasTotp: documentId !== 'top' }) },
+      webNavigation: { getAllFrames: async () => frames },
+    };
+    const broker = { context: async () => ({ tabId: 7, documentId: 'cross-child' }),
+      beginWebTotp: async target => { selected = target.documentId; return { status: 'webTotpPending' }; } };
+    const router = createRouter(browser, broker, {}, async () => ({}));
+    if (focused) await router.message({ action: 'focus' }, { id: runtime.id, tab: { id: 7 } });
+    await router.scanTotp(7);
+    assert.equal(selected, focused ? 'cross-child' : 'top');
+  }
+});
+
+test('the real worker connects the QR command to a page without login fields', async t => {
+  const original = globalThis.chrome;
+  let command;
+  let described = 0;
+  const updates = [];
+  const event = () => ({ addListener() {} });
+  const top = { frameId: 0, documentId: 'top', url: 'https://fixture.test/security', documentLifecycle: 'active' };
+  globalThis.chrome = {
+    runtime: { id: 'fixture-worker', getURL: name => `chrome-extension://fixture-worker/${name}`,
+      onMessage: event(), sendMessage: async message => updates.push(message) },
+    storage: { local: { setAccessLevel: async () => {}, get: async () => ({}) } },
+    tabs: { query: async () => [{ id: 7 }], get: async () => ({ id: 7, active: true, windowId: 3 }),
+      sendMessage: async (_, message) => { if (message.op === 'describe') described++; return { hasTotp: false }; },
+      onRemoved: event(), onReplaced: event() },
+    webNavigation: { getAllFrames: async () => [top], getFrame: async () => top,
+      onBeforeNavigate: event(), onCommitted: event(), onHistoryStateUpdated: event(), onReferenceFragmentUpdated: event() },
+    commands: { onCommand: { addListener(listener) { command = listener; } } },
+  };
+  t.after(() => { globalThis.chrome = original; });
+  await import(`../worker.mjs?worker-command-fixture`);
+  command('scan-totp-qr', { id: 7 });
+  const { setImmediate } = await import('node:timers/promises');
+  await setImmediate();
+  assert.equal(described, 1);
+  assert.ok(updates.some(message => message.action === 'webTotpChanged'));
+});
+
+test('cancelling while the trusted frame lookup is pending aborts scan before broker begin', async () => {
+  const runtime = { id: 'extension', getURL: name => `chrome-extension://extension/${name}` };
+  let resolveFrames, entered, began = 0;
+  const lookup = new Promise(resolve => { resolveFrames = resolve; });
+  const selecting = new Promise(resolve => { entered = resolve; });
+  const browser = {
+    runtime, tabs: { query: async () => [{ id: 7 }], sendMessage: async () => ({ hasTotp: false }) },
+    webNavigation: { getAllFrames: async () => { entered(); return lookup; } },
+  };
+  const broker = { beginWebTotp: async () => { began++; return { status: 'webTotpPending' }; }, cancelWebTotp: () => ({ status: 'cancelled' }) };
+  const router = createRouter(browser, broker, {}, async () => ({}));
+  const popup = { id: runtime.id, url: runtime.getURL('popup.html') };
+  const message = { action: 'popup', op: 'webTotpBegin', contextKey: 'popup' };
+  const pending = router.message(message, popup);
+  await selecting;
+  await router.message({ ...message, op: 'webTotpCancel' }, popup);
+  resolveFrames([{ frameId: 0, documentId: 'top', url: 'https://fixture.test', documentLifecycle: 'active' }]);
+  assert.equal((await pending).status, 'cancelled');
+  assert.equal(began, 0);
+});
+
+test('a pending scan stays busy and an older cancelled attempt cannot delete its replacement', async () => {
+  const runtime = { id: 'extension', getURL: name => `chrome-extension://extension/${name}` };
+  const frames = [{ frameId: 0, documentId: 'top', url: 'https://fixture.test', documentLifecycle: 'active' }];
+  const releases = [], entered = [];
+  let lookups = 0, begins = 0;
+  const selections = [0, 1].map(index => new Promise(resolve => { entered[index] = resolve; }));
+  const waits = [0, 1].map(index => new Promise(resolve => { releases[index] = resolve; }));
+  const browser = { runtime, tabs: { query: async () => [{ id: 7 }], sendMessage: async () => ({ hasTotp: false }) },
+    webNavigation: { getAllFrames: async () => { const index = lookups++; entered[index](); return waits[index]; } } };
+  const broker = { beginWebTotp: async () => { begins++; return { status: 'webTotpPending' }; }, cancelWebTotp: () => ({ status: 'cancelled' }) };
+  const router = createRouter(browser, broker, {}, async () => ({}));
+  const popup = { id: runtime.id, url: runtime.getURL('popup.html') };
+  const message = { action: 'popup', op: 'webTotpBegin', contextKey: 'popup' };
+  const first = router.message(message, popup);
+  await selections[0];
+  assert.deepEqual(await router.message(message, popup), { status: 'webTotpError', code: 'busy' });
+  await router.message({ ...message, op: 'webTotpCancel' }, popup);
+  const second = router.message(message, popup);
+  await selections[1];
+  releases[0](frames);
+  assert.equal((await first).status, 'cancelled');
+  assert.deepEqual(await router.message(message, popup), { status: 'webTotpError', code: 'busy' });
+  releases[1](frames);
+  assert.equal((await second).status, 'webTotpPending');
+  assert.equal(lookups, 2);
+  assert.equal(begins, 1);
+});
+
+test('popup close preserves pending selection but tab navigation aborts it', async () => {
+  for (const operation of ['close', 'navigate']) {
+    const runtime = { id: 'extension', getURL: name => `chrome-extension://extension/${name}` };
+    let release, entered, begins = 0, cancels = 0;
+    const lookup = new Promise(resolve => { release = resolve; });
+    const selecting = new Promise(resolve => { entered = resolve; });
+    const browser = { runtime, tabs: { query: async () => [{ id: 7 }], sendMessage: async () => ({ hasTotp: false }) },
+      webNavigation: { getAllFrames: async () => { entered(); return lookup; } } };
+    const broker = { beginWebTotp: async () => { begins++; return { status: 'webTotpPending' }; },
+      cancelWebTotp: () => { cancels++; return { status: 'cancelled' }; }, navigate() {} };
+    const router = createRouter(browser, broker, {}, async () => ({}));
+    const popup = { id: runtime.id, url: runtime.getURL('popup.html') };
+    const message = { action: 'popup', op: 'webTotpBegin', contextKey: 'popup' };
+    const pending = router.message(message, popup);
+    await selecting;
+    if (operation === 'close') await router.message({ ...message, op: 'close' }, popup);
+    else router.navigate(7, 0, 'https://other.fixture.test');
+    release([{ frameId: 0, documentId: 'top', url: 'https://fixture.test', documentLifecycle: 'active' }]);
+    assert.equal((await pending).status, operation === 'close' ? 'webTotpPending' : 'cancelled');
+    assert.equal(begins, operation === 'close' ? 1 : 0);
+    assert.equal(cancels, 0);
+  }
+});

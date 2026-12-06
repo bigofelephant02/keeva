@@ -49,6 +49,28 @@
     return [...groups].map(([owner, fields]) => inspectForm(fields, contextText(owner)));
   }
 
+  function webTotpFields() {
+    if (document.hidden) return [];
+    return [...document.querySelectorAll('input')].filter((field) => {
+      if (!field.isConnected || inspectForm([field]).totp !== field) return false;
+      const rect = field.getBoundingClientRect();
+      return rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth;
+    });
+  }
+
+  function fillWebTotp(code) {
+    if (typeof code !== 'string' || !/^\d{6,8}$/.test(code)) return { filled: false };
+    const fields = webTotpFields();
+    const target = fields.includes(document.activeElement)
+      ? document.activeElement
+      : fields.length === 1 ? fields[0] : null;
+    if (!target) return { filled: false };
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(target, code);
+    target.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    target.dispatchEvent(new Event('change', { bubbles: true }));
+    return { filled: true };
+  }
+
   function plan(collection, field) {
     for (const form of collection) {
       const result = planFor(form, field);
@@ -288,6 +310,10 @@
       return;
     }
     if (msg.action !== 'document') return;
+    if (msg.op === 'fillWebTotp') {
+      respond(fillWebTotp(msg.code));
+      return;
+    }
     if (msg.op === 'attest') {
       void send({ action: 'identity' }).then(respond);
       return true;
@@ -304,6 +330,7 @@
       place();
       respond({
         supported: !trigger.hidden,
+        hasTotp: webTotpFields().length > 0,
         focused: document.hasFocus() && document.activeElement === anchor,
       });
       return;

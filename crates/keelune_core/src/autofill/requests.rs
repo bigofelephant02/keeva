@@ -64,19 +64,19 @@ impl std::ops::Deref for ResponsePacket {
     }
 }
 
-#[derive(Deserialize, PartialEq, Eq)]
+#[derive(Clone, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Context {
-    tab_id: u32,
-    frame_id: u32,
-    top_document_id: String,
-    document_id: String,
-    frame_origin: String,
-    top_origin: String,
+pub(crate) struct Context {
+    pub(crate) tab_id: u32,
+    pub(crate) frame_id: u32,
+    pub(crate) top_document_id: String,
+    pub(crate) document_id: String,
+    pub(crate) frame_origin: String,
+    pub(crate) top_origin: String,
 }
 
 impl Context {
-    fn target(&self) -> Option<Target> {
+    pub(crate) fn target(&self) -> Option<Target> {
         let valid_id =
             |s: &str| !s.is_empty() && s.len() <= 128 && !s.chars().any(char::is_control);
         if !valid_id(&self.document_id)
@@ -257,13 +257,13 @@ fn error(id: &str, code: &'static str) -> Action {
     encode(id, Response::Error { code }, None).unwrap_or(Action::Silent)
 }
 
-fn nonce() -> Option<String> {
+pub(crate) fn nonce() -> Option<String> {
     let mut bytes = [0; 16];
     getrandom::fill(&mut bytes).ok()?;
     Some(URL_SAFE_NO_PAD.encode(bytes))
 }
 
-fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     let mut bytes = [0; 16];
     id.len() == 22 && URL_SAFE_NO_PAD.decode_slice(id, &mut bytes) == Ok(bytes.len())
 }
@@ -272,12 +272,12 @@ fn valid_id(id: &str) -> bool {
 #[derive(Clone, Copy)]
 pub(crate) struct Lifetime {
     wall_start: u64,
-    wall_end: u64,
+    pub(crate) wall_end: u64,
     monotonic_start: Instant,
     monotonic_end: Instant,
 }
 impl Lifetime {
-    fn new(now: u64) -> Self {
+    pub(crate) fn new(now: u64) -> Self {
         let start = Instant::now();
         Self {
             wall_start: now,
@@ -289,7 +289,7 @@ impl Lifetime {
 
     // A released value cannot outlive its request, or the TOTP period in which
     // it was calculated. A wall-clock rollback cannot extend either deadline.
-    fn for_release(self, now: u64, until: u64) -> Self {
+    pub(crate) fn for_release(self, now: u64, until: u64) -> Self {
         let wall_end = self.wall_end.min(until);
         let start = Instant::now();
         Self {
@@ -337,7 +337,7 @@ struct Offers {
     entries: HashMap<String, EntryId>,
     confirm: Option<(EntryId, String)>,
 }
-struct UnlockLease {
+pub(crate) struct UnlockLease {
     epoch: u64,
     lifetime: Lifetime,
     revoked: AtomicBool,
@@ -349,7 +349,7 @@ struct UnlockLease {
 pub(crate) struct UnlockSlot(Weak<UnlockLease>);
 
 impl UnlockSlot {
-    fn claim(&mut self, epoch: u64, lifetime: Lifetime) -> Option<Arc<UnlockLease>> {
+    pub(crate) fn claim(&mut self, epoch: u64, lifetime: Lifetime) -> Option<Arc<UnlockLease>> {
         if let Some(active) = self.0.upgrade() {
             if active.epoch == epoch && active.lifetime.valid(lifetime.wall_start) {
                 return None;
@@ -363,6 +363,12 @@ impl UnlockSlot {
         });
         self.0 = Arc::downgrade(&lease);
         Some(lease)
+    }
+}
+
+impl UnlockLease {
+    pub(crate) fn valid(&self, now: u64, epoch: u64) -> bool {
+        self.epoch == epoch && self.lifetime.valid(now) && !self.revoked.load(Ordering::Acquire)
     }
 }
 
@@ -713,6 +719,13 @@ fn public_text<'a>(entry: &'a EntryRef<'_>, name: &str) -> &'a str {
         .map_or("", |v| v.get().as_str())
 }
 
+pub(crate) fn public_summary(entry: &EntryRef<'_>, name: &str) -> String {
+    public_text(entry, name)
+        .chars()
+        .take(SUMMARY_CHARS)
+        .collect()
+}
+
 impl Query {
     fn classify(&self, entry: &EntryRef<'_>) -> Option<MatchLevel> {
         let level = self
@@ -777,12 +790,7 @@ impl Requests {
             let Some(token) = nonce() else {
                 return error(&query.id, "unavailable");
             };
-            let summary = |key| {
-                public_text(&entry, key)
-                    .chars()
-                    .take(SUMMARY_CHARS)
-                    .collect()
-            };
+            let summary = |key| public_summary(&entry, key);
             let item = Summary {
                 entry_token: token.clone(),
                 title: summary(fields::TITLE),

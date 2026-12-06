@@ -3,7 +3,7 @@ use serde::Serialize;
 use url::{Host, Url};
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
-pub(super) enum MatchLevel {
+pub(crate) enum MatchLevel {
     #[serde(rename = "host")]
     Exact,
     #[serde(rename = "site")]
@@ -13,7 +13,7 @@ pub(super) enum MatchLevel {
 }
 
 /// A frame origin validated against its top-level origin.
-pub(super) struct Target(Url);
+pub(crate) struct Target(Url);
 
 fn parse_origin(origin: &str) -> Option<Url> {
     let url = website_address(origin).ok()?;
@@ -42,13 +42,13 @@ fn same_site(a: &Url, b: &Url) -> bool {
 }
 
 impl Target {
-    pub(super) fn new(top_origin: &str, frame_origin: &str) -> Option<Self> {
+    pub(crate) fn new(top_origin: &str, frame_origin: &str) -> Option<Self> {
         let frame = parse_origin(frame_origin)?;
         let top = parse_origin(top_origin)?;
         (top == frame || same_site(&top, &frame)).then_some(Self(frame))
     }
 
-    pub(super) fn classify(&self, entry_url: &str) -> Option<MatchLevel> {
+    pub(crate) fn classify(&self, entry_url: &str) -> Option<MatchLevel> {
         if entry_url.trim().is_empty() {
             return Some(MatchLevel::Manual);
         }

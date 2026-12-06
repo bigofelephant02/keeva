@@ -187,7 +187,10 @@ impl From<save::Event> for SaveEventView {
             save::Event::Failed(issue) => Self::Failed {
                 issue: issue.into(),
             },
-            save::Event::Saved { entry, group } => Self::Saved {
+            // The legacy UI receives the actual certified save result. Wave B4
+            // exposes bind identity/status through its dedicated safe view.
+            save::Event::Saved { entry, group }
+            | save::Event::WebTotpSaved { entry, group, .. } => Self::Saved {
                 entry_id: entry,
                 group_id: group,
             },

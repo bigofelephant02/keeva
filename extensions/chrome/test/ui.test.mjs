@@ -257,3 +257,111 @@ test('manual search waits for the completed text composition', async () => {
   await new Promise(resolve => setTimeout(resolve, 275));
   assert.deepEqual(queries, [{ intent: 'fill', search: '示例' }]);
 });
+
+
+test('the toolbar can begin web OTP recognition when the page has no login form', async () => {
+  let begins = 0;
+  const { menu, button } = fixture({ surface: 'popup', webTotp: async () => {
+    begins++;
+    return { status: 'webTotpPending' };
+  } });
+  menu.show({ status: 'unsupported' });
+  const recognize = button('识别当前页二维码');
+  assert.ok(recognize, 'toolbar recognition must not depend on a login selection');
+  recognize.emit('click', { isTrusted: false });
+  assert.equal(begins, 0);
+  recognize.emit('click');
+  recognize.emit('click');
+  await settle();
+  assert.equal(begins, 1);
+});
+
+
+test('web OTP wait and lock views expose explicit cancellation and their dedicated unlock intent', async () => {
+  const calls = [];
+  const { menu, button, root } = fixture({ surface: 'popup',
+    cancelWebTotp: async () => { calls.push('cancel'); return { status: 'cancelled' }; },
+    unlockWebTotp: async () => { calls.push('unlock'); return { status: 'webTotpPending' }; },
+    close: () => { calls.push('close'); },
+  });
+  menu.show({ status: 'webTotpUploading' });
+  assert.equal(root.children[0].getAttribute('aria-busy'), 'true');
+  assert.ok(!button('识别当前页二维码'));
+  button('取消识别').emit('click');
+  await settle();
+  assert.deepEqual(calls, ['cancel']);
+  menu.show({ status: 'webTotpLocked' });
+  button('打开 Keelune').emit('click');
+  await settle();
+  assert.deepEqual(calls, ['cancel', 'unlock']);
+  assert.ok(button('取消'));
+  button('关闭菜单').emit('click');
+  assert.deepEqual(calls, ['cancel', 'unlock', 'close']);
+  button('取消').emit('click');
+  await settle();
+  assert.deepEqual(calls, ['cancel', 'unlock', 'close', 'cancel']);
+});
+
+
+test('web OTP completion distinguishes saved-only from filled and never retries uncertain readback', () => {
+  const calls = [];
+  const { menu, root, button } = fixture({ surface: 'popup',
+    webTotp: () => { calls.push('begin'); }, close: () => { calls.push('close'); },
+  });
+  menu.show({ status: 'webTotpSaved', filled: false });
+  assert.ok(root.text.includes('已保存到密码库'));
+  assert.ok(!root.text.includes('已保存并填入验证码'));
+  button('完成').emit('click');
+  assert.deepEqual(calls, ['close']);
+  menu.show({ status: 'webTotpSaved', filled: true });
+  assert.ok(root.text.includes('已保存并填入验证码'));
+  menu.show({ status: 'webTotpError', code: 'readbackUncertain' });
+  assert.ok(root.text.includes('无法确认保存结果，未填入验证码。'));
+  assert.ok(!button('识别当前页二维码'));
+  assert.ok(!button('重新识别'));
+  assert.deepEqual(calls, ['close']);
+});
+
+
+test('recognition becomes busy immediately and explicit cancellation discards its late reply', async () => {
+  let finish;
+  const calls = [];
+  const { menu, root, button } = fixture({ surface: 'popup',
+    webTotp: () => new Promise(resolve => { finish = resolve; }),
+    cancelWebTotp: async () => { calls.push('cancel'); return { status: 'cancelled' }; },
+  });
+  menu.show({ status: 'unsupported' });
+  button('识别当前页二维码').emit('click');
+  assert.ok(button('取消识别'), 'recognition must remain cancellable while the worker is busy');
+  assert.equal(root.children[0].getAttribute('aria-busy'), 'true');
+  button('取消识别').emit('click');
+  await settle();
+  assert.deepEqual(calls, ['cancel']);
+  finish({ status: 'webTotpPending' });
+  await settle();
+  assert.ok(button('识别当前页二维码'));
+  assert.ok(!button('取消识别'));
+});
+
+
+test('blocked web OTP saves expose cancellation instead of another save attempt', () => {
+  const { menu, root, button } = fixture({ surface: 'popup', webTotp() {} });
+  for (const [code, message] of [
+    ['readOnly', '密码库为只读，无法保存。'],
+    ['draftActive', '有未保存的编辑草稿，请先处理。'],
+    ['saveBlocked', '上次保存尚未恢复，请先处理。'],
+  ]) {
+    menu.show({ status: 'webTotpError', code });
+    assert.ok(root.text.includes(message));
+    assert.ok(button('取消'));
+    assert.ok(!button('重新识别'));
+  }
+});
+
+test('inline account menus never expose page capture even with a callback', () => {
+  let begins = 0;
+  const { menu, button } = fixture({ webTotp: () => { begins++; } });
+  menu.show(ready());
+  assert.ok(!button('识别当前页二维码'));
+  assert.equal(begins, 0);
+});

@@ -113,8 +113,9 @@
         search = '';
         relayCard = true;
       }
+      if (op === 'webTotp' || op === 'unlockWebTotp') render({ status: 'webTotpUploading' });
       const pending = ++version;
-      busy = true;
+      busy = op !== 'webTotp' && op !== 'unlockWebTotp';
       panel.setAttribute('aria-busy', 'true');
       let next;
       try { next = await options[op](params); }
@@ -141,6 +142,11 @@
       row.append(...items);
       body.append(row);
     }
+    function webTotpAction() {
+      if (options.surface === 'popup' && options.webTotp) {
+        actions(button('识别当前页二维码', () => request('webTotp'), 'kl-primary'));
+      }
+    }
     function query(nextIntent) {
       intent = nextIntent;
       return request('query', search ? { intent, search } : { intent });
@@ -154,6 +160,7 @@
       const fill = button('填写验证码', () => release({ entryToken: entry.entryToken, intent: 'fill' }), 'kl-primary');
       const copy = button('复制验证码', () => query('copyTotp'), 'kl-action kl-copy');
       actions(fill, copy, button('切换账号', () => render(view)));
+      webTotpAction();
       focus(fill);
     }
     function show(view) {
@@ -243,6 +250,46 @@
           }), 'kl-primary'));
           break;
         }
+        case 'webTotpUploading':
+          notice('正在识别二维码…');
+          panel.setAttribute('aria-busy', 'true');
+          first = button('取消识别', () => request('cancelWebTotp'));
+          actions(first);
+          break;
+        case 'webTotpPending':
+          notice('请在 Keelune 主窗口确认保存');
+          first = button('取消', () => request('cancelWebTotp'));
+          actions(first);
+          break;
+        case 'webTotpLocked':
+          notice('密码库已锁定');
+          first = button('打开 Keelune', () => request('unlockWebTotp'), 'kl-primary');
+          actions(first, button('取消', () => request('cancelWebTotp')));
+          break;
+        case 'webTotpSaved':
+          notice(view.filled ? '已保存并填入验证码' : '已保存到密码库',
+            view.filled ? undefined : '可在条目详情中查看或复制验证码。');
+          first = button('完成', closeMenu, 'kl-primary');
+          actions(first);
+          break;
+        case 'webTotpError': {
+          const uncertain = view.code === 'readbackUncertain';
+          const blocked = ['readOnly', 'draftActive', 'saveBlocked'].includes(view.code);
+          const messages = {
+            multipleQrCodes: '不支持多个二维码。',
+            unsupportedHotp: '不支持 HOTP 验证码。',
+            readbackUncertain: '无法确认保存结果，未填入验证码。',
+            readOnly: '密码库为只读，无法保存。',
+            draftActive: '有未保存的编辑草稿，请先处理。',
+            saveBlocked: '上次保存尚未恢复，请先处理。',
+          };
+          notice(uncertain ? '保存结果待确认' : blocked ? '无法保存验证码' : '无法识别二维码', messages[view.code]);
+          first = button('取消', () => request('cancelWebTotp'));
+          if (!uncertain && !blocked && options.surface === 'popup' && options.webTotp) {
+            actions(first, button('重新识别', () => request('webTotp'), 'kl-primary'));
+          } else actions(first);
+          break;
+        }
         case 'connecting': notice('正在连接 Keelune…', ''); break;
         case 'unpaired':
           notice('Chrome 扩展尚未连接', '发起请求后，请在 Keelune 中允许连接。');
@@ -289,6 +336,7 @@
         case 'filled': notice('已填写', ''); break;
         default: notice('自动填充未就绪', '请在 Keelune 设置中检查浏览器连接。');
       }
+      if (!view?.status?.startsWith('webTotp')) webTotpAction();
       if (!keepSearch) focus(first);
     }
     function destroy() {

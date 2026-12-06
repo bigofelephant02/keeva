@@ -47,15 +47,16 @@ export async function cancelPairing(channel, pairingId) {
 }
 
 export class AutofillBroker {
-  constructor(browser, channel, { onTiming } = {}) {
+  constructor(browser, channel, { onTiming, onWebTotp = () => {} } = {}) {
     this.onTiming = onTiming;
+    this.onWebTotp = onWebTotp;
     this.browser = browser;
     this.channel = channel;
     this.requests = new Map();
     this.hints = new Map();
   }
 
-  async context(sender) {
+  async context(sender, signal) {
     const tabId = sender.tab?.id;
     const { frameId, documentId } = sender;
     if (
@@ -65,12 +66,14 @@ export class AutofillBroker {
       !documentId
     )
       return null;
+    if (signal?.aborted) return null;
     const frameFor = (id) => this.browser.webNavigation.getFrame({ tabId, frameId: id });
     const [tab, top, frame] = await Promise.all([
       this.browser.tabs.get(tabId),
       frameFor(0),
       frameFor(frameId),
     ]);
+    if (signal?.aborted) return null;
     const frameOrigin = origin(frame?.url);
     const topOrigin = origin(top?.url);
     if (
@@ -91,7 +94,7 @@ export class AutofillBroker {
         { action: 'document', op: 'attest' },
         { documentId: top.documentId },
       );
-      if (proof?.origin !== topOrigin || proof.documentId !== top.documentId) return null;
+      if (signal?.aborted || proof?.origin !== topOrigin || proof.documentId !== top.documentId) return null;
     }
     return { tabId, frameId, topDocumentId: top.documentId, documentId, frameOrigin, topOrigin };
   }
@@ -103,13 +106,17 @@ export class AutofillBroker {
     if (cancelNative) this.channel.cancel?.(req.id)?.catch?.(() => {});
   }
 
-  invalidate() {
+  invalidate(preserveRequestId) {
+    if (this.webTotp?.id !== preserveRequestId) this.cancelWebTotp();
     for (const req of this.requests.values()) this.drop(req);
     for (const hint of this.hints.values()) clearTimeout(hint.timer);
     this.hints.clear();
   }
 
   navigate(tabId, frameId, url) {
+    const binding = this.webTotp;
+    if (binding?.context.tabId === tabId && (!frameId || frameId === binding.context.frameId))
+      this.cancelWebTotp();
     for (const req of this.requests.values()) {
       if (req.context.tabId === tabId && (!frameId || frameId === req.context.frameId)) this.drop(req);
     }
@@ -121,6 +128,172 @@ export class AutofillBroker {
     ) {
       clearTimeout(hint.timer);
       this.hints.delete(tabId);
+    }
+  }
+
+  async webTarget(target, signal) {
+    if (!target || !Number.isInteger(target.tabId) || !Number.isInteger(target.frameId) || !target.documentId)
+      return null;
+    const frame = await this.browser.webNavigation.getFrame({ tabId: target.tabId, frameId: target.frameId });
+    if (signal?.aborted) return null;
+    const pageUrl = frame?.url;
+    if (typeof pageUrl !== 'string' || pageUrl.length > 2048 || /[\x00-\x1f\x7f-\x9f]/.test(pageUrl)) return null;
+    const context = await this.context({
+      id: this.browser.runtime.id, tab: { id: target.tabId }, frameId: target.frameId,
+      documentId: target.documentId, origin: origin(pageUrl), url: pageUrl,
+    }, signal);
+    return context ? { context, pageUrl } : null;
+  }
+
+  cancelWebTotp(contextKey) {
+    const req = this.webTotp;
+    if (!req || (contextKey !== undefined && req.contextKey !== contextKey)) return cancelled();
+    this.webTotp = undefined;
+    clearTimeout(req.timer);
+    req.bytes?.fill(0);
+    req.bytes = undefined;
+    try { this.channel.cancel?.(req.id)?.catch?.(() => {}); } catch { /* Transport ended. */ }
+    this.onWebTotp({ status: 'cancelled' });
+    return cancelled();
+  }
+
+  async beginWebTotp(target, contextKey, { signal } = {}) {
+    if (this.webTotp) return { status: 'webTotpError', code: 'busy' };
+    let req;
+    const onAbort = () => {
+      if (req && this.webTotp === req) this.cancelWebTotp(req.contextKey);
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    try {
+      if (signal?.aborted) return cancelled();
+      const bound = await this.webTarget(target, signal).catch(() => null);
+      if (signal?.aborted || !bound) return cancelled();
+      if (this.webTotp) return { status: 'webTotpError', code: 'busy' };
+      req = { ...bound, target, contextKey, signal, id: requestId(), busy: true };
+      this.webTotp = req;
+      req.timer = setTimeout(() => this.cancelWebTotp(), 120000);
+      req.timer.unref?.();
+      const state = await this.channel.connect();
+      if (signal?.aborted || this.webTotp !== req) return cancelled();
+      if (state.status !== 'ready') {
+        this.cancelWebTotp(req.contextKey);
+        return this.webView(connectionView(state, false));
+      }
+      const { capturePage } = await import('./capture.mjs');
+      if (signal?.aborted || this.webTotp !== req) return cancelled();
+      const tab = await this.browser.tabs.get(target.tabId);
+      if (signal?.aborted || this.webTotp !== req) return cancelled();
+      const captured = await capturePage(this.browser, tab.windowId);
+      req.bytes = captured.bytes;
+      if (signal?.aborted || !(await this.webCurrent(req))) return cancelled();
+      const reply = await this.channel.webTotpBegin({
+        type: 'webTotpBegin', requestId: req.id, context: req.context, pageUrl: req.pageUrl,
+        totalBytes: req.bytes.length, chunkCount: captured.chunkCount, mime: captured.mime,
+      });
+      if (signal?.aborted || this.webTotp !== req) return cancelled();
+      if (reply.requestId !== req.id) return this.webError(req, 'unavailable');
+      if (reply.type === 'locked') {
+        req.locked = true;
+        return this.webView({ status: 'webTotpLocked' });
+      }
+      if (reply.type !== 'webTotpAck' || reply.nextIndex !== 0) return this.webError(req, reply.code);
+      return await this.uploadWebTotp(req);
+    } catch (error) {
+      return req && this.webTotp === req ? this.webError(req, error.code || 'unavailable') : cancelled();
+    } finally {
+      signal?.removeEventListener('abort', onAbort);
+      if (req) {
+        req.busy = false;
+        if (this.webTotp !== req) { req.bytes?.fill(0); req.bytes = undefined; }
+      }
+    }
+  }
+
+  async unlockWebTotp(contextKey) {
+    const req = this.webTotp;
+    if (!req || req.contextKey !== contextKey || !req.locked || req.busy) return cancelled();
+    req.busy = true;
+    try {
+      if (!(await this.webCurrent(req))) return cancelled();
+      const reply = await this.channel.webTotpUnlock({ type: 'unlock', requestId: req.id, context: req.context });
+      if (this.webTotp !== req) return cancelled();
+      if (reply.requestId !== req.id) return this.webError(req, 'unavailable');
+      if (reply.type === 'locked') return this.webView({ status: 'webTotpLocked' });
+      if (reply.type !== 'webTotpReady') return this.webError(req, reply.code);
+      req.locked = false;
+      return await this.uploadWebTotp(req);
+    } catch { return this.webTotp === req ? this.webError(req, 'unavailable') : cancelled(); }
+    finally { req.busy = false; }
+  }
+
+  webView(view) { this.onWebTotp(view); return view; }
+
+  webError(req, code = 'unavailable') {
+    if (this.webTotp === req) this.cancelWebTotp();
+    return this.webView({ status: 'webTotpError', code });
+  }
+
+  async webCurrent(req, cancelOnMismatch = true) {
+    if (this.webTotp !== req) return false;
+    const current = await this.webTarget(req.target, req.signal).catch(() => null);
+    const valid = !req.signal?.aborted && this.webTotp === req && current && sameContext(req.context, current.context) && current.pageUrl === req.pageUrl;
+    if (!valid && cancelOnMismatch && this.webTotp === req) this.cancelWebTotp(req.contextKey);
+    return valid;
+  }
+
+  async uploadWebTotp(req) {
+    const { encodeChunk } = await import('./capture.mjs');
+    if (req.signal?.aborted || this.webTotp !== req) return cancelled();
+    const chunkCount = Math.ceil(req.bytes.length / 32768);
+    try {
+      for (let index = 0; index < chunkCount; index++) {
+        if (!(await this.webCurrent(req))) return cancelled();
+        const data = encodeChunk(req.bytes.subarray(index * 32768, (index + 1) * 32768));
+        const reply = await this.channel.webTotpChunk({ type: 'webTotpChunk', requestId: req.id, index, data });
+        if (this.webTotp !== req) return cancelled();
+        if (reply.requestId !== req.id) return this.webError(req, 'unavailable');
+        if (index === chunkCount - 1) {
+          if (reply.type !== 'webTotpPending') return this.webError(req, reply.code);
+        } else if (reply.type !== 'webTotpAck' || reply.nextIndex !== index + 1) return this.webError(req, reply.code);
+      }
+      const view = this.webView({ status: 'webTotpPending' });
+      void this.finishWebTotp(req);
+      return view;
+    } finally { req.bytes?.fill(0); req.bytes = undefined; }
+  }
+
+  async finishWebTotp(req) {
+    try {
+      const reply = await this.channel.awaitWebTotp(req.id);
+      if (this.webTotp !== req) return;
+      if (reply.requestId !== req.id || reply.type !== 'webTotpReleased') {
+        this.webError(req, reply.code);
+        return;
+      }
+      const fields = reply.fields;
+      let filled = false;
+      if (fields && Object.keys(fields).length === 1 && typeof fields.totp === 'string' && /^[0-9]{6,8}$/.test(fields.totp)) {
+        const current = await this.webCurrent(req, false);
+        if (this.webTotp !== req) return;
+        if (current) {
+          const result = await this.browser.tabs.sendMessage(req.context.tabId,
+            { action: 'document', op: 'fillWebTotp', code: fields.totp },
+            { documentId: req.context.documentId }).catch(() => null);
+          if (this.webTotp !== req) return;
+          const stillCurrent = await this.webCurrent(req, false);
+          if (this.webTotp !== req) return;
+          filled = result?.filled === true && Boolean(stillCurrent);
+        }
+      }
+      // The authenticated release proves save. Failed fill never requests a second save.
+      // Revoked requests cannot publish over a newer binding's global status.
+      if (this.webTotp !== req) return;
+      this.webView({ status: 'webTotpSaved', filled });
+      try { await this.channel.webTotpFillResult({ requestId: req.id, filled }); } catch { /* Save remains successful. */ }
+      if (this.webTotp === req) this.webTotp = undefined;
+      clearTimeout(req.timer);
+    } catch {
+      if (this.webTotp === req) this.webError(req, 'unavailable');
     }
   }
 

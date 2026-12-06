@@ -41,13 +41,22 @@ impl Service {
     }
 
     fn reconcile(&mut self, core: &Core, now: u64, reply: &mut Reply) {
-        let (epoch, open, stopped) = core.with(|s| {
+        let (epoch, open, stopped, verified, failed) = core.with(|s| {
             (
                 s.epoch,
                 s.unlocked.as_ref().map(|v| v.snapshot),
                 s.access.stopped,
+                s.verified_web_totp_save.take(),
+                s.failed_web_totp_save.take(),
             )
         });
+        if let Some((bind_id, code)) = failed {
+            self.runtime
+                .failed_web_save(core, &bind_id, code, now, reply);
+            // Failed and uncertain saves never retain any browser grant. Their
+            // safe terminal view is not a request or a release authorization.
+            self.runtime.invalidate(core, now, reply);
+        }
         if stopped && !self.stopped {
             self.stopped = true;
             if let Some(reg) = &mut self.registration {
@@ -66,7 +75,16 @@ impl Service {
         );
         if !stopped {
             if self.epoch != epoch || (self.open.is_some() && self.open != open) {
-                self.runtime.invalidate(core, now, reply);
+                let preserved = verified.as_ref().is_some_and(|save| {
+                    save.epoch == epoch
+                        && open == Some(save.new_snapshot)
+                        && self
+                            .runtime
+                            .verified_web_save(core, save, self.epoch, self.open, now, reply)
+                });
+                if !preserved {
+                    self.runtime.invalidate(core, now, reply);
+                }
             }
             if self.open.is_none() && open.is_some() {
                 self.runtime.resume(core, now, reply);
@@ -78,6 +96,27 @@ impl Service {
 }
 
 impl Core {
+    pub fn web_totp_bind_view(&self, now_ms: i64) -> Option<crate::WebTotpBindView> {
+        self.autofill
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .runtime
+            .web_view(self, now_ms)
+    }
+    pub fn confirm_web_totp_bind(&self, confirm: crate::WebTotpBindConfirm) -> Reply {
+        self.autofill_action(None, |s, now, r| {
+            s.runtime.confirm_web(self, confirm, now, r)
+        })
+    }
+    pub fn cancel_web_totp_bind(&self, bind_id: &str) -> Reply {
+        self.autofill_action(None, |s, now, r| {
+            s.runtime.cancel_web(self, bind_id, now, r)
+        })
+    }
+    pub fn dismiss_web_totp_bind(&self, bind_id: &str) -> Reply {
+        self.cancel_web_totp_bind(bind_id)
+    }
+
     pub(crate) fn autofill_token(&self) -> Token {
         self.with(|s| s.token())
     }
