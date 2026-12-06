@@ -38,6 +38,18 @@ Package: @iconify-json/hugeicons@1.2.36.
 }
 body { margin:0; background:#f6f7fb; color:#20283d; font:15px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; }
 [hidden] { display:none!important; }
+/* Shared TOTP preview: one component for draft import and webpage binding. */
+@scope (:is(#dashboard-view,#autofill-view)) {
+  .otp-preview {margin-block:16px;padding:16px;border-radius:var(--k-radius-entryDetail);background:var(--k-teal-c);color:var(--k-on-teal-c)}
+  .otp-preview dl {display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;margin:0 0 12px;font-size:13px;line-height:18px}
+  .otp-preview dd {margin:0;overflow-wrap:anywhere;font-weight:600}
+  .otp-preview-code {display:block;font:600 28px/36px ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:.08em;white-space:nowrap}
+  .otp-preview-time {display:block;font-size:13px;line-height:18px;font-variant-numeric:tabular-nums}
+  @media(max-width:420px) {.otp-preview {padding:12px}}
+}
+body[data-device=phone] #editor-dialog .otp-desktop-sources {display:none}
+body[data-device=phone] #editor-dialog .otp-mobile-sources {display:inline-flex}
+body[data-device=phone] #editor-dialog :is(.otp-quick-actions button,.otp-review-pills button) {min-height:44px}
 .review-shell { background:var(--k-surface); color:var(--k-on-surface); border-bottom:1px solid var(--k-outline); }
 .review-shell-top { min-height:46px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; padding:4px 16px; box-sizing:border-box; }
 .review-pages { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
@@ -551,6 +563,35 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .editor-dialog .tag-empty { color:var(--secondary); font-size:13px; padding:8px; }
 .editor-dialog .template-mark { width:32px; height:32px; border-radius:var(--entry-icon-radius-small); }
 .editor-dialog .editor-error { margin-top:8px; }
+/* Review fixtures stay outside the default acquisition layout. */
+.editor-dialog.otp-import-dialog {width:min(420px,calc(100% - 28px))}
+.otp-import-status {font-size:13px;line-height:18px;color:var(--k-on-surface-variant);overflow-wrap:anywhere}
+.otp-import-status:empty {display:none}
+.otp-permission-card {margin-top:12px;padding:var(--k-space-md);border-radius:var(--k-radius-notice);background:var(--k-orange-c);color:var(--k-on-orange-c);font-size:13px;line-height:18px;overflow-wrap:anywhere}
+[data-contrast=high] .otp-permission-card {border:var(--k-stroke-progress) solid var(--k-outline-strong)}
+.otp-dropzone {display:grid;justify-items:center;gap:6px;width:100%;padding:22px 16px;border:1.5px dashed var(--k-outline);border-radius:var(--k-radius-entryDetail);background:var(--k-container);color:var(--k-on-surface);text-align:center;cursor:pointer}
+.otp-dropzone strong {font-size:15px;line-height:22px;font-weight:500}
+.otp-dropzone span {font-size:13px;line-height:18px;color:var(--k-on-surface-variant)}
+.otp-dropzone svg {width:var(--k-icon-lg);height:var(--k-icon-lg);color:var(--k-on-surface-variant)}
+.otp-dropzone:is(:hover,:focus-visible):enabled {border-color:var(--k-primary);background:var(--k-hover)}
+.otp-dropzone:focus-visible,.otp-quick-actions button:focus-visible,.otp-review-pills button:focus-visible {outline:2px solid var(--k-primary);outline-offset:2px}
+.otp-dropzone:disabled {cursor:default;opacity:.6}
+.otp-quick-actions {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.otp-action-chip {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--review-hit,36px);padding:0 12px;border:1px solid var(--k-outline);border-radius:var(--k-radius-control);background:var(--k-container);color:var(--k-on-surface);font-size:14px;line-height:20px}
+.otp-action-chip:hover:enabled {background:var(--k-hover)}
+.otp-action-chip:disabled {color:var(--k-on-surface-variant);opacity:.6}
+.otp-action-chip svg {width:var(--k-icon-md);height:var(--k-icon-md);flex:none}
+.otp-quick-actions .editor-quiet {color:var(--k-primary);min-height:var(--review-hit,36px)}
+.otp-mobile-sources {display:none}
+.otp-mobile-note {font-size:13px;line-height:18px;color:var(--k-on-surface-variant);margin-top:8px}
+.otp-review-states {margin-top:12px;border-top:1px solid var(--k-outline);padding-top:4px}
+.otp-review-states summary {font-size:13px;line-height:18px;color:var(--k-on-surface-variant)}
+.otp-review-pills {display:flex;flex-wrap:wrap;gap:6px;padding-bottom:6px}
+.otp-review-pills button {min-height:var(--review-hit,36px);padding:4px 10px;border:1px solid var(--k-outline);border-radius:var(--k-radius-pill);background:var(--k-container);color:var(--k-on-surface-variant);font-size:13px;line-height:18px}
+.otp-review-pills button[aria-pressed=true] {background:var(--k-primary-container);color:var(--k-on-primary-container);border-color:transparent}
+[data-liquid=high]:not([data-contrast=high]) .otp-quick-actions .otp-action-chip {border-radius:var(--k-radius-pill)}
+@media(pointer:coarse) {.otp-quick-actions button,.otp-review-pills button {min-height:44px}}
+@media(max-width:420px) {.editor-dialog.otp-import-dialog {padding:20px}}
 .workspace.editing .detail { padding-bottom:0; }
 @container editor (max-width:420px) {
   .editor-row { grid-template-columns:minmax(0,1fr); }
@@ -4322,20 +4363,26 @@ reset(scenarioSelect.value);
     }
   }
 }
-/* Shared status toast, including the toast inside the history dialog. */
-:is(#access-view,#dashboard-view) :is(#toast,#notice,#clipboard-toast) {
-  position:fixed; bottom:calc(max(env(safe-area-inset-bottom,0px),var(--keyboard-inset,0px),var(--phone-safe-bottom,0px)) + var(--k-space-lg));
+/* Shared status toast, including modal and webpage binding feedback. */
+:is(#access-view,#dashboard-view,#autofill-view) :is(#toast,#notice,#clipboard-toast,#editor-dialog-toast,#tb-toast) {
+  position:fixed;top:auto;bottom:calc(max(env(safe-area-inset-bottom,0px),var(--keyboard-inset,0px),var(--phone-safe-bottom,0px)) + var(--k-space-lg));
   left:50%;right:auto;transform:translateX(-50%);margin:0;box-sizing:border-box;width:max-content;
   max-width:min(var(--k-layout-toast-max),calc(100% - 2 * var(--k-space-lg)));display:flex;align-items:center;gap:var(--k-control-toastGap);
   padding:var(--k-control-toastPadV) var(--k-control-toastPadH);border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-notice);
   background:var(--k-surface);color:var(--k-on-surface);box-shadow:0 4px 12px #111b3012;font-size:14px;line-height:1.4;font-weight:500;overflow-wrap:anywhere;pointer-events:none;
 }
-:is(#access-view,#dashboard-view) :is(#toast,#notice,#clipboard-toast)[hidden] {display:none}
-:is(#access-view,#dashboard-view)[data-liquid=high]:not([data-contrast=high]) :is(#toast,#notice,#clipboard-toast) {
+:is(#access-view,#dashboard-view,#autofill-view) :is(#toast,#notice,#clipboard-toast,#editor-dialog-toast,#tb-toast)[hidden] {display:none}
+:is(#access-view,#dashboard-view,#autofill-view)[data-liquid=high]:not([data-contrast=high]) :is(#toast,#notice,#clipboard-toast,#editor-dialog-toast,#tb-toast) {
   border-radius:var(--k-radius-pill);border-color:var(--liquid-rim);background:linear-gradient(148deg,var(--liquid-sheen),transparent 44%),color-mix(in srgb,var(--k-surface) var(--k-liquid-toast),transparent);
   -webkit-backdrop-filter:blur(var(--k-liquid-toastBlur));backdrop-filter:blur(var(--k-liquid-toastBlur));box-shadow:0 8px 22px -9px color-mix(in srgb,var(--k-on-surface) var(--k-liquid-toastShadowAlpha),transparent);
 }
-:is(#access-view,#dashboard-view)[data-contrast=high] :is(#toast,#notice,#clipboard-toast) {border:var(--k-stroke-progress) solid var(--k-outline-strong);box-shadow:none}
+#autofill-view .af-frame-wrap[data-material=liquid]:not([data-contrast=high]) #tb-toast {
+  border-radius:var(--k-radius-pill);border-color:var(--rim);background:linear-gradient(148deg,var(--sheen),transparent 44%),color-mix(in srgb,var(--k-surface) var(--k-liquid-toast),transparent);
+  -webkit-backdrop-filter:blur(var(--k-liquid-toastBlur));backdrop-filter:blur(var(--k-liquid-toastBlur));box-shadow:0 8px 22px -9px color-mix(in srgb,var(--k-on-surface) var(--k-liquid-toastShadowAlpha),transparent);
+}
+#autofill-view .af-frame-wrap[data-contrast=high] #tb-toast {border:var(--k-stroke-progress) solid var(--k-outline-strong);box-shadow:none}
+#autofill-view .af-frame-wrap[data-contrast=high] [data-tone] > .toast-mark {color:var(--mark-contrast)}
+:is(#access-view,#dashboard-view,#autofill-view)[data-contrast=high] :is(#toast,#notice,#clipboard-toast,#editor-dialog-toast,#tb-toast) {border:var(--k-stroke-progress) solid var(--k-outline-strong);box-shadow:none}
 .toast-mark {width:var(--k-control-toastBadge);height:var(--k-control-toastBadge);flex:none;display:grid;place-items:center;border-radius:50%;background:var(--k-primary-container);color:var(--k-primary);--mark-contrast:var(--k-on-primary-container)}
 .toast-mark svg {width:var(--k-control-toastGlyph);height:var(--k-control-toastGlyph)}
 [data-tone=success] > .toast-mark {background:var(--k-teal-c);color:var(--k-teal);--mark-contrast:var(--k-on-teal-c)}
@@ -4538,6 +4585,7 @@ reset(scenarioSelect.value);
       <button type="submit" class="text-action solid" id="editor-dialog-apply" hidden>完成</button>
     </div>
   </form>
+  <div id="editor-dialog-toast" popover="manual" data-tone="error" role="alert" aria-live="assertive" hidden><span class="toast-mark" aria-hidden="true"></span><span></span></div>
 </dialog>
 <dialog class="confirm-dialog" id="confirmation-dialog" aria-labelledby="confirmation-title">
   <form method="dialog">
@@ -5703,8 +5751,10 @@ function openKeeluneConfirmation({title, subject, description, action, destructi
   confirmCancel.focus({preventScroll:true});
 }
 window.openKeeluneConfirmation = openKeeluneConfirmation;
-let submitPanel;
+let submitPanel, disposeEditorPanel;
 function clearReviewEntrySecrets() {
+  disposeEditorPanel?.();
+  disposeEditorPanel = null;
   hideReadingValues();
   clearTimeout(otpTimer);
   clearClipboardPreview();
@@ -5729,8 +5779,11 @@ function clearReviewEntrySecrets() {
 }
 window.clearReviewEntrySecrets = clearReviewEntrySecrets;
 function editorPanel(title, content, {action, onApply, focus, onDismiss} = {}) {
-  dialog.classList.remove('tag-filter-dialog','draft-tag-dialog','destination-dialog','attachment-preview-dialog');
+  disposeEditorPanel?.();
+  disposeEditorPanel = null;
+  dialog.classList.remove('tag-filter-dialog','draft-tag-dialog','destination-dialog','attachment-preview-dialog','otp-import-dialog');
   dialogContent.removeAttribute('tabindex');
+  dialogContent.removeAttribute('aria-busy');
   dialog.style.removeProperty('left');
   dialog.style.removeProperty('top');
   dialog.style.removeProperty('margin');
@@ -5742,7 +5795,13 @@ function editorPanel(title, content, {action, onApply, focus, onDismiss} = {}) {
   $('#editor-dialog-cancel').textContent = action ? '取消' : '关闭';
   submitPanel = onApply;
   if (!dialog.open) dialog.showModal();
-  dialog.onclose = onDismiss || null;
+  dialog.onclose = () => {
+    if (dialog.open) return;
+    disposeEditorPanel?.();
+    disposeEditorPanel = null;
+    dialogContent.removeAttribute('aria-busy');
+    onDismiss?.();
+  };
   if (focus) dialogContent.querySelector(focus)?.focus();
 }
 $('#editor-dialog-cancel').onclick = () => dialog.close();
@@ -6298,36 +6357,207 @@ function editSelectedEntry(template) {
     draw();
   }
   function otpPanel() {
+    // Preview fixtures never inspect a file, clipboard, screen or camera.
+    const outcomes = {
+      ready:'正常预览', reading:'读取中', recognizing:'识别中', none:'无二维码',
+      ordinary:'普通码', hotp:'HOTP', multiple:'多个二维码', broken:'损坏',
+      heic:'HEIC', limit:'超限', denied:'屏幕未授权', emptyClipboard:'剪贴板无图',
+    };
+    const messages = {
+      none:'未识别到二维码。', ordinary:'不是验证码二维码。',
+      hotp:'不支持 HOTP 验证码。', multiple:'不支持多个二维码。',
+      broken:'无法读取此图片。', heic:'仅支持 PNG 或 JPEG。',
+      limit:'图片过大，请缩小后重试。', denied:'未获得屏幕录制权限，请在系统设置中开启。',
+      emptyClipboard:'剪贴板中没有图片。',
+    };
+    let phase = 'choose', outcome = 'ready', candidate = null, operationTimer, clockTimer, toastTimer;
+    let disposed = false, sourceFocus = null;
+    const events = new AbortController();
+    const listen = (target,type,fn) => target.addEventListener(type,fn,{signal:events.signal});
+    const source = (id,label,icon,device,extra='') => '<button type="button" class="otp-action-chip otp-' + device + '-sources" data-otp-source="' + id + '" ' + extra + '>' + svg(icon) + label + '</button>';
     editorPanel(current.otp ? '更换验证码' : '设置验证码',
-      '<label for="editor-otp-key">密钥或配置链接</label><input id="editor-otp-key" type="password" autocomplete="off" spellcheck="false" aria-describedby="otp-input-error" placeholder="粘贴密钥或 otpauth 链接">' +
-      '<p id="otp-input-error" class="editor-error" role="alert" hidden></p>', {
-        action:current.otp ? '更换' : '添加', focus:'#editor-otp-key',
+      '<button type="button" class="otp-dropzone otp-desktop-sources" data-otp-source="image">' + svg('paperclip') + '<strong>拖入二维码图片，或点击选择</strong><span>支持 PNG、JPEG</span></button>' +
+      '<div class="otp-quick-actions">' + source('paste','读取剪贴板','copy','desktop','title="从剪贴板读取图片（⌘V）" aria-label="读取剪贴板图片"') + source('screen','扫描屏幕','search','desktop') +
+      source('camera','扫描二维码','search','mobile') + source('album','从相册选图','paperclip','mobile') + '<button type="button" class="editor-quiet" id="otp-manual">手动输入</button></div>' +
+      '<p class="otp-mobile-sources otp-mobile-note">移动端宿主接入后启用。</p>' +
+      '<section id="otp-manual-form" hidden><label for="editor-otp-key">密钥或配置链接</label>' +
+      '<input id="editor-otp-key" type="password" autocomplete="off" spellcheck="false" aria-describedby="otp-input-error" placeholder="粘贴密钥或 otpauth 链接">' +
+      '<p id="otp-input-error" class="editor-error" role="alert" hidden></p></section>' +
+      '<p class="otp-import-status" id="otp-import-status" role="status" aria-live="polite"></p>' +
+      '<div class="otp-permission-card" id="otp-permission-card" role="alert" hidden>未获得屏幕录制权限，请在系统设置中开启。</div>' +
+      '<button type="button" class="editor-quiet" id="otp-cancel-read" hidden>取消识别</button>' +
+      '<section class="otp-preview" id="otp-preview" aria-label="验证码预览" hidden>' +
+      '<dl><dt>发行方</dt><dd>Beacon</dd><dt>账户</dt><dd>demo@beacon.example</dd><dt>配置</dt><dd id="otp-preview-config"></dd></dl>' +
+      '<output class="otp-preview-code" id="otp-preview-code" aria-label="验证码"></output><span class="otp-preview-time" id="otp-preview-time"></span></section>' +
+      '<button type="button" class="editor-quiet" id="otp-reselect" hidden>重新选择</button>' +
+      '<details class="otp-review-states"><summary>评审状态</summary><div class="otp-review-pills">' + Object.entries(outcomes).map(([id,label]) => '<button type="button" data-otp-review-state="' + id + '" aria-pressed="' + (id === outcome) + '">' + label + '</button>').join('') + '</div></details>', {
         onApply() {
-          const input = $('#editor-otp-key');
-          const config = readReviewOtp(input.value);
-          if (!config) {
-            const error = dialogContent.querySelector('.editor-error');
-            $('#editor-otp-key').setAttribute('aria-invalid','true');
-            $('#editor-otp-key').focus();
-            error.textContent = '请输入有效的密钥或 TOTP 配置链接。';
-            error.hidden = false;
+          if (phase === 'manual') {
+            const input = $('#editor-otp-key');
+            const config = readReviewOtp(input.value);
+            if (!config) {
+              input.setAttribute('aria-invalid','true');
+              input.focus();
+              $('#otp-input-error').textContent = '请输入有效的密钥或 TOTP 配置链接。';
+              $('#otp-input-error').hidden = false;
+              return;
+            }
+            input.value = '';
+            candidate = config;
+            phase = 'preview';
+            renderImport();
+            dialogApply.focus({preventScroll:true});
             return;
           }
-          input.value = '';
-          // A revision distinguishes a replaced secret with identical public settings.
-          change(next => { next.otp = {...config,revision:(next.otp?.revision || 0) + 1}; });
+          if (phase !== 'preview' || !candidate || !current || !form.isConnected) return;
+          // Only this confirmation changes the synthetic draft.
+          change(next => { next.otp = {...candidate,revision:(next.otp?.revision || 0) + 1}; });
+          cleanup();
           dialog.close();
         },
         onDismiss:() => {
           if (dialog.open) return;
           dialogContent.replaceChildren();
-          find('[data-action=otp]')?.focus();
+          find('[data-action=otp]')?.focus({preventScroll:true});
         },
       });
-    $('#editor-otp-key').oninput = event => {
-      event.target.removeAttribute('aria-invalid');
-      $('#otp-input-error').hidden = true;
-    };
+    dialog.classList.add('otp-import-dialog');
+    const busy = () => phase === 'reading' || phase === 'recognizing';
+    const dialogToast = $('#editor-dialog-toast');
+    function hideDialogToast() {
+      clearTimeout(toastTimer);
+      try { dialogToast.hidePopover?.(); } catch {}
+      dialogToast.hidden = true;
+      dialogToast.lastElementChild.textContent = '';
+    }
+    function showDialogToast(message) {
+      hideDialogToast();
+      dialogToast.dataset.tone = 'error';
+      dialogToast.querySelector('.toast-mark').innerHTML = svg('info');
+      dialogToast.lastElementChild.textContent = message;
+      dialogToast.hidden = false;
+      try { dialogToast.showPopover?.(); } catch {}
+      const duration = Number(getComputedStyle(document.documentElement).getPropertyValue('--k-toast-duration-ms')) || 3600;
+      toastTimer = setTimeout(hideDialogToast,duration);
+    }
+    function clearTimers() {clearTimeout(operationTimer);clearTimeout(clockTimer);hideDialogToast();}
+    function cleanup() {
+      if (disposed) return;
+      disposed = true;
+      clearTimers();
+      events.abort();
+      dialogContent.removeAttribute('aria-busy');
+      candidate = null;
+      $('#editor-otp-key').value = '';
+      $('#otp-preview-code').textContent = '';
+      $('#otp-preview-time').textContent = '';
+    }
+    disposeEditorPanel = cleanup;
+    function tick() {
+      if (disposed || !dialog.open || phase !== 'preview' || !candidate) return;
+      const now = Math.floor(Date.now()/1000), {digits,period} = candidate;
+      const codes = digits === 8 ? ['4826 1904','6032 7492','2175 8628','8314 9206'] : ['482 619','603 274','217 586','831 492'];
+      $('#otp-preview-code').textContent = codes[Math.floor(now/period)%codes.length];
+      $('#otp-preview-time').textContent = '剩 ' + (period-now%period) + ' 秒';
+      clockTimer = setTimeout(tick,1000-Date.now()%1000);
+    }
+    function renderImport() {
+      clearTimeout(clockTimer);
+      const pending = busy();
+      for (const button of dialogContent.querySelectorAll('[data-otp-source],#otp-manual')) button.disabled = pending;
+      for (const button of dialogContent.querySelectorAll('[data-otp-review-state]')) button.setAttribute('aria-pressed',String(button.dataset.otpReviewState === outcome));
+      $('#otp-manual-form').hidden = phase !== 'manual';
+      $('#otp-preview').hidden = phase !== 'preview';
+      $('#otp-cancel-read').hidden = !pending;
+      $('#otp-permission-card').hidden = phase !== 'denied';
+      $('#otp-reselect').hidden = !['preview','denied','manual'].includes(phase);
+      const status = $('#otp-import-status');
+      status.textContent = phase === 'reading' ? '正在读取图片…' : phase === 'recognizing' ? '正在识别二维码…' : '';
+      dialogContent.setAttribute('aria-busy',String(pending));
+      dialogApply.hidden = !['preview','manual'].includes(phase);
+      dialogApply.disabled = pending;
+      dialogApply.textContent = phase === 'manual' ? '预览' : current.otp ? '更换' : '添加';
+      if (phase === 'preview') {
+        $('#otp-preview-config').textContent = candidate.digits + ' 位 · ' + candidate.period + ' 秒';
+        tick();
+      } else {$('#otp-preview-code').textContent = '';$('#otp-preview-time').textContent = '';}
+    }
+    function result() {
+      if (disposed) return;
+      hideDialogToast();
+      candidate = outcome === 'ready' ? {...defaultReviewOtp} : null;
+      phase = candidate ? 'preview' : outcome === 'denied' ? 'denied' : 'choose';
+      renderImport();
+      if (candidate) {dialogApply.focus({preventScroll:true});return;}
+      if (outcome === 'denied') {$('#otp-reselect').focus({preventScroll:true});return;}
+      showDialogToast(messages[outcome]);
+      const fallback = dialogContent.querySelector(document.body.dataset.device === 'phone' ? '[data-otp-source=album]' : '[data-otp-source=image]');
+      (sourceFocus?.getClientRects().length ? sourceFocus : fallback)?.focus({preventScroll:true});
+    }
+    function begin() {
+      if (disposed || busy()) return;
+      clearTimers();
+      candidate = null;
+      $('#editor-otp-key').value = '';
+      phase = 'reading';
+      renderImport();
+      if (outcome === 'reading') return;
+      operationTimer = setTimeout(() => {
+        if (disposed) return;
+        phase = 'recognizing';
+        renderImport();
+        if (outcome !== 'recognizing') operationTimer = setTimeout(result,850);
+      },650);
+    }
+    function reset() {
+      clearTimers();candidate = null;phase = 'choose';
+      $('#editor-otp-key').value = '';
+      renderImport();
+    }
+    listen(dialogContent,'click',event => {
+      const control = event.target.closest('button');
+      if (!control) return;
+      if (control.dataset.otpReviewState) {
+        reset();outcome = control.dataset.otpReviewState;
+        if (outcome === 'reading' || outcome === 'recognizing') {phase = outcome;renderImport();}
+        else result();
+      }
+      else if (control.dataset.otpSource) {sourceFocus = control;begin();}
+      else if (control.id === 'otp-cancel-read' || control.id === 'otp-reselect') {
+        reset();
+        const fallback = dialogContent.querySelector(document.body.dataset.device === 'phone' ? '[data-otp-source=album]' : '[data-otp-source=image]');
+        (sourceFocus?.getClientRects().length ? sourceFocus : fallback)?.focus({preventScroll:true});
+      }
+      else if (control.id === 'otp-manual' && !busy()) {sourceFocus = control;reset();phase = 'manual';renderImport();$('#editor-otp-key').focus();}
+    });
+    listen($('#editor-otp-key'),'input',event => {event.target.removeAttribute('aria-invalid');$('#otp-input-error').hidden = true;});
+    listen(dialog,'keydown',event => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'v') {
+        if (phase === 'manual' && event.target.id === 'editor-otp-key') return;
+        event.preventDefault();
+        if (document.body.dataset.device !== 'phone' && !busy()) {
+          sourceFocus = dialogContent.querySelector('[data-otp-source=paste]');
+          begin();
+        }
+      }
+    });
+    listen(dialog,'paste',event => {
+      if (phase === 'manual' && event.target.id === 'editor-otp-key') return;
+      event.preventDefault();
+      if (document.body.dataset.device !== 'phone' && !busy()) {
+        sourceFocus = dialogContent.querySelector('[data-otp-source=paste]');begin();
+      }
+    });
+    listen(dialog,'dragover',event => event.preventDefault());
+    listen(dialog,'drop',event => {
+      event.preventDefault();
+      const dropzone = event.target.closest('.otp-dropzone');
+      if (dropzone && document.body.dataset.device !== 'phone' && !busy()) {sourceFocus = dropzone;begin();}
+    });
+    listen(window,'pagehide',cleanup);
+    renderImport();
+    sourceFocus = dialogContent.querySelector(document.body.dataset.device === 'phone' ? '[data-otp-source=album]' : '[data-otp-source=image]');
+    sourceFocus?.focus({preventScroll:true});
   }
 
   function pickAttachment() {
@@ -6435,6 +6665,8 @@ function editSelectedEntry(template) {
   find('.editor-footer').append(notice);
   const muted = [$('.sidebar .drawer-content'),$('#vault-info-trigger'),$('.list'),$('#access'),$('#recycle-setting')].filter(Boolean);
   function closeEditor(saved = false, showList = false, locking = false) {
+    disposeEditorPanel?.();
+    disposeEditorPanel = null;
     window.reviewEntryDraft = null;
     clearTimeout(readbackTimer);
     checking = null;
@@ -7916,6 +8148,57 @@ body[data-device=phone] #autofill-view .af-frame-wrap {max-width:390px}
   @media(pointer:coarse) {.af-hit,.af-tool,.af-search-clear {min-width:44px;min-height:44px}.af-menu :is(.af-icon,.af-alt,.af-row,.af-actions button),.af-scenes button,.af-subnav button {min-height:44px}}
   .af-pop.ext-theme[data-material=liquid] {background:linear-gradient(142deg,var(--sheen),transparent 40%),color-mix(in srgb,var(--k-surface) 91%,transparent);border-color:var(--rim);backdrop-filter:blur(28px) saturate(180%);border-radius:18px}
   @media(prefers-reduced-transparency:reduce) {.ext-theme, .af-menu.ext-theme .af-search {background:var(--k-surface)!important;backdrop-filter:none!important}}
+  /* The binding page and confirmation both inherit the shared palette. */
+  .tb-layout {display:grid;grid-template-columns:minmax(260px,.8fr) minmax(0,1.25fr);gap:20px;align-items:start}
+  .tb-layout .ap-column {min-width:0}
+  .tb-layout .ap-btn {min-height:var(--review-hit,36px)}
+  .tb-site {background:var(--k-surface);color:var(--k-on-surface);border:1px solid var(--k-outline);border-radius:18px;overflow:hidden}
+  .tb-chrome {display:flex;gap:8px;align-items:center;padding:10px 12px;background:var(--k-container);border-bottom:1px solid var(--k-outline)}
+  .tb-url {flex:1;min-width:0;overflow-wrap:anywhere;font:12px/18px ui-monospace,monospace;color:var(--k-on-surface-variant)}
+  .tb-toolbar {display:grid;place-items:center;width:var(--review-hit,36px);min-height:var(--review-hit,36px);flex:none;border-radius:10px;background:var(--k-surface);color:var(--k-on-surface)}
+  .tb-toolbar img {width:24px;height:24px}
+  .tb-web {padding:20px;display:grid;gap:14px}
+  .tb-web h3,.tb-confirm h2 {font-size:20px;line-height:26px;font-weight:600;overflow-wrap:anywhere}
+  .tb-web p,.tb-confirm p {font-size:13px;line-height:18px;color:var(--k-on-surface-variant);overflow-wrap:anywhere}
+  .tb-qr {display:grid;place-items:center;gap:8px;padding:16px;border:1px dashed var(--k-outline);border-radius:12px;background:var(--k-container);font-size:13px;line-height:18px;color:var(--k-on-surface-variant)}
+  .tb-qr svg {width:144px;height:144px;color:var(--k-on-surface);background:var(--k-surface);padding:10px;border-radius:8px}
+  .tb-code-field,.tb-prefill {display:grid;gap:6px;font-size:13px;line-height:18px;color:var(--k-on-surface-variant)}
+  .tb-code-field input,.tb-prefill input {width:100%;min-width:0;min-height:var(--review-hit,36px);padding:8px 12px;border:1px solid var(--k-outline);border-radius:10px;background:var(--k-surface);color:var(--k-on-surface);font:inherit}
+  .tb-code-field input {font-variant-numeric:tabular-nums;letter-spacing:.1em}
+  .tb-confirm {padding:20px;display:grid;gap:16px;max-height:min(760px,85dvh);overflow:auto}
+  .tb-confirm .otp-preview {margin:0}
+  .tb-source {display:grid;gap:4px;padding:10px 12px;background:var(--k-container);border-radius:10px;font-size:13px;line-height:18px;color:var(--k-on-surface-variant)}
+  .tb-source strong {font-family:ui-monospace,monospace;font-weight:500;color:var(--k-on-surface);overflow-wrap:anywhere}
+  .tb-targets {display:grid;gap:8px;border:0;margin:0;padding:0;min-width:0}
+  .tb-targets legend {font-size:13px;line-height:18px;color:var(--k-on-surface-variant);margin-bottom:8px}
+  .tb-target {display:flex;align-items:center;gap:10px;min-height:var(--review-hit,36px);padding:10px 12px;border:1px solid var(--k-outline);border-radius:12px;background:var(--k-container);cursor:pointer}
+  .tb-target:has(input:checked) {background:var(--k-primary-container);color:var(--k-on-primary-container)}
+  .tb-target input,.tb-replace input {width:18px;height:18px;flex:none;accent-color:var(--k-primary)}
+  .tb-target span {min-width:0;overflow-wrap:anywhere}.tb-target small {display:block;font-size:13px;line-height:18px}
+  .tb-replace {display:flex;gap:8px;align-items:center;min-height:var(--review-hit,36px);font-size:13px;line-height:18px}
+  .tb-feedback {display:grid;gap:8px;padding:12px;border:1px solid var(--k-outline);border-radius:12px;background:var(--k-container);font-size:13px;line-height:18px}
+  .tb-feedback p {color:var(--k-on-surface)}
+  .tb-feedback[data-tone=error] {background:var(--k-error-container);color:var(--k-on-error-container);border-color:var(--k-error)}
+  .tb-feedback[data-tone=error] p {color:inherit}
+  .tb-feedback[data-tone=warning] {background:var(--k-orange-c);color:var(--k-on-orange-c);border-color:var(--k-orange)}
+  .tb-feedback[data-tone=warning] p {color:inherit}
+  .tb-actions {display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;position:sticky;bottom:-20px;padding-block:10px;background:var(--k-surface)}
+  .tb-extension-strip {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:8px 12px;border-bottom:1px solid var(--k-outline);background:var(--k-container);color:var(--k-on-surface-variant);font-size:13px;line-height:18px}
+  .tb-extension-strip .ap-btn {min-height:var(--review-hit,36px);padding:6px 12px}
+  .tb-subpills {display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+  .tb-subpills button {min-height:var(--review-hit,36px);padding:6px 12px;border:1px solid var(--k-outline);border-radius:var(--k-radius-pill);background:var(--k-container);color:var(--k-on-surface-variant);font-size:13px;line-height:18px}
+  .tb-subpills button[aria-pressed=true] {background:var(--k-primary-container);color:var(--k-on-primary-container);border-color:transparent}
+  .tb-subpills button:focus-visible {outline:2px solid var(--k-primary);outline-offset:2px}
+  .tb-return {min-height:260px;display:grid;align-content:center;gap:14px}
+  [data-material=liquid]:not([data-contrast=high]) .tb-layout .ap-window {background:color-mix(in srgb,var(--k-surface) 90%,transparent);border-color:var(--rim);box-shadow:var(--k-shadow-fieldCard) color-mix(in srgb,var(--k-primary) var(--k-opacity-fieldCardShadow),transparent)}
+  [data-material=liquid]:not([data-contrast=high]) .tb-confirm {background:color-mix(in srgb,var(--k-surface) 88%,transparent);backdrop-filter:blur(20px)}
+  [data-contrast=high] .tb-layout :is(.tb-site,.ap-window,.tb-target,.tb-feedback) {border-width:2px;background:var(--k-surface);box-shadow:none}
+  @container(max-width:900px) {.tb-layout {grid-template-columns:minmax(0,1fr)}.tb-confirm {max-height:none}.tb-actions {position:static}}
+  @container(max-width:520px) {.tb-web,.tb-confirm {padding:16px}.tb-actions .ap-btn {flex:1}.tb-confirm h2 {font-size:20px}}
+  body[data-device=phone] .tb-layout {grid-template-columns:minmax(0,1fr)}
+  body[data-device=phone] .tb-layout :is(.ap-btn,.tb-toolbar,.tb-target,.tb-replace,input,select) {min-height:44px}
+  @media(pointer:coarse) {.tb-layout :is(.ap-btn,.tb-toolbar,.tb-target,.tb-replace),.tb-subpills button {min-height:44px}}
+  @media(prefers-reduced-transparency:reduce) {.tb-confirm {background:var(--k-surface)!important;backdrop-filter:none!important}}
   @container(max-width:520px) {.af-heading h1 {font-size:22px}.af-scenes button,.af-subnav button {padding-inline:8px}.af-panel {max-width:100%}}
 }
 
@@ -7929,6 +8212,7 @@ body[data-device=phone] #autofill-view .af-frame-wrap {max-width:390px}
     <header class="af-heading"><h1></h1><p></p></header>
     <nav class="af-subnav" aria-label="表单组合" hidden></nav>
     <div class="af-stage"></div>
+    <div id="tb-toast" popover="manual" data-tone="error" role="alert" aria-live="assertive" hidden><span class="toast-mark" aria-hidden="true"></span><span></span></div>
   </div>
 </section>
 <script>
@@ -7955,7 +8239,7 @@ body[data-device=phone] #autofill-view .af-frame-wrap {max-width:390px}
   }
   function glyph(name) {
     const key = {key:'workspace-glyph-key', palette:`settings-${theme.read().icons}-palette`, clipboard:`settings-${theme.read().icons}-clipboard`,clock:'icon-timer'}[name] || `icon-${name}`;
-    const outline = name==='clock' ? 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"' : 'fill="currentColor"';
+    const outline = (name==='clock' || name==='info') ? 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"' : 'fill="currentColor"';
     return `<svg class="k-glyph" data-af-icon="${name}" viewBox="0 0 24 24" aria-hidden="true" ${outline}><use href="#${key}"/></svg>`;
   }
 
@@ -8410,7 +8694,7 @@ const Fields = (() => {
 
 const Panels = (() => {
 
-
+  let disposeBinding = null;
   const pair={sheet:'',notice:''};
   function pairStatus(){return preferences.paired?'paired':pair.sheet==='pair'?'waiting':pair.notice||'idle';}
   const btn = (label, action, kind='') => `<button type="button" class="ap-btn ${kind}" data-ap="${action}">${label}</button>`;
@@ -8498,7 +8782,197 @@ const Panels = (() => {
     };
     applyAllThemes();
   }
-  return {dispose(){pair.sheet='';pair.notice='';},mount(root,scene,request) {const view=document.createElement('div');view.className='ap-view';root.replaceChildren(view);({pairing,locked,states})[scene](view,request);}};
+  function totpBind(view) {
+    // This is a standalone synthetic transaction within the unified review scene.
+    // No extension API, uploader, credential source or live webpage is accessed.
+    const events = new AbortController();
+    const listen = (target,type,fn) => target.addEventListener(type,fn,{signal:events.signal});
+    let phase = 'idle', disposed = false, workTimer, clockTimer, toastTimer;
+    let target = bindMode === 'overwrite' ? 'existing' : bindMode === 'create' ? 'new' : 'match';
+    let replacement = false, unlocked = bindMode !== 'locked', errorKind = 'multiple', blockKind = 'readonly';
+    const digits = 6;
+    let pageGeneration = 1, requestPage = 1, saved = null, filled = false;
+    const draft = {title:'Beacon 主账号',user:'demo@beacon.example',url:'https://accounts.beacon.example'};
+    const errorLabels = {multiple:'多个二维码',hotp:'HOTP 不支持',readback:'认证读回失败'};
+    const blockLabels = {readonly:'密码库只读',draft:'已有未保存草稿',save:'保存已阻塞'};
+    const qr = '<svg viewBox="0 0 100 100" aria-hidden="true" fill="currentColor"><path fill-rule="evenodd" d="M4 4h28v28H4zM10 10v16h16V10zM68 4h28v28H68zM74 10v16h16V10zM4 68h28v28H4zM10 74v16h16V74z"/><path d="M14 14h8v8h-8zM78 14h8v8h-8zM14 78h8v8h-8zM42 6h10v10H42zM40 26h18v8H40zM54 42h12v12H54zM74 42h8v18h-8zM90 40h6v16h-6zM40 64h10v18H40zM56 72h12v10H56zM74 72h22v8H74zM84 84h12v12H84zM60 90h14v6H60zM6 44h18v8H6zM26 52h14v8H26zM42 44h8v10h-8z"/></svg>';
+    const cases = bindMode === 'error' ? errorLabels : bindMode === 'blocked' ? blockLabels : null;
+    const caseType = bindMode === 'error' ? 'error' : 'block';
+    const casePills = cases ? '<div class="tb-subpills" role="group" aria-label="评审状态">' + Object.entries(cases).map(([id,label]) => '<button type="button" data-tb-case="' + caseType + '" data-value="' + id + '" aria-pressed="' + (id === (caseType === 'error' ? errorKind : blockKind)) + '">' + label + '</button>').join('') + '</div>' : '';
+    view.innerHTML = casePills +
+      '<div class="tb-layout"><section class="ap-column"><p class="ap-caption">Chrome · 两步验证设置页</p><div class="tb-site">' +
+      '<div class="tb-chrome"><span class="tb-url">https://accounts.beacon.example/security/2fa</span><button type="button" class="tb-toolbar" data-tb="recognize" aria-label="识别当前页二维码" title="点击工具栏图标识别当前页二维码">'+logo(24)+'</button></div>' +
+      '<div class="tb-extension-strip"><span>Keelune 扩展</span><button type="button" class="ap-btn ap-main" data-tb="recognize">识别当前页二维码</button></div>' +
+      '<div class="tb-web"><h3>启用两步验证</h3><p>demo@beacon.example</p><div class="tb-qr">'+qr+'<span>两步验证二维码</span></div>' +
+      '<label class="tb-code-field">验证码<input id="tb-web-code" type="text" readonly autocomplete="off" placeholder="6 位验证码" aria-label="网页验证码"></label>' +
+      '<p role="status" class="tb-web-status"></p></div></div></section>' +
+      '<section class="ap-column"><p class="ap-caption">Keelune · 主窗口</p><div class="ap-window">'+bar('Keelune · 密码库')+'<div class="tb-main"></div></div></section></div>';
+    const main = view.querySelector('.tb-main'), webCode = view.querySelector('#tb-web-code');
+    const pending = () => ['reading','saving','verifying','recovering','filling'].includes(phase);
+    const bindToast = find('#tb-toast');
+    function hideBindToast() {
+      clearTimeout(toastTimer);
+      try { bindToast.hidePopover?.(); } catch {}
+      bindToast.hidden = true;
+      bindToast.lastElementChild.textContent = '';
+    }
+    function showBindToast(message) {
+      hideBindToast();
+      bindToast.dataset.tone = 'error';
+      bindToast.querySelector('.toast-mark').innerHTML = glyph('info');
+      bindToast.lastElementChild.textContent = message;
+      bindToast.hidden = false;
+      try { bindToast.showPopover?.(); } catch {}
+      const duration = Number(getComputedStyle(document.documentElement).getPropertyValue('--k-toast-duration-ms')) || 3600;
+      toastTimer = setTimeout(hideBindToast,duration);
+    }
+    function stopTimers() {clearTimeout(workTimer);clearTimeout(clockTimer);hideBindToast();}
+    function cleanup() {
+      if (disposed) return;
+      disposed = true;stopTimers();events.abort();
+      webCode.value = '';saved = null;
+      main.replaceChildren();
+    }
+    disposeBinding = cleanup;
+    function defer(fn,delay) {clearTimeout(workTimer);workTimer = setTimeout(()=>{if(!disposed)fn();},delay);}
+    function tick() {
+      if (disposed || phase !== 'preview') return;
+      const now = Math.floor(Date.now()/1000);
+      const codes = ['482 619','603 274','217 586','831 492'];
+      main.querySelector('.otp-preview-code').textContent = codes[Math.floor(now/30)%codes.length];
+      main.querySelector('.otp-preview-time').textContent = '剩 '+(30-now%30)+' 秒';
+      clockTimer = setTimeout(tick,1000-Date.now()%1000);
+    }
+    function targetChoices() {
+      const choices = bindMode === 'create' ? [] : [
+        ['match','Beacon 主账号','demo@beacon.example · 未设置验证码'],
+        ['existing','Beacon 工作账号','demo@beacon.example · 已有验证码'],
+      ];
+      choices.push(['new','新建条目','']);
+      return '<fieldset class="tb-targets"><legend>' + (bindMode === 'create' ? '没有匹配条目' : '选择保存条目') + '</legend>' +
+        choices.map(([id,title,detail])=>'<label class="tb-target"><input type="radio" name="tb-target" value="'+id+'" '+(target===id?'checked':'')+'><span><b>'+title+'</b><small>'+detail+'</small></span></label>').join('') + '</fieldset>';
+    }
+    function preview() {
+      return '<h2>绑定网页验证码</h2><div class="tb-source"><span>来源</span><strong>https://accounts.beacon.example</strong></div>' +
+        '<section class="otp-preview" aria-label="验证码预览"><dl><dt>发行方</dt><dd>Beacon</dd><dt>账户</dt><dd>demo@beacon.example</dd><dt>配置</dt><dd>'+digits+' 位 · 30 秒</dd></dl><output class="otp-preview-code" aria-label="验证码"></output><span class="otp-preview-time"></span></section>' + targetChoices() +
+        (target==='new' ? ['title','user','url'].map(key=>'<label class="tb-prefill">'+{title:'条目名称',user:'用户名',url:'网址'}[key]+'<input data-tb-draft="'+key+'" type="text" autocomplete="off"></label>').join('') : '') +
+        (target==='existing' ? '<div class="tb-feedback" data-tone="warning" role="note"><p>此条目已有验证码，保存后将替换。</p></div><label class="tb-replace"><input type="checkbox" id="tb-replace" '+(replacement?'checked':'')+'>确认替换已有验证码</label>' : '') +
+        '<div class="tb-actions">'+btn('取消','tb-cancel','ap-neutral')+btn('保存并填充','tb-save','ap-main')+'</div>';
+    }
+    function draw(focus) {
+      if (disposed) return;
+      clearTimeout(clockTimer);
+      for (const control of view.querySelectorAll('[data-tb="recognize"]')) control.disabled = pending() || phase === 'unlock' || phase === 'error' && errorKind === 'readback';
+      for (const control of view.querySelectorAll('[data-tb-case]')) {
+        control.disabled = pending();
+        control.setAttribute('aria-pressed',String(control.dataset.value === (control.dataset.tbCase === 'error' ? errorKind : blockKind)));
+      }
+      view.querySelector('.tb-web-status').textContent = filled ? '已填入验证码。' : '';
+      let content;
+      if (phase==='preview') content=preview();
+      else if (phase==='idle') content='<div class="tb-return"><h2>等待网页请求</h2><p>点击浏览器工具栏的 Keelune 图标开始。</p></div>';
+      else if (phase==='locked') content='<div class="tb-return"><h2>密码库已锁定</h2>'+btn('打开 Keelune','tb-wake','ap-main')+btn('取消','tb-cancel','ap-neutral')+'</div>';
+      else if (phase==='unlock') content='<div class="ap-unlock">'+logo(52)+'<h2>解锁密码库</h2><label class="ap-demo-pass">主密码<input type="text" readonly value="••••••••••" autocomplete="off"></label>'+btn('解锁并继续','tb-unlock','ap-main')+btn('取消','tb-cancel','ap-neutral')+'</div>';
+      else if (phase==='blocked') content='<h2>无法保存验证码</h2><div class="tb-feedback" data-tone="error"><p>'+{readonly:'密码库为只读，无法保存。',draft:'有未保存的编辑草稿，请先处理。',save:'上次保存尚未恢复，请先处理。'}[blockKind]+'</p></div><div class="tb-actions">'+btn('取消','tb-cancel','ap-neutral')+btn('前往处理','tb-app','ap-main')+'</div>';
+      else if (phase==='app') content='<h2>'+blockLabels[blockKind]+'</h2><p>处理后重新发起绑定。</p>'+btn('返回','tb-cancel','ap-neutral');
+      else if (phase==='error') content='<h2>'+(errorKind==='readback'?'保存结果待确认':'无法识别二维码')+'</h2><div class="tb-feedback" data-tone="error"><p>'+{multiple:'不支持多个二维码。',hotp:'不支持 HOTP 验证码。',readback:'无法确认保存结果，未填入验证码。'}[errorKind]+'</p></div><div class="tb-actions">'+btn('取消','tb-cancel','ap-neutral')+btn(errorKind==='readback'?'重新核对':'重新识别',errorKind==='readback'?'tb-recover':'tb-retry','ap-main')+'</div>';
+      else if (['reading','saving','verifying','recovering','filling'].includes(phase)) content='<h2 role="status">'+{reading:'正在识别二维码…',saving:'正在保存…',verifying:'正在验证保存结果…',recovering:'正在核对保存结果…',filling:'正在填入验证码…'}[phase]+'</h2>'+(phase==='reading'?btn('取消识别','tb-cancel','ap-neutral'):'');
+      else if (phase==='done') content='<h2>'+(filled?'已保存并填入验证码':'已保存到密码库')+'</h2>'+(!filled?'<p>原网页已切换，未自动填入。</p><p>可在条目详情中查看或复制验证码。</p>':'')+'<div class="tb-actions">'+btn('完成','tb-finish','ap-main')+'</div>';
+      main.innerHTML='<section class="tb-confirm" aria-busy="'+pending()+'">'+content+'</section>';
+      if (phase==='preview') {
+        for (const input of main.querySelectorAll('[data-tb-draft]')) input.value=draft[input.dataset.tbDraft];
+        updateSave();tick();
+      }
+      applyAllThemes();
+      if (focus) main.querySelector('[data-ap="'+focus+'"]')?.focus({preventScroll:true});
+    }
+    function updateSave() {
+      const saveButton=main.querySelector('[data-ap="tb-save"]');
+      if(saveButton) saveButton.disabled=phase!=='preview'||(target==='existing'&&!replacement)||(target==='new'&&(!draft.title.trim()||!draft.url.trim()));
+    }
+    function recognize() {
+      if (disposed || pending() || phase==='unlock' || phase==='error' && errorKind==='readback') return;
+      stopTimers();saved=null;filled=false;webCode.value='';replacement=false;requestPage=pageGeneration;
+      if(!unlocked) {phase='locked';draw('tb-wake');return;}
+      phase='reading';draw('tb-cancel');
+      defer(()=>{
+        if(bindMode==='blocked') phase='blocked';
+        else if(bindMode==='error'&&errorKind!=='readback') {
+          phase='idle';draw();
+          showBindToast(errorKind==='multiple'?'不支持多个二维码。':'不支持 HOTP 验证码。');
+          view.querySelector('[data-tb="recognize"]').focus({preventScroll:true});
+          return;
+        }
+        else phase='preview';
+        draw(phase==='preview'?'tb-cancel':'tb-app');
+      },900);
+    }
+    function verified() {
+      // Only authenticated synthetic readback makes a code eligible for fill.
+      saved = {target,digits,period:30,authenticated:true,title:draft.title};
+      if(requestPage!==pageGeneration) {phase='done';filled=false;draw('tb-finish');return;}
+      phase='filling';draw();
+      defer(()=>{
+        if(!saved?.authenticated||requestPage!==pageGeneration) {filled=false;phase='done';draw('tb-finish');return;}
+        const now=Math.floor(Date.now()/30000);
+        webCode.value=['482619','603274','217586','831492'][now%4];
+        filled=true;phase='done';draw('tb-finish');
+      },600);
+    }
+    function save() {
+      if(phase!=='preview'||target==='existing'&&!replacement) return;
+      if(target==='new'&&(!draft.title.trim()||!draft.url.trim())) return;
+      stopTimers();phase='saving';draw();
+      defer(()=>{
+        if(bindMode==='navCancel') {
+          pageGeneration++;
+          view.querySelector('.tb-url').textContent='https://accounts.beacon.example/security/complete';
+          view.querySelector('.tb-qr').hidden=true;
+        }
+        phase='verifying';draw();
+        defer(()=>{
+          if(bindMode==='error'&&errorKind==='readback') {phase='error';draw('tb-recover');}
+          else verified();
+        },1050);
+      },850);
+    }
+    listen(view,'click',event=>{
+      const control=event.target.closest('button');
+      if(!control||control.disabled)return;
+      if(control.dataset.tb==='recognize') {recognize();return;}
+      if(control.dataset.tbCase && !pending()) {
+        stopTimers();
+        if(control.dataset.tbCase==='error') errorKind=control.dataset.value;
+        if(control.dataset.tbCase==='block') blockKind=control.dataset.value;
+        replacement=false;saved=null;webCode.value='';filled=false;phase='idle';draw();
+        return;
+      }
+      switch(control.dataset.ap) {
+        case 'tb-save':save();break;
+        case 'tb-wake':phase='unlock';draw('tb-unlock');break;
+        case 'tb-unlock':unlocked=true;phase='idle';recognize();break;
+        case 'tb-retry':recognize();break;
+        case 'tb-recover':
+          if(phase!=='error'||errorKind!=='readback')return;
+          phase='recovering';draw();defer(verified,1100);break;
+        case 'tb-app':stopTimers();phase='app';draw('tb-cancel');break;
+        case 'tb-cancel':
+          if(pending()&&phase!=='reading')return;
+          stopTimers();replacement=false;phase='idle';draw();view.querySelector('[data-tb="recognize"]').focus({preventScroll:true});break;
+        case 'tb-finish':phase='idle';draw();view.querySelector('[data-tb="recognize"]').focus({preventScroll:true});break;
+      }
+    });
+    listen(view,'change',event=>{
+      const control=event.target;
+      if(control.name==='tb-target'&&phase==='preview') {
+        target=control.value;replacement=false;draw();main.querySelector('input[name="tb-target"]:checked').focus({preventScroll:true});
+      } else if(control.id==='tb-replace'&&phase==='preview') {replacement=control.checked;updateSave();}
+    });
+    listen(view,'input',event=>{const key=event.target.dataset.tbDraft;if(key&&phase==='preview'){draft[key]=event.target.value;updateSave();}});
+    listen(view,'keydown',event=>{if(event.key==='Escape'&&!pending()&&phase!=='done'){event.preventDefault();main.querySelector('[data-ap="tb-cancel"]')?.click();}});
+    draw();
+  }
+  return {dispose(){disposeBinding?.();disposeBinding=null;pair.sheet='';pair.notice='';},mount(root,scene,request) {const view=document.createElement('div');view.className='ap-view';root.replaceChildren(view);({pairing,locked,states,totpBind})[scene](view,request);}};
 })();
 
   const scenes = {
@@ -8507,10 +8981,12 @@ const Panels = (() => {
     pairing:['启用与授权','在 Chrome 请求连接，再在 Keelune 中允许连接。'],
     locked:['解锁续接','从网页唤醒 Keelune，解锁后选择条目。'],
     states:['连接状态','查看连接失败时可用的操作。'],
+    totpBind:['扫码绑定','设计演示：识别网页二维码，保存后填充验证码。'],
   };
+  const bindModes = {ready:'匹配条目',overwrite:'覆盖验证码',create:'新建条目',navCancel:'切页取消回填',blocked:'冲突阻止',locked:'解锁续接',error:'识别或读回失败'};
   const forms = {up:'账号 + 密码',upt:'账号 + 密码 + 验证码',u:'仅用户名',p:'仅密码',t:'仅验证码',pt:'密码 + 验证码',steps:'两步登录（跨页接力）'};
   const sources = {cross:'跨域名搜索',downgrade:'HTTP 网页',iframe:'嵌入式登录'};
-  let scene='daily', form='up', source='cross';
+  let scene='daily', form='up', source='cross', bindMode='ready';
   function options(items,key,selected) {
     return Object.entries(items).map(([id,label])=>`<button type="button" data-af-${key}="${id}" aria-pressed="${selected===id}">${label}</button>`).join('');
   }
@@ -8523,9 +8999,9 @@ const Panels = (() => {
     find('.af-heading p').textContent=scenes[scene][1];
     find('.af-scenes').innerHTML=options(Object.fromEntries(Object.entries(scenes).map(([id,[label]])=>[id,label])),'scene',scene);
     const sub=find('.af-subnav');
-    sub.hidden=scene!=='daily' && scene!=='security';
-    sub.setAttribute('aria-label',scene==='daily'?'表单组合':'来源类型');
-    sub.innerHTML=sub.hidden?'':scene==='daily'?options(forms,'form',form):options(sources,'source',source);
+    sub.hidden=!['daily','security','totpBind'].includes(scene);
+    sub.setAttribute('aria-label',scene==='daily'?'表单组合':scene==='totpBind'?'设计演示状态，不是产品开关':'来源类型');
+    sub.innerHTML=sub.hidden?'':scene==='daily'?options(forms,'form',form):scene==='totpBind'?options(bindModes,'bind',bindMode):options(sources,'source',source);
     const stage=find('.af-stage');
     stage.replaceChildren();
     if (scene==='daily' || scene==='security') Fields.mount(stage,{mode:scene==='daily'?'daily':source,form:scene==='daily'?form:'upt'});
@@ -8539,6 +9015,7 @@ const Panels = (() => {
     if (control.dataset.afScene) {showScene(control.dataset.afScene);focus='scene';}
     else if (control.dataset.afSource) {source=control.dataset.afSource;showScene('security');focus='source';}
     else if (control.dataset.afForm) {form=control.dataset.afForm;showScene('daily');focus='form';}
+    else if (control.dataset.afBind) {bindMode=control.dataset.afBind;showScene('totpBind');focus='bind';}
     else if (control.matches('.af-reset')) showScene(scene);
     if (focus) find(`[data-af-${focus}][aria-pressed=true]`).focus({preventScroll:true});
   });
