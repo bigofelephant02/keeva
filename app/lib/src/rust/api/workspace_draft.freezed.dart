@@ -449,4 +449,336 @@ as FileErrorView,
 
 }
 
+/// @nodoc
+mixin _$TotpSetupStatusView {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TotpSetupStatusView);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'TotpSetupStatusView()';
+}
+
+
+}
+
+/// @nodoc
+class $TotpSetupStatusViewCopyWith<$Res>  {
+$TotpSetupStatusViewCopyWith(TotpSetupStatusView _, $Res Function(TotpSetupStatusView) __);
+}
+
+
+/// Adds pattern-matching-related methods to [TotpSetupStatusView].
+extension TotpSetupStatusViewPatterns on TotpSetupStatusView {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( TotpSetupStatusView_Preview value)?  preview,TResult Function( TotpSetupStatusView_Cancelled value)?  cancelled,TResult Function( TotpSetupStatusView_Failed value)?  failed,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case TotpSetupStatusView_Preview() when preview != null:
+return preview(_that);case TotpSetupStatusView_Cancelled() when cancelled != null:
+return cancelled(_that);case TotpSetupStatusView_Failed() when failed != null:
+return failed(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( TotpSetupStatusView_Preview value)  preview,required TResult Function( TotpSetupStatusView_Cancelled value)  cancelled,required TResult Function( TotpSetupStatusView_Failed value)  failed,}){
+final _that = this;
+switch (_that) {
+case TotpSetupStatusView_Preview():
+return preview(_that);case TotpSetupStatusView_Cancelled():
+return cancelled(_that);case TotpSetupStatusView_Failed():
+return failed(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( TotpSetupStatusView_Preview value)?  preview,TResult? Function( TotpSetupStatusView_Cancelled value)?  cancelled,TResult? Function( TotpSetupStatusView_Failed value)?  failed,}){
+final _that = this;
+switch (_that) {
+case TotpSetupStatusView_Preview() when preview != null:
+return preview(_that);case TotpSetupStatusView_Cancelled() when cancelled != null:
+return cancelled(_that);case TotpSetupStatusView_Failed() when failed != null:
+return failed(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( TotpPreviewView preview)?  preview,TResult Function()?  cancelled,TResult Function( TotpSetupSourceView source,  TotpSetupErrorView error)?  failed,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case TotpSetupStatusView_Preview() when preview != null:
+return preview(_that.preview);case TotpSetupStatusView_Cancelled() when cancelled != null:
+return cancelled();case TotpSetupStatusView_Failed() when failed != null:
+return failed(_that.source,_that.error);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( TotpPreviewView preview)  preview,required TResult Function()  cancelled,required TResult Function( TotpSetupSourceView source,  TotpSetupErrorView error)  failed,}) {final _that = this;
+switch (_that) {
+case TotpSetupStatusView_Preview():
+return preview(_that.preview);case TotpSetupStatusView_Cancelled():
+return cancelled();case TotpSetupStatusView_Failed():
+return failed(_that.source,_that.error);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( TotpPreviewView preview)?  preview,TResult? Function()?  cancelled,TResult? Function( TotpSetupSourceView source,  TotpSetupErrorView error)?  failed,}) {final _that = this;
+switch (_that) {
+case TotpSetupStatusView_Preview() when preview != null:
+return preview(_that.preview);case TotpSetupStatusView_Cancelled() when cancelled != null:
+return cancelled();case TotpSetupStatusView_Failed() when failed != null:
+return failed(_that.source,_that.error);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class TotpSetupStatusView_Preview extends TotpSetupStatusView {
+  const TotpSetupStatusView_Preview({required this.preview}): super._();
+
+
+ final  TotpPreviewView preview;
+
+/// Create a copy of TotpSetupStatusView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$TotpSetupStatusView_PreviewCopyWith<TotpSetupStatusView_Preview> get copyWith => _$TotpSetupStatusView_PreviewCopyWithImpl<TotpSetupStatusView_Preview>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TotpSetupStatusView_Preview&&(identical(other.preview, preview) || other.preview == preview));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,preview);
+
+@override
+String toString() {
+  return 'TotpSetupStatusView.preview(preview: $preview)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $TotpSetupStatusView_PreviewCopyWith<$Res> implements $TotpSetupStatusViewCopyWith<$Res> {
+  factory $TotpSetupStatusView_PreviewCopyWith(TotpSetupStatusView_Preview value, $Res Function(TotpSetupStatusView_Preview) _then) = _$TotpSetupStatusView_PreviewCopyWithImpl;
+@useResult
+$Res call({
+ TotpPreviewView preview
+});
+
+
+
+
+}
+/// @nodoc
+class _$TotpSetupStatusView_PreviewCopyWithImpl<$Res>
+    implements $TotpSetupStatusView_PreviewCopyWith<$Res> {
+  _$TotpSetupStatusView_PreviewCopyWithImpl(this._self, this._then);
+
+  final TotpSetupStatusView_Preview _self;
+  final $Res Function(TotpSetupStatusView_Preview) _then;
+
+/// Create a copy of TotpSetupStatusView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? preview = null,}) {
+  return _then(TotpSetupStatusView_Preview(
+preview: null == preview ? _self.preview : preview // ignore: cast_nullable_to_non_nullable
+as TotpPreviewView,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class TotpSetupStatusView_Cancelled extends TotpSetupStatusView {
+  const TotpSetupStatusView_Cancelled(): super._();
+
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TotpSetupStatusView_Cancelled);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'TotpSetupStatusView.cancelled()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class TotpSetupStatusView_Failed extends TotpSetupStatusView {
+  const TotpSetupStatusView_Failed({required this.source, required this.error}): super._();
+
+
+ final  TotpSetupSourceView source;
+ final  TotpSetupErrorView error;
+
+/// Create a copy of TotpSetupStatusView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$TotpSetupStatusView_FailedCopyWith<TotpSetupStatusView_Failed> get copyWith => _$TotpSetupStatusView_FailedCopyWithImpl<TotpSetupStatusView_Failed>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TotpSetupStatusView_Failed&&(identical(other.source, source) || other.source == source)&&(identical(other.error, error) || other.error == error));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,source,error);
+
+@override
+String toString() {
+  return 'TotpSetupStatusView.failed(source: $source, error: $error)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $TotpSetupStatusView_FailedCopyWith<$Res> implements $TotpSetupStatusViewCopyWith<$Res> {
+  factory $TotpSetupStatusView_FailedCopyWith(TotpSetupStatusView_Failed value, $Res Function(TotpSetupStatusView_Failed) _then) = _$TotpSetupStatusView_FailedCopyWithImpl;
+@useResult
+$Res call({
+ TotpSetupSourceView source, TotpSetupErrorView error
+});
+
+
+
+
+}
+/// @nodoc
+class _$TotpSetupStatusView_FailedCopyWithImpl<$Res>
+    implements $TotpSetupStatusView_FailedCopyWith<$Res> {
+  _$TotpSetupStatusView_FailedCopyWithImpl(this._self, this._then);
+
+  final TotpSetupStatusView_Failed _self;
+  final $Res Function(TotpSetupStatusView_Failed) _then;
+
+/// Create a copy of TotpSetupStatusView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? source = null,Object? error = null,}) {
+  return _then(TotpSetupStatusView_Failed(
+source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
+as TotpSetupSourceView,error: null == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as TotpSetupErrorView,
+  ));
+}
+
+
+}
+
 // dart format on

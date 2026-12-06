@@ -115,6 +115,28 @@ void main() {
       final close = inside(find.byType(KIconAction));
       final minimumTarget = KUi.of(t.element(close)).metrics.target;
       expect(t.getSize(close), Size.square(minimumTarget));
+      final cancel = inside(find.widgetWithText(KButton, '取消'));
+      expect(
+        t.getSize(cancel).shortestSide,
+        greaterThanOrEqualTo(minimumTarget),
+      );
+      await tapWorkspace(t, 'workspace-totp-manual');
+      await t.enterText(
+        inside(
+          find.descendant(
+            of: workspaceKey('workspace-draft-prompt-input'),
+            matching: find.byType(EditableText),
+          ),
+        ),
+        'synthetic-manual-input',
+      );
+      await t.pump();
+      await tapWorkspace(t, 'workspace-totp-manual-preview');
+      final previewPanel = t.getRect(inside(find.byType(KGlassSurface)));
+      final previewBounds = t.getRect(shell);
+      expect(previewPanel.center.dx, closeTo(previewBounds.center.dx, 1));
+      expect(previewPanel.center.dy, closeTo(previewBounds.center.dy, 1));
+      expect(previewPanel.width, lessThan(previewBounds.width));
       for (final label in ['取消', '添加']) {
         final action = inside(find.widgetWithText(KButton, label));
         expect(

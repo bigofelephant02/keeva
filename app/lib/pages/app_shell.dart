@@ -49,6 +49,7 @@ part 'workspace_reader.dart';
 part 'workspace_reader_fields.dart';
 part 'workspace_reader_media.dart';
 part 'workspace_totp.dart';
+part 'workspace_totp_setup.dart';
 part 'workspace_draft_editor.dart';
 part 'workspace_draft_fields.dart';
 part 'workspace_draft_panels.dart';
@@ -286,6 +287,7 @@ class AppShellState extends State<AppShell> {
       case EventView_Unlocked() ||
           EventView_Save() ||
           EventView_AttachmentPicker() ||
+          EventView_TotpSetup() ||
           EventView_QuickUnlockEnabled() ||
           EventView_QuickUnlockEnableFailed() ||
           EventView_QuickUnlockDisabled() ||

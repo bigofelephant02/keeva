@@ -441,3 +441,322 @@ pub fn workspace_pick_draft_attachment(
 pub fn workspace_decide_draft_attachment(token: u64, replace: bool) -> ReplyView {
     core().decide_draft_attachment(token, replace).into()
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TotpSetupSourceView {
+    Manual,
+    PickImage,
+    DropImage,
+    ClipboardImage,
+    ScreenCapture,
+}
+
+impl From<draft::TotpSetupSource> for TotpSetupSourceView {
+    fn from(source: draft::TotpSetupSource) -> Self {
+        match source {
+            draft::TotpSetupSource::Manual => Self::Manual,
+            draft::TotpSetupSource::PickImage => Self::PickImage,
+            draft::TotpSetupSource::DropImage => Self::DropImage,
+            draft::TotpSetupSource::ClipboardImage => Self::ClipboardImage,
+            draft::TotpSetupSource::ScreenCapture => Self::ScreenCapture,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TotpSetupErrorView {
+    StaleSession,
+    StaleRevision,
+    NoDraft,
+    ReadOnly,
+    Busy,
+    SaveBlocked,
+    UnrecognizedTotp,
+    ClipboardEmpty,
+    ScreenPermissionDenied,
+    ScreenUnavailable,
+    UnsupportedPlatform,
+    FileReadFailed,
+    TooLarge,
+    UnsupportedFormat,
+    InvalidImage,
+    NoQrFound,
+    NotOtpAuth,
+    UnsupportedHotp,
+    MultipleQrCodes,
+    InvalidConfig,
+}
+
+impl From<draft::TotpSetupError> for TotpSetupErrorView {
+    fn from(error: draft::TotpSetupError) -> Self {
+        match error {
+            draft::TotpSetupError::StaleSession => Self::StaleSession,
+            draft::TotpSetupError::StaleRevision => Self::StaleRevision,
+            draft::TotpSetupError::NoDraft => Self::NoDraft,
+            draft::TotpSetupError::ReadOnly => Self::ReadOnly,
+            draft::TotpSetupError::Busy => Self::Busy,
+            draft::TotpSetupError::SaveBlocked => Self::SaveBlocked,
+            draft::TotpSetupError::UnrecognizedTotp => Self::UnrecognizedTotp,
+            draft::TotpSetupError::ClipboardEmpty => Self::ClipboardEmpty,
+            draft::TotpSetupError::ScreenPermissionDenied => Self::ScreenPermissionDenied,
+            draft::TotpSetupError::ScreenUnavailable => Self::ScreenUnavailable,
+            draft::TotpSetupError::UnsupportedPlatform => Self::UnsupportedPlatform,
+            draft::TotpSetupError::FileReadFailed => Self::FileReadFailed,
+            draft::TotpSetupError::TooLarge => Self::TooLarge,
+            draft::TotpSetupError::UnsupportedFormat => Self::UnsupportedFormat,
+            draft::TotpSetupError::InvalidImage => Self::InvalidImage,
+            draft::TotpSetupError::NoQrFound => Self::NoQrFound,
+            draft::TotpSetupError::NotOtpAuth => Self::NotOtpAuth,
+            draft::TotpSetupError::UnsupportedHotp => Self::UnsupportedHotp,
+            draft::TotpSetupError::MultipleQrCodes => Self::MultipleQrCodes,
+            draft::TotpSetupError::InvalidConfig => Self::InvalidConfig,
+        }
+    }
+}
+
+/// This projection contains a live code, never the configuration URI or seed.
+pub struct TotpPreviewView {
+    pub candidate: u64,
+    pub source: TotpSetupSourceView,
+    pub issuer: Option<String>,
+    pub account: String,
+    pub digits: u8,
+    pub period: u32,
+    pub code: String,
+    pub valid_until_ms: i64,
+    pub replaces_existing: bool,
+}
+
+impl From<draft::TotpPreview> for TotpPreviewView {
+    fn from(preview: draft::TotpPreview) -> Self {
+        Self {
+            candidate: preview.candidate,
+            source: preview.source.into(),
+            issuer: preview.issuer,
+            account: preview.account,
+            digits: preview.digits,
+            period: preview.period,
+            code: preview.code.to_string(),
+            valid_until_ms: preview.valid_until_ms,
+            replaces_existing: preview.replaces_existing,
+        }
+    }
+}
+
+pub enum TotpSetupStatusView {
+    Preview {
+        preview: TotpPreviewView,
+    },
+    Cancelled,
+    Failed {
+        source: TotpSetupSourceView,
+        error: TotpSetupErrorView,
+    },
+}
+
+impl From<draft::TotpSetupStatus> for TotpSetupStatusView {
+    fn from(status: draft::TotpSetupStatus) -> Self {
+        match status {
+            draft::TotpSetupStatus::Preview(preview) => Self::Preview {
+                preview: preview.into(),
+            },
+            draft::TotpSetupStatus::Cancelled => Self::Cancelled,
+            draft::TotpSetupStatus::Failed { source, error } => Self::Failed {
+                source: source.into(),
+                error: error.into(),
+            },
+        }
+    }
+}
+
+fn totp_revision(reference: &str) -> Result<Revision, TotpSetupErrorView> {
+    Revision::from_reference(reference).ok_or(TotpSetupErrorView::StaleRevision)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_begin_draft_totp_pick_image(
+    session: String,
+    revision: String,
+) -> Result<ReplyView, TotpSetupErrorView> {
+    Ok(core()
+        .begin_draft_totp_pick_image(&session, &totp_revision(&revision)?)?
+        .into())
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_begin_draft_totp_clipboard_image(
+    session: String,
+    revision: String,
+) -> Result<ReplyView, TotpSetupErrorView> {
+    Ok(core()
+        .begin_draft_totp_clipboard_image(&session, &totp_revision(&revision)?)?
+        .into())
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_begin_draft_totp_screen_capture(
+    session: String,
+    revision: String,
+    display_id: Option<u32>,
+) -> Result<ReplyView, TotpSetupErrorView> {
+    Ok(core()
+        .begin_draft_totp_screen_capture(&session, &totp_revision(&revision)?, display_id)?
+        .into())
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_preview_draft_totp_manual(
+    session: String,
+    revision: String,
+    input: String,
+) -> Result<TotpPreviewView, TotpSetupErrorView> {
+    let input = Zeroizing::new(input);
+    let revision = totp_revision(&revision)?;
+    let now_ms = super::session::now_ms_i64().map_err(|_| TotpSetupErrorView::InvalidConfig)?;
+    Ok(core()
+        .preview_draft_totp_manual(&session, &revision, input, now_ms)?
+        .into())
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_refresh_draft_totp_preview(
+    session: String,
+    revision: String,
+    candidate: u64,
+) -> Result<TotpPreviewView, TotpSetupErrorView> {
+    let revision = totp_revision(&revision)?;
+    let now_ms = super::session::now_ms_i64().map_err(|_| TotpSetupErrorView::InvalidConfig)?;
+    Ok(core()
+        .refresh_draft_totp_preview(&session, &revision, candidate, now_ms)?
+        .into())
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_confirm_draft_totp_candidate(
+    session: String,
+    revision: String,
+    operation: u64,
+    candidate: u64,
+) -> Result<DraftView, DraftIssueView> {
+    let revision = Revision::from_reference(&revision).ok_or(Error::StaleRevision)?;
+    let draft = core().confirm_draft_totp_candidate(&session, &revision, operation, candidate)?;
+    Ok(DraftView::project(&session, draft))
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_cancel_draft_totp_setup(session: String) -> ReplyView {
+    core().cancel_draft_totp_setup(&session).into()
+}
+
+#[cfg(test)]
+mod totp_view_tests {
+    use super::*;
+
+    #[test]
+    fn totp_setup_views_preserve_safe_preview_and_typed_errors() {
+        let preview = draft::TotpPreview {
+            candidate: u64::MAX,
+            source: draft::TotpSetupSource::ClipboardImage,
+            issuer: Some("Synthetic".into()),
+            account: "synthetic-account".into(),
+            digits: 8,
+            period: 60,
+            code: Zeroizing::new("94287082".into()),
+            valid_until_ms: 120_000,
+            replaces_existing: true,
+        };
+        let view = TotpSetupStatusView::from(draft::TotpSetupStatus::Preview(preview));
+        assert!(matches!(view, TotpSetupStatusView::Preview { preview }
+            if preview.candidate == u64::MAX && preview.digits == 8 && preview.period == 60
+            && preview.code == "94287082" && preview.valid_until_ms == 120_000
+            && preview.account == "synthetic-account" && preview.issuer.as_deref() == Some("Synthetic")
+            && preview.replaces_existing && preview.source == TotpSetupSourceView::ClipboardImage));
+        assert!(matches!(
+            TotpSetupStatusView::from(draft::TotpSetupStatus::Cancelled),
+            TotpSetupStatusView::Cancelled
+        ));
+        for (error, expected) in [
+            (
+                draft::TotpSetupError::StaleSession,
+                TotpSetupErrorView::StaleSession,
+            ),
+            (
+                draft::TotpSetupError::StaleRevision,
+                TotpSetupErrorView::StaleRevision,
+            ),
+            (draft::TotpSetupError::NoDraft, TotpSetupErrorView::NoDraft),
+            (
+                draft::TotpSetupError::ReadOnly,
+                TotpSetupErrorView::ReadOnly,
+            ),
+            (draft::TotpSetupError::Busy, TotpSetupErrorView::Busy),
+            (
+                draft::TotpSetupError::SaveBlocked,
+                TotpSetupErrorView::SaveBlocked,
+            ),
+            (
+                draft::TotpSetupError::UnrecognizedTotp,
+                TotpSetupErrorView::UnrecognizedTotp,
+            ),
+            (
+                draft::TotpSetupError::ClipboardEmpty,
+                TotpSetupErrorView::ClipboardEmpty,
+            ),
+            (
+                draft::TotpSetupError::ScreenPermissionDenied,
+                TotpSetupErrorView::ScreenPermissionDenied,
+            ),
+            (
+                draft::TotpSetupError::ScreenUnavailable,
+                TotpSetupErrorView::ScreenUnavailable,
+            ),
+            (
+                draft::TotpSetupError::UnsupportedPlatform,
+                TotpSetupErrorView::UnsupportedPlatform,
+            ),
+            (
+                draft::TotpSetupError::FileReadFailed,
+                TotpSetupErrorView::FileReadFailed,
+            ),
+            (
+                draft::TotpSetupError::TooLarge,
+                TotpSetupErrorView::TooLarge,
+            ),
+            (
+                draft::TotpSetupError::UnsupportedFormat,
+                TotpSetupErrorView::UnsupportedFormat,
+            ),
+            (
+                draft::TotpSetupError::InvalidImage,
+                TotpSetupErrorView::InvalidImage,
+            ),
+            (
+                draft::TotpSetupError::NoQrFound,
+                TotpSetupErrorView::NoQrFound,
+            ),
+            (
+                draft::TotpSetupError::NotOtpAuth,
+                TotpSetupErrorView::NotOtpAuth,
+            ),
+            (
+                draft::TotpSetupError::UnsupportedHotp,
+                TotpSetupErrorView::UnsupportedHotp,
+            ),
+            (
+                draft::TotpSetupError::MultipleQrCodes,
+                TotpSetupErrorView::MultipleQrCodes,
+            ),
+            (
+                draft::TotpSetupError::InvalidConfig,
+                TotpSetupErrorView::InvalidConfig,
+            ),
+        ] {
+            let view = TotpSetupStatusView::from(draft::TotpSetupStatus::Failed {
+                source: draft::TotpSetupSource::ScreenCapture,
+                error,
+            });
+            assert!(matches!(view, TotpSetupStatusView::Failed { source, error }
+                if source == TotpSetupSourceView::ScreenCapture && error == expected));
+        }
+    }
+}
