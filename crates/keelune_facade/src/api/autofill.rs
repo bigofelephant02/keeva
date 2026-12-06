@@ -78,7 +78,8 @@ pub fn autofill_local_connected(connection_id: String, peer: String, now_ms: u64
         .into()
 }
 
-#[flutter_rust_bridge::frb(sync)]
+// FRB runs message processing on its worker pool. QR decoding must never
+// block the Flutter isolate; Core separately releases both of its mutexes.
 pub fn autofill_local_message(connection_id: String, bytes: Vec<u8>, now_ms: u64) -> ReplyView {
     core()
         .autofill_local_event(

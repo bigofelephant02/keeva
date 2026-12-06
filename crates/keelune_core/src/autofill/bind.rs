@@ -485,67 +485,40 @@ impl Connection {
             },
         )?;
         if let Some(bytes) = decode_bytes {
-            self.decode_web_capture(bytes, identity, core, now, dispatch, |bytes| {
-                crate::totp::qr::decode(
-                    bytes,
-                    &crate::totp::qr::Limits {
-                        max_bytes: web_totp::MAX_UPLOAD_BYTES,
-                        ..Default::default()
-                    },
-                )
-            })?;
+            let capture = self.web_totp.as_ref().ok_or(ChannelError)?;
+            dispatch.decode = Some(crate::autofill::PendingWebDecode {
+                connection_id: String::new(),
+                serial: 0,
+                request_id: capture.id.clone(),
+                bind_id: capture.bind_id.clone(),
+                bytes,
+                started: std::time::Instant::now(),
+                now,
+            });
         }
         Ok(true)
     }
 
-    fn decode_web_capture(
+    pub(crate) fn finish_web_decode(
         &mut self,
-        bytes: Zeroizing<Vec<u8>>,
+        job: &crate::autofill::PendingWebDecode,
         identity: &Identity,
         core: &Core,
+        decoded: Result<crate::totp::qr::DecodedTotp, crate::totp::qr::DecodeError>,
         now: u64,
-        dispatch: &mut Dispatch,
-        decode: impl FnOnce(&[u8]) -> Result<crate::totp::qr::DecodedTotp, crate::totp::qr::DecodeError>,
-    ) -> Result<(), ChannelError> {
-        let started = std::time::Instant::now();
-        self.decode_web_capture_at(bytes, identity, core, (now, dispatch), decode, |start| {
-            start.saturating_add(started.elapsed().as_millis().try_into().unwrap_or(u64::MAX))
-        })
-    }
-
-    fn decode_web_capture_at(
-        &mut self,
-        bytes: Zeroizing<Vec<u8>>,
-        identity: &Identity,
-        core: &Core,
-        time: (u64, &mut Dispatch),
-        decode: impl FnOnce(&[u8]) -> Result<crate::totp::qr::DecodedTotp, crate::totp::qr::DecodeError>,
-        finish_now: impl FnOnce(u64) -> u64,
-    ) -> Result<(), ChannelError> {
-        let (now, dispatch) = time;
-        let Some(id) = self
-            .web_totp
-            .as_ref()
-            .filter(|c| matches!(c.phase, Phase::Decoding))
-            .map(|c| c.id.clone())
-        else {
-            return Ok(());
-        };
-        // Decoder runs without the state mutex. Its private closure seam lets
-        // the regression test block decoding without changing the public ABI.
-        let decoded = decode(&bytes);
-        drop(bytes);
-        let now = finish_now(now);
+    ) -> Result<Dispatch, ChannelError> {
+        self.require_paired(identity)?;
+        let mut dispatch = Dispatch::default();
         core.with(|state| {
-            let Some(capture) = self
-                .web_totp
-                .as_ref()
-                .filter(|c| c.id == id && matches!(c.phase, Phase::Decoding))
-            else {
+            let Some(capture) = self.web_totp.as_ref().filter(|capture| {
+                capture.id == job.request_id
+                    && capture.bind_id == job.bind_id
+                    && matches!(capture.phase, Phase::Decoding)
+            }) else {
                 return Ok(());
             };
             if let Err(error) = eligible(state, capture, now, false) {
-                return self.web_fail(identity, state, dispatch, &id, error);
+                return self.web_fail(identity, state, &mut dispatch, &job.request_id, error);
             }
             match decoded {
                 Ok(decoded) => {
@@ -565,8 +538,8 @@ impl Connection {
                     self.web_reply(
                         identity,
                         state,
-                        dispatch,
-                        &id,
+                        &mut dispatch,
+                        &job.request_id,
                         Response::WebTotpPending,
                         Some(lifetime),
                     )
@@ -574,12 +547,13 @@ impl Connection {
                 Err(error) => self.web_fail(
                     identity,
                     state,
-                    dispatch,
-                    &id,
+                    &mut dispatch,
+                    &job.request_id,
                     web_totp::decode_error(error),
                 ),
             }
-        })
+        })?;
+        Ok(dispatch)
     }
 
     pub(super) fn resume_web(
@@ -848,20 +822,29 @@ impl Connection {
                     username,
                     url,
                 } => {
-                    let title = title.trim().to_owned();
                     let level = target.classify(&url);
-                    let valid = !title.is_empty()
-                        && title.len() <= 1024
-                        && !title.chars().any(char::is_control)
-                        && username.len() <= 2048
-                        && !username.chars().any(char::is_control)
-                        && url.len() <= 2048
-                        && !url.chars().any(char::is_control)
-                        && crate::url::website_address(&url).is_ok()
-                        && level.is_some();
-                    if !valid
-                        || ((cross_frame || level == Some(MatchLevel::Manual))
-                            && !confirm.cross_site_confirmed)
+                    let issue = if title.trim().is_empty() {
+                        Some(crate::session::save::Error::TitleRequired)
+                    } else if title.len() > 1024 || username.len() > 2048 || url.len() > 2048 {
+                        Some(crate::session::save::Error::Limit)
+                    } else if title.chars().any(char::is_control)
+                        || username.chars().any(char::is_control)
+                        || url.chars().any(char::is_control)
+                        || crate::url::website_address(&url).is_err()
+                        || level.is_none()
+                    {
+                        Some(crate::session::save::Error::Candidate)
+                    } else {
+                        None
+                    };
+                    if let Some(issue) = issue {
+                        dispatch.session.events.push(crate::Event::Save(
+                            crate::session::save::Event::Failed(issue),
+                        ));
+                        return Ok(());
+                    }
+                    if (cross_frame || level == Some(MatchLevel::Manual))
+                        && !confirm.cross_site_confirmed
                     {
                         return self.web_reply(
                             identity,
@@ -874,7 +857,7 @@ impl Connection {
                     }
                     crate::session::save::WebTotpTarget::NewLogin {
                         entry_id: EntryId::from_uuid(uuid::Uuid::new_v4()),
-                        title,
+                        title: title.trim().to_owned(),
                         username,
                         url,
                     }
@@ -925,6 +908,9 @@ impl Connection {
             .session
             .events
             .push(crate::Event::WebTotpBindChanged);
+        if !capture.busy() {
+            return Ok(dispatch);
+        }
         core.with(|state| {
             self.web_reply(
                 identity,
@@ -1181,177 +1167,5 @@ impl Connection {
             )
         })?;
         Ok(dispatch)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::sync::{Barrier, mpsc};
-    #[test]
-    fn decoder_completion_time_revokes_idle_and_request_expired_candidates() {
-        for expire_request in [false, true] {
-            let core = crate::session::tests::unlocked(100);
-            core.configure(1000, 1000);
-            core.activity(100);
-            let identity = Identity::generate().expect("synthetic identity");
-            let mut connection = Connection::new(&identity).expect("synthetic connection");
-            let (epoch, snapshot, library, lock_at) = core.with(|s| {
-                let open = s.unlocked.as_ref().unwrap();
-                (
-                    s.epoch,
-                    open.snapshot,
-                    s.access.target.as_ref().unwrap().id.clone(),
-                    open.lock_at_ms,
-                )
-            });
-            let context = serde_json::from_value(serde_json::json!({"tabId":1,"frameId":0,"documentId":"synthetic","topDocumentId":"synthetic","topOrigin":"https://example.invalid","frameOrigin":"https://example.invalid"})).unwrap();
-            connection.web_totp = Some(Capture {
-                id: base64::Engine::encode(
-                    &base64::engine::general_purpose::URL_SAFE_NO_PAD,
-                    [5u8; 16],
-                ),
-                bind_id: "synthetic-time-bind".into(),
-                context,
-                page_url: "https://example.invalid/totp".into(),
-                epoch,
-                snapshot: Some(snapshot),
-                library,
-                lifetime: Lifetime::new(100),
-                phase: Phase::Decoding,
-                prepared: None,
-                issuer: None,
-                account: String::new(),
-                digits: 6,
-                period: 30,
-                revocation: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)),
-            });
-            let finish = if expire_request { 60_100 } else { lock_at };
-            let mut dispatch = Dispatch::default();
-            let _autofill = core.autofill.lock().unwrap();
-            let _result = connection.decode_web_capture_at(
-                Zeroizing::new(vec![1]),
-                &identity,
-                &core,
-                (100, &mut dispatch),
-                |_| {
-                    Ok(crate::totp::qr::DecodedTotp {
-                        uri: Zeroizing::new(
-                            "otpauth://totp/Synthetic?secret=JBSWY3DPEHPK3PXP".into(),
-                        ),
-                        issuer: None,
-                        account: "Synthetic".into(),
-                        digits: 6,
-                        period: 30,
-                    })
-                },
-                |_| finish,
-            );
-            let capture = connection.web_totp.as_ref().unwrap();
-            let expected = if expire_request {
-                WebTotpBindError::Timeout
-            } else {
-                WebTotpBindError::Denied
-            };
-            assert!(
-                matches!(&capture.phase, Phase::Failed(error) if *error == expected)
-                    && capture.prepared.is_none(),
-                "decoder must revoke candidates at its completion time"
-            );
-            assert!(
-                !dispatch.activate_window && dispatch.outbound.is_empty(),
-                "decoder crossing a time boundary cannot publish pending or activate the window"
-            );
-        }
-    }
-
-    #[test]
-    fn decoder_releases_state_lock_and_lock_revokes_its_candidate() {
-        let core = crate::session::tests::unlocked(100);
-        let identity = Identity::generate().expect("synthetic identity");
-        let mut connection = Connection::new(&identity).expect("synthetic connection");
-        let (epoch, snapshot, library) = core.with(|s| {
-            (
-                s.epoch,
-                s.unlocked.as_ref().unwrap().snapshot,
-                s.access.target.as_ref().unwrap().id.clone(),
-            )
-        });
-        let context = serde_json::from_value(serde_json::json!({"tabId":1,"frameId":0,"documentId":"synthetic","topDocumentId":"synthetic","topOrigin":"https://example.invalid","frameOrigin":"https://example.invalid"})).unwrap();
-        connection.web_totp = Some(Capture {
-            id: base64::Engine::encode(
-                &base64::engine::general_purpose::URL_SAFE_NO_PAD,
-                [3u8; 16],
-            ),
-            bind_id: "synthetic-bind".into(),
-            context,
-            page_url: "https://example.invalid/totp".into(),
-            epoch,
-            snapshot: Some(snapshot),
-            library,
-            lifetime: Lifetime::new(100),
-            phase: Phase::Decoding,
-            prepared: None,
-            issuer: None,
-            account: String::new(),
-            digits: 6,
-            period: 30,
-            revocation: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)),
-        });
-        let entered = Barrier::new(2);
-        let (locked_tx, locked_rx) = mpsc::channel();
-        let mut dispatch = Dispatch::default();
-        std::thread::scope(|scope| {
-            scope.spawn(|| {
-                entered.wait();
-                // Exercise the same state transition as Core::lock, without
-                // waiting for its post-state autofill reconciliation to return.
-                core.with(|state| {
-                    core.lock_state(state, &mut Reply::default(), LockReason::Manual);
-                });
-                locked_tx.send(core.with(|state| state.epoch)).unwrap();
-            });
-            let _autofill = core.autofill.lock().unwrap();
-            let result = connection.decode_web_capture(
-                Zeroizing::new(vec![1]),
-                &identity,
-                &core,
-                100,
-                &mut dispatch,
-                |_| {
-                    entered.wait();
-                    let locked_epoch = locked_rx
-                        .recv()
-                        .expect("state transition completes during decoder");
-                    assert!(
-                        locked_epoch != epoch,
-                        "state mutex is available while decoding"
-                    );
-                    Ok(crate::totp::qr::DecodedTotp {
-                        uri: Zeroizing::new(
-                            "otpauth://totp/Synthetic?secret=JBSWY3DPEHPK3PXP".into(),
-                        ),
-                        issuer: None,
-                        account: "Synthetic".into(),
-                        digits: 6,
-                        period: 30,
-                    })
-                },
-            );
-            assert!(
-                result.is_err(),
-                "revoked result cannot create an authorized packet"
-            );
-        });
-        let capture = connection.web_totp.as_ref().unwrap();
-        assert!(
-            matches!(capture.phase, Phase::Failed(WebTotpBindError::Denied))
-                && capture.prepared.is_none(),
-            "lock discards the decoded configuration"
-        );
-        assert!(
-            !dispatch.activate_window && dispatch.outbound.is_empty(),
-            "lock prevents pending notification and window activation"
-        );
     }
 }

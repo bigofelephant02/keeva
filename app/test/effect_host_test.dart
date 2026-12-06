@@ -33,6 +33,7 @@ class _Reports extends AccessFixture {
   ReplyView connectedReply = unchanged;
   final messageReplies = <ReplyView>[];
   final receivedSamples = <List<int>>[];
+  FutureOr<ReplyView> Function()? nextMessage;
 
   @override
   ReplyView crateApiAutofillAutofillLocalConnected({
@@ -45,14 +46,15 @@ class _Reports extends AccessFixture {
   }
 
   @override
-  ReplyView crateApiAutofillAutofillLocalMessage({
+  Future<ReplyView> crateApiAutofillAutofillLocalMessage({
     required String connectionId,
     required List<int> bytes,
     required BigInt nowMs,
-  }) {
+  }) async {
     ipcEvents.add('message/$connectionId');
     receivedSamples.add(List.of(bytes));
-    return messageReplies.isEmpty ? unchanged : messageReplies.removeAt(0);
+    return nextMessage?.call() ??
+        (messageReplies.isEmpty ? unchanged : messageReplies.removeAt(0));
   }
 
   @override
@@ -86,7 +88,9 @@ class _Platform extends PlatformChannel {
     this.send,
     this.system = const Stream.empty(),
     this.drops = const Stream.empty(),
+    this.local = const Stream.empty(),
   });
+  final Stream<LocalIpcEvent> local;
   final Stream<DroppedFile> drops;
   final Stream<void> peer;
   final VoidCallback? send;
@@ -99,7 +103,7 @@ class _Platform extends PlatformChannel {
   @override
   Stream<DroppedFile> fileDrops() => drops;
   @override
-  Stream<LocalIpcEvent> localIpcEvents() => const Stream.empty();
+  Stream<LocalIpcEvent> localIpcEvents() => local;
   @override
   Stream<void> stateChanges() => peer;
   @override
@@ -157,6 +161,7 @@ void main() {
     api.receivedSamples.clear();
     api.connectedReply = unchanged;
     api.messageReplies.clear();
+    api.nextMessage = null;
     api.claims.clear();
     api.available.clear();
     api.systemReports.clear();
@@ -167,6 +172,39 @@ void main() {
   tearDown(() {
     debugDefaultTargetPlatformOverride = null;
     messenger.setMockMethodCallHandler(channel, null);
+  });
+
+  test('异步 IPC 保持解码顺序且断连立即进入 Rust', () async {
+    final events = StreamController<LocalIpcEvent>(sync: true);
+    addTearDown(events.close);
+    final main = EffectHost(_Platform(local: events.stream));
+    addTearDown(main.dispose);
+    final gate = Completer<ReplyView>();
+    api.nextMessage = () => gate.future;
+    final first = Uint8List.fromList([7, 19]);
+    final second = Uint8List.fromList([23]);
+    events.add(LocalIpcMessage('ordered', first));
+    events.add(LocalIpcMessage('ordered', second));
+    events.add(const LocalIpcDisconnected('ordered'));
+    expect(api.ipcEvents, ['message/ordered', 'disconnected/ordered']);
+    expect(api.receivedSamples.length, 1);
+    var drained = false;
+    final pendingDrain = main.drain().then((_) => drained = true);
+    await Future<void>.value();
+    expect(drained, isFalse);
+    expect(first.any((byte) => byte != 0), isTrue);
+    api.nextMessage = null;
+    gate.complete(unchanged);
+    await pendingDrain;
+    expect(api.ipcEvents, [
+      'message/ordered',
+      'disconnected/ordered',
+      'message/ordered',
+    ]);
+    expect(api.receivedSamples.length, 2);
+    expect(first.every((byte) => byte == 0), isTrue);
+    expect(second.every((byte) => byte == 0), isTrue);
+    expect(drained, isTrue);
   });
 
   test('fileDropped bridge synchronously accepts drop intent', () {

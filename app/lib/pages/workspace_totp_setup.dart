@@ -1,5 +1,80 @@
 part of 'app_shell.dart';
 
+/// Shared TOTP preview. Rust supplies every value. Keys are
+/// `<keyPrefix>-preview`, `<keyPrefix>-code` and `<keyPrefix>-countdown`.
+class _TotpPreviewCard extends StatelessWidget {
+  const _TotpPreviewCard({
+    required this.keyPrefix,
+    required this.issuer,
+    required this.account,
+    required this.digits,
+    required this.period,
+    required this.code,
+    required this.remainingMs,
+  });
+
+  final String keyPrefix;
+  final String? issuer;
+  final String account;
+  final int digits, period, remainingMs;
+  final String? code;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    const second = Duration.millisecondsPerSecond;
+    final amount = remainingMs > 0 ? (remainingMs + second - 1) ~/ second : 0;
+    final value = code;
+    final half = (value?.length ?? 0) ~/ 2;
+    final display = value != null && remainingMs > 0
+        ? '${value.substring(0, half)} ${value.substring(half)}'
+        : '—';
+    const tabular = [engine.FontFeature.tabularFigures()];
+    Widget metadata(String label, String text) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: ui.style(ui.type.caption, color: ui.colors.onTealC)),
+        Text(text, style: ui.style(ui.type.body, color: ui.colors.onTealC)),
+      ],
+    );
+    return Container(
+      key: Key('$keyPrefix-preview'),
+      padding: const EdgeInsets.all(KSpace.md),
+      decoration: BoxDecoration(
+        color: ui.colors.tealC,
+        borderRadius: BorderRadius.circular(KRadius.control),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: KSpace.md,
+        children: [
+          if (issuer case final name? when name.isNotEmpty)
+            metadata('发行方', name),
+          if (account.isNotEmpty) metadata('账户', account),
+          metadata('配置', '$digits 位 · $period 秒'),
+          Text(
+            display,
+            key: Key('$keyPrefix-code'),
+            style: ui
+                .style(KTypeTokens.totpCode, color: ui.colors.onTealC)
+                .copyWith(
+                  fontFeatures: tabular,
+                  letterSpacing: KTypeTokens.totpCodeSpacing,
+                ),
+          ),
+          Text(
+            '剩 $amount 秒',
+            key: Key('$keyPrefix-countdown'),
+            style: ui
+                .style(ui.type.caption, color: ui.colors.onTealC)
+                .copyWith(fontFeatures: tabular),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _DraftTotpSetupDialog extends StatefulWidget {
   const _DraftTotpSetupDialog({
     super.key,
@@ -35,14 +110,14 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
   TotpPreviewView? _preview;
   TotpSetupErrorView? _persistentError;
   String? _inputError;
-  Timer? _timer, _toastTimer;
+  Timer? _timer;
   VoidCallback? _releaseDrop;
-  String? _toastMessage;
   FocusNode? _sourceFocus;
   int _flight = 0;
   bool _busy = false;
   bool _manual = false;
   bool _closed = false;
+  bool _disposed = false;
 
   bool get _desktop => usesDesktopWindows(Theme.of(context).platform);
   bool get _canRead =>
@@ -124,6 +199,7 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
 
   @override
   void dispose() {
+    _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _releaseDrop?.call();
     _releaseDrop = null;
@@ -145,18 +221,13 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
   }
 
   void _dismissToast() {
-    _toastTimer?.cancel();
-    _toastTimer = null;
-    _toastMessage = null;
+    if (_disposed || !mounted) return;
+    KStatusToast.dismiss(context);
   }
 
   void _showErrorToast(String message) {
     if (!mounted || _closed) return;
-    _toastTimer?.cancel();
-    setState(() => _toastMessage = message);
-    _toastTimer = Timer(KDurations.toast, () {
-      if (mounted && !_closed) setState(() => _toastMessage = null);
-    });
+    KStatusToast.show(context, message, tone: KToastTone.error);
   }
 
   bool _owns(int flight, String revision) =>
@@ -528,6 +599,8 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
               key: const Key('workspace-totp-mobile-scan'),
               glyph: Glyph.search,
               kind: KButtonKind.tonal,
+              // TODO: Mobile camera scan is not a platform capability yet.
+              // Add the atomic capability and a Rust intent before enabling it.
               onPressed: _canRead
                   ? () => _showErrorToast(
                       _errorText(TotpSetupErrorView.unsupportedPlatform),
@@ -539,6 +612,8 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
               key: const Key('workspace-totp-mobile-album'),
               glyph: Glyph.paperclip,
               kind: KButtonKind.tonal,
+              // TODO: Mobile album pick is not a platform capability yet.
+              // Add the atomic capability and a Rust intent before enabling it.
               onPressed: _canRead
                   ? () => _showErrorToast(
                       _errorText(TotpSetupErrorView.unsupportedPlatform),
@@ -546,10 +621,6 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
                   : null,
             ),
           ],
-        ),
-        Text(
-          '移动端宿主接入后启用。',
-          style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
         ),
       ],
       Wrap(
@@ -616,58 +687,15 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
     );
   }
 
-  Widget _previewBody(KUi ui, TotpPreviewView preview) {
-    const second = Duration.millisecondsPerSecond;
-    final remaining = _remainingMs;
-    final amount = remaining > 0 ? (remaining + second - 1) ~/ second : 0;
-    final half = preview.code.length ~/ 2;
-    final display = remaining > 0
-        ? '${preview.code.substring(0, half)} ${preview.code.substring(half)}'
-        : '—';
-    const tabular = [engine.FontFeature.tabularFigures()];
-    Widget metadata(String label, String value) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: ui.style(ui.type.caption, color: ui.colors.onTealC)),
-        Text(value, style: ui.style(ui.type.body, color: ui.colors.onTealC)),
-      ],
-    );
-    return Container(
-      key: const Key('workspace-totp-preview'),
-      padding: const EdgeInsets.all(KSpace.md),
-      decoration: BoxDecoration(
-        color: ui.colors.tealC,
-        borderRadius: BorderRadius.circular(KRadius.control),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: KSpace.md,
-        children: [
-          if (preview.issuer case final issuer? when issuer.isNotEmpty)
-            metadata('发行方', issuer),
-          if (preview.account.isNotEmpty) metadata('账户', preview.account),
-          metadata('配置', '${preview.digits} 位 · ${preview.period} 秒'),
-          Text(
-            display,
-            key: const Key('workspace-totp-code'),
-            style: ui
-                .style(KTypeTokens.totpCode, color: ui.colors.onTealC)
-                .copyWith(
-                  fontFeatures: tabular,
-                  letterSpacing: KTypeTokens.totpCodeSpacing,
-                ),
-          ),
-          Text(
-            '剩 $amount 秒',
-            key: const Key('workspace-totp-countdown'),
-            style: ui
-                .style(ui.type.caption, color: ui.colors.onTealC)
-                .copyWith(fontFeatures: tabular),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _previewBody(KUi ui, TotpPreviewView preview) => _TotpPreviewCard(
+    keyPrefix: 'workspace-totp',
+    issuer: preview.issuer,
+    account: preview.account,
+    digits: preview.digits,
+    period: preview.period,
+    code: preview.code,
+    remainingMs: _remainingMs,
+  );
 
   Widget _panel(KUi ui) {
     final preview = _preview;
@@ -773,30 +801,6 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        _panel(ui),
-        if (_toastMessage case final message?)
-          Positioned(
-            left: KSpace.lg,
-            right: KSpace.lg,
-            bottom: KSpace.lg,
-            child: SafeArea(
-              child: IgnorePointer(
-                child: Center(
-                  child: Semantics(
-                    liveRegion: true,
-                    child: KStatusToast(
-                      message: message,
-                      tone: KToastTone.error,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
+    return _panel(ui);
   }
 }

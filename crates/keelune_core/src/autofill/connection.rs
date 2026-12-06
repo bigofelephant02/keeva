@@ -25,6 +25,7 @@ pub struct Dispatch {
     pub activate_window: bool,
     /// Execute through the existing session effect loop (including claim/report).
     pub session: Reply,
+    pub(crate) decode: Option<crate::autofill::PendingWebDecode>,
 }
 
 /// Authorization captured alongside the encrypted response, under the session lock.

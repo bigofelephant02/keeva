@@ -307,15 +307,16 @@ fn wire__crate__api__autofill__autofill_local_disconnected_impl(
     )
 }
 fn wire__crate__api__autofill__autofill_local_message_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
     data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "autofill_local_message",
-            port: None,
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
             let message = unsafe {
@@ -331,14 +332,16 @@ fn wire__crate__api__autofill__autofill_local_message_impl(
             let api_bytes = <Vec<u8>>::sse_decode(&mut deserializer);
             let api_now_ms = <u64>::sse_decode(&mut deserializer);
             deserializer.end();
-            transform_result_sse::<_, ()>((move || {
-                let output_ok = Ok::<_, ()>(crate::api::autofill::autofill_local_message(
-                    api_connection_id,
-                    api_bytes,
-                    api_now_ms,
-                ))?;
-                std::result::Result::Ok(output_ok)
-            })())
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::autofill::autofill_local_message(
+                        api_connection_id,
+                        api_bytes,
+                        api_now_ms,
+                    ))?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
         },
     )
 }
@@ -7303,6 +7306,12 @@ fn pde_ffi_dispatcher_primary_impl(
 ) {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
+        9 => wire__crate__api__autofill__autofill_local_message_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
         17 => wire__crate__api__session__create_vault_impl(port, ptr, rust_vec_len, data_len),
         34 => wire__crate__api__session__report_effect_impl(port, ptr, rust_vec_len, data_len),
         46 => wire__crate__api__access__set_quick_unlock_impl(port, ptr, rust_vec_len, data_len),
@@ -7387,7 +7396,6 @@ fn pde_ffi_dispatcher_sync_impl(
             rust_vec_len,
             data_len,
         ),
-        9 => wire__crate__api__autofill__autofill_local_message_impl(ptr, rust_vec_len, data_len),
         10 => wire__crate__api__autofill__autofill_revoke_client_impl(ptr, rust_vec_len, data_len),
         11 => wire__crate__api__autofill__autofill_set_enabled_impl(ptr, rust_vec_len, data_len),
         12 => {

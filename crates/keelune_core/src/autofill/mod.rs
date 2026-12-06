@@ -29,6 +29,60 @@ pub(crate) use crate::session::autofill_connection::{Connection, Dispatch};
 use crate::SettingsSnapshot;
 use serde_json::{Value, json};
 
+pub(crate) struct PendingWebDecode {
+    pub(crate) connection_id: String,
+    pub(crate) serial: crate::Token,
+    pub(crate) request_id: String,
+    pub(crate) bind_id: String,
+    pub(crate) bytes: crate::Zeroizing<Vec<u8>>,
+    pub(crate) started: std::time::Instant,
+    pub(crate) now: u64,
+}
+
+pub(crate) fn decode_web_image(
+    bytes: &[u8],
+) -> Result<crate::totp::qr::DecodedTotp, crate::totp::qr::DecodeError> {
+    #[cfg(test)]
+    if let Some(result) = decode_test::decode(bytes) {
+        return result;
+    }
+    crate::totp::qr::decode(
+        bytes,
+        &crate::totp::qr::Limits {
+            max_bytes: web_totp::MAX_UPLOAD_BYTES,
+            ..Default::default()
+        },
+    )
+}
+
+#[cfg(test)]
+pub(crate) mod decode_test {
+    use std::cell::RefCell;
+    type Decoder = Box<
+        dyn FnOnce(&[u8]) -> Result<crate::totp::qr::DecodedTotp, crate::totp::qr::DecodeError>,
+    >;
+    std::thread_local! {
+        static DECODER: RefCell<Option<Decoder>> = const { RefCell::new(None) };
+        static FINISH_TIME: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+    }
+    pub(crate) fn install_finish_time(now: u64) {
+        FINISH_TIME.with(|slot| slot.set(Some(now)));
+    }
+    pub(crate) fn finish_time(now: u64) -> u64 {
+        FINISH_TIME.with(|slot| slot.take()).unwrap_or(now)
+    }
+    pub(crate) fn install(decoder: Decoder) {
+        DECODER.with(|slot| *slot.borrow_mut() = Some(decoder));
+    }
+    pub(super) fn decode(
+        bytes: &[u8],
+    ) -> Option<Result<crate::totp::qr::DecodedTotp, crate::totp::qr::DecodeError>> {
+        DECODER
+            .with(|slot| slot.borrow_mut().take())
+            .map(|decoder| decoder(bytes))
+    }
+}
+
 pub const EXTENSION_ORIGIN: &str = "chrome-extension://ilbggiplepcnckedpafmnenhdgjobpab/";
 
 /// The caller sends this event after authentication and on settings changes

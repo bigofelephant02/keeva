@@ -193,7 +193,8 @@ impl Core {
         self.autofill_action(None, |s, now, r| s.runtime.revoke(self, id, now, r))
     }
     pub fn autofill_local_event(&self, event: LocalIpcEvent, now_ms: u64) -> Reply {
-        self.autofill_action(Some(now_ms), |s, now, reply| {
+        let mut decode = None;
+        let mut reply = self.autofill_action(Some(now_ms), |s, now, reply| {
             // Retire the expired vault before the request creates a locked-query lease.
             if matches!(event, LocalIpcEvent::Message { .. }) {
                 self.with(|state| {
@@ -207,8 +208,28 @@ impl Core {
                 });
                 s.reconcile(self, now, reply);
             }
-            s.runtime.ipc(self, event, now, reply);
-        })
+            decode = s.runtime.ipc(self, event, now, reply);
+        });
+        if let Some(mut job) = decode {
+            // Both service and state mutexes are released during image decoding.
+            let decoded = crate::autofill::decode_web_image(&job.bytes);
+            job.bytes = crate::Zeroizing::new(Vec::new());
+            let now = job.now.saturating_add(
+                job.started
+                    .elapsed()
+                    .as_millis()
+                    .try_into()
+                    .unwrap_or(u64::MAX),
+            );
+            #[cfg(test)]
+            let now = crate::autofill::decode_test::finish_time(now);
+            reply.append(self.autofill_action(Some(now), |service, now, reply| {
+                service
+                    .runtime
+                    .finish_web_decode(self, job, decoded, now, reply);
+            }));
+        }
+        reply
     }
 
     pub(super) fn autofill_wake(&self) -> Reply {
@@ -279,5 +300,411 @@ impl Core {
             return Some(result);
         }
         s.runtime.claim_send(self, token, now)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::autofill::{EXTENSION_ORIGIN, Identity, decode_test};
+    use crate::{Effect, Zeroizing};
+    use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+    use serde_json::{Value, json};
+    use snow::{Builder, TransportState};
+    use std::{
+        collections::VecDeque,
+        io::Cursor,
+        sync::{Arc, Barrier, mpsc},
+        thread,
+        time::Duration,
+    };
+    const NOW: u64 = 59_000;
+    const LINK: &str = "synthetic-web-decode";
+
+    fn packet(kind: &str, cipher: &[u8]) -> Zeroizing<Vec<u8>> {
+        Zeroizing::new(
+            serde_json::to_vec(&json!({"v":1,"kind":kind,"body":URL_SAFE_NO_PAD.encode(cipher)}))
+                .unwrap(),
+        )
+    }
+    fn body(bytes: &[u8]) -> Vec<u8> {
+        let envelope: Value = serde_json::from_slice(bytes).unwrap();
+        URL_SAFE_NO_PAD
+            .decode(envelope["body"].as_str().unwrap())
+            .unwrap()
+    }
+    fn receive(core: &Core, bytes: Zeroizing<Vec<u8>>) -> Reply {
+        core.autofill_local_event(
+            LocalIpcEvent::Message {
+                connection_id: LINK.into(),
+                bytes,
+            },
+            NOW,
+        )
+    }
+    fn deliver(core: &Core, reply: Reply) -> Vec<Zeroizing<Vec<u8>>> {
+        let mut effects: VecDeque<_> = reply.effects.into();
+        let mut frames = Vec::new();
+        while let Some(effect) = effects.pop_front() {
+            if let Effect::LocalIpcSend { token, bytes, .. } = effect {
+                assert!(core.claim_effect(token), "synthetic IPC send is authorized");
+                frames.push(bytes);
+                effects.extend(
+                    core.report(
+                        Outcome::LocalIpcSent {
+                            token,
+                            result: Ok(()),
+                        },
+                        NOW,
+                    )
+                    .effects,
+                );
+            }
+        }
+        frames
+    }
+    fn plaintext(client: &mut TransportState, frame: &[u8]) -> Value {
+        let cipher = body(frame);
+        let mut plain = Zeroizing::new(vec![0; cipher.len()]);
+        let size = client.read_message(&cipher, &mut plain).unwrap();
+        serde_json::from_slice(&plain[..size]).unwrap()
+    }
+    fn command(client: &mut TransportState, value: Value) -> Zeroizing<Vec<u8>> {
+        let plain = Zeroizing::new(serde_json::to_vec(&value).unwrap());
+        let mut cipher = vec![0; plain.len() + 16];
+        let size = client.write_message(&plain, &mut cipher).unwrap();
+        packet("transport", &cipher[..size])
+    }
+    fn setup() -> (Arc<Core>, tempfile::TempDir, TransportState) {
+        let directory = tempfile::tempdir().unwrap();
+        let core = Arc::new(Core::new());
+        core.start(directory.path().into());
+        crate::session::tests::unlock_fixture(
+            &core,
+            directory.path(),
+            &crate::session::tests::fixture(),
+            crate::session::tests::PASSWORD,
+            NOW,
+        );
+        let enable = core.autofill_set_enabled(true);
+        let listen = enable
+            .effects
+            .into_iter()
+            .find_map(|effect| match effect {
+                Effect::LocalIpcListen { token, .. } => Some(token),
+                _ => None,
+            })
+            .unwrap();
+        let listening = core.report(
+            Outcome::LocalIpcListening {
+                token: listen,
+                result: Ok(()),
+            },
+            NOW,
+        );
+        let read = listening
+            .effects
+            .into_iter()
+            .find_map(|effect| match effect {
+                Effect::KeychainGet { token, account, .. }
+                    if account == crate::autofill::runtime::IDENTITY_ACCOUNT =>
+                {
+                    Some(token)
+                }
+                _ => None,
+            })
+            .unwrap();
+        let private = [0x33; 32];
+        let identity = Identity::generate().unwrap();
+        core.report(
+            Outcome::KeychainRead {
+                token: read,
+                result: Ok(identity.encode()),
+            },
+            NOW,
+        );
+        core.autofill_local_event(
+            LocalIpcEvent::Connected {
+                connection_id: LINK.into(),
+                peer: "synthetic-verified-peer".into(),
+            },
+            NOW,
+        );
+        let prologue = format!("Keelune/Chrome/v1\n{EXTENSION_ORIGIN}");
+        let mut handshake = Builder::new("Noise_XX_25519_AESGCM_SHA256".parse().unwrap())
+            .local_private_key(&private)
+            .unwrap()
+            .prologue(prologue.as_bytes())
+            .unwrap()
+            .build_initiator()
+            .unwrap();
+        let mut buffer = [0; 256];
+        let size = handshake
+            .write_message(&31u32.to_be_bytes(), &mut buffer)
+            .unwrap();
+        let frames = deliver(&core, receive(&core, packet("handshake", &buffer[..size])));
+        handshake
+            .read_message(&body(&frames[0]), &mut buffer)
+            .unwrap();
+        let size = handshake.write_message(&[], &mut buffer).unwrap();
+        deliver(&core, receive(&core, packet("handshake", &buffer[..size])));
+        let mut client = handshake.into_transport_mode().unwrap();
+        let frames = deliver(
+            &core,
+            receive(
+                &core,
+                command(&mut client, json!({"type":"auth","pinned":false})),
+            ),
+        );
+        for frame in frames {
+            plaintext(&mut client, &frame);
+        }
+        deliver(
+            &core,
+            receive(&core, command(&mut client, json!({"type":"pairRequest"}))),
+        );
+        let prompt = core.autofill_view().pairing.unwrap();
+        let frames = deliver(
+            &core,
+            core.autofill_decide_pairing(&prompt.pairing_id, true),
+        );
+        for frame in frames {
+            plaintext(&mut client, &frame);
+        }
+        let ack = receive(&core, command(&mut client, json!({"type":"pairAck"})));
+        let token = ack
+            .effects
+            .into_iter()
+            .find_map(|effect| match effect {
+                Effect::KeychainPut { token, .. } => Some(token),
+                _ => None,
+            })
+            .unwrap();
+        assert!(core.claim_effect(token));
+        let frames = deliver(
+            &core,
+            core.report(
+                Outcome::KeychainStored {
+                    token,
+                    result: Ok(()),
+                },
+                NOW,
+            ),
+        );
+        for frame in frames {
+            plaintext(&mut client, &frame);
+        }
+        (core, directory, client)
+    }
+    fn request_id() -> String {
+        URL_SAFE_NO_PAD.encode([7; 16])
+    }
+    fn context() -> Value {
+        json!({"tabId":1,"frameId":0,"documentId":"synthetic-document","topDocumentId":"synthetic-document","topOrigin":"https://example.invalid","frameOrigin":"https://example.invalid"})
+    }
+    fn image(account: &str) -> Zeroizing<Vec<u8>> {
+        let uri = Zeroizing::new(format!(
+            "otpauth://totp/Synthetic:{account}?secret=JBSWY3DPEHPK3PXP"
+        ));
+        let qr = qrcode::QrCode::new(uri.as_bytes()).unwrap();
+        let edge = qr.width() as u32;
+        let pixels = image::GrayImage::from_fn((edge + 8) * 5, (edge + 8) * 5, |x, y| {
+            let x = x / 5;
+            let y = y / 5;
+            let dark = x >= 4
+                && y >= 4
+                && x < edge + 4
+                && y < edge + 4
+                && qr[((x - 4) as usize, (y - 4) as usize)] == qrcode::Color::Dark;
+            image::Luma([if dark { 0 } else { 255 }])
+        });
+        let mut bytes = Cursor::new(Vec::new());
+        image::DynamicImage::ImageLuma8(pixels)
+            .write_to(&mut bytes, image::ImageFormat::Png)
+            .unwrap();
+        Zeroizing::new(bytes.into_inner())
+    }
+    fn begin(core: &Core, client: &mut TransportState, bytes: &[u8]) {
+        let frames = deliver(
+            core,
+            receive(
+                core,
+                command(
+                    client,
+                    json!({"type":"webTotpBegin","requestId":request_id(),"context":context(),"pageUrl":"https://example.invalid/totp","totalBytes":bytes.len(),"chunkCount":1,"mime":"image/png"}),
+                ),
+            ),
+        );
+        assert!(
+            plaintext(client, &frames[0])["type"] == "webTotpAck",
+            "synthetic capture begins"
+        );
+    }
+    fn chunk(client: &mut TransportState, bytes: &[u8]) -> Zeroizing<Vec<u8>> {
+        command(
+            client,
+            json!({"type":"webTotpChunk","requestId":request_id(),"index":0,"data":URL_SAFE_NO_PAD.encode(bytes)}),
+        )
+    }
+    fn block_decoder(entered: mpsc::Sender<()>, release: Arc<Barrier>) {
+        decode_test::install(Box::new(move |bytes| {
+            entered.send(()).unwrap();
+            release.wait();
+            crate::totp::qr::decode(
+                bytes,
+                &crate::totp::qr::Limits {
+                    max_bytes: crate::autofill::web_totp::MAX_UPLOAD_BYTES,
+                    ..Default::default()
+                },
+            )
+        }));
+    }
+    #[test]
+    fn real_core_lock_completes_while_web_decode_is_blocked() {
+        let (core, _directory, mut client) = setup();
+        let bytes = image("A");
+        begin(&core, &mut client, &bytes);
+        let incoming = chunk(&mut client, &bytes);
+        let release = Arc::new(Barrier::new(2));
+        let (entered_tx, entered_rx) = mpsc::channel();
+        let decoding_core = Arc::clone(&core);
+        let decoding_release = Arc::clone(&release);
+        let decoding = thread::spawn(move || {
+            block_decoder(entered_tx, decoding_release);
+            receive(&decoding_core, incoming)
+        });
+        entered_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("real IPC enters QR decoder");
+        let (locked_tx, locked_rx) = mpsc::channel();
+        let locking_core = Arc::clone(&core);
+        let locking = thread::spawn(move || {
+            locked_tx.send(locking_core.lock()).unwrap();
+        });
+        let completed = locked_rx.recv_timeout(Duration::from_secs(2));
+        release.wait();
+        let late = decoding.join().unwrap();
+        locking.join().unwrap();
+        assert!(
+            completed.is_ok(),
+            "real Core::lock must complete before the QR decoder is released"
+        );
+        assert!(
+            !late.effects.iter().any(|effect| matches!(
+                effect,
+                Effect::ActivateWindow | Effect::LocalIpcSend { .. }
+            )),
+            "late decode cannot publish or activate the bind window"
+        );
+        assert!(
+            core.web_totp_bind_view(NOW as i64).is_none(),
+            "real lock revokes the late decoded configuration"
+        );
+    }
+
+    #[test]
+    fn cancelled_decode_cannot_revive_same_connection_reused_request_id() {
+        let (core, _directory, mut client) = setup();
+        let image_a = image("A");
+        begin(&core, &mut client, &image_a);
+        let chunk_a = chunk(&mut client, &image_a);
+        let release_a = Arc::new(Barrier::new(2));
+        let (entered_a_tx, entered_a_rx) = mpsc::channel();
+        let worker_core = Arc::clone(&core);
+        let worker_release = Arc::clone(&release_a);
+        let worker_a = thread::spawn(move || {
+            block_decoder(entered_a_tx, worker_release);
+            receive(&worker_core, chunk_a)
+        });
+        entered_a_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("first real IPC decoder entered");
+        let frames = deliver(
+            &core,
+            receive(
+                &core,
+                command(
+                    &mut client,
+                    json!({"type":"cancel","requestId":request_id()}),
+                ),
+            ),
+        );
+        for frame in frames {
+            plaintext(&mut client, &frame);
+        }
+        let image_b = image("B");
+        begin(&core, &mut client, &image_b);
+        let chunk_b = chunk(&mut client, &image_b);
+        let release_b = Arc::new(Barrier::new(2));
+        let (entered_b_tx, entered_b_rx) = mpsc::channel();
+        let worker_core = Arc::clone(&core);
+        let worker_release = Arc::clone(&release_b);
+        let worker_b = thread::spawn(move || {
+            block_decoder(entered_b_tx, worker_release);
+            receive(&worker_core, chunk_b)
+        });
+        entered_b_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("replacement real IPC decoder entered");
+        release_a.wait();
+        let late_a = worker_a.join().unwrap();
+        let revived = late_a
+            .effects
+            .iter()
+            .any(|effect| matches!(effect, Effect::LocalIpcSend { .. } | Effect::ActivateWindow));
+        let prematurely_visible = core.web_totp_bind_view(NOW as i64).is_some();
+        release_b.wait();
+        let reply_b = worker_b.join().unwrap();
+        assert!(
+            !revived && !prematurely_visible,
+            "cancelled old decode must not publish into replacement Decoding capture"
+        );
+        let frames = deliver(&core, reply_b);
+        for frame in frames {
+            assert!(
+                plaintext(&mut client, &frame)["type"] == "webTotpPending",
+                "only replacement decode may publish pending"
+            );
+        }
+        let view = core.web_totp_bind_view(NOW as i64).unwrap();
+        assert!(
+            view.account == "B",
+            "replacement capture keeps its own decoded account metadata"
+        );
+    }
+
+    #[test]
+    fn real_ipc_decode_uses_finish_time_for_idle_and_request_expiry() {
+        for request_expiry in [false, true] {
+            let (core, _directory, mut client) = setup();
+            core.configure(if request_expiry { 120_000 } else { 1_000 }, 1000);
+            core.activity(NOW);
+            let bytes = image("Time");
+            begin(&core, &mut client, &bytes);
+            decode_test::install_finish_time(NOW + if request_expiry { 60_000 } else { 1_000 });
+            let reply = receive(&core, chunk(&mut client, &bytes));
+            assert!(
+                !reply
+                    .effects
+                    .iter()
+                    .any(|effect| matches!(effect, Effect::ActivateWindow)),
+                "expired finish time cannot activate the window"
+            );
+            let frames = deliver(&core, reply);
+            for frame in frames {
+                let response = plaintext(&mut client, &frame);
+                assert!(
+                    response["type"] == "error",
+                    "expired real IPC decode cannot publish pending"
+                );
+            }
+            if let Some(view) = core.web_totp_bind_view(NOW as i64) {
+                assert!(
+                    matches!(view.phase, crate::WebTotpBindPhase::Failed { .. })
+                        && view.current_code.is_none(),
+                    "expired decode keeps no prepared code"
+                );
+            }
+        }
     }
 }

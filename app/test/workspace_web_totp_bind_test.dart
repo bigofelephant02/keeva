@@ -21,6 +21,8 @@ WebTotpBindView bind({
   WebTotpBindPhaseView phase = const WebTotpBindPhaseView.pendingConfirm(),
   bool crossSite = false,
   List<WebTotpBindEntryView>? entries,
+  int validForMs = 60000,
+  String code = '123456',
 }) => WebTotpBindView(
   bindId: 'bind-1',
   requestId: 'request-1',
@@ -35,9 +37,9 @@ WebTotpBindView bind({
   account: 'demo@beacon.example',
   digits: 6,
   period: 30,
-  currentCode: '123456',
+  currentCode: code,
   validUntilMs: PlatformInt64Util.from(
-    DateTime.now().millisecondsSinceEpoch + 60000,
+    DateTime.now().millisecondsSinceEpoch + validForMs,
   ),
   prefillTitle: 'Beacon',
   prefillUsername: 'demo@beacon.example',
@@ -356,5 +358,111 @@ void main() {
         created.username == 'edited@beacon.example' &&
         created.url == 'https://accounts.beacon.example';
     expect(fieldsMatch, isTrue, reason: '新建条目应提交已编辑的标题、用户名和预填网址');
+  });
+
+  testWidgets('W-06b saving 阶段 Escape 后面板仍保留', (t) async {
+    await open(t, bind(phase: const WebTotpBindPhaseView.saving()));
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(workspaceKey('workspace-web-totp-bind'), findsOneWidget);
+    expect(api.webTotpCancels, isEmpty);
+    expect(api.webTotpDismisses, isEmpty);
+  });
+
+  testWidgets('W-07b readbackUncertain 阶段 Escape 后面板仍保留', (t) async {
+    await open(t, bind(phase: const WebTotpBindPhaseView.readbackUncertain()));
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(workspaceKey('workspace-web-totp-bind'), findsOneWidget);
+    expect(api.webTotpCancels, isEmpty);
+    expect(api.webTotpDismisses, isEmpty);
+  });
+
+  testWidgets('W-11 验证码已过期时保存不可用', (t) async {
+    await open(t, bind(validForMs: -1000));
+    await tapWorkspace(t, 'workspace-web-totp-target-synthetic');
+    expect(
+      t.widget<KButton>(workspaceKey('workspace-web-totp-save')).onPressed,
+      isNull,
+    );
+    expect(api.webTotpConfirmations, isEmpty);
+  });
+
+  testWidgets('W-11 应用离开前台时停止倒计时，回到前台重新读取投影', (t) async {
+    await open(t, bind(validForMs: 500));
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    // Rust revoked the bind. An inactive dialog must not read this yet.
+    api.webTotpBind = null;
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 700)),
+    );
+    await t.pump(const Duration(seconds: 2));
+    expect(workspaceKey('workspace-web-totp-bind'), findsOneWidget);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    expect(workspaceKey('workspace-web-totp-bind'), findsNothing);
+  });
+
+  testWidgets('W-11 过期时钟到点后重新读取投影，获得新验证码', (t) async {
+    await open(t, bind(validForMs: 500));
+    expect(
+      t.widget<Text>(workspaceKey('workspace-web-totp-code')).data,
+      '123 456',
+    );
+    api.webTotpBind = bind(validForMs: 90000, code: '654321');
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 700)),
+    );
+    await t.pump(const Duration(seconds: 2));
+    expect(
+      t.widget<Text>(workspaceKey('workspace-web-totp-code')).data,
+      '654 321',
+    );
+  });
+
+  testWidgets('W-12 保存失败显示错误 Toast，面板保持待确认并保留输入', (t) async {
+    api.webTotpConfirm = (_) => const ReplyView(
+      changed: false,
+      effects: [],
+      events: [
+        EventView.save(
+          event: SaveEventView.failed(issue: DraftSaveIssueView.conflict),
+        ),
+      ],
+    );
+    await open(t, bind(entries: const []));
+    await t.enterText(
+      find.descendant(
+        of: workspaceKey('workspace-web-totp-title'),
+        matching: find.byType(EditableText),
+      ),
+      '合成失败标题',
+    );
+    await t.pumpAndSettle();
+    await tapWorkspace(t, 'workspace-web-totp-save');
+    await t.pump();
+    expect(api.webTotpConfirmations, hasLength(1));
+    expect(find.byType(KStatusToast), findsOneWidget);
+    expect(
+      t.widget<KStatusToast>(find.byType(KStatusToast)).tone,
+      KToastTone.error,
+    );
+    expect(workspaceKey('workspace-web-totp-bind'), findsOneWidget);
+    expect(workspaceKey('workspace-web-totp-save'), findsOneWidget);
+    final field = t.widget<EditableText>(
+      find.descendant(
+        of: workspaceKey('workspace-web-totp-title'),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(field.controller.text, '合成失败标题');
+    expect(api.webTotpDismisses, isEmpty);
+  });
+
+  testWidgets('W-06c pendingConfirm 阶段 Escape 只提交一次取消', (t) async {
+    await open(t, bind());
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(api.webTotpCancels, ['bind-1']);
   });
 }

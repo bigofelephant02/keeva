@@ -124,6 +124,7 @@ class EffectHost {
   BigInt? _wakeAt;
   StreamSubscription<LocalIpcEvent>? _ipc;
   final _ipcReplies = <String, Future<List<EventView>>>{};
+  final _ipcMessages = <String, Future<ReplyView>>{};
   StreamSubscription<String>? _system;
   StreamSubscription<DroppedFile>? _drops;
   _DropRegistration? _dropRegistration;
@@ -150,9 +151,9 @@ class EffectHost {
 
   void _onLocalIpcEvent(LocalIpcEvent event) {
     if (_disposed) return;
-    // Report input synchronously in wire order. A disconnect must reach Rust
-    // even while an earlier reply is waiting for an OS operation.
-    final ReplyView reply;
+    // Messages use the worker pool in wire order. Disconnect bypasses this
+    // queue so Rust can revoke an image decode that is still in flight.
+    final FutureOr<ReplyView> reply;
     switch (event) {
       case LocalIpcConnected(:final connectionId, :final peer):
         reply = autofillLocalConnected(
@@ -161,15 +162,38 @@ class EffectHost {
           nowMs: _clock(),
         );
       case LocalIpcMessage(:final connectionId, :final bytes):
-        try {
-          reply = autofillLocalMessage(
-            connectionId: connectionId,
-            bytes: bytes,
-            nowMs: _clock(),
-          );
-        } finally {
-          wipeBytes(bytes);
+        final receivedAt = _clock();
+        Future<ReplyView> receive() async {
+          try {
+            return await autofillLocalMessage(
+              connectionId: connectionId,
+              bytes: bytes,
+              nowMs: receivedAt,
+            );
+          } finally {
+            wipeBytes(bytes);
+          }
         }
+        final previous = _ipcMessages[connectionId];
+        final message = previous == null
+            ? receive()
+            : previous.then(
+                (_) => receive(),
+                onError: (Object error, StackTrace stack) => receive(),
+              );
+        _ipcMessages[connectionId] = message;
+        void release() {
+          if (identical(_ipcMessages[connectionId], message)) {
+            _ipcMessages.remove(connectionId);
+          }
+        }
+        unawaited(
+          message.then<void>(
+            (_) => release(),
+            onError: (Object error, StackTrace stack) => release(),
+          ),
+        );
+        reply = message;
       case LocalIpcDisconnected(:final connectionId):
         reply = autofillLocalDisconnected(
           connectionId: connectionId,
@@ -182,7 +206,7 @@ class EffectHost {
   // A connection can receive another frame while a prior reply is still
   // notifying the settings window or waiting for a native operation. Register
   // every reply with drain now, and dispatch its effects in receive order.
-  Future<void> _deliverLocalReply(String id, ReplyView reply) async {
+  Future<void> _deliverLocalReply(String id, FutureOr<ReplyView> reply) async {
     final previous = _ipcReplies[id];
     final task = run(
       previous == null
