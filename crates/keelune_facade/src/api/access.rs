@@ -1,6 +1,7 @@
 //! The unlock page sees stable vault IDs. The host alone transports system resources.
-use super::session::{OpenErrorView, QuickUnlockErrorView, ReplyView, core};
+use super::session::{EffectView, EventView, OpenErrorView, QuickUnlockErrorView, ReplyView, core};
 use super::vault::{KdfKindView, UnavailableReasonView};
+use super::workspace_draft::{TotpSetupErrorView, TotpSetupSourceView, TotpSetupStatusView};
 use keelune_core as domain;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -190,8 +191,32 @@ pub fn start_access(app_data_dir: String) -> ReplyView {
 pub fn shutdown() -> ReplyView {
     core().shutdown().into()
 }
-pub fn file_dropped(handle: String) -> ReplyView {
-    core().file_dropped(handle).into()
+pub enum DropContextView {
+    Access,
+    TotpSetup { session: String, revision: String },
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn file_dropped(handle: String, context: Option<DropContextView>) -> ReplyView {
+    let context = match context {
+        None | Some(DropContextView::Access) => domain::DropContext::Access,
+        Some(DropContextView::TotpSetup { session, revision }) => {
+            let Some(revision) = domain::draft::Revision::from_reference(&revision) else {
+                return ReplyView {
+                    changed: false,
+                    effects: vec![EffectView::DiscardHandle { handle }],
+                    events: vec![EventView::TotpSetup {
+                        status: TotpSetupStatusView::Failed {
+                            source: TotpSetupSourceView::DropImage,
+                            error: TotpSetupErrorView::StaleRevision,
+                        },
+                    }],
+                };
+            };
+            domain::DropContext::TotpSetup { session, revision }
+        }
+    };
+    core().file_dropped_in_context(handle, context).into()
 }
 
 impl From<domain::AccessPhase> for AccessPhase {
@@ -248,6 +273,42 @@ impl From<BiometricMethod> for domain::BiometricMethod {
             BiometricMethod::Fingerprint => Self::Fingerprint,
             BiometricMethod::Device => Self::Device,
             BiometricMethod::WindowsHello => Self::WindowsHello,
+        }
+    }
+}
+
+#[cfg(test)]
+mod drop_context_tests {
+    use super::*;
+    use crate::api::session::{EffectView, EventView};
+    use crate::api::workspace_draft::{
+        TotpSetupErrorView, TotpSetupSourceView, TotpSetupStatusView,
+    };
+
+    #[test]
+    fn totp_drop_context_rejects_malformed_revision_and_stale_workspace_without_leaking_handles() {
+        for (revision, expected) in [
+            ("malformed".to_owned(), TotpSetupErrorView::StaleRevision),
+            (
+                "missing-workspace/00000000-0000-0000-0000-000000000000/0".to_owned(),
+                TotpSetupErrorView::StaleSession,
+            ),
+        ] {
+            let reply = file_dropped(
+                "synthetic-handle".into(),
+                Some(DropContextView::TotpSetup {
+                    session: "missing-workspace".into(),
+                    revision,
+                }),
+            );
+            assert!(
+                matches!(reply.effects.as_slice(), [EffectView::DiscardHandle { handle }]
+                if handle == "synthetic-handle")
+            );
+            assert!(matches!(reply.events.as_slice(), [EventView::TotpSetup {
+                status: TotpSetupStatusView::Failed { source: TotpSetupSourceView::DropImage, error }
+            }] if *error == expected));
+            assert!(!reply.changed);
         }
     }
 }

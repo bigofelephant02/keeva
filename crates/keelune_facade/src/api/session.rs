@@ -14,7 +14,8 @@ use keelune_core::{
 };
 
 use super::{
-    access::BiometricMethod, workspace_draft::DraftAttachmentStatusView,
+    access::BiometricMethod,
+    workspace_draft::{DraftAttachmentStatusView, TotpSetupStatusView},
     workspace_save::SaveEventView,
 };
 
@@ -1138,6 +1139,9 @@ pub enum EventView {
     AttachmentPicker {
         status: DraftAttachmentStatusView,
     },
+    TotpSetup {
+        status: TotpSetupStatusView,
+    },
     Save {
         event: SaveEventView,
     },
@@ -1174,8 +1178,9 @@ impl From<Reply> for ReplyView {
                 .filter_map(|event| {
                     Some(match event {
                         Event::AccessChanged | Event::AutofillChanged => return None,
-                        // TODO: Expose TOTP setup events to Flutter in Wave B2.
-                        Event::TotpSetup(_) => return None,
+                        Event::TotpSetup(status) => EventView::TotpSetup {
+                            status: status.into(),
+                        },
                         Event::Unlocked => EventView::Unlocked,
                         Event::Locked(reason) => EventView::Locked {
                             reason: reason.into(),

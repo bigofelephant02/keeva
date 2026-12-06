@@ -3,7 +3,7 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform;
+    show TargetPlatform, VoidCallback, defaultTargetPlatform;
 import 'package:flutter/services.dart';
 
 import '../platform/platform_channel.dart';
@@ -77,6 +77,13 @@ bool usesDesktopWindows(TargetPlatform platform) => switch (platform) {
   _ => false,
 };
 
+class _DropRegistration {
+  const _DropRegistration(this.context, this.onDrop);
+
+  final DropContextView context;
+  final void Function(Future<List<EventView>> task)? onDrop;
+}
+
 class EffectHost {
   EffectHost(
     this._platform, {
@@ -86,9 +93,13 @@ class EffectHost {
     if (observeSystemEvents) {
       _ipc = _platform.localIpcEvents().listen(_onLocalIpcEvent);
       _system = _platform.systemEvents().listen(_onSystemEvent);
-      _drops = _platform.fileDrops().listen(
-        (file) => run(fileDropped(handle: file.handle)),
-      );
+      _drops = _platform.fileDrops().listen((file) {
+        final active = _dropRegistration;
+        final task = run(
+          fileDropped(handle: file.handle, context: active?.context),
+        );
+        active?.onDrop?.call(task);
+      });
     }
     if (usesDesktopWindows(defaultTargetPlatform)) {
       _peer = _platform.stateChanges().listen((_) {
@@ -115,11 +126,27 @@ class EffectHost {
   final _ipcReplies = <String, Future<List<EventView>>>{};
   StreamSubscription<String>? _system;
   StreamSubscription<DroppedFile>? _drops;
+  _DropRegistration? _dropRegistration;
   StreamSubscription<void>? _peer;
   bool _disposed = false;
 
   Stream<EventView> get events => _events.stream;
   Stream<void> get changes => _changes.stream;
+
+  /// Registers the active window drop context until its owner releases it.
+  VoidCallback pushDropContext(
+    DropContextView context, {
+    void Function(Future<List<EventView>> task)? onDrop,
+  }) {
+    final registration = _DropRegistration(context, onDrop);
+    _dropRegistration = registration;
+    var released = false;
+    return () {
+      if (released) return;
+      released = true;
+      if (identical(_dropRegistration, registration)) _dropRegistration = null;
+    };
+  }
 
   void _onLocalIpcEvent(LocalIpcEvent event) {
     if (_disposed) return;
@@ -647,6 +674,7 @@ class EffectHost {
     _ipc?.cancel();
     _system?.cancel();
     _drops?.cancel();
+    _dropRegistration = null;
     _peer?.cancel();
     _events.close();
     _changes.close();

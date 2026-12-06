@@ -198,6 +198,8 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
     }
   }
 
+  void _acceptDraft(DraftView reply) => setState(() => _accept(reply));
+
   void _accept(DraftView reply) {
     _draft = reply;
     final names = reply.fields.map((field) => field.name).toSet();

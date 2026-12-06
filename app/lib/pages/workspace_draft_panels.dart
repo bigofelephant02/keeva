@@ -169,19 +169,25 @@ extension on _WorkspaceDraftEditorState {
     );
   }
 
-  void _setTotp() => _openPrompt(
-    origin: _totpFocus,
-    (close) => _DraftTextPrompt(
-      title: _draft.hasTotp ? '更换验证码' : '设置验证码',
-      field: '密钥或配置链接',
-      action: _draft.hasTotp ? '更换' : '添加',
-      sensitive: true,
-      onClose: close,
-      onSubmit: (value) => _apply(
-        DraftChangeView(kind: DraftChangeKindView.setTotp, text: value),
+  void _setTotp() {
+    final key = UniqueKey();
+    _openPrompt(
+      origin: _totpFocus,
+      (close) => _DraftTotpSetupDialog(
+        key: key,
+        session: widget.session,
+        revision: _draft.revision,
+        host: widget.host,
+        hasTotp: _draft.hasTotp,
+        nextOperation: _nextOperation,
+        onApplied: (reply) {
+          if (!mounted) return;
+          _acceptDraft(reply);
+        },
+        onClose: close,
       ),
-    ),
-  );
+    );
+  }
 
   Widget _details(KUi ui) {
     final c = ui.colors;
@@ -479,89 +485,6 @@ class _DraftRelatedRow extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DraftTextPrompt extends StatefulWidget {
-  const _DraftTextPrompt({
-    required this.title,
-    required this.field,
-    required this.action,
-    required this.onClose,
-    required this.onSubmit,
-    this.sensitive = false,
-  });
-
-  final String title, field, action;
-  final bool sensitive;
-  final VoidCallback onClose;
-  final bool Function(String) onSubmit;
-
-  @override
-  State<_DraftTextPrompt> createState() => _DraftTextPromptState();
-}
-
-class _DraftTextPromptState extends State<_DraftTextPrompt> {
-  final _input = TextEditingController();
-  bool _error = false;
-
-  void _submit() {
-    if (_input.text.trim().isEmpty) return;
-    if (widget.onSubmit(_input.text)) {
-      widget.onClose();
-    } else {
-      setState(() => _error = true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _input.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => KDialogShell(
-    title: widget.title,
-    bodyPadding: const EdgeInsets.fromLTRB(
-      KSpace.lg,
-      KSpace.lg,
-      KSpace.lg,
-      KSpace.xs,
-    ),
-    showClose: false,
-    trailing: KIconAction(
-      label: '关闭',
-      glyph: Glyph.close,
-      style: KIconActionStyle.frostedClose,
-      onPressed: widget.onClose,
-    ),
-    footer: Wrap(
-      alignment: WrapAlignment.end,
-      spacing: KSpace.sm,
-      runSpacing: KSpace.sm,
-      children: [
-        KButton('取消', capsule: true, onPressed: widget.onClose),
-        KButton(
-          widget.action,
-          kind: KButtonKind.primary,
-          onPressed: _input.text.trim().isEmpty ? null : _submit,
-        ),
-      ],
-    ),
-    child: KField(
-      label: widget.field,
-      hint: '粘贴密钥或 otpauth 链接',
-      fieldKey: const Key('workspace-draft-prompt-input'),
-      controller: _input,
-      reserveValidationSpace: false,
-      autofocus: true,
-      sensitive: widget.sensitive,
-      obscure: widget.sensitive,
-      error: _error ? '${widget.field}格式无效' : null,
-      onChanged: (_) => setState(() => _error = false),
-      onSubmitted: (_) => _submit(),
-    ),
-  );
 }
 
 class _DraftTagPicker extends StatefulWidget {

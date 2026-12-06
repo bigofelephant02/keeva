@@ -1,0 +1,603 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/host/effect_host.dart';
+import 'package:keelune/pages/app_shell.dart';
+import 'package:keelune/platform/platform_channel.dart';
+import 'package:keelune/src/rust/api/access.dart';
+import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/workspace_draft.dart';
+import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keelune/ui/ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support/access_fixture.dart' show unchanged;
+import 'support/draft_fixture.dart';
+import 'support/workspace_harness.dart';
+
+void main() {
+  final api = WorkspaceDraftFixture();
+  RustLib.initMock(api: api);
+  const channel = MethodChannel('keelune/platform');
+  final candidateA = BigInt.parse('18446744073709551614');
+  final candidateB = BigInt.parse('18446744073709551613');
+
+  setUp(api.resetDraft);
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+  });
+
+  Finder input() => find.descendant(
+    of: workspaceKey('workspace-draft-prompt-input'),
+    matching: find.byType(EditableText),
+  );
+  EffectHost host(WidgetTester t) =>
+      t.widget<AppShell>(find.byType(AppShell)).host;
+
+  Future<MockStreamHandlerEventSink?> openSetup(
+    WidgetTester t, {
+    Size size = const Size(1280, 1000),
+    double textScale = 1,
+    bool nativeDrops = false,
+  }) async {
+    MockStreamHandlerEventSink? sink;
+    await mountWorkspace(
+      t,
+      api,
+      size: size,
+      textScale: textScale,
+      inputPlatform: TargetPlatform.macOS,
+      onNativeEvents: (events) => sink = events,
+    );
+    if (nativeDrops) {
+      final app = t.widget<MaterialApp>(find.byType(MaterialApp));
+      final observed = EffectHost(const PlatformChannel());
+      addTearDown(observed.dispose);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: app.theme,
+          builder: app.builder,
+          home: AppShell(
+            key: UniqueKey(),
+            host: observed,
+            platform: const PlatformChannel(),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+    if (api.current == null) {
+      await tapWorkspace(t, 'entry-synthetic');
+      await tapWorkspace(t, 'workspace-edit-entry');
+    }
+    await t.scrollUntilVisible(
+      workspaceKey('workspace-draft-totp'),
+      180,
+      scrollable: find
+          .descendant(
+            of: workspaceKey('workspace-draft-editor'),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await t.pumpAndSettle();
+    await tapWorkspace(t, 'workspace-draft-totp');
+    return sink;
+  }
+
+  Future<void> pasteShortcut(WidgetTester t) async {
+    await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyV);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await t.pumpAndSettle();
+  }
+
+  ReplyView imageRead(BigInt token) => ReplyView(
+    changed: false,
+    events: const [],
+    effects: [
+      EffectView.clipboardReadImage(
+        token: token,
+        maxEdgePx: 1024,
+        maxBytes: BigInt.from(262144),
+      ),
+    ],
+  );
+
+  void returnImageBytes() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'clipboardReadImage') {
+            return Uint8List.fromList([7, 19]);
+          }
+          return null;
+        });
+  }
+
+  void delayedReads(Map<BigInt, Completer<ReplyView>> reports) {
+    final tokens = reports.keys.iterator;
+    api.totpRequest = (_) {
+      expect(tokens.moveNext(), isTrue);
+      return imageRead(tokens.current);
+    };
+    api.totpReceipt = (outcome) => switch (outcome) {
+      OutcomeInput_ClipboardImageRead(:final token) => reports[token]!.future,
+      _ => unchanged,
+    };
+    returnImageBytes();
+  }
+
+  for (final (key, source) in [
+    ('workspace-totp-dropzone', TotpSetupSourceView.pickImage),
+    ('workspace-totp-paste', TotpSetupSourceView.clipboardImage),
+    ('workspace-totp-screen', TotpSetupSourceView.screenCapture),
+  ]) {
+    testWidgets('W-01 $key 提交原会话和草稿修订', (t) async {
+      await openSetup(t);
+      await tapWorkspace(t, key);
+      expect(api.totpRequests, [
+        (
+          source: source,
+          session: 'fixture-session',
+          revision: 'fixture-revision-0',
+          displayId: null,
+        ),
+      ]);
+      expect(api.totpConfirmations, isEmpty);
+      expect(api.updates, isEmpty);
+      await tapWorkspace(t, 'workspace-totp-close');
+    });
+  }
+
+  testWidgets('W-01 Command V 只提交剪贴板图片意图', (t) async {
+    await openSetup(t);
+    await pasteShortcut(t);
+    expect(api.totpRequests, [
+      (
+        source: TotpSetupSourceView.clipboardImage,
+        session: 'fixture-session',
+        revision: 'fixture-revision-0',
+        displayId: null,
+      ),
+    ]);
+    expect(api.totpManualRequests, isEmpty);
+    expect(api.updates, isEmpty);
+    await tapWorkspace(t, 'workspace-totp-close');
+  });
+
+  testWidgets('W-01 窗口拖入在设置作用域处理，关闭后回到默认作用域', (t) async {
+    api.totpDrop = (_) => totpReply(
+      TotpSetupStatusView.preview(
+        preview: totpPreview(
+          candidate: candidateA,
+          source: TotpSetupSourceView.dropImage,
+        ),
+      ),
+    );
+    final sink = await openSetup(t, nativeDrops: true);
+    sink!.success({'event': 'fileDropped', 'handle': 'synthetic-image'});
+    await t.pumpAndSettle();
+    await host(t).drain();
+    expect(api.totpDrops, [
+      (
+        handle: 'synthetic-image',
+        context: const DropContextView.totpSetup(
+          session: 'fixture-session',
+          revision: 'fixture-revision-0',
+        ),
+      ),
+    ]);
+    await tapWorkspace(t, 'workspace-totp-confirm');
+    expect(api.totpConfirmations.single.candidate, candidateA);
+    api.totpDrop = (_) => unchanged;
+    sink.success({'event': 'fileDropped', 'handle': 'after-close'});
+    await t.pumpAndSettle();
+    await host(t).drain();
+    expect(api.totpDrops.last, (handle: 'after-close', context: null));
+  });
+
+  testWidgets('W-01 手动输入先预览，再用不透明候选提交', (t) async {
+    await openSetup(t);
+    await tapWorkspace(t, 'workspace-totp-manual');
+    await t.enterText(input(), 'synthetic-manual-input');
+    await t.pump();
+    await tapWorkspace(t, 'workspace-totp-manual-preview');
+    expect(api.totpManualRequests, [
+      (
+        session: 'fixture-session',
+        revision: 'fixture-revision-0',
+        input: 'synthetic-manual-input',
+      ),
+    ]);
+    expect(api.totpConfirmations, isEmpty);
+    expect(api.current!.hasTotp, isFalse);
+    await tapWorkspace(t, 'workspace-totp-confirm');
+    expect(api.totpConfirmations, [
+      (
+        session: 'fixture-session',
+        revision: 'fixture-revision-0',
+        operation: BigInt.one,
+        candidate: candidateA,
+      ),
+    ]);
+    expect(api.current!.hasTotp, isTrue);
+    expect(api.updates, isEmpty);
+  });
+
+  testWidgets('W-02 读取期间不重复提交，取消后归还来源焦点', (t) async {
+    final pending = Completer<ReplyView>();
+    delayedReads({candidateA: pending});
+    await openSetup(t);
+    await tapWorkspace(t, 'workspace-totp-paste');
+    await t.tap(workspaceKey('workspace-totp-paste'));
+    await t.tap(workspaceKey('workspace-totp-screen'));
+    await pasteShortcut(t);
+    expect(api.totpRequests, hasLength(1));
+    expect(api.totpConfirmations, isEmpty);
+    await tapWorkspace(t, 'workspace-totp-cancel-read');
+    expect(api.totpCancellations, ['fixture-session']);
+    final paste = t.widget<KButton>(workspaceKey('workspace-totp-paste'));
+    expect(paste.onPressed, isNotNull);
+    expect(paste.focusNode!.hasPrimaryFocus, isTrue);
+    pending.complete(totpReply(const TotpSetupStatusView.cancelled()));
+    await t.pumpAndSettle();
+    expect(api.totpConfirmations, isEmpty);
+    expect(workspaceKey('workspace-totp-preview'), findsNothing);
+    await tapWorkspace(t, 'workspace-totp-close');
+  });
+
+  testWidgets('W-02 忙碌拖入不替换原读取任务', (t) async {
+    final pending = Completer<ReplyView>();
+    delayedReads({candidateA: pending});
+    api.totpDrop = (_) => totpReply(
+      TotpSetupStatusView.preview(
+        preview: totpPreview(
+          candidate: candidateB,
+          source: TotpSetupSourceView.dropImage,
+        ),
+      ),
+    );
+    final sink = await openSetup(t, nativeDrops: true);
+    await tapWorkspace(t, 'workspace-totp-paste');
+    sink!.success({'event': 'fileDropped', 'handle': 'busy-image'});
+    await t.pumpAndSettle();
+    expect(api.totpDrops, hasLength(1));
+    expect(workspaceKey('workspace-totp-preview'), findsNothing);
+    pending.complete(
+      totpReply(
+        TotpSetupStatusView.preview(
+          preview: totpPreview(
+            candidate: candidateA,
+            source: TotpSetupSourceView.clipboardImage,
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await tapWorkspace(t, 'workspace-totp-confirm');
+    expect(api.totpConfirmations.single.candidate, candidateA);
+  });
+
+  testWidgets('W-02 单次识别失败只显示一个 Toast，不移动来源操作', (t) async {
+    const failure = TotpSetupStatusView.failed(
+      source: TotpSetupSourceView.clipboardImage,
+      error: TotpSetupErrorView.multipleQrCodes,
+    );
+    api.totpRequest = (_) => const ReplyView(
+      changed: false,
+      effects: [],
+      events: [
+        EventView.totpSetup(status: failure),
+        EventView.totpSetup(status: failure),
+      ],
+    );
+    await openSetup(t);
+    final before = t.getRect(workspaceKey('workspace-totp-dropzone'));
+    final actionBefore = t.getRect(workspaceKey('workspace-totp-screen'));
+    await tapWorkspace(t, 'workspace-totp-paste');
+    expect(find.byType(KStatusToast), findsOneWidget);
+    expect(
+      t.widget<KStatusToast>(find.byType(KStatusToast)).tone,
+      KToastTone.error,
+    );
+    expect(t.getRect(workspaceKey('workspace-totp-dropzone')), before);
+    expect(t.getRect(workspaceKey('workspace-totp-screen')), actionBefore);
+    expect(api.totpConfirmations, isEmpty);
+    await tapWorkspace(t, 'workspace-totp-close');
+    expect(find.byType(KStatusToast), findsNothing);
+  });
+
+  testWidgets('W-02 屏幕权限失败使用橙色卡，保留其他来源操作', (t) async {
+    api.totpRequest = (_) => totpReply(
+      const TotpSetupStatusView.failed(
+        source: TotpSetupSourceView.screenCapture,
+        error: TotpSetupErrorView.screenPermissionDenied,
+      ),
+    );
+    await openSetup(t);
+    await tapWorkspace(t, 'workspace-totp-screen');
+    final card = workspaceKey('workspace-totp-permission');
+    final decoration = t.widget<Container>(card).decoration! as BoxDecoration;
+    final colors = KUi.of(t.element(card)).colors;
+    expect(decoration.color, colors.orangeC);
+    expect(find.byType(KStatusToast), findsNothing);
+    expect(
+      t.widget<KButton>(workspaceKey('workspace-totp-paste')).onPressed,
+      isNotNull,
+    );
+    await tapWorkspace(t, 'workspace-totp-reselect');
+    expect(card, findsNothing);
+    expect(api.totpCancellations, ['fixture-session']);
+    await tapWorkspace(t, 'workspace-totp-close');
+  });
+
+  testWidgets('W-02 手动错误在输入内显示并保留输入和焦点', (t) async {
+    api.totpManualPreview = () => throw TotpSetupErrorView.invalidConfig;
+    await openSetup(t);
+    await tapWorkspace(t, 'workspace-totp-manual');
+    await t.enterText(input(), 'synthetic-invalid');
+    await t.pump();
+    await tapWorkspace(t, 'workspace-totp-manual-preview');
+    final edit = t.widget<EditableText>(input());
+    expect(edit.controller.text, 'synthetic-invalid');
+    expect(edit.focusNode.hasFocus, isTrue);
+    final field = find.ancestor(of: input(), matching: find.byType(KField));
+    expect(t.widget<KField>(field).error, isNotNull);
+    expect(find.byType(KStatusToast), findsNothing);
+    expect(api.totpConfirmations, isEmpty);
+    await tapWorkspace(t, 'workspace-totp-close');
+    final origin = t.widget<KButton>(workspaceKey('workspace-draft-totp'));
+    expect(origin.focusNode!.hasPrimaryFocus, isTrue);
+    expect(api.totpCancellations.last, 'fixture-session');
+  });
+
+  for (final (label, close, changeRevision) in [
+    ('取消后重读相同修订', false, false),
+    ('关闭后重开相同修订', true, false),
+    ('关闭后更改草稿修订', true, true),
+  ]) {
+    testWidgets('W-03 $label 时旧任务不能呈现或提交候选', (t) async {
+      final first = Completer<ReplyView>();
+      final second = Completer<ReplyView>();
+      delayedReads({candidateA: first, candidateB: second});
+      await openSetup(t);
+      await tapWorkspace(t, 'workspace-totp-paste');
+      await tapWorkspace(
+        t,
+        close ? 'workspace-totp-close' : 'workspace-totp-cancel-read',
+      );
+      if (changeRevision) {
+        await t.enterText(
+          find.descendant(
+            of: workspaceKey('workspace-draft-title'),
+            matching: find.byType(EditableText),
+          ),
+          'synthetic-new-title',
+        );
+        await t.pumpAndSettle();
+      }
+      if (close) await tapWorkspace(t, 'workspace-draft-totp');
+      final expectedRevision = api.current!.revision;
+      await tapWorkspace(t, 'workspace-totp-paste');
+      first.complete(
+        totpReply(
+          TotpSetupStatusView.preview(
+            preview: totpPreview(candidate: candidateA, code: '111111'),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(workspaceKey('workspace-totp-preview'), findsNothing);
+      expect(api.totpConfirmations, isEmpty);
+      second.complete(
+        totpReply(
+          TotpSetupStatusView.preview(
+            preview: totpPreview(candidate: candidateB, code: '222222'),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(
+        t.widget<Text>(workspaceKey('workspace-totp-code')).data,
+        '222 222',
+      );
+      await tapWorkspace(t, 'workspace-totp-confirm');
+      expect(api.totpConfirmations.single.candidate, candidateB);
+      expect(api.totpConfirmations.single.revision, expectedRevision);
+      expect(api.totpRequests, hasLength(2));
+      if (changeRevision) {
+        expect(api.totpRequests.first.revision, isNot(expectedRevision));
+        expect(api.totpRequests.last.revision, expectedRevision);
+      }
+    });
+  }
+
+  for (final closeImmediately in [false, true]) {
+    testWidgets('W-03 拖入立即${closeImmediately ? '关闭' : '取消'}时先受理拖入，重开可读取 B', (
+      t,
+    ) async {
+      final first = Completer<ReplyView>();
+      final second = Completer<ReplyView>();
+      api.totpDrop = (_) => imageRead(candidateA);
+      api.totpRequest = (_) => imageRead(candidateB);
+      api.totpReceipt = (outcome) => switch (outcome) {
+        OutcomeInput_ClipboardImageRead(:final token)
+            when token == candidateA =>
+          first.future,
+        OutcomeInput_ClipboardImageRead(:final token)
+            when token == candidateB =>
+          second.future,
+        _ => unchanged,
+      };
+      returnImageBytes();
+      final sink = await openSetup(t, nativeDrops: true);
+      api.totpOrder.clear();
+      sink!.success({'event': 'fileDropped', 'handle': 'ordered-image'});
+      await t.pump();
+      if (!closeImmediately) await t.pump();
+      await t.tap(
+        workspaceKey(
+          closeImmediately
+              ? 'workspace-totp-close'
+              : 'workspace-totp-cancel-read',
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(api.totpOrder, ['drop/ordered-image', 'cancel/fixture-session']);
+      if (!closeImmediately) await tapWorkspace(t, 'workspace-totp-close');
+      await tapWorkspace(t, 'workspace-draft-totp');
+      await tapWorkspace(t, 'workspace-totp-paste');
+      expect(api.totpRequests, [
+        (
+          source: TotpSetupSourceView.clipboardImage,
+          session: 'fixture-session',
+          revision: 'fixture-revision-0',
+          displayId: null,
+        ),
+      ]);
+      expect(api.totpOrder, [
+        'drop/ordered-image',
+        'cancel/fixture-session',
+        if (!closeImmediately) 'cancel/fixture-session',
+        'begin/clipboardImage',
+      ]);
+      first.complete(
+        totpReply(
+          TotpSetupStatusView.preview(
+            preview: totpPreview(candidate: candidateA, code: '111111'),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(workspaceKey('workspace-totp-preview'), findsNothing);
+      expect(api.totpConfirmations, isEmpty);
+      second.complete(
+        totpReply(
+          TotpSetupStatusView.preview(
+            preview: totpPreview(candidate: candidateB, code: '222222'),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      await tapWorkspace(t, 'workspace-totp-confirm');
+      expect(api.totpConfirmations.single.candidate, candidateB);
+    });
+  }
+
+  testWidgets('W-03 其他宿主任务的事件不能呈现设置候选', (t) async {
+    await openSetup(t);
+    await host(t).run(
+      totpReply(
+        TotpSetupStatusView.preview(
+          preview: totpPreview(candidate: candidateA),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(workspaceKey('workspace-totp-preview'), findsNothing);
+    expect(api.totpConfirmations, isEmpty);
+    await tapWorkspace(t, 'workspace-totp-close');
+  });
+
+  for (final size in [
+    const Size(320, 844),
+    const Size(320, 480),
+    const Size(760, 480),
+  ]) {
+    testWidgets('W-08 ${size.width}×${size.height} 放大字号长预览仍可提交', (t) async {
+      api.totpManualPreview = () => totpPreview(
+        issuer: List.filled(8, 'Synthetic issuer ').join(),
+        account:
+            '${List.filled(8, 'long-synthetic-account-').join()}@example.invalid',
+      );
+      await openSetup(t, size: size, textScale: 1.3);
+      await tapWorkspace(t, 'workspace-totp-manual');
+      await t.enterText(input(), 'synthetic-manual-input');
+      await t.pump();
+      await tapWorkspace(t, 'workspace-totp-manual-preview');
+      final confirm = workspaceKey('workspace-totp-confirm');
+      await t.ensureVisible(confirm);
+      await t.pumpAndSettle();
+      expect(confirm.hitTestable(), findsOneWidget);
+      final action = t.getRect(confirm);
+      expect(action.left, greaterThanOrEqualTo(0));
+      expect(action.right, lessThanOrEqualTo(size.width));
+      expect(action.top, greaterThanOrEqualTo(0));
+      expect(action.bottom, lessThanOrEqualTo(size.height));
+      expect(t.takeException(), isNull);
+      await t.tap(confirm);
+      await t.pumpAndSettle();
+      expect(api.totpConfirmations.single.candidate, candidateA);
+    });
+  }
+
+  testWidgets('W-08 过期和前台恢复只请求 Rust 刷新原候选', (t) async {
+    api.totpManualPreview = () => totpPreview(
+      candidate: candidateA,
+      validUntilMs: DateTime.now().millisecondsSinceEpoch - 1000,
+    );
+    api.totpRefresh = (candidate) => totpPreview(
+      candidate: candidate,
+      code: api.totpRefreshes.length == 1 ? '654321' : '987654',
+    );
+    await openSetup(t);
+    await tapWorkspace(t, 'workspace-totp-manual');
+    await t.enterText(input(), 'synthetic-manual-input');
+    await t.pump();
+    await t.tap(workspaceKey('workspace-totp-manual-preview'));
+    await t.pump();
+    expect(t.widget<Text>(workspaceKey('workspace-totp-code')).data, '—');
+    expect(
+      t.widget<KButton>(workspaceKey('workspace-totp-confirm')).onPressed,
+      isNull,
+    );
+    await t.pump(const Duration(seconds: 1));
+    expect(api.totpRefreshes, [
+      (
+        session: 'fixture-session',
+        revision: 'fixture-revision-0',
+        candidate: candidateA,
+      ),
+    ]);
+    expect(t.widget<Text>(workspaceKey('workspace-totp-code')).data, '654 321');
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await t.pump();
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pump();
+    expect(api.totpRefreshes, hasLength(2));
+    expect(api.totpRefreshes.last.candidate, candidateA);
+    expect(t.widget<Text>(workspaceKey('workspace-totp-code')).data, '987 654');
+    expect(api.totpManualRequests, hasLength(1));
+    expect(api.totpConfirmations, isEmpty);
+    await tapWorkspace(t, 'workspace-totp-close');
+  });
+
+  testWidgets('W-08 预览语义不包含原始密钥或配置链接', (t) async {
+    final semantics = t.ensureSemantics();
+    try {
+      await openSetup(t);
+      await tapWorkspace(t, 'workspace-totp-manual');
+      const seed = 'JBSWY3DPEHPK3PXP';
+      const uri = 'otpauth://totp/Synthetic:account?secret=$seed';
+      await t.enterText(input(), uri);
+      await t.pump();
+      await tapWorkspace(t, 'workspace-totp-manual-preview');
+      final tree = t
+          .binding
+          .renderViews
+          .first
+          .owner!
+          .semanticsOwner!
+          .rootSemanticsNode!
+          .toStringDeep();
+      expect(tree.contains(seed), isFalse);
+      expect(tree.contains(uri), isFalse);
+      expect(api.totpConfirmations, isEmpty);
+      await tapWorkspace(t, 'workspace-totp-close');
+    } finally {
+      semantics.dispose();
+    }
+  });
+}

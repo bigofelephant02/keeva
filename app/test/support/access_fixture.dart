@@ -205,7 +205,10 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   }
 
   @override
-  Future<ReplyView> crateApiAccessFileDropped({required String handle}) async {
+  ReplyView crateApiAccessFileDropped({
+    required String handle,
+    DropContextView? context,
+  }) {
     drops.add(handle);
     return unchanged;
   }

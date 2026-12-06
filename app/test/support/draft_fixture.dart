@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/api/workspace_draft.dart';
@@ -34,6 +37,146 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   DraftView Function(DraftView, DraftView, DraftChangeView)? projectUpdate;
   bool rejectNext = false;
   DraftView? current;
+  final totpRequests =
+      <
+        ({
+          TotpSetupSourceView source,
+          String session,
+          String revision,
+          int? displayId,
+        })
+      >[];
+  final totpManualRequests =
+      <({String session, String revision, String input})>[];
+  final totpConfirmations =
+      <
+        ({String session, String revision, BigInt operation, BigInt candidate})
+      >[];
+  final totpRefreshes =
+      <({String session, String revision, BigInt candidate})>[];
+  final totpCancellations = <String>[];
+  final totpOrder = <String>[];
+  final totpDrops = <({String handle, DropContextView? context})>[];
+  final totpReceipts = <OutcomeInput>[];
+  ReplyView Function(TotpSetupSourceView)? totpRequest;
+  TotpPreviewView Function()? totpManualPreview;
+  TotpPreviewView Function(BigInt)? totpRefresh;
+  DraftView Function(BigInt)? totpConfirmation;
+  FutureOr<ReplyView> Function(OutcomeInput)? totpReceipt;
+  ReplyView Function(DropContextView?)? totpDrop;
+
+  ReplyView _beginTotp(
+    TotpSetupSourceView source,
+    String session,
+    String revision, {
+    int? displayId,
+  }) {
+    totpOrder.add('begin/${source.name}');
+    totpRequests.add((
+      source: source,
+      session: session,
+      revision: revision,
+      displayId: displayId,
+    ));
+    return totpRequest?.call(source) ??
+        const ReplyView(changed: false, effects: [], events: []);
+  }
+
+  @override
+  ReplyView crateApiWorkspaceDraftWorkspaceBeginDraftTotpPickImage({
+    required String session,
+    required String revision,
+  }) => _beginTotp(TotpSetupSourceView.pickImage, session, revision);
+
+  @override
+  ReplyView crateApiWorkspaceDraftWorkspaceBeginDraftTotpClipboardImage({
+    required String session,
+    required String revision,
+  }) => _beginTotp(TotpSetupSourceView.clipboardImage, session, revision);
+
+  @override
+  ReplyView crateApiWorkspaceDraftWorkspaceBeginDraftTotpScreenCapture({
+    required String session,
+    required String revision,
+    int? displayId,
+  }) => _beginTotp(
+    TotpSetupSourceView.screenCapture,
+    session,
+    revision,
+    displayId: displayId,
+  );
+
+  @override
+  TotpPreviewView crateApiWorkspaceDraftWorkspacePreviewDraftTotpManual({
+    required String session,
+    required String revision,
+    required String input,
+  }) {
+    totpManualRequests.add((
+      session: session,
+      revision: revision,
+      input: input,
+    ));
+    return totpManualPreview?.call() ?? totpPreview();
+  }
+
+  @override
+  TotpPreviewView crateApiWorkspaceDraftWorkspaceRefreshDraftTotpPreview({
+    required String session,
+    required String revision,
+    required BigInt candidate,
+  }) {
+    totpRefreshes.add((
+      session: session,
+      revision: revision,
+      candidate: candidate,
+    ));
+    return totpRefresh?.call(candidate) ?? totpPreview(candidate: candidate);
+  }
+
+  @override
+  DraftView crateApiWorkspaceDraftWorkspaceConfirmDraftTotpCandidate({
+    required String session,
+    required String revision,
+    required BigInt operation,
+    required BigInt candidate,
+  }) {
+    totpConfirmations.add((
+      session: session,
+      revision: revision,
+      operation: operation,
+      candidate: candidate,
+    ));
+    return current =
+        totpConfirmation?.call(candidate) ??
+        draftProjection(
+          current!,
+          revision: 'fixture-totp-$operation',
+          hasTotp: true,
+          dirty: true,
+        );
+  }
+
+  @override
+  ReplyView crateApiWorkspaceDraftWorkspaceCancelDraftTotpSetup({
+    required String session,
+  }) {
+    totpOrder.add('cancel/$session');
+    totpCancellations.add(session);
+    return const ReplyView(changed: false, effects: [], events: []);
+  }
+
+  @override
+  ReplyView crateApiAccessFileDropped({
+    required String handle,
+    DropContextView? context,
+  }) {
+    totpOrder.add('drop/$handle');
+    totpDrops.add((handle: handle, context: context));
+    final reply = totpDrop;
+    if (reply != null) return reply(context);
+    return super.crateApiAccessFileDropped(handle: handle, context: context);
+  }
 
   void resetDraft() {
     resetMenu();
@@ -59,6 +202,20 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
     reloaded.clear();
     initialStandardFields = const [];
     projectUpdate = null;
+    totpRequests.clear();
+    totpManualRequests.clear();
+    totpConfirmations.clear();
+    totpRefreshes.clear();
+    totpCancellations.clear();
+    totpOrder.clear();
+    totpDrops.clear();
+    totpReceipts.clear();
+    totpRequest = null;
+    totpManualPreview = null;
+    totpRefresh = null;
+    totpConfirmation = null;
+    totpReceipt = null;
+    totpDrop = null;
     workspaceQueries.clear();
     browseReply = null;
     initialWorkspaceScope = const BrowseScopeView(kind: ScopeKindView.all);
@@ -88,6 +245,11 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
     required OutcomeInput outcome,
     required BigInt nowMs,
   }) async {
+    final totp = totpReceipt;
+    if (totp != null) {
+      totpReceipts.add(outcome);
+      return await totp(outcome);
+    }
     final receipt = attachmentReceipt;
     if (receipt == null) {
       return super.crateApiSessionReportEffect(outcome: outcome, nowMs: nowMs);
@@ -292,21 +454,49 @@ DraftView draftProjection(
   bool? canUndo,
   bool? canRedo,
   bool? dirty,
+  bool? hasTotp,
+  String? revision,
 }) => DraftView(
   draftId: draft.draftId,
-  revision: draft.revision,
+  revision: revision ?? draft.revision,
   entryId: draft.entryId,
   groupId: draft.groupId,
   template: draft.template,
   fields: fields ?? draft.fields,
   tags: draft.tags,
-  hasTotp: draft.hasTotp,
+  hasTotp: hasTotp ?? draft.hasTotp,
   attachments: draft.attachments,
   dirty: dirty ?? draft.dirty,
   canUndo: canUndo ?? draft.canUndo,
   canRedo: canRedo ?? draft.canRedo,
   availableStandardFields: available ?? draft.availableStandardFields,
   removedFields: removed ?? draft.removedFields,
+);
+
+TotpPreviewView totpPreview({
+  BigInt? candidate,
+  TotpSetupSourceView source = TotpSetupSourceView.manual,
+  String? issuer = 'Synthetic issuer',
+  String account = 'synthetic-account@example.invalid',
+  String code = '123456',
+  int? validUntilMs,
+  bool replacesExisting = false,
+}) => TotpPreviewView(
+  candidate: candidate ?? BigInt.parse('18446744073709551614'),
+  source: source,
+  issuer: issuer,
+  account: account,
+  digits: 6,
+  period: 30,
+  code: code,
+  validUntilMs: validUntilMs ?? DateTime.now().millisecondsSinceEpoch + 60000,
+  replacesExisting: replacesExisting,
+);
+
+ReplyView totpReply(TotpSetupStatusView status) => ReplyView(
+  changed: false,
+  effects: const [],
+  events: [EventView.totpSetup(status: status)],
 );
 
 DraftFieldView draftField(

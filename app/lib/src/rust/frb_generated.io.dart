@@ -154,6 +154,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DraftView dco_decode_box_autoadd_draft_view(dynamic raw);
 
   @protected
+  DropContextView dco_decode_box_autoadd_drop_context_view(dynamic raw);
+
+  @protected
   FileErrorView dco_decode_box_autoadd_file_error_view(dynamic raw);
 
   @protected
@@ -234,6 +237,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TotpCodeView dco_decode_box_autoadd_totp_code_view(dynamic raw);
+
+  @protected
+  TotpPreviewView dco_decode_box_autoadd_totp_preview_view(dynamic raw);
+
+  @protected
+  TotpSetupStatusView dco_decode_box_autoadd_totp_setup_status_view(
+    dynamic raw,
+  );
 
   @protected
   int dco_decode_box_autoadd_u_16(dynamic raw);
@@ -380,6 +391,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DraftView dco_decode_draft_view(dynamic raw);
+
+  @protected
+  DropContextView dco_decode_drop_context_view(dynamic raw);
 
   @protected
   EffectView dco_decode_effect_view(dynamic raw);
@@ -593,6 +607,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DraftView? dco_decode_opt_box_autoadd_draft_view(dynamic raw);
 
   @protected
+  DropContextView? dco_decode_opt_box_autoadd_drop_context_view(dynamic raw);
+
+  @protected
   FileErrorView? dco_decode_opt_box_autoadd_file_error_view(dynamic raw);
 
   @protected
@@ -798,6 +815,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   TotpCodeView dco_decode_totp_code_view(dynamic raw);
 
   @protected
+  TotpPreviewView dco_decode_totp_preview_view(dynamic raw);
+
+  @protected
+  TotpSetupErrorView dco_decode_totp_setup_error_view(dynamic raw);
+
+  @protected
+  TotpSetupSourceView dco_decode_totp_setup_source_view(dynamic raw);
+
+  @protected
+  TotpSetupStatusView dco_decode_totp_setup_status_view(dynamic raw);
+
+  @protected
   int dco_decode_u_16(dynamic raw);
 
   @protected
@@ -990,6 +1019,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DraftView sse_decode_box_autoadd_draft_view(SseDeserializer deserializer);
 
   @protected
+  DropContextView sse_decode_box_autoadd_drop_context_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   FileErrorView sse_decode_box_autoadd_file_error_view(
     SseDeserializer deserializer,
   );
@@ -1108,6 +1142,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TotpCodeView sse_decode_box_autoadd_totp_code_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  TotpPreviewView sse_decode_box_autoadd_totp_preview_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  TotpSetupStatusView sse_decode_box_autoadd_totp_setup_status_view(
     SseDeserializer deserializer,
   );
 
@@ -1294,6 +1338,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DraftView sse_decode_draft_view(SseDeserializer deserializer);
+
+  @protected
+  DropContextView sse_decode_drop_context_view(SseDeserializer deserializer);
 
   @protected
   EffectView sse_decode_effect_view(SseDeserializer deserializer);
@@ -1555,6 +1602,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DraftView? sse_decode_opt_box_autoadd_draft_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DropContextView? sse_decode_opt_box_autoadd_drop_context_view(
     SseDeserializer deserializer,
   );
 
@@ -1822,6 +1874,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   TotpCodeView sse_decode_totp_code_view(SseDeserializer deserializer);
 
   @protected
+  TotpPreviewView sse_decode_totp_preview_view(SseDeserializer deserializer);
+
+  @protected
+  TotpSetupErrorView sse_decode_totp_setup_error_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  TotpSetupSourceView sse_decode_totp_setup_source_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  TotpSetupStatusView sse_decode_totp_setup_status_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int sse_decode_u_16(SseDeserializer deserializer);
 
   @protected
@@ -2059,6 +2129,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_drop_context_view(
+    DropContextView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_file_error_view(
     FileErrorView self,
     SseSerializer serializer,
@@ -2205,6 +2281,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_totp_code_view(
     TotpCodeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_totp_preview_view(
+    TotpPreviewView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_totp_setup_status_view(
+    TotpSetupStatusView self,
     SseSerializer serializer,
   );
 
@@ -2450,6 +2538,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_draft_view(DraftView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_drop_context_view(
+    DropContextView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_effect_view(EffectView self, SseSerializer serializer);
@@ -2779,6 +2873,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_drop_context_view(
+    DropContextView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_file_error_view(
     FileErrorView? self,
     SseSerializer serializer,
@@ -3095,6 +3195,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_totp_code_view(TotpCodeView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_totp_preview_view(
+    TotpPreviewView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_totp_setup_error_view(
+    TotpSetupErrorView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_totp_setup_source_view(
+    TotpSetupSourceView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_totp_setup_status_view(
+    TotpSetupStatusView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_u_16(int self, SseSerializer serializer);

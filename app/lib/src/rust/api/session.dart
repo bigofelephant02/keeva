@@ -278,6 +278,8 @@ sealed class EventView with _$EventView {
   const factory EventView.attachmentPicker({
     required DraftAttachmentStatusView status,
   }) = EventView_AttachmentPicker;
+  const factory EventView.totpSetup({required TotpSetupStatusView status}) =
+      EventView_TotpSetup;
   const factory EventView.save({required SaveEventView event}) = EventView_Save;
   const factory EventView.recentSaveFailed() = EventView_RecentSaveFailed;
   const factory EventView.created() = EventView_Created;

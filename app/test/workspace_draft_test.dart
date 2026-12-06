@@ -345,31 +345,34 @@ void main() {
       ).first,
     );
     await tapWorkspace(t, 'workspace-draft-totp');
+    await tapWorkspace(t, 'workspace-totp-manual');
     final input = field('workspace-draft-prompt-input');
     expect(t.widget<EditableText>(input).focusNode.hasFocus, isTrue);
     t.view.viewInsets = const FakeViewPadding(bottom: keyboard);
     await t.pumpAndSettle();
-    final done = find.widgetWithText(KButton, '添加');
+    final preview = workspaceKey('workspace-totp-manual-preview');
     expect(t.getBottomRight(input).dy, lessThan(size.height - keyboard));
-    expect(t.getBottomRight(done).dy, lessThan(size.height - keyboard));
-    expect(t.getBottomRight(done).dy, greaterThan(size.height - 2 * keyboard));
-    expect(
-      t.getTopLeft(done).dy -
-          t.getBottomLeft(workspaceKey('workspace-draft-prompt-input')).dy,
-      closeTo(KSpace.lg, 1),
-    );
-    api.projectUpdate = (_, _, _) => throw const DraftIssueView(
-      kind: DraftIssueKindView.invalidTotp,
-      fields: [],
-    );
+    expect(t.getBottomRight(preview).dy, lessThan(size.height - keyboard));
+    expect(preview.hitTestable(), findsOneWidget);
+    api.totpManualPreview = () => throw TotpSetupErrorView.invalidConfig;
     await t.enterText(input, 'invalid-synthetic');
     await t.pump();
-    await t.tap(done);
+    await t.tap(preview);
     await t.pumpAndSettle();
-    final error = find.text('密钥或配置链接格式无效');
-    await t.ensureVisible(error);
-    expect(error.hitTestable(), findsOneWidget);
-    expect(done.hitTestable(), findsOneWidget);
+    expect(t.widget<EditableText>(input).controller.text, 'invalid-synthetic');
+    expect(t.widget<EditableText>(input).focusNode.hasFocus, isTrue);
+    expect(preview.hitTestable(), findsOneWidget);
+    expect(api.totpConfirmations, isEmpty);
+    api.totpManualPreview = () => totpPreview();
+    await t.tap(preview);
+    await t.pumpAndSettle();
+    final confirm = workspaceKey('workspace-totp-confirm');
+    expect(t.getBottomRight(confirm).dy, lessThan(size.height - keyboard));
+    expect(confirm.hitTestable(), findsOneWidget);
+    await t.tap(confirm);
+    await t.pumpAndSettle();
+    expect(api.totpConfirmations, hasLength(1));
+    expect(api.updates, isEmpty);
     expect(t.takeException(), isNull);
   });
 
@@ -1280,18 +1283,30 @@ void main() {
     );
     await mountWorkspace(t, api);
     await tapWorkspace(t, 'workspace-draft-totp');
+    await tapWorkspace(t, 'workspace-totp-manual');
     final input = field('workspace-draft-prompt-input');
     await t.enterText(input, 'synthetic-replacement');
     await t.pump();
-    await t.tap(
-      find.descendant(
-        of: find.byType(KDialogShell),
-        matching: find.widgetWithText(KButton, '更换'),
+    await tapWorkspace(t, 'workspace-totp-manual-preview');
+    expect(api.totpManualRequests, [
+      (
+        session: 'fixture-session',
+        revision: 'fixture-revision-0',
+        input: 'synthetic-replacement',
       ),
-    );
-    await t.pumpAndSettle();
-    expect(api.updates.single.change.kind, DraftChangeKindView.setTotp);
-    expect(api.updates.single.change.text, 'synthetic-replacement');
+    ]);
+    expect(api.totpConfirmations, isEmpty);
+    await tapWorkspace(t, 'workspace-totp-confirm');
+    expect(api.totpConfirmations, [
+      (
+        session: 'fixture-session',
+        revision: 'fixture-revision-0',
+        operation: BigInt.one,
+        candidate: BigInt.parse('18446744073709551614'),
+      ),
+    ]);
+    expect(api.updates, isEmpty);
+    expect(api.current!.hasTotp, isTrue);
     expect(workspaceKey('workspace-draft-prompt-input'), findsNothing);
   });
 

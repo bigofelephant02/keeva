@@ -3552,7 +3552,7 @@ extension EventViewPatterns on EventView {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( EventView_Unlocked value)?  unlocked,TResult Function( EventView_Locked value)?  locked,TResult Function( EventView_ClipboardCleared value)?  clipboardCleared,TResult Function( EventView_ClipboardCopied value)?  clipboardCopied,TResult Function( EventView_ClipboardCopyFailed value)?  clipboardCopyFailed,TResult Function( EventView_WebsiteOpenFailed value)?  websiteOpenFailed,TResult Function( EventView_AttachmentExported value)?  attachmentExported,TResult Function( EventView_AttachmentExportFailed value)?  attachmentExportFailed,TResult Function( EventView_AttachmentPicker value)?  attachmentPicker,TResult Function( EventView_Save value)?  save,TResult Function( EventView_RecentSaveFailed value)?  recentSaveFailed,TResult Function( EventView_Created value)?  created,TResult Function( EventView_CreateFailed value)?  createFailed,TResult Function( EventView_QuickUnlockEnabled value)?  quickUnlockEnabled,TResult Function( EventView_QuickUnlockEnableFailed value)?  quickUnlockEnableFailed,TResult Function( EventView_QuickUnlockDisabled value)?  quickUnlockDisabled,TResult Function( EventView_QuickUnlockFailed value)?  quickUnlockFailed,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( EventView_Unlocked value)?  unlocked,TResult Function( EventView_Locked value)?  locked,TResult Function( EventView_ClipboardCleared value)?  clipboardCleared,TResult Function( EventView_ClipboardCopied value)?  clipboardCopied,TResult Function( EventView_ClipboardCopyFailed value)?  clipboardCopyFailed,TResult Function( EventView_WebsiteOpenFailed value)?  websiteOpenFailed,TResult Function( EventView_AttachmentExported value)?  attachmentExported,TResult Function( EventView_AttachmentExportFailed value)?  attachmentExportFailed,TResult Function( EventView_AttachmentPicker value)?  attachmentPicker,TResult Function( EventView_TotpSetup value)?  totpSetup,TResult Function( EventView_Save value)?  save,TResult Function( EventView_RecentSaveFailed value)?  recentSaveFailed,TResult Function( EventView_Created value)?  created,TResult Function( EventView_CreateFailed value)?  createFailed,TResult Function( EventView_QuickUnlockEnabled value)?  quickUnlockEnabled,TResult Function( EventView_QuickUnlockEnableFailed value)?  quickUnlockEnableFailed,TResult Function( EventView_QuickUnlockDisabled value)?  quickUnlockDisabled,TResult Function( EventView_QuickUnlockFailed value)?  quickUnlockFailed,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case EventView_Unlocked() when unlocked != null:
@@ -3564,7 +3564,8 @@ return clipboardCopyFailed(_that);case EventView_WebsiteOpenFailed() when websit
 return websiteOpenFailed(_that);case EventView_AttachmentExported() when attachmentExported != null:
 return attachmentExported(_that);case EventView_AttachmentExportFailed() when attachmentExportFailed != null:
 return attachmentExportFailed(_that);case EventView_AttachmentPicker() when attachmentPicker != null:
-return attachmentPicker(_that);case EventView_Save() when save != null:
+return attachmentPicker(_that);case EventView_TotpSetup() when totpSetup != null:
+return totpSetup(_that);case EventView_Save() when save != null:
 return save(_that);case EventView_RecentSaveFailed() when recentSaveFailed != null:
 return recentSaveFailed(_that);case EventView_Created() when created != null:
 return created(_that);case EventView_CreateFailed() when createFailed != null:
@@ -3590,7 +3591,7 @@ return quickUnlockFailed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( EventView_Unlocked value)  unlocked,required TResult Function( EventView_Locked value)  locked,required TResult Function( EventView_ClipboardCleared value)  clipboardCleared,required TResult Function( EventView_ClipboardCopied value)  clipboardCopied,required TResult Function( EventView_ClipboardCopyFailed value)  clipboardCopyFailed,required TResult Function( EventView_WebsiteOpenFailed value)  websiteOpenFailed,required TResult Function( EventView_AttachmentExported value)  attachmentExported,required TResult Function( EventView_AttachmentExportFailed value)  attachmentExportFailed,required TResult Function( EventView_AttachmentPicker value)  attachmentPicker,required TResult Function( EventView_Save value)  save,required TResult Function( EventView_RecentSaveFailed value)  recentSaveFailed,required TResult Function( EventView_Created value)  created,required TResult Function( EventView_CreateFailed value)  createFailed,required TResult Function( EventView_QuickUnlockEnabled value)  quickUnlockEnabled,required TResult Function( EventView_QuickUnlockEnableFailed value)  quickUnlockEnableFailed,required TResult Function( EventView_QuickUnlockDisabled value)  quickUnlockDisabled,required TResult Function( EventView_QuickUnlockFailed value)  quickUnlockFailed,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( EventView_Unlocked value)  unlocked,required TResult Function( EventView_Locked value)  locked,required TResult Function( EventView_ClipboardCleared value)  clipboardCleared,required TResult Function( EventView_ClipboardCopied value)  clipboardCopied,required TResult Function( EventView_ClipboardCopyFailed value)  clipboardCopyFailed,required TResult Function( EventView_WebsiteOpenFailed value)  websiteOpenFailed,required TResult Function( EventView_AttachmentExported value)  attachmentExported,required TResult Function( EventView_AttachmentExportFailed value)  attachmentExportFailed,required TResult Function( EventView_AttachmentPicker value)  attachmentPicker,required TResult Function( EventView_TotpSetup value)  totpSetup,required TResult Function( EventView_Save value)  save,required TResult Function( EventView_RecentSaveFailed value)  recentSaveFailed,required TResult Function( EventView_Created value)  created,required TResult Function( EventView_CreateFailed value)  createFailed,required TResult Function( EventView_QuickUnlockEnabled value)  quickUnlockEnabled,required TResult Function( EventView_QuickUnlockEnableFailed value)  quickUnlockEnableFailed,required TResult Function( EventView_QuickUnlockDisabled value)  quickUnlockDisabled,required TResult Function( EventView_QuickUnlockFailed value)  quickUnlockFailed,}){
 final _that = this;
 switch (_that) {
 case EventView_Unlocked():
@@ -3602,7 +3603,8 @@ return clipboardCopyFailed(_that);case EventView_WebsiteOpenFailed():
 return websiteOpenFailed(_that);case EventView_AttachmentExported():
 return attachmentExported(_that);case EventView_AttachmentExportFailed():
 return attachmentExportFailed(_that);case EventView_AttachmentPicker():
-return attachmentPicker(_that);case EventView_Save():
+return attachmentPicker(_that);case EventView_TotpSetup():
+return totpSetup(_that);case EventView_Save():
 return save(_that);case EventView_RecentSaveFailed():
 return recentSaveFailed(_that);case EventView_Created():
 return created(_that);case EventView_CreateFailed():
@@ -3624,7 +3626,7 @@ return quickUnlockFailed(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( EventView_Unlocked value)?  unlocked,TResult? Function( EventView_Locked value)?  locked,TResult? Function( EventView_ClipboardCleared value)?  clipboardCleared,TResult? Function( EventView_ClipboardCopied value)?  clipboardCopied,TResult? Function( EventView_ClipboardCopyFailed value)?  clipboardCopyFailed,TResult? Function( EventView_WebsiteOpenFailed value)?  websiteOpenFailed,TResult? Function( EventView_AttachmentExported value)?  attachmentExported,TResult? Function( EventView_AttachmentExportFailed value)?  attachmentExportFailed,TResult? Function( EventView_AttachmentPicker value)?  attachmentPicker,TResult? Function( EventView_Save value)?  save,TResult? Function( EventView_RecentSaveFailed value)?  recentSaveFailed,TResult? Function( EventView_Created value)?  created,TResult? Function( EventView_CreateFailed value)?  createFailed,TResult? Function( EventView_QuickUnlockEnabled value)?  quickUnlockEnabled,TResult? Function( EventView_QuickUnlockEnableFailed value)?  quickUnlockEnableFailed,TResult? Function( EventView_QuickUnlockDisabled value)?  quickUnlockDisabled,TResult? Function( EventView_QuickUnlockFailed value)?  quickUnlockFailed,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( EventView_Unlocked value)?  unlocked,TResult? Function( EventView_Locked value)?  locked,TResult? Function( EventView_ClipboardCleared value)?  clipboardCleared,TResult? Function( EventView_ClipboardCopied value)?  clipboardCopied,TResult? Function( EventView_ClipboardCopyFailed value)?  clipboardCopyFailed,TResult? Function( EventView_WebsiteOpenFailed value)?  websiteOpenFailed,TResult? Function( EventView_AttachmentExported value)?  attachmentExported,TResult? Function( EventView_AttachmentExportFailed value)?  attachmentExportFailed,TResult? Function( EventView_AttachmentPicker value)?  attachmentPicker,TResult? Function( EventView_TotpSetup value)?  totpSetup,TResult? Function( EventView_Save value)?  save,TResult? Function( EventView_RecentSaveFailed value)?  recentSaveFailed,TResult? Function( EventView_Created value)?  created,TResult? Function( EventView_CreateFailed value)?  createFailed,TResult? Function( EventView_QuickUnlockEnabled value)?  quickUnlockEnabled,TResult? Function( EventView_QuickUnlockEnableFailed value)?  quickUnlockEnableFailed,TResult? Function( EventView_QuickUnlockDisabled value)?  quickUnlockDisabled,TResult? Function( EventView_QuickUnlockFailed value)?  quickUnlockFailed,}){
 final _that = this;
 switch (_that) {
 case EventView_Unlocked() when unlocked != null:
@@ -3636,7 +3638,8 @@ return clipboardCopyFailed(_that);case EventView_WebsiteOpenFailed() when websit
 return websiteOpenFailed(_that);case EventView_AttachmentExported() when attachmentExported != null:
 return attachmentExported(_that);case EventView_AttachmentExportFailed() when attachmentExportFailed != null:
 return attachmentExportFailed(_that);case EventView_AttachmentPicker() when attachmentPicker != null:
-return attachmentPicker(_that);case EventView_Save() when save != null:
+return attachmentPicker(_that);case EventView_TotpSetup() when totpSetup != null:
+return totpSetup(_that);case EventView_Save() when save != null:
 return save(_that);case EventView_RecentSaveFailed() when recentSaveFailed != null:
 return recentSaveFailed(_that);case EventView_Created() when created != null:
 return created(_that);case EventView_CreateFailed() when createFailed != null:
@@ -3661,7 +3664,7 @@ return quickUnlockFailed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  unlocked,TResult Function( LockReasonView reason)?  locked,TResult Function()?  clipboardCleared,TResult Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)?  clipboardCopied,TResult Function()?  clipboardCopyFailed,TResult Function()?  websiteOpenFailed,TResult Function()?  attachmentExported,TResult Function( FileErrorView error)?  attachmentExportFailed,TResult Function( DraftAttachmentStatusView status)?  attachmentPicker,TResult Function( SaveEventView event)?  save,TResult Function()?  recentSaveFailed,TResult Function()?  created,TResult Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)?  createFailed,TResult Function()?  quickUnlockEnabled,TResult Function( QuickUnlockErrorView error)?  quickUnlockEnableFailed,TResult Function()?  quickUnlockDisabled,TResult Function( QuickUnlockErrorView error)?  quickUnlockFailed,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  unlocked,TResult Function( LockReasonView reason)?  locked,TResult Function()?  clipboardCleared,TResult Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)?  clipboardCopied,TResult Function()?  clipboardCopyFailed,TResult Function()?  websiteOpenFailed,TResult Function()?  attachmentExported,TResult Function( FileErrorView error)?  attachmentExportFailed,TResult Function( DraftAttachmentStatusView status)?  attachmentPicker,TResult Function( TotpSetupStatusView status)?  totpSetup,TResult Function( SaveEventView event)?  save,TResult Function()?  recentSaveFailed,TResult Function()?  created,TResult Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)?  createFailed,TResult Function()?  quickUnlockEnabled,TResult Function( QuickUnlockErrorView error)?  quickUnlockEnableFailed,TResult Function()?  quickUnlockDisabled,TResult Function( QuickUnlockErrorView error)?  quickUnlockFailed,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case EventView_Unlocked() when unlocked != null:
 return unlocked();case EventView_Locked() when locked != null:
@@ -3672,7 +3675,8 @@ return clipboardCopyFailed();case EventView_WebsiteOpenFailed() when websiteOpen
 return websiteOpenFailed();case EventView_AttachmentExported() when attachmentExported != null:
 return attachmentExported();case EventView_AttachmentExportFailed() when attachmentExportFailed != null:
 return attachmentExportFailed(_that.error);case EventView_AttachmentPicker() when attachmentPicker != null:
-return attachmentPicker(_that.status);case EventView_Save() when save != null:
+return attachmentPicker(_that.status);case EventView_TotpSetup() when totpSetup != null:
+return totpSetup(_that.status);case EventView_Save() when save != null:
 return save(_that.event);case EventView_RecentSaveFailed() when recentSaveFailed != null:
 return recentSaveFailed();case EventView_Created() when created != null:
 return created();case EventView_CreateFailed() when createFailed != null:
@@ -3698,7 +3702,7 @@ return quickUnlockFailed(_that.error);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  unlocked,required TResult Function( LockReasonView reason)  locked,required TResult Function()  clipboardCleared,required TResult Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)  clipboardCopied,required TResult Function()  clipboardCopyFailed,required TResult Function()  websiteOpenFailed,required TResult Function()  attachmentExported,required TResult Function( FileErrorView error)  attachmentExportFailed,required TResult Function( DraftAttachmentStatusView status)  attachmentPicker,required TResult Function( SaveEventView event)  save,required TResult Function()  recentSaveFailed,required TResult Function()  created,required TResult Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)  createFailed,required TResult Function()  quickUnlockEnabled,required TResult Function( QuickUnlockErrorView error)  quickUnlockEnableFailed,required TResult Function()  quickUnlockDisabled,required TResult Function( QuickUnlockErrorView error)  quickUnlockFailed,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  unlocked,required TResult Function( LockReasonView reason)  locked,required TResult Function()  clipboardCleared,required TResult Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)  clipboardCopied,required TResult Function()  clipboardCopyFailed,required TResult Function()  websiteOpenFailed,required TResult Function()  attachmentExported,required TResult Function( FileErrorView error)  attachmentExportFailed,required TResult Function( DraftAttachmentStatusView status)  attachmentPicker,required TResult Function( TotpSetupStatusView status)  totpSetup,required TResult Function( SaveEventView event)  save,required TResult Function()  recentSaveFailed,required TResult Function()  created,required TResult Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)  createFailed,required TResult Function()  quickUnlockEnabled,required TResult Function( QuickUnlockErrorView error)  quickUnlockEnableFailed,required TResult Function()  quickUnlockDisabled,required TResult Function( QuickUnlockErrorView error)  quickUnlockFailed,}) {final _that = this;
 switch (_that) {
 case EventView_Unlocked():
 return unlocked();case EventView_Locked():
@@ -3709,7 +3713,8 @@ return clipboardCopyFailed();case EventView_WebsiteOpenFailed():
 return websiteOpenFailed();case EventView_AttachmentExported():
 return attachmentExported();case EventView_AttachmentExportFailed():
 return attachmentExportFailed(_that.error);case EventView_AttachmentPicker():
-return attachmentPicker(_that.status);case EventView_Save():
+return attachmentPicker(_that.status);case EventView_TotpSetup():
+return totpSetup(_that.status);case EventView_Save():
 return save(_that.event);case EventView_RecentSaveFailed():
 return recentSaveFailed();case EventView_Created():
 return created();case EventView_CreateFailed():
@@ -3731,7 +3736,7 @@ return quickUnlockFailed(_that.error);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  unlocked,TResult? Function( LockReasonView reason)?  locked,TResult? Function()?  clipboardCleared,TResult? Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)?  clipboardCopied,TResult? Function()?  clipboardCopyFailed,TResult? Function()?  websiteOpenFailed,TResult? Function()?  attachmentExported,TResult? Function( FileErrorView error)?  attachmentExportFailed,TResult? Function( DraftAttachmentStatusView status)?  attachmentPicker,TResult? Function( SaveEventView event)?  save,TResult? Function()?  recentSaveFailed,TResult? Function()?  created,TResult? Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)?  createFailed,TResult? Function()?  quickUnlockEnabled,TResult? Function( QuickUnlockErrorView error)?  quickUnlockEnableFailed,TResult? Function()?  quickUnlockDisabled,TResult? Function( QuickUnlockErrorView error)?  quickUnlockFailed,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  unlocked,TResult? Function( LockReasonView reason)?  locked,TResult? Function()?  clipboardCleared,TResult? Function( ClipboardSourceView source,  ClipboardFieldView field,  BigInt clearAfterMs)?  clipboardCopied,TResult? Function()?  clipboardCopyFailed,TResult? Function()?  websiteOpenFailed,TResult? Function()?  attachmentExported,TResult? Function( FileErrorView error)?  attachmentExportFailed,TResult? Function( DraftAttachmentStatusView status)?  attachmentPicker,TResult? Function( TotpSetupStatusView status)?  totpSetup,TResult? Function( SaveEventView event)?  save,TResult? Function()?  recentSaveFailed,TResult? Function()?  created,TResult? Function( OpenErrorView error,  CreatedKeyFileStateView? keyFile)?  createFailed,TResult? Function()?  quickUnlockEnabled,TResult? Function( QuickUnlockErrorView error)?  quickUnlockEnableFailed,TResult? Function()?  quickUnlockDisabled,TResult? Function( QuickUnlockErrorView error)?  quickUnlockFailed,}) {final _that = this;
 switch (_that) {
 case EventView_Unlocked() when unlocked != null:
 return unlocked();case EventView_Locked() when locked != null:
@@ -3742,7 +3747,8 @@ return clipboardCopyFailed();case EventView_WebsiteOpenFailed() when websiteOpen
 return websiteOpenFailed();case EventView_AttachmentExported() when attachmentExported != null:
 return attachmentExported();case EventView_AttachmentExportFailed() when attachmentExportFailed != null:
 return attachmentExportFailed(_that.error);case EventView_AttachmentPicker() when attachmentPicker != null:
-return attachmentPicker(_that.status);case EventView_Save() when save != null:
+return attachmentPicker(_that.status);case EventView_TotpSetup() when totpSetup != null:
+return totpSetup(_that.status);case EventView_Save() when save != null:
 return save(_that.event);case EventView_RecentSaveFailed() when recentSaveFailed != null:
 return recentSaveFailed();case EventView_Created() when created != null:
 return created();case EventView_CreateFailed() when createFailed != null:
@@ -4199,6 +4205,81 @@ as DraftAttachmentStatusView,
 $DraftAttachmentStatusViewCopyWith<$Res> get status {
 
   return $DraftAttachmentStatusViewCopyWith<$Res>(_self.status, (value) {
+    return _then(_self.copyWith(status: value));
+  });
+}
+}
+
+/// @nodoc
+
+
+class EventView_TotpSetup extends EventView {
+  const EventView_TotpSetup({required this.status}): super._();
+
+
+ final  TotpSetupStatusView status;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EventView_TotpSetupCopyWith<EventView_TotpSetup> get copyWith => _$EventView_TotpSetupCopyWithImpl<EventView_TotpSetup>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EventView_TotpSetup&&(identical(other.status, status) || other.status == status));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,status);
+
+@override
+String toString() {
+  return 'EventView.totpSetup(status: $status)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EventView_TotpSetupCopyWith<$Res> implements $EventViewCopyWith<$Res> {
+  factory $EventView_TotpSetupCopyWith(EventView_TotpSetup value, $Res Function(EventView_TotpSetup) _then) = _$EventView_TotpSetupCopyWithImpl;
+@useResult
+$Res call({
+ TotpSetupStatusView status
+});
+
+
+$TotpSetupStatusViewCopyWith<$Res> get status;
+
+}
+/// @nodoc
+class _$EventView_TotpSetupCopyWithImpl<$Res>
+    implements $EventView_TotpSetupCopyWith<$Res> {
+  _$EventView_TotpSetupCopyWithImpl(this._self, this._then);
+
+  final EventView_TotpSetup _self;
+  final $Res Function(EventView_TotpSetup) _then;
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? status = null,}) {
+  return _then(EventView_TotpSetup(
+status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as TotpSetupStatusView,
+  ));
+}
+
+/// Create a copy of EventView
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$TotpSetupStatusViewCopyWith<$Res> get status {
+
+  return $TotpSetupStatusViewCopyWith<$Res>(_self.status, (value) {
     return _then(_self.copyWith(status: value));
   });
 }

@@ -6,12 +6,14 @@
 import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'session.dart';
 import 'vault.dart';
 import 'workspace_draft.dart';
 import 'workspace_save.dart';
 import 'workspace_structure.dart';
+part 'access.freezed.dart';
 
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`
 
@@ -25,8 +27,11 @@ Future<ReplyView> startAccess({required String appDataDir}) =>
 
 Future<ReplyView> shutdown() => RustLib.instance.api.crateApiAccessShutdown();
 
-Future<ReplyView> fileDropped({required String handle}) =>
-    RustLib.instance.api.crateApiAccessFileDropped(handle: handle);
+ReplyView fileDropped({required String handle, DropContextView? context}) =>
+    RustLib.instance.api.crateApiAccessFileDropped(
+      handle: handle,
+      context: context,
+    );
 
 Future<ReplyView> setQuickUnlock({
   required String id,
@@ -180,6 +185,17 @@ class AccessView {
 }
 
 enum BiometricMethod { touchId, faceId, fingerprint, device, windowsHello }
+
+@freezed
+sealed class DropContextView with _$DropContextView {
+  const DropContextView._();
+
+  const factory DropContextView.access() = DropContextView_Access;
+  const factory DropContextView.totpSetup({
+    required String session,
+    required String revision,
+  }) = DropContextView_TotpSetup;
+}
 
 class VaultSummary {
   final String id;

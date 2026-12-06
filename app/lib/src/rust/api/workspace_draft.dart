@@ -13,8 +13,8 @@ import 'workspace_save.dart';
 import 'workspace_structure.dart';
 part 'workspace_draft.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `project`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`
+// These functions are ignored because they are not marked as `pub`: `project`, `totp_revision`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`
 
 DraftView workspaceBeginDraft({
   required String session,
@@ -80,6 +80,75 @@ ReplyView workspaceDecideDraftAttachment({
   token: token,
   replace: replace,
 );
+
+ReplyView workspaceBeginDraftTotpPickImage({
+  required String session,
+  required String revision,
+}) =>
+    RustLib.instance.api.crateApiWorkspaceDraftWorkspaceBeginDraftTotpPickImage(
+      session: session,
+      revision: revision,
+    );
+
+ReplyView workspaceBeginDraftTotpClipboardImage({
+  required String session,
+  required String revision,
+}) => RustLib.instance.api
+    .crateApiWorkspaceDraftWorkspaceBeginDraftTotpClipboardImage(
+      session: session,
+      revision: revision,
+    );
+
+ReplyView workspaceBeginDraftTotpScreenCapture({
+  required String session,
+  required String revision,
+  int? displayId,
+}) => RustLib.instance.api
+    .crateApiWorkspaceDraftWorkspaceBeginDraftTotpScreenCapture(
+      session: session,
+      revision: revision,
+      displayId: displayId,
+    );
+
+TotpPreviewView workspacePreviewDraftTotpManual({
+  required String session,
+  required String revision,
+  required String input,
+}) =>
+    RustLib.instance.api.crateApiWorkspaceDraftWorkspacePreviewDraftTotpManual(
+      session: session,
+      revision: revision,
+      input: input,
+    );
+
+TotpPreviewView workspaceRefreshDraftTotpPreview({
+  required String session,
+  required String revision,
+  required BigInt candidate,
+}) =>
+    RustLib.instance.api.crateApiWorkspaceDraftWorkspaceRefreshDraftTotpPreview(
+      session: session,
+      revision: revision,
+      candidate: candidate,
+    );
+
+DraftView workspaceConfirmDraftTotpCandidate({
+  required String session,
+  required String revision,
+  required BigInt operation,
+  required BigInt candidate,
+}) => RustLib.instance.api
+    .crateApiWorkspaceDraftWorkspaceConfirmDraftTotpCandidate(
+      session: session,
+      revision: revision,
+      operation: operation,
+      candidate: candidate,
+    );
+
+ReplyView workspaceCancelDraftTotpSetup({required String session}) => RustLib
+    .instance
+    .api
+    .crateApiWorkspaceDraftWorkspaceCancelDraftTotpSetup(session: session);
 
 enum DraftAttachmentStateView { saved, added, replacement }
 
@@ -354,4 +423,101 @@ class DraftView {
           canRedo == other.canRedo &&
           availableStandardFields == other.availableStandardFields &&
           removedFields == other.removedFields;
+}
+
+/// This projection contains a live code, never the configuration URI or seed.
+class TotpPreviewView {
+  final BigInt candidate;
+  final TotpSetupSourceView source;
+  final String? issuer;
+  final String account;
+  final int digits;
+  final int period;
+  final String code;
+  final PlatformInt64 validUntilMs;
+  final bool replacesExisting;
+
+  const TotpPreviewView({
+    required this.candidate,
+    required this.source,
+    this.issuer,
+    required this.account,
+    required this.digits,
+    required this.period,
+    required this.code,
+    required this.validUntilMs,
+    required this.replacesExisting,
+  });
+
+  @override
+  int get hashCode =>
+      candidate.hashCode ^
+      source.hashCode ^
+      issuer.hashCode ^
+      account.hashCode ^
+      digits.hashCode ^
+      period.hashCode ^
+      code.hashCode ^
+      validUntilMs.hashCode ^
+      replacesExisting.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TotpPreviewView &&
+          runtimeType == other.runtimeType &&
+          candidate == other.candidate &&
+          source == other.source &&
+          issuer == other.issuer &&
+          account == other.account &&
+          digits == other.digits &&
+          period == other.period &&
+          code == other.code &&
+          validUntilMs == other.validUntilMs &&
+          replacesExisting == other.replacesExisting;
+}
+
+enum TotpSetupErrorView {
+  staleSession,
+  staleRevision,
+  noDraft,
+  readOnly,
+  busy,
+  saveBlocked,
+  unrecognizedTotp,
+  clipboardEmpty,
+  screenPermissionDenied,
+  screenUnavailable,
+  unsupportedPlatform,
+  fileReadFailed,
+  tooLarge,
+  unsupportedFormat,
+  invalidImage,
+  noQrFound,
+  notOtpAuth,
+  unsupportedHotp,
+  multipleQrCodes,
+  invalidConfig,
+}
+
+enum TotpSetupSourceView {
+  manual,
+  pickImage,
+  dropImage,
+  clipboardImage,
+  screenCapture,
+}
+
+@freezed
+sealed class TotpSetupStatusView with _$TotpSetupStatusView {
+  const TotpSetupStatusView._();
+
+  const factory TotpSetupStatusView.preview({
+    required TotpPreviewView preview,
+  }) = TotpSetupStatusView_Preview;
+  const factory TotpSetupStatusView.cancelled() = TotpSetupStatusView_Cancelled;
+  const factory TotpSetupStatusView.failed({
+    required TotpSetupSourceView source,
+    required TotpSetupErrorView error,
+  }) = TotpSetupStatusView_Failed;
 }

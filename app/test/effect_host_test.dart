@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/platform/platform_channel.dart';
+import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 
@@ -16,6 +17,17 @@ class _Reports extends AccessFixture {
   final claims = <BigInt>[];
   final available = <BigInt>{};
   FutureOr<ReplyView> Function(OutcomeInput)? next;
+  final contextualDrops = <(String, DropContextView?)>[];
+  ReplyView? dropReply;
+
+  @override
+  ReplyView crateApiAccessFileDropped({
+    required String handle,
+    DropContextView? context,
+  }) {
+    contextualDrops.add((handle, context));
+    return dropReply ?? unchanged;
+  }
 
   final ipcEvents = <String>[];
   ReplyView connectedReply = unchanged;
@@ -73,7 +85,9 @@ class _Platform extends PlatformChannel {
     this.peer = const Stream.empty(),
     this.send,
     this.system = const Stream.empty(),
+    this.drops = const Stream.empty(),
   });
+  final Stream<DroppedFile> drops;
   final Stream<void> peer;
   final VoidCallback? send;
   final Stream<String> system;
@@ -83,7 +97,7 @@ class _Platform extends PlatformChannel {
   @override
   Stream<String> systemEvents() => system;
   @override
-  Stream<DroppedFile> fileDrops() => const Stream.empty();
+  Stream<DroppedFile> fileDrops() => drops;
   @override
   Stream<LocalIpcEvent> localIpcEvents() => const Stream.empty();
   @override
@@ -104,6 +118,19 @@ class _Platform extends PlatformChannel {
   Future<bool> openUrl(String url) async {
     calls.add(url);
     return false;
+  }
+}
+
+class _DropHost extends EffectHost {
+  _DropHost(super.platform);
+
+  final tasks = <Future<List<EventView>>>[];
+
+  @override
+  Future<List<EventView>> run(FutureOr<ReplyView> response) {
+    final task = super.run(response);
+    tasks.add(task);
+    return task;
   }
 }
 
@@ -134,10 +161,131 @@ void main() {
     api.available.clear();
     api.systemReports.clear();
     api.next = null;
+    api.contextualDrops.clear();
+    api.dropReply = null;
   });
   tearDown(() {
     debugDefaultTargetPlatformOverride = null;
     messenger.setMockMethodCallHandler(channel, null);
+  });
+
+  test('fileDropped bridge synchronously accepts drop intent', () {
+    final response = fileDropped(
+      handle: 'synthetic-ordered-drop',
+      context: const DropContextView.totpSetup(
+        session: 'synthetic-session',
+        revision: 'opaque-revision',
+      ),
+    );
+    expect(response, isA<ReplyView>());
+  });
+
+  testWidgets('拖入上下文只在当前注册作用域内转发', (t) async {
+    const events = EventChannel('keelune/platform/events');
+    late MockStreamHandlerEventSink sink;
+    messenger.setMockStreamHandler(
+      events,
+      MockStreamHandler.inline(
+        onListen: (_, events) {
+          sink = events;
+        },
+      ),
+    );
+    final instance = EffectHost(const PlatformChannel());
+    addTearDown(instance.dispose);
+    await t.pump();
+    Future<void> drop(String handle) async {
+      sink.success({'event': 'fileDropped', 'handle': handle});
+      await t.pump();
+      await instance.drain();
+    }
+
+    await drop('default');
+    const context = DropContextView.totpSetup(
+      session: 'synthetic-session',
+      revision: 'opaque-revision',
+    );
+    final dispose = instance.pushDropContext(context);
+    await drop('setup');
+    dispose();
+    dispose();
+    await drop('disposed');
+    expect(api.contextualDrops, [
+      ('default', null),
+      ('setup', context),
+      ('disposed', null),
+    ]);
+  });
+
+  test('旧拖入作用域的释放器不清除较新注册', () async {
+    final drops = StreamController<DroppedFile>(sync: true);
+    addTearDown(drops.close);
+    final instance = _DropHost(_Platform(drops: drops.stream));
+    addTearDown(instance.dispose);
+    const older = DropContextView.totpSetup(session: 'a', revision: 'r-a');
+    const newer = DropContextView.totpSetup(session: 'b', revision: 'r-b');
+    final oldTasks = <Future<List<EventView>>>[];
+    final newTasks = <Future<List<EventView>>>[];
+    final releaseOld = instance.pushDropContext(older, onDrop: oldTasks.add);
+    final releaseNew = instance.pushDropContext(newer, onDrop: newTasks.add);
+    releaseOld();
+    releaseOld();
+    drops.add(const DroppedFile('new-owner'));
+    await instance.drain();
+    releaseNew();
+    drops.add(const DroppedFile('default'));
+    await instance.drain();
+    expect(api.contextualDrops, [('new-owner', newer), ('default', null)]);
+    expect(oldTasks, isEmpty);
+    expect(newTasks, hasLength(1));
+    expect(identical(newTasks.single, instance.tasks.first), isTrue);
+  });
+
+  test('拖入观察者收到原 run 任务且等待其原回执', () async {
+    final drops = StreamController<DroppedFile>(sync: true);
+    addTearDown(drops.close);
+    final instance = _DropHost(_Platform(drops: drops.stream));
+    addTearDown(instance.dispose);
+    final pending = Completer<ReplyView>();
+    final reporting = Completer<void>();
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'clipboardReadImage');
+      return Uint8List.fromList([7, 19]);
+    });
+    api.dropReply = reply([
+      EffectView.clipboardReadImage(
+        token: token,
+        maxEdgePx: 1024,
+        maxBytes: BigInt.from(262144),
+      ),
+    ]);
+    api.next = (_) {
+      reporting.complete();
+      return pending.future;
+    };
+    final observed = <Future<List<EventView>>>[];
+    instance.pushDropContext(
+      const DropContextView.access(),
+      onDrop: observed.add,
+    );
+    drops.add(const DroppedFile('opaque-handle'));
+    expect(observed, hasLength(1));
+    expect(identical(observed.single, instance.tasks.single), isTrue);
+    var finished = false;
+    final completion = observed.single.then((events) {
+      finished = true;
+      return events;
+    });
+    await reporting.future;
+    expect(finished, isFalse);
+    const event = EventView.clipboardCleared();
+    pending.complete(
+      const ReplyView(changed: false, effects: [], events: [event]),
+    );
+    expect(await completion, [event]);
+    expect(api.contextualDrops, [
+      ('opaque-handle', const DropContextView.access()),
+    ]);
   });
 
   test('H-05/H-06 图片端口原样转发参数和操作号', () async {
