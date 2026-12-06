@@ -273,8 +273,8 @@ final class ScopedFiles {
     outputs.removeValue(forKey: grant)
   }
 
-  private func publish<T>(at destination: URL, bytes: Data, exclusive: Bool,
-                          receipt: (stat, OpenFileIdentity?) throws -> T) throws -> T {
+  func publish<T>(at destination: URL, bytes: Data, exclusive: Bool,
+                  receipt: (stat, OpenFileIdentity?) throws -> T) throws -> T {
     var published = false
     do {
       let parent = try Self.openDirectory(destination.deletingLastPathComponent())
@@ -325,8 +325,11 @@ final class ScopedFiles {
         return try receipt(output.0, output.1)
       }
     } catch {
-      if published { throw FileOperationError.outcomeUncertain }
-      throw FileOperationError(error)
+      let failure = FileOperationError(error)
+      if published {
+        throw FileOperationError(.outcomeUncertain, systemError: failure.systemError)
+      }
+      throw failure
     }
   }
 
