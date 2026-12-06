@@ -8,15 +8,41 @@ use std::{
 
 use keelune_core::{
     ClipboardClearResult, ClipboardField, ClipboardSource, Core, CreatedFile, CreatedKeyFileState,
-    Effect, Event, FileError, FileIdentity, FileRead, FileSelection, KeychainError, LockReason,
-    OpenError, Outcome, QuickUnlockError, ReadError, Reply, SaveGrant, SystemErrorDetail,
-    SystemErrorDomain, SystemEvent, Zeroizing, close,
+    Effect, Event, FileError, FileIdentity, FileRead, FileSelection, ImageReadError, KeychainError,
+    LockReason, OpenError, Outcome, QuickUnlockError, ReadError, Reply, SaveGrant,
+    SystemErrorDetail, SystemErrorDomain, SystemEvent, Zeroizing, close,
 };
 
 use super::{
     access::BiometricMethod, workspace_draft::DraftAttachmentStatusView,
     workspace_save::SaveEventView,
 };
+
+/// Atomic image receipt failures. No image contents cross in an error message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImageReadErrorView {
+    Empty,
+    TooLarge,
+    PermissionDenied,
+    Cancelled,
+    Unavailable,
+    Unsupported,
+    Failed,
+}
+
+impl From<ImageReadErrorView> for ImageReadError {
+    fn from(value: ImageReadErrorView) -> Self {
+        match value {
+            ImageReadErrorView::Empty => Self::Empty,
+            ImageReadErrorView::TooLarge => Self::TooLarge,
+            ImageReadErrorView::PermissionDenied => Self::PermissionDenied,
+            ImageReadErrorView::Cancelled => Self::Cancelled,
+            ImageReadErrorView::Unavailable => Self::Unavailable,
+            ImageReadErrorView::Unsupported => Self::Unsupported,
+            ImageReadErrorView::Failed => Self::Failed,
+        }
+    }
+}
 
 /// Keychain 操作的失败代码，与 platform_channel.dart 的 PlatformException.code 对应。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -448,6 +474,18 @@ pub enum EffectView {
     BiometricCapability {
         token: u64,
     },
+    ClipboardReadImage {
+        token: u64,
+        max_edge_px: u32,
+        max_bytes: u64,
+    },
+    CaptureScreenImage {
+        token: u64,
+        display_id: Option<u32>,
+        exclude_self: bool,
+        max_edge_px: u32,
+        max_bytes: u64,
+    },
     ClipboardWrite {
         token: u64,
         text: String,
@@ -563,6 +601,28 @@ impl From<Effect> for EffectView {
             Effect::KeychainDelete { token, account } => Self::KeychainDelete { token, account },
             Effect::KeychainList { token } => Self::KeychainList { token },
             Effect::BiometricCapability { token } => Self::BiometricCapability { token },
+            Effect::ClipboardReadImage {
+                token,
+                max_edge_px,
+                max_bytes,
+            } => Self::ClipboardReadImage {
+                token,
+                max_edge_px,
+                max_bytes,
+            },
+            Effect::CaptureScreenImage {
+                token,
+                display_id,
+                exclude_self,
+                max_edge_px,
+                max_bytes,
+            } => Self::CaptureScreenImage {
+                token,
+                display_id,
+                exclude_self,
+                max_edge_px,
+                max_bytes,
+            },
             Effect::ClipboardWrite {
                 token,
                 text,
@@ -743,6 +803,18 @@ pub enum OutcomeInput {
         token: u64,
         method: Option<BiometricMethod>,
     },
+    ClipboardImageRead {
+        token: u64,
+        bytes: Option<Vec<u8>>,
+        error: Option<ImageReadErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    ScreenImageCaptured {
+        token: u64,
+        bytes: Option<Vec<u8>>,
+        error: Option<ImageReadErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
     ClipboardWritten {
         token: u64,
         clipboard_token: Option<String>,
@@ -757,6 +829,21 @@ pub enum OutcomeInput {
         opened: bool,
     },
     Woke,
+}
+
+fn image_receipt(
+    bytes: Option<Vec<u8>>,
+    error: Option<ImageReadErrorView>,
+    system_error: Option<SystemErrorView>,
+    outcome: impl FnOnce(Result<Zeroizing<Vec<u8>>, ImageReadError>) -> Outcome,
+) -> Outcome {
+    let bytes = bytes.map(Zeroizing::new);
+    let result = error.map_or_else(
+        || bytes.ok_or(ImageReadError::Failed),
+        |error| Err(error.into()),
+    );
+    let detail = result.as_ref().err().and(system_error).map(Into::into);
+    outcome(result).with_system_error(detail)
 }
 
 fn file_receipt<T>(
@@ -936,6 +1023,22 @@ impl From<OutcomeInput> for Outcome {
                 token,
                 method: method.map(Into::into),
             },
+            OutcomeInput::ClipboardImageRead {
+                token,
+                bytes,
+                error,
+                system_error,
+            } => image_receipt(bytes, error, system_error, |result| {
+                Self::ClipboardImageRead { token, result }
+            }),
+            OutcomeInput::ScreenImageCaptured {
+                token,
+                bytes,
+                error,
+                system_error,
+            } => image_receipt(bytes, error, system_error, |result| {
+                Self::ScreenImageCaptured { token, result }
+            }),
             OutcomeInput::ClipboardWritten {
                 token,
                 clipboard_token,
@@ -1178,6 +1281,108 @@ pub fn report_system_event(event: SystemEventView) -> ReplyView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn image_effect_views_preserve_atomic_parameters() {
+        assert!(matches!(
+            EffectView::from(Effect::ClipboardReadImage {
+                token: u64::MAX,
+                max_edge_px: 4096,
+                max_bytes: 10_485_760,
+            }),
+            EffectView::ClipboardReadImage {
+                token: u64::MAX,
+                max_edge_px: 4096,
+                max_bytes: 10_485_760,
+            }
+        ));
+        for display_id in [None, Some(u32::MAX)] {
+            assert!(matches!(
+                EffectView::from(Effect::CaptureScreenImage {
+                    token: u64::MAX,
+                    display_id,
+                    exclude_self: true,
+                    max_edge_px: 2048,
+                    max_bytes: 2_097_152,
+                }),
+                EffectView::CaptureScreenImage {
+                    token: u64::MAX,
+                    display_id: actual,
+                    exclude_self: true,
+                    max_edge_px: 2048,
+                    max_bytes: 2_097_152,
+                } if actual == display_id
+            ));
+        }
+    }
+
+    #[test]
+    fn image_outcome_inputs_preserve_bytes_and_failures_without_false_success() {
+        for screen in [false, true] {
+            let input = |bytes, error| {
+                let system_error = Some(SystemErrorView {
+                    domain: SystemErrorDomainView::Posix,
+                    code: 13,
+                });
+                if screen {
+                    OutcomeInput::ScreenImageCaptured {
+                        token: u64::MAX,
+                        bytes,
+                        error,
+                        system_error,
+                    }
+                } else {
+                    OutcomeInput::ClipboardImageRead {
+                        token: u64::MAX,
+                        bytes,
+                        error,
+                        system_error,
+                    }
+                }
+            };
+            let expected = |result| {
+                if screen {
+                    Outcome::ScreenImageCaptured {
+                        token: u64::MAX,
+                        result,
+                    }
+                } else {
+                    Outcome::ClipboardImageRead {
+                        token: u64::MAX,
+                        result,
+                    }
+                }
+            };
+            let success: Outcome = input(Some(vec![0, 255, 13]), None).into();
+            assert!(success == expected(Ok(Zeroizing::new(vec![0, 255, 13]))));
+            assert_eq!(success.system_error(), None);
+            for (view, kind) in [
+                (ImageReadErrorView::Empty, ImageReadError::Empty),
+                (ImageReadErrorView::TooLarge, ImageReadError::TooLarge),
+                (
+                    ImageReadErrorView::PermissionDenied,
+                    ImageReadError::PermissionDenied,
+                ),
+                (ImageReadErrorView::Cancelled, ImageReadError::Cancelled),
+                (ImageReadErrorView::Unavailable, ImageReadError::Unavailable),
+                (ImageReadErrorView::Unsupported, ImageReadError::Unsupported),
+                (ImageReadErrorView::Failed, ImageReadError::Failed),
+            ] {
+                let failure: Outcome = input(Some(vec![1, 2]), Some(view)).into();
+                let (receipt, detail) = failure.into_parts();
+                assert_eq!(receipt, expected(Err(kind)));
+                assert_eq!(
+                    detail,
+                    Some(SystemErrorDetail::new(SystemErrorDomain::Posix, 13))
+                );
+            }
+            let missing: Outcome = input(None, None).into();
+            assert_eq!(
+                missing.into_parts().0,
+                expected(Err(ImageReadError::Failed))
+            );
+        }
+    }
 
     #[test]
     fn outcome_input_maps_system_errors_and_clipboard_cleared() {

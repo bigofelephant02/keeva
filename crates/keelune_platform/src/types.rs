@@ -13,6 +13,18 @@ pub enum ClipboardClearResult {
     Failed,
 }
 
+/// Failure of a bounded image read or single-frame screen capture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImageReadError {
+    Empty,
+    TooLarge,
+    PermissionDenied,
+    Cancelled,
+    Unavailable,
+    Unsupported,
+    Failed,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileIdentity {
     pub scope: String,

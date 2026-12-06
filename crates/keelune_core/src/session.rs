@@ -1613,6 +1613,8 @@ impl Core {
                 }
                 reply.effects.extend(s.wake());
             }),
+            // TODO: Route image receipts to draft candidates when image setup is connected.
+            Outcome::ClipboardImageRead { .. } | Outcome::ScreenImageCaptured { .. } => {}
             _ => unreachable!("file receipts use the owning operation"),
         }
         reply

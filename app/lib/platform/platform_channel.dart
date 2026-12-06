@@ -439,6 +439,38 @@ class PlatformChannel {
     throw PlatformException(code: 'malformedResponse');
   }
 
+  /// 单次读取有界 PNG，不解析图片内容。
+  // TODO: 接入非 macOS 宿主；缺失端口由宿主回报 unsupported。
+  Future<Uint8List> clipboardReadImage({
+    required int maxEdgePx,
+    required int maxBytes,
+  }) async {
+    final bytes = await _methods.invokeMethod<Object?>('clipboardReadImage', {
+      'maxEdgePx': maxEdgePx,
+      'maxBytes': maxBytes,
+    });
+    if (bytes is Uint8List) return bytes;
+    throw PlatformException(code: 'failed');
+  }
+
+  /// 单次采集有界 PNG，不解析图片内容。
+  // TODO: 接入非 macOS 宿主；缺失端口由宿主回报 unsupported。
+  Future<Uint8List> captureScreenImage({
+    int? displayId,
+    required bool excludeSelf,
+    required int maxEdgePx,
+    required int maxBytes,
+  }) async {
+    final bytes = await _methods.invokeMethod<Object?>('captureScreenImage', {
+      'displayId': ?displayId,
+      'excludeSelf': excludeSelf,
+      'maxEdgePx': maxEdgePx,
+      'maxBytes': maxBytes,
+    });
+    if (bytes is Uint8List) return bytes;
+    throw PlatformException(code: 'failed');
+  }
+
   /// 写入本机 Keychain，同 account 覆盖。访问策略标识由 Rust 指定，平台只映射。
   Future<void> keychainPut(String account, Uint8List bytes, String policy) =>
       _methods.invokeMethod<void>('keychainPut', {

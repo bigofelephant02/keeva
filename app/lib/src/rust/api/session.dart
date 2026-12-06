@@ -14,8 +14,8 @@ import 'workspace_save.dart';
 import 'workspace_structure.dart';
 part 'session.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `core`, `file_receipt`, `now_ms_i64`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `core`, `file_receipt`, `image_receipt`, `now_ms_i64`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 CloseReplyView requestClose({
   required String requestId,
@@ -218,6 +218,18 @@ sealed class EffectView with _$EffectView {
       EffectView_KeychainList;
   const factory EffectView.biometricCapability({required BigInt token}) =
       EffectView_BiometricCapability;
+  const factory EffectView.clipboardReadImage({
+    required BigInt token,
+    required int maxEdgePx,
+    required BigInt maxBytes,
+  }) = EffectView_ClipboardReadImage;
+  const factory EffectView.captureScreenImage({
+    required BigInt token,
+    int? displayId,
+    required bool excludeSelf,
+    required int maxEdgePx,
+    required BigInt maxBytes,
+  }) = EffectView_CaptureScreenImage;
   const factory EffectView.clipboardWrite({
     required BigInt token,
     required String text,
@@ -363,6 +375,17 @@ class FileSelectionView {
           writable == other.writable;
 }
 
+/// Atomic image receipt failures. No image contents cross in an error message.
+enum ImageReadErrorView {
+  empty,
+  tooLarge,
+  permissionDenied,
+  cancelled,
+  unavailable,
+  unsupported,
+  failed,
+}
+
 /// Keychain 操作的失败代码，与 platform_channel.dart 的 PlatformException.code 对应。
 enum KeychainErrorView { cancelled, notFound, unavailable, failed }
 
@@ -502,6 +525,18 @@ sealed class OutcomeInput with _$OutcomeInput {
     required BigInt token,
     BiometricMethod? method,
   }) = OutcomeInput_BiometricCapability;
+  const factory OutcomeInput.clipboardImageRead({
+    required BigInt token,
+    Uint8List? bytes,
+    ImageReadErrorView? error,
+    SystemErrorView? systemError,
+  }) = OutcomeInput_ClipboardImageRead;
+  const factory OutcomeInput.screenImageCaptured({
+    required BigInt token,
+    Uint8List? bytes,
+    ImageReadErrorView? error,
+    SystemErrorView? systemError,
+  }) = OutcomeInput_ScreenImageCaptured;
   const factory OutcomeInput.clipboardWritten({
     required BigInt token,
     String? clipboardToken,

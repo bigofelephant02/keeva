@@ -3,8 +3,8 @@ use std::path::Path;
 
 use keelune_platform::{
     BiometricMethod, ClipboardClearResult, CreatedFile, FileError, FileFailure, FileIdentity,
-    FileRead, FileSelection, KeychainError, KeychainFailure, KeychainPolicy, MenuItemState,
-    Platform, SaveGrant, StatusItem, SystemErrorDetail,
+    FileRead, FileSelection, ImageReadError, KeychainError, KeychainFailure, KeychainPolicy,
+    MenuItemState, Platform, SaveGrant, StatusItem, SystemErrorDetail,
 };
 use zeroize::Zeroizing;
 
@@ -48,6 +48,10 @@ pub struct FakePlatform {
     pub next_file_failure: Option<FileFailure>,
     pub next_keychain_failure: Option<KeychainFailure>,
     pub fail_next_clipboard_clear: bool,
+    pub next_clipboard_image: Option<Result<Vec<u8>, ImageReadError>>,
+    pub next_screen_image: Option<Result<Vec<u8>, ImageReadError>>,
+    pub clipboard_image_requests: Vec<(u32, u64)>,
+    pub screen_image_requests: Vec<(Option<u32>, bool, u32, u64)>,
     pub next_system_error: Option<SystemErrorDetail>,
     last_system_error: Option<SystemErrorDetail>,
 }
@@ -106,6 +110,15 @@ impl FakePlatform {
         }
         result
     }
+    fn finish_image(
+        &mut self,
+        result: Result<Vec<u8>, ImageReadError>,
+    ) -> Result<Zeroizing<Vec<u8>>, ImageReadError> {
+        // Inject details on success too, so the dispatcher must reject stray OS detail.
+        self.last_system_error = self.next_system_error.take();
+        result.map(Zeroizing::new)
+    }
+
     pub fn add_file(&mut self, path: &str, bytes: &[u8], writable: bool) {
         self.directories.remove(path);
         self.insert_file(path.to_owned(), bytes, writable);
@@ -503,6 +516,35 @@ impl Platform for FakePlatform {
         } else {
             ClipboardClearResult::OwnerChanged
         }
+    }
+
+    fn clipboard_read_image(
+        &mut self,
+        max_edge_px: u32,
+        max_bytes: u64,
+    ) -> Result<Zeroizing<Vec<u8>>, ImageReadError> {
+        self.clipboard_image_requests.push((max_edge_px, max_bytes));
+        let result = self
+            .next_clipboard_image
+            .take()
+            .unwrap_or(Err(ImageReadError::Empty));
+        self.finish_image(result)
+    }
+
+    fn capture_screen_image(
+        &mut self,
+        display_id: Option<u32>,
+        exclude_self: bool,
+        max_edge_px: u32,
+        max_bytes: u64,
+    ) -> Result<Zeroizing<Vec<u8>>, ImageReadError> {
+        self.screen_image_requests
+            .push((display_id, exclude_self, max_edge_px, max_bytes));
+        let result = self
+            .next_screen_image
+            .take()
+            .unwrap_or(Err(ImageReadError::Unavailable));
+        self.finish_image(result)
     }
 
     fn set_menu_items(&mut self, items: &[MenuItemState]) {

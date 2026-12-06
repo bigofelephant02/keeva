@@ -11,9 +11,9 @@ mod fake;
 
 use fake::FakePlatform;
 use keelune_platform::{
-    BANNED_WORDS, ClipboardClearResult, Effect, FileError, FileFailure, FileRead, KeychainError,
-    KeychainFailure, KeychainPolicy, Outcome, Platform, SystemErrorDetail, SystemErrorDomain,
-    drive_effects, execute_effect,
+    BANNED_WORDS, ClipboardClearResult, Effect, FileError, FileFailure, FileRead, ImageReadError,
+    KeychainError, KeychainFailure, KeychainPolicy, Outcome, Platform, SystemErrorDetail,
+    SystemErrorDomain, drive_effects, execute_effect,
 };
 use std::collections::BTreeSet;
 use zeroize::Zeroizing;
@@ -129,6 +129,18 @@ fn capability_inventory_matches_effects() {
         ClipboardClearIfToken {
             token,
             clipboard_token: String::new(),
+        },
+        ClipboardReadImage {
+            token,
+            max_edge_px: 2048,
+            max_bytes: 4_194_304,
+        },
+        CaptureScreenImage {
+            token,
+            display_id: None,
+            exclude_self: true,
+            max_edge_px: 3072,
+            max_bytes: 8_388_608,
         },
         OpenUrl {
             token,
@@ -345,6 +357,245 @@ fn clipboard_clear_reports_each_result_with_the_request_token() {
             (result == ClipboardClearResult::Failed)
                 .then_some(SystemErrorDetail::new(SystemErrorDomain::Posix, 5))
         );
+    }
+}
+
+#[test]
+fn image_capabilities_have_the_exact_inventory_names() {
+    for (effect, name) in [
+        (
+            Effect::ClipboardReadImage {
+                token: 7,
+                max_edge_px: 2048,
+                max_bytes: 4_194_304,
+            },
+            "clipboardReadImage",
+        ),
+        (
+            Effect::CaptureScreenImage {
+                token: 8,
+                display_id: Some(17),
+                exclude_self: true,
+                max_edge_px: 3072,
+                max_bytes: 8_388_608,
+            },
+            "captureScreenImage",
+        ),
+    ] {
+        assert!(CAPABILITIES.contains(&name));
+        assert_eq!(effect.capability_name(), Some(name));
+    }
+}
+
+#[test]
+fn image_reads_return_bytes_and_tokens_without_changing_request_parameters() {
+    let mut platform = FakePlatform::default();
+    platform.next_clipboard_image = Some(Ok(vec![0, 255, 7, 0]));
+    let (outcome, wake) = execute_effect(
+        &mut platform,
+        Effect::ClipboardReadImage {
+            token: u64::MAX,
+            max_edge_px: 2048,
+            max_bytes: 4_194_304,
+        },
+    );
+    assert_eq!(wake, None);
+    assert_eq!(
+        outcome,
+        Some(Outcome::ClipboardImageRead {
+            token: u64::MAX,
+            result: Ok(Zeroizing::new(vec![0, 255, 7, 0])),
+        })
+    );
+    assert_eq!(platform.clipboard_image_requests, [(2048, 4_194_304)]);
+
+    for (token, display_id, exclude_self) in [(0, None, true), (42, Some(19), false)] {
+        platform.next_screen_image = Some(Ok(vec![13, 0, 250, 1]));
+        let (outcome, wake) = execute_effect(
+            &mut platform,
+            Effect::CaptureScreenImage {
+                token,
+                display_id,
+                exclude_self,
+                max_edge_px: 3072,
+                max_bytes: 8_388_608,
+            },
+        );
+        assert_eq!(wake, None);
+        assert_eq!(
+            outcome,
+            Some(Outcome::ScreenImageCaptured {
+                token,
+                result: Ok(Zeroizing::new(vec![13, 0, 250, 1])),
+            })
+        );
+    }
+    assert_eq!(
+        platform.screen_image_requests,
+        [
+            (None, true, 3072, 8_388_608),
+            (Some(19), false, 3072, 8_388_608)
+        ]
+    );
+}
+
+fn image_receipt(platform: &mut FakePlatform, screen: bool, token: u64) -> Outcome {
+    let effect = if screen {
+        Effect::CaptureScreenImage {
+            token,
+            display_id: None,
+            exclude_self: true,
+            max_edge_px: 3072,
+            max_bytes: 8_388_608,
+        }
+    } else {
+        Effect::ClipboardReadImage {
+            token,
+            max_edge_px: 2048,
+            max_bytes: 4_194_304,
+        }
+    };
+    receipt(platform, effect)
+}
+
+#[test]
+fn image_reads_preserve_each_failure_kind_and_the_request_token() {
+    for error in [
+        ImageReadError::Empty,
+        ImageReadError::TooLarge,
+        ImageReadError::PermissionDenied,
+        ImageReadError::Cancelled,
+        ImageReadError::Unavailable,
+        ImageReadError::Unsupported,
+        ImageReadError::Failed,
+    ] {
+        let mut platform = FakePlatform::default();
+        platform.next_clipboard_image = Some(Err(error));
+        platform.next_screen_image = Some(Err(error));
+        assert_eq!(
+            image_receipt(&mut platform, false, 91),
+            Outcome::ClipboardImageRead {
+                token: 91,
+                result: Err(error),
+            }
+        );
+        assert_eq!(
+            image_receipt(&mut platform, true, 17),
+            Outcome::ScreenImageCaptured {
+                token: 17,
+                result: Err(error),
+            }
+        );
+    }
+}
+
+#[test]
+fn image_receipts_attach_whitelisted_system_detail_only_to_failures() {
+    for screen in [false, true] {
+        let mut platform = FakePlatform::default();
+        platform.next_clipboard_image = Some(Err(ImageReadError::PermissionDenied));
+        platform.next_screen_image = Some(Err(ImageReadError::PermissionDenied));
+        platform.inject_raw_system_error("NSPOSIXErrorDomain", 13);
+        let (outcome, detail) = image_receipt(&mut platform, screen, 35).into_parts();
+        assert_eq!(
+            detail,
+            Some(SystemErrorDetail::new(SystemErrorDomain::Posix, 13))
+        );
+        assert_eq!(
+            outcome,
+            if screen {
+                Outcome::ScreenImageCaptured {
+                    token: 35,
+                    result: Err(ImageReadError::PermissionDenied),
+                }
+            } else {
+                Outcome::ClipboardImageRead {
+                    token: 35,
+                    result: Err(ImageReadError::PermissionDenied),
+                }
+            }
+        );
+
+        platform.next_clipboard_image = Some(Err(ImageReadError::Failed));
+        platform.next_screen_image = Some(Err(ImageReadError::Failed));
+        platform.inject_raw_system_error("UntrustedImageDomain", 77777);
+        assert_eq!(
+            image_receipt(&mut platform, screen, 36).system_error(),
+            None
+        );
+
+        platform.next_clipboard_image = Some(Ok(vec![0, 255, 7]));
+        platform.next_screen_image = Some(Ok(vec![0, 255, 7]));
+        platform.inject_raw_system_error("NSCocoaErrorDomain", 22);
+        assert_eq!(
+            image_receipt(&mut platform, screen, 37).system_error(),
+            None
+        );
+
+        platform.next_clipboard_image = Some(Err(ImageReadError::Failed));
+        platform.next_screen_image = Some(Err(ImageReadError::Failed));
+        assert_eq!(
+            image_receipt(&mut platform, screen, 38).system_error(),
+            None
+        );
+    }
+}
+
+#[test]
+fn image_debug_output_contains_only_operation_names_in_both_formats() {
+    for (effect, expected) in [
+        (
+            Effect::ClipboardReadImage {
+                token: 991122,
+                max_edge_px: 2048,
+                max_bytes: 4_194_304,
+            },
+            "Effect(\"clipboardReadImage\")",
+        ),
+        (
+            Effect::CaptureScreenImage {
+                token: 991122,
+                display_id: Some(773344),
+                exclude_self: true,
+                max_edge_px: 3072,
+                max_bytes: 8_388_608,
+            },
+            "Effect(\"captureScreenImage\")",
+        ),
+    ] {
+        assert_eq!(format!("{effect:?}"), expected);
+        assert_eq!(
+            format!("{effect:#?}")
+                .chars()
+                .filter(|character| !character.is_whitespace() && *character != ',')
+                .collect::<String>(),
+            expected
+        );
+    }
+
+    let bytes = Zeroizing::new(b"synthetic-image-sensitive-sentinel".to_vec());
+    for (outcome, expected) in [
+        (
+            Outcome::ClipboardImageRead {
+                token: 991122,
+                result: Ok(bytes.clone()),
+            },
+            "ClipboardImageRead",
+        ),
+        (
+            Outcome::ScreenImageCaptured {
+                token: 991122,
+                result: Ok(bytes),
+            },
+            "ScreenImageCaptured",
+        ),
+    ] {
+        assert_eq!(format!("{outcome:?}"), expected);
+        assert_eq!(format!("{outcome:#?}"), expected);
+        let with_detail =
+            outcome.with_system_error(Some(SystemErrorDetail::new(SystemErrorDomain::Posix, 13)));
+        assert_eq!(format!("{with_detail:?}"), expected);
+        assert_eq!(format!("{with_detail:#?}"), expected);
     }
 }
 

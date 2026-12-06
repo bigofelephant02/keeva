@@ -3456,6 +3456,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ImageReadErrorView dco_decode_box_autoadd_image_read_error_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_image_read_error_view(raw);
+  }
+
+  @protected
   KdfKindView dco_decode_box_autoadd_kdf_kind_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_kdf_kind_view(raw);
@@ -4177,40 +4183,54 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 17:
         return EffectView_BiometricCapability(token: dco_decode_u_64(raw[1]));
       case 18:
+        return EffectView_ClipboardReadImage(
+          token: dco_decode_u_64(raw[1]),
+          maxEdgePx: dco_decode_u_32(raw[2]),
+          maxBytes: dco_decode_u_64(raw[3]),
+        );
+      case 19:
+        return EffectView_CaptureScreenImage(
+          token: dco_decode_u_64(raw[1]),
+          displayId: dco_decode_opt_box_autoadd_u_32(raw[2]),
+          excludeSelf: dco_decode_bool(raw[3]),
+          maxEdgePx: dco_decode_u_32(raw[4]),
+          maxBytes: dco_decode_u_64(raw[5]),
+        );
+      case 20:
         return EffectView_ClipboardWrite(
           token: dco_decode_u_64(raw[1]),
           text: dco_decode_String(raw[2]),
           concealed: dco_decode_bool(raw[3]),
         );
-      case 19:
+      case 21:
         return EffectView_ClipboardClearIfToken(
           token: dco_decode_u_64(raw[1]),
           clipboardToken: dco_decode_String(raw[2]),
         );
-      case 20:
+      case 22:
         return EffectView_OpenUrl(
           token: dco_decode_u_64(raw[1]),
           url: dco_decode_String(raw[2]),
         );
-      case 21:
+      case 23:
         return EffectView_RevealInFileManager(
           reference: dco_decode_String(raw[1]),
         );
-      case 22:
+      case 24:
         return EffectView_SetMenuItems(
           items: dco_decode_list_menu_item_view(raw[1]),
         );
-      case 23:
+      case 25:
         return EffectView_SetStatusItem(
           item: dco_decode_opt_box_autoadd_status_item_view(raw[1]),
         );
-      case 24:
-        return EffectView_ActivateWindow();
-      case 25:
-        return EffectView_HideWindow();
       case 26:
-        return EffectView_RequestApplicationTermination();
+        return EffectView_ActivateWindow();
       case 27:
+        return EffectView_HideWindow();
+      case 28:
+        return EffectView_RequestApplicationTermination();
+      case 29:
         return EffectView_WakeAt(atMs: dco_decode_u_64(raw[1]));
       default:
         throw Exception("unreachable");
@@ -4440,6 +4460,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   IdleTimeoutView dco_decode_idle_timeout_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return IdleTimeoutView.values[raw as int];
+  }
+
+  @protected
+  ImageReadErrorView dco_decode_image_read_error_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ImageReadErrorView.values[raw as int];
   }
 
   @protected
@@ -4842,6 +4868,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ImageReadErrorView? dco_decode_opt_box_autoadd_image_read_error_view(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_image_read_error_view(raw);
+  }
+
+  @protected
   KdfKindView? dco_decode_opt_box_autoadd_kdf_kind_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_kdf_kind_view(raw);
@@ -5107,22 +5143,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           method: dco_decode_opt_box_autoadd_biometric_method(raw[2]),
         );
       case 15:
+        return OutcomeInput_ClipboardImageRead(
+          token: dco_decode_u_64(raw[1]),
+          bytes: dco_decode_opt_list_prim_u_8_strict(raw[2]),
+          error: dco_decode_opt_box_autoadd_image_read_error_view(raw[3]),
+          systemError: dco_decode_opt_box_autoadd_system_error_view(raw[4]),
+        );
+      case 16:
+        return OutcomeInput_ScreenImageCaptured(
+          token: dco_decode_u_64(raw[1]),
+          bytes: dco_decode_opt_list_prim_u_8_strict(raw[2]),
+          error: dco_decode_opt_box_autoadd_image_read_error_view(raw[3]),
+          systemError: dco_decode_opt_box_autoadd_system_error_view(raw[4]),
+        );
+      case 17:
         return OutcomeInput_ClipboardWritten(
           token: dco_decode_u_64(raw[1]),
           clipboardToken: dco_decode_opt_String(raw[2]),
         );
-      case 16:
+      case 18:
         return OutcomeInput_ClipboardCleared(
           token: dco_decode_u_64(raw[1]),
           result: dco_decode_clipboard_clear_result_view(raw[2]),
           systemError: dco_decode_opt_box_autoadd_system_error_view(raw[3]),
         );
-      case 17:
+      case 19:
         return OutcomeInput_UrlOpened(
           token: dco_decode_u_64(raw[1]),
           opened: dco_decode_bool(raw[2]),
         );
-      case 18:
+      case 20:
         return OutcomeInput_Woke();
       default:
         throw Exception("unreachable");
@@ -5994,6 +6044,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_i_64(deserializer));
+  }
+
+  @protected
+  ImageReadErrorView sse_decode_box_autoadd_image_read_error_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_image_read_error_view(deserializer));
   }
 
   @protected
@@ -6880,6 +6938,28 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         return EffectView_BiometricCapability(token: var_token);
       case 18:
         var var_token = sse_decode_u_64(deserializer);
+        var var_maxEdgePx = sse_decode_u_32(deserializer);
+        var var_maxBytes = sse_decode_u_64(deserializer);
+        return EffectView_ClipboardReadImage(
+          token: var_token,
+          maxEdgePx: var_maxEdgePx,
+          maxBytes: var_maxBytes,
+        );
+      case 19:
+        var var_token = sse_decode_u_64(deserializer);
+        var var_displayId = sse_decode_opt_box_autoadd_u_32(deserializer);
+        var var_excludeSelf = sse_decode_bool(deserializer);
+        var var_maxEdgePx = sse_decode_u_32(deserializer);
+        var var_maxBytes = sse_decode_u_64(deserializer);
+        return EffectView_CaptureScreenImage(
+          token: var_token,
+          displayId: var_displayId,
+          excludeSelf: var_excludeSelf,
+          maxEdgePx: var_maxEdgePx,
+          maxBytes: var_maxBytes,
+        );
+      case 20:
+        var var_token = sse_decode_u_64(deserializer);
         var var_text = sse_decode_String(deserializer);
         var var_concealed = sse_decode_bool(deserializer);
         return EffectView_ClipboardWrite(
@@ -6887,35 +6967,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           text: var_text,
           concealed: var_concealed,
         );
-      case 19:
+      case 21:
         var var_token = sse_decode_u_64(deserializer);
         var var_clipboardToken = sse_decode_String(deserializer);
         return EffectView_ClipboardClearIfToken(
           token: var_token,
           clipboardToken: var_clipboardToken,
         );
-      case 20:
+      case 22:
         var var_token = sse_decode_u_64(deserializer);
         var var_url = sse_decode_String(deserializer);
         return EffectView_OpenUrl(token: var_token, url: var_url);
-      case 21:
+      case 23:
         var var_reference = sse_decode_String(deserializer);
         return EffectView_RevealInFileManager(reference: var_reference);
-      case 22:
+      case 24:
         var var_items = sse_decode_list_menu_item_view(deserializer);
         return EffectView_SetMenuItems(items: var_items);
-      case 23:
+      case 25:
         var var_item = sse_decode_opt_box_autoadd_status_item_view(
           deserializer,
         );
         return EffectView_SetStatusItem(item: var_item);
-      case 24:
-        return EffectView_ActivateWindow();
-      case 25:
-        return EffectView_HideWindow();
       case 26:
-        return EffectView_RequestApplicationTermination();
+        return EffectView_ActivateWindow();
       case 27:
+        return EffectView_HideWindow();
+      case 28:
+        return EffectView_RequestApplicationTermination();
+      case 29:
         var var_atMs = sse_decode_u_64(deserializer);
         return EffectView_WakeAt(atMs: var_atMs);
       default:
@@ -7178,6 +7258,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
     return IdleTimeoutView.values[inner];
+  }
+
+  @protected
+  ImageReadErrorView sse_decode_image_read_error_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return ImageReadErrorView.values[inner];
   }
 
   @protected
@@ -7815,6 +7904,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ImageReadErrorView? sse_decode_opt_box_autoadd_image_read_error_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_image_read_error_view(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   KdfKindView? sse_decode_opt_box_autoadd_kdf_kind_view(
     SseDeserializer deserializer,
   ) {
@@ -8319,12 +8421,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         );
       case 15:
         var var_token = sse_decode_u_64(deserializer);
+        var var_bytes = sse_decode_opt_list_prim_u_8_strict(deserializer);
+        var var_error = sse_decode_opt_box_autoadd_image_read_error_view(
+          deserializer,
+        );
+        var var_systemError = sse_decode_opt_box_autoadd_system_error_view(
+          deserializer,
+        );
+        return OutcomeInput_ClipboardImageRead(
+          token: var_token,
+          bytes: var_bytes,
+          error: var_error,
+          systemError: var_systemError,
+        );
+      case 16:
+        var var_token = sse_decode_u_64(deserializer);
+        var var_bytes = sse_decode_opt_list_prim_u_8_strict(deserializer);
+        var var_error = sse_decode_opt_box_autoadd_image_read_error_view(
+          deserializer,
+        );
+        var var_systemError = sse_decode_opt_box_autoadd_system_error_view(
+          deserializer,
+        );
+        return OutcomeInput_ScreenImageCaptured(
+          token: var_token,
+          bytes: var_bytes,
+          error: var_error,
+          systemError: var_systemError,
+        );
+      case 17:
+        var var_token = sse_decode_u_64(deserializer);
         var var_clipboardToken = sse_decode_opt_String(deserializer);
         return OutcomeInput_ClipboardWritten(
           token: var_token,
           clipboardToken: var_clipboardToken,
         );
-      case 16:
+      case 18:
         var var_token = sse_decode_u_64(deserializer);
         var var_result = sse_decode_clipboard_clear_result_view(deserializer);
         var var_systemError = sse_decode_opt_box_autoadd_system_error_view(
@@ -8335,11 +8467,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           result: var_result,
           systemError: var_systemError,
         );
-      case 17:
+      case 19:
         var var_token = sse_decode_u_64(deserializer);
         var var_opened = sse_decode_bool(deserializer);
         return OutcomeInput_UrlOpened(token: var_token, opened: var_opened);
-      case 18:
+      case 20:
         return OutcomeInput_Woke();
       default:
         throw UnimplementedError('');
@@ -9259,6 +9391,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_image_read_error_view(
+    ImageReadErrorView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_image_read_error_view(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_kdf_kind_view(
     KdfKindView self,
     SseSerializer serializer,
@@ -10070,12 +10211,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case EffectView_BiometricCapability(token: final token):
         sse_encode_i_32(17, serializer);
         sse_encode_u_64(token, serializer);
+      case EffectView_ClipboardReadImage(
+        token: final token,
+        maxEdgePx: final maxEdgePx,
+        maxBytes: final maxBytes,
+      ):
+        sse_encode_i_32(18, serializer);
+        sse_encode_u_64(token, serializer);
+        sse_encode_u_32(maxEdgePx, serializer);
+        sse_encode_u_64(maxBytes, serializer);
+      case EffectView_CaptureScreenImage(
+        token: final token,
+        displayId: final displayId,
+        excludeSelf: final excludeSelf,
+        maxEdgePx: final maxEdgePx,
+        maxBytes: final maxBytes,
+      ):
+        sse_encode_i_32(19, serializer);
+        sse_encode_u_64(token, serializer);
+        sse_encode_opt_box_autoadd_u_32(displayId, serializer);
+        sse_encode_bool(excludeSelf, serializer);
+        sse_encode_u_32(maxEdgePx, serializer);
+        sse_encode_u_64(maxBytes, serializer);
       case EffectView_ClipboardWrite(
         token: final token,
         text: final text,
         concealed: final concealed,
       ):
-        sse_encode_i_32(18, serializer);
+        sse_encode_i_32(20, serializer);
         sse_encode_u_64(token, serializer);
         sse_encode_String(text, serializer);
         sse_encode_bool(concealed, serializer);
@@ -10083,30 +10246,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         token: final token,
         clipboardToken: final clipboardToken,
       ):
-        sse_encode_i_32(19, serializer);
+        sse_encode_i_32(21, serializer);
         sse_encode_u_64(token, serializer);
         sse_encode_String(clipboardToken, serializer);
       case EffectView_OpenUrl(token: final token, url: final url):
-        sse_encode_i_32(20, serializer);
+        sse_encode_i_32(22, serializer);
         sse_encode_u_64(token, serializer);
         sse_encode_String(url, serializer);
       case EffectView_RevealInFileManager(reference: final reference):
-        sse_encode_i_32(21, serializer);
+        sse_encode_i_32(23, serializer);
         sse_encode_String(reference, serializer);
       case EffectView_SetMenuItems(items: final items):
-        sse_encode_i_32(22, serializer);
+        sse_encode_i_32(24, serializer);
         sse_encode_list_menu_item_view(items, serializer);
       case EffectView_SetStatusItem(item: final item):
-        sse_encode_i_32(23, serializer);
+        sse_encode_i_32(25, serializer);
         sse_encode_opt_box_autoadd_status_item_view(item, serializer);
       case EffectView_ActivateWindow():
-        sse_encode_i_32(24, serializer);
-      case EffectView_HideWindow():
-        sse_encode_i_32(25, serializer);
-      case EffectView_RequestApplicationTermination():
         sse_encode_i_32(26, serializer);
-      case EffectView_WakeAt(atMs: final atMs):
+      case EffectView_HideWindow():
         sse_encode_i_32(27, serializer);
+      case EffectView_RequestApplicationTermination():
+        sse_encode_i_32(28, serializer);
+      case EffectView_WakeAt(atMs: final atMs):
+        sse_encode_i_32(29, serializer);
         sse_encode_u_64(atMs, serializer);
     }
   }
@@ -10317,6 +10480,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   void sse_encode_idle_timeout_view(
     IdleTimeoutView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_image_read_error_view(
+    ImageReadErrorView self,
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
@@ -10907,6 +11079,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_image_read_error_view(
+    ImageReadErrorView? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_image_read_error_view(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_kdf_kind_view(
     KdfKindView? self,
     SseSerializer serializer,
@@ -11339,11 +11524,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_i_32(14, serializer);
         sse_encode_u_64(token, serializer);
         sse_encode_opt_box_autoadd_biometric_method(method, serializer);
+      case OutcomeInput_ClipboardImageRead(
+        token: final token,
+        bytes: final bytes,
+        error: final error,
+        systemError: final systemError,
+      ):
+        sse_encode_i_32(15, serializer);
+        sse_encode_u_64(token, serializer);
+        sse_encode_opt_list_prim_u_8_strict(bytes, serializer);
+        sse_encode_opt_box_autoadd_image_read_error_view(error, serializer);
+        sse_encode_opt_box_autoadd_system_error_view(systemError, serializer);
+      case OutcomeInput_ScreenImageCaptured(
+        token: final token,
+        bytes: final bytes,
+        error: final error,
+        systemError: final systemError,
+      ):
+        sse_encode_i_32(16, serializer);
+        sse_encode_u_64(token, serializer);
+        sse_encode_opt_list_prim_u_8_strict(bytes, serializer);
+        sse_encode_opt_box_autoadd_image_read_error_view(error, serializer);
+        sse_encode_opt_box_autoadd_system_error_view(systemError, serializer);
       case OutcomeInput_ClipboardWritten(
         token: final token,
         clipboardToken: final clipboardToken,
       ):
-        sse_encode_i_32(15, serializer);
+        sse_encode_i_32(17, serializer);
         sse_encode_u_64(token, serializer);
         sse_encode_opt_String(clipboardToken, serializer);
       case OutcomeInput_ClipboardCleared(
@@ -11351,16 +11558,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         result: final result,
         systemError: final systemError,
       ):
-        sse_encode_i_32(16, serializer);
+        sse_encode_i_32(18, serializer);
         sse_encode_u_64(token, serializer);
         sse_encode_clipboard_clear_result_view(result, serializer);
         sse_encode_opt_box_autoadd_system_error_view(systemError, serializer);
       case OutcomeInput_UrlOpened(token: final token, opened: final opened):
-        sse_encode_i_32(17, serializer);
+        sse_encode_i_32(19, serializer);
         sse_encode_u_64(token, serializer);
         sse_encode_bool(opened, serializer);
       case OutcomeInput_Woke():
-        sse_encode_i_32(18, serializer);
+        sse_encode_i_32(20, serializer);
     }
   }
 

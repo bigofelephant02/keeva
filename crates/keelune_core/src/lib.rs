@@ -30,9 +30,9 @@ pub use kdbx::{
 pub use kdbx::{KdfKind, inspect_kdf};
 pub use keelune_platform::{
     BiometricMethod, ClipboardClearResult, CloseScope, CreatedFile, Effect, FileError, FileFailure,
-    FileIdentity, FileRead, FileSelection, KeychainError, KeychainFailure, KeychainPolicy,
-    LocalIpcEvent, MenuItemState, Outcome, SaveGrant, SystemErrorDetail, SystemErrorDomain,
-    SystemEvent, Token,
+    FileIdentity, FileRead, FileSelection, ImageReadError, KeychainError, KeychainFailure,
+    KeychainPolicy, LocalIpcEvent, MenuItemState, Outcome, SaveGrant, SystemErrorDetail,
+    SystemErrorDomain, SystemEvent, Token,
 };
 pub use recent::{MAX_RECENT_VAULTS, UnavailableReason};
 pub use session::access::{
