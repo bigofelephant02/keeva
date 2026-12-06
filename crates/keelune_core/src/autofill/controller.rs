@@ -84,6 +84,12 @@ impl Service {
                 });
                 if !preserved {
                     self.runtime.invalidate(core, now, reply);
+                    if let Some(save) = verified
+                        .as_ref()
+                        .filter(|save| save.epoch == epoch && open == Some(save.new_snapshot))
+                    {
+                        self.runtime.recovered_web_save(core, save, now, reply);
+                    }
                 }
             }
             if self.open.is_none() && open.is_some() {

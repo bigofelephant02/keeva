@@ -21,6 +21,62 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
     clientIds: [],
   );
 
+  // Web TOTP bind: tests supply the Rust projection. Phase, gate and match
+  // rules stay in Rust. The mock only records the submitted intents.
+  WebTotpBindView? webTotpBind;
+  final webTotpConfirmations = <WebTotpBindConfirmInput>[];
+  final webTotpCancels = <String>[];
+  final webTotpDismisses = <String>[];
+  final webTotpReadbackRetries = <({String session, String bindId})>[];
+  ReplyView Function(WebTotpBindConfirmInput)? webTotpConfirm;
+  ReplyView Function(String session, String bindId)? webTotpReadbackRetry;
+
+  void resetWebTotp() {
+    webTotpBind = null;
+    webTotpConfirmations.clear();
+    webTotpCancels.clear();
+    webTotpDismisses.clear();
+    webTotpReadbackRetries.clear();
+    webTotpConfirm = null;
+    webTotpReadbackRetry = null;
+  }
+
+  @override
+  WebTotpBindView? crateApiAutofillAutofillWebTotpBindView() => webTotpBind;
+
+  @override
+  ReplyView crateApiAutofillAutofillConfirmWebTotpBind({
+    required WebTotpBindConfirmInput input,
+  }) {
+    webTotpConfirmations.add(input);
+    return webTotpConfirm?.call(input) ?? changed;
+  }
+
+  @override
+  ReplyView crateApiAutofillAutofillCancelWebTotpBind({
+    required String bindId,
+  }) {
+    webTotpCancels.add(bindId);
+    return changed;
+  }
+
+  @override
+  ReplyView crateApiAutofillAutofillDismissWebTotpBind({
+    required String bindId,
+  }) {
+    webTotpDismisses.add(bindId);
+    return changed;
+  }
+
+  @override
+  ReplyView crateApiWorkspaceSaveWorkspaceRetryWebTotpReadback({
+    required String session,
+    required String bindId,
+  }) {
+    webTotpReadbackRetries.add((session: session, bindId: bindId));
+    return webTotpReadbackRetry?.call(session, bindId) ?? changed;
+  }
+
   int appearanceSyncs = 0;
 
   @override

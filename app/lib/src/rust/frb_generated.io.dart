@@ -267,6 +267,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   VaultSummary dco_decode_box_autoadd_vault_summary(dynamic raw);
 
   @protected
+  WebTotpBindConfirmInput dco_decode_box_autoadd_web_totp_bind_confirm_input(
+    dynamic raw,
+  );
+
+  @protected
+  WebTotpBindView dco_decode_box_autoadd_web_totp_bind_view(dynamic raw);
+
+  @protected
   WorkspaceAttachmentPreviewView
   dco_decode_box_autoadd_workspace_attachment_preview_view(dynamic raw);
 
@@ -531,6 +539,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<VaultSummary> dco_decode_list_vault_summary(dynamic raw);
 
   @protected
+  List<WebTotpBindEntryView> dco_decode_list_web_totp_bind_entry_view(
+    dynamic raw,
+  );
+
+  @protected
   List<WorkspaceAttachmentView> dco_decode_list_workspace_attachment_view(
     dynamic raw,
   );
@@ -699,6 +712,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   VaultSummary? dco_decode_opt_box_autoadd_vault_summary(dynamic raw);
 
   @protected
+  WebTotpBindView? dco_decode_opt_box_autoadd_web_totp_bind_view(dynamic raw);
+
+  @protected
   WorkspaceAttachmentPreviewView?
   dco_decode_opt_box_autoadd_workspace_attachment_preview_view(dynamic raw);
 
@@ -846,6 +862,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VaultSummary dco_decode_vault_summary(dynamic raw);
+
+  @protected
+  WebTotpBindConfirmInput dco_decode_web_totp_bind_confirm_input(dynamic raw);
+
+  @protected
+  WebTotpBindEntryView dco_decode_web_totp_bind_entry_view(dynamic raw);
+
+  @protected
+  WebTotpBindErrorView dco_decode_web_totp_bind_error_view(dynamic raw);
+
+  @protected
+  WebTotpBindPhaseView dco_decode_web_totp_bind_phase_view(dynamic raw);
+
+  @protected
+  WebTotpBindTargetInput dco_decode_web_totp_bind_target_input(dynamic raw);
+
+  @protected
+  WebTotpBindView dco_decode_web_totp_bind_view(dynamic raw);
+
+  @protected
+  WebTotpMatchLevelView dco_decode_web_totp_match_level_view(dynamic raw);
 
   @protected
   WorkspaceAttachmentPreviewView dco_decode_workspace_attachment_preview_view(
@@ -1174,6 +1211,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VaultSummary sse_decode_box_autoadd_vault_summary(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  WebTotpBindConfirmInput sse_decode_box_autoadd_web_totp_bind_confirm_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  WebTotpBindView sse_decode_box_autoadd_web_totp_bind_view(
     SseDeserializer deserializer,
   );
 
@@ -1516,6 +1563,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<WebTotpBindEntryView> sse_decode_list_web_totp_bind_entry_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<WorkspaceAttachmentView> sse_decode_list_workspace_attachment_view(
     SseDeserializer deserializer,
   );
@@ -1722,6 +1774,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  WebTotpBindView? sse_decode_opt_box_autoadd_web_totp_bind_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   WorkspaceAttachmentPreviewView?
   sse_decode_opt_box_autoadd_workspace_attachment_preview_view(
     SseDeserializer deserializer,
@@ -1913,6 +1970,39 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VaultSummary sse_decode_vault_summary(SseDeserializer deserializer);
+
+  @protected
+  WebTotpBindConfirmInput sse_decode_web_totp_bind_confirm_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  WebTotpBindEntryView sse_decode_web_totp_bind_entry_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  WebTotpBindErrorView sse_decode_web_totp_bind_error_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  WebTotpBindPhaseView sse_decode_web_totp_bind_phase_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  WebTotpBindTargetInput sse_decode_web_totp_bind_target_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  WebTotpBindView sse_decode_web_totp_bind_view(SseDeserializer deserializer);
+
+  @protected
+  WebTotpMatchLevelView sse_decode_web_totp_match_level_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   WorkspaceAttachmentPreviewView sse_decode_workspace_attachment_preview_view(
@@ -2317,6 +2407,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_vault_summary(
     VaultSummary self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_web_totp_bind_confirm_input(
+    WebTotpBindConfirmInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_web_totp_bind_view(
+    WebTotpBindView self,
     SseSerializer serializer,
   );
 
@@ -2759,6 +2861,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_web_totp_bind_entry_view(
+    List<WebTotpBindEntryView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_workspace_attachment_view(
     List<WorkspaceAttachmentView> self,
     SseSerializer serializer,
@@ -3011,6 +3119,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_web_totp_bind_view(
+    WebTotpBindView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_workspace_attachment_preview_view(
     WorkspaceAttachmentPreviewView? self,
     SseSerializer serializer,
@@ -3243,6 +3357,48 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_vault_summary(VaultSummary self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_web_totp_bind_confirm_input(
+    WebTotpBindConfirmInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_web_totp_bind_entry_view(
+    WebTotpBindEntryView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_web_totp_bind_error_view(
+    WebTotpBindErrorView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_web_totp_bind_phase_view(
+    WebTotpBindPhaseView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_web_totp_bind_target_input(
+    WebTotpBindTargetInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_web_totp_bind_view(
+    WebTotpBindView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_web_totp_match_level_view(
+    WebTotpMatchLevelView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_workspace_attachment_preview_view(

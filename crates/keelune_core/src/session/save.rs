@@ -775,6 +775,17 @@ impl State {
         vault.structure_history.state(vault.snapshot, version)
     }
 
+    /// True only while Core holds the unresolved save of this exact web TOTP bind.
+    pub(crate) fn web_totp_bind_unresolved(&self, bind_id: &str) -> bool {
+        self.pending_save.as_ref().is_some_and(|pending| {
+            pending.is_unresolved()
+                && matches!(
+                    &pending.operation,
+                    Operation::WebTotpBind(op) if op.bind_id == bind_id
+                )
+        })
+    }
+
     pub(super) fn save_in_progress(&self) -> bool {
         self.pending_save.is_some()
             || self

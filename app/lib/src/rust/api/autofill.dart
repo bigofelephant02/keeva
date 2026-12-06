@@ -6,13 +6,15 @@
 import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
 import 'session.dart';
 import 'workspace_draft.dart';
 import 'workspace_save.dart';
 import 'workspace_structure.dart';
+part 'autofill.freezed.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 AutofillView autofillView() =>
     RustLib.instance.api.crateApiAutofillAutofillView();
@@ -59,6 +61,25 @@ ReplyView autofillLocalDisconnected({
   connectionId: connectionId,
   nowMs: nowMs,
 );
+
+WebTotpBindView? autofillWebTotpBindView() =>
+    RustLib.instance.api.crateApiAutofillAutofillWebTotpBindView();
+
+ReplyView autofillConfirmWebTotpBind({
+  required WebTotpBindConfirmInput input,
+}) => RustLib.instance.api.crateApiAutofillAutofillConfirmWebTotpBind(
+  input: input,
+);
+
+ReplyView autofillCancelWebTotpBind({required String bindId}) => RustLib
+    .instance
+    .api
+    .crateApiAutofillAutofillCancelWebTotpBind(bindId: bindId);
+
+ReplyView autofillDismissWebTotpBind({required String bindId}) => RustLib
+    .instance
+    .api
+    .crateApiAutofillAutofillDismissWebTotpBind(bindId: bindId);
 
 enum AutofillIssueView { secureStore, connection }
 
@@ -116,3 +137,222 @@ class AutofillView {
           pairing == other.pairing &&
           clientIds == other.clientIds;
 }
+
+class WebTotpBindConfirmInput {
+  final String bindId;
+  final WebTotpBindTargetInput target;
+  final bool overwriteConfirmed;
+  final bool crossSiteConfirmed;
+
+  const WebTotpBindConfirmInput({
+    required this.bindId,
+    required this.target,
+    required this.overwriteConfirmed,
+    required this.crossSiteConfirmed,
+  });
+
+  @override
+  int get hashCode =>
+      bindId.hashCode ^
+      target.hashCode ^
+      overwriteConfirmed.hashCode ^
+      crossSiteConfirmed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WebTotpBindConfirmInput &&
+          runtimeType == other.runtimeType &&
+          bindId == other.bindId &&
+          target == other.target &&
+          overwriteConfirmed == other.overwriteConfirmed &&
+          crossSiteConfirmed == other.crossSiteConfirmed;
+}
+
+class WebTotpBindEntryView {
+  final String entryId;
+  final String groupId;
+  final String title;
+  final String username;
+  final WebTotpMatchLevelView matchLevel;
+  final bool requiresOverwriteConfirm;
+  final bool requiresCrossSiteConfirm;
+
+  const WebTotpBindEntryView({
+    required this.entryId,
+    required this.groupId,
+    required this.title,
+    required this.username,
+    required this.matchLevel,
+    required this.requiresOverwriteConfirm,
+    required this.requiresCrossSiteConfirm,
+  });
+
+  @override
+  int get hashCode =>
+      entryId.hashCode ^
+      groupId.hashCode ^
+      title.hashCode ^
+      username.hashCode ^
+      matchLevel.hashCode ^
+      requiresOverwriteConfirm.hashCode ^
+      requiresCrossSiteConfirm.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WebTotpBindEntryView &&
+          runtimeType == other.runtimeType &&
+          entryId == other.entryId &&
+          groupId == other.groupId &&
+          title == other.title &&
+          username == other.username &&
+          matchLevel == other.matchLevel &&
+          requiresOverwriteConfirm == other.requiresOverwriteConfirm &&
+          requiresCrossSiteConfirm == other.requiresCrossSiteConfirm;
+}
+
+enum WebTotpBindErrorView {
+  unsupported,
+  unavailable,
+  busy,
+  denied,
+  cancelled,
+  timeout,
+  readOnly,
+  draftActive,
+  saveBlocked,
+  invalidUpload,
+  tooLarge,
+  unsupportedFormat,
+  invalidImage,
+  noQrFound,
+  notOtpAuth,
+  unsupportedHotp,
+  multipleQrCodes,
+  invalidConfig,
+  saveFailed,
+  readbackUncertain,
+}
+
+@freezed
+sealed class WebTotpBindPhaseView with _$WebTotpBindPhaseView {
+  const WebTotpBindPhaseView._();
+
+  const factory WebTotpBindPhaseView.pendingConfirm() =
+      WebTotpBindPhaseView_PendingConfirm;
+  const factory WebTotpBindPhaseView.saving() = WebTotpBindPhaseView_Saving;
+  const factory WebTotpBindPhaseView.readbackUncertain() =
+      WebTotpBindPhaseView_ReadbackUncertain;
+  const factory WebTotpBindPhaseView.completed({
+    required String entryId,
+    required String groupId,
+    bool? filled,
+  }) = WebTotpBindPhaseView_Completed;
+  const factory WebTotpBindPhaseView.failed({
+    required WebTotpBindErrorView error,
+  }) = WebTotpBindPhaseView_Failed;
+}
+
+@freezed
+sealed class WebTotpBindTargetInput with _$WebTotpBindTargetInput {
+  const WebTotpBindTargetInput._();
+
+  const factory WebTotpBindTargetInput.existing({required String entryId}) =
+      WebTotpBindTargetInput_Existing;
+  const factory WebTotpBindTargetInput.newLogin({
+    required String title,
+    required String username,
+    required String url,
+  }) = WebTotpBindTargetInput_NewLogin;
+}
+
+/// Safe projection of one web TOTP bind. The otpauth secret never crosses.
+class WebTotpBindView {
+  final String bindId;
+  final String requestId;
+  final String session;
+  final String pageUrl;
+  final String topOrigin;
+  final String frameOrigin;
+  final bool crossSiteIframe;
+  final String? issuer;
+  final String account;
+  final int digits;
+  final int period;
+  final String? currentCode;
+  final PlatformInt64? validUntilMs;
+  final String prefillTitle;
+  final String prefillUsername;
+  final String prefillUrl;
+  final List<WebTotpBindEntryView> entries;
+  final WebTotpBindPhaseView phase;
+
+  const WebTotpBindView({
+    required this.bindId,
+    required this.requestId,
+    required this.session,
+    required this.pageUrl,
+    required this.topOrigin,
+    required this.frameOrigin,
+    required this.crossSiteIframe,
+    this.issuer,
+    required this.account,
+    required this.digits,
+    required this.period,
+    this.currentCode,
+    this.validUntilMs,
+    required this.prefillTitle,
+    required this.prefillUsername,
+    required this.prefillUrl,
+    required this.entries,
+    required this.phase,
+  });
+
+  @override
+  int get hashCode =>
+      bindId.hashCode ^
+      requestId.hashCode ^
+      session.hashCode ^
+      pageUrl.hashCode ^
+      topOrigin.hashCode ^
+      frameOrigin.hashCode ^
+      crossSiteIframe.hashCode ^
+      issuer.hashCode ^
+      account.hashCode ^
+      digits.hashCode ^
+      period.hashCode ^
+      currentCode.hashCode ^
+      validUntilMs.hashCode ^
+      prefillTitle.hashCode ^
+      prefillUsername.hashCode ^
+      prefillUrl.hashCode ^
+      entries.hashCode ^
+      phase.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WebTotpBindView &&
+          runtimeType == other.runtimeType &&
+          bindId == other.bindId &&
+          requestId == other.requestId &&
+          session == other.session &&
+          pageUrl == other.pageUrl &&
+          topOrigin == other.topOrigin &&
+          frameOrigin == other.frameOrigin &&
+          crossSiteIframe == other.crossSiteIframe &&
+          issuer == other.issuer &&
+          account == other.account &&
+          digits == other.digits &&
+          period == other.period &&
+          currentCode == other.currentCode &&
+          validUntilMs == other.validUntilMs &&
+          prefillTitle == other.prefillTitle &&
+          prefillUsername == other.prefillUsername &&
+          prefillUrl == other.prefillUrl &&
+          entries == other.entries &&
+          phase == other.phase;
+}
+
+enum WebTotpMatchLevelView { host, site, manual }

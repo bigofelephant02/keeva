@@ -947,12 +947,24 @@ fn c_23_failed_and_uncertain_save_never_release_totp() {
             .expect("C-23 failed save must preserve its public recovery bind view");
         if uncertain {
             assert!(
-                matches!(view.phase, WebTotpBindPhase::ReadbackUncertain),
+                matches!(
+                    view.phase,
+                    WebTotpBindPhase::Failed {
+                        error: WebTotpBindError::ReadbackUncertain
+                    }
+                ),
                 "C-23 uncertain publication is not completed"
             );
             assert!(
                 f.core.save_block_kind() == Some(save::SaveBlockKind::OutcomeUncertain),
                 "C-23 uncertain publication blocks later saves"
+            );
+            assert!(
+                matches!(
+                    f.core.retry_web_totp_readback(&session, &bind_id),
+                    Err(save::Error::OutcomeUncertain)
+                ),
+                "non-retryable uncertain save must reject readback retry"
             );
         } else {
             assert!(
@@ -1601,7 +1613,12 @@ fn assert_terminal_view_time_bounds(f: &Fixture, bind_id: &str, uncertain: bool)
             "terminal time query keeps its result identity"
         );
         let expected_phase = if uncertain {
-            matches!(view.phase, WebTotpBindPhase::ReadbackUncertain)
+            matches!(
+                view.phase,
+                WebTotpBindPhase::Failed {
+                    error: WebTotpBindError::ReadbackUncertain
+                }
+            )
         } else {
             matches!(view.phase, WebTotpBindPhase::Completed { .. })
         };
@@ -1674,4 +1691,242 @@ fn c_23_uncertain_safe_view_survives_request_end_without_code_until_actual_idle(
     let wake = f.core.report(Outcome::Woke, NOW + 60_000);
     drive(&f.core, &mut f.platform, wake, NOW + 60_000);
     assert_terminal_view_time_bounds(&f, &bind_id, true);
+}
+
+fn unresolved_bind_readback(
+    f: &mut Fixture,
+    bind_id: &str,
+    entry: &str,
+    published: bool,
+    now: u64,
+) {
+    let mut save = SaveDriver::new(
+        f.core
+            .confirm_web_totp_bind(confirm(bind_id, entry, false, false)),
+    );
+    let read = save.until_file_effect(f, now);
+    save.execute(f, read, now);
+    let replace = save.until_file_effect(f, now);
+    assert!(
+        matches!(replace, Effect::AtomicReplace { .. }),
+        "readback recovery fixture reaches its atomic publication"
+    );
+    if published {
+        // A normal publication plus a failed first readback remains uncertain to the caller.
+        save.execute(f, replace, now);
+    } else {
+        let Effect::AtomicReplace { token, .. } = replace else {
+            unreachable!();
+        };
+        assert!(f.core.claim_effect(token));
+        // The atomic provider reports ambiguity but the synthetic source remains original.
+        let receipt = f.core.report(
+            Outcome::FileReplaced {
+                token,
+                result: Err(FileError::OutcomeUncertain),
+            },
+            now,
+        );
+        save.effects.extend(receipt.effects);
+    }
+    let readback = save.until_file_effect(f, now);
+    let Effect::ReadFile { token, .. } = readback else {
+        panic!("expected first published readback");
+    };
+    let unreadable = f.core.report(
+        Outcome::FileRead {
+            token,
+            result: Err(FileError::Io),
+        },
+        now,
+    );
+    save.effects.extend(unreadable.effects);
+    save.finish(f, now);
+    let view = f
+        .core
+        .web_totp_bind_view(now as i64)
+        .expect("unresolved save exposes its retained bind recovery result");
+    assert!(
+        view.bind_id == bind_id && matches!(view.phase, WebTotpBindPhase::ReadbackUncertain),
+        "failed first readback must remain recoverable through the public bind identity"
+    );
+}
+
+fn drive_readback_only(f: &mut Fixture, reply: Reply, now: u64) -> bool {
+    let mut effects: VecDeque<Effect> = reply.effects.into();
+    let mut read_requested = false;
+    let mut closed = false;
+    let mut bind_changed = false;
+    while let Some(effect) = effects.pop_front() {
+        assert!(
+            !matches!(
+                effect,
+                Effect::AtomicReplace { .. } | Effect::WriteNewFile { .. }
+            ),
+            "readback retry must not publish another database candidate"
+        );
+        read_requested |= matches!(effect, Effect::ReadFile { .. });
+        closed |= matches!(effect, Effect::LocalIpcClose { .. });
+        if let Some(outcome) = run_effect(&f.core, &mut f.platform, effect).0 {
+            let reported = f.core.report(outcome, now);
+            bind_changed |= reported
+                .events
+                .iter()
+                .any(|event| matches!(event, Event::WebTotpBindChanged));
+            effects.extend(reported.effects);
+        }
+    }
+    assert!(
+        read_requested,
+        "readback retry must authenticate the current source through the file capability"
+    );
+    assert!(
+        bind_changed,
+        "authenticated recovery receipt must notify UI that the bind result changed"
+    );
+    closed
+}
+
+fn assert_only_plain_recovery_frames(client: &mut Client, platform: &mut FakePlatform) -> bool {
+    let mut invalidated = false;
+    while platform
+        .sent_frames
+        .iter()
+        .any(|(recipient, _)| recipient == &client.connection_id)
+    {
+        let response = client.read(platform);
+        assert!(
+            response["type"] == "invalidate" && response.get("preserveRequestId").is_none(),
+            "readback recovery may only send ordinary invalidation, never a new web TOTP response"
+        );
+        invalidated = true;
+    }
+    invalidated
+}
+
+#[test]
+fn c_23_retry_web_totp_readback_published_completes_without_browser_release() {
+    let (mut f, session, entry) = fixture();
+    let mut client = Client::pair(&mut f);
+    let bind_id = upload(&mut f, &mut client, 51);
+    unresolved_bind_readback(&mut f, &bind_id, &entry, true, client.now);
+    assert_no_release(&mut client, &mut f.platform);
+    let old_query = client.exchange(&mut f, password_request("query", 52));
+    assert!(
+        old_query["type"] == "candidates",
+        "ordinary query can use the old committed snapshot during readback recovery"
+    );
+    assert!(
+        matches!(
+            f.core
+                .retry_web_totp_readback(&session, "synthetic-wrong-bind"),
+            Err(save::Error::Stale)
+        ),
+        "readback retry must reject the wrong public bind identity"
+    );
+    let retry = f
+        .core
+        .retry_web_totp_readback(&session, &bind_id)
+        .expect("published unresolved bind must support public authenticated readback retry");
+    let closed = drive_readback_only(&mut f, retry, client.now);
+    let invalidated = assert_only_plain_recovery_frames(&mut client, &mut f.platform);
+    assert!(
+        closed || invalidated,
+        "published recovery must normally revoke the old browser grants"
+    );
+    let view = f
+        .core
+        .web_totp_bind_view(NOW as i64)
+        .expect("authenticated published recovery retains a safe completed result");
+    assert!(
+        matches!(
+            view.phase,
+            WebTotpBindPhase::Completed {
+                filled: Some(false),
+                ..
+            }
+        ),
+        "published recovery must complete without requesting another browser fill"
+    );
+    assert!(
+        view.current_code.is_none() && view.valid_until_ms.is_none(),
+        "published recovery result must not expose a current TOTP code"
+    );
+    let code = f
+        .core
+        .workspace_read_totp(&session, &entry, NOW as i64)
+        .unwrap()
+        .expect("authenticated published recovery commits its stored TOTP");
+    assert!(
+        code.code.as_str() == "94287082",
+        "published recovery commits the independent RFC TOTP vector"
+    );
+    let mut stale_release = password_request("release", 52);
+    stale_release["entryToken"] = old_query["items"][0]["entryToken"].clone();
+    let stale = client.send(&f, stale_release);
+    drive(&f.core, &mut f.platform, stale, client.now);
+    while f
+        .platform
+        .sent_frames
+        .iter()
+        .any(|(recipient, _)| recipient == &client.connection_id)
+    {
+        let response = client.read(&mut f.platform);
+        assert!(
+            response["type"] == "error" && response.get("fields").is_none(),
+            "published recovery must reject every old ordinary query grant without releasing fields"
+        );
+    }
+}
+
+#[test]
+fn c_23_retry_web_totp_readback_original_fails_without_browser_release() {
+    let (mut f, session, entry) = fixture();
+    let mut client = Client::pair(&mut f);
+    let original = Zeroizing::new(f.platform.file_bytes(VAULT).unwrap().to_vec());
+    let bind_id = upload(&mut f, &mut client, 53);
+    unresolved_bind_readback(&mut f, &bind_id, &entry, false, client.now);
+    assert_no_release(&mut client, &mut f.platform);
+    assert!(
+        matches!(
+            f.core
+                .retry_web_totp_readback(&session, "synthetic-wrong-bind"),
+            Err(save::Error::Stale)
+        ),
+        "original readback retry must reject the wrong public bind identity"
+    );
+    let retry = f
+        .core
+        .retry_web_totp_readback(&session, &bind_id)
+        .expect("original unresolved bind must support public authenticated readback retry");
+    drive_readback_only(&mut f, retry, client.now);
+    assert_only_plain_recovery_frames(&mut client, &mut f.platform);
+    let view = f
+        .core
+        .web_totp_bind_view(NOW as i64)
+        .expect("authenticated original recovery retains a safe failed result");
+    assert!(
+        matches!(
+            view.phase,
+            WebTotpBindPhase::Failed {
+                error: WebTotpBindError::SaveFailed
+            }
+        ),
+        "authenticated original source means the bind save definitively failed"
+    );
+    assert!(
+        view.current_code.is_none() && view.valid_until_ms.is_none(),
+        "original recovery failure must not expose a current TOTP code"
+    );
+    assert!(
+        f.platform.file_bytes(VAULT) == Some(original.as_slice()),
+        "original recovery must not replace the source"
+    );
+    assert!(
+        f.core
+            .workspace_read_totp(&session, &entry, NOW as i64)
+            .unwrap()
+            .is_none(),
+        "original recovery must not commit the unconfirmed TOTP candidate"
+    );
 }

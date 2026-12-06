@@ -143,6 +143,16 @@ pub fn workspace_reload_after_save_block(session: String) -> Result<ReplyView, D
     Ok(core().reload_after_save_block(&session)?.into())
 }
 
+/// Retry only the authenticated readback of one unresolved web TOTP bind.
+/// Core never writes again. A wrong bind id returns `Expired`.
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_retry_web_totp_readback(
+    session: String,
+    bind_id: String,
+) -> Result<ReplyView, DraftSaveIssueView> {
+    Ok(core().retry_web_totp_readback(&session, &bind_id)?.into())
+}
+
 pub struct CredentialKeyFileSelectionView {
     pub reference: u64,
     pub display_name: String,
@@ -153,6 +163,11 @@ pub enum SaveEventView {
         issue: DraftSaveIssueView,
     },
     Saved {
+        entry_id: String,
+        group_id: String,
+    },
+    WebTotpSaved {
+        bind_id: String,
         entry_id: String,
         group_id: String,
     },
@@ -187,10 +202,16 @@ impl From<save::Event> for SaveEventView {
             save::Event::Failed(issue) => Self::Failed {
                 issue: issue.into(),
             },
-            // The legacy UI receives the actual certified save result. Wave B4
-            // exposes bind identity/status through its dedicated safe view.
-            save::Event::Saved { entry, group }
-            | save::Event::WebTotpSaved { entry, group, .. } => Self::Saved {
+            save::Event::Saved { entry, group } => Self::Saved {
+                entry_id: entry,
+                group_id: group,
+            },
+            save::Event::WebTotpSaved {
+                bind_id,
+                entry,
+                group,
+            } => Self::WebTotpSaved {
+                bind_id,
                 entry_id: entry,
                 group_id: group,
             },
@@ -489,6 +510,29 @@ mod tests {
         for issue in others {
             assert!(!draft_save_issue_retryable(*issue));
         }
+    }
+
+    #[test]
+    fn web_totp_saved_event_keeps_bind_identity_and_plain_saved_stays_plain() {
+        use super::SaveEventView as View;
+        use keelune_core::save::Event;
+        let bound = View::from(Event::WebTotpSaved {
+            bind_id: "synthetic-bind".into(),
+            entry: "synthetic-entry".into(),
+            group: "synthetic-group".into(),
+        });
+        assert!(matches!(
+            bound,
+            View::WebTotpSaved { bind_id, entry_id, group_id }
+                if bind_id == "synthetic-bind"
+                    && entry_id == "synthetic-entry"
+                    && group_id == "synthetic-group"
+        ));
+        let plain = View::from(Event::Saved {
+            entry: "synthetic-entry".into(),
+            group: "synthetic-group".into(),
+        });
+        assert!(matches!(plain, View::Saved { .. }));
     }
 
     #[test]

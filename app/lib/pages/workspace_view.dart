@@ -66,6 +66,7 @@ class _WorkspaceState extends State<Workspace> {
   _StructureRequest? _structureRequest;
   FocusNode? _structureOrigin;
   late final StreamSubscription<void> _saveBlockUpdates;
+  late final StreamSubscription<EventView> _webTotpSavedUpdates;
   SaveBlockKindView? _saveBlock;
   LibrarySettingsView? _publishedSettings;
   bool _undoBusy = false;
@@ -86,6 +87,7 @@ class _WorkspaceState extends State<Workspace> {
     super.initState();
     _initialize();
     _saveBlock = saveBlockKind();
+    _webTotpSavedUpdates = widget.host.events.listen(_onHostEvent);
     _saveBlockUpdates = widget.host.changes.listen((_) {
       if (!mounted) return;
       final block = saveBlockKind();
@@ -105,6 +107,14 @@ class _WorkspaceState extends State<Workspace> {
         }
       }
     });
+  }
+
+  // W-09: 网页绑定验证码保存后，立即刷新列表和同条目详情。
+  void _onHostEvent(EventView event) {
+    if (!mounted || _start == null) return;
+    if (event is EventView_Save && event.event is SaveEventView_WebTotpSaved) {
+      _refreshSnapshot();
+    }
   }
 
   void _initialize() {
@@ -621,6 +631,7 @@ class _WorkspaceState extends State<Workspace> {
 
     setState(() {
       _draft = null;
+      _readerRefresh = Object();
       _savedEntryId = entry;
       if (openDestination) openGroup();
       _read(focusedEntry: entry);
@@ -688,6 +699,7 @@ class _WorkspaceState extends State<Workspace> {
   @override
   void dispose() {
     _saveBlockUpdates.cancel();
+    _webTotpSavedUpdates.cancel();
     _debounce?.cancel();
     _searchFocus.dispose();
     _drawerFocus.dispose();

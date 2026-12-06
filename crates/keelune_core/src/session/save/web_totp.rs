@@ -114,6 +114,23 @@ impl WebTotpBindOperation {
 }
 
 impl Core {
+    /// Retry only the authenticated readback of one unresolved bind. Never issue another write.
+    pub fn retry_web_totp_readback(&self, session: &str, bind_id: &str) -> Result<Reply, Error> {
+        self.with(|state| {
+            super::save_workspace(state, session)?;
+            let pending = state.pending_save.as_ref().ok_or(Error::Stale)?;
+            if !pending.is_unresolved() {
+                return Err(Error::Busy);
+            }
+            if !matches!(&pending.operation, Operation::WebTotpBind(operation) if operation.bind_id == bind_id) {
+                return Err(Error::Stale);
+            }
+            self.retry_save(state, session, |operation| {
+                matches!(operation, Operation::WebTotpBind(operation) if operation.bind_id == bind_id)
+            })?.ok_or(Error::Stale)
+        })
+    }
+
     pub(in crate::session) fn start_web_totp_save(
         &self,
         state: &mut State,
