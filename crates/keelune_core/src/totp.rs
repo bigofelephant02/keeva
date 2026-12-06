@@ -1,4 +1,5 @@
 //! Parse and calculate time-based one-time passwords (RFC 6238).
+pub mod qr;
 use hmac::{Hmac, KeyInit, Mac};
 use sha1::Sha1;
 use sha2::{Sha256, Sha512};
@@ -182,6 +183,30 @@ fn base32(encoded: &[u8]) -> Option<Zeroizing<Vec<u8>>> {
         }
     }
     (!seed.is_empty() && bits <= 4 && pending == 0).then_some(seed)
+}
+
+/// Extract preview fields only after the shared configuration rules accept the URI.
+pub(crate) fn preview_metadata(uri: &str) -> Option<(Option<String>, String, u8, u32)> {
+    let config = Config::parse(uri)?;
+    let (label, query) = uri.strip_prefix("otpauth://totp/")?.split_once('?')?;
+    let label = percent_decode(label)?;
+    let label = std::str::from_utf8(&label).ok()?;
+    let (label_issuer, account) = match label.split_once(':') {
+        Some((issuer, account)) => (Some(issuer.to_owned()), account.to_owned()),
+        None => (None, label.to_owned()),
+    };
+    let query_issuer = query.split('&').find_map(|pair| {
+        let (key, value) = pair.split_once('=')?;
+        (key == "issuer").then_some(value)
+    });
+    let issuer = match query_issuer {
+        Some(value) => {
+            let value = percent_decode(value)?;
+            Some(std::str::from_utf8(&value).ok()?.to_owned())
+        }
+        None => label_issuer,
+    };
+    Some((issuer, account, config.digits, config.period))
 }
 
 pub(super) fn accepts_configuration(uri: &str) -> bool {

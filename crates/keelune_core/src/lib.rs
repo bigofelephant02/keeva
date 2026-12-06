@@ -12,7 +12,7 @@ mod settings;
 mod storage;
 mod strength;
 mod template;
-mod totp;
+pub mod totp;
 mod url;
 mod view;
 
