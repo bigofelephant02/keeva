@@ -60,7 +60,8 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | 新文件 | `writeNewFile(grant, bytes)` 使用临时授权原子创建并同步文件。目标已存在时拒绝写入。成功后返回持久引用、身份和显示名。新建库和导出附件共用此操作。`discardSaveGrant(grant)` 释放未消费的授权。 |
 | 安全存储 | `keychainPut` 按传入的访问策略存储字节。`biometryCurrentSet` 要求当前生物识别集合。重新登记失效的生物识别条目时，按需先删后写。`whenUnlockedThisDeviceOnly` 要求设备已解锁。该策略只存于本机，同一策略下原子更新现有条目。`keychainGet` 按系统策略读取。空提示语禁止认证界面。非空提示语用于调用方明确请求的认证。`keychainDelete` 删除指定条目。`keychainList` 只列出本应用条目的键，不读内容或触发验证。 |
 | 身份验证 | `biometricCapability` 查询当前可用方式，不发起验证。 |
-| 剪贴板 | `clipboardWrite(text, concealed)` 返回所有权标识。敏感写入只留在本机。`clipboardClearIfToken(token)` 只清除所有权标识仍匹配的内容。宿主按原请求回报已清除、所有者已变化或平台失败。 |
+| 剪贴板 | `clipboardWrite(text, concealed)` 返回所有权标识。敏感写入只留在本机。`clipboardClearIfToken(token)` 只清除所有权标识仍匹配的内容。宿主按原请求回报已清除、所有者已变化或平台失败。新增 `clipboardReadImage(maxEdgePx, maxBytes)` 单次读取图片并返回有界 PNG；转换前核对图像尺寸，拒绝超过边长或字节预算的内容；区分无图片、超限与系统失败，不识别二维码。 |
+| 屏幕采集 | 新增 `captureScreenImage(displayId, excludeSelf, maxEdgePx, maxBytes)`。macOS 15.0+ 使用 `SCScreenshotManager.captureImage` 采集一帧。`displayId` 指定显示器；为空时取活跃窗口所在屏幕，无活跃窗口时取首个可用显示器。`excludeSelf` 只排除本进程窗口。输出有界灰度 PNG；区分未授权、取消、无屏幕、超限与失败。不持续录制，不识别二维码。 |
 | 系统安全输入（仅 UI 通道） | `setSecureInputActive(active)` 只上报本窗口是否有可编辑的敏感框获焦。macOS 在应用活跃且该窗口为可见的关键窗口时调用 `EnableSecureEventInput`。退出条件成立时配对调用 `DisableSecureEventInput`。未接入此能力的平台不发送请求。 |
 | 桌面窗口 | `openWindow(main, id, title)` 打开附加窗口。相同标识的窗口已打开时，将它置前。`closeWindow` 关闭调用方的附加窗口。宿主在销毁窗口引擎前通知 `windowWillClose`。 |
 | 窗口外框（仅 UI 通道） | 与 `openWindow`、`closeWindow`、`stateChanged` 同属仅 UI 使用的窗口端口，不作为 Rust 效果指令。`windowInsets` 查询顶栏边距、窗口坐标下的系统控制区矩形列表，以及画布是否延伸至标题栏下；未实现的平台返回零边距与 `false`。`windowInsetsChanged` 在缩放、全屏、分辨率变化或按钮布局变化时由宿主主动推送新尺寸。`startWindowDrag` 从当前指针按下发起系统窗口拖动。`performTitlebarDoubleClick` 执行系统标题栏双击动作（macOS 读取用户 `AppleActionOnDoubleClick` 设置）。Windows 与 Linux 宿主后续按同一端口接入，不修改 Flutter 布局代码。 |
@@ -73,6 +74,33 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | 外部打开 | `openURL` 只接受 `http` 和 `https`。`revealInFileManager` 显示并选中文件。引用解析在后台执行。 |
 
 新增能力要先更新本清单。双向核对清单、Swift 和 Dart 的通道方法。
+
+### 验证码采集与共享模块
+
+验证码采集设计已批准，见 [#1](https://github.com/iamdennisme/keelune/issues/1)。
+新增图片与屏幕能力尚未接通。
+登记接口不代表真实系统验收通过。
+
+所有图片入口使用 Rust `totp::qr`。
+Rust 检查格式、像素、内存与字节预算。
+Rust 识别、过滤并校验配置。
+平台不选择验证码候选。
+Flutter 不解析图片或验证码密钥。
+
+候选预览不改变草稿。
+Rust 绑定候选、草稿修订与当前会话。
+用户确认后，Rust 只修改有效草稿。
+保存沿用原件核对与认证读回合同。
+锁定或切库后，旧候选不能继续使用。
+
+iOS 17.0+ 与 Android 14+ 尚无宿主。
+相册与相机原子契约本轮先定稿。
+它们交回有界图像或系统原始结果。
+共享 Rust 仍负责校验、绑定与撤销。
+本轮不新增移动端宿主工程。
+未接入能力在接入点标 TODO。
+调用时明确报告 `Unsupported`。
+规划能力不伪装成当前可执行能力。
 
 **保存合同。** Rust 在替换前通过 `readFile` 核对原件身份和内容哈希。核对一致才请求 `atomicReplace`。Rust 读回并验证候选后才报告成功。核对发现外改时停止写入，并保留草稿。用户可复制修改，再选择重新加载或放弃。
 
