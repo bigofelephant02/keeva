@@ -198,6 +198,27 @@ impl Form {
         })
     }
 
+    pub(super) fn ensure_totp_editable(&self) -> Result<(), Error> {
+        if matches!(self.saved_totp, SavedTotp::Unrecognized) {
+            return Err(Error::UnrecognizedTotp);
+        }
+        Ok(())
+    }
+
+    pub(super) fn set_totp_uri(
+        &mut self,
+        uri: Zeroizing<String>,
+        edit: &mut TotpEdit,
+    ) -> Result<(), Error> {
+        self.ensure_totp_editable()?;
+        if !totp::accepts_configuration(&uri) {
+            return Err(Error::InvalidTotp);
+        }
+        self.has_totp = true;
+        *edit = TotpEdit::Set(uri);
+        Ok(())
+    }
+
     pub fn has_totp(&self) -> bool {
         self.has_totp
     }

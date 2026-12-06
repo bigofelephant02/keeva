@@ -303,7 +303,8 @@ impl From<Error> for DraftIssueView {
             | Error::HistoryUnavailable
             | Error::NoDraft
             | Error::NoSuchEntry
-            | Error::GeneratorCandidateExpired => Kind::Stale,
+            | Error::GeneratorCandidateExpired
+            | Error::TotpCandidateExpired => Kind::Stale,
             Error::Unavailable => Kind::Unavailable,
             Error::AlreadyOpen => Kind::AlreadyOpen,
             Error::NoSuchField

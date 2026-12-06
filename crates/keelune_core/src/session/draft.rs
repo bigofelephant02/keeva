@@ -2,11 +2,13 @@
 pub(super) mod attachment_picker;
 mod attachments;
 mod model;
+pub(super) mod totp_setup;
 pub(super) mod write;
 
 pub use attachment_picker::AttachmentPickerStatus;
 pub use attachments::{Attachment, AttachmentState, CHUNK_BYTES, Upload};
 pub use model::{Change, Field, Form, RemovedField, StandardField, Template};
+pub use totp_setup::{DropContext, TotpPreview, TotpSetupError, TotpSetupSource, TotpSetupStatus};
 
 use std::collections::{HashSet, VecDeque};
 
@@ -55,6 +57,7 @@ pub enum Error {
     AttachmentExpired,
     InvalidAttachmentChunk,
     GeneratorCandidateExpired,
+    TotpCandidateExpired,
     HistoryUnavailable,
     DuplicateField,
     TitleRequired,
@@ -790,7 +793,15 @@ impl Core {
             s.ensure_draft_idle(session)?;
             let unlocked = authorized_mut(s.unlocked.as_mut(), session)?;
             let auth = unlocked.draft_auth.as_ref().ok_or(Error::Unavailable)?;
-            unlocked.drafts.discard(session, auth, revision)
+            unlocked.drafts.discard(session, auth, revision)?;
+            let holds_read = unlocked
+                .totp_setup
+                .as_ref()
+                .is_some_and(totp_setup::PendingTotpSetup::has_reading_reference);
+            if !holds_read {
+                unlocked.totp_setup = None;
+            }
+            Ok(())
         })
     }
 

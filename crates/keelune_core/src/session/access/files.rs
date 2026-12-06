@@ -676,6 +676,7 @@ impl Core {
             structure_history: Default::default(),
             drafts: Default::default(),
             draft_picker: None,
+            totp_setup: None,
             credential_picker: Default::default(),
             settings_preview: None,
             last_positive_history_items: None,
