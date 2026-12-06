@@ -15,7 +15,7 @@ class _Reports extends AccessFixture {
   final outcomes = <OutcomeInput>[];
   final claims = <BigInt>[];
   final available = <BigInt>{};
-  ReplyView Function(OutcomeInput)? next;
+  FutureOr<ReplyView> Function(OutcomeInput)? next;
 
   final ipcEvents = <String>[];
   ReplyView connectedReply = unchanged;
@@ -139,6 +139,218 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
     messenger.setMockMethodCallHandler(channel, null);
   });
+
+  test('H-05/H-06 图片端口原样转发参数和操作号', () async {
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return Uint8List.fromList([7, 19]);
+    });
+    final tokens = [token, token - BigInt.one, token - BigInt.two];
+    var reported = 0;
+    api.next = (outcome) {
+      expect(
+        outcome,
+        reported == 0
+            ? OutcomeInput.clipboardImageRead(
+                token: tokens[reported],
+                bytes: Uint8List.fromList([7, 19]),
+              )
+            : OutcomeInput.screenImageCaptured(
+                token: tokens[reported],
+                bytes: Uint8List.fromList([7, 19]),
+              ),
+      );
+      reported++;
+      return unchanged;
+    };
+    await host().run(
+      reply([
+        EffectView.clipboardReadImage(
+          token: tokens[0],
+          maxEdgePx: 1536,
+          maxBytes: BigInt.from(524288),
+        ),
+        EffectView.captureScreenImage(
+          token: tokens[1],
+          excludeSelf: true,
+          maxEdgePx: 1024,
+          maxBytes: BigInt.from(262144),
+        ),
+        EffectView.captureScreenImage(
+          token: tokens[2],
+          displayId: 42,
+          excludeSelf: false,
+          maxEdgePx: 2048,
+          maxBytes: BigInt.from(1048576),
+        ),
+      ]),
+    );
+    expect(reported, 3);
+    expect(api.claims, isEmpty);
+    expect(calls.map((call) => [call.method, call.arguments]), [
+      [
+        'clipboardReadImage',
+        {'maxEdgePx': 1536, 'maxBytes': 524288},
+      ],
+      [
+        'captureScreenImage',
+        {'excludeSelf': true, 'maxEdgePx': 1024, 'maxBytes': 262144},
+      ],
+      [
+        'captureScreenImage',
+        {
+          'displayId': 42,
+          'excludeSelf': false,
+          'maxEdgePx': 2048,
+          'maxBytes': 1048576,
+        },
+      ],
+    ]);
+  });
+
+  for (final capture in [false, true]) {
+    final method = capture ? 'captureScreenImage' : 'clipboardReadImage';
+    final seam = capture ? 'H-06' : 'H-05';
+    EffectView readImage() => capture
+        ? EffectView.captureScreenImage(
+            token: token,
+            excludeSelf: true,
+            maxEdgePx: 1024,
+            maxBytes: BigInt.from(262144),
+          )
+        : EffectView.clipboardReadImage(
+            token: token,
+            maxEdgePx: 1024,
+            maxBytes: BigInt.from(262144),
+          );
+    OutcomeInput failedImage(
+      ImageReadErrorView error, {
+      SystemErrorView? systemError,
+    }) => capture
+        ? OutcomeInput.screenImageCaptured(
+            token: token,
+            error: error,
+            systemError: systemError,
+          )
+        : OutcomeInput.clipboardImageRead(
+            token: token,
+            error: error,
+            systemError: systemError,
+          );
+
+    for (final (code, expected) in [
+      ('empty', ImageReadErrorView.empty),
+      ('tooLarge', ImageReadErrorView.tooLarge),
+      ('permissionDenied', ImageReadErrorView.permissionDenied),
+      ('cancelled', ImageReadErrorView.cancelled),
+      ('unavailable', ImageReadErrorView.unavailable),
+      ('unsupported', ImageReadErrorView.unsupported),
+      ('failed', ImageReadErrorView.failed),
+      ('syntheticUnknown', ImageReadErrorView.failed),
+    ]) {
+      test('$seam $method 原样回报 $code 和系统错误', () async {
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          expect(call.method, method);
+          throw PlatformException(
+            code: code,
+            details: {'domain': 'posix', 'code': 13},
+          );
+        });
+        await host().run(reply([readImage()]));
+        expect(api.outcomes, [
+          failedImage(
+            expected,
+            systemError: const SystemErrorView(
+              domain: SystemErrorDomainView.posix,
+              code: 13,
+            ),
+          ),
+        ]);
+        expect(api.claims, isEmpty);
+      });
+    }
+
+    test('$seam $method 缺失端口时报告 unsupported', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, method);
+        throw MissingPluginException(method);
+      });
+      await host().run(reply([readImage()]));
+      expect(api.outcomes, [failedImage(ImageReadErrorView.unsupported)]);
+      expect(api.claims, isEmpty);
+    });
+
+    for (final (label, response) in <(String, Object?)>[
+      ('空回包', null),
+      ('整型回包', 7),
+      ('列表回包', [7, 19]),
+      (
+        '对象回包',
+        {
+          'bytes': Uint8List.fromList([7, 19]),
+        },
+      ),
+    ]) {
+      test('$seam $method 拒绝$label', () async {
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          expect(call.method, method);
+          return response;
+        });
+        await host().run(reply([readImage()]));
+        expect(api.outcomes, [failedImage(ImageReadErrorView.failed)]);
+      });
+    }
+
+    for (final throwsReport in [false, true]) {
+      test('$seam $method 报告${throwsReport ? '失败' : '成功'}后清零缓冲', () async {
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          expect(call.method, method);
+          return Uint8List.fromList([7, 19]);
+        });
+        final reporting = Completer<void>();
+        final reported = Completer<ReplyView>();
+        Uint8List? receiptBytes;
+        api.next = (outcome) {
+          expect(
+            outcome,
+            capture
+                ? OutcomeInput.screenImageCaptured(
+                    token: token,
+                    bytes: Uint8List.fromList([7, 19]),
+                  )
+                : OutcomeInput.clipboardImageRead(
+                    token: token,
+                    bytes: Uint8List.fromList([7, 19]),
+                  ),
+          );
+          receiptBytes = switch (outcome) {
+            OutcomeInput_ClipboardImageRead(:final bytes) => bytes,
+            OutcomeInput_ScreenImageCaptured(:final bytes) => bytes,
+            _ => null,
+          };
+          reporting.complete();
+          return reported.future;
+        };
+        final running = host().run(reply([readImage()]));
+        final assertion = expectLater(
+          running,
+          throwsReport ? throwsA(isA<StateError>()) : completes,
+        );
+        await reporting.future;
+        expect(receiptBytes, [7, 19]);
+        if (throwsReport) {
+          reported.completeError(StateError('synthetic report failure'));
+        } else {
+          reported.complete(unchanged);
+        }
+        await assertion;
+        expect(receiptBytes, Uint8List(2));
+        expect(api.claims, isEmpty);
+      });
+    }
+  }
 
   test('本地通信端口原样传递参数', () async {
     final calls = <MethodCall>[];

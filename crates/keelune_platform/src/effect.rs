@@ -1,7 +1,7 @@
 use crate::{
     BiometricMethod, ClipboardClearResult, CreatedFile, FileError, FileIdentity, FileRead,
-    FileSelection, KeychainError, KeychainPolicy, MenuItemState, SaveGrant, StatusItem,
-    SystemErrorDetail, Token,
+    FileSelection, ImageReadError, KeychainError, KeychainPolicy, MenuItemState, SaveGrant,
+    StatusItem, SystemErrorDetail, Token,
 };
 use std::fmt;
 use zeroize::Zeroizing;
@@ -93,6 +93,18 @@ pub enum Effect {
         token: Token,
         clipboard_token: String,
     },
+    ClipboardReadImage {
+        token: Token,
+        max_edge_px: u32,
+        max_bytes: u64,
+    },
+    CaptureScreenImage {
+        token: Token,
+        display_id: Option<u32>,
+        exclude_self: bool,
+        max_edge_px: u32,
+        max_bytes: u64,
+    },
     OpenUrl {
         token: Token,
         url: String,
@@ -137,6 +149,8 @@ impl Effect {
             Self::BiometricCapability { .. } => "biometricCapability",
             Self::ClipboardWrite { .. } => "clipboardWrite",
             Self::ClipboardClearIfToken { .. } => "clipboardClearIfToken",
+            Self::ClipboardReadImage { .. } => "clipboardReadImage",
+            Self::CaptureScreenImage { .. } => "captureScreenImage",
             Self::OpenUrl { .. } => "openURL",
             Self::RevealInFileManager { .. } => "revealInFileManager",
             Self::SetMenuItems { .. } => "setMenuItems",
@@ -228,6 +242,14 @@ pub enum Outcome {
         token: Token,
         result: ClipboardClearResult,
     },
+    ClipboardImageRead {
+        token: Token,
+        result: Result<Zeroizing<Vec<u8>>, ImageReadError>,
+    },
+    ScreenImageCaptured {
+        token: Token,
+        result: Result<Zeroizing<Vec<u8>>, ImageReadError>,
+    },
     UrlOpened {
         token: Token,
         opened: bool,
@@ -301,6 +323,8 @@ impl fmt::Debug for Outcome {
             Self::BiometricCapability { .. } => "BiometricCapability",
             Self::ClipboardWritten { .. } => "ClipboardWritten",
             Self::ClipboardCleared { .. } => "ClipboardCleared",
+            Self::ClipboardImageRead { .. } => "ClipboardImageRead",
+            Self::ScreenImageCaptured { .. } => "ScreenImageCaptured",
             Self::UrlOpened { .. } => "UrlOpened",
             Self::Woke => "Woke",
             Self::WithSystemError { outcome, .. } => return outcome.fmt(f),

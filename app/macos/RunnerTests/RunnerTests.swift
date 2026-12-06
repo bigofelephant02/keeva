@@ -1,7 +1,11 @@
+import AppKit
 import Darwin
+import ImageIO
+import UniformTypeIdentifiers
 import Foundation
 import LocalAuthentication
 import Security
+import ScreenCaptureKit
 import XCTest
 
 private final class SilentReadContext: LAContext {
@@ -754,5 +758,186 @@ final class RunnerTests: XCTestCase {
     XCTAssertEqual(TitlebarDoubleClickAction.resolve(preference: "None", fullScreen: false), .none)
     XCTAssertEqual(TitlebarDoubleClickAction.resolve(preference: nil, fullScreen: false), .maximize)
     XCTAssertEqual(TitlebarDoubleClickAction.resolve(preference: "Minimize", fullScreen: true), .none)
+  }
+}
+
+final class ClipboardImageTests: XCTestCase {
+  @MainActor
+  func testH02TIFFRejectsByteAndPixelLimitsBeforeDecoding() throws {
+    let board = NSPasteboard(name: .init("keelune-image-test-\(UUID().uuidString)"))
+    defer { board.releaseGlobally() }
+    let reader = ClipboardImageReader(pasteboard: board)
+    let tiff = try syntheticImageData(width: 2, height: 65, type: .tiff)
+    board.setData(tiff, forType: .tiff)
+    assertImageFailure(reader.readPNG(maxEdgePx: 64, maxBytes: 4096), .tooLarge)
+    assertImageFailure(reader.readPNG(maxEdgePx: 65, maxBytes: tiff.count - 1), .tooLarge)
+    _ = try imageSuccess(reader.readPNG(maxEdgePx: 65, maxBytes: 4096))
+    board.setData(Data([73, 73, 42, 0]), forType: .tiff)
+    assertImageFailure(reader.readPNG(maxEdgePx: 64, maxBytes: 4096), .failed)
+  }
+
+  @MainActor
+  func testH02TIFFConvertsToPNG() throws {
+    let board = NSPasteboard(name: .init("keelune-image-test-\(UUID().uuidString)"))
+    defer { board.releaseGlobally() }
+    board.setData(try syntheticImageData(width: 3, height: 2, type: .tiff), forType: .tiff)
+    let png = try imageSuccess(ClipboardImageReader(pasteboard: board)
+      .readPNG(maxEdgePx: 64, maxBytes: 4096))
+    XCTAssertTrue(png.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]))
+    let source = try XCTUnwrap(CGImageSourceCreateWithData(png as CFData, nil))
+    let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+    XCTAssertEqual(image.width, 3)
+    XCTAssertEqual(image.height, 2)
+  }
+
+  @MainActor
+  func testH02PNGRejectsByteAndPixelLimitsBeforeDecoding() throws {
+    let board = NSPasteboard(name: .init("keelune-image-test-\(UUID().uuidString)"))
+    defer { board.releaseGlobally() }
+    let reader = ClipboardImageReader(pasteboard: board)
+    let png = try syntheticImageData(width: 65, height: 2, type: .png)
+    board.setData(png, forType: .png)
+    assertImageFailure(reader.readPNG(maxEdgePx: 64, maxBytes: 4096), .tooLarge)
+    assertImageFailure(reader.readPNG(maxEdgePx: 65, maxBytes: png.count - 1), .tooLarge)
+    assertImageFailure(reader.readPNG(maxEdgePx: 0, maxBytes: 4096), .tooLarge)
+    assertImageFailure(reader.readPNG(maxEdgePx: 65, maxBytes: 0), .tooLarge)
+    XCTAssertTrue(try imageSuccess(reader.readPNG(maxEdgePx: 65, maxBytes: png.count)) == png)
+    board.setData(Data([0, 1, 2, 3]), forType: .png)
+    assertImageFailure(reader.readPNG(maxEdgePx: 64, maxBytes: 4096), .failed)
+    board.setData(Data([137, 80, 78, 71, 13, 10, 26, 10]), forType: .png)
+    assertImageFailure(reader.readPNG(maxEdgePx: 64, maxBytes: 4096), .failed)
+  }
+
+  @MainActor
+  func testH02PNGIsReturnedWithoutReencoding() throws {
+    let board = NSPasteboard(name: .init("keelune-image-test-\(UUID().uuidString)"))
+    defer { board.releaseGlobally() }
+    let png = try syntheticImageData(width: 3, height: 2, type: .png)
+    board.setData(png, forType: .png)
+    let result = ClipboardImageReader(pasteboard: board).readPNG(maxEdgePx: 64, maxBytes: 4096)
+    let returned = try imageSuccess(result)
+    XCTAssertTrue(returned == png, "PNG bytes must remain unchanged")
+  }
+
+  @MainActor
+  func testH02EmptyAndTextClipboardHaveNoImage() {
+    let board = NSPasteboard(name: .init("keelune-image-test-\(UUID().uuidString)"))
+    defer { board.releaseGlobally() }
+    let reader = ClipboardImageReader(pasteboard: board)
+    assertImageFailure(reader.readPNG(maxEdgePx: 64, maxBytes: 4096), .empty)
+    board.setString("synthetic text", forType: .string)
+    assertImageFailure(reader.readPNG(maxEdgePx: 64, maxBytes: 4096), .empty)
+  }
+}
+
+private func assertImageFailure(_ result: Result<Data, PlatformImageError>,
+                                _ expected: PlatformImageError,
+                                file: StaticString = #filePath, line: UInt = #line) {
+  switch result {
+  case .success: XCTFail("Expected image failure", file: file, line: line)
+  case .failure(let error): XCTAssertEqual(error, expected, file: file, line: line)
+  }
+}
+
+private func syntheticImage(width: Int, height: Int) throws -> CGImage {
+  let bytes = Data(repeating: 127, count: width * height)
+  let provider = try XCTUnwrap(CGDataProvider(data: bytes as CFData))
+  return try XCTUnwrap(CGImage(width: width, height: height, bitsPerComponent: 8,
+                              bitsPerPixel: 8, bytesPerRow: width,
+                              space: CGColorSpaceCreateDeviceGray(), bitmapInfo: [],
+                              provider: provider, decode: nil, shouldInterpolate: false,
+                              intent: .defaultIntent))
+}
+
+private func syntheticImageData(width: Int, height: Int, type: UTType) throws -> Data {
+  let image = try syntheticImage(width: width, height: height)
+  let data = NSMutableData()
+  let destination = try XCTUnwrap(CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil))
+  CGImageDestinationAddImage(destination, image, nil)
+  XCTAssertTrue(CGImageDestinationFinalize(destination))
+  return data as Data
+}
+
+private func imageSuccess(_ result: Result<Data, PlatformImageError>,
+                          file: StaticString = #filePath, line: UInt = #line) throws -> Data {
+  switch result {
+  case .success(let data): return data
+  case .failure(let error):
+    XCTFail("Unexpected image error: \(error.rawValue)", file: file, line: line)
+    throw error
+  }
+}
+
+final class ScreenCaptureTests: XCTestCase {
+  func testH03CaptureInterfaceCompilesWithoutRequestingScreenAccess() {
+    // Reference the production interface only. Do not invoke it or trigger TCC.
+    _ = ScreenCapturer().capture
+  }
+
+  func testH04EncodingRejectsByteAndNonpositiveLimits() throws {
+    let input = try syntheticImage(width: 3, height: 2)
+    assertImageFailure(ScreenCaptureEncoder.encodeGrayscalePNG(cgImage: input, maxEdgePx: 64, maxBytes: 1), .tooLarge)
+    assertImageFailure(ScreenCaptureEncoder.encodeGrayscalePNG(cgImage: input, maxEdgePx: 64, maxBytes: 0), .tooLarge)
+    assertImageFailure(ScreenCaptureEncoder.encodeGrayscalePNG(cgImage: input, maxEdgePx: 64, maxBytes: -1), .tooLarge)
+    assertImageFailure(ScreenCaptureEncoder.encodeGrayscalePNG(cgImage: input, maxEdgePx: 0, maxBytes: 4096), .tooLarge)
+    assertImageFailure(ScreenCaptureEncoder.encodeGrayscalePNG(cgImage: input, maxEdgePx: -1, maxBytes: 4096), .tooLarge)
+    let png = try imageSuccess(ScreenCaptureEncoder.encodeGrayscalePNG(cgImage: input, maxEdgePx: 64, maxBytes: 4096))
+    _ = try imageSuccess(ScreenCaptureEncoder.encodeGrayscalePNG(cgImage: input, maxEdgePx: 64, maxBytes: png.count))
+    assertImageFailure(ScreenCaptureEncoder.encodeGrayscalePNG(cgImage: input, maxEdgePx: 64, maxBytes: png.count - 1), .tooLarge)
+  }
+
+  func testH04ScalingPreservesAspectRatioWithoutEnlarging() throws {
+    for (width, height, edge, expectedWidth, expectedHeight) in [
+      (12, 6, 4, 4, 2), (6, 12, 4, 2, 4), (3, 2, 64, 3, 2), (13, 7, 4, 4, 2),
+    ] {
+      let input = try syntheticImage(width: width, height: height)
+      let png = try imageSuccess(ScreenCaptureEncoder.encodeGrayscalePNG(
+        cgImage: input, maxEdgePx: edge, maxBytes: 4096))
+      let source = try XCTUnwrap(CGImageSourceCreateWithData(png as CFData, nil))
+      let output = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+      XCTAssertEqual(output.width, expectedWidth)
+      XCTAssertEqual(output.height, expectedHeight)
+    }
+  }
+
+  func testH04GrayscalePNGPreservesDirectionAndPaddedInputStride() throws {
+    let bytes = Data([
+      0, 0, 0, 255, 255, 0, 0, 255, 255, 255, 255, 255, 17, 33, 55, 99,
+      255, 255, 255, 255, 0, 0, 255, 255, 0, 0, 0, 255, 17, 33, 55, 99,
+    ])
+    let provider = try XCTUnwrap(CGDataProvider(data: bytes as CFData))
+    let input = try XCTUnwrap(CGImage(width: 3, height: 2, bitsPerComponent: 8,
+      bitsPerPixel: 32, bytesPerRow: 16, space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+      provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+    let png = try imageSuccess(ScreenCaptureEncoder.encodeGrayscalePNG(
+      cgImage: input, maxEdgePx: 64, maxBytes: 4096))
+    let source = try XCTUnwrap(CGImageSourceCreateWithData(png as CFData, nil))
+    let output = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+    XCTAssertEqual(output.width, 3)
+    XCTAssertEqual(output.height, 2)
+    XCTAssertEqual(output.bitsPerComponent, 8)
+    XCTAssertEqual(output.bitsPerPixel, 8)
+    XCTAssertEqual(output.colorSpace?.model, .monochrome)
+    let decoded = try XCTUnwrap(output.dataProvider?.data)
+    let pixels = try XCTUnwrap(CFDataGetBytePtr(decoded))
+    XCTAssertEqual(pixels[0], 0)
+    XCTAssertEqual(pixels[2], 255)
+    XCTAssertEqual(pixels[output.bytesPerRow], 255)
+    XCTAssertEqual(pixels[output.bytesPerRow + 2], 0)
+    XCTAssertGreaterThan(pixels[1], 0)
+    XCTAssertLessThan(pixels[1], 255)
+  }
+
+  func testH03ScreenCaptureErrorsPreserveSystemFacts() {
+    // Values come from SCError.h. This test never requests screen access.
+    XCTAssertEqual(ScreenCaptureErrorMapper.map(NSError(domain: SCStreamErrorDomain, code: -3801)), .permissionDenied)
+    XCTAssertEqual(ScreenCaptureErrorMapper.map(NSError(domain: SCStreamErrorDomain, code: -3814)), .unavailable)
+    XCTAssertEqual(ScreenCaptureErrorMapper.map(NSError(domain: SCStreamErrorDomain, code: -3815)), .unavailable)
+    XCTAssertEqual(ScreenCaptureErrorMapper.map(NSError(domain: SCStreamErrorDomain, code: -3817)), .cancelled)
+    XCTAssertEqual(ScreenCaptureErrorMapper.map(NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError)), .cancelled)
+    XCTAssertEqual(ScreenCaptureErrorMapper.map(NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled)), .cancelled)
+    XCTAssertEqual(ScreenCaptureErrorMapper.map(NSError(domain: SCStreamErrorDomain, code: -3811)), .failed)
+    XCTAssertEqual(ScreenCaptureErrorMapper.map(NSError(domain: "synthetic.other", code: -3801)), .failed)
   }
 }

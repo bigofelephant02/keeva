@@ -21,6 +21,15 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+		933A5E4178504C9AA4B00005 /* ScreenCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 933A5E4178504C9AA4B00004 /* ScreenCapture.swift */; };
+		933A5E4178504C9AA4B00006 /* ScreenCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 933A5E4178504C9AA4B00004 /* ScreenCapture.swift */; };
+		933A5E4178504C9AA4B00007 /* ScreenCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 933A5E4178504C9AA4B00004 /* ScreenCapture.swift */; };
+		933A5E4178504C9AA4B00009 /* ScreenCaptureKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 933A5E4178504C9AA4B00008 /* ScreenCaptureKit.framework */; };
+		933A5E4178504C9AA4B0000A /* ScreenCaptureKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 933A5E4178504C9AA4B00008 /* ScreenCaptureKit.framework */; };
+		933A5E4178504C9AA4B0000B /* ScreenCaptureKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 933A5E4178504C9AA4B00008 /* ScreenCaptureKit.framework */; };
+		933A5E4178504C9AA4B00001 /* ClipboardImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 933A5E4178504C9AA4B00000 /* ClipboardImage.swift */; };
+		933A5E4178504C9AA4B00002 /* ClipboardImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 933A5E4178504C9AA4B00000 /* ClipboardImage.swift */; };
+		933A5E4178504C9AA4B00003 /* ClipboardImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 933A5E4178504C9AA4B00000 /* ClipboardImage.swift */; };
 		293CD5FEDE11402D965F216A /* AppCloseRequests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DAF5943473A43DE91EC1653 /* AppCloseRequests.swift */; };
 		44DF8AF62BA04C98AC1F5AFE /* MenuWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D2BF851C55E46A6A5771045 /* MenuWindow.swift */; };
 		A21A1E20904442E78B6EC4FE /* SecureKeyboardGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ACA437BBD834319A1FE29B4 /* SecureKeyboardGuard.swift */; };
@@ -104,6 +113,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		933A5E4178504C9AA4B00004 /* ScreenCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenCapture.swift; sourceTree = "<group>"; };
+		933A5E4178504C9AA4B00008 /* ScreenCaptureKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ScreenCaptureKit.framework; path = System/Library/Frameworks/ScreenCaptureKit.framework; sourceTree = SDKROOT; };
+		933A5E4178504C9AA4B00000 /* ClipboardImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardImage.swift; sourceTree = "<group>"; };
 		250B1B7F3C4506EC49C019B0 /* Host.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Host.entitlements; sourceTree = "<group>"; };
 		331C80D5294CF71000263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		331C80D7294CF71000263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
@@ -149,6 +161,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AFE096A8C40A6634F1260A86 /* Cocoa.framework in Frameworks */,
+				933A5E4178504C9AA4B0000B /* ScreenCaptureKit.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -156,6 +169,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				933A5E4178504C9AA4B00009 /* ScreenCaptureKit.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -164,6 +178,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */,
+				933A5E4178504C9AA4B0000A /* ScreenCaptureKit.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -246,6 +261,8 @@
 				4DAF5943473A43DE91EC1653 /* AppCloseRequests.swift */,
 				9D2BF851C55E46A6A5771045 /* MenuWindow.swift */,
 				0ACA437BBD834319A1FE29B4 /* SecureKeyboardGuard.swift */,
+				933A5E4178504C9AA4B00000 /* ClipboardImage.swift */,
+				933A5E4178504C9AA4B00004 /* ScreenCapture.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				8048354DB28F4331A88D38AF /* SettingsWindowGeometry.swift */,
 				616CA2589FB64141973F6705 /* SettingsWindowTokens.g.swift */,
@@ -263,6 +280,7 @@
 		D73912EC22F37F3D000D13A0 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
+				933A5E4178504C9AA4B00008 /* ScreenCaptureKit.framework */,
 				F5A0A6D530801ED1C2E20F7E /* OS X */,
 			);
 			name = Frameworks;
@@ -530,6 +548,8 @@
 				293CD5FEDE11402D965F216A /* AppCloseRequests.swift in Sources */,
 				44DF8AF62BA04C98AC1F5AFE /* MenuWindow.swift in Sources */,
 				A21A1E20904442E78B6EC4FE /* SecureKeyboardGuard.swift in Sources */,
+				933A5E4178504C9AA4B00001 /* ClipboardImage.swift in Sources */,
+				933A5E4178504C9AA4B00005 /* ScreenCapture.swift in Sources */,
 				7684323D94F6318DCC3C2B33 /* ScopedFiles.swift in Sources */,
 				6F60437AA7D1496EB85AB21E /* LocalIPC.swift in Sources */,
 				4584C3F9B8164C87A6F6A1A1 /* LocalIPCTransport.swift in Sources */,
@@ -549,6 +569,8 @@
 				2FD65CD4DD32449BA6E30749 /* AppCloseRequests.swift in Sources */,
 				2831B27D65294DC3AAE541ED /* MenuWindow.swift in Sources */,
 				8246EFDCB3CB4775AD4C130B /* SecureKeyboardGuard.swift in Sources */,
+				933A5E4178504C9AA4B00002 /* ClipboardImage.swift in Sources */,
+				933A5E4178504C9AA4B00006 /* ScreenCapture.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 				C5C7869D386928C2862DA652 /* ScopedFiles.swift in Sources */,
 				28096A7B8DD849E3A044217A /* LocalIPC.swift in Sources */,
@@ -562,6 +584,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				6E671387AAC7C6A3BB2DC27A /* main.swift in Sources */,
+				933A5E4178504C9AA4B00003 /* ClipboardImage.swift in Sources */,
+				933A5E4178504C9AA4B00007 /* ScreenCapture.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

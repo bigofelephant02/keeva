@@ -455,6 +455,44 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
       Self.fileOperation(result) {
         Self.describeIdentity(try Self.files.atomicReplace(data, bytes: bytes))
       }
+    case "clipboardReadImage":
+      guard let maxEdgePx = Self.imageInteger(args["maxEdgePx"]), maxEdgePx > 0,
+            let maxBytes = Self.imageInteger(args["maxBytes"]), maxBytes > 0 else {
+        return result(invalid())
+      }
+      switch ClipboardImageReader().readPNG(maxEdgePx: maxEdgePx, maxBytes: maxBytes) {
+      case .success(let bytes):
+        result(FlutterStandardTypedData(bytes: bytes))
+      case .failure(let error):
+        result(FlutterError(code: error.rawValue, message: nil, details: nil))
+      }
+    case "captureScreenImage":
+      guard let maxEdgePx = Self.imageInteger(args["maxEdgePx"]), maxEdgePx > 0,
+            let maxBytes = Self.imageInteger(args["maxBytes"]), maxBytes > 0,
+            let excludeSelf = args["excludeSelf"] as? NSNumber,
+            CFGetTypeID(excludeSelf) == CFBooleanGetTypeID() else {
+        return result(invalid())
+      }
+      let displayID: UInt32?
+      if let value = args["displayId"], !(value is NSNull) {
+        guard let value = Self.imageInteger(value), value >= 0, value <= Int(UInt32.max) else {
+          return result(invalid())
+        }
+        displayID = UInt32(value)
+      } else {
+        displayID = nil
+      }
+      ScreenCapturer().capture(displayID: displayID, excludeSelf: excludeSelf.boolValue,
+                               maxEdgePx: maxEdgePx, maxBytes: maxBytes) { outcome in
+        DispatchQueue.main.async {
+          switch outcome {
+          case .success(let bytes):
+            result(FlutterStandardTypedData(bytes: bytes))
+          case .failure(let error):
+            result(FlutterError(code: error.rawValue, message: nil, details: nil))
+          }
+        }
+      }
     case "clipboardWrite":
       guard let text = args["text"] as? String, let concealed = args["concealed"] as? Bool
       else { return result(invalid()) }
@@ -699,6 +737,13 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
   private func reference(_ args: [String: Any]) -> Data? {
     guard let text = args["reference"] as? String, text.utf8.count <= Self.maxReferenceBytes else { return nil }
     return Data(base64Encoded: text)
+  }
+
+  /// Image budgets and display IDs accept integer values, not booleans or floating-point values.
+  private static func imageInteger(_ value: Any?) -> Int? {
+    guard let value = value as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID(),
+          !["f", "d"].contains(String(cString: value.objCType)) else { return nil }
+    return value as? Int
   }
 
   private func invalid() -> FlutterError {

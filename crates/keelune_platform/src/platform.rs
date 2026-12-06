@@ -1,7 +1,7 @@
 use crate::{
     BiometricMethod, ClipboardClearResult, CreatedFile, Effect, FileError, FileIdentity, FileRead,
-    FileSelection, KeychainError, KeychainPolicy, MenuItemState, Outcome, SaveGrant, StatusItem,
-    SystemErrorDetail,
+    FileSelection, ImageReadError, KeychainError, KeychainPolicy, MenuItemState, Outcome,
+    SaveGrant, StatusItem, SystemErrorDetail,
 };
 use std::collections::VecDeque;
 use zeroize::Zeroizing;
@@ -47,6 +47,20 @@ pub trait Platform {
     fn biometric_capability(&mut self) -> Option<BiometricMethod>;
     fn clipboard_write(&mut self, text: &str, concealed: bool) -> Option<String>;
     fn clipboard_clear_if_token(&mut self, clipboard_token: &str) -> ClipboardClearResult;
+    /// Reads one clipboard image as PNG within the supplied size bounds.
+    fn clipboard_read_image(
+        &mut self,
+        max_edge_px: u32,
+        max_bytes: u64,
+    ) -> Result<Zeroizing<Vec<u8>>, ImageReadError>;
+    /// Captures one display frame as grayscale PNG within the supplied size bounds.
+    fn capture_screen_image(
+        &mut self,
+        display_id: Option<u32>,
+        exclude_self: bool,
+        max_edge_px: u32,
+        max_bytes: u64,
+    ) -> Result<Zeroizing<Vec<u8>>, ImageReadError>;
     fn set_menu_items(&mut self, items: &[MenuItemState]);
     fn set_status_item(&mut self, item: Option<&StatusItem>);
     fn activate_window(&mut self);
@@ -207,6 +221,27 @@ pub fn execute_effect(
                 Outcome::ClipboardCleared { token, result },
                 result == ClipboardClearResult::Failed,
             )
+        }
+        Effect::ClipboardReadImage {
+            token,
+            max_edge_px,
+            max_bytes,
+        } => {
+            let result = platform.clipboard_read_image(max_edge_px, max_bytes);
+            let failed = result.is_err();
+            (Outcome::ClipboardImageRead { token, result }, failed)
+        }
+        Effect::CaptureScreenImage {
+            token,
+            display_id,
+            exclude_self,
+            max_edge_px,
+            max_bytes,
+        } => {
+            let result =
+                platform.capture_screen_image(display_id, exclude_self, max_edge_px, max_bytes);
+            let failed = result.is_err();
+            (Outcome::ScreenImageCaptured { token, result }, failed)
         }
         Effect::OpenUrl { token, url } => (
             Outcome::UrlOpened {

@@ -32,6 +32,16 @@ KeychainErrorView _keychainError(String code) => switch (code) {
   _ => KeychainErrorView.failed,
 };
 
+ImageReadErrorView _imageReadError(String code) => switch (code) {
+  'empty' => ImageReadErrorView.empty,
+  'tooLarge' => ImageReadErrorView.tooLarge,
+  'permissionDenied' => ImageReadErrorView.permissionDenied,
+  'cancelled' => ImageReadErrorView.cancelled,
+  'unavailable' => ImageReadErrorView.unavailable,
+  'unsupported' => ImageReadErrorView.unsupported,
+  _ => ImageReadErrorView.failed,
+};
+
 SystemErrorView? _systemError(Object? details) {
   if (details case {'domain': final String name, 'code': final int code}
       when code >= -0x80000000 && code <= 0x7fffffff) {
@@ -228,6 +238,8 @@ class EffectHost {
       final bytes = switch (outcome) {
         OutcomeInput_FileRead(:final read) => read?.bytes,
         OutcomeInput_KeychainRead(:final bytes) => bytes,
+        OutcomeInput_ClipboardImageRead(:final bytes) => bytes,
+        OutcomeInput_ScreenImageCaptured(:final bytes) => bytes,
         _ => null,
       };
       final ReplyView reply;
@@ -441,6 +453,34 @@ class EffectHost {
                 ? ClipboardClearResultView.cleared
                 : ClipboardClearResultView.ownerChanged,
           );
+        case EffectView_ClipboardReadImage(
+          :final token,
+          :final maxEdgePx,
+          :final maxBytes,
+        ):
+          return OutcomeInput.clipboardImageRead(
+            token: token,
+            bytes: await _platform.clipboardReadImage(
+              maxEdgePx: maxEdgePx,
+              maxBytes: maxBytes.toInt(),
+            ),
+          );
+        case EffectView_CaptureScreenImage(
+          :final token,
+          :final displayId,
+          :final excludeSelf,
+          :final maxEdgePx,
+          :final maxBytes,
+        ):
+          return OutcomeInput.screenImageCaptured(
+            token: token,
+            bytes: await _platform.captureScreenImage(
+              displayId: displayId,
+              excludeSelf: excludeSelf,
+              maxEdgePx: maxEdgePx,
+              maxBytes: maxBytes.toInt(),
+            ),
+          );
         case EffectView_OpenUrl(:final token, :final url):
           if (!claimEffect(token: token)) return null;
           return OutcomeInput.urlOpened(
@@ -572,6 +612,18 @@ class EffectHost {
       OutcomeInput.clipboardCleared(
         token: token,
         result: ClipboardClearResultView.failed,
+        systemError: systemError,
+      ),
+    EffectView_ClipboardReadImage(:final token) =>
+      OutcomeInput.clipboardImageRead(
+        token: token,
+        error: _imageReadError(code),
+        systemError: systemError,
+      ),
+    EffectView_CaptureScreenImage(:final token) =>
+      OutcomeInput.screenImageCaptured(
+        token: token,
+        error: _imageReadError(code),
         systemError: systemError,
       ),
     EffectView_OpenUrl(:final token) => OutcomeInput.urlOpened(
