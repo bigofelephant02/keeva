@@ -215,6 +215,7 @@ pub enum Event {
     AttachmentExported,
     AttachmentExportFailed(FileError),
     AttachmentPicker(draft::AttachmentPickerStatus),
+    TotpSetup(draft::TotpSetupStatus),
     Save(save::Event),
     /// 最近记录或设备登记持久化失败。
     RecentSaveFailed,
@@ -248,7 +249,7 @@ impl Reply {
     pub fn changed(&self) -> bool {
         self.events.iter().any(|event| match event {
             Event::Save(save) => save.changes_visible_state(),
-            Event::AttachmentPicker(_) => false,
+            Event::AttachmentPicker(_) | Event::TotpSetup(_) => false,
             _ => true,
         })
     }
@@ -300,6 +301,7 @@ struct Unlocked {
     structure_history: structure::Ledger,
     drafts: draft::Store,
     draft_picker: Option<draft::attachment_picker::PendingPicker>,
+    totp_setup: Option<draft::totp_setup::PendingTotpSetup>,
     credential_picker: save::credential_picker::CredentialPicker,
     settings_preview: Option<save::SettingsPreview>,
     last_positive_history_items: Option<isize>,
@@ -488,6 +490,9 @@ impl State {
         if let Some(mut unlocked) = unlocked {
             if let Some(picker) = unlocked.draft_picker.take() {
                 refs.extend(picker.cleanup());
+            }
+            if let Some(setup) = unlocked.totp_setup.take() {
+                refs.extend(setup.cleanup());
             }
             if let Some(export) = unlocked.pending_export.take() {
                 export.revoke(self, reply);
@@ -1461,12 +1466,22 @@ impl Core {
             DiagnosticExport,
             LateFile(Token),
             Attachment,
+            TotpSetup,
             Credential,
             Save,
         }
         let route = match &outcome {
             Outcome::FileRead { token, .. } | Outcome::OpenFilePicked { token, .. } => {
                 Some(self.with(|state| {
+                    if state
+                        .unlocked
+                        .as_ref()
+                        .and_then(|vault| vault.totp_setup.as_ref())
+                        .and_then(|setup| setup.receipt_token())
+                        == Some(*token)
+                    {
+                        return Receiver::TotpSetup;
+                    }
                     if matches!(outcome, Outcome::FileRead { .. }) {
                         if state
                             .create
@@ -1505,7 +1520,22 @@ impl Core {
                     Receiver::Access
                 }))
             }
-            Outcome::ReferenceCreated { .. } => Some(Receiver::Access),
+            Outcome::ReferenceCreated { token, .. } => Some(self.with(|state| {
+                if state
+                    .unlocked
+                    .as_ref()
+                    .and_then(|vault| vault.totp_setup.as_ref())
+                    .and_then(|setup| setup.receipt_token())
+                    == Some(*token)
+                {
+                    Receiver::TotpSetup
+                } else {
+                    Receiver::Access
+                }
+            })),
+            Outcome::ClipboardImageRead { .. } | Outcome::ScreenImageCaptured { .. } => {
+                Some(Receiver::TotpSetup)
+            }
             Outcome::FileReplaced { .. } => Some(Receiver::Save),
             Outcome::SaveFilePicked { token, .. } | Outcome::NewFileWritten { token, .. } => {
                 Some(self.with(|state| {
@@ -1558,6 +1588,7 @@ impl Core {
                 return self.report_diagnostic_export_receipt(outcome, system_error);
             }
             Some(Receiver::Attachment) => return self.report_attachment_receipt(outcome),
+            Some(Receiver::TotpSetup) => return self.report_totp_setup_receipt(outcome, now_ms),
             Some(Receiver::Credential) => {
                 return self.with(|state| self.receive_credential_picker(state, outcome));
             }
@@ -1613,8 +1644,6 @@ impl Core {
                 }
                 reply.effects.extend(s.wake());
             }),
-            // TODO: Route image receipts to draft candidates when image setup is connected.
-            Outcome::ClipboardImageRead { .. } | Outcome::ScreenImageCaptured { .. } => {}
             _ => unreachable!("file receipts use the owning operation"),
         }
         reply

@@ -1174,6 +1174,8 @@ impl From<Reply> for ReplyView {
                 .filter_map(|event| {
                     Some(match event {
                         Event::AccessChanged | Event::AutofillChanged => return None,
+                        // TODO: Expose TOTP setup events to Flutter in Wave B2.
+                        Event::TotpSetup(_) => return None,
                         Event::Unlocked => EventView::Unlocked,
                         Event::Locked(reason) => EventView::Locked {
                             reason: reason.into(),

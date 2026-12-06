@@ -661,6 +661,10 @@ impl Core {
                     .is_some_and(|picker| picker.retains(&reference))
                 || s.unlocked
                     .as_ref()
+                    .and_then(|vault| vault.totp_setup.as_ref())
+                    .is_some_and(|setup| setup.retains(&reference))
+                || s.unlocked
+                    .as_ref()
                     .is_some_and(|u| u.credential_picker.retains(&reference))
                 || s.pending_save
                     .as_ref()
@@ -689,7 +693,16 @@ impl Core {
     }
 
     pub fn file_dropped(&self, handle: String) -> Reply {
-        self.track_access(|| self.dropped_inner(handle))
+        self.file_dropped_in_context(handle, draft::DropContext::Access)
+    }
+
+    pub fn file_dropped_in_context(&self, handle: String, context: draft::DropContext) -> Reply {
+        self.track_access(|| match context {
+            draft::DropContext::Access => self.dropped_inner(handle),
+            draft::DropContext::TotpSetup { session, revision } => {
+                self.begin_draft_totp_drop_image(handle, &session, &revision)
+            }
+        })
     }
     fn dropped_inner(&self, handle: String) -> Reply {
         self.with(|s| {

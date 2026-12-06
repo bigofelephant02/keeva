@@ -39,6 +39,7 @@ pub use session::access::{
     AccessAction, AccessActionKind, AccessIntent, AccessIssue, AccessIssueKind, AccessPhase,
     AccessView, VaultSummary,
 };
+pub use session::draft::DropContext;
 pub use session::{
     ClipboardCopyInfo, ClipboardField, ClipboardSource, Core, CreatedKeyFileState,
     DEFAULT_CLIPBOARD_MS, DEFAULT_IDLE_MS, Event, LockReason, OpenError, QuickUnlockError, Reply,

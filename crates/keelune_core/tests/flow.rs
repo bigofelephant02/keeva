@@ -338,3 +338,6 @@ mod menu;
 
 #[path = "flow/autofill.rs"]
 mod autofill;
+
+#[path = "flow/totp_qr.rs"]
+mod totp_qr;
