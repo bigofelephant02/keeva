@@ -4,7 +4,7 @@ CARGO_ARGS ?= $(KEEPLUNE_CARGO_ARGS)
 FLUTTER ?= fenv exec flutter
 DART ?= fenv exec dart
 DESKTOP := app
-MACOS_TARGET ?= 12.0
+MACOS_TARGET ?= 15.0
 
 .PHONY: quick check check-rust check-desktop check-tokens check-ui test test-rust test-desktop test-swift build-rust build-macos test-ui shots tokens frb
 
