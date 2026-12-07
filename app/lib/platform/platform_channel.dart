@@ -351,6 +351,15 @@ class PlatformChannel {
   Future<bool> openUrl(String url) async =>
       (await _methods.invokeMethod<bool>('openURL', {'url': url})) ?? false;
 
+  Future<String> openWebAuth(String authUrl, String callbackScheme) async {
+    final callback = await _methods.invokeMethod<String>('openWebAuth', {
+      'authUrl': authUrl,
+      'callbackScheme': callbackScheme,
+    });
+    if (callback == null) throw PlatformException(code: 'failed');
+    return callback;
+  }
+
   Future<void> revealInFileManager(String reference) => _methods
       .invokeMethod<void>('revealInFileManager', {'reference': reference});
 

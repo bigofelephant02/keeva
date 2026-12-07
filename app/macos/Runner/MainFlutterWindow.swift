@@ -411,6 +411,9 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
         return result(invalid())
       }
       result(NSWorkspace.shared.open(url))
+    case "openWebAuth":
+      // TODO(Slice 6): Implement ASWebAuthenticationSession.
+      result(FlutterError(code: "unsupported", message: nil, details: nil))
     case "revealInFileManager":
       guard let data = reference(args) else { return result(invalid()) }
       Self.fileQueue.async {

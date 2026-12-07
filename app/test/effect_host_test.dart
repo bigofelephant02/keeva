@@ -16,6 +16,8 @@ class _Reports extends AccessFixture {
   final outcomes = <OutcomeInput>[];
   final claims = <BigInt>[];
   final available = <BigInt>{};
+  final httpTasks = <({BigInt token, BigInt nowMs})>[];
+  FutureOr<ReplyView> Function(BigInt token)? nextHttpTask;
   FutureOr<ReplyView> Function(OutcomeInput)? next;
   final contextualDrops = <(String, DropContextView?)>[];
   ReplyView? dropReply;
@@ -70,6 +72,15 @@ class _Reports extends AccessFixture {
   bool crateApiSessionClaimEffect({required BigInt token}) {
     claims.add(token);
     return available.remove(token);
+  }
+
+  @override
+  Future<ReplyView> crateApiSessionRunHttpTask({
+    required BigInt token,
+    required BigInt nowMs,
+  }) async {
+    httpTasks.add((token: token, nowMs: nowMs));
+    return nextHttpTask?.call(token) ?? unchanged;
   }
 
   @override
@@ -164,6 +175,8 @@ void main() {
     api.nextMessage = null;
     api.claims.clear();
     api.available.clear();
+    api.httpTasks.clear();
+    api.nextHttpTask = null;
     api.systemReports.clear();
     api.next = null;
     api.contextualDrops.clear();
@@ -853,6 +866,262 @@ void main() {
       api.outcomes.single,
       OutcomeInput.clipboardWritten(token: token, clipboardToken: 'owner'),
     );
+  });
+
+  test('网页授权原样转发参数、回调和操作号', () async {
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return 'keelune-synthetic://callback?code=synthetic';
+    });
+    await host().run(
+      reply([
+        EffectView.openWebAuth(
+          token: token,
+          authUrl: 'https://auth.example.invalid/?state=synthetic',
+          callbackScheme: 'keelune-synthetic',
+        ),
+      ]),
+    );
+    expect(calls.map((call) => [call.method, call.arguments]), [
+      [
+        'openWebAuth',
+        {
+          'authUrl': 'https://auth.example.invalid/?state=synthetic',
+          'callbackScheme': 'keelune-synthetic',
+        },
+      ],
+    ]);
+    expect(api.outcomes, [
+      OutcomeInput.webAuthOpened(
+        token: token,
+        callbackUrl: 'keelune-synthetic://callback?code=synthetic',
+      ),
+    ]);
+    expect(api.claims, isEmpty);
+  });
+
+  test('网页授权取消回报原操作号和错误分类', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'openWebAuth');
+      throw PlatformException(code: 'cancelled');
+    });
+    await host().run(
+      reply([
+        EffectView.openWebAuth(
+          token: token,
+          authUrl: 'https://auth.example.invalid/',
+          callbackScheme: 'keelune-synthetic',
+        ),
+      ]),
+    );
+    expect(api.outcomes, [
+      OutcomeInput.webAuthOpened(
+        token: token,
+        error: WebAuthErrorView.cancelled,
+      ),
+    ]);
+    expect(api.claims, isEmpty);
+  });
+
+  for (final (code, expected) in [
+    ('unsupported', WebAuthErrorView.unsupported),
+    ('unavailable', WebAuthErrorView.unsupported),
+    ('failed', WebAuthErrorView.failed),
+    ('syntheticUnknown', WebAuthErrorView.failed),
+  ]) {
+    test('网页授权回报 $code 错误分类', () async {
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'openWebAuth');
+        throw PlatformException(code: code);
+      });
+      await host().run(
+        reply([
+          EffectView.openWebAuth(
+            token: token,
+            authUrl: 'https://auth.example.invalid/',
+            callbackScheme: 'keelune-synthetic',
+          ),
+        ]),
+      );
+      expect(api.outcomes, [
+        OutcomeInput.webAuthOpened(token: token, error: expected),
+      ]);
+      expect(api.claims, isEmpty);
+    });
+  }
+
+  test('网页授权缺失端口回报 unsupported', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'openWebAuth');
+      throw MissingPluginException('openWebAuth');
+    });
+    await host().run(
+      reply([
+        EffectView.openWebAuth(
+          token: token,
+          authUrl: 'https://auth.example.invalid/',
+          callbackScheme: 'keelune-synthetic',
+        ),
+      ]),
+    );
+    expect(api.outcomes, [
+      OutcomeInput.webAuthOpened(
+        token: token,
+        error: WebAuthErrorView.unsupported,
+      ),
+    ]);
+  });
+
+  test('网页授权空回包回报 failed 而非成功', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'openWebAuth');
+      return null;
+    });
+    await host().run(
+      reply([
+        EffectView.openWebAuth(
+          token: token,
+          authUrl: 'https://auth.example.invalid/',
+          callbackScheme: 'keelune-synthetic',
+        ),
+      ]),
+    );
+    expect(api.outcomes, [
+      OutcomeInput.webAuthOpened(token: token, error: WebAuthErrorView.failed),
+    ]);
+  });
+
+  for (final (domain, expected, code) in [
+    ('http', SystemErrorDomainView.http, 503),
+    ('tls', SystemErrorDomainView.tls, -9807),
+  ]) {
+    test('网页授权回报白名单 $domain 系统错误', () async {
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'openWebAuth');
+        throw PlatformException(
+          code: 'failed',
+          details: {'domain': domain, 'code': code},
+        );
+      });
+      await host().run(
+        reply([
+          EffectView.openWebAuth(
+            token: token,
+            authUrl: 'https://auth.example.invalid/',
+            callbackScheme: 'keelune-synthetic',
+          ),
+        ]),
+      );
+      expect(api.outcomes, [
+        OutcomeInput.webAuthOpened(
+          token: token,
+          error: WebAuthErrorView.failed,
+          systemError: SystemErrorView(domain: expected, code: code),
+        ),
+      ]);
+    });
+  }
+
+  test('HTTP 变更任务领取后只进入 Rust 一次', () async {
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return null;
+    });
+    final nowMs = BigInt.from(987654321);
+    final instance = EffectHost(
+      const PlatformChannel(),
+      observeSystemEvents: false,
+      clock: () => nowMs,
+    );
+    addTearDown(instance.dispose);
+    api.available.add(token);
+    api.nextHttpTask = (received) {
+      expect(api.claims, [received]);
+      expect(api.available, isEmpty);
+      return unchanged;
+    };
+    final effect = EffectView.runHttpTask(token: token, mutating: true);
+    await instance.run(reply([effect, effect]));
+    expect(api.claims, [token, token]);
+    expect(api.httpTasks, [(token: token, nowMs: nowMs)]);
+    expect(api.outcomes, isEmpty);
+    expect(calls, isEmpty);
+  });
+
+  test('HTTP 未领取的变更任务不执行也不重复回报', () async {
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return null;
+    });
+    await host().run(
+      reply([EffectView.runHttpTask(token: token, mutating: true)]),
+    );
+    expect(api.claims, [token]);
+    expect(api.httpTasks, isEmpty);
+    expect(api.outcomes, isEmpty);
+    expect(calls, isEmpty);
+  });
+
+  test('HTTP 只读任务等待 Rust 回执且后续指令只入队一次', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      final arguments = call.arguments;
+      calls.add(
+        arguments is Map
+            ? '${call.method}/${arguments['reference']}'
+            : call.method,
+      );
+      return null;
+    });
+    final instance = host();
+    final started = Completer<void>();
+    final completion = Completer<ReplyView>();
+    api.nextHttpTask = (_) {
+      started.complete();
+      return completion.future;
+    };
+    final emitted = <EventView>[];
+    final subscription = instance.events.listen(emitted.add);
+    addTearDown(subscription.cancel);
+    var finished = false;
+    final running = instance
+        .run(
+          reply([
+            EffectView.runHttpTask(token: token, mutating: false),
+            const EffectView.releaseReference(reference: 'queued'),
+          ]),
+        )
+        .then((events) {
+          finished = true;
+          return events;
+        });
+    await started.future;
+    expect(finished, isFalse);
+    expect(calls, isEmpty);
+    expect(emitted, isEmpty);
+    expect(api.outcomes, isEmpty);
+    const event = EventView.clipboardCleared();
+    completion.complete(
+      const ReplyView(
+        changed: true,
+        effects: [EffectView.releaseReference(reference: 'followup')],
+        events: [event],
+      ),
+    );
+    expect(await running, [event]);
+    expect(emitted, [event]);
+    expect(calls, [
+      'stateChanged',
+      'releaseReference/queued',
+      'releaseReference/followup',
+    ]);
+    expect(api.httpTasks.map((task) => task.token), [token]);
+    expect(api.claims, isEmpty);
+    expect(api.outcomes, isEmpty);
   });
 
   test('网址交给平台一次，系统拒绝时交回原操作号', () async {

@@ -13,6 +13,89 @@ pub enum ClipboardClearResult {
     Failed,
 }
 
+/// Failure of one system web authorization operation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WebAuthError {
+    Cancelled,
+    Unsupported,
+    Failed,
+}
+
+/// Methods accepted by the shared Rust HTTP transport.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HttpMethod {
+    Get,
+    Post,
+    Put,
+    Propfind,
+}
+
+/// Header names and values remain opaque outside the HTTP transport.
+#[derive(Clone, PartialEq, Eq)]
+pub struct HttpHeader {
+    pub name: String,
+    pub value: Zeroizing<String>,
+}
+
+impl fmt::Debug for HttpHeader {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("HttpHeader").finish_non_exhaustive()
+    }
+}
+
+/// One bounded request for the shared Rust HTTP transport, not an OS capability.
+#[derive(Clone, PartialEq, Eq)]
+pub struct HttpRequest {
+    pub method: HttpMethod,
+    pub url: Zeroizing<String>,
+    pub headers: Vec<HttpHeader>,
+    pub body: Zeroizing<Vec<u8>>,
+    pub max_response_bytes: u64,
+    pub mutating: bool,
+}
+
+impl fmt::Debug for HttpRequest {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("HttpRequest")
+            .field("method", &self.method)
+            .field("mutating", &self.mutating)
+            .field("max_response_bytes", &self.max_response_bytes)
+            .finish()
+    }
+}
+
+/// Response bytes and headers remain opaque outside the shared Rust transport.
+#[derive(Clone, PartialEq, Eq)]
+pub struct HttpResponse {
+    pub status: u16,
+    pub headers: Vec<HttpHeader>,
+    pub body: Zeroizing<Vec<u8>>,
+}
+
+impl fmt::Debug for HttpResponse {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("HttpResponse")
+            .field("status", &self.status)
+            .field("body_len", &self.body.len())
+            .finish()
+    }
+}
+
+/// Failures reported by the shared Rust HTTP transport.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HttpError {
+    InvalidUrl,
+    PlaintextDisallowed,
+    Tls,
+    Network,
+    Timeout,
+    TooManyRedirects,
+    TooLarge,
+    /// A mutating request may have taken effect. Inspect the remote state before retrying.
+    OutcomeUncertain,
+    Unsupported,
+}
+
 /// Failure of a bounded image read or single-frame screen capture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImageReadError {
@@ -95,6 +178,8 @@ pub enum SystemErrorDomain {
     Posix,
     LocalAuthentication,
     OsStatus,
+    Http,
+    Tls,
 }
 
 impl SystemErrorDomain {
@@ -109,6 +194,8 @@ impl SystemErrorDomain {
             | "LocalAuthentication"
             | "LAErrorDomain" => Some(Self::LocalAuthentication),
             "os_status" | "osStatus" | "OsStatus" | "NSOSStatusErrorDomain" => Some(Self::OsStatus),
+            "http" | "Http" => Some(Self::Http),
+            "tls" | "Tls" => Some(Self::Tls),
             _ => None,
         }
     }
@@ -119,6 +206,8 @@ impl SystemErrorDomain {
             Self::Posix => "posix",
             Self::LocalAuthentication => "local_authentication",
             Self::OsStatus => "os_status",
+            Self::Http => "http",
+            Self::Tls => "tls",
         }
     }
 }

@@ -11,12 +11,212 @@ mod fake;
 
 use fake::FakePlatform;
 use keelune_platform::{
-    BANNED_WORDS, ClipboardClearResult, Effect, FileError, FileFailure, FileRead, ImageReadError,
-    KeychainError, KeychainFailure, KeychainPolicy, Outcome, Platform, SystemErrorDetail,
-    SystemErrorDomain, drive_effects, execute_effect,
+    BANNED_WORDS, ClipboardClearResult, Effect, FileError, FileFailure, FileRead, HttpError,
+    HttpHeader, HttpMethod, HttpRequest, HttpResponse, ImageReadError, KeychainError,
+    KeychainFailure, KeychainPolicy, Outcome, Platform, SystemErrorDetail, SystemErrorDomain,
+    WebAuthError, drive_effects, execute_effect,
 };
 use std::collections::BTreeSet;
 use zeroize::Zeroizing;
+
+#[test]
+fn web_auth_forwards_parameters_and_returns_the_callback_with_the_token() {
+    let mut platform = FakePlatform::default();
+    let auth_url = "https://synthetic.invalid/auth?state=synthetic-state";
+    let callback = "keelune-test://callback?code=synthetic-code";
+    platform.next_web_auth = Some(Ok(callback.into()));
+    platform.inject_raw_system_error("NSCocoaErrorDomain", 22);
+    let effect = Effect::OpenWebAuth {
+        token: u64::MAX,
+        auth_url: Zeroizing::new(auth_url.into()),
+        callback_scheme: "keelune-test".into(),
+    };
+    assert!(CAPABILITIES.contains(&"openWebAuth"));
+    assert_eq!(effect.capability_name(), Some("openWebAuth"));
+    let (outcome, wake) = execute_effect(&mut platform, effect);
+    assert_eq!(wake, None);
+    let (outcome, detail) = outcome.unwrap().into_parts();
+    assert_eq!(detail, None);
+    let Outcome::WebAuthOpened { token, result } = outcome else {
+        panic!("expected web authorization receipt");
+    };
+    assert_eq!(token, u64::MAX);
+    assert!(result.is_ok_and(|received| received.as_str() == callback));
+    assert!(
+        platform
+            .web_auth_requests
+            .iter()
+            .any(|(url, scheme)| { url == auth_url && scheme == "keelune-test" })
+    );
+}
+
+#[test]
+fn web_auth_preserves_each_failure_kind_token_and_whitelisted_detail() {
+    for (token, error) in [
+        (0, WebAuthError::Cancelled),
+        (73, WebAuthError::Unsupported),
+        (u64::MAX, WebAuthError::Failed),
+    ] {
+        for (domain, detail) in [
+            (
+                "NSCocoaErrorDomain",
+                Some(SystemErrorDetail::new(SystemErrorDomain::Cocoa, 22)),
+            ),
+            ("synthetic-untrusted-domain", None),
+        ] {
+            let mut platform = FakePlatform::default();
+            platform.next_web_auth = Some(Err(error));
+            platform.inject_raw_system_error(domain, 22);
+            let (receipt, wake) = execute_effect(
+                &mut platform,
+                Effect::OpenWebAuth {
+                    token,
+                    auth_url: Zeroizing::new("https://synthetic.invalid/auth".into()),
+                    callback_scheme: "keelune-test".into(),
+                },
+            );
+            assert_eq!(wake, None);
+            let (receipt, received_detail) = receipt.unwrap().into_parts();
+            assert_eq!(
+                receipt,
+                Outcome::WebAuthOpened {
+                    token,
+                    result: Err(error),
+                }
+            );
+            assert_eq!(received_detail, detail);
+        }
+    }
+    let mut platform = FakePlatform::default();
+    let result = platform.open_web_auth("https://synthetic.invalid/auth", "keelune-test");
+    assert!(matches!(result, Err(WebAuthError::Unsupported)));
+}
+
+fn synthetic_http_request() -> HttpRequest {
+    let sentinel = "synthetic-http-sensitive-sentinel";
+    HttpRequest {
+        method: HttpMethod::Propfind,
+        url: Zeroizing::new(format!("https://synthetic.invalid/{sentinel}")),
+        headers: vec![HttpHeader {
+            name: sentinel.into(),
+            value: Zeroizing::new(sentinel.into()),
+        }],
+        body: Zeroizing::new(sentinel.as_bytes().to_vec()),
+        max_response_bytes: 4096,
+        mutating: false,
+    }
+}
+
+#[test]
+fn http_effect_has_no_platform_capability_and_does_not_call_the_platform() {
+    let mut platform = FakePlatform::default();
+    platform.inject_raw_system_error("Posix", 13);
+    assert!(platform.open_web_auth("synthetic", "synthetic").is_err());
+    platform.next_web_auth = Some(Err(WebAuthError::Cancelled));
+    let effect = Effect::HttpRequest {
+        token: u64::MAX,
+        request: synthetic_http_request(),
+    };
+    assert_eq!(effect.capability_name(), None);
+    assert!(!CAPABILITIES.contains(&"httpRequest"));
+    assert!(!CAPABILITIES.contains(&"HttpRequest"));
+    let (outcome, wake) = execute_effect(&mut platform, effect);
+    assert_eq!(outcome, None);
+    assert_eq!(wake, None);
+    assert_eq!(platform.next_web_auth, Some(Err(WebAuthError::Cancelled)));
+    assert_eq!(platform.web_auth_requests.len(), 1);
+    assert!(platform.opened_url.is_none());
+    assert_eq!(
+        platform.take_system_error(),
+        Some(SystemErrorDetail::new(SystemErrorDomain::Posix, 13))
+    );
+}
+
+#[test]
+fn web_auth_and_http_debug_omit_sensitive_payloads_in_both_formats() {
+    let sentinel = "synthetic-http-sensitive-sentinel";
+    let byte_numbers = format!("{:?}", sentinel.as_bytes());
+    let request = synthetic_http_request();
+    let response = HttpResponse {
+        status: 207,
+        headers: request.headers.clone(),
+        body: request.body.clone(),
+    };
+    let effects = [
+        (
+            Effect::OpenWebAuth {
+                token: 991122,
+                auth_url: Zeroizing::new(sentinel.into()),
+                callback_scheme: sentinel.into(),
+            },
+            "Effect(\"openWebAuth\")",
+        ),
+        (
+            Effect::HttpRequest {
+                token: 991122,
+                request: request.clone(),
+            },
+            "Effect(\"HttpRequest\")",
+        ),
+    ];
+    let outcomes = [
+        (
+            Outcome::WebAuthOpened {
+                token: 991122,
+                result: Ok(Zeroizing::new(sentinel.into())),
+            },
+            "WebAuthOpened",
+        ),
+        (
+            Outcome::HttpResponse {
+                token: 991122,
+                result: Ok(response.clone()),
+            },
+            "HttpResponse",
+        ),
+        (
+            Outcome::HttpResponse {
+                token: 991122,
+                result: Err(HttpError::OutcomeUncertain),
+            },
+            "HttpResponse",
+        ),
+    ];
+    for (effect, expected) in effects {
+        assert!(format!("{effect:?}") == expected);
+        assert!(
+            format!("{effect:#?}")
+                .chars()
+                .filter(|c| !c.is_whitespace() && *c != ',')
+                .collect::<String>()
+                == expected
+        );
+    }
+    for (outcome, expected) in outcomes {
+        assert!(format!("{outcome:?}") == expected);
+        assert!(format!("{outcome:#?}") == expected);
+        let with_detail =
+            outcome.with_system_error(Some(SystemErrorDetail::new(SystemErrorDomain::Posix, 13)));
+        assert!(format!("{with_detail:?}") == expected);
+        assert!(format!("{with_detail:#?}") == expected);
+    }
+    for text in [
+        format!("{:?}", request.headers[0]),
+        format!("{:#?}", request.headers[0]),
+        format!("{request:?}"),
+        format!("{request:#?}"),
+        format!("{response:?}"),
+        format!("{response:#?}"),
+    ] {
+        assert!(!text.contains(sentinel));
+        assert!(!text.contains(&byte_numbers));
+    }
+    assert!(
+        format!("{request:?}")
+            == "HttpRequest { method: Propfind, mutating: false, max_response_bytes: 4096 }"
+    );
+    assert!(format!("{response:?}") == "HttpResponse { status: 207, body_len: 33 }");
+}
 
 #[test]
 fn status_item_survives_window_visibility_changes_until_removed() {
@@ -155,6 +355,11 @@ fn capability_inventory_matches_effects() {
         OpenUrl {
             token,
             url: String::new(),
+        },
+        OpenWebAuth {
+            token,
+            auth_url: Zeroizing::default(),
+            callback_scheme: String::new(),
         },
         RevealInFileManager { reference },
         SetMenuItems { items: vec![] },
@@ -1025,6 +1230,27 @@ fn debug_output_omits_secret_buffers() {
     ] {
         assert!(!text.contains(sentinel));
         assert!(!text.contains(&numbers));
+    }
+}
+
+#[test]
+fn transport_error_domains_accept_only_the_registered_spellings() {
+    for (raw, expected, canonical) in [
+        ("http", SystemErrorDomain::Http, "http"),
+        ("Http", SystemErrorDomain::Http, "http"),
+        ("tls", SystemErrorDomain::Tls, "tls"),
+        ("Tls", SystemErrorDomain::Tls, "tls"),
+    ] {
+        assert_eq!(SystemErrorDomain::parse(raw), Some(expected));
+        assert_eq!(expected.as_str(), canonical);
+        assert_eq!(
+            SystemErrorDetail::from_whitelisted(raw, 407),
+            Some(SystemErrorDetail::new(expected, 407))
+        );
+    }
+    for raw in ["HTTP", "TLS", "http ", " tls", "synthetic-transport-domain"] {
+        assert_eq!(SystemErrorDomain::parse(raw), None);
+        assert_eq!(SystemErrorDetail::from_whitelisted(raw, 407), None);
     }
 }
 

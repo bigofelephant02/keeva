@@ -65,6 +65,7 @@ class PlatformChannelHandlerTest {
             "hideWindow",
             "requestApplicationTermination",
             "openURL",
+            "openWebAuth",
             "revealInFileManager",
         )
         for (method in expectedUnsupported) {

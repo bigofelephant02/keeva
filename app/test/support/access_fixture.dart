@@ -359,6 +359,12 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   }
 
   @override
+  Future<ReplyView> crateApiSessionRunHttpTask({
+    required BigInt token,
+    required BigInt nowMs,
+  }) async => unchanged;
+
+  @override
   Future<ReplyView> crateApiSessionReportEffect({
     required OutcomeInput outcome,
     required BigInt nowMs,

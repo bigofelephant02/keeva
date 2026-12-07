@@ -1,7 +1,7 @@
 use crate::{
     BiometricMethod, ClipboardClearResult, CreatedFile, Effect, FileError, FileIdentity, FileRead,
     FileSelection, ImageReadError, KeychainError, KeychainPolicy, MenuItemState, Outcome,
-    SaveGrant, StatusItem, SystemErrorDetail,
+    SaveGrant, StatusItem, SystemErrorDetail, WebAuthError,
 };
 use std::collections::VecDeque;
 use zeroize::Zeroizing;
@@ -79,6 +79,11 @@ pub trait Platform {
     fn hide_window(&mut self);
     fn request_application_termination(&mut self);
     fn open_url(&mut self, url: &str) -> bool;
+    fn open_web_auth(
+        &mut self,
+        auth_url: &str,
+        callback_scheme: &str,
+    ) -> Result<Zeroizing<String>, WebAuthError>;
     fn reveal_in_file_manager(&mut self, reference: &str);
     /// Returns and clears any whitelisted OS error detail from the most recent failed operation.
     fn take_system_error(&mut self) -> Option<SystemErrorDetail> {
@@ -90,6 +95,10 @@ pub fn execute_effect(
     platform: &mut impl Platform,
     effect: Effect,
 ) -> (Option<Outcome>, Option<u64>) {
+    // HTTP is executed by the shared Rust transport, never by the OS adapter.
+    if matches!(effect, Effect::HttpRequest { .. }) {
+        return (None, None);
+    }
     let _ = platform.take_system_error();
     let (outcome, failed) = match effect {
         Effect::PickOpenFile { token, extensions } => {
@@ -280,6 +289,15 @@ pub fn execute_effect(
             },
             false,
         ),
+        Effect::OpenWebAuth {
+            token,
+            auth_url,
+            callback_scheme,
+        } => {
+            let result = platform.open_web_auth(&auth_url, &callback_scheme);
+            let failed = result.is_err();
+            (Outcome::WebAuthOpened { token, result }, failed)
+        }
         Effect::RevealInFileManager { reference } => {
             platform.reveal_in_file_manager(&reference);
             return (None, None);
@@ -304,6 +322,7 @@ pub fn execute_effect(
             platform.request_application_termination();
             return (None, None);
         }
+        Effect::HttpRequest { .. } => return (None, None),
         Effect::WakeAt { at_ms } => return (None, Some(at_ms)),
     };
     let detail = if failed {
