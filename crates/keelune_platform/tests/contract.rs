@@ -229,6 +229,85 @@ fn native_and_flutter_channel_methods_match_the_capability_inventory() {
 }
 
 #[test]
+fn android_kotlin_channel_methods_and_events_match_the_capability_inventory() {
+    let kotlin = include_str!(
+        "../../../app/android/app/src/main/kotlin/tech/taicheng/keelune/PlatformChannelHandler.kt"
+    );
+    let effect_host = include_str!("../../../app/lib/host/effect_host.dart");
+
+    let (_, after_when) = kotlin.split_once("when (method) {").unwrap();
+    let mut brace_depth = 1usize;
+    let mut kotlin_calls = BTreeSet::new();
+    for raw_line in after_when.lines() {
+        let code = raw_line.split_once("//").map_or(raw_line, |(c, _)| c);
+        if brace_depth == 1 {
+            let trimmed = code.trim();
+            if trimmed.starts_with("else ->") {
+                break;
+            }
+            let head = trimmed.split_once("->").map_or(trimmed, |(h, _)| h);
+            let mut rest = head;
+            while let Some((_, after_open)) = rest.split_once('"') {
+                let (method_name, after_close) = after_open.split_once('"').unwrap();
+                assert!(kotlin_calls.insert(method_name), "duplicate {method_name}");
+                rest = after_close;
+            }
+        }
+        for ch in code.chars() {
+            match ch {
+                '{' => brace_depth += 1,
+                '}' => {
+                    brace_depth -= 1;
+                    if brace_depth == 0 {
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if brace_depth == 0 {
+            break;
+        }
+    }
+
+    let expected_calls: BTreeSet<_> = CAPABILITIES.iter().copied().collect();
+    assert_eq!(kotlin_calls, expected_calls);
+
+    let (_, after_events) = kotlin
+        .split_once("val SYSTEM_EVENTS: List<String> = listOf(")
+        .unwrap();
+    let (events_block, _) = after_events.split_once(')').unwrap();
+    let mut kotlin_events = BTreeSet::new();
+    for line in events_block.lines() {
+        let code = line.split_once("//").map_or(line, |(c, _)| c);
+        if let Some((_, after_open)) = code.split_once('"') {
+            let (event_name, _) = after_open.split_once('"').unwrap();
+            kotlin_events.insert(event_name);
+        }
+    }
+    let expected_events: BTreeSet<_> = [
+        "screenLocked",
+        "willSleep",
+        "didWake",
+        "appActivated",
+        "appDeactivated",
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(kotlin_events, expected_events);
+
+    let (_, switch_body) = effect_host
+        .split_once("void _onSystemEvent(String name)")
+        .unwrap();
+    for event in &kotlin_events {
+        assert!(
+            switch_body.contains(&format!("'{event}' =>")),
+            "effect_host.dart missing system event handler for {event}"
+        );
+    }
+}
+
+#[test]
 fn native_and_flutter_channel_events_match_bidirectionally() {
     let swift = include_str!("../../../app/macos/Runner/MainFlutterWindow.swift");
     let dart = include_str!("../../../app/lib/platform/platform_channel.dart");

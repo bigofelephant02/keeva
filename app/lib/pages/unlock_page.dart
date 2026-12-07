@@ -1,9 +1,11 @@
 import 'dart:math' show max;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart'
     show KeyEvent, KeyUpEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
+import '../host/effect_host.dart' show usesDesktopWindows;
 import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart' show OpenErrorView;
 import '../src/rust/api/vault.dart'
@@ -392,6 +394,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         anchor: rect,
         beside: menuRight,
         groupId: _menu,
+        showReveal: usesDesktopWindows(defaultTargetPlatform),
         onClose: () => _closeInfo(restoreFocus: true),
         // 意图交给 Rust；Rust 发出 RevealInFileManager 效果，宿主执行。
         onReveal: _enabled(AccessIntentKind.revealRecent, v.id)

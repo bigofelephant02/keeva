@@ -6,7 +6,7 @@ DART ?= fenv exec dart
 DESKTOP := app
 MACOS_TARGET ?= 15.0
 
-.PHONY: quick check check-rust check-desktop check-tokens check-ui test test-rust test-desktop test-swift build-rust build-macos test-ui shots tokens frb
+.PHONY: quick check check-rust check-desktop check-tokens check-ui test test-rust test-desktop test-swift build-rust build-macos build-rust-android build-android test-android test-ui shots tokens frb
 
 # 迭代：与 check 相同，范围很小，全量检查即可。
 quick: check
@@ -74,6 +74,43 @@ build-rust:
 # 改了 Swift/Xcode 工程或要交付构建时运行。
 build-macos: build-rust
 	cd $(DESKTOP) && $(FLUTTER) build macos --debug
+
+ANDROID_API ?= 34
+ANDROID_NDK_VERSION ?= 28.2.13676358
+ANDROID_HOME_RESOLVED := $(if $(ANDROID_HOME),$(ANDROID_HOME),$(ANDROID_SDK_ROOT))
+ANDROID_NDK ?= $(ANDROID_HOME_RESOLVED)/ndk/$(ANDROID_NDK_VERSION)
+ANDROID_NDK_BIN ?= $(firstword $(wildcard $(ANDROID_NDK)/toolchains/llvm/prebuilt/*))/bin
+ANDROID_JNILIBS := $(DESKTOP)/android/app/src/main/jniLibs
+
+# 交叉编译 Android Rust 动态库（arm64-v8a 与 x86_64），并校验 16 KB 页对齐。
+build-rust-android:
+	@test -d "$(ANDROID_NDK_BIN)" || { echo "未找到 Android NDK 工具链：$(ANDROID_NDK)"; exit 1; }
+	mkdir -p "$(ANDROID_JNILIBS)/arm64-v8a" "$(ANDROID_JNILIBS)/x86_64"
+	CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$(ANDROID_NDK_BIN)/aarch64-linux-android$(ANDROID_API)-clang" \
+		CC_aarch64_linux_android="$(ANDROID_NDK_BIN)/aarch64-linux-android$(ANDROID_API)-clang" \
+		AR_aarch64_linux_android="$(ANDROID_NDK_BIN)/llvm-ar" \
+		CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" \
+		cargo build $(CARGO_ARGS) --locked -p keelune_facade --target aarch64-linux-android --release
+	cp target/aarch64-linux-android/release/libkeelune_facade.so "$(ANDROID_JNILIBS)/arm64-v8a/libkeelune_facade.so"
+	CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$(ANDROID_NDK_BIN)/x86_64-linux-android$(ANDROID_API)-clang" \
+		CC_x86_64_linux_android="$(ANDROID_NDK_BIN)/x86_64-linux-android$(ANDROID_API)-clang" \
+		AR_x86_64_linux_android="$(ANDROID_NDK_BIN)/llvm-ar" \
+		CARGO_TARGET_X86_64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" \
+		cargo build $(CARGO_ARGS) --locked -p keelune_facade --target x86_64-linux-android --release
+	cp target/x86_64-linux-android/release/libkeelune_facade.so "$(ANDROID_JNILIBS)/x86_64/libkeelune_facade.so"
+	@for abi in arm64-v8a x86_64; do \
+		"$(ANDROID_NDK_BIN)/llvm-readelf" -l "$(ANDROID_JNILIBS)/$$abi/libkeelune_facade.so" | \
+		python3 -c 'import sys; lines = [l for l in sys.stdin if "LOAD" in l]; aligns = [l.split()[-1] for l in lines]; print(sys.argv[1], "LOAD aligns:", aligns); assert aligns and all(int(a, 16) >= 0x4000 for a in aligns), f"16 KB alignment failed: {aligns}"' "$$abi"; \
+	done
+
+# 改了 Android Kotlin/Gradle 工程或 Rust 门面后构建 Debug APK。
+build-android: build-rust-android
+	cd $(DESKTOP) && $(FLUTTER) build apk --debug
+
+# 运行 Android Kotlin JVM 合约单测；零用例时失败。
+test-android:
+	cd $(DESKTOP)/android && ./gradlew :app:testDebugUnitTest
+	@python3 -c 'import glob, sys, xml.etree.ElementTree as ET; files = sorted(glob.glob("$(DESKTOP)/build/app/test-results/testDebugUnitTest/TEST-*.xml")); suites = [ET.parse(f).getroot() for f in files]; total = sum(int(s.attrib.get("tests", 0)) for s in suites); fails = sum(int(s.attrib.get("failures", 0)) + int(s.attrib.get("errors", 0)) for s in suites); skips = sum(int(s.attrib.get("skipped", 0)) for s in suites); print(f"Android tests: {total - fails - skips} passed, {fails} failed, {skips} skipped (total {total})"); sys.exit(1 if total == 0 or fails > 0 else 0)'
 
 # 评审截图：无窗口渲染 PNG 到 target/shots，不进 make test，仅 macOS（系统字体）。
 SHOTS_DIR ?= $(CURDIR)/target/shots
