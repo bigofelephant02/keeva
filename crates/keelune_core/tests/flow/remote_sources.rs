@@ -988,8 +988,8 @@ fn locking_a_cache_workspace_requires_a_new_explicit_cache_selection() {
             .core
             .access_view()
             .issue
-            .is_some_and(|issue| { issue.kind == AccessIssueKind::Open(OpenError::Unsupported) }),
-        "the unimplemented online remote read must fail explicitly instead of opening a cache"
+            .is_some_and(|issue| { issue.kind == AccessIssueKind::Open(OpenError::NotFound) }),
+        "missing online connection must fail instead of opening cached ciphertext"
     );
 }
 
@@ -1650,4 +1650,826 @@ fn delayed_startup_sweep_retains_pending_and_retired_connection_stores() {
             );
         }
     }
+}
+
+fn http_response(status: u16, etag: Option<&str>, bytes: &[u8]) -> keelune_platform::HttpResponse {
+    keelune_platform::HttpResponse {
+        status,
+        headers: etag
+            .into_iter()
+            .map(|value| keelune_platform::HttpHeader {
+                name: "ETag".into(),
+                value: Zeroizing::new(value.into()),
+            })
+            .collect(),
+        body: Zeroizing::new(bytes.to_vec()),
+    }
+}
+
+fn online_fixture() -> (Fixture, super::support::FakeHttp, String) {
+    let mut fixture = Fixture::new();
+    fixture.run(add(&fixture.core));
+    let connection = fixture.core.list_connections().remove(0).id;
+    (fixture, super::support::FakeHttp::default(), connection)
+}
+
+fn remote_selection(connection: &str) -> keelune_core::remote::SourceSelection {
+    keelune_core::remote::SourceSelection {
+        source: keelune_core::VaultSource::WebDav {
+            connection_id: connection.into(),
+            remote_path: "/dav/synthetic.kdbx".into(),
+        },
+        display_name: "synthetic.kdbx".into(),
+        directory: None,
+        writable: None,
+    }
+}
+
+#[test]
+fn webdav_core_browse_uses_keychain_and_publishes_checked_entries() {
+    use keelune_core::remote::RemoteEntryKind;
+    use keelune_platform::HttpMethod;
+    let (mut fixture, mut http, connection) = online_fixture();
+    http.push(Ok(http_response(207, None, br#"<d:multistatus xmlns:d="DAV:"><d:response><d:href>/dav/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response><d:response><d:href>/dav/synthetic.kdbx</d:href><d:propstat><d:prop><d:resourcetype/><d:getetag>"v1"</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>"#)));
+    let reply = fixture
+        .core
+        .browse_remote_folder(&connection, "/")
+        .expect("valid remote browse must start");
+    assert!(
+        matches!(reply.effects.as_slice(), [Effect::KeychainGet { .. }]),
+        "browse must load a device credential first"
+    );
+    let events = http.drive(&fixture.core, &mut fixture.platform, reply, 50);
+    assert!(events.contains(&Event::RemoteBrowseChanged));
+    let browse = fixture
+        .core
+        .remote_browse()
+        .expect("checked browse must be published");
+    assert_eq!(browse.entries.len(), 1);
+    assert_eq!(browse.entries[0].kind, RemoteEntryKind::Vault);
+    assert_eq!(browse.entries[0].path, "/dav/synthetic.kdbx");
+    assert_eq!(http.count(HttpMethod::Propfind), 1);
+    assert!(http.requests()[0].headers.iter().any(|header| header.name.eq_ignore_ascii_case("depth") && header.value.as_str() == "1"), "browse must request exactly one directory level");
+}
+
+#[test]
+fn webdav_core_online_password_unlock_caches_only_authenticated_ciphertext() {
+    use keelune_core::remote::cache::RemoteCacheStore;
+    use keelune_core::{AccessIntent, AccessPhase};
+    let (mut fixture, mut http, connection) = online_fixture();
+    let bytes = super::support::synthetic_vault();
+    http.push(Ok(http_response(200, Some("\"v1\""), &bytes)));
+    let selection = remote_selection(&connection);
+    let reply = fixture
+        .core
+        .open_remote_vault(selection.clone(), 77)
+        .expect("checked remote open must start");
+    http.drive(&fixture.core, &mut fixture.platform, reply, 77);
+    let id = fixture.core.access_view().target.unwrap().id;
+    let cache = RemoteCacheStore::load(fixture.dir.path().to_owned());
+    assert!(
+        cache.read_verified(&id, &selection.source).is_none(),
+        "header inspection must not authenticate cache bytes"
+    );
+    http.push(Ok(http_response(200, Some("\"v2\""), &bytes)));
+    let reply = fixture.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id: id.clone(),
+            secret: Zeroizing::new(super::support::PASSWORD.into()),
+        },
+        91,
+    );
+    let events = http.drive(&fixture.core, &mut fixture.platform, reply, 91);
+    assert!(events.contains(&Event::Unlocked));
+    assert_eq!(fixture.core.access_view().phase, AccessPhase::Unlocked);
+    assert!(
+        fixture
+            .core
+            .workspace_start(91)
+            .unwrap()
+            .write_restriction
+            .is_none(),
+        "strong ETag enables authenticated safe save"
+    );
+    let cache = RemoteCacheStore::load(fixture.dir.path().to_owned());
+    let cached = cache
+        .read_verified(&id, &selection.source)
+        .expect("authenticated online unlock must cache ciphertext");
+    assert_eq!(&*cached.bytes, &bytes);
+    assert_eq!(cached.updated_at_ms, 91);
+}
+
+#[test]
+fn webdav_core_missing_or_weak_etag_unlocks_read_only() {
+    use keelune_core::AccessIntent;
+    for etag in [None, Some("W/\"v1\"")] {
+        let (mut fixture, mut http, connection) = online_fixture();
+        let bytes = super::support::synthetic_vault();
+        http.push(Ok(http_response(200, etag, &bytes)));
+        let reply = fixture
+            .core
+            .open_remote_vault(remote_selection(&connection), 100)
+            .unwrap();
+        http.drive(&fixture.core, &mut fixture.platform, reply, 100);
+        let id = fixture.core.access_view().target.unwrap().id;
+        http.push(Ok(http_response(200, etag, &bytes)));
+        let reply = fixture.core.submit_access_at(
+            AccessIntent::UnlockWithPassword {
+                id,
+                secret: Zeroizing::new(super::support::PASSWORD.into()),
+            },
+            101,
+        );
+        let events = http.drive(&fixture.core, &mut fixture.platform, reply, 101);
+        assert!(events.contains(&Event::Unlocked));
+        assert!(
+            fixture
+                .core
+                .workspace_start(101)
+                .unwrap()
+                .write_restriction
+                .is_some(),
+            "missing or weak ETag must not authorize a safe save"
+        );
+    }
+}
+
+fn next_http(fixture: &mut Fixture, mut reply: keelune_core::Reply) -> Effect {
+    loop {
+        let effect = reply.effects.remove(0);
+        if matches!(effect, Effect::HttpRequest { .. }) {
+            return effect;
+        }
+        let outcome = super::support::run_effect(&fixture.core, &mut fixture.platform, effect)
+            .0
+            .unwrap();
+        reply = fixture.core.report(outcome, 200);
+    }
+}
+
+fn remote_unlocked() -> (Fixture, super::support::FakeHttp, String, Vec<u8>) {
+    use keelune_core::AccessIntent;
+    let (mut fixture, mut http, connection) = online_fixture();
+    let bytes = super::support::synthetic_vault();
+    http.push(Ok(http_response(200, Some("\"v1\""), &bytes)));
+    let reply = fixture
+        .core
+        .open_remote_vault(remote_selection(&connection), 200)
+        .unwrap();
+    http.drive(&fixture.core, &mut fixture.platform, reply, 200);
+    let id = fixture.core.access_view().target.unwrap().id;
+    http.push(Ok(http_response(200, Some("\"v1\""), &bytes)));
+    let reply = fixture.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id,
+            secret: Zeroizing::new(super::support::PASSWORD.into()),
+        },
+        201,
+    );
+    http.drive(&fixture.core, &mut fixture.platform, reply, 201);
+    let session = fixture.core.workspace_start(201).unwrap().session;
+    (fixture, http, session, bytes)
+}
+
+fn remote_edit(core: &Core, session: &str) -> keelune_core::draft::Revision {
+    use keelune_core::{draft, workspace::Scope};
+    let row = super::support::entries(core, session, &Scope::All)
+        .unwrap()
+        .remove(0);
+    let draft = core
+        .begin_draft(session, draft::Target::Existing(row.id))
+        .unwrap();
+    core.update_draft(
+        session,
+        &draft.revision,
+        1,
+        draft::Change::SetValue {
+            field: keepass::db::fields::TITLE.into(),
+            value: Zeroizing::new("Synthetic changed title".into()),
+            edit_group: None,
+        },
+    )
+    .unwrap()
+    .revision
+}
+
+fn remote_put(
+    fixture: &mut Fixture,
+    http: &mut super::support::FakeHttp,
+    session: &str,
+    revision: &keelune_core::draft::Revision,
+    original: &[u8],
+) -> Effect {
+    http.push(Ok(http_response(200, Some("\"v1\""), original)));
+    let reply = fixture
+        .core
+        .request_draft_save(session, revision)
+        .expect("authenticated WebDAV save must start original GET");
+    let effect = next_http(fixture, reply);
+    let outcome = http.execute(&fixture.core, effect).unwrap();
+    let reply = fixture.core.report(outcome, 202);
+    next_http(fixture, reply)
+}
+
+#[test]
+fn webdav_core_cycle2_conditional_save_conflict_and_uncertain_readback_keep_contracts() {
+    use keelune_core::{remote::cache::RemoteCacheStore, save};
+    use keelune_platform::{HttpError, HttpMethod};
+    for outcome_kind in [
+        "success",
+        "conflict",
+        "uncertain-candidate",
+        "uncertain-original",
+        "uncertain-other",
+    ] {
+        let (mut fixture, mut http, session, original) = remote_unlocked();
+        let revision = remote_edit(&fixture.core, &session);
+        let effect = remote_put(&mut fixture, &mut http, &session, &revision, &original);
+        let Effect::HttpRequest { request, .. } = &effect else {
+            unreachable!()
+        };
+        assert_eq!(request.method, HttpMethod::Put);
+        assert!(
+            request
+                .headers
+                .iter()
+                .any(|header| header.name.eq_ignore_ascii_case("if-match")
+                    && header.value.as_str() == "\"v1\""),
+            "PUT must use authenticated original strong ETag"
+        );
+        let candidate = request.body.clone();
+        if outcome_kind == "conflict" {
+            http.push(Ok(http_response(412, None, b"")));
+        } else {
+            if outcome_kind == "success" {
+                http.push(Ok(http_response(204, None, b"")));
+            } else {
+                http.push(Err(HttpError::Timeout));
+            }
+            let published = match outcome_kind {
+                "uncertain-original" => original.as_slice(),
+                "uncertain-other" => b"invalid-synthetic-ciphertext",
+                _ => candidate.as_slice(),
+            };
+            http.push(Ok(http_response(200, Some("\"v2\""), published)));
+        }
+        let events = http.drive(
+            &fixture.core,
+            &mut fixture.platform,
+            keelune_core::Reply {
+                effects: vec![effect],
+                events: vec![],
+            },
+            203,
+        );
+        let saved = events
+            .iter()
+            .any(|event| matches!(event, Event::Save(save::Event::Saved { .. })));
+        let should_save = matches!(outcome_kind, "success" | "uncertain-candidate");
+        assert_eq!(
+            saved, should_save,
+            "only authenticated intended remote ciphertext confirms a save"
+        );
+        assert_eq!(
+            http.count(HttpMethod::Put),
+            1,
+            "uncertain PUT must never be retransmitted"
+        );
+        if should_save {
+            assert!(
+                fixture.core.resume_draft(&session).unwrap().is_none(),
+                "confirmed save must complete draft"
+            );
+            let target = fixture.core.access_view().target.unwrap();
+            let source = remote_selection(&fixture.core.list_connections()[0].id).source;
+            let cached = RemoteCacheStore::load(fixture.dir.path().to_owned())
+                .read_verified(&target.id, &source)
+                .unwrap();
+            assert_eq!(cached.remote_version.unwrap().0, "\"v2\"");
+            assert_eq!(&*cached.bytes, &*candidate);
+            let catalog: serde_json::Value = serde_json::from_slice(
+                &std::fs::read(fixture.dir.path().join("access-v2.json")).unwrap(),
+            )
+            .unwrap();
+            let persisted = catalog["vaults"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|record| record["id"] == target.id)
+                .unwrap();
+            assert_eq!(persisted["remote_version"], "\"v2\"");
+        } else {
+            assert!(
+                fixture.core.resume_draft(&session).unwrap().is_some(),
+                "conflict or failed readback must retain draft"
+            );
+            if outcome_kind == "conflict" {
+                assert!(
+                    events.contains(&Event::Save(save::Event::Failed(
+                        save::Error::ExternalModification
+                    ))),
+                    "412 must report version conflict"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn webdav_core_cycle2_local_key_unlock_and_network_recovery_use_valid_cache_only() {
+    use keelune_core::{AccessActionKind, AccessIntent, UnavailableReason};
+    use keelune_platform::HttpError;
+    use keepass::{Database, DatabaseKey, config::KdfConfig};
+    let (mut fixture, mut http, connection) = online_fixture();
+    let key = [7u8; 32];
+    fixture.platform.add_file("/syn/online.key", &key, false);
+    let mut database = Database::new();
+    database.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+    let mut bytes = Vec::new();
+    database
+        .save(
+            &mut bytes,
+            DatabaseKey::new()
+                .with_password(super::support::PASSWORD)
+                .with_keyfile(&mut &key[..])
+                .unwrap(),
+        )
+        .unwrap();
+    http.push(Ok(http_response(200, Some("\"key-v1\""), &bytes)));
+    let reply = fixture
+        .core
+        .open_remote_vault(remote_selection(&connection), 210)
+        .unwrap();
+    http.drive(&fixture.core, &mut fixture.platform, reply, 210);
+    let id = fixture.core.access_view().target.unwrap().id;
+    fixture.platform.next_open = Some("/syn/online.key".into());
+    fixture.run(
+        fixture
+            .core
+            .submit_access(AccessIntent::ChooseKeyFile(id.clone())),
+    );
+    let reply = fixture.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id: id.clone(),
+            secret: Zeroizing::new(super::support::PASSWORD.into()),
+        },
+        211,
+    );
+    let get = next_http(&mut fixture, reply);
+    http.push(Ok(http_response(200, Some("\"key-v1\""), &bytes)));
+    let outcome = http.execute(&fixture.core, get).unwrap();
+    let reply = fixture.core.report(outcome, 211);
+    assert!(
+        matches!(reply.effects.as_slice(), [Effect::ReadFile { .. }]),
+        "remote unlock must read the key with local file capability"
+    );
+    let events = http.drive(&fixture.core, &mut fixture.platform, reply, 211);
+    assert!(events.contains(&Event::Unlocked));
+    for failure in [
+        Ok(http_response(401, None, b"")),
+        Ok(http_response(403, None, b"")),
+        Err(HttpError::Network),
+        Err(HttpError::Tls),
+    ] {
+        fixture.run(fixture.core.lock());
+        let reply = fixture
+            .core
+            .open_remote_vault(remote_selection(&connection), 212)
+            .unwrap();
+        http.push(failure.clone());
+        http.drive(&fixture.core, &mut fixture.platform, reply, 212);
+        let view = fixture.core.access_view();
+        let expected = match failure {
+            Ok(_) => UnavailableReason::AuthExpired,
+            Err(HttpError::Tls) => UnavailableReason::Unreadable,
+            _ => UnavailableReason::NetworkUnavailable,
+        };
+        assert_eq!(view.target.unwrap().unavailable_reason, Some(expected));
+        let offline = view
+            .actions
+            .iter()
+            .any(|action| action.kind == AccessActionKind::OpenOfflineCache && action.enabled);
+        assert_eq!(
+            offline,
+            expected != UnavailableReason::Unreadable,
+            "TLS failure must not downgrade into offline recovery"
+        );
+    }
+    let (mut no_cache, mut no_cache_http, connection) = online_fixture();
+    no_cache_http.push(Ok(http_response(
+        200,
+        Some("\"v1\""),
+        &super::support::synthetic_vault(),
+    )));
+    let reply = no_cache
+        .core
+        .open_remote_vault(remote_selection(&connection), 220)
+        .unwrap();
+    no_cache_http.drive(&no_cache.core, &mut no_cache.platform, reply, 220);
+    no_cache_http.push(Err(HttpError::Network));
+    let reply = no_cache
+        .core
+        .open_remote_vault(remote_selection(&connection), 221)
+        .unwrap();
+    no_cache_http.drive(&no_cache.core, &mut no_cache.platform, reply, 221);
+    assert!(
+        !no_cache
+            .core
+            .access_view()
+            .actions
+            .iter()
+            .any(|action| action.kind == AccessActionKind::OpenOfflineCache && action.enabled),
+        "header-only read cannot authorize offline cache recovery"
+    );
+}
+
+#[test]
+fn webdav_core_cycle2_unstarted_receipt_keeps_owner_and_epoch_revokes_late_reads() {
+    use keelune_platform::HttpMethod;
+    let (mut fixture, mut http, connection) = online_fixture();
+    let reply = fixture
+        .core
+        .open_remote_vault(remote_selection(&connection), 230)
+        .unwrap();
+    let effect = next_http(&mut fixture, reply);
+    let Effect::HttpRequest { token, request } = &effect else {
+        unreachable!()
+    };
+    assert_eq!(request.method, HttpMethod::Get);
+    let token = *token;
+    let forged = fixture.core.report(
+        Outcome::HttpResponse {
+            token,
+            result: Ok(http_response(
+                200,
+                Some("\"v1\""),
+                &super::support::synthetic_vault(),
+            )),
+        },
+        230,
+    );
+    assert!(
+        forged.events.is_empty() && forged.effects.is_empty(),
+        "unstarted HTTP receipt must not consume or publish its owner"
+    );
+    assert!(
+        fixture.core.is_http_task_live(token),
+        "rejected unstarted receipt must leave execution pending"
+    );
+    http.push(Ok(http_response(
+        200,
+        Some("\"v1\""),
+        &super::support::synthetic_vault(),
+    )));
+    let outcome = http.execute(&fixture.core, effect).unwrap();
+    let reply = fixture.core.report(outcome, 231);
+    http.drive(&fixture.core, &mut fixture.platform, reply, 231);
+    assert!(
+        fixture.core.access_view().target.is_some(),
+        "real started receipt must still inspect the remote vault"
+    );
+    for revoke in ["lock", "switch", "shutdown"] {
+        let (mut fixture, mut http, connection) = online_fixture();
+        fixture
+            .platform
+            .add_file("/syn/b.kdbx", &super::support::synthetic_vault(), true);
+        let local_id = fixture.open("/syn/b.kdbx");
+        fixture.open("/syn/a.kdbx");
+        let reply = fixture
+            .core
+            .open_remote_vault(remote_selection(&connection), 232)
+            .unwrap();
+        let effect = next_http(&mut fixture, reply);
+        http.push(Ok(http_response(
+            200,
+            Some("\"v1\""),
+            &super::support::synthetic_vault(),
+        )));
+        let outcome = http.execute(&fixture.core, effect).unwrap();
+        match revoke {
+            "lock" => {
+                fixture.run(fixture.core.lock());
+            }
+            "switch" => {
+                fixture.run(
+                    fixture
+                        .core
+                        .submit_access(keelune_core::AccessIntent::SelectRecent(local_id)),
+                );
+            }
+            _ => {
+                fixture.run(fixture.core.shutdown());
+            }
+        }
+        let late = fixture.core.report(outcome, 233);
+        assert!(
+            late.effects.is_empty() && late.events.is_empty(),
+            "revoked remote receipt cannot publish old source state"
+        );
+    }
+}
+
+#[test]
+fn webdav_core_contract_credentials_save_reads_local_key_before_remote_original() {
+    use keelune_core::save;
+    let (mut fixture, mut http, session, original) = remote_unlocked();
+    let key = [9u8; 32];
+    fixture
+        .platform
+        .add_file("/syn/replacement.key", &key, false);
+    fixture.platform.next_open = Some("/syn/replacement.key".into());
+    let pick = fixture.core.pick_credential_key_file(&session).unwrap();
+    let reference = fixture
+        .run(pick)
+        .0
+        .into_iter()
+        .find_map(|event| match event {
+            Event::Save(save::Event::CredentialKeyFilePicked(key)) => Some(key.reference),
+            _ => None,
+        })
+        .unwrap();
+    let request = fixture
+        .core
+        .request_credentials_save(
+            &session,
+            save::CredentialChange {
+                current_password: Zeroizing::new(super::support::PASSWORD.into()),
+                new_password: Zeroizing::new("synthetic-replacement-password".into()),
+                confirmation: Zeroizing::new("synthetic-replacement-password".into()),
+                key_file: save::CredentialKeyFileChange::Replace { reference },
+            },
+        )
+        .unwrap();
+    assert!(
+        matches!(request.reply.effects.as_slice(), [Effect::ReadFile { .. }]),
+        "credential save must validate the local key before remote original read"
+    );
+    let mut effects = request.reply.effects;
+    let outcome =
+        super::support::run_effect(&fixture.core, &mut fixture.platform, effects.remove(0))
+            .0
+            .unwrap();
+    let reply = fixture.core.report(outcome, 300);
+    let get = next_http(&mut fixture, reply);
+    http.push(Ok(http_response(200, Some("\"v1\""), &original)));
+    let outcome = http.execute(&fixture.core, get).unwrap();
+    let reply = fixture.core.report(outcome, 301);
+    let put = next_http(&mut fixture, reply);
+    let Effect::HttpRequest {
+        request: put_request,
+        ..
+    } = &put
+    else {
+        unreachable!()
+    };
+    let candidate = put_request.body.clone();
+    assert_ne!(
+        candidate.as_slice(),
+        key.as_slice(),
+        "HTTP must receive encrypted vault, not key-file bytes"
+    );
+    http.push(Ok(http_response(204, None, b"")));
+    http.push(Ok(http_response(
+        200,
+        Some("\"credentials-v2\""),
+        &candidate,
+    )));
+    let events = http.drive(
+        &fixture.core,
+        &mut fixture.platform,
+        keelune_core::Reply {
+            effects: vec![put],
+            events: vec![],
+        },
+        302,
+    );
+    assert!(events.contains(&Event::Save(save::Event::CredentialsSaved {
+        reference: request.reference
+    })));
+    assert_eq!(
+        fixture
+            .core
+            .access_view()
+            .target
+            .unwrap()
+            .key_file_name
+            .as_deref(),
+        Some("replacement.key")
+    );
+}
+
+#[test]
+fn webdav_core_contract_original_version_or_ciphertext_change_never_sends_put() {
+    use keelune_core::save;
+    use keelune_platform::HttpMethod;
+    for changed_version in [false, true] {
+        let (mut fixture, mut http, session, original) = remote_unlocked();
+        let revision = remote_edit(&fixture.core, &session);
+        let bytes = if changed_version {
+            original
+        } else {
+            super::support::synthetic_vault()
+        };
+        let etag = if changed_version { "\"v2\"" } else { "\"v1\"" };
+        http.push(Ok(http_response(200, Some(etag), &bytes)));
+        let reply = fixture
+            .core
+            .request_draft_save(&session, &revision)
+            .unwrap();
+        let events = http.drive(&fixture.core, &mut fixture.platform, reply, 310);
+        assert!(
+            events.contains(&Event::Save(save::Event::Failed(
+                save::Error::ExternalModification
+            ))),
+            "version and authenticated ciphertext both belong to the original save contract"
+        );
+        assert_eq!(
+            http.count(HttpMethod::Put),
+            0,
+            "prewrite conflict must never emit a PUT"
+        );
+        assert!(fixture.core.resume_draft(&session).unwrap().is_some());
+    }
+}
+
+#[test]
+fn webdav_core_contract_uncertain_failed_readback_retries_get_without_put() {
+    use keelune_core::save;
+    use keelune_platform::{HttpError, HttpMethod};
+    let (mut fixture, mut http, session, original) = remote_unlocked();
+    let revision = remote_edit(&fixture.core, &session);
+    let put = remote_put(&mut fixture, &mut http, &session, &revision, &original);
+    let Effect::HttpRequest { request, .. } = &put else {
+        unreachable!()
+    };
+    let candidate = request.body.clone();
+    http.push(Err(HttpError::OutcomeUncertain));
+    http.push(Err(HttpError::Network));
+    let events = http.drive(
+        &fixture.core,
+        &mut fixture.platform,
+        keelune_core::Reply {
+            effects: vec![put],
+            events: vec![],
+        },
+        320,
+    );
+    assert!(events.contains(&Event::Save(save::Event::Failed(
+        save::Error::ReadbackUnavailable
+    ))));
+    assert!(
+        fixture.core.resume_draft(&session).unwrap().is_some(),
+        "failed uncertain readback must retain draft"
+    );
+    let retry = fixture
+        .core
+        .request_draft_save(&session, &revision)
+        .unwrap();
+    http.push(Ok(http_response(200, Some("\"v2\""), &candidate)));
+    let events = http.drive(&fixture.core, &mut fixture.platform, retry, 321);
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Event::Save(save::Event::Saved { .. })))
+    );
+    assert_eq!(
+        http.count(HttpMethod::Put),
+        1,
+        "retry must inspect remote state, not retransmit uncertain candidate"
+    );
+    assert!(fixture.core.resume_draft(&session).unwrap().is_none());
+}
+
+#[test]
+fn webdav_core_contract_remote_save_receipts_revoke_at_each_write_stage() {
+    use keelune_core::{AccessIntent, remote::cache::RemoteCacheStore};
+    for stage in [
+        "queued-put",
+        "started-put",
+        "queued-readback",
+        "started-readback",
+    ] {
+        for revoke in ["lock", "lock-then-switch", "shutdown"] {
+            let (mut fixture, mut http, session, original) = remote_unlocked();
+            let target_id = fixture.core.access_view().target.unwrap().id;
+            let source = remote_selection(&fixture.core.list_connections()[0].id).source;
+            let revision = remote_edit(&fixture.core, &session);
+            let put = remote_put(&mut fixture, &mut http, &session, &revision, &original);
+            let Effect::HttpRequest { token, request } = &put else {
+                unreachable!()
+            };
+            let token = *token;
+            let candidate = request.body.clone();
+            let mut queued = None;
+            let mut late = None;
+            if stage == "queued-put" {
+                queued = Some(put);
+            } else {
+                http.push(Ok(http_response(204, None, b"")));
+                let receipt = http.execute(&fixture.core, put).unwrap();
+                if stage == "started-put" {
+                    late = Some(receipt);
+                } else {
+                    let reply = fixture.core.report(receipt, 330);
+                    let get = next_http(&mut fixture, reply);
+                    if stage == "queued-readback" {
+                        queued = Some(get);
+                    } else {
+                        http.push(Ok(http_response(200, Some("\"v2\""), &candidate)));
+                        late = http.execute(&fixture.core, get);
+                    }
+                }
+            }
+            match revoke {
+                "lock" => {
+                    fixture.run(fixture.core.lock());
+                }
+                "lock-then-switch" => {
+                    fixture.run(fixture.core.lock());
+                    fixture.platform.next_open = Some("/syn/a.kdbx".into());
+                    fixture.run(fixture.core.submit_access(AccessIntent::OpenFile));
+                }
+                _ => {
+                    fixture.run(fixture.core.shutdown());
+                }
+            }
+            assert!(
+                !fixture.core.claim_effect(token),
+                "revoked write cannot be claimed again"
+            );
+            assert!(
+                !fixture.core.begin_http_task(token),
+                "revoked write cannot begin"
+            );
+            if let Some(effect) = queued {
+                assert!(
+                    http.execute(&fixture.core, effect).is_none(),
+                    "revoked queued HTTP must not execute"
+                );
+            }
+            if let Some(receipt) = late {
+                let reply = fixture.core.report(receipt, 331);
+                assert!(
+                    reply.events.is_empty() && reply.effects.is_empty(),
+                    "late save receipt must not publish an old session"
+                );
+            }
+            let cache = RemoteCacheStore::load(fixture.dir.path().to_owned())
+                .read_verified(&target_id, &source)
+                .unwrap();
+            assert_eq!(
+                &*cache.bytes, &original,
+                "late save result cannot replace authenticated original cache"
+            );
+            assert_eq!(cache.remote_version.unwrap().0, "\"v1\"");
+        }
+    }
+}
+
+#[test]
+fn webdav_core_contract_restart_reopens_online_through_device_credential_and_get() {
+    use keelune_core::{AccessIntent, AccessIssueKind, AccessPhase};
+    use keelune_platform::HttpMethod;
+    let (mut fixture, mut http, _, original) = remote_unlocked();
+    let old_id = fixture.core.access_view().target.unwrap().id;
+    fixture.run(fixture.core.shutdown());
+    fixture.core = Core::new();
+    http.push(Ok(http_response(200, Some("\"v2\""), &original)));
+    let reply = fixture.core.start(fixture.dir.path().to_owned());
+    assert!(
+        reply
+            .effects
+            .iter()
+            .any(|effect| matches!(effect, Effect::KeychainGet { .. })),
+        "recent startup must use the same remote credential read seam"
+    );
+    let events = http.drive(&fixture.core, &mut fixture.platform, reply, 340);
+    let view = fixture.core.access_view();
+    assert_eq!(view.phase, AccessPhase::Locked);
+    assert_eq!(view.target.unwrap().id, old_id);
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Event::ConnectionFailed(_)))
+    );
+    assert!(
+        view.issue
+            .is_none_or(|issue| issue.kind != AccessIssueKind::DifferentFile),
+        "new remote version must not become a different file identity"
+    );
+    http.push(Ok(http_response(200, Some("\"v3\""), &original)));
+    let reply = fixture.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id: old_id,
+            secret: Zeroizing::new(super::support::PASSWORD.into()),
+        },
+        341,
+    );
+    let events = http.drive(&fixture.core, &mut fixture.platform, reply, 341);
+    assert!(events.contains(&Event::Unlocked));
+    assert_eq!(
+        http.count(HttpMethod::Put),
+        0,
+        "online reopen must never write to the source"
+    );
 }

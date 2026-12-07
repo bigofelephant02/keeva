@@ -195,6 +195,11 @@ impl From<&RecentVault> for VaultSummary {
 }
 impl State {
     pub(super) fn revoke_access(&mut self) {
+        self.access.inflight.retain(|_, job| {
+            job.file
+                .as_ref()
+                .is_none_or(|file| file.source.local_reference().is_some())
+        });
         for job in self.access.inflight.values_mut() {
             job.task = Task::Revoked;
         }
@@ -261,28 +266,59 @@ impl State {
         reply.effects.push(effect(token));
     }
 
-    fn begin(&mut self, mut job: Job, file: impl Into<SourceSelection>, reply: &mut Reply) {
+    fn begin(
+        &mut self,
+        core: &Core,
+        mut job: Job,
+        file: impl Into<SourceSelection>,
+        reply: &mut Reply,
+    ) {
         let file = file.into();
-        let Some(reference) = file.source.local_reference().map(str::to_owned) else {
-            // TODO(remote-read): source transport is implemented by the remote module.
-            self.issue(AccessIssueKind::Open(OpenError::Unsupported));
-            return;
-        };
         let max_bytes = job.task.limit() as u64;
-        job.file = Some(file);
+        job.file = Some(file.clone());
         job.kind = ReceiptKind::Read;
-        self.queue(
-            job,
-            |token| Effect::ReadFile {
-                token,
-                reference,
-                max_bytes,
-            },
-            reply,
-        );
+        if let Some(reference) = file.source.local_reference().map(str::to_owned) {
+            self.queue(
+                job,
+                |token| Effect::ReadFile {
+                    token,
+                    reference,
+                    max_bytes,
+                },
+                reply,
+            );
+        } else {
+            let token = self.token();
+            match core.queue_remote_read(self, token, file.source) {
+                Ok(effect) => {
+                    self.access.inflight.insert(token, job);
+                    reply.effects.push(effect);
+                }
+                Err(error) => self.issue(AccessIssueKind::Open(remote::open_error(error))),
+            }
+        }
     }
 }
 impl Core {
+    pub(super) fn begin_remote_open(&self, selection: SourceSelection) -> Reply {
+        self.track_access(|| {
+            self.with(|state| {
+                let mut reply = Reply::default();
+                state.access.issue = None;
+                self.leave_offline_selection(state);
+                let job = Job::new(
+                    state.epoch,
+                    self.diagnostics.next_op_id(),
+                    None,
+                    None,
+                    Task::Inspect(Inspect::Open),
+                );
+                state.begin(self, job, selection, &mut reply);
+                reply
+            })
+        })
+    }
+
     pub(super) fn leave_offline_selection(&self, state: &mut State) {
         if state.access.source_mode.take() != Some(SourceMode::OfflineCache) {
             return;
@@ -335,6 +371,7 @@ impl Core {
             .related_op(related_op_id),
         );
         state.begin(
+            self,
             Job::new(
                 state.epoch,
                 op_id,
@@ -391,7 +428,7 @@ impl Core {
                 key: state.access.key.clone(),
             },
         );
-        state.begin(job, SourceSelection::from(target), reply);
+        state.begin(self, job, SourceSelection::from(target), reply);
     }
     pub fn access_view(&self) -> AccessView {
         self.with(|s| self.project_access(s))
@@ -596,6 +633,7 @@ impl Core {
                 );
                 self.select(s, v, &mut reply);
                 s.begin(
+                    self,
                     Job::new(
                         s.epoch,
                         op_id,
@@ -955,6 +993,7 @@ impl Core {
                         .related_op(related_op_id),
                     );
                     s.begin(
+                        self,
                         Job::new(
                             s.epoch,
                             op_id,

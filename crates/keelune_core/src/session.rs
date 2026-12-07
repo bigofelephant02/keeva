@@ -15,6 +15,7 @@ mod export;
 pub mod generator;
 pub mod menu;
 mod receipt_diagnostics;
+mod remote;
 pub mod save;
 pub mod structure;
 pub mod totp;
@@ -207,6 +208,8 @@ pub struct ClipboardCopyInfo {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Event {
     ConnectionsChanged,
+    RemoteBrowseChanged,
+    RemoteBrowseFailed(RemoteError),
     ConnectionFailed(RemoteError),
     AutofillChanged,
     WebTotpBindChanged,
@@ -365,6 +368,7 @@ struct State {
     epoch: u64,
     next_token: Token,
     active_http_tasks: std::collections::HashMap<Token, HttpTaskLease>,
+    remote: remote::RemoteState,
     diagnostics: Arc<DiagnosticLogger>,
 
     create: Option<PendingCreate>,
@@ -497,6 +501,7 @@ impl State {
     fn lock(&mut self, reply: &mut Reply, reason: LockReason) -> Vec<String> {
         self.epoch += 1;
         self.active_http_tasks.clear();
+        self.remote.revoke();
         self.autofill_unlock = Default::default();
         self.menus.clear();
         let had_standalone_candidate = self.standalone_generator.take().is_some();
@@ -766,6 +771,7 @@ impl Core {
             }
             if state.pending_connection.is_some()
                 || state.access.connection_is_active(connection_id)
+                || state.remote.connection_is_active(connection_id)
             {
                 return Err(RemoteError::Busy);
             }
@@ -1743,6 +1749,9 @@ impl Core {
 
     fn report_inner(&self, outcome: Outcome, now_ms: u64) -> Reply {
         let (outcome, system_error) = outcome.into_parts();
+        if self.with(|state| state.remote.owns(&outcome)) {
+            return self.report_remote_receipt(outcome, now_ms);
+        }
         enum Receiver {
             Access,
             Create,
@@ -2206,11 +2215,21 @@ impl Core {
                     .unlocked
                     .as_ref()
                     .is_some_and(|vault| workspace::write_restriction(state, vault).is_none());
+                let permitted = writable
+                    && state.active_http_tasks.get(&token).is_some_and(|task| {
+                        task.mutating && task.epoch == state.epoch && !task.claimed
+                    });
+                if !permitted {
+                    return false;
+                }
+                if let Some(owner_token) = state.remote.write_owner(token)
+                    && !state.claim_save_effect(owner_token)
+                {
+                    return false;
+                }
                 if let Some(task) = state.active_http_tasks.get_mut(&token) {
-                    if !writable || !task.mutating || task.epoch != state.epoch {
-                        return false;
-                    }
-                    return !std::mem::replace(&mut task.claimed, true);
+                    task.claimed = true;
+                    return true;
                 }
             }
             if let Some(pending) = state

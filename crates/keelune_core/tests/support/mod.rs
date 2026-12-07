@@ -4,6 +4,8 @@ use tempfile::TempDir;
 
 mod fake;
 pub use fake::FakePlatform;
+mod fake_http;
+pub use fake_http::FakeHttp;
 use keelune_core::{Effect, Outcome};
 use keelune_platform::execute_effect;
 use std::collections::VecDeque;
