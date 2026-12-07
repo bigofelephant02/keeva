@@ -68,7 +68,16 @@ flutter:
   assets:
     - assets/branding/keelune-mark.png
     - assets/fonts/misans_10k/LICENSE.txt
+    - assets/fonts/misans_latin/LICENSE.txt
   fonts:
+    - family: MiSansLatin
+      fonts:
+        - asset: assets/fonts/misans_latin/MiSansLatin_Regular.ttf
+          weight: 400
+        - asset: assets/fonts/misans_latin/MiSansLatin_Medium.ttf
+          weight: 500
+        - asset: assets/fonts/misans_latin/MiSansLatin_Semibold.ttf
+          weight: 600
     - family: MiSans10k
       fonts:
         - asset: assets/fonts/misans_10k/MiSans_Regular.ttf

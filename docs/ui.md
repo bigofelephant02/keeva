@@ -526,7 +526,7 @@ macOS 常驻菜单可在未选库或锁库时打开独立生成器。解锁后�
 
 ### 跨平台字体与三档字重（多端一致）
 
-- **字体来源**：Apple 平台（macOS、iOS）继续使用系统字体（SF Pro / PingFang SC，中文原生提供 `400 / 500 / 600`）。非 Apple 平台（Android、Windows、Linux）停用 HarmonyOS Sans，改为随包内置裁剪版 **`MiSans 10k`**（来源官方 MiSans 静态 TTF `Regular / Medium / Semibold`，覆盖 10,000 常用汉字与非汉字标点符号及应用内字符，并规范化 OpenType `OS/2.usWeightClass` 为 `400 / 500 / 600` 以便 Flutter 精确命中）。应用显式配置 `fontFamilyFallback` 系统字体回退，覆盖生僻字、繁体与符号。
+- **字体来源**：Apple 平台（macOS、iOS）继续使用系统字体（SF Pro / PingFang SC，中文原生提供 `400 / 500 / 600`）。非 Apple 平台（Android、Windows、Linux）停用 HarmonyOS Sans，西文与数字随包内置 **`MiSans Latin`**（`Regular / Medium / Semibold`）作为主字体，中文通过 `fontFamilyFallback` 首位回退到随包裁剪版 **`MiSans 10k`**（覆盖 10,000 常用汉字），再回退系统字体；两套随包字体均已将 OpenType `OS/2.usWeightClass` 规范化为 `400 / 500 / 600` 以便 Flutter 精确命中。
 - **三档真实字重（`400 / 500 / 600`，对齐 Apple HIG 与苹方）**：正式 [design/tokens.json](../design/tokens.json) 与共享组件统一只使用 `400 / 500 / 600` 三档字重，彻底移除非标 `650`，消除此前设置行、分组、按钮在非 Apple 端全部吸附成粗体的问题。
 
 | 字重 | 角色定位 | 适用对象 |

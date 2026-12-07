@@ -1,0 +1,45 @@
+{
+  "family": "MiSansLatin",
+  "source_archive": "MiSans_Latin.zip (Xiaomi MiSans Latin Official TTF)",
+  "files": [
+    {
+      "file": "MiSansLatin_Regular.ttf",
+      "weight": 400,
+      "source": "MiSans Latin/ttf/MiSansLatin-Regular.ttf",
+      "source_weight_class": 330,
+      "source_bytes": 217756,
+      "source_sha256": "d6afa946f09bf876e58ec2f784988a68647af9edb77709643f00fa25f183135b",
+      "bytes": 217760,
+      "sha256": "7bd4c73c7990fba208a2d128c99bd0d7190529da81d8e950274de2e6d219ba0a",
+      "glyphs": 1498,
+      "family": "MiSans Latin",
+      "subfamily": "Regular"
+    },
+    {
+      "file": "MiSansLatin_Medium.ttf",
+      "weight": 500,
+      "source": "MiSans Latin/ttf/MiSansLatin-Medium.ttf",
+      "source_weight_class": 380,
+      "source_bytes": 220696,
+      "source_sha256": "61396677e5921f7e84e0ec7ba4a70b2af769a6fac93d9c3b95dd2d394b884777",
+      "bytes": 220624,
+      "sha256": "69626eee8276c7ce65a18fb30aedcfe90d6d529dc82367bf6b7aad8758dcf0b4",
+      "glyphs": 1498,
+      "family": "MiSans Latin",
+      "subfamily": "Medium"
+    },
+    {
+      "file": "MiSansLatin_Semibold.ttf",
+      "weight": 600,
+      "source": "MiSans Latin/ttf/MiSansLatin-Semibold.ttf",
+      "source_weight_class": 520,
+      "source_bytes": 219712,
+      "source_sha256": "2080f37e783eb269129c15f7f40028943fe659c1859efc5ba5f0de4e726c0e62",
+      "bytes": 219636,
+      "sha256": "29a80c6dce35b37a24c185238ab31b55beee5c4eeaccb2b4abc3ce47f697069e",
+      "glyphs": 1498,
+      "family": "MiSans Latin",
+      "subfamily": "SemiBold"
+    }
+  ]
+}

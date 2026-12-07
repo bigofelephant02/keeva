@@ -10,19 +10,19 @@ double _contrast(Color a, Color b) {
 }
 
 void main() {
-  test('Apple 平台用系统字体，其他平台用随包字体与系统回退', () {
+  test('Apple 平台用系统字体，其他平台用随包西文 MiSansLatin 与中文回退 MiSans10k', () {
     for (final p in TargetPlatform.values) {
       final apple = p == TargetPlatform.macOS || p == TargetPlatform.iOS;
       expect(
         platformFontFamily(p),
-        apple ? isNull : kBundledFontFamily,
+        apple ? isNull : kBundledLatinFontFamily,
         reason: p.name,
       );
-      expect(
-        platformFontFallback(p),
-        apple ? isNull : isNotEmpty,
-        reason: p.name,
-      );
+      final fallback = platformFontFallback(p);
+      expect(fallback, apple ? isNull : isNotEmpty, reason: p.name);
+      if (!apple) {
+        expect(fallback!.first, kBundledFontFamily, reason: p.name);
+      }
     }
   });
 
