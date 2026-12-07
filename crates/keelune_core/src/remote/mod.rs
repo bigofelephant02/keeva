@@ -1,5 +1,7 @@
 //! Remote vault source values and redacted credentials.
 
+pub mod cache;
+
 use std::fmt;
 
 use keelune_platform::{FileRead, FileSelection};

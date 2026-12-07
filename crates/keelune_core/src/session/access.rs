@@ -17,6 +17,7 @@ use std::collections::HashMap;
 pub(super) struct AccessState {
     pub(super) target: Option<RecentVault>,
     pub(super) key: Option<FileSelection>,
+    source_mode: Option<SourceMode>,
     issue: Option<AccessIssue>,
     pub(super) biometric: Option<BiometricMethod>,
     pub(super) capability_query: Option<Token>,
@@ -282,6 +283,23 @@ impl State {
     }
 }
 impl Core {
+    pub(super) fn leave_offline_selection(&self, state: &mut State) {
+        if state.access.source_mode.take() != Some(SourceMode::OfflineCache) {
+            return;
+        }
+        if let Some(target) = state.access.target.as_mut() {
+            target.unavailable_reason = self
+                .recent()
+                .and_then(|recent| {
+                    recent
+                        .all_entries()
+                        .into_iter()
+                        .find(|record| record.id == target.id)
+                })
+                .and_then(|record| record.unavailable_reason);
+        }
+    }
+
     pub(super) fn cancel_quick_file(&self, state: &mut State, reply: &mut Reply) {
         let pending = state
             .access
@@ -436,6 +454,16 @@ impl Core {
                         crate::recent::RecoveryAction::Reauthorize => {
                             add(A::Reauthorize, id, sign_in_available)
                         }
+                        crate::recent::RecoveryAction::OpenOfflineCache => {
+                            if sign_in_available
+                                && v.source.connection_id().is_some()
+                                && self.local_data.get().is_some_and(|local| {
+                                    local.cache.has_valid_entry(&v.id, &v.source)
+                                })
+                            {
+                                add(A::OpenOfflineCache, id, true);
+                            }
+                        }
                         crate::recent::RecoveryAction::ChooseOther => {}
                     }
                 }
@@ -454,6 +482,7 @@ impl Core {
                     id,
                     sign_in_available
                         && s.quick.is_none()
+                        && s.access.source_mode != Some(SourceMode::OfflineCache)
                         && v.unavailable_reason.is_none()
                         && v.identity.is_some()
                         && s.access.biometric.is_some()
@@ -679,6 +708,7 @@ impl Core {
                 refs.push(key.reference);
             }
         }
+        s.access.source_mode = None;
         if let Some(k) = s.access.key.take() {
             refs.push(k.reference);
         }
@@ -796,7 +826,21 @@ impl Core {
     }
 
     pub fn submit_access(&self, intent: AccessIntent) -> Reply {
-        self.track_access(|| self.submit_inner(intent))
+        self.submit_access_at(intent, 0)
+    }
+
+    /// Timestamp the synchronous cache unlock with the caller's monotonic clock.
+    pub fn submit_access_at(&self, intent: AccessIntent, now_ms: u64) -> Reply {
+        self.track_access(|| {
+            if let AccessIntent::UnlockWithPassword { id, secret } = intent {
+                if self.with(|state| state.access.source_mode == Some(SourceMode::OfflineCache)) {
+                    return self.unlock_offline_cache(&id, secret, now_ms);
+                }
+                self.submit_inner(AccessIntent::UnlockWithPassword { id, secret })
+            } else {
+                self.submit_inner(intent)
+            }
+        })
     }
     fn submit_inner(&self, intent: AccessIntent) -> Reply {
         self.with(|s| {
@@ -828,6 +872,16 @@ impl Core {
                         s.access.last_failure_op_id.remove(&v.id);
                         match r.forget_id(&v.id) {
                             Ok(true) => {
+                                if v.source.connection_id().is_some()
+                                    && self.local_data.get().is_some_and(|local| {
+                                        local.cache.remove_vault(&v.id).is_err()
+                                    })
+                                {
+                                    reply
+                                        .events
+                                        .push(Event::ConnectionFailed(RemoteError::Storage));
+                                    s.issue(AccessIssueKind::SaveFailed);
+                                }
                                 let mut refs: Vec<_> = v
                                     .source
                                     .local_reference()

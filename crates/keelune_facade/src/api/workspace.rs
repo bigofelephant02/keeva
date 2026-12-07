@@ -127,7 +127,8 @@ pub fn workspace_start(navigation_depth: Option<u8>) -> Result<WorkspaceStartVie
         favorite_entries: p.favorite_entries,
         write_restriction: p.write_restriction.map(|restriction| match restriction {
             WriteRestriction::FilePermission => WriteRestrictionView::FilePermission,
-            WriteRestriction::SafePublicationUnavailable => {
+            // TODO(Slice 7): expose the explicit offline restriction.
+            WriteRestriction::OfflineCache | WriteRestriction::SafePublicationUnavailable => {
                 WriteRestrictionView::SafePublicationUnavailable
             }
         }),

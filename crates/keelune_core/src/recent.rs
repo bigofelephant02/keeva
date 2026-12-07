@@ -24,6 +24,8 @@ pub enum UnavailableReason {
     PermissionDenied,
     /// 读到了文件，但发生 IO 错误或无法作为 KDBX 4 读取。
     Unreadable,
+    AuthExpired,
+    NetworkUnavailable,
 }
 
 /// 条目不可用时用户可做的恢复操作（解锁页报错卡片的按钮）。
@@ -33,6 +35,7 @@ pub enum RecoveryAction {
     Retry,
     /// 重新用系统面板选中同一个文件，签发新的访问授权。
     Reauthorize,
+    OpenOfflineCache,
     ChooseOther,
 }
 
@@ -44,6 +47,8 @@ impl UnavailableReason {
             // 移除由最近列表每行的移除按钮提供（ui.md「欢迎与解锁」），这里不重复。
             Self::NotFound | Self::Unreadable => &[Retry, ChooseOther],
             Self::PermissionDenied => &[Reauthorize, ChooseOther],
+            Self::AuthExpired => &[Reauthorize, OpenOfflineCache, ChooseOther],
+            Self::NetworkUnavailable => &[Retry, OpenOfflineCache, ChooseOther],
         }
     }
 }

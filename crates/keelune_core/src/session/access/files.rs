@@ -1,7 +1,147 @@
 //! File grants, checked identity and decryption flow.
 use super::*;
 
+fn stored_selection(state: &State, recent: &RecentVaults, mut record: RecentVault) -> RecentVault {
+    if state.access.source_mode == Some(SourceMode::OfflineCache) {
+        record.unavailable_reason = recent
+            .all_entries()
+            .into_iter()
+            .find(|durable| durable.id == record.id)
+            .and_then(|durable| durable.unavailable_reason);
+    }
+    record
+}
+
 impl Core {
+    /// Select verified ciphertext without publishing it as a current remote fact.
+    pub fn open_offline_cache(&self, vault_id: &str, _now_ms: u64) -> Result<Reply, RemoteError> {
+        let (epoch, mut target) = self.with(|state| {
+            if !state.access.started || state.access.stopped {
+                return Err(RemoteError::NotStarted);
+            }
+            if !matches!(state.phase(), AccessPhase::Welcome | AccessPhase::Locked) {
+                return Err(RemoteError::Busy);
+            }
+            let target = self
+                .recent()
+                .and_then(|recent| {
+                    recent
+                        .all_entries()
+                        .into_iter()
+                        .find(|vault| vault.id == vault_id)
+                })
+                .filter(|vault| vault.source.connection_id().is_some())
+                .ok_or(RemoteError::NotFound)?;
+            Ok((state.epoch, target))
+        })?;
+        let cache = self.local_data.get().ok_or(RemoteError::NotStarted)?;
+        let ciphertext = cache
+            .cache
+            .read_verified(vault_id, &target.source)
+            .ok_or(RemoteError::NotFound)?;
+        let minor = kdbx::inspect_header(&ciphertext.bytes).map_err(|_| RemoteError::NotFound)?;
+        let kdf = kdbx::inspect_kdf(&ciphertext.bytes).map_err(|_| RemoteError::NotFound)?;
+        target.kdbx_minor = Some(minor);
+        target.kdf = Some(kdf);
+        target.unavailable_reason = None;
+        let mut reply = Reply::default();
+        self.edit_access(&mut reply, |state, reply| {
+            if state.access.stopped {
+                return Err(RemoteError::NotStarted);
+            }
+            if state.epoch != epoch
+                || !matches!(state.phase(), AccessPhase::Welcome | AccessPhase::Locked)
+            {
+                return Err(RemoteError::Busy);
+            }
+            self.select(state, target, reply);
+            state.access.source_mode = Some(SourceMode::OfflineCache);
+            Ok(())
+        })?;
+        self.autofill_session_changed(&mut reply);
+        Ok(reply)
+    }
+
+    pub(super) fn unlock_offline_cache(
+        &self,
+        vault_id: &str,
+        secret: Zeroizing<String>,
+        now_ms: u64,
+    ) -> Reply {
+        let mut reply = Reply::default();
+        let pending = self.edit_access(&mut reply, |state, _reply| {
+            if state.access.source_mode != Some(SourceMode::OfflineCache)
+                || !self.project_access(state).actions.iter().any(|action| {
+                    action.kind == AccessActionKind::UnlockWithPassword
+                        && action.id.as_deref() == Some(vault_id)
+                        && action.enabled
+                })
+            {
+                return None;
+            }
+            if secret.is_empty() {
+                state.issue(AccessIssueKind::Password(OpenError::EmptyPassword));
+                return None;
+            }
+            if secret.len() > kdbx::MAX_PASSWORD_BYTES {
+                state.issue(AccessIssueKind::Password(OpenError::Read(
+                    ReadError::PasswordTooLong,
+                )));
+                return None;
+            }
+            let target = state.access.target.as_ref()?;
+            let Some(ciphertext) = self
+                .local_data
+                .get()?
+                .cache
+                .read_verified(vault_id, &target.source)
+            else {
+                state.issue(AccessIssueKind::Open(OpenError::NotFound));
+                return None;
+            };
+            let read = SourceRead {
+                file: FileRead {
+                    bytes: ciphertext.bytes,
+                    identity: target.identity.clone(),
+                    writable: Some(false),
+                },
+                remote_version: ciphertext.remote_version,
+                mode: SourceMode::OfflineCache,
+            };
+            let mut job = Job::new(
+                state.epoch,
+                self.diagnostics.next_op_id(),
+                Some(vault_id.into()),
+                None,
+                Task::Unlock {
+                    digest: password_digest(&secret),
+                    quick: false,
+                    key: state.access.key.clone(),
+                },
+            );
+            job.file = Some(SourceSelection::from(target));
+            job.kind = ReceiptKind::Read;
+            let token = state.token();
+            let source = job.file.as_ref()?.source.clone();
+            state.access.issue = None;
+            state.access.reading.insert(
+                token,
+                ActiveRead {
+                    epoch: state.epoch,
+                    source,
+                    phase: AccessPhase::Unlocking,
+                    quick: false,
+                },
+            );
+            Some((token, job, read))
+        });
+        if let Some((token, job, read)) = pending {
+            self.finish_access_read(token, job, read, now_ms, reply)
+        } else {
+            reply
+        }
+    }
+
     pub(super) fn change_key(&self, s: &mut State, new: Option<FileSelection>, reply: &mut Reply) {
         let Some(mut v) = s.access.target.clone() else {
             return;
@@ -26,7 +166,10 @@ impl Core {
             {
                 retired.push(key.reference);
             }
-            if (pause || !retired.is_empty()) && r.store_entry(v.clone(), false).is_err() {
+            if (pause || !retired.is_empty())
+                && r.store_entry(stored_selection(s, r, v.clone()), false)
+                    .is_err()
+            {
                 s.issue(AccessIssueKind::SaveFailed);
                 return;
             }
@@ -350,13 +493,24 @@ impl Core {
         let Some((job, read)) = opened else {
             return reply;
         };
+        self.finish_access_read(token, job, SourceRead::from(read), now_ms, reply)
+    }
+
+    fn finish_access_read(
+        &self,
+        token: Token,
+        job: Job,
+        read: SourceRead,
+        now_ms: u64,
+        mut reply: Reply,
+    ) -> Reply {
         let result = job.task.read_diagnosed(
             &self.diagnostics,
             job.op,
             job.op_id,
             job.vault_id.as_deref(),
             job.related_op_id,
-            SourceRead::from(read),
+            read,
         );
         self.edit_access(&mut reply, |s, reply| {
             s.access.reading.remove(&token);
@@ -725,6 +879,7 @@ impl Core {
             workspace: uuid::Uuid::new_v4().to_string(),
             generator: None,
             draft_auth,
+            source_mode: mode,
             structure_command: None,
             structure_history: Default::default(),
             drafts: Default::default(),
@@ -753,14 +908,21 @@ impl Core {
         let Some(r) = self.recent() else { return };
         v.quick_unlock = r.registration(&v.id);
         let old = v.key_file.clone();
-        let read_only = mode != SourceMode::Online || writable.map_or(v.read_only, |value| !value);
+        // Cache authentication is not evidence about the current remote source.
+        let (read_only, remote_version) = if mode == SourceMode::OfflineCache {
+            (v.read_only, v.remote_version.clone())
+        } else {
+            (writable.map_or(v.read_only, |value| !value), remote_version)
+        };
         if !quick {
             v.key_file = s.access.key.clone();
         }
         if old != v.key_file || read_only != v.read_only || remote_version != v.remote_version {
             v.remote_version = remote_version;
             v.read_only = read_only;
-            if r.store_entry(v.clone(), false).is_err() {
+            if r.store_entry(stored_selection(s, r, v.clone()), false)
+                .is_err()
+            {
                 s.issue(AccessIssueKind::SaveFailed);
                 return;
             }
@@ -770,6 +932,7 @@ impl Core {
             }
         }
         if !quick
+            && mode == SourceMode::Online
             && s.access.biometric.is_some()
             && v.identity.is_some()
             && !s.access.invalidated.contains(&v.id)

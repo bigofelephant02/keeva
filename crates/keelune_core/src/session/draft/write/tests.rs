@@ -66,6 +66,7 @@ impl Fixture {
                 pending_url: None,
                 pending_export: None,
                 draft_auth: Some(authenticated),
+                source_mode: crate::remote::SourceMode::Online,
                 snapshot: 1,
                 database: unlocked_database,
                 last_activity_ms: 0,

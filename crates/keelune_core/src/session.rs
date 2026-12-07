@@ -309,6 +309,7 @@ struct Unlocked {
     workspace: String,
     generator: Option<generator::Candidate>,
     draft_auth: Option<draft::Authenticated>,
+    source_mode: crate::remote::SourceMode,
     structure_command: Option<structure::Pending>,
     structure_history: structure::Ledger,
     drafts: draft::Store,
@@ -598,6 +599,7 @@ struct LocalData {
     recent_corrupt: bool,
     connections: ConnectionsStore,
     connections_corrupt: bool,
+    cache: crate::remote::cache::RemoteCacheStore,
     settings: crate::AppSettings,
 }
 
@@ -651,6 +653,7 @@ impl Core {
                     app_data_dir.join(DIAGNOSTICS_DIR_NAME),
                     stored.diagnostic_logging_enabled,
                 );
+                let cache = crate::remote::cache::RemoteCacheStore::load(app_data_dir.clone());
                 let workspace = workspace::WorkspaceMetadata::load(app_data_dir.clone());
                 let (recent, corrupted) = RecentVaults::load(app_data_dir.clone());
                 let (connections, connections_corrupt) =
@@ -668,6 +671,7 @@ impl Core {
                     recent_corrupt: corrupted,
                     connections,
                     connections_corrupt,
+                    cache,
                 }
             })
             .recent_corrupt
@@ -806,6 +810,15 @@ impl Core {
                     }
                 }
                 Err(_) => reply.events.push(Event::RecentSaveFailed),
+            }
+            if self
+                .local_data
+                .get()
+                .is_some_and(|local| local.cache.remove_by_connection(connection_id).is_err())
+            {
+                reply
+                    .events
+                    .push(Event::ConnectionFailed(RemoteError::Storage));
             }
             Ok(reply)
         });
@@ -1639,6 +1652,7 @@ impl Core {
     }
     fn lock_state(&self, state: &mut State, reply: &mut Reply, reason: LockReason) {
         let refs = state.lock(reply, reason);
+        self.leave_offline_selection(state);
         if !refs.is_empty() {
             self.release_access_refs(state, refs, reply);
         }

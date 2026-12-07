@@ -141,10 +141,12 @@ impl From<domain::AccessView> for AccessView {
             actions: view
                 .actions
                 .into_iter()
-                .map(|action| AccessAction {
-                    kind: action.kind.into(),
-                    id: action.id,
-                    enabled: action.enabled,
+                .filter_map(|action| {
+                    Some(AccessAction {
+                        kind: action.kind.try_into().ok()?,
+                        id: action.id,
+                        enabled: action.enabled,
+                    })
                 })
                 .collect(),
             issue: view.issue.map(Into::into),
@@ -220,9 +222,13 @@ impl From<domain::AccessPhase> for AccessPhase {
     }
 }
 
-impl From<domain::AccessActionKind> for AccessIntentKind {
-    fn from(value: domain::AccessActionKind) -> Self {
-        match value {
+impl TryFrom<domain::AccessActionKind> for AccessIntentKind {
+    type Error = ();
+
+    fn try_from(value: domain::AccessActionKind) -> Result<Self, Self::Error> {
+        Ok(match value {
+            // TODO(Slice 7): expose this exact intent; never substitute Retry.
+            domain::AccessActionKind::OpenOfflineCache => return Err(()),
             domain::AccessActionKind::OpenFile => Self::OpenFile,
             domain::AccessActionKind::SelectRecent => Self::SelectRecent,
             domain::AccessActionKind::Retry => Self::Retry,
@@ -233,7 +239,7 @@ impl From<domain::AccessActionKind> for AccessIntentKind {
             domain::AccessActionKind::QuickUnlock => Self::QuickUnlock,
             domain::AccessActionKind::ForgetRecent => Self::ForgetRecent,
             domain::AccessActionKind::RevealRecent => Self::RevealRecent,
-        }
+        })
     }
 }
 
@@ -272,6 +278,24 @@ mod drop_context_tests {
     use crate::api::workspace_draft::{
         TotpSetupErrorView, TotpSetupSourceView, TotpSetupStatusView,
     };
+
+    #[test]
+    fn unbound_offline_action_does_not_become_a_different_intent() {
+        let view = domain::AccessView {
+            biometric: None,
+            phase: domain::AccessPhase::Welcome,
+            target: None,
+            recent: Vec::new(),
+            actions: vec![domain::AccessAction {
+                kind: domain::AccessActionKind::OpenOfflineCache,
+                id: Some("synthetic-vault".into()),
+                enabled: true,
+            }],
+            issue: None,
+        };
+        // TODO(Slice 7): expose the exact offline intent with the remote bindings.
+        assert!(AccessView::from(view).actions.is_empty());
+    }
 
     #[test]
     fn totp_drop_context_rejects_malformed_revision_and_stale_workspace_without_leaking_handles() {
