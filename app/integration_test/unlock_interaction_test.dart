@@ -3,14 +3,11 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction;
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
-    show ExternalLibrary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/main.dart';
 import 'package:keelune/src/rust/api/access.dart' as access;
-import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/actions.dart';
@@ -25,9 +22,7 @@ void main() {
       t.testTextInput.register();
       addTearDown(t.testTextInput.unregister);
     }
-    await RustLib.init(
-      externalLibrary: ExternalLibrary.process(iKnowHowToUseIt: true),
-    );
+    await initTestRustLib();
     final plain = base64Decode(
       const String.fromEnvironment('SYNTHETIC_VAULT_B64'),
     );

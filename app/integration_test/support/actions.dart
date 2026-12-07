@@ -1,5 +1,22 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show ExternalLibrary;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/src/rust/frb_generated.dart';
+
+bool _rustLibInitialized = false;
+
+Future<void> initTestRustLib() async {
+  if (_rustLibInitialized) return;
+  await RustLib.init(
+    externalLibrary: Platform.isAndroid
+        ? ExternalLibrary.open('libkeelune_facade.so')
+        : ExternalLibrary.process(iKnowHowToUseIt: true),
+  );
+  _rustLibInitialized = true;
+}
 
 /// 让 FRB 异步调用（KDF）真正完成：runAsync 推进真实时间，再 pump 刷新界面。
 Future<void> settle(WidgetTester t) async {
