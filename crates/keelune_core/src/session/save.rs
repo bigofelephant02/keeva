@@ -30,6 +30,17 @@ pub use types::*;
 pub(crate) use web_totp::VerifiedWebTotpSave;
 pub(super) use web_totp::{WebTotpBindOperation, WebTotpTarget};
 
+enum SaveReceipt {
+    Read {
+        token: Token,
+        result: Result<SourceRead, FileError>,
+    },
+    Replaced {
+        token: Token,
+        result: Result<Option<FileIdentity>, FileError>,
+    },
+}
+
 pub(super) struct SaveBlock {
     pub(super) library: String,
     pub(super) kind: SaveBlockKind,
@@ -147,31 +158,38 @@ impl Pending {
             .then_some(&self.operation)
     }
 
-    fn queue_read(&mut self, state: &mut State, phase: Phase) -> Result<Effect, Error> {
+    fn queue_read(
+        &mut self,
+        core: &Core,
+        state: &mut State,
+        phase: Phase,
+    ) -> Result<Effect, Error> {
         let token = state.token();
         self.token = token;
-        let (reference, max_bytes) = match &phase {
-            Phase::ReadingKeyFile => (
+        let reference = if matches!(phase, Phase::ReadingKeyFile) {
+            Some((
                 self.operation
                     .new_key_file_reference()
                     .expect("key-file read requires selection")
                     .to_owned(),
                 kdbx::MAX_KEYFILE_BYTES as u64,
-            ),
-            _ => (
-                self.source
-                    .local_reference()
-                    .ok_or(Error::Unsupported)?
-                    .to_owned(),
-                kdbx::MAX_DATABASE_BYTES as u64,
-            ),
+            ))
+        } else {
+            self.source
+                .local_reference()
+                .map(|reference| (reference.to_owned(), kdbx::MAX_DATABASE_BYTES as u64))
         };
         self.phase = phase;
-        Ok(Effect::ReadFile {
-            token,
-            reference,
-            max_bytes,
-        })
+        if let Some((reference, max_bytes)) = reference {
+            Ok(Effect::ReadFile {
+                token,
+                reference,
+                max_bytes,
+            })
+        } else {
+            core.queue_remote_save_read(state, token, self.source.clone())
+                .map_err(|error| Error::Read(super::remote::file_error(error)))
+        }
     }
 
     fn note_web_totp_failure(&self, state: &mut State, reason: &'static str) {
@@ -408,20 +426,160 @@ impl Core {
         })
     }
 
+    pub(super) fn report_remote_save_read(
+        &self,
+        token: Token,
+        result: Result<SourceRead, super::RemoteError>,
+        now_ms: u64,
+    ) -> Reply {
+        let mut reply = Reply::default();
+        if let Err(error) = &result {
+            self.mark_remote_save_unavailable(token, *error, &mut reply);
+        }
+        reply.append(self.report_save_fact(
+            SaveReceipt::Read {
+                token,
+                result: result.map_err(super::remote::file_error),
+            },
+            None,
+            now_ms,
+        ));
+        reply
+    }
+
+    pub(super) fn report_remote_save_failure(
+        &self,
+        token: Token,
+        error: super::RemoteError,
+    ) -> Reply {
+        let mut reply = Reply::default();
+        self.mark_remote_save_unavailable(token, error, &mut reply);
+        self.with(|state| {
+            if let Some(save) = state
+                .pending_save
+                .take_if(|save| save.token == token && save.epoch == state.epoch)
+            {
+                let reference = save.operation.new_key_file_reference().map(str::to_owned);
+                save.finish(
+                    state,
+                    &mut reply,
+                    Some(Error::Publish(super::remote::file_error(error))),
+                );
+                self.release_access_refs(state, reference.into_iter().collect(), &mut reply);
+            }
+        });
+        reply
+    }
+
+    fn mark_remote_save_unavailable(
+        &self,
+        token: Token,
+        error: super::RemoteError,
+        reply: &mut Reply,
+    ) {
+        let reason = match error {
+            super::RemoteError::AuthExpired => crate::UnavailableReason::AuthExpired,
+            super::RemoteError::NetworkUnavailable => crate::UnavailableReason::NetworkUnavailable,
+            _ => return,
+        };
+        self.with(|state| {
+            if !state
+                .pending_save
+                .as_ref()
+                .is_some_and(|save| save.token == token && save.epoch == state.epoch)
+            {
+                return;
+            }
+            if let Some(target) = state
+                .access
+                .target
+                .as_mut()
+                .filter(|target| target.source.connection_id().is_some())
+            {
+                target.unavailable_reason = Some(reason);
+                self.mark_recent(&target.id, Some(reason), reply);
+            }
+        });
+    }
+
+    pub(super) fn report_remote_save_write(
+        &self,
+        token: Token,
+        result: Result<(), crate::remote::webdav::WebDavError>,
+        now_ms: u64,
+    ) -> Reply {
+        use crate::remote::webdav::WebDavError;
+        if result == Err(WebDavError::Conflict) {
+            return self.with(|state| {
+                let mut reply = Reply::default();
+                if let Some(save) = state.pending_save.take_if(|save| {
+                    save.token == token
+                        && save.epoch == state.epoch
+                        && matches!(save.phase, Phase::Replacing { claimed: true, .. })
+                }) {
+                    let reference = save.operation.new_key_file_reference().map(str::to_owned);
+                    save.finish(state, &mut reply, Some(Error::ExternalModification));
+                    self.release_access_refs(state, reference.into_iter().collect(), &mut reply);
+                }
+                reply
+            });
+        }
+        let mut reply = Reply::default();
+        let result = match result {
+            Ok(()) => self
+                .with(|state| {
+                    state
+                        .pending_save
+                        .as_ref()
+                        .filter(|save| save.token == token)
+                        .map(|save| Some(save.original.identity.clone()))
+                })
+                .ok_or(FileError::Io),
+            Err(WebDavError::OutcomeUncertain) => Err(FileError::OutcomeUncertain),
+            Err(error) => {
+                let error = super::remote::protocol_error(error);
+                self.mark_remote_save_unavailable(token, error, &mut reply);
+                Err(super::remote::file_error(error))
+            }
+        };
+        reply.append(self.report_save_fact(SaveReceipt::Replaced { token, result }, None, now_ms));
+        reply
+    }
+
     pub(super) fn report_save_receipt(
         &self,
         outcome: Outcome,
         system_error: Option<SystemErrorDetail>,
     ) -> Reply {
+        let receipt = match outcome {
+            Outcome::FileRead { token, result } => SaveReceipt::Read {
+                token,
+                result: result.map(SourceRead::from),
+            },
+            Outcome::FileReplaced { token, result } => SaveReceipt::Replaced { token, result },
+            _ => return Reply::default(),
+        };
+        self.report_save_fact(receipt, system_error, 0)
+    }
+
+    fn report_save_fact(
+        &self,
+        receipt: SaveReceipt,
+        system_error: Option<SystemErrorDetail>,
+        now_ms: u64,
+    ) -> Reply {
         let mut reply = Reply::default();
         let mut release = Vec::new();
-        let task = self.with(|state| match outcome {
-            Outcome::FileRead { token, result } => {
+        let task = self.with(|state| match receipt {
+            SaveReceipt::Read { token, result } => {
                 let Some(save) = state.pending_save.as_ref().filter(|s| s.token == token) else {
                     self.release_late_file_receipt(
                         state,
                         token,
-                        Outcome::FileRead { token, result },
+                        Outcome::FileRead {
+                            token,
+                            result: result.map(|read| read.file),
+                        },
                         system_error,
                         &mut reply,
                     );
@@ -457,7 +615,8 @@ impl Core {
                             expected_digest,
                             expected_identity,
                             uncertain,
-                            read: SourceRead::from(read),
+                            read,
+                            now_ms,
                         })
                     }
                     Err(error) => {
@@ -541,7 +700,7 @@ impl Core {
                     }
                 }
             }
-            Outcome::FileReplaced { token, result } => {
+            SaveReceipt::Replaced { token, result } => {
                 let Some(mut save) = state.pending_save.take_if(|s| {
                     s.token == token && matches!(s.phase, Phase::Replacing { claimed: true, .. })
                 }) else {
@@ -610,6 +769,7 @@ impl Core {
                             .vault(Some(library)),
                         );
                         let effect = save.queue_read(
+                            self,
                             state,
                             Phase::ReadingPublished {
                                 expected_digest,
@@ -650,6 +810,7 @@ impl Core {
                             .vault(Some(library)),
                         );
                         let effect = save.queue_read(
+                            self,
                             state,
                             Phase::ReadingPublished {
                                 expected_digest,
@@ -690,7 +851,6 @@ impl Core {
                 }
                 None
             }
-            _ => None,
         });
         if let Some(task) = task {
             let token = task.token;
@@ -728,7 +888,10 @@ impl Core {
             if target.identity.as_ref() != Some(&original.identity) {
                 return Err(Error::Conflict);
             }
-            if target.source.local_reference().is_none() {
+            if !matches!(
+                target.source,
+                VaultSource::Local { .. } | VaultSource::WebDav { .. }
+            ) {
                 return Err(Error::Unsupported);
             }
             (target.source.clone(), target.id.clone())
@@ -762,7 +925,7 @@ impl Core {
             token: 0,
             phase: Phase::ReadingOriginal,
         };
-        let effect = save.queue_read(state, phase)?;
+        let effect = save.queue_read(self, state, phase)?;
         state.pending_save = Some(save);
         Ok(Reply {
             effects: vec![effect],
@@ -855,10 +1018,11 @@ impl State {
 
     pub(super) fn revoke_save(&mut self, reply: &mut Reply) {
         if let Some(mut save) = self.pending_save.take() {
-            let keep = matches!(
-                save.phase,
-                Phase::Replacing { claimed: true, .. } | Phase::ReadingPublished { .. }
-            );
+            let keep = save.source.local_reference().is_some()
+                && matches!(
+                    save.phase,
+                    Phase::Replacing { claimed: true, .. } | Phase::ReadingPublished { .. }
+                );
             if let Operation::Credentials(credentials) = &mut save.operation {
                 credentials.revoke();
             } else if let Operation::WebTotpBind(operation) = &mut save.operation {
@@ -926,6 +1090,7 @@ impl Core {
                 .vault(Some(save.library.clone())),
             );
             let effect = save.queue_read(
+                self,
                 state,
                 Phase::ReadingPublished {
                     expected_digest,

@@ -1,6 +1,11 @@
 //! File grants, checked identity and decryption flow.
 use super::*;
 
+enum Receipt {
+    Selection(Result<Option<FileSelection>, FileError>),
+    Read(Result<SourceRead, FileError>),
+}
+
 fn stored_selection(state: &State, recent: &RecentVaults, mut record: RecentVault) -> RecentVault {
     if state.access.source_mode == Some(SourceMode::OfflineCache) {
         record.unavailable_reason = recent
@@ -13,6 +18,52 @@ fn stored_selection(state: &State, recent: &RecentVaults, mut record: RecentVaul
 }
 
 impl Core {
+    pub(in crate::session) fn report_remote_access_read(
+        &self,
+        token: Token,
+        result: Result<SourceRead, RemoteError>,
+        now_ms: u64,
+    ) -> Reply {
+        match result {
+            Ok(read) => self.report_access_fact(
+                token,
+                ReceiptKind::Read,
+                Receipt::Read(Ok(read)),
+                None,
+                now_ms,
+            ),
+            Err(error) => {
+                let mut reply = Reply::default();
+                self.edit_access(&mut reply, |state, reply| {
+                    let Some(job) = state.access.inflight.remove(&token) else {
+                        return;
+                    };
+                    if job.epoch != state.epoch || state.access.stopped {
+                        return;
+                    }
+                    let reason = match error {
+                        RemoteError::AuthExpired => crate::UnavailableReason::AuthExpired,
+                        RemoteError::NetworkUnavailable => {
+                            crate::UnavailableReason::NetworkUnavailable
+                        }
+                        RemoteError::NotFound => crate::UnavailableReason::NotFound,
+                        _ => crate::UnavailableReason::Unreadable,
+                    };
+                    if let Some(target) = state.access.target.as_mut().filter(|target| {
+                        job.file
+                            .as_ref()
+                            .is_some_and(|file| file.source == target.source)
+                    }) {
+                        target.unavailable_reason = Some(reason);
+                        self.mark_recent(&target.id, Some(reason), reply);
+                    }
+                    state.issue(AccessIssueKind::Open(remote::open_error(error)));
+                });
+                reply
+            }
+        }
+    }
+
     /// Select verified ciphertext without publishing it as a current remote fact.
     pub fn open_offline_cache(&self, vault_id: &str, _now_ms: u64) -> Result<Reply, RemoteError> {
         let (epoch, mut target) = self.with(|state| {
@@ -190,10 +241,6 @@ impl Core {
         system_error: Option<SystemErrorDetail>,
         now_ms: u64,
     ) -> Reply {
-        enum Receipt {
-            Selection(Result<Option<FileSelection>, FileError>),
-            Read(Result<FileRead, FileError>),
-        }
         let (token, kind, receipt) = match outcome {
             Outcome::OpenFilePicked { token, result } => {
                 (token, ReceiptKind::Pick, Receipt::Selection(result))
@@ -203,11 +250,24 @@ impl Core {
                 ReceiptKind::Drop,
                 Receipt::Selection(result.map(Some)),
             ),
-            Outcome::FileRead { token, result } => {
-                (token, ReceiptKind::Read, Receipt::Read(result))
-            }
+            Outcome::FileRead { token, result } => (
+                token,
+                ReceiptKind::Read,
+                Receipt::Read(result.map(SourceRead::from)),
+            ),
             _ => return Reply::default(),
         };
+        self.report_access_fact(token, kind, receipt, system_error, now_ms)
+    }
+
+    fn report_access_fact(
+        &self,
+        token: Token,
+        kind: ReceiptKind,
+        receipt: Receipt,
+        system_error: Option<SystemErrorDetail>,
+        now_ms: u64,
+    ) -> Reply {
         let mut reply = Reply::default();
         let opened = self.edit_access(&mut reply, |s, reply| {
             let accepted = s
@@ -295,7 +355,7 @@ impl Core {
                         .vault(job.vault_id.clone())
                         .related_op(job.related_op_id),
                     );
-                    s.begin(job, SourceSelection::from(file), reply);
+                    s.begin(self, job, SourceSelection::from(file), reply);
                     return None;
                 }
                 Receipt::Selection(Ok(None)) => {
@@ -361,11 +421,12 @@ impl Core {
                 }
                 Receipt::Read(Ok(mut read)) => {
                     let selection = job.file.as_mut()?;
-                    selection.writable = read.writable;
-                    read.identity = read
+                    selection.writable = read.file.writable;
+                    read.file.identity = read
+                        .file
                         .identity
                         .filter(|id| !id.scope.is_empty() && !id.value.is_empty());
-                    let observed_fp = read.identity.as_ref().and_then(identity_fingerprint);
+                    let observed_fp = read.file.identity.as_ref().and_then(identity_fingerprint);
                     self.diagnostics.record(
                         DiagnosticEvent::new(
                             DiagnosticLevel::INFO,
@@ -378,7 +439,7 @@ impl Core {
                         .related_op(job.related_op_id)
                         .fingerprint(observed_fp.clone())
                         .meta(DiagnosticMeta {
-                            writable: read.writable,
+                            writable: read.file.writable,
                             ..DiagnosticMeta::default()
                         }),
                     );
@@ -389,8 +450,8 @@ impl Core {
                             job.task,
                             Task::Inspect(Inspect::Retry | Inspect::Restore) | Task::Unlock { .. }
                         ) && expected.is_some();
-                    if compare && (expected.is_none() || expected != read.identity.as_ref()) {
-                        let reason = if read.identity.is_none() || expected.is_none() {
+                    if compare && (expected.is_none() || expected != read.file.identity.as_ref()) {
+                        let reason = if read.file.identity.is_none() || expected.is_none() {
                             DiagnosticReason::IdentityMissing
                         } else {
                             DiagnosticReason::IdentityMismatch
@@ -493,7 +554,7 @@ impl Core {
         let Some((job, read)) = opened else {
             return reply;
         };
-        self.finish_access_read(token, job, SourceRead::from(read), now_ms, reply)
+        self.finish_access_read(token, job, read, now_ms, reply)
     }
 
     fn finish_access_read(
@@ -556,6 +617,7 @@ impl Core {
                             }),
                         );
                         s.begin(
+                            self,
                             Job::new(
                                 s.epoch,
                                 job.op_id,
@@ -845,6 +907,7 @@ impl Core {
         reply: &mut Reply,
     ) {
         let AuthenticatedRead {
+            ciphertext,
             database,
             digest,
             quick,
@@ -854,6 +917,21 @@ impl Core {
             mode,
         } = unlocked;
         let vault_id = s.access.target.as_ref().map(|v| v.id.clone());
+        if mode == SourceMode::Online
+            && let Some(target) = s
+                .access
+                .target
+                .as_ref()
+                .filter(|target| target.source.connection_id().is_some())
+        {
+            self.cache_authenticated_remote(
+                target,
+                remote_version.clone(),
+                &ciphertext,
+                now,
+                reply,
+            );
+        }
         if let Some(id) = vault_id.as_ref() {
             s.access.last_failure_op_id.remove(id);
         }
@@ -971,6 +1049,7 @@ enum Decoded {
 }
 
 struct AuthenticatedRead {
+    ciphertext: Zeroizing<Vec<u8>>,
     database: Box<Database>,
     digest: Zeroizing<[u8; 32]>,
     quick: bool,
@@ -1136,6 +1215,7 @@ impl Task {
                     None
                 };
                 Ok(Decoded::Unlocked(AuthenticatedRead {
+                    ciphertext: Zeroizing::new(db.to_vec()),
                     database: Box::new(database),
                     digest: digest.clone(),
                     quick,

@@ -1,6 +1,7 @@
 //! Remote vault source values and redacted credentials.
 
 pub mod cache;
+pub mod webdav;
 
 use std::fmt;
 
@@ -102,6 +103,40 @@ impl fmt::Debug for RemoteVersion {
     }
 }
 
+/// A bounded directory listing. Paths are normalized by the source protocol.
+#[derive(Clone, PartialEq, Eq)]
+pub struct RemoteBrowse {
+    pub connection_id: String,
+    pub folder_path: String,
+    pub entries: Vec<RemoteEntry>,
+}
+
+impl fmt::Debug for RemoteBrowse {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RemoteBrowse").finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RemoteEntryKind {
+    Folder,
+    Vault,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct RemoteEntry {
+    pub path: String,
+    pub display_name: String,
+    pub kind: RemoteEntryKind,
+    pub remote_version: Option<RemoteVersion>,
+}
+
+impl fmt::Debug for RemoteEntry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RemoteEntry").finish_non_exhaustive()
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SourceMode {
@@ -163,6 +198,10 @@ impl From<FileRead> for SourceRead {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RemoteError {
     InvalidUrl,
+    InvalidPath,
+    InvalidResponse,
+    TooLarge,
+    TlsFailed,
     InsecureTransport,
     InvalidConnection,
     NotStarted,
@@ -180,6 +219,10 @@ impl fmt::Display for RemoteError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::InvalidUrl => "invalid remote URL",
+            Self::InvalidPath => "invalid remote path",
+            Self::InvalidResponse => "invalid remote response",
+            Self::TooLarge => "remote data exceeds its size limit",
+            Self::TlsFailed => "remote certificate validation failed",
             Self::InsecureTransport => "remote transport requires HTTPS",
             Self::InvalidConnection => "invalid remote connection",
             Self::NotStarted => "remote operation has not started",
@@ -240,6 +283,7 @@ impl fmt::Debug for DropboxSecret {
 
 /// Normalize an HTTPS directory base without credentials or query tokens.
 pub fn normalize_webdav_base_url(input: &str) -> Result<String, RemoteError> {
+    webdav::validate_base_path(input).map_err(|_| RemoteError::InvalidUrl)?;
     let mut url = url::Url::parse(input).map_err(|_| RemoteError::InvalidUrl)?;
     if url.scheme() != "https" {
         return Err(RemoteError::InsecureTransport);

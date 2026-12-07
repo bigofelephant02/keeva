@@ -1313,7 +1313,10 @@ impl From<Reply> for ReplyView {
                         | Event::AutofillChanged
                         | Event::WebTotpBindChanged
                         | Event::ConnectionsChanged
-                        | Event::ConnectionFailed(_) => return None,
+                        | Event::ConnectionFailed(_)
+                        // TODO(Slice 7): expose remote browse state with its bindings.
+                        | Event::RemoteBrowseChanged
+                        | Event::RemoteBrowseFailed(_) => return None,
                         Event::TotpSetup(status) => EventView::TotpSetup {
                             status: status.into(),
                         },

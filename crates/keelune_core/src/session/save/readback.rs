@@ -26,6 +26,7 @@ pub(super) struct SaveRead {
     pub(super) expected_identity: Option<FileIdentity>,
     pub(super) uncertain: bool,
     pub(super) read: SourceRead,
+    pub(super) now_ms: u64,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -45,6 +46,8 @@ pub(super) enum VerifiedRead {
     Published {
         model: Option<Box<VerifiedModel>>,
         version: FileVersion,
+        ciphertext: zeroize::Zeroizing<Vec<u8>>,
+        updated_at_ms: u64,
     },
     UncertainCandidate,
     UncertainOriginal,
@@ -130,6 +133,11 @@ impl Core {
                 {
                     return Err(Error::OutcomeUncertain);
                 }
+                if task.original.remote_version.is_some()
+                    && observed_identity != task.original.identity
+                {
+                    return Err(Error::ExternalModification);
+                }
                 let version = FileVersion {
                     identity: observed_identity,
                     digest: observed_digest,
@@ -165,10 +173,15 @@ impl Core {
                 } else {
                     None
                 };
-                if task.uncertain {
+                if task.uncertain && task.original.remote_version.is_none() {
                     return Ok(VerifiedRead::UncertainCandidate);
                 }
-                Ok(VerifiedRead::Published { model, version })
+                Ok(VerifiedRead::Published {
+                    model,
+                    version,
+                    ciphertext: bytes,
+                    updated_at_ms: task.now_ms,
+                })
             }
         }
     }
@@ -218,7 +231,7 @@ impl Core {
                     )
                     .vault(Some(save.library.clone())),
                 );
-                let next = save.queue_read(state, Phase::ReadingOriginal);
+                let next = save.queue_read(self, state, Phase::ReadingOriginal);
                 match next {
                     Ok(next) => {
                         reply.effects.push(next);
@@ -260,16 +273,29 @@ impl Core {
                     factors,
                     claimed: false,
                 };
-                let Some(reference) = save.source.local_reference().map(str::to_owned) else {
-                    save.finish(state, reply, Some(Error::Unsupported));
-                    return;
-                };
-                reply.effects.push(Effect::AtomicReplace {
-                    token,
-                    reference,
-                    bytes,
-                });
-                state.pending_save = Some(save);
+                let effect =
+                    if let Some(reference) = save.source.local_reference().map(str::to_owned) {
+                        Ok(Effect::AtomicReplace {
+                            token,
+                            reference,
+                            bytes,
+                        })
+                    } else {
+                        self.queue_remote_save_write(
+                            state,
+                            token,
+                            save.source.clone(),
+                            save.original.remote_version.clone(),
+                            bytes,
+                        )
+                    };
+                match effect {
+                    Ok(effect) => {
+                        reply.effects.push(effect);
+                        state.pending_save = Some(save);
+                    }
+                    Err(error) => save.finish(state, reply, Some(error)),
+                }
             }
             Ok(VerifiedRead::KeyFile | VerifiedRead::Candidate { .. }) => {
                 self.diagnostics.record(
@@ -284,10 +310,31 @@ impl Core {
                 );
                 save.finish(state, reply, None)
             }
-            Ok(VerifiedRead::Published { model, version }) => {
+            Ok(VerifiedRead::Published {
+                model,
+                version,
+                ciphertext,
+                updated_at_ms,
+            }) => {
                 let fp = identity_fingerprint(&version.identity);
                 let recent_saved = self.record_published_identity(state, &save, &version, reply);
                 if save.epoch == state.epoch {
+                    if model.is_some()
+                        && save.source.connection_id().is_some()
+                        && let Some(target) = state
+                            .access
+                            .target
+                            .as_ref()
+                            .filter(|target| target.id == save.library)
+                    {
+                        self.cache_authenticated_remote(
+                            target,
+                            version.remote_version.clone(),
+                            &ciphertext,
+                            updated_at_ms,
+                            reply,
+                        );
+                    }
                     self.diagnostics.record(
                         DiagnosticEvent::new(
                             DiagnosticLevel::INFO,
@@ -565,6 +612,10 @@ impl Core {
         };
         vault.identity = Some(published.identity.clone());
         vault.remote_version = published.remote_version.clone();
+        if vault.source.connection_id().is_some() {
+            vault.read_only = published.remote_version.is_none();
+            vault.unavailable_reason = None;
+        }
         if vault.quick_unlock.is_none() {
             vault.quick_unlock = recent.and_then(|r| r.registration(&vault.id));
         }
@@ -577,6 +628,8 @@ impl Core {
         if let Some(target) = state.access.target.as_mut().filter(|t| t.id == vault.id) {
             target.identity = vault.identity;
             target.remote_version = vault.remote_version;
+            target.read_only = vault.read_only;
+            target.unavailable_reason = vault.unavailable_reason;
             target.display_name = vault.display_name;
             target.key_file = vault.key_file.clone();
             target.quick_unlock = vault.quick_unlock;
