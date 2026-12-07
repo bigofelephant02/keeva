@@ -7,10 +7,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlatformChannelHandlerTest {
+    private fun dispatchSync(
+        handler: PlatformChannelHandler,
+        method: String,
+        arguments: Any? = null,
+    ): DispatchResult {
+        var captured: DispatchResult? = null
+        handler.dispatchAsync(method, arguments) { result ->
+            captured = result
+        }
+        return requireNotNull(captured)
+    }
+
     @Test
     fun applicationSupportDirectoryReturnsProvidedPath() {
-        val handler = PlatformChannelHandler { "/data/user/0/tech.taicheng.keelune/no_backup" }
-        val response = handler.dispatch("applicationSupportDirectory", null)
+        val handler = PlatformChannelHandler(
+            supportDirectoryProvider = { "/data/user/0/tech.taicheng.keelune/no_backup" },
+        )
+        val response = dispatchSync(handler, "applicationSupportDirectory")
         assertEquals(
             DispatchResult.Success("/data/user/0/tech.taicheng.keelune/no_backup"),
             response,
@@ -18,8 +32,8 @@ class PlatformChannelHandlerTest {
     }
 
     @Test
-    fun unimplementedAndDesktopCapabilitiesReturnUnsupported() {
-        val handler = PlatformChannelHandler { "/synthetic" }
+    fun desktopAndUnwiredCapabilitiesReturnUnsupported() {
+        val handler = PlatformChannelHandler(supportDirectoryProvider = { "/synthetic" })
         val expectedUnsupported = listOf(
             "pickOpenFile",
             "pickSaveFile",
@@ -55,23 +69,138 @@ class PlatformChannelHandlerTest {
             assertEquals(
                 "Expected $method to return unsupported",
                 DispatchResult.Error("unsupported"),
-                handler.dispatch(method, null),
+                dispatchSync(handler, method),
             )
         }
     }
 
     @Test
+    fun wiredPortsDispatchArgumentsAndForwardErrors() {
+        val fakeFiles = object : FilePort {
+            override fun pickOpenFile(
+                extensions: List<String>,
+                callback: (Result<Map<String, Any?>?>) -> Unit,
+            ) = callback(Result.success(mapOf("reference" to "content://doc/1", "displayName" to "a.kdbx")))
+
+            override fun pickSaveFile(
+                suggestedName: String,
+                extensions: List<String>,
+                callback: (Result<Map<String, Any?>?>) -> Unit,
+            ) = callback(Result.success(mapOf("token" to "g1", "displayName" to suggestedName)))
+
+            override fun releaseReference(reference: String, callback: (Result<Unit>) -> Unit) =
+                callback(Result.success(Unit))
+
+            override fun readFile(
+                reference: String,
+                maxBytes: Long,
+                callback: (Result<Map<String, Any?>>) -> Unit,
+            ) = callback(
+                Result.failure(
+                    FileOpException("tooLarge", mapOf("domain" to "posix", "code" to 27)),
+                ),
+            )
+
+            override fun atomicReplace(
+                reference: String,
+                bytes: ByteArray,
+                callback: (Result<Map<String, Any>?>) -> Unit,
+            ) = callback(Result.success(mapOf("scope" to "auth", "value" to "doc")))
+
+            override fun writeNewFile(
+                grant: String,
+                bytes: ByteArray,
+                callback: (Result<Map<String, Any?>>) -> Unit,
+            ) = callback(Result.success(mapOf("reference" to "content://doc/2", "displayName" to "n.kdbx")))
+
+            override fun discardSaveGrant(grant: String, callback: (Result<Unit>) -> Unit) =
+                callback(Result.success(Unit))
+        }
+        val fakeStore = object : SecureStorePort {
+            override fun put(
+                account: String,
+                bytes: ByteArray,
+                policy: String,
+                callback: (Result<Unit>) -> Unit,
+            ) = callback(Result.success(Unit))
+
+            override fun get(
+                account: String,
+                prompt: String,
+                callback: (Result<ByteArray>) -> Unit,
+            ) = callback(Result.failure(SecureStoreException("notFound")))
+
+            override fun delete(account: String, callback: (Result<Unit>) -> Unit) =
+                callback(Result.success(Unit))
+
+            override fun list(callback: (Result<List<String>>) -> Unit) =
+                callback(Result.success(listOf("acct-1")))
+
+            override fun biometricCapability(callback: (Result<String>) -> Unit) =
+                callback(Result.success("fingerprint"))
+        }
+        val fakeClipboard = object : ClipboardPort {
+            override fun write(text: String, concealed: Boolean): String = "clip-1"
+            override fun clearIfToken(token: String): Boolean = token == "clip-1"
+        }
+        val fakeUrl = object : ExternalUrlPort {
+            override fun open(url: String): Boolean = url.startsWith("https://")
+        }
+
+        val handler = PlatformChannelHandler(
+            supportDirectoryProvider = { "/synthetic" },
+            filePort = fakeFiles,
+            secureStorePort = fakeStore,
+            clipboardPort = fakeClipboard,
+            externalUrlPort = fakeUrl,
+        )
+
+        assertEquals(
+            DispatchResult.Error("tooLarge", details = mapOf("domain" to "posix", "code" to 27)),
+            dispatchSync(handler, "readFile", mapOf("reference" to "content://doc/1", "maxBytes" to 10)),
+        )
+        assertEquals(
+            DispatchResult.Error("notFound"),
+            dispatchSync(handler, "keychainGet", mapOf("account" to "acct-1", "prompt" to "Auth")),
+        )
+        assertEquals(
+            DispatchResult.Success(listOf("acct-1")),
+            dispatchSync(handler, "keychainList"),
+        )
+        assertEquals(
+            DispatchResult.Success("fingerprint"),
+            dispatchSync(handler, "biometricCapability"),
+        )
+        assertEquals(
+            DispatchResult.Success("clip-1"),
+            dispatchSync(handler, "clipboardWrite", mapOf("text" to "abc", "concealed" to true)),
+        )
+        assertEquals(
+            DispatchResult.Success(true),
+            dispatchSync(handler, "clipboardClearIfToken", mapOf("clipboardToken" to "clip-1")),
+        )
+        assertEquals(
+            DispatchResult.Success(true),
+            dispatchSync(handler, "openURL", mapOf("url" to "https://example.org")),
+        )
+        assertEquals(
+            DispatchResult.Success(false),
+            dispatchSync(handler, "openURL", mapOf("url" to "file:///etc/passwd")),
+        )
+    }
+
+    @Test
     fun unknownMethodReturnsNotImplemented() {
-        val handler = PlatformChannelHandler { "/synthetic" }
+        val handler = PlatformChannelHandler(supportDirectoryProvider = { "/synthetic" })
         assertEquals(
             DispatchResult.NotImplemented,
-            handler.dispatch("unknownCapability", null),
+            dispatchSync(handler, "unknownCapability"),
         )
     }
 
     @Test
     fun emitSystemEventForwardsDeclaredEventsAndIgnoresUnknownOrDetached() {
-        val handler = PlatformChannelHandler { "/synthetic" }
+        val handler = PlatformChannelHandler(supportDirectoryProvider = { "/synthetic" })
         assertFalse(handler.emitSystemEvent("screenLocked"))
 
         val received = mutableListOf<Any?>()
