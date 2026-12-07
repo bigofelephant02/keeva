@@ -1,6 +1,27 @@
 use keelune_core::{AccessIntent, AccessPhase, Core, Effect};
 
 #[test]
+fn legacy_local_history_restores_and_unlocks_through_the_typed_source() {
+    let fixture = Fixture::new();
+    fixture.vault("synthetic.kdbx", PASSWORD);
+    let state = fixture.dir.join("state");
+    fs::create_dir_all(&state).unwrap();
+    let legacy = br#"{"registrations_complete":true,"vaults":[{"id":"synthetic-vault","reference":"synthetic-grant","display_name":null,"file_name":"synthetic.kdbx","directory":"/synthetic","kdbx_minor":1}],"registrations":[]}"#;
+    fs::write(state.join("access-v2.json"), legacy).unwrap();
+    let core = Core::new();
+    let restore = core.start(state);
+    assert!(restore.effects.iter().any(|effect| matches!(effect, Effect::ReadFile { reference, .. } if reference == "synthetic-grant")));
+    let target = core.access_view().target.unwrap();
+    assert!(target.source_kind == keelune_core::VaultSourceKind::Local);
+    assert!(target.source_label.is_none());
+    fixture.read(&core, restore, "synthetic.kdbx", "synthetic-identity");
+    assert!(core.access_view().phase == AccessPhase::Locked);
+    let unlock = fixture.unlock(&core, "synthetic-vault", PASSWORD);
+    fixture.read(&core, unlock, "synthetic.kdbx", "synthetic-identity");
+    assert!(core.access_view().phase == AccessPhase::Unlocked);
+}
+
+#[test]
 fn opening_from_welcome_requests_one_picker_and_never_selects_a_target_in_advance() {
     let core = Core::new();
     assert_eq!(core.access_view().phase, AccessPhase::Welcome);

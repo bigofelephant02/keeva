@@ -7,6 +7,7 @@ use super::super::{FileError, FileIdentity, Token, structure};
 pub struct FileVersion {
     pub identity: FileIdentity,
     pub digest: [u8; 32],
+    pub remote_version: Option<crate::remote::RemoteVersion>,
 }
 
 impl FileVersion {
@@ -14,6 +15,7 @@ impl FileVersion {
         Self {
             identity,
             digest: Sha256::digest(bytes).into(),
+            remote_version: None,
         }
     }
 }

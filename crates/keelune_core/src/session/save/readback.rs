@@ -14,6 +14,7 @@ use crate::diagnostics::{
     DiagnosticStage, identity_fingerprint,
 };
 use crate::kdbx::writer::PreparedCandidate;
+use crate::remote::{SourceMode, SourceRead};
 
 pub(super) struct SaveRead {
     pub(super) token: Token,
@@ -24,7 +25,7 @@ pub(super) struct SaveRead {
     pub(super) expected_digest: Option<[u8; 32]>,
     pub(super) expected_identity: Option<FileIdentity>,
     pub(super) uncertain: bool,
-    pub(super) read: FileRead,
+    pub(super) read: SourceRead,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -51,11 +52,16 @@ pub(super) enum VerifiedRead {
 
 impl Core {
     pub(super) fn process_save_read(&self, task: SaveRead) -> Result<VerifiedRead, Error> {
+        let SourceRead {
+            file,
+            remote_version,
+            mode,
+        } = task.read;
         let FileRead {
             bytes,
             identity,
             writable,
-        } = task.read;
+        } = file;
         let identity = identity.filter(|id| !id.scope.is_empty() && !id.value.is_empty());
         match task.phase {
             ReadKind::KeyFile => {
@@ -73,13 +79,15 @@ impl Core {
                 Ok(VerifiedRead::KeyFile)
             }
             ReadKind::Original => {
-                if writable == Some(false) {
+                if writable == Some(false) || mode != SourceMode::Online {
                     return Err(Error::Publish(FileError::PermissionDenied));
                 }
                 if bytes.len() > kdbx::MAX_DATABASE_BYTES {
                     return Err(Error::Limit);
                 }
-                let observed = FileVersion::observed(identity.ok_or(Error::Unavailable)?, &bytes);
+                let mut observed =
+                    FileVersion::observed(identity.ok_or(Error::Unavailable)?, &bytes);
+                observed.remote_version = remote_version;
                 if observed != task.original {
                     return Err(Error::ExternalModification);
                 }
@@ -125,6 +133,7 @@ impl Core {
                 let version = FileVersion {
                     identity: observed_identity,
                     digest: observed_digest,
+                    remote_version,
                 };
                 let factors = self.with(|state| {
                     state
@@ -137,10 +146,11 @@ impl Core {
                     let key = factors.key_file.as_deref().map(String::as_str);
                     let database = kdbx::read_with_canonical_factors(&bytes, &factors.digest, key)
                         .map_err(|_| Error::ReadbackUnavailable)?;
-                    let draft_auth = (writable == Some(true))
+                    let draft_auth = (writable == Some(true) && mode == SourceMode::Online)
                         .then(|| {
                             draft::Authenticated::new(
                                 version.identity.clone(),
+                                version.remote_version.clone(),
                                 &bytes,
                                 &factors.digest,
                                 key,
@@ -209,8 +219,13 @@ impl Core {
                     .vault(Some(save.library.clone())),
                 );
                 let next = save.queue_read(state, Phase::ReadingOriginal);
-                reply.effects.push(next);
-                state.pending_save = Some(save);
+                match next {
+                    Ok(next) => {
+                        reply.effects.push(next);
+                        state.pending_save = Some(save);
+                    }
+                    Err(error) => save.finish(state, reply, Some(error)),
+                }
             }
             Ok(VerifiedRead::Candidate {
                 candidate,
@@ -245,9 +260,13 @@ impl Core {
                     factors,
                     claimed: false,
                 };
+                let Some(reference) = save.source.local_reference().map(str::to_owned) else {
+                    save.finish(state, reply, Some(Error::Unsupported));
+                    return;
+                };
                 reply.effects.push(Effect::AtomicReplace {
                     token,
-                    reference: save.reference.clone(),
+                    reference,
                     bytes,
                 });
                 state.pending_save = Some(save);
@@ -545,6 +564,7 @@ impl Core {
             return recent.is_some();
         };
         vault.identity = Some(published.identity.clone());
+        vault.remote_version = published.remote_version.clone();
         if vault.quick_unlock.is_none() {
             vault.quick_unlock = recent.and_then(|r| r.registration(&vault.id));
         }
@@ -556,6 +576,7 @@ impl Core {
             };
         if let Some(target) = state.access.target.as_mut().filter(|t| t.id == vault.id) {
             target.identity = vault.identity;
+            target.remote_version = vault.remote_version;
             target.display_name = vault.display_name;
             target.key_file = vault.key_file.clone();
             target.quick_unlock = vault.quick_unlock;

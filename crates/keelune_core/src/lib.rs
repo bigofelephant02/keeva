@@ -6,11 +6,13 @@ pub use autofill::web_totp::{
     WebTotpBindConfirm, WebTotpBindEntry, WebTotpBindError, WebTotpBindPhase, WebTotpBindTarget,
     WebTotpBindView, WebTotpMatchLevel,
 };
+pub mod connections;
 #[path = "generator.rs"]
 mod credential_generator;
 mod diagnostics;
 mod kdbx;
 mod recent;
+pub mod remote;
 mod session;
 mod settings;
 mod storage;
@@ -40,6 +42,10 @@ pub use keelune_platform::{
     WebAuthError,
 };
 pub use recent::{MAX_RECENT_VAULTS, UnavailableReason};
+pub use remote::{
+    ConnectionSummary, CoreConfig, RemoteError, RemoteVersion, SourceMode, SourceRead,
+    SourceSelection, VaultSource, VaultSourceKind,
+};
 pub use session::access::{
     AccessAction, AccessActionKind, AccessIntent, AccessIssue, AccessIssueKind, AccessPhase,
     AccessView, VaultSummary,

@@ -1,5 +1,6 @@
 //! Unlocking is addressed by vault ID. System references never appear in an access view.
 use super::*;
+use crate::remote::{RemoteVersion, SourceMode, SourceRead, SourceSelection, VaultSource};
 mod files;
 pub(super) use files::{CheckedHeader, CreatedMetadata};
 mod types;
@@ -29,6 +30,21 @@ pub(super) struct AccessState {
 }
 
 impl AccessState {
+    pub(super) fn connection_is_active(&self, connection_id: &str) -> bool {
+        self.target
+            .as_ref()
+            .is_some_and(|target| target.source.connection_id() == Some(connection_id))
+            || self.inflight.values().any(|job| {
+                job.file
+                    .as_ref()
+                    .is_some_and(|file| file.source.connection_id() == Some(connection_id))
+            })
+            || self
+                .reading
+                .values()
+                .any(|read| read.source.connection_id() == Some(connection_id))
+    }
+
     pub(super) fn accept_saved_key_file(
         &mut self,
         key_file: Option<FileSelection>,
@@ -45,7 +61,7 @@ impl AccessState {
 }
 struct ActiveRead {
     epoch: u64,
-    reference: String,
+    source: VaultSource,
     phase: AccessPhase,
     quick: bool,
 }
@@ -74,6 +90,8 @@ enum Task {
         database: Zeroizing<Vec<u8>>,
         draft_identity: Option<FileIdentity>,
         writable: Option<bool>,
+        remote_version: Option<RemoteVersion>,
+        mode: SourceMode,
     },
 }
 impl Task {
@@ -107,7 +125,7 @@ struct Job {
     vault_id: Option<String>,
     related_op_id: Option<u64>,
     task: Task,
-    file: Option<FileSelection>,
+    file: Option<SourceSelection>,
     kind: ReceiptKind,
 }
 impl Job {
@@ -146,10 +164,10 @@ impl Job {
     }
 }
 
-impl From<&RecentVault> for FileSelection {
+impl From<&RecentVault> for SourceSelection {
     fn from(v: &RecentVault) -> Self {
         Self {
-            reference: v.reference.clone(),
+            source: v.source.clone(),
             display_name: v.file_name.clone(),
             directory: Some(v.directory.clone()),
             writable: Some(!v.read_only),
@@ -160,6 +178,8 @@ impl From<&RecentVault> for VaultSummary {
     fn from(v: &RecentVault) -> Self {
         Self {
             id: v.id.clone(),
+            source_kind: v.source.kind(),
+            source_label: None,
             display_name: v.display_name.clone(),
             file_name: v.file_name.clone(),
             directory: v.directory.clone(),
@@ -181,7 +201,7 @@ impl State {
 
     pub(super) fn access_retains_reference(&self, reference: &str) -> bool {
         self.access.target.as_ref().is_some_and(|target| {
-            target.reference == reference
+            target.source.local_reference() == Some(reference)
                 || target
                     .key_file
                     .as_ref()
@@ -240,8 +260,13 @@ impl State {
         reply.effects.push(effect(token));
     }
 
-    fn begin(&mut self, mut job: Job, file: FileSelection, reply: &mut Reply) {
-        let reference = file.reference.clone();
+    fn begin(&mut self, mut job: Job, file: impl Into<SourceSelection>, reply: &mut Reply) {
+        let file = file.into();
+        let Some(reference) = file.source.local_reference().map(str::to_owned) else {
+            // TODO(remote-read): source transport is implemented by the remote module.
+            self.issue(AccessIssueKind::Open(OpenError::Unsupported));
+            return;
+        };
         let max_bytes = job.task.limit() as u64;
         job.file = Some(file);
         job.kind = ReceiptKind::Read;
@@ -273,7 +298,7 @@ impl Core {
         }
     }
 
-    pub(super) fn begin_reload(&self, state: &mut State, file: FileSelection, reply: &mut Reply) {
+    pub(super) fn begin_reload(&self, state: &mut State, file: SourceSelection, reply: &mut Reply) {
         state.access.issue = None;
         let op_id = self.diagnostics.next_op_id();
         let vault_id = state.access.target.as_ref().map(|v| v.id.clone());
@@ -348,14 +373,26 @@ impl Core {
                 key: state.access.key.clone(),
             },
         );
-        state.begin(job, FileSelection::from(target), reply);
+        state.begin(job, SourceSelection::from(target), reply);
     }
     pub fn access_view(&self) -> AccessView {
         self.with(|s| self.project_access(s))
     }
 
+    fn vault_summary(&self, vault: &RecentVault) -> VaultSummary {
+        let mut summary = VaultSummary::from(vault);
+        summary.source_label = vault.source.connection_id().and_then(|id| {
+            self.local_data
+                .get()?
+                .connections
+                .get(id)
+                .map(|connection| connection.display_name)
+        });
+        summary
+    }
+
     fn project_access(&self, s: &State) -> AccessView {
-        let mut target = s.access.target.as_ref().map(VaultSummary::from);
+        let mut target = s.access.target.as_ref().map(|v| self.vault_summary(v));
         if let Some(t) = &mut target {
             t.key_file_name = s.access.key.as_ref().map(|k| k.display_name.clone());
         }
@@ -382,7 +419,11 @@ impl Core {
                 !s.access.stopped && phase != AccessPhase::Unlocked,
             );
             add(A::ForgetRecent, id, !s.access.stopped);
-            add(A::RevealRecent, id, !s.access.stopped);
+            add(
+                A::RevealRecent,
+                id,
+                !s.access.stopped && record.source.local_reference().is_some(),
+            );
         }
         if let Some(v) = &s.access.target {
             let id = Some(v.id.as_str());
@@ -427,7 +468,7 @@ impl Core {
             biometric: s.access.biometric,
             phase,
             target,
-            recent: recent.iter().map(VaultSummary::from).collect(),
+            recent: recent.iter().map(|v| self.vault_summary(v)).collect(),
             actions,
             issue: s.access.issue.clone(),
         }
@@ -467,14 +508,19 @@ impl Core {
         reply
     }
     fn start_inner(&self, path: PathBuf) -> Reply {
-        let corrupted = self.load_app_data(path);
+        self.load_app_data(path);
+        let Some(local) = self.local_data.get() else {
+            return Reply::default();
+        };
+        let recent_corrupt = local.recent_corrupt;
+        let connections_corrupt = local.connections_corrupt;
         let mut reply = self.with(|s| {
             let mut reply = Reply::default();
             if s.access.started || s.access.stopped {
                 return None;
             }
             s.access.started = true;
-            if corrupted {
+            if recent_corrupt {
                 s.issue(AccessIssueKind::SaveFailed);
                 let op_id = self.diagnostics.next_op_id();
                 self.diagnostics.record(
@@ -488,8 +534,13 @@ impl Core {
                     .reason(Some(DiagnosticReason::RecentCorrupted)),
                 );
             }
+            if connections_corrupt {
+                reply
+                    .events
+                    .push(Event::ConnectionFailed(crate::remote::RemoteError::Storage));
+            }
             if let Some(v) = self.recent().and_then(RecentVaults::startup_selection) {
-                let file = FileSelection::from(&v);
+                let file = SourceSelection::from(&v);
                 let op_id = self.diagnostics.next_op_id();
                 let vault_id = Some(v.id.clone());
                 let fp = v.identity.as_ref().and_then(identity_fingerprint);
@@ -532,9 +583,7 @@ impl Core {
             }
             Some(reply)
         });
-        if let Some(reply) = &mut reply
-            && !corrupted
-        {
+        if let Some(reply) = &mut reply {
             reply.effects.extend(self.sweep_quick_unlock().effects);
         }
         reply.unwrap_or_default()
@@ -625,7 +674,7 @@ impl Core {
     fn take_selection(&self, s: &mut State) -> Vec<String> {
         let mut refs = Vec::new();
         if let Some(v) = s.access.target.take() {
-            refs.push(v.reference);
+            refs.extend(v.source.local_reference().map(str::to_owned));
             if let Some(key) = v.key_file {
                 refs.push(key.reference);
             }
@@ -653,7 +702,8 @@ impl Core {
             .unwrap_or_default();
         let mut seen = std::collections::HashSet::new();
         for reference in refs {
-            if !seen.insert(reference.clone())
+            if reference.is_empty()
+                || !seen.insert(reference.clone())
                 || s.creation_retains(&reference)
                 || s.unlocked
                     .as_ref()
@@ -671,16 +721,20 @@ impl Core {
                     .is_some_and(|save| save.uses_reference(&reference))
                 || s.access_retains_reference(&reference)
                 || all.iter().any(|v| {
-                    v.reference == reference
+                    v.source.local_reference() == Some(reference.as_str())
                         || v.key_file
                             .as_ref()
                             .is_some_and(|f| f.reference == reference)
                 })
+                || s.access.inflight.values().any(|j| {
+                    j.file
+                        .as_ref()
+                        .is_some_and(|f| f.source.local_reference() == Some(reference.as_str()))
+                })
                 || s.access
-                    .inflight
+                    .reading
                     .values()
-                    .any(|j| j.file.as_ref().is_some_and(|f| f.reference == reference))
-                || s.access.reading.values().any(|r| r.reference == reference)
+                    .any(|r| r.source.local_reference() == Some(reference.as_str()))
             {
                 continue;
             }
@@ -774,7 +828,12 @@ impl Core {
                         s.access.last_failure_op_id.remove(&v.id);
                         match r.forget_id(&v.id) {
                             Ok(true) => {
-                                let mut refs = vec![v.reference];
+                                let mut refs: Vec<_> = v
+                                    .source
+                                    .local_reference()
+                                    .map(str::to_owned)
+                                    .into_iter()
+                                    .collect();
                                 if let Some(k) = v.key_file {
                                     refs.push(k.reference);
                                 }
@@ -786,9 +845,11 @@ impl Core {
                     }
                 }
                 I::RevealRecent(id) => {
-                    if let Some(v) = history.into_iter().find(|v| v.id == id) {
+                    if let Some(v) = history.into_iter().find(|v| v.id == id)
+                        && let Some(reference) = v.source.local_reference()
+                    {
                         reply.effects.push(Effect::RevealInFileManager {
-                            reference: v.reference,
+                            reference: reference.to_owned(),
                         });
                     }
                 }
@@ -847,7 +908,7 @@ impl Core {
                             related_op_id,
                             Task::Inspect(Inspect::Retry),
                         ),
-                        FileSelection::from(&v),
+                        SourceSelection::from(&v),
                         &mut reply,
                     );
                 }

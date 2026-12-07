@@ -11,6 +11,7 @@ use crate::diagnostics::{
     DiagnosticStage, identity_fingerprint, reason_from_file_error,
 };
 use crate::kdbx::writer::WriteError;
+use crate::remote::{SourceRead, SourceSelection, VaultSource};
 
 pub(super) mod credential_picker;
 mod credentials;
@@ -62,7 +63,7 @@ pub(super) struct Pending {
     session: String,
     operation: Operation,
     original: FileVersion,
-    reference: String,
+    source: VaultSource,
     library: String,
     epoch: u64,
     token: Token,
@@ -83,6 +84,9 @@ struct SaveFactors {
 
 fn source_factors(vault: &super::Unlocked, version: &FileVersion) -> Result<SaveFactors, Error> {
     let auth = vault.draft_auth.as_ref().ok_or(Error::Unavailable)?;
+    if auth.authenticated_source() != *version {
+        return Err(Error::Conflict);
+    }
     let key_file = auth
         .authorized_source_factor(&version.identity, &version.digest)
         .map_err(|_| Error::Conflict)?;
@@ -107,7 +111,8 @@ impl Pending {
     }
 
     pub(super) fn uses_reference(&self, reference: &str) -> bool {
-        self.reference == reference || self.operation.new_key_file_reference() == Some(reference)
+        self.source.local_reference() == Some(reference)
+            || self.operation.new_key_file_reference() == Some(reference)
     }
 
     pub(super) fn blocks_changes_to(&self, state: &State, session: &str) -> bool {
@@ -142,7 +147,7 @@ impl Pending {
             .then_some(&self.operation)
     }
 
-    fn queue_read(&mut self, state: &mut State, phase: Phase) -> Effect {
+    fn queue_read(&mut self, state: &mut State, phase: Phase) -> Result<Effect, Error> {
         let token = state.token();
         self.token = token;
         let (reference, max_bytes) = match &phase {
@@ -153,14 +158,20 @@ impl Pending {
                     .to_owned(),
                 kdbx::MAX_KEYFILE_BYTES as u64,
             ),
-            _ => (self.reference.clone(), kdbx::MAX_DATABASE_BYTES as u64),
+            _ => (
+                self.source
+                    .local_reference()
+                    .ok_or(Error::Unsupported)?
+                    .to_owned(),
+                kdbx::MAX_DATABASE_BYTES as u64,
+            ),
         };
         self.phase = phase;
-        Effect::ReadFile {
+        Ok(Effect::ReadFile {
             token,
             reference,
             max_bytes,
-        }
+        })
     }
 
     fn note_web_totp_failure(&self, state: &mut State, reason: &'static str) {
@@ -276,7 +287,7 @@ impl Core {
                 .access
                 .target
                 .as_ref()
-                .map(super::FileSelection::from)
+                .map(SourceSelection::from)
                 .ok_or(Error::Unavailable)?;
             let mut reply = Reply::default();
             self.lock_state(state, &mut reply, super::LockReason::Manual);
@@ -311,7 +322,7 @@ impl Core {
         }
         let vault = save_workspace(state, session)?;
         let auth = vault.draft_auth.as_ref().ok_or(Error::Unavailable)?;
-        let (identity, digest, entry) = vault.drafts.save_source(session, auth, revision)?;
+        let (original, entry) = vault.drafts.save_source(session, auth, revision)?;
         self.start_save(
             state,
             session,
@@ -319,7 +330,7 @@ impl Core {
                 revision: revision.clone(),
                 entry,
             },
-            FileVersion { identity, digest },
+            original,
         )
     }
 
@@ -446,7 +457,7 @@ impl Core {
                             expected_digest,
                             expected_identity,
                             uncertain,
-                            read,
+                            read: SourceRead::from(read),
                         })
                     }
                     Err(error) => {
@@ -465,7 +476,7 @@ impl Core {
                                 .new_key_file_reference()
                                 .map(ToOwned::to_owned),
                         );
-                        release.push(save.reference.clone());
+                        release.extend(save.source.local_reference().map(str::to_owned));
                         if phase == readback::ReadKind::Published {
                             let stage = if uncertain {
                                 DiagnosticStage::PostUncertainCheck
@@ -571,7 +582,7 @@ impl Core {
                             .new_key_file_reference()
                             .map(ToOwned::to_owned),
                     );
-                    release.push(save.reference.clone());
+                    release.extend(save.source.local_reference().map(str::to_owned));
                     save.finish(state, &mut reply, None);
                     return None;
                 }
@@ -607,8 +618,13 @@ impl Core {
                                 uncertain: false,
                             },
                         );
-                        reply.effects.push(effect);
-                        state.pending_save = Some(save);
+                        match effect {
+                            Ok(effect) => {
+                                reply.effects.push(effect);
+                                state.pending_save = Some(save);
+                            }
+                            Err(error) => save.finish(state, &mut reply, Some(error)),
+                        }
                     }
                     Err(FileError::OutcomeUncertain) => {
                         self.diagnostics.record(
@@ -642,8 +658,13 @@ impl Core {
                                 uncertain: true,
                             },
                         );
-                        reply.effects.push(effect);
-                        state.pending_save = Some(save);
+                        match effect {
+                            Ok(effect) => {
+                                reply.effects.push(effect);
+                                state.pending_save = Some(save);
+                            }
+                            Err(error) => save.finish(state, &mut reply, Some(error)),
+                        }
                     }
                     Err(error) => {
                         self.diagnostics.record(
@@ -663,7 +684,7 @@ impl Core {
                                 .new_key_file_reference()
                                 .map(ToOwned::to_owned),
                         );
-                        release.push(save.reference.clone());
+                        release.extend(save.source.local_reference().map(str::to_owned));
                         save.finish(state, &mut reply, Some(Error::Publish(error)));
                     }
                 }
@@ -681,7 +702,7 @@ impl Core {
                             .new_key_file_reference()
                             .map(ToOwned::to_owned),
                     );
-                    release.push(save.reference.clone());
+                    release.extend(save.source.local_reference().map(str::to_owned));
                 }
                 self.complete_save_read(state, token, verified, &mut reply);
                 self.release_access_refs(state, release, &mut reply);
@@ -702,12 +723,15 @@ impl Core {
         if state.save_in_progress() {
             return Err(Error::Busy);
         }
-        let (reference, library) = {
+        let (source, library) = {
             let target = state.access.target.as_ref().ok_or(Error::Unavailable)?;
             if target.identity.as_ref() != Some(&original.identity) {
                 return Err(Error::Conflict);
             }
-            (target.reference.clone(), target.id.clone())
+            if target.source.local_reference().is_none() {
+                return Err(Error::Unsupported);
+            }
+            (target.source.clone(), target.id.clone())
         };
         let phase = if operation.new_key_file_reference().is_some() {
             Phase::ReadingKeyFile
@@ -732,13 +756,13 @@ impl Core {
             session: session.to_owned(),
             operation,
             original,
-            reference,
+            source,
             library,
             epoch: state.epoch,
             token: 0,
             phase: Phase::ReadingOriginal,
         };
-        let effect = save.queue_read(state, phase);
+        let effect = save.queue_read(state, phase)?;
         state.pending_save = Some(save);
         Ok(Reply {
             effects: vec![effect],
@@ -863,16 +887,7 @@ impl State {
             return Err(Error::Busy);
         }
         let auth = vault.draft_auth.as_ref().ok_or(Error::Unavailable)?;
-        let identity = self
-            .access
-            .target
-            .as_ref()
-            .and_then(|t| t.identity.clone())
-            .ok_or(Error::Conflict)?;
-        Ok(FileVersion {
-            identity,
-            digest: auth.source_version(),
-        })
+        Ok(auth.authenticated_source())
     }
 }
 
@@ -919,10 +934,12 @@ impl Core {
                     uncertain,
                 },
             );
-            Ok(Some(Reply {
-                effects: vec![effect],
-                events: vec![],
-            }))
+            effect.map(|effect| {
+                Some(Reply {
+                    effects: vec![effect],
+                    events: vec![],
+                })
+            })
         } else {
             Ok(Some(Reply::default()))
         };
