@@ -2,8 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
-    show ExternalLibrary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:keelune/host/effect_host.dart';
@@ -11,7 +9,6 @@ import 'package:keelune/main.dart';
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/access.dart' as access;
 import 'package:keelune/src/rust/api/session.dart' as session;
-import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/actions.dart';
@@ -29,9 +26,7 @@ void main() {
     );
     expect(compound[8] | (compound[9] << 8), 0);
     WidgetController.hitTestWarningShouldBeFatal = true;
-    await RustLib.init(
-      externalLibrary: ExternalLibrary.process(iKnowHowToUseIt: true),
-    );
+    await initTestRustLib();
     final dir = await Directory.systemTemp.createTemp('keelune-recovery-');
     addTearDown(() => dir.delete(recursive: true));
     final a = File('${dir.path}/a/name.kdbx');

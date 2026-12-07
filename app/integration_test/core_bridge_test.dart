@@ -9,8 +9,6 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
-    show ExternalLibrary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:keelune/host/effect_host.dart';
@@ -21,7 +19,6 @@ import 'support/actions.dart';
 
 import 'package:keelune/src/rust/api/access.dart' as access;
 import 'package:keelune/src/rust/api/workspace.dart';
-import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart' show KDurations;
 import 'package:keelune/ui/glyphs.dart' show IdentityGlyph, IdentityGlyphIcon;
 
@@ -33,9 +30,7 @@ void main() {
   testWidgets('合成库：打开、解锁、浏览、复制、锁定', (t) async {
     expect(vaultB64, isNotEmpty, reason: '用 make test-ui 运行');
     WidgetController.hitTestWarningShouldBeFatal = true;
-    await RustLib.init(
-      externalLibrary: ExternalLibrary.process(iKnowHowToUseIt: true),
-    );
+    await initTestRustLib();
     final dir = await Directory.systemTemp.createTemp('keelune-ui-');
     addTearDown(() => dir.delete(recursive: true));
     final file = File('${dir.path}/fixture.kdbx');

@@ -18,9 +18,13 @@ class SyntheticPlatform extends PlatformChannel {
   // The platform holds no QR or TOTP logic. Rust decodes the image.
   Uint8List? clipboardImage;
   Uint8List? screenImage;
+  Uint8List? photoImage;
+  Uint8List? cameraImage;
   // A platform error code: cancelled, empty, tooLarge, permissionDenied or failed.
   String? clipboardImageError;
   String? screenImageError;
+  String? photoImageError;
+  String? cameraImageError;
   // Holds the next image read until the test completes it.
   Completer<void>? beforeNextImageRead;
   // Complete when an image read starts and right before it returns.
@@ -28,6 +32,8 @@ class SyntheticPlatform extends PlatformChannel {
   Completer<void>? onImageReadFinished;
   int clipboardImageReads = 0;
   int screenImageReads = 0;
+  int photoImageReads = 0;
+  int cameraImageReads = 0;
 
   Future<Uint8List> _image(
     Uint8List? bytes,
@@ -68,6 +74,24 @@ class SyntheticPlatform extends PlatformChannel {
   }) {
     screenImageReads++;
     return _image(screenImage, screenImageError, maxBytes);
+  }
+
+  @override
+  Future<Uint8List> pickPhotoImage({
+    required int maxEdgePx,
+    required int maxBytes,
+  }) {
+    photoImageReads++;
+    return _image(photoImage, photoImageError, maxBytes);
+  }
+
+  @override
+  Future<Uint8List> captureCameraImage({
+    required int maxEdgePx,
+    required int maxBytes,
+  }) {
+    cameraImageReads++;
+    return _image(cameraImage, cameraImageError, maxBytes);
   }
 
   @override

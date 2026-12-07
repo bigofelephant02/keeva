@@ -6,8 +6,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
-    show ExternalLibrary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:keelune/host/effect_host.dart';
@@ -17,7 +15,6 @@ import 'support/synthetic_platform.dart';
 import 'support/actions.dart';
 
 import 'package:keelune/src/rust/api/access.dart' as access;
-import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:material_ui/material_ui.dart';
 
 const vaultB64 = String.fromEnvironment('SYNTHETIC_VAULT_B64');
@@ -28,9 +25,7 @@ void main() {
   testWidgets('最近菜单：移除一项，Rust 与磁盘都只剩另一项', (t) async {
     expect(vaultB64, isNotEmpty, reason: '用 make test-ui 运行');
     WidgetController.hitTestWarningShouldBeFatal = true;
-    await RustLib.init(
-      externalLibrary: ExternalLibrary.process(iKnowHowToUseIt: true),
-    );
+    await initTestRustLib();
     final dir = await Directory.systemTemp.createTemp('keelune-ui-forget-');
     addTearDown(() => dir.delete(recursive: true));
     final a = File('${dir.path}/fixture.kdbx');

@@ -1,14 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
-    show ExternalLibrary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/main.dart';
 import 'package:keelune/src/rust/api/access.dart' as access;
-import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/actions.dart';
@@ -18,9 +15,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('取消新建回到原目标，创建成功选中实际写入的库', (t) async {
     WidgetController.hitTestWarningShouldBeFatal = true;
-    await RustLib.init(
-      externalLibrary: ExternalLibrary.process(iKnowHowToUseIt: true),
-    );
+    await initTestRustLib();
     final dir = await Directory.systemTemp.createTemp('keelune-create-');
     addTearDown(() => dir.delete(recursive: true));
     final a = File('${dir.path}/a.kdbx');
