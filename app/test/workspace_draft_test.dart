@@ -1461,4 +1461,28 @@ void main() {
     expect(api.workspaceQueries.last.selectedId, 'synthetic');
     expect(workspaceKey('entry-synthetic').hitTestable(), findsOneWidget);
   });
+
+  testWidgets('紧凑手机编辑页顶栏无锁库按钮且自定义字段名与值输入同宽', (t) async {
+    await mountWorkspace(t, api, size: const Size(390, 844));
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-edit-entry');
+
+    expect(workspaceKey('workspace-draft-cancel'), findsOneWidget);
+    expect(workspaceKey('workspace-draft-save'), findsOneWidget);
+    expect(workspaceKey('workspace-draft-lock'), findsNothing);
+
+    final nameSurface = find.byWidgetPredicate(
+      (widget) => widget is KInputSurface && widget.semanticLabel == '字段名称',
+    );
+    final valueSurface = find.byWidgetPredicate(
+      (widget) => widget is KInputSurface && widget.semanticLabel == '项目别名',
+    );
+    await t.ensureVisible(nameSurface);
+    await t.pumpAndSettle();
+    final nameRect = t.getRect(nameSurface);
+    final valueRect = t.getRect(valueSurface);
+    expect(nameRect.left, closeTo(valueRect.left, 1));
+    expect(nameRect.width, closeTo(valueRect.width, 1));
+    expect(t.takeException(), isNull);
+  });
 }

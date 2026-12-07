@@ -380,6 +380,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   void _toggleInfo(BuildContext anchor, VaultSummary v) {
     if (_infoRef == v.id) return _closeInfo(restoreFocus: true);
     _closeInfo();
+    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
     final box = anchor.findRenderObject()! as RenderBox;
     final rect = box.localToGlobal(Offset.zero) & box.size;
     final heading =
@@ -395,6 +396,13 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         beside: menuRight,
         groupId: _menu,
         showReveal: usesDesktopWindows(defaultTargetPlatform),
+        forgetKey: compact ? Key('forget-${v.id}') : null,
+        onForget: compact && _enabled(AccessIntentKind.forgetRecent, v.id)
+            ? () {
+                _closeInfo();
+                _forget(v.id);
+              }
+            : null,
         onClose: () => _closeInfo(restoreFocus: true),
         // 意图交给 Rust；Rust 发出 RevealInFileManager 效果，宿主执行。
         onReveal: _enabled(AccessIntentKind.revealRecent, v.id)
@@ -666,6 +674,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     double width,
   ) {
     final ui = KUi.of(context);
+    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
     return KMenuAnchor(
       controller: _menu,
       onOpen: () {
@@ -751,18 +760,20 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                                     onPressed: () => _toggleInfo(anchor, v),
                                   ),
                                 ),
-                                KIconAction(
-                                  key: Key('forget-${v.id}'),
-                                  label: '从最近打开中移除',
-                                  glyph: Glyph.removeItem,
-                                  onPressed:
-                                      _enabled(
-                                        AccessIntentKind.forgetRecent,
-                                        v.id,
-                                      )
-                                      ? () => _forget(v.id)
-                                      : null,
-                                ),
+                                // 紧凑宽度只在行尾保留 ⓘ，将移除动作收敛进库信息浮层，避免误删与标题过度截断。
+                                if (!compact)
+                                  KIconAction(
+                                    key: Key('forget-${v.id}'),
+                                    label: '从最近打开中移除',
+                                    glyph: Glyph.removeItem,
+                                    onPressed:
+                                        _enabled(
+                                          AccessIntentKind.forgetRecent,
+                                          v.id,
+                                        )
+                                        ? () => _forget(v.id)
+                                        : null,
+                                  ),
                               ],
                             ),
                           ),

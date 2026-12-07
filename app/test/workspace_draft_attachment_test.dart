@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/pages/app_shell.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/workspace_draft.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
@@ -98,7 +99,7 @@ void main() {
       expect(size.right, lessThan(action.left));
     });
 
-    testWidgets('$layout验证码弹窗居中并保留按钮热区', (t) async {
+    testWidgets('$layout验证码弹层位置与按钮热区符合规范', (t) async {
       await edit(t, phone: phone);
       final trigger = workspaceKey('workspace-draft-totp');
       await scrollTo(t, trigger);
@@ -107,11 +108,21 @@ void main() {
       final shell = find.byType(KDialogShell);
       Finder inside(Finder target) =>
           find.descendant(of: shell, matching: target);
-      final panel = t.getRect(inside(find.byType(KGlassSurface)));
-      final bounds = t.getRect(shell);
-      expect(panel.center.dx, closeTo(bounds.center.dx, 1));
-      expect(panel.center.dy, closeTo(bounds.center.dy, 1));
-      expect(panel.width, lessThan(bounds.width));
+      void expectPanelGeometry(Rect surface, Rect bounds) {
+        expect(surface.center.dx, closeTo(bounds.center.dx, 1));
+        if (phone) {
+          expect(surface.bottom, closeTo(bounds.bottom, 1));
+          expect(surface.height, lessThan(bounds.height));
+        } else {
+          expect(surface.center.dy, closeTo(bounds.center.dy, 1));
+          expect(surface.width, lessThan(bounds.width));
+        }
+      }
+
+      expectPanelGeometry(
+        t.getRect(inside(find.byType(KGlassSurface))),
+        t.getRect(shell),
+      );
       final close = inside(find.byType(KIconAction));
       final minimumTarget = KUi.of(t.element(close)).metrics.target;
       expect(t.getSize(close), Size.square(minimumTarget));
@@ -132,11 +143,10 @@ void main() {
       );
       await t.pump();
       await tapWorkspace(t, 'workspace-totp-manual-preview');
-      final previewPanel = t.getRect(inside(find.byType(KGlassSurface)));
-      final previewBounds = t.getRect(shell);
-      expect(previewPanel.center.dx, closeTo(previewBounds.center.dx, 1));
-      expect(previewPanel.center.dy, closeTo(previewBounds.center.dy, 1));
-      expect(previewPanel.width, lessThan(previewBounds.width));
+      expectPanelGeometry(
+        t.getRect(inside(find.byType(KGlassSurface))),
+        t.getRect(shell),
+      );
       for (final label in ['取消', '添加']) {
         final action = inside(find.widgetWithText(KButton, label));
         expect(
@@ -307,7 +317,8 @@ void main() {
     await scrollTo(t, button);
     await t.tap(button);
     await t.pump();
-    await t.tap(workspaceKey('workspace-draft-lock'));
+    expect(workspaceKey('workspace-draft-lock'), findsNothing);
+    await t.widget<AppShell>(find.byType(AppShell)).host.run(lock());
     await t.pumpAndSettle();
     expect(workspaceKey('workspace-draft-editor'), findsNothing);
     selection.complete(selectedFile);

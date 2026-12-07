@@ -729,6 +729,16 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                         glyph: Glyph.close,
                         onPressed: _leaveRoute,
                       ),
+                    ] else if (compact &&
+                        showBack &&
+                        Navigator.canPop(context)) ...[
+                      const SizedBox(width: KSpace.sm),
+                      KIconAction(
+                        key: const Key('settings-detail-close'),
+                        label: '关闭设置',
+                        glyph: Glyph.close,
+                        onPressed: _settingsBusy ? null : _leaveRoute,
+                      ),
                     ],
                   ],
                 ),

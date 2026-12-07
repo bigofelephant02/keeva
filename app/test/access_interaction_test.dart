@@ -1711,4 +1711,40 @@ void main() {
       greaterThanOrEqualTo(KSpace.fieldGap - 1),
     );
   });
+
+  testWidgets('紧凑手机最近库行只留信息入口，移除动作收敛在带遮罩库信息浮层内', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(390, 850)
+      ..padding = FakeViewPadding.zero
+      ..viewInsets = FakeViewPadding.zero;
+    addTearDown(tester.view.reset);
+
+    await pump(tester, [_v('a'), _v('b')]);
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('info-b')), findsOneWidget);
+    expect(find.byKey(const Key('forget-b')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('info-b')));
+    await tester.pumpAndSettle();
+
+    final panel = find.byKey(const Key('vault-info-panel'));
+    expect(panel, findsOneWidget);
+    expect(
+      find.descendant(of: panel, matching: find.byKey(const Key('forget-b'))),
+      findsOneWidget,
+    );
+    expect(tester.getRect(panel).left, greaterThan(0));
+    expect(tester.getRect(panel).right, lessThan(390));
+
+    await tester.tap(find.byKey(const Key('forget-b')));
+    await tester.pumpAndSettle();
+
+    expect(api.submitted(AccessIntentKind.forgetRecent), ['b']);
+    expect(panel, findsNothing);
+  });
 }

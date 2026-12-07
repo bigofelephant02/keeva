@@ -250,19 +250,34 @@ class _DraftFieldRow extends StatelessWidget {
               ),
             ),
           );
+    final compactCustom = compact && !field.fixedName;
     final header = Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+      crossAxisAlignment: compact
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.end,
       children: [
         Expanded(
           child: Row(
             spacing: KSpace.sm,
             children: [
               _fieldBadge(ui, name),
-              Expanded(child: fieldName),
+              Expanded(
+                child: compactCustom
+                    ? Text(
+                        '自定义字段',
+                        style: ui
+                            .style(
+                              ui.type.fieldLabel,
+                              color: ui.colors.onSurfaceVariant,
+                            )
+                            .copyWith(fontWeight: KTypeTokens.medium),
+                      )
+                    : fieldName,
+              ),
             ],
           ),
         ),
-        if (!field.fixedName) const SizedBox(width: KSpace.sm),
+        if (!field.fixedName && !compact) const SizedBox(width: KSpace.sm),
         KCompactSwitch(
           key: Key('draft-protect-$name'),
           value: field.isProtected,
@@ -340,9 +355,10 @@ class _DraftFieldRow extends StatelessWidget {
         spacing: KSpace.xs,
         children: [
           header,
+          if (compactCustom) fieldName,
           Padding(
             padding: EdgeInsetsDirectional.only(
-              start: badgeSize + KSpace.sm - inputInset,
+              start: compactCustom ? 0 : badgeSize + KSpace.sm - inputInset,
             ),
             child: input,
           ),
