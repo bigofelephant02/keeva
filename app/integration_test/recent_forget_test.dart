@@ -57,12 +57,16 @@ void main() {
     final dropbox = before.firstWhere((v) => v.fileName == 'Dropbox.kdbx');
     final fixture = before.firstWhere((v) => v.fileName == 'fixture.kdbx');
 
-    // 打开菜单，按 Key 点 Dropbox 行的 ×，不靠坐标。
+    // 打开菜单，宽屏点行内移除按钮；紧凑手机通过库信息浮层移除。
     await t.tap(find.byKey(const Key('vault-trigger')));
     await settle(t);
-    expect(find.byKey(Key('forget-${dropbox.id}')), findsOneWidget);
-    expect(find.byKey(Key('forget-${fixture.id}')), findsOneWidget);
-    await t.tap(find.byKey(Key('forget-${dropbox.id}')));
+    final forgetDropbox = find.byKey(Key('forget-${dropbox.id}'));
+    if (forgetDropbox.evaluate().isEmpty) {
+      await t.tap(find.byKey(Key('info-${dropbox.id}')));
+      await settle(t);
+    }
+    expect(forgetDropbox, findsOneWidget);
+    await t.tap(forgetDropbox);
     await settle(t);
 
     // Rust 侧只剩 fixture。

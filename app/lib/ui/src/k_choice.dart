@@ -333,39 +333,55 @@ class KSelectRow<T extends Object> extends StatelessWidget {
         child: Padding(
           padding: compact ? EdgeInsets.zero : ui.settingsRowPadding,
           child: LayoutBuilder(
-            builder: (context, constraints) => Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: KSpace.lg,
-              runSpacing: KSpace.sm,
-              children: [
-                Text(title, style: ui.style(ui.type.rowTitle)),
-                KOptionMenu<T>(
-                  width: constraints.maxWidth.clamp(0.0, ui.metrics.menuWidth),
-                  maxHeight: optionsHeight,
-                  value: value,
-                  options: options,
-                  onChanged: onChanged,
-                  openOnArrow: true,
-                  builder: (context, controller, focus) => KSelectionTrigger(
-                    style: compact
-                        ? KSelectionTriggerStyle.compactField
-                        : KSelectionTriggerStyle.field,
-                    focusNode: focus,
-                    open: controller.isOpen,
-                    label: valueLabel,
-                    semanticLabel: '$title，$valueLabel',
-                    onPressed: () {
-                      if (controller.isOpen) {
-                        controller.close();
-                      } else {
-                        controller.open();
-                      }
-                    },
-                  ),
+            builder: (context, constraints) {
+              final menu = KOptionMenu<T>(
+                width: constraints.maxWidth.clamp(0.0, ui.metrics.menuWidth),
+                maxHeight: optionsHeight,
+                alignEnd: true,
+                value: value,
+                options: options,
+                onChanged: onChanged,
+                openOnArrow: true,
+                builder: (context, controller, focus) => KSelectionTrigger(
+                  style: compact
+                      ? KSelectionTriggerStyle.compactField
+                      : KSelectionTriggerStyle.field,
+                  focusNode: focus,
+                  open: controller.isOpen,
+                  label: valueLabel,
+                  semanticLabel: '$title，$valueLabel',
+                  onPressed: () {
+                    if (controller.isOpen) {
+                      controller.close();
+                    } else {
+                      controller.open();
+                    }
+                  },
                 ),
-              ],
-            ),
+              );
+              final label = Text(title, style: ui.style(ui.type.rowTitle));
+              if (constraints.maxWidth < ui.metrics.menuWidth + KSpace.xxl) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: KSpace.sm,
+                  children: [
+                    label,
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: menu,
+                    ),
+                  ],
+                );
+              }
+              return Row(
+                spacing: KSpace.md,
+                children: [
+                  Expanded(child: label),
+                  menu,
+                ],
+              );
+            },
           ),
         ),
       ),

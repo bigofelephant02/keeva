@@ -7,7 +7,7 @@ import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
 
-/// 库信息浮层。优先贴菜单右侧，否则放在触发按钮下方或上方。
+/// 库信息浮层。宽屏贴菜单右侧或锚点旁侧，紧凑宽度下居中模态展示并配遮罩。
 class VaultInfoPanel extends StatelessWidget {
   const VaultInfoPanel({
     super.key,
@@ -16,6 +16,8 @@ class VaultInfoPanel extends StatelessWidget {
     required this.groupId,
     required this.onClose,
     this.onReveal,
+    this.onForget,
+    this.forgetKey,
     this.showReveal = true,
     this.beside,
     this.alignLeft,
@@ -28,6 +30,8 @@ class VaultInfoPanel extends StatelessWidget {
   final Object groupId;
   final VoidCallback onClose;
   final VoidCallback? onReveal;
+  final VoidCallback? onForget;
+  final Key? forgetKey;
   final bool showReveal;
   final String? status;
 
@@ -36,8 +40,15 @@ class VaultInfoPanel extends StatelessWidget {
     final ui = KUi.of(context);
     final colors = ui.colors;
     final size = MediaQuery.sizeOf(context);
+    final compact = size.width < KBreakpoint.medium;
+    final chrome = KWindowChrome.paddingOf(context);
     const inset = KPopover.edgeInset, gap = KPopover.anchorGap;
-    final width = (size.width - inset * 2).clamp(0.0, KPopover.infoWidth);
+    final width = compact
+        ? (size.width - inset * 2 - chrome.horizontal).clamp(
+            0.0,
+            KConfirm.compactMax,
+          )
+        : (size.width - inset * 2).clamp(0.0, KPopover.infoWidth);
     final minor = vault.kdbxMinor;
     final muted = ui.style(
       KTypeTokens.infoLabel,
@@ -184,11 +195,69 @@ class VaultInfoPanel extends StatelessWidget {
                 const SizedBox(height: KSpace.sm),
                 Text(reason, style: muted),
               ],
+              if (onForget case final forget?) ...[
+                const SizedBox(height: KSpace.md),
+                KButton(
+                  '从最近打开中移除',
+                  key: forgetKey,
+                  kind: KButtonKind.danger,
+                  layout: KButtonLayout.form,
+                  glyph: Glyph.removeItem,
+                  onPressed: forget,
+                ),
+              ],
             ],
           ),
         ),
       ),
     );
+
+    final shortcuts = Shortcuts(
+      shortcuts: const {
+        SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
+      },
+      child: Actions(
+        actions: {
+          DismissIntent: CallbackAction<DismissIntent>(
+            onInvoke: (_) {
+              onClose();
+              return null;
+            },
+          ),
+        },
+        child: FocusScope(
+          autofocus: true,
+          child: KGlassSurface(
+            key: const Key('vault-info-panel'),
+            kind: compact ? KGlassKind.dialog : KGlassKind.menu,
+            child: content,
+          ),
+        ),
+      ),
+    );
+
+    if (compact) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          TapRegion(
+            groupId: groupId,
+            child: KModalScrim(semanticsLabel: '关闭密码库信息', onDismiss: onClose),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              inset + chrome.left,
+              inset + chrome.top,
+              inset + chrome.right,
+              inset + chrome.bottom,
+            ),
+            child: Center(
+              child: TapRegion(groupId: groupId, child: shortcuts),
+            ),
+          ),
+        ],
+      );
+    }
 
     return CustomSingleChildLayout(
       delegate: _InfoLayout(
@@ -202,29 +271,7 @@ class VaultInfoPanel extends StatelessWidget {
       child: TapRegion(
         groupId: groupId,
         onTapOutside: (_) => onClose(),
-        child: Shortcuts(
-          shortcuts: const {
-            SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
-          },
-          child: Actions(
-            actions: {
-              DismissIntent: CallbackAction<DismissIntent>(
-                onInvoke: (_) {
-                  onClose();
-                  return null;
-                },
-              ),
-            },
-            child: FocusScope(
-              autofocus: true,
-              child: KGlassSurface(
-                key: const Key('vault-info-panel'),
-                kind: KGlassKind.menu,
-                child: content,
-              ),
-            ),
-          ),
-        ),
+        child: shortcuts,
       ),
     );
   }

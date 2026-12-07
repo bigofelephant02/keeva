@@ -733,19 +733,9 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                           onPressed: _busy ? null : cancel,
                         ),
                         Expanded(
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            spacing: KSpace.xs,
-                            children: [
-                              KIconAction(
-                                key: const Key('workspace-draft-lock'),
-                                label: '锁定密码库',
-                                glyph: Glyph.lock,
-                                style: KIconActionStyle.liquidToolbar,
-                                onPressed: () => widget.host.run(lock()),
-                              ),
-                              Flexible(child: _saveButton()),
-                            ],
+                          child: Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: _saveButton(),
                           ),
                         ),
                       ],

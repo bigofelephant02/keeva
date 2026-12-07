@@ -906,4 +906,35 @@ void main() {
     expect(row(tester).value, isFalse);
     expect(row(tester).onChanged, isNotNull);
   });
+
+  testWidgets('手机设置二级详情页右上角可直接关闭退出设置', (tester) async {
+    api.unlocked = true;
+    await pump(
+      tester,
+      pushSettings: true,
+      size: const Size(390, 844),
+      platform: TargetPlatform.android,
+    );
+    await select(tester, 'credentials');
+    expect(keyed('settings-detail-close'), findsOneWidget);
+
+    await tester.enterText(
+      find.descendant(
+        of: keyed('library-current-password'),
+        matching: find.byType(EditableText),
+      ),
+      'fixture',
+    );
+    await tester.tap(keyed('settings-detail-close'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('继续编辑'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppSettingsPage), findsOneWidget);
+
+    await tester.tap(keyed('settings-detail-close'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('放弃修改并关闭'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppSettingsPage), findsNothing);
+  });
 }

@@ -930,4 +930,25 @@ void main() {
     expect(tip.excludeFromSemantics, isTrue);
     expect(tip.waitDuration ?? theme.waitDuration, KDurations.tooltip);
   });
+
+  testWidgets('手机窄屏下长标签 KSelectRow 将触发器对齐右侧且无溢出', (t) async {
+    await t.pumpWidget(
+      _host(
+        KSelectRow<int>(
+          title: '清除从本应用复制的敏感内容',
+          value: 30,
+          options: const {15: '15 秒后', 30: '30 秒后', 60: '60 秒后'},
+          onChanged: (_) {},
+        ),
+        platform: TargetPlatform.android,
+      ),
+    );
+    await t.pumpAndSettle();
+
+    final titleRect = t.getRect(find.text('清除从本应用复制的敏感内容'));
+    final triggerRect = t.getRect(find.byType(KSelectionTrigger));
+    expect(triggerRect.right, greaterThanOrEqualTo(titleRect.right));
+    expect(triggerRect.left, greaterThanOrEqualTo(titleRect.right));
+    expect(t.takeException(), isNull);
+  });
 }

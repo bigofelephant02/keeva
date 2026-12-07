@@ -146,7 +146,7 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
                 focusNode: _recordingFocus,
                 fill: Colors.transparent,
                 title: '记录诊断日志',
-                subtitle: '仅在本机记录，不包含密码、文件名和路径。',
+                subtitle: '仅在本机记录，不含密码、文件名与路径。',
                 value: _status.enabled,
                 onChanged: _toggle,
               ),
@@ -158,47 +158,61 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
           title: '已保留的日志',
           child: SettingsRows(
             children: [
-              ConstrainedBox(
-                constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
-                child: Padding(
-                  padding: ui.settingsRowPadding,
-                  child: OverflowBar(
-                    alignment: MainAxisAlignment.spaceBetween,
-                    spacing: KSpace.md,
-                    overflowSpacing: KSpace.sm,
+              Builder(
+                builder: (context) {
+                  final compact =
+                      MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+                  final statusText = Text(
+                    _status.clearing
+                        ? '正在清除诊断日志…'
+                        : switch (_status.hasLogs) {
+                            true => '已有诊断日志',
+                            false => '暂无诊断日志',
+                            null => '无法读取本机诊断日志。',
+                          },
+                    style: ui.style(ui.settingsRowTitle),
+                  );
+                  final actions = Wrap(
+                    spacing: KSpace.sm,
+                    runSpacing: KSpace.sm,
                     children: [
-                      Text(
-                        _status.clearing
-                            ? '正在清除诊断日志…'
-                            : switch (_status.hasLogs) {
-                                true => '已有诊断日志',
-                                false => '暂无诊断日志',
-                                null => '无法读取本机诊断日志。',
-                              },
-                        style: ui.style(ui.settingsRowTitle),
+                      KButton(
+                        '导出日志…',
+                        key: const Key('diagnostics-export'),
+                        kind: KButtonKind.neutral,
+                        onPressed: canUseLogs ? _export : null,
                       ),
-                      Wrap(
-                        spacing: KSpace.sm,
-                        runSpacing: KSpace.sm,
-                        children: [
-                          KButton(
-                            '导出日志…',
-                            key: const Key('diagnostics-export'),
-                            kind: KButtonKind.neutral,
-                            onPressed: canUseLogs ? _export : null,
-                          ),
-                          KButton(
-                            '清除日志',
-                            key: const Key('diagnostics-clear'),
-                            focusNode: _clearFocus,
-                            kind: KButtonKind.neutral,
-                            onPressed: canUseLogs ? _clear : null,
-                          ),
-                        ],
+                      KButton(
+                        '清除日志',
+                        key: const Key('diagnostics-clear'),
+                        focusNode: _clearFocus,
+                        kind: KButtonKind.neutral,
+                        onPressed: canUseLogs ? _clear : null,
                       ),
                     ],
-                  ),
-                ),
+                  );
+                  return ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: ui.metrics.settingsRow,
+                    ),
+                    child: Padding(
+                      padding: ui.settingsRowPadding,
+                      child: compact
+                          ? Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: KSpace.md,
+                              children: [statusText, actions],
+                            )
+                          : OverflowBar(
+                              alignment: MainAxisAlignment.spaceBetween,
+                              spacing: KSpace.md,
+                              overflowSpacing: KSpace.sm,
+                              children: [statusText, actions],
+                            ),
+                    ),
+                  );
+                },
               ),
             ],
           ),

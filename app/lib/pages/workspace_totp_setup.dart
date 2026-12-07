@@ -615,41 +615,51 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
     );
   }
 
-  Widget _sources(KUi ui) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: KSpace.md,
-    children: [
-      if (_desktop)
-        _dropzone(ui)
-      else ...[
+  Widget _sources(KUi ui) {
+    if (!_desktop) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: KSpace.sm,
+        children: [
+          KButton(
+            '扫描二维码',
+            key: const Key('workspace-totp-mobile-scan'),
+            focusNode: _cameraFocus,
+            glyph: Glyph.search,
+            kind: KButtonKind.primary,
+            layout: KButtonLayout.form,
+            onPressed: _canRead ? _captureCamera : null,
+          ),
+          KButton(
+            '从相册选图',
+            key: const Key('workspace-totp-mobile-album'),
+            focusNode: _albumFocus,
+            glyph: Glyph.paperclip,
+            kind: KButtonKind.tonal,
+            layout: KButtonLayout.form,
+            onPressed: _canRead ? _pickPhoto : null,
+          ),
+          KButton(
+            '手动输入',
+            key: const Key('workspace-totp-manual'),
+            focusNode: _manualFocus,
+            glyph: Glyph.key,
+            kind: KButtonKind.neutral,
+            layout: KButtonLayout.form,
+            onPressed: _canRead ? _enterManual : null,
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: KSpace.md,
+      children: [
+        _dropzone(ui),
         Wrap(
           spacing: KSpace.sm,
           runSpacing: KSpace.sm,
           children: [
-            KButton(
-              '扫描二维码',
-              key: const Key('workspace-totp-mobile-scan'),
-              focusNode: _cameraFocus,
-              glyph: Glyph.search,
-              kind: KButtonKind.tonal,
-              onPressed: _canRead ? _captureCamera : null,
-            ),
-            KButton(
-              '从相册选图',
-              key: const Key('workspace-totp-mobile-album'),
-              focusNode: _albumFocus,
-              glyph: Glyph.paperclip,
-              kind: KButtonKind.tonal,
-              onPressed: _canRead ? _pickPhoto : null,
-            ),
-          ],
-        ),
-      ],
-      Wrap(
-        spacing: KSpace.sm,
-        runSpacing: KSpace.sm,
-        children: [
-          if (_desktop) ...[
             KButton(
               '读取剪贴板',
               key: const Key('workspace-totp-paste'),
@@ -668,20 +678,20 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
               kind: KButtonKind.quiet,
               onPressed: _canRead ? _scanScreen : null,
             ),
+            KButton(
+              '手动输入',
+              key: const Key('workspace-totp-manual'),
+              focusNode: _manualFocus,
+              glyph: Glyph.key,
+              capsule: true,
+              kind: KButtonKind.quiet,
+              onPressed: _canRead ? _enterManual : null,
+            ),
           ],
-          KButton(
-            '手动输入',
-            key: const Key('workspace-totp-manual'),
-            focusNode: _manualFocus,
-            glyph: Glyph.key,
-            capsule: true,
-            kind: KButtonKind.quiet,
-            onPressed: _canRead ? _enterManual : null,
-          ),
-        ],
-      ),
-    ],
-  );
+        ),
+      ],
+    );
+  }
 
   Widget _persistentMessage(KUi ui, TotpSetupErrorView error) {
     final permission = error == TotpSetupErrorView.screenPermissionDenied;
@@ -721,6 +731,7 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
 
   Widget _panel(KUi ui) {
     final preview = _preview;
+    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): _close,
@@ -732,6 +743,7 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
         },
       },
       child: KDialogShell(
+        compact: compact,
         title: widget.hasTotp ? '更换验证码' : '设置验证码',
         closeKey: const Key('workspace-totp-close'),
         onClose: _close,
