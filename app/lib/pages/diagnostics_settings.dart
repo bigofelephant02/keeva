@@ -175,7 +175,7 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
                                 false => '暂无诊断日志',
                                 null => '无法读取本机诊断日志。',
                               },
-                        style: ui.style(KTypeTokens.settingsRowTitle),
+                        style: ui.style(ui.settingsRowTitle),
                       ),
                       Wrap(
                         spacing: KSpace.sm,

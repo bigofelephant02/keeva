@@ -52,11 +52,11 @@ Future<void> _loadFonts() async {
   await (FontLoader(
     'MaterialIcons',
   )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
-  const dir = 'assets/fonts/harmonyos_sans_sc_3500';
-  await (FontLoader(kHarmonyFontFamily)
-        ..addFont(rootBundle.load('$dir/HarmonyOS_SansSC_Regular.ttf'))
-        ..addFont(rootBundle.load('$dir/HarmonyOS_SansSC_Medium.ttf'))
-        ..addFont(rootBundle.load('$dir/HarmonyOS_SansSC_Bold.ttf')))
+  const dir = 'assets/fonts/misans_10k';
+  await (FontLoader(kBundledFontFamily)
+        ..addFont(rootBundle.load('$dir/MiSans_Regular.ttf'))
+        ..addFont(rootBundle.load('$dir/MiSans_Medium.ttf'))
+        ..addFont(rootBundle.load('$dir/MiSans_Semibold.ttf')))
       .load();
 }
 
@@ -78,7 +78,7 @@ Future<void> _capture(WidgetTester tester, GlobalKey key, String name) =>
       File('$_shotsDir/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
     });
 
-/// apple：系统字体（SF + PingFang）；harmony：非 Apple 平台的鸿蒙字体。
+/// apple：系统字体（SF + PingFang）；harmony：非 Apple 平台的随包字体。
 ThemeData _theme(
   Brightness b,
   bool hc, {
@@ -88,7 +88,7 @@ ThemeData _theme(
   brightness: b,
   highContrast: hc,
   style: style,
-  fontFamily: harmony ? kHarmonyFontFamily : 'ShotLatin',
+  fontFamily: harmony ? kBundledFontFamily : 'ShotLatin',
   fontFamilyFallback: harmony ? null : const ['ShotHan'],
 );
 

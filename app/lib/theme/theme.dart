@@ -69,23 +69,35 @@ KColors keeluneColors({
   (Brightness.dark, false, KColorStyle.berry) => KColors.berryDark,
 };
 
-/// 非 Apple 平台随包的 HarmonyOS Sans SC 3500 字版（400/500/700）。
-/// 600 由 Flutter 匹配到最近的真实字重 700。
-const kHarmonyFontFamily = KTypeTokens.family;
+/// 非 Apple 平台随包的 MiSans 10k 字版（400/500/600）。
+const kBundledFontFamily = KTypeTokens.family;
 
-/// Apple 平台用系统字体（返回 null），其他平台用鸿蒙字体。
+/// Apple 平台用系统字体（返回 null），其他平台用随包 MiSans 10k。
 String? platformFontFamily(TargetPlatform platform) => switch (platform) {
   TargetPlatform.macOS || TargetPlatform.iOS => null,
-  _ => kHarmonyFontFamily,
+  _ => kBundledFontFamily,
 };
 
-/// 登记鸿蒙字体许可，供关于/许可页显示。启动时调用一次。
+/// Apple 平台由系统自动完成字体回退（返回 null），非 Apple 平台显式回退系统字体。
+List<String>? platformFontFallback(TargetPlatform platform) =>
+    switch (platform) {
+      TargetPlatform.macOS || TargetPlatform.iOS => null,
+      TargetPlatform.windows => const ['Microsoft YaHei UI', 'Segoe UI'],
+      TargetPlatform.linux => const ['Noto Sans CJK SC', 'sans-serif'],
+      TargetPlatform.android || TargetPlatform.fuchsia => const [
+        'Noto Sans CJK SC',
+        'Roboto',
+        'sans-serif',
+      ],
+    };
+
+/// 登记随包字体许可，供关于/许可页显示。启动时调用一次。
 void registerFontLicenses() => LicenseRegistry.addLicense(() async* {
   final text = await rootBundle.loadString(
-    'assets/fonts/harmonyos_sans_sc_3500/LICENSE.txt',
+    'assets/fonts/misans_10k/LICENSE.txt',
   );
   yield LicenseEntryWithLineBreaks(const [
-    'HarmonyOS Sans Fonts',
+    'MiSans Fonts',
   ], text.replaceAll(String.fromCharCode(0), ''));
 });
 
@@ -98,6 +110,7 @@ ThemeData keeluneTheme({
   // 字体族：null 用平台默认（Apple 系统字体）。按平台选择由调用方决定。
   String? fontFamily,
   List<String>? fontFamilyFallback,
+  TargetPlatform? platform,
 }) {
   final c = keeluneColors(
     brightness: brightness,
@@ -133,7 +146,14 @@ ThemeData keeluneTheme({
     scrim: c.scrim,
   );
 
-  const type = KTypeScale.pointer;
+  final touch = switch (platform) {
+    TargetPlatform.iOS ||
+    TargetPlatform.android ||
+    TargetPlatform.fuchsia => true,
+    _ => false,
+  };
+  final type = touch ? KTypeScale.touch : KTypeScale.pointer;
+  final metrics = touch ? KControlMetrics.touch : KControlMetrics.pointer;
   TextStyle t(KTypeRole role, Color color) => TextStyle(
     fontFamily: fontFamily,
     fontFamilyFallback: fontFamilyFallback,
@@ -164,7 +184,7 @@ ThemeData keeluneTheme({
   final controlShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(KRadius.control),
   );
-  final controlSize = Size(0, KControlMetrics.pointer.target);
+  final controlSize = Size(0, metrics.target);
 
   return ThemeData(
     useMaterial3: true,

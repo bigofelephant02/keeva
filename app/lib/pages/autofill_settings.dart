@@ -199,9 +199,7 @@ class _AutofillRow extends StatelessWidget {
           spacing: KSpace.md,
 
           children: [
-            Expanded(
-              child: Text(title, style: ui.style(KTypeTokens.settingsRowTitle)),
-            ),
+            Expanded(child: Text(title, style: ui.style(ui.settingsRowTitle))),
             ?action,
           ],
         ),

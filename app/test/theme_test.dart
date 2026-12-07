@@ -10,12 +10,17 @@ double _contrast(Color a, Color b) {
 }
 
 void main() {
-  test('Apple 平台用系统字体，其他平台用鸿蒙字体', () {
+  test('Apple 平台用系统字体，其他平台用随包字体与系统回退', () {
     for (final p in TargetPlatform.values) {
       final apple = p == TargetPlatform.macOS || p == TargetPlatform.iOS;
       expect(
         platformFontFamily(p),
-        apple ? isNull : kHarmonyFontFamily,
+        apple ? isNull : kBundledFontFamily,
+        reason: p.name,
+      );
+      expect(
+        platformFontFallback(p),
+        apple ? isNull : isNotEmpty,
         reason: p.name,
       );
     }
@@ -344,5 +349,21 @@ void main() {
       KControlMetrics.pointer.target,
     );
     expect(theme.iconTheme.size, KIconSize.md);
+  });
+
+  test('触屏平台使用 KTypeScale.touch 与触屏命中高度', () {
+    final theme = keeluneTheme(
+      brightness: Brightness.light,
+      platform: TargetPlatform.android,
+    );
+    const type = KTypeScale.touch;
+    final t = theme.textTheme;
+    expect(t.bodyMedium!.fontSize, type.body.size);
+    expect(t.labelMedium!.fontSize, type.control.size);
+    expect(t.labelSmall!.fontSize, type.fieldLabel.size);
+    expect(
+      theme.filledButtonTheme.style!.minimumSize!.resolve({})!.height,
+      KControlMetrics.touch.target,
+    );
   });
 }

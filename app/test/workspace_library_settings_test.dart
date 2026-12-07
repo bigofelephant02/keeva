@@ -100,7 +100,7 @@ void main() {
     await mountLibrarySettings(t, api);
     final filename = find.text('文件名');
     final colors = KUi.of(t.element(filename)).colors;
-    expect(t.widget<Text>(filename).style?.fontWeight, FontWeight.w600);
+    expect(t.widget<Text>(filename).style?.fontWeight, FontWeight.w500);
     final value = find.descendant(
       of: find.byType(LibrarySettingsDetail),
       matching: find.text('workspace.kdbx'),

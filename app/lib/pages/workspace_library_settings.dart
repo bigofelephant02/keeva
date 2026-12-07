@@ -797,7 +797,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
           spacing: KSpace.md,
           overflowSpacing: KSpace.xs,
           children: [
-            Text(label, style: ui.style(KTypeTokens.settingsRowTitle)),
+            Text(label, style: ui.style(ui.settingsRowTitle)),
             Row(
               mainAxisSize: MainAxisSize.min,
               spacing: KSpace.historyUnitGap,
@@ -822,7 +822,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
 
   Widget _row(KUi ui, String label, Widget value, {bool name = false}) {
     final stacked = name && widget.compact;
-    final caption = Text(label, style: ui.style(KTypeTokens.settingsRowTitle));
+    final caption = Text(label, style: ui.style(ui.settingsRowTitle));
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: ui.metrics.settingsRow),
       child: Padding(

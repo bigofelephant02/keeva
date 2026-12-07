@@ -45,6 +45,13 @@ class KUi {
   KControlMetrics get metrics =>
       touch ? KControlMetrics.touch : KControlMetrics.pointer;
   KTypeScale get type => touch ? KTypeScale.touch : KTypeScale.pointer;
+  KTypeRole get settingsRowTitle => touch
+      ? KTypeRole(
+          type.rowTitle.size,
+          type.rowTitle.line,
+          KTypeTokens.settingsRowTitle.weight,
+        )
+      : KTypeTokens.settingsRowTitle;
 
   /// 把 token 字号角色转成带平台字体的 TextStyle。
   TextStyle style(KTypeRole role, {Color? color}) {
