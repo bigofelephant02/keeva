@@ -46,428 +46,469 @@ extension on _WorkspaceState {
     final chrome = KWindowChrome.directionalPaddingOf(context);
     final hasFooter = page != null && _error == null && !compact;
     const horizontal = KSpace.lg;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Stack(
+      fit: StackFit.expand,
       children: [
-        if (chrome.top > 0)
-          SizedBox(height: chrome.top, child: const KWindowDragArea()),
-        Expanded(
-          child: Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(
-              horizontal + (compact ? chrome.start : 0),
-              KWindowChrome.topBarSpacing(context) - chrome.top,
-              horizontal + (single ? chrome.end : 0),
-              hasFooter ? KSpace.md + chrome.bottom : 0,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ConstrainedBox(
-                  key: const Key('workspace-list-heading'),
-                  constraints: BoxConstraints(
-                    minHeight: ui.metrics.settingsRow,
-                  ),
-                  child: Row(
-                    spacing: KSpace.sm,
-                    children: [
-                      if (compact && _canAscend)
-                        KIconAction(
-                          key: const Key('workspace-back'),
-                          glyph: Glyph.back,
-                          label: '返回',
-                          onPressed: _back,
-                        )
-                      else
-                        KIconAction(
-                          key: const Key('workspace-drawer'),
-                          focusNode: _drawerFocus,
-                          glyph: compact ? Glyph.menu : Glyph.sidebar,
-                          label: compact
-                              ? '打开菜单'
-                              : rail
-                              ? '展开侧栏'
-                              : '收起侧栏',
-                          onPressed: compact
-                              ? () => _scaffold.currentState?.openDrawer()
-                              : () => _toggleRail(rail),
-                        ),
-                      Expanded(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          spacing: KSpace.related,
-                          children: [
-                            if (recycledGroup)
-                              Text(
-                                '回收站 ›',
-                                semanticsLabel: '回收站',
-                                style: ui
-                                    .style(
-                                      ui.type.caption,
-                                      color: c.onSurfaceVariant,
-                                    )
-                                    .copyWith(fontWeight: KTypeTokens.medium),
-                              ),
-                            Flexible(
-                              child: Text(
-                                _scopeTitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: recycledGroup
-                                    ? ui.style(KTypeTokens.dialogTitle)
-                                    : ui
-                                          .style(ui.type.title)
-                                          .copyWith(
-                                            fontWeight: KTypeTokens.semibold,
-                                          ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (!compact && _canAscend)
-                        KIconAction(
-                          key: const Key('workspace-back'),
-                          glyph: Glyph.back,
-                          label: '返回上一级',
-                          onPressed: _ascend,
-                        ),
-                      if (compact && _canAscend)
-                        KIconAction(
-                          key: const Key('workspace-drawer'),
-                          focusNode: _drawerFocus,
-                          glyph: Glyph.menu,
-                          label: '打开菜单',
-                          onPressed: () => _scaffold.currentState?.openDrawer(),
-                        ),
-                      if (_canWrite && _scope.kind == ScopeKindView.group)
-                        _GroupStructureMenu(
-                          recycleEnabled: _publishedSettings?.recycleEnabled,
-                          key: ValueKey((_scope, query, _readerRefresh)),
-                          group: _scope.value!,
-                          name: _scopeTitle,
-                          recycled: _inRecycle,
-                          onOpen: _openStructure,
-                          history: history,
-                        )
-                      else if (history.isNotEmpty)
-                        _StructureMenu(
-                          key: ValueKey(_readerRefresh),
-                          label: '整理操作',
-                          buttonKey: const Key('workspace-structure-history'),
-                          items: history,
-                        ),
-                      if (_canWrite && !_inRecycle)
-                        KButton(
-                          '新建',
-                          key: const Key('workspace-new-entry'),
-                          focusNode: _newEntryFocus,
-                          glyph: Glyph.plus,
-                          kind: KButtonKind.tonal,
-                          invertOnHover: true,
-                          layout: KButtonLayout.compact,
-                          onPressed: () => _beginDraft(),
-                        )
-                      else if (_canWrite &&
-                          !empty &&
-                          _scope.kind == ScopeKindView.recycle)
-                        KButton(
-                          '清空回收站…',
-                          key: const Key('workspace-empty-recycle'),
-                          kind: KButtonKind.quiet,
-                          onPressed: () => _openStructure(
-                            const _StructureRequest(
-                              StructureIntentView(
-                                kind: StructureIntentKindView.emptyRecycle,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (chrome.top > 0)
+              SizedBox(height: chrome.top, child: const KWindowDragArea()),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  horizontal + (compact ? chrome.start : 0),
+                  KWindowChrome.topBarSpacing(context) - chrome.top,
+                  horizontal + (single ? chrome.end : 0),
+                  hasFooter ? KSpace.md + chrome.bottom : 0,
                 ),
-                const SizedBox(height: KSpace.lg),
-                Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (!_inRecycle)
-                      Expanded(
-                        child: KInputSurface(
-                          key: const Key('workspace-search'),
-                          pill: true,
-                          controller: _search,
-                          focusNode: _searchFocus,
-                          leading: GlyphIcon(
-                            Glyph.search,
-                            size: ui.metrics.buttonIcon,
-                            color: c.onSurfaceVariant,
-                          ),
-                          hint: '搜索条目',
-                          semanticLabel: '搜索条目',
-                          onChanged: _queryChanged,
-                          onSubmitted: (_) => _searchFocus.unfocus(),
-                          trailing: _search.text.isEmpty
-                              ? null
-                              : KIconAction(
-                                  key: const Key('workspace-search-clear'),
-                                  label: '清除搜索',
-                                  glyph: Glyph.close,
-                                  onPressed: () {
-                                    _search.clear();
-                                    _queryChanged('');
-                                    _searchFocus.requestFocus();
-                                  },
+                    ConstrainedBox(
+                      key: const Key('workspace-list-heading'),
+                      constraints: BoxConstraints(
+                        minHeight: ui.metrics.settingsRow,
+                      ),
+                      child: Row(
+                        spacing: KSpace.sm,
+                        children: [
+                          if (compact && _canAscend)
+                            KIconAction(
+                              key: const Key('workspace-back'),
+                              style: KIconActionStyle.liquidToolbar,
+                              glyph: Glyph.back,
+                              label: '返回',
+                              onPressed: _back,
+                            )
+                          else
+                            KIconAction(
+                              key: const Key('workspace-drawer'),
+                              style: compact
+                                  ? KIconActionStyle.liquidToolbar
+                                  : KIconActionStyle.standard,
+                              focusNode: _drawerFocus,
+                              glyph: compact ? Glyph.menu : Glyph.sidebar,
+                              label: compact
+                                  ? '打开菜单'
+                                  : rail
+                                  ? '展开侧栏'
+                                  : '收起侧栏',
+                              onPressed: compact
+                                  ? () => _scaffold.currentState?.openDrawer()
+                                  : () => _toggleRail(rail),
+                            ),
+                          Expanded(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              spacing: KSpace.related,
+                              children: [
+                                if (recycledGroup)
+                                  Text(
+                                    '回收站 ›',
+                                    semanticsLabel: '回收站',
+                                    style: ui
+                                        .style(
+                                          ui.type.caption,
+                                          color: c.onSurfaceVariant,
+                                        )
+                                        .copyWith(
+                                          fontWeight: KTypeTokens.medium,
+                                        ),
+                                  ),
+                                Flexible(
+                                  child: Text(
+                                    _scopeTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: recycledGroup
+                                        ? ui.style(KTypeTokens.dialogTitle)
+                                        : ui
+                                              .style(ui.type.title)
+                                              .copyWith(
+                                                fontWeight:
+                                                    KTypeTokens.semibold,
+                                              ),
+                                  ),
                                 ),
-                        ),
-                      ),
-                    if (_inRecycle)
-                      const Spacer()
-                    else
-                      const SizedBox(width: KSpace.sm),
-                    KOptionMenu<BrowseOrderView>(
-                      alignEnd: true,
-                      outerWidth: KPopover.sortWidth,
-                      value: _order,
-                      options: {
-                        for (final order in BrowseOrderView.values)
-                          order: _orderLabel(order),
-                      },
-                      onChanged: _sort,
-                      leadingCheck: true,
-                      selectedStatus: Semantics(
-                        label: _descending ? '降序' : '升序',
-                        child: RotatedBox(
-                          quarterTurns: _descending ? 0 : 2,
-                          child: GlyphIcon(
-                            Glyph.chevron,
-                            size: KIconSize.sm,
-                            color: ui.colors.onPrimaryContainer,
+                              ],
+                            ),
                           ),
-                        ),
-                      ),
-                      builder: (_, menu, focus) => SizedBox.square(
-                        dimension: ui.fieldExtent,
-                        child: KIconAction(
-                          key: const Key('workspace-sort'),
-                          focusNode: focus,
-                          style: KIconActionStyle.liquidToolbar,
-                          glyph: Glyph.sort,
-                          label:
-                              '排序：${_orderLabel(_order)}，${_descending ? '降序' : '升序'}',
-                          onPressed: () =>
-                              menu.isOpen ? menu.close() : menu.open(),
-                        ),
+                          if (!compact && _canAscend)
+                            KIconAction(
+                              key: const Key('workspace-back'),
+                              glyph: Glyph.back,
+                              label: '返回上一级',
+                              onPressed: _ascend,
+                            ),
+                          if (compact && _canAscend)
+                            KIconAction(
+                              key: const Key('workspace-drawer'),
+                              style: KIconActionStyle.liquidToolbar,
+                              focusNode: _drawerFocus,
+                              glyph: Glyph.menu,
+                              label: '打开菜单',
+                              onPressed: () =>
+                                  _scaffold.currentState?.openDrawer(),
+                            ),
+                          if (_canWrite && _scope.kind == ScopeKindView.group)
+                            _GroupStructureMenu(
+                              recycleEnabled:
+                                  _publishedSettings?.recycleEnabled,
+                              key: ValueKey((_scope, query, _readerRefresh)),
+                              group: _scope.value!,
+                              name: _scopeTitle,
+                              recycled: _inRecycle,
+                              onOpen: _openStructure,
+                              history: history,
+                            )
+                          else if (history.isNotEmpty)
+                            _StructureMenu(
+                              key: ValueKey(_readerRefresh),
+                              label: '整理操作',
+                              buttonKey: const Key(
+                                'workspace-structure-history',
+                              ),
+                              items: history,
+                            ),
+                          if (_canWrite && !_inRecycle && !compact)
+                            KButton(
+                              '新建',
+                              key: const Key('workspace-new-entry'),
+                              focusNode: _newEntryFocus,
+                              glyph: Glyph.plus,
+                              kind: KButtonKind.tonal,
+                              invertOnHover: true,
+                              layout: KButtonLayout.compact,
+                              onPressed: () => _beginDraft(),
+                            )
+                          else if (_canWrite &&
+                              !empty &&
+                              _scope.kind == ScopeKindView.recycle)
+                            KButton(
+                              '清空回收站…',
+                              key: const Key('workspace-empty-recycle'),
+                              kind: KButtonKind.quiet,
+                              onPressed: () => _openStructure(
+                                const _StructureRequest(
+                                  StructureIntentView(
+                                    kind: StructureIntentKindView.emptyRecycle,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: KSpace.sm),
-                Expanded(
-                  child: empty
-                      ? _WorkspaceMessage(
-                          message,
-                          retry: _error != null ? _retry : null,
-                        )
-                      : ListView.separated(
-                          key: PageStorageKey(_scope),
-                          controller: _listScroll,
-                          padding: EdgeInsets.only(
-                            bottom: hasFooter
-                                ? KSpace.sm
-                                : KSpace.sm + chrome.bottom,
-                          ),
-                          keyboardDismissBehavior:
-                              ScrollViewKeyboardDismissBehavior.onDrag,
-                          itemCount: page.groups.length + page.entries.length,
-                          separatorBuilder: (context, index) {
-                            final offset = index - page.groups.length;
-                            final before = offset < 0
-                                ? null
-                                : page.entries[offset];
-                            final after = offset + 1 < 0
-                                ? null
-                                : page.entries[offset + 1];
-                            if (showSections &&
-                                after != null &&
-                                (before == null ||
-                                    _section(before) != _section(after))) {
-                              return const SizedBox(height: KSpace.sm);
-                            }
-                            final selected = _selected?.id;
-                            if (selected != null &&
-                                (before?.id == selected ||
-                                    after?.id == selected)) {
-                              return const SizedBox(height: KStroke.border);
-                            }
-                            return Divider(
-                              height: KStroke.border,
-                              thickness: KStroke.border,
-                              indent:
-                                  KSpace.sm +
-                                  KIconSize.listBadge +
-                                  KSpace.rowGap,
-                              endIndent: KSpace.sm,
-                              color: c.outline,
-                            );
-                          },
-                          itemBuilder: (context, index) {
-                            if (index < page.groups.length) {
-                              final g = page.groups[index];
-                              final row = _WorkspaceItem(
-                                key: Key('workspace-child-${g.id}'),
-                                compactGroup: compact,
-                                title: g.name,
-                                leading: _WorkspaceBadge(
-                                  icon: const IdentityGlyphIcon(
-                                    IdentityGlyph.folder,
-                                  ),
-                                  fill: c.tealC,
-                                  ink: c.onTealC,
-                                ),
-                                trailing: RotatedBox(
-                                  quarterTurns: 3,
-                                  child: GlyphIcon(
-                                    Glyph.chevron,
-                                    size: KIconSize.sm,
-                                    color: c.onSurfaceVariant,
-                                  ),
-                                ),
-                                onTap: () => _navigate(
-                                  BrowseScopeView(
-                                    kind: ScopeKindView.group,
-                                    value: g.id,
-                                  ),
-                                  drill: true,
-                                ),
-                              );
-                              return _canWrite && !ui.touch
-                                  ? _GroupStructureMenu(
-                                      recycleEnabled:
-                                          _publishedSettings?.recycleEnabled,
-                                      key: ValueKey((
-                                        g.id,
-                                        _scope,
-                                        query,
-                                        _readerRefresh,
-                                      )),
-                                      group: g.id,
-                                      name: g.name,
-                                      recycled: _inRecycle,
-                                      onOpen: _openStructure,
-                                      child: row,
-                                    )
-                                  : row;
-                            }
-                            final offset = index - page.groups.length;
-                            final entry = page.entries[offset];
-                            final title = entry.title ?? '（无标题）';
-                            final section = showSections
-                                ? _section(entry)
-                                : null;
-                            final selected = _selected?.id == entry.id;
-                            final row = _WorkspaceItem(
-                              key: Key('entry-${entry.id}'),
-                              title: title,
-                              subtitle: entry.safeNote ? null : entry.username,
-                              group: query.isEmpty || entry.safeNote
-                                  ? null
-                                  : entry.groupName,
-                              selected: selected,
-                              leading: _EntryBadge(
-                                entry: entry,
-                                visibleTitle: entry.title,
-                                session: _start!.session,
-                                compact: compact,
-                                selected: selected,
-                              ),
-                              favorite: entry.favorite,
-                              onTap: () => _select(entry),
-                            );
-                            return Column(
-                              key: entry.id == _savedEntryId
-                                  ? _savedEntryKey
-                                  : null,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                if (section != null &&
-                                    (offset == 0 ||
-                                        _section(page.entries[offset - 1]) !=
-                                            section))
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      KSpace.sm,
-                                      KSpace.md,
-                                      0,
-                                      KSpace.xs,
-                                    ),
-                                    child: Text(
-                                      section,
-                                      key: ValueKey(
-                                        'workspace-section-$section',
-                                      ),
-                                      style: ui.style(
-                                        KTypeTokens.workspaceListSection,
-                                        color: c.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ),
-                                if (_canWrite && !ui.touch)
-                                  _EntryStructureMenu(
-                                    recycleEnabled:
-                                        _publishedSettings?.recycleEnabled,
-                                    key: ValueKey((
-                                      entry.id,
-                                      _scope,
-                                      query,
-                                      _readerRefresh,
-                                    )),
-                                    entry: entry,
-                                    onOpen: _openStructure,
-                                    child: row,
-                                  )
-                                else
-                                  row,
-                              ],
-                            );
-                          },
-                        ),
-                ),
-                if (hasFooter) ...[
-                  Padding(
-                    padding: const EdgeInsets.only(top: KSpace.sm),
-                    child: Row(
+                    const SizedBox(height: KSpace.lg),
+                    Row(
                       children: [
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: KSpace.sm,
+                        if (!_inRecycle)
+                          Expanded(
+                            child: KInputSurface(
+                              key: const Key('workspace-search'),
+                              pill: true,
+                              controller: _search,
+                              focusNode: _searchFocus,
+                              leading: GlyphIcon(
+                                Glyph.search,
+                                size: ui.metrics.buttonIcon,
+                                color: c.onSurfaceVariant,
+                              ),
+                              hint: '搜索条目',
+                              semanticLabel: '搜索条目',
+                              onChanged: _queryChanged,
+                              onSubmitted: (_) => _searchFocus.unfocus(),
+                              trailing: _search.text.isEmpty
+                                  ? null
+                                  : KIconAction(
+                                      key: const Key('workspace-search-clear'),
+                                      label: '清除搜索',
+                                      glyph: Glyph.close,
+                                      onPressed: () {
+                                        _search.clear();
+                                        _queryChanged('');
+                                        _searchFocus.requestFocus();
+                                      },
+                                    ),
                             ),
-                            child: Text(
-                              [
-                                if (page.groups.isNotEmpty)
-                                  '${page.groups.length} 个分组',
-                                '${page.total} 个条目',
-                              ].join(' · '),
-                              style: ui
-                                  .style(
-                                    ui.type.caption,
-                                    color: c.onSurfaceVariant,
-                                  )
-                                  .copyWith(
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
+                          ),
+                        if (_inRecycle)
+                          const Spacer()
+                        else
+                          const SizedBox(width: KSpace.sm),
+                        KOptionMenu<BrowseOrderView>(
+                          alignEnd: true,
+                          outerWidth: KPopover.sortWidth,
+                          value: _order,
+                          options: {
+                            for (final order in BrowseOrderView.values)
+                              order: _orderLabel(order),
+                          },
+                          onChanged: _sort,
+                          leadingCheck: true,
+                          selectedStatus: Semantics(
+                            label: _descending ? '降序' : '升序',
+                            child: RotatedBox(
+                              quarterTurns: _descending ? 0 : 2,
+                              child: GlyphIcon(
+                                Glyph.chevron,
+                                size: KIconSize.sm,
+                                color: ui.colors.onPrimaryContainer,
+                              ),
+                            ),
+                          ),
+                          builder: (_, menu, focus) => SizedBox.square(
+                            dimension: ui.fieldExtent,
+                            child: KIconAction(
+                              key: const Key('workspace-sort'),
+                              focusNode: focus,
+                              style: KIconActionStyle.liquidToolbar,
+                              glyph: Glyph.sort,
+                              label:
+                                  '排序：${_orderLabel(_order)}，${_descending ? '降序' : '升序'}',
+                              onPressed: () =>
+                                  menu.isOpen ? menu.close() : menu.open(),
                             ),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ],
-              ],
+                    const SizedBox(height: KSpace.sm),
+                    Expanded(
+                      child: empty
+                          ? _WorkspaceMessage(
+                              message,
+                              retry: _error != null ? _retry : null,
+                            )
+                          : ListView.separated(
+                              key: PageStorageKey(_scope),
+                              controller: _listScroll,
+                              padding: EdgeInsets.only(
+                                bottom: hasFooter
+                                    ? KSpace.sm
+                                    : (compact && _canWrite && !_inRecycle
+                                              ? KSpace.fabClearance
+                                              : KSpace.sm) +
+                                          chrome.bottom,
+                              ),
+                              keyboardDismissBehavior:
+                                  ScrollViewKeyboardDismissBehavior.onDrag,
+                              itemCount:
+                                  page.groups.length + page.entries.length,
+                              separatorBuilder: (context, index) {
+                                final offset = index - page.groups.length;
+                                final before = offset < 0
+                                    ? null
+                                    : page.entries[offset];
+                                final after = offset + 1 < 0
+                                    ? null
+                                    : page.entries[offset + 1];
+                                if (showSections &&
+                                    after != null &&
+                                    (before == null ||
+                                        _section(before) != _section(after))) {
+                                  return const SizedBox(height: KSpace.sm);
+                                }
+                                final selected = _selected?.id;
+                                if (selected != null &&
+                                    (before?.id == selected ||
+                                        after?.id == selected)) {
+                                  return const SizedBox(height: KStroke.border);
+                                }
+                                return Divider(
+                                  height: KStroke.border,
+                                  thickness: KStroke.border,
+                                  indent:
+                                      KSpace.sm +
+                                      KIconSize.listBadge +
+                                      KSpace.rowGap,
+                                  endIndent: KSpace.sm,
+                                  color: c.outline,
+                                );
+                              },
+                              itemBuilder: (context, index) {
+                                if (index < page.groups.length) {
+                                  final g = page.groups[index];
+                                  final row = _WorkspaceItem(
+                                    key: Key('workspace-child-${g.id}'),
+                                    compactGroup: compact,
+                                    title: g.name,
+                                    leading: _WorkspaceBadge(
+                                      icon: const IdentityGlyphIcon(
+                                        IdentityGlyph.folder,
+                                      ),
+                                      fill: c.tealC,
+                                      ink: c.onTealC,
+                                    ),
+                                    trailing: RotatedBox(
+                                      quarterTurns: 3,
+                                      child: GlyphIcon(
+                                        Glyph.chevron,
+                                        size: KIconSize.sm,
+                                        color: c.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    onTap: () => _navigate(
+                                      BrowseScopeView(
+                                        kind: ScopeKindView.group,
+                                        value: g.id,
+                                      ),
+                                      drill: true,
+                                    ),
+                                  );
+                                  return _canWrite && !ui.touch
+                                      ? _GroupStructureMenu(
+                                          recycleEnabled: _publishedSettings
+                                              ?.recycleEnabled,
+                                          key: ValueKey((
+                                            g.id,
+                                            _scope,
+                                            query,
+                                            _readerRefresh,
+                                          )),
+                                          group: g.id,
+                                          name: g.name,
+                                          recycled: _inRecycle,
+                                          onOpen: _openStructure,
+                                          child: row,
+                                        )
+                                      : row;
+                                }
+                                final offset = index - page.groups.length;
+                                final entry = page.entries[offset];
+                                final title = entry.title ?? '（无标题）';
+                                final section = showSections
+                                    ? _section(entry)
+                                    : null;
+                                final selected = _selected?.id == entry.id;
+                                final row = _WorkspaceItem(
+                                  key: Key('entry-${entry.id}'),
+                                  title: title,
+                                  subtitle: entry.safeNote
+                                      ? null
+                                      : entry.username,
+                                  group: query.isEmpty || entry.safeNote
+                                      ? null
+                                      : entry.groupName,
+                                  selected: selected,
+                                  leading: _EntryBadge(
+                                    entry: entry,
+                                    visibleTitle: entry.title,
+                                    session: _start!.session,
+                                    compact: compact,
+                                    selected: selected,
+                                  ),
+                                  favorite: entry.favorite,
+                                  onTap: () => _select(entry),
+                                );
+                                return Column(
+                                  key: entry.id == _savedEntryId
+                                      ? _savedEntryKey
+                                      : null,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    if (section != null &&
+                                        (offset == 0 ||
+                                            _section(
+                                                  page.entries[offset - 1],
+                                                ) !=
+                                                section))
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          KSpace.sm,
+                                          KSpace.md,
+                                          0,
+                                          KSpace.xs,
+                                        ),
+                                        child: Text(
+                                          section,
+                                          key: ValueKey(
+                                            'workspace-section-$section',
+                                          ),
+                                          style: ui.style(
+                                            KTypeTokens.workspaceListSection,
+                                            color: c.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ),
+                                    if (_canWrite && !ui.touch)
+                                      _EntryStructureMenu(
+                                        recycleEnabled:
+                                            _publishedSettings?.recycleEnabled,
+                                        key: ValueKey((
+                                          entry.id,
+                                          _scope,
+                                          query,
+                                          _readerRefresh,
+                                        )),
+                                        entry: entry,
+                                        onOpen: _openStructure,
+                                        child: row,
+                                      )
+                                    else
+                                      row,
+                                  ],
+                                );
+                              },
+                            ),
+                    ),
+                    if (hasFooter) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(top: KSpace.sm),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: KSpace.sm,
+                                ),
+                                child: Text(
+                                  [
+                                    if (page.groups.isNotEmpty)
+                                      '${page.groups.length} 个分组',
+                                    '${page.total} 个条目',
+                                  ].join(' · '),
+                                  style: ui
+                                      .style(
+                                        ui.type.caption,
+                                        color: c.onSurfaceVariant,
+                                      )
+                                      .copyWith(
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (compact && _canWrite && !_inRecycle)
+          PositionedDirectional(
+            end: KSpace.fabEdgeMargin + chrome.end,
+            bottom: KSpace.fabEdgeMargin + chrome.bottom,
+            child: KButton(
+              '新建',
+              key: const Key('workspace-new-entry'),
+              focusNode: _newEntryFocus,
+              glyph: Glyph.plus,
+              kind: KButtonKind.primary,
+              capsule: true,
+              layout: KButtonLayout.fab,
+              onPressed: () => _beginDraft(),
             ),
           ),
-        ),
       ],
     );
   }

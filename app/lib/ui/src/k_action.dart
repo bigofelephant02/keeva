@@ -231,7 +231,7 @@ Widget _surface({
   return box;
 }
 
-enum KButtonLayout { standard, form, compact, editorFooter, confirmation }
+enum KButtonLayout { standard, form, compact, editorFooter, confirmation, fab }
 
 /// 文字按钮。`form` 与输入框等高，`confirmation` 使用确认框的排版和热区。
 class KButton extends StatelessWidget {
@@ -494,15 +494,32 @@ class KButton extends StatelessWidget {
         ui.touch ? KConfirm.touchActionHeight : m.target,
         line + 2 * m.buttonPadV,
       ),
+      KButtonLayout.fab => max(
+        KControlShared.fabHeight,
+        line + 2 * m.buttonPadV,
+      ),
     };
-    final padding = layout == KButtonLayout.editorFooter
-        ? const EdgeInsets.symmetric(horizontal: KSpace.editorFooterButtonInset)
-        : EdgeInsets.symmetric(
-            horizontal: confirmation ? KSpace.lg : m.buttonPadH,
-            vertical: layout == KButtonLayout.compact
-                ? KSpace.xs
-                : m.buttonPadV,
-          );
+    final padding = switch (layout) {
+      KButtonLayout.editorFooter => const EdgeInsets.symmetric(
+        horizontal: KSpace.editorFooterButtonInset,
+      ),
+      KButtonLayout.fab => const EdgeInsets.symmetric(
+        horizontal: KSpace.lg,
+        vertical: KSpace.sm,
+      ),
+      KButtonLayout.compact => EdgeInsets.symmetric(
+        horizontal: m.buttonPadH,
+        vertical: KSpace.xs,
+      ),
+      KButtonLayout.confirmation => EdgeInsets.symmetric(
+        horizontal: KSpace.lg,
+        vertical: m.buttonPadV,
+      ),
+      KButtonLayout.standard || KButtonLayout.form => EdgeInsets.symmetric(
+        horizontal: m.buttonPadH,
+        vertical: m.buttonPadV,
+      ),
+    };
     final labelText = Text(
       label,
       style: textStyle,
@@ -731,7 +748,7 @@ class KIconAction extends StatelessWidget {
             hovered: hovered && !highlight && !removing && !close,
             pressed: pressed,
             focusRing: ring,
-            cornerRadius: round || close || (toolbar && ui.liquid)
+            cornerRadius: round || close || toolbar
                 ? KRadius.pill
                 : KRadius.control,
             gradient: frosted && !highlight && !removing

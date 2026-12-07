@@ -180,6 +180,7 @@ class KNavigationItem extends StatelessWidget {
   const KNavigationItem({
     super.key,
     required this.label,
+    this.subtitle,
     this.glyph,
     this.actionGlyph,
     required this.iconFill,
@@ -191,6 +192,7 @@ class KNavigationItem extends StatelessWidget {
   }) : assert((glyph == null) != (actionGlyph == null));
 
   final String label;
+  final String? subtitle;
   final IdentityGlyph? glyph;
   final Glyph? actionGlyph;
   final Color iconFill, iconInk;
@@ -237,17 +239,46 @@ class KNavigationItem extends StatelessWidget {
         mark,
         SizedBox(width: pointerSidebar ? KSpace.rowGap : KSpace.md),
         Expanded(
-          child: Text(
-            label,
-            style: ui
-                .style(
-                  pointerSidebar
-                      ? KTypeTokens.settingsCategory
-                      : ui.type.navigation,
-                  color: ink,
+          child: subtitle == null
+              ? Text(
+                  label,
+                  style: ui
+                      .style(
+                        pointerSidebar
+                            ? KTypeTokens.settingsCategory
+                            : ui.type.navigation,
+                        color: ink,
+                      )
+                      .copyWith(fontWeight: KTypeTokens.semibold),
                 )
-                .copyWith(fontWeight: KTypeTokens.semibold),
-          ),
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      style: ui
+                          .style(
+                            pointerSidebar
+                                ? KTypeTokens.settingsCategory
+                                : ui.type.navigation,
+                            color: ink,
+                          )
+                          .copyWith(fontWeight: KTypeTokens.semibold),
+                    ),
+                    Text(
+                      subtitle!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ui.style(
+                        ui.type.caption,
+                        color: selected
+                            ? c.onPrimaryContainer
+                            : c.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
         ),
         if (drillIn) ...[
           const SizedBox(width: KSpace.sm),
@@ -267,7 +298,7 @@ class KNavigationItem extends StatelessWidget {
       child: _KPressable(
         onPressed: onPressed,
         focusNode: focusNode,
-        semanticLabel: label,
+        semanticLabel: subtitle == null ? label : '$label，$subtitle',
         builder: (context, hovered, pressed, ring) => _surface(
           ui: ui,
           fill: selected ? c.primaryContainer : Colors.transparent,
@@ -292,7 +323,7 @@ class KNavigationItem extends StatelessWidget {
   }
 }
 
-/// 设置选项行。空间不足时，选择控件落到下一行。
+/// 设置选项行。宽屏弹出锚点菜单，窄屏从底部弹出 Bottom Sheet。
 class KSelectRow<T extends Object> extends StatelessWidget {
   const KSelectRow({
     super.key,
@@ -311,11 +342,35 @@ class KSelectRow<T extends Object> extends StatelessWidget {
   final Map<T, String> options;
   final ValueChanged<T> onChanged;
 
+  Future<void> _openSheet(BuildContext context) async {
+    await showKBottomSheet<void>(
+      context,
+      title: title,
+      builder: (_, close) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final entry in options.entries)
+            KMenuRow(
+              label: entry.value,
+              selected: entry.key == value,
+              minHeight: KControlShared.sheetOptionHeight,
+              onPressed: () {
+                close();
+                onChanged(entry.key);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final valueLabel = options[value]!;
     final view = MediaQuery.of(context);
+    final useSheet = view.size.width < KBreakpoint.medium;
     final optionsHeight =
         (view.size.height - view.padding.vertical - KSpace.xxl).clamp(
           ui.fieldExtent,
@@ -334,33 +389,46 @@ class KSelectRow<T extends Object> extends StatelessWidget {
           padding: compact ? EdgeInsets.zero : ui.settingsRowPadding,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final menu = KOptionMenu<T>(
-                width: constraints.maxWidth.clamp(0.0, ui.metrics.menuWidth),
-                maxHeight: optionsHeight,
-                alignEnd: true,
-                value: value,
-                options: options,
-                onChanged: onChanged,
-                openOnArrow: true,
-                builder: (context, controller, focus) => KSelectionTrigger(
-                  style: compact
-                      ? KSelectionTriggerStyle.compactField
-                      : KSelectionTriggerStyle.field,
-                  focusNode: focus,
-                  open: controller.isOpen,
-                  label: valueLabel,
-                  semanticLabel: '$title，$valueLabel',
-                  onPressed: () {
-                    if (controller.isOpen) {
-                      controller.close();
-                    } else {
-                      controller.open();
-                    }
-                  },
-                ),
-              );
+              final triggerStyle = compact
+                  ? KSelectionTriggerStyle.compactField
+                  : KSelectionTriggerStyle.field;
+              final control = useSheet
+                  ? KSelectionTrigger(
+                      style: triggerStyle,
+                      label: valueLabel,
+                      semanticLabel: '$title，$valueLabel',
+                      onPressed: () => _openSheet(context),
+                    )
+                  : KOptionMenu<T>(
+                      width: constraints.maxWidth.clamp(
+                        0.0,
+                        ui.metrics.menuWidth,
+                      ),
+                      maxHeight: optionsHeight,
+                      alignEnd: true,
+                      value: value,
+                      options: options,
+                      onChanged: onChanged,
+                      openOnArrow: true,
+                      builder: (context, controller, focus) =>
+                          KSelectionTrigger(
+                            style: triggerStyle,
+                            focusNode: focus,
+                            open: controller.isOpen,
+                            label: valueLabel,
+                            semanticLabel: '$title，$valueLabel',
+                            onPressed: () {
+                              if (controller.isOpen) {
+                                controller.close();
+                              } else {
+                                controller.open();
+                              }
+                            },
+                          ),
+                    );
               final label = Text(title, style: ui.style(ui.type.rowTitle));
-              if (constraints.maxWidth < ui.metrics.menuWidth + KSpace.xxl) {
+              if (!useSheet &&
+                  constraints.maxWidth < ui.metrics.menuWidth + KSpace.xxl) {
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -369,7 +437,7 @@ class KSelectRow<T extends Object> extends StatelessWidget {
                     label,
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
-                      child: menu,
+                      child: control,
                     ),
                   ],
                 );
@@ -378,7 +446,7 @@ class KSelectRow<T extends Object> extends StatelessWidget {
                 spacing: KSpace.md,
                 children: [
                   Expanded(child: label),
-                  menu,
+                  control,
                 ],
               );
             },

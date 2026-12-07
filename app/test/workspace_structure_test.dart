@@ -10,7 +10,7 @@ import 'package:keelune/src/rust/api/workspace_save.dart';
 import 'package:keelune/src/rust/api/workspace_structure.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart'
-    show KSpace, KControlMetrics, KControlShared, KPopover;
+    show KBreakpoint, KSpace, KControlMetrics, KControlShared, KPopover;
 import 'package:keelune/ui/ui.dart'
     show KButton, KConfirmation, KDialogShell, KGlassSurface, KMenuRow, KUi;
 
@@ -88,13 +88,19 @@ void main() {
   }
 
   for (final size in [const Size(320, 844), const Size(1280, 800)]) {
-    testWidgets('可写分组在 $size 的顶栏操作间隔 8dp', (t) async {
+    testWidgets('可写分组在 $size 的顶栏或浮动新建布局正确', (t) async {
       await mountWorkspace(t, api, size: size, textScale: 1.3);
       if (size.width == 320) await tapWorkspace(t, 'workspace-drawer');
       await tapWorkspace(t, 'group-work');
       final actions = t.getRect(workspaceKey('workspace-group-actions'));
       final create = t.getRect(workspaceKey('workspace-new-entry'));
-      expect(create.left - actions.right, KSpace.sm);
+      if (size.width >= KBreakpoint.medium) {
+        expect(create.left - actions.right, KSpace.sm);
+      } else {
+        expect(create.bottom, greaterThan(actions.bottom));
+        expect(create.right, lessThanOrEqualTo(size.width));
+        expect(create.height, greaterThanOrEqualTo(KControlShared.fabHeight));
+      }
     });
   }
 

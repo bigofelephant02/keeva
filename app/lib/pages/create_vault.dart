@@ -98,18 +98,32 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
             fit: StackFit.expand,
             children: [
               KWindowChrome.titlebarDragBand(context),
-              _AccessCard(
+              KAccessStage(
+                centerVertically: !compact,
+                topBar: compact
+                    ? KPageHeader(
+                        compact: true,
+                        title: '新建密码库',
+                        leading: KIconAction(
+                          key: const Key('create-cancel'),
+                          label: '返回',
+                          glyph: Glyph.back,
+                          style: KIconActionStyle.liquidToolbar,
+                          onPressed: widget.busy ? null : _cancel,
+                        ),
+                      )
+                    : null,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _AccessHeading(
-                      title: '新建密码库',
-                      compactKeyboard: compact && keyboardOpen,
-                    ),
-                    SizedBox(
-                      height: compact && keyboardOpen ? KSpace.md : KSpace.xl,
-                    ),
+                    if (!compact) ...[
+                      _AccessHeading(
+                        title: '新建密码库',
+                        compactKeyboard: compact && keyboardOpen,
+                      ),
+                      const SizedBox(height: KSpace.xl),
+                    ],
                     KField(
                       label: '库名',
                       fieldKey: const Key('create-name'),
@@ -233,14 +247,16 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                       busy: widget.busy,
                       onPressed: widget.busy ? null : _submit,
                     ),
-                    const SizedBox(height: KSpace.sm),
-                    KButton(
-                      '取消',
-                      key: const Key('create-cancel'),
-                      kind: KButtonKind.neutral,
-                      layout: KButtonLayout.form,
-                      onPressed: widget.busy ? null : _cancel,
-                    ),
+                    if (!compact) ...[
+                      const SizedBox(height: KSpace.sm),
+                      KButton(
+                        '取消',
+                        key: const Key('create-cancel'),
+                        kind: KButtonKind.neutral,
+                        layout: KButtonLayout.form,
+                        onPressed: widget.busy ? null : _cancel,
+                      ),
+                    ],
                   ],
                 ),
               ),

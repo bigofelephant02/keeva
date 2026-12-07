@@ -1,6 +1,7 @@
 // Synthetic view and replies for page tests. Rust flow tests own file and KDBX behavior.
 import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/autofill.dart';
+import 'package:keelune/src/rust/api/diagnostics.dart';
 import 'package:keelune/src/rust/api/menu.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/vault.dart';
@@ -20,6 +21,15 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
     busy: false,
     clientIds: [],
   );
+
+  @override
+  DiagnosticStatusView crateApiDiagnosticsDiagnosticStatus() =>
+      const DiagnosticStatusView(
+        enabled: false,
+        hasLogs: false,
+        clearing: false,
+        exportInProgress: false,
+      );
 
   // Web TOTP bind: tests supply the Rust projection. Phase, gate and match
   // rules stay in Rust. The mock only records the submitted intents.

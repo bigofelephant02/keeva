@@ -454,6 +454,69 @@ class KMenuRow extends StatelessWidget {
   }
 }
 
+/// 移动端底部抽屉弹窗：复用 [KDialogShell] 紧凑布局与模糊遮罩，自动避让手势条与软键盘。
+Future<T?> showKBottomSheet<T>(
+  BuildContext context, {
+  String? title,
+  String? semanticLabel,
+  bool showClose = false,
+  bool dismissible = true,
+  double maxHeight = double.infinity,
+  EdgeInsetsGeometry? bodyPadding,
+  required Widget Function(BuildContext context, VoidCallback close) builder,
+}) {
+  final navigator = Navigator.of(context);
+  final route = DialogRoute<T>(
+    context: context,
+    themes: InheritedTheme.capture(
+      from: context,
+      to: Navigator.of(context, rootNavigator: true).context,
+    ),
+    useSafeArea: false,
+    barrierColor: Colors.transparent,
+    barrierDismissible: dismissible,
+    builder: (routeContext) => Stack(
+      fit: StackFit.expand,
+      children: [
+        KModalScrim(
+          dismissible: dismissible,
+          onDismiss: dismissible
+              ? () => Navigator.of(routeContext).pop()
+              : null,
+        ),
+        CallbackShortcuts(
+          bindings: {
+            if (dismissible)
+              const SingleActivator(LogicalKeyboardKey.escape): () =>
+                  Navigator.of(routeContext).pop(),
+          },
+          child: KDialogShell(
+            title: title,
+            semanticLabel: semanticLabel ?? title,
+            showClose: showClose,
+            onClose: () => Navigator.of(routeContext).pop(),
+            compact: true,
+            maxHeight: maxHeight,
+            bodyPadding:
+                bodyPadding ??
+                const EdgeInsets.fromLTRB(
+                  KSpace.sheetEdgeInset,
+                  KSpace.sm,
+                  KSpace.sheetEdgeInset,
+                  KSpace.md,
+                ),
+            child: builder(
+              routeContext,
+              () => Navigator.of(routeContext).pop(),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+  return navigator.push(route);
+}
+
 enum KStatusTone { warning, error }
 
 /// 状态色块（如「只读」「不可用」）：tone 决定底色与文字色，圆角与内边距来自 token。

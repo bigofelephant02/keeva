@@ -728,6 +728,9 @@ abstract final class KSpace {
   static const double settingsCredentialCardInset = 14.0;
   static const double historyUnitGap = 6.0;
   static const double editorFooterButtonInset = 18.0;
+  static const double fabClearance = 84.0;
+  static const double fabEdgeMargin = 16.0;
+  static const double sheetEdgeInset = 14.0;
 }
 
 /// 圆角。
@@ -1025,6 +1028,8 @@ abstract final class KLayout {
   static const double tagMenuViewportFraction = 0.6;
   static const double tagSheetViewportFraction = 0.65;
   static const double entrySubtitleGroupFraction = 0.46;
+  static const double settingsPalettePreviewCompactHeight = 60.0;
+  static const double settingsPaletteHeaderTitleFraction = 0.42;
 }
 
 /// 原生窗口内容区尺寸。
@@ -1161,6 +1166,10 @@ abstract final class KControlShared {
   static const double checkRow = 44.0;
   static const double protectionGap = 7.0;
   static const double radioMark = 18.0;
+  static const double fabHeight = 48.0;
+  static const double paletteHeaderDot = 14.0;
+  static const double paletteHeaderEnd = 10.0;
+  static const double sheetOptionHeight = 48.0;
 }
 
 /// 随输入方式变化的控件几何（指针 / 触屏）。

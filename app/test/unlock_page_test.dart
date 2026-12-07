@@ -871,15 +871,24 @@ void main() {
     await t.pumpAndSettle();
 
     expect(find.byKey(const Key('quick-unlock')), findsNothing);
-    final unlockRect = t.getRect(find.byKey(const Key('unlock')));
-    final cardRect = t.getRect(
+    expect(
       find.byWidgetPredicate(
         (w) => w is KGlassSurface && w.kind == KGlassKind.card,
       ),
+      findsNothing,
+    );
+    final unlockRect = t.getRect(find.byKey(const Key('unlock')));
+    final columnRect = t.getRect(
+      find
+          .ancestor(
+            of: find.byKey(const Key('unlock')),
+            matching: find.byType(Column),
+          )
+          .first,
     );
     expect(
-      cardRect.bottom - unlockRect.bottom,
-      closeTo(KLiquid.compactCardPadV, 1),
+      columnRect.bottom - unlockRect.bottom,
+      0,
       reason: '未配置快速解锁时不保留底部占位高度',
     );
   });
