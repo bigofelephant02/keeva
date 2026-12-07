@@ -110,6 +110,24 @@ ReplyView workspaceBeginDraftTotpScreenCapture({
       displayId: displayId,
     );
 
+ReplyView workspaceBeginDraftTotpPhotoImage({
+  required String session,
+  required String revision,
+}) => RustLib.instance.api
+    .crateApiWorkspaceDraftWorkspaceBeginDraftTotpPhotoImage(
+      session: session,
+      revision: revision,
+    );
+
+ReplyView workspaceBeginDraftTotpCameraImage({
+  required String session,
+  required String revision,
+}) => RustLib.instance.api
+    .crateApiWorkspaceDraftWorkspaceBeginDraftTotpCameraImage(
+      session: session,
+      revision: revision,
+    );
+
 TotpPreviewView workspacePreviewDraftTotpManual({
   required String session,
   required String revision,
@@ -506,6 +524,8 @@ enum TotpSetupSourceView {
   dropImage,
   clipboardImage,
   screenCapture,
+  photoImage,
+  cameraImage,
 }
 
 @freezed

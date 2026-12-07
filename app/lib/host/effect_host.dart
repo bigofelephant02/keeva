@@ -291,6 +291,8 @@ class EffectHost {
         OutcomeInput_KeychainRead(:final bytes) => bytes,
         OutcomeInput_ClipboardImageRead(:final bytes) => bytes,
         OutcomeInput_ScreenImageCaptured(:final bytes) => bytes,
+        OutcomeInput_PhotoImagePicked(:final bytes) => bytes,
+        OutcomeInput_CameraImageCaptured(:final bytes) => bytes,
         _ => null,
       };
       final ReplyView reply;
@@ -532,6 +534,30 @@ class EffectHost {
               maxBytes: maxBytes.toInt(),
             ),
           );
+        case EffectView_PickPhotoImage(
+          :final token,
+          :final maxEdgePx,
+          :final maxBytes,
+        ):
+          return OutcomeInput.photoImagePicked(
+            token: token,
+            bytes: await _platform.pickPhotoImage(
+              maxEdgePx: maxEdgePx,
+              maxBytes: maxBytes.toInt(),
+            ),
+          );
+        case EffectView_CaptureCameraImage(
+          :final token,
+          :final maxEdgePx,
+          :final maxBytes,
+        ):
+          return OutcomeInput.cameraImageCaptured(
+            token: token,
+            bytes: await _platform.captureCameraImage(
+              maxEdgePx: maxEdgePx,
+              maxBytes: maxBytes.toInt(),
+            ),
+          );
         case EffectView_OpenUrl(:final token, :final url):
           if (!claimEffect(token: token)) return null;
           return OutcomeInput.urlOpened(
@@ -673,6 +699,17 @@ class EffectHost {
       ),
     EffectView_CaptureScreenImage(:final token) =>
       OutcomeInput.screenImageCaptured(
+        token: token,
+        error: _imageReadError(code),
+        systemError: systemError,
+      ),
+    EffectView_PickPhotoImage(:final token) => OutcomeInput.photoImagePicked(
+      token: token,
+      error: _imageReadError(code),
+      systemError: systemError,
+    ),
+    EffectView_CaptureCameraImage(:final token) =>
+      OutcomeInput.cameraImageCaptured(
         token: token,
         error: _imageReadError(code),
         systemError: systemError,

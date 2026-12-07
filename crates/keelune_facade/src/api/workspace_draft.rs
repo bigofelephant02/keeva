@@ -449,6 +449,8 @@ pub enum TotpSetupSourceView {
     DropImage,
     ClipboardImage,
     ScreenCapture,
+    PhotoImage,
+    CameraImage,
 }
 
 impl From<draft::TotpSetupSource> for TotpSetupSourceView {
@@ -459,6 +461,8 @@ impl From<draft::TotpSetupSource> for TotpSetupSourceView {
             draft::TotpSetupSource::DropImage => Self::DropImage,
             draft::TotpSetupSource::ClipboardImage => Self::ClipboardImage,
             draft::TotpSetupSource::ScreenCapture => Self::ScreenCapture,
+            draft::TotpSetupSource::PhotoImage => Self::PhotoImage,
+            draft::TotpSetupSource::CameraImage => Self::CameraImage,
         }
     }
 }
@@ -601,6 +605,26 @@ pub fn workspace_begin_draft_totp_screen_capture(
 ) -> Result<ReplyView, TotpSetupErrorView> {
     Ok(core()
         .begin_draft_totp_screen_capture(&session, &totp_revision(&revision)?, display_id)?
+        .into())
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_begin_draft_totp_photo_image(
+    session: String,
+    revision: String,
+) -> Result<ReplyView, TotpSetupErrorView> {
+    Ok(core()
+        .begin_draft_totp_photo_image(&session, &totp_revision(&revision)?)?
+        .into())
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn workspace_begin_draft_totp_camera_image(
+    session: String,
+    revision: String,
+) -> Result<ReplyView, TotpSetupErrorView> {
+    Ok(core()
+        .begin_draft_totp_camera_image(&session, &totp_revision(&revision)?)?
         .into())
 }
 

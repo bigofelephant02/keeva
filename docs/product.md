@@ -34,7 +34,7 @@ Keelune 是以本地 KeePass KDBX 4.0/4.1 文件为核心的密码管理器，ma
 | macOS | 15.0+；仅 Apple 芯片（arm64） | 当前仅此平台已交付宿主；15.0 最低版本未真机验收 |
 | Windows | 11 22H2+ | 规划；尚未建立宿主 |
 | iOS / iPadOS | 17.0+ | 规划；尚未建立宿主 |
-| Android | 14 / API 34+ | 设计已定稿（见 [Android 宿主设计](features/android-host.md)）；尚未建立宿主 |
+| Android | 14 / API 34+ | 已接通（宿主工程、SAF 读写、Keystore 快速解锁、剪贴板、系统事件与移动端二维码采集已接通；真机、独立客户端互操作与端到端视觉待人工验收） |
 | Linux | 现代 deb、Arch 系、rpm 发行版；需 xdg-desktop-portal 及 Secret Service | 规划；尚未建立宿主 |
 
 ## 1. 功能清单

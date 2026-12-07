@@ -230,6 +230,16 @@ sealed class EffectView with _$EffectView {
     required int maxEdgePx,
     required BigInt maxBytes,
   }) = EffectView_CaptureScreenImage;
+  const factory EffectView.pickPhotoImage({
+    required BigInt token,
+    required int maxEdgePx,
+    required BigInt maxBytes,
+  }) = EffectView_PickPhotoImage;
+  const factory EffectView.captureCameraImage({
+    required BigInt token,
+    required int maxEdgePx,
+    required BigInt maxBytes,
+  }) = EffectView_CaptureCameraImage;
   const factory EffectView.clipboardWrite({
     required BigInt token,
     required String text,
@@ -539,6 +549,18 @@ sealed class OutcomeInput with _$OutcomeInput {
     ImageReadErrorView? error,
     SystemErrorView? systemError,
   }) = OutcomeInput_ScreenImageCaptured;
+  const factory OutcomeInput.photoImagePicked({
+    required BigInt token,
+    Uint8List? bytes,
+    ImageReadErrorView? error,
+    SystemErrorView? systemError,
+  }) = OutcomeInput_PhotoImagePicked;
+  const factory OutcomeInput.cameraImageCaptured({
+    required BigInt token,
+    Uint8List? bytes,
+    ImageReadErrorView? error,
+    SystemErrorView? systemError,
+  }) = OutcomeInput_CameraImageCaptured;
   const factory OutcomeInput.clipboardWritten({
     required BigInt token,
     String? clipboardToken,

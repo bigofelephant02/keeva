@@ -314,7 +314,9 @@ fn c_02_all_sources_share_preview_confirmation_and_verified_save() {
                     );
                     preview(events)
                 }
-                TotpSetupSource::ScreenCapture => unreachable!(),
+                TotpSetupSource::ScreenCapture
+                | TotpSetupSource::PhotoImage
+                | TotpSetupSource::CameraImage => unreachable!(),
             };
             assert!(
                 preview.source == source
@@ -1429,5 +1431,75 @@ fn c_18_concurrent_image_receipt_and_lock_cannot_restore_an_unlocked_candidate()
     assert!(
         f.platform.file_bytes(VAULT) == Some(original.as_slice()),
         "C-18 locking never saves candidate data"
+    );
+}
+
+#[test]
+fn mobile_photo_and_camera_capture_decode_preview_map_errors_and_revoke_on_lock() {
+    let (mut f, session) = fixture(false, true);
+    let draft = existing_draft(&f, &session);
+
+    f.platform.next_photo_image = Some(Ok(png(URI)));
+    let photo = f
+        .core
+        .begin_draft_totp_photo_image(&session, &draft.revision)
+        .unwrap();
+    let (events, _) = drive(&mut f, photo, 119_999);
+    let picked = preview(events);
+    assert_eq!(picked.source, TotpSetupSource::PhotoImage);
+    assert_eq!(picked.digits, 8);
+    assert_eq!(picked.period, 60);
+
+    f.platform.next_photo_image = Some(Err(ImageReadError::Cancelled));
+    let cancelled = f
+        .core
+        .begin_draft_totp_photo_image(&session, &draft.revision)
+        .unwrap();
+    let (events, _) = drive(&mut f, cancelled, 119_999);
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, Event::TotpSetup(TotpSetupStatus::Cancelled)))
+    );
+
+    for (err, expected) in [
+        (
+            ImageReadError::PermissionDenied,
+            TotpSetupError::ScreenPermissionDenied,
+        ),
+        (ImageReadError::TooLarge, TotpSetupError::TooLarge),
+        (
+            ImageReadError::Unsupported,
+            TotpSetupError::UnsupportedPlatform,
+        ),
+        (
+            ImageReadError::Unavailable,
+            TotpSetupError::ScreenUnavailable,
+        ),
+    ] {
+        f.platform.next_camera_image = Some(Err(err));
+        let failed = f
+            .core
+            .begin_draft_totp_camera_image(&session, &draft.revision)
+            .unwrap();
+        let (events, _) = drive(&mut f, failed, 119_999);
+        assert_failed(&events, TotpSetupSource::CameraImage, expected);
+    }
+
+    f.platform.next_camera_image = Some(Ok(png(URI)));
+    let camera = f
+        .core
+        .begin_draft_totp_camera_image(&session, &draft.revision)
+        .unwrap();
+    let (events, _) = drive(&mut f, camera, 119_999);
+    let captured = preview(events);
+    assert_eq!(captured.source, TotpSetupSource::CameraImage);
+
+    let lock_reply = f.core.lock();
+    drive(&mut f, lock_reply, 120_000);
+    assert!(
+        f.core
+            .confirm_draft_totp_candidate(&session, &draft.revision, 1, captured.candidate)
+            .is_err()
     );
 }

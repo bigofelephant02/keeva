@@ -28,6 +28,8 @@ pub enum TotpSetupSource {
     DropImage,
     ClipboardImage,
     ScreenCapture,
+    PhotoImage,
+    CameraImage,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -115,6 +117,8 @@ enum Phase {
     },
     ReadingClipboard,
     CapturingScreen,
+    PickingPhoto,
+    CapturingCamera,
     Decoding,
     Preview {
         candidate: Token,
@@ -151,6 +155,8 @@ impl PendingTotpSetup {
                 | Phase::ReadingFile { .. }
                 | Phase::ReadingClipboard
                 | Phase::CapturingScreen
+                | Phase::PickingPhoto
+                | Phase::CapturingCamera
         )
         .then_some(self.token)
     }
@@ -457,7 +463,9 @@ fn receipt_token(outcome: &Outcome) -> Option<Token> {
         | Outcome::ReferenceCreated { token, .. }
         | Outcome::FileRead { token, .. }
         | Outcome::ClipboardImageRead { token, .. }
-        | Outcome::ScreenImageCaptured { token, .. } => Some(*token),
+        | Outcome::ScreenImageCaptured { token, .. }
+        | Outcome::PhotoImagePicked { token, .. }
+        | Outcome::CameraImageCaptured { token, .. } => Some(*token),
         _ => None,
     }
 }
@@ -578,6 +586,50 @@ impl Core {
                     token,
                     display_id,
                     exclude_self: true,
+                    max_edge_px: SCREEN_CAPTURE_MAX_EDGE_PX,
+                    max_bytes: IMAGE_MAX_BYTES,
+                }
+            }))
+        })
+    }
+
+    pub fn begin_draft_totp_photo_image(
+        &self,
+        session: &str,
+        revision: &Revision,
+    ) -> Result<Reply, TotpSetupError> {
+        self.with(|state| {
+            validate_draft_target(state, session, revision, true)?;
+            Ok(PendingTotpSetup::new(
+                state,
+                revision,
+                TotpSetupSource::PhotoImage,
+                Phase::PickingPhoto,
+            )
+            .queue(state, Phase::PickingPhoto, |token| Effect::PickPhotoImage {
+                token,
+                max_edge_px: CLIPBOARD_IMAGE_MAX_EDGE_PX,
+                max_bytes: IMAGE_MAX_BYTES,
+            }))
+        })
+    }
+
+    pub fn begin_draft_totp_camera_image(
+        &self,
+        session: &str,
+        revision: &Revision,
+    ) -> Result<Reply, TotpSetupError> {
+        self.with(|state| {
+            validate_draft_target(state, session, revision, true)?;
+            Ok(PendingTotpSetup::new(
+                state,
+                revision,
+                TotpSetupSource::CameraImage,
+                Phase::CapturingCamera,
+            )
+            .queue(state, Phase::CapturingCamera, |token| {
+                Effect::CaptureCameraImage {
+                    token,
                     max_edge_px: SCREEN_CAPTURE_MAX_EDGE_PX,
                     max_bytes: IMAGE_MAX_BYTES,
                 }
@@ -740,6 +792,18 @@ impl Core {
                     Outcome::ScreenImageCaptured {
                         result: Ok(bytes), ..
                     },
+                )
+                | (
+                    Phase::PickingPhoto,
+                    Outcome::PhotoImagePicked {
+                        result: Ok(bytes), ..
+                    },
+                )
+                | (
+                    Phase::CapturingCamera,
+                    Outcome::CameraImageCaptured {
+                        result: Ok(bytes), ..
+                    },
                 ) => (Reply::default(), Some(pending.decode_job(state, bytes))),
                 (
                     _,
@@ -748,6 +812,14 @@ impl Core {
                         ..
                     }
                     | Outcome::ScreenImageCaptured {
+                        result: Err(ImageReadError::Cancelled),
+                        ..
+                    }
+                    | Outcome::PhotoImagePicked {
+                        result: Err(ImageReadError::Cancelled),
+                        ..
+                    }
+                    | Outcome::CameraImageCaptured {
                         result: Err(ImageReadError::Cancelled),
                         ..
                     },
@@ -761,6 +833,12 @@ impl Core {
                         result: Err(error), ..
                     }
                     | Outcome::ScreenImageCaptured {
+                        result: Err(error), ..
+                    }
+                    | Outcome::PhotoImagePicked {
+                        result: Err(error), ..
+                    }
+                    | Outcome::CameraImageCaptured {
                         result: Err(error), ..
                     },
                 ) => (pending.failed(self, state, image_read_error(error)), None),

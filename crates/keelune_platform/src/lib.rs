@@ -37,6 +37,8 @@ pub const CAPABILITIES: &[&str] = &[
     "clipboardClearIfToken",
     "clipboardReadImage",
     "captureScreenImage",
+    "pickPhotoImage",
+    "captureCameraImage",
     "setMenuItems",
     "setStatusItem",
     "activateWindow",

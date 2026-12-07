@@ -176,7 +176,7 @@ return totpSetup(_that.session,_that.revision);case _:
 
 class DropContextView_Access extends DropContextView {
   const DropContextView_Access(): super._();
-
+  
 
 
 
@@ -208,7 +208,7 @@ String toString() {
 
 class DropContextView_TotpSetup extends DropContextView {
   const DropContextView_TotpSetup({required this.session, required this.revision}): super._();
-
+  
 
  final  String session;
  final  String revision;

@@ -1,6 +1,6 @@
 # Android 14+ 宿主设计
 
-> 状态：设计已定稿。Android 宿主工程尚未创建。所有新增能力在接入前标 TODO 并返回 `unsupported`。
+> 状态：A1–A4 核心宿主与移动端能力已接通；Android 14+ 真机人工验收与独立 KeePass 客户端互操作待执行。
 
 本文定义 Android 14（API 34+）宿主接入 Keelune 共享核心的原子能力映射、存储访问边界、安全配置与构建门禁。架构原则见[架构边界](../architecture.md)，产品行为见[产品清单](../product.md)，视觉与安全区规则见[UI 标准](../ui.md)。
 
@@ -41,12 +41,14 @@
 | `clipboardClearIfToken` | 核对当前系统剪贴板仍匹配传入令牌时调用 `clearPrimaryClip()`。令牌不匹配或内容已变更时返回 `false`（`OwnerChanged`）。 |
 | `openURL` | 只允许 `http` 与 `https` 协议，使用系统浏览器 `Intent.ACTION_VIEW` 打开。 |
 | 系统事件流 | 通过 `EventChannel` 上报 `screenLocked`（`ACTION_SCREEN_OFF` / `KeyguardManager` 锁定广播）、`appActivated`（`onResume` 时发送，并触发 `effect_host.dart` 按墙钟立即重算 Doze 期间过期的 `WakeAt` 自动锁定与剪贴板清除期限）、`appDeactivated`（`onStop`）、`willSleep` 与 `didWake`。桌面 `requestClose` / `applicationWillTerminate` 关闭流程不适用于 Android。 |
+| `pickPhotoImage` | 调用系统相册 `PickVisualMedia` 选取单张图片，仅按有界像素尺寸下采样并编码为有界 PNG 字节数组返回，不解析图片内容。 |
+| `captureCameraImage` | 拉起 `CameraCaptureActivity` 使用 CameraX 进行单帧内存拍摄（不写磁盘临时文件），转为灰度有界 PNG 字节数组返回，不解析二维码语义。 |
+| `clipboardReadImage` | 从系统剪贴板读取 `image/*` 项的有界 PNG；无图像返回 `empty`，超限返回 `tooLarge`，只读不解码业务内容。 |
 
 ### 3.2 移动端二维码采集（复用 `totp::qr`）
 
-- 共享 Rust `totp::qr` 核心与移动端占位界面按钮（`app/lib/pages/workspace_totp_setup.dart` 中的「扫描二维码」与「从相册选图」）已合入主干。
-- 在 Android 接入移动端相册（`PickVisualMedia` 有界读取）与相机单帧（CameraX 单次捕获）原子能力时，必须同步更新全链路跨层文件：`docs/architecture.md`、`crates/keelune_platform`、`crates/keelune_core/src/session/draft/totp_setup.rs`、`crates/keelune_facade`（运行 `make frb`）、`app/lib/platform/platform_channel.dart`、`app/lib/host/effect_host.dart`、`app/lib/pages/workspace_totp_setup.dart`、Android Kotlin 宿主，以及 macOS `app/macos/Runner/MainFlutterWindow.swift`（补充返回 `unsupported` 的分发分支以保持 `contract.rs` 门禁通过）。
-- `clipboardReadImage` 按有界 PNG 读取剪贴板图像；若目标系统版本无图像或读取受限，如实返回 `empty` 或 `unsupported`。
+- 共享 Rust `totp::qr` 核心已接入 `PickVisualMedia` 相册选图（`pickPhotoImage`）、CameraX 单帧拍摄（`captureCameraImage`）与剪贴板读图（`clipboardReadImage`）整条链路。
+- 跨层链路覆盖 `docs/architecture.md`、`crates/keelune_platform`、`crates/keelune_core/src/session/draft/totp_setup.rs`、`crates/keelune_facade`（`make frb`）、`app/lib/platform/platform_channel.dart`、`app/lib/host/effect_host.dart`、`app/lib/pages/workspace_totp_setup.dart`、Android Kotlin 宿主（`MobileImageCapture.kt`、`CameraCaptureActivity.kt`、`BoundedImageCodec.kt`），以及 macOS `app/macos/Runner/MainFlutterWindow.swift`（显式返回 `unsupported`）。
 
 ### 3.3 明确返回 `unsupported` 的能力
 
@@ -93,7 +95,7 @@
 - **Dart 动态库加载**：在 `app/lib/main.dart` 按运行平台区分 `ExternalLibrary`：Apple 平台保留 `ExternalLibrary.process(iKnowHowToUseIt: true)`，Android 加载 `ExternalLibrary.open('libkeelune_facade.so')`。
 - **NDK 交叉编译**：使用 Android NDK 工具链编译 `aarch64-linux-android` 与 `x86_64-linux-android` 目标，传参 `-Wl,-z,max-page-size=16384`，并将产物放入 `app/android/app/src/main/jniLibs/<abi>/libkeelune_facade.so`。
 - **双向合约测试**：扩展 `crates/keelune_platform/tests/contract.rs`，为 Kotlin 宿主设置独立断言集合（不照搬 Swift 的 7 个桌面 UI 窗口端口与 9 类桌面/IPC 事件）：
-  1. Kotlin `MethodChannel` 分发表必须精确等于 `CAPABILITIES` 的 30 项能力（无遗漏、无未登记、无禁用词）；
+  1. Kotlin `MethodChannel` 分发表必须精确等于 `CAPABILITIES` 的 32 项能力（无遗漏、无未登记、无禁用词）；
   2. Kotlin `EventChannel` 发送的事件集必须精确匹配 Android 声明的 5 类 `SystemEvent`（`screenLocked`、`willSleep`、`didWake`、`appActivated`、`appDeactivated`），且为 Dart 接收事件集的子集。
 - **Makefile 与测试规则**：接入代码时在根目录 `Makefile` 新增 `build-rust-android`、`build-android` 与 `test-android`（运行 JVM / Instrumentation 合约单测），并同步登记到[测试规则](../testing.md#4-门禁)。
 

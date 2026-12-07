@@ -105,10 +105,13 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
   final _imageFocus = FocusNode();
   final _pasteFocus = FocusNode();
   final _screenFocus = FocusNode();
+  final _cameraFocus = FocusNode();
+  final _albumFocus = FocusNode();
   final _manualFocus = FocusNode();
   final _confirmFocus = FocusNode();
   TotpPreviewView? _preview;
   TotpSetupErrorView? _persistentError;
+  TotpSetupSourceView? _lastSource;
   String? _inputError;
   Timer? _timer;
   VoidCallback? _releaseDrop;
@@ -215,6 +218,8 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
     _imageFocus.dispose();
     _pasteFocus.dispose();
     _screenFocus.dispose();
+    _cameraFocus.dispose();
+    _albumFocus.dispose();
     _manualFocus.dispose();
     _confirmFocus.dispose();
     super.dispose();
@@ -254,6 +259,7 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
   ) async {
     if (!_canRead || _closed) return;
     _sourceFocus = focus;
+    _lastSource = source;
     final flight = ++_flight;
     final revision = widget.revision;
     _startRead();
@@ -339,6 +345,24 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
     _screenFocus,
   );
 
+  void _captureCamera() => _read(
+    () => workspaceBeginDraftTotpCameraImage(
+      session: widget.session,
+      revision: widget.revision,
+    ),
+    TotpSetupSourceView.cameraImage,
+    _cameraFocus,
+  );
+
+  void _pickPhoto() => _read(
+    () => workspaceBeginDraftTotpPhotoImage(
+      session: widget.session,
+      revision: widget.revision,
+    ),
+    TotpSetupSourceView.photoImage,
+    _albumFocus,
+  );
+
   void _restoreSourceFocus() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _closed) return;
@@ -409,7 +433,10 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
     }
   }
 
-  static String _errorText(TotpSetupErrorView error) => switch (error) {
+  static String _errorText(
+    TotpSetupErrorView error, [
+    TotpSetupSourceView? source,
+  ]) => switch (error) {
     TotpSetupErrorView.multipleQrCodes => '不支持多个二维码。',
     TotpSetupErrorView.noQrFound => '未识别到二维码。',
     TotpSetupErrorView.notOtpAuth => '不是验证码二维码。',
@@ -419,11 +446,15 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
     TotpSetupErrorView.unsupportedFormat => '仅支持 PNG 或 JPEG。',
     TotpSetupErrorView.tooLarge => '图片过大，请缩小后重试。',
     TotpSetupErrorView.clipboardEmpty => '剪贴板中没有图片。',
-    TotpSetupErrorView.screenUnavailable => '当前没有可用显示器。',
+    TotpSetupErrorView.screenUnavailable =>
+      source == TotpSetupSourceView.cameraImage ? '当前设备没有可用相机。' : '当前没有可用显示器。',
     TotpSetupErrorView.unsupportedPlatform => '当前平台暂不支持此操作。',
     TotpSetupErrorView.invalidConfig ||
     TotpSetupErrorView.unrecognizedTotp => '验证码配置无效。',
-    TotpSetupErrorView.screenPermissionDenied => '未获得屏幕录制权限，请在系统设置中开启。',
+    TotpSetupErrorView.screenPermissionDenied =>
+      source == TotpSetupSourceView.cameraImage
+          ? '未获得相机权限，请在系统设置中开启。'
+          : '未获得屏幕录制权限，请在系统设置中开启。',
     TotpSetupErrorView.readOnly => '密码库只读，无法设置验证码。',
     TotpSetupErrorView.saveBlocked => '保存已阻塞，请先处理密码库冲突。',
     TotpSetupErrorView.busy => '正在处理验证码，请稍后重试。',
@@ -435,6 +466,7 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
   void _fail(TotpSetupErrorView error, TotpSetupSourceView source) {
     _timer?.cancel();
     _timer = null;
+    _lastSource = source;
     final persistent = switch (error) {
       TotpSetupErrorView.screenPermissionDenied ||
       TotpSetupErrorView.readOnly ||
@@ -449,13 +481,13 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
       _busy = false;
       _preview = null;
       _persistentError = persistent ? error : null;
-      _inputError = manualInvalid ? _errorText(error) : null;
+      _inputError = manualInvalid ? _errorText(error, source) : null;
       _manual = manualInvalid;
     });
     if (manualInvalid) {
       _inputFocus.requestFocus();
     } else if (!persistent) {
-      _showErrorToast(_errorText(error));
+      _showErrorToast(_errorText(error, source));
       _restoreSourceFocus();
     }
   }
@@ -597,28 +629,18 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
             KButton(
               '扫描二维码',
               key: const Key('workspace-totp-mobile-scan'),
+              focusNode: _cameraFocus,
               glyph: Glyph.search,
               kind: KButtonKind.tonal,
-              // TODO: Mobile camera scan is not a platform capability yet.
-              // Add the atomic capability and a Rust intent before enabling it.
-              onPressed: _canRead
-                  ? () => _showErrorToast(
-                      _errorText(TotpSetupErrorView.unsupportedPlatform),
-                    )
-                  : null,
+              onPressed: _canRead ? _captureCamera : null,
             ),
             KButton(
               '从相册选图',
               key: const Key('workspace-totp-mobile-album'),
+              focusNode: _albumFocus,
               glyph: Glyph.paperclip,
               kind: KButtonKind.tonal,
-              // TODO: Mobile album pick is not a platform capability yet.
-              // Add the atomic capability and a Rust intent before enabling it.
-              onPressed: _canRead
-                  ? () => _showErrorToast(
-                      _errorText(TotpSetupErrorView.unsupportedPlatform),
-                    )
-                  : null,
+              onPressed: _canRead ? _pickPhoto : null,
             ),
           ],
         ),
@@ -675,7 +697,7 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
           borderRadius: BorderRadius.circular(KRadius.control),
         ),
         child: Text(
-          _errorText(error),
+          _errorText(error, _lastSource),
           style: ui.style(
             ui.type.body,
             color: permission

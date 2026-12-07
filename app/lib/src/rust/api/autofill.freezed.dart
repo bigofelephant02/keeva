@@ -194,7 +194,7 @@ return failed(_that.error);case _:
 
 class WebTotpBindPhaseView_PendingConfirm extends WebTotpBindPhaseView {
   const WebTotpBindPhaseView_PendingConfirm(): super._();
-
+  
 
 
 
@@ -226,7 +226,7 @@ String toString() {
 
 class WebTotpBindPhaseView_Saving extends WebTotpBindPhaseView {
   const WebTotpBindPhaseView_Saving(): super._();
-
+  
 
 
 
@@ -258,7 +258,7 @@ String toString() {
 
 class WebTotpBindPhaseView_ReadbackUncertain extends WebTotpBindPhaseView {
   const WebTotpBindPhaseView_ReadbackUncertain(): super._();
-
+  
 
 
 
@@ -290,7 +290,7 @@ String toString() {
 
 class WebTotpBindPhaseView_Completed extends WebTotpBindPhaseView {
   const WebTotpBindPhaseView_Completed({required this.entryId, required this.groupId, this.filled}): super._();
-
+  
 
  final  String entryId;
  final  String groupId;
@@ -360,7 +360,7 @@ as bool?,
 
 class WebTotpBindPhaseView_Failed extends WebTotpBindPhaseView {
   const WebTotpBindPhaseView_Failed({required this.error}): super._();
-
+  
 
  final  WebTotpBindErrorView error;
 
@@ -586,7 +586,7 @@ return newLogin(_that.title,_that.username,_that.url);case _:
 
 class WebTotpBindTargetInput_Existing extends WebTotpBindTargetInput {
   const WebTotpBindTargetInput_Existing({required this.entryId}): super._();
-
+  
 
  final  String entryId;
 
@@ -652,7 +652,7 @@ as String,
 
 class WebTotpBindTargetInput_NewLogin extends WebTotpBindTargetInput {
   const WebTotpBindTargetInput_NewLogin({required this.title, required this.username, required this.url}): super._();
-
+  
 
  final  String title;
  final  String username;

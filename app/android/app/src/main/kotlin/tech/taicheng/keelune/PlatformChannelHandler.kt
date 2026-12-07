@@ -20,6 +20,7 @@ internal class PlatformChannelHandler(
     private val secureStorePort: SecureStorePort? = null,
     private val clipboardPort: ClipboardPort? = null,
     private val externalUrlPort: ExternalUrlPort? = null,
+    private val imageCapturePort: ImageCapturePort? = null,
 ) : MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
     private var eventSink: EventChannel.EventSink? = null
 
@@ -156,8 +157,15 @@ internal class PlatformChannelHandler(
                 val url = args?.get("url") as? String ?: ""
                 respond(DispatchResult.Success(port.open(url)))
             }
-            // TODO(A4): Mobile clipboard image read or explicit unsupported status.
-            "clipboardReadImage",
+            "clipboardReadImage" -> dispatchImageRead(args, respond) { port, maxEdgePx, maxBytes, cb ->
+                port.clipboardReadImage(maxEdgePx, maxBytes, cb)
+            }
+            "pickPhotoImage" -> dispatchImageRead(args, respond) { port, maxEdgePx, maxBytes, cb ->
+                port.pickPhotoImage(maxEdgePx, maxBytes, cb)
+            }
+            "captureCameraImage" -> dispatchImageRead(args, respond) { port, maxEdgePx, maxBytes, cb ->
+                port.captureCameraImage(maxEdgePx, maxBytes, cb)
+            }
             // Desktop and non-Android capabilities: explicitly report unsupported.
             "createReference",
             "discardHandle",
@@ -189,6 +197,20 @@ internal class PlatformChannelHandler(
         val sink = eventSink ?: return false
         sink.success(name)
         return true
+    }
+
+    private fun dispatchImageRead(
+        args: Map<*, *>?,
+        respond: (DispatchResult) -> Unit,
+        invoke: (ImageCapturePort, Int, Long, (Result<ByteArray>) -> Unit) -> Unit,
+    ) {
+        val port = imageCapturePort ?: return respond(DispatchResult.Error("unsupported"))
+        val maxEdgePx = (args?.get("maxEdgePx") as? Number)?.toInt()
+        val maxBytes = (args?.get("maxBytes") as? Number)?.toLong()
+        if (maxEdgePx == null || maxBytes == null || maxEdgePx <= 0 || maxBytes <= 0L) {
+            return respond(DispatchResult.Error("failed"))
+        }
+        invoke(port, maxEdgePx, maxBytes) { result -> respond(mapImageResult(result)) }
     }
 
     private fun stringListArg(args: Map<*, *>?, key: String): List<String> {
@@ -233,6 +255,17 @@ internal class PlatformChannelHandler(
         onSuccess = { DispatchResult.Success(null) },
         onFailure = { error ->
             if (error is SecureStoreException) {
+                DispatchResult.Error(error.code, details = error.systemError)
+            } else {
+                DispatchResult.Error("failed")
+            }
+        },
+    )
+
+    private fun mapImageResult(result: Result<ByteArray>): DispatchResult = result.fold(
+        onSuccess = { bytes -> DispatchResult.Success(bytes) },
+        onFailure = { error ->
+            if (error is ImageReadException) {
                 DispatchResult.Error(error.code, details = error.systemError)
             } else {
                 DispatchResult.Error("failed")

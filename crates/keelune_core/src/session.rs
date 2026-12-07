@@ -1536,9 +1536,10 @@ impl Core {
                     Receiver::Access
                 }
             })),
-            Outcome::ClipboardImageRead { .. } | Outcome::ScreenImageCaptured { .. } => {
-                Some(Receiver::TotpSetup)
-            }
+            Outcome::ClipboardImageRead { .. }
+            | Outcome::ScreenImageCaptured { .. }
+            | Outcome::PhotoImagePicked { .. }
+            | Outcome::CameraImageCaptured { .. } => Some(Receiver::TotpSetup),
             Outcome::FileReplaced { .. } => Some(Receiver::Save),
             Outcome::SaveFilePicked { token, .. } | Outcome::NewFileWritten { token, .. } => {
                 Some(self.with(|state| {
