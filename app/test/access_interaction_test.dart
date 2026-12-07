@@ -1015,6 +1015,8 @@ void main() {
   });
 
   testWidgets('ⓘ 在 Finder 中显示：意图交给 Rust，浮层关闭', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await pump(tester, [_v('a'), _v('b')]);
     await tester.tap(find.byKey(const Key('vault-trigger')));
     await tester.pumpAndSettle();
@@ -1024,6 +1026,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.submitted(AccessIntentKind.revealRecent), ['b']);
     expect(find.byKey(const Key('vault-info-panel')), findsNothing);
+  });
+
+  testWidgets('Android ⓘ 面板隐藏桌面显示入口，且空目录不展示目录行', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final noDir = VaultSummary(
+      id: 'b',
+      displayName: 'Vault b',
+      fileName: 'b.kdbx',
+      directory: '',
+      kdbxMinor: 1,
+      readOnly: false,
+    );
+    await pump(tester, [_v('a'), noDir]);
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('info-b')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('vault-info-panel')), findsOneWidget);
+    expect(find.byKey(const Key('vault-info-reveal')), findsNothing);
+    expect(find.text('所在目录'), findsNothing);
   });
 
   testWidgets('拖入文件：签发引用后把检查意图交给 Rust', (tester) async {

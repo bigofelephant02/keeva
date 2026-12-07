@@ -21,12 +21,14 @@ import 'src/rust/frb_generated.dart';
 import 'theme/theme.dart';
 import 'ui/ui.dart';
 
+ExternalLibrary _rustLibrary() => Platform.isAndroid
+    ? ExternalLibrary.open('libkeelune_facade.so')
+    : ExternalLibrary.process(iKnowHowToUseIt: true);
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicenses();
-  await RustLib.init(
-    externalLibrary: ExternalLibrary.process(iKnowHowToUseIt: true),
-  );
+  await RustLib.init(externalLibrary: _rustLibrary());
   const platform = PlatformChannel();
   final host = EffectHost(platform);
   final support = await platform.applicationSupportDirectory();
@@ -35,6 +37,7 @@ Future<void> main() async {
   );
   final navigator = GlobalKey<NavigatorState>();
   final shell = GlobalKey<AppShellState>();
+  // Desktop window/process close negotiation; unused on Android.
   platform.setCloseHandler(
     'applicationWillTerminate',
     () async {
@@ -78,9 +81,7 @@ Future<void> main() async {
 Future<void> settingsMain() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicenses();
-  await RustLib.init(
-    externalLibrary: ExternalLibrary.process(iKnowHowToUseIt: true),
-  );
+  await RustLib.init(externalLibrary: _rustLibrary());
   const platform = PlatformChannel();
   final host = EffectHost(platform, observeSystemEvents: false);
   runApp(bindSettingsWindow(host, platform));

@@ -147,8 +147,10 @@ class VaultInfoPanel extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     field('文件名', vault.fileName),
-                    divider,
-                    field('所在目录', vault.directory),
+                    if (vault.directory.trim().isNotEmpty) ...[
+                      divider,
+                      field('所在目录', vault.directory),
+                    ],
                     if (showReveal)
                       Padding(
                         padding: const EdgeInsets.only(bottom: KSpace.sm),
