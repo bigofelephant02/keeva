@@ -436,6 +436,18 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
       ).heading,
       _ => '解锁密码库',
     };
+    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    final keyboardOpen = View.of(context).viewInsets.bottom > 0;
+    final quickButton = KButton(
+      quickUnlockActionLabel(widget.view.biometric),
+      key: quick == null ? null : const Key('quick-unlock'),
+      kind: KButtonKind.tonal,
+      layout: KButtonLayout.form,
+      glyph: Glyph.fingerprint,
+      onPressed: quick?.enabled == true && !_busy
+          ? () => _send(AccessIntentKind.quickUnlock, id: current?.id)
+          : null,
+    );
     return _AccessCard(
       reserveKeyboardToast: true,
       child: Column(
@@ -447,6 +459,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             title: title,
             markKey: _formLogo,
             showMark: _introDone(context),
+            compactKeyboard: compact && keyboardOpen && _introDone(context),
           ),
           if (current == null) ...[
             // 有历史时显示库选择器（docs/ui.md「欢迎与解锁」）。
@@ -477,7 +490,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
           ] else if (current.unavailable) ...[
             const SizedBox(height: KSpace.md),
             _vaultMenu(context, current),
-            const SizedBox(height: KSpace.xl),
+            SizedBox(height: compact && keyboardOpen ? KSpace.md : KSpace.xl),
             _RecoveryCard(
               key: const Key('unavailable-reason'),
               reason: current.unavailableReason,
@@ -487,7 +500,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
           ] else ...[
             const SizedBox(height: KSpace.md),
             _vaultMenu(context, current),
-            const SizedBox(height: KSpace.xl),
+            SizedBox(height: compact && keyboardOpen ? KSpace.md : KSpace.xl),
             KField(
               // Flutter #196761: a field that also clears its value must not
               // retain its native accessibility identity when disabled.
@@ -535,24 +548,22 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               onPressed: canUnlock ? _unlock : null,
             ),
             // §2.5：已配置时显示，主密码入口始终保留。
-            // 未配置时只隐藏、仍占位：表单整体居中，按钮有无不能让上方布局上下跳动。
-            const SizedBox(height: KSpace.md),
-            Visibility(
-              visible: quick != null,
-              maintainSize: true,
-              maintainAnimation: true,
-              maintainState: true,
-              child: KButton(
-                quickUnlockActionLabel(widget.view.biometric),
-                key: quick == null ? null : const Key('quick-unlock'),
-                kind: KButtonKind.tonal,
-                layout: KButtonLayout.form,
-                glyph: Glyph.fingerprint,
-                onPressed: quick?.enabled == true && !_busy
-                    ? () => _send(AccessIntentKind.quickUnlock, id: current.id)
-                    : null,
+            // 宽屏指针模式下未配置时仅隐藏仍占位，避免多库切换跳动；紧凑/触屏端直接移除避免底部大块空白。
+            if (compact || ui.touch) ...[
+              if (quick != null) ...[
+                const SizedBox(height: KSpace.md),
+                quickButton,
+              ],
+            ] else ...[
+              const SizedBox(height: KSpace.md),
+              Visibility(
+                visible: quick != null,
+                maintainSize: true,
+                maintainAnimation: true,
+                maintainState: true,
+                child: quickButton,
               ),
-            ),
+            ],
           ],
         ],
       ),
@@ -859,16 +870,16 @@ class _AccessCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    final keyboardOpen = View.of(context).viewInsets.bottom > 0;
     final chrome = KWindowChrome.paddingOf(context);
     final cardPadding = EdgeInsets.symmetric(
-      horizontal: compact ? KLiquid.compactCardPadH : KLiquid.cardPadH,
-      vertical: compact ? KLiquid.compactCardPadV : KLiquid.cardPadV,
+      horizontal: compact ? KSpace.md : KLiquid.cardPadH,
+      vertical: compact
+          ? (keyboardOpen ? KSpace.md : KLiquid.compactCardPadV)
+          : KLiquid.cardPadV,
     );
     // Reserve the same space before and after feedback to keep the form still.
-    final keyboardToast =
-        reserveKeyboardToast &&
-        ui.touch &&
-        View.of(context).viewInsets.bottom > 0;
+    final keyboardToast = reserveKeyboardToast && ui.touch && keyboardOpen;
     final bottomSafe = keyboardToast
         ? KStatusToast.bottomClearance(context)
         : chrome.bottom;
@@ -883,7 +894,9 @@ class _AccessCard extends StatelessWidget {
         child: SingleChildScrollView(
           padding: EdgeInsets.symmetric(
             horizontal: compact ? KSpace.sm : ui.metrics.pageInset,
-            vertical: ui.metrics.pageInset,
+            vertical: compact && keyboardOpen
+                ? KSpace.sm
+                : ui.metrics.pageInset,
           ),
           child: KGlassSurface(
             kind: KGlassKind.card,
@@ -906,11 +919,13 @@ class _AccessHeading extends StatelessWidget {
     required this.title,
     this.markKey,
     this.showMark = true,
+    this.compactKeyboard = false,
   });
 
   final String title;
   final Key? markKey;
   final bool showMark;
+  final bool compactKeyboard;
 
   @override
   Widget build(BuildContext context) {
@@ -919,21 +934,23 @@ class _AccessHeading extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Opacity(
-          opacity: showMark ? 1 : 0,
-          child: ClipRRect(
-            key: markKey,
-            borderRadius: BorderRadius.circular(KRadius.entryDetail),
-            child: Image.asset(
-              'assets/branding/keelune-mark.png',
-              width: markSize,
-              height: markSize,
+        if (!compactKeyboard) ...[
+          Opacity(
+            opacity: showMark ? 1 : 0,
+            child: ClipRRect(
+              key: markKey,
+              borderRadius: BorderRadius.circular(KRadius.entryDetail),
+              child: Image.asset(
+                'assets/branding/keelune-mark.png',
+                width: markSize,
+                height: markSize,
+              ),
             ),
           ),
-        ),
-        SizedBox(
-          height: compact ? KSpace.compactAuthLogoGap : KSpace.authLogoGap,
-        ),
+          SizedBox(
+            height: compact ? KSpace.compactAuthLogoGap : KSpace.authLogoGap,
+          ),
+        ],
         Text(
           title,
           textAlign: TextAlign.center,

@@ -824,6 +824,8 @@ class KLiquidTone {
     required this.orbRose,
     required this.workspaceRimAlpha,
     required this.workspaceSheenAlpha,
+    required this.tonalShadowAlpha,
+    required this.tonalBottomAlpha,
   });
   final double main;
   final double trigger;
@@ -849,6 +851,8 @@ class KLiquidTone {
   final double orbRose;
   final double workspaceRimAlpha;
   final double workspaceSheenAlpha;
+  final double tonalShadowAlpha;
+  final double tonalBottomAlpha;
   static const light = KLiquidTone._(
     main: 0.48,
     trigger: 0.64,
@@ -874,6 +878,8 @@ class KLiquidTone {
     orbRose: 0.23,
     workspaceRimAlpha: 0.75,
     workspaceSheenAlpha: 0.46,
+    tonalShadowAlpha: 0.45,
+    tonalBottomAlpha: 0.2,
   );
   static const dark = KLiquidTone._(
     main: 0.4,
@@ -900,6 +906,8 @@ class KLiquidTone {
     orbRose: 0.19,
     workspaceRimAlpha: 0.22,
     workspaceSheenAlpha: 0.1,
+    tonalShadowAlpha: 0.14,
+    tonalBottomAlpha: 0.08,
   );
 }
 

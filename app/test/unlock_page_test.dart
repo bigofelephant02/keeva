@@ -836,4 +836,96 @@ void main() {
     expect(intents.single.kind, AccessIntentKind.unlockWithPassword);
     expect(passwordField().obscureText, isTrue);
   });
+
+  testWidgets('紧凑安卓解锁页无快速解锁时不保留底部空占位', (t) async {
+    t.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(390, 850)
+      ..padding = FakeViewPadding.zero
+      ..viewInsets = FakeViewPadding.zero;
+    addTearDown(t.view.reset);
+
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(
+          brightness: Brightness.light,
+          platform: TargetPlatform.android,
+        ).copyWith(platform: TargetPlatform.android),
+        home: Scaffold(
+          resizeToAvoidBottomInset: false,
+          body: KAmbientCanvas(
+            child: UnlockPage(
+              view: const AccessView(
+                phase: AccessPhase.locked,
+                target: target,
+                recent: [target],
+                actions: [password],
+              ),
+              onIntent: (_) {},
+              onCreate: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    expect(find.byKey(const Key('quick-unlock')), findsNothing);
+    final unlockRect = t.getRect(find.byKey(const Key('unlock')));
+    final cardRect = t.getRect(
+      find.byWidgetPredicate(
+        (w) => w is KGlassSurface && w.kind == KGlassKind.card,
+      ),
+    );
+    expect(
+      cardRect.bottom - unlockRect.bottom,
+      closeTo(KLiquid.compactCardPadV, 1),
+      reason: '未配置快速解锁时不保留底部占位高度',
+    );
+  });
+
+  testWidgets('紧凑安卓解锁页软键盘弹起时压缩头部并保持主密码与解锁在键盘上方', (t) async {
+    t.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(390, 850)
+      ..padding = const FakeViewPadding(top: 32, bottom: 24)
+      ..viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(t.view.reset);
+
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(
+          brightness: Brightness.light,
+          platform: TargetPlatform.android,
+        ).copyWith(platform: TargetPlatform.android),
+        home: Scaffold(
+          resizeToAvoidBottomInset: false,
+          body: KAmbientCanvas(
+            child: UnlockPage(
+              view: const AccessView(
+                phase: AccessPhase.locked,
+                target: target,
+                recent: [target],
+                actions: [password],
+              ),
+              onIntent: (_) {},
+              onCreate: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    expect(find.byType(Image), findsNothing);
+    expect(
+      t.getRect(find.byKey(const Key('password'))).bottom,
+      lessThanOrEqualTo(550),
+    );
+    expect(
+      t.getRect(find.byKey(const Key('unlock'))).bottom,
+      lessThanOrEqualTo(550),
+    );
+    expect(find.byKey(const Key('unlock')).hitTestable(), findsOneWidget);
+  });
 }

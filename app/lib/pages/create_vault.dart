@@ -83,6 +83,8 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
+    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    final keyboardOpen = View.of(context).viewInsets.bottom > 0;
     return KWindowChrome.systemOverlay(
       brightness: Theme.of(context).brightness,
       child: PopScope<Object?>(
@@ -101,8 +103,13 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const _AccessHeading(title: '新建密码库'),
-                    const SizedBox(height: KSpace.xl),
+                    _AccessHeading(
+                      title: '新建密码库',
+                      compactKeyboard: compact && keyboardOpen,
+                    ),
+                    SizedBox(
+                      height: compact && keyboardOpen ? KSpace.md : KSpace.xl,
+                    ),
                     KField(
                       label: '库名',
                       fieldKey: const Key('create-name'),
@@ -143,10 +150,14 @@ class _CreateVaultFormState extends State<CreateVaultForm> {
                               ),
                       ),
                     ),
-                    const SizedBox(height: KSpace.sm),
+                    SizedBox(
+                      height: _master.text.isEmpty
+                          ? KSpace.sm
+                          : KSpace.labelField,
+                    ),
                     KStrengthMeter(empty: _master.text.isEmpty, score: _score),
                     if (_master.text.isNotEmpty)
-                      const SizedBox(height: KSpace.sm),
+                      const SizedBox(height: KSpace.fieldGap),
                     KField(
                       label: '确认主密码',
                       fieldKey: const Key('create-confirm'),

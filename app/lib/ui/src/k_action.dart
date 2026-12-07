@@ -432,7 +432,7 @@ class KButton extends StatelessWidget {
                   accent,
                   invertOnHover
                       ? KStateOpacity.tonalAccentBottom
-                      : KStateOpacity.tonalBottom,
+                      : ui.liquidTone.tonalBottomAlpha,
                 )!,
                 slanted: true,
               ),
@@ -443,7 +443,7 @@ class KButton extends StatelessWidget {
         ),
         boxShadow: [
           KShadow.tonalButton.resolve(
-            accent.withValues(alpha: KStateOpacity.tonalButtonShadow),
+            accent.withValues(alpha: ui.liquidTone.tonalShadowAlpha),
           ),
         ],
       );

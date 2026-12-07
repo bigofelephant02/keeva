@@ -53,9 +53,17 @@ class KAmbientCanvas extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     return CustomPaint(
       painter: _AmbientPainter(ui.colors, ui.liquidTone, _kind, ui.liquid),
-      child: child,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bottomInset),
+        child: MediaQuery.removeViewInsets(
+          context: context,
+          removeBottom: bottomInset > 0,
+          child: child,
+        ),
+      ),
     );
   }
 }
