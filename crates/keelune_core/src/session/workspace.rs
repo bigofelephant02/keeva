@@ -95,6 +95,7 @@ pub struct Start {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WriteRestriction {
+    OfflineCache,
     FilePermission,
     SafePublicationUnavailable,
 }
@@ -234,6 +235,9 @@ pub(super) fn unlocked_mut<'a>(
 }
 
 pub(super) fn write_restriction(state: &State, vault: &Unlocked) -> Option<WriteRestriction> {
+    if vault.source_mode == crate::remote::SourceMode::OfflineCache {
+        return Some(WriteRestriction::OfflineCache);
+    }
     if state
         .access
         .target

@@ -62,6 +62,7 @@ pub struct VaultSummary {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AccessActionKind {
+    OpenOfflineCache,
     OpenFile,
     SelectRecent,
     Retry,

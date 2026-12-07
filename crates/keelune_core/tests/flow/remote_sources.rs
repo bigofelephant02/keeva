@@ -7,6 +7,992 @@ use keelune_platform::Platform;
 
 use super::support::Fixture;
 
+#[test]
+fn verified_remote_cache_unlocks_without_a_remote_read_or_write_permission() {
+    use keelune_core::remote::cache::{CacheMetadata, RemoteCacheStore};
+    use keelune_core::{AccessActionKind, VaultSource, workspace::WriteRestriction};
+
+    let mut fixture = Fixture::new();
+    let vault_id = "synthetic-offline-vault";
+    let source = VaultSource::WebDav {
+        connection_id: "synthetic-connection".into(),
+        remote_path: "/synthetic.kdbx".into(),
+    };
+    write_access(
+        &fixture,
+        vec![remote_record(vault_id, "synthetic-connection")],
+        vec![],
+    );
+    let cache = RemoteCacheStore::load(fixture.dir.path().to_owned());
+    cache
+        .put(
+            &CacheMetadata {
+                vault_id: vault_id.into(),
+                source,
+                remote_version: None,
+                updated_at_ms: 10,
+            },
+            &super::support::synthetic_vault(),
+        )
+        .expect("synthetic ciphertext must be cached");
+    fixture.restart();
+    let opened = fixture
+        .core
+        .open_offline_cache(vault_id, 20)
+        .expect("verified remote cache must be selectable");
+    assert!(
+        !opened
+            .effects
+            .iter()
+            .any(|effect| matches!(effect, Effect::ReadFile { .. } | Effect::HttpRequest { .. })),
+        "cache selection must not read the remote source or use a platform file grant"
+    );
+    fixture.run(opened);
+    assert!(
+        fixture.core.access_view().actions.iter().any(|action| {
+            action.kind == AccessActionKind::UnlockWithPassword && action.enabled
+        }),
+        "verified cache must permit password unlock"
+    );
+    let (events, _) = fixture.unlock(vault_id, super::support::PASSWORD);
+    assert!(
+        events.contains(&Event::Unlocked),
+        "cache must authenticate before opening"
+    );
+    let view = fixture
+        .core
+        .workspace_start(1)
+        .expect("cache must publish a workspace");
+    assert!(
+        view.write_restriction == Some(WriteRestriction::OfflineCache),
+        "offline cache must use its explicit write restriction"
+    );
+}
+
+#[test]
+fn offline_recovery_action_requires_a_verified_cache_for_the_remote_target() {
+    use keelune_core::remote::cache::{CacheMetadata, RemoteCacheStore};
+    use keelune_core::{AccessActionKind, VaultSource};
+
+    for reason in ["auth_expired", "network_unavailable"] {
+        for (has_cache, matching_source, corrupted) in [
+            (false, true, false),
+            (true, true, false),
+            (true, false, false),
+            (true, true, true),
+        ] {
+            let mut fixture = Fixture::new();
+            let vault_id = "synthetic-recovery-vault";
+            let mut record = remote_record(vault_id, "synthetic-connection");
+            record["unavailable_reason"] = serde_json::json!(reason);
+            write_access(&fixture, vec![record], vec![]);
+            if has_cache {
+                let cache = RemoteCacheStore::load(fixture.dir.path().to_owned());
+                cache
+                    .put(
+                        &CacheMetadata {
+                            vault_id: vault_id.into(),
+                            source: VaultSource::WebDav {
+                                connection_id: "synthetic-connection".into(),
+                                remote_path: if matching_source {
+                                    "/synthetic.kdbx"
+                                } else {
+                                    "/other.kdbx"
+                                }
+                                .into(),
+                            },
+                            remote_version: None,
+                            updated_at_ms: 10,
+                        },
+                        &super::support::synthetic_vault(),
+                    )
+                    .unwrap();
+                if corrupted {
+                    let directory = fixture.dir.path().join("remote-cache");
+                    let ciphertext = std::fs::read_dir(directory)
+                        .unwrap()
+                        .map(|entry| entry.unwrap().path())
+                        .find(|path| path.extension().is_some_and(|ext| ext == "kdbx"))
+                        .unwrap();
+                    std::fs::write(ciphertext, b"synthetic-corruption").unwrap();
+                }
+            }
+            fixture.restart();
+            let offered = fixture.core.access_view().actions.iter().any(|action| {
+                action.kind == AccessActionKind::OpenOfflineCache
+                    && action.enabled
+                    && action.id.as_deref() == Some(vault_id)
+            });
+            assert!(
+                offered == (has_cache && matching_source && !corrupted),
+                "recovery must require an intact cache belonging to the selected remote source"
+            );
+            if !offered {
+                assert!(
+                    fixture.core.open_offline_cache(vault_id, 20) == Err(RemoteError::NotFound),
+                    "direct cache opening must also refuse missing or unverifiable ciphertext"
+                );
+            }
+        }
+    }
+    let mut fixture = Fixture::new();
+    let local_id = fixture.open("/syn/a.kdbx");
+    assert!(
+        !fixture.core.access_view().actions.iter().any(|action| {
+            action.kind == AccessActionKind::OpenOfflineCache
+                && action.id.as_deref() == Some(&local_id)
+        }),
+        "local sources must never offer remote cache recovery"
+    );
+    assert!(fixture.core.open_offline_cache(&local_id, 20) == Err(RemoteError::NotFound));
+}
+
+#[test]
+fn offline_unlock_uses_the_callers_clock_for_idle_locking() {
+    use keelune_core::remote::cache::{CacheMetadata, RemoteCacheStore};
+    use keelune_core::{AccessIntent, AccessPhase, IdleTimeout, VaultSource};
+
+    let mut fixture = Fixture::new();
+    let vault_id = "synthetic-clock-vault";
+    write_access(
+        &fixture,
+        vec![remote_record(vault_id, "synthetic-connection")],
+        vec![],
+    );
+    RemoteCacheStore::load(fixture.dir.path().to_owned())
+        .put(
+            &CacheMetadata {
+                vault_id: vault_id.into(),
+                source: VaultSource::WebDav {
+                    connection_id: "synthetic-connection".into(),
+                    remote_path: "/synthetic.kdbx".into(),
+                },
+                remote_version: None,
+                updated_at_ms: 10,
+            },
+            &super::support::synthetic_vault(),
+        )
+        .unwrap();
+    fixture.restart();
+    assert!(fixture.core.set_idle_timeout(IdleTimeout::OneMinute));
+    fixture.run(fixture.core.open_offline_cache(vault_id, 100_000).unwrap());
+    let reply = fixture.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id: vault_id.into(),
+            secret: Zeroizing::new(super::support::PASSWORD.into()),
+        },
+        100_000,
+    );
+    assert!(reply.events.contains(&Event::Unlocked));
+    fixture.run(reply);
+    fixture.run(fixture.core.activity(100_500));
+    assert!(
+        fixture.core.access_view().phase == AccessPhase::Unlocked,
+        "nonzero unlock time must not be mistaken for an expired idle deadline"
+    );
+    fixture.run(fixture.core.report(Outcome::Woke, 160_500));
+    assert!(
+        fixture.core.access_view().phase == AccessPhase::Locked,
+        "cache workspace must lock at the deadline measured from its last activity"
+    );
+}
+
+#[test]
+fn forgetting_a_remote_recent_removes_only_its_ciphertext_cache() {
+    use keelune_core::remote::cache::{CacheMetadata, RemoteCacheStore};
+    use keelune_core::{AccessIntent, VaultSource};
+
+    let mut fixture = Fixture::new();
+    let forgotten_id = "synthetic-forgotten-vault";
+    let retained_id = "synthetic-retained-vault";
+    write_access(
+        &fixture,
+        vec![
+            remote_record(forgotten_id, "synthetic-connection"),
+            remote_record(retained_id, "synthetic-connection"),
+        ],
+        vec![],
+    );
+    let source = VaultSource::WebDav {
+        connection_id: "synthetic-connection".into(),
+        remote_path: "/synthetic.kdbx".into(),
+    };
+    let cache = RemoteCacheStore::load(fixture.dir.path().to_owned());
+    for id in [forgotten_id, retained_id] {
+        cache
+            .put(
+                &CacheMetadata {
+                    vault_id: id.into(),
+                    source: source.clone(),
+                    remote_version: None,
+                    updated_at_ms: 10,
+                },
+                &super::support::synthetic_vault(),
+            )
+            .unwrap();
+    }
+    fixture.restart();
+    fixture.run(
+        fixture
+            .core
+            .submit_access(AccessIntent::ForgetRecent(forgotten_id.into())),
+    );
+    let cache = RemoteCacheStore::load(fixture.dir.path().to_owned());
+    assert!(
+        cache.read_verified(forgotten_id, &source).is_none(),
+        "forgetting a remote recent must retire its device-local ciphertext"
+    );
+    assert!(
+        cache.read_verified(retained_id, &source).is_some(),
+        "forgetting one vault must preserve another cache on the same connection"
+    );
+    assert!(
+        fixture.platform.file_bytes("/syn/a.kdbx").is_some(),
+        "cache cleanup must not remove a local source file"
+    );
+}
+
+#[test]
+fn offline_cache_rejects_vault_mutations_and_old_write_claims() {
+    use keelune_core::remote::cache::{CacheMetadata, RemoteCacheStore};
+    use keelune_core::{
+        VaultSource, draft, save, structure,
+        workspace::{Scope, WriteRestriction},
+    };
+    use keepass::db::fields;
+
+    let mut fixture = Fixture::new();
+    let vault_id = "synthetic-mutation-vault";
+    write_access(
+        &fixture,
+        vec![remote_record(vault_id, "synthetic-connection")],
+        vec![],
+    );
+    RemoteCacheStore::load(fixture.dir.path().to_owned())
+        .put(
+            &CacheMetadata {
+                vault_id: vault_id.into(),
+                source: VaultSource::WebDav {
+                    connection_id: "synthetic-connection".into(),
+                    remote_path: "/synthetic.kdbx".into(),
+                },
+                remote_version: None,
+                updated_at_ms: 10,
+            },
+            &super::support::synthetic_vault(),
+        )
+        .unwrap();
+    fixture.restart();
+    let local_id = fixture.open("/syn/a.kdbx");
+    fixture.unlock(&local_id, super::support::PASSWORD);
+    let local = fixture.core.workspace_start(1).unwrap();
+    let entry = super::support::entries(&fixture.core, &local.session, &Scope::All)
+        .unwrap()
+        .remove(0);
+    let draft = fixture
+        .core
+        .begin_draft(&local.session, draft::Target::Existing(entry.id))
+        .unwrap();
+    let upload = fixture
+        .core
+        .begin_draft_attachment(
+            &local.session,
+            &draft.revision,
+            Zeroizing::new("synthetic.bin".into()),
+            1,
+            false,
+        )
+        .unwrap();
+    fixture
+        .core
+        .cancel_draft_attachment(&local.session, &upload)
+        .unwrap();
+    let revision = fixture
+        .core
+        .update_draft(
+            &local.session,
+            &draft.revision,
+            1,
+            draft::Change::SetValue {
+                field: fields::TITLE.into(),
+                value: Zeroizing::new("Synthetic edit".into()),
+                edit_group: None,
+            },
+        )
+        .unwrap()
+        .revision;
+    let read = fixture
+        .core
+        .request_draft_save(&local.session, &revision)
+        .unwrap()
+        .effects
+        .pop()
+        .unwrap();
+    let (outcome, _) = keelune_platform::execute_effect(&mut fixture.platform, read);
+    let queued = fixture.core.report(outcome.unwrap(), 0);
+    let write_token = queued
+        .effects
+        .iter()
+        .find_map(|effect| match effect {
+            Effect::AtomicReplace { token, .. } => Some(*token),
+            _ => None,
+        })
+        .expect("online fixture must queue an unclaimed vault write");
+    fixture.run(fixture.core.lock());
+    fixture.run(fixture.core.open_offline_cache(vault_id, 20).unwrap());
+    fixture.unlock(vault_id, super::support::PASSWORD);
+    let start = fixture.core.workspace_start(1).unwrap();
+    let session = &start.session;
+    let entry = super::support::entries(&fixture.core, session, &Scope::All)
+        .unwrap()
+        .remove(0);
+    let revision = draft::Revision::from_reference(&format!(
+        "{session}/00000000-0000-0000-0000-000000000001/0"
+    ))
+    .unwrap();
+    assert!(
+        !fixture.core.claim_effect(write_token),
+        "offline selection must not revive an older write permit"
+    );
+    assert!(
+        fixture
+            .core
+            .begin_draft(session, draft::Target::Existing(entry.id.clone()))
+            == Err(draft::Error::Unavailable)
+    );
+    assert!(
+        fixture.core.begin_draft(
+            session,
+            draft::Target::New {
+                template: draft::Template::Login,
+                group: None
+            }
+        ) == Err(draft::Error::Unavailable)
+    );
+    assert!(
+        fixture.core.update_draft(
+            session,
+            &revision,
+            1,
+            draft::Change::SetValue {
+                field: fields::TITLE.into(),
+                value: Zeroizing::new("Rejected edit".into()),
+                edit_group: None,
+            }
+        ) == Err(draft::Error::Unavailable)
+    );
+    assert!(
+        fixture.core.fill_draft_password(session, &revision, 2, 1)
+            == Err(draft::Error::Unavailable)
+    );
+    assert!(
+        fixture.core.begin_draft_attachment(
+            session,
+            &revision,
+            Zeroizing::new("synthetic.bin".into()),
+            1,
+            false
+        ) == Err(draft::Error::Unavailable)
+    );
+    assert!(
+        fixture
+            .core
+            .append_draft_attachment_chunk(session, &upload, 0, Zeroizing::new(vec![1]))
+            == Err(draft::Error::Unavailable)
+    );
+    assert!(
+        fixture.core.finish_draft_attachment(session, &upload, 3) == Err(draft::Error::Unavailable)
+    );
+    assert!(
+        fixture.core.pick_draft_attachment(session, &revision, 4) == Err(draft::Error::Unavailable)
+    );
+    assert!(
+        fixture.core.preview_draft_totp_manual(
+            session,
+            &revision,
+            Zeroizing::new("JBSWY3DPEHPK3PXP".into()),
+            0
+        ) == Err(draft::TotpSetupError::ReadOnly)
+    );
+    assert!(
+        fixture.core.begin_draft_totp_pick_image(session, &revision)
+            == Err(draft::TotpSetupError::ReadOnly)
+    );
+    assert!(
+        fixture
+            .core
+            .begin_draft_totp_clipboard_image(session, &revision)
+            == Err(draft::TotpSetupError::ReadOnly)
+    );
+    assert!(
+        fixture
+            .core
+            .begin_draft_totp_screen_capture(session, &revision, None)
+            == Err(draft::TotpSetupError::ReadOnly)
+    );
+    assert!(
+        fixture
+            .core
+            .begin_draft_totp_photo_image(session, &revision)
+            == Err(draft::TotpSetupError::ReadOnly)
+    );
+    assert!(
+        fixture
+            .core
+            .begin_draft_totp_camera_image(session, &revision)
+            == Err(draft::TotpSetupError::ReadOnly)
+    );
+    assert!(fixture.core.request_draft_save(session, &revision) == Err(save::Error::Unavailable));
+    assert!(
+        fixture
+            .core
+            .request_structure_save(session, 1, structure::Decision::default())
+            == Err(save::Error::Unavailable)
+    );
+    for direction in [structure::Direction::Undo, structure::Direction::Redo] {
+        assert!(
+            fixture.core.request_structure_undo(session, 1, direction)
+                == Err(save::Error::Unavailable)
+        );
+    }
+    assert!(
+        fixture
+            .core
+            .request_history_deletion(session, &entry.id, "synthetic-history", true)
+            == Err(save::Error::Unavailable)
+    );
+    assert!(matches!(
+        fixture.core.preview_library_settings(
+            session,
+            save::LibrarySettingsEdit {
+                name: Some("Rejected name".into()),
+                history_enabled: None,
+                history_max_items: None,
+                history_max_size: None,
+                recycle_enabled: None,
+            }
+        ),
+        Err(save::Error::Unavailable)
+    ));
+    assert!(
+        fixture.core.request_library_settings_save(session, 1, true)
+            == Err(save::Error::Unavailable)
+    );
+    assert!(matches!(
+        fixture.core.request_credentials_save(
+            session,
+            save::CredentialChange {
+                current_password: Zeroizing::new(super::support::PASSWORD.into()),
+                new_password: Zeroizing::new("synthetic-replacement".into()),
+                confirmation: Zeroizing::new("synthetic-replacement".into()),
+                key_file: save::CredentialKeyFileChange::Keep,
+            }
+        ),
+        Err(save::Error::Unavailable)
+    ));
+    assert!(fixture.core.pick_credential_key_file(session) == Err(save::Error::Unavailable));
+    assert!(fixture.core.generate_credential_key_file(session) == Err(save::Error::Unavailable));
+    assert!(fixture.core.retry_credentials_readback(session, 1) == Err(save::Error::Unavailable));
+    assert!(
+        fixture
+            .core
+            .retry_web_totp_readback(session, "synthetic-bind")
+            == Err(save::Error::Unavailable)
+    );
+    for intent in [
+        structure::Intent::CreateGroup {
+            parent: "synthetic-group",
+            name: "Rejected group",
+        },
+        structure::Intent::RenameGroup {
+            group: "synthetic-group",
+            name: "Rejected group",
+        },
+        structure::Intent::Move(structure::ObjectRef::Entry(&entry.id)),
+        structure::Intent::Remove(structure::ObjectRef::Entry(&entry.id)),
+        structure::Intent::Restore(structure::ObjectRef::Entry(&entry.id)),
+        structure::Intent::EmptyRecycle,
+    ] {
+        assert!(matches!(
+            fixture.core.preview_structure(session, intent),
+            Err(structure::CommandError::WriteRestricted(
+                WriteRestriction::OfflineCache
+            ))
+        ));
+    }
+    let no_draft = fixture.core.resume_draft(session).unwrap();
+    assert!(
+        no_draft.is_none(),
+        "rejected mutations must not accumulate an offline draft"
+    );
+    assert!(
+        fixture.core.save_block_kind().is_none(),
+        "rejected mutations must not queue a save recovery"
+    );
+}
+
+fn composite_cache_fixture() -> (Fixture, &'static str) {
+    use keelune_core::remote::cache::{CacheMetadata, RemoteCacheStore};
+    use keelune_core::{RemoteVersion, VaultSource};
+    use keepass::{Database, DatabaseKey, config::KdfConfig};
+
+    let mut fixture = Fixture::new();
+    fixture.open("/syn/a.kdbx");
+    let local_catalog: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(fixture.dir.path().join("access-v2.json")).unwrap())
+            .unwrap();
+    let vault_id = "synthetic-composite-cache-vault";
+    let key = b"Synthetic 32 byte key component!";
+    fixture.platform.add_file("/syn/cache.keyx", key, false);
+    let mut database = Database::new();
+    database.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+    let credential = DatabaseKey::new()
+        .with_password(super::support::PASSWORD)
+        .with_keyfile(&mut &key[..])
+        .unwrap();
+    let mut bytes = Vec::new();
+    database.save(&mut bytes, credential).unwrap();
+    let mut record = remote_record(vault_id, "synthetic-connection");
+    record["unavailable_reason"] = serde_json::json!("auth_expired");
+    record["remote_version"] = serde_json::json!("synthetic-online-version");
+    write_access(
+        &fixture,
+        vec![record, local_catalog["vaults"][0].clone()],
+        vec![],
+    );
+    RemoteCacheStore::load(fixture.dir.path().to_owned())
+        .put(
+            &CacheMetadata {
+                vault_id: vault_id.into(),
+                source: VaultSource::WebDav {
+                    connection_id: "synthetic-connection".into(),
+                    remote_path: "/synthetic.kdbx".into(),
+                },
+                remote_version: Some(RemoteVersion("synthetic-cache-version".into())),
+                updated_at_ms: 10,
+            },
+            &bytes,
+        )
+        .unwrap();
+    fixture.restart();
+    fixture.run(fixture.core.open_offline_cache(vault_id, 20).unwrap());
+    fixture.platform.next_open = Some("/syn/cache.keyx".into());
+    fixture.run(
+        fixture
+            .core
+            .submit_access(keelune_core::AccessIntent::ChooseKeyFile(vault_id.into())),
+    );
+    (fixture, vault_id)
+}
+
+#[test]
+fn offline_local_key_unlock_preserves_durable_remote_unavailability() {
+    use keelune_core::{AccessIntent, UnavailableReason};
+    let (mut fixture, vault_id) = composite_cache_fixture();
+    let unlock = fixture.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id: vault_id.into(),
+            secret: Zeroizing::new(super::support::PASSWORD.into()),
+        },
+        20,
+    );
+    assert!(
+        matches!(unlock.effects.as_slice(), [Effect::ReadFile { .. }]),
+        "cache composite unlock must read only its selected local key file"
+    );
+    let (events, _) = fixture.run(unlock);
+    assert!(
+        events.contains(&Event::Unlocked),
+        "cache and local key must authenticate together"
+    );
+    fixture.restart();
+    let target = fixture.core.access_view().target.unwrap();
+    assert!(
+        target.key_file_name.as_deref() == Some("cache.keyx"),
+        "successful composite unlock must retain its local key file selection"
+    );
+    assert!(
+        target.unavailable_reason == Some(UnavailableReason::AuthExpired),
+        "cache authentication must not clear the durable remote authorization failure"
+    );
+    assert!(
+        !target.read_only,
+        "cache mode must not permanently make the remote source read-only"
+    );
+}
+
+#[test]
+fn deleting_a_connection_removes_only_its_ciphertext_caches() {
+    use keelune_core::VaultSource;
+    use keelune_core::remote::cache::{CacheMetadata, RemoteCacheStore};
+    let mut fixture = Fixture::new();
+    fixture.open("/syn/a.kdbx");
+    fixture.run(add(&fixture.core));
+    let first = fixture.core.list_connections()[0].id.clone();
+    fixture.run(add(&fixture.core));
+    let second = fixture
+        .core
+        .list_connections()
+        .into_iter()
+        .find(|record| record.id != first)
+        .unwrap()
+        .id;
+    let first_source = VaultSource::WebDav {
+        connection_id: first.clone(),
+        remote_path: "/synthetic.kdbx".into(),
+    };
+    let second_source = VaultSource::WebDav {
+        connection_id: second.clone(),
+        remote_path: "/synthetic.kdbx".into(),
+    };
+    let cache = RemoteCacheStore::load(fixture.dir.path().to_owned());
+    for (id, source) in [
+        ("synthetic-first-cache", &first_source),
+        ("synthetic-second-cache", &second_source),
+    ] {
+        cache
+            .put(
+                &CacheMetadata {
+                    vault_id: id.into(),
+                    source: source.clone(),
+                    remote_version: None,
+                    updated_at_ms: 10,
+                },
+                &super::support::synthetic_vault(),
+            )
+            .unwrap();
+    }
+    fixture.restart();
+    fixture.run(fixture.core.delete_connection(&first).unwrap());
+    let cache = RemoteCacheStore::load(fixture.dir.path().to_owned());
+    assert!(
+        cache
+            .read_verified("synthetic-first-cache", &first_source)
+            .is_none(),
+        "connection deletion must remove ciphertext associated with that connection"
+    );
+    assert!(
+        cache
+            .read_verified("synthetic-second-cache", &second_source)
+            .is_some(),
+        "connection deletion must preserve another connection's ciphertext"
+    );
+}
+
+#[test]
+fn late_cache_key_reads_cannot_unlock_after_lock_shutdown_or_target_switch() {
+    use keelune_core::{AccessIntent, AccessPhase, VaultSourceKind};
+    for revoke in ["lock", "shutdown", "switch"] {
+        let (mut fixture, vault_id) = composite_cache_fixture();
+        let local_id = fixture
+            .core
+            .access_view()
+            .recent
+            .into_iter()
+            .find(|record| record.source_kind == VaultSourceKind::Local)
+            .unwrap()
+            .id;
+        let pending = fixture.core.submit_access_at(
+            AccessIntent::UnlockWithPassword {
+                id: vault_id.into(),
+                secret: Zeroizing::new(super::support::PASSWORD.into()),
+            },
+            20,
+        );
+        let [effect] = pending
+            .effects
+            .try_into()
+            .expect("cache unlock must read one local key");
+        let (outcome, _) = keelune_platform::execute_effect(&mut fixture.platform, effect);
+        let revoked = match revoke {
+            "lock" => fixture.core.lock(),
+            "shutdown" => fixture.core.shutdown(),
+            "switch" => fixture
+                .core
+                .submit_access(AccessIntent::SelectRecent(local_id.clone())),
+            _ => unreachable!(),
+        };
+        fixture.run(revoked);
+        let late = fixture.core.report(outcome.unwrap(), 30);
+        assert!(
+            !late.events.contains(&Event::Unlocked),
+            "a revoked local key receipt must not publish an offline workspace"
+        );
+        fixture.run(late);
+        assert!(fixture.core.access_view().phase != AccessPhase::Unlocked);
+        if revoke == "switch" {
+            let local_unlock = fixture.core.submit_access_at(
+                AccessIntent::UnlockWithPassword {
+                    id: local_id,
+                    secret: Zeroizing::new(super::support::PASSWORD.into()),
+                },
+                40,
+            );
+            assert!(
+                local_unlock
+                    .effects
+                    .iter()
+                    .any(|effect| matches!(effect, Effect::ReadFile { .. })),
+                "switching targets must return to the local online file-read chain"
+            );
+            let (events, _) = fixture.run(local_unlock);
+            assert!(events.contains(&Event::Unlocked));
+            assert!(
+                fixture
+                    .core
+                    .workspace_start(1)
+                    .unwrap()
+                    .write_restriction
+                    .is_none(),
+                "offline mode must not remain attached to a different local target"
+            );
+        }
+    }
+}
+
+#[test]
+fn failed_ciphertext_file_cleanup_reports_storage_without_dropping_connection_effects() {
+    use keelune_core::VaultSource;
+    use keelune_core::remote::cache::{CacheMetadata, RemoteCacheStore};
+    let mut fixture = Fixture::new();
+    fixture.open("/syn/a.kdbx");
+    fixture.run(add(&fixture.core));
+    let connection = fixture.core.list_connections()[0].id.clone();
+    let source = VaultSource::WebDav {
+        connection_id: connection.clone(),
+        remote_path: "/synthetic.kdbx".into(),
+    };
+    RemoteCacheStore::load(fixture.dir.path().to_owned())
+        .put(
+            &CacheMetadata {
+                vault_id: "synthetic-failing-cleanup".into(),
+                source,
+                remote_version: None,
+                updated_at_ms: 10,
+            },
+            &super::support::synthetic_vault(),
+        )
+        .unwrap();
+    fixture.restart();
+    let ciphertext = std::fs::read_dir(fixture.dir.path().join("remote-cache"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "kdbx")
+        })
+        .unwrap();
+    std::fs::remove_file(&ciphertext).unwrap();
+    std::fs::create_dir(&ciphertext).unwrap();
+    let reply = fixture.core.delete_connection(&connection).unwrap();
+    assert!(
+        reply
+            .events
+            .contains(&Event::ConnectionFailed(RemoteError::Storage)),
+        "failed ciphertext unlink must be reported even after the cache index was committed"
+    );
+    assert!(reply.events.contains(&Event::ConnectionsChanged));
+    assert!(reply.effects.iter().any(|effect| matches!(effect, Effect::KeychainDelete { account, .. } if account == &format!("remote-connection-v1:{connection}"))),
+        "failed file cleanup must retain the committed connection's credential cleanup");
+    fixture.run(reply);
+    assert!(fixture.core.list_connections().is_empty());
+    assert!(
+        !fixture
+            .platform
+            .keychain()
+            .contains_key(&format!("remote-connection-v1:{connection}"))
+    );
+}
+
+#[test]
+fn failed_forget_cache_commit_reports_storage_and_keeps_the_recent_commit() {
+    use keelune_core::remote::cache::{CacheMetadata, RemoteCacheStore};
+    use keelune_core::{AccessIntent, AccessIssueKind, VaultSource};
+    let mut fixture = Fixture::new();
+    let vault_id = "synthetic-forget-failure";
+    write_access(
+        &fixture,
+        vec![remote_record(vault_id, "synthetic-connection")],
+        vec![],
+    );
+    RemoteCacheStore::load(fixture.dir.path().to_owned())
+        .put(
+            &CacheMetadata {
+                vault_id: vault_id.into(),
+                source: VaultSource::WebDav {
+                    connection_id: "synthetic-connection".into(),
+                    remote_path: "/synthetic.kdbx".into(),
+                },
+                remote_version: None,
+                updated_at_ms: 10,
+            },
+            &super::support::synthetic_vault(),
+        )
+        .unwrap();
+    fixture.restart();
+    let index = fixture.dir.path().join("remote-cache/remote-cache-v1.json");
+    std::fs::remove_file(&index).unwrap();
+    std::fs::create_dir(&index).unwrap();
+    let reply = fixture
+        .core
+        .submit_access(AccessIntent::ForgetRecent(vault_id.into()));
+    assert!(
+        reply
+            .events
+            .contains(&Event::ConnectionFailed(RemoteError::Storage)),
+        "failed cache index commit must return a typed storage error"
+    );
+    let view = fixture.core.access_view();
+    assert!(
+        view.issue
+            .is_some_and(|issue| issue.kind == AccessIssueKind::SaveFailed),
+        "failed cache retirement must remain visible in the access state"
+    );
+    assert!(
+        view.recent.iter().all(|record| record.id != vault_id),
+        "cache cleanup failure must not undo an already committed recent removal"
+    );
+}
+
+#[test]
+fn offline_key_choice_preserves_remote_failure_when_pausing_quick_unlock() {
+    use keelune_core::remote::cache::{CacheMetadata, RemoteCacheStore};
+    use keelune_core::{AccessIntent, UnavailableReason, VaultSource};
+    let mut fixture = Fixture::new();
+    let vault_id = "synthetic-offline-quick-pause";
+    let mut record = remote_record(vault_id, "synthetic-connection");
+    record["unavailable_reason"] = serde_json::json!("auth_expired");
+    record["quick_unlock"] = serde_json::json!({ "requires_password": false,
+        "account": "synthetic-offline-quick", "version": 1 });
+    write_access(&fixture, vec![record], vec![]);
+    RemoteCacheStore::load(fixture.dir.path().to_owned())
+        .put(
+            &CacheMetadata {
+                vault_id: vault_id.into(),
+                source: VaultSource::WebDav {
+                    connection_id: "synthetic-connection".into(),
+                    remote_path: "/synthetic.kdbx".into(),
+                },
+                remote_version: None,
+                updated_at_ms: 10,
+            },
+            &super::support::synthetic_vault(),
+        )
+        .unwrap();
+    fixture.platform.add_file(
+        "/syn/new-cache.keyx",
+        b"Synthetic 32 byte key component!",
+        false,
+    );
+    fixture.restart();
+    fixture.run(fixture.core.open_offline_cache(vault_id, 20).unwrap());
+    fixture.platform.next_open = Some("/syn/new-cache.keyx".into());
+    fixture.run(
+        fixture
+            .core
+            .submit_access(AccessIntent::ChooseKeyFile(vault_id.into())),
+    );
+    fixture.restart();
+    assert!(
+        fixture
+            .core
+            .access_view()
+            .target
+            .unwrap()
+            .unavailable_reason
+            == Some(UnavailableReason::AuthExpired),
+        "pausing a quick-unlock registration must not publish cache selection as remote recovery"
+    );
+}
+
+#[test]
+fn locking_a_cache_workspace_requires_a_new_explicit_cache_selection() {
+    use keelune_core::{AccessActionKind, AccessIntent, UnavailableReason};
+    let (mut fixture, vault_id) = composite_cache_fixture();
+    fixture.unlock(vault_id, super::support::PASSWORD);
+    fixture.run(fixture.core.lock());
+    let target = fixture.core.access_view().target.unwrap();
+    assert!(
+        target.unavailable_reason == Some(UnavailableReason::AuthExpired),
+        "locking a cache workspace must restore the remote source's durable failure"
+    );
+    let retry = fixture.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id: vault_id.into(),
+            secret: Zeroizing::new(super::support::PASSWORD.into()),
+        },
+        30,
+    );
+    assert!(
+        !retry.events.contains(&Event::Unlocked),
+        "ordinary password unlock after lock must not silently reopen the offline cache"
+    );
+    assert!(
+        fixture
+            .core
+            .access_view()
+            .actions
+            .iter()
+            .any(|action| { action.kind == AccessActionKind::OpenOfflineCache && action.enabled }),
+        "cache recovery must require another explicit cache selection"
+    );
+    fixture.run(fixture.core.open_offline_cache(vault_id, 40).unwrap());
+    let (events, _) = fixture.unlock(vault_id, super::support::PASSWORD);
+    assert!(
+        events.contains(&Event::Unlocked),
+        "explicit cache recovery must remain available after lock"
+    );
+
+    // No remote failure means password unlock is still offered after lock.
+    // It must use the online source seam, not keep the previous cache mode.
+    use keelune_core::remote::cache::{CacheMetadata, RemoteCacheStore};
+    use keelune_core::{AccessIssueKind, OpenError, VaultSource};
+    let mut fixture = Fixture::new();
+    let vault_id = "synthetic-cache-without-remote-failure";
+    write_access(
+        &fixture,
+        vec![remote_record(vault_id, "synthetic-connection")],
+        vec![],
+    );
+    RemoteCacheStore::load(fixture.dir.path().to_owned())
+        .put(
+            &CacheMetadata {
+                vault_id: vault_id.into(),
+                source: VaultSource::WebDav {
+                    connection_id: "synthetic-connection".into(),
+                    remote_path: "/synthetic.kdbx".into(),
+                },
+                remote_version: None,
+                updated_at_ms: 10,
+            },
+            &super::support::synthetic_vault(),
+        )
+        .unwrap();
+    fixture.restart();
+    fixture.run(fixture.core.open_offline_cache(vault_id, 20).unwrap());
+    fixture.unlock(vault_id, super::support::PASSWORD);
+    fixture.run(fixture.core.lock());
+    let online = fixture.core.submit_access_at(
+        AccessIntent::UnlockWithPassword {
+            id: vault_id.into(),
+            secret: Zeroizing::new(super::support::PASSWORD.into()),
+        },
+        30,
+    );
+    assert!(
+        !online.events.contains(&Event::Unlocked),
+        "ordinary unlock must not fall back to cached ciphertext"
+    );
+    assert!(
+        fixture
+            .core
+            .access_view()
+            .issue
+            .is_some_and(|issue| { issue.kind == AccessIssueKind::Open(OpenError::Unsupported) }),
+        "the unimplemented online remote read must fail explicitly instead of opening a cache"
+    );
+}
+
 fn add(core: &Core) -> keelune_core::Reply {
     core.add_webdav_connection(
         "Synthetic WebDAV".into(),

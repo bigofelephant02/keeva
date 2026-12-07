@@ -271,7 +271,9 @@ impl From<structure::CommandError> for StructureIssueView {
             Error::WriteRestricted(reason) => {
                 let view = match reason {
                     WriteRestriction::FilePermission => WriteRestrictionView::FilePermission,
-                    WriteRestriction::SafePublicationUnavailable => {
+                    // TODO(Slice 7): expose the explicit offline restriction.
+                    WriteRestriction::OfflineCache
+                    | WriteRestriction::SafePublicationUnavailable => {
                         WriteRestrictionView::SafePublicationUnavailable
                     }
                 };
@@ -351,6 +353,19 @@ mod tests {
             structure::Intent::try_from(&input)
                 .is_err_and(|issue| issue.kind == StructureIssueKindView::InvalidIntent)
         );
+    }
+
+    #[test]
+    fn offline_write_refusal_remains_a_write_restriction_before_binding_update() {
+        let issue = StructureIssueView::from(structure::CommandError::WriteRestricted(
+            WriteRestriction::OfflineCache,
+        ));
+        assert!(issue.kind == StructureIssueKindView::WriteRestricted);
+        // TODO(Slice 7): expose the explicit OfflineCache restriction.
+        assert!(matches!(
+            issue.write_restriction,
+            Some(WriteRestrictionView::SafePublicationUnavailable)
+        ));
     }
 
     #[test]

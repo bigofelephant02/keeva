@@ -81,6 +81,10 @@ impl From<UnavailableReason> for UnavailableReasonView {
             UnavailableReason::NotFound => Self::NotFound,
             UnavailableReason::PermissionDenied => Self::PermissionDenied,
             UnavailableReason::Unreadable => Self::Unreadable,
+            // TODO(Slice 7): expose exact authorization and network reasons.
+            UnavailableReason::AuthExpired | UnavailableReason::NetworkUnavailable => {
+                Self::Unreadable
+            }
         }
     }
 }
@@ -321,4 +325,23 @@ pub fn set_clipboard_timeout(timeout: ClipboardTimeoutView) -> bool {
 #[flutter_rust_bridge::frb(sync)]
 pub fn reschedule_settings_timers() -> ReplyView {
     core().reschedule_settings_timers().into()
+}
+
+#[cfg(test)]
+mod remote_compatibility_tests {
+    use super::*;
+
+    #[test]
+    fn remote_unavailability_remains_unreadable_before_binding_update() {
+        // TODO(Slice 7): expose explicit network and authorization reasons.
+        for reason in [
+            UnavailableReason::AuthExpired,
+            UnavailableReason::NetworkUnavailable,
+        ] {
+            assert_eq!(
+                UnavailableReasonView::from(reason),
+                UnavailableReasonView::Unreadable
+            );
+        }
+    }
 }
