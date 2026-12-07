@@ -2,7 +2,8 @@
 //! 只暴露 facade 自有的视图类型；core 与 keepass 类型不出现在签名中。
 
 use std::{
-    sync::OnceLock,
+    collections::HashMap,
+    sync::{Mutex, OnceLock},
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -1289,9 +1290,20 @@ pub struct ReplyView {
 
 impl From<Reply> for ReplyView {
     fn from(reply: Reply) -> Self {
-        Self {
+        let view = Self {
             changed: reply.changed(),
-            effects: reply.effects.into_iter().map(Into::into).collect(),
+            effects: reply
+                .effects
+                .into_iter()
+                .map(|effect| match effect {
+                    Effect::HttpRequest { token, request } => {
+                        let mutating = request.mutating;
+                        pending_http().insert(token, request);
+                        EffectView::RunHttpTask { token, mutating }
+                    }
+                    effect => effect.into(),
+                })
+                .collect(),
             events: reply
                 .events
                 .into_iter()
@@ -1344,7 +1356,9 @@ impl From<Reply> for ReplyView {
                     })
                 })
                 .collect(),
-        }
+        };
+        pending_http().prune(|token| core().is_http_task_live(token));
+        view
     }
 }
 
@@ -1363,17 +1377,86 @@ pub fn create_vault(name: String, master: String, generate_key_file: bool) -> Re
         .into()
 }
 
-fn http_task_outcome(token: u64) -> Outcome {
-    // TODO(remote-sources slice 2): retain pending_http and execute shared HTTPS transport.
-    Outcome::HttpResponse {
-        token,
-        result: Err(keelune_core::HttpError::Unsupported),
+#[derive(Default)]
+struct PendingHttp {
+    requests: Mutex<HashMap<u64, keelune_core::HttpRequest>>,
+}
+
+type HttpReceipt = (
+    Result<keelune_core::HttpResponse, keelune_core::HttpError>,
+    Option<SystemErrorDetail>,
+);
+
+impl PendingHttp {
+    fn insert(&self, token: u64, request: keelune_core::HttpRequest) {
+        self.requests
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .entry(token)
+            .or_insert(request);
     }
+
+    fn run(
+        &self,
+        token: u64,
+        begin: impl FnOnce(u64) -> bool,
+        execute: impl FnOnce(keelune_core::HttpRequest) -> HttpReceipt,
+    ) -> Option<HttpReceipt> {
+        let request = self
+            .requests
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .remove(&token)?;
+        if !begin(token) {
+            return None;
+        }
+        Some(execute(request))
+    }
+
+    fn prune(&self, live: impl Fn(u64) -> bool) {
+        let tokens: Vec<_> = self
+            .requests
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .keys()
+            .copied()
+            .collect();
+        let dead: Vec<_> = tokens.into_iter().filter(|token| !live(*token)).collect();
+        let mut requests = self
+            .requests
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        for token in dead {
+            requests.remove(&token);
+        }
+    }
+}
+
+fn pending_http() -> &'static PendingHttp {
+    static PENDING_HTTP: OnceLock<PendingHttp> = OnceLock::new();
+    PENDING_HTTP.get_or_init(PendingHttp::default)
 }
 
 /// Execute an opaque shared Rust HTTP task without exposing its request to Flutter.
 pub fn run_http_task(token: u64, now_ms: u64) -> ReplyView {
-    core().report(http_task_outcome(token), now_ms).into()
+    let Some((result, detail)) = pending_http().run(
+        token,
+        |token| core().begin_http_task(token),
+        crate::http::execute,
+    ) else {
+        pending_http().prune(|token| core().is_http_task_live(token));
+        return ReplyView {
+            changed: false,
+            effects: Vec::new(),
+            events: Vec::new(),
+        };
+    };
+    core()
+        .report(
+            Outcome::HttpResponse { token, result }.with_system_error(detail),
+            now_ms,
+        )
+        .into()
 }
 
 pub fn report_effect(outcome: OutcomeInput, now_ms: u64) -> ReplyView {
@@ -1479,6 +1562,8 @@ mod tests {
                     }],
                     body: Zeroizing::new(vec![0, 255, 13]),
                     max_response_bytes: 1024,
+                    connect_timeout_ms: 1_000,
+                    total_timeout_ms: 2_000,
                     mutating,
                 },
             });
@@ -1577,19 +1662,76 @@ mod tests {
     }
 
     #[test]
-    fn unconnected_http_task_reports_unsupported_without_panicking() {
-        assert!(
-            http_task_outcome(u64::MAX)
-                == Outcome::HttpResponse {
-                    token: u64::MAX,
-                    result: Err(keelune_core::HttpError::Unsupported),
-                },
-            "unconnected shared HTTP transport must report unsupported"
-        );
+    fn missing_http_task_does_not_publish_a_duplicate_receipt() {
         let reply = run_http_task(u64::MAX, 0);
         assert!(!reply.changed);
         assert!(reply.effects.is_empty());
         assert!(reply.events.is_empty());
+    }
+
+    fn synthetic_http_request() -> keelune_core::HttpRequest {
+        keelune_core::HttpRequest {
+            method: keelune_core::HttpMethod::Get,
+            url: Zeroizing::new("https://example.test/synthetic".to_owned()),
+            headers: Vec::new(),
+            body: Zeroizing::new(vec![1, 2, 3]),
+            max_response_bytes: 1024,
+            connect_timeout_ms: 1_000,
+            total_timeout_ms: 2_000,
+            mutating: false,
+        }
+    }
+
+    #[test]
+    fn pending_http_runs_once_and_rechecks_permission_without_holding_its_mutex() {
+        let pending = PendingHttp::default();
+        pending.insert(7, synthetic_http_request());
+        let calls = std::cell::Cell::new(0);
+        let run = || {
+            pending.run(
+                7,
+                |_| {
+                    assert!(
+                        pending.requests.try_lock().is_ok(),
+                        "pending mutex must be released before Core permission check"
+                    );
+                    true
+                },
+                |_| {
+                    calls.set(calls.get() + 1);
+                    (Err(keelune_core::HttpError::Network), None)
+                },
+            )
+        };
+        assert!(run().is_some(), "live pending task must execute once");
+        assert!(run().is_none(), "duplicate pending task must not execute");
+        assert_eq!(calls.get(), 1);
+        pending.insert(8, synthetic_http_request());
+        assert!(
+            pending
+                .run(
+                    8,
+                    |_| false,
+                    |_| panic!("revoked task must not enter transport")
+                )
+                .is_none()
+        );
+        pending.insert(9, synthetic_http_request());
+        pending.prune(|_| {
+            assert!(
+                pending.requests.try_lock().is_ok(),
+                "pending mutex must be released before Core liveness check"
+            );
+            false
+        });
+        assert!(
+            pending
+                .requests
+                .lock()
+                .unwrap_or_else(|_| panic!("pending mutex poisoned"))
+                .is_empty(),
+            "revocation must release pending sensitive buffers"
+        );
     }
 
     #[test]

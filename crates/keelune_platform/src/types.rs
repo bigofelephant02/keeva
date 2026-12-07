@@ -51,6 +51,8 @@ pub struct HttpRequest {
     pub headers: Vec<HttpHeader>,
     pub body: Zeroizing<Vec<u8>>,
     pub max_response_bytes: u64,
+    pub connect_timeout_ms: u64,
+    pub total_timeout_ms: u64,
     pub mutating: bool,
 }
 
@@ -60,6 +62,8 @@ impl fmt::Debug for HttpRequest {
             .field("method", &self.method)
             .field("mutating", &self.mutating)
             .field("max_response_bytes", &self.max_response_bytes)
+            .field("connect_timeout_ms", &self.connect_timeout_ms)
+            .field("total_timeout_ms", &self.total_timeout_ms)
             .finish()
     }
 }
