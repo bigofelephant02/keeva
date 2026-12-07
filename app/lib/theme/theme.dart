@@ -69,22 +69,34 @@ KColors keeluneColors({
   (Brightness.dark, false, KColorStyle.berry) => KColors.berryDark,
 };
 
-/// 非 Apple 平台随包的 MiSans 10k 字版（400/500/600）。
+/// 非 Apple 平台随包的 MiSans Latin 西文字体（400/500/600）。
+const kBundledLatinFontFamily = 'MiSansLatin';
+
+/// 非 Apple 平台随包的 MiSans 10k 中文字体（400/500/600）。
 const kBundledFontFamily = KTypeTokens.family;
 
-/// Apple 平台用系统字体（返回 null），其他平台用随包 MiSans 10k。
+/// Apple 平台用系统字体（返回 null），其他平台用随包 MiSans Latin 作为主字体。
 String? platformFontFamily(TargetPlatform platform) => switch (platform) {
   TargetPlatform.macOS || TargetPlatform.iOS => null,
-  _ => kBundledFontFamily,
+  _ => kBundledLatinFontFamily,
 };
 
-/// Apple 平台由系统自动完成字体回退（返回 null），非 Apple 平台显式回退系统字体。
+/// Apple 平台由系统自动完成字体回退（返回 null），非 Apple 平台先回退随包 MiSans 10k，再回退系统字体。
 List<String>? platformFontFallback(TargetPlatform platform) =>
     switch (platform) {
       TargetPlatform.macOS || TargetPlatform.iOS => null,
-      TargetPlatform.windows => const ['Microsoft YaHei UI', 'Segoe UI'],
-      TargetPlatform.linux => const ['Noto Sans CJK SC', 'sans-serif'],
+      TargetPlatform.windows => const [
+        kBundledFontFamily,
+        'Microsoft YaHei UI',
+        'Segoe UI',
+      ],
+      TargetPlatform.linux => const [
+        kBundledFontFamily,
+        'Noto Sans CJK SC',
+        'sans-serif',
+      ],
       TargetPlatform.android || TargetPlatform.fuchsia => const [
+        kBundledFontFamily,
         'Noto Sans CJK SC',
         'Roboto',
         'sans-serif',
@@ -93,12 +105,15 @@ List<String>? platformFontFallback(TargetPlatform platform) =>
 
 /// 登记随包字体许可，供关于/许可页显示。启动时调用一次。
 void registerFontLicenses() => LicenseRegistry.addLicense(() async* {
-  final text = await rootBundle.loadString(
+  for (final path in const [
     'assets/fonts/misans_10k/LICENSE.txt',
-  );
-  yield LicenseEntryWithLineBreaks(const [
-    'MiSans Fonts',
-  ], text.replaceAll(String.fromCharCode(0), ''));
+    'assets/fonts/misans_latin/LICENSE.txt',
+  ]) {
+    final text = await rootBundle.loadString(path);
+    yield LicenseEntryWithLineBreaks(const [
+      'MiSans Fonts',
+    ], text.replaceAll(String.fromCharCode(0), ''));
+  }
 });
 
 ThemeData keeluneTheme({

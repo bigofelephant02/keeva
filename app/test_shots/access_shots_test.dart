@@ -52,6 +52,12 @@ Future<void> _loadFonts() async {
   await (FontLoader(
     'MaterialIcons',
   )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+  const latinDir = 'assets/fonts/misans_latin';
+  await (FontLoader(kBundledLatinFontFamily)
+        ..addFont(rootBundle.load('$latinDir/MiSansLatin_Regular.ttf'))
+        ..addFont(rootBundle.load('$latinDir/MiSansLatin_Medium.ttf'))
+        ..addFont(rootBundle.load('$latinDir/MiSansLatin_Semibold.ttf')))
+      .load();
   const dir = 'assets/fonts/misans_10k';
   await (FontLoader(kBundledFontFamily)
         ..addFont(rootBundle.load('$dir/MiSans_Regular.ttf'))
@@ -88,8 +94,8 @@ ThemeData _theme(
   brightness: b,
   highContrast: hc,
   style: style,
-  fontFamily: harmony ? kBundledFontFamily : 'ShotLatin',
-  fontFamilyFallback: harmony ? null : const ['ShotHan'],
+  fontFamily: harmony ? kBundledLatinFontFamily : 'ShotLatin',
+  fontFamilyFallback: harmony ? const [kBundledFontFamily] : const ['ShotHan'],
 );
 
 const _vault = VaultSummary(
