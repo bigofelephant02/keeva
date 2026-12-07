@@ -107,6 +107,18 @@ class WorkspaceDraftFixture extends ReaderMediaFixture {
   );
 
   @override
+  ReplyView crateApiWorkspaceDraftWorkspaceBeginDraftTotpPhotoImage({
+    required String session,
+    required String revision,
+  }) => _beginTotp(TotpSetupSourceView.photoImage, session, revision);
+
+  @override
+  ReplyView crateApiWorkspaceDraftWorkspaceBeginDraftTotpCameraImage({
+    required String session,
+    required String revision,
+  }) => _beginTotp(TotpSetupSourceView.cameraImage, session, revision);
+
+  @override
   TotpPreviewView crateApiWorkspaceDraftWorkspacePreviewDraftTotpManual({
     required String session,
     required String revision,

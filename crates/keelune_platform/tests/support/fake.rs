@@ -50,8 +50,12 @@ pub struct FakePlatform {
     pub fail_next_clipboard_clear: bool,
     pub next_clipboard_image: Option<Result<Vec<u8>, ImageReadError>>,
     pub next_screen_image: Option<Result<Vec<u8>, ImageReadError>>,
+    pub next_photo_image: Option<Result<Vec<u8>, ImageReadError>>,
+    pub next_camera_image: Option<Result<Vec<u8>, ImageReadError>>,
     pub clipboard_image_requests: Vec<(u32, u64)>,
     pub screen_image_requests: Vec<(Option<u32>, bool, u32, u64)>,
+    pub photo_image_requests: Vec<(u32, u64)>,
+    pub camera_image_requests: Vec<(u32, u64)>,
     pub next_system_error: Option<SystemErrorDetail>,
     last_system_error: Option<SystemErrorDetail>,
 }
@@ -542,6 +546,32 @@ impl Platform for FakePlatform {
             .push((display_id, exclude_self, max_edge_px, max_bytes));
         let result = self
             .next_screen_image
+            .take()
+            .unwrap_or(Err(ImageReadError::Unavailable));
+        self.finish_image(result)
+    }
+
+    fn pick_photo_image(
+        &mut self,
+        max_edge_px: u32,
+        max_bytes: u64,
+    ) -> Result<Zeroizing<Vec<u8>>, ImageReadError> {
+        self.photo_image_requests.push((max_edge_px, max_bytes));
+        let result = self
+            .next_photo_image
+            .take()
+            .unwrap_or(Err(ImageReadError::Cancelled));
+        self.finish_image(result)
+    }
+
+    fn capture_camera_image(
+        &mut self,
+        max_edge_px: u32,
+        max_bytes: u64,
+    ) -> Result<Zeroizing<Vec<u8>>, ImageReadError> {
+        self.camera_image_requests.push((max_edge_px, max_bytes));
+        let result = self
+            .next_camera_image
             .take()
             .unwrap_or(Err(ImageReadError::Unavailable));
         self.finish_image(result)

@@ -440,7 +440,6 @@ class PlatformChannel {
   }
 
   /// 单次读取有界 PNG，不解析图片内容。
-  // TODO: 接入非 macOS 宿主；缺失端口由宿主回报 unsupported。
   Future<Uint8List> clipboardReadImage({
     required int maxEdgePx,
     required int maxBytes,
@@ -453,8 +452,7 @@ class PlatformChannel {
     throw PlatformException(code: 'failed');
   }
 
-  /// 单次采集有界 PNG，不解析图片内容。
-  // TODO: 接入非 macOS 宿主；缺失端口由宿主回报 unsupported。
+  /// 单次采集桌面屏幕有界 PNG，不解析图片内容。
   Future<Uint8List> captureScreenImage({
     int? displayId,
     required bool excludeSelf,
@@ -464,6 +462,32 @@ class PlatformChannel {
     final bytes = await _methods.invokeMethod<Object?>('captureScreenImage', {
       'displayId': ?displayId,
       'excludeSelf': excludeSelf,
+      'maxEdgePx': maxEdgePx,
+      'maxBytes': maxBytes,
+    });
+    if (bytes is Uint8List) return bytes;
+    throw PlatformException(code: 'failed');
+  }
+
+  /// 单次从系统相册读取有界 PNG，不解析图片内容。
+  Future<Uint8List> pickPhotoImage({
+    required int maxEdgePx,
+    required int maxBytes,
+  }) async {
+    final bytes = await _methods.invokeMethod<Object?>('pickPhotoImage', {
+      'maxEdgePx': maxEdgePx,
+      'maxBytes': maxBytes,
+    });
+    if (bytes is Uint8List) return bytes;
+    throw PlatformException(code: 'failed');
+  }
+
+  /// 单次通过系统相机采集一帧有界灰度 PNG，不解析图片内容。
+  Future<Uint8List> captureCameraImage({
+    required int maxEdgePx,
+    required int maxBytes,
+  }) async {
+    final bytes = await _methods.invokeMethod<Object?>('captureCameraImage', {
       'maxEdgePx': maxEdgePx,
       'maxBytes': maxBytes,
     });

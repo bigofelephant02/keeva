@@ -176,7 +176,7 @@ return image(_that.bytes);case _:
 
 class WorkspaceAttachmentPreviewView_Text extends WorkspaceAttachmentPreviewView {
   const WorkspaceAttachmentPreviewView_Text({required this.content}): super._();
-
+  
 
  final  String content;
 
@@ -242,7 +242,7 @@ as String,
 
 class WorkspaceAttachmentPreviewView_Image extends WorkspaceAttachmentPreviewView {
   const WorkspaceAttachmentPreviewView_Image({required this.bytes}): super._();
-
+  
 
  final  Uint8List bytes;
 

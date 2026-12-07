@@ -48,6 +48,10 @@ flutter {
 dependencies {
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.camera:camera-core:1.4.2")
+    implementation("androidx.camera:camera-camera2:1.4.2")
+    implementation("androidx.camera:camera-lifecycle:1.4.2")
+    implementation("androidx.camera:camera-view:1.4.2")
     implementation("androidx.fragment:fragment-ktx:1.8.5")
     testImplementation("junit:junit:4.13.2")
 }

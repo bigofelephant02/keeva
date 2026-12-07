@@ -188,7 +188,7 @@ return file(_that.field0);case _:
 
 class DiagnosticExportErrorView_NoLogs extends DiagnosticExportErrorView {
   const DiagnosticExportErrorView_NoLogs(): super._();
-
+  
 
 
 
@@ -220,7 +220,7 @@ String toString() {
 
 class DiagnosticExportErrorView_Busy extends DiagnosticExportErrorView {
   const DiagnosticExportErrorView_Busy(): super._();
-
+  
 
 
 
@@ -252,7 +252,7 @@ String toString() {
 
 class DiagnosticExportErrorView_Unavailable extends DiagnosticExportErrorView {
   const DiagnosticExportErrorView_Unavailable(): super._();
-
+  
 
 
 
@@ -284,7 +284,7 @@ String toString() {
 
 class DiagnosticExportErrorView_File extends DiagnosticExportErrorView {
   const DiagnosticExportErrorView_File(this.field0): super._();
-
+  
 
  final  FileErrorView field0;
 
@@ -522,7 +522,7 @@ return failed(_that.field0);case _:
 
 class DiagnosticExportOutcomeView_Succeeded extends DiagnosticExportOutcomeView {
   const DiagnosticExportOutcomeView_Succeeded(): super._();
-
+  
 
 
 
@@ -554,7 +554,7 @@ String toString() {
 
 class DiagnosticExportOutcomeView_Cancelled extends DiagnosticExportOutcomeView {
   const DiagnosticExportOutcomeView_Cancelled(): super._();
-
+  
 
 
 
@@ -586,7 +586,7 @@ String toString() {
 
 class DiagnosticExportOutcomeView_OutcomeUncertain extends DiagnosticExportOutcomeView {
   const DiagnosticExportOutcomeView_OutcomeUncertain(): super._();
-
+  
 
 
 
@@ -618,7 +618,7 @@ String toString() {
 
 class DiagnosticExportOutcomeView_Failed extends DiagnosticExportOutcomeView {
   const DiagnosticExportOutcomeView_Failed(this.field0): super._();
-
+  
 
  final  DiagnosticExportErrorView field0;
 
@@ -681,7 +681,7 @@ as DiagnosticExportErrorView,
 @override
 @pragma('vm:prefer-inline')
 $DiagnosticExportErrorViewCopyWith<$Res> get field0 {
-
+  
   return $DiagnosticExportErrorViewCopyWith<$Res>(_self.field0, (value) {
     return _then(_self.copyWith(field0: value));
   });

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
@@ -40,6 +42,7 @@ void main() {
     WidgetTester t, {
     Size size = const Size(1280, 1000),
     double textScale = 1,
+    TargetPlatform inputPlatform = TargetPlatform.macOS,
     bool nativeDrops = false,
   }) async {
     MockStreamHandlerEventSink? sink;
@@ -48,7 +51,7 @@ void main() {
       api,
       size: size,
       textScale: textScale,
-      inputPlatform: TargetPlatform.macOS,
+      inputPlatform: inputPlatform,
       onNativeEvents: (events) => sink = events,
     );
     if (nativeDrops) {
@@ -136,6 +139,33 @@ void main() {
   ]) {
     testWidgets('W-01 $key 提交原会话和草稿修订', (t) async {
       await openSetup(t);
+      await tapWorkspace(t, key);
+      expect(api.totpRequests, [
+        (
+          source: source,
+          session: 'fixture-session',
+          revision: 'fixture-revision-0',
+          displayId: null,
+        ),
+      ]);
+      expect(api.totpConfirmations, isEmpty);
+      expect(api.updates, isEmpty);
+      await tapWorkspace(t, 'workspace-totp-close');
+    });
+  }
+
+  for (final (key, source) in [
+    ('workspace-totp-mobile-scan', TotpSetupSourceView.cameraImage),
+    ('workspace-totp-mobile-album', TotpSetupSourceView.photoImage),
+  ]) {
+    testWidgets('Android $key 提交原会话和草稿修订', (t) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await openSetup(
+        t,
+        size: const Size(390, 844),
+        inputPlatform: TargetPlatform.android,
+      );
       await tapWorkspace(t, key);
       expect(api.totpRequests, [
         (

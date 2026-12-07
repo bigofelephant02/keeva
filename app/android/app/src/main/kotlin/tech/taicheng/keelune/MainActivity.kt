@@ -1,5 +1,6 @@
 package tech.taicheng.keelune
 
+import android.Manifest
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Intent
@@ -8,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -22,6 +24,9 @@ class MainActivity : FlutterFragmentActivity() {
     private var clipboardController: ClipboardController? = null
     private var systemEventMonitor: SystemEventMonitor? = null
     private var pendingPickerCallback: ((Uri?) -> Unit)? = null
+    private var pendingPhotoCallback: ((Uri?) -> Unit)? = null
+    private var pendingCameraPermissionCallback: ((Boolean) -> Unit)? = null
+    private var pendingCameraCaptureCallback: ((Int, Intent?) -> Unit)? = null
 
     private val pickerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -34,6 +39,30 @@ class MainActivity : FlutterFragmentActivity() {
             null
         }
         callback?.invoke(uri)
+    }
+
+    private val photoPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        val callback = pendingPhotoCallback
+        pendingPhotoCallback = null
+        callback?.invoke(uri)
+    }
+
+    private val cameraPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val callback = pendingCameraPermissionCallback
+        pendingCameraPermissionCallback = null
+        callback?.invoke(granted)
+    }
+
+    private val cameraCaptureLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { activityResult ->
+        val callback = pendingCameraCaptureCallback
+        pendingCameraCaptureCallback = null
+        callback?.invoke(activityResult.resultCode, activityResult.data)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,6 +89,14 @@ class MainActivity : FlutterFragmentActivity() {
         )
         val clipboard = ClipboardController(applicationContext)
         val externalUrl = AndroidExternalUrlOpener(applicationContext)
+        val imageCapture = AndroidImageCaptureService(
+            context = applicationContext,
+            contentResolver = contentResolver,
+            executor = executor,
+            photoPickerLauncher = ::launchPhotoPicker,
+            cameraPermissionLauncher = ::requestCameraPermission,
+            cameraCaptureLauncher = ::launchCameraCapture,
+        )
 
         val handler = PlatformChannelHandler(
             supportDirectoryProvider = { noBackupFilesDir.absolutePath },
@@ -67,6 +104,7 @@ class MainActivity : FlutterFragmentActivity() {
             secureStorePort = secureStore,
             clipboardPort = clipboard,
             externalUrlPort = externalUrl,
+            imageCapturePort = imageCapture,
         )
         val monitor = SystemEventMonitor(applicationContext) { eventName ->
             handler.emitSystemEvent(eventName)
@@ -96,6 +134,50 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    private fun launchPhotoPicker(onUri: (Uri?) -> Unit) {
+        if (pendingPhotoCallback != null) {
+            onUri(null)
+            return
+        }
+        pendingPhotoCallback = onUri
+        try {
+            photoPickerLauncher.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+            )
+        } catch (_: Throwable) {
+            pendingPhotoCallback = null
+            onUri(null)
+        }
+    }
+
+    private fun requestCameraPermission(onResult: (Boolean) -> Unit) {
+        if (pendingCameraPermissionCallback != null) {
+            onResult(false)
+            return
+        }
+        pendingCameraPermissionCallback = onResult
+        try {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        } catch (_: Throwable) {
+            pendingCameraPermissionCallback = null
+            onResult(false)
+        }
+    }
+
+    private fun launchCameraCapture(intent: Intent, onResult: (Int, Intent?) -> Unit) {
+        if (pendingCameraCaptureCallback != null) {
+            onResult(Activity.RESULT_CANCELED, null)
+            return
+        }
+        pendingCameraCaptureCallback = onResult
+        try {
+            cameraCaptureLauncher.launch(intent)
+        } catch (_: Throwable) {
+            pendingCameraCaptureCallback = null
+            onResult(Activity.RESULT_CANCELED, null)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         val keyguard = getSystemService(KeyguardManager::class.java)
@@ -115,6 +197,13 @@ class MainActivity : FlutterFragmentActivity() {
     private fun releaseHostResources() {
         pendingPickerCallback?.invoke(null)
         pendingPickerCallback = null
+        pendingPhotoCallback?.invoke(null)
+        pendingPhotoCallback = null
+        pendingCameraPermissionCallback?.invoke(false)
+        pendingCameraPermissionCallback = null
+        pendingCameraCaptureCallback?.invoke(Activity.RESULT_CANCELED, null)
+        pendingCameraCaptureCallback = null
+        CameraCaptureResultStore.clearAll()
         systemEventMonitor?.close()
         systemEventMonitor = null
         clipboardController?.close()

@@ -105,6 +105,16 @@ pub enum Effect {
         max_edge_px: u32,
         max_bytes: u64,
     },
+    PickPhotoImage {
+        token: Token,
+        max_edge_px: u32,
+        max_bytes: u64,
+    },
+    CaptureCameraImage {
+        token: Token,
+        max_edge_px: u32,
+        max_bytes: u64,
+    },
     OpenUrl {
         token: Token,
         url: String,
@@ -151,6 +161,8 @@ impl Effect {
             Self::ClipboardClearIfToken { .. } => "clipboardClearIfToken",
             Self::ClipboardReadImage { .. } => "clipboardReadImage",
             Self::CaptureScreenImage { .. } => "captureScreenImage",
+            Self::PickPhotoImage { .. } => "pickPhotoImage",
+            Self::CaptureCameraImage { .. } => "captureCameraImage",
             Self::OpenUrl { .. } => "openURL",
             Self::RevealInFileManager { .. } => "revealInFileManager",
             Self::SetMenuItems { .. } => "setMenuItems",
@@ -250,6 +262,14 @@ pub enum Outcome {
         token: Token,
         result: Result<Zeroizing<Vec<u8>>, ImageReadError>,
     },
+    PhotoImagePicked {
+        token: Token,
+        result: Result<Zeroizing<Vec<u8>>, ImageReadError>,
+    },
+    CameraImageCaptured {
+        token: Token,
+        result: Result<Zeroizing<Vec<u8>>, ImageReadError>,
+    },
     UrlOpened {
         token: Token,
         opened: bool,
@@ -325,6 +345,8 @@ impl fmt::Debug for Outcome {
             Self::ClipboardCleared { .. } => "ClipboardCleared",
             Self::ClipboardImageRead { .. } => "ClipboardImageRead",
             Self::ScreenImageCaptured { .. } => "ScreenImageCaptured",
+            Self::PhotoImagePicked { .. } => "PhotoImagePicked",
+            Self::CameraImageCaptured { .. } => "CameraImageCaptured",
             Self::UrlOpened { .. } => "UrlOpened",
             Self::Woke => "Woke",
             Self::WithSystemError { outcome, .. } => return outcome.fmt(f),

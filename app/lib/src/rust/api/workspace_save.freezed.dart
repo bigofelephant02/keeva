@@ -224,7 +224,7 @@ return recentSaveFailed();case _:
 
 class SaveEventView_Failed extends SaveEventView {
   const SaveEventView_Failed({required this.issue}): super._();
-
+  
 
  final  DraftSaveIssueView issue;
 
@@ -290,7 +290,7 @@ as DraftSaveIssueView,
 
 class SaveEventView_Saved extends SaveEventView {
   const SaveEventView_Saved({required this.entryId, required this.groupId}): super._();
-
+  
 
  final  String entryId;
  final  String groupId;
@@ -358,7 +358,7 @@ as String,
 
 class SaveEventView_WebTotpSaved extends SaveEventView {
   const SaveEventView_WebTotpSaved({required this.bindId, required this.entryId, required this.groupId}): super._();
-
+  
 
  final  String bindId;
  final  String entryId;
@@ -428,7 +428,7 @@ as String,
 
 class SaveEventView_StructureSaved extends SaveEventView {
   const SaveEventView_StructureSaved({required this.reference, required this.action, this.entryId, this.groupId}): super._();
-
+  
 
  final  BigInt reference;
  final  StructureActionView action;
@@ -500,7 +500,7 @@ as String?,
 
 class SaveEventView_HistoryDeleted extends SaveEventView {
   const SaveEventView_HistoryDeleted({required this.entryId, required this.versionId}): super._();
-
+  
 
  final  String entryId;
  final  String versionId;
@@ -568,7 +568,7 @@ as String,
 
 class SaveEventView_LibrarySettingsSaved extends SaveEventView {
   const SaveEventView_LibrarySettingsSaved({required this.reference}): super._();
-
+  
 
  final  BigInt reference;
 
@@ -634,7 +634,7 @@ as BigInt,
 
 class SaveEventView_CredentialsSaved extends SaveEventView {
   const SaveEventView_CredentialsSaved({required this.reference}): super._();
-
+  
 
  final  BigInt reference;
 
@@ -700,7 +700,7 @@ as BigInt,
 
 class SaveEventView_CredentialKeyFilePicked extends SaveEventView {
   const SaveEventView_CredentialKeyFilePicked({required this.selection}): super._();
-
+  
 
  final  CredentialKeyFileSelectionView selection;
 
@@ -766,7 +766,7 @@ as CredentialKeyFileSelectionView,
 
 class SaveEventView_CredentialKeyFileFailed extends SaveEventView {
   const SaveEventView_CredentialKeyFileFailed({required this.issue}): super._();
-
+  
 
  final  DraftSaveIssueView issue;
 
@@ -832,7 +832,7 @@ as DraftSaveIssueView,
 
 class SaveEventView_RecentSaveFailed extends SaveEventView {
   const SaveEventView_RecentSaveFailed(): super._();
-
+  
 
 
 

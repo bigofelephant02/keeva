@@ -493,6 +493,10 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
           }
         }
       }
+    case "pickPhotoImage":
+      result(FlutterError(code: "unsupported", message: nil, details: nil))
+    case "captureCameraImage":
+      result(FlutterError(code: "unsupported", message: nil, details: nil))
     case "clipboardWrite":
       guard let text = args["text"] as? String, let concealed = args["concealed"] as? Bool
       else { return result(invalid()) }

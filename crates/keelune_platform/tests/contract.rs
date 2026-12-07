@@ -142,6 +142,16 @@ fn capability_inventory_matches_effects() {
             max_edge_px: 3072,
             max_bytes: 8_388_608,
         },
+        PickPhotoImage {
+            token,
+            max_edge_px: 4096,
+            max_bytes: 10_485_760,
+        },
+        CaptureCameraImage {
+            token,
+            max_edge_px: 2560,
+            max_bytes: 10_485_760,
+        },
         OpenUrl {
             token,
             url: String::new(),
@@ -459,6 +469,22 @@ fn image_capabilities_have_the_exact_inventory_names() {
                 max_bytes: 8_388_608,
             },
             "captureScreenImage",
+        ),
+        (
+            Effect::PickPhotoImage {
+                token: 9,
+                max_edge_px: 4096,
+                max_bytes: 10_485_760,
+            },
+            "pickPhotoImage",
+        ),
+        (
+            Effect::CaptureCameraImage {
+                token: 10,
+                max_edge_px: 2560,
+                max_bytes: 10_485_760,
+            },
+            "captureCameraImage",
         ),
     ] {
         assert!(CAPABILITIES.contains(&name));

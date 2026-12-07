@@ -61,6 +61,18 @@ pub trait Platform {
         max_edge_px: u32,
         max_bytes: u64,
     ) -> Result<Zeroizing<Vec<u8>>, ImageReadError>;
+    /// Picks one photo from the system photo library as PNG within the supplied size bounds.
+    fn pick_photo_image(
+        &mut self,
+        max_edge_px: u32,
+        max_bytes: u64,
+    ) -> Result<Zeroizing<Vec<u8>>, ImageReadError>;
+    /// Captures one camera frame as grayscale PNG within the supplied size bounds.
+    fn capture_camera_image(
+        &mut self,
+        max_edge_px: u32,
+        max_bytes: u64,
+    ) -> Result<Zeroizing<Vec<u8>>, ImageReadError>;
     fn set_menu_items(&mut self, items: &[MenuItemState]);
     fn set_status_item(&mut self, item: Option<&StatusItem>);
     fn activate_window(&mut self);
@@ -242,6 +254,24 @@ pub fn execute_effect(
                 platform.capture_screen_image(display_id, exclude_self, max_edge_px, max_bytes);
             let failed = result.is_err();
             (Outcome::ScreenImageCaptured { token, result }, failed)
+        }
+        Effect::PickPhotoImage {
+            token,
+            max_edge_px,
+            max_bytes,
+        } => {
+            let result = platform.pick_photo_image(max_edge_px, max_bytes);
+            let failed = result.is_err();
+            (Outcome::PhotoImagePicked { token, result }, failed)
+        }
+        Effect::CaptureCameraImage {
+            token,
+            max_edge_px,
+            max_bytes,
+        } => {
+            let result = platform.capture_camera_image(max_edge_px, max_bytes);
+            let failed = result.is_err();
+            (Outcome::CameraImageCaptured { token, result }, failed)
         }
         Effect::OpenUrl { token, url } => (
             Outcome::UrlOpened {

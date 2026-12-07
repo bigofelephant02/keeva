@@ -188,7 +188,7 @@ return readFailed(_that.error);case _:
 
 class DraftAttachmentStatusView_Accepted extends DraftAttachmentStatusView {
   const DraftAttachmentStatusView_Accepted({required this.draft}): super._();
-
+  
 
  final  DraftView draft;
 
@@ -254,7 +254,7 @@ as DraftView,
 
 class DraftAttachmentStatusView_ConfirmReplacement extends DraftAttachmentStatusView {
   const DraftAttachmentStatusView_ConfirmReplacement({required this.token, required this.name}): super._();
-
+  
 
  final  BigInt token;
  final  String name;
@@ -322,7 +322,7 @@ as String,
 
 class DraftAttachmentStatusView_Rejected extends DraftAttachmentStatusView {
   const DraftAttachmentStatusView_Rejected({required this.issue}): super._();
-
+  
 
  final  DraftIssueView issue;
 
@@ -388,7 +388,7 @@ as DraftIssueView,
 
 class DraftAttachmentStatusView_ReadFailed extends DraftAttachmentStatusView {
   const DraftAttachmentStatusView_ReadFailed({required this.error}): super._();
-
+  
 
  final  FileErrorView error;
 
@@ -620,7 +620,7 @@ return failed(_that.source,_that.error);case _:
 
 class TotpSetupStatusView_Preview extends TotpSetupStatusView {
   const TotpSetupStatusView_Preview({required this.preview}): super._();
-
+  
 
  final  TotpPreviewView preview;
 
@@ -686,7 +686,7 @@ as TotpPreviewView,
 
 class TotpSetupStatusView_Cancelled extends TotpSetupStatusView {
   const TotpSetupStatusView_Cancelled(): super._();
-
+  
 
 
 
@@ -718,7 +718,7 @@ String toString() {
 
 class TotpSetupStatusView_Failed extends TotpSetupStatusView {
   const TotpSetupStatusView_Failed({required this.source, required this.error}): super._();
-
+  
 
  final  TotpSetupSourceView source;
  final  TotpSetupErrorView error;

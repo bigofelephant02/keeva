@@ -56,6 +56,8 @@ class PlatformChannelHandlerTest {
             "clipboardWrite",
             "clipboardClearIfToken",
             "clipboardReadImage",
+            "pickPhotoImage",
+            "captureCameraImage",
             "captureScreenImage",
             "setMenuItems",
             "setStatusItem",
@@ -146,6 +148,25 @@ class PlatformChannelHandlerTest {
         val fakeUrl = object : ExternalUrlPort {
             override fun open(url: String): Boolean = url.startsWith("https://")
         }
+        val fakeImages = object : ImageCapturePort {
+            override fun pickPhotoImage(
+                maxEdgePx: Int,
+                maxBytes: Long,
+                callback: (Result<ByteArray>) -> Unit,
+            ) = callback(Result.success(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)))
+
+            override fun captureCameraImage(
+                maxEdgePx: Int,
+                maxBytes: Long,
+                callback: (Result<ByteArray>) -> Unit,
+            ) = callback(Result.failure(ImageReadException("permissionDenied")))
+
+            override fun clipboardReadImage(
+                maxEdgePx: Int,
+                maxBytes: Long,
+                callback: (Result<ByteArray>) -> Unit,
+            ) = callback(Result.failure(ImageReadException("empty")))
+        }
 
         val handler = PlatformChannelHandler(
             supportDirectoryProvider = { "/synthetic" },
@@ -153,6 +174,7 @@ class PlatformChannelHandlerTest {
             secureStorePort = fakeStore,
             clipboardPort = fakeClipboard,
             externalUrlPort = fakeUrl,
+            imageCapturePort = fakeImages,
         )
 
         assertEquals(
@@ -186,6 +208,24 @@ class PlatformChannelHandlerTest {
         assertEquals(
             DispatchResult.Success(false),
             dispatchSync(handler, "openURL", mapOf("url" to "file:///etc/passwd")),
+        )
+        val pickedPhoto = dispatchSync(
+            handler,
+            "pickPhotoImage",
+            mapOf("maxEdgePx" to 2560, "maxBytes" to 1024),
+        ) as DispatchResult.Success
+        assertTrue((pickedPhoto.value as ByteArray).contentEquals(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)))
+        assertEquals(
+            DispatchResult.Error("permissionDenied"),
+            dispatchSync(handler, "captureCameraImage", mapOf("maxEdgePx" to 2560, "maxBytes" to 1024)),
+        )
+        assertEquals(
+            DispatchResult.Error("empty"),
+            dispatchSync(handler, "clipboardReadImage", mapOf("maxEdgePx" to 4096, "maxBytes" to 1024)),
+        )
+        assertEquals(
+            DispatchResult.Error("failed"),
+            dispatchSync(handler, "pickPhotoImage", mapOf("maxEdgePx" to 0, "maxBytes" to 1024)),
         )
     }
 

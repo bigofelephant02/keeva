@@ -487,6 +487,16 @@ pub enum EffectView {
         max_edge_px: u32,
         max_bytes: u64,
     },
+    PickPhotoImage {
+        token: u64,
+        max_edge_px: u32,
+        max_bytes: u64,
+    },
+    CaptureCameraImage {
+        token: u64,
+        max_edge_px: u32,
+        max_bytes: u64,
+    },
     ClipboardWrite {
         token: u64,
         text: String,
@@ -621,6 +631,24 @@ impl From<Effect> for EffectView {
                 token,
                 display_id,
                 exclude_self,
+                max_edge_px,
+                max_bytes,
+            },
+            Effect::PickPhotoImage {
+                token,
+                max_edge_px,
+                max_bytes,
+            } => Self::PickPhotoImage {
+                token,
+                max_edge_px,
+                max_bytes,
+            },
+            Effect::CaptureCameraImage {
+                token,
+                max_edge_px,
+                max_bytes,
+            } => Self::CaptureCameraImage {
+                token,
                 max_edge_px,
                 max_bytes,
             },
@@ -811,6 +839,18 @@ pub enum OutcomeInput {
         system_error: Option<SystemErrorView>,
     },
     ScreenImageCaptured {
+        token: u64,
+        bytes: Option<Vec<u8>>,
+        error: Option<ImageReadErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    PhotoImagePicked {
+        token: u64,
+        bytes: Option<Vec<u8>>,
+        error: Option<ImageReadErrorView>,
+        system_error: Option<SystemErrorView>,
+    },
+    CameraImageCaptured {
         token: u64,
         bytes: Option<Vec<u8>>,
         error: Option<ImageReadErrorView>,
@@ -1039,6 +1079,22 @@ impl From<OutcomeInput> for Outcome {
                 system_error,
             } => image_receipt(bytes, error, system_error, |result| {
                 Self::ScreenImageCaptured { token, result }
+            }),
+            OutcomeInput::PhotoImagePicked {
+                token,
+                bytes,
+                error,
+                system_error,
+            } => image_receipt(bytes, error, system_error, |result| {
+                Self::PhotoImagePicked { token, result }
+            }),
+            OutcomeInput::CameraImageCaptured {
+                token,
+                bytes,
+                error,
+                system_error,
+            } => image_receipt(bytes, error, system_error, |result| {
+                Self::CameraImageCaptured { token, result }
             }),
             OutcomeInput::ClipboardWritten {
                 token,
