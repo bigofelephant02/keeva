@@ -21,6 +21,7 @@
 | [自动填充设计](features/autofill.md) | Chrome 自动填充协议、网址匹配、状态机与分层接口 |
 | [诊断日志设计](features/diagnostic-logging.md) | 本地记录、脱敏、轮转、导出和故障验证 |
 | [Android 宿主设计](features/android-host.md) | Android 14+ 宿主规划、能力映射、SAF 边界与构建门禁 |
+| [远端来源设计](features/remote-sources.md) | Dropbox 与 WebDAV 远端密码库架构、契约、实施切片与分层测试计划 |
 | [窗口与安全区](ui.md#窗口与安全区)、[系统菜单](ui.md#macos-系统菜单)、[常驻菜单与关窗](ui.md#常驻菜单与关窗) | 桌面和手机走查、命令与快捷键状态、关窗和退出 |
 | [统一 H5](../design/keelune-review.html)、[设计稿说明](design/README.md) | 跨页设计稿与走查路径 |
 | [iOS 间距参考](design/ios-spacing.md) | 手机布局与间距的设计参考 |

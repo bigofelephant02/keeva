@@ -5,6 +5,8 @@
 产品范围见 [产品清单](product.md)。界面规范见 [UI 标准](ui.md)。设计如何落实到每次提交，见 [规范索引](README.md)。
 
 欢迎与解锁的目标接口见[解锁页接口设计](features/unlock.md)。[能力清单](#能力清单)已登记 Chrome 自动填充所用的平台操作。各操作在通信流程中的职责见[自动填充设计](features/autofill.md#3-平台原子能力)。Android 14+ 宿主规划与 SAF 边界见[Android 宿主设计](features/android-host.md)。
+Dropbox 与 WebDAV 远端来源设计见[远端来源设计](features/remote-sources.md)。
+该设计包含共享 Rust 传输层与实施计划。
 
 ## 第一原则的目标：UI 可替换，平台可扩展
 
@@ -73,6 +75,7 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | 菜单与退出 | `setMenuItems` 应用 Rust 返回的菜单状态。宿主上报 `menuSelected`、菜单打开、快捷键和 `requestClose(requestId, scope)`。`requestApplicationTermination` 向系统提交退出请求。 |
 | 系统事件 | 宿主上报锁屏、睡眠、唤醒、激活和失活。`fileDropped` 只上报文件的不透明句柄，不接收目录。 |
 | 外部打开 | `openURL` 只接受 `http` 和 `https`。`revealInFileManager` 显示并选中文件。引用解析在后台执行。 |
+| 交互式网页授权 | `openWebAuth(authUrl, callbackScheme)` 启动系统网页授权。回执含最终回调地址、取消或失败。macOS 与 iOS 使用 `ASWebAuthenticationSession`。Android 使用 Custom Tabs 与自定义协议回调。平台不解析或存储令牌，不持有账户状态。当前仅登记设计，代码尚未接通。 |
 
 新增能力要先更新本清单。双向核对清单、Swift 和 Dart 的通道方法；新增原生宿主（如 Android Kotlin）时须同步纳入同一双向通道核对。
 
@@ -117,6 +120,60 @@ iOS 17.0+ 与 Android 14+ 尚无宿主。
 [诊断日志](features/diagnostic-logging.md)已接入应用设置。Rust 管理持久开关、本地文件、轮转、导出快照和清除。Flutter 转发回执并呈现开关与动作可用性。平台在失败回执中提供错误分类，可附白名单系统错误域和数字错误码。例：文件访问可映射 Cocoa、POSIX，身份验证可映射 LocalAuthentication 和 OSStatus。白名单使用枚举。未知域保留通用分类，不传原始域名或异常文本。系统错误对象、路径、书签及访问令牌不得写入日志。
 
 应用支持目录和独占新文件使用已有能力。扩展错误回执时核对 Swift、Dart 和 Rust 类型并更新合约测试。此设计不增加平台写日志、读日志或清理日志的业务端口。
+
+### 远端密码库与共享 Rust 传输层
+
+以下接口是待实现设计。
+当前尚无远端传输产品代码。
+
+**共享 Rust 传输。** `keelune_core` 发出 `Effect::HttpRequest { token, request }`。
+该指令的 `capability_name()` 返回 `None`。
+它采用 `WakeAt` 的内部指令模式。
+HTTP 不进入 Swift、Kotlin 或 Dart 平台通道。
+Core 保持同步，不持有网络栈或套接字。
+假传输回执可确定性验证业务流程。
+
+**跨语言隔离。** `keelune_facade` 拦截 HTTP 指令。
+`pending_http` 在 Rust 内存中保留请求。
+请求头和密文体使用 `Zeroizing`。
+Flutter 只收到 `EffectView::RunHttpTask { token, mutating }`。
+`EffectHost` 只转发不透明任务标识。
+变更请求先调用同步 `claimEffect(token)`。
+随后调用异步 `run_http_task(token, now_ms)`。
+该函数在后台工作线程执行请求。
+传输期间不持有 Core 状态锁。
+响应以 `Outcome::HttpResponse` 返回 Core。
+Core 判定后续状态与撤销结果。
+请求 URL、令牌与密文体不跨越 Dart FFI。
+
+**传输安全。** 共享传输使用系统证书校验器。
+实现采用 `rustls-platform-verifier`。
+macOS 使用 Security.framework 系统信任。
+Android 使用 TrustManager 系统信任。
+TLS 最低版本为 1.2。
+初始请求与每次重定向均只允许 HTTPS。
+重定向最多五跳。
+跨源重定向剥离 `Authorization`。
+请求携带 `Accept-Encoding: identity`。
+该请求头不保证服务端返回强 `ETag`。
+Rust 仍须校验强 `ETag` 与条件写入能力。
+下载逐段检查 `MAX_DATABASE_BYTES` 上限。
+该上限当前为 32 MiB。
+连接与请求均设置超时。
+
+**连接与清理。** 非敏感元数据存于 `connections-v1.json`。
+该文件采用 `0o600` 原子写入。
+加载损坏时停止清理，不能当作空连接集。
+凭据使用 `WhenUnlockedThisDeviceOnly` 安全存储。
+`finish_sweep` 保留有效及在途连接的账户。
+它不能误删远端连接凭据。
+
+**诊断边界。** 后续扩展 `SystemErrorDomain`。
+网络分类只允许白名单，如 `Http` 与 `Tls`。
+分类可附数字状态码。
+日志禁止 URL、路径、请求头、令牌与正文。
+
+详细接口与门禁见[远端来源设计](features/remote-sources.md)。
 
 ### 禁止出现在平台层的内容
 
