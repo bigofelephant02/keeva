@@ -4,7 +4,7 @@
 
 产品范围见 [产品清单](product.md)。界面规范见 [UI 标准](ui.md)。设计如何落实到每次提交，见 [规范索引](README.md)。
 
-欢迎与解锁的目标接口见[解锁页接口设计](features/unlock.md)。[能力清单](#能力清单)已登记 Chrome 自动填充所用的平台操作。各操作在通信流程中的职责见[自动填充设计](features/autofill.md#3-平台原子能力)。
+欢迎与解锁的目标接口见[解锁页接口设计](features/unlock.md)。[能力清单](#能力清单)已登记 Chrome 自动填充所用的平台操作。各操作在通信流程中的职责见[自动填充设计](features/autofill.md#3-平台原子能力)。Android 14+ 宿主规划与 SAF 边界见[Android 宿主设计](features/android-host.md)。
 
 ## 第一原则的目标：UI 可替换，平台可扩展
 
@@ -53,14 +53,14 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | 能力组 | 原子操作 |
 | --- | --- |
 | 文件选择 | `pickOpenFile` 返回文件引用。`pickSaveFile` 返回临时保存授权，不创建文件。回执提供系统显示名 `displayName`。宿主和界面不从路径解析显示名。 |
-| 应用目录 | `applicationSupportDirectory` 返回应用的系统支持目录。 |
+| 应用目录 | `applicationSupportDirectory` 返回应用的系统支持目录。Android 映射为 `noBackupFilesDir`（不随系统云备份迁移，且 `allowBackup="false"`）。 |
 | 本地进程通信 | `localIpcListen(endpoint)` 和 `localIpcStop(endpoint)` 启停本地监听。`localIpcSend(connectionId, bytes)` 发送一帧。`localIpcClose(connectionId)` 关闭连接。双方核验对端用户、签名、团队和程序标识。macOS 还核验对端的沙箱权限和 `$(TeamIdentifierPrefix)keelune` 应用组。宿主报告 `localIpcConnected(connectionId, peer)`、`localIpcMessage(connectionId, bytes)` 和 `localIpcDisconnected(connectionId)`。 |
 | 文件引用与拖入 | `createReference` 为拖入句柄签发引用。`releaseReference` 释放引用。`discardHandle` 归还未消费的拖入句柄。 |
-| 文件读写 | `readFile(ref, maxBytes)` 在同一打开对象上限量读取并取得文件身份。回执包含字节、身份和可写状态。平台在返回前关闭文件并结束访问。`atomicReplace(ref, bytes)` 在同卷暂存、同步并原子替换，保留原权限。同步父目录后返回新文件身份。macOS 对候选执行 `F_FULLFSYNC`。 |
-| 新文件 | `writeNewFile(grant, bytes)` 使用临时授权原子创建并同步文件。目标已存在时拒绝写入。成功后返回持久引用、身份和显示名。新建库和导出附件共用此操作。`discardSaveGrant(grant)` 释放未消费的授权。 |
-| 安全存储 | `keychainPut` 按传入的访问策略存储字节。`biometryCurrentSet` 要求当前生物识别集合。重新登记失效的生物识别条目时，按需先删后写。`whenUnlockedThisDeviceOnly` 要求设备已解锁。该策略只存于本机，同一策略下原子更新现有条目。`keychainGet` 按系统策略读取。空提示语禁止认证界面。非空提示语用于调用方明确请求的认证。`keychainDelete` 删除指定条目。`keychainList` 只列出本应用条目的键，不读内容或触发验证。 |
+| 文件读写 | `readFile(ref, maxBytes)` 在同一打开对象上限量读取并取得文件身份。回执包含字节、身份和可写状态。平台在返回前关闭文件并结束访问。`atomicReplace(ref, bytes)` 在同卷暂存、同步并原子替换，保留原权限。同步父目录后返回新文件身份。macOS 对候选执行 `F_FULLFSYNC`。Android SAF 单文件句柄无父目录写权限，改用 `ParcelFileDescriptor` 写入加 `fd.sync()`（非原子替换边界见[Android 宿主设计](features/android-host.md#42-非原子写入边界与保护)）。 |
+| 新文件 | `writeNewFile(grant, bytes)` 使用临时授权原子创建并同步文件。目标已存在时拒绝写入。成功后返回持久引用、身份和显示名。新建库和导出附件共用此操作。`discardSaveGrant(grant)` 释放未消费的授权。Android `ACTION_CREATE_DOCUMENT` 会立即创建 0 字节占位文件：`writeNewFile` 须核对长度仍为 0，`discardSaveGrant` 须删除未使用的空文件。 |
+| 安全存储 | `keychainPut` 按传入的访问策略存储字节。`biometryCurrentSet` 要求当前生物识别集合。重新登记失效的生物识别条目时，按需先删后写。`whenUnlockedThisDeviceOnly` 要求设备已解锁。该策略只存于本机，同一策略下原子更新现有条目。`keychainGet` 按系统策略读取。空提示语禁止认证界面。非空提示语用于调用方明确请求的认证。`keychainDelete` 删除指定条目。`keychainList` 只列出本应用条目的键，不读内容或触发验证。Android 对 `biometryCurrentSet` 采用 `AndroidKeyStore` 非对称封装（公钥加密无需认证弹窗，私钥经 `BiometricPrompt.CryptoObject` 解密），对 `whenUnlockedThisDeviceOnly` 采用 AES-256-GCM，密文存放在 `noBackupFilesDir`。 |
 | 身份验证 | `biometricCapability` 查询当前可用方式，不发起验证。 |
-| 剪贴板 | `clipboardWrite(text, concealed)` 返回所有权标识。敏感写入只留在本机。`clipboardClearIfToken(token)` 只清除所有权标识仍匹配的内容。宿主按原请求回报已清除、所有者已变化或平台失败。新增 `clipboardReadImage(maxEdgePx, maxBytes)` 单次读取图片并返回有界 PNG；转换前核对图像尺寸，拒绝超过边长或字节预算的内容；区分无图片、超限与系统失败，不识别二维码。 |
+| 剪贴板 | `clipboardWrite(text, concealed)` 返回所有权标识。敏感写入只留在本机（Android 附加 `EXTRA_IS_SENSITIVE`）。`clipboardClearIfToken(token)` 只清除所有权标识仍匹配的内容。宿主按原请求回报已清除、所有者已变化或平台失败。新增 `clipboardReadImage(maxEdgePx, maxBytes)` 单次读取图片并返回有界 PNG；转换前核对图像尺寸，拒绝超过边长或字节预算的内容；区分无图片、超限与系统失败，不识别二维码。 |
 | 屏幕采集 | 新增 `captureScreenImage(displayId, excludeSelf, maxEdgePx, maxBytes)`。macOS 15.0+ 使用 `SCScreenshotManager.captureImage` 采集一帧。`displayId` 指定显示器；为空时取活跃窗口所在屏幕，无活跃窗口时取首个可用显示器。`excludeSelf` 只排除本进程窗口。输出有界灰度 PNG；区分未授权、取消、无屏幕、超限与失败。不持续录制，不识别二维码。 |
 | 系统安全输入（仅 UI 通道） | `setSecureInputActive(active)` 只上报本窗口是否有可编辑的敏感框获焦。macOS 在应用活跃且该窗口为可见的关键窗口时调用 `EnableSecureEventInput`。退出条件成立时配对调用 `DisableSecureEventInput`。未接入此能力的平台不发送请求。 |
 | 桌面窗口 | `openWindow(main, id, title)` 打开附加窗口。相同标识的窗口已打开时，将它置前。`closeWindow` 关闭调用方的附加窗口。宿主在销毁窗口引擎前通知 `windowWillClose`。 |
@@ -73,13 +73,15 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | 系统事件 | 宿主上报锁屏、睡眠、唤醒、激活和失活。`fileDropped` 只上报文件的不透明句柄，不接收目录。 |
 | 外部打开 | `openURL` 只接受 `http` 和 `https`。`revealInFileManager` 显示并选中文件。引用解析在后台执行。 |
 
-新增能力要先更新本清单。双向核对清单、Swift 和 Dart 的通道方法。
+新增能力要先更新本清单。双向核对清单、Swift 和 Dart 的通道方法；新增原生宿主（如 Android Kotlin）时须同步纳入同一双向通道核对。
 
 ### 验证码采集与共享模块
 
-验证码采集设计已批准，见 [#1](https://github.com/iamdennisme/keelune/issues/1)。
-新增图片与屏幕能力尚未接通。
-登记接口不代表真实系统验收通过。
+验证码采集与网页绑定已实现。
+自动门禁已通过，见 [#1](https://github.com/iamdennisme/keelune/issues/1)。
+macOS 15.0+ 图片剪贴板读取已接通。
+macOS 15.0+ 单帧屏幕采集已接通。
+真实权限、多屏与独立客户端待人工验收。
 
 所有图片入口使用 Rust `totp::qr`。
 Rust 检查格式、像素、内存与字节预算。
@@ -105,7 +107,7 @@ iOS 17.0+ 与 Android 14+ 尚无宿主。
 **保存合同。** Rust 在替换前通过 `readFile` 核对原件身份和内容哈希。核对一致才请求 `atomicReplace`。Rust 读回并验证候选后才报告成功。核对发现外改时停止写入，并保留草稿。用户可复制修改，再选择重新加载或放弃。
 
 > [!WARNING]
-> 核对与替换不是同一个原子操作。其他进程若在两步之间写入，Keelune 可能覆盖其修改。读回验证不能发现已被覆盖的写入。
+> 核对与替换不是同一个原子操作。其他进程若在两步之间写入，Keelune 可能覆盖其修改。读回验证不能发现已被覆盖的写入。Android SAF 原地写入还存在断电或进程被杀导致截断的风险，详见[Android 宿主设计](features/android-host.md#42-非原子写入边界与保护)。
 
 **关闭与退出。** Rust 根据请求范围、草稿与在途保存返回 `Allow`、`Confirm` 或 `Saving`。用户选择继续编辑或保存失败时，宿主回报取消。保存须等待读回验证。宿主按原请求标识完成系统回执。同一请求只完成一次。回复故障或超时应取消本次请求，不得把未知结果当成放行。宿主超时时上报 `closeRequestCancelled` 和原请求标识。放行关闭主窗口时锁定当前库。关闭附加窗口只结束该窗口的展示。仅在批准退出后执行 `shutdown`。
 
