@@ -937,4 +937,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AppSettingsPage), findsNothing);
   });
+
+  testWidgets('紧凑宽度设置二级详情页返回按钮简短且标题居中对称', (tester) async {
+    api.unlocked = true;
+    await pump(
+      tester,
+      pushSettings: true,
+      size: const Size(390, 844),
+      platform: TargetPlatform.android,
+    );
+    await select(tester, 'appearance');
+    expect(
+      find.descendant(of: keyed('settings-back'), matching: find.text('返回')),
+      findsOneWidget,
+    );
+    final title = tester.widget<Text>(
+      find.descendant(
+        of: keyed('settings-detail-appearance'),
+        matching: find.byType(Text),
+      ),
+    );
+    expect(title.textAlign, TextAlign.center);
+  });
 }

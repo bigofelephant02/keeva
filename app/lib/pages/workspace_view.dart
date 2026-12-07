@@ -815,7 +815,13 @@ class _WorkspaceState extends State<Workspace> {
                           backgroundColor: ui.liquid
                               ? Colors.transparent
                               : ui.colors.surface,
-                          drawerScrimColor: ui.colors.scrim,
+                          drawerScrimColor:
+                              Theme.of(context).brightness == Brightness.light
+                              ? Color.alphaBlend(
+                                  ui.colors.scrim,
+                                  ui.colors.scrim,
+                                )
+                              : ui.colors.scrim,
                           onDrawerChanged: (opened) {
                             if (!opened) _dismissVaultInfo?.call();
                           },

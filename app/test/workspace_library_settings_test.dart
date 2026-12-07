@@ -353,4 +353,14 @@ void main() {
     expect(api.reloaded, ['fixture-session']);
     expect(api.settingsEdits, isEmpty);
   });
+
+  testWidgets('库名为空时常规设置输入框显示「未设置名称」占位提示', (t) async {
+    api.name = '';
+    await mountLibrarySettings(t, api);
+    final nameField = t.widget<KInputSurface>(
+      settingsKey('library-settings-name'),
+    );
+    expect(nameField.hint, '未设置名称');
+    expect(find.text('未设置名称'), findsOneWidget);
+  });
 }

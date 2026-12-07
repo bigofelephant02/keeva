@@ -234,12 +234,6 @@ class _KInputSurfaceState extends State<KInputSurface> {
       key: const Key('k-input-surface'),
       height: growing ? null : extent,
       constraints: growing ? BoxConstraints(minHeight: extent) : null,
-      foregroundDecoration: inline
-          ? BoxDecoration(
-              border: focused || widget.error ? outline : null,
-              borderRadius: radius,
-            )
-          : null,
       decoration: inline
           ? null
           : BoxDecoration(
@@ -362,6 +356,38 @@ class _KInputSurfaceState extends State<KInputSurface> {
           )
         : field;
 
+    if (inline) {
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          surface,
+          if (focused || widget.error)
+            Positioned.fill(
+              left: -KSpace.xs,
+              top: -KSpace.xs,
+              right: -KSpace.xs,
+              bottom: -KSpace.xs,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: outline,
+                    borderRadius: radius,
+                    boxShadow: !hc && focused
+                        ? [
+                            KShadow.fieldFocus.resolve(
+                              color.withValues(
+                                alpha: KStateOpacity.fieldFocusShadow,
+                              ),
+                            ),
+                          ]
+                        : null,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,

@@ -634,7 +634,7 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
             '从相册选图',
             key: const Key('workspace-totp-mobile-album'),
             focusNode: _albumFocus,
-            glyph: Glyph.paperclip,
+            glyph: Glyph.folder,
             kind: KButtonKind.tonal,
             layout: KButtonLayout.form,
             onPressed: _canRead ? _pickPhoto : null,
@@ -748,33 +748,35 @@ class _DraftTotpSetupDialogState extends State<_DraftTotpSetupDialog>
         closeKey: const Key('workspace-totp-close'),
         onClose: _close,
         focusClose: true,
-        footer: Wrap(
-          alignment: WrapAlignment.end,
-          spacing: KSpace.sm,
-          runSpacing: KSpace.sm,
-          children: [
-            KButton('取消', capsule: true, onPressed: _close),
-            if (preview != null)
-              KButton(
-                preview.replacesExisting ? '更换' : '添加',
-                key: const Key('workspace-totp-confirm'),
-                focusNode: _confirmFocus,
-                kind: KButtonKind.primary,
-                capsule: true,
-                onPressed: _busy || _remainingMs <= 0 ? null : _confirm,
-              )
-            else if (_manual)
-              KButton(
-                '预览',
-                key: const Key('workspace-totp-manual-preview'),
-                kind: KButtonKind.primary,
-                capsule: true,
-                onPressed: _busy || _input.text.trim().isEmpty
-                    ? null
-                    : _previewManual,
+        footer: compact && preview == null && !_manual
+            ? null
+            : Wrap(
+                alignment: WrapAlignment.end,
+                spacing: KSpace.sm,
+                runSpacing: KSpace.sm,
+                children: [
+                  KButton('取消', capsule: true, onPressed: _close),
+                  if (preview != null)
+                    KButton(
+                      preview.replacesExisting ? '更换' : '添加',
+                      key: const Key('workspace-totp-confirm'),
+                      focusNode: _confirmFocus,
+                      kind: KButtonKind.primary,
+                      capsule: true,
+                      onPressed: _busy || _remainingMs <= 0 ? null : _confirm,
+                    )
+                  else if (_manual)
+                    KButton(
+                      '预览',
+                      key: const Key('workspace-totp-manual-preview'),
+                      kind: KButtonKind.primary,
+                      capsule: true,
+                      onPressed: _busy || _input.text.trim().isEmpty
+                          ? null
+                          : _previewManual,
+                    ),
+                ],
               ),
-          ],
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: KSpace.md,

@@ -699,7 +699,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                   children: [
                     if (showBack) ...[
                       KButton(
-                        '返回设置',
+                        compact ? '返回' : '返回设置',
                         key: const Key('settings-back'),
                         kind: KButtonKind.quiet,
                         glyph: Glyph.back,
@@ -716,6 +716,11 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                           header: true,
                           child: Text(
                             _selected.title,
+                            textAlign: compact && showBack
+                                ? TextAlign.center
+                                : TextAlign.start,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: ui.style(KTypeTokens.settingsTitle),
                           ),
                         ),
@@ -739,6 +744,9 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                         glyph: Glyph.close,
                         onPressed: _settingsBusy ? null : _leaveRoute,
                       ),
+                    ] else if (compact && showBack) ...[
+                      const SizedBox(width: KSpace.sm),
+                      SizedBox(width: ui.actionExtent),
                     ],
                   ],
                 ),
@@ -1042,7 +1050,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
         KSelectRow(
           key: const Key('settings-clipboard-time'),
           fill: Colors.transparent,
-          title: '清除从本应用复制的敏感内容',
+          title: '清除复制的敏感内容',
           value: _settings.clipboardTimeout,
           options: _clipboardOptions,
           onChanged: (timeout) {

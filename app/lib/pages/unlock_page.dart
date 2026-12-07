@@ -458,6 +458,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     );
     return _AccessCard(
       reserveKeyboardToast: true,
+      reserveTopAction: ui.touch,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -556,8 +557,8 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               onPressed: canUnlock ? _unlock : null,
             ),
             // §2.5：已配置时显示，主密码入口始终保留。
-            // 宽屏指针模式下未配置时仅隐藏仍占位，避免多库切换跳动；紧凑/触屏端直接移除避免底部大块空白。
-            if (compact || ui.touch) ...[
+            // 宽屏指针模式下未配置时仅隐藏仍占位，避免多库切换跳动；紧凑宽度直接移除避免底部大块空白。
+            if (compact) ...[
               if (quick != null) ...[
                 const SizedBox(height: KSpace.md),
                 quickButton,
@@ -872,10 +873,15 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
 
 /// 库入口表单共用宽度与可滚动区域。
 class _AccessCard extends StatelessWidget {
-  const _AccessCard({required this.child, this.reserveKeyboardToast = false});
+  const _AccessCard({
+    required this.child,
+    this.reserveKeyboardToast = false,
+    this.reserveTopAction = false,
+  });
 
   final Widget child;
   final bool reserveKeyboardToast;
+  final bool reserveTopAction;
 
   @override
   Widget build(BuildContext context) {
@@ -891,13 +897,16 @@ class _AccessCard extends StatelessWidget {
     );
     // Reserve the same space before and after feedback to keep the form still.
     final keyboardToast = reserveKeyboardToast && ui.touch && keyboardOpen;
+    final topSafe = reserveTopAction
+        ? chrome.top + KSpace.sm + ui.actionExtent + KSpace.sm
+        : chrome.top;
     final bottomSafe = keyboardToast
         ? KStatusToast.bottomClearance(context)
         : chrome.bottom;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         chrome.left,
-        chrome.top,
+        topSafe,
         chrome.right,
         bottomSafe,
       ),
