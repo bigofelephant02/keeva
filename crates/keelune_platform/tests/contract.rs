@@ -103,6 +103,8 @@ fn synthetic_http_request() -> HttpRequest {
         }],
         body: Zeroizing::new(sentinel.as_bytes().to_vec()),
         max_response_bytes: 4096,
+        connect_timeout_ms: 1500,
+        total_timeout_ms: 4500,
         mutating: false,
     }
 }
@@ -213,7 +215,7 @@ fn web_auth_and_http_debug_omit_sensitive_payloads_in_both_formats() {
     }
     assert!(
         format!("{request:?}")
-            == "HttpRequest { method: Propfind, mutating: false, max_response_bytes: 4096 }"
+            == "HttpRequest { method: Propfind, mutating: false, max_response_bytes: 4096, connect_timeout_ms: 1500, total_timeout_ms: 4500 }"
     );
     assert!(format!("{response:?}") == "HttpResponse { status: 207, body_len: 33 }");
 }

@@ -340,12 +340,19 @@ impl PendingDiagnosticExport {
     }
 }
 
+struct HttpTaskLease {
+    epoch: u64,
+    mutating: bool,
+    claimed: bool,
+}
+
 #[derive(Default)]
 struct State {
     autofill_unlock: crate::autofill::requests::UnlockSlot,
     access: AccessState,
     epoch: u64,
     next_token: Token,
+    active_http_tasks: std::collections::HashMap<Token, HttpTaskLease>,
     diagnostics: Arc<DiagnosticLogger>,
 
     create: Option<PendingCreate>,
@@ -378,6 +385,18 @@ impl State {
     fn token(&mut self) -> Token {
         self.next_token += 1;
         self.next_token
+    }
+
+    // Remote producers in slices 5 and 6 register their own operation tokens.
+    #[allow(dead_code)]
+    fn register_http_task(&mut self, token: Token, mutating: bool) {
+        self.active_http_tasks
+            .entry(token)
+            .or_insert(HttpTaskLease {
+                epoch: self.epoch,
+                mutating,
+                claimed: false,
+            });
     }
 
     fn wake(&self) -> Option<Effect> {
@@ -453,6 +472,7 @@ impl State {
 
     fn lock(&mut self, reply: &mut Reply, reason: LockReason) -> Vec<String> {
         self.epoch += 1;
+        self.active_http_tasks.clear();
         self.autofill_unlock = Default::default();
         self.menus.clear();
         let had_standalone_candidate = self.standalone_generator.take().is_some();
@@ -1871,6 +1891,31 @@ impl Core {
     }
 
     /// Claim one live irreversible effect immediately before dispatch to the OS.
+    /// Authorizes a registered HTTP task to begin once; its owner validates the receipt.
+    pub fn begin_http_task(&self, token: Token) -> bool {
+        self.with(|state| {
+            let permitted = !state.access.stopped
+                && state.active_http_tasks.get(&token).is_some_and(|task| {
+                    task.epoch == state.epoch && (!task.mutating || task.claimed)
+                });
+            if permitted {
+                state.active_http_tasks.remove(&token);
+            }
+            permitted
+        })
+    }
+
+    /// Identifies unstarted HTTP tasks for facade buffer pruning.
+    pub fn is_http_task_live(&self, token: Token) -> bool {
+        self.with(|state| {
+            !state.access.stopped
+                && state
+                    .active_http_tasks
+                    .get(&token)
+                    .is_some_and(|task| task.epoch == state.epoch)
+        })
+    }
+
     pub fn claim_effect(&self, token: Token) -> bool {
         if let Some(allowed) = self.autofill_claim(token) {
             return allowed;
@@ -1878,6 +1923,18 @@ impl Core {
         self.with(|state| {
             if state.access.stopped {
                 return false;
+            }
+            if state.active_http_tasks.contains_key(&token) {
+                let writable = state
+                    .unlocked
+                    .as_ref()
+                    .is_some_and(|vault| workspace::write_restriction(state, vault).is_none());
+                if let Some(task) = state.active_http_tasks.get_mut(&token) {
+                    if !writable || !task.mutating || task.epoch != state.epoch {
+                        return false;
+                    }
+                    return !std::mem::replace(&mut task.claimed, true);
+                }
             }
             if state.claim_diagnostic_export_effect(token) {
                 return true;
@@ -1914,6 +1971,92 @@ impl Core {
 pub(crate) mod tests {
     use super::*;
     use keepass::{DatabaseKey, config::KdfConfig};
+
+    #[test]
+    fn http_read_begins_once_without_claiming_an_irreversible_effect() {
+        let core = Core::new();
+        let token = core.with(|state| {
+            let token = state.token();
+            state.register_http_task(token, false);
+            token
+        });
+        assert!(core.is_http_task_live(token));
+        assert!(!core.claim_effect(token));
+        assert!(core.begin_http_task(token));
+        assert!(!core.begin_http_task(token));
+    }
+
+    #[test]
+    fn http_write_requires_claim_and_current_writable_session() {
+        let core = unlocked(0);
+        let token = core.with(|state| {
+            let token = state.token();
+            state.register_http_task(token, true);
+            token
+        });
+        assert!(!core.begin_http_task(token));
+        assert!(core.claim_effect(token));
+        assert!(!core.claim_effect(token));
+        assert!(core.begin_http_task(token));
+        assert!(!core.is_http_task_live(token));
+        assert!(!core.begin_http_task(token));
+    }
+
+    #[test]
+    fn http_tasks_cannot_start_after_lock_shutdown_or_epoch_change() {
+        for stopped in [false, true] {
+            let core = unlocked(0);
+            let tokens = core.with(|state| {
+                let read = state.token();
+                let write = state.token();
+                state.register_http_task(read, false);
+                state.register_http_task(write, true);
+                (read, write)
+            });
+            assert!(core.claim_effect(tokens.1));
+            if stopped {
+                core.shutdown();
+            } else {
+                core.lock();
+            }
+            assert!(core.with(|state| state.active_http_tasks.is_empty()));
+            for token in [tokens.0, tokens.1] {
+                assert!(!core.is_http_task_live(token));
+                assert!(!core.claim_effect(token));
+                assert!(!core.begin_http_task(token));
+            }
+        }
+        let core = Core::new();
+        let token = core.with(|state| {
+            let token = state.token();
+            state.register_http_task(token, false);
+            state.epoch += 1;
+            token
+        });
+        assert!(!core.is_http_task_live(token));
+        assert!(!core.begin_http_task(token));
+    }
+
+    #[test]
+    fn http_write_claim_is_denied_without_writable_authenticated_vault() {
+        let core = Core::new();
+        let token = core.with(|state| {
+            let token = state.token();
+            state.register_http_task(token, true);
+            token
+        });
+        assert!(!core.claim_effect(token));
+        assert!(!core.begin_http_task(token));
+        let core = unlocked(0);
+        let token = core.with(|state| {
+            state.access.target.as_mut().unwrap().read_only = true;
+            let token = state.token();
+            state.register_http_task(token, true);
+            token
+        });
+        assert!(!core.claim_effect(token));
+        assert!(!core.begin_http_task(token));
+    }
 
     #[test]
     fn unowned_web_auth_and_http_receipts_produce_no_effects_or_events() {

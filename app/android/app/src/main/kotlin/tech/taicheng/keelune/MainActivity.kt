@@ -3,6 +3,7 @@ package tech.taicheng.keelune
 import android.Manifest
 import android.app.Activity
 import android.app.KeyguardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.net.Uri
@@ -65,7 +66,11 @@ class MainActivity : FlutterFragmentActivity() {
         callback?.invoke(activityResult.resultCode, activityResult.data)
     }
 
+    private external fun nativeInitTlsVerifier(context: Context)
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        System.loadLibrary("keelune_facade")
+        nativeInitTlsVerifier(applicationContext)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) == 0) {
