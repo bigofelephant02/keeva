@@ -344,3 +344,6 @@ mod totp_qr;
 
 #[path = "flow/web_totp_bind.rs"]
 mod web_totp_bind;
+
+#[path = "flow/remote_sources.rs"]
+mod remote_sources;

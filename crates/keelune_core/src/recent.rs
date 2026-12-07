@@ -1,6 +1,7 @@
 //! 最近列表（product.md §2.3）。只存文件引用与显示元数据，
 //! 文件身份与历史分开。历史最多五条；有效的快速解锁登记可以独立保留。
 
+use crate::remote::{RemoteVersion, VaultSource};
 use crate::storage::write_json;
 use std::collections::HashSet;
 use std::fs;
@@ -48,37 +49,114 @@ impl UnavailableReason {
 }
 
 /// 最近列表中的一条记录。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RecentVault {
     /// Rust 签发的稳定库标识。
     pub id: String,
-    #[serde(default)]
     pub identity: Option<crate::FileIdentity>,
-    #[serde(default)]
     pub key_file: Option<crate::FileSelection>,
-    /// 平台给出的不透明文件引用。Rust 只比较相等，不解析。
-    pub reference: String,
+    pub source: VaultSource,
+    pub remote_version: Option<RemoteVersion>,
     /// 库名；缺少时 UI 显示 `file_name`。
     pub display_name: Option<String>,
     pub file_name: String,
     pub directory: String,
-    /// 已知的 KDBX 4 次版本号。
     pub kdbx_minor: Option<u16>,
-    /// 已知的 KDF 类型。旧文件无该字段，读作 None。
-    #[serde(default)]
     pub kdf: Option<crate::KdfKind>,
-    /// 文件不可用的原因。可用时为 None。
-    #[serde(default)]
     pub unavailable_reason: Option<UnavailableReason>,
-    /// 写入列表时的时间（Unix 毫秒）。旧文件无该字段，读作 None。
-    #[serde(default)]
     pub last_opened_ms: Option<u64>,
-    /// 平台报告文件不可写（§2.2：只读文件可以正常解锁）。旧文件无该字段，按可写读取。
-    #[serde(default)]
     pub read_only: bool,
-    /// 已开启快速解锁时的 Keychain 登记（§2.5）。旧文件无该字段，读作未开启。
-    #[serde(default)]
     pub quick_unlock: Option<QuickUnlock>,
+}
+
+// An explicit source, including an invalid/null source, never falls back to a legacy grant.
+#[derive(Deserialize)]
+struct RecentVaultDto {
+    id: String,
+    #[serde(default)]
+    identity: Option<crate::FileIdentity>,
+    #[serde(default)]
+    key_file: Option<crate::FileSelection>,
+    #[serde(default, deserialize_with = "present_source")]
+    source: Option<VaultSource>,
+    #[serde(default)]
+    reference: Option<String>,
+    #[serde(default)]
+    remote_version: Option<RemoteVersion>,
+    display_name: Option<String>,
+    file_name: String,
+    directory: String,
+    kdbx_minor: Option<u16>,
+    #[serde(default)]
+    kdf: Option<crate::KdfKind>,
+    #[serde(default)]
+    unavailable_reason: Option<UnavailableReason>,
+    #[serde(default)]
+    last_opened_ms: Option<u64>,
+    #[serde(default)]
+    read_only: bool,
+    #[serde(default)]
+    quick_unlock: Option<QuickUnlock>,
+}
+
+fn present_source<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<VaultSource>, D::Error> {
+    VaultSource::deserialize(deserializer).map(Some)
+}
+
+impl<'de> Deserialize<'de> for RecentVault {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let dto = RecentVaultDto::deserialize(deserializer)?;
+        let source = match dto.source {
+            Some(source) => source,
+            None => VaultSource::Local {
+                reference: dto
+                    .reference
+                    .filter(|r| !r.is_empty())
+                    .ok_or_else(|| serde::de::Error::custom("missing local source"))?,
+            },
+        };
+        let valid_source = match &source {
+            VaultSource::Local { reference } => {
+                !reference.is_empty() && dto.remote_version.is_none()
+            }
+            VaultSource::WebDav {
+                connection_id,
+                remote_path,
+            } => !connection_id.is_empty() && !remote_path.is_empty(),
+            VaultSource::Dropbox {
+                connection_id,
+                file_id,
+                path_display,
+            } => !connection_id.is_empty() && !file_id.is_empty() && !path_display.is_empty(),
+        };
+        if !valid_source
+            || dto.remote_version.as_ref().is_some_and(|v| v.0.is_empty())
+            || dto
+                .key_file
+                .as_ref()
+                .is_some_and(|key| key.reference.is_empty())
+        {
+            return Err(serde::de::Error::custom("invalid vault source"));
+        }
+        Ok(Self {
+            id: dto.id,
+            identity: dto.identity,
+            key_file: dto.key_file,
+            source,
+            remote_version: dto.remote_version,
+            display_name: dto.display_name,
+            file_name: dto.file_name,
+            directory: dto.directory,
+            kdbx_minor: dto.kdbx_minor,
+            kdf: dto.kdf,
+            unavailable_reason: dto.unavailable_reason,
+            last_opened_ms: dto.last_opened_ms,
+            read_only: dto.read_only,
+            quick_unlock: dto.quick_unlock,
+        })
+    }
 }
 
 /// 快速解锁的 Keychain 登记。`account` 在开启时生成，不随文件引用变化；
@@ -104,7 +182,9 @@ struct Stored {
 impl Stored {
     fn references(&self) -> impl Iterator<Item = &str> {
         self.vaults.iter().chain(&self.registrations).flat_map(|v| {
-            std::iter::once(v.reference.as_str())
+            v.source
+                .local_reference()
+                .into_iter()
                 .chain(v.key_file.iter().map(|key| key.reference.as_str()))
         })
     }
@@ -125,6 +205,13 @@ impl Stored {
 }
 type State = Stored;
 
+/// Resources whose ownership ends after a connection's recent records commit.
+pub(crate) struct RemovedConnectionVaults {
+    pub(crate) vault_ids: Vec<String>,
+    pub(crate) retired_refs: Vec<String>,
+    pub(crate) quick_unlock_accounts: Vec<String>,
+}
+
 /// 线程安全的最近列表和设备登记。
 pub struct RecentVaults {
     dir: PathBuf,
@@ -142,7 +229,22 @@ impl RecentVaults {
         };
         let (state, corrupted) = match fs::read(dir.join(FILE_NAME)) {
             Ok(bytes) => match serde_json::from_slice::<Stored>(&bytes) {
-                Ok(stored) if stored.valid() => (stored, false),
+                Ok(stored) if stored.valid() => {
+                    let legacy = serde_json::from_slice::<serde_json::Value>(&bytes)
+                        .ok()
+                        .is_some_and(|value| {
+                            ["vaults", "registrations"].into_iter().any(|table| {
+                                value[table].as_array().is_some_and(|entries| {
+                                    entries.iter().any(|entry| entry.get("source").is_none())
+                                })
+                            })
+                        });
+                    if legacy && write_json(&dir.join(FILE_NAME), &stored).is_err() {
+                        (empty(false), true)
+                    } else {
+                        (stored, false)
+                    }
+                }
                 _ => (empty(false), true),
             },
             Err(e) if e.kind() == io::ErrorKind::NotFound => (empty(true), false),
@@ -211,6 +313,60 @@ impl RecentVaults {
                 .into_iter()
                 .filter(|r| !retained.contains(r.as_str()) && seen.insert(r.clone()))
                 .collect()
+        })
+    }
+
+    /// Persist removal before returning local grants that no remaining record owns.
+    pub(crate) fn remove_by_connection(
+        &self,
+        connection_id: &str,
+    ) -> io::Result<RemovedConnectionVaults> {
+        self.update(|state| {
+            let removed: Vec<_> = state
+                .vaults
+                .iter()
+                .chain(&state.registrations)
+                .filter(|vault| vault.source.connection_id() == Some(connection_id))
+                .cloned()
+                .collect();
+            state
+                .vaults
+                .retain(|vault| vault.source.connection_id() != Some(connection_id));
+            state
+                .registrations
+                .retain(|vault| vault.source.connection_id() != Some(connection_id));
+            let retained: HashSet<_> = state.references().collect();
+            let mut seen = HashSet::new();
+            let retired = removed
+                .iter()
+                .filter_map(|vault| vault.key_file.as_ref())
+                .map(|key| key.reference.clone())
+                .filter(|reference| {
+                    !retained.contains(reference.as_str()) && seen.insert(reference.clone())
+                })
+                .collect();
+            let retained_accounts: HashSet<_> = state
+                .vaults
+                .iter()
+                .chain(&state.registrations)
+                .filter_map(|vault| vault.quick_unlock.as_ref())
+                .map(|quick| quick.account.as_str())
+                .collect();
+            let mut seen_accounts = HashSet::new();
+            let quick_unlock_accounts = removed
+                .iter()
+                .filter_map(|vault| vault.quick_unlock.as_ref())
+                .map(|quick| quick.account.clone())
+                .filter(|account| {
+                    !retained_accounts.contains(account.as_str())
+                        && seen_accounts.insert(account.clone())
+                })
+                .collect();
+            RemovedConnectionVaults {
+                vault_ids: removed.into_iter().map(|vault| vault.id).collect(),
+                retired_refs: retired,
+                quick_unlock_accounts,
+            }
         })
     }
 
@@ -325,7 +481,10 @@ pub(crate) mod tests {
             id: reference.to_owned(),
             identity: None,
             key_file: None,
-            reference: reference.into(),
+            source: VaultSource::Local {
+                reference: reference.into(),
+            },
+            remote_version: None,
             display_name: Some(format!("Synthetic {reference}")),
             file_name: format!("{reference}.kdbx"),
             directory: "/synthetic".into(),
@@ -339,7 +498,11 @@ pub(crate) mod tests {
     }
 
     fn references(recent: &RecentVaults) -> Vec<String> {
-        recent.list().into_iter().map(|v| v.reference).collect()
+        recent
+            .list()
+            .into_iter()
+            .filter_map(|v| v.source.local_reference().map(str::to_owned))
+            .collect()
     }
 
     #[test]
@@ -357,6 +520,240 @@ pub(crate) mod tests {
         let (_, corrupted) = RecentVaults::load(dir.clone());
         assert!(corrupted);
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn legacy_local_source_is_persisted_before_startup_selection() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = br#"{"registrations_complete":true,"vaults":[{"id":"synthetic-id","reference":"synthetic-grant","display_name":null,"file_name":"synthetic.kdbx","directory":"/synthetic","kdbx_minor":1}],"registrations":[]}"#;
+        fs::write(dir.path().join(FILE_NAME), old).unwrap();
+        let (recent, corrupted) = RecentVaults::load(dir.path().to_owned());
+        assert!(!corrupted);
+        assert!(recent.startup_selection().is_some());
+        let persisted: serde_json::Value =
+            serde_json::from_slice(&fs::read(dir.path().join(FILE_NAME)).unwrap()).unwrap();
+        assert!(persisted["vaults"][0].get("source").is_some());
+        assert!(persisted["vaults"][0].get("reference").is_none());
+    }
+
+    #[test]
+    fn legacy_migration_preserves_identity_keys_and_nonempty_registrations() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = br#"{
+            "registrations_complete":true,
+            "vaults":[{
+                "id":"synthetic-legacy-vault","reference":"synthetic-legacy-grant",
+                "identity":{"scope":"synthetic-volume","value":"synthetic-file"},
+                "key_file":{"reference":"synthetic-local-key","display_name":"synthetic.keyx","directory":"/synthetic","writable":false},
+                "display_name":"Synthetic legacy vault","file_name":"legacy.kdbx","directory":"/synthetic","kdbx_minor":1,
+                "last_opened_ms":1700000000000,"read_only":true,
+                "quick_unlock":{"requires_password":true,"account":"synthetic-legacy-quick","version":7}
+            }],
+            "registrations":[{
+                "id":"synthetic-legacy-registered","reference":"synthetic-registered-grant",
+                "identity":{"scope":"synthetic-volume","value":"synthetic-registered-file"},
+                "key_file":{"reference":"synthetic-registered-key","display_name":"registered.keyx","directory":"/synthetic","writable":true},
+                "display_name":"Synthetic registered vault","file_name":"registered.kdbx","directory":"/synthetic","kdbx_minor":0,
+                "last_opened_ms":1700000000001,"read_only":false,
+                "quick_unlock":{"requires_password":false,"account":"synthetic-registered-quick","version":3}
+            }]
+        }"#;
+        fs::write(dir.path().join(FILE_NAME), old).unwrap();
+        let (recent, corrupted) = RecentVaults::load(dir.path().to_owned());
+        assert!(!corrupted, "valid legacy catalog must migrate");
+        assert!(
+            recent.registrations_complete(),
+            "migration must retain the complete registration inventory"
+        );
+        let selected = recent.startup_selection().unwrap();
+        assert!(
+            selected.id == "synthetic-legacy-vault",
+            "migration must retain the selected vault ID"
+        );
+        assert!(
+            selected.source.local_reference() == Some("synthetic-legacy-grant"),
+            "migration must retain the local vault grant"
+        );
+        assert!(
+            selected.identity
+                == Some(crate::FileIdentity {
+                    scope: "synthetic-volume".into(),
+                    value: "synthetic-file".into()
+                }),
+            "migration must retain the vault identity"
+        );
+        assert!(
+            selected.key_file
+                == Some(crate::FileSelection {
+                    reference: "synthetic-local-key".into(),
+                    display_name: "synthetic.keyx".into(),
+                    directory: Some("/synthetic".into()),
+                    writable: Some(false)
+                }),
+            "migration must retain the local key grant and metadata"
+        );
+        assert!(
+            selected.quick_unlock
+                == Some(QuickUnlock {
+                    requires_password: true,
+                    account: "synthetic-legacy-quick".into(),
+                    version: 7
+                }),
+            "migration must retain the visible vault quick registration"
+        );
+        assert!(
+            selected.last_opened_ms == Some(1_700_000_000_000) && selected.read_only,
+            "migration must retain vault history and write restriction"
+        );
+        let registered = recent
+            .all_entries()
+            .into_iter()
+            .find(|vault| vault.id == "synthetic-legacy-registered")
+            .unwrap();
+        assert!(
+            registered.source.local_reference() == Some("synthetic-registered-grant"),
+            "migration must retain the independent registration vault grant"
+        );
+        assert!(
+            registered.identity
+                == Some(crate::FileIdentity {
+                    scope: "synthetic-volume".into(),
+                    value: "synthetic-registered-file".into()
+                }),
+            "migration must retain independent registration identity"
+        );
+        assert!(
+            registered.key_file.as_ref().is_some_and(|key| key.reference
+                == "synthetic-registered-key"
+                && key.writable == Some(true)),
+            "migration must retain independent registration key grants"
+        );
+        assert!(
+            registered.quick_unlock
+                == Some(QuickUnlock {
+                    requires_password: false,
+                    account: "synthetic-registered-quick".into(),
+                    version: 3
+                }),
+            "migration must retain independent quick credentials and version"
+        );
+        let (reloaded, corrupted) = RecentVaults::load(dir.path().to_owned());
+        assert!(!corrupted, "migrated catalog must reload");
+        assert!(
+            reloaded.all_entries() == recent.all_entries(),
+            "migration must persist all retained metadata before publication"
+        );
+    }
+
+    #[test]
+    fn explicit_source_wins_and_damaged_source_never_falls_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut record = serde_json::to_value(vault("synthetic-vault")).unwrap();
+        record["reference"] = serde_json::json!("synthetic-legacy-grant");
+        record["source"] = serde_json::json!({"kind":"web_dav","connection_id":"synthetic-connection","remote_path":"/synthetic.kdbx"});
+        let stored = |record: serde_json::Value| {
+            serde_json::json!({
+                "registrations_complete": true, "vaults": [record], "registrations": []
+            })
+        };
+        fs::write(
+            dir.path().join(FILE_NAME),
+            serde_json::to_vec(&stored(record.clone())).unwrap(),
+        )
+        .unwrap();
+        let (recent, corrupted) = RecentVaults::load(dir.path().to_owned());
+        assert!(!corrupted);
+        assert!(matches!(
+            recent.startup_selection().unwrap().source,
+            VaultSource::WebDav { .. }
+        ));
+        for source in [
+            serde_json::Value::Null,
+            serde_json::json!({"kind":"local","reference":""}),
+            serde_json::json!({"kind":"unknown"}),
+        ] {
+            record["source"] = source;
+            fs::write(
+                dir.path().join(FILE_NAME),
+                serde_json::to_vec(&stored(record.clone())).unwrap(),
+            )
+            .unwrap();
+            let (recent, corrupted) = RecentVaults::load(dir.path().to_owned());
+            assert!(corrupted);
+            assert!(recent.startup_selection().is_none());
+            assert!(!recent.registrations_complete());
+        }
+        record.as_object_mut().unwrap().remove("source");
+        record["reference"] = serde_json::json!("");
+        fs::write(
+            dir.path().join(FILE_NAME),
+            serde_json::to_vec(&stored(record)).unwrap(),
+        )
+        .unwrap();
+        let (recent, corrupted) = RecentVaults::load(dir.path().to_owned());
+        assert!(corrupted);
+        assert!(recent.list().is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn failed_legacy_migration_does_not_publish_access_records() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let old = br#"{"registrations_complete":true,"vaults":[{"id":"synthetic-id","reference":"synthetic-grant","display_name":null,"file_name":"synthetic.kdbx","directory":"/synthetic","kdbx_minor":1}],"registrations":[]}"#;
+        fs::write(dir.path().join(FILE_NAME), old).unwrap();
+        let permissions = fs::metadata(dir.path()).unwrap().permissions();
+        fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o500)).unwrap();
+        let (recent, corrupted) = RecentVaults::load(dir.path().to_owned());
+        fs::set_permissions(dir.path(), permissions).unwrap();
+        assert!(corrupted);
+        assert!(recent.startup_selection().is_none());
+        assert!(!recent.registrations_complete());
+        assert!(fs::read(dir.path().join(FILE_NAME)).unwrap() == old);
+    }
+
+    #[test]
+    fn removing_connection_retires_only_unretained_local_key_grants() {
+        let dir = tempfile::tempdir().unwrap();
+        let (recent, _) = RecentVaults::load(dir.path().to_owned());
+        let mut remote = vault("synthetic-remote-registered");
+        remote.source = VaultSource::WebDav {
+            connection_id: "synthetic-connection".into(),
+            remote_path: "/synthetic.kdbx".into(),
+        };
+        remote.key_file = Some(crate::FileSelection {
+            reference: "synthetic-shared-key".into(),
+            display_name: "synthetic.keyx".into(),
+            directory: None,
+            writable: None,
+        });
+        remote.quick_unlock = Some(QuickUnlock {
+            requires_password: true,
+            account: "synthetic-quick".into(),
+            version: 1,
+        });
+        recent.store_entry(remote.clone(), true).unwrap();
+        assert!(recent.forget_id(&remote.id).unwrap());
+        let mut local = vault("synthetic-local");
+        local.key_file = remote.key_file.clone();
+        recent.store_entry(local.clone(), true).unwrap();
+        let mut other_remote = vault("synthetic-remote-exclusive");
+        other_remote.source = remote.source.clone();
+        other_remote.key_file = Some(crate::FileSelection {
+            reference: "synthetic-exclusive-key".into(),
+            ..remote.key_file.unwrap()
+        });
+        recent.store_entry(other_remote, true).unwrap();
+        let removed = recent.remove_by_connection("synthetic-connection").unwrap();
+        assert!(removed.vault_ids.len() == 2);
+        assert!(
+            removed.retired_refs.len() == 1 && removed.retired_refs[0] == "synthetic-exclusive-key"
+        );
+        assert!(removed.quick_unlock_accounts == ["synthetic-quick"]);
+        let (reloaded, corrupted) = RecentVaults::load(dir.path().to_owned());
+        assert!(!corrupted);
+        assert!(reloaded.all_entries().len() == 1);
+        assert!(reloaded.startup_selection().unwrap() == local);
     }
 
     #[test]
@@ -386,9 +783,15 @@ pub(crate) mod tests {
         r.store_entry(vault("b"), true).unwrap();
         let mut again = vault("a");
         again.id = "new-object".into();
-        again.reference = "a-new".into();
+        again.source = VaultSource::Local {
+            reference: "a-new".into(),
+        };
         assert!(r.store_entry(again, true).unwrap().is_empty());
-        let refs: Vec<_> = r.list().into_iter().map(|v| v.reference).collect();
+        let refs: Vec<_> = r
+            .list()
+            .into_iter()
+            .filter_map(|v| v.source.local_reference().map(str::to_owned))
+            .collect();
         assert_eq!(refs, ["a-new", "b", "a"]);
     }
 

@@ -1311,7 +1311,9 @@ impl From<Reply> for ReplyView {
                     Some(match event {
                         Event::AccessChanged
                         | Event::AutofillChanged
-                        | Event::WebTotpBindChanged => return None,
+                        | Event::WebTotpBindChanged
+                        | Event::ConnectionsChanged
+                        | Event::ConnectionFailed(_) => return None,
                         Event::TotpSetup(status) => EventView::TotpSetup {
                             status: status.into(),
                         },
@@ -1439,6 +1441,7 @@ fn pending_http() -> &'static PendingHttp {
 
 /// Execute an opaque shared Rust HTTP task without exposing its request to Flutter.
 pub fn run_http_task(token: u64, now_ms: u64) -> ReplyView {
+    let started = std::time::Instant::now();
     let Some((result, detail)) = pending_http().run(
         token,
         |token| core().begin_http_task(token),
@@ -1454,7 +1457,7 @@ pub fn run_http_task(token: u64, now_ms: u64) -> ReplyView {
     core()
         .report(
             Outcome::HttpResponse { token, result }.with_system_error(detail),
-            now_ms,
+            now_ms.saturating_add(started.elapsed().as_millis().min(u64::MAX as u128) as u64),
         )
         .into()
 }

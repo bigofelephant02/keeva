@@ -22,6 +22,7 @@ use uuid::Uuid;
 use zeroize::Zeroizing;
 
 use super::{Core, FileIdentity, Token, Unlocked};
+use crate::remote::RemoteVersion;
 use crate::view::bin;
 use attachments::Uploads;
 use model::TotpEdit;
@@ -126,6 +127,7 @@ pub struct View {
 /// This object belongs only to the unlocked state and is dropped on lock.
 pub(super) struct Authenticated {
     identity: FileIdentity,
+    remote_version: Option<RemoteVersion>,
     base: [u8; 32],
     key_file: Option<Zeroizing<String>>,
 }
@@ -133,6 +135,7 @@ pub(super) struct Authenticated {
 impl Authenticated {
     pub(super) fn new(
         identity: FileIdentity,
+        remote_version: Option<RemoteVersion>,
         encrypted: &[u8],
         password_digest: &[u8; 32],
         key_file: Option<&str>,
@@ -145,9 +148,18 @@ impl Authenticated {
         }
         Some(Self {
             identity,
+            remote_version,
             base: Sha256::digest(encrypted).into(),
             key_file: key_file.map(|factor| Zeroizing::new(factor.to_owned())),
         })
+    }
+
+    pub(super) fn authenticated_source(&self) -> super::save::FileVersion {
+        super::save::FileVersion {
+            identity: self.identity.clone(),
+            digest: self.base,
+            remote_version: self.remote_version.clone(),
+        }
     }
 
     pub(super) fn source_version(&self) -> [u8; 32] {
@@ -169,6 +181,7 @@ impl Authenticated {
 #[derive(Clone)]
 struct Binding {
     identity: FileIdentity,
+    remote_version: Option<RemoteVersion>,
     base: [u8; 32],
     entry: Option<Uuid>,
     draft: Uuid,
@@ -492,7 +505,7 @@ impl Store {
         session: &str,
         auth: &Authenticated,
         revision: &Revision,
-    ) -> Result<(FileIdentity, [u8; 32], Uuid), write::CandidateError> {
+    ) -> Result<(super::save::FileVersion, Uuid), write::CandidateError> {
         let record = self.current_record(session, auth, revision)?;
         if self.uploads.has_pending(revision.draft) {
             return Err(Error::Busy.into());
@@ -504,8 +517,7 @@ impl Store {
             return Err(Error::TitleRequired.into());
         }
         Ok((
-            auth.identity.clone(),
-            auth.source_version(),
+            auth.authenticated_source(),
             record.binding.entry.unwrap_or(revision.draft),
         ))
     }
@@ -515,6 +527,7 @@ impl Store {
         revision: &Revision,
         identity: &FileIdentity,
         digest: [u8; 32],
+        remote_version: Option<&RemoteVersion>,
     ) {
         if self.record.as_ref().is_some_and(|record| {
             let binding = &record.binding;
@@ -522,6 +535,7 @@ impl Store {
                 && binding.version == revision.version
                 && &binding.identity == identity
                 && binding.base == digest
+                && binding.remote_version.as_ref() == remote_version
         }) {
             self.clear();
         }
@@ -560,6 +574,7 @@ impl Store {
         let payload = Payload::new(form)?;
         let binding = Binding {
             identity: auth.identity.clone(),
+            remote_version: auth.remote_version.clone(),
             base: auth.base,
             entry,
             draft: Uuid::new_v4(),
@@ -703,7 +718,10 @@ impl Store {
             .as_ref()
             .filter(|r| r.binding.draft == revision.draft)
             .ok_or(Error::NoDraft)?;
-        if record.binding.identity != auth.identity || record.binding.base != auth.base {
+        if record.binding.identity != auth.identity
+            || record.binding.base != auth.base
+            || record.binding.remote_version != auth.remote_version
+        {
             return Err(Error::BaseChanged);
         }
         Ok(record)
@@ -894,11 +912,13 @@ mod tests {
                 scope: "fixture".into(),
                 value: "draft-file".into(),
             },
+            remote_version: None,
             base: [7; 32],
             key_file: None,
         };
         let binding = Binding {
             identity: auth.identity.clone(),
+            remote_version: auth.remote_version.clone(),
             base: auth.base,
             entry: None,
             draft: Uuid::new_v4(),
@@ -939,11 +959,13 @@ mod tests {
                 scope: "fixture".into(),
                 value: "draft-file".into(),
             },
+            remote_version: None,
             base: [7; 32],
             key_file: None,
         };
         let binding = Binding {
             identity: auth.identity.clone(),
+            remote_version: auth.remote_version.clone(),
             base: auth.base,
             entry: None,
             draft: Uuid::new_v4(),

@@ -95,7 +95,7 @@ impl Core {
                 let mut refs = job
                     .file
                     .into_iter()
-                    .map(|file| file.reference)
+                    .filter_map(|file| file.source.local_reference().map(str::to_owned))
                     .collect::<Vec<_>>();
                 if let Receipt::Selection(Ok(Some(file))) = receipt {
                     refs.push(file.reference);
@@ -152,7 +152,7 @@ impl Core {
                         .vault(job.vault_id.clone())
                         .related_op(job.related_op_id),
                     );
-                    s.begin(job, file, reply);
+                    s.begin(job, SourceSelection::from(file), reply);
                     return None;
                 }
                 Receipt::Selection(Ok(None)) => {
@@ -273,7 +273,16 @@ impl Core {
                             self.mark_recent(&v.id, v.unavailable_reason, reply);
                         }
                         s.issue(AccessIssueKind::DifferentFile);
-                        self.release_access_refs(s, vec![selection.reference.clone()], reply);
+                        self.release_access_refs(
+                            s,
+                            selection
+                                .source
+                                .local_reference()
+                                .map(str::to_owned)
+                                .into_iter()
+                                .collect(),
+                            reply,
+                        );
                         return None;
                     }
                     if compare {
@@ -316,7 +325,7 @@ impl Core {
                         token,
                         ActiveRead {
                             epoch: s.epoch,
-                            reference: selection.reference.clone(),
+                            source: selection.source.clone(),
                             phase: job.task.phase(),
                             quick: job.task.is_quick(),
                         },
@@ -326,7 +335,15 @@ impl Core {
             };
             self.file_failure(s, &job.task, error, reply);
             if let Some(file) = job.file {
-                self.release_access_refs(s, vec![file.reference], reply);
+                self.release_access_refs(
+                    s,
+                    file.source
+                        .local_reference()
+                        .map(str::to_owned)
+                        .into_iter()
+                        .collect(),
+                    reply,
+                );
             }
             None
         });
@@ -339,7 +356,7 @@ impl Core {
             job.op_id,
             job.vault_id.as_deref(),
             job.related_op_id,
-            read,
+            SourceRead::from(read),
         );
         self.edit_access(&mut reply, |s, reply| {
             s.access.reading.remove(&token);
@@ -352,11 +369,16 @@ impl Core {
                         }
                         self.file_failure(s, &job.task, error, reply);
                     }
-                    Ok(Decoded::Header { mode, header }) => {
+                    Ok(Decoded::Header {
+                        mode,
+                        header,
+                        remote_version,
+                    }) => {
                         self.checked(
                             s,
                             mode,
                             &selected,
+                            remote_version,
                             header,
                             Some((job.op, job.op_id, job.related_op_id)),
                             now_ms,
@@ -416,7 +438,16 @@ impl Core {
                     .related_op(job.related_op_id),
                 );
             }
-            self.release_access_refs(s, vec![selected.reference], reply);
+            self.release_access_refs(
+                s,
+                selected
+                    .source
+                    .local_reference()
+                    .map(str::to_owned)
+                    .into_iter()
+                    .collect(),
+                reply,
+            );
         });
         reply
     }
@@ -429,7 +460,16 @@ impl Core {
         now: u64,
         reply: &mut Reply,
     ) -> Option<String> {
-        self.checked(state, Inspect::Open, file, header, None, now, reply);
+        self.checked(
+            state,
+            Inspect::Open,
+            &SourceSelection::from(file.clone()),
+            None,
+            header,
+            None,
+            now,
+            reply,
+        );
         state
             .access
             .issue
@@ -443,7 +483,8 @@ impl Core {
         &self,
         s: &mut State,
         mode: Inspect,
-        file: &FileSelection,
+        file: &SourceSelection,
+        remote_version: Option<RemoteVersion>,
         header: CheckedHeader,
         diag: Option<(DiagnosticOp, u64, Option<u64>)>,
         now: u64,
@@ -465,7 +506,7 @@ impl Core {
                     .all_entries()
                     .into_iter()
                     .chain(s.access.target.clone())
-                    .find(|v| v.identity == identity)
+                    .find(|v| v.source.kind() == file.source.kind() && v.identity == identity)
             } else {
                 None
             }
@@ -478,7 +519,8 @@ impl Core {
             id: crate::recent::new_vault_id(),
             identity: None,
             key_file: None,
-            reference: String::new(),
+            source: file.source.clone(),
+            remote_version: remote_version.clone(),
             display_name: None,
             file_name: String::new(),
             directory: String::new(),
@@ -497,7 +539,8 @@ impl Core {
             v.display_name = Some(created.name);
             v.key_file = created.key_file;
         }
-        v.reference = file.reference.clone();
+        v.source = file.source.clone();
+        v.remote_version = remote_version;
         v.file_name = file.display_name.clone();
         v.directory = file.directory.clone().unwrap_or_default();
         v.read_only = file.writable == Some(false);
@@ -538,7 +581,15 @@ impl Core {
                     let previous = s.access.target.replace(v);
                     s.access.issue = None;
                     if let Some(v) = previous {
-                        self.release_access_refs(s, vec![v.reference], reply);
+                        self.release_access_refs(
+                            s,
+                            v.source
+                                .local_reference()
+                                .map(str::to_owned)
+                                .into_iter()
+                                .collect(),
+                            reply,
+                        );
                     }
                 }
                 self.release_access_refs(s, released, reply);
@@ -645,6 +696,8 @@ impl Core {
             quick,
             draft_auth,
             writable,
+            remote_version,
+            mode,
         } = unlocked;
         let vault_id = s.access.target.as_ref().map(|v| v.id.clone());
         if let Some(id) = vault_id.as_ref() {
@@ -700,11 +753,12 @@ impl Core {
         let Some(r) = self.recent() else { return };
         v.quick_unlock = r.registration(&v.id);
         let old = v.key_file.clone();
-        let read_only = writable.map_or(v.read_only, |value| !value);
+        let read_only = mode != SourceMode::Online || writable.map_or(v.read_only, |value| !value);
         if !quick {
             v.key_file = s.access.key.clone();
         }
-        if old != v.key_file || read_only != v.read_only {
+        if old != v.key_file || read_only != v.read_only || remote_version != v.remote_version {
+            v.remote_version = remote_version;
             v.read_only = read_only;
             if r.store_entry(v.clone(), false).is_err() {
                 s.issue(AccessIssueKind::SaveFailed);
@@ -744,6 +798,7 @@ enum Decoded {
     Header {
         mode: Inspect,
         header: CheckedHeader,
+        remote_version: Option<RemoteVersion>,
     },
     NeedKey {
         file: FileSelection,
@@ -758,6 +813,8 @@ struct AuthenticatedRead {
     quick: bool,
     draft_auth: Option<draft::Authenticated>,
     writable: Option<bool>,
+    remote_version: Option<RemoteVersion>,
+    mode: SourceMode,
 }
 
 impl Task {
@@ -776,13 +833,18 @@ impl Task {
         op_id: u64,
         vault_id: Option<&str>,
         related_op_id: Option<u64>,
-        read: FileRead,
+        read: SourceRead,
     ) -> Result<Decoded, OpenError> {
+        let SourceRead {
+            file,
+            remote_version,
+            mode,
+        } = read;
         let FileRead {
             bytes,
             identity,
             writable,
-        } = read;
+        } = file;
         let vault = vault_id.map(str::to_owned);
         if bytes.len() > self.limit() {
             let err = if matches!(self, Self::KeyForUnlock { .. }) {
@@ -870,6 +932,7 @@ impl Task {
             if let Self::Inspect(mode) = self {
                 return Ok(Decoded::Header {
                     mode: *mode,
+                    remote_version,
                     header: CheckedHeader {
                         identity,
                         minor,
@@ -885,7 +948,9 @@ impl Task {
                        key: Option<&[u8]>,
                        quick,
                        identity,
-                       writable| {
+                       writable,
+                       remote_version: Option<RemoteVersion>,
+                       mode: SourceMode| {
             let result = (|| {
                 let canonical = key
                     .map(kdbx::canonical_keyfile)
@@ -894,9 +959,15 @@ impl Task {
                 let canonical = canonical.as_deref().map(String::as_str);
                 let database = kdbx::read_with_canonical_factors(db, digest, canonical)
                     .map_err(OpenError::Read)?;
-                let draft_auth = if writable == Some(true) {
+                let draft_auth = if writable == Some(true) && mode == SourceMode::Online {
                     Option::<FileIdentity>::and_then(identity, |identity| {
-                        draft::Authenticated::new(identity, db, digest, canonical)
+                        draft::Authenticated::new(
+                            identity,
+                            remote_version.clone(),
+                            db,
+                            digest,
+                            canonical,
+                        )
                     })
                 } else {
                     None
@@ -907,6 +978,8 @@ impl Task {
                     quick,
                     draft_auth,
                     writable,
+                    remote_version,
+                    mode,
                 }))
             })();
             if let Err(err) = &result {
@@ -944,19 +1017,32 @@ impl Task {
                     database: bytes,
                     draft_identity: identity,
                     writable,
+                    remote_version,
+                    mode,
                 },
             }),
             Self::Unlock {
                 digest,
                 quick,
                 key: None,
-            } => decrypt(&bytes, digest, None, *quick, identity, writable),
+            } => decrypt(
+                &bytes,
+                digest,
+                None,
+                *quick,
+                identity,
+                writable,
+                remote_version,
+                mode,
+            ),
             Self::KeyForUnlock {
                 database,
                 digest,
                 quick,
                 draft_identity,
                 writable,
+                remote_version,
+                mode,
             } => decrypt(
                 database,
                 digest,
@@ -964,6 +1050,8 @@ impl Task {
                 *quick,
                 draft_identity.clone(),
                 *writable,
+                remote_version.clone(),
+                *mode,
             ),
             Self::ChooseKey | Self::Revoked => Err(OpenError::StaleSession),
         }

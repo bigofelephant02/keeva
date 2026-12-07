@@ -31,8 +31,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use keepass::Database;
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
+use crate::connections::{ConnectionKind, ConnectionRecord, ConnectionsStore};
 use crate::diagnostics::{
     DIAGNOSTIC_EXPORT_EXTENSION, DIAGNOSTIC_EXPORT_SUGGESTED_NAME, DIAGNOSTICS_DIR_NAME,
     DiagnosticClearError, DiagnosticEvent, DiagnosticExportError, DiagnosticExportOutcome,
@@ -41,6 +42,7 @@ use crate::diagnostics::{
 };
 use crate::kdbx::{self, ReadError};
 use crate::recent::{QuickUnlock, RecentVault, RecentVaults};
+use crate::remote::{ConnectionSummary, CoreConfig, RemoteError, WebDavSecret};
 
 fn file_error(e: FileError) -> OpenError {
     match e {
@@ -204,6 +206,8 @@ pub struct ClipboardCopyInfo {
 /// 状态变化通知，UI 据此刷新。
 #[derive(Debug, PartialEq, Eq)]
 pub enum Event {
+    ConnectionsChanged,
+    ConnectionFailed(RemoteError),
     AutofillChanged,
     WebTotpBindChanged,
     AccessChanged,
@@ -254,6 +258,13 @@ impl Reply {
             _ => true,
         })
     }
+}
+
+struct PendingConnection {
+    token: Token,
+    epoch: u64,
+    record: ConnectionRecord,
+    claimed: bool,
 }
 
 struct PendingUrl {
@@ -376,6 +387,9 @@ struct State {
     /// 锁屏或睡眠时锁定（应用设置，默认开启）。
     lock_on_system: bool,
     quick: Option<PendingQuick>,
+    pending_connection: Option<PendingConnection>,
+    retired_connection_writes: std::collections::HashMap<Token, String>,
+    connection_deletes: std::collections::HashSet<Token>,
     retired_writes: std::collections::HashMap<Token, String>,
     /// 进行中的孤立条目清理（KeychainList 的 token）。
     sweep: Option<Token>,
@@ -425,6 +439,15 @@ impl State {
         if let Some(c) = self.clip.as_mut().filter(|c| c.owner.is_some()) {
             let deadline = c.written_at_ms.saturating_add(self.clipboard_ms);
             c.clear_at_ms = c.clear_at_ms.min(deadline);
+        }
+    }
+
+    fn revoke_connection(&mut self) {
+        if let Some(pending) = self.pending_connection.take()
+            && pending.claimed
+        {
+            self.retired_connection_writes
+                .insert(pending.token, pending.record.keychain_account);
         }
     }
 
@@ -508,6 +531,7 @@ impl State {
         let mut refs = self.revoke_creation(reply);
         self.save_block = None;
         self.revoke_quick();
+        self.revoke_connection();
         let unlocked = self.unlocked.take();
         let was_unlocked = unlocked.is_some();
         if let Some(mut unlocked) = unlocked {
@@ -572,11 +596,16 @@ struct LocalData {
     workspace: workspace::WorkspaceMetadata,
     recent: RecentVaults,
     recent_corrupt: bool,
+    connections: ConnectionsStore,
+    connections_corrupt: bool,
     settings: crate::AppSettings,
 }
 
 /// 单库会话主机。所有方法线程安全。
 pub struct Core {
+    // Slice 6 adds the formal Dropbox consumer and removes this local allowance.
+    #[allow(dead_code)]
+    config: CoreConfig,
     autofill: Mutex<autofill_controller::Service>,
     state: Mutex<State>,
     local_data: OnceLock<LocalData>,
@@ -591,8 +620,13 @@ impl Default for Core {
 
 impl Core {
     pub fn new() -> Self {
+        Self::with_config(CoreConfig::from_env())
+    }
+
+    pub fn with_config(config: CoreConfig) -> Self {
         let diagnostics = Arc::new(DiagnosticLogger::new());
         Self {
+            config,
             autofill: Mutex::default(),
             state: Mutex::new(State {
                 idle_ms: DEFAULT_IDLE_MS,
@@ -619,6 +653,8 @@ impl Core {
                 );
                 let workspace = workspace::WorkspaceMetadata::load(app_data_dir.clone());
                 let (recent, corrupted) = RecentVaults::load(app_data_dir.clone());
+                let (connections, connections_corrupt) =
+                    ConnectionsStore::load(app_data_dir.clone());
                 self.with(|s| {
                     s.change_idle_timeout(stored.idle_timeout);
                     s.change_clipboard_timeout(stored.clipboard_timeout);
@@ -630,6 +666,8 @@ impl Core {
                     recent,
                     settings,
                     recent_corrupt: corrupted,
+                    connections,
+                    connections_corrupt,
                 }
             })
             .recent_corrupt
@@ -637,6 +675,199 @@ impl Core {
 
     fn recent(&self) -> Option<&RecentVaults> {
         self.local_data.get().map(|local| &local.recent)
+    }
+
+    fn connections(&self) -> Option<&ConnectionsStore> {
+        self.local_data.get().map(|local| &local.connections)
+    }
+
+    pub fn list_connections(&self) -> Vec<ConnectionSummary> {
+        self.connections()
+            .map(|store| {
+                store
+                    .list()
+                    .into_iter()
+                    .map(|record| ConnectionSummary {
+                        id: record.connection_id,
+                        kind: record.kind,
+                        display_name: record.display_name,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    pub fn add_webdav_connection(
+        &self,
+        display_name: String,
+        base_url: String,
+        username: Zeroizing<String>,
+        password: Zeroizing<String>,
+    ) -> Result<Reply, RemoteError> {
+        self.with(|state| {
+            if !state.access.started || state.access.stopped {
+                return Err(RemoteError::NotStarted);
+            }
+            if state.pending_connection.is_some() {
+                return Err(RemoteError::Busy);
+            }
+            let store = self.connections().ok_or(RemoteError::NotStarted)?;
+            if !store.is_complete() {
+                return Err(RemoteError::Storage);
+            }
+            let display_name = display_name.trim().to_owned();
+            if display_name.is_empty() {
+                return Err(RemoteError::InvalidConnection);
+            }
+            let base_url = crate::remote::normalize_webdav_base_url(&base_url)?;
+            let mut secret = WebDavSecret {
+                username: username.to_string(),
+                password,
+            };
+            let encoded = serde_json::to_vec(&secret);
+            secret.username.zeroize();
+            let bytes = Zeroizing::new(encoded.map_err(|_| RemoteError::Storage)?);
+            let connection_id = uuid::Uuid::new_v4().to_string();
+            let account = format!("remote-connection-v1:{connection_id}");
+            let token = state.token();
+            state.pending_connection = Some(PendingConnection {
+                token,
+                epoch: state.epoch,
+                claimed: false,
+                record: ConnectionRecord {
+                    connection_id,
+                    kind: ConnectionKind::WebDav,
+                    display_name,
+                    webdav_base_url: Some(base_url),
+                    dropbox_account_id: None,
+                    keychain_account: account.clone(),
+                },
+            });
+            Ok(Reply {
+                effects: vec![Effect::KeychainPut {
+                    token,
+                    account,
+                    bytes,
+                    policy: KeychainPolicy::WhenUnlockedThisDeviceOnly,
+                }],
+                events: Vec::new(),
+            })
+        })
+    }
+
+    pub fn delete_connection(&self, connection_id: &str) -> Result<Reply, RemoteError> {
+        let result = self.with(|state| {
+            if !state.access.started || state.access.stopped {
+                return Err(RemoteError::NotStarted);
+            }
+            if state.pending_connection.is_some()
+                || state.access.connection_is_active(connection_id)
+            {
+                return Err(RemoteError::Busy);
+            }
+            let connections = self.connections().ok_or(RemoteError::NotStarted)?;
+            let recent = self.recent().ok_or(RemoteError::NotStarted)?;
+            if !connections.is_complete() || !recent.registrations_complete() {
+                return Err(RemoteError::Storage);
+            }
+            if connections.get(connection_id).is_none() {
+                return Err(RemoteError::NotFound);
+            }
+            let removed = connections
+                .remove(connection_id)
+                .map_err(|_| RemoteError::Storage)?
+                .ok_or(RemoteError::NotFound)?;
+            let token = state.token();
+            state.connection_deletes.insert(token);
+            let mut reply = Reply {
+                effects: vec![Effect::KeychainDelete {
+                    token,
+                    account: removed.keychain_account,
+                }],
+                events: vec![Event::ConnectionsChanged],
+            };
+            match recent.remove_by_connection(connection_id) {
+                Ok(removed) => {
+                    for id in &removed.vault_ids {
+                        state.access.suspended.remove(id);
+                        state.access.invalidated.remove(id);
+                        state.access.last_failure_op_id.remove(id);
+                    }
+                    self.release_access_refs(state, removed.retired_refs, &mut reply);
+                    for account in removed.quick_unlock_accounts {
+                        let token = state.token();
+                        state.connection_deletes.insert(token);
+                        reply
+                            .effects
+                            .push(Effect::KeychainDelete { token, account });
+                    }
+                    if !removed.vault_ids.is_empty() {
+                        reply.events.push(Event::AccessChanged);
+                    }
+                }
+                Err(_) => reply.events.push(Event::RecentSaveFailed),
+            }
+            Ok(reply)
+        });
+        result.map(|mut reply| {
+            self.autofill_session_changed(&mut reply);
+            reply
+        })
+    }
+
+    fn finish_connection_store(&self, token: Token, result: Result<(), KeychainError>) -> Reply {
+        self.with(|state| {
+            let mut reply = Reply::default();
+            if let Some(account) = state.retired_connection_writes.remove(&token) {
+                if result.is_ok() {
+                    reply.effects.push(Effect::KeychainDelete {
+                        token: state.token(),
+                        account,
+                    });
+                }
+                return reply;
+            }
+            if !state
+                .pending_connection
+                .as_ref()
+                .is_some_and(|pending| pending.token == token && pending.claimed)
+            {
+                return reply;
+            }
+            let pending = state
+                .pending_connection
+                .take()
+                .expect("checked pending connection");
+            if result.is_err() {
+                reply
+                    .events
+                    .push(Event::ConnectionFailed(RemoteError::Keychain));
+                return reply;
+            }
+            if pending.epoch != state.epoch || state.access.stopped {
+                reply.effects.push(Effect::KeychainDelete {
+                    token: state.token(),
+                    account: pending.record.keychain_account,
+                });
+                return reply;
+            }
+            let account = pending.record.keychain_account.clone();
+            let stored = self
+                .connections()
+                .is_some_and(|store| store.upsert(pending.record).is_ok());
+            if stored {
+                reply.events.push(Event::ConnectionsChanged);
+            } else {
+                reply.effects.push(Effect::KeychainDelete {
+                    token: state.token(),
+                    account,
+                });
+                reply
+                    .events
+                    .push(Event::ConnectionFailed(RemoteError::Storage));
+            }
+            reply
+        })
     }
 
     fn stored_settings(&self) -> Option<&crate::AppSettings> {
@@ -1042,7 +1273,9 @@ impl Core {
     /// 启动时清理孤立的 Keychain 条目（简化一致性，§2.5）。最近列表未加载时不做任何事。
     fn sweep_quick_unlock(&self) -> Reply {
         let mut reply = Reply::default();
-        if self.recent().is_none_or(|r| !r.registrations_complete()) {
+        if self.recent().is_none_or(|r| !r.registrations_complete())
+            || self.connections().is_none_or(|store| !store.is_complete())
+        {
             return reply;
         }
         self.with(|s| {
@@ -1309,9 +1542,23 @@ impl Core {
             }
             s.sweep = None;
             let Ok(accounts) = result else { return reply };
+            if self
+                .recent()
+                .is_none_or(|recent| !recent.registrations_complete())
+                || self.connections().is_none_or(|store| !store.is_complete())
+            {
+                return reply;
+            }
             if let Some(recent) = self.recent() {
                 let mut keep: std::collections::HashSet<String> =
                     recent.quick_unlock_accounts().into_iter().collect();
+                if let Some(store) = self.connections() {
+                    keep.extend(store.keychain_accounts());
+                }
+                if let Some(pending) = &s.pending_connection {
+                    keep.insert(pending.record.keychain_account.clone());
+                }
+                keep.extend(s.retired_connection_writes.values().cloned());
                 if let Some(PendingQuick::Enable { quick, .. }) = &s.quick {
                     keep.insert(quick.account.clone());
                 }
@@ -1627,8 +1874,24 @@ impl Core {
                     s.access.biometric = method;
                 }
             }),
-            Outcome::KeychainDeleted { .. } => {} // A failed orphan cleanup is retried at the next sweep.
+            Outcome::KeychainDeleted { token, result } => self.with(|state| {
+                if state.connection_deletes.remove(&token) && result.is_err() {
+                    reply
+                        .events
+                        .push(Event::ConnectionFailed(RemoteError::Keychain));
+                }
+            }), // A failed orphan cleanup is retried at the next sweep.
             Outcome::KeychainStored { token, result } => {
+                let connection_owned = self.with(|state| {
+                    state.retired_connection_writes.contains_key(&token)
+                        || state
+                            .pending_connection
+                            .as_ref()
+                            .is_some_and(|pending| pending.token == token)
+                });
+                if connection_owned {
+                    return self.finish_connection_store(token, result);
+                }
                 return self.finish_quick_store(token, result, system_error);
             }
             Outcome::KeychainRead { token, result } => {
@@ -1935,6 +2198,16 @@ impl Core {
                     }
                     return !std::mem::replace(&mut task.claimed, true);
                 }
+            }
+            if let Some(pending) = state
+                .pending_connection
+                .as_mut()
+                .filter(|pending| pending.token == token)
+            {
+                if pending.epoch != state.epoch {
+                    return false;
+                }
+                return !std::mem::replace(&mut pending.claimed, true);
             }
             if state.claim_diagnostic_export_effect(token) {
                 return true;

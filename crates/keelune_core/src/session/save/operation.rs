@@ -84,9 +84,12 @@ impl Operation {
 
     pub(super) fn complete(&self, vault: &mut Unlocked, original: &FileVersion) {
         if let Self::Draft { revision, .. } = self {
-            vault
-                .drafts
-                .complete_saved(revision, &original.identity, original.digest);
+            vault.drafts.complete_saved(
+                revision,
+                &original.identity,
+                original.digest,
+                original.remote_version.as_ref(),
+            );
         } else if let Self::Credentials(_) = self {
             vault.credential_picker.clear_selected_without_release();
         }

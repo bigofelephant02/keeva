@@ -44,6 +44,7 @@ impl Fixture {
                 .unwrap();
         let authenticated = Authenticated::new(
             self.identity.clone(),
+            None,
             &self.bytes,
             &digest,
             Some(&self.key_file),
