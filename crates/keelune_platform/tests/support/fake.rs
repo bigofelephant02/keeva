@@ -4,7 +4,7 @@ use std::path::Path;
 use keelune_platform::{
     BiometricMethod, ClipboardClearResult, CreatedFile, FileError, FileFailure, FileIdentity,
     FileRead, FileSelection, ImageReadError, KeychainError, KeychainFailure, KeychainPolicy,
-    MenuItemState, Platform, SaveGrant, StatusItem, SystemErrorDetail,
+    MenuItemState, Platform, SaveGrant, StatusItem, SystemErrorDetail, WebAuthError,
 };
 use zeroize::Zeroizing;
 
@@ -44,6 +44,8 @@ pub struct FakePlatform {
     pub window_visible: bool,
     pub termination_requested: bool,
     pub opened_url: Option<String>,
+    pub next_web_auth: Option<Result<String, WebAuthError>>,
+    pub web_auth_requests: Vec<(String, String)>,
     pub revealed: Vec<String>,
     pub next_file_failure: Option<FileFailure>,
     pub next_keychain_failure: Option<KeychainFailure>,
@@ -606,6 +608,21 @@ impl Platform for FakePlatform {
             self.opened_url = Some(url.to_owned());
         }
         allowed
+    }
+
+    fn open_web_auth(
+        &mut self,
+        auth_url: &str,
+        callback_scheme: &str,
+    ) -> Result<Zeroizing<String>, WebAuthError> {
+        self.web_auth_requests
+            .push((auth_url.to_owned(), callback_scheme.to_owned()));
+        // Include stray success detail to verify dispatcher rejection.
+        self.last_system_error = self.next_system_error.take();
+        self.next_web_auth
+            .take()
+            .unwrap_or(Err(WebAuthError::Unsupported))
+            .map(Zeroizing::new)
     }
 
     fn reveal_in_file_manager(&mut self, reference: &str) {

@@ -14,8 +14,8 @@ import 'workspace_save.dart';
 import 'workspace_structure.dart';
 part 'session.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `core`, `file_receipt`, `image_receipt`, `now_ms_i64`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `core`, `file_receipt`, `http_task_outcome`, `image_receipt`, `now_ms_i64`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 CloseReplyView requestClose({
   required String requestId,
@@ -44,6 +44,10 @@ Future<ReplyView> createVault({
   master: master,
   generateKeyFile: generateKeyFile,
 );
+
+/// Execute an opaque shared Rust HTTP task without exposing its request to Flutter.
+Future<ReplyView> runHttpTask({required BigInt token, required BigInt nowMs}) =>
+    RustLib.instance.api.crateApiSessionRunHttpTask(token: token, nowMs: nowMs);
 
 Future<ReplyView> reportEffect({
   required OutcomeInput outcome,
@@ -253,6 +257,15 @@ sealed class EffectView with _$EffectView {
     required BigInt token,
     required String url,
   }) = EffectView_OpenUrl;
+  const factory EffectView.openWebAuth({
+    required BigInt token,
+    required String authUrl,
+    required String callbackScheme,
+  }) = EffectView_OpenWebAuth;
+  const factory EffectView.runHttpTask({
+    required BigInt token,
+    required bool mutating,
+  }) = EffectView_RunHttpTask;
   const factory EffectView.revealInFileManager({required String reference}) =
       EffectView_RevealInFileManager;
   const factory EffectView.setMenuItems({required List<MenuItemView> items}) =
@@ -574,6 +587,12 @@ sealed class OutcomeInput with _$OutcomeInput {
     required BigInt token,
     required bool opened,
   }) = OutcomeInput_UrlOpened;
+  const factory OutcomeInput.webAuthOpened({
+    required BigInt token,
+    String? callbackUrl,
+    WebAuthErrorView? error,
+    SystemErrorView? systemError,
+  }) = OutcomeInput_WebAuthOpened;
   const factory OutcomeInput.woke() = OutcomeInput_Woke;
 }
 
@@ -684,7 +703,14 @@ class StatusItemView {
           actions == other.actions;
 }
 
-enum SystemErrorDomainView { cocoa, posix, localAuthentication, osStatus }
+enum SystemErrorDomainView {
+  cocoa,
+  posix,
+  localAuthentication,
+  osStatus,
+  http,
+  tls,
+}
 
 class SystemErrorView {
   final SystemErrorDomainView domain;
@@ -712,3 +738,6 @@ enum SystemEventView {
   appActivated,
   appDeactivated,
 }
+
+/// Failure of one system web authorization operation.
+enum WebAuthErrorView { cancelled, unsupported, failed }

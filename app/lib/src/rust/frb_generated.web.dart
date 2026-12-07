@@ -269,6 +269,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   VaultSummary dco_decode_box_autoadd_vault_summary(dynamic raw);
 
   @protected
+  WebAuthErrorView dco_decode_box_autoadd_web_auth_error_view(dynamic raw);
+
+  @protected
   WebTotpBindConfirmInput dco_decode_box_autoadd_web_totp_bind_confirm_input(
     dynamic raw,
   );
@@ -714,6 +717,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   VaultSummary? dco_decode_opt_box_autoadd_vault_summary(dynamic raw);
 
   @protected
+  WebAuthErrorView? dco_decode_opt_box_autoadd_web_auth_error_view(dynamic raw);
+
+  @protected
   WebTotpBindView? dco_decode_opt_box_autoadd_web_totp_bind_view(dynamic raw);
 
   @protected
@@ -864,6 +870,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VaultSummary dco_decode_vault_summary(dynamic raw);
+
+  @protected
+  WebAuthErrorView dco_decode_web_auth_error_view(dynamic raw);
 
   @protected
   WebTotpBindConfirmInput dco_decode_web_totp_bind_confirm_input(dynamic raw);
@@ -1213,6 +1222,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VaultSummary sse_decode_box_autoadd_vault_summary(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  WebAuthErrorView sse_decode_box_autoadd_web_auth_error_view(
     SseDeserializer deserializer,
   );
 
@@ -1776,6 +1790,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  WebAuthErrorView? sse_decode_opt_box_autoadd_web_auth_error_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   WebTotpBindView? sse_decode_opt_box_autoadd_web_totp_bind_view(
     SseDeserializer deserializer,
   );
@@ -1972,6 +1991,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VaultSummary sse_decode_vault_summary(SseDeserializer deserializer);
+
+  @protected
+  WebAuthErrorView sse_decode_web_auth_error_view(SseDeserializer deserializer);
 
   @protected
   WebTotpBindConfirmInput sse_decode_web_totp_bind_confirm_input(
@@ -2409,6 +2431,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_vault_summary(
     VaultSummary self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_web_auth_error_view(
+    WebAuthErrorView self,
     SseSerializer serializer,
   );
 
@@ -3121,6 +3149,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_web_auth_error_view(
+    WebAuthErrorView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_web_totp_bind_view(
     WebTotpBindView? self,
     SseSerializer serializer,
@@ -3359,6 +3393,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_vault_summary(VaultSummary self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_web_auth_error_view(
+    WebAuthErrorView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_web_totp_bind_confirm_input(

@@ -8,9 +8,10 @@ pub use effect::{Effect, Outcome};
 pub use platform::{Platform, drive_effects, execute_effect};
 pub use types::{
     BiometricMethod, ClipboardClearResult, CloseScope, CreatedFile, FileError, FileFailure,
-    FileIdentity, FileRead, FileSelection, ImageReadError, KeychainError, KeychainFailure,
-    KeychainPolicy, LocalIpcEvent, MenuItemState, SaveGrant, StatusItem, StatusItemAction,
-    SystemErrorDetail, SystemErrorDomain, SystemEvent, Token,
+    FileIdentity, FileRead, FileSelection, HttpError, HttpHeader, HttpMethod, HttpRequest,
+    HttpResponse, ImageReadError, KeychainError, KeychainFailure, KeychainPolicy, LocalIpcEvent,
+    MenuItemState, SaveGrant, StatusItem, StatusItemAction, SystemErrorDetail, SystemErrorDomain,
+    SystemEvent, Token, WebAuthError,
 };
 
 pub const CAPABILITIES: &[&str] = &[
@@ -45,6 +46,7 @@ pub const CAPABILITIES: &[&str] = &[
     "hideWindow",
     "requestApplicationTermination",
     "openURL",
+    "openWebAuth",
     "revealInFileManager",
 ];
 

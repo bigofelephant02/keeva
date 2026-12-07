@@ -1,7 +1,7 @@
 use crate::{
     BiometricMethod, ClipboardClearResult, CreatedFile, FileError, FileIdentity, FileRead,
-    FileSelection, ImageReadError, KeychainError, KeychainPolicy, MenuItemState, SaveGrant,
-    StatusItem, SystemErrorDetail, Token,
+    FileSelection, HttpError, HttpRequest, HttpResponse, ImageReadError, KeychainError,
+    KeychainPolicy, MenuItemState, SaveGrant, StatusItem, SystemErrorDetail, Token, WebAuthError,
 };
 use std::fmt;
 use zeroize::Zeroizing;
@@ -119,6 +119,15 @@ pub enum Effect {
         token: Token,
         url: String,
     },
+    OpenWebAuth {
+        token: Token,
+        auth_url: Zeroizing<String>,
+        callback_scheme: String,
+    },
+    HttpRequest {
+        token: Token,
+        request: HttpRequest,
+    },
     RevealInFileManager {
         reference: String,
     },
@@ -164,22 +173,25 @@ impl Effect {
             Self::PickPhotoImage { .. } => "pickPhotoImage",
             Self::CaptureCameraImage { .. } => "captureCameraImage",
             Self::OpenUrl { .. } => "openURL",
+            Self::OpenWebAuth { .. } => "openWebAuth",
             Self::RevealInFileManager { .. } => "revealInFileManager",
             Self::SetMenuItems { .. } => "setMenuItems",
             Self::SetStatusItem { .. } => "setStatusItem",
             Self::ActivateWindow => "activateWindow",
             Self::HideWindow => "hideWindow",
             Self::RequestApplicationTermination => "requestApplicationTermination",
-            Self::WakeAt { .. } => return None,
+            Self::WakeAt { .. } | Self::HttpRequest { .. } => return None,
         })
     }
 }
 
 impl fmt::Debug for Effect {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("Effect")
-            .field(&self.capability_name().unwrap_or("WakeAt"))
-            .finish()
+        let name = match self {
+            Self::HttpRequest { .. } => "HttpRequest",
+            _ => self.capability_name().unwrap_or("WakeAt"),
+        };
+        f.debug_tuple("Effect").field(&name).finish()
     }
 }
 
@@ -274,6 +286,14 @@ pub enum Outcome {
         token: Token,
         opened: bool,
     },
+    WebAuthOpened {
+        token: Token,
+        result: Result<Zeroizing<String>, WebAuthError>,
+    },
+    HttpResponse {
+        token: Token,
+        result: Result<HttpResponse, HttpError>,
+    },
     Woke,
     /// Carries an optional validated OS error detail alongside a receipt `Outcome`.
     WithSystemError {
@@ -348,6 +368,8 @@ impl fmt::Debug for Outcome {
             Self::PhotoImagePicked { .. } => "PhotoImagePicked",
             Self::CameraImageCaptured { .. } => "CameraImageCaptured",
             Self::UrlOpened { .. } => "UrlOpened",
+            Self::WebAuthOpened { .. } => "WebAuthOpened",
+            Self::HttpResponse { .. } => "HttpResponse",
             Self::Woke => "Woke",
             Self::WithSystemError { outcome, .. } => return outcome.fmt(f),
         })

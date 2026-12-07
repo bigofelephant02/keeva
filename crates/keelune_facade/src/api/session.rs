@@ -10,7 +10,7 @@ use keelune_core::{
     ClipboardClearResult, ClipboardField, ClipboardSource, Core, CreatedFile, CreatedKeyFileState,
     Effect, Event, FileError, FileIdentity, FileRead, FileSelection, ImageReadError, KeychainError,
     LockReason, OpenError, Outcome, QuickUnlockError, ReadError, Reply, SaveGrant,
-    SystemErrorDetail, SystemErrorDomain, SystemEvent, Zeroizing, close,
+    SystemErrorDetail, SystemErrorDomain, SystemEvent, WebAuthError, Zeroizing, close,
 };
 
 use super::{
@@ -41,6 +41,24 @@ impl From<ImageReadErrorView> for ImageReadError {
             ImageReadErrorView::Unavailable => Self::Unavailable,
             ImageReadErrorView::Unsupported => Self::Unsupported,
             ImageReadErrorView::Failed => Self::Failed,
+        }
+    }
+}
+
+/// Failure of one system web authorization operation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WebAuthErrorView {
+    Cancelled,
+    Unsupported,
+    Failed,
+}
+
+impl From<WebAuthErrorView> for WebAuthError {
+    fn from(value: WebAuthErrorView) -> Self {
+        match value {
+            WebAuthErrorView::Cancelled => Self::Cancelled,
+            WebAuthErrorView::Unsupported => Self::Unsupported,
+            WebAuthErrorView::Failed => Self::Failed,
         }
     }
 }
@@ -510,6 +528,15 @@ pub enum EffectView {
         token: u64,
         url: String,
     },
+    OpenWebAuth {
+        token: u64,
+        auth_url: String,
+        callback_scheme: String,
+    },
+    RunHttpTask {
+        token: u64,
+        mutating: bool,
+    },
     RevealInFileManager {
         reference: String,
     },
@@ -669,6 +696,19 @@ impl From<Effect> for EffectView {
                 clipboard_token,
             },
             Effect::OpenUrl { token, url } => Self::OpenUrl { token, url },
+            Effect::OpenWebAuth {
+                token,
+                auth_url,
+                callback_scheme,
+            } => Self::OpenWebAuth {
+                token,
+                auth_url: auth_url.to_string(),
+                callback_scheme,
+            },
+            Effect::HttpRequest { token, request } => Self::RunHttpTask {
+                token,
+                mutating: request.mutating,
+            },
             Effect::RevealInFileManager { reference } => Self::RevealInFileManager { reference },
             Effect::SetMenuItems { items } => Self::SetMenuItems {
                 items: items
@@ -707,6 +747,8 @@ pub enum SystemErrorDomainView {
     Posix,
     LocalAuthentication,
     OsStatus,
+    Http,
+    Tls,
 }
 
 impl From<SystemErrorDomainView> for SystemErrorDomain {
@@ -716,6 +758,8 @@ impl From<SystemErrorDomainView> for SystemErrorDomain {
             SystemErrorDomainView::Posix => Self::Posix,
             SystemErrorDomainView::LocalAuthentication => Self::LocalAuthentication,
             SystemErrorDomainView::OsStatus => Self::OsStatus,
+            SystemErrorDomainView::Http => Self::Http,
+            SystemErrorDomainView::Tls => Self::Tls,
         }
     }
 }
@@ -868,6 +912,12 @@ pub enum OutcomeInput {
     UrlOpened {
         token: u64,
         opened: bool,
+    },
+    WebAuthOpened {
+        token: u64,
+        callback_url: Option<String>,
+        error: Option<WebAuthErrorView>,
+        system_error: Option<SystemErrorView>,
     },
     Woke,
 }
@@ -1116,6 +1166,20 @@ impl From<OutcomeInput> for Outcome {
                 .with_system_error(failed.then_some(system_error).flatten().map(Into::into))
             }
             OutcomeInput::UrlOpened { token, opened } => Self::UrlOpened { token, opened },
+            OutcomeInput::WebAuthOpened {
+                token,
+                callback_url,
+                error,
+                system_error,
+            } => {
+                let callback_url = callback_url.map(Zeroizing::new);
+                let result = error.map_or_else(
+                    || callback_url.ok_or(WebAuthError::Failed),
+                    |error| Err(error.into()),
+                );
+                let detail = result.as_ref().err().and(system_error).map(Into::into);
+                Self::WebAuthOpened { token, result }.with_system_error(detail)
+            }
             OutcomeInput::Woke => Self::Woke,
         }
     }
@@ -1299,6 +1363,19 @@ pub fn create_vault(name: String, master: String, generate_key_file: bool) -> Re
         .into()
 }
 
+fn http_task_outcome(token: u64) -> Outcome {
+    // TODO(remote-sources slice 2): retain pending_http and execute shared HTTPS transport.
+    Outcome::HttpResponse {
+        token,
+        result: Err(keelune_core::HttpError::Unsupported),
+    }
+}
+
+/// Execute an opaque shared Rust HTTP task without exposing its request to Flutter.
+pub fn run_http_task(token: u64, now_ms: u64) -> ReplyView {
+    core().report(http_task_outcome(token), now_ms).into()
+}
+
 pub fn report_effect(outcome: OutcomeInput, now_ms: u64) -> ReplyView {
     core().report(outcome.into(), now_ms).into()
 }
@@ -1346,6 +1423,174 @@ pub fn report_system_event(event: SystemEventView) -> ReplyView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn http_and_tls_system_errors_preserve_domain_and_numeric_code() {
+        for (domain_view, domain, code) in [
+            (SystemErrorDomainView::Http, SystemErrorDomain::Http, 503),
+            (SystemErrorDomainView::Tls, SystemErrorDomain::Tls, -9807),
+        ] {
+            let outcome: Outcome = OutcomeInput::FileRead {
+                token: u64::MAX,
+                read: None,
+                error: Some(FileErrorView::Io),
+                system_error: Some(SystemErrorView {
+                    domain: domain_view,
+                    code,
+                }),
+            }
+            .into();
+            assert_eq!(
+                outcome.system_error(),
+                Some(SystemErrorDetail::new(domain, code))
+            );
+        }
+    }
+
+    #[test]
+    fn web_auth_effect_view_preserves_atomic_parameters() {
+        let effect = EffectView::from(Effect::OpenWebAuth {
+            token: u64::MAX,
+            auth_url: Zeroizing::new("https://example.test/authorize".to_owned()),
+            callback_scheme: "keelune-test".to_owned(),
+        });
+        assert!(matches!(
+            effect,
+            EffectView::OpenWebAuth {
+                token: u64::MAX,
+                auth_url,
+                callback_scheme,
+            } if auth_url == "https://example.test/authorize"
+                && callback_scheme == "keelune-test"
+        ));
+    }
+
+    #[test]
+    fn http_effect_view_contains_only_opaque_task_and_mutating_fact() {
+        for mutating in [false, true] {
+            let effect = EffectView::from(Effect::HttpRequest {
+                token: u64::MAX,
+                request: keelune_core::HttpRequest {
+                    method: keelune_core::HttpMethod::Put,
+                    url: Zeroizing::new("https://example.test/private-path".to_owned()),
+                    headers: vec![keelune_core::HttpHeader {
+                        name: "Authorization".to_owned(),
+                        value: Zeroizing::new("Bearer synthetic-token".to_owned()),
+                    }],
+                    body: Zeroizing::new(vec![0, 255, 13]),
+                    max_response_bytes: 1024,
+                    mutating,
+                },
+            });
+            // No `..`: this fails to compile if an HTTP payload field enters the view.
+            let EffectView::RunHttpTask {
+                token,
+                mutating: actual,
+            } = effect
+            else {
+                panic!("HTTP request must become an opaque Rust task");
+            };
+            assert_eq!(token, u64::MAX);
+            assert_eq!(actual, mutating);
+        }
+    }
+
+    #[test]
+    fn web_auth_success_preserves_callback_and_discards_spurious_system_error() {
+        let outcome: Outcome = OutcomeInput::WebAuthOpened {
+            token: u64::MAX,
+            callback_url: Some("keelune-test://callback?code=synthetic-code".to_owned()),
+            error: None,
+            system_error: Some(SystemErrorView {
+                domain: SystemErrorDomainView::Cocoa,
+                code: -1,
+            }),
+        }
+        .into();
+        assert!(
+            outcome
+                == Outcome::WebAuthOpened {
+                    token: u64::MAX,
+                    result: Ok(Zeroizing::new(
+                        "keelune-test://callback?code=synthetic-code".to_owned()
+                    )),
+                },
+            "successful web authorization must preserve the opaque callback"
+        );
+        assert_eq!(outcome.system_error(), None);
+    }
+
+    #[test]
+    fn web_auth_failures_override_callback_and_preserve_system_detail() {
+        for (view, error) in [
+            (WebAuthErrorView::Cancelled, WebAuthError::Cancelled),
+            (WebAuthErrorView::Unsupported, WebAuthError::Unsupported),
+            (WebAuthErrorView::Failed, WebAuthError::Failed),
+        ] {
+            let outcome: Outcome = OutcomeInput::WebAuthOpened {
+                token: u64::MAX,
+                callback_url: Some("keelune-test://callback?code=synthetic-code".to_owned()),
+                error: Some(view),
+                system_error: Some(SystemErrorView {
+                    domain: SystemErrorDomainView::Cocoa,
+                    code: -1,
+                }),
+            }
+            .into();
+            let (receipt, detail) = outcome.into_parts();
+            assert!(
+                receipt
+                    == Outcome::WebAuthOpened {
+                        token: u64::MAX,
+                        result: Err(error),
+                    },
+                "web authorization failure must not become callback success"
+            );
+            assert_eq!(
+                detail,
+                Some(SystemErrorDetail::new(SystemErrorDomain::Cocoa, -1))
+            );
+        }
+        let missing: Outcome = OutcomeInput::WebAuthOpened {
+            token: u64::MAX,
+            callback_url: None,
+            error: None,
+            system_error: Some(SystemErrorView {
+                domain: SystemErrorDomainView::Cocoa,
+                code: -1,
+            }),
+        }
+        .into();
+        let (receipt, detail) = missing.into_parts();
+        assert!(
+            receipt
+                == Outcome::WebAuthOpened {
+                    token: u64::MAX,
+                    result: Err(WebAuthError::Failed),
+                },
+            "missing web authorization callback must fail"
+        );
+        assert_eq!(
+            detail,
+            Some(SystemErrorDetail::new(SystemErrorDomain::Cocoa, -1))
+        );
+    }
+
+    #[test]
+    fn unconnected_http_task_reports_unsupported_without_panicking() {
+        assert!(
+            http_task_outcome(u64::MAX)
+                == Outcome::HttpResponse {
+                    token: u64::MAX,
+                    result: Err(keelune_core::HttpError::Unsupported),
+                },
+            "unconnected shared HTTP transport must report unsupported"
+        );
+        let reply = run_http_task(u64::MAX, 0);
+        assert!(!reply.changed);
+        assert!(reply.effects.is_empty());
+        assert!(reply.events.is_empty());
+    }
 
     #[test]
     fn image_effect_views_preserve_atomic_parameters() {

@@ -1636,6 +1636,8 @@ impl Core {
                     reply.events.push(Event::WebsiteOpenFailed);
                 }
             }),
+            // No web authorization or HTTP operation owns these receipts yet.
+            Outcome::WebAuthOpened { .. } | Outcome::HttpResponse { .. } => {}
             Outcome::Woke => self.with(|s| {
                 if s.unlocked.as_ref().is_some_and(|u| now_ms >= u.lock_at_ms) {
                     self.lock_state(s, &mut reply, LockReason::Idle);
@@ -1912,6 +1914,37 @@ impl Core {
 pub(crate) mod tests {
     use super::*;
     use keepass::{DatabaseKey, config::KdfConfig};
+
+    #[test]
+    fn unowned_web_auth_and_http_receipts_produce_no_effects_or_events() {
+        let core = Core::new();
+        for outcome in [
+            Outcome::WebAuthOpened {
+                token: u64::MAX,
+                result: Ok(Zeroizing::new("keelune-test://synthetic-callback".into())),
+            },
+            Outcome::WebAuthOpened {
+                token: 0,
+                result: Err(WebAuthError::Cancelled),
+            },
+            Outcome::HttpResponse {
+                token: u64::MAX,
+                result: Ok(HttpResponse {
+                    status: 200,
+                    headers: vec![],
+                    body: Zeroizing::new(b"synthetic-http-body".to_vec()),
+                }),
+            },
+            Outcome::HttpResponse {
+                token: 0,
+                result: Err(HttpError::Unsupported),
+            },
+        ] {
+            let reply = core.report(outcome, 0);
+            assert!(reply.effects.is_empty());
+            assert!(reply.events.is_empty());
+        }
+    }
 
     pub(crate) const PASSWORD: &str = "synthetic-fixture-only";
 

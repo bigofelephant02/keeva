@@ -157,6 +157,10 @@ internal class PlatformChannelHandler(
                 val url = args?.get("url") as? String ?: ""
                 respond(DispatchResult.Success(port.open(url)))
             }
+            "openWebAuth" -> {
+                // TODO(Slice 6): Implement Custom Tabs and a custom-scheme callback.
+                respond(DispatchResult.Error("unsupported"))
+            }
             "clipboardReadImage" -> dispatchImageRead(args, respond) { port, maxEdgePx, maxBytes, cb ->
                 port.clipboardReadImage(maxEdgePx, maxBytes, cb)
             }

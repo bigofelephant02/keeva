@@ -42,6 +42,12 @@ ImageReadErrorView _imageReadError(String code) => switch (code) {
   _ => ImageReadErrorView.failed,
 };
 
+WebAuthErrorView _webAuthError(String code) => switch (code) {
+  'cancelled' => WebAuthErrorView.cancelled,
+  'unsupported' || 'unavailable' => WebAuthErrorView.unsupported,
+  _ => WebAuthErrorView.failed,
+};
+
 SystemErrorView? _systemError(Object? details) {
   if (details case {'domain': final String name, 'code': final int code}
       when code >= -0x80000000 && code <= 0x7fffffff) {
@@ -50,6 +56,8 @@ SystemErrorView? _systemError(Object? details) {
       'posix' => SystemErrorDomainView.posix,
       'local_authentication' => SystemErrorDomainView.localAuthentication,
       'os_status' => SystemErrorDomainView.osStatus,
+      'http' => SystemErrorDomainView.http,
+      'tls' => SystemErrorDomainView.tls,
       _ => null,
     };
     if (domain != null) return SystemErrorView(domain: domain, code: code);
@@ -284,7 +292,13 @@ class EffectHost {
 
     await accept(await response);
     while (queue.isNotEmpty) {
-      final outcome = await _execute(queue.removeFirst());
+      final effect = queue.removeFirst();
+      if (effect case EffectView_RunHttpTask(:final token, :final mutating)) {
+        if (mutating && !claimEffect(token: token)) continue;
+        await accept(await runHttpTask(token: token, nowMs: _clock()));
+        continue;
+      }
+      final outcome = await _execute(effect);
       if (outcome == null) continue;
       final bytes = switch (outcome) {
         OutcomeInput_FileRead(:final read) => read?.bytes,
@@ -564,6 +578,17 @@ class EffectHost {
             token: token,
             opened: await _platform.openUrl(url),
           );
+        case EffectView_OpenWebAuth(
+          :final token,
+          :final authUrl,
+          :final callbackScheme,
+        ):
+          return OutcomeInput.webAuthOpened(
+            token: token,
+            callbackUrl: await _platform.openWebAuth(authUrl, callbackScheme),
+          );
+        case EffectView_RunHttpTask():
+          return null;
         case EffectView_RevealInFileManager(:final reference):
           await _platform.revealInFileManager(reference);
         case EffectView_SetMenuItems(:final items):
@@ -714,6 +739,11 @@ class EffectHost {
         error: _imageReadError(code),
         systemError: systemError,
       ),
+    EffectView_OpenWebAuth(:final token) => OutcomeInput.webAuthOpened(
+      token: token,
+      error: _webAuthError(code),
+      systemError: systemError,
+    ),
     EffectView_OpenUrl(:final token) => OutcomeInput.urlOpened(
       token: token,
       opened: false,

@@ -1266,7 +1266,7 @@ extension EffectViewPatterns on EffectView {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( EffectView_PickOpenFile value)?  pickOpenFile,TResult Function( EffectView_PickSaveFile value)?  pickSaveFile,TResult Function( EffectView_LocalIpcListen value)?  localIpcListen,TResult Function( EffectView_LocalIpcStop value)?  localIpcStop,TResult Function( EffectView_LocalIpcSend value)?  localIpcSend,TResult Function( EffectView_LocalIpcClose value)?  localIpcClose,TResult Function( EffectView_CreateReference value)?  createReference,TResult Function( EffectView_ReleaseReference value)?  releaseReference,TResult Function( EffectView_DiscardHandle value)?  discardHandle,TResult Function( EffectView_ReadFile value)?  readFile,TResult Function( EffectView_AtomicReplace value)?  atomicReplace,TResult Function( EffectView_WriteNewFile value)?  writeNewFile,TResult Function( EffectView_DiscardSaveGrant value)?  discardSaveGrant,TResult Function( EffectView_KeychainPut value)?  keychainPut,TResult Function( EffectView_KeychainGet value)?  keychainGet,TResult Function( EffectView_KeychainDelete value)?  keychainDelete,TResult Function( EffectView_KeychainList value)?  keychainList,TResult Function( EffectView_BiometricCapability value)?  biometricCapability,TResult Function( EffectView_ClipboardReadImage value)?  clipboardReadImage,TResult Function( EffectView_CaptureScreenImage value)?  captureScreenImage,TResult Function( EffectView_PickPhotoImage value)?  pickPhotoImage,TResult Function( EffectView_CaptureCameraImage value)?  captureCameraImage,TResult Function( EffectView_ClipboardWrite value)?  clipboardWrite,TResult Function( EffectView_ClipboardClearIfToken value)?  clipboardClearIfToken,TResult Function( EffectView_OpenUrl value)?  openUrl,TResult Function( EffectView_RevealInFileManager value)?  revealInFileManager,TResult Function( EffectView_SetMenuItems value)?  setMenuItems,TResult Function( EffectView_SetStatusItem value)?  setStatusItem,TResult Function( EffectView_ActivateWindow value)?  activateWindow,TResult Function( EffectView_HideWindow value)?  hideWindow,TResult Function( EffectView_RequestApplicationTermination value)?  requestApplicationTermination,TResult Function( EffectView_WakeAt value)?  wakeAt,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( EffectView_PickOpenFile value)?  pickOpenFile,TResult Function( EffectView_PickSaveFile value)?  pickSaveFile,TResult Function( EffectView_LocalIpcListen value)?  localIpcListen,TResult Function( EffectView_LocalIpcStop value)?  localIpcStop,TResult Function( EffectView_LocalIpcSend value)?  localIpcSend,TResult Function( EffectView_LocalIpcClose value)?  localIpcClose,TResult Function( EffectView_CreateReference value)?  createReference,TResult Function( EffectView_ReleaseReference value)?  releaseReference,TResult Function( EffectView_DiscardHandle value)?  discardHandle,TResult Function( EffectView_ReadFile value)?  readFile,TResult Function( EffectView_AtomicReplace value)?  atomicReplace,TResult Function( EffectView_WriteNewFile value)?  writeNewFile,TResult Function( EffectView_DiscardSaveGrant value)?  discardSaveGrant,TResult Function( EffectView_KeychainPut value)?  keychainPut,TResult Function( EffectView_KeychainGet value)?  keychainGet,TResult Function( EffectView_KeychainDelete value)?  keychainDelete,TResult Function( EffectView_KeychainList value)?  keychainList,TResult Function( EffectView_BiometricCapability value)?  biometricCapability,TResult Function( EffectView_ClipboardReadImage value)?  clipboardReadImage,TResult Function( EffectView_CaptureScreenImage value)?  captureScreenImage,TResult Function( EffectView_PickPhotoImage value)?  pickPhotoImage,TResult Function( EffectView_CaptureCameraImage value)?  captureCameraImage,TResult Function( EffectView_ClipboardWrite value)?  clipboardWrite,TResult Function( EffectView_ClipboardClearIfToken value)?  clipboardClearIfToken,TResult Function( EffectView_OpenUrl value)?  openUrl,TResult Function( EffectView_OpenWebAuth value)?  openWebAuth,TResult Function( EffectView_RunHttpTask value)?  runHttpTask,TResult Function( EffectView_RevealInFileManager value)?  revealInFileManager,TResult Function( EffectView_SetMenuItems value)?  setMenuItems,TResult Function( EffectView_SetStatusItem value)?  setStatusItem,TResult Function( EffectView_ActivateWindow value)?  activateWindow,TResult Function( EffectView_HideWindow value)?  hideWindow,TResult Function( EffectView_RequestApplicationTermination value)?  requestApplicationTermination,TResult Function( EffectView_WakeAt value)?  wakeAt,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile() when pickOpenFile != null:
@@ -1294,7 +1294,9 @@ return pickPhotoImage(_that);case EffectView_CaptureCameraImage() when captureCa
 return captureCameraImage(_that);case EffectView_ClipboardWrite() when clipboardWrite != null:
 return clipboardWrite(_that);case EffectView_ClipboardClearIfToken() when clipboardClearIfToken != null:
 return clipboardClearIfToken(_that);case EffectView_OpenUrl() when openUrl != null:
-return openUrl(_that);case EffectView_RevealInFileManager() when revealInFileManager != null:
+return openUrl(_that);case EffectView_OpenWebAuth() when openWebAuth != null:
+return openWebAuth(_that);case EffectView_RunHttpTask() when runHttpTask != null:
+return runHttpTask(_that);case EffectView_RevealInFileManager() when revealInFileManager != null:
 return revealInFileManager(_that);case EffectView_SetMenuItems() when setMenuItems != null:
 return setMenuItems(_that);case EffectView_SetStatusItem() when setStatusItem != null:
 return setStatusItem(_that);case EffectView_ActivateWindow() when activateWindow != null:
@@ -1319,7 +1321,7 @@ return wakeAt(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( EffectView_PickOpenFile value)  pickOpenFile,required TResult Function( EffectView_PickSaveFile value)  pickSaveFile,required TResult Function( EffectView_LocalIpcListen value)  localIpcListen,required TResult Function( EffectView_LocalIpcStop value)  localIpcStop,required TResult Function( EffectView_LocalIpcSend value)  localIpcSend,required TResult Function( EffectView_LocalIpcClose value)  localIpcClose,required TResult Function( EffectView_CreateReference value)  createReference,required TResult Function( EffectView_ReleaseReference value)  releaseReference,required TResult Function( EffectView_DiscardHandle value)  discardHandle,required TResult Function( EffectView_ReadFile value)  readFile,required TResult Function( EffectView_AtomicReplace value)  atomicReplace,required TResult Function( EffectView_WriteNewFile value)  writeNewFile,required TResult Function( EffectView_DiscardSaveGrant value)  discardSaveGrant,required TResult Function( EffectView_KeychainPut value)  keychainPut,required TResult Function( EffectView_KeychainGet value)  keychainGet,required TResult Function( EffectView_KeychainDelete value)  keychainDelete,required TResult Function( EffectView_KeychainList value)  keychainList,required TResult Function( EffectView_BiometricCapability value)  biometricCapability,required TResult Function( EffectView_ClipboardReadImage value)  clipboardReadImage,required TResult Function( EffectView_CaptureScreenImage value)  captureScreenImage,required TResult Function( EffectView_PickPhotoImage value)  pickPhotoImage,required TResult Function( EffectView_CaptureCameraImage value)  captureCameraImage,required TResult Function( EffectView_ClipboardWrite value)  clipboardWrite,required TResult Function( EffectView_ClipboardClearIfToken value)  clipboardClearIfToken,required TResult Function( EffectView_OpenUrl value)  openUrl,required TResult Function( EffectView_RevealInFileManager value)  revealInFileManager,required TResult Function( EffectView_SetMenuItems value)  setMenuItems,required TResult Function( EffectView_SetStatusItem value)  setStatusItem,required TResult Function( EffectView_ActivateWindow value)  activateWindow,required TResult Function( EffectView_HideWindow value)  hideWindow,required TResult Function( EffectView_RequestApplicationTermination value)  requestApplicationTermination,required TResult Function( EffectView_WakeAt value)  wakeAt,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( EffectView_PickOpenFile value)  pickOpenFile,required TResult Function( EffectView_PickSaveFile value)  pickSaveFile,required TResult Function( EffectView_LocalIpcListen value)  localIpcListen,required TResult Function( EffectView_LocalIpcStop value)  localIpcStop,required TResult Function( EffectView_LocalIpcSend value)  localIpcSend,required TResult Function( EffectView_LocalIpcClose value)  localIpcClose,required TResult Function( EffectView_CreateReference value)  createReference,required TResult Function( EffectView_ReleaseReference value)  releaseReference,required TResult Function( EffectView_DiscardHandle value)  discardHandle,required TResult Function( EffectView_ReadFile value)  readFile,required TResult Function( EffectView_AtomicReplace value)  atomicReplace,required TResult Function( EffectView_WriteNewFile value)  writeNewFile,required TResult Function( EffectView_DiscardSaveGrant value)  discardSaveGrant,required TResult Function( EffectView_KeychainPut value)  keychainPut,required TResult Function( EffectView_KeychainGet value)  keychainGet,required TResult Function( EffectView_KeychainDelete value)  keychainDelete,required TResult Function( EffectView_KeychainList value)  keychainList,required TResult Function( EffectView_BiometricCapability value)  biometricCapability,required TResult Function( EffectView_ClipboardReadImage value)  clipboardReadImage,required TResult Function( EffectView_CaptureScreenImage value)  captureScreenImage,required TResult Function( EffectView_PickPhotoImage value)  pickPhotoImage,required TResult Function( EffectView_CaptureCameraImage value)  captureCameraImage,required TResult Function( EffectView_ClipboardWrite value)  clipboardWrite,required TResult Function( EffectView_ClipboardClearIfToken value)  clipboardClearIfToken,required TResult Function( EffectView_OpenUrl value)  openUrl,required TResult Function( EffectView_OpenWebAuth value)  openWebAuth,required TResult Function( EffectView_RunHttpTask value)  runHttpTask,required TResult Function( EffectView_RevealInFileManager value)  revealInFileManager,required TResult Function( EffectView_SetMenuItems value)  setMenuItems,required TResult Function( EffectView_SetStatusItem value)  setStatusItem,required TResult Function( EffectView_ActivateWindow value)  activateWindow,required TResult Function( EffectView_HideWindow value)  hideWindow,required TResult Function( EffectView_RequestApplicationTermination value)  requestApplicationTermination,required TResult Function( EffectView_WakeAt value)  wakeAt,}){
 final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile():
@@ -1347,7 +1349,9 @@ return pickPhotoImage(_that);case EffectView_CaptureCameraImage():
 return captureCameraImage(_that);case EffectView_ClipboardWrite():
 return clipboardWrite(_that);case EffectView_ClipboardClearIfToken():
 return clipboardClearIfToken(_that);case EffectView_OpenUrl():
-return openUrl(_that);case EffectView_RevealInFileManager():
+return openUrl(_that);case EffectView_OpenWebAuth():
+return openWebAuth(_that);case EffectView_RunHttpTask():
+return runHttpTask(_that);case EffectView_RevealInFileManager():
 return revealInFileManager(_that);case EffectView_SetMenuItems():
 return setMenuItems(_that);case EffectView_SetStatusItem():
 return setStatusItem(_that);case EffectView_ActivateWindow():
@@ -1368,7 +1372,7 @@ return wakeAt(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( EffectView_PickOpenFile value)?  pickOpenFile,TResult? Function( EffectView_PickSaveFile value)?  pickSaveFile,TResult? Function( EffectView_LocalIpcListen value)?  localIpcListen,TResult? Function( EffectView_LocalIpcStop value)?  localIpcStop,TResult? Function( EffectView_LocalIpcSend value)?  localIpcSend,TResult? Function( EffectView_LocalIpcClose value)?  localIpcClose,TResult? Function( EffectView_CreateReference value)?  createReference,TResult? Function( EffectView_ReleaseReference value)?  releaseReference,TResult? Function( EffectView_DiscardHandle value)?  discardHandle,TResult? Function( EffectView_ReadFile value)?  readFile,TResult? Function( EffectView_AtomicReplace value)?  atomicReplace,TResult? Function( EffectView_WriteNewFile value)?  writeNewFile,TResult? Function( EffectView_DiscardSaveGrant value)?  discardSaveGrant,TResult? Function( EffectView_KeychainPut value)?  keychainPut,TResult? Function( EffectView_KeychainGet value)?  keychainGet,TResult? Function( EffectView_KeychainDelete value)?  keychainDelete,TResult? Function( EffectView_KeychainList value)?  keychainList,TResult? Function( EffectView_BiometricCapability value)?  biometricCapability,TResult? Function( EffectView_ClipboardReadImage value)?  clipboardReadImage,TResult? Function( EffectView_CaptureScreenImage value)?  captureScreenImage,TResult? Function( EffectView_PickPhotoImage value)?  pickPhotoImage,TResult? Function( EffectView_CaptureCameraImage value)?  captureCameraImage,TResult? Function( EffectView_ClipboardWrite value)?  clipboardWrite,TResult? Function( EffectView_ClipboardClearIfToken value)?  clipboardClearIfToken,TResult? Function( EffectView_OpenUrl value)?  openUrl,TResult? Function( EffectView_RevealInFileManager value)?  revealInFileManager,TResult? Function( EffectView_SetMenuItems value)?  setMenuItems,TResult? Function( EffectView_SetStatusItem value)?  setStatusItem,TResult? Function( EffectView_ActivateWindow value)?  activateWindow,TResult? Function( EffectView_HideWindow value)?  hideWindow,TResult? Function( EffectView_RequestApplicationTermination value)?  requestApplicationTermination,TResult? Function( EffectView_WakeAt value)?  wakeAt,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( EffectView_PickOpenFile value)?  pickOpenFile,TResult? Function( EffectView_PickSaveFile value)?  pickSaveFile,TResult? Function( EffectView_LocalIpcListen value)?  localIpcListen,TResult? Function( EffectView_LocalIpcStop value)?  localIpcStop,TResult? Function( EffectView_LocalIpcSend value)?  localIpcSend,TResult? Function( EffectView_LocalIpcClose value)?  localIpcClose,TResult? Function( EffectView_CreateReference value)?  createReference,TResult? Function( EffectView_ReleaseReference value)?  releaseReference,TResult? Function( EffectView_DiscardHandle value)?  discardHandle,TResult? Function( EffectView_ReadFile value)?  readFile,TResult? Function( EffectView_AtomicReplace value)?  atomicReplace,TResult? Function( EffectView_WriteNewFile value)?  writeNewFile,TResult? Function( EffectView_DiscardSaveGrant value)?  discardSaveGrant,TResult? Function( EffectView_KeychainPut value)?  keychainPut,TResult? Function( EffectView_KeychainGet value)?  keychainGet,TResult? Function( EffectView_KeychainDelete value)?  keychainDelete,TResult? Function( EffectView_KeychainList value)?  keychainList,TResult? Function( EffectView_BiometricCapability value)?  biometricCapability,TResult? Function( EffectView_ClipboardReadImage value)?  clipboardReadImage,TResult? Function( EffectView_CaptureScreenImage value)?  captureScreenImage,TResult? Function( EffectView_PickPhotoImage value)?  pickPhotoImage,TResult? Function( EffectView_CaptureCameraImage value)?  captureCameraImage,TResult? Function( EffectView_ClipboardWrite value)?  clipboardWrite,TResult? Function( EffectView_ClipboardClearIfToken value)?  clipboardClearIfToken,TResult? Function( EffectView_OpenUrl value)?  openUrl,TResult? Function( EffectView_OpenWebAuth value)?  openWebAuth,TResult? Function( EffectView_RunHttpTask value)?  runHttpTask,TResult? Function( EffectView_RevealInFileManager value)?  revealInFileManager,TResult? Function( EffectView_SetMenuItems value)?  setMenuItems,TResult? Function( EffectView_SetStatusItem value)?  setStatusItem,TResult? Function( EffectView_ActivateWindow value)?  activateWindow,TResult? Function( EffectView_HideWindow value)?  hideWindow,TResult? Function( EffectView_RequestApplicationTermination value)?  requestApplicationTermination,TResult? Function( EffectView_WakeAt value)?  wakeAt,}){
 final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile() when pickOpenFile != null:
@@ -1396,7 +1400,9 @@ return pickPhotoImage(_that);case EffectView_CaptureCameraImage() when captureCa
 return captureCameraImage(_that);case EffectView_ClipboardWrite() when clipboardWrite != null:
 return clipboardWrite(_that);case EffectView_ClipboardClearIfToken() when clipboardClearIfToken != null:
 return clipboardClearIfToken(_that);case EffectView_OpenUrl() when openUrl != null:
-return openUrl(_that);case EffectView_RevealInFileManager() when revealInFileManager != null:
+return openUrl(_that);case EffectView_OpenWebAuth() when openWebAuth != null:
+return openWebAuth(_that);case EffectView_RunHttpTask() when runHttpTask != null:
+return runHttpTask(_that);case EffectView_RevealInFileManager() when revealInFileManager != null:
 return revealInFileManager(_that);case EffectView_SetMenuItems() when setMenuItems != null:
 return setMenuItems(_that);case EffectView_SetStatusItem() when setStatusItem != null:
 return setStatusItem(_that);case EffectView_ActivateWindow() when activateWindow != null:
@@ -1420,7 +1426,7 @@ return wakeAt(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( BigInt token,  List<String> extensions)?  pickOpenFile,TResult Function( BigInt token,  String suggestedName,  List<String> extensions)?  pickSaveFile,TResult Function( BigInt token,  String endpoint)?  localIpcListen,TResult Function( BigInt token,  String endpoint)?  localIpcStop,TResult Function( BigInt token,  String connectionId,  Uint8List bytes)?  localIpcSend,TResult Function( BigInt token,  String connectionId)?  localIpcClose,TResult Function( BigInt token,  String handle)?  createReference,TResult Function( String reference)?  releaseReference,TResult Function( String handle)?  discardHandle,TResult Function( BigInt token,  String reference,  BigInt maxBytes)?  readFile,TResult Function( BigInt token,  String reference,  Uint8List bytes)?  atomicReplace,TResult Function( BigInt token,  String grant,  Uint8List bytes)?  writeNewFile,TResult Function( String grant)?  discardSaveGrant,TResult Function( BigInt token,  String account,  String policy,  Uint8List bytes)?  keychainPut,TResult Function( BigInt token,  String account,  String prompt)?  keychainGet,TResult Function( BigInt token,  String account)?  keychainDelete,TResult Function( BigInt token)?  keychainList,TResult Function( BigInt token)?  biometricCapability,TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  clipboardReadImage,TResult Function( BigInt token,  int? displayId,  bool excludeSelf,  int maxEdgePx,  BigInt maxBytes)?  captureScreenImage,TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  pickPhotoImage,TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  captureCameraImage,TResult Function( BigInt token,  String text,  bool concealed)?  clipboardWrite,TResult Function( BigInt token,  String clipboardToken)?  clipboardClearIfToken,TResult Function( BigInt token,  String url)?  openUrl,TResult Function( String reference)?  revealInFileManager,TResult Function( List<MenuItemView> items)?  setMenuItems,TResult Function( StatusItemView? item)?  setStatusItem,TResult Function()?  activateWindow,TResult Function()?  hideWindow,TResult Function()?  requestApplicationTermination,TResult Function( BigInt atMs)?  wakeAt,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( BigInt token,  List<String> extensions)?  pickOpenFile,TResult Function( BigInt token,  String suggestedName,  List<String> extensions)?  pickSaveFile,TResult Function( BigInt token,  String endpoint)?  localIpcListen,TResult Function( BigInt token,  String endpoint)?  localIpcStop,TResult Function( BigInt token,  String connectionId,  Uint8List bytes)?  localIpcSend,TResult Function( BigInt token,  String connectionId)?  localIpcClose,TResult Function( BigInt token,  String handle)?  createReference,TResult Function( String reference)?  releaseReference,TResult Function( String handle)?  discardHandle,TResult Function( BigInt token,  String reference,  BigInt maxBytes)?  readFile,TResult Function( BigInt token,  String reference,  Uint8List bytes)?  atomicReplace,TResult Function( BigInt token,  String grant,  Uint8List bytes)?  writeNewFile,TResult Function( String grant)?  discardSaveGrant,TResult Function( BigInt token,  String account,  String policy,  Uint8List bytes)?  keychainPut,TResult Function( BigInt token,  String account,  String prompt)?  keychainGet,TResult Function( BigInt token,  String account)?  keychainDelete,TResult Function( BigInt token)?  keychainList,TResult Function( BigInt token)?  biometricCapability,TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  clipboardReadImage,TResult Function( BigInt token,  int? displayId,  bool excludeSelf,  int maxEdgePx,  BigInt maxBytes)?  captureScreenImage,TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  pickPhotoImage,TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  captureCameraImage,TResult Function( BigInt token,  String text,  bool concealed)?  clipboardWrite,TResult Function( BigInt token,  String clipboardToken)?  clipboardClearIfToken,TResult Function( BigInt token,  String url)?  openUrl,TResult Function( BigInt token,  String authUrl,  String callbackScheme)?  openWebAuth,TResult Function( BigInt token,  bool mutating)?  runHttpTask,TResult Function( String reference)?  revealInFileManager,TResult Function( List<MenuItemView> items)?  setMenuItems,TResult Function( StatusItemView? item)?  setStatusItem,TResult Function()?  activateWindow,TResult Function()?  hideWindow,TResult Function()?  requestApplicationTermination,TResult Function( BigInt atMs)?  wakeAt,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile() when pickOpenFile != null:
 return pickOpenFile(_that.token,_that.extensions);case EffectView_PickSaveFile() when pickSaveFile != null:
@@ -1447,7 +1453,9 @@ return pickPhotoImage(_that.token,_that.maxEdgePx,_that.maxBytes);case EffectVie
 return captureCameraImage(_that.token,_that.maxEdgePx,_that.maxBytes);case EffectView_ClipboardWrite() when clipboardWrite != null:
 return clipboardWrite(_that.token,_that.text,_that.concealed);case EffectView_ClipboardClearIfToken() when clipboardClearIfToken != null:
 return clipboardClearIfToken(_that.token,_that.clipboardToken);case EffectView_OpenUrl() when openUrl != null:
-return openUrl(_that.token,_that.url);case EffectView_RevealInFileManager() when revealInFileManager != null:
+return openUrl(_that.token,_that.url);case EffectView_OpenWebAuth() when openWebAuth != null:
+return openWebAuth(_that.token,_that.authUrl,_that.callbackScheme);case EffectView_RunHttpTask() when runHttpTask != null:
+return runHttpTask(_that.token,_that.mutating);case EffectView_RevealInFileManager() when revealInFileManager != null:
 return revealInFileManager(_that.reference);case EffectView_SetMenuItems() when setMenuItems != null:
 return setMenuItems(_that.items);case EffectView_SetStatusItem() when setStatusItem != null:
 return setStatusItem(_that.item);case EffectView_ActivateWindow() when activateWindow != null:
@@ -1472,7 +1480,7 @@ return wakeAt(_that.atMs);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( BigInt token,  List<String> extensions)  pickOpenFile,required TResult Function( BigInt token,  String suggestedName,  List<String> extensions)  pickSaveFile,required TResult Function( BigInt token,  String endpoint)  localIpcListen,required TResult Function( BigInt token,  String endpoint)  localIpcStop,required TResult Function( BigInt token,  String connectionId,  Uint8List bytes)  localIpcSend,required TResult Function( BigInt token,  String connectionId)  localIpcClose,required TResult Function( BigInt token,  String handle)  createReference,required TResult Function( String reference)  releaseReference,required TResult Function( String handle)  discardHandle,required TResult Function( BigInt token,  String reference,  BigInt maxBytes)  readFile,required TResult Function( BigInt token,  String reference,  Uint8List bytes)  atomicReplace,required TResult Function( BigInt token,  String grant,  Uint8List bytes)  writeNewFile,required TResult Function( String grant)  discardSaveGrant,required TResult Function( BigInt token,  String account,  String policy,  Uint8List bytes)  keychainPut,required TResult Function( BigInt token,  String account,  String prompt)  keychainGet,required TResult Function( BigInt token,  String account)  keychainDelete,required TResult Function( BigInt token)  keychainList,required TResult Function( BigInt token)  biometricCapability,required TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)  clipboardReadImage,required TResult Function( BigInt token,  int? displayId,  bool excludeSelf,  int maxEdgePx,  BigInt maxBytes)  captureScreenImage,required TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)  pickPhotoImage,required TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)  captureCameraImage,required TResult Function( BigInt token,  String text,  bool concealed)  clipboardWrite,required TResult Function( BigInt token,  String clipboardToken)  clipboardClearIfToken,required TResult Function( BigInt token,  String url)  openUrl,required TResult Function( String reference)  revealInFileManager,required TResult Function( List<MenuItemView> items)  setMenuItems,required TResult Function( StatusItemView? item)  setStatusItem,required TResult Function()  activateWindow,required TResult Function()  hideWindow,required TResult Function()  requestApplicationTermination,required TResult Function( BigInt atMs)  wakeAt,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( BigInt token,  List<String> extensions)  pickOpenFile,required TResult Function( BigInt token,  String suggestedName,  List<String> extensions)  pickSaveFile,required TResult Function( BigInt token,  String endpoint)  localIpcListen,required TResult Function( BigInt token,  String endpoint)  localIpcStop,required TResult Function( BigInt token,  String connectionId,  Uint8List bytes)  localIpcSend,required TResult Function( BigInt token,  String connectionId)  localIpcClose,required TResult Function( BigInt token,  String handle)  createReference,required TResult Function( String reference)  releaseReference,required TResult Function( String handle)  discardHandle,required TResult Function( BigInt token,  String reference,  BigInt maxBytes)  readFile,required TResult Function( BigInt token,  String reference,  Uint8List bytes)  atomicReplace,required TResult Function( BigInt token,  String grant,  Uint8List bytes)  writeNewFile,required TResult Function( String grant)  discardSaveGrant,required TResult Function( BigInt token,  String account,  String policy,  Uint8List bytes)  keychainPut,required TResult Function( BigInt token,  String account,  String prompt)  keychainGet,required TResult Function( BigInt token,  String account)  keychainDelete,required TResult Function( BigInt token)  keychainList,required TResult Function( BigInt token)  biometricCapability,required TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)  clipboardReadImage,required TResult Function( BigInt token,  int? displayId,  bool excludeSelf,  int maxEdgePx,  BigInt maxBytes)  captureScreenImage,required TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)  pickPhotoImage,required TResult Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)  captureCameraImage,required TResult Function( BigInt token,  String text,  bool concealed)  clipboardWrite,required TResult Function( BigInt token,  String clipboardToken)  clipboardClearIfToken,required TResult Function( BigInt token,  String url)  openUrl,required TResult Function( BigInt token,  String authUrl,  String callbackScheme)  openWebAuth,required TResult Function( BigInt token,  bool mutating)  runHttpTask,required TResult Function( String reference)  revealInFileManager,required TResult Function( List<MenuItemView> items)  setMenuItems,required TResult Function( StatusItemView? item)  setStatusItem,required TResult Function()  activateWindow,required TResult Function()  hideWindow,required TResult Function()  requestApplicationTermination,required TResult Function( BigInt atMs)  wakeAt,}) {final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile():
 return pickOpenFile(_that.token,_that.extensions);case EffectView_PickSaveFile():
@@ -1499,7 +1507,9 @@ return pickPhotoImage(_that.token,_that.maxEdgePx,_that.maxBytes);case EffectVie
 return captureCameraImage(_that.token,_that.maxEdgePx,_that.maxBytes);case EffectView_ClipboardWrite():
 return clipboardWrite(_that.token,_that.text,_that.concealed);case EffectView_ClipboardClearIfToken():
 return clipboardClearIfToken(_that.token,_that.clipboardToken);case EffectView_OpenUrl():
-return openUrl(_that.token,_that.url);case EffectView_RevealInFileManager():
+return openUrl(_that.token,_that.url);case EffectView_OpenWebAuth():
+return openWebAuth(_that.token,_that.authUrl,_that.callbackScheme);case EffectView_RunHttpTask():
+return runHttpTask(_that.token,_that.mutating);case EffectView_RevealInFileManager():
 return revealInFileManager(_that.reference);case EffectView_SetMenuItems():
 return setMenuItems(_that.items);case EffectView_SetStatusItem():
 return setStatusItem(_that.item);case EffectView_ActivateWindow():
@@ -1520,7 +1530,7 @@ return wakeAt(_that.atMs);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( BigInt token,  List<String> extensions)?  pickOpenFile,TResult? Function( BigInt token,  String suggestedName,  List<String> extensions)?  pickSaveFile,TResult? Function( BigInt token,  String endpoint)?  localIpcListen,TResult? Function( BigInt token,  String endpoint)?  localIpcStop,TResult? Function( BigInt token,  String connectionId,  Uint8List bytes)?  localIpcSend,TResult? Function( BigInt token,  String connectionId)?  localIpcClose,TResult? Function( BigInt token,  String handle)?  createReference,TResult? Function( String reference)?  releaseReference,TResult? Function( String handle)?  discardHandle,TResult? Function( BigInt token,  String reference,  BigInt maxBytes)?  readFile,TResult? Function( BigInt token,  String reference,  Uint8List bytes)?  atomicReplace,TResult? Function( BigInt token,  String grant,  Uint8List bytes)?  writeNewFile,TResult? Function( String grant)?  discardSaveGrant,TResult? Function( BigInt token,  String account,  String policy,  Uint8List bytes)?  keychainPut,TResult? Function( BigInt token,  String account,  String prompt)?  keychainGet,TResult? Function( BigInt token,  String account)?  keychainDelete,TResult? Function( BigInt token)?  keychainList,TResult? Function( BigInt token)?  biometricCapability,TResult? Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  clipboardReadImage,TResult? Function( BigInt token,  int? displayId,  bool excludeSelf,  int maxEdgePx,  BigInt maxBytes)?  captureScreenImage,TResult? Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  pickPhotoImage,TResult? Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  captureCameraImage,TResult? Function( BigInt token,  String text,  bool concealed)?  clipboardWrite,TResult? Function( BigInt token,  String clipboardToken)?  clipboardClearIfToken,TResult? Function( BigInt token,  String url)?  openUrl,TResult? Function( String reference)?  revealInFileManager,TResult? Function( List<MenuItemView> items)?  setMenuItems,TResult? Function( StatusItemView? item)?  setStatusItem,TResult? Function()?  activateWindow,TResult? Function()?  hideWindow,TResult? Function()?  requestApplicationTermination,TResult? Function( BigInt atMs)?  wakeAt,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( BigInt token,  List<String> extensions)?  pickOpenFile,TResult? Function( BigInt token,  String suggestedName,  List<String> extensions)?  pickSaveFile,TResult? Function( BigInt token,  String endpoint)?  localIpcListen,TResult? Function( BigInt token,  String endpoint)?  localIpcStop,TResult? Function( BigInt token,  String connectionId,  Uint8List bytes)?  localIpcSend,TResult? Function( BigInt token,  String connectionId)?  localIpcClose,TResult? Function( BigInt token,  String handle)?  createReference,TResult? Function( String reference)?  releaseReference,TResult? Function( String handle)?  discardHandle,TResult? Function( BigInt token,  String reference,  BigInt maxBytes)?  readFile,TResult? Function( BigInt token,  String reference,  Uint8List bytes)?  atomicReplace,TResult? Function( BigInt token,  String grant,  Uint8List bytes)?  writeNewFile,TResult? Function( String grant)?  discardSaveGrant,TResult? Function( BigInt token,  String account,  String policy,  Uint8List bytes)?  keychainPut,TResult? Function( BigInt token,  String account,  String prompt)?  keychainGet,TResult? Function( BigInt token,  String account)?  keychainDelete,TResult? Function( BigInt token)?  keychainList,TResult? Function( BigInt token)?  biometricCapability,TResult? Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  clipboardReadImage,TResult? Function( BigInt token,  int? displayId,  bool excludeSelf,  int maxEdgePx,  BigInt maxBytes)?  captureScreenImage,TResult? Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  pickPhotoImage,TResult? Function( BigInt token,  int maxEdgePx,  BigInt maxBytes)?  captureCameraImage,TResult? Function( BigInt token,  String text,  bool concealed)?  clipboardWrite,TResult? Function( BigInt token,  String clipboardToken)?  clipboardClearIfToken,TResult? Function( BigInt token,  String url)?  openUrl,TResult? Function( BigInt token,  String authUrl,  String callbackScheme)?  openWebAuth,TResult? Function( BigInt token,  bool mutating)?  runHttpTask,TResult? Function( String reference)?  revealInFileManager,TResult? Function( List<MenuItemView> items)?  setMenuItems,TResult? Function( StatusItemView? item)?  setStatusItem,TResult? Function()?  activateWindow,TResult? Function()?  hideWindow,TResult? Function()?  requestApplicationTermination,TResult? Function( BigInt atMs)?  wakeAt,}) {final _that = this;
 switch (_that) {
 case EffectView_PickOpenFile() when pickOpenFile != null:
 return pickOpenFile(_that.token,_that.extensions);case EffectView_PickSaveFile() when pickSaveFile != null:
@@ -1547,7 +1557,9 @@ return pickPhotoImage(_that.token,_that.maxEdgePx,_that.maxBytes);case EffectVie
 return captureCameraImage(_that.token,_that.maxEdgePx,_that.maxBytes);case EffectView_ClipboardWrite() when clipboardWrite != null:
 return clipboardWrite(_that.token,_that.text,_that.concealed);case EffectView_ClipboardClearIfToken() when clipboardClearIfToken != null:
 return clipboardClearIfToken(_that.token,_that.clipboardToken);case EffectView_OpenUrl() when openUrl != null:
-return openUrl(_that.token,_that.url);case EffectView_RevealInFileManager() when revealInFileManager != null:
+return openUrl(_that.token,_that.url);case EffectView_OpenWebAuth() when openWebAuth != null:
+return openWebAuth(_that.token,_that.authUrl,_that.callbackScheme);case EffectView_RunHttpTask() when runHttpTask != null:
+return runHttpTask(_that.token,_that.mutating);case EffectView_RevealInFileManager() when revealInFileManager != null:
 return revealInFileManager(_that.reference);case EffectView_SetMenuItems() when setMenuItems != null:
 return setMenuItems(_that.items);case EffectView_SetStatusItem() when setStatusItem != null:
 return setStatusItem(_that.item);case EffectView_ActivateWindow() when activateWindow != null:
@@ -3297,6 +3309,144 @@ as String,
 /// @nodoc
 
 
+class EffectView_OpenWebAuth extends EffectView {
+  const EffectView_OpenWebAuth({required this.token, required this.authUrl, required this.callbackScheme}): super._();
+
+
+ final  BigInt token;
+ final  String authUrl;
+ final  String callbackScheme;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EffectView_OpenWebAuthCopyWith<EffectView_OpenWebAuth> get copyWith => _$EffectView_OpenWebAuthCopyWithImpl<EffectView_OpenWebAuth>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EffectView_OpenWebAuth&&(identical(other.token, token) || other.token == token)&&(identical(other.authUrl, authUrl) || other.authUrl == authUrl)&&(identical(other.callbackScheme, callbackScheme) || other.callbackScheme == callbackScheme));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,token,authUrl,callbackScheme);
+
+@override
+String toString() {
+  return 'EffectView.openWebAuth(token: $token, authUrl: $authUrl, callbackScheme: $callbackScheme)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EffectView_OpenWebAuthCopyWith<$Res> implements $EffectViewCopyWith<$Res> {
+  factory $EffectView_OpenWebAuthCopyWith(EffectView_OpenWebAuth value, $Res Function(EffectView_OpenWebAuth) _then) = _$EffectView_OpenWebAuthCopyWithImpl;
+@useResult
+$Res call({
+ BigInt token, String authUrl, String callbackScheme
+});
+
+
+
+
+}
+/// @nodoc
+class _$EffectView_OpenWebAuthCopyWithImpl<$Res>
+    implements $EffectView_OpenWebAuthCopyWith<$Res> {
+  _$EffectView_OpenWebAuthCopyWithImpl(this._self, this._then);
+
+  final EffectView_OpenWebAuth _self;
+  final $Res Function(EffectView_OpenWebAuth) _then;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? authUrl = null,Object? callbackScheme = null,}) {
+  return _then(EffectView_OpenWebAuth(
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,authUrl: null == authUrl ? _self.authUrl : authUrl // ignore: cast_nullable_to_non_nullable
+as String,callbackScheme: null == callbackScheme ? _self.callbackScheme : callbackScheme // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class EffectView_RunHttpTask extends EffectView {
+  const EffectView_RunHttpTask({required this.token, required this.mutating}): super._();
+
+
+ final  BigInt token;
+ final  bool mutating;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EffectView_RunHttpTaskCopyWith<EffectView_RunHttpTask> get copyWith => _$EffectView_RunHttpTaskCopyWithImpl<EffectView_RunHttpTask>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EffectView_RunHttpTask&&(identical(other.token, token) || other.token == token)&&(identical(other.mutating, mutating) || other.mutating == mutating));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,token,mutating);
+
+@override
+String toString() {
+  return 'EffectView.runHttpTask(token: $token, mutating: $mutating)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EffectView_RunHttpTaskCopyWith<$Res> implements $EffectViewCopyWith<$Res> {
+  factory $EffectView_RunHttpTaskCopyWith(EffectView_RunHttpTask value, $Res Function(EffectView_RunHttpTask) _then) = _$EffectView_RunHttpTaskCopyWithImpl;
+@useResult
+$Res call({
+ BigInt token, bool mutating
+});
+
+
+
+
+}
+/// @nodoc
+class _$EffectView_RunHttpTaskCopyWithImpl<$Res>
+    implements $EffectView_RunHttpTaskCopyWith<$Res> {
+  _$EffectView_RunHttpTaskCopyWithImpl(this._self, this._then);
+
+  final EffectView_RunHttpTask _self;
+  final $Res Function(EffectView_RunHttpTask) _then;
+
+/// Create a copy of EffectView
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? mutating = null,}) {
+  return _then(EffectView_RunHttpTask(
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,mutating: null == mutating ? _self.mutating : mutating // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
 class EffectView_RevealInFileManager extends EffectView {
   const EffectView_RevealInFileManager({required this.reference}): super._();
   
@@ -4896,7 +5046,7 @@ extension OutcomeInputPatterns on OutcomeInput {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( OutcomeInput_OpenFilePicked value)?  openFilePicked,TResult Function( OutcomeInput_SaveFilePicked value)?  saveFilePicked,TResult Function( OutcomeInput_LocalIpcListening value)?  localIpcListening,TResult Function( OutcomeInput_LocalIpcStopped value)?  localIpcStopped,TResult Function( OutcomeInput_LocalIpcSent value)?  localIpcSent,TResult Function( OutcomeInput_LocalIpcClosed value)?  localIpcClosed,TResult Function( OutcomeInput_ReferenceCreated value)?  referenceCreated,TResult Function( OutcomeInput_FileRead value)?  fileRead,TResult Function( OutcomeInput_FileReplaced value)?  fileReplaced,TResult Function( OutcomeInput_NewFileWritten value)?  newFileWritten,TResult Function( OutcomeInput_KeychainStored value)?  keychainStored,TResult Function( OutcomeInput_KeychainRead value)?  keychainRead,TResult Function( OutcomeInput_KeychainDeleted value)?  keychainDeleted,TResult Function( OutcomeInput_KeychainListed value)?  keychainListed,TResult Function( OutcomeInput_BiometricCapability value)?  biometricCapability,TResult Function( OutcomeInput_ClipboardImageRead value)?  clipboardImageRead,TResult Function( OutcomeInput_ScreenImageCaptured value)?  screenImageCaptured,TResult Function( OutcomeInput_PhotoImagePicked value)?  photoImagePicked,TResult Function( OutcomeInput_CameraImageCaptured value)?  cameraImageCaptured,TResult Function( OutcomeInput_ClipboardWritten value)?  clipboardWritten,TResult Function( OutcomeInput_ClipboardCleared value)?  clipboardCleared,TResult Function( OutcomeInput_UrlOpened value)?  urlOpened,TResult Function( OutcomeInput_Woke value)?  woke,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( OutcomeInput_OpenFilePicked value)?  openFilePicked,TResult Function( OutcomeInput_SaveFilePicked value)?  saveFilePicked,TResult Function( OutcomeInput_LocalIpcListening value)?  localIpcListening,TResult Function( OutcomeInput_LocalIpcStopped value)?  localIpcStopped,TResult Function( OutcomeInput_LocalIpcSent value)?  localIpcSent,TResult Function( OutcomeInput_LocalIpcClosed value)?  localIpcClosed,TResult Function( OutcomeInput_ReferenceCreated value)?  referenceCreated,TResult Function( OutcomeInput_FileRead value)?  fileRead,TResult Function( OutcomeInput_FileReplaced value)?  fileReplaced,TResult Function( OutcomeInput_NewFileWritten value)?  newFileWritten,TResult Function( OutcomeInput_KeychainStored value)?  keychainStored,TResult Function( OutcomeInput_KeychainRead value)?  keychainRead,TResult Function( OutcomeInput_KeychainDeleted value)?  keychainDeleted,TResult Function( OutcomeInput_KeychainListed value)?  keychainListed,TResult Function( OutcomeInput_BiometricCapability value)?  biometricCapability,TResult Function( OutcomeInput_ClipboardImageRead value)?  clipboardImageRead,TResult Function( OutcomeInput_ScreenImageCaptured value)?  screenImageCaptured,TResult Function( OutcomeInput_PhotoImagePicked value)?  photoImagePicked,TResult Function( OutcomeInput_CameraImageCaptured value)?  cameraImageCaptured,TResult Function( OutcomeInput_ClipboardWritten value)?  clipboardWritten,TResult Function( OutcomeInput_ClipboardCleared value)?  clipboardCleared,TResult Function( OutcomeInput_UrlOpened value)?  urlOpened,TResult Function( OutcomeInput_WebAuthOpened value)?  webAuthOpened,TResult Function( OutcomeInput_Woke value)?  woke,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case OutcomeInput_OpenFilePicked() when openFilePicked != null:
@@ -4921,7 +5071,8 @@ return photoImagePicked(_that);case OutcomeInput_CameraImageCaptured() when came
 return cameraImageCaptured(_that);case OutcomeInput_ClipboardWritten() when clipboardWritten != null:
 return clipboardWritten(_that);case OutcomeInput_ClipboardCleared() when clipboardCleared != null:
 return clipboardCleared(_that);case OutcomeInput_UrlOpened() when urlOpened != null:
-return urlOpened(_that);case OutcomeInput_Woke() when woke != null:
+return urlOpened(_that);case OutcomeInput_WebAuthOpened() when webAuthOpened != null:
+return webAuthOpened(_that);case OutcomeInput_Woke() when woke != null:
 return woke(_that);case _:
   return orElse();
 
@@ -4940,7 +5091,7 @@ return woke(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( OutcomeInput_OpenFilePicked value)  openFilePicked,required TResult Function( OutcomeInput_SaveFilePicked value)  saveFilePicked,required TResult Function( OutcomeInput_LocalIpcListening value)  localIpcListening,required TResult Function( OutcomeInput_LocalIpcStopped value)  localIpcStopped,required TResult Function( OutcomeInput_LocalIpcSent value)  localIpcSent,required TResult Function( OutcomeInput_LocalIpcClosed value)  localIpcClosed,required TResult Function( OutcomeInput_ReferenceCreated value)  referenceCreated,required TResult Function( OutcomeInput_FileRead value)  fileRead,required TResult Function( OutcomeInput_FileReplaced value)  fileReplaced,required TResult Function( OutcomeInput_NewFileWritten value)  newFileWritten,required TResult Function( OutcomeInput_KeychainStored value)  keychainStored,required TResult Function( OutcomeInput_KeychainRead value)  keychainRead,required TResult Function( OutcomeInput_KeychainDeleted value)  keychainDeleted,required TResult Function( OutcomeInput_KeychainListed value)  keychainListed,required TResult Function( OutcomeInput_BiometricCapability value)  biometricCapability,required TResult Function( OutcomeInput_ClipboardImageRead value)  clipboardImageRead,required TResult Function( OutcomeInput_ScreenImageCaptured value)  screenImageCaptured,required TResult Function( OutcomeInput_PhotoImagePicked value)  photoImagePicked,required TResult Function( OutcomeInput_CameraImageCaptured value)  cameraImageCaptured,required TResult Function( OutcomeInput_ClipboardWritten value)  clipboardWritten,required TResult Function( OutcomeInput_ClipboardCleared value)  clipboardCleared,required TResult Function( OutcomeInput_UrlOpened value)  urlOpened,required TResult Function( OutcomeInput_Woke value)  woke,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( OutcomeInput_OpenFilePicked value)  openFilePicked,required TResult Function( OutcomeInput_SaveFilePicked value)  saveFilePicked,required TResult Function( OutcomeInput_LocalIpcListening value)  localIpcListening,required TResult Function( OutcomeInput_LocalIpcStopped value)  localIpcStopped,required TResult Function( OutcomeInput_LocalIpcSent value)  localIpcSent,required TResult Function( OutcomeInput_LocalIpcClosed value)  localIpcClosed,required TResult Function( OutcomeInput_ReferenceCreated value)  referenceCreated,required TResult Function( OutcomeInput_FileRead value)  fileRead,required TResult Function( OutcomeInput_FileReplaced value)  fileReplaced,required TResult Function( OutcomeInput_NewFileWritten value)  newFileWritten,required TResult Function( OutcomeInput_KeychainStored value)  keychainStored,required TResult Function( OutcomeInput_KeychainRead value)  keychainRead,required TResult Function( OutcomeInput_KeychainDeleted value)  keychainDeleted,required TResult Function( OutcomeInput_KeychainListed value)  keychainListed,required TResult Function( OutcomeInput_BiometricCapability value)  biometricCapability,required TResult Function( OutcomeInput_ClipboardImageRead value)  clipboardImageRead,required TResult Function( OutcomeInput_ScreenImageCaptured value)  screenImageCaptured,required TResult Function( OutcomeInput_PhotoImagePicked value)  photoImagePicked,required TResult Function( OutcomeInput_CameraImageCaptured value)  cameraImageCaptured,required TResult Function( OutcomeInput_ClipboardWritten value)  clipboardWritten,required TResult Function( OutcomeInput_ClipboardCleared value)  clipboardCleared,required TResult Function( OutcomeInput_UrlOpened value)  urlOpened,required TResult Function( OutcomeInput_WebAuthOpened value)  webAuthOpened,required TResult Function( OutcomeInput_Woke value)  woke,}){
 final _that = this;
 switch (_that) {
 case OutcomeInput_OpenFilePicked():
@@ -4965,7 +5116,8 @@ return photoImagePicked(_that);case OutcomeInput_CameraImageCaptured():
 return cameraImageCaptured(_that);case OutcomeInput_ClipboardWritten():
 return clipboardWritten(_that);case OutcomeInput_ClipboardCleared():
 return clipboardCleared(_that);case OutcomeInput_UrlOpened():
-return urlOpened(_that);case OutcomeInput_Woke():
+return urlOpened(_that);case OutcomeInput_WebAuthOpened():
+return webAuthOpened(_that);case OutcomeInput_Woke():
 return woke(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
@@ -4980,7 +5132,7 @@ return woke(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( OutcomeInput_OpenFilePicked value)?  openFilePicked,TResult? Function( OutcomeInput_SaveFilePicked value)?  saveFilePicked,TResult? Function( OutcomeInput_LocalIpcListening value)?  localIpcListening,TResult? Function( OutcomeInput_LocalIpcStopped value)?  localIpcStopped,TResult? Function( OutcomeInput_LocalIpcSent value)?  localIpcSent,TResult? Function( OutcomeInput_LocalIpcClosed value)?  localIpcClosed,TResult? Function( OutcomeInput_ReferenceCreated value)?  referenceCreated,TResult? Function( OutcomeInput_FileRead value)?  fileRead,TResult? Function( OutcomeInput_FileReplaced value)?  fileReplaced,TResult? Function( OutcomeInput_NewFileWritten value)?  newFileWritten,TResult? Function( OutcomeInput_KeychainStored value)?  keychainStored,TResult? Function( OutcomeInput_KeychainRead value)?  keychainRead,TResult? Function( OutcomeInput_KeychainDeleted value)?  keychainDeleted,TResult? Function( OutcomeInput_KeychainListed value)?  keychainListed,TResult? Function( OutcomeInput_BiometricCapability value)?  biometricCapability,TResult? Function( OutcomeInput_ClipboardImageRead value)?  clipboardImageRead,TResult? Function( OutcomeInput_ScreenImageCaptured value)?  screenImageCaptured,TResult? Function( OutcomeInput_PhotoImagePicked value)?  photoImagePicked,TResult? Function( OutcomeInput_CameraImageCaptured value)?  cameraImageCaptured,TResult? Function( OutcomeInput_ClipboardWritten value)?  clipboardWritten,TResult? Function( OutcomeInput_ClipboardCleared value)?  clipboardCleared,TResult? Function( OutcomeInput_UrlOpened value)?  urlOpened,TResult? Function( OutcomeInput_Woke value)?  woke,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( OutcomeInput_OpenFilePicked value)?  openFilePicked,TResult? Function( OutcomeInput_SaveFilePicked value)?  saveFilePicked,TResult? Function( OutcomeInput_LocalIpcListening value)?  localIpcListening,TResult? Function( OutcomeInput_LocalIpcStopped value)?  localIpcStopped,TResult? Function( OutcomeInput_LocalIpcSent value)?  localIpcSent,TResult? Function( OutcomeInput_LocalIpcClosed value)?  localIpcClosed,TResult? Function( OutcomeInput_ReferenceCreated value)?  referenceCreated,TResult? Function( OutcomeInput_FileRead value)?  fileRead,TResult? Function( OutcomeInput_FileReplaced value)?  fileReplaced,TResult? Function( OutcomeInput_NewFileWritten value)?  newFileWritten,TResult? Function( OutcomeInput_KeychainStored value)?  keychainStored,TResult? Function( OutcomeInput_KeychainRead value)?  keychainRead,TResult? Function( OutcomeInput_KeychainDeleted value)?  keychainDeleted,TResult? Function( OutcomeInput_KeychainListed value)?  keychainListed,TResult? Function( OutcomeInput_BiometricCapability value)?  biometricCapability,TResult? Function( OutcomeInput_ClipboardImageRead value)?  clipboardImageRead,TResult? Function( OutcomeInput_ScreenImageCaptured value)?  screenImageCaptured,TResult? Function( OutcomeInput_PhotoImagePicked value)?  photoImagePicked,TResult? Function( OutcomeInput_CameraImageCaptured value)?  cameraImageCaptured,TResult? Function( OutcomeInput_ClipboardWritten value)?  clipboardWritten,TResult? Function( OutcomeInput_ClipboardCleared value)?  clipboardCleared,TResult? Function( OutcomeInput_UrlOpened value)?  urlOpened,TResult? Function( OutcomeInput_WebAuthOpened value)?  webAuthOpened,TResult? Function( OutcomeInput_Woke value)?  woke,}){
 final _that = this;
 switch (_that) {
 case OutcomeInput_OpenFilePicked() when openFilePicked != null:
@@ -5005,7 +5157,8 @@ return photoImagePicked(_that);case OutcomeInput_CameraImageCaptured() when came
 return cameraImageCaptured(_that);case OutcomeInput_ClipboardWritten() when clipboardWritten != null:
 return clipboardWritten(_that);case OutcomeInput_ClipboardCleared() when clipboardCleared != null:
 return clipboardCleared(_that);case OutcomeInput_UrlOpened() when urlOpened != null:
-return urlOpened(_that);case OutcomeInput_Woke() when woke != null:
+return urlOpened(_that);case OutcomeInput_WebAuthOpened() when webAuthOpened != null:
+return webAuthOpened(_that);case OutcomeInput_Woke() when woke != null:
 return woke(_that);case _:
   return null;
 
@@ -5023,7 +5176,7 @@ return woke(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)?  openFilePicked,TResult Function( BigInt token,  SaveGrantView? grant,  FileErrorView? error,  SystemErrorView? systemError)?  saveFilePicked,TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcListening,TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcStopped,TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcSent,TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcClosed,TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)?  referenceCreated,TResult Function( BigInt token,  FileReadView? read,  FileErrorView? error,  SystemErrorView? systemError)?  fileRead,TResult Function( BigInt token,  FileIdentityView? identity,  FileErrorView? error,  SystemErrorView? systemError)?  fileReplaced,TResult Function( BigInt token,  CreatedFileView? created,  FileErrorView? error,  SystemErrorView? systemError)?  newFileWritten,TResult Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainStored,TResult Function( BigInt token,  Uint8List? bytes,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainRead,TResult Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainDeleted,TResult Function( BigInt token,  List<String>? accounts,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainListed,TResult Function( BigInt token,  BiometricMethod? method)?  biometricCapability,TResult Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)?  clipboardImageRead,TResult Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)?  screenImageCaptured,TResult Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)?  photoImagePicked,TResult Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)?  cameraImageCaptured,TResult Function( BigInt token,  String? clipboardToken)?  clipboardWritten,TResult Function( BigInt token,  ClipboardClearResultView result,  SystemErrorView? systemError)?  clipboardCleared,TResult Function( BigInt token,  bool opened)?  urlOpened,TResult Function()?  woke,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)?  openFilePicked,TResult Function( BigInt token,  SaveGrantView? grant,  FileErrorView? error,  SystemErrorView? systemError)?  saveFilePicked,TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcListening,TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcStopped,TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcSent,TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcClosed,TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)?  referenceCreated,TResult Function( BigInt token,  FileReadView? read,  FileErrorView? error,  SystemErrorView? systemError)?  fileRead,TResult Function( BigInt token,  FileIdentityView? identity,  FileErrorView? error,  SystemErrorView? systemError)?  fileReplaced,TResult Function( BigInt token,  CreatedFileView? created,  FileErrorView? error,  SystemErrorView? systemError)?  newFileWritten,TResult Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainStored,TResult Function( BigInt token,  Uint8List? bytes,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainRead,TResult Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainDeleted,TResult Function( BigInt token,  List<String>? accounts,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainListed,TResult Function( BigInt token,  BiometricMethod? method)?  biometricCapability,TResult Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)?  clipboardImageRead,TResult Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)?  screenImageCaptured,TResult Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)?  photoImagePicked,TResult Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)?  cameraImageCaptured,TResult Function( BigInt token,  String? clipboardToken)?  clipboardWritten,TResult Function( BigInt token,  ClipboardClearResultView result,  SystemErrorView? systemError)?  clipboardCleared,TResult Function( BigInt token,  bool opened)?  urlOpened,TResult Function( BigInt token,  String? callbackUrl,  WebAuthErrorView? error,  SystemErrorView? systemError)?  webAuthOpened,TResult Function()?  woke,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case OutcomeInput_OpenFilePicked() when openFilePicked != null:
 return openFilePicked(_that.token,_that.file,_that.error,_that.systemError);case OutcomeInput_SaveFilePicked() when saveFilePicked != null:
@@ -5047,7 +5200,8 @@ return photoImagePicked(_that.token,_that.bytes,_that.error,_that.systemError);c
 return cameraImageCaptured(_that.token,_that.bytes,_that.error,_that.systemError);case OutcomeInput_ClipboardWritten() when clipboardWritten != null:
 return clipboardWritten(_that.token,_that.clipboardToken);case OutcomeInput_ClipboardCleared() when clipboardCleared != null:
 return clipboardCleared(_that.token,_that.result,_that.systemError);case OutcomeInput_UrlOpened() when urlOpened != null:
-return urlOpened(_that.token,_that.opened);case OutcomeInput_Woke() when woke != null:
+return urlOpened(_that.token,_that.opened);case OutcomeInput_WebAuthOpened() when webAuthOpened != null:
+return webAuthOpened(_that.token,_that.callbackUrl,_that.error,_that.systemError);case OutcomeInput_Woke() when woke != null:
 return woke();case _:
   return orElse();
 
@@ -5066,7 +5220,7 @@ return woke();case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)  openFilePicked,required TResult Function( BigInt token,  SaveGrantView? grant,  FileErrorView? error,  SystemErrorView? systemError)  saveFilePicked,required TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)  localIpcListening,required TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)  localIpcStopped,required TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)  localIpcSent,required TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)  localIpcClosed,required TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)  referenceCreated,required TResult Function( BigInt token,  FileReadView? read,  FileErrorView? error,  SystemErrorView? systemError)  fileRead,required TResult Function( BigInt token,  FileIdentityView? identity,  FileErrorView? error,  SystemErrorView? systemError)  fileReplaced,required TResult Function( BigInt token,  CreatedFileView? created,  FileErrorView? error,  SystemErrorView? systemError)  newFileWritten,required TResult Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)  keychainStored,required TResult Function( BigInt token,  Uint8List? bytes,  KeychainErrorView? error,  SystemErrorView? systemError)  keychainRead,required TResult Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)  keychainDeleted,required TResult Function( BigInt token,  List<String>? accounts,  KeychainErrorView? error,  SystemErrorView? systemError)  keychainListed,required TResult Function( BigInt token,  BiometricMethod? method)  biometricCapability,required TResult Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)  clipboardImageRead,required TResult Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)  screenImageCaptured,required TResult Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)  photoImagePicked,required TResult Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)  cameraImageCaptured,required TResult Function( BigInt token,  String? clipboardToken)  clipboardWritten,required TResult Function( BigInt token,  ClipboardClearResultView result,  SystemErrorView? systemError)  clipboardCleared,required TResult Function( BigInt token,  bool opened)  urlOpened,required TResult Function()  woke,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)  openFilePicked,required TResult Function( BigInt token,  SaveGrantView? grant,  FileErrorView? error,  SystemErrorView? systemError)  saveFilePicked,required TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)  localIpcListening,required TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)  localIpcStopped,required TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)  localIpcSent,required TResult Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)  localIpcClosed,required TResult Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)  referenceCreated,required TResult Function( BigInt token,  FileReadView? read,  FileErrorView? error,  SystemErrorView? systemError)  fileRead,required TResult Function( BigInt token,  FileIdentityView? identity,  FileErrorView? error,  SystemErrorView? systemError)  fileReplaced,required TResult Function( BigInt token,  CreatedFileView? created,  FileErrorView? error,  SystemErrorView? systemError)  newFileWritten,required TResult Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)  keychainStored,required TResult Function( BigInt token,  Uint8List? bytes,  KeychainErrorView? error,  SystemErrorView? systemError)  keychainRead,required TResult Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)  keychainDeleted,required TResult Function( BigInt token,  List<String>? accounts,  KeychainErrorView? error,  SystemErrorView? systemError)  keychainListed,required TResult Function( BigInt token,  BiometricMethod? method)  biometricCapability,required TResult Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)  clipboardImageRead,required TResult Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)  screenImageCaptured,required TResult Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)  photoImagePicked,required TResult Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)  cameraImageCaptured,required TResult Function( BigInt token,  String? clipboardToken)  clipboardWritten,required TResult Function( BigInt token,  ClipboardClearResultView result,  SystemErrorView? systemError)  clipboardCleared,required TResult Function( BigInt token,  bool opened)  urlOpened,required TResult Function( BigInt token,  String? callbackUrl,  WebAuthErrorView? error,  SystemErrorView? systemError)  webAuthOpened,required TResult Function()  woke,}) {final _that = this;
 switch (_that) {
 case OutcomeInput_OpenFilePicked():
 return openFilePicked(_that.token,_that.file,_that.error,_that.systemError);case OutcomeInput_SaveFilePicked():
@@ -5090,7 +5244,8 @@ return photoImagePicked(_that.token,_that.bytes,_that.error,_that.systemError);c
 return cameraImageCaptured(_that.token,_that.bytes,_that.error,_that.systemError);case OutcomeInput_ClipboardWritten():
 return clipboardWritten(_that.token,_that.clipboardToken);case OutcomeInput_ClipboardCleared():
 return clipboardCleared(_that.token,_that.result,_that.systemError);case OutcomeInput_UrlOpened():
-return urlOpened(_that.token,_that.opened);case OutcomeInput_Woke():
+return urlOpened(_that.token,_that.opened);case OutcomeInput_WebAuthOpened():
+return webAuthOpened(_that.token,_that.callbackUrl,_that.error,_that.systemError);case OutcomeInput_Woke():
 return woke();}
 }
 /// A variant of `when` that fallback to returning `null`
@@ -5105,7 +5260,7 @@ return woke();}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)?  openFilePicked,TResult? Function( BigInt token,  SaveGrantView? grant,  FileErrorView? error,  SystemErrorView? systemError)?  saveFilePicked,TResult? Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcListening,TResult? Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcStopped,TResult? Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcSent,TResult? Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcClosed,TResult? Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)?  referenceCreated,TResult? Function( BigInt token,  FileReadView? read,  FileErrorView? error,  SystemErrorView? systemError)?  fileRead,TResult? Function( BigInt token,  FileIdentityView? identity,  FileErrorView? error,  SystemErrorView? systemError)?  fileReplaced,TResult? Function( BigInt token,  CreatedFileView? created,  FileErrorView? error,  SystemErrorView? systemError)?  newFileWritten,TResult? Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainStored,TResult? Function( BigInt token,  Uint8List? bytes,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainRead,TResult? Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainDeleted,TResult? Function( BigInt token,  List<String>? accounts,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainListed,TResult? Function( BigInt token,  BiometricMethod? method)?  biometricCapability,TResult? Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)?  clipboardImageRead,TResult? Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)?  screenImageCaptured,TResult? Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)?  photoImagePicked,TResult? Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)?  cameraImageCaptured,TResult? Function( BigInt token,  String? clipboardToken)?  clipboardWritten,TResult? Function( BigInt token,  ClipboardClearResultView result,  SystemErrorView? systemError)?  clipboardCleared,TResult? Function( BigInt token,  bool opened)?  urlOpened,TResult? Function()?  woke,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)?  openFilePicked,TResult? Function( BigInt token,  SaveGrantView? grant,  FileErrorView? error,  SystemErrorView? systemError)?  saveFilePicked,TResult? Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcListening,TResult? Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcStopped,TResult? Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcSent,TResult? Function( BigInt token,  FileErrorView? error,  SystemErrorView? systemError)?  localIpcClosed,TResult? Function( BigInt token,  FileSelectionView? file,  FileErrorView? error,  SystemErrorView? systemError)?  referenceCreated,TResult? Function( BigInt token,  FileReadView? read,  FileErrorView? error,  SystemErrorView? systemError)?  fileRead,TResult? Function( BigInt token,  FileIdentityView? identity,  FileErrorView? error,  SystemErrorView? systemError)?  fileReplaced,TResult? Function( BigInt token,  CreatedFileView? created,  FileErrorView? error,  SystemErrorView? systemError)?  newFileWritten,TResult? Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainStored,TResult? Function( BigInt token,  Uint8List? bytes,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainRead,TResult? Function( BigInt token,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainDeleted,TResult? Function( BigInt token,  List<String>? accounts,  KeychainErrorView? error,  SystemErrorView? systemError)?  keychainListed,TResult? Function( BigInt token,  BiometricMethod? method)?  biometricCapability,TResult? Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)?  clipboardImageRead,TResult? Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)?  screenImageCaptured,TResult? Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)?  photoImagePicked,TResult? Function( BigInt token,  Uint8List? bytes,  ImageReadErrorView? error,  SystemErrorView? systemError)?  cameraImageCaptured,TResult? Function( BigInt token,  String? clipboardToken)?  clipboardWritten,TResult? Function( BigInt token,  ClipboardClearResultView result,  SystemErrorView? systemError)?  clipboardCleared,TResult? Function( BigInt token,  bool opened)?  urlOpened,TResult? Function( BigInt token,  String? callbackUrl,  WebAuthErrorView? error,  SystemErrorView? systemError)?  webAuthOpened,TResult? Function()?  woke,}) {final _that = this;
 switch (_that) {
 case OutcomeInput_OpenFilePicked() when openFilePicked != null:
 return openFilePicked(_that.token,_that.file,_that.error,_that.systemError);case OutcomeInput_SaveFilePicked() when saveFilePicked != null:
@@ -5129,7 +5284,8 @@ return photoImagePicked(_that.token,_that.bytes,_that.error,_that.systemError);c
 return cameraImageCaptured(_that.token,_that.bytes,_that.error,_that.systemError);case OutcomeInput_ClipboardWritten() when clipboardWritten != null:
 return clipboardWritten(_that.token,_that.clipboardToken);case OutcomeInput_ClipboardCleared() when clipboardCleared != null:
 return clipboardCleared(_that.token,_that.result,_that.systemError);case OutcomeInput_UrlOpened() when urlOpened != null:
-return urlOpened(_that.token,_that.opened);case OutcomeInput_Woke() when woke != null:
+return urlOpened(_that.token,_that.opened);case OutcomeInput_WebAuthOpened() when webAuthOpened != null:
+return webAuthOpened(_that.token,_that.callbackUrl,_that.error,_that.systemError);case OutcomeInput_Woke() when woke != null:
 return woke();case _:
   return null;
 
@@ -6698,6 +6854,78 @@ class _$OutcomeInput_UrlOpenedCopyWithImpl<$Res>
 token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
 as BigInt,opened: null == opened ? _self.opened : opened // ignore: cast_nullable_to_non_nullable
 as bool,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class OutcomeInput_WebAuthOpened extends OutcomeInput {
+  const OutcomeInput_WebAuthOpened({required this.token, this.callbackUrl, this.error, this.systemError}): super._();
+
+
+ final  BigInt token;
+ final  String? callbackUrl;
+ final  WebAuthErrorView? error;
+ final  SystemErrorView? systemError;
+
+/// Create a copy of OutcomeInput
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$OutcomeInput_WebAuthOpenedCopyWith<OutcomeInput_WebAuthOpened> get copyWith => _$OutcomeInput_WebAuthOpenedCopyWithImpl<OutcomeInput_WebAuthOpened>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutcomeInput_WebAuthOpened&&(identical(other.token, token) || other.token == token)&&(identical(other.callbackUrl, callbackUrl) || other.callbackUrl == callbackUrl)&&(identical(other.error, error) || other.error == error)&&(identical(other.systemError, systemError) || other.systemError == systemError));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,token,callbackUrl,error,systemError);
+
+@override
+String toString() {
+  return 'OutcomeInput.webAuthOpened(token: $token, callbackUrl: $callbackUrl, error: $error, systemError: $systemError)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $OutcomeInput_WebAuthOpenedCopyWith<$Res> implements $OutcomeInputCopyWith<$Res> {
+  factory $OutcomeInput_WebAuthOpenedCopyWith(OutcomeInput_WebAuthOpened value, $Res Function(OutcomeInput_WebAuthOpened) _then) = _$OutcomeInput_WebAuthOpenedCopyWithImpl;
+@useResult
+$Res call({
+ BigInt token, String? callbackUrl, WebAuthErrorView? error, SystemErrorView? systemError
+});
+
+
+
+
+}
+/// @nodoc
+class _$OutcomeInput_WebAuthOpenedCopyWithImpl<$Res>
+    implements $OutcomeInput_WebAuthOpenedCopyWith<$Res> {
+  _$OutcomeInput_WebAuthOpenedCopyWithImpl(this._self, this._then);
+
+  final OutcomeInput_WebAuthOpened _self;
+  final $Res Function(OutcomeInput_WebAuthOpened) _then;
+
+/// Create a copy of OutcomeInput
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? token = null,Object? callbackUrl = freezed,Object? error = freezed,Object? systemError = freezed,}) {
+  return _then(OutcomeInput_WebAuthOpened(
+token: null == token ? _self.token : token // ignore: cast_nullable_to_non_nullable
+as BigInt,callbackUrl: freezed == callbackUrl ? _self.callbackUrl : callbackUrl // ignore: cast_nullable_to_non_nullable
+as String?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as WebAuthErrorView?,systemError: freezed == systemError ? _self.systemError : systemError // ignore: cast_nullable_to_non_nullable
+as SystemErrorView?,
   ));
 }
 
