@@ -11,6 +11,7 @@ import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/app_settings.dart';
 import 'package:keelune/platform/platform_channel.dart';
 import 'package:keelune/src/rust/api/access.dart';
+import 'package:keelune/src/rust/api/diagnostics.dart';
 import 'package:keelune/src/rust/api/session.dart';
 import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
@@ -165,6 +166,15 @@ class _FakeApi implements RustLibApi {
       ],
     );
   }
+
+  @override
+  DiagnosticStatusView crateApiDiagnosticsDiagnosticStatus() =>
+      const DiagnosticStatusView(
+        enabled: false,
+        hasLogs: false,
+        clearing: false,
+        exportInProgress: false,
+      );
 
   @override
   Future<ReplyView> crateApiAccessSetQuickUnlock({
@@ -326,11 +336,10 @@ void main() {
           tester.getRect(keyed('settings-palette-${style.name}')),
       ];
       if (compact) {
-        final backIcon = find.descendant(
-          of: keyed('settings-back'),
-          matching: find.byType(GlyphIcon),
+        expect(
+          tester.getTopLeft(keyed('settings-back')).dx,
+          closeTo(cards.first.left, 1),
         );
-        expect(tester.getTopLeft(backIcon).dx, closeTo(cards.first.left, 1));
       }
       final columns = compact ? 2 : 3;
       for (final (index, card) in cards.indexed) {
@@ -556,9 +565,9 @@ void main() {
     await pump(tester, size: const Size(599, 600));
     expect(keyed('settings-category-list'), findsOneWidget);
     expect(keyed('settings-detail-appearance'), findsNothing);
-    await select(tester, 'security');
+    await select(tester, 'appearance');
     expect(keyed('settings-category-list'), findsNothing);
-    expect(keyed('settings-detail-security'), findsOneWidget);
+    expect(keyed('settings-detail-appearance'), findsOneWidget);
     expect(
       FocusManager.instance.primaryFocus?.debugLabel,
       'settings-detail-heading',
@@ -566,8 +575,8 @@ void main() {
 
     await resize(tester, 600, 600);
     expect(keyed('settings-category-sidebar'), findsOneWidget);
-    expect(keyed('settings-detail-security'), findsOneWidget);
-    final category = keyed('settings-category-security');
+    expect(keyed('settings-detail-appearance'), findsOneWidget);
+    final category = keyed('settings-category-appearance');
     final focus = tester.widget<KNavigationItem>(category).focusNode!;
     focus.requestFocus();
     await tester.pump();
@@ -578,7 +587,7 @@ void main() {
     expect(focus.hasFocus, isTrue);
 
     await resize(tester, 560, 400);
-    expect(keyed('settings-detail-security'), findsOneWidget);
+    expect(keyed('settings-detail-appearance'), findsOneWidget);
     expect(
       FocusManager.instance.primaryFocus?.debugLabel,
       'settings-detail-heading',
@@ -595,32 +604,32 @@ void main() {
       size: const Size(390, 650),
       platform: TargetPlatform.android,
     );
-    await select(tester, 'clipboard');
-    expect(keyed('settings-detail-clipboard'), findsOneWidget);
+    await select(tester, 'appearance');
+    expect(keyed('settings-detail-appearance'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(keyed('settings-category-list'), findsOneWidget);
-    expect(keyed('settings-detail-clipboard'), findsNothing);
+    expect(keyed('settings-detail-appearance'), findsNothing);
   });
 
   testWidgets('缩小窗口并放大文字后，滚动详情仍可辨认分类并返回', (tester) async {
     api.unlocked = true;
     await pump(tester, size: const Size(560, 400), textScale: 2);
-    await select(tester, 'security');
+    await select(tester, 'appearance');
     await resize(tester, 360, 320);
-    final heading = keyed('settings-detail-security');
+    final heading = keyed('settings-detail-appearance');
     final back = keyed('settings-back');
     final headingBefore = tester.getRect(heading);
-    final lastRow = keyed('settings-lock-on-screen-sleep');
-    final rowBefore = tester.getTopLeft(lastRow);
-    await tester.ensureVisible(lastRow);
+    final lastOption = keyed('settings-pack-hugeicons');
+    final optionBefore = tester.getTopLeft(lastOption);
+    await tester.ensureVisible(lastOption);
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(lastRow).dy, lessThan(rowBefore.dy));
+    expect(tester.getTopLeft(lastOption).dy, lessThan(optionBefore.dy));
     expect(tester.getRect(heading), headingBefore);
     expect(headingBefore.center.dy, tester.getCenter(back).dy);
-    await tester.tap(lastRow);
+    await tester.tap(lastOption);
     await tester.pumpAndSettle();
-    expect(api.screenLock, isFalse);
+    expect(api.pack, IconPackView.hugeicons);
     await tester.tap(back);
     await tester.pumpAndSettle();
     expect(keyed('settings-category-list'), findsOneWidget);
@@ -666,17 +675,17 @@ void main() {
     );
     expect(keyed('settings-category-list'), findsOneWidget);
     expect(keyed('settings-detail-appearance'), findsNothing);
-    await select(tester, 'security');
+    await select(tester, 'appearance');
     await resize(tester, 390, 768);
-    expect(keyed('settings-detail-security'), findsOneWidget);
-    expect(keyed('settings-category-security'), findsNothing);
+    expect(keyed('settings-detail-appearance'), findsOneWidget);
+    expect(keyed('settings-category-appearance'), findsNothing);
     await resize(tester, 768, 390);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(keyed('settings-category-list'), findsOneWidget);
     expect(
       FocusManager.instance.primaryFocus?.debugLabel,
-      'settings-category-security',
+      'settings-category-appearance',
     );
     expect(tester.takeException(), isNull);
   });
@@ -809,15 +818,18 @@ void main() {
     expect(keyed('quick-unlock-unavailable'), findsOneWidget);
   });
 
-  testWidgets('Esc 先关闭菜单，再返回分类', (tester) async {
-    await pump(tester, size: const Size(560, 400), openSecurity: true);
+  testWidgets('Esc 先关闭底部时长菜单，再从子页返回分类', (tester) async {
+    await pump(tester, size: const Size(560, 400));
     await tester.tap(find.text('5 分钟'));
     await tester.pumpAndSettle();
     expect(find.text('15 分钟'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('15 分钟'), findsNothing);
-    expect(keyed('settings-detail-security'), findsOneWidget);
+    expect(keyed('settings-category-list'), findsOneWidget);
+
+    await select(tester, 'appearance');
+    expect(keyed('settings-detail-appearance'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(keyed('settings-category-list'), findsOneWidget);
@@ -907,7 +919,31 @@ void main() {
     expect(row(tester).onChanged, isNotNull);
   });
 
-  testWidgets('手机设置二级详情页右上角可直接关闭退出设置', (tester) async {
+  testWidgets('手机设置首页拍平分组与实时摘要、内联安全与底部选择器', (tester) async {
+    api.unlocked = true;
+    await pump(
+      tester,
+      size: const Size(390, 844),
+      platform: TargetPlatform.iOS,
+    );
+    expect(keyed('settings-category-list'), findsOneWidget);
+    expect(keyed('settings-category-security'), findsNothing);
+    expect(keyed('settings-category-clipboard'), findsNothing);
+    expect(keyed('settings-category-history'), findsNothing);
+    expect(find.text('安全与剪贴板'), findsOneWidget);
+    expect(find.text('蔚蓝星海 · 跟随系统'), findsOneWidget);
+    expect(find.text('常规与条目历史'), findsOneWidget);
+    expect(keyed('settings-idle'), findsOneWidget);
+    expect(keyed('settings-clipboard-time'), findsOneWidget);
+
+    await tester.tap(find.text('5 分钟'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('15 分钟'));
+    await tester.pumpAndSettle();
+    expect(api.idle, IdleTimeoutView.fifteenMinutes);
+  });
+
+  testWidgets('手机设置二级详情页不重复关闭按钮，退回首页关闭前保留放弃确认', (tester) async {
     api.unlocked = true;
     await pump(
       tester,
@@ -916,7 +952,7 @@ void main() {
       platform: TargetPlatform.android,
     );
     await select(tester, 'credentials');
-    expect(keyed('settings-detail-close'), findsOneWidget);
+    expect(keyed('settings-detail-close'), findsNothing);
 
     await tester.enterText(
       find.descendant(
@@ -925,20 +961,22 @@ void main() {
       ),
       'fixture',
     );
-    await tester.tap(keyed('settings-detail-close'));
+    await tester.tap(keyed('settings-back'));
+    await tester.pumpAndSettle();
+    await tester.tap(keyed('settings-return'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('继续编辑'));
     await tester.pumpAndSettle();
     expect(find.byType(AppSettingsPage), findsOneWidget);
 
-    await tester.tap(keyed('settings-detail-close'));
+    await tester.tap(keyed('settings-return'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('放弃修改并关闭'));
     await tester.pumpAndSettle();
     expect(find.byType(AppSettingsPage), findsNothing);
   });
 
-  testWidgets('紧凑宽度设置二级详情页返回按钮简短且标题居中对称', (tester) async {
+  testWidgets('紧凑宽度设置二级详情页使用图标返回且标题居中对称', (tester) async {
     api.unlocked = true;
     await pump(
       tester,
@@ -947,10 +985,12 @@ void main() {
       platform: TargetPlatform.android,
     );
     await select(tester, 'appearance');
+    expect(keyed('settings-back'), findsOneWidget);
     expect(
       find.descendant(of: keyed('settings-back'), matching: find.text('返回')),
-      findsOneWidget,
+      findsNothing,
     );
+    expect(keyed('settings-detail-close'), findsNothing);
     final title = tester.widget<Text>(
       find.descendant(
         of: keyed('settings-detail-appearance'),

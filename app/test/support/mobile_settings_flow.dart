@@ -73,11 +73,11 @@ Future<void> checkMobileSettingsReturn(
   );
   await tester.tap(find.text('设置'));
   await tester.pumpAndSettle();
-  await tap('settings-category-security');
+  await tap('settings-category-appearance');
   expect(key('entry-synthetic'), findsNothing);
   await tester.binding.handlePopRoute();
   await tester.pumpAndSettle();
-  expect(key('settings-category-security'), findsOneWidget);
+  expect(key('settings-category-appearance'), findsOneWidget);
   await tap('settings-return');
   expect(key('entry-synthetic'), findsOneWidget);
   await capture?.call(boundary, 'contract-10-phone-return-session');

@@ -24,6 +24,11 @@ Future<void> selectLibrarySection(WidgetTester tester, String section) async {
   if (settingsKey('settings-back').evaluate().isNotEmpty) {
     await tapSettings(tester, 'settings-back');
   }
+  final target = settingsKey('settings-category-$section');
+  if (target.evaluate().isEmpty && section == 'history') {
+    await tapSettings(tester, 'settings-category-general');
+    return;
+  }
   await tapSettings(tester, 'settings-category-$section');
 }
 

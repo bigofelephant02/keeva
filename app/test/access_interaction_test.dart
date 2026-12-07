@@ -1562,20 +1562,16 @@ void main() {
       await tester.tap(find.byKey(const Key('vault-trigger')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      final menu = tester.getRect(
+      final sheet = tester.getRect(
         find.byWidgetPredicate(
-          (w) => w is KGlassSurface && w.kind == KGlassKind.menu,
+          (w) => w is KGlassSurface && w.kind == KGlassKind.dialog,
         ),
       );
       final list = tester.getRect(find.byKey(const Key('recent-list')));
       final action = tester.getRect(find.byKey(const Key('create-menu')));
-      final space = (560 - trigger.bottom - KSpace.lg).clamp(
-        KPopover.menuMin,
-        KPopover.menuMax,
-      );
-      expect(menu.height, closeTo(space, 1));
+      expect(sheet.bottom, 560);
       expect(list.bottom, lessThan(action.top));
-      expect(action.bottom, lessThanOrEqualTo(menu.bottom));
+      expect(action.bottom, lessThanOrEqualTo(sheet.bottom));
       expect(find.text('新建密码库').hitTestable(), findsOneWidget);
     });
   }

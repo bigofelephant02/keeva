@@ -655,8 +655,16 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
                       ),
                     ),
                   ],
-                  if (widget.section == LibrarySettingsSection.history)
-                    _history(ui),
+                  if (widget.section == LibrarySettingsSection.history ||
+                      (widget.compact &&
+                          widget.section ==
+                              LibrarySettingsSection.general)) ...[
+                    if (widget.compact) ...[
+                      const SizedBox(height: KSpace.lg),
+                      SettingsSection(title: '条目历史', child: _history(ui)),
+                    ] else
+                      _history(ui),
+                  ],
                   Visibility(
                     visible: showCredentials,
                     maintainState: true,

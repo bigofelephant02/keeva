@@ -87,6 +87,9 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         widget.view.phase == AccessPhase.locked;
     final changedAccess =
         oldWidget.view.target?.unavailable != widget.view.target?.unavailable;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _sheetTick.value++;
+    });
     if (!changedTarget && !nextIssue && !finished && !changedAccess) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -293,6 +296,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   /// 最近菜单；同时作为点击区域组 id，让库信息浮层不被当成点外部。
   final _menu = MenuController();
   final _menuHeading = GlobalKey();
+  final _sheetTick = ValueNotifier<int>(0);
 
   /// H5 vaultInfo：当前打开的库信息浮层及其 ⓘ。
   OverlayEntry? _info;
@@ -456,7 +460,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
           ? () => _send(AccessIntentKind.quickUnlock, id: current?.id)
           : null,
     );
-    return _AccessCard(
+    return KAccessStage(
       reserveKeyboardToast: true,
       reserveTopAction: ui.touch,
       child: Column(
@@ -659,6 +663,25 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   }
 
   Widget _vaultMenu(BuildContext context, VaultSummary? current) {
+    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    if (compact) {
+      return KSelectionTrigger(
+        key: const Key('vault-trigger'),
+        labelKey: const Key('selected-vault'),
+        focusNode: _triggerFocus,
+        leadingGlyph: IdentityGlyph.vault,
+        leadingTone: switch (current) {
+          VaultSummary(needsFileAccess: true) => KStatusTone.warning,
+          VaultSummary(unavailable: true) => KStatusTone.error,
+          _ => null,
+        },
+        label: current?.needsFileAccess == true
+            ? current!.fileName
+            : current?.label ?? '选择密码库',
+        wrapLabel: current?.needsFileAccess == true,
+        onPressed: _busy ? null : () => _openVaultSheet(context),
+      );
+    }
     // H5 .popover left:0;right:0：菜单与表单同宽。
     return LayoutBuilder(
       builder: (context, box) => _vaultMenuAnchor(
@@ -669,13 +692,195 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     );
   }
 
+  Future<void> _openVaultSheet(BuildContext context) async {
+    _passwordFocus.unfocus();
+    final ui = KUi.of(context);
+    final view = MediaQuery.of(context);
+    final maxSheetList = (view.size.height - view.padding.vertical).clamp(
+      KPopover.listMin,
+      KPopover.menuMax,
+    );
+    await showKBottomSheet<void>(
+      context,
+      semanticLabel: '最近打开的密码库',
+      bodyPadding: const EdgeInsets.fromLTRB(
+        KSpace.sheetEdgeInset,
+        0,
+        KSpace.sheetEdgeInset,
+        KSpace.sm,
+      ),
+      builder: (sheetContext, close) => ValueListenableBuilder<int>(
+        valueListenable: _sheetTick,
+        builder: (_, _, _) => Semantics(
+          container: true,
+          explicitChildNodes: true,
+          label: '最近打开的密码库',
+          child: _vaultMenuContent(
+            ui,
+            compact: true,
+            maxListHeight: maxSheetList,
+            useMenuHeadingKey: false,
+            closeMenu: close,
+            onSelectVault: (id) {
+              close();
+              _choose(id);
+            },
+            onOpenFile: () {
+              close();
+              _open();
+            },
+            onCreateVault: () {
+              close();
+              _startCreate();
+            },
+            onInfo: (_, v) => _openInfoSheetDialog(sheetContext, v),
+          ),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    _menuClosed();
+  }
+
+  void _openInfoSheetDialog(BuildContext sheetContext, VaultSummary v) {
+    Navigator.of(sheetContext).push(
+      DialogRoute<void>(
+        context: sheetContext,
+        useSafeArea: false,
+        barrierColor: Colors.transparent,
+        builder: (dialogContext) => VaultInfoPanel(
+          vault: v,
+          anchor: Rect.zero,
+          groupId: _menu,
+          showReveal: usesDesktopWindows(defaultTargetPlatform),
+          forgetKey: Key('forget-${v.id}'),
+          onForget: _enabled(AccessIntentKind.forgetRecent, v.id)
+              ? () {
+                  Navigator.of(dialogContext).pop();
+                  _forget(v.id);
+                }
+              : null,
+          onClose: () => Navigator.of(dialogContext).pop(),
+        ),
+      ),
+    );
+  }
+
+  Widget _vaultMenuContent(
+    KUi ui, {
+    required bool compact,
+    required double maxListHeight,
+    required bool useMenuHeadingKey,
+    required VoidCallback closeMenu,
+    required ValueChanged<String> onSelectVault,
+    required VoidCallback onOpenFile,
+    required VoidCallback onCreateVault,
+    required void Function(BuildContext anchor, VaultSummary v) onInfo,
+  }) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      KMenuHeader(
+        key: useMenuHeadingKey ? _menuHeading : null,
+        title: '最近打开',
+        trailing: '${_recent.length} 个',
+        trailingKey: const Key('recent-count'),
+      ),
+      // H5 .recent-list：只有列表滚动，标题与底部操作固定。
+      ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxListHeight),
+        child: SingleChildScrollView(
+          key: const Key('recent-list'),
+          primary: false,
+          controller: _recentScroll,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final v in _recent)
+                Padding(
+                  padding: EdgeInsets.only(
+                    top: v == _recent.first ? 0 : KSpace.xs,
+                  ),
+                  child: KMenuRow(
+                    key: Key('recent-${v.id}'),
+                    label: v.label,
+                    muted: v.unavailable,
+                    selected: v.id == _selected,
+                    minHeight: ui.metrics.target,
+                    leading: _vaultBadge(ui.colors, v),
+                    focusNode: _itemNode('recent-${v.id}'),
+                    onPressed: _enabled(AccessIntentKind.selectRecent, v.id)
+                        ? () => onSelectVault(v.id)
+                        : null,
+                    // H5 row-status：不可用/只读标色块，可编辑不标。
+                    status: v.unavailable || v.readOnly
+                        ? KStatusChip(
+                            key: Key('status-${v.id}'),
+                            label: v.unavailable ? '不可用' : '只读',
+                            tone: v.unavailable
+                                ? KStatusTone.error
+                                : KStatusTone.warning,
+                          )
+                        : null,
+                    trailingActions: [
+                      // 产品清单 §2.3：ⓘ 显示文件名、目录和 KDBX 版本。
+                      Builder(
+                        builder: (anchor) => KIconAction(
+                          key: Key('info-${v.id}'),
+                          focusNode: _infoNode(v.id),
+                          label: '${v.label}的密码库信息',
+                          glyph: Glyph.info,
+                          selected: _infoRef == v.id,
+                          onPressed: () => onInfo(anchor, v),
+                        ),
+                      ),
+                      // 紧凑宽度只在行尾保留 ⓘ，将移除动作收敛进库信息浮层，避免误删与标题过度截断。
+                      if (!compact)
+                        KIconAction(
+                          key: Key('forget-${v.id}'),
+                          label: '从最近打开中移除',
+                          glyph: Glyph.removeItem,
+                          onPressed:
+                              _enabled(AccessIntentKind.forgetRecent, v.id)
+                              ? () => _forget(v.id)
+                              : null,
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      // H5 .menu-actions：固定在底部，上方分隔线。
+      const Padding(
+        padding: EdgeInsets.symmetric(vertical: KSpace.xs),
+        child: Divider(height: KStroke.border),
+      ),
+      KMenuRow(
+        key: const Key('open'),
+        focusNode: _itemNode('open'),
+        leading: const GlyphIcon(Glyph.folder),
+        label: '打开其他密码库…',
+        onPressed: _enabled(AccessIntentKind.openFile) ? onOpenFile : null,
+      ),
+      KMenuRow(
+        key: const Key('create-menu'),
+        focusNode: _itemNode('create-menu'),
+        leading: const GlyphIcon(Glyph.plus),
+        label: '新建密码库',
+        onPressed: _busy ? null : onCreateVault,
+      ),
+    ],
+  );
+
   Widget _vaultMenuAnchor(
     BuildContext context,
     VaultSummary? current,
     double width,
   ) {
     final ui = KUi.of(context);
-    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
     return KMenuAnchor(
       controller: _menu,
       onOpen: () {
@@ -696,112 +901,19 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             container: true,
             explicitChildNodes: true,
             label: '最近打开的密码库',
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                KMenuHeader(
-                  key: _menuHeading,
-                  title: '最近打开',
-                  trailing: '${_recent.length} 个',
-                  trailingKey: const Key('recent-count'),
-                ),
-                // H5 .recent-list：只有列表滚动，标题与底部操作固定。
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: (_menuMax - _menuChrome(ui)).clamp(
-                      KPopover.listMin,
-                      KPopover.menuMax,
-                    ),
-                  ),
-                  child: SingleChildScrollView(
-                    key: const Key('recent-list'),
-                    primary: false,
-                    controller: _recentScroll,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final v in _recent)
-                          Padding(
-                            padding: EdgeInsets.only(
-                              top: v == _recent.first ? 0 : KSpace.xs,
-                            ),
-                            child: KMenuRow(
-                              key: Key('recent-${v.id}'),
-                              label: v.label,
-                              muted: v.unavailable,
-                              selected: v.id == _selected,
-                              minHeight: ui.metrics.target,
-                              leading: _vaultBadge(ui.colors, v),
-                              focusNode: _itemNode('recent-${v.id}'),
-                              onPressed:
-                                  _enabled(AccessIntentKind.selectRecent, v.id)
-                                  ? () => _choose(v.id)
-                                  : null,
-                              // H5 row-status：不可用/只读标色块，可编辑不标。
-                              status: v.unavailable || v.readOnly
-                                  ? KStatusChip(
-                                      key: Key('status-${v.id}'),
-                                      label: v.unavailable ? '不可用' : '只读',
-                                      tone: v.unavailable
-                                          ? KStatusTone.error
-                                          : KStatusTone.warning,
-                                    )
-                                  : null,
-                              trailingActions: [
-                                // 产品清单 §2.3：ⓘ 显示文件名、目录和 KDBX 版本。
-                                Builder(
-                                  builder: (anchor) => KIconAction(
-                                    key: Key('info-${v.id}'),
-                                    focusNode: _infoNode(v.id),
-                                    label: '${v.label}的密码库信息',
-                                    glyph: Glyph.info,
-                                    selected: _infoRef == v.id,
-                                    onPressed: () => _toggleInfo(anchor, v),
-                                  ),
-                                ),
-                                // 紧凑宽度只在行尾保留 ⓘ，将移除动作收敛进库信息浮层，避免误删与标题过度截断。
-                                if (!compact)
-                                  KIconAction(
-                                    key: Key('forget-${v.id}'),
-                                    label: '从最近打开中移除',
-                                    glyph: Glyph.removeItem,
-                                    onPressed:
-                                        _enabled(
-                                          AccessIntentKind.forgetRecent,
-                                          v.id,
-                                        )
-                                        ? () => _forget(v.id)
-                                        : null,
-                                  ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                // H5 .menu-actions：固定在底部，上方分隔线。
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: KSpace.xs),
-                  child: Divider(height: KStroke.border),
-                ),
-                KMenuRow(
-                  key: const Key('open'),
-                  focusNode: _itemNode('open'),
-                  leading: const GlyphIcon(Glyph.folder),
-                  label: '打开其他密码库…',
-                  onPressed: _enabled(AccessIntentKind.openFile) ? _open : null,
-                ),
-                KMenuRow(
-                  key: const Key('create-menu'),
-                  focusNode: _itemNode('create-menu'),
-                  leading: const GlyphIcon(Glyph.plus),
-                  label: '新建密码库',
-                  onPressed: _busy ? null : _startCreate,
-                ),
-              ],
+            child: _vaultMenuContent(
+              ui,
+              compact: false,
+              maxListHeight: (_menuMax - _menuChrome(ui)).clamp(
+                KPopover.listMin,
+                KPopover.menuMax,
+              ),
+              useMenuHeadingKey: true,
+              closeMenu: _menu.close,
+              onSelectVault: _choose,
+              onOpenFile: _open,
+              onCreateVault: _startCreate,
+              onInfo: _toggleInfo,
             ),
           ),
         ),
@@ -854,6 +966,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     _hold.dispose();
     _intro.dispose();
     _recentScroll.dispose();
+    _sheetTick.dispose();
 
     _password.clear();
     _password.dispose();
@@ -868,69 +981,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
       f.dispose();
     }
     super.dispose();
-  }
-}
-
-/// 库入口表单共用宽度与可滚动区域。
-class _AccessCard extends StatelessWidget {
-  const _AccessCard({
-    required this.child,
-    this.reserveKeyboardToast = false,
-    this.reserveTopAction = false,
-  });
-
-  final Widget child;
-  final bool reserveKeyboardToast;
-  final bool reserveTopAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final ui = KUi.of(context);
-    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
-    final keyboardOpen = View.of(context).viewInsets.bottom > 0;
-    final chrome = KWindowChrome.paddingOf(context);
-    final cardPadding = EdgeInsets.symmetric(
-      horizontal: compact ? KSpace.md : KLiquid.cardPadH,
-      vertical: compact
-          ? (keyboardOpen ? KSpace.md : KLiquid.compactCardPadV)
-          : KLiquid.cardPadV,
-    );
-    // Reserve the same space before and after feedback to keep the form still.
-    final keyboardToast = reserveKeyboardToast && ui.touch && keyboardOpen;
-    final topSafe = reserveTopAction
-        ? chrome.top + KSpace.sm + ui.actionExtent + KSpace.sm
-        : chrome.top;
-    final bottomSafe = keyboardToast
-        ? KStatusToast.bottomClearance(context)
-        : chrome.bottom;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        chrome.left,
-        topSafe,
-        chrome.right,
-        bottomSafe,
-      ),
-      child: Center(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(
-            horizontal: compact ? KSpace.sm : ui.metrics.pageInset,
-            vertical: compact && keyboardOpen
-                ? KSpace.sm
-                : ui.metrics.pageInset,
-          ),
-          child: KGlassSurface(
-            kind: KGlassKind.card,
-            child: Padding(
-              padding: cardPadding,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: KLayout.authMax),
-                child: child,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

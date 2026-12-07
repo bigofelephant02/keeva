@@ -432,6 +432,7 @@ class AppShellState extends State<AppShell> {
               key: const Key('app-settings'),
               label: '设置',
               glyph: Glyph.settings,
+              style: KIconActionStyle.liquidToolbar,
               onPressed: _settings,
             ),
           ),

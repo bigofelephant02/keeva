@@ -15,3 +15,5 @@ export 'src/k_switch.dart';
 export 'src/k_strength_meter.dart';
 export 'src/k_surface.dart';
 export 'src/k_toast.dart';
+export 'src/k_page_header.dart';
+export 'src/k_access_stage.dart';

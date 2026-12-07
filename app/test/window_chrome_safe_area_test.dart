@@ -700,18 +700,11 @@ void main() {
       final passwordRect = t.getRect(find.byKey(const Key('password')));
       final unlockRect = t.getRect(find.byKey(const Key('unlock')));
       expect(settingsRect.top, greaterThanOrEqualTo(mobilePadding.top));
-      final unlockCard = t.getRect(
-        find
-            .ancestor(
-              of: find.byKey(const Key('unlock')),
-              matching: find.byType(KGlassSurface),
-            )
-            .first,
-      );
       expect(
-        unlockCard.top,
-        greaterThanOrEqualTo(settingsRect.bottom),
-        reason: '软键盘弹起时解锁卡片上缘不应撞上右上角设置图标',
+        find.byWidgetPredicate(
+          (w) => w is KGlassSurface && w.kind == KGlassKind.card,
+        ),
+        findsNothing,
       );
       expect(
         headingRect.overlaps(settingsRect),

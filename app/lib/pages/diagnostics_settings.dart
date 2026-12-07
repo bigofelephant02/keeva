@@ -177,7 +177,7 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
                     runSpacing: KSpace.sm,
                     children: [
                       KButton(
-                        '导出日志…',
+                        '导出日志',
                         key: const Key('diagnostics-export'),
                         kind: KButtonKind.neutral,
                         onPressed: canUseLogs ? _export : null,

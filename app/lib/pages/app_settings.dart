@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../host/effect_host.dart';
 import '../platform/platform_channel.dart';
 import '../src/rust/api/access.dart';
+import '../src/rust/api/diagnostics.dart';
 import '../src/rust/api/session.dart';
 import '../src/rust/api/vault.dart';
 import '../src/rust/api/workspace.dart';
@@ -96,6 +97,15 @@ const _packs = {
   IconPackView.phosphor: (KIconPack.phosphor, 'Phosphor 双色'),
   IconPackView.mingcute: (KIconPack.mingcute, 'MingCute 柔润'),
   IconPackView.hugeicons: (KIconPack.hugeicons, 'Hugeicons'),
+};
+
+String _colorStyleLabel(ColorStyleView style) => switch (style) {
+  ColorStyleView.ocean => '蔚蓝星海',
+  ColorStyleView.violet => '暮光鸢尾',
+  ColorStyleView.emerald => '翡翠森境',
+  ColorStyleView.terracotta => '落日陶红',
+  ColorStyleView.amber => '琥珀流金',
+  ColorStyleView.berry => '浆果玫瑰',
 };
 
 class AppSettingsPageState extends State<AppSettingsPage> {
@@ -322,12 +332,19 @@ class AppSettingsPageState extends State<AppSettingsPage> {
         _libraryKey.currentState?.finishFieldEditing() == false) {
       return;
     }
+    final compact = _wasCompact == true;
+    final target = compact && category == _Category.history
+        ? _Category.general
+        : category;
+    final inlineOnHome =
+        compact &&
+        (target == _Category.security || target == _Category.clipboard);
     setState(() {
-      _selected = category;
-      _librarySection = category.section ?? _librarySection;
-      _compactDetail = true;
+      _selected = target;
+      _librarySection = target.section ?? _librarySection;
+      _compactDetail = !inlineOnHome;
     });
-    if (_wasCompact == true) _focusAfterLayout(_detailHeading);
+    if (compact && _compactDetail) _focusAfterLayout(_detailHeading);
   }
 
   void _returnToCategories() {
@@ -342,9 +359,18 @@ class AppSettingsPageState extends State<AppSettingsPage> {
   void _syncLayout(bool compact) {
     if (compact == _wasCompact) return;
     if (compact && _wasCompact != null) {
-      // 收起侧栏后，保留当前详情并移出已隐藏的导航焦点。
-      _compactDetail = true;
-      if (_navScope.hasFocus) _focusAfterLayout(_detailHeading);
+      if (_selected == _Category.history) {
+        _selected = _Category.general;
+        _librarySection = LibrarySettingsSection.general;
+      }
+      if (_selected == _Category.security || _selected == _Category.clipboard) {
+        _compactDetail = false;
+        if (_detailHeading.hasFocus) _focusAfterLayout(_navFocus[_selected]!);
+      } else {
+        // 收起侧栏后，保留当前详情并移出已隐藏的导航焦点。
+        _compactDetail = true;
+        if (_navScope.hasFocus) _focusAfterLayout(_detailHeading);
+      }
     } else if (!compact && _backFocus.hasFocus) {
       _focusAfterLayout(_navFocus[_selected]!);
     }
@@ -462,8 +488,34 @@ class AppSettingsPageState extends State<AppSettingsPage> {
     );
   }
 
+  String? _categorySummary(_Category category) {
+    switch (category) {
+      case _Category.appearance:
+        return '${_colorStyleLabel(_settings.colorStyle)} · ${_modeLabels[_settings.appearanceMode]}';
+      case _Category.general:
+        final library = _library;
+        if (library == null) return null;
+        final name = library.name ?? _access.target?.label ?? '当前密码库';
+        final hist = library.historyEnabled
+            ? (library.historyMaxItems != null
+                  ? '历史 ${library.historyMaxItems} 条'
+                  : '保留历史')
+            : '不保留历史';
+        return '$name · $hist';
+      case _Category.credentials:
+        return _access.target?.keyFileName != null ? '主密码 · 密钥文件' : '主密码';
+      case _Category.diagnostics:
+        final status = diagnosticStatus();
+        if (!status.enabled) return '未开启';
+        return status.hasLogs == true ? '已开启 · 有日志' : '已开启';
+      default:
+        return null;
+    }
+  }
+
   Widget _categories(KUi ui, bool compact) {
     final c = ui.colors;
+    final hasAutofill = defaultTargetPlatform == TargetPlatform.macOS;
     final categories = Semantics(
       key: Key(
         compact ? 'settings-category-list' : 'settings-category-sidebar',
@@ -471,31 +523,64 @@ class AppSettingsPageState extends State<AppSettingsPage> {
       container: true,
       explicitChildNodes: true,
       label: '设置分类',
-      child: Column(
-        children: [
-          _categoryGroup(
-            ui,
-            compact,
-            '应用',
-            _Category.values.where(
-              (category) =>
-                  category.section == null &&
-                  (category != _Category.autofill ||
-                      defaultTargetPlatform == TargetPlatform.macOS),
+      child: compact
+          ? Column(
+              children: [
+                _categoryGroup(ui, true, '外观', const [_Category.appearance]),
+                const SizedBox(height: KSpace.lg),
+                SettingsSection(
+                  title: '安全与剪贴板',
+                  child: SettingsRows(
+                    radius: KRadius.settingsCategoryGroup,
+                    children: [
+                      _quickUnlock(),
+                      _idleSelectRow(),
+                      _sleepSwitchRow(ui),
+                      _clipboardSelectRow(),
+                    ],
+                  ),
+                ),
+                if (_library case final library?) ...[
+                  const SizedBox(height: KSpace.lg),
+                  _categoryGroup(
+                    ui,
+                    true,
+                    '当前密码库 · ${library.name ?? _access.target!.label}',
+                    const [_Category.general, _Category.credentials],
+                    readOnly: !_writable,
+                  ),
+                ],
+                const SizedBox(height: KSpace.lg),
+                _categoryGroup(ui, true, hasAutofill ? '诊断与工具' : '诊断', [
+                  if (hasAutofill) _Category.autofill,
+                  _Category.diagnostics,
+                ]),
+              ],
+            )
+          : Column(
+              children: [
+                _categoryGroup(
+                  ui,
+                  false,
+                  '应用',
+                  _Category.values.where(
+                    (category) =>
+                        category.section == null &&
+                        (category != _Category.autofill || hasAutofill),
+                  ),
+                ),
+                if (_library case final library?) ...[
+                  const SizedBox(height: KSpace.lg),
+                  _categoryGroup(
+                    ui,
+                    false,
+                    '当前密码库 · ${library.name ?? _access.target!.label}',
+                    _Category.values.where((c) => c.section != null),
+                    readOnly: !_writable,
+                  ),
+                ],
+              ],
             ),
-          ),
-          if (_library case final library?) ...[
-            const SizedBox(height: KSpace.lg),
-            _categoryGroup(
-              ui,
-              compact,
-              '当前密码库 · ${library.name ?? _access.target!.label}',
-              _Category.values.where((c) => c.section != null),
-              readOnly: !_writable,
-            ),
-          ],
-        ],
-      ),
     );
     final chrome = KWindowChrome.directionalPaddingOf(context);
     final vertical = ui.touch ? KSpace.xl : KSpace.lg;
@@ -542,6 +627,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                         key: const Key('settings-return'),
                         label: '关闭设置',
                         glyph: Glyph.close,
+                        style: KIconActionStyle.liquidToolbar,
                         onPressed: _leaveRoute,
                       ),
                   ],
@@ -651,9 +737,13 @@ class AppSettingsPageState extends State<AppSettingsPage> {
 
   Widget _categoryItem(KUi ui, _Category category, bool compact) {
     final (fill, ink) = category.mark(ui.colors);
+    final title = compact && category == _Category.general
+        ? '常规与条目历史'
+        : category.title;
     return KNavigationItem(
       key: Key('settings-category-${category.name}'),
-      label: category.title,
+      label: title,
+      subtitle: compact ? _categorySummary(category) : null,
       drillIn: compact,
       glyph: category.glyph,
       actionGlyph: category == _Category.history ? Glyph.timer : null,
@@ -675,6 +765,9 @@ class AppSettingsPageState extends State<AppSettingsPage> {
       inset + chrome.end,
       KSpace.lg + chrome.bottom,
     );
+    final detailTitle = compact && _selected == _Category.general
+        ? '常规与条目历史'
+        : _selected.title;
     return Align(
       alignment: AlignmentDirectional.topStart,
       child: ConstrainedBox(
@@ -684,8 +777,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
           children: [
             Padding(
               padding: EdgeInsetsDirectional.fromSTEB(
-                (showBack ? inset - ui.metrics.buttonPadH : inset) +
-                    (compact ? chrome.start : 0),
+                inset + (compact ? chrome.start : 0),
                 KWindowChrome.topBarSpacing(
                   context,
                   fallback: !compact && !ui.touch ? KSpace.rowGap : KSpace.xs,
@@ -693,63 +785,42 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                 inset + chrome.end,
                 KSpace.sm,
               ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: ui.actionExtent),
-                child: Row(
-                  children: [
-                    if (showBack) ...[
-                      KButton(
-                        compact ? '返回' : '返回设置',
-                        key: const Key('settings-back'),
-                        kind: KButtonKind.quiet,
-                        glyph: Glyph.back,
-                        focusNode: _backFocus,
-                        onPressed: _settingsBusy ? null : _returnToCategories,
-                      ),
-                      const SizedBox(width: KSpace.sm),
-                    ],
-                    Expanded(
-                      child: Focus(
-                        focusNode: _detailHeading,
-                        child: Semantics(
-                          key: Key('settings-detail-${_selected.name}'),
-                          header: true,
-                          child: Text(
-                            _selected.title,
-                            textAlign: compact && showBack
-                                ? TextAlign.center
-                                : TextAlign.start,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: ui.style(KTypeTokens.settingsTitle),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (routeBack) ...[
-                      const SizedBox(width: KSpace.sm),
-                      KIconAction(
+              child: KPageHeader(
+                compact: compact && showBack,
+                title: detailTitle,
+                titleKey: Key('settings-detail-${_selected.name}'),
+                titleFocusNode: _detailHeading,
+                leading: showBack
+                    ? (compact
+                          ? KIconAction(
+                              key: const Key('settings-back'),
+                              label: '返回设置',
+                              glyph: Glyph.back,
+                              style: KIconActionStyle.liquidToolbar,
+                              focusNode: _backFocus,
+                              onPressed: _settingsBusy
+                                  ? null
+                                  : _returnToCategories,
+                            )
+                          : KButton(
+                              '返回设置',
+                              key: const Key('settings-back'),
+                              kind: KButtonKind.quiet,
+                              glyph: Glyph.back,
+                              focusNode: _backFocus,
+                              onPressed: _settingsBusy
+                                  ? null
+                                  : _returnToCategories,
+                            ))
+                    : null,
+                trailing: routeBack
+                    ? KIconAction(
                         key: const Key('settings-return'),
                         label: '关闭设置',
                         glyph: Glyph.close,
                         onPressed: _leaveRoute,
-                      ),
-                    ] else if (compact &&
-                        showBack &&
-                        Navigator.canPop(context)) ...[
-                      const SizedBox(width: KSpace.sm),
-                      KIconAction(
-                        key: const Key('settings-detail-close'),
-                        label: '关闭设置',
-                        glyph: Glyph.close,
-                        onPressed: _settingsBusy ? null : _leaveRoute,
-                      ),
-                    ] else if (compact && showBack) ...[
-                      const SizedBox(width: KSpace.sm),
-                      SizedBox(width: ui.actionExtent),
-                    ],
-                  ],
-                ),
+                      )
+                    : null,
               ),
             ),
             Expanded(
@@ -832,14 +903,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
               for (final style in ColorStyleView.values)
                 KChoice(
                   key: Key('settings-palette-${style.name}'),
-                  label: switch (style) {
-                    ColorStyleView.ocean => '蔚蓝星海',
-                    ColorStyleView.violet => '暮光鸢尾',
-                    ColorStyleView.emerald => '翡翠森境',
-                    ColorStyleView.terracotta => '落日陶红',
-                    ColorStyleView.amber => '琥珀流金',
-                    ColorStyleView.berry => '浆果玫瑰',
-                  },
+                  label: _colorStyleLabel(style),
                   selected: _settings.colorStyle == style,
                   onPressed: () {
                     if (_settings.colorStyle != style) {
@@ -847,6 +911,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                     }
                   },
                   preview: _PalettePreview(
+                    compact: compact,
                     colors: keeluneColors(
                       brightness: brightness,
                       highContrast: false,
@@ -973,6 +1038,40 @@ class AppSettingsPageState extends State<AppSettingsPage> {
     );
   }
 
+  Widget _idleSelectRow() => KSelectRow(
+    key: const Key('settings-idle'),
+    fill: Colors.transparent,
+    title: '闲置后锁定',
+    value: _settings.idleTimeout,
+    options: _idleOptions,
+    onChanged: (timeout) {
+      if (_settings.idleTimeout != timeout) {
+        _saved(setIdleTimeout(timeout: timeout));
+      }
+    },
+  );
+
+  Widget _sleepSwitchRow(KUi ui) => KSwitchRow(
+    key: const Key('settings-lock-on-screen-sleep'),
+    fill: Colors.transparent,
+    title: ui.touch ? '锁屏或切到后台时锁定' : '锁屏或睡眠时锁定',
+    value: _settings.lockOnScreenSleep,
+    onChanged: (on) => _saved(setLockOnScreenSleep(enabled: on)),
+  );
+
+  Widget _clipboardSelectRow() => KSelectRow(
+    key: const Key('settings-clipboard-time'),
+    fill: Colors.transparent,
+    title: '清除复制的敏感内容',
+    value: _settings.clipboardTimeout,
+    options: _clipboardOptions,
+    onChanged: (timeout) {
+      if (_settings.clipboardTimeout != timeout) {
+        _saved(setClipboardTimeout(timeout: timeout));
+      }
+    },
+  );
+
   Widget _security(KUi ui) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -983,29 +1082,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
       SizedBox(height: ui.touch ? KSpace.xl : KSpace.lg),
       SettingsSection(
         title: '自动锁定',
-        child: SettingsRows(
-          children: [
-            KSelectRow(
-              key: const Key('settings-idle'),
-              fill: Colors.transparent,
-              title: '闲置后锁定',
-              value: _settings.idleTimeout,
-              options: _idleOptions,
-              onChanged: (timeout) {
-                if (_settings.idleTimeout != timeout) {
-                  _saved(setIdleTimeout(timeout: timeout));
-                }
-              },
-            ),
-            KSwitchRow(
-              key: const Key('settings-lock-on-screen-sleep'),
-              fill: Colors.transparent,
-              title: '锁屏或睡眠时锁定',
-              value: _settings.lockOnScreenSleep,
-              onChanged: (on) => _saved(setLockOnScreenSleep(enabled: on)),
-            ),
-          ],
-        ),
+        child: SettingsRows(children: [_idleSelectRow(), _sleepSwitchRow(ui)]),
       ),
     ],
   );
@@ -1045,22 +1122,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
 
   Widget _clipboard() => SettingsSection(
     title: '自动清除',
-    child: SettingsRows(
-      children: [
-        KSelectRow(
-          key: const Key('settings-clipboard-time'),
-          fill: Colors.transparent,
-          title: '清除复制的敏感内容',
-          value: _settings.clipboardTimeout,
-          options: _clipboardOptions,
-          onChanged: (timeout) {
-            if (_settings.clipboardTimeout != timeout) {
-              _saved(setClipboardTimeout(timeout: timeout));
-            }
-          },
-        ),
-      ],
-    ),
+    child: SettingsRows(children: [_clipboardSelectRow()]),
   );
 }
 
@@ -1116,14 +1178,59 @@ class _ChoiceGrid extends StatelessWidget {
 }
 
 class _PalettePreview extends StatelessWidget {
-  const _PalettePreview({required this.colors});
+  const _PalettePreview({required this.colors, required this.compact});
 
   final KColors colors;
+  final bool compact;
+
+  Widget _sheetContents() => ColoredBox(
+    color: colors.surface,
+    child: Padding(
+      padding: const EdgeInsets.all(KSpace.settingsPaletteInset),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          FractionallySizedBox(
+            widthFactor: KLayout.settingsPaletteLineFraction,
+            child: _PreviewMark(color: colors.outline),
+          ),
+          const SizedBox(height: KSpace.xs),
+          Row(
+            children: [
+              for (final (index, color) in [
+                colors.blueC,
+                colors.tealC,
+                colors.roseC,
+                colors.orangeC,
+              ].indexed) ...[
+                if (index != 0)
+                  const SizedBox(width: KSpace.settingsPaletteSwatchGap),
+                Expanded(
+                  child: _PreviewMark(
+                    color: color,
+                    height: KLayout.settingsPaletteSwatchHeight,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: KSpace.xs),
+          FractionallySizedBox(
+            widthFactor: KLayout.settingsPaletteLineFraction,
+            child: _PreviewMark(color: colors.outline),
+          ),
+        ],
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: KLayout.settingsPalettePreviewHeight,
+      height: compact
+          ? KLayout.settingsPalettePreviewCompactHeight
+          : KLayout.settingsPalettePreviewHeight,
       child: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
@@ -1132,81 +1239,74 @@ class _PalettePreview extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(KRadius.chip),
-          child: LayoutBuilder(
-            builder: (context, box) => Row(
-              children: [
-                SizedBox(
-                  width: box.maxWidth * KLayout.settingsPaletteRailFraction,
-                  child: ColoredBox(
-                    color: colors.container,
-                    child: Padding(
-                      padding: const EdgeInsets.all(
-                        KSpace.settingsPaletteInset,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          _PreviewMark(color: colors.primary),
-                          const SizedBox(height: KSpace.xs),
-                          _PreviewMark(color: colors.outline),
-                          const SizedBox(height: KSpace.xs),
-                          _PreviewMark(color: colors.outline),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: ColoredBox(
-                    color: colors.surface,
-                    child: Padding(
-                      padding: const EdgeInsets.all(
-                        KSpace.settingsPaletteInset,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          FractionallySizedBox(
-                            widthFactor: KLayout.settingsPaletteLineFraction,
-                            child: _PreviewMark(color: colors.outline),
-                          ),
-                          const SizedBox(height: KSpace.xs),
-                          Row(
-                            children: [
-                              for (final (index, color) in [
-                                colors.blueC,
-                                colors.tealC,
-                                colors.roseC,
-                                colors.orangeC,
-                              ].indexed) ...[
-                                if (index != 0)
-                                  const SizedBox(
-                                    width: KSpace.settingsPaletteSwatchGap,
-                                  ),
-                                Expanded(
-                                  child: _PreviewMark(
-                                    color: color,
-                                    height: KLayout.settingsPaletteSwatchHeight,
-                                  ),
+          child: compact
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ColoredBox(
+                      color: colors.container,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: KSpace.sm,
+                          vertical: KSpace.settingsPaletteInset,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            SizedBox(
+                              width: KControlShared.paletteHeaderDot,
+                              child: _PreviewMark(color: colors.primary),
+                            ),
+                            Expanded(
+                              child: Center(
+                                child: FractionallySizedBox(
+                                  widthFactor: KLayout
+                                      .settingsPaletteHeaderTitleFraction,
+                                  child: _PreviewMark(color: colors.outline),
                                 ),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: KSpace.xs),
-                          FractionallySizedBox(
-                            widthFactor: KLayout.settingsPaletteLineFraction,
-                            child: _PreviewMark(color: colors.outline),
-                          ),
-                        ],
+                              ),
+                            ),
+                            SizedBox(
+                              width: KControlShared.paletteHeaderEnd,
+                              child: _PreviewMark(color: colors.outline),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
+                    Expanded(child: _sheetContents()),
+                  ],
+                )
+              : LayoutBuilder(
+                  builder: (context, box) => Row(
+                    children: [
+                      SizedBox(
+                        width:
+                            box.maxWidth * KLayout.settingsPaletteRailFraction,
+                        child: ColoredBox(
+                          color: colors.container,
+                          child: Padding(
+                            padding: const EdgeInsets.all(
+                              KSpace.settingsPaletteInset,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                _PreviewMark(color: colors.primary),
+                                const SizedBox(height: KSpace.xs),
+                                _PreviewMark(color: colors.outline),
+                                const SizedBox(height: KSpace.xs),
+                                _PreviewMark(color: colors.outline),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(child: _sheetContents()),
+                    ],
                   ),
                 ),
-              ],
-            ),
-          ),
         ),
       ),
     );
