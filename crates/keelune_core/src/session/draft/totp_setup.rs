@@ -15,7 +15,10 @@ const PICK_IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg"];
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DropContext {
     Access,
-    TotpSetup { session: String, revision: Revision },
+    TotpSetup {
+        session: String,
+        revision: Option<Revision>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -586,18 +589,31 @@ impl Core {
         &self,
         handle: String,
         session: &str,
-        revision: &Revision,
+        revision: Option<&Revision>,
     ) -> Reply {
         self.with(|state| {
-            if let Err(error) = validate_draft_target(state, session, revision, true) {
-                return Reply {
-                    effects: vec![Effect::DiscardHandle { handle }],
-                    events: vec![Event::TotpSetup(TotpSetupStatus::Failed {
-                        source: TotpSetupSource::DropImage,
-                        error,
-                    })],
-                };
-            }
+            let target = revision
+                .ok_or(if state.access.stopped {
+                    TotpSetupError::StaleSession
+                } else {
+                    TotpSetupError::StaleRevision
+                })
+                .and_then(|revision| {
+                    validate_draft_target(state, session, revision, true)?;
+                    Ok(revision)
+                });
+            let revision = match target {
+                Ok(revision) => revision,
+                Err(error) => {
+                    return Reply {
+                        effects: vec![Effect::DiscardHandle { handle }],
+                        events: vec![Event::TotpSetup(TotpSetupStatus::Failed {
+                            source: TotpSetupSource::DropImage,
+                            error,
+                        })],
+                    };
+                }
+            };
             PendingTotpSetup::new(
                 state,
                 revision,

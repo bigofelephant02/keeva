@@ -1,7 +1,6 @@
 //! The unlock page sees stable vault IDs. The host alone transports system resources.
-use super::session::{EffectView, EventView, OpenErrorView, QuickUnlockErrorView, ReplyView, core};
+use super::session::{OpenErrorView, QuickUnlockErrorView, ReplyView, core};
 use super::vault::{KdfKindView, UnavailableReasonView};
-use super::workspace_draft::{TotpSetupErrorView, TotpSetupSourceView, TotpSetupStatusView};
 use keelune_core as domain;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -200,21 +199,10 @@ pub enum DropContextView {
 pub fn file_dropped(handle: String, context: Option<DropContextView>) -> ReplyView {
     let context = match context {
         None | Some(DropContextView::Access) => domain::DropContext::Access,
-        Some(DropContextView::TotpSetup { session, revision }) => {
-            let Some(revision) = domain::draft::Revision::from_reference(&revision) else {
-                return ReplyView {
-                    changed: false,
-                    effects: vec![EffectView::DiscardHandle { handle }],
-                    events: vec![EventView::TotpSetup {
-                        status: TotpSetupStatusView::Failed {
-                            source: TotpSetupSourceView::DropImage,
-                            error: TotpSetupErrorView::StaleRevision,
-                        },
-                    }],
-                };
-            };
-            domain::DropContext::TotpSetup { session, revision }
-        }
+        Some(DropContextView::TotpSetup { session, revision }) => domain::DropContext::TotpSetup {
+            session,
+            revision: domain::draft::Revision::from_reference(&revision),
+        },
     };
     core().file_dropped_in_context(handle, context).into()
 }

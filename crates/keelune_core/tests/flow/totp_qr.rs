@@ -211,7 +211,7 @@ fn execute(f: &mut Fixture, effect: Effect) -> Outcome {
 fn drop_context(session: &str, revision: &Revision) -> DropContext {
     DropContext::TotpSetup {
         session: session.to_owned(),
-        revision: revision.clone(),
+        revision: Some(revision.clone()),
     }
 }
 
@@ -497,6 +497,60 @@ fn assert_rejected_drop(
         resources.released.is_empty(),
         "C-01 rejection must not create a reference"
     );
+}
+
+#[test]
+fn malformed_drop_revision_discards_handle_in_core() {
+    for stopped in [false, true] {
+        let (mut f, session) = fixture(false, true);
+        let draft = existing_draft(&f, &session);
+        let encrypted = f.platform.file_bytes(VAULT).unwrap().to_vec();
+        if stopped {
+            let shutdown = f.core.shutdown();
+            drive(&mut f, shutdown, 0);
+        }
+        f.platform.add_file(IMAGE, &png(URI), false);
+        let handle = f.platform.drop_handle(IMAGE);
+        let request = f.core.file_dropped_in_context(
+            handle.clone(),
+            DropContext::TotpSetup {
+                session: session.clone(),
+                revision: None,
+            },
+        );
+        assert!(
+            matches!(request.effects.as_slice(), [Effect::DiscardHandle { handle: actual }]
+                if actual == &handle),
+            "malformed revision must only return the dropped handle"
+        );
+        assert!(request.events.len() == 1, "one typed failure event");
+        let (events, resources) = drive(&mut f, request, 0);
+        assert_failed(
+            &events,
+            TotpSetupSource::DropImage,
+            if stopped {
+                TotpSetupError::StaleSession
+            } else {
+                TotpSetupError::StaleRevision
+            },
+        );
+        assert!(
+            resources.discarded == [handle],
+            "discard handle exactly once"
+        );
+        assert!(
+            resources.released.is_empty(),
+            "do not create an image reference"
+        );
+        if !stopped {
+            assert_unchanged(&f, &session, &draft, &encrypted);
+        } else {
+            assert!(
+                f.platform.file_bytes(VAULT) == Some(encrypted.as_slice()),
+                "stopped drop must not write the encrypted source"
+            );
+        }
+    }
 }
 
 #[test]

@@ -700,7 +700,7 @@ impl Core {
         self.track_access(|| match context {
             draft::DropContext::Access => self.dropped_inner(handle),
             draft::DropContext::TotpSetup { session, revision } => {
-                self.begin_draft_totp_drop_image(handle, &session, &revision)
+                self.begin_draft_totp_drop_image(handle, &session, revision.as_ref())
             }
         })
     }
