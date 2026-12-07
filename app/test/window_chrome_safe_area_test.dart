@@ -683,6 +683,40 @@ void main() {
       KStatusToast.dismiss(context);
       await t.pump();
     });
+
+    testWidgets('软键盘弹起时解锁页与设置页的 KAmbientCanvas 保持全屏且设置图标不遮挡内容', (t) async {
+      await mountShell(
+        t,
+        size: mobileSize,
+        platform: TargetPlatform.android,
+        phase: AccessPhase.locked,
+        padding: mobilePadding,
+        viewInsets: const FakeViewPadding(bottom: 300),
+      );
+      expect(t.takeException(), isNull);
+      expectEdgeToEdge(t, find.byType(KAmbientCanvas), mobileSize, '软键盘解锁页背景');
+      final settingsRect = t.getRect(workspaceKey('app-settings'));
+      final headingRect = t.getRect(find.text('解锁密码库'));
+      final passwordRect = t.getRect(find.byKey(const Key('password')));
+      final unlockRect = t.getRect(find.byKey(const Key('unlock')));
+      expect(settingsRect.top, greaterThanOrEqualTo(mobilePadding.top));
+      expect(
+        headingRect.overlaps(settingsRect),
+        isFalse,
+        reason: '软键盘弹起时标题不应滑到右上设置按钮下方',
+      );
+      expect(passwordRect.bottom, lessThanOrEqualTo(mobileSize.height - 300));
+      expect(unlockRect.bottom, lessThanOrEqualTo(mobileSize.height - 300));
+
+      t.view.resetViewInsets();
+      await t.pumpAndSettle();
+      await t.tap(workspaceKey('app-settings'));
+      await t.pumpAndSettle();
+      t.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await t.pump();
+      expect(t.takeException(), isNull);
+      expectEdgeToEdge(t, find.byType(KAmbientCanvas), mobileSize, '软键盘设置页背景');
+    });
   });
 
   group('正式页面空白区拖动、双击与异步推送竞态', () {

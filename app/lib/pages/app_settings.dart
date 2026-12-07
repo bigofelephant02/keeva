@@ -357,6 +357,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
     final page = KWindowChrome.systemOverlay(
       brightness: Theme.of(context).brightness,
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: ui.colors.surface,
         body: KAmbientCanvas.settings(
           child: LayoutBuilder(

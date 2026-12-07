@@ -1553,10 +1553,11 @@ void main() {
       final trigger = tester.getRect(find.byKey(const Key('vault-trigger')));
       if (platform == TargetPlatform.iOS) {
         final settings = tester.getRect(find.byKey(const Key('app-settings')));
-        final viewport = tester.getRect(
-          find.byType(SingleChildScrollView).first,
+        expect(trigger.top, greaterThanOrEqualTo(settings.bottom));
+        expect(
+          find.byKey(const Key('app-settings')).hitTestable(),
+          findsOneWidget,
         );
-        expect(viewport.top, greaterThanOrEqualTo(settings.bottom));
       }
       await tester.tap(find.byKey(const Key('vault-trigger')));
       await tester.pumpAndSettle();
@@ -1676,5 +1677,38 @@ void main() {
       ),
     );
     expect(lost.style?.color, c.onSurfaceVariant);
+  });
+
+  testWidgets('新建密码库页在强度条与确认主密码间保留标准字段间距', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(390, 850)
+      ..padding = FakeViewPadding.zero
+      ..viewInsets = FakeViewPadding.zero;
+    addTearDown(tester.view.reset);
+
+    await pump(tester, []);
+    await tester.tap(find.byKey(const Key('create')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('create-password')),
+      'synthetic-secret-123',
+    );
+    await tester.pump();
+
+    final meterRect = tester.getRect(find.byType(KStrengthMeter));
+    final confirmGroupRect = tester.getRect(
+      find.ancestor(
+        of: find.byKey(const Key('create-confirm')),
+        matching: find.byType(KField),
+      ),
+    );
+    expect(
+      confirmGroupRect.top - meterRect.bottom,
+      greaterThanOrEqualTo(KSpace.fieldGap - 1),
+    );
   });
 }
