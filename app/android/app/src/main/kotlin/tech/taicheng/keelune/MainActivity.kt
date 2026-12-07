@@ -1,16 +1,40 @@
 package tech.taicheng.keelune
 
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterFragmentActivity() {
-    private lateinit var channelHandler: PlatformChannelHandler
+    private var channelHandler: PlatformChannelHandler? = null
+    private var ioExecutor: ExecutorService? = null
+    private var clipboardController: ClipboardController? = null
+    private var systemEventMonitor: SystemEventMonitor? = null
+    private var pendingPickerCallback: ((Uri?) -> Unit)? = null
+
+    private val pickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { activityResult ->
+        val callback = pendingPickerCallback
+        pendingPickerCallback = null
+        val uri = if (activityResult.resultCode == Activity.RESULT_OK) {
+            activityResult.data?.data
+        } else {
+            null
+        }
+        callback?.invoke(uri)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -22,12 +46,82 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        channelHandler = PlatformChannelHandler(
-            supportDirectoryProvider = { noBackupFilesDir.absolutePath },
+        releaseHostResources()
+
+        val executor = Executors.newSingleThreadExecutor()
+        val safService = SafFileService(
+            contentResolver = contentResolver,
+            executor = executor,
+            pickerLauncher = ::launchDocumentPicker,
         )
+        val secureStore = AndroidSecureStore(
+            activity = this,
+            supportDirProvider = { noBackupFilesDir },
+        )
+        val clipboard = ClipboardController(applicationContext)
+        val externalUrl = AndroidExternalUrlOpener(applicationContext)
+
+        val handler = PlatformChannelHandler(
+            supportDirectoryProvider = { noBackupFilesDir.absolutePath },
+            filePort = safService,
+            secureStorePort = secureStore,
+            clipboardPort = clipboard,
+            externalUrlPort = externalUrl,
+        )
+        val monitor = SystemEventMonitor(applicationContext) { eventName ->
+            handler.emitSystemEvent(eventName)
+        }
+
+        ioExecutor = executor
+        clipboardController = clipboard
+        channelHandler = handler
+        systemEventMonitor = monitor
+
         val messenger = flutterEngine.dartExecutor.binaryMessenger
-        MethodChannel(messenger, METHOD_CHANNEL).setMethodCallHandler(channelHandler)
-        EventChannel(messenger, EVENT_CHANNEL).setStreamHandler(channelHandler)
+        MethodChannel(messenger, METHOD_CHANNEL).setMethodCallHandler(handler)
+        EventChannel(messenger, EVENT_CHANNEL).setStreamHandler(handler)
+    }
+
+    private fun launchDocumentPicker(intent: Intent, onUri: (Uri?) -> Unit) {
+        if (pendingPickerCallback != null) {
+            onUri(null)
+            return
+        }
+        pendingPickerCallback = onUri
+        try {
+            pickerLauncher.launch(intent)
+        } catch (error: Throwable) {
+            pendingPickerCallback = null
+            throw error
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        systemEventMonitor?.onResume(keyguard?.isDeviceLocked == true)
+    }
+
+    override fun onStop() {
+        systemEventMonitor?.onStop()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        releaseHostResources()
+        super.onDestroy()
+    }
+
+    private fun releaseHostResources() {
+        pendingPickerCallback?.invoke(null)
+        pendingPickerCallback = null
+        systemEventMonitor?.close()
+        systemEventMonitor = null
+        clipboardController?.close()
+        clipboardController = null
+        ioExecutor?.shutdown()
+        ioExecutor = null
+        channelHandler = null
     }
 
     companion object {

@@ -16,38 +16,146 @@ internal sealed interface DispatchResult {
 
 internal class PlatformChannelHandler(
     private val supportDirectoryProvider: () -> String,
+    private val filePort: FilePort? = null,
+    private val secureStorePort: SecureStorePort? = null,
+    private val clipboardPort: ClipboardPort? = null,
+    private val externalUrlPort: ExternalUrlPort? = null,
 ) : MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
     private var eventSink: EventChannel.EventSink? = null
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
-        when (val response = dispatch(call.method, call.arguments)) {
-            is DispatchResult.Success -> result.success(response.value)
-            is DispatchResult.Error -> result.error(response.code, response.message, response.details)
-            DispatchResult.NotImplemented -> result.notImplemented()
+        dispatchAsync(call.method, call.arguments) { response ->
+            when (response) {
+                is DispatchResult.Success -> result.success(response.value)
+                is DispatchResult.Error -> result.error(response.code, response.message, response.details)
+                DispatchResult.NotImplemented -> result.notImplemented()
+            }
         }
     }
 
-    internal fun dispatch(method: String, arguments: Any?): DispatchResult {
-        val _unused = arguments
-        return when (method) {
-            "applicationSupportDirectory" -> DispatchResult.Success(supportDirectoryProvider())
-            // TODO(A2): SAF file picker, bounded read, reference release, new file, and replace.
-            "pickOpenFile",
-            "pickSaveFile",
-            "releaseReference",
-            "readFile",
-            "atomicReplace",
-            "writeNewFile",
-            "discardSaveGrant",
-            // TODO(A3): Keystore store, biometric query, clipboard, and external URL opening.
-            "keychainPut",
-            "keychainGet",
-            "keychainDelete",
-            "keychainList",
-            "biometricCapability",
-            "clipboardWrite",
-            "clipboardClearIfToken",
-            "openURL",
+    internal fun dispatchAsync(
+        method: String,
+        arguments: Any?,
+        respond: (DispatchResult) -> Unit,
+    ) {
+        val args = arguments as? Map<*, *>
+        when (method) {
+            "applicationSupportDirectory" -> respond(DispatchResult.Success(supportDirectoryProvider()))
+            "pickOpenFile" -> {
+                val port = filePort ?: return respond(DispatchResult.Error("unsupported"))
+                val extensions = stringListArg(args, "allowedExtensions")
+                port.pickOpenFile(extensions) { result -> respond(mapFileResult(result)) }
+            }
+            "pickSaveFile" -> {
+                val port = filePort ?: return respond(DispatchResult.Error("unsupported"))
+                val suggestedName = args?.get("suggestedName") as? String ?: ""
+                val extensions = stringListArg(args, "allowedExtensions")
+                port.pickSaveFile(suggestedName, extensions) { result -> respond(mapFileResult(result)) }
+            }
+            "releaseReference" -> {
+                val port = filePort ?: return respond(DispatchResult.Error("unsupported"))
+                val reference = args?.get("reference") as? String ?: ""
+                port.releaseReference(reference) { result -> respond(mapUnitFileResult(result)) }
+            }
+            "readFile" -> {
+                val port = filePort ?: return respond(DispatchResult.Error("unsupported"))
+                val reference = args?.get("reference") as? String ?: return respond(DispatchResult.Error("invalidReference"))
+                val maxBytes = (args["maxBytes"] as? Number)?.toLong() ?: return respond(DispatchResult.Error("io"))
+                port.readFile(reference, maxBytes) { result -> respond(mapFileResult(result)) }
+            }
+            "atomicReplace" -> {
+                val bytes = args?.get("bytes") as? ByteArray
+                val port = filePort
+                if (port == null) {
+                    bytes?.fill(0)
+                    return respond(DispatchResult.Error("unsupported"))
+                }
+                val reference = args?.get("reference") as? String
+                if (reference == null || bytes == null) {
+                    bytes?.fill(0)
+                    return respond(DispatchResult.Error("invalidReference"))
+                }
+                port.atomicReplace(reference, bytes) { result -> respond(mapFileResult(result)) }
+            }
+            "writeNewFile" -> {
+                val bytes = args?.get("bytes") as? ByteArray
+                val port = filePort
+                if (port == null) {
+                    bytes?.fill(0)
+                    return respond(DispatchResult.Error("unsupported"))
+                }
+                val grant = args?.get("grant") as? String
+                if (grant == null || bytes == null) {
+                    bytes?.fill(0)
+                    return respond(DispatchResult.Error("io"))
+                }
+                port.writeNewFile(grant, bytes) { result -> respond(mapFileResult(result)) }
+            }
+            "discardSaveGrant" -> {
+                val port = filePort ?: return respond(DispatchResult.Error("unsupported"))
+                val grant = args?.get("grant") as? String ?: ""
+                port.discardSaveGrant(grant) { result -> respond(mapUnitFileResult(result)) }
+            }
+            "keychainPut" -> {
+                val bytes = args?.get("bytes") as? ByteArray
+                val port = secureStorePort
+                if (port == null) {
+                    bytes?.fill(0)
+                    return respond(DispatchResult.Error("unsupported"))
+                }
+                val account = args?.get("account") as? String
+                val policy = args?.get("policy") as? String
+                if (account.isNullOrEmpty() || bytes == null || policy == null) {
+                    bytes?.fill(0)
+                    return respond(DispatchResult.Error("failed"))
+                }
+                port.put(account, bytes, policy) { result -> respond(mapUnitKeychainResult(result)) }
+            }
+            "keychainGet" -> {
+                val port = secureStorePort ?: return respond(DispatchResult.Error("unsupported"))
+                val account = args?.get("account") as? String
+                val prompt = args?.get("prompt") as? String ?: ""
+                if (account.isNullOrEmpty()) return respond(DispatchResult.Error("notFound"))
+                port.get(account, prompt) { result -> respond(mapKeychainResult(result)) }
+            }
+            "keychainDelete" -> {
+                val port = secureStorePort ?: return respond(DispatchResult.Error("unsupported"))
+                val account = args?.get("account") as? String
+                if (account.isNullOrEmpty()) return respond(DispatchResult.Success(null))
+                port.delete(account) { result -> respond(mapUnitKeychainResult(result)) }
+            }
+            "keychainList" -> {
+                val port = secureStorePort ?: return respond(DispatchResult.Error("unsupported"))
+                port.list { result -> respond(mapKeychainResult(result)) }
+            }
+            "biometricCapability" -> {
+                val port = secureStorePort ?: return respond(DispatchResult.Error("unsupported"))
+                port.biometricCapability { result -> respond(mapKeychainResult(result)) }
+            }
+            "clipboardWrite" -> {
+                val port = clipboardPort ?: return respond(DispatchResult.Error("unsupported"))
+                val text = args?.get("text") as? String ?: return respond(DispatchResult.Error("io"))
+                val concealed = args["concealed"] as? Boolean ?: false
+                try {
+                    respond(DispatchResult.Success(port.write(text, concealed)))
+                } catch (_: Throwable) {
+                    respond(DispatchResult.Error("io"))
+                }
+            }
+            "clipboardClearIfToken" -> {
+                val port = clipboardPort ?: return respond(DispatchResult.Error("unsupported"))
+                val token = args?.get("clipboardToken") as? String ?: ""
+                try {
+                    respond(DispatchResult.Success(port.clearIfToken(token)))
+                } catch (_: Throwable) {
+                    respond(DispatchResult.Error("io"))
+                }
+            }
+            "openURL" -> {
+                val port = externalUrlPort ?: return respond(DispatchResult.Error("unsupported"))
+                val url = args?.get("url") as? String ?: ""
+                respond(DispatchResult.Success(port.open(url)))
+            }
             // TODO(A4): Mobile clipboard image read or explicit unsupported status.
             "clipboardReadImage",
             // Desktop and non-Android capabilities: explicitly report unsupported.
@@ -63,8 +171,8 @@ internal class PlatformChannelHandler(
             "activateWindow",
             "hideWindow",
             "requestApplicationTermination",
-            "revealInFileManager" -> DispatchResult.Error("unsupported")
-            else -> DispatchResult.NotImplemented
+            "revealInFileManager" -> respond(DispatchResult.Error("unsupported"))
+            else -> respond(DispatchResult.NotImplemented)
         }
     }
 
@@ -82,6 +190,55 @@ internal class PlatformChannelHandler(
         sink.success(name)
         return true
     }
+
+    private fun stringListArg(args: Map<*, *>?, key: String): List<String> {
+        val raw = args?.get(key) as? List<*> ?: return emptyList()
+        return raw.filterIsInstance<String>()
+    }
+
+    private fun <T> mapFileResult(result: Result<T>): DispatchResult = result.fold(
+        onSuccess = { value -> DispatchResult.Success(value) },
+        onFailure = { error ->
+            if (error is FileOpException) {
+                DispatchResult.Error(error.code, details = error.systemError)
+            } else {
+                DispatchResult.Error("io")
+            }
+        },
+    )
+
+    private fun mapUnitFileResult(result: Result<Unit>): DispatchResult = result.fold(
+        onSuccess = { DispatchResult.Success(null) },
+        onFailure = { error ->
+            if (error is FileOpException) {
+                DispatchResult.Error(error.code, details = error.systemError)
+            } else {
+                DispatchResult.Error("io")
+            }
+        },
+    )
+
+    private fun <T> mapKeychainResult(result: Result<T>): DispatchResult = result.fold(
+        onSuccess = { value -> DispatchResult.Success(value) },
+        onFailure = { error ->
+            if (error is SecureStoreException) {
+                DispatchResult.Error(error.code, details = error.systemError)
+            } else {
+                DispatchResult.Error("failed")
+            }
+        },
+    )
+
+    private fun mapUnitKeychainResult(result: Result<Unit>): DispatchResult = result.fold(
+        onSuccess = { DispatchResult.Success(null) },
+        onFailure = { error ->
+            if (error is SecureStoreException) {
+                DispatchResult.Error(error.code, details = error.systemError)
+            } else {
+                DispatchResult.Error("failed")
+            }
+        },
+    )
 
     companion object {
         val SYSTEM_EVENTS: List<String> = listOf(
