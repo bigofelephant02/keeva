@@ -52,7 +52,8 @@
   function webTotpFields() {
     if (document.hidden) return [];
     return [...document.querySelectorAll('input')].filter((field) => {
-      if (!field.isConnected || inspectForm([field]).totp !== field) return false;
+      const owner = field.form || field.closest('[role="form"],dialog,fieldset,section,main') || null;
+      if (!field.isConnected || inspectForm([field], contextText(owner)).totp !== field) return false;
       const rect = field.getBoundingClientRect();
       return rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth;
     });

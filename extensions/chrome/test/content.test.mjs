@@ -285,6 +285,21 @@ test('document description reports current visible explicit OTP availability', (
 });
 
 
+test('web OTP fill ignores one-time-code fields inside non-login forms', () => {
+  const page = documentPort();
+  page.otp.form = {
+    action: '/checkout',
+    id: '',
+    name: '',
+    getAttribute: () => null,
+    querySelectorAll: () => [],
+  };
+  assert.equal(page.deliver({ op: 'describe' }).hasTotp, false);
+  assert.equal(page.deliver({ op: 'fillWebTotp', code: '482619' }).filled, false);
+  assert.equal(page.otp.value, '');
+});
+
+
 test('web OTP fill chooses a focused explicit target and rejects unfocused ambiguity', () => {
   const page = documentPort();
   page.user.autocomplete = 'one-time-code';
