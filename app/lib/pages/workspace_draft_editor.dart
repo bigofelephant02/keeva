@@ -752,42 +752,52 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
                             child: const KWindowDragArea(),
                           ),
                         Expanded(
-                          child: FocusScope(
-                            node: _formFocus,
-                            child: Align(
-                              alignment: Alignment.topCenter,
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: KLayout.editorMax,
-                                ),
-                                child: ListView(
-                                  key: PageStorageKey(
-                                    'draft-${_draft.draftId}',
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              bottom: widget.compact
+                                  ? KWindowChrome.paddingOf(context).bottom
+                                  : 0,
+                            ),
+                            child: FocusScope(
+                              node: _formFocus,
+                              child: Align(
+                                alignment: Alignment.topCenter,
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: KLayout.editorMax,
                                   ),
-                                  padding: _workspaceEntryPadding(
-                                    context,
-                                    ui,
-                                    hasToolbar: widget.single && widget.compact,
-                                    hasBottomBar: !widget.compact,
-                                  ),
-                                  keyboardDismissBehavior:
-                                      ScrollViewKeyboardDismissBehavior.onDrag,
-                                  children: [
-                                    if (widget.saveBlock case final kind?) ...[
-                                      _SaveBlockBanner(
-                                        kind: kind,
-                                        onReload: widget.onReloadLatest,
-                                        onDiscard: _discard,
-                                        busy: _busy,
-                                      ),
+                                  child: ListView(
+                                    key: PageStorageKey(
+                                      'draft-${_draft.draftId}',
+                                    ),
+                                    padding: _workspaceEntryPadding(
+                                      context,
+                                      ui,
+                                      hasToolbar:
+                                          widget.single && widget.compact,
+                                      hasBottomBar: true,
+                                    ),
+                                    keyboardDismissBehavior:
+                                        ScrollViewKeyboardDismissBehavior
+                                            .onDrag,
+                                    children: [
+                                      if (widget.saveBlock
+                                          case final kind?) ...[
+                                        _SaveBlockBanner(
+                                          kind: kind,
+                                          onReload: widget.onReloadLatest,
+                                          onDiscard: _discard,
+                                          busy: _busy,
+                                        ),
+                                        const SizedBox(height: KSpace.lg),
+                                      ],
+                                      _identity(ui),
+                                      const SizedBox(height: KSpace.fieldGap),
+                                      _fields(),
                                       const SizedBox(height: KSpace.lg),
+                                      _details(ui),
                                     ],
-                                    _identity(ui),
-                                    const SizedBox(height: KSpace.fieldGap),
-                                    _fields(),
-                                    const SizedBox(height: KSpace.lg),
-                                    _details(ui),
-                                  ],
+                                  ),
                                 ),
                               ),
                             ),

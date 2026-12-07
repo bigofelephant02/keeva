@@ -35,11 +35,7 @@ class KFileButton extends StatelessWidget {
                   c.primaryContainer,
                   KStateOpacity.tonalFill,
                 )!;
-          final ink = onPressed == null
-              ? ui.disabled
-              : hovered
-              ? c.onPrimaryContainer
-              : c.primary;
+          final ink = onPressed == null ? ui.disabled : c.onPrimaryContainer;
           final style = ui
               .style(ui.type.caption, color: ink)
               .copyWith(fontWeight: KTypeTokens.medium);

@@ -572,4 +572,20 @@ void main() {
     expect(detailSlot, findsOneWidget);
     expect(workspaceKey('password-mask'), findsOneWidget);
   });
+
+  testWidgets('单栏阅读页滚动视口底部停在系统手势条上方', (t) async {
+    t.view.padding = const FakeViewPadding(top: 32, bottom: 24);
+    addTearDown(t.view.resetPadding);
+    await mountWorkspace(
+      t,
+      api,
+      size: const Size(393, 851),
+      inputPlatform: TargetPlatform.android,
+    );
+    await tapWorkspace(t, 'entry-synthetic');
+    final listRect = t.getRect(
+      find.byKey(const PageStorageKey('reader-synthetic')),
+    );
+    expect(listRect.bottom, lessThanOrEqualTo(851 - 24));
+  });
 }

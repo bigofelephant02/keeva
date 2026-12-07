@@ -620,7 +620,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
                   if (widget.section == LibrarySettingsSection.general) ...[
                     SettingsRows(
                       children: [
-                        _input(ui, _Field.name, '库名', 'name'),
+                        _input(ui, _Field.name, '库名', 'name', hint: '未设置名称'),
                         _row(
                           ui,
                           '文件名',
@@ -765,6 +765,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
     String label,
     String key, {
     String? unit,
+    String? hint,
   }) {
     final input = KInputSurface(
       key: Key('library-settings-$key'),
@@ -772,7 +773,7 @@ class LibrarySettingsDetailState extends State<LibrarySettingsDetail> {
       focusNode: _focus[field],
       semanticLabel: unit == null ? label : '$label（$unit）',
       enabled: _editable,
-      hint: unit != null ? '不限' : null,
+      hint: hint ?? (unit != null ? '不限' : null),
       textAlign: unit == null ? TextAlign.start : TextAlign.end,
       keyboardType: unit == null
           ? TextInputType.text

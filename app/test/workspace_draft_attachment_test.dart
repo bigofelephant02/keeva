@@ -126,11 +126,15 @@ void main() {
       final close = inside(find.byType(KIconAction));
       final minimumTarget = KUi.of(t.element(close)).metrics.target;
       expect(t.getSize(close), Size.square(minimumTarget));
-      final cancel = inside(find.widgetWithText(KButton, '取消'));
-      expect(
-        t.getSize(cancel).shortestSide,
-        greaterThanOrEqualTo(minimumTarget),
-      );
+      if (!phone) {
+        final cancel = inside(find.widgetWithText(KButton, '取消'));
+        expect(
+          t.getSize(cancel).shortestSide,
+          greaterThanOrEqualTo(minimumTarget),
+        );
+      } else {
+        expect(inside(find.widgetWithText(KButton, '取消')), findsNothing);
+      }
       await tapWorkspace(t, 'workspace-totp-manual');
       await t.enterText(
         inside(

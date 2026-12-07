@@ -951,4 +951,29 @@ void main() {
     expect(triggerRect.left, greaterThanOrEqualTo(titleRect.right));
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('深色模式下 KFileButton 使用高对比度 onPrimaryContainer 前景色', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.dark)
+            .copyWith(platform: TargetPlatform.android),
+        home: Scaffold(
+          body: KFileButton(
+            label: 'fixture.keyx',
+            actionLabel: '选择密钥文件',
+            identityGlyph: IdentityGlyph.key,
+            onPressed: () {},
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    final context = t.element(find.byType(KFileButton));
+    final expectedInk = KUi.of(context).colors.onPrimaryContainer;
+    final icon = t.widget<IdentityGlyphIcon>(find.byType(IdentityGlyphIcon));
+    final text = t.widget<KFileNameText>(find.byType(KFileNameText));
+    expect(icon.color, expectedInk);
+    expect(text.style.color, expectedInk);
+  });
 }

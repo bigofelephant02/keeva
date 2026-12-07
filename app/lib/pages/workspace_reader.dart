@@ -145,118 +145,126 @@ class _WorkspaceReaderState extends State<_WorkspaceReader> {
                     child: const KWindowDragArea(),
                   ),
                 Expanded(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: KLayout.editorMax,
-                      ),
-                      child: ListView(
-                        key: PageStorageKey('reader-${entry.id}'),
-                        padding: _workspaceEntryPadding(
-                          context,
-                          ui,
-                          hasToolbar: single,
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      bottom: single
+                          ? KWindowChrome.paddingOf(context).bottom
+                          : 0,
+                    ),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: KLayout.editorMax,
                         ),
-                        children: [
-                          _WorkspaceEntryIdentity(
-                            badge: _EntryBadge(
-                              entry: entry,
-                              visibleTitle: entry.title,
-                              session: widget.session,
-                              large: true,
-                              compact:
-                                  MediaQuery.sizeOf(context).width <
-                                  KBreakpoint.medium,
-                            ),
-                            title: Text(
-                              entry.title ?? '（无标题）',
-                              key: const Key('workspace-reader-title'),
-                              style: titleStyle,
-                              strutStyle: StrutStyle.fromTextStyle(
-                                titleStyle,
-                                forceStrutHeight: true,
-                              ),
-                            ),
-                            metadata: _WorkspaceReadingLocation(
-                              entry.groupName,
-                            ),
-                            actions: single
-                                ? null
-                                : Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    spacing: KSpace.xs,
-                                    children: actions,
-                                  ),
+                        child: ListView(
+                          key: PageStorageKey('reader-${entry.id}'),
+                          padding: _workspaceEntryPadding(
+                            context,
+                            ui,
+                            hasToolbar: single,
+                            hasBottomBar: single,
                           ),
-                          const SizedBox(height: KSpace.fieldGap),
-                          _ReaderFields(
-                            heading: const _WorkspaceFieldsHeading(),
-                            fields: d.fields,
-                            safeNote: entry.safeNote,
-                            hideRevealed: widget.hideRevealed,
-                            onReveal: (key) => workspaceReveal(
-                              session: widget.session,
-                              id: entry.id,
-                              key: key,
+                          children: [
+                            _WorkspaceEntryIdentity(
+                              badge: _EntryBadge(
+                                entry: entry,
+                                visibleTitle: entry.title,
+                                session: widget.session,
+                                large: true,
+                                compact:
+                                    MediaQuery.sizeOf(context).width <
+                                    KBreakpoint.medium,
+                              ),
+                              title: Text(
+                                entry.title ?? '（无标题）',
+                                key: const Key('workspace-reader-title'),
+                                style: titleStyle,
+                                strutStyle: StrutStyle.fromTextStyle(
+                                  titleStyle,
+                                  forceStrutHeight: true,
+                                ),
+                              ),
+                              metadata: _WorkspaceReadingLocation(
+                                entry.groupName,
+                              ),
+                              actions: single
+                                  ? null
+                                  : Row(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      spacing: KSpace.xs,
+                                      children: actions,
+                                    ),
                             ),
-                            onCopy: (key) => widget.host.run(
-                              workspaceCopy(
+                            const SizedBox(height: KSpace.fieldGap),
+                            _ReaderFields(
+                              heading: const _WorkspaceFieldsHeading(),
+                              fields: d.fields,
+                              safeNote: entry.safeNote,
+                              hideRevealed: widget.hideRevealed,
+                              onReveal: (key) => workspaceReveal(
                                 session: widget.session,
                                 id: entry.id,
                                 key: key,
                               ),
-                            ),
-                            onWebsite: entry.recycled ? null : _openWebsite,
-                          ),
-                          if (d.tags.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: KSpace.lg),
-                              child: Wrap(
-                                spacing: KSpace.sm,
-                                runSpacing: KSpace.sm,
-                                children: [
-                                  for (final tag in d.tags)
-                                    Container(
-                                      decoration: BoxDecoration(
-                                        color: c.tealC,
-                                        borderRadius: BorderRadius.circular(
-                                          KRadius.chip,
-                                        ),
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: KControlShared.chipPadH,
-                                        vertical: KControlShared.chipPadV,
-                                      ),
-                                      child: Text(
-                                        tag,
-                                        style: ui.style(
-                                          ui.type.caption,
-                                          color: c.onTealC,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          _WorkspaceReaderMedia(
-                            session: widget.session,
-                            entry: entry,
-                            host: widget.host,
-                            onOpen: widget.onMedia,
-                          ),
-                          if (modifiedDate != null)
-                            Padding(
-                              padding: const EdgeInsets.only(top: KSpace.lg),
-                              child: Text(
-                                '最近修改 · ${modifiedDate.toIso8601String().split('T').first}',
-                                style: ui.style(
-                                  ui.type.caption,
-                                  color: c.onSurfaceVariant,
+                              onCopy: (key) => widget.host.run(
+                                workspaceCopy(
+                                  session: widget.session,
+                                  id: entry.id,
+                                  key: key,
                                 ),
                               ),
+                              onWebsite: entry.recycled ? null : _openWebsite,
                             ),
-                        ],
+                            if (d.tags.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: KSpace.lg),
+                                child: Wrap(
+                                  spacing: KSpace.sm,
+                                  runSpacing: KSpace.sm,
+                                  children: [
+                                    for (final tag in d.tags)
+                                      Container(
+                                        decoration: BoxDecoration(
+                                          color: c.tealC,
+                                          borderRadius: BorderRadius.circular(
+                                            KRadius.chip,
+                                          ),
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: KControlShared.chipPadH,
+                                          vertical: KControlShared.chipPadV,
+                                        ),
+                                        child: Text(
+                                          tag,
+                                          style: ui.style(
+                                            ui.type.caption,
+                                            color: c.onTealC,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            _WorkspaceReaderMedia(
+                              session: widget.session,
+                              entry: entry,
+                              host: widget.host,
+                              onOpen: widget.onMedia,
+                            ),
+                            if (modifiedDate != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: KSpace.lg),
+                                child: Text(
+                                  '最近修改 · ${modifiedDate.toIso8601String().split('T').first}',
+                                  style: ui.style(
+                                    ui.type.caption,
+                                    color: c.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
