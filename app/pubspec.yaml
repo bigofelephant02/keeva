@@ -67,16 +67,16 @@ flutter:
   # 非 Apple 平台字体；来源与校验值见 SOURCE.json，许可见 LICENSE.txt。
   assets:
     - assets/branding/keelune-mark.png
-    - assets/fonts/harmonyos_sans_sc_3500/LICENSE.txt
+    - assets/fonts/misans_10k/LICENSE.txt
   fonts:
-    - family: HarmonyOSSansSC3500
+    - family: MiSans10k
       fonts:
-        - asset: assets/fonts/harmonyos_sans_sc_3500/HarmonyOS_SansSC_Regular.ttf
+        - asset: assets/fonts/misans_10k/MiSans_Regular.ttf
           weight: 400
-        - asset: assets/fonts/harmonyos_sans_sc_3500/HarmonyOS_SansSC_Medium.ttf
+        - asset: assets/fonts/misans_10k/MiSans_Medium.ttf
           weight: 500
-        - asset: assets/fonts/harmonyos_sans_sc_3500/HarmonyOS_SansSC_Bold.ttf
-          weight: 700
+        - asset: assets/fonts/misans_10k/MiSans_Semibold.ttf
+          weight: 600
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -91,6 +91,14 @@ String? lockReasonText(LockReasonView? r) => switch (r) {
   null => (heading: '无法读取密码库', description: '请检查磁盘或同步状态。'),
 };
 
+bool _hasAsciiLetter(String value) => RegExp(r'[A-Za-z]').hasMatch(value);
+
+String _spacedNameSuffix(String name) =>
+    _hasAsciiLetter(name) ? '$name ' : name;
+
+String _spacedNamePrefix(String name) =>
+    _hasAsciiLetter(name) ? ' $name' : name;
+
 String? accessToastText(AccessIssue issue, String? biometricName) =>
     switch (issue.kind) {
       AccessIssueKind.requiresPassword => '身份验证已通过，但未能打开密码库。请用主密码解锁。',
@@ -101,7 +109,7 @@ String? accessToastText(AccessIssue issue, String? biometricName) =>
       AccessIssueKind.quick => switch (issue.quickError) {
         QuickUnlockErrorView.cancelled => null,
         QuickUnlockErrorView.invalidated => '快速解锁已失效，请用主密码解锁后重新开启。',
-        _ => '${biometricName ?? '快速解锁'} 暂不可用，请用主密码解锁。',
+        _ => '${_spacedNameSuffix(biometricName ?? '快速解锁')}暂不可用，请用主密码解锁。',
       },
       AccessIssueKind.password || AccessIssueKind.keyFile => null,
     };
@@ -114,6 +122,21 @@ String? biometricName(BiometricMethod? method) => switch (method) {
   BiometricMethod.device => '设备验证',
   null => null,
 };
+
+String quickUnlockActionLabel(BiometricMethod? method) {
+  final name = biometricName(method) ?? '设备验证';
+  return _hasAsciiLetter(name) ? '使用 $name 解锁' : '使用$name解锁';
+}
+
+String quickUnlockSwitchTitle(BiometricMethod? method) {
+  final name = biometricName(method);
+  return name == null ? '快速解锁' : '使用${_spacedNamePrefix(name)}';
+}
+
+String quickUnlockUnavailableNotice(BiometricMethod? method) {
+  final name = biometricName(method);
+  return name == null ? '此设备不能使用快速解锁。' : '此设备不能使用${_spacedNamePrefix(name)}。';
+}
 
 extension VaultLabel on VaultSummary {
   String get label {

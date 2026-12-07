@@ -89,7 +89,15 @@ void main() {
     );
     expect(
       toast(AccessIssueKind.quick, quick: QuickUnlockErrorView.unavailable),
-      '快速解锁 暂不可用，请用主密码解锁。',
+      '快速解锁暂不可用，请用主密码解锁。',
+    );
+    expect(
+      toast(
+        AccessIssueKind.quick,
+        quick: QuickUnlockErrorView.unavailable,
+        device: '指纹',
+      ),
+      '指纹暂不可用，请用主密码解锁。',
     );
   });
 
@@ -118,5 +126,32 @@ void main() {
       );
       expect(vault.label, label, reason: filename);
     }
+  });
+
+  test('生物识别文案中英文空格规则', () {
+    expect(quickUnlockActionLabel(BiometricMethod.touchId), '使用 Touch ID 解锁');
+    expect(quickUnlockActionLabel(BiometricMethod.faceId), '使用 Face ID 解锁');
+    expect(
+      quickUnlockActionLabel(BiometricMethod.windowsHello),
+      '使用 Windows Hello 解锁',
+    );
+    expect(quickUnlockActionLabel(BiometricMethod.fingerprint), '使用指纹解锁');
+    expect(quickUnlockActionLabel(BiometricMethod.device), '使用设备验证解锁');
+    expect(quickUnlockActionLabel(null), '使用设备验证解锁');
+
+    expect(quickUnlockSwitchTitle(BiometricMethod.touchId), '使用 Touch ID');
+    expect(quickUnlockSwitchTitle(BiometricMethod.fingerprint), '使用指纹');
+    expect(quickUnlockSwitchTitle(BiometricMethod.device), '使用设备验证');
+    expect(quickUnlockSwitchTitle(null), '快速解锁');
+
+    expect(
+      quickUnlockUnavailableNotice(BiometricMethod.touchId),
+      '此设备不能使用 Touch ID。',
+    );
+    expect(
+      quickUnlockUnavailableNotice(BiometricMethod.fingerprint),
+      '此设备不能使用指纹。',
+    );
+    expect(quickUnlockUnavailableNotice(null), '此设备不能使用快速解锁。');
   });
 }

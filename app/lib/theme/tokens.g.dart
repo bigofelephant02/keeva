@@ -1233,24 +1233,24 @@ class KTypeRole {
 }
 
 abstract final class KTypeTokens {
-  static const family = 'HarmonyOSSansSC3500';
+  static const family = 'MiSans10k';
   static const pageTitle = KTypeRole(28.0, 34.0, FontWeight.w600);
   static const dialogTitle = KTypeRole(20.0, 26.0, FontWeight.w600);
-  static const workspaceVaultTitle = KTypeRole(15.0, 20.0, FontWeight.w600);
-  static const workspaceHeading = KTypeRole(17.0, 24.0, FontWeight.w600);
+  static const workspaceVaultTitle = KTypeRole(15.0, 20.0, FontWeight.w500);
+  static const workspaceHeading = KTypeRole(17.0, 24.0, FontWeight.w500);
   static const workspaceEntryHeading = KTypeRole(25.0, 32.0, FontWeight.w600);
   static const workspaceListSection = KTypeRole(12.0, 17.0, FontWeight.w500);
   static const entrySubtitle = KTypeRole(14.0, 20.0, FontWeight.w400);
-  static const confirmSubject = KTypeRole(15.0, 22.0, FontWeight.w600);
-  static const totpCode = KTypeRole(19.0, 26.0, FontWeight(650));
-  static const settingsCategory = KTypeRole(14.0, 20.3, FontWeight.w600);
-  static const settingsCategoryGroup = KTypeRole(12.0, 17.4, FontWeight.w600);
-  static const settingsTitle = KTypeRole(21.0, 28.0, FontWeight(650));
-  static const settingsSection = KTypeRole(13.0, 18.0, FontWeight(650));
-  static const settingsRowTitle = KTypeRole(14.0, 20.3, FontWeight.w600);
+  static const confirmSubject = KTypeRole(15.0, 22.0, FontWeight.w500);
+  static const totpCode = KTypeRole(19.0, 26.0, FontWeight.w600);
+  static const settingsCategory = KTypeRole(14.0, 20.3, FontWeight.w500);
+  static const settingsCategoryGroup = KTypeRole(12.0, 17.4, FontWeight.w500);
+  static const settingsTitle = KTypeRole(21.0, 28.0, FontWeight.w600);
+  static const settingsSection = KTypeRole(13.0, 18.0, FontWeight.w500);
+  static const settingsRowTitle = KTypeRole(14.0, 20.3, FontWeight.w500);
   static const settingsRowSubtitle = KTypeRole(12.0, 17.4, FontWeight.w400);
   static const settingsCardTitle = KTypeRole(13.0, 18.85, FontWeight.w400);
-  static const infoTitle = KTypeRole(16.0, 21.6, FontWeight.w600);
+  static const infoTitle = KTypeRole(16.0, 21.6, FontWeight.w500);
   static const infoLabel = KTypeRole(12.0, 16.8, FontWeight.w400);
   static const infoValue = KTypeRole(14.0, 19.6, FontWeight.w400);
   static const protectionLabel = KTypeRole(12.5, 17.5, FontWeight.w500);
@@ -1293,7 +1293,7 @@ class KTypeScale {
     rowSubtitle: KTypeRole(13.0, 18.0, FontWeight.w400),
     navigation: KTypeRole(15.0, 22.0, FontWeight.w400),
     fieldLabel: KTypeRole(13.0, 18.0, FontWeight.w400),
-    confirmAction: KTypeRole(14.0, 20.0, FontWeight.w600),
+    confirmAction: KTypeRole(14.0, 20.0, FontWeight.w500),
   );
   static const touch = KTypeScale._(
     title: KTypeRole(22.0, 28.0, FontWeight.w500),
@@ -1305,6 +1305,6 @@ class KTypeScale {
     rowSubtitle: KTypeRole(14.0, 20.0, FontWeight.w400),
     navigation: KTypeRole(16.0, 24.0, FontWeight.w400),
     fieldLabel: KTypeRole(14.0, 20.0, FontWeight.w400),
-    confirmAction: KTypeRole(16.0, 22.0, FontWeight.w600),
+    confirmAction: KTypeRole(16.0, 22.0, FontWeight.w500),
   );
 }

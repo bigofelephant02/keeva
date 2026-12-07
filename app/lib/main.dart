@@ -256,6 +256,7 @@ class _KeeluneAppState extends State<KeeluneApp> {
   @override
   Widget build(BuildContext context) {
     final font = platformFontFamily(defaultTargetPlatform);
+    final fontFallback = platformFontFallback(defaultTargetPlatform);
     final contrast = MediaQuery.highContrastOf(context);
     ThemeData theme(Brightness brightness) => keeluneTheme(
       brightness: brightness,
@@ -264,6 +265,8 @@ class _KeeluneAppState extends State<KeeluneApp> {
       surfaceMaterial: _appearance.material,
       iconPack: _appearance.pack,
       fontFamily: font,
+      fontFamilyFallback: fontFallback,
+      platform: defaultTargetPlatform,
     );
     return MaterialApp(
       navigatorKey: widget.navigatorKey,

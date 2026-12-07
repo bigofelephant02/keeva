@@ -202,15 +202,15 @@ class AppSettingsPageState extends State<AppSettingsPage> {
   }
 
   void _onEvent(EventView e) {
-    final method = biometricName(_access.biometric);
     switch (e) {
       case EventView_QuickUnlockEnabled():
         _busy = false;
       case EventView_QuickUnlockEnableFailed(:final error):
         _busy = false;
         _toast(switch (error) {
-          QuickUnlockErrorView.unavailable =>
-            method == null ? '此设备不能使用快速解锁。' : '此设备不能使用 $method。',
+          QuickUnlockErrorView.unavailable => quickUnlockUnavailableNotice(
+            _access.biometric,
+          ),
           QuickUnlockErrorView.notAvailable => '请先用主密码解锁。',
           _ => '未能开启快速解锁。',
         });
@@ -1017,7 +1017,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
     return KSwitchRow(
       key: const Key('quick-unlock-switch'),
       fill: Colors.transparent,
-      title: method == null ? '快速解锁' : '使用 $method',
+      title: quickUnlockSwitchTitle(_access.biometric),
       subtitle: subtitle,
       value: _configured,
       onChanged: canToggle ? _toggleQuickUnlock : null,

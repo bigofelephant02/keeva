@@ -543,7 +543,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               maintainAnimation: true,
               maintainState: true,
               child: KButton(
-                '使用 ${biometricName(widget.view.biometric) ?? '设备验证'} 解锁',
+                quickUnlockActionLabel(widget.view.biometric),
                 key: quick == null ? null : const Key('quick-unlock'),
                 kind: KButtonKind.tonal,
                 layout: KButtonLayout.form,
