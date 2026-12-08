@@ -3486,6 +3486,7 @@ Package: @iconify-json/hugeicons@1.2.36.
             <div class="vault-info-field" id="vault-info-source-field" hidden><dt>来源</dt><dd id="vault-info-source"></dd></div>
             <div class="vault-info-field" id="vault-info-mode-field" hidden><dt>打开方式</dt><dd id="vault-info-mode"></dd></div>
           </dl>
+          <button type="button" id="vault-info-forget" hidden>从最近打开中移除</button>
         </section>
 <script>
 window.reviewRemoteConfig = (() => {
@@ -3637,7 +3638,7 @@ const vaultInfo = (() => {
     if (restoreFocus && trigger.isConnected) trigger.focus({preventScroll:true});
   }
 
-  function toggle(entry, trigger, {beside, alignLeft} = {}) {
+  function toggle(entry, trigger, {beside, alignLeft, onForget} = {}) {
     if (anchor === trigger) { close(true); return; }
     close();
     trigger.closest('#access-view, #dashboard-view').append(panel);
@@ -3660,6 +3661,11 @@ const vaultInfo = (() => {
     get('source').replaceChildren(source);
     const offline = entry.source_mode === 'OfflineCache'; get('mode-field').hidden = !offline;
     get('mode').textContent = offline ? '离线缓存 · 只读' : '';
+    const forgetBtn = get('forget');
+    if (forgetBtn) {
+      forgetBtn.hidden = typeof onForget !== 'function';
+      forgetBtn.onclick = typeof onForget === 'function' ? () => { close(); onForget(); } : null;
+    }
     panel.showPopover();
     const rect = trigger.getBoundingClientRect();
     const width = panel.offsetWidth, height = panel.offsetHeight;
@@ -4068,18 +4074,11 @@ function historyItem(entry) {
   info.setAttribute('aria-controls','vault-info-panel');
   info.setAttribute('aria-expanded','false');
   info.innerHTML = icon('info');
-  info.onclick = () => vaultInfo.toggle(entry, info, {beside: $('history-menu').getBoundingClientRect()});
-  const remove = document.createElement('button');
-  remove.type = 'button';
-  remove.className = 'history-control history-remove';
-  remove.title = '从最近打开中移除';
-  remove.setAttribute('aria-label','从最近打开中移除' + entry.name);
-  remove.innerHTML = icon('remove-item');
-  remove.onclick = event => {
-    event.stopPropagation();
-    removeRecent(entry.id, item);
-  };
-  item.append(row(entry),info,remove);
+  info.onclick = () => vaultInfo.toggle(entry, info, {
+    beside: $('history-menu').getBoundingClientRect(),
+    onForget: () => removeRecent(entry.id, item),
+  });
+  item.append(row(entry),info);
   return item;
 }
 function badge(entry) {
@@ -4103,7 +4102,6 @@ function row(entry, isCandidate = false) {
     end.append(status);
     if (entry.unavailable) el.classList.add('is-unavailable');
   }
-  if (entry.id === current?.id && !isCandidate) end.insertAdjacentHTML('beforeend',icon('check'));
   el.append(badge(entry), identity(entry,true), end);
   el.addEventListener('click', () => choose(entry));
   return el;
@@ -4170,14 +4168,15 @@ const sourceIcons = {WebDav:'provider-webdav',Dropbox:'provider-dropbox'};
 function providerGlyph(kind) {
   return icon(sourceIcons[kind] || 'globe');
 }
-// Only remote vaults carry a source marker. Local vaults show none anywhere.
+// Only remote vaults carry a source icon. Local vaults show none anywhere.
 function sourceBadge(entry) {
   const kind = entry.source_kind;
   if (!kind || kind === 'Local') return null;
   const node = document.createElement('span'); node.className = 'source-badge';
   node.dataset.source = kind;
+  node.title = sourceNames[kind] || kind;
+  node.setAttribute('aria-label', sourceNames[kind] || kind);
   node.innerHTML = providerGlyph(kind);
-  node.append(document.createTextNode(sourceNames[kind] || kind));
   return node;
 }
 function paintSource(container,entry) {

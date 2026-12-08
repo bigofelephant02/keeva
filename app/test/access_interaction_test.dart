@@ -156,11 +156,18 @@ void main() {
     expect(api.submitted(AccessIntentKind.unlockWithPassword), ['b']);
   });
 
-  testWidgets('菜单里移除库，提交移除意图且不改变当前库', (tester) async {
+  testWidgets('菜单里移除库，通过详情浮层提交移除意图且不改变当前库', (tester) async {
     await pump(tester, [_v('a'), _v('b')]);
     await tester.tap(find.byKey(const Key('vault-trigger')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('forget-b')));
+    expect(find.byKey(const Key('forget-b')), findsNothing);
+    await tester.tap(find.byKey(const Key('info-b')));
+    await tester.pumpAndSettle();
+    final panel = find.byKey(const Key('vault-info-panel'));
+    expect(panel, findsOneWidget);
+    await tester.tap(
+      find.descendant(of: panel, matching: find.byKey(const Key('forget-b'))),
+    );
     await tester.pumpAndSettle();
     expect(api.submitted(AccessIntentKind.forgetRecent), ['b']);
     await tester.tapAt(Offset.zero);
@@ -171,22 +178,27 @@ void main() {
     expect(api.submitted(AccessIntentKind.unlockWithPassword), ['a']);
   });
 
-  testWidgets('从菜单选库后，勾选移到所选库，原库不再勾选', (tester) async {
+  testWidgets('从菜单选库后，选中高亮移到所选库且不额外显示打勾图标', (tester) async {
     await pump(tester, [_v('a'), _v('b')]);
+    bool isSelected(String ref) =>
+        tester.widget<KMenuRow>(find.byKey(Key('recent-$ref'))).selected;
     Finder check(String ref) => find.descendant(
       of: find.byKey(Key('recent-$ref')),
       matching: commandGlyph(Glyph.check),
     );
     await tester.tap(find.byKey(const Key('vault-trigger')));
     await tester.pumpAndSettle();
-    expect(check('a'), findsOneWidget, reason: '启动预选 a');
+    expect(isSelected('a'), isTrue, reason: '启动预选 a');
+    expect(isSelected('b'), isFalse);
+    expect(check('a'), findsNothing);
     expect(check('b'), findsNothing);
     await tester.tap(find.byKey(const Key('recent-b')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('vault-trigger')));
     await tester.pumpAndSettle();
-    expect(check('b'), findsOneWidget);
-    expect(check('a'), findsNothing);
+    expect(isSelected('b'), isTrue);
+    expect(isSelected('a'), isFalse);
+    expect(check('b'), findsNothing);
   });
 
   testWidgets('菜单每项给出 ⓘ 信息入口', (tester) async {
@@ -1431,19 +1443,20 @@ void main() {
     );
   });
 
-  testWidgets("当前库只读：状态与勾选同时显示（H5 row-status）", (tester) async {
+  testWidgets("当前库只读：显示只读状态与选中高亮且不显示打勾（H5 row-status）", (tester) async {
     await pump(tester, [_v("a", readOnly: true)]);
     await tester.tap(find.byKey(const Key("vault-trigger")));
     await tester.pumpAndSettle();
     final row = find.byKey(const Key("recent-a"));
     expect(find.descendant(of: row, matching: find.text("只读")), findsOneWidget);
+    expect(tester.widget<KMenuRow>(row).selected, isTrue);
     expect(
       find.descendant(of: row, matching: commandGlyph(Glyph.check)),
-      findsOneWidget,
+      findsNothing,
     );
   });
 
-  testWidgets("当前库失效：最近列表同时标「不可用」与勾选", (tester) async {
+  testWidgets("当前库失效：最近列表标「不可用」与选中高亮且不显示打勾", (tester) async {
     await pump(tester, [_v("a", unavailable: true)]);
     await tester.tap(find.byKey(const Key("vault-trigger")));
     await tester.pumpAndSettle();
@@ -1452,9 +1465,10 @@ void main() {
       find.descendant(of: row, matching: find.text("不可用")),
       findsOneWidget,
     );
+    expect(tester.widget<KMenuRow>(row).selected, isTrue);
     expect(
       find.descendant(of: row, matching: commandGlyph(Glyph.check)),
-      findsOneWidget,
+      findsNothing,
     );
   });
 

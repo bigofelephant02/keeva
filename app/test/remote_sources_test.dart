@@ -773,26 +773,41 @@ void main() {
     expect(remoteKey('menu-open-remote'), findsOneWidget);
   });
 
-  testWidgets('remote vault marks the trigger and only remote rows', (
-    tester,
-  ) async {
-    api.recent = [
-      remoteVault(sourceKind: VaultSourceKindView.webDav),
-      localVault('local-a', '本机库甲'),
-    ];
-    await mountRemoteShell(tester, api);
-    expect(
-      find.descendant(
-        of: remoteKey('vault-trigger'),
-        matching: remoteKey('target-source'),
-      ),
-      findsOneWidget,
-    );
-    expect(remoteKey('connections'), findsNothing);
-    await tapRemote(tester, 'vault-trigger');
-    expect(remoteKey('source-remote-synthetic'), findsOneWidget);
-    expect(remoteKey('source-local-a'), findsNothing);
-  });
+  testWidgets(
+    'remote vault marks the trigger and only remote rows with icon only',
+    (tester) async {
+      api.recent = [
+        remoteVault(sourceKind: VaultSourceKindView.webDav),
+        localVault('local-a', '本机库甲'),
+      ];
+      await mountRemoteShell(tester, api);
+      expect(
+        find.descendant(
+          of: remoteKey('vault-trigger'),
+          matching: remoteKey('target-source'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: remoteKey('target-source'),
+          matching: find.text('WebDAV'),
+        ),
+        findsNothing,
+      );
+      expect(remoteKey('connections'), findsNothing);
+      await tapRemote(tester, 'vault-trigger');
+      expect(remoteKey('source-remote-synthetic'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: remoteKey('source-remote-synthetic'),
+          matching: find.text('WebDAV'),
+        ),
+        findsNothing,
+      );
+      expect(remoteKey('source-local-a'), findsNothing);
+    },
+  );
 
   testWidgets('remote entry is hidden from Welcome while recent vaults exist', (
     tester,

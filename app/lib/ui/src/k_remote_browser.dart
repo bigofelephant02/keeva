@@ -5,6 +5,7 @@ import '../../theme/theme.dart';
 import '../glyphs.dart';
 import 'k_action.dart';
 import 'k_context.dart';
+import 'k_tooltip.dart';
 
 String sourceKindLabel(VaultSourceKindView kind) => switch (kind) {
   VaultSourceKindView.local => '本机',
@@ -217,7 +218,7 @@ class KCreateLocationField extends StatelessWidget {
 
 enum _KRemoteMarkKind { dropbox, webdav, folder, vault }
 
-/// 远端库的轻量来源标记。本机库不显示来源。
+/// 远端库的轻量来源图标。本机库不显示来源。
 class KRemoteInlineMark extends StatelessWidget {
   const KRemoteInlineMark({super.key, required this.kind});
   final VaultSourceKindView kind;
@@ -225,22 +226,18 @@ class KRemoteInlineMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
+    final label = sourceKindLabel(kind);
     final (glyph, ink) = switch (kind) {
       VaultSourceKindView.dropbox => (Glyph.providerDropbox, ui.colors.blue),
       _ => (Glyph.providerWebdav, ui.colors.teal),
     };
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: KSpace.xs,
-      children: [
-        GlyphIcon(glyph, size: KIconSize.sm, color: ink),
-        Text(
-          sourceKindLabel(kind),
-          maxLines: 1,
-          softWrap: false,
-          style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
-        ),
-      ],
+    return Semantics(
+      label: label,
+      child: KTooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: GlyphIcon(glyph, size: KIconSize.sm, color: ink),
+      ),
     );
   }
 }
