@@ -82,6 +82,9 @@ class AppShellState extends State<AppShell> {
   bool _creating = false;
   bool _creatingBusy = false;
   String? _createError;
+  bool _dropboxEnabled = false;
+  List<ConnectionSummaryView> _connections = const [];
+  RemoteFolderPick? _createInitialDestination;
 
   @override
   void initState() {
@@ -109,6 +112,8 @@ class AppShellState extends State<AppShell> {
 
   void _readAccess() {
     _view = accessView();
+    _dropboxEnabled = appSettings().dropboxEnabled;
+    _connections = listConnections();
     if (defaultTargetPlatform == TargetPlatform.macOS) {
       _pairing.refresh(autofillView().pairing);
     }
@@ -119,6 +124,7 @@ class AppShellState extends State<AppShell> {
     _creating = false;
     _creatingBusy = false;
     _createError = null;
+    _createInitialDestination = null;
     _generator = false;
     _unlockForm = UniqueKey();
   }
@@ -190,6 +196,7 @@ class AppShellState extends State<AppShell> {
         setState(() {
           _creating = true;
           _createError = null;
+          _createInitialDestination = null;
           _unlockForm = UniqueKey();
         });
       case 'openVault':
@@ -244,8 +251,9 @@ class AppShellState extends State<AppShell> {
     if (_remoteTask) return;
     setState(() => _remoteTask = true);
     _nativeMenu.currentState?.queueRefresh();
+    RemoteFolderPick? pick;
     try {
-      await showRemoteSources(
+      pick = await showRemoteSources(
         context,
         host: widget.host,
         reauthorizeConnectionId: reauthorizeConnectionId,
@@ -253,7 +261,42 @@ class AppShellState extends State<AppShell> {
       );
     } finally {
       if (mounted) {
-        setState(() => _remoteTask = false);
+        setState(() {
+          _remoteTask = false;
+          _connections = listConnections();
+          _dropboxEnabled = appSettings().dropboxEnabled;
+          if (pick != null) {
+            _creating = true;
+            _createError = null;
+            _createInitialDestination = pick;
+            _unlockForm = UniqueKey();
+          }
+        });
+        _nativeMenu.currentState?.queueRefresh();
+      }
+    }
+  }
+
+  Future<RemoteFolderPick?> _pickRemoteCreateFolder(
+    ConnectionSummaryView? initialConnection,
+  ) async {
+    if (_remoteTask) return null;
+    setState(() => _remoteTask = true);
+    _nativeMenu.currentState?.queueRefresh();
+    try {
+      return await showRemoteSources(
+        context,
+        host: widget.host,
+        pickFolderMode: true,
+        initialConnection: initialConnection,
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _remoteTask = false;
+          _connections = listConnections();
+          _dropboxEnabled = appSettings().dropboxEnabled;
+        });
         _nativeMenu.currentState?.queueRefresh();
       }
     }
@@ -267,6 +310,7 @@ class AppShellState extends State<AppShell> {
           _creating = false;
           _creatingBusy = false;
           _createError = null;
+          _createInitialDestination = null;
           _view = accessView();
         });
       case EventView_CreateFailed(:final error, :final keyFile):
@@ -383,17 +427,23 @@ class AppShellState extends State<AppShell> {
     if (route != null && route.isActive) route.navigator?.removeRoute(route);
   }
 
-  Future<void> _create(String name, String master, bool generateKeyFile) async {
+  Future<void> _create(
+    String name,
+    String master,
+    bool generateKeyFile,
+    CreateDestinationView destination,
+  ) async {
     setState(() {
       _creatingBusy = true;
       _createError = null;
     });
     try {
       await widget.host.run(
-        createVault(
+        createVaultAt(
           name: name,
           master: master,
           generateKeyFile: generateKeyFile,
+          destination: destination,
         ),
       );
     } finally {
@@ -443,13 +493,20 @@ class AppShellState extends State<AppShell> {
         key: _unlockForm,
         busy: _creatingBusy,
         error: _createError,
+        remoteConnections: _connections,
+        initialDestination: _createInitialDestination,
+        onPickRemoteFolder: _pickRemoteCreateFolder,
         onSubmit: _create,
-        onCancel: () => setState(() => _creating = false),
+        onCancel: () => setState(() {
+          _creating = false;
+          _createInitialDestination = null;
+        }),
       );
     } else {
       page = UnlockPage(
         key: _unlockForm,
         view: _view,
+        dropboxEnabled: _dropboxEnabled,
         onIntent: widget.host.submitAccessIntent,
         onRemoteSources: _remoteSources,
         onRemoteProvider: (kind) => _remoteSources(initialProvider: kind),
@@ -458,6 +515,7 @@ class AppShellState extends State<AppShell> {
         onCreate: () => setState(() {
           _creating = true;
           _createError = null;
+          _createInitialDestination = null;
         }),
       );
     }

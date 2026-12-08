@@ -17,7 +17,7 @@ part 'session.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `core`, `file_receipt`, `image_receipt`, `insert`, `new`, `now_ms_i64`, `pending_http`, `prune`, `run`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `PendingHttp`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 CloseReplyView requestClose({
   required String requestId,
@@ -45,6 +45,19 @@ Future<ReplyView> createVault({
   name: name,
   master: master,
   generateKeyFile: generateKeyFile,
+);
+
+/// Runs on the default bridge worker, as local creation does.
+Future<ReplyView> createVaultAt({
+  required String name,
+  required String master,
+  required bool generateKeyFile,
+  required CreateDestinationView destination,
+}) => RustLib.instance.api.crateApiSessionCreateVaultAt(
+  name: name,
+  master: master,
+  generateKeyFile: generateKeyFile,
+  destination: destination,
 );
 
 /// Execute an opaque shared Rust HTTP task without exposing its request to Flutter.
@@ -107,6 +120,17 @@ sealed class CloseReplyView with _$CloseReplyView {
 }
 
 enum CloseScopeView { window, process }
+
+@freezed
+sealed class CreateDestinationView with _$CreateDestinationView {
+  const CreateDestinationView._();
+
+  const factory CreateDestinationView.local() = CreateDestinationView_Local;
+  const factory CreateDestinationView.remote({
+    required String connectionId,
+    required String folderPath,
+  }) = CreateDestinationView_Remote;
+}
 
 class CreatedFileView {
   final String reference;

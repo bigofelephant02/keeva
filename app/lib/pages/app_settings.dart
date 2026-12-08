@@ -23,6 +23,7 @@ import 'access_feedback.dart';
 import 'autofill_settings.dart';
 import 'diagnostics_settings.dart';
 import 'native_menu.dart';
+import 'remote_settings.dart';
 import 'workspace_library_settings.dart';
 
 class AppSettingsPage extends StatefulWidget {
@@ -47,6 +48,7 @@ enum _Category {
   appearance('外观', IdentityGlyph.palette),
   security('安全', IdentityGlyph.lock),
   clipboard('剪贴板', IdentityGlyph.clipboard),
+  remote('远端存储', null),
   autofill('自动填充', IdentityGlyph.key),
   diagnostics('诊断日志', IdentityGlyph.terminal),
   general('常规', IdentityGlyph.vault, LibrarySettingsSection.general),
@@ -60,7 +62,7 @@ enum _Category {
   final LibrarySettingsSection? section;
 
   (Color, Color) mark(KColors c) => switch (this) {
-    appearance || general => (c.blueC, c.onBlueC),
+    appearance || remote || general => (c.blueC, c.onBlueC),
     autofill || history => (c.orangeC, c.onOrangeC),
     security => (c.tealC, c.onTealC),
     diagnostics => (c.neutralC, c.onNeutralC),
@@ -504,6 +506,8 @@ class AppSettingsPageState extends State<AppSettingsPage> {
         return '$name · $hist';
       case _Category.credentials:
         return _access.target?.keyFileName != null ? '主密码 · 密钥文件' : '主密码';
+      case _Category.remote:
+        return _settings.dropboxEnabled ? 'Dropbox 已开启' : 'Dropbox 未开启';
       case _Category.diagnostics:
         final status = diagnosticStatus();
         if (!status.enabled) return '未开启';
@@ -540,6 +544,8 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                     ],
                   ),
                 ),
+                const SizedBox(height: KSpace.lg),
+                _categoryGroup(ui, true, '远端存储', const [_Category.remote]),
                 if (_library case final library?) ...[
                   const SizedBox(height: KSpace.lg),
                   _categoryGroup(
@@ -746,7 +752,11 @@ class AppSettingsPageState extends State<AppSettingsPage> {
       subtitle: compact ? _categorySummary(category) : null,
       drillIn: compact,
       glyph: category.glyph,
-      actionGlyph: category == _Category.history ? Glyph.timer : null,
+      actionGlyph: category == _Category.history
+          ? Glyph.timer
+          : category == _Category.remote
+          ? Glyph.providerWebdav
+          : null,
       iconFill: fill,
       iconInk: ink,
       selected: !compact && category == _selected,
@@ -839,6 +849,10 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                           _Category.appearance => _appearance(ui, compact),
                           _Category.security => _security(ui),
                           _Category.clipboard => _clipboard(),
+                          _Category.remote => RemoteSettings(
+                            host: widget.host,
+                            onBusyChanged: _applicationBusyChanged,
+                          ),
                           _Category.autofill => AutofillSettings(
                             host: widget.host,
                             onBusyChanged: _applicationBusyChanged,

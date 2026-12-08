@@ -62,6 +62,7 @@ impl AccessState {
 }
 struct ActiveRead {
     epoch: u64,
+    vault_id: Option<String>,
     source: VaultSource,
     phase: AccessPhase,
     quick: bool,
@@ -234,7 +235,7 @@ impl State {
             .access
             .inflight
             .values()
-            .find(|j| j.epoch == self.epoch)
+            .find(|j| j.epoch == self.epoch && !matches!(j.task, Task::Revoked))
         {
             return j.task.phase();
         }
@@ -448,11 +449,22 @@ impl Core {
     }
 
     fn project_access(&self, s: &State) -> AccessView {
-        let mut target = s.access.target.as_ref().map(|v| self.vault_summary(v));
+        let visible_target = s.access.target.as_ref().filter(|vault| {
+            vault.source.kind() != crate::remote::VaultSourceKind::Dropbox
+                || s.dropbox_app_key.is_some()
+        });
+        let mut target = visible_target.map(|v| self.vault_summary(v));
         if let Some(t) = &mut target {
             t.key_file_name = s.access.key.as_ref().map(|k| k.display_name.clone());
         }
-        let recent = self.recent_vaults();
+        let recent: Vec<_> = self
+            .recent_vaults()
+            .into_iter()
+            .filter(|vault| {
+                vault.source.kind() != crate::remote::VaultSourceKind::Dropbox
+                    || s.dropbox_app_key.is_some()
+            })
+            .collect();
         let phase = s.phase();
         let mut actions = Vec::new();
         let mut add = |kind, id: Option<&str>, enabled| {
@@ -481,7 +493,7 @@ impl Core {
                 !s.access.stopped && record.source.local_reference().is_some(),
             );
         }
-        if let Some(v) = &s.access.target {
+        if let Some(v) = visible_target {
             let id = Some(v.id.as_str());
             if let Some(reason) = v.unavailable_reason {
                 for r in reason.actions() {
@@ -606,7 +618,14 @@ impl Core {
                     .events
                     .push(Event::ConnectionFailed(crate::remote::RemoteError::Storage));
             }
-            if let Some(v) = self.recent().and_then(RecentVaults::startup_selection) {
+            if let Some(v) = self
+                .recent()
+                .and_then(RecentVaults::startup_selection)
+                .filter(|vault| {
+                    vault.source.kind() != crate::remote::VaultSourceKind::Dropbox
+                        || s.dropbox_app_key.is_some()
+                })
+            {
                 let file = SourceSelection::from(&v);
                 let op_id = self.diagnostics.next_op_id();
                 let vault_id = Some(v.id.clone());
@@ -737,6 +756,65 @@ impl Core {
                 reply
             })
         })
+    }
+
+    /// Remove only disabled Dropbox access. Persistent records still own remembered references.
+    pub(super) fn clear_disabled_dropbox_access(&self, state: &mut State) -> Vec<String> {
+        let mut vault_ids: std::collections::HashSet<_> = self
+            .recent()
+            .map(RecentVaults::all_entries)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|vault| vault.source.kind() == crate::remote::VaultSourceKind::Dropbox)
+            .map(|vault| vault.id)
+            .collect();
+        let dropbox_target =
+            state.access.target.as_ref().is_some_and(|target| {
+                target.source.kind() == crate::remote::VaultSourceKind::Dropbox
+            });
+        if dropbox_target && let Some(target) = &state.access.target {
+            vault_ids.insert(target.id.clone());
+        }
+        state.access.inflight.retain(|_, job| {
+            let dropbox_job =
+                job.file.as_ref().is_some_and(|file| {
+                    file.source.kind() == crate::remote::VaultSourceKind::Dropbox
+                }) || job
+                    .vault_id
+                    .as_ref()
+                    .is_some_and(|id| vault_ids.contains(id));
+            if !dropbox_job {
+                return true;
+            }
+            // Keep local receipt ownership so a late picked/read key is returned to the host.
+            if job
+                .file
+                .as_ref()
+                .is_none_or(|file| file.source.local_reference().is_some())
+            {
+                job.task = Task::Revoked;
+                true
+            } else {
+                false
+            }
+        });
+        state.access.reading.retain(|_, read| {
+            read.source.kind() != crate::remote::VaultSourceKind::Dropbox
+                && read
+                    .vault_id
+                    .as_ref()
+                    .is_none_or(|id| !vault_ids.contains(id))
+        });
+        if matches!(state.quick.as_ref(), Some(PendingQuick::Unlock { id, .. }) if vault_ids.contains(id))
+        {
+            state.quick = None;
+        }
+        if dropbox_target {
+            state.access.issue = None;
+            self.take_selection(state)
+        } else {
+            Vec::new()
+        }
     }
 
     fn take_selection(&self, s: &mut State) -> Vec<String> {

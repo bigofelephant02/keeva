@@ -94,7 +94,7 @@ impl ClipboardTimeout {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SettingsSnapshot {
     #[serde(deserialize_with = "deserialize_preference")]
@@ -109,6 +109,65 @@ pub struct SettingsSnapshot {
     pub clipboard_timeout: ClipboardTimeout,
     #[serde(default)]
     pub diagnostic_logging_enabled: bool,
+    #[serde(default)]
+    pub dropbox_enabled: bool,
+    #[serde(default)]
+    pub dropbox_app_key: Option<String>,
+}
+
+impl std::fmt::Debug for SettingsSnapshot {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SettingsSnapshot")
+            .field("color_style", &self.color_style)
+            .field("appearance_mode", &self.appearance_mode)
+            .field("surface_material", &self.surface_material)
+            .field("icon_pack", &self.icon_pack)
+            .field("idle_timeout", &self.idle_timeout)
+            .field("lock_on_screen_sleep", &self.lock_on_screen_sleep)
+            .field("clipboard_timeout", &self.clipboard_timeout)
+            .field(
+                "diagnostic_logging_enabled",
+                &self.diagnostic_logging_enabled,
+            )
+            .field("dropbox_enabled", &self.dropbox_enabled)
+            .field("dropbox_app_key_present", &self.dropbox_app_key.is_some())
+            .finish()
+    }
+}
+
+impl SettingsSnapshot {
+    pub fn effective_dropbox_app_key(&self) -> Option<&str> {
+        self.dropbox_enabled
+            .then_some(self.dropbox_app_key.as_deref())
+            .flatten()
+            .map(str::trim)
+            .filter(|key| !key.is_empty())
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DropboxSupportError {
+    MissingAppKey,
+    ActiveDropboxVault,
+    Storage,
+}
+
+impl std::fmt::Display for DropboxSupportError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::MissingAppKey => "Dropbox requires a valid application key",
+            Self::ActiveDropboxVault => "an unlocked Dropbox vault prevents disabling Dropbox",
+            Self::Storage => "Dropbox application settings could not be saved",
+        })
+    }
+}
+
+impl std::error::Error for DropboxSupportError {}
+
+impl From<io::Error> for DropboxSupportError {
+    fn from(_: io::Error) -> Self {
+        Self::Storage
+    }
 }
 
 // Read the whole field before applying the fallback so other settings survive.
@@ -132,6 +191,8 @@ impl Default for SettingsSnapshot {
             lock_on_screen_sleep: true,
             clipboard_timeout: ClipboardTimeout::default(),
             diagnostic_logging_enabled: false,
+            dropbox_enabled: false,
+            dropbox_app_key: None,
         }
     }
 }
@@ -160,7 +221,7 @@ impl AppSettings {
     }
 
     pub fn snapshot(&self) -> SettingsSnapshot {
-        *self.lock()
+        self.lock().clone()
     }
 
     /// 仅在保存成功后发布新设置。
@@ -178,13 +239,29 @@ impl AppSettings {
         after_commit: impl FnOnce(),
     ) -> io::Result<()> {
         let mut current = self.lock();
-        let mut next = *current;
+        let mut next = current.clone();
         change(&mut next);
         write_json(&self.dir.join(FILE_NAME), &next)?;
         *current = next;
         // Runtime changes must follow the order of committed settings.
         after_commit();
         Ok(())
+    }
+
+    /// Hold settings before the session guard through validation, persistence and publication.
+    pub(crate) fn update_guarded<G, R>(
+        &self,
+        acquire: impl FnOnce() -> G,
+        change: impl FnOnce(&mut SettingsSnapshot, &mut G) -> Result<(), DropboxSupportError>,
+        after_commit: impl FnOnce(&SettingsSnapshot, &mut G) -> R,
+    ) -> Result<R, DropboxSupportError> {
+        let mut current = self.lock();
+        let mut guard = acquire();
+        let mut next = current.clone();
+        change(&mut next, &mut guard)?;
+        write_json(&self.dir.join(FILE_NAME), &next)?;
+        *current = next;
+        Ok(after_commit(&current, &mut guard))
     }
 
     fn lock(&self) -> MutexGuard<'_, SettingsSnapshot> {
@@ -195,6 +272,135 @@ impl AppSettings {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn dropbox_defaults_off_and_ignores_build_configuration() {
+        let core = crate::Core::with_config(crate::remote::CoreConfig {
+            dropbox_client_id: Some("synthetic-build-client-id".into()),
+        });
+        assert!(
+            matches!(
+                core.begin_dropbox_auth(),
+                Err(crate::remote::RemoteError::DropboxNotConfigured)
+            ),
+            "build configuration must not enable Dropbox without application settings"
+        );
+    }
+
+    #[test]
+    fn dropbox_application_support_validates_and_persists() {
+        let dir = tempfile::tempdir().unwrap();
+        let core = crate::Core::new();
+        core.start(dir.path().to_owned());
+        assert!(!core.is_dropbox_enabled());
+        assert!(core.active_dropbox_app_key().is_none());
+        for input in [None, Some(""), Some("   "), Some("synthetic\nkey")] {
+            assert!(
+                core.set_dropbox_support(true, input).is_err(),
+                "an absent or invalid application key must not enable Dropbox"
+            );
+        }
+        let oversized = "x".repeat(257);
+        assert!(core.set_dropbox_support(true, Some(&oversized)).is_err());
+        assert!(!core.is_dropbox_enabled());
+        core.set_dropbox_support(true, Some("  synthetic-client-id  "))
+            .unwrap();
+        assert!(core.is_dropbox_enabled());
+        assert!(
+            core.active_dropbox_app_key().as_deref() == Some("synthetic-client-id"),
+            "the effective application key must be trimmed"
+        );
+        let restored = crate::Core::new();
+        restored.start(dir.path().to_owned());
+        assert!(restored.is_dropbox_enabled());
+        core.set_dropbox_support(false, None).unwrap();
+        assert!(!core.is_dropbox_enabled());
+        assert!(core.active_dropbox_app_key().is_none());
+        let restored = crate::Core::new();
+        restored.start(dir.path().to_owned());
+        assert!(!restored.is_dropbox_enabled());
+        restored.set_dropbox_support(true, None).unwrap();
+        assert!(restored.is_dropbox_enabled());
+        assert!(
+            restored.active_dropbox_app_key().as_deref() == Some("synthetic-client-id"),
+            "disabled support must retain the saved application key"
+        );
+    }
+
+    #[test]
+    fn dropbox_snapshot_defaults_off_for_legacy_settings_and_redacts_key() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join(FILE_NAME), br#"{"appearance_mode":"dark"}"#).unwrap();
+        let legacy = AppSettings::load(dir.path().to_owned()).snapshot();
+        assert!(!legacy.dropbox_enabled);
+        assert!(legacy.dropbox_app_key.is_none());
+        assert!(legacy.effective_dropbox_app_key().is_none());
+        let with_key = SettingsSnapshot {
+            dropbox_enabled: true,
+            dropbox_app_key: Some("synthetic-debug-app-key".into()),
+            ..legacy
+        };
+        let debug = format!("{with_key:?}");
+        assert!(debug.contains("dropbox_app_key_present: true"));
+        assert!(
+            !debug.contains("synthetic-debug-app-key"),
+            "settings Debug must redact the application key"
+        );
+        let disabled = SettingsSnapshot {
+            dropbox_enabled: false,
+            ..with_key
+        };
+        assert!(disabled.effective_dropbox_app_key().is_none());
+    }
+
+    #[test]
+    fn failed_dropbox_settings_write_keeps_support_and_pending_authorization() {
+        let dir = tempfile::tempdir().unwrap();
+        let core = crate::Core::new();
+        core.start(dir.path().to_owned());
+        core.set_dropbox_support(true, Some("synthetic-client-id"))
+            .unwrap();
+        core.begin_dropbox_auth().unwrap();
+        let path = dir.path().join(FILE_NAME);
+        fs::remove_file(&path).unwrap();
+        fs::create_dir(&path).unwrap();
+        assert!(matches!(
+            core.set_dropbox_support(false, None),
+            Err(DropboxSupportError::Storage)
+        ));
+        assert!(core.is_dropbox_enabled());
+        assert!(core.active_dropbox_app_key().as_deref() == Some("synthetic-client-id"));
+        assert!(
+            matches!(
+                core.begin_dropbox_auth(),
+                Err(crate::remote::RemoteError::Busy)
+            ),
+            "a failed settings write must not revoke the pending authorization"
+        );
+    }
+
+    #[test]
+    fn disabled_dropbox_support_keeps_or_explicitly_updates_a_valid_saved_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let core = crate::Core::new();
+        core.start(dir.path().to_owned());
+        core.set_dropbox_support(true, Some("synthetic-first-client-id"))
+            .unwrap();
+        core.set_dropbox_support(false, Some(" ")).unwrap();
+        assert!(core.settings().dropbox_app_key.as_deref() == Some("synthetic-first-client-id"));
+        core.set_dropbox_support(false, Some(" synthetic-second-client-id "))
+            .unwrap();
+        assert!(!core.is_dropbox_enabled());
+        assert!(core.settings().dropbox_app_key.as_deref() == Some("synthetic-second-client-id"));
+        for invalid in ["synthetic\tkey", "synthetic\rkey", "synthetic\u{7f}key"] {
+            assert!(matches!(
+                core.set_dropbox_support(false, Some(invalid)),
+                Err(DropboxSupportError::MissingAppKey)
+            ));
+        }
+        core.set_dropbox_support(true, None).unwrap();
+        assert!(core.active_dropbox_app_key().as_deref() == Some("synthetic-second-client-id"));
+    }
+
     #[test]
     fn defaults_to_ocean_when_missing() {
         let dir = tempfile::tempdir().unwrap();
@@ -333,6 +539,7 @@ mod tests {
                     lock_on_screen_sleep: false,
                     clipboard_timeout: ClipboardTimeout::OneMinute,
                     diagnostic_logging_enabled: false,
+                    ..SettingsSnapshot::default()
                 }
             );
         }

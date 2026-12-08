@@ -18,6 +18,203 @@ VaultSourceKindView connectionSourceKind(ConnectionKindView kind) =>
       ConnectionKindView.dropbox => VaultSourceKindView.dropbox,
     };
 
+String formatRemoteSourceLabel(ConnectionKindView kind, String displayName) {
+  final provider = sourceKindLabel(connectionSourceKind(kind));
+  final trimmed = displayName.trim();
+  return (trimmed.isEmpty || trimmed == provider)
+      ? provider
+      : '$trimmed · $provider';
+}
+
+bool hasDistinctRemoteDisplayName(ConnectionKindView kind, String displayName) {
+  final trimmed = displayName.trim();
+  return trimmed.isNotEmpty &&
+      trimmed != sourceKindLabel(connectionSourceKind(kind));
+}
+
+/// Non-input read-only monospace bar with copy icon and optional helper text.
+class KRemoteCopyBar extends StatelessWidget {
+  const KRemoteCopyBar({
+    super.key,
+    required this.value,
+    required this.onCopy,
+    this.copyKey,
+    this.copyLabel = '复制',
+    this.helper,
+  });
+
+  final String value;
+  final VoidCallback onCopy;
+  final Key? copyKey;
+  final String copyLabel;
+  final String? helper;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            KSpace.md,
+            KSpace.xs,
+            KSpace.xs,
+            KSpace.xs,
+          ),
+          decoration: BoxDecoration(
+            color: ui.colors.containerHigh,
+            borderRadius: BorderRadius.circular(KRadius.control),
+          ),
+          child: Row(
+            spacing: KSpace.sm,
+            children: [
+              Expanded(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ui
+                      .monospace(ui.type.caption)
+                      .copyWith(color: ui.colors.onSurface),
+                ),
+              ),
+              KIconAction(
+                key: copyKey,
+                glyph: Glyph.copy,
+                label: copyLabel,
+                onPressed: onCopy,
+              ),
+            ],
+          ),
+        ),
+        if (helper case final text?) ...[
+          const SizedBox(height: KSpace.xs),
+          Text(
+            text,
+            style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Labelled field-style dropdown trigger for CreateVaultForm storage location.
+class KCreateLocationField extends StatelessWidget {
+  const KCreateLocationField({
+    super.key,
+    required this.label,
+    required this.valueLabel,
+    required this.leadingGlyph,
+    this.leadingColor,
+    this.open = false,
+    this.enabled = true,
+    this.onPressed,
+    this.focusNode,
+    this.triggerKey,
+    this.labelKey,
+  });
+
+  final String label;
+  final String valueLabel;
+  final Glyph leadingGlyph;
+  final Color? leadingColor;
+  final bool open;
+  final bool enabled;
+  final VoidCallback? onPressed;
+  final FocusNode? focusNode;
+  final Key? triggerKey;
+  final Key? labelKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final radius = ui.liquid ? KRadius.liquidField : KRadius.control;
+    final content = Padding(
+      padding: EdgeInsets.symmetric(horizontal: ui.metrics.buttonPadH),
+      child: Row(
+        spacing: KSpace.sm,
+        children: [
+          GlyphIcon(
+            leadingGlyph,
+            size: ui.metrics.buttonIcon,
+            color: enabled
+                ? (leadingColor ?? ui.colors.onSurfaceVariant)
+                : ui.disabled,
+          ),
+          Expanded(
+            child: Text(
+              valueLabel,
+              key: labelKey,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ui
+                  .style(
+                    ui.type.control,
+                    color: enabled ? ui.colors.onSurface : ui.disabled,
+                  )
+                  .copyWith(fontWeight: KTypeTokens.medium),
+            ),
+          ),
+          RotatedBox(
+            quarterTurns: open ? 2 : 0,
+            child: GlyphIcon(
+              Glyph.chevron,
+              size: ui.metrics.buttonIcon,
+              color: enabled ? ui.colors.onSurfaceVariant : ui.disabled,
+            ),
+          ),
+        ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: ui.style(
+            ui.type.fieldLabel,
+            color: ui.colors.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: KSpace.labelField),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: open ? ui.colors.containerHigh : ui.colors.surface,
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(
+              color: ui.liquid ? ui.workspaceRim : ui.colors.outlineStrong,
+              width: KStroke.border,
+            ),
+          ),
+          child: enabled && onPressed != null
+              ? KListAction(
+                  key: triggerKey,
+                  focusNode: focusNode,
+                  label: '$label：$valueLabel',
+                  minHeight: ui.fieldExtent,
+                  cornerRadius: radius,
+                  onPressed: onPressed!,
+                  child: content,
+                )
+              : Semantics(
+                  key: triggerKey,
+                  enabled: false,
+                  label: '$label：$valueLabel',
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: ui.fieldExtent),
+                    child: Center(child: content),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Source labels contain no server address, account or authorization token.
 class KSourceBadge extends StatelessWidget {
   const KSourceBadge({super.key, required this.kind});
@@ -173,6 +370,8 @@ class KRemoteBrowser extends StatelessWidget {
     this.error,
     this.onRetry,
     this.onReauthorize,
+    this.pickFolderMode = false,
+    this.onCreateHere,
     required this.onFolder,
     required this.onVault,
   });
@@ -180,7 +379,8 @@ class KRemoteBrowser extends StatelessWidget {
   final RemoteBrowseView? view;
   final bool loading;
   final String? error;
-  final VoidCallback? onRetry, onReauthorize;
+  final VoidCallback? onRetry, onReauthorize, onCreateHere;
+  final bool pickFolderMode;
   final ValueChanged<String> onFolder;
   final ValueChanged<RemoteEntryView> onVault;
 
@@ -302,56 +502,112 @@ class KRemoteBrowser extends StatelessWidget {
             error: false,
           )
         else if (view != null && error == null && view.entries.isEmpty)
-          const KRemoteStatus(
-            key: Key('remote-empty'),
-            message: '此文件夹没有密码库',
-            error: false,
+          Container(
+            key: const Key('remote-empty'),
+            padding: const EdgeInsets.all(KSpace.xl),
+            decoration: BoxDecoration(
+              color: ui.colors.container,
+              borderRadius: BorderRadius.circular(KRadius.standardCard),
+              border: Border.all(
+                color: ui.colors.outline,
+                width: KStroke.border,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              spacing: KSpace.md,
+              children: [
+                Text(
+                  '此目录没有密码库',
+                  textAlign: TextAlign.center,
+                  style: ui.style(
+                    ui.type.control,
+                    color: ui.colors.onSurfaceVariant,
+                  ),
+                ),
+                if (!pickFolderMode && onCreateHere != null)
+                  KButton(
+                    '在此新建密码库',
+                    key: const Key('remote-create-here'),
+                    kind: KButtonKind.primary,
+                    glyph: Glyph.plus,
+                    onPressed: loading ? null : onCreateHere,
+                  ),
+              ],
+            ),
           )
         else if (view != null && view.entries.isNotEmpty)
           KRemoteGroup(
             children: [
               for (final entry in view.entries)
-                KListAction(
-                  key: Key('remote-entry-${entry.path}'),
-                  cornerRadius: KRadius.row,
-                  label: entry.displayName,
-                  onPressed: () {
-                    if (loading) return;
-                    switch (entry.kind) {
-                      case RemoteEntryKindView.folder:
-                        onFolder(entry.path);
-                      case RemoteEntryKindView.vault:
-                        onVault(entry);
-                    }
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.all(KSpace.sm),
-                    child: Row(
-                      spacing: KSpace.md,
-                      children: [
-                        entry.kind == RemoteEntryKindView.folder
-                            ? const KRemoteMark.folder()
-                            : const KRemoteMark.vault(),
-                        Expanded(
-                          child: Text(
-                            entry.displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: ui
-                                .style(ui.type.control)
-                                .copyWith(fontWeight: KTypeTokens.medium),
+                if (pickFolderMode && entry.kind == RemoteEntryKindView.vault)
+                  Semantics(
+                    key: Key('remote-entry-${entry.path}'),
+                    enabled: false,
+                    label: entry.displayName,
+                    child: Padding(
+                      padding: const EdgeInsets.all(KSpace.sm),
+                      child: Row(
+                        spacing: KSpace.md,
+                        children: [
+                          const KRemoteMark.vault(),
+                          Expanded(
+                            child: Text(
+                              entry.displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: ui
+                                  .style(ui.type.control, color: ui.disabled)
+                                  .copyWith(fontWeight: KTypeTokens.medium),
+                            ),
                           ),
-                        ),
-                        if (entry.kind == RemoteEntryKindView.folder)
-                          GlyphIcon(
-                            Glyph.chevronRight,
-                            size: KIconSize.sm,
-                            color: ui.colors.onSurfaceVariant,
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  KListAction(
+                    key: Key('remote-entry-${entry.path}'),
+                    cornerRadius: KRadius.row,
+                    label: entry.displayName,
+                    onPressed: () {
+                      if (loading) return;
+                      switch (entry.kind) {
+                        case RemoteEntryKindView.folder:
+                          onFolder(entry.path);
+                        case RemoteEntryKindView.vault:
+                          onVault(entry);
+                      }
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(KSpace.sm),
+                      child: Row(
+                        spacing: KSpace.md,
+                        children: [
+                          entry.kind == RemoteEntryKindView.folder
+                              ? const KRemoteMark.folder()
+                              : const KRemoteMark.vault(),
+                          Expanded(
+                            child: Text(
+                              entry.displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: ui
+                                  .style(ui.type.control)
+                                  .copyWith(fontWeight: KTypeTokens.medium),
+                            ),
                           ),
-                      ],
+                          if (entry.kind == RemoteEntryKindView.folder)
+                            GlyphIcon(
+                              Glyph.chevronRight,
+                              size: KIconSize.sm,
+                              color: ui.colors.onSurfaceVariant,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
             ],
           ),
       ],

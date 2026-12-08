@@ -168,6 +168,7 @@ pub enum DiagnosticReason {
     SettingLockOnScreenSleep,
     SettingClipboardTimeout,
     SettingDiagnosticLogging,
+    SettingDropbox,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]

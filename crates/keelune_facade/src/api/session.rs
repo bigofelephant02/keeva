@@ -1390,9 +1390,51 @@ pub(super) fn now_ms_i64() -> Result<i64, OpenErrorView> {
         .map_err(|_| OpenErrorView::Io)
 }
 
+/// Destination input. Core owns path validation and exclusive creation.
+#[derive(Clone, PartialEq, Eq)]
+pub enum CreateDestinationView {
+    Local,
+    Remote {
+        connection_id: String,
+        folder_path: String,
+    },
+}
+
+impl From<CreateDestinationView> for keelune_core::CreateDestination {
+    fn from(value: CreateDestinationView) -> Self {
+        match value {
+            CreateDestinationView::Local => Self::Local,
+            CreateDestinationView::Remote {
+                connection_id,
+                folder_path,
+            } => Self::Remote {
+                connection_id,
+                folder_path,
+            },
+        }
+    }
+}
+
 pub fn create_vault(name: String, master: String, generate_key_file: bool) -> ReplyView {
     core()
         .create_vault(&name, &Zeroizing::new(master), generate_key_file)
+        .into()
+}
+
+/// Runs on the default bridge worker, as local creation does.
+pub fn create_vault_at(
+    name: String,
+    master: String,
+    generate_key_file: bool,
+    destination: CreateDestinationView,
+) -> ReplyView {
+    core()
+        .create_vault_at(
+            &name,
+            &Zeroizing::new(master),
+            generate_key_file,
+            destination.into(),
+        )
         .into()
 }
 
@@ -1532,6 +1574,25 @@ pub fn report_system_event(event: SystemEventView) -> ReplyView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn create_destination_maps_local_and_remote_without_changing_metadata() {
+        let local: keelune_core::CreateDestination = CreateDestinationView::Local.into();
+        assert!(local == keelune_core::CreateDestination::Local);
+        let remote: keelune_core::CreateDestination = CreateDestinationView::Remote {
+            connection_id: "synthetic-connection".into(),
+            folder_path: "/Synthetic Folder/".into(),
+        }
+        .into();
+        assert!(
+            remote
+                == keelune_core::CreateDestination::Remote {
+                    connection_id: "synthetic-connection".into(),
+                    folder_path: "/Synthetic Folder/".into(),
+                },
+            "the facade must not normalize or reinterpret the destination"
+        );
+    }
 
     #[test]
     fn remote_events_preserve_core_failures_and_authorization_cancellation() {

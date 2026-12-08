@@ -240,11 +240,16 @@ pub struct AppSettingsView {
     pub idle_timeout: IdleTimeoutView,
     pub lock_on_screen_sleep: bool,
     pub clipboard_timeout: ClipboardTimeoutView,
+    pub dropbox_enabled: bool,
+    pub dropbox_app_key: String,
+    pub can_disable_dropbox: bool,
 }
 
-#[flutter_rust_bridge::frb(sync)]
-pub fn app_settings() -> AppSettingsView {
-    let settings = core().settings();
+fn project_app_settings(
+    settings: keelune_core::SettingsSnapshot,
+    dropbox_enabled: bool,
+    can_disable_dropbox: bool,
+) -> AppSettingsView {
     AppSettingsView {
         color_style: settings.color_style.into(),
         appearance_mode: settings.appearance_mode.into(),
@@ -253,7 +258,47 @@ pub fn app_settings() -> AppSettingsView {
         idle_timeout: settings.idle_timeout.into(),
         lock_on_screen_sleep: settings.lock_on_screen_sleep,
         clipboard_timeout: settings.clipboard_timeout.into(),
+        dropbox_enabled,
+        dropbox_app_key: settings.dropbox_app_key.unwrap_or_default(),
+        can_disable_dropbox,
     }
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn app_settings() -> AppSettingsView {
+    project_app_settings(
+        core().settings(),
+        core().is_dropbox_enabled(),
+        !core().has_unlocked_dropbox_vault(),
+    )
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DropboxSupportErrorView {
+    MissingAppKey,
+    ActiveDropboxVault,
+    Storage,
+}
+
+impl From<keelune_core::DropboxSupportError> for DropboxSupportErrorView {
+    fn from(error: keelune_core::DropboxSupportError) -> Self {
+        match error {
+            keelune_core::DropboxSupportError::MissingAppKey => Self::MissingAppKey,
+            keelune_core::DropboxSupportError::ActiveDropboxVault => Self::ActiveDropboxVault,
+            keelune_core::DropboxSupportError::Storage => Self::Storage,
+        }
+    }
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_dropbox_support(
+    enabled: bool,
+    app_key: Option<String>,
+) -> Result<ReplyView, DropboxSupportErrorView> {
+    core()
+        .set_dropbox_support(enabled, app_key.as_deref())
+        .map(Into::into)
+        .map_err(Into::into)
 }
 
 /// 修改配色风格并保存。未初始化或保存失败时返回 false，保留原配色。
@@ -330,6 +375,52 @@ pub fn reschedule_settings_timers() -> ReplyView {
 #[cfg(test)]
 mod remote_projection_tests {
     use super::*;
+
+    #[test]
+    fn dropbox_settings_projection_preserves_configuration_and_domain_availability() {
+        let defaults = project_app_settings(keelune_core::SettingsSnapshot::default(), false, true);
+        assert!(
+            !defaults.dropbox_enabled
+                && defaults.dropbox_app_key.is_empty()
+                && defaults.can_disable_dropbox,
+            "default application projection must hide Dropbox while allowing configuration"
+        );
+        let configured = project_app_settings(
+            keelune_core::SettingsSnapshot {
+                dropbox_enabled: true,
+                dropbox_app_key: Some("synthetic-app-key".into()),
+                ..keelune_core::SettingsSnapshot::default()
+            },
+            true,
+            false,
+        );
+        assert!(
+            configured.dropbox_enabled
+                && configured.dropbox_app_key == "synthetic-app-key"
+                && !configured.can_disable_dropbox,
+            "the facade must preserve stored configuration and Core disable availability"
+        );
+    }
+
+    #[test]
+    fn dropbox_settings_errors_preserve_domain_failure_categories() {
+        for (domain, matches) in [
+            (keelune_core::DropboxSupportError::MissingAppKey, 0),
+            (keelune_core::DropboxSupportError::ActiveDropboxVault, 1),
+            (keelune_core::DropboxSupportError::Storage, 2),
+        ] {
+            let view = DropboxSupportErrorView::from(domain);
+            assert!(
+                matches!(
+                    (matches, view),
+                    (0, DropboxSupportErrorView::MissingAppKey)
+                        | (1, DropboxSupportErrorView::ActiveDropboxVault)
+                        | (2, DropboxSupportErrorView::Storage)
+                ),
+                "the facade must not merge distinct Dropbox settings failures"
+            );
+        }
+    }
 
     #[test]
     fn remote_unavailability_preserves_the_core_recovery_reason() {

@@ -532,6 +532,10 @@ fn offline_cache_rejects_vault_mutations_and_old_write_claims() {
 }
 
 fn composite_cache_fixture() -> (Fixture, &'static str) {
+    composite_cache_source_fixture(false)
+}
+
+fn composite_cache_source_fixture(dropbox: bool) -> (Fixture, &'static str) {
     use keelune_core::remote::cache::{CacheMetadata, RemoteCacheStore};
     use keelune_core::{RemoteVersion, VaultSource};
     use keepass::{Database, DatabaseKey, config::KdfConfig};
@@ -553,6 +557,24 @@ fn composite_cache_fixture() -> (Fixture, &'static str) {
     let mut bytes = Vec::new();
     database.save(&mut bytes, credential).unwrap();
     let mut record = remote_record(vault_id, "synthetic-connection");
+    let source = if dropbox {
+        let enabled = fixture
+            .core
+            .set_dropbox_support(true, Some("synthetic-client-id"))
+            .unwrap();
+        fixture.run(enabled);
+        VaultSource::Dropbox {
+            connection_id: "synthetic-connection".into(),
+            file_id: "id:synthetic-composite-file".into(),
+            path_display: "/synthetic.kdbx".into(),
+        }
+    } else {
+        VaultSource::WebDav {
+            connection_id: "synthetic-connection".into(),
+            remote_path: "/synthetic.kdbx".into(),
+        }
+    };
+    record["source"] = serde_json::to_value(&source).unwrap();
     record["unavailable_reason"] = serde_json::json!("auth_expired");
     record["remote_version"] = serde_json::json!("synthetic-online-version");
     write_access(
@@ -564,10 +586,7 @@ fn composite_cache_fixture() -> (Fixture, &'static str) {
         .put(
             &CacheMetadata {
                 vault_id: vault_id.into(),
-                source: VaultSource::WebDav {
-                    connection_id: "synthetic-connection".into(),
-                    remote_path: "/synthetic.kdbx".into(),
-                },
+                source,
                 remote_version: Some(RemoteVersion("synthetic-cache-version".into())),
                 updated_at_ms: 10,
             },
@@ -627,9 +646,9 @@ fn deleting_a_connection_removes_only_its_ciphertext_caches() {
     use keelune_core::remote::cache::{CacheMetadata, RemoteCacheStore};
     let mut fixture = Fixture::new();
     fixture.open("/syn/a.kdbx");
-    fixture.run(add(&fixture.core));
+    connect_fixture(&mut fixture);
     let first = fixture.core.list_connections()[0].id.clone();
-    fixture.run(add(&fixture.core));
+    connect_fixture(&mut fixture);
     let second = fixture
         .core
         .list_connections()
@@ -756,7 +775,7 @@ fn failed_ciphertext_file_cleanup_reports_storage_without_dropping_connection_ef
     use keelune_core::remote::cache::{CacheMetadata, RemoteCacheStore};
     let mut fixture = Fixture::new();
     fixture.open("/syn/a.kdbx");
-    fixture.run(add(&fixture.core));
+    connect_fixture(&mut fixture);
     let connection = fixture.core.list_connections()[0].id.clone();
     let source = VaultSource::WebDav {
         connection_id: connection.clone(),
@@ -993,6 +1012,17 @@ fn locking_a_cache_workspace_requires_a_new_explicit_cache_selection() {
     );
 }
 
+fn drive_webdav_root_fixture(fixture: &mut Fixture, reply: keelune_core::Reply) -> Vec<Event> {
+    let mut http = super::support::FakeHttp::default();
+    http.push(Ok(http_response(207, None, br#"<d:multistatus xmlns:d="DAV:"><d:response><d:href>/dav/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>"#)));
+    http.drive(&fixture.core, &mut fixture.platform, reply, 0)
+}
+
+fn connect_fixture(fixture: &mut Fixture) {
+    let reply = add(&fixture.core);
+    drive_webdav_root_fixture(fixture, reply);
+}
+
 fn add(core: &Core) -> keelune_core::Reply {
     core.add_webdav_connection(
         "Synthetic WebDAV".into(),
@@ -1060,7 +1090,8 @@ fn connection_publishes_only_after_claimed_keychain_store_and_survives_restart()
     );
     // Execute directly because this test has already claimed the write.
     let (outcome, _) = keelune_platform::execute_effect(&mut fixture.platform, effect);
-    fixture.run(fixture.core.report(outcome.unwrap(), 0));
+    let completed = fixture.core.report(outcome.unwrap(), 0);
+    drive_webdav_root_fixture(&mut fixture, completed);
     let connections = fixture.core.list_connections();
     assert!(
         connections.len() == 1,
@@ -1094,9 +1125,9 @@ fn connection_publishes_only_after_claimed_keychain_store_and_survives_restart()
 fn deleting_connection_preserves_other_credentials_and_local_vaults() {
     let mut fixture = Fixture::new();
     let local_id = fixture.open("/syn/a.kdbx");
-    fixture.run(add(&fixture.core));
+    connect_fixture(&mut fixture);
     let first = fixture.core.list_connections()[0].id.clone();
-    fixture.run(add(&fixture.core));
+    connect_fixture(&mut fixture);
     let connections = fixture.core.list_connections();
     let second = connections
         .iter()
@@ -1180,7 +1211,7 @@ fn write_access(
 #[test]
 fn deleting_current_remote_target_is_busy_and_preserves_metadata() {
     let mut fixture = Fixture::new();
-    fixture.run(add(&fixture.core));
+    connect_fixture(&mut fixture);
     let id = fixture.core.list_connections()[0].id.clone();
     write_access(
         &fixture,
@@ -1213,7 +1244,7 @@ fn deleting_current_remote_target_is_busy_and_preserves_metadata() {
 fn deleting_remote_registrations_releases_only_exclusive_keys_and_quick_accounts() {
     let mut fixture = Fixture::new();
     fixture.open("/syn/a.kdbx");
-    fixture.run(add(&fixture.core));
+    connect_fixture(&mut fixture);
     let id = fixture.core.list_connections()[0].id.clone();
     fixture
         .platform
@@ -1315,7 +1346,7 @@ fn deleting_remote_registrations_releases_only_exclusive_keys_and_quick_accounts
 #[test]
 fn connection_catalog_damage_refuses_writes_and_keychain_sweep() {
     let mut fixture = Fixture::new();
-    fixture.run(add(&fixture.core));
+    connect_fixture(&mut fixture);
     let account = fixture
         .platform
         .keychain()
@@ -1367,7 +1398,7 @@ fn connection_catalog_damage_refuses_writes_and_keychain_sweep() {
 #[test]
 fn recent_catalog_damage_refuses_deletion_and_keychain_sweep() {
     let mut fixture = Fixture::new();
-    fixture.run(add(&fixture.core));
+    connect_fixture(&mut fixture);
     let id = fixture.core.list_connections()[0].id.clone();
     std::fs::write(
         fixture.dir.path().join("access-v2.json"),
@@ -1400,7 +1431,7 @@ fn recent_catalog_damage_refuses_deletion_and_keychain_sweep() {
 #[test]
 fn failed_connection_metadata_commit_cleans_new_secret_and_preserves_previous_connection() {
     let mut fixture = Fixture::new();
-    fixture.run(add(&fixture.core));
+    connect_fixture(&mut fixture);
     let previous = fixture.core.list_connections()[0].id.clone();
     let pending = add(&fixture.core);
     std::fs::remove_file(fixture.dir.path().join("connections-v1.json")).unwrap();
@@ -1430,7 +1461,7 @@ fn failed_connection_metadata_commit_cleans_new_secret_and_preserves_previous_co
 #[test]
 fn failed_connection_deletion_commit_preserves_metadata_and_secret() {
     let mut fixture = Fixture::new();
-    fixture.run(add(&fixture.core));
+    connect_fixture(&mut fixture);
     let id = fixture.core.list_connections()[0].id.clone();
     std::fs::remove_file(fixture.dir.path().join("connections-v1.json")).unwrap();
     std::fs::create_dir(fixture.dir.path().join("connections-v1.json")).unwrap();
@@ -1459,7 +1490,7 @@ fn failed_connection_deletion_commit_preserves_metadata_and_secret() {
 fn failed_recent_deletion_commit_keeps_connection_cleanup_effects() {
     let mut fixture = Fixture::new();
     fixture.open("/syn/a.kdbx");
-    fixture.run(add(&fixture.core));
+    connect_fixture(&mut fixture);
     let id = fixture.core.list_connections()[0].id.clone();
     std::fs::remove_file(fixture.dir.path().join("access-v2.json")).unwrap();
     std::fs::create_dir(fixture.dir.path().join("access-v2.json")).unwrap();
@@ -1493,7 +1524,7 @@ fn failed_recent_deletion_commit_keeps_connection_cleanup_effects() {
 #[test]
 fn failed_secret_deletion_is_typed_and_next_start_sweeps_it() {
     let mut fixture = Fixture::new();
-    fixture.run(add(&fixture.core));
+    connect_fixture(&mut fixture);
     let id = fixture.core.list_connections()[0].id.clone();
     let reply = fixture.core.delete_connection(&id).unwrap();
     let (events, _) =
@@ -1629,7 +1660,8 @@ fn delayed_startup_sweep_retains_pending_and_retired_connection_stores() {
         );
         assert!(!sweep.effects.iter().any(|effect| matches!(effect, Effect::KeychainDelete { account: deleted, .. } if deleted == &account)), "delayed sweep must retain every pending or retired store account");
         fixture.run(sweep);
-        fixture.run(fixture.core.report(outcome.unwrap(), 0));
+        let completed = fixture.core.report(outcome.unwrap(), 0);
+        drive_webdav_root_fixture(&mut fixture, completed);
         if revoked {
             assert!(
                 fixture.core.list_connections().is_empty(),
@@ -1668,7 +1700,7 @@ fn http_response(status: u16, etag: Option<&str>, bytes: &[u8]) -> keelune_platf
 
 fn online_fixture() -> (Fixture, super::support::FakeHttp, String) {
     let mut fixture = Fixture::new();
-    fixture.run(add(&fixture.core));
+    connect_fixture(&mut fixture);
     let connection = fixture.core.list_connections().remove(0).id;
     (fixture, super::support::FakeHttp::default(), connection)
 }
@@ -2569,10 +2601,13 @@ fn webdav_core_contract_restart_reopens_online_through_device_credential_and_get
 
 fn dropbox_fixture() -> Fixture {
     let mut fixture = Fixture::new();
-    fixture.core = Core::with_config(keelune_core::remote::CoreConfig {
-        dropbox_client_id: Some("synthetic-client-id".into()),
-    });
+    fixture.core = Core::new();
     fixture.run(fixture.core.start(fixture.dir.path().into()));
+    let reply = fixture
+        .core
+        .set_dropbox_support(true, Some("synthetic-client-id"))
+        .unwrap();
+    fixture.run(reply);
     fixture
 }
 
@@ -2581,13 +2616,7 @@ fn restart_auth_expired_target(
     http: &mut super::support::FakeHttp,
     dropbox: bool,
 ) {
-    fixture.core = if dropbox {
-        Core::with_config(keelune_core::remote::CoreConfig {
-            dropbox_client_id: Some("synthetic-client-id".into()),
-        })
-    } else {
-        Core::new()
-    };
+    fixture.core = Core::new();
     http.push(Ok(http_response(401, None, b"")));
     if dropbox {
         http.push(Ok(http_response(
@@ -2858,6 +2887,7 @@ fn dropbox_online_fixture() -> (Fixture, super::support::FakeHttp, String) {
         None,
         br#"{"account_id":"synthetic-account","name":{"display_name":"Synthetic Dropbox"}}"#,
     )));
+    http.push(Ok(dropbox_list(serde_json::json!([]), false)));
     let events = http.drive(&fixture.core, &mut fixture.platform, reply, 100);
     assert!(events.contains(&Event::ConnectionsChanged));
     let connection = fixture.core.list_connections()[0].id.clone();
@@ -2940,6 +2970,11 @@ fn dropbox_core_cycle2_files_refresh_and_conditional_save_preserve_source_contra
     }));
     for over_limit in ["pages", "entries"] {
         let (mut fixture, mut http, connection) = dropbox_online_fixture();
+        let previous = fixture.core.remote_browse().unwrap();
+        assert!(
+            previous.entries.is_empty(),
+            "the automatic root fixture must be a complete empty listing"
+        );
         if over_limit == "pages" {
             for _ in 0..20 {
                 http.push(Ok(dropbox_list(serde_json::json!([]), true)));
@@ -2954,7 +2989,10 @@ fn dropbox_core_cycle2_files_refresh_and_conditional_save_preserve_source_contra
             events.contains(&Event::RemoteBrowseFailed(RemoteError::TooLarge)),
             "Dropbox listing budgets must reject excess entries or pages without publishing partial results"
         );
-        assert!(fixture.core.remote_browse().is_none());
+        assert!(
+            fixture.core.remote_browse() == Some(previous),
+            "a rejected listing must retain the previous complete root projection, not publish partial pages"
+        );
     }
     for scenario in [
         "success",
@@ -3386,7 +3424,9 @@ fn dropbox_authorization_keeps_one_active_operation_through_every_public_transit
     assert!(fixture.core.begin_http_task(token));
     let store = fixture.core.report(Outcome::HttpResponse { token, result: Ok(http_response(200, None, br#"{"account_id":"synthetic-account","name":{"display_name":"Synthetic Dropbox"}}"#)) }, 602);
     assert!(fixture.core.begin_dropbox_auth() == Err(RemoteError::Busy));
-    fixture.run(store);
+    let mut http = super::support::FakeHttp::default();
+    http.push(Ok(dropbox_list(serde_json::json!([]), false)));
+    http.drive(&fixture.core, &mut fixture.platform, store, 603);
     assert!(
         fixture.core.begin_dropbox_auth().is_ok(),
         "completed durable operation must release its authorization reservation"
@@ -3907,4 +3947,287 @@ fn remote_connection_reauthorization_access_intent_does_not_open_a_local_file_fo
         matches!(reply.effects.as_slice(), [Effect::PickOpenFile { .. }]),
         "local source reauthorization must retain its existing file grant flow"
     );
+}
+
+#[test]
+fn connection_creation_automatically_requests_root_browse_after_durable_store() {
+    let mut fixture = Fixture::new();
+    let begin = add(&fixture.core);
+    let effect = begin.effects.into_iter().next().unwrap();
+    let Effect::KeychainPut { token, .. } = &effect else {
+        panic!("a new connection must persist its credential first");
+    };
+    assert!(fixture.core.claim_effect(*token));
+    let (outcome, _) = keelune_platform::execute_effect(&mut fixture.platform, effect);
+    let completed = fixture.core.report(outcome.unwrap(), 10);
+    assert!(completed.events.contains(&Event::ConnectionsChanged));
+    assert_eq!(fixture.core.list_connections().len(), 1);
+    assert!(
+        completed
+            .effects
+            .iter()
+            .any(|effect| matches!(effect, Effect::KeychainGet { .. })),
+        "a durable new connection must automatically begin its root browse credential read"
+    );
+}
+
+#[test]
+fn automatic_root_discovery_failure_keeps_the_durable_connection_and_credential() {
+    use keelune_platform::HttpError;
+    for dropbox in [false, true] {
+        let mut fixture = if dropbox {
+            dropbox_fixture()
+        } else {
+            Fixture::new()
+        };
+        let mut http = super::support::FakeHttp::default();
+        let begin = if dropbox {
+            let (token, authorization) = dropbox_authorization(&fixture);
+            http.push(Ok(http_response(200, None, br#"{"access_token":"synthetic-access-token","refresh_token":"synthetic-refresh-token","expires_in":14400,"token_type":"bearer","account_id":"synthetic-account"}"#)));
+            http.push(Ok(http_response(200, None, br#"{"account_id":"synthetic-account","name":{"display_name":"Synthetic Dropbox"}}"#)));
+            fixture.core.report(
+                Outcome::WebAuthOpened {
+                    token,
+                    result: Ok(Zeroizing::new(dropbox_callback(&authorization))),
+                },
+                10,
+            )
+        } else {
+            add(&fixture.core)
+        };
+        http.push(Err(HttpError::Network));
+        let events = http.drive(&fixture.core, &mut fixture.platform, begin, 10);
+        assert!(events.contains(&Event::ConnectionsChanged));
+        assert!(
+            events.contains(&Event::RemoteBrowseFailed(RemoteError::NetworkUnavailable)),
+            "root discovery failure must be reported separately from connection persistence"
+        );
+        assert_eq!(fixture.core.list_connections().len(), 1);
+        let id = fixture.core.list_connections()[0].id.clone();
+        let account = format!("remote-connection-v1:{id}");
+        assert!(fixture.platform.keychain().contains_key(&account));
+        fixture.restart();
+        assert!(
+            fixture
+                .core
+                .list_connections()
+                .iter()
+                .any(|record| record.id == id)
+        );
+        assert!(
+            fixture.platform.keychain().contains_key(&account),
+            "restart sweep must retain credentials after discovery fails"
+        );
+    }
+}
+
+#[test]
+fn disabled_dropbox_hides_access_and_connection_records_without_deleting_them() {
+    use keelune_core::{CreateDestination, VaultSourceKind};
+    let (mut fixture, mut http, _, _) = dropbox_unlocked();
+    let vault_id = fixture.core.access_view().target.unwrap().id;
+    let connection = fixture.core.list_connections()[0].id.clone();
+    let account = format!("remote-connection-v1:{connection}");
+    fixture.run(fixture.core.lock());
+    http.push(Ok(dropbox_list(serde_json::json!([
+        {".tag":"folder","name":"Nested","path_display":"/Nested","id":"id:folder"},
+        {".tag":"file","name":"synthetic.kdbx","path_display":"/synthetic.kdbx","id":"id:synthetic-file","rev":"synthetic-rev1"}
+    ]), false)));
+    let browse = fixture.core.browse_remote_folder(&connection, "").unwrap();
+    http.drive(&fixture.core, &mut fixture.platform, browse, 102);
+    let entries = fixture.core.remote_browse().unwrap().entries;
+    assert_eq!(
+        entries[0].kind,
+        keelune_core::remote::RemoteEntryKind::Vault
+    );
+    assert_eq!(
+        entries[1].kind,
+        keelune_core::remote::RemoteEntryKind::Folder
+    );
+    let pending = fixture.core.begin_dropbox_auth().unwrap();
+    let Effect::OpenWebAuth {
+        token, auth_url, ..
+    } = &pending.effects[0]
+    else {
+        panic!("Dropbox authorization must request a web session");
+    };
+    let old_token = *token;
+    let callback = dropbox_callback(&url::Url::parse(auth_url).unwrap());
+    let disabled = fixture.core.set_dropbox_support(false, None).unwrap();
+    fixture.run(disabled);
+    assert!(!fixture.core.is_dropbox_enabled());
+    assert!(fixture.core.list_connections().is_empty());
+    assert!(fixture.core.remote_browse().is_none());
+    let view = fixture.core.access_view();
+    assert!(view.target.is_none());
+    assert!(
+        view.recent
+            .iter()
+            .all(|vault| vault.source_kind != VaultSourceKind::Dropbox)
+    );
+    assert!(matches!(
+        fixture.core.begin_dropbox_auth(),
+        Err(RemoteError::DropboxNotConfigured)
+    ));
+    assert!(matches!(
+        fixture.core.reauthorize_dropbox_connection(&connection),
+        Err(RemoteError::DropboxNotConfigured)
+    ));
+    assert!(matches!(
+        fixture.core.browse_remote_folder(&connection, ""),
+        Err(RemoteError::DropboxNotConfigured)
+    ));
+    assert!(matches!(
+        fixture
+            .core
+            .open_remote_vault(dropbox_selection(&connection), 103),
+        Err(RemoteError::DropboxNotConfigured)
+    ));
+    assert!(matches!(
+        fixture.core.open_offline_cache(&vault_id, 103),
+        Err(RemoteError::DropboxNotConfigured)
+    ));
+    let create = fixture.core.create_vault_at(
+        "Synthetic new",
+        super::support::PASSWORD,
+        false,
+        CreateDestination::Remote {
+            connection_id: connection.clone(),
+            folder_path: "/".into(),
+        },
+    );
+    assert!(create.effects.is_empty());
+    assert!(
+        create
+            .events
+            .iter()
+            .any(|event| matches!(event, Event::CreateFailed { .. }))
+    );
+    let late = fixture.core.report(
+        Outcome::WebAuthOpened {
+            token: old_token,
+            result: Ok(Zeroizing::new(callback)),
+        },
+        103,
+    );
+    assert!(
+        late.effects.is_empty(),
+        "disabled authorization must not exchange its late callback"
+    );
+    fixture.restart();
+    assert!(fixture.core.list_connections().is_empty());
+    assert!(
+        fixture
+            .core
+            .access_view()
+            .recent
+            .iter()
+            .all(|vault| vault.source_kind != VaultSourceKind::Dropbox)
+    );
+    assert!(
+        fixture.platform.keychain().contains_key(&account),
+        "OFF startup sweep must retain stored Dropbox credentials"
+    );
+    let enabled = fixture.core.set_dropbox_support(true, None).unwrap();
+    fixture.run(enabled);
+    assert!(
+        fixture
+            .core
+            .list_connections()
+            .iter()
+            .any(|record| record.id == connection)
+    );
+    assert!(
+        fixture
+            .core
+            .access_view()
+            .recent
+            .iter()
+            .any(|record| record.id == vault_id),
+        "reenabling Dropbox must restore the same durable recent record"
+    );
+}
+
+#[test]
+fn unlocked_dropbox_vault_rejects_disabling_without_losing_its_draft() {
+    use keelune_core::{DropboxSupportError, draft, workspace::Scope};
+    use keepass::db::fields;
+    let (fixture, _, session, _) = dropbox_unlocked();
+    let entry = super::support::entries(&fixture.core, &session, &Scope::All)
+        .unwrap()
+        .remove(0);
+    let draft = fixture
+        .core
+        .begin_draft(&session, draft::Target::Existing(entry.id))
+        .unwrap();
+    let edited = fixture
+        .core
+        .update_draft(
+            &session,
+            &draft.revision,
+            1,
+            draft::Change::SetValue {
+                field: fields::TITLE.into(),
+                value: Zeroizing::new("Synthetic preserved draft".into()),
+                edit_group: None,
+            },
+        )
+        .unwrap();
+    assert!(edited.dirty);
+    assert!(fixture.core.has_unlocked_dropbox_vault());
+    assert!(matches!(
+        fixture.core.set_dropbox_support(false, None),
+        Err(DropboxSupportError::ActiveDropboxVault)
+    ));
+    assert!(fixture.core.is_dropbox_enabled());
+    assert!(fixture.core.has_unlocked_dropbox_vault());
+    let retained = fixture.core.resume_draft(&session).unwrap().unwrap();
+    assert!(
+        retained == edited,
+        "a rejected disable must preserve the same unsaved draft"
+    );
+}
+
+#[test]
+fn disabled_dropbox_revokes_late_local_key_reads_even_after_reenabling() {
+    use keelune_core::{AccessIntent, AccessPhase};
+    for reenable in [false, true] {
+        let (mut fixture, vault_id) = composite_cache_source_fixture(true);
+        let temporary_key = fixture
+            .platform
+            .references()
+            .iter()
+            .find(|(_, path)| path.as_str() == "/syn/cache.keyx")
+            .map(|(reference, _)| reference.clone())
+            .unwrap();
+        let unlock = fixture.core.submit_access_at(
+            AccessIntent::UnlockWithPassword {
+                id: vault_id.into(),
+                secret: Zeroizing::new(super::support::PASSWORD.into()),
+            },
+            20,
+        );
+        let effect = unlock
+            .effects
+            .into_iter()
+            .find(|effect| matches!(effect, Effect::ReadFile { .. }))
+            .expect("Dropbox cache composite unlock must read its local key");
+        let (outcome, _) = keelune_platform::execute_effect(&mut fixture.platform, effect);
+        let disabled = fixture.core.set_dropbox_support(false, None).unwrap();
+        fixture.run(disabled);
+        if reenable {
+            let enabled = fixture.core.set_dropbox_support(true, None).unwrap();
+            fixture.run(enabled);
+        }
+        let late = fixture.core.report(outcome.unwrap(), 30);
+        assert!(
+            !late.events.contains(&Event::Unlocked),
+            "disabled local key read must not publish an old Dropbox workspace"
+        );
+        assert!(late.effects.iter().any(|effect| matches!(effect, Effect::ReleaseReference { reference } if reference == &temporary_key)),
+            "the late revoked key receipt must release its unpublished local reference");
+        fixture.run(late);
+        assert!(fixture.core.access_view().phase != AccessPhase::Unlocked);
+        assert!(!fixture.platform.references().contains_key(&temporary_key));
+    }
 }

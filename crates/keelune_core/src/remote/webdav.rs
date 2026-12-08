@@ -192,6 +192,40 @@ pub fn normalize_path(connection: &ConnectionRecord, path: &str) -> Result<Strin
     Ok(normalized)
 }
 
+/// Join a new vault name below the selected connection directory.
+pub fn join_vault_path(
+    connection: &ConnectionRecord,
+    folder_path: &str,
+    name: &str,
+) -> Result<(String, String), WebDavError> {
+    let name = name.trim();
+    if name.is_empty()
+        || name == "."
+        || name.len() > 255
+        || name.contains(['/', '\\'])
+        || name.contains("..")
+        || name.chars().any(char::is_control)
+    {
+        return Err(WebDavError::InvalidPath);
+    }
+    let file_name = if name.to_ascii_lowercase().ends_with(".kdbx") {
+        name.to_owned()
+    } else {
+        format!("{name}.kdbx")
+    };
+    if file_name.len() > 255 {
+        return Err(WebDavError::InvalidPath);
+    }
+    let folder = normalize_path(connection, folder_path)?;
+    let path = format!("{}/{file_name}", folder.trim_end_matches('/'));
+    let path = normalize_path(connection, &path)?;
+    let segment = path.rsplit('/').next().ok_or(WebDavError::InvalidPath)?;
+    if decode_segment(segment)? != file_name {
+        return Err(WebDavError::InvalidPath);
+    }
+    Ok((path, file_name))
+}
+
 fn request(
     connection: &ConnectionRecord,
     secret: &WebDavSecret,
@@ -810,6 +844,67 @@ mod tests {
             })
             .collect();
         result
+    }
+
+    #[test]
+    fn create_vault_path_stays_below_the_connection_directory() {
+        let (path, file_name) = join_vault_path(&connection(), "/dav/team/", "  Synthetic  ")
+            .expect("safe vault name must join the selected directory");
+        assert!(
+            path == "/dav/team/Synthetic.kdbx" && file_name == "Synthetic.kdbx",
+            "new vault path must preserve its directory and add one database suffix"
+        );
+    }
+
+    #[test]
+    fn create_vault_path_rejects_unsafe_names_and_preserves_one_suffix() {
+        for name in [
+            "",
+            "  ",
+            ".",
+            "..",
+            "vault..old",
+            "a/b",
+            "a\\b",
+            "a\nb",
+            "%2e%2e",
+            "a%20b",
+        ] {
+            assert!(
+                matches!(
+                    join_vault_path(&connection(), "/dav/", name),
+                    Err(WebDavError::InvalidPath)
+                ),
+                "unsafe new vault name must fail before any request"
+            );
+        }
+        for name in ["a".repeat(251), "界".repeat(84)] {
+            assert!(
+                matches!(
+                    join_vault_path(&connection(), "/dav/", &name),
+                    Err(WebDavError::InvalidPath)
+                ),
+                "the completed database filename must fit its byte limit"
+            );
+        }
+        let (path, file_name) =
+            join_vault_path(&connection(), "team", "  Synthetic.KDBX ").unwrap();
+        assert!(
+            path == "/dav/team/Synthetic.KDBX" && file_name == "Synthetic.KDBX",
+            "an existing database suffix must not be repeated or changed"
+        );
+        let (path, file_name) = join_vault_path(&connection(), "/dav/", "保险库").unwrap();
+        assert!(
+            path == "/dav/%E4%BF%9D%E9%99%A9%E5%BA%93.kdbx" && file_name == "保险库.kdbx",
+            "Unicode names must keep their display name and canonical path"
+        );
+        assert!(
+            matches!(
+                join_vault_path(&connection(), "/elsewhere/", "Synthetic"),
+                Err(WebDavError::InvalidPath)
+            ),
+            "selected directory must remain under the configured base"
+        );
     }
 
     // This seam ensures a remote content version never becomes file identity,

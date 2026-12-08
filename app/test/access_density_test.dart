@@ -49,7 +49,7 @@ void main() {
   testWidgets('新建库提示更靠近提交按钮', (t) async {
     await _mount(
       t,
-      CreateVaultForm(onCancel: () {}, onSubmit: (_, _, _) async {}),
+      CreateVaultForm(onCancel: () {}, onSubmit: (_, _, _, _) async {}),
     );
     Rect bounds(String key) => t.getRect(find.byKey(Key(key)));
     final notice = bounds('create-notice');

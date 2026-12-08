@@ -94,38 +94,21 @@ APK 构建不表示真机验收通过。
 | [macos-flutter-release.stdout.log](../target/release-logs/macos-flutter-release.stdout.log) | macOS Release 构建标准输出 |
 | [macos-flutter-release.stderr.log](../target/release-logs/macos-flutter-release.stderr.log) | macOS Release 构建标准错误 |
 
-## 3. Dropbox 构建配置
+## 3. Dropbox 应用级配置（设置 → 远端存储）
 
 App Key 是公开 `client_id`。
 它不是客户端秘密。
-当前未提供可用 App Key。
-当前构建未配置 App Key。
-未配置构建返回 `DropboxNotConfigured`。
-该结果不能算授权流程通过。
+应用不再读取编译时变量 `KEELUNE_DROPBOX_CLIENT_ID`。
+用户在「设置 → 远端存储」中手动开启并保存自己的 App Key。
+未开启或未保存 App Key 时，产品内全部 Dropbox 入口保持隐藏。
 
-1. 使用专用 Dropbox 测试应用。
-2. 登记回调 `keelune://auth/dropbox`。
-3. 授予所需文件读写权限。
-4. 提供已登记的 App Key。
-5. 串行重建两个宿主。
-
-macOS Release 命令：
-
-```sh
-KEELUNE_DROPBOX_CLIENT_ID=<app_key> make build-rust && \
-  (cd app && fenv exec flutter build macos --release)
-```
-
-Android Debug 命令：
-
-```sh
-KEELUNE_DROPBOX_CLIENT_ID=<app_key> make build-android
-```
-
-Rust 在编译时读取此变量。
-只重建 Flutter 不会更新 Rust 配置。
-不要向应用放入 `client_secret`。
-缺少外部配置时停止 Dropbox 验收。
+1. 在 Dropbox 应用后台建立专用测试应用（`App folder` 或 `Full Dropbox` 均可）。
+2. 打开 Keelune「设置 → 远端存储」，打开「开启 Dropbox 支持」。
+3. 复制只读回调地址 `keelune://auth/dropbox`，添加到 Dropbox 应用后台的 Redirect URIs。
+4. 授予所需文件读写权限。
+5. 将 Dropbox App Key 填入表单并点击「保存并开启」。
+6. 不要向应用放入 `client_secret`。
+7. 缺少可用测试应用时停止 Dropbox 验收。
 
 ## 4. 已有自动检查记录
 
@@ -189,7 +172,8 @@ Rust 在编译时读取此变量。
 
 | 场景 | 操作 | 通过条件 | 当前结果 |
 | --- | --- | --- | --- |
-| 有效 TLS | 添加有效 HTTPS 连接。 | 系统证书校验通过。目录可浏览。 | 待执行 |
+| 有效 TLS | 添加有效 HTTPS 连接。 | 系统证书校验通过。连接后自动列出根目录 `/`。 | 待执行 |
+| 条件新建 | 在远端空目录或新建页选择 WebDAV 位置新建库。 | `PUT` 携带 `If-None-Match: *`，不覆盖同名文件，读回验证通过。 | 待执行 |
 | 失效 TLS | 连接过期或错主机名证书。 | 请求停止。不提供忽略证书入口。 | 待执行 |
 | HTTP | 输入明文 HTTP 地址。 | Rust 拒绝连接。 | 待执行 |
 | 局域网 HTTP | 输入局域网 HTTP 地址。 | Rust 同样拒绝连接。 | 待执行 |
@@ -225,7 +209,9 @@ PKCE 是代码交换证明密钥。
 
 | 场景 | 操作 | 通过条件 | 当前结果 |
 | --- | --- | --- | --- |
-| macOS 授权 | 在 macOS 发起测试授权。 | 系统网页授权完成。凭据持久化后发布连接。 | 待执行 |
+| 设置门控与关闭保护 | 在「设置 → 远端存储」关闭、保存 App Key、解锁 Dropbox 库后尝试关闭。 | 关闭时隐藏全部 Dropbox 入口；已解锁 Dropbox 库时禁止关闭开关。 | 待执行 |
+| macOS 授权 | 在 macOS 发起测试授权。 | 系统网页授权完成。凭据持久化后自动列出根目录 `/` 并去重显示 `Dropbox`。 | 待执行 |
+| 条件新建 | 在空目录「在此新建密码库」或新建页选 Dropbox 位置创建库。 | `POST /2/files/upload` 携带 `mode: add`、`autorename: false`、`strict_conflict: true`；读回验证通过；密钥文件仅存于本机。 | 待执行 |
 | Android 授权 | 在 Android 发起测试授权。 | Custom Tabs 回调返回原宿主。Rust 校验通过。 | 待执行 |
 | 取消 | 取消系统授权界面。 | 不创建连接。不伪造授权成功。 | 待执行 |
 | 回调错配 | 在受控测试中返回错误回调。 | 协议、目标或 `state` 错配均被拒绝。 | 待执行 |
@@ -260,6 +246,7 @@ KeePassXC 是独立 KDBX 客户端。
 
 | 场景 | 操作 | 通过条件 | 当前结果 |
 | --- | --- | --- | --- |
+| 远端新建库互操作 | 用 KeePassXC 打开 Keelune 在 WebDAV 与 Dropbox 新建的密码库。 | 可用主密码（及本机密钥文件）解锁，格式为 KDBX 4.1。 | 待执行 |
 | KDBX 4.1 互操作 | 用 KeePassXC 打开保存结果。 | 可解锁。合成修改与附件保留。 | 待执行 |
 | KDBX 4.0 互操作 | 用 KeePassXC 加本机密钥打开。 | 可解锁。复合凭据未被改变。 | 待执行 |
 | 反向互操作 | 在 KeePassXC 修改合成副本。 | Keelune 重新读取并解锁成功。 | 待执行 |
@@ -289,16 +276,13 @@ KeePassXC 是独立 KDBX 客户端。
 
 | 最新执行项 | 实际结果 |
 | --- | --- |
-| 切片 8 `make check` | 退出码 0。检查 52 个 UI 文件。`flutter analyze` 通过。 |
-| 切片 8 `make test` | Rust 553 通过。Flutter 728 通过。 |
-| 最新 `make test-android` | 54 通过。失败 0。跳过 0。 |
-| 最新 `make test-extension` | WASM 1、Node 120、Rust 互操作 2 个通过。有 1 条未用导入警告。 |
-| 最新 `make test-swift` | 本轮未重跑。Slice 6 发现 64 个。60 通过。4 失败。`SecureStore` 返回 `OSStatus -25308`。 |
-| 最新 macOS Release 构建 | Rust 与 Flutter 构建退出码均为 0。产物为 46.9 MB。保留 Any Mac 占位目标警告。 |
-| 最新 Android Debug APK 构建 | 通过。`arm64-v8a` 与 `x86_64` 的 LOAD 对齐为 `0x4000`。 |
-| 真实窗口与系统授权 | 未执行 |
-| 真实服务器条件保存 | 未执行 |
-| KeePassXC 4.0 / 4.1 互操作 | 未执行 |
+| 远端存储扩展 `make check` | 退出码 0。检查 53 个 UI 文件。Rust clippy/fmt 与 Flutter analyze 通过。 |
+| 远端存储扩展 `make test` | Rust 585 通过（0 失败）。Flutter 740 通过（0 失败）。 |
+| 远端存储扩展评审截图 | `remote_sources_shots_test.dart` 148/148 通过，已目视复查桌面与手机关键 PNG。 |
+| 远端存储扩展 `make build-macos` | 退出码 0（Debug `Keelune Next.app`）。未启动应用、未覆盖正式安装。 |
+| 真实窗口与系统授权（含设置 App Key） | 未执行 |
+| 真实服务器条件新建与条件保存 | 未执行 |
+| KeePassXC 4.0 / 4.1 互操作（含远端新建库） | 未执行 |
 | 并发与故障恢复 | 未执行 |
 
 只有实际执行通过的项才能标为通过。
