@@ -109,7 +109,7 @@ final class WebAuthenticator {
           return
         }
         request.session = session
-        session.prefersEphemeralWebBrowserSession = true
+        session.prefersEphemeralWebBrowserSession = false
         if !session.start() {
           finish(request, outcome: .failure(.failed), cancelling: true)
         }

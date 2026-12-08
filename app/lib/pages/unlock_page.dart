@@ -573,18 +573,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               SizedBox(height: ui.touch ? KSpace.lg : KSpace.formAction),
             ] else
               const SizedBox(height: KSpace.md),
-            if (current.sourceKind != VaultSourceKindView.local) ...[
-              const SizedBox(height: KSpace.sm),
-              Text(
-                '密钥文件仍只从本机选择。',
-                key: const Key('remote-keyfile-hint'),
-                style: ui.style(
-                  ui.type.caption,
-                  color: ui.colors.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: KSpace.md),
-            ],
             KButton(
               _busy ? '正在解锁…' : '解锁',
               key: const Key('unlock'),

@@ -1436,10 +1436,8 @@ body:has(#dashboard-view[data-presentation]:not([hidden])) .review-shell {displa
 .remote-panel .remote-list.is-flat > li {grid-template-columns:minmax(0,1fr)}
 #access-view.remote-host {display:block;height:0;min-height:0;margin:0;padding:0;overflow:hidden}
 #access-view.remote-host > main,#access-view.remote-host > .toast {display:none}
-.remote-panel .remote-footnote {color:var(--k-on-surface-variant);font-size:var(--k-type-infoLabel-size);line-height:var(--k-type-infoLabel-height)}
 #access-view .vault-row .identity {justify-items:start;align-items:flex-start;gap:var(--k-space-xs)}
 #access-view .vault-row .identity strong {max-width:100%}
-#access-view .local-key-note {margin:var(--k-space-xs) 0 0;color:var(--k-on-surface-variant);font-size:var(--k-type-infoLabel-size);line-height:var(--k-type-infoLabel-height);text-align:start}
 #access-view .recovery-panel.is-remote {--recovery-container:var(--k-orange-c);--recovery-ink:var(--k-on-orange-c);--recovery-accent:var(--k-orange)}
 .remote-panel {box-sizing:border-box;width:min(var(--k-layout-dialogMax),calc(100vw - 2 * var(--k-space-lg)));max-width:none;max-height:calc(100dvh - 2 * var(--k-space-lg));padding:0;overflow:hidden;border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-dialog);background:var(--k-surface);color:var(--k-on-surface);box-shadow:var(--k-shadow-dialog) color-mix(in srgb,var(--k-material-shadow) var(--k-opacity-dialogShadow),transparent)}
 .remote-panel[open] {display:flex;flex-direction:column}
@@ -2259,7 +2257,6 @@ h1, h2, h3, h4, p { margin: 0; }
 .remote-settings-copy {display:flex;align-items:center;gap:var(--k-space-sm);min-width:0;background:var(--container);border-radius:var(--radius-sm,10px);padding:6px 8px 6px 12px}
 .remote-settings-copy code {font-family:monospace;font-size:13px;color:var(--on-surface-variant);user-select:all;overflow-wrap:anywhere;flex:1;min-width:0}
 .remote-settings-copy button {flex:none;min-width:var(--target);padding:var(--k-space-sm)}
-.remote-settings-hint {margin:0;color:var(--on-surface-variant);font-size:12px;line-height:1.45}
 .remote-conn-rows {display:grid}
 .remote-conn + .remote-conn {border-top:var(--k-stroke-border) solid var(--rule)}
 .remote-conn .row {border-radius:12px}
@@ -2275,7 +2272,8 @@ h1, h2, h3, h4, p { margin: 0; }
 .remote-conn-item:hover {background:var(--hover)}
 .remote-conn-item.is-danger {color:var(--k-error)}
 .remote-conn-item .glyph {width:16px;height:16px}
-.remote-conn-empty .copy small {white-space:normal}
+.remote-settings-summary .copy {flex:1;min-width:0}
+.remote-settings-summary .copy small {overflow-wrap:anywhere}
 .remote-conn-actions {margin-top:var(--k-space-sm)}
 .remote-settings-actions {display:flex;flex-wrap:wrap;gap:var(--k-space-related)}
 .remote-settings-primary {min-height:var(--target);padding:var(--k-space-sm) var(--k-space-lg);border:0;border-radius:var(--k-radius-pill);background:var(--primary);color:var(--on-primary);font:inherit;font-weight:var(--k-type-weight-medium)}
@@ -3805,7 +3803,6 @@ const vaultInfo = (() => {
             <svg class="ico" aria-hidden="true"><use href="#icon-remove-circle"/></svg>
           </button>
         </div>
-        <p class="local-key-note" id="local-key-note" hidden>密钥文件只从本机选择。</p>
         <p class="field-error" role="status" id="keyfile-error" hidden></p>
         <button class="primary" type="submit" id="unlock">解锁</button>
         <button class="secondary" type="button" id="quick-unlock" hidden><svg class="ico" aria-hidden="true"><use href="#icon-fingerprint"/></svg>使用 Touch ID 解锁</button>
@@ -3865,7 +3862,6 @@ const vaultInfo = (() => {
   </header>
   <div class="remote-body">
     <div id="remote-connections-page" class="remote-section">
-      <p class="remote-intro" id="remote-providers-intro" hidden>选择一个远端服务开始连接</p>
       <div class="remote-status" id="remote-dropbox-status" role="status" hidden></div>
       <div class="remote-group" id="remote-connected-group" hidden>
         <ul class="remote-list is-flat" id="remote-connections" aria-label="远端连接"></ul>
@@ -3907,7 +3903,6 @@ const vaultInfo = (() => {
         <button class="remote-primary" type="submit" id="remote-webdav-submit" aria-live="polite">连接并浏览</button>
         <button class="remote-secondary" type="button" id="remote-webdav-cancel">取消</button>
       </div>
-      <p class="remote-footnote" id="remote-webdav-footnote" hidden>如需连接 Dropbox，请先在「设置 → 远端存储」开启。</p>
     </form>
   </div>
 </dialog>
@@ -4267,14 +4262,12 @@ function remoteManagerRender() {
   });
   $('remote-connected-group').hidden=!listing;
   $('remote-provider-group').hidden=!providers;
-  $('remote-providers-intro').hidden=!providers;
   $('remote-connections-page').hidden=form;$('remote-webdav-form').hidden=!form;
   $('remote-manager-back').hidden=!(form && remoteBackPage);
   $('remote-manager-back').setAttribute('aria-label','返回');
   $('remote-name-field').hidden=$('remote-url-field').hidden=reauth;
   $('remote-webdav-identity').hidden = !reauth;
   $('remote-webdav-heading').textContent = remoteReauth?.connection.display_name || '';
-  $('remote-webdav-footnote').hidden = !(page==='webdav' && remoteContext==='access' && !dropboxEnabled());
   $('remote-manager-title').textContent=reauth || (authPage && remoteReauth)?'重新授权':authPage?'连接 Dropbox':form?'添加 WebDAV':page==='providers' && remoteCreateOrigin?'添加远端连接':'打开远端密码库';
   $('remote-webdav-submit').textContent=reauth?'更新授权':remoteContext==='settings'?'添加连接':'连接并浏览';
   for(const id of ['remote-connect-dropbox','remote-add-webdav'])$(id).disabled=remoteAuthorization;
@@ -4843,7 +4836,6 @@ function render() {
   $('quick-unlock').hidden = !locked || !canQuickUnlock();
   $('quick-unlock').disabled = disabled || Boolean(needsMaster());
   $('keyfile-choice').hidden = !(locked || candidate) || !current;
-  $('local-key-note').hidden = Boolean(recovery) || !locked || !current || !current.source_kind || current.source_kind === 'Local';
   const failedKey = !recovery && Boolean((locked || candidate) && current?.keyfileUnreadable);
   $('keyfile-error').hidden = !failedKey;
   $('keyfile-error').textContent = failedKey ? keyfileFailure : '';
@@ -10424,7 +10416,7 @@ const Panels = (() => {
   let publishingRemote=false;
   const escapeRemote=value=>String(value).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
   const dropboxWorkspaceUnlocked=()=>window.reviewWorkspace?.locked===false && window.reviewWorkspace.source_kind==='Dropbox';
-  const dropboxDisableNote='请先锁定当前 Dropbox 密码库后再关闭。';
+  const dropboxDisableNote='请先锁定当前 Dropbox 密码库';
   let remoteMenuId=null;
   const remoteProviderName={WebDav:'WebDAV',Dropbox:'Dropbox'};
   function connectionRow({id,kind,display_name}) {
@@ -10437,9 +10429,9 @@ const Panels = (() => {
   }
   function connectionsSection(dropboxEnabled) {
     const connections=window.reviewRemoteConnections?.list() ?? [];
-    const rows=connections.length?connections.map(connectionRow).join(''):'<div class="row remote-conn-empty"><span class="copy"><small>还没有连接。添加后，可在库选择器中打开远端密码库。</small></span></div>';
+    const rows=connections.map(connectionRow).join('');
     const actions=`<div class="diagnostics-actions remote-conn-actions"><button type="button" class="time-trigger" data-remote-conn="add-webdav" data-focus="remote-add-webdav"><span class="time-face">添加 WebDAV</span></button>${dropboxEnabled?'<button type="button" class="time-trigger" data-remote-conn="connect-dropbox" data-focus="remote-connect-dropbox"><span class="time-face">连接 Dropbox</span></button>':''}</div>`;
-    return `<h4>已连接</h4><div class="rows remote-conn-rows">${rows}</div>${actions}`;
+    return `<h4>已连接</h4>${rows?`<div class="rows remote-conn-rows">${rows}</div>`:''}${actions}`;
   }
   function closeRemoteMenu() {
     if(!remoteMenuId)return;
@@ -10461,14 +10453,16 @@ const Panels = (() => {
   }
   window.reviewRemoteConnections?.subscribe(()=>{remoteMenuId=null;if(!settingsView.hidden)render({focus:'remote-add-webdav'});});
   function remoteDetail() {
-    const {dropboxEnabled}=window.reviewRemoteConfig.read();
-    const expanded=dropboxEnabled || remoteDraft.editing;
+    const {dropboxEnabled,dropboxAppKey}=window.reviewRemoteConfig.read();
+    const expanded=remoteDraft.editing;
     const cannotDisable=dropboxEnabled && dropboxWorkspaceUnlocked();
-    return `${connectionsSection(dropboxEnabled)}<h4>Dropbox</h4><div class="rows">${switchRow('dropbox-enabled','开启 Dropbox 支持',dropboxEnabled,cannotDisable?dropboxDisableNote:'',cannotDisable)}</div>${expanded?`
+    const keySummary=dropboxAppKey.length>8?`${dropboxAppKey.slice(0,4)}…${dropboxAppKey.slice(-4)}`:dropboxAppKey;
+    const summary=dropboxEnabled && !expanded?`<div class="row remote-settings-summary"><span class="copy"><b>App Key</b><small>${escapeRemote(keySummary)}</small></span>${button('remote-action','edit','修改','time-trigger')}</div>`:'';
+    return `${connectionsSection(dropboxEnabled)}<h4>Dropbox</h4><div class="rows">${switchRow('dropbox-enabled','开启 Dropbox 支持',dropboxEnabled,cannotDisable?dropboxDisableNote:'',cannotDisable)}${summary}</div>${expanded?`
       <form class="remote-settings-form" id="settings-remote-form" novalidate autocomplete="off">
         <div class="remote-settings-field"><label for="settings-dropbox-app-key">App Key</label><input id="settings-dropbox-app-key" data-focus="remote-app-key" type="text" value="${escapeRemote(remoteDraft.key)}" required autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid="${Boolean(remoteDraft.error)}" aria-describedby="settings-dropbox-key-error"><p id="settings-dropbox-key-error" class="remote-settings-error" role="alert">${remoteDraft.error}</p></div>
-        <div class="remote-settings-field"><span class="remote-settings-label" id="settings-dropbox-callback-label">回调地址</span><div class="remote-settings-copy" aria-labelledby="settings-dropbox-callback-label"><code id="settings-dropbox-callback">keelune://auth/dropbox</code><button type="button" class="time-trigger" data-remote-action="copy" data-focus="remote-copy" aria-label="复制回调地址">${icon('copy')}</button></div><p class="remote-settings-hint">请添加到 Dropbox 应用后台的 Redirect URIs。</p></div>
-        <div class="remote-settings-actions"><button type="submit" class="remote-settings-primary" data-focus="remote-save">${dropboxEnabled?'保存':'保存并开启'}</button>${!dropboxEnabled?button('remote-action','cancel','取消','time-trigger'):''}</div>
+        <div class="remote-settings-field"><span class="remote-settings-label" id="settings-dropbox-callback-label">Redirect URI</span><div class="remote-settings-copy" aria-labelledby="settings-dropbox-callback-label"><code id="settings-dropbox-callback">keelune://auth/dropbox</code><button type="button" class="time-trigger" data-remote-action="copy" data-focus="remote-copy" aria-label="复制 Redirect URI">${icon('copy')}</button></div></div>
+        <div class="remote-settings-actions"><button type="submit" class="remote-settings-primary" data-focus="remote-save">${dropboxEnabled?'保存':'保存并开启'}</button>${button('remote-action','cancel','取消','time-trigger')}</div>
       </form>`:''}<p class="remote-settings-feedback" role="status">${remoteDraft.receipt}</p>`;
   }
   function publishRemote(next) {
@@ -10479,7 +10473,7 @@ const Panels = (() => {
     const config=window.reviewRemoteConfig.read();
     remoteDraft.receipt='';
     if(action==='dropbox-enabled') {
-      if(config.dropboxEnabled && dropboxWorkspaceUnlocked()) {render({focus:'remote-save'});return;}
+      if(config.dropboxEnabled && dropboxWorkspaceUnlocked()) {render({focus:'switch-dropbox-enabled'});return;}
       if(config.dropboxEnabled) {
         publishRemote({dropboxEnabled:false});remoteDraft.editing=false;remoteDraft.key=config.dropboxAppKey;remoteDraft.error='';
         render({focus:'switch-dropbox-enabled'});
@@ -10487,8 +10481,10 @@ const Panels = (() => {
         remoteDraft.editing=!remoteDraft.editing;remoteDraft.key=config.dropboxAppKey;remoteDraft.error='';
         render({focus:remoteDraft.editing?'remote-app-key':'switch-dropbox-enabled'});
       }
+    } else if(action==='edit') {
+      remoteDraft.editing=true;remoteDraft.key=config.dropboxAppKey;remoteDraft.error='';render({focus:'remote-app-key'});
     } else if(action==='cancel') {
-      remoteDraft.editing=false;remoteDraft.key=config.dropboxAppKey;remoteDraft.error='';render({focus:'switch-dropbox-enabled'});
+      remoteDraft.editing=false;remoteDraft.key=config.dropboxAppKey;remoteDraft.error='';render({focus:config.dropboxEnabled?'remote-action-edit':'switch-dropbox-enabled'});
     }
   }
   shell.addEventListener('input',event=>{
@@ -10501,15 +10497,15 @@ const Panels = (() => {
     if(event.target.id!=='settings-remote-form')return;
     event.preventDefault();const key=remoteDraft.key.trim();
     if(!key) {remoteDraft.error='请输入 App Key。';render({focus:'remote-app-key'});return;}
-    publishRemote({dropboxEnabled:true,dropboxAppKey:key});remoteDraft.key=key;remoteDraft.editing=false;remoteDraft.error='';remoteDraft.receipt='已保存 Dropbox 配置。';render({focus:'remote-save'});
+    publishRemote({dropboxEnabled:true,dropboxAppKey:key});remoteDraft.key=key;remoteDraft.editing=false;remoteDraft.error='';remoteDraft.receipt='已保存 Dropbox 配置。';render({focus:'remote-action-edit'});
   });
   async function copyRemoteCallback(button) {
     button.disabled=true;remoteDraft.receipt='';
     try {
       if(!navigator.clipboard?.writeText)throw new Error('ClipboardUnavailable');
       await navigator.clipboard.writeText('keelune://auth/dropbox');
-      remoteDraft.receipt='已复制回调地址。';
-    } catch {remoteDraft.receipt='无法复制回调地址。请手动复制。';}
+      remoteDraft.receipt='已复制 Redirect URI。';
+    } catch {remoteDraft.receipt='无法复制 Redirect URI。请手动复制。';}
     finally {if(button.isConnected) {button.disabled=false;shell.querySelector('.remote-settings-feedback').textContent=remoteDraft.receipt;}}
   }
   window.reviewRemoteConfig.subscribe(config=>{

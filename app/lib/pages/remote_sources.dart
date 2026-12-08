@@ -734,16 +734,6 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
             ],
           )
         else ...[
-          Padding(
-            padding: const EdgeInsets.only(bottom: KSpace.sm),
-            child: Text(
-              '选择一个远端服务开始连接',
-              style: ui.style(
-                ui.type.caption,
-                color: ui.colors.onSurfaceVariant,
-              ),
-            ),
-          ),
           KRemoteGroup(
             children: [
               if (dropboxEnabled)
@@ -972,15 +962,6 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
           layout: KButtonLayout.form,
           onPressed: _busy ? null : _cancelWebdav,
         ),
-        if (!_reauthorizing && !appSettings().dropboxEnabled) ...[
-          const SizedBox(height: KSpace.md),
-          Text(
-            '如需连接 Dropbox，请先在「设置 → 远端存储」开启。',
-            key: const Key('webdav-dropbox-hint'),
-            textAlign: TextAlign.center,
-            style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
-          ),
-        ],
       ],
     );
   }
