@@ -1,3 +1,5 @@
+import 'package:keelune/src/rust/api/remote.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart'
@@ -91,6 +93,7 @@ void main() {
     addTearDown(t.view.reset);
 
     const row = VaultSummary(
+      sourceKind: VaultSourceKindView.local,
       id: 'vault-1',
       displayName: '个人密码库',
       fileName: 'vault.kdbx',
@@ -154,6 +157,7 @@ void main() {
     addTearDown(t.view.reset);
 
     const row = VaultSummary(
+      sourceKind: VaultSourceKindView.local,
       id: 'vault-1',
       displayName: '个人密码库',
       fileName: 'vault.kdbx',
@@ -764,6 +768,7 @@ void main() {
       addTearDown(t.view.reset);
 
       const row = VaultSummary(
+        sourceKind: VaultSourceKindView.local,
         id: 'vault-1',
         displayName: '个人密码库',
         fileName: 'vault.kdbx',
@@ -889,6 +894,7 @@ void main() {
       addTearDown(t.view.reset);
 
       const row = VaultSummary(
+        sourceKind: VaultSourceKindView.local,
         id: 'vault-1',
         displayName: '个人密码库',
         fileName: 'vault.kdbx',

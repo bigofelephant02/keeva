@@ -1,3 +1,5 @@
+import 'package:keelune/src/rust/api/remote.dart';
+
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -62,6 +64,7 @@ void main() {
     final host = t.widget<AppShell>(find.byType(AppShell)).host;
     final previous = api.target!;
     api.target = VaultSummary(
+      sourceKind: VaultSourceKindView.local,
       id: previous.id,
       displayName: '合成改名',
       fileName: previous.fileName,

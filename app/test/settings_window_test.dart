@@ -1,3 +1,5 @@
+import 'package:keelune/src/rust/api/remote.dart';
+
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -112,6 +114,7 @@ void main() {
   void unlockFixture() {
     api.phase = AccessPhase.unlocked;
     api.target = const VaultSummary(
+      sourceKind: VaultSourceKindView.local,
       id: 'synthetic',
       displayName: 'Synthetic',
       fileName: 's.kdbx',
@@ -189,6 +192,7 @@ void main() {
   testWidgets('设置操作完成前，Esc 保留设置窗口', (t) async {
     api.phase = AccessPhase.unlocked;
     api.target = const VaultSummary(
+      sourceKind: VaultSourceKindView.local,
       id: 's',
       displayName: 'Synthetic',
       fileName: 's.kdbx',

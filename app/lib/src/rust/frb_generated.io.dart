@@ -8,6 +8,7 @@ import 'api/autofill.dart';
 import 'api/diagnostics.dart';
 import 'api/generator.dart';
 import 'api/menu.dart';
+import 'api/remote.dart';
 import 'api/session.dart';
 import 'api/totp.dart';
 import 'api/vault.dart';
@@ -200,6 +201,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RemoteBrowseView dco_decode_box_autoadd_remote_browse_view(dynamic raw);
+
+  @protected
   ReplyView dco_decode_box_autoadd_reply_view(dynamic raw);
 
   @protected
@@ -321,6 +325,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ColorStyleView dco_decode_color_style_view(dynamic raw);
+
+  @protected
+  ConnectionKindView dco_decode_connection_kind_view(dynamic raw);
+
+  @protected
+  ConnectionSummaryView dco_decode_connection_summary_view(dynamic raw);
 
   @protected
   CreatedFileView dco_decode_created_file_view(dynamic raw);
@@ -493,6 +503,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<BrowseEntryView> dco_decode_list_browse_entry_view(dynamic raw);
 
   @protected
+  List<ConnectionSummaryView> dco_decode_list_connection_summary_view(
+    dynamic raw,
+  );
+
+  @protected
   List<DraftAttachmentView> dco_decode_list_draft_attachment_view(dynamic raw);
 
   @protected
@@ -528,6 +543,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  List<RemoteEntryView> dco_decode_list_remote_entry_view(dynamic raw);
 
   @protected
   List<StatusItemActionView> dco_decode_list_status_item_action_view(
@@ -664,6 +682,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RemoteBrowseView? dco_decode_opt_box_autoadd_remote_browse_view(dynamic raw);
+
+  @protected
   SaveBlockKindView? dco_decode_opt_box_autoadd_save_block_kind_view(
     dynamic raw,
   );
@@ -740,6 +761,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   QuickUnlockErrorView dco_decode_quick_unlock_error_view(dynamic raw);
+
+  @protected
+  RemoteBrowseView dco_decode_remote_browse_view(dynamic raw);
+
+  @protected
+  RemoteEntryKindView dco_decode_remote_entry_kind_view(dynamic raw);
+
+  @protected
+  RemoteEntryView dco_decode_remote_entry_view(dynamic raw);
+
+  @protected
+  RemoteErrorView dco_decode_remote_error_view(dynamic raw);
 
   @protected
   ReplyView dco_decode_reply_view(dynamic raw);
@@ -865,6 +898,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void dco_decode_unit(dynamic raw);
+
+  @protected
+  VaultSourceKindView dco_decode_vault_source_kind_view(dynamic raw);
 
   @protected
   VaultSummary dco_decode_vault_summary(dynamic raw);
@@ -1133,6 +1169,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RemoteBrowseView sse_decode_box_autoadd_remote_browse_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ReplyView sse_decode_box_autoadd_reply_view(SseDeserializer deserializer);
 
   @protected
@@ -1294,6 +1335,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ColorStyleView sse_decode_color_style_view(SseDeserializer deserializer);
+
+  @protected
+  ConnectionKindView sse_decode_connection_kind_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ConnectionSummaryView sse_decode_connection_summary_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   CreatedFileView sse_decode_created_file_view(SseDeserializer deserializer);
@@ -1514,6 +1565,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<ConnectionSummaryView> sse_decode_list_connection_summary_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<DraftAttachmentView> sse_decode_list_draft_attachment_view(
     SseDeserializer deserializer,
   );
@@ -1559,6 +1615,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  List<RemoteEntryView> sse_decode_list_remote_entry_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<StatusItemActionView> sse_decode_list_status_item_action_view(
@@ -1725,6 +1786,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RemoteBrowseView? sse_decode_opt_box_autoadd_remote_browse_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   SaveBlockKindView? sse_decode_opt_box_autoadd_save_block_kind_view(
     SseDeserializer deserializer,
   );
@@ -1821,6 +1887,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   QuickUnlockErrorView sse_decode_quick_unlock_error_view(
     SseDeserializer deserializer,
   );
+
+  @protected
+  RemoteBrowseView sse_decode_remote_browse_view(SseDeserializer deserializer);
+
+  @protected
+  RemoteEntryKindView sse_decode_remote_entry_kind_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  RemoteEntryView sse_decode_remote_entry_view(SseDeserializer deserializer);
+
+  @protected
+  RemoteErrorView sse_decode_remote_error_view(SseDeserializer deserializer);
 
   @protected
   ReplyView sse_decode_reply_view(SseDeserializer deserializer);
@@ -1986,6 +2066,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_decode_unit(SseDeserializer deserializer);
+
+  @protected
+  VaultSourceKindView sse_decode_vault_source_kind_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   VaultSummary sse_decode_vault_summary(SseDeserializer deserializer);
@@ -2325,6 +2410,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_remote_browse_view(
+    RemoteBrowseView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_reply_view(
     ReplyView self,
     SseSerializer serializer,
@@ -2531,6 +2622,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_color_style_view(
     ColorStyleView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_connection_kind_view(
+    ConnectionKindView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_connection_summary_view(
+    ConnectionSummaryView self,
     SseSerializer serializer,
   );
 
@@ -2808,6 +2911,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_connection_summary_view(
+    List<ConnectionSummaryView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_draft_attachment_view(
     List<DraftAttachmentView> self,
     SseSerializer serializer,
@@ -2867,6 +2976,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_remote_entry_view(
+    List<RemoteEntryView> self,
     SseSerializer serializer,
   );
 
@@ -3075,6 +3190,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_remote_browse_view(
+    RemoteBrowseView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_save_block_kind_view(
     SaveBlockKindView? self,
     SseSerializer serializer,
@@ -3185,6 +3306,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_quick_unlock_error_view(
     QuickUnlockErrorView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_remote_browse_view(
+    RemoteBrowseView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_remote_entry_kind_view(
+    RemoteEntryKindView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_remote_entry_view(
+    RemoteEntryView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_remote_error_view(
+    RemoteErrorView self,
     SseSerializer serializer,
   );
 
@@ -3388,6 +3533,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_vault_source_kind_view(
+    VaultSourceKindView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_vault_summary(VaultSummary self, SseSerializer serializer);

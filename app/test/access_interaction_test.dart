@@ -1,3 +1,4 @@
+import 'package:keelune/src/rust/api/remote.dart';
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
 // Flutter 交互测试（docs/testing.md §2）：欢迎页与解锁页。
@@ -47,6 +48,7 @@ VaultSummary _v(
   bool readOnly = false,
   UnavailableReasonView? reason,
 }) => VaultSummary(
+  sourceKind: VaultSourceKindView.local,
   id: ref,
   displayName: 'Vault $ref',
   fileName: '$ref.kdbx',
@@ -1032,6 +1034,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final noDir = VaultSummary(
+      sourceKind: VaultSourceKindView.local,
       id: 'b',
       displayName: 'Vault b',
       fileName: 'b.kdbx',
@@ -1083,6 +1086,7 @@ void main() {
   testWidgets('ⓘ 版本未知时标为未知', (tester) async {
     await pump(tester, [
       const VaultSummary(
+        sourceKind: VaultSourceKindView.local,
         id: 'u',
         displayName: 'Vault u',
         fileName: 'u.kdbx',

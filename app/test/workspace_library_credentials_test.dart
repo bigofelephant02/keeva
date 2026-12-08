@@ -1,3 +1,5 @@
+import 'package:keelune/src/rust/api/remote.dart';
+
 import 'dart:async';
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
@@ -143,6 +145,7 @@ void main() {
     final name = '${'synthetic-' * 15}fixture.keyx';
     final vault = api.target!;
     api.target = VaultSummary(
+      sourceKind: VaultSourceKindView.local,
       id: vault.id,
       fileName: vault.fileName,
       directory: vault.directory,

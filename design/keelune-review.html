@@ -1427,6 +1427,92 @@ body:has(#dashboard-view[data-presentation]:not([hidden])) .review-shell {displa
  .recovery-copy p{margin:2px 0 0;font-size:13px;line-height:18px;color:color-mix(in srgb,var(--recovery-ink) 84%,transparent)}
  .recovery-actions{margin-top:var(--k-space-lg)}
 }
+/* Remote sources use the same semantic roles, task panel and confirmation tokens.
+   Synthetic projections only. No URL requests, credential storage or version comparison. */
+.source-badge {display:inline-flex;align-items:center;gap:var(--k-space-xs);max-width:100%;padding:var(--k-control-chipPadV) var(--k-control-chipPadH);border-radius:var(--k-radius-chip);background:var(--k-neutral-c);color:var(--k-on-neutral-c);font-size:var(--k-type-infoLabel-size);line-height:var(--k-type-infoLabel-height);font-weight:var(--k-type-weight-medium);overflow-wrap:anywhere}
+.source-badge[data-source=WebDav] {background:var(--k-blue-c);color:var(--k-on-blue-c)}
+.source-badge[data-source=Dropbox] {background:var(--k-teal-c);color:var(--k-on-teal-c)}
+.source-badge[data-mode=OfflineCache] {background:var(--k-orange-c);color:var(--k-on-orange-c)}
+#access-source {display:flex;justify-content:center;flex-wrap:wrap;gap:var(--k-space-xs);margin-top:var(--k-space-sm)}
+#access-view .vault-row .identity {align-items:flex-start;gap:var(--k-space-xs)}
+#access-view .remote-entry {display:flex;justify-content:center;margin-top:var(--k-space-lg)}
+#access-view .remote-entry button {width:auto;min-height:var(--review-hit);padding:var(--k-control-buttonPadV) var(--k-control-buttonPadH);background:transparent;color:var(--k-primary)}
+#access-view .remote-entry button:hover:not(:disabled) {background:var(--k-primary-container);color:var(--k-on-primary-container)}
+#access-view .local-key-note {margin:var(--k-space-xs) 0 0;color:var(--k-on-surface-variant);font-size:var(--k-type-infoLabel-size);line-height:var(--k-type-infoLabel-height);text-align:start}
+#access-view .recovery-panel.is-remote {--recovery-container:var(--k-orange-c);--recovery-ink:var(--k-on-orange-c);--recovery-accent:var(--k-orange)}
+.remote-panel {box-sizing:border-box;width:min(var(--k-layout-dialogMax),calc(100vw - 2 * var(--k-space-lg)));max-width:none;max-height:calc(100dvh - 2 * var(--k-space-lg));padding:0;overflow:hidden;border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-dialog);background:var(--k-surface);color:var(--k-on-surface);box-shadow:var(--k-shadow-dialog) color-mix(in srgb,var(--k-material-shadow) var(--k-opacity-dialogShadow),transparent)}
+.remote-panel[open] {display:flex;flex-direction:column}
+.remote-panel::backdrop {background:var(--k-scrim)}
+.remote-panel * {box-sizing:border-box}
+.remote-panel .remote-panel-head {display:flex;align-items:center;gap:var(--k-space-sm);padding:var(--k-space-lg);border-bottom:var(--k-stroke-border) solid var(--k-outline);flex:none}
+.remote-panel h2 {flex:1;min-width:0;margin:0;font-size:var(--k-type-workspaceHeading-size);line-height:var(--k-type-workspaceHeading-height);font-weight:var(--k-type-workspaceHeading-weight);overflow-wrap:anywhere}
+.remote-panel .remote-body {overflow:auto;overscroll-behavior:contain;min-height:0;padding:var(--k-space-lg)}
+.remote-panel button {display:inline-flex;align-items:center;justify-content:center;gap:var(--k-space-sm);min-height:var(--review-hit);max-width:100%;padding:var(--k-control-buttonPadV) var(--k-control-buttonPadH);border:0;border-radius:var(--k-radius-control);background:var(--k-container-high);color:var(--k-on-surface);font:inherit;cursor:pointer}
+.remote-panel button:hover:enabled {background:var(--k-hover)}
+.remote-panel :is(button,input):focus-visible {outline:var(--k-stroke-focus) solid var(--k-primary);outline-offset:2px}
+.remote-panel button:disabled {opacity:var(--k-opacity-disabled);cursor:default}
+.remote-panel .remote-icon {flex:none;width:var(--review-hit);padding:0;background:transparent;color:var(--k-on-surface-variant)}
+.remote-panel svg {flex:none;width:var(--k-icon-md);height:var(--k-icon-md);fill:none;stroke:currentColor;stroke-width:var(--k-icon-stroke);stroke-linecap:round;stroke-linejoin:round}
+.remote-panel .remote-primary {background:var(--k-primary);color:var(--k-on-primary)}
+.remote-panel .remote-primary:hover:enabled {background:var(--k-primary);color:var(--k-on-primary)}
+.remote-panel .remote-tonal {background:var(--k-primary-container);color:var(--k-on-primary-container)}
+.remote-panel .remote-danger {color:var(--k-error);background:transparent}
+.remote-panel .remote-actions {display:flex;flex-wrap:wrap;gap:var(--k-space-sm);padding:var(--k-space-lg);border-top:var(--k-stroke-border) solid var(--k-outline);flex:none}
+.remote-panel .remote-actions button {flex:1 1 auto}
+.remote-panel p {margin:0;color:var(--k-on-surface-variant);font-size:var(--k-type-infoValue-size);line-height:var(--k-type-infoValue-height);overflow-wrap:anywhere}
+.remote-panel .remote-list {display:grid;gap:var(--k-space-xs);margin:0;padding:0;list-style:none}
+.remote-panel .remote-list > li {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--k-space-xs);align-items:center}
+.remote-panel .remote-row {justify-content:flex-start;width:100%;min-height:var(--k-control-row);text-align:start;background:transparent}
+.remote-panel .remote-row:hover:enabled {background:var(--k-hover)}
+.remote-panel .remote-row-copy {min-width:0;display:grid;gap:var(--k-space-xs);justify-items:start}
+.remote-panel .remote-row-copy strong {font-size:var(--k-type-infoValue-size);font-weight:var(--k-type-weight-medium);overflow-wrap:anywhere}
+.remote-panel .remote-row-copy small {color:var(--k-on-surface-variant);font-size:var(--k-type-infoLabel-size);line-height:var(--k-type-infoLabel-height)}
+.remote-panel .remote-mark {display:grid;place-items:center;width:var(--k-icon-entrySlot);height:var(--k-icon-entrySlot);border-radius:var(--k-radius-navigationMark);background:var(--k-neutral-c);color:var(--k-on-neutral-c);flex:none}
+.remote-panel .remote-mark[data-kind=Folder] {background:var(--k-orange-c);color:var(--k-on-orange-c)}
+.remote-panel .remote-mark[data-kind=Vault] {background:var(--k-blue-c);color:var(--k-on-blue-c)}
+.remote-panel .remote-status {display:grid;gap:var(--k-space-md);padding:var(--k-space-lg);margin-bottom:var(--k-space-md);border-radius:var(--k-radius-notice);background:var(--k-orange-c);color:var(--k-on-orange-c)}
+.remote-panel .remote-status p {color:inherit}
+.remote-panel .remote-error {margin-top:var(--k-space-xs);color:var(--k-error);font-size:var(--k-type-infoLabel-size);line-height:var(--k-type-infoLabel-height)}
+.remote-panel .remote-error:empty {display:none}
+.remote-panel .remote-form {display:grid;gap:var(--k-space-fieldGap)}
+.remote-panel .remote-field {display:grid;gap:var(--k-space-labelField);min-width:0}
+.remote-panel label {font-size:var(--k-type-infoValue-size);font-weight:var(--k-type-weight-medium)}
+.remote-panel input {width:100%;min-width:0;min-height:max(var(--k-control-field),var(--review-hit));padding:var(--k-control-fieldPadV) var(--k-control-fieldPadH);border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-control);background:var(--k-container);color:var(--k-on-surface);font:inherit}
+.remote-panel input[aria-invalid=true] {border-color:var(--k-error)}
+.remote-panel .remote-form .remote-primary {width:100%}
+.remote-panel .remote-breadcrumbs {display:flex;align-items:center;flex-wrap:wrap;gap:var(--k-space-xs);margin-bottom:var(--k-space-md)}
+.remote-panel .remote-breadcrumbs button {padding-inline:var(--k-space-sm);background:transparent;color:var(--k-primary);overflow-wrap:anywhere;text-align:start}
+.remote-panel .remote-breadcrumbs [aria-current=page] {color:var(--k-on-surface)}
+.remote-panel .remote-empty {padding:var(--k-space-xl) var(--k-space-sm);text-align:center}
+#remote-delete .remote-panel-head {padding:var(--k-confirm-inset) var(--k-confirm-inset) 0;border:0}
+#remote-delete .remote-body {display:grid;gap:var(--k-space-md);padding:var(--k-space-lg) var(--k-confirm-inset)}
+#remote-delete .remote-actions {gap:var(--k-confirm-actionGap);padding:0 var(--k-confirm-inset) var(--k-confirm-inset);border:0}
+#remote-delete .remote-actions button {min-height:var(--k-confirm-actionHeight);font-size:var(--k-confirm-actionSize);line-height:var(--k-confirm-actionLine);font-weight:var(--k-confirm-actionWeight);border-radius:var(--k-radius-pill)}
+#remote-delete h2 {font-size:var(--k-confirm-titleSize);line-height:var(--k-confirm-titleLine);font-weight:var(--k-confirm-titleWeight)}
+#remote-delete .remote-confirm {background:var(--k-error);color:var(--k-on-error)}
+#remote-delete .remote-confirm:hover:enabled {background:var(--k-error);color:var(--k-on-error)}
+#workspace-source {display:flex;flex-wrap:wrap;gap:var(--k-space-xs);margin-top:var(--k-space-xs)}
+#dashboard-view .rail #workspace-source {display:none}
+#offline-banner {display:flex;align-items:flex-start;gap:var(--k-space-sm);margin:0;padding:var(--k-space-sm) var(--k-space-lg);border-bottom:var(--k-stroke-border) solid var(--k-outline);background:var(--k-orange-c);color:var(--k-on-orange-c);font-size:var(--k-type-infoValue-size);line-height:var(--k-type-infoValue-height)}
+#offline-banner svg {flex:none;width:var(--k-icon-md);height:var(--k-icon-md);fill:none;stroke:currentColor;stroke-width:var(--k-icon-stroke)}
+#vault-info-panel .source-badge {font-size:var(--k-type-infoLabel-size)}
+body[data-liquid=high]:not([data-contrast=high]) .remote-panel {background:color-mix(in srgb,var(--k-surface) var(--k-liquid-dialog),transparent);backdrop-filter:blur(var(--k-liquid-dialogBlur));border-radius:var(--k-radius-liquidDialog);box-shadow:var(--k-shadow-liquidDialog) color-mix(in srgb,var(--k-material-shadow) var(--k-opacity-liquidDialogShadow),transparent)}
+@media(max-width:599px) {
+  .remote-panel {position:fixed;inset:auto 0 max(var(--phone-safe-bottom,env(safe-area-inset-bottom,0px)),var(--keyboard-inset,0px));margin:0;width:100%;max-height:calc(90dvh - max(var(--phone-safe-bottom,env(safe-area-inset-bottom,0px)),var(--keyboard-inset,0px)));border-radius:var(--k-radius-sheet) var(--k-radius-sheet) 0 0}
+  .remote-panel::before {content:"";display:block;flex:none;width:var(--k-control-sheetHandle);height:var(--k-space-xs);margin:var(--k-space-sm) auto 0;border-radius:var(--k-radius-pill);background:var(--k-outline)}
+  #remote-delete {inset:0;margin:auto;width:min(var(--k-confirm-max),calc(100vw - 2 * var(--k-confirm-edge)));max-height:calc(100dvh - 2 * var(--k-confirm-edge));height:fit-content;border-radius:var(--k-radius-dialog)}
+  #remote-delete::before {display:none}
+  body[data-liquid=high]:not([data-contrast=high]) .remote-panel:not(#remote-delete) {border-radius:var(--k-radius-liquidSheet) var(--k-radius-liquidSheet) 0 0}
+}
+/* Match the existing 390px phone review fixture, even in a wide review viewport. */
+body[data-device=phone] .remote-panel:not(#remote-delete) {position:fixed;inset:auto 0 max(var(--phone-safe-bottom,env(safe-area-inset-bottom,0px)),var(--keyboard-inset,0px));margin:0 auto;width:min(100%,390px);max-height:calc(90dvh - max(var(--phone-safe-bottom,env(safe-area-inset-bottom,0px)),var(--keyboard-inset,0px)));border-radius:var(--k-radius-sheet) var(--k-radius-sheet) 0 0}
+body[data-device=phone] .remote-panel:not(#remote-delete)::before {content:"";display:block;flex:none;width:var(--k-control-sheetHandle);height:var(--k-space-xs);margin:var(--k-space-sm) auto 0;border-radius:var(--k-radius-pill);background:var(--k-outline)}
+body[data-device=phone][data-liquid=high]:not([data-contrast=high]) .remote-panel:not(#remote-delete) {border-radius:var(--k-radius-liquidSheet) var(--k-radius-liquidSheet) 0 0}
+body[data-device=phone] #remote-delete {width:min(var(--k-layout-authMax),calc(100vw - 2 * var(--k-confirm-edge)))}
+@media(forced-colors:active) {
+  .source-badge,.remote-panel .remote-mark,#offline-banner,.remote-panel .remote-status {border:var(--k-stroke-border) solid CanvasText;background:Canvas;color:CanvasText}
+  .remote-panel button:focus-visible {outline-color:Highlight}
+}
 /* Key picker: offline, opaque state layers derived from each paired container/foreground. */
 #access-view[data-theme-preset=ocean][data-theme=light]:not([data-contrast=high]) {--key-rest:#e0ecff;--key-hover:#d6e6ff;--key-press:#c6d8f5}
 #access-view[data-theme-preset=ocean][data-theme=dark]:not([data-contrast=high]) {--key-rest:#173977;--key-hover:#18428f;--key-press:#274f98}
@@ -3225,7 +3311,7 @@ Package: @iconify-json/hugeicons@1.2.36.
     <article>
       <h2>查看资料与选择动作</h2>
       <dl class="standard-rules">
-        <div><dt>库信息</dt><dd>从独立的信息按钮查看文件名、位置和 KDBX 版本。最近库与工作区使用同一信息浮窗。</dd></div>
+        <div><dt>库信息</dt><dd>从独立的信息按钮查看文件名、位置、KDBX 版本和来源。离线缓存标为只读。最近库与工作区使用同一信息浮窗。</dd></div>
         <div><dt>文件菜单</dt><dd>「设置」集中显示应用偏好。解锁后，设置中还会显示当前库的名称和选项。</dd></div>
         <div><dt>生成密码</dt><dd>独立工具的主动作是复制。编辑器的主动作是填入草稿。关闭面板不提交草稿。</dd></div>
         <div><dt>附件</dt><dd>在当前条目中预览受支持的文本和静态图片。长文本换行并滚动。图片居中，等比缩放。大附件仅显示大小提示和导出操作。H5 只模拟导出，不写入或下载文件。</dd></div>
@@ -3312,6 +3398,8 @@ Package: @iconify-json/hugeicons@1.2.36.
             <div class="vault-info-field"><dt>文件名</dt><dd id="vault-info-file"></dd></div>
             <div class="vault-info-field"><dt>所在目录</dt><dd id="vault-info-directory"></dd></div>
             <div class="vault-info-field version"><dt>格式版本</dt><dd id="vault-info-version"></dd></div>
+            <div class="vault-info-field"><dt>来源</dt><dd id="vault-info-source"></dd></div>
+            <div class="vault-info-field" id="vault-info-mode-field" hidden><dt>打开方式</dt><dd id="vault-info-mode"></dd></div>
           </dl>
         </section>
 <script>
@@ -3458,6 +3546,11 @@ const vaultInfo = (() => {
     get('directory').textContent = entry.path || '未知';
     get('version').textContent = entry.version ? 'KDBX ' + entry.version : '未知';
     get('version').toggleAttribute('data-unknown', !entry.version);
+    const source = document.createElement('span'); source.className = 'source-badge';
+    source.dataset.source = entry.source_kind || 'Local';
+    source.textContent = entry.source_label || '本机'; get('source').replaceChildren(source);
+    const offline = entry.source_mode === 'OfflineCache'; get('mode-field').hidden = !offline;
+    get('mode').textContent = offline ? '离线缓存 · 只读' : '';
     panel.showPopover();
     const rect = trigger.getBoundingClientRect();
     const width = panel.offsetWidth, height = panel.offsetHeight;
@@ -3520,6 +3613,23 @@ const vaultInfo = (() => {
         <option value="busy">解锁 · 处理中</option>
         <option value="long">同名同文件名 · 长路径</option>
         <option value="opened">解锁成功 · 只读</option>
+        <option value="remote-manager">远端 · 连接列表</option>
+        <option value="remote-webdav">远端 · 添加 WebDAV</option>
+        <option value="remote-webdav-invalid">远端 · WebDAV 地址校验失败</option>
+        <option value="remote-dropbox">远端 · Dropbox 未配置</option>
+        <option value="remote-authorizing">远端 · Dropbox 授权中</option>
+        <option value="remote-browser">远端 · 文件夹与密码库</option>
+        <option value="remote-browser-empty">远端 · 空文件夹</option>
+        <option value="remote-browser-auth">远端 · 浏览授权失效</option>
+        <option value="remote-browser-network">远端 · 浏览网络错误</option>
+        <option value="remote-auth-expired">远端 · 授权失效</option>
+        <option value="remote-reauth-webdav">远端 · WebDAV 重新授权</option>
+        <option value="remote-reauth-check">远端 · 更新授权后核对</option>
+        <option value="remote-reauth-dropbox">远端 · Dropbox 同连接授权</option>
+        <option value="remote-network">远端 · 网络不可用</option>
+        <option value="remote-offline">远端 · 离线缓存只读</option>
+        <option value="remote-delete">远端 · 删除连接确认</option>
+        <option value="remote-busy">远端 · 当前连接忙碌</option>
       </select><span class="review-value k-select-value" aria-hidden="true"></span><svg class="ico k-select-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-chevron"/></svg></span>
       </div>
       <div class="review-notes">
@@ -3552,6 +3662,7 @@ const vaultInfo = (() => {
         <div class="popover" id="history-menu" aria-label="最近打开的密码库" hidden></div>
 
       </div>
+      <div id="access-source" aria-label="密码库来源" hidden></div>
       <section class="recovery-panel" id="recovery-panel" aria-labelledby="heading" hidden>
         <div class="recovery-card">
           <span class="recovery-badge" id="recovery-badge"></span>
@@ -3565,6 +3676,8 @@ const vaultInfo = (() => {
           <button class="primary" type="button" id="retry-vault" data-action="retry">重试</button>
           <button class="secondary" type="button" id="reselect" data-action="reselect"><svg class="ico" aria-hidden="true"><use href="#icon-folder"/></svg>重新选择…</button>
           <button class="primary" type="button" id="replace-vault" data-action="open" hidden>打开其他密码库…</button>
+          <button class="primary" type="button" id="reauthorize-remote" hidden>重新授权</button>
+          <button class="secondary" type="button" id="open-offline-cache" hidden>以只读离线缓存打开</button>
         </div>
       </section>
       <p class="status-line" id="selection-status" role="status" hidden></p>
@@ -3584,6 +3697,7 @@ const vaultInfo = (() => {
             <svg class="ico" aria-hidden="true"><use href="#icon-remove-circle"/></svg>
           </button>
         </div>
+        <p class="local-key-note" id="local-key-note" hidden>密钥文件只从本机选择。</p>
         <p class="field-error" role="status" id="keyfile-error" hidden></p>
         <button class="primary" type="submit" id="unlock">解锁</button>
         <button class="secondary" type="button" id="quick-unlock" hidden><svg class="ico" aria-hidden="true"><use href="#icon-fingerprint"/></svg>使用 Touch ID 解锁</button>
@@ -3618,12 +3732,69 @@ const vaultInfo = (() => {
         <button class="primary" type="button" id="enter-workspace">进入工作区</button>
         <button class="neutral" type="button" data-action="lock">锁定密码库</button>
       </div>
+      <div class="remote-entry" id="remote-entry">
+        <button type="button" id="manage-remote" aria-haspopup="dialog" aria-controls="remote-manager"><svg class="ico" aria-hidden="true"><use href="#icon-globe"/></svg>远端密码库</button>
+      </div>
     </div>
     </div>
     <div class="phone-safe-area" aria-hidden="true"><i></i><span class="android-nav-buttons"><svg viewBox="0 0 24 24"><use href="#chrome-android-back"/></svg><svg viewBox="0 0 24 24"><use href="#chrome-android-home"/></svg><svg viewBox="0 0 24 24"><use href="#chrome-android-recents"/></svg></span></div>
   </section>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<!-- Remote task panels share the access page, theme and focus chain. All data is synthetic. -->
+<dialog id="remote-manager" class="remote-panel" aria-labelledby="remote-manager-title" data-remote-revision="remote-source-a-r1">
+  <header class="remote-panel-head">
+    <button type="button" id="remote-manager-back" class="remote-icon" aria-label="返回连接列表" hidden><svg aria-hidden="true"><use href="#icon-back"/></svg></button>
+    <h2 id="remote-manager-title">远端连接</h2>
+    <button type="button" id="remote-manager-close" class="remote-icon" aria-label="关闭远端连接"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
+  </header>
+  <div class="remote-body">
+    <div id="remote-connections-page">
+      <ul class="remote-list" id="remote-connections" aria-label="远端连接"></ul>
+      <p class="remote-empty" id="remote-connections-empty" hidden>暂无远端连接</p>
+      <div class="remote-status" id="remote-dropbox-status" role="status" hidden></div>
+    </div>
+    <form class="remote-form" id="remote-webdav-form" novalidate autocomplete="off" hidden>
+      <p id="remote-webdav-connection" hidden></p>
+      <div class="remote-field" id="remote-name-field"><label for="remote-name">连接名称</label><input id="remote-name" type="text" autocomplete="off" aria-describedby="remote-name-error"><p class="remote-error" id="remote-name-error" aria-live="polite"></p></div>
+      <div class="remote-field" id="remote-url-field"><label for="remote-url">HTTPS 地址</label><input id="remote-url" type="url" inputmode="url" placeholder="https://dav.example.test/vaults/" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="remote-url-error"><p class="remote-error" id="remote-url-error" aria-live="polite"></p></div>
+      <div class="remote-field"><label for="remote-user">账号</label><input id="remote-user" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="remote-user-error"><p class="remote-error" id="remote-user-error" aria-live="polite"></p></div>
+      <div class="remote-field"><label for="remote-password">密码</label><input id="remote-password" type="password" autocomplete="off" aria-describedby="remote-password-error"><p class="remote-error" id="remote-password-error" aria-live="polite"></p></div>
+      <p class="remote-error" id="remote-webdav-error" role="status"></p>
+      <button class="remote-primary" type="submit" id="remote-webdav-submit" aria-live="polite">连接并浏览</button>
+    </form>
+  </div>
+  <footer class="remote-actions" id="remote-connect-actions">
+    <button type="button" class="remote-tonal" id="remote-add-webdav"><svg aria-hidden="true"><use href="#icon-plus"/></svg>添加 WebDAV</button>
+    <button type="button" class="remote-tonal" id="remote-connect-dropbox">连接 Dropbox</button>
+  </footer>
+</dialog>
+<dialog id="remote-browser" class="remote-panel" aria-labelledby="remote-browser-title" data-remote-revision="remote-source-a-r1">
+  <header class="remote-panel-head">
+    <button type="button" id="remote-browser-back" class="remote-icon" aria-label="返回远端连接"><svg aria-hidden="true"><use href="#icon-back"/></svg></button>
+    <h2 id="remote-browser-title">选择密码库</h2>
+    <button type="button" id="remote-browser-close" class="remote-icon" aria-label="关闭远端浏览"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
+  </header>
+  <div class="remote-body">
+    <div id="remote-browser-source" aria-label="连接来源"></div>
+    <nav class="remote-breadcrumbs" id="remote-breadcrumbs" aria-label="远端路径"></nav>
+    <div class="remote-status" id="remote-browser-status" role="status" hidden></div>
+    <ul class="remote-list" id="remote-files" aria-label="文件夹和密码库"></ul>
+    <p class="remote-empty" id="remote-files-empty" hidden>此文件夹没有密码库</p>
+  </div>
+</dialog>
+<dialog id="remote-delete" class="remote-panel" aria-labelledby="remote-delete-title" aria-describedby="remote-delete-effect remote-delete-error">
+  <header class="remote-panel-head"><h2 id="remote-delete-title">删除此连接？</h2></header>
+  <div class="remote-body">
+    <strong id="remote-delete-name"></strong>
+    <p id="remote-delete-effect">只删除本机连接和缓存。远端密码库不受影响。</p>
+    <p class="remote-error" id="remote-delete-error" role="status"></p>
+  </div>
+  <footer class="remote-actions">
+    <button type="button" id="remote-delete-cancel">取消</button>
+    <button type="button" class="remote-confirm" id="remote-delete-confirm">删除连接</button>
+  </footer>
+</dialog>
 <dialog id="picker" aria-labelledby="picker-title">
   <h2 id="picker-title">模拟系统选文件</h2>
   <p>选择一种返回结果</p>
@@ -3696,12 +3867,13 @@ window.addEventListener('review-prefs-change', ({detail}) => {
   if (current && detail?.vaultId === current.id && phase) render();
 });
 const clone = list => list.map(entry => ({version:entry.readonly ? '4.0' : entry.unavailable ? undefined : '4.1',...entry}));
-function identity(entry) {
+function identity(entry,showSource=false) {
   const node = document.createElement('span');
   node.className = 'identity';
   const title = document.createElement('strong');
   title.textContent = entry.name;
   node.append(title);
+  if(showSource)node.append(sourceBadge(entry));
   return node;
 }
 function removeRecent(id, item) {
@@ -3767,15 +3939,15 @@ function row(entry, isCandidate = false) {
   if (entry.id === current?.id && !isCandidate) el.setAttribute('aria-current','true');
   const end = document.createElement('span');
   end.className = 'row-status';
-  if (entry.unavailable || entry.readonly) {
+  if (entry.unavailable || entry.readonly || entry.source_issue) {
     const status = document.createElement('span');
-    status.textContent = entry.unavailable ? '不可用' : '只读';
+    status.textContent = entry.source_mode === 'OfflineCache' ? '只读' : entry.source_issue === 'remote-auth-expired' ? '需授权' : entry.source_issue === 'remote-network' ? '离线' : entry.unavailable ? '不可用' : '只读';
     status.className = entry.unavailable ? 'unavailable-status' : 'read-only-status';
     end.append(status);
     if (entry.unavailable) el.classList.add('is-unavailable');
   }
   if (entry.id === current?.id && !isCandidate) end.insertAdjacentHTML('beforeend',icon('check'));
-  el.append(badge(entry), identity(entry), end);
+  el.append(badge(entry), identity(entry,true), end);
   el.addEventListener('click', () => choose(entry));
   return el;
 }
@@ -3831,6 +4003,289 @@ function notice(message, tone = 'error') {
   const duration = Number(getComputedStyle(box).getPropertyValue('--k-toast-duration-ms'));
   toastTimer = setTimeout(() => box.hidden = true, duration);
 }
+const sourceNames = {Local:'本机',WebDav:'WebDAV',Dropbox:'Dropbox'};
+function sourceBadge(entry) {
+  const node = document.createElement('span'); node.className = 'source-badge';
+  node.dataset.source = entry.source_kind || 'Local';
+  node.textContent = sourceNames[node.dataset.source];
+  return node;
+}
+function paintSource(container,entry) {
+  container.replaceChildren(); container.hidden = !entry;
+  if (!entry) return; container.append(sourceBadge(entry));
+  if (entry.source_mode === 'OfflineCache') {
+    const mode = document.createElement('span'); mode.className='source-badge';
+    mode.dataset.mode='OfflineCache';mode.textContent='离线缓存 · 只读';container.append(mode);
+  }
+}
+const remoteFixtures = [
+  {id:'fixture-webdav',kind:'WebDav',display_name:'工作连接'},
+  {id:'fixture-dropbox',kind:'Dropbox',display_name:'个人 Dropbox'},
+];
+const remoteVaults = [
+  {id:'fixture-webdav-vault',connection_id:'fixture-webdav',source_kind:'WebDav',source_label:'WebDAV · 工作连接',source_mode:'Online',name:'团队密码库',file:'Team.kdbx',path:'/密码库/团队',version:'4.1',color:'rose',offline_available:true},
+  {id:'fixture-dropbox-vault',connection_id:'fixture-dropbox',source_kind:'Dropbox',source_label:'Dropbox · 个人 Dropbox',source_mode:'Online',name:'旅行密码库',file:'Travel.kdbx',path:'/密码库/旅行',version:'4.0',color:'mint',offline_available:true},
+];
+// Mirrors ConnectionSummaryView / RemoteBrowseView and typed Core outcomes.
+// Preview-only projection state. Product consumers never infer credentials, versions or Busy.
+let remoteConnections = remoteFixtures.map(entry=>({...entry}));
+let remoteConnection = null, remoteFolder = '/', remoteFailure = '', remoteManagerTrigger = null;
+let remoteManagerPage = 'list', remoteDeleteTarget = null, remoteDeleteTrigger = null;
+let remoteAuthorization = false, remoteManagerScroll = 0, remoteManagerSelection = null;
+let remoteReauth = null, remoteReauthRevision = 0, remoteReauthPending = null;
+function remoteClearDraft() {
+  $('remote-webdav-form').reset();
+  for (const key of ['name','url','user','password']) {
+    $('remote-'+key).value='';$('remote-'+key).disabled=false;$('remote-'+key).removeAttribute('aria-invalid');$('remote-'+key+'-error').textContent='';
+  }
+  $('remote-webdav-form').setAttribute('aria-busy','false');$('remote-webdav-submit').disabled=false;
+  $('remote-webdav-error').textContent='';
+}
+function remoteCopy(text,tag='p') {const node=document.createElement(tag);node.textContent=text;return node;}
+function remoteAction(text,handler,tone='remote-primary') {
+  const node=document.createElement('button');node.type='button';node.className=tone;node.textContent=text;node.onclick=handler;return node;
+}
+function remoteCloseAll() {
+  remoteAuthorization=false;remoteReauth=null;++remoteReauthRevision;clearTimeout(remoteReauthPending);
+  for(const id of ['remote-delete','remote-browser','remote-manager'])if($(id).open)$(id).close();
+  remoteClearDraft();
+}
+function remoteManagerRender() {
+  const list = $('remote-connections'); list.replaceChildren();
+  for (const connection of remoteConnections) {
+    const item=document.createElement('li');
+    const browse=remoteAction('',()=>remoteBrowseOpen(connection),'remote-row');
+    browse.dataset.connectionId=connection.id;
+    const mark=document.createElement('span');mark.className='remote-mark';mark.innerHTML=icon('globe');
+    const copy=document.createElement('span');copy.className='remote-row-copy';
+    copy.append(remoteCopy(connection.display_name,'strong'),sourceBadge({source_kind:connection.kind}));
+    browse.append(mark,copy);
+    const remove=remoteAction('',()=>remoteDeleteOpen(connection,remove),'remote-icon remote-danger');
+    remove.setAttribute('aria-label','删除连接 · '+connection.display_name);remove.innerHTML=icon('remove-item');
+    item.append(browse,remove);list.append(item);
+  }
+  $('remote-connections-empty').hidden=Boolean(remoteConnections.length);
+  const reauth=remoteManagerPage==='reauth';
+  const form=remoteManagerPage==='webdav' || reauth;
+  $('remote-connections-page').hidden=form;$('remote-webdav-form').hidden=!form;
+  $('remote-manager-back').hidden=!form;$('remote-connect-actions').hidden=form;
+  $('remote-name-field').hidden=$('remote-url-field').hidden=reauth;
+  $('remote-webdav-connection').hidden=!reauth;
+  $('remote-webdav-connection').textContent=reauth?remoteReauth?.connection.display_name || '':'';
+  $('remote-manager-title').textContent=reauth?'重新授权 WebDAV':form?'添加 WebDAV':'远端连接';
+  $('remote-webdav-submit').textContent=reauth?'更新授权并继续':'连接并浏览';
+  $('remote-connect-dropbox').disabled=remoteAuthorization;
+  $('remote-add-webdav').disabled=remoteAuthorization;
+  const status=$('remote-dropbox-status');status.replaceChildren();status.hidden=!remoteAuthorization;
+  if(remoteAuthorization) {
+    const busy=remoteCopy('正在等待 Dropbox 授权…');busy.setAttribute('aria-live','polite');
+    status.append(busy,remoteAction('取消授权',()=>{
+      // DropboxAuthCancelled is a non-error event. No error Toast.
+      remoteAuthorization=false;remoteManagerRender();$('remote-connect-dropbox').focus();
+    },''));
+  }
+}
+function remoteManagerOpen(trigger=$('manage-remote'),page='list') {
+  closeMenu();vaultInfo.close();remoteManagerTrigger=trigger;remoteManagerPage=page;
+  if($('remote-browser').open)$('remote-browser').close();
+  remoteManagerRender();if(!$('remote-manager').open){$('remote-manager').returnValue='';$('remote-manager').showModal();}
+  const selected=[...$('remote-connections').querySelectorAll('[data-connection-id]')].find(node=>node.dataset.connectionId===remoteManagerSelection);
+  $('remote-manager').querySelector('.remote-body').scrollTop=remoteManagerScroll;
+  (page==='reauth'?$('remote-user'):page==='webdav'?$('remote-name'):selected || $('remote-manager-close')).focus({preventScroll:true});
+}
+function remoteWebDavOpen() {
+  remoteAuthorization=false;remoteReauth=null;remoteManagerPage='webdav';remoteClearDraft();remoteManagerRender();$('remote-name').focus();
+}
+function remoteDropboxConnect(connection=null) {
+  // Both new OAuth and same-ID reauthorization require a configured Dropbox App Key.
+  remoteAuthorization=false;remoteManagerRender();
+  const status=$('remote-dropbox-status');status.hidden=false;
+  if(connection)status.append(remoteCopy(connection.display_name,'strong'));
+  status.append(remoteCopy(connection?'此版本未配置 Dropbox App Key。暂时无法重新授权。':'此版本未配置 Dropbox App Key。暂时无法连接 Dropbox。'));
+  $('remote-connect-dropbox').focus({preventScroll:true});
+}
+function remoteReauthorizeOpen(connection,target='access') {
+  // Same connection identity. Never call add_webdav_connection or begin_dropbox_auth to replace it.
+  remoteClearDraft();remoteReauth={connection,target,folder_path:remoteFolder};
+  if(connection.kind==='Dropbox') {remoteManagerOpen($('reauthorize-remote'));remoteDropboxConnect(connection);return;}
+  remoteManagerOpen(target==='access'?$('reauthorize-remote'):$('manage-remote'),'reauth');
+}
+function remoteReauthorizeCommit() {
+  if(!remoteReauth || $('remote-webdav-submit').disabled)return;
+  const context=remoteReauth, revision=++remoteReauthRevision;
+  // Synthetic update_webdav_credentials receipt does not establish Online mode.
+  remoteClearDraft();
+  for(const key of ['user','password'])$('remote-'+key).disabled=true;
+  $('remote-webdav-form').setAttribute('aria-busy','true');$('remote-webdav-submit').disabled=true;
+  $('remote-webdav-submit').innerHTML='<span class="spinner" aria-hidden="true"></span>正在重新连接…';
+  $('remote-webdav-error').textContent='';
+  remoteReauthPending=setTimeout(()=>{
+    if(revision!==remoteReauthRevision || remoteReauth!==context || !$('remote-manager').open)return;
+    // Separate synthetic Retry outcome. Rust owns this continuation in the product.
+    remoteReauth=null;remoteClearDraft();$('remote-manager').close('reauthorized');
+    if(context.target==='browse'){remoteBrowseOpen(context.connection,context.folder_path);return;}
+    if(current?.connection_id!==context.connection.id)return;
+    delete current.source_issue;current.source_mode='Online';current.readonly=false;currentUnavailable=false;
+    render();$('password').focus({preventScroll:true});
+  },520);
+}
+function remoteDeleteOpen(connection,trigger, busy=false) {
+  remoteDeleteTarget=connection;remoteDeleteTrigger=trigger;
+  $('remote-delete-name').textContent=connection.display_name;
+  $('remote-delete-error').textContent=busy?'连接正在使用。请结束当前操作后重试。':'';
+  $('remote-delete-confirm').disabled=busy;
+  $('remote-delete').dataset.error=busy?'Busy':'';
+  $('remote-delete').returnValue='';$('remote-delete').showModal();$('remote-delete-cancel').focus({preventScroll:true});
+}
+function remoteDeleteCommit() {
+  if(!$('remote-delete').open || $('remote-delete-confirm').disabled || !remoteDeleteTarget)return;
+  const id=remoteDeleteTarget.id;
+  remoteConnections=remoteConnections.filter(item=>item.id!==id);
+  recent=recent.filter(item=>item.connection_id!==id);
+  if(current?.connection_id===id) {clearAccessInputs();current=null;currentUnavailable=false;phase='welcome';}
+  $('remote-delete').close('deleted');remoteManagerRender();render();
+  $('remote-manager-close').focus({preventScroll:true});
+  notice('已删除本机连接和缓存。','success');
+}
+function remoteDirectoryEntries() {
+  const vault=remoteVaults.find(entry=>entry.connection_id===remoteConnection?.id) || remoteVaults[0];
+  // Core emits only Folder and Vault. No other files or remote key files are presented.
+  if(remoteFolder==='/')return [
+    {kind:'Folder',path:'/密码库',display_name:'密码库'},
+    {kind:'Folder',path:'/年度归档与跨设备共享资料',display_name:'年度归档与跨设备共享资料'},
+  ];
+  if(remoteFolder==='/密码库')return [
+    {kind:'Folder',path:vault.path,display_name:vault.path.split('/').at(-1)},
+    {kind:'Vault',path:'/密码库/Personal.kdbx',display_name:'Personal.kdbx',vault:{...vault,id:vault.id+'-personal',name:'个人密码库',file:'Personal.kdbx',path:'/密码库'}},
+  ];
+  if(remoteFolder===vault.path)return [
+    {kind:'Vault',path:vault.path+'/'+vault.file,display_name:vault.file,vault},
+    {kind:'Vault',path:vault.path+'/跨平台设计项目组共享密码库年度归档-2026.kdbx',display_name:'跨平台设计项目组共享密码库年度归档-2026.kdbx',vault:{...vault,id:vault.id+'-archive',name:'年度归档',file:'跨平台设计项目组共享密码库年度归档-2026.kdbx'}},
+  ];
+  return [];
+}
+function remoteBrowseRender() {
+  $('remote-browser-title').textContent='选择密码库';
+  paintSource($('remote-browser-source'),{source_kind:remoteConnection.kind});
+  const crumbs=$('remote-breadcrumbs');crumbs.replaceChildren();
+  const segments=remoteFolder.split('/').filter(Boolean);
+  const paths=[{path:'/',label:remoteConnection.display_name},...segments.map((label,i)=>({label,path:'/'+segments.slice(0,i+1).join('/')}))];
+  paths.forEach((part,i)=>{
+    if(i){const divider=remoteCopy('/','span');divider.setAttribute('aria-hidden','true');crumbs.append(divider);}
+    const button=remoteAction(part.label,()=>{
+      remoteFolder=part.path;remoteFailure='';remoteBrowseRender();
+      $('remote-breadcrumbs').querySelector('[aria-current=page]')?.focus({preventScroll:true});
+    },'');
+    if(i===paths.length-1)button.setAttribute('aria-current','page');crumbs.append(button);
+  });
+  const status=$('remote-browser-status');status.replaceChildren();status.hidden=!remoteFailure;
+  const auth=remoteFailure==='AuthExpired';
+  if(remoteFailure) {
+    status.append(remoteCopy(auth?'远端授权已失效。':'无法连接远端服务器。'));
+    status.append(remoteAction(auth?'重新授权':'重试',()=>{
+      if(auth){remoteReauthorizeOpen(remoteConnection,'browse');return;}
+      remoteFailure='';remoteBrowseRender();$('remote-browser-close').focus();
+    }));
+  }
+  const list=$('remote-files');list.replaceChildren();
+  const entries=remoteFailure?[]:remoteDirectoryEntries();
+  for(const entry of entries) {
+    const item=document.createElement('li');item.style.gridTemplateColumns='minmax(0,1fr)';
+    const button=remoteAction('',()=>{
+      if(entry.kind==='Folder'){
+        remoteFolder=entry.path;remoteBrowseRender();
+        ($('remote-files').querySelector('button') || $('remote-breadcrumbs').querySelector('[aria-current=page]'))?.focus();return;
+      }
+      // OpenRemoteVault is one intent. No separate download or confirmation step.
+      $('remote-browser').close('chosen');choose({...entry.vault,connection_id:remoteConnection.id,source_kind:remoteConnection.kind,source_label:sourceNames[remoteConnection.kind]+' · '+remoteConnection.display_name});
+    },'remote-row');
+    const mark=document.createElement('span');mark.className='remote-mark';mark.dataset.kind=entry.kind;mark.innerHTML=icon(entry.kind==='Folder'?'folder':'vault');
+    const copy=document.createElement('span');copy.className='remote-row-copy';copy.append(remoteCopy(entry.display_name,'strong'));
+    button.append(mark,copy);button.setAttribute('aria-label',(entry.kind==='Folder'?'打开文件夹 · ':'选择密码库 · ')+entry.display_name);
+    item.append(button);list.append(item);
+  }
+  $('remote-files-empty').hidden=Boolean(entries.length)||Boolean(remoteFailure);
+}
+function remoteBrowseOpen(connection,folder='/',failure='') {
+  remoteConnection=connection;remoteFolder=folder;remoteFailure=failure;
+  if($('remote-manager').open){remoteManagerScroll=$('remote-manager').querySelector('.remote-body').scrollTop;remoteManagerSelection=connection.id;$('remote-manager').close('browse');}
+  remoteBrowseRender();if(!$('remote-browser').open){$('remote-browser').returnValue='';$('remote-browser').showModal();}$('remote-browser-close').focus({preventScroll:true});
+}
+function remoteScenario(scenario) {
+  if(!scenario.startsWith('remote-'))return;
+  if(scenario==='remote-manager')remoteManagerOpen();
+  if(scenario==='remote-webdav')remoteManagerOpen($('manage-remote'),'webdav');
+  if(scenario==='remote-webdav-invalid') {
+    remoteManagerOpen($('manage-remote'),'webdav');
+    $('remote-name').value='工作连接';$('remote-url').value='http://dav.example.test/vaults/';
+    $('remote-url').setAttribute('aria-invalid','true');$('remote-url-error').textContent='只允许 HTTPS 地址。';
+    $('remote-webdav-error').textContent='未保存连接。';$('remote-url').focus();
+  }
+  if(scenario==='remote-reauth-webdav')remoteReauthorizeOpen(remoteConnections[0]);
+  if(scenario==='remote-reauth-check') {
+    remoteReauthorizeOpen(remoteConnections[0]);
+    $('remote-user').disabled=$('remote-password').disabled=$('remote-webdav-submit').disabled=true;
+    $('remote-webdav-form').setAttribute('aria-busy','true');
+    $('remote-webdav-submit').innerHTML='<span class="spinner" aria-hidden="true"></span>正在重新连接…';
+    $('remote-webdav-error').textContent='';
+  }
+  if(scenario==='remote-reauth-dropbox')remoteReauthorizeOpen(remoteConnections[1]);
+  if(scenario==='remote-dropbox'){remoteManagerOpen();remoteDropboxConnect();}
+  if(scenario==='remote-authorizing'){remoteManagerOpen();remoteAuthorization=true;remoteManagerRender();}
+  if(scenario==='remote-browser')remoteBrowseOpen(remoteConnections[0],'/密码库');
+  if(scenario==='remote-browser-empty')remoteBrowseOpen(remoteConnections[0],'/年度归档与跨设备共享资料');
+  if(scenario==='remote-browser-auth')remoteBrowseOpen(remoteConnections[1],'/密码库','AuthExpired');
+  if(scenario==='remote-browser-network')remoteBrowseOpen(remoteConnections[0],'/密码库','NetworkUnavailable');
+  if(['remote-delete','remote-busy'].includes(scenario)) {
+    remoteManagerOpen();const trigger=$('remote-connections').querySelector('.remote-danger');
+    remoteDeleteOpen(remoteConnections[0],trigger,scenario==='remote-busy');
+  }
+}
+$('manage-remote').onclick=()=>remoteManagerOpen();
+$('remote-add-webdav').onclick=remoteWebDavOpen;
+$('remote-connect-dropbox').onclick=()=>remoteDropboxConnect();
+$('remote-manager-back').onclick=()=>{remoteReauth=null;++remoteReauthRevision;clearTimeout(remoteReauthPending);remoteClearDraft();remoteManagerPage='list';remoteManagerRender();$('remote-add-webdav').focus();};
+$('remote-manager-close').onclick=()=>$('remote-manager').close();
+$('remote-manager').addEventListener('close',()=>{
+  remoteAuthorization=false;remoteReauth=null;++remoteReauthRevision;clearTimeout(remoteReauthPending);remoteClearDraft();
+  if(['browse','reauthorized'].includes($('remote-manager').returnValue))return;
+  if(remoteManagerTrigger?.isConnected)remoteManagerTrigger.focus({preventScroll:true});
+});
+$('remote-browser-back').onclick=()=>remoteManagerOpen();
+$('remote-browser-close').onclick=()=>$('remote-browser').close();
+$('remote-browser').addEventListener('close',()=>{if($('remote-browser').returnValue!=='chosen')$('manage-remote').focus({preventScroll:true});});
+$('remote-delete-cancel').onclick=()=>$('remote-delete').close();
+$('remote-delete-confirm').onclick=remoteDeleteCommit;
+$('remote-delete').addEventListener('close',()=>{if($('remote-delete').returnValue!=='deleted'&&remoteDeleteTrigger?.isConnected)remoteDeleteTrigger.focus({preventScroll:true});});
+$('remote-webdav-form').addEventListener('submit',event=>{
+  event.preventDefault();if(remoteManagerPage==='reauth'){remoteReauthorizeCommit();return;}let first=null;
+  // Required-input preview only. Product URL checks and credential handling belong to Rust.
+  // Empty account/password are not rejected by the UI. They are passed to Core as entered.
+  for(const key of ['name','url']) {
+    const node=$('remote-'+key),missing=!node.value.trim();
+    node.setAttribute('aria-invalid',String(missing));$('remote-'+key+'-error').textContent=missing?'请填写'+node.labels[0].textContent+'。':'';
+    if(missing&&!first)first=node;
+  }
+  if(first){first.focus();return;}
+  // Synthetic InsecureTransport projection. Never reuse this fixture check in Flutter.
+  if(!$('remote-url').value.trim().startsWith('https://')) {
+    $('remote-url').setAttribute('aria-invalid','true');$('remote-url-error').textContent='只允许 HTTPS 地址。';
+    $('remote-webdav-error').textContent='未保存连接。';$('remote-url').focus();return;
+  }
+  const connection={id:'fixture-added-webdav',kind:'WebDav',display_name:$('remote-name').value.trim()};
+  remoteConnections=[...remoteConnections.filter(item=>item.id!==connection.id),connection];
+  remoteClearDraft();remoteBrowseOpen(connection);
+});
+$('reauthorize-remote').onclick=()=>{
+  const connection=remoteConnections.find(entry=>entry.id===current?.connection_id);
+  if(!connection)return;
+  remoteReauthorizeOpen(connection);
+};
+$('open-offline-cache').onclick=()=>{
+  if(!current?.offline_available)return;
+  // Mirrors OpenOfflineCache -> SourceModeView::OfflineCache / WriteRestrictionView::OfflineCache.
+  current={...current,source_mode:'OfflineCache',readonly:true};currentUnavailable=false;lockMessage='';render();$('password').focus();
+};
 const wrongPasswordHint = '请检查主密码和密钥文件。密码库文件也可能已更改。';
 $('field-error').previousElementSibling.textContent = wrongPasswordHint;
 function error(message = '') {
@@ -3842,6 +4297,8 @@ const recoveryStates = {
   'permission-denied': ['需要文件访问权限', '', 'Keelune 无权读取此密码库。', 'lock'],
   lost: ['无法读取密码库', '', '请检查磁盘或同步状态。', 'info'],
   'not-found': ['找不到密码库文件', '', '原文件可能已移动或删除。', 'info'],
+  'remote-auth-expired': ['需要远端授权', '授权已失效', '重新授权后可继续打开此库。', 'lock'],
+  'remote-network': ['无法连接远端密码库', '网络不可用', '重试连接，或使用本机只读缓存。', 'wifi'],
 };
 // Synthetic creation preview. Only this form holds the draft; nothing serializes its contents.
 const createForm = $('create-form');
@@ -3912,6 +4369,7 @@ function clearAccessInputs() {
 function leaveAccess() {
   clearAccessInputs();
   if ($('picker').open) $('picker').close();
+  remoteCloseAll();
   closeMenu();
   render();
 }
@@ -3927,11 +4385,15 @@ function revealPassword(visible) {
 }
 function render() {
   const scenario = $('scenario').value;
-  const recovery = phase !== 'lock' ? null : credentialRejected ? recoveryStates['unsupported-credentials'] : currentUnavailable ? recoveryStates[scenario] : null;
+  const sourceRecovery = current?.source_mode !== 'OfflineCache' && current?.source_issue;
+  const recovery = phase !== 'lock' ? null : credentialRejected ? recoveryStates['unsupported-credentials'] : currentUnavailable ? recoveryStates[sourceRecovery || scenario] : null;
+  const remoteRecovery = Boolean(recovery && sourceRecovery);
+  const authExpired = remoteRecovery && sourceRecovery === 'remote-auth-expired';
   const needsFileAccess = Boolean(recovery && scenario === 'permission-denied');
   const panel = $('recovery-panel');
   panel.hidden = !recovery;
   panel.classList.toggle('is-permission', needsFileAccess);
+  panel.classList.toggle('is-remote', remoteRecovery);
   if (recovery) {
     const [, title, description, symbol] = recovery;
     $('recovery-title').textContent = title;
@@ -3940,8 +4402,12 @@ function render() {
     $('recovery-badge').innerHTML = icon(symbol);
   }
   $('recover-original').hidden = !needsFileAccess;
-  $('retry-vault').hidden = $('reselect').hidden = !recovery || needsFileAccess || credentialRejected;
+  $('retry-vault').hidden = !recovery || needsFileAccess || credentialRejected || authExpired;
+  $('reselect').hidden = !recovery || needsFileAccess || credentialRejected || remoteRecovery;
   $('replace-vault').hidden = !recovery || !credentialRejected;
+  $('reauthorize-remote').hidden = !authExpired;
+  $('open-offline-cache').hidden = !remoteRecovery || !current?.offline_available;
+  $('open-offline-cache').className = !authExpired && $('retry-vault').hidden ? 'primary' : 'secondary';
   const welcome = phase === 'welcome';
   const locked = phase === 'lock' || phase === 'busy';
   const unlocked = phase === 'opened';
@@ -3965,6 +4431,9 @@ function render() {
   $('cancel-candidate').hidden = !candidate;
   $('welcome').hidden = !welcome;
   $('opened').hidden = !unlocked;
+  $('remote-entry').hidden = creating || candidate || unlocked || phase === 'loading';
+  $('manage-remote').disabled = phase === 'busy';
+  paintSource($('access-source'),!creating && !candidate && !welcome && phase !== 'loading' ? current : null);
   const status = phase === 'loading' ? '正在打开上次使用的密码库…' : unlocked && current?.readonly ? '只读' : locked ? lockMessage : '';
   $('selection-status').textContent = status;
   $('selection-status').hidden = !status;
@@ -3974,6 +4443,7 @@ function render() {
   $('quick-unlock').hidden = !locked || !canQuickUnlock();
   $('quick-unlock').disabled = disabled || Boolean(needsMaster());
   $('keyfile-choice').hidden = !(locked || candidate) || !current;
+  $('local-key-note').hidden = Boolean(recovery) || !locked || !current || !current.source_kind || current.source_kind === 'Local';
   const failedKey = !recovery && Boolean((locked || candidate) && current?.keyfileUnreadable);
   $('keyfile-error').hidden = !failedKey;
   $('keyfile-error').textContent = failedKey ? keyfileFailure : '';
@@ -4031,7 +4501,7 @@ function render() {
   }
   const actions = document.createElement('div');
   actions.className = 'menu-actions';
-  actions.append(menuAction('打开其他密码库…','folder','open'),menuAction('新建密码库','plus','create'));
+  actions.append(menuAction('打开本机密码库…','folder','open'),menuAction('远端密码库…','globe','remote'),menuAction('新建密码库','plus','create'));
   menu.append(actions);
 }
 function choose(entry) {
@@ -4049,24 +4519,25 @@ function choose(entry) {
   selectPrefs();
   lockMessage = ''; credentialRejected = false;
   $('toast').hidden = true;
-  currentUnavailable = false;
+  currentUnavailable = Boolean(current.source_issue && current.source_mode !== 'OfflineCache');
   phase = 'lock';
   $('password').value = '';
   revealPassword(false);
   error();
   closeMenu();
   render();
-  $('password').focus();
+  (currentUnavailable?$('recovery-panel').querySelector('button:not([hidden])'):$('password'))?.focus();
 }
 function reset(scenario) {
   clearCreateDraft();
+  remoteCloseAll();remoteConnections=remoteFixtures.map(entry=>({...entry}));remoteManagerScroll=0;remoteManagerSelection=null;
   syncReviewSelect($('scenario'));
   cancelPendingUnlock();
   clearTimeout(toastTimer);
   $('toast').hidden = true;
   $('password').value = '';
   revealPassword(false);
-  currentUnavailable = ['permission-denied','lost','not-found'].includes(scenario);
+  currentUnavailable = ['permission-denied','lost','not-found','remote-auth-expired','remote-reauth-webdav','remote-reauth-check','remote-reauth-dropbox','remote-network'].includes(scenario);
   lockMessage = ''; credentialRejected = scenario === 'unsupported-credentials';
   recent = ['first','create'].includes(scenario) ? [] : clone(base);
   if (scenario === 'many') {
@@ -4079,6 +4550,13 @@ function reset(scenario) {
   });
   current = ['first','create','loading'].includes(scenario) ? null
     : ['readonly','opened'].includes(scenario) ? recent.find(entry => entry.id === 'read') : recent[0];
+  if (scenario.startsWith('remote-')) {
+    recent=[...remoteVaults.map(entry=>({...entry})),...recent].slice(0,recentLimit);
+    current=recent[0];
+    if(scenario==='remote-reauth-dropbox')current=recent[1];
+    if(['remote-auth-expired','remote-reauth-webdav','remote-reauth-check','remote-reauth-dropbox','remote-network'].includes(scenario))current.source_issue=scenario==='remote-network'?'remote-network':'remote-auth-expired';
+    if(scenario==='remote-offline'){current.source_mode='OfflineCache';current.readonly=true;}
+  }
   if (credentialRejected) { current = {...unsupported}; recent = [current,...recent].slice(0,recentLimit); }
   if (scenario === 'keyfile-unreadable') { current.keyfile = '离线密钥.keyx'; current.keyfileUnreadable = current.requiresPassword = true; }
   for (const entry of recent) if (renamedVaults.has(entry.id)) entry.name = renamedVaults.get(entry.id);
@@ -4103,6 +4581,7 @@ function reset(scenario) {
   if (['many','recent','long'].includes(scenario)) toggleMenu(true,false);
   const failure = openFailures[scenario === 'rejected' ? 'denied' : scenario];
   if (failure) notice(failure);
+  remoteScenario(scenario);
 }
 $('trigger').addEventListener('click', () => toggleMenu());
 $('history-scrim').addEventListener('click', () => closeMenu(true));
@@ -4193,7 +4672,9 @@ $('quick-unlock').onclick = () => {
   }
   error();
   render();
-  if (phase === 'lock') $('password').focus(); else $('enter-workspace').focus();
+  if (phase === 'lock') $('password').focus();
+  else if(current.source_kind && current.source_kind!=='Local')$('enter-workspace').click();
+  else $('enter-workspace').focus();
 };
 $('form').addEventListener('submit', event => {
   event.preventDefault();
@@ -4227,14 +4708,15 @@ $('form').addEventListener('submit', event => {
     phase = 'opened';
     current.requiresPassword = false;
     current.quickOutcome = 'quick-ready';
-    render(); $('enter-workspace').focus();
+    render();
+    if(current.source_kind && current.source_kind!=='Local')$('enter-workspace').click();
+    else $('enter-workspace').focus();
   }, 520);
 });
 $('enter-workspace').onclick = () => {
   if (!current || phase !== 'opened') return;
-  const {id,name,readonly,file,path,version} = current;
   clearAccessInputs();
-  window.reviewWorkspace.enter({id,name,readonly:Boolean(readonly),file,path,version});
+  window.reviewWorkspace.enter({...current,readonly:Boolean(current.readonly)});
 };
 const lockReasons = {
   manual:'密码库已锁定。', idle:'因长时间未操作，密码库已锁定。',
@@ -4260,8 +4742,10 @@ document.addEventListener('click', event => {
   if (action) {
     closeMenu();
     if (['open','reselect'].includes(action.dataset.action)) { pickerTrigger = action; $('picker').returnValue = ''; $('picker').showModal(); }
+    if (action.dataset.action === 'remote') remoteManagerOpen($('manage-remote'));
     if (action.dataset.action === 'retry') {
       currentUnavailable = false;
+      if(current?.source_issue)delete current.source_issue;
       render();
       $('password').focus();
     }
@@ -4595,7 +5079,7 @@ reset(scenarioSelect.value);
       <div class="identity">
         <div class="vault" id="vault">
           <img class="vault-mark" src="keeplune-mark.png" alt="">
-          <span class="vault-copy"><span class="vault-name">个人密码库</span><span class="vault-state" id="access-label" hidden>只读</span></span>
+          <span class="vault-copy"><span class="vault-name">个人密码库</span><span class="vault-state" id="access-label" hidden>只读</span><span id="workspace-source" aria-label="密码库来源"><span class="source-badge" data-source="Local">本机</span></span></span>
           <span class="vault-lock" id="vault-lock" data-icon="lock" hidden></span>
         </div>
         <button type="button" id="vault-info-trigger" class="icon-button vault-info-trigger" aria-label="密码库信息" aria-expanded="false" aria-controls="vault-info-panel" title="密码库信息"><svg aria-hidden="true"><use href="#icon-info"/></svg></button>
@@ -4624,6 +5108,7 @@ reset(scenarioSelect.value);
       <div class="footer"><button class="icon-button lock" id="lock" title="锁定密码库" aria-label="锁定密码库"><span data-icon="lock" aria-hidden="true"></span><span class="nav-label">锁定</span></button></div>
     </aside>
     <section class="list" aria-label="条目列表">
+      <p id="offline-banner" role="status" hidden><svg aria-hidden="true"><use href="#icon-wifi"/></svg><span>正在查看本机离线缓存。此密码库为只读。</span></p>
       <div class="list-heading">
         <button class="icon-button sidebar-toggle" id="toggle" aria-controls="dashboard-sidebar" aria-label="收起侧栏" aria-expanded="true" title="收起侧栏" data-icon="sidebar"></button>
         <h1 id="list-title" tabindex="-1"><span class="list-title-scope" id="list-title-scope" hidden>回收站 <span aria-hidden="true">›</span></span><span class="list-title-name" id="list-title-name">全部</span></h1>
@@ -4814,6 +5299,7 @@ const recycleLocationName = section => ['回收站', recycledGroupFor(section)?.
 const hasRecycleContent = () => recycle.size > 0 || recycledGroups.length > 0;
 let nextEntryId = Math.max(...entries.map(entry => entry.id)) + 1;
 let activeVaultId='personal', activeVaultName=personalVault.name, activeVaultFile=personalVault.file,activeVaultPath=personalVault.path,activeVaultVersion=personalVault.version,physicallyLocked=false,sourceReadOnly=false;
+let activeVaultSource={source_kind:'Local',source_label:'本机',source_mode:'Online'};
 const vaultModels=new Map(), rememberedLocations=new Map(), vaultNames=new Map();
 let noticeTimer;
 // Preview-only structural commands. History contains IDs, locations and group names only.
@@ -7393,7 +7879,7 @@ reviewOptions.addEventListener('keydown',event => {
 $('#vault-info-trigger').onclick = event => {
   const trigger = event.currentTarget;
   const compact = $('#workspace').classList.contains('rail') || currentWidthClass === 'compact' || matchMedia('(max-width:620px)').matches;
-  vaultInfo.toggle({id:activeVaultId,name:activeVaultName,file:activeVaultFile,path:activeVaultPath,version:activeVaultVersion}, trigger, {
+  vaultInfo.toggle({id:activeVaultId,name:activeVaultName,file:activeVaultFile,path:activeVaultPath,version:activeVaultVersion,...activeVaultSource}, trigger, {
     beside: compact ? $('.sidebar').getBoundingClientRect() : null,
     alignLeft: trigger.parentElement.getBoundingClientRect().left,
   });
@@ -7565,11 +8051,17 @@ function swapVaultModel(id) {
   structureBlock = vaultStructureBlocks.get(id) || null;
   syncStructureMenu();
 }
-function enterVault({id,name,readonly,file,path,version}) {
+function enterVault({id,name,readonly,file,path,version,source_kind='Local',source_label='本机',source_mode='Online'}) {
   if (typeof id!=='string'||!id||typeof name!=='string') return;
   if (!physicallyLocked) rememberVaultLocation();
   swapVaultModel(id);activeVaultId=id;activeVaultName=vaultNames.get(id)||name;
   activeVaultFile=file||name+'.kdbx';activeVaultPath=path||'文稿 / 合成库';activeVaultVersion=version||'4.1';
+  activeVaultSource={source_kind,source_label,source_mode};
+  const source=$('#workspace-source');source.replaceChildren();
+  const badge=document.createElement('span');badge.className='source-badge';badge.dataset.source=source_kind;
+  badge.textContent={Local:'本机',WebDav:'WebDAV',Dropbox:'Dropbox'}[source_kind];source.append(badge);
+  $('#offline-banner').hidden=source_mode!=='OfflineCache';
+  readonly=Boolean(readonly)||source_mode==='OfflineCache';
   physicallyLocked=false;sourceReadOnly=Boolean(readonly);window.reviewVaultPrefs.activate(id);clearClipboardPreview();
   const previous=rememberedLocations.get(id),scope=previous?.section;
   state.section=(['all','favorite','tags','recycle','root'].includes(scope)||groups.some(g=>g.id===scope)||recycledGroups.some(g=>g.id===scope))?scope:'all';

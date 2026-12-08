@@ -265,11 +265,23 @@ impl Reply {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PendingConnectionMode {
+    Create,
+    Update,
+}
+
 struct PendingConnection {
     token: Token,
     epoch: u64,
     record: ConnectionRecord,
     claimed: bool,
+    mode: PendingConnectionMode,
+}
+
+struct RetiredConnectionWrite {
+    account: String,
+    mode: PendingConnectionMode,
 }
 
 struct PendingUrl {
@@ -396,7 +408,7 @@ struct State {
     lock_on_system: bool,
     quick: Option<PendingQuick>,
     pending_connection: Option<PendingConnection>,
-    retired_connection_writes: std::collections::HashMap<Token, String>,
+    retired_connection_writes: std::collections::HashMap<Token, RetiredConnectionWrite>,
     connection_deletes: std::collections::HashSet<Token>,
     retired_writes: std::collections::HashMap<Token, String>,
     /// 进行中的孤立条目清理（KeychainList 的 token）。
@@ -450,12 +462,24 @@ impl State {
         }
     }
 
+    fn connection_credentials_busy(&self, connection_id: &str) -> bool {
+        self.pending_connection.as_ref().is_some_and(|pending| {
+            pending.mode == PendingConnectionMode::Update
+                && pending.record.connection_id == connection_id
+        }) || self.dropbox_auth.reauthorizing(connection_id)
+    }
+
     fn revoke_connection(&mut self) {
         if let Some(pending) = self.pending_connection.take()
             && pending.claimed
         {
-            self.retired_connection_writes
-                .insert(pending.token, pending.record.keychain_account);
+            self.retired_connection_writes.insert(
+                pending.token,
+                RetiredConnectionWrite {
+                    account: pending.record.keychain_account,
+                    mode: pending.mode,
+                },
+            );
         }
     }
 
@@ -745,6 +769,7 @@ impl Core {
                 token,
                 epoch: state.epoch,
                 claimed: false,
+                mode: PendingConnectionMode::Create,
                 record: ConnectionRecord {
                     connection_id,
                     kind: ConnectionKind::WebDav,
@@ -762,6 +787,66 @@ impl Core {
                     policy: KeychainPolicy::WhenUnlockedThisDeviceOnly,
                 }],
                 events: Vec::new(),
+            })
+        })
+    }
+
+    /// Replace only the credential of an existing WebDAV connection.
+    pub fn update_webdav_credentials(
+        &self,
+        connection_id: &str,
+        username: Zeroizing<String>,
+        password: Zeroizing<String>,
+    ) -> Result<Reply, RemoteError> {
+        self.with(|state| {
+            if !state.access.started || state.access.stopped {
+                return Err(RemoteError::NotStarted);
+            }
+            if state.pending_connection.is_some() || state.dropbox_auth.active() {
+                return Err(RemoteError::Busy);
+            }
+            let store = self.connections().ok_or(RemoteError::NotStarted)?;
+            if !store.is_complete() {
+                return Err(RemoteError::Storage);
+            }
+            let record = store.get(connection_id).ok_or(RemoteError::NotFound)?;
+            if record.kind != ConnectionKind::WebDav {
+                return Err(RemoteError::InvalidConnection);
+            }
+            if state.remote.connection_is_active(connection_id) {
+                return Err(RemoteError::Busy);
+            }
+            let mut secret = WebDavSecret {
+                username: username.to_string(),
+                password,
+            };
+            // Reuse protocol validation without queuing a request or contacting the server.
+            let validation = crate::remote::webdav::build_propfind_request(&record, &secret, "/");
+            if validation.is_err() {
+                secret.username.zeroize();
+                return Err(RemoteError::InvalidConnection);
+            }
+            drop(validation);
+            let encoded = serde_json::to_vec(&secret);
+            secret.username.zeroize();
+            let bytes = Zeroizing::new(encoded.map_err(|_| RemoteError::Storage)?);
+            let account = record.keychain_account.clone();
+            let token = state.token();
+            state.pending_connection = Some(PendingConnection {
+                token,
+                epoch: state.epoch,
+                claimed: false,
+                mode: PendingConnectionMode::Update,
+                record,
+            });
+            Ok(Reply {
+                effects: vec![Effect::KeychainPut {
+                    token,
+                    account,
+                    bytes,
+                    policy: KeychainPolicy::WhenUnlockedThisDeviceOnly,
+                }],
+                events: vec![],
             })
         })
     }
@@ -840,11 +925,11 @@ impl Core {
     fn finish_connection_store(&self, token: Token, result: Result<(), KeychainError>) -> Reply {
         self.with(|state| {
             let mut reply = Reply::default();
-            if let Some(account) = state.retired_connection_writes.remove(&token) {
-                if result.is_ok() {
+            if let Some(retired) = state.retired_connection_writes.remove(&token) {
+                if result.is_ok() && retired.mode == PendingConnectionMode::Create {
                     reply.effects.push(Effect::KeychainDelete {
                         token: state.token(),
-                        account,
+                        account: retired.account,
                     });
                 }
                 return reply;
@@ -867,10 +952,39 @@ impl Core {
                 return reply;
             }
             if pending.epoch != state.epoch || state.access.stopped {
-                reply.effects.push(Effect::KeychainDelete {
-                    token: state.token(),
-                    account: pending.record.keychain_account,
+                if pending.mode == PendingConnectionMode::Create {
+                    reply.effects.push(Effect::KeychainDelete {
+                        token: state.token(),
+                        account: pending.record.keychain_account,
+                    });
+                }
+                return reply;
+            }
+            if pending.mode == PendingConnectionMode::Update {
+                let unchanged = self.connections().is_some_and(|store| {
+                    store.is_complete()
+                        && store.get(&pending.record.connection_id).as_ref()
+                            == Some(&pending.record)
                 });
+                if unchanged {
+                    state
+                        .remote
+                        .forget_connection(&pending.record.connection_id);
+                    reply.events.push(Event::ConnectionsChanged);
+                    if state.phase() == AccessPhase::Locked
+                        && let Some(v) = state.access.target.clone()
+                        && v.source.connection_id() == Some(pending.record.connection_id.as_str())
+                        && v.unavailable_reason
+                            == Some(crate::recent::UnavailableReason::AuthExpired)
+                    {
+                        self.begin_retry_target(state, &v, &mut reply);
+                        reply.events.push(Event::AccessChanged);
+                    }
+                } else {
+                    reply
+                        .events
+                        .push(Event::ConnectionFailed(RemoteError::Storage));
+                }
                 return reply;
             }
             let account = pending.record.keychain_account.clone();
@@ -1580,7 +1694,11 @@ impl Core {
                 if let Some(pending) = &s.pending_connection {
                     keep.insert(pending.record.keychain_account.clone());
                 }
-                keep.extend(s.retired_connection_writes.values().cloned());
+                keep.extend(
+                    s.retired_connection_writes
+                        .values()
+                        .map(|write| write.account.clone()),
+                );
                 if let Some(PendingQuick::Enable { quick, .. }) = &s.quick {
                     keep.insert(quick.account.clone());
                 }

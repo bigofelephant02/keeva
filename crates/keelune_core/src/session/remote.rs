@@ -215,7 +215,10 @@ impl Core {
         state: &mut State,
         connection: ConnectionRecord,
         kind: RemoteKind,
-    ) -> Effect {
+    ) -> Result<Effect, RemoteError> {
+        if state.connection_credentials_busy(&connection.connection_id) {
+            return Err(RemoteError::Busy);
+        }
         let token = state.token();
         let account = connection.keychain_account.clone();
         state.remote.pending.insert(
@@ -230,11 +233,11 @@ impl Core {
                 retried: false,
             },
         );
-        Effect::KeychainGet {
+        Ok(Effect::KeychainGet {
             token,
             account,
             prompt: "Read remote connection credential".into(),
-        }
+        })
     }
     pub(super) fn queue_remote_read(
         &self,
@@ -260,7 +263,7 @@ impl Core {
         owner: ReadOwner,
     ) -> Result<Effect, RemoteError> {
         let connection = self.validate_remote_source(&mut source)?;
-        Ok(self.queue_remote(
+        self.queue_remote(
             state,
             connection,
             RemoteKind::Read {
@@ -268,7 +271,7 @@ impl Core {
                 source,
                 owner,
             },
-        ))
+        )
     }
     pub(super) fn queue_remote_save_write(
         &self,
@@ -282,7 +285,7 @@ impl Core {
         let connection = self
             .validate_remote_source(&mut source)
             .map_err(|error| save::Error::Read(file_error(error)))?;
-        Ok(self.queue_remote(
+        self.queue_remote(
             state,
             connection,
             RemoteKind::Write {
@@ -291,7 +294,14 @@ impl Core {
                 version,
                 bytes,
             },
-        ))
+        )
+        .map_err(|error| {
+            if error == RemoteError::Busy {
+                save::Error::Busy
+            } else {
+                save::Error::Read(file_error(error))
+            }
+        })
     }
     pub fn browse_remote_folder(
         &self,
@@ -324,7 +334,7 @@ impl Core {
                     entry_count: 0,
                     cursor: None,
                 },
-            );
+            )?;
             Ok(Reply {
                 effects: vec![effect],
                 events: vec![],
@@ -334,17 +344,65 @@ impl Core {
     pub fn remote_browse(&self) -> Option<RemoteBrowse> {
         self.with(|state| state.remote.browse.clone())
     }
+    /// Open only an exact vault identity from the current checked directory projection.
+    pub fn open_remote_entry(
+        &self,
+        connection_id: &str,
+        path: &str,
+        file_id: Option<&str>,
+        now_ms: u64,
+    ) -> Result<Reply, RemoteError> {
+        let selection = self.with(|state| {
+            let browse = state
+                .remote
+                .browse
+                .as_ref()
+                .filter(|browse| browse.connection_id == connection_id)
+                .ok_or(RemoteError::NotFound)?;
+            let entry = browse
+                .entries
+                .iter()
+                .find(|entry| {
+                    entry.kind == crate::remote::RemoteEntryKind::Vault
+                        && entry.path == path
+                        && entry.file_id.as_deref() == file_id
+                })
+                .ok_or(RemoteError::NotFound)?;
+            let connection = self.remote_connection(connection_id)?;
+            let source = match connection.kind {
+                ConnectionKind::WebDav => VaultSource::WebDav {
+                    connection_id: connection_id.into(),
+                    remote_path: entry.path.clone(),
+                },
+                ConnectionKind::Dropbox => VaultSource::Dropbox {
+                    connection_id: connection_id.into(),
+                    file_id: entry.file_id.clone().ok_or(RemoteError::NotFound)?,
+                    path_display: entry.path.clone(),
+                },
+            };
+            Ok(SourceSelection {
+                source,
+                display_name: entry.display_name.clone(),
+                directory: Some(browse.folder_path.clone()),
+                writable: None,
+            })
+        })?;
+        self.open_remote_vault(selection, now_ms)
+    }
+
     pub fn open_remote_vault(
         &self,
         mut selection: SourceSelection,
         _now_ms: u64,
     ) -> Result<Reply, RemoteError> {
-        self.validate_remote_source(&mut selection.source)?;
+        let connection = self.validate_remote_source(&mut selection.source)?;
         self.with(|state| {
             if !state.access.started || state.access.stopped {
                 return Err(RemoteError::NotStarted);
             }
-            if !matches!(state.phase(), AccessPhase::Welcome | AccessPhase::Locked) {
+            if state.connection_credentials_busy(&connection.connection_id)
+                || !matches!(state.phase(), AccessPhase::Welcome | AccessPhase::Locked)
+            {
                 return Err(RemoteError::Busy);
             }
             Ok(())

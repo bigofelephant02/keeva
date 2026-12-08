@@ -1,3 +1,4 @@
+import 'package:keelune/src/rust/api/remote.dart';
 import 'package:flutter/services.dart' show EventChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
@@ -25,6 +26,7 @@ Future<GlobalKey> mountWorkspace(
     ..physicalSize = size;
   addTearDown(tester.view.reset);
   final row = VaultSummary(
+    sourceKind: VaultSourceKindView.local,
     id: 'workspace-a',
     displayName: '个人密码库',
     fileName: 'workspace.kdbx',

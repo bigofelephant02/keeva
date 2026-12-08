@@ -1,3 +1,5 @@
+import 'package:keelune/src/rust/api/remote.dart';
+
 import 'dart:async';
 import 'dart:ui' show CheckedState, Tristate;
 
@@ -141,6 +143,7 @@ class _FakeApi implements RustLibApi {
   @override
   AccessView crateApiAccessAccessView() {
     const vault = VaultSummary(
+      sourceKind: VaultSourceKindView.local,
       id: 'a',
       displayName: 'Keelune-acceptance',
       fileName: 'synthetic.kdbx',

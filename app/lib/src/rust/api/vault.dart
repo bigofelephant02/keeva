@@ -7,6 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+import 'remote.dart';
 import 'session.dart';
 import 'workspace_draft.dart';
 import 'workspace_save.dart';
@@ -215,4 +216,10 @@ class StrengthView {
 enum SurfaceMaterialView { liquid, standard }
 
 /// 最近条目不可用的原因。
-enum UnavailableReasonView { notFound, permissionDenied, unreadable }
+enum UnavailableReasonView {
+  notFound,
+  permissionDenied,
+  unreadable,
+  authExpired,
+  networkUnavailable,
+}

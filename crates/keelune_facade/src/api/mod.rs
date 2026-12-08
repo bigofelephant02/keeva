@@ -5,6 +5,7 @@ pub mod autofill;
 pub mod diagnostics;
 pub mod generator;
 pub mod menu;
+pub mod remote;
 pub mod session;
 pub mod totp;
 pub mod vault;

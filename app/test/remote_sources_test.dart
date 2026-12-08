@@ -1,0 +1,687 @@
+// Flutter navigation, focus and intent forwarding only; all data is synthetic.
+import 'dart:async';
+
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/host/effect_host.dart';
+import 'package:keelune/pages/remote_sources.dart';
+import 'package:keelune/pages/access_feedback.dart';
+import 'package:keelune/pages/vault_info_panel.dart';
+import 'package:keelune/src/rust/api/remote.dart';
+import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/access.dart';
+import 'package:keelune/src/rust/api/vault.dart';
+import 'package:keelune/src/rust/api/workspace.dart';
+import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keelune/ui/ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support/remote_fixture.dart';
+
+import 'support/remote_harness.dart';
+import 'support/workspace_harness.dart' show searchWorkspace;
+
+void main() {
+  final api = RemoteFixture();
+  RustLib.initMock(api: api);
+  setUp(api.resetRemote);
+
+  Future<void> fillWebdav(
+    WidgetTester tester, {
+    bool reauthorize = false,
+  }) async {
+    if (!reauthorize) {
+      await tester.enterText(remoteKey('webdav-name'), '合成 WebDAV');
+      await tester.enterText(
+        remoteKey('webdav-url'),
+        'https://dav.example.test/vaults/',
+      );
+    }
+    await tester.enterText(remoteKey('webdav-username'), 'synthetic-user');
+    await tester.enterText(
+      remoteKey('webdav-password'),
+      'synthetic-credential',
+    );
+  }
+
+  testWidgets('WebDAV failure preserves draft and success clears credentials', (
+    tester,
+  ) async {
+    await mountRemoteShell(tester, api);
+    await tapRemote(tester, 'connections');
+    await tapRemote(tester, 'add-webdav');
+    expect(remoteInput(tester, 'webdav-name').focusNode.hasFocus, isTrue);
+    await fillWebdav(tester);
+    final pending = Completer<ReplyView>();
+    api.addReply = () => pending.future;
+    await tester.ensureVisible(remoteKey('webdav-submit'));
+    await tester.tap(remoteKey('webdav-submit'));
+    await tester.pump();
+    expect(api.additions, [
+      (
+        displayName: '合成 WebDAV',
+        baseUrl: 'https://dav.example.test/vaults/',
+        username: 'synthetic-user',
+      ),
+    ]);
+    expect(api.submittedSyntheticCredential, isTrue);
+    expect(
+      tester.widget<KButton>(remoteKey('webdav-submit')).onPressed,
+      isNull,
+    );
+    expect(
+      tester.widget<KButton>(remoteKey('webdav-cancel')).onPressed,
+      isNull,
+    );
+    expect(remoteInput(tester, 'webdav-password').readOnly, isTrue);
+    pending.complete(
+      remoteEvents([
+        const EventView.connectionFailed(error: RemoteErrorView.invalidUrl),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      remoteInput(tester, 'webdav-password').controller.text.isNotEmpty,
+      isTrue,
+    );
+    expect(
+      remoteInput(tester, 'webdav-username').controller.text.isNotEmpty,
+      isTrue,
+    );
+    final urlField = tester.widget<KField>(
+      find
+          .ancestor(of: remoteKey('webdav-url'), matching: find.byType(KField))
+          .first,
+    );
+    expect(
+      urlField.error,
+      isNotNull,
+      reason: 'Core invalidUrl maps to URL field feedback',
+    );
+    api.addReply = null;
+    await tapRemote(tester, 'webdav-submit');
+    expect(api.additions, hasLength(2));
+    expect(api.folderRequests, [
+      (connectionId: 'dav-added-synthetic', folderPath: '/'),
+    ]);
+    await tapRemote(tester, 'remote-back');
+    await tapRemote(tester, 'add-webdav');
+    expect(
+      remoteInput(tester, 'webdav-username').controller.text.isEmpty,
+      isTrue,
+    );
+    expect(
+      remoteInput(tester, 'webdav-password').controller.text.isEmpty,
+      isTrue,
+    );
+  });
+
+  testWidgets(
+    'WebDAV cancel clears credentials and manager close restores entry focus',
+    (tester) async {
+      await mountRemoteShell(tester, api);
+      await tapRemote(tester, 'connections');
+      await tapRemote(tester, 'add-webdav');
+      await fillWebdav(tester);
+      await tapRemote(tester, 'webdav-cancel');
+      expect(api.additions, isEmpty);
+      await tapRemote(tester, 'add-webdav');
+      expect(
+        remoteInput(tester, 'webdav-password').controller.text.isEmpty,
+        isTrue,
+      );
+      expect(
+        remoteInput(tester, 'webdav-username').controller.text.isEmpty,
+        isTrue,
+      );
+      await tapRemote(tester, 'remote-close');
+      expect(remoteButtonFocused(tester, 'connections'), isTrue);
+    },
+  );
+
+  testWidgets(
+    'delete confirmation starts on cancel and Busy keeps connection',
+    (tester) async {
+      await mountRemoteShell(tester, api);
+      await tapRemote(tester, 'connections');
+      await tapRemote(tester, 'delete-dav-synthetic');
+      expect(remoteButtonFocused(tester, 'delete-connection-cancel'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(api.deletions, isEmpty);
+      expect(
+        tester
+            .widget<KIconAction>(remoteKey('delete-dav-synthetic'))
+            .focusNode!
+            .hasFocus,
+        isTrue,
+      );
+      await tapRemote(tester, 'delete-dav-synthetic');
+      api.deleteReply = () => remoteEvents([
+        const EventView.connectionFailed(error: RemoteErrorView.busy),
+      ]);
+      await tapRemote(tester, 'delete-connection-confirm');
+      expect(api.deletions, ['dav-synthetic']);
+      expect(
+        api.connections.map((connection) => connection.id),
+        contains('dav-synthetic'),
+      );
+      expect(
+        tester
+            .widget<KButton>(remoteKey('delete-connection-confirm'))
+            .onPressed,
+        isNull,
+      );
+      await tapRemote(tester, 'delete-connection-cancel');
+      expect(
+        tester
+            .widget<KIconAction>(remoteKey('delete-dav-synthetic'))
+            .focusNode!
+            .hasFocus,
+        isTrue,
+      );
+      await tapRemote(tester, 'connection-dav-synthetic');
+      expect(api.folderRequests.single.connectionId, 'dav-synthetic');
+    },
+  );
+
+  testWidgets(
+    'Dropbox unconfigured reports Core error and cancellation preserves task',
+    (tester) async {
+      await mountRemoteShell(tester, api);
+      await tapRemote(tester, 'connections');
+      api.dropboxReply = () => remoteEvents([
+        const EventView.connectionFailed(
+          error: RemoteErrorView.dropboxNotConfigured,
+        ),
+      ]);
+      await tapRemote(tester, 'add-dropbox');
+      expect(api.dropboxAuthRequests, 1);
+      expect(api.connections, hasLength(2));
+      expect(
+        tester.widget<KRemoteStatus>(find.byType(KRemoteStatus)).message,
+        remoteErrorText(RemoteErrorView.dropboxNotConfigured),
+      );
+      final pending = Completer<ReplyView>();
+      api.dropboxReply = () => pending.future;
+      await tester.tap(remoteKey('add-dropbox'));
+      await tester.pump();
+      expect(api.dropboxAuthRequests, 2);
+      expect(
+        tester.widget<KButton>(remoteKey('add-dropbox')).onPressed,
+        isNull,
+      );
+      expect(tester.widget<KButton>(remoteKey('add-webdav')).onPressed, isNull);
+      pending.complete(remoteEvents([const EventView.dropboxAuthCancelled()]));
+      await tester.pumpAndSettle();
+      expect(
+        find.byType(KStatusToast),
+        findsNothing,
+        reason: 'OAuth cancellation is not an error',
+      );
+      expect(
+        tester.widget<KButton>(remoteKey('add-dropbox')).onPressed,
+        isNotNull,
+      );
+      await tapRemote(tester, 'connection-dropbox-synthetic');
+      expect(api.folderRequests.single, (
+        connectionId: 'dropbox-synthetic',
+        folderPath: '/',
+      ));
+    },
+  );
+
+  testWidgets(
+    'WebDAV recovery updates same identity and does not add or reopen a file',
+    (tester) async {
+      api.recent = [
+        remoteVault(
+          sourceKind: VaultSourceKindView.webDav,
+          reason: UnavailableReasonView.authExpired,
+        ),
+      ];
+      api.recovery = [AccessIntentKind.reauthorize];
+      await mountRemoteShell(tester, api);
+      await tapRemote(tester, 'reauthorize');
+      expect(remoteInput(tester, 'webdav-username').focusNode.hasFocus, isTrue);
+      expect(
+        remoteKey('webdav-url'),
+        findsNothing,
+        reason: 'Reauthorization cannot alter original URL',
+      );
+      await fillWebdav(tester, reauthorize: true);
+      api.updateReply = () => remoteEvents([
+        const EventView.connectionFailed(error: RemoteErrorView.authExpired),
+      ]);
+      await tapRemote(tester, 'webdav-submit');
+      expect(api.updates, [
+        (connectionId: 'dav-synthetic', username: 'synthetic-user'),
+      ]);
+      expect(api.additions, isEmpty);
+      expect(
+        remoteInput(tester, 'webdav-password').controller.text.isNotEmpty,
+        isTrue,
+      );
+      api.updateReply = () {
+        api.recent = [remoteVault(sourceKind: VaultSourceKindView.webDav)];
+        api.startup = 'remote-synthetic';
+        return remoteEvents([const EventView.connectionsChanged()]);
+      };
+      await tapRemote(tester, 'webdav-submit');
+      expect(api.updates.map((update) => update.connectionId), [
+        'dav-synthetic',
+        'dav-synthetic',
+      ]);
+      expect(
+        api.submitted(AccessIntentKind.retry),
+        isEmpty,
+        reason: 'Core continues recovery without a second retry click',
+      );
+      expect(remoteInput(tester, 'password').focusNode.hasFocus, isTrue);
+      await tester.enterText(remoteKey('password'), 'synthetic-unlock');
+      await tapRemote(tester, 'unlock');
+      expect(api.submitted(AccessIntentKind.unlockWithPassword), [
+        'remote-synthetic',
+      ]);
+    },
+  );
+
+  testWidgets(
+    'Dropbox recovery keeps same identity and cancellation gives no toast',
+    (tester) async {
+      api.recent = [remoteVault(reason: UnavailableReasonView.authExpired)];
+      api.recovery = [AccessIntentKind.reauthorize];
+      api.accessReply = (_) =>
+          remoteEvents([const EventView.dropboxAuthCancelled()]);
+      await mountRemoteShell(tester, api);
+      await tapRemote(tester, 'reauthorize');
+      expect(api.submitted(AccessIntentKind.reauthorize), ['remote-synthetic']);
+      expect(api.accessTimes, [BigInt.from(424242)]);
+      expect(api.dropboxAuthRequests, 0);
+      expect(api.additions, isEmpty);
+      expect(api.submitted(AccessIntentKind.openFile), isEmpty);
+      expect(find.byType(KStatusToast), findsNothing);
+      await tapRemote(tester, 'reauthorize');
+      expect(api.submitted(AccessIntentKind.reauthorize), [
+        'remote-synthetic',
+        'remote-synthetic',
+      ]);
+    },
+  );
+
+  for (final reason in [
+    UnavailableReasonView.authExpired,
+    UnavailableReasonView.networkUnavailable,
+  ]) {
+    for (final includeDisabledCache in [false, true]) {
+      testWidgets(
+        '${reason.name} does not invent absent or disabled recovery actions cache=$includeDisabledCache',
+        (tester) async {
+          api.recent = [remoteVault(reason: reason)];
+          api.projectedActions = [
+            const AccessAction(
+              kind: AccessIntentKind.retry,
+              id: 'remote-synthetic',
+              enabled: true,
+            ),
+            if (includeDisabledCache)
+              const AccessAction(
+                kind: AccessIntentKind.openOfflineCache,
+                id: 'remote-synthetic',
+                enabled: false,
+              ),
+          ];
+          await mountRemoteShell(tester, api);
+          expect(remoteKey('reauthorize'), findsNothing);
+          expect(remoteKey('offline-cache'), findsNothing);
+          await tapRemote(tester, 'retry');
+          expect(api.submitted(AccessIntentKind.retry), ['remote-synthetic']);
+          expect(api.accessTimes, [BigInt.from(424242)]);
+        },
+      );
+    }
+  }
+
+  testWidgets(
+    'remote browse failure never applies previous connection entries to new identity',
+    (tester) async {
+      await mountRemoteShell(tester, api);
+      await tapRemote(tester, 'connections');
+      await tapRemote(tester, 'connection-dav-synthetic');
+      await tapRemote(tester, 'remote-entry-/团队');
+      await tapRemote(tester, 'remote-back');
+      api.browseReplyRemote = (_) => remoteEvents([
+        const EventView.remoteBrowseFailed(
+          error: RemoteErrorView.networkUnavailable,
+        ),
+      ]);
+      await tapRemote(tester, 'connection-dropbox-synthetic');
+      expect(api.folderRequests.last.connectionId, 'dropbox-synthetic');
+      expect(
+        remoteKey('remote-entry-/团队/Synthetic.kdbx'),
+        findsNothing,
+        reason: 'DAV projection cannot become Dropbox open identity',
+      );
+      expect(
+        tester.widget<KRemoteBrowser>(find.byType(KRemoteBrowser)).view,
+        isNull,
+      );
+      expect(api.opens, isEmpty);
+      api.browseReplyRemote = null;
+      await tapRemote(tester, 'remote-retry');
+      await tapRemote(tester, 'remote-entry-/团队');
+      await tapRemote(tester, 'remote-entry-/团队/Synthetic.kdbx');
+      expect(api.opens.single.connectionId, 'dropbox-synthetic');
+      expect(api.opens.single.fileId, 'file-synthetic-stable');
+    },
+  );
+
+  testWidgets('immediate WebDAV bridge error preserves credentials for retry', (
+    tester,
+  ) async {
+    await mountRemoteShell(tester, api);
+    await tapRemote(tester, 'connections');
+    await tapRemote(tester, 'add-webdav');
+    await fillWebdav(tester);
+    api.addReply = () => throw RemoteErrorView.networkUnavailable;
+    await tapRemote(tester, 'webdav-submit');
+    expect(api.additions, hasLength(1));
+    expect(
+      remoteInput(tester, 'webdav-password').controller.text.isNotEmpty,
+      isTrue,
+    );
+    expect(
+      tester.widget<KButton>(remoteKey('webdav-submit')).onPressed,
+      isNotNull,
+    );
+    api.addReply = null;
+    await tapRemote(tester, 'webdav-submit');
+    expect(api.additions, hasLength(2));
+    expect(api.folderRequests.single.connectionId, 'dav-added-synthetic');
+  });
+
+  testWidgets(
+    'offline workspace preserves browse search and copy but removes writes',
+    (tester) async {
+      api.recent = [remoteVault(readOnly: true)];
+      api.workspaceWriteRestriction = WriteRestrictionView.offlineCache;
+      api.workspaceQueries.clear();
+      api.copiedFields.clear();
+      await mountRemoteShell(
+        tester,
+        api,
+        size: const Size(1280, 800),
+        unlocked: true,
+      );
+      expect(
+        tester.widget<KOfflineCacheBanner>(remoteKey('offline-banner')),
+        isA<KOfflineCacheBanner>(),
+      );
+      expect(remoteKey('workspace-new-entry'), findsNothing);
+      expect(remoteKey('workspace-new-group'), findsNothing);
+      await searchWorkspace(tester, 'synthetic');
+      expect(api.workspaceQueries.last.query, 'synthetic');
+      await tapRemote(tester, 'entry-synthetic');
+      expect(remoteKey('workspace-edit-entry'), findsNothing);
+      expect(
+        remoteKey('workspace-entry-actions'),
+        findsNothing,
+        reason: 'Read-only removes delete and move commands',
+      );
+      expect(remoteKey('workspace-draft-save'), findsNothing);
+      await tapRemote(tester, 'workspace-favorite');
+      expect(api.favoriteRequests, [('synthetic', false)]);
+      await tapRemote(tester, 'copy-Password');
+      expect(api.copiedFields, [('synthetic', 'Password')]);
+      await tapRemote(tester, 'workspace-library-info');
+      final info = tester.widget<VaultInfoPanel>(find.byType(VaultInfoPanel));
+      expect(info.vault.sourceKind, VaultSourceKindView.dropbox);
+      expect(info.vault.connectionId, 'dropbox-synthetic');
+      expect(info.vault.sourceLabel, '合成 Dropbox');
+      expect(info.writeRestriction, WriteRestrictionView.offlineCache);
+      expect(info.status, '离线缓存 · 只读');
+    },
+  );
+
+  testWidgets(
+    'narrow enlarged remote task keeps fields aligned and actions reachable',
+    (tester) async {
+      await mountRemoteShell(
+        tester,
+        api,
+        size: const Size(320, 740),
+        textScale: 1.3,
+      );
+      await tapRemote(tester, 'connections');
+      await tapRemote(tester, 'add-webdav');
+      await fillWebdav(tester);
+      api.addReply = () => remoteEvents([
+        const EventView.connectionFailed(error: RemoteErrorView.invalidUrl),
+      ]);
+      await tapRemote(tester, 'webdav-submit');
+      final name = tester.getRect(remoteKey('webdav-name'));
+      final url = tester.getRect(remoteKey('webdav-url'));
+      final username = tester.getRect(remoteKey('webdav-username'));
+      final password = tester.getRect(remoteKey('webdav-password'));
+      final submit = tester.getRect(remoteKey('webdav-submit'));
+      expect(name.left, url.left);
+      expect(url.left, username.left);
+      expect(username.left, password.left);
+      expect(name.width, password.width);
+      expect(submit.width, password.width);
+      expect(name.left, greaterThanOrEqualTo(0));
+      expect(submit.right, lessThanOrEqualTo(tester.view.physicalSize.width));
+      expect(submit.top, greaterThanOrEqualTo(password.bottom));
+      expect(tester.takeException(), isNull);
+      await tapRemote(tester, 'webdav-cancel');
+      await tapRemote(tester, 'connection-dav-synthetic');
+      await tapRemote(tester, 'remote-entry-/团队');
+      await tapRemote(tester, 'remote-entry-/团队/凭据');
+      await tapRemote(tester, 'remote-breadcrumb-/团队');
+      expect(api.folderRequests.last.folderPath, '/团队');
+      expect(tester.takeException(), isNull);
+      await tapRemote(tester, 'remote-close');
+      expect(api.opens, isEmpty);
+      expect(remoteButtonFocused(tester, 'connections'), isTrue);
+    },
+  );
+
+  for (final connection in [syntheticWebdav, syntheticDropbox]) {
+    testWidgets(
+      'browser auth recovery preserves ${connection.kind.name} connection identity',
+      (tester) async {
+        await mountRemoteShell(tester, api);
+        await tapRemote(tester, 'connections');
+        api.browseReplyRemote = (_) => remoteEvents([
+          const EventView.remoteBrowseFailed(
+            error: RemoteErrorView.authExpired,
+          ),
+        ]);
+        await tapRemote(tester, 'connection-${connection.id}');
+        expect(
+          remoteKey('remote-retry'),
+          findsNothing,
+          reason: 'Authorization failure is not a network retry',
+        );
+        await tapRemote(tester, 'reauthorize');
+        if (connection.kind == ConnectionKindView.webDav) {
+          expect(
+            remoteInput(tester, 'webdav-username').focusNode.hasFocus,
+            isTrue,
+          );
+          await fillWebdav(tester, reauthorize: true);
+          api.updateReply = () =>
+              remoteEvents([const EventView.connectionsChanged()]);
+          api.browseReplyRemote = null;
+          await tapRemote(tester, 'webdav-submit');
+          expect(api.updates.single.connectionId, connection.id);
+          expect(api.folderRequests.last.connectionId, connection.id);
+        } else {
+          expect(api.reauthorizations, [connection.id]);
+          expect(api.dropboxAuthRequests, 0);
+          expect(find.byType(KStatusToast), findsNothing);
+        }
+        expect(api.additions, isEmpty);
+        expect(api.submitted(AccessIntentKind.openFile), isEmpty);
+      },
+    );
+  }
+
+  testWidgets(
+    'credential save does not declare online recovery before Core verification',
+    (tester) async {
+      api.recent = [
+        remoteVault(
+          sourceKind: VaultSourceKindView.webDav,
+          reason: UnavailableReasonView.authExpired,
+        ),
+      ];
+      api.recovery = [AccessIntentKind.reauthorize];
+      await mountRemoteShell(tester, api);
+      await tapRemote(tester, 'reauthorize');
+      await fillWebdav(tester, reauthorize: true);
+      api.updateReply = () {
+        api.recent = [
+          remoteVault(
+            sourceKind: VaultSourceKindView.webDav,
+            reason: UnavailableReasonView.networkUnavailable,
+          ),
+        ];
+        api.startup = 'remote-synthetic';
+        api.recovery = [
+          AccessIntentKind.retry,
+          AccessIntentKind.openOfflineCache,
+        ];
+        return remoteEvents([const EventView.connectionsChanged()]);
+      };
+      await tapRemote(tester, 'webdav-submit');
+      expect(api.updates.single.connectionId, 'dav-synthetic');
+      expect(
+        remoteKey('password'),
+        findsNothing,
+        reason: 'Saved credential is not an online vault',
+      );
+      expect(remoteKey('webdav-submit'), findsNothing);
+      final panel = find.byType(RemoteSourcesPanel);
+      final retry = find.descendant(of: panel, matching: remoteKey('retry'));
+      final offline = find.descendant(
+        of: panel,
+        matching: remoteKey('offline-cache'),
+      );
+      expect(tester.widget<KButton>(offline).onPressed, isNotNull);
+      await tester.ensureVisible(retry);
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+      expect(api.submitted(AccessIntentKind.retry), ['remote-synthetic']);
+      expect(api.accessTimes, [BigInt.from(424242)]);
+    },
+  );
+
+  test('host forwards remote identities and uses its injected clock', () async {
+    const platform = RemoteTestPlatform();
+    final host = EffectHost(platform, clock: () => BigInt.from(424242));
+    addTearDown(host.dispose);
+    await host.submitAccessIntent(
+      const AccessIntent(kind: AccessIntentKind.retry, id: 'remote-synthetic'),
+    );
+    await host.openRemoteVaultAt(
+      connectionId: 'dropbox-synthetic',
+      path: '/团队/Synthetic.kdbx',
+      fileId: 'file-synthetic-stable',
+    );
+    await host.openOfflineCacheAt(vaultId: 'remote-synthetic');
+    expect(api.submitted(AccessIntentKind.retry), ['remote-synthetic']);
+    expect(api.accessTimes, [BigInt.from(424242)]);
+    expect(api.opens, [
+      (
+        connectionId: 'dropbox-synthetic',
+        path: '/团队/Synthetic.kdbx',
+        fileId: 'file-synthetic-stable',
+        nowMs: BigInt.from(424242),
+      ),
+    ]);
+    expect(api.offlineOpens, [
+      (vaultId: 'remote-synthetic', nowMs: BigInt.from(424242)),
+    ]);
+  });
+
+  testWidgets('offline recovery forwards Core available action and host time', (
+    tester,
+  ) async {
+    api.recent = [
+      remoteVault(reason: UnavailableReasonView.networkUnavailable),
+    ];
+    api.projectedActions = const [
+      AccessAction(
+        kind: AccessIntentKind.openOfflineCache,
+        id: 'remote-synthetic',
+        enabled: true,
+      ),
+    ];
+    await mountRemoteShell(tester, api);
+    expect(
+      remoteKey('retry'),
+      findsNothing,
+      reason: 'Core omitted retry; UI must not invent it',
+    );
+    await tapRemote(tester, 'offline-cache');
+    expect(api.submitted(AccessIntentKind.openOfflineCache), [
+      'remote-synthetic',
+    ]);
+    expect(api.accessTimes, [BigInt.from(424242)]);
+  });
+
+  testWidgets(
+    'connection selection forwards its identity and navigates into root',
+    (tester) async {
+      await mountRemoteShell(tester, api);
+      await tapRemote(tester, 'connections');
+      expect(api.connectionReads, greaterThan(0));
+      await tapRemote(tester, 'connection-dav-synthetic');
+      expect(api.folderRequests, [
+        (connectionId: 'dav-synthetic', folderPath: '/'),
+      ]);
+      await tapRemote(tester, 'remote-entry-/团队');
+      expect(api.folderRequests.last, (
+        connectionId: 'dav-synthetic',
+        folderPath: '/团队',
+      ));
+      await tapRemote(tester, 'remote-entry-/团队/凭据');
+      expect(api.folderRequests.last, (
+        connectionId: 'dav-synthetic',
+        folderPath: '/团队/凭据',
+      ));
+      await tapRemote(tester, 'remote-breadcrumb-/团队');
+      expect(api.folderRequests.last, (
+        connectionId: 'dav-synthetic',
+        folderPath: '/团队',
+      ));
+      await tapRemote(tester, 'remote-root');
+      expect(api.folderRequests.last, (
+        connectionId: 'dav-synthetic',
+        folderPath: '/',
+      ));
+      await tapRemote(tester, 'remote-entry-/团队');
+      await tapRemote(tester, 'remote-entry-/团队/Synthetic.kdbx');
+      expect(api.opens, [
+        (
+          connectionId: 'dav-synthetic',
+          path: '/团队/Synthetic.kdbx',
+          fileId: 'file-synthetic-stable',
+          nowMs: BigInt.from(424242),
+        ),
+      ]);
+      expect(remoteInput(tester, 'password').focusNode.hasFocus, isTrue);
+      expect(
+        tester.widget<Text>(remoteKey('remote-keyfile-hint')).data,
+        '密钥文件仍只从本机选择。',
+      );
+      await tester.enterText(remoteKey('password'), 'synthetic-unlock');
+      await tapRemote(tester, 'unlock');
+      expect(api.submitted(AccessIntentKind.unlockWithPassword), [
+        'remote-synthetic',
+      ]);
+      expect(api.accessTimes, [BigInt.from(424242)]);
+    },
+  );
+}

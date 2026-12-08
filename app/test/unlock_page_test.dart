@@ -1,3 +1,4 @@
+import 'package:keelune/src/rust/api/remote.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction;
 import 'package:flutter_test/flutter_test.dart';
@@ -12,12 +13,14 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   const target = VaultSummary(
+    sourceKind: VaultSourceKindView.local,
     id: 'a',
     fileName: 'A.kdbx',
     directory: '',
     readOnly: false,
   );
   const other = VaultSummary(
+    sourceKind: VaultSourceKindView.local,
     id: 'b',
     fileName: 'A.kdbx',
     directory: '',
@@ -415,6 +418,7 @@ void main() {
   ]) {
     testWidgets('库名显示为 $expected', (t) async {
       final row = VaultSummary(
+        sourceKind: VaultSourceKindView.local,
         id: 'a',
         displayName: displayName,
         fileName: fileName,
@@ -453,6 +457,7 @@ void main() {
     addTearDown(t.view.reset);
     addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
     const unavailable = VaultSummary(
+      sourceKind: VaultSourceKindView.local,
       id: 'a',
       fileName: 'A.kdbx',
       directory: '',
@@ -500,6 +505,7 @@ void main() {
   testWidgets('同名库重新授权带原目标；普通打开不指定目标', (t) async {
     const filename = 'synthetic-file-number-one-with-a-long-recovery-name.kdbx';
     const row = VaultSummary(
+      sourceKind: VaultSourceKindView.local,
       id: 'a',
       displayName: '库内名称',
       fileName: filename,
@@ -508,6 +514,7 @@ void main() {
       unavailableReason: UnavailableReasonView.permissionDenied,
     );
     const sameName = VaultSummary(
+      sourceKind: VaultSourceKindView.local,
       id: 'b',
       fileName: filename,
       directory: '/different',
@@ -578,6 +585,7 @@ void main() {
 
       Future<void> showFile(String? name) async {
         final row = VaultSummary(
+          sourceKind: VaultSourceKindView.local,
           id: target.id,
           fileName: target.fileName,
           directory: target.directory,
@@ -715,6 +723,7 @@ void main() {
 
   testWidgets('密钥文件错误指向文件，重新选择和清除都针对当前库', (t) async {
     const row = VaultSummary(
+      sourceKind: VaultSourceKindView.local,
       id: 'a',
       fileName: 'A.kdbx',
       directory: '/synthetic',

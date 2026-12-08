@@ -1,3 +1,4 @@
+import 'package:keelune/src/rust/api/remote.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/pages/unlock_page.dart';
 import 'package:keelune/src/rust/api/access.dart';
@@ -8,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   testWidgets('空密码报错紧随输入框，与密钥按钮留出间距', (tester) async {
     const target = VaultSummary(
+      sourceKind: VaultSourceKindView.local,
       id: 'fixture',
       fileName: 'Fixture.kdbx',
       directory: '',

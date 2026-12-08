@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../platform/platform_channel.dart';
 import '../src/rust/api/access.dart';
 import '../src/rust/api/autofill.dart';
+import '../src/rust/api/remote.dart' as remote;
 import '../src/rust/api/session.dart';
 
 BigInt _now() => BigInt.from(DateTime.now().millisecondsSinceEpoch);
@@ -269,6 +270,25 @@ class EffectHost {
     _accepted.add(task);
     return task.whenComplete(() => _accepted.remove(task));
   }
+
+  Future<List<EventView>> submitAccessIntent(AccessIntent intent) =>
+      run(submitAccessAt(intent: intent, nowMs: _clock()));
+
+  Future<List<EventView>> openRemoteVaultAt({
+    required String connectionId,
+    required String path,
+    String? fileId,
+  }) => run(
+    remote.openRemoteVault(
+      connectionId: connectionId,
+      path: path,
+      fileId: fileId,
+      nowMs: _clock(),
+    ),
+  );
+
+  Future<List<EventView>> openOfflineCacheAt({required String vaultId}) =>
+      run(remote.openOfflineCache(vaultId: vaultId, nowMs: _clock()));
 
   Future<List<EventView>> runSave(FutureOr<ReplyView> response) {
     final task = run(response);

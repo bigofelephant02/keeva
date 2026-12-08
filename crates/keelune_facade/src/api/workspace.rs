@@ -54,8 +54,19 @@ pub struct WorkspaceStartView {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum WriteRestrictionView {
+    OfflineCache,
     FilePermission,
     SafePublicationUnavailable,
+}
+
+impl From<WriteRestriction> for WriteRestrictionView {
+    fn from(value: WriteRestriction) -> Self {
+        match value {
+            WriteRestriction::OfflineCache => Self::OfflineCache,
+            WriteRestriction::FilePermission => Self::FilePermission,
+            WriteRestriction::SafePublicationUnavailable => Self::SafePublicationUnavailable,
+        }
+    }
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BrowseOrderView {
@@ -125,13 +136,7 @@ pub fn workspace_start(navigation_depth: Option<u8>) -> Result<WorkspaceStartVie
         scope: p.scope.into(),
         total_entries: p.total_entries,
         favorite_entries: p.favorite_entries,
-        write_restriction: p.write_restriction.map(|restriction| match restriction {
-            WriteRestriction::FilePermission => WriteRestrictionView::FilePermission,
-            // TODO(Slice 7): expose the explicit offline restriction.
-            WriteRestriction::OfflineCache | WriteRestriction::SafePublicationUnavailable => {
-                WriteRestrictionView::SafePublicationUnavailable
-            }
-        }),
+        write_restriction: p.write_restriction.map(Into::into),
     })
 }
 #[flutter_rust_bridge::frb(sync)]

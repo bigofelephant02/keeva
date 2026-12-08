@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../src/rust/api/access.dart';
 import '../src/rust/api/session.dart';
+import '../src/rust/api/remote.dart';
 import '../src/rust/api/vault.dart';
 import '../ui/ui.dart';
 
@@ -87,6 +88,14 @@ String? lockReasonText(LockReasonView? r) => switch (r) {
     heading: '找不到密码库文件',
     description: '原文件可能已移动或删除。',
   ),
+  UnavailableReasonView.authExpired => (
+    heading: '需要重新授权',
+    description: '连接授权已失效。请重新授权后继续。',
+  ),
+  UnavailableReasonView.networkUnavailable => (
+    heading: '无法连接远端',
+    description: '请检查网络连接后重试。',
+  ),
   UnavailableReasonView.unreadable ||
   null => (heading: '无法读取密码库', description: '请检查磁盘或同步状态。'),
 };
@@ -99,20 +108,27 @@ String _spacedNameSuffix(String name) =>
 String _spacedNamePrefix(String name) =>
     _hasAsciiLetter(name) ? ' $name' : name;
 
-String? accessToastText(AccessIssue issue, String? biometricName) =>
-    switch (issue.kind) {
-      AccessIssueKind.requiresPassword => '身份验证已通过，但未能打开密码库。请用主密码解锁。',
-      AccessIssueKind.differentFile => '所选文件与原密码库不一致。',
-      AccessIssueKind.open => errorText(issue.openError),
-      AccessIssueKind.unavailable => kLostText,
-      AccessIssueKind.saveFailed => '最近记录未能保存',
-      AccessIssueKind.quick => switch (issue.quickError) {
-        QuickUnlockErrorView.cancelled => null,
-        QuickUnlockErrorView.invalidated => '快速解锁已失效，请用主密码解锁后重新开启。',
-        _ => '${_spacedNameSuffix(biometricName ?? '快速解锁')}暂不可用，请用主密码解锁。',
-      },
-      AccessIssueKind.password || AccessIssueKind.keyFile => null,
-    };
+String? accessToastText(
+  AccessIssue issue,
+  String? biometricName, {
+  UnavailableReasonView? unavailableReason,
+}) => switch (issue.kind) {
+  AccessIssueKind.requiresPassword => '身份验证已通过，但未能打开密码库。请用主密码解锁。',
+  AccessIssueKind.differentFile => '所选文件与原密码库不一致。',
+  AccessIssueKind.open => errorText(issue.openError),
+  AccessIssueKind.unavailable => switch (unavailableReason) {
+    UnavailableReasonView.authExpired ||
+    UnavailableReasonView.networkUnavailable => null,
+    _ => kLostText,
+  },
+  AccessIssueKind.saveFailed => '最近记录未能保存',
+  AccessIssueKind.quick => switch (issue.quickError) {
+    QuickUnlockErrorView.cancelled => null,
+    QuickUnlockErrorView.invalidated => '快速解锁已失效，请用主密码解锁后重新开启。',
+    _ => '${_spacedNameSuffix(biometricName ?? '快速解锁')}暂不可用，请用主密码解锁。',
+  },
+  AccessIssueKind.password || AccessIssueKind.keyFile => null,
+};
 
 String? biometricName(BiometricMethod? method) => switch (method) {
   BiometricMethod.touchId => 'Touch ID',
@@ -146,3 +162,23 @@ extension VaultLabel on VaultSummary {
     return extension > 0 ? fileName.substring(0, extension) : fileName;
   }
 }
+
+/// Remote operation errors use Core's reason, never inferred network state.
+String remoteErrorText(RemoteErrorView error) => switch (error) {
+  RemoteErrorView.invalidUrl => '请输入有效的 HTTPS 地址。',
+  RemoteErrorView.insecureTransport => '连接只支持 HTTPS 地址。',
+  RemoteErrorView.authExpired => '连接授权已失效。请重新授权。',
+  RemoteErrorView.networkUnavailable => '无法连接远端。请检查网络后重试。',
+  RemoteErrorView.dropboxNotConfigured => 'Dropbox 未配置 App Key，无法启动系统授权。',
+  RemoteErrorView.busy => '连接正在使用。请结束当前操作后重试。',
+  RemoteErrorView.tlsFailed => '无法建立安全连接。请检查服务器证书。',
+  RemoteErrorView.invalidPath => '远端路径无效。',
+  RemoteErrorView.invalidResponse => '远端返回了无法读取的数据。',
+  RemoteErrorView.tooLarge => '远端数据超过可处理的大小。',
+  RemoteErrorView.invalidConnection => '连接信息无效。',
+  RemoteErrorView.notStarted => '远端操作尚未启动。',
+  RemoteErrorView.keychain => '无法保存或读取连接凭据。',
+  RemoteErrorView.storage => '无法保存或读取本机连接。',
+  RemoteErrorView.notFound => '找不到远端文件。',
+  RemoteErrorView.unsupported => '此远端操作尚不受支持。',
+};

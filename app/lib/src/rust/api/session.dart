@@ -9,12 +9,14 @@ import 'access.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 
+import 'remote.dart';
 import 'workspace_draft.dart';
 import 'workspace_save.dart';
 import 'workspace_structure.dart';
 part 'session.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `core`, `file_receipt`, `http_task_outcome`, `image_receipt`, `now_ms_i64`
+// These functions are ignored because they are not marked as `pub`: `core`, `file_receipt`, `image_receipt`, `insert`, `new`, `now_ms_i64`, `pending_http`, `prune`, `run`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `PendingHttp`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 CloseReplyView requestClose({
@@ -283,6 +285,14 @@ sealed class EffectView with _$EffectView {
 sealed class EventView with _$EventView {
   const EventView._();
 
+  const factory EventView.connectionsChanged() = EventView_ConnectionsChanged;
+  const factory EventView.connectionFailed({required RemoteErrorView error}) =
+      EventView_ConnectionFailed;
+  const factory EventView.remoteBrowseChanged() = EventView_RemoteBrowseChanged;
+  const factory EventView.remoteBrowseFailed({required RemoteErrorView error}) =
+      EventView_RemoteBrowseFailed;
+  const factory EventView.dropboxAuthCancelled() =
+      EventView_DropboxAuthCancelled;
   const factory EventView.unlocked() = EventView_Unlocked;
   const factory EventView.locked({required LockReasonView reason}) =
       EventView_Locked;

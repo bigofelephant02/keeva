@@ -7,13 +7,14 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+import 'remote.dart';
 import 'session.dart';
 import 'vault.dart';
 import 'workspace_draft.dart';
 import 'workspace_save.dart';
 import 'workspace_structure.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`, `from`, `try_from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `try_from`
 
 WorkspaceStartView workspaceStart({int? navigationDepth}) => RustLib
     .instance
@@ -297,4 +298,8 @@ class WorkspaceStartView {
           favoriteEntries == other.favoriteEntries;
 }
 
-enum WriteRestrictionView { filePermission, safePublicationUnavailable }
+enum WriteRestrictionView {
+  offlineCache,
+  filePermission,
+  safePublicationUnavailable,
+}
