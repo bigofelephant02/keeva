@@ -1,0 +1,6 @@
+# Copy to app/android/key.properties (never commit the real file or .jks keystore).
+# Recommended: run tools/android/setup_signing.sh to generate and populate these values.
+storeFile=/Users/<you>/.keelune-signing/keelune-release.jks
+storePassword=CHANGE_ME
+keyAlias=keelune
+keyPassword=CHANGE_ME
