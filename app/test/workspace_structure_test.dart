@@ -450,4 +450,21 @@ void main() {
     await tapWorkspace(t, 'workspace-history');
     expect(workspaceKey('workspace-history-actions'), findsNothing);
   });
+
+  testWidgets('展开侧栏在分组列表末尾显示「新建分组」行并打开新建弹窗', (t) async {
+    await mountWorkspace(t, api, size: const Size(1280, 800));
+    final newGroup = workspaceKey('workspace-new-group');
+    expect(newGroup, findsOneWidget);
+    expect(
+      find.descendant(of: newGroup, matching: find.text('新建分组')),
+      findsOneWidget,
+    );
+    final lastGroup = workspaceKey('group-finance');
+    expect(
+      t.getTopLeft(newGroup).dy,
+      greaterThanOrEqualTo(t.getBottomLeft(lastGroup).dy),
+    );
+    await tapWorkspace(t, 'workspace-new-group');
+    expect(workspaceKey('workspace-structure-name'), findsOneWidget);
+  });
 }

@@ -183,20 +183,21 @@ extension on _WorkspaceState {
     final hasGroupsSection =
         start != null && (start.groups.children.isNotEmpty || _canWrite);
     if (hasGroupsSection) {
+      void openCreateGroup() => _openStructure(
+        _StructureRequest(
+          StructureIntentView(
+            kind: StructureIntentKindView.createGroup,
+            group: start.groups.id,
+          ),
+          nameTitle: '新建分组',
+        ),
+      );
       final addGroup = _canWrite
           ? KIconAction(
               key: const Key('workspace-new-group'),
               label: '新建分组',
-              glyph: Glyph.folderAdd,
-              onPressed: () => _openStructure(
-                _StructureRequest(
-                  StructureIntentView(
-                    kind: StructureIntentKindView.createGroup,
-                    group: start.groups.id,
-                  ),
-                  nameTitle: '新建分组',
-                ),
-              ),
+              glyph: Glyph.plus,
+              onPressed: openCreateGroup,
             )
           : null;
       if (!rail) {
@@ -229,23 +230,31 @@ extension on _WorkspaceState {
               horizontal: KSpace.sm,
               vertical: KSpace.xs,
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '分组',
-                    style: ui
-                        .style(ui.type.caption)
-                        .copyWith(fontWeight: KTypeTokens.semibold),
-                  ),
-                ),
-                ?addGroup,
-              ],
+            child: Text(
+              '分组',
+              style: ui
+                  .style(ui.type.caption)
+                  .copyWith(fontWeight: KTypeTokens.semibold),
             ),
           ),
         );
       }
       addGroups(start.groups.children, 0);
+      if (!rail && _canWrite) {
+        addAction(
+          _NavigationRow(
+            key: const Key('workspace-new-group'),
+            label: '新建分组',
+            icon: const GlyphIcon(Glyph.plus),
+            fill: c.neutralC,
+            ink: c.onSurfaceVariant,
+            rail: false,
+            drawer: drawer,
+            group: true,
+            onTap: openCreateGroup,
+          ),
+        );
+      }
     }
     if (drawer && generator != null) {
       rows.add(

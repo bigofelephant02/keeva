@@ -90,17 +90,7 @@ void main() {
         expect(work.height, metrics.target);
         expect(generator.top - tags.bottom, KSpace.sm);
         expect(
-          t
-                  .getTopLeft(
-                    find
-                        .ancestor(
-                          of: find.text('分组'),
-                          matching: find.byType(Row),
-                        )
-                        .first,
-                  )
-                  .dy -
-              generator.bottom,
+          t.getTopLeft(find.text('分组')).dy - generator.bottom,
           KSpace.listSectionTop,
         );
         expect(child.top - work.bottom, 0);
