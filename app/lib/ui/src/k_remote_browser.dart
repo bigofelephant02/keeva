@@ -275,6 +275,34 @@ class KSourceBadge extends StatelessWidget {
 
 enum _KRemoteMarkKind { dropbox, webdav, folder, vault }
 
+/// 远端库的轻量来源标记。本机库不显示来源。
+class KRemoteInlineMark extends StatelessWidget {
+  const KRemoteInlineMark({super.key, required this.kind});
+  final VaultSourceKindView kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui = KUi.of(context);
+    final (glyph, ink) = switch (kind) {
+      VaultSourceKindView.dropbox => (Glyph.providerDropbox, ui.colors.blue),
+      _ => (Glyph.providerWebdav, ui.colors.teal),
+    };
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: KSpace.xs,
+      children: [
+        GlyphIcon(glyph, size: KIconSize.sm, color: ink),
+        Text(
+          sourceKindLabel(kind),
+          maxLines: 1,
+          softWrap: false,
+          style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
+        ),
+      ],
+    );
+  }
+}
+
 /// Rounded square icon container used by remote providers, folders and vaults.
 class KRemoteMark extends StatelessWidget {
   const KRemoteMark.provider(

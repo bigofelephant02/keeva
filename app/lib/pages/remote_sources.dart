@@ -23,7 +23,6 @@ Future<RemoteFolderPick?> showRemoteSources(
   BuildContext context, {
   required EffectHost host,
   String? reauthorizeConnectionId,
-  ConnectionKindView? initialProvider,
   bool pickFolderMode = false,
   ConnectionSummaryView? initialConnection,
 }) async {
@@ -35,7 +34,6 @@ Future<RemoteFolderPick?> showRemoteSources(
       builder: (close) => RemoteSourcesPanel(
         host: host,
         reauthorizeConnectionId: reauthorizeConnectionId,
-        initialProvider: initialProvider,
         pickFolderMode: pickFolderMode,
         initialConnection: initialConnection,
         onClose: () => close(null),
@@ -48,6 +46,32 @@ Future<RemoteFolderPick?> showRemoteSources(
   return picked;
 }
 
+/// Opens the WebDAV form directly. Adds a connection, or reauthorizes
+/// [reauthorizeConnection]. Returns `true` once a connection was saved.
+Future<bool> showWebdavConnectionDialog(
+  BuildContext context, {
+  required EffectHost host,
+  ConnectionSummaryView? reauthorizeConnection,
+}) async {
+  final previousFocus = FocusManager.instance.primaryFocus;
+  final saved = await Navigator.of(context).push(
+    confirmationRoute<bool>(
+      context,
+      cancelled: false,
+      builder: (close) => RemoteSourcesPanel(
+        host: host,
+        reauthorizeConnectionId: reauthorizeConnection?.id,
+        initialConnection: reauthorizeConnection,
+        webdavOnly: true,
+        onClose: () => close(false),
+        onWebdavSaved: () => close(true),
+      ),
+    ),
+  );
+  if (previousFocus?.context != null) previousFocus!.requestFocus();
+  return saved ?? false;
+}
+
 enum _RemotePage { connections, webdav, browser }
 
 class RemoteSourcesPanel extends StatefulWidget {
@@ -56,20 +80,25 @@ class RemoteSourcesPanel extends StatefulWidget {
     required this.host,
     required this.onClose,
     this.reauthorizeConnectionId,
-    this.initialProvider,
     this.pickFolderMode = false,
     this.initialConnection,
     this.onCreateVaultHere,
     this.onSelectFolder,
+    this.webdavOnly = false,
+    this.onWebdavSaved,
   });
   final EffectHost host;
   final VoidCallback onClose;
   final String? reauthorizeConnectionId;
-  final ConnectionKindView? initialProvider;
   final bool pickFolderMode;
   final ConnectionSummaryView? initialConnection;
   final ValueChanged<RemoteFolderPick>? onCreateVaultHere;
   final ValueChanged<RemoteFolderPick>? onSelectFolder;
+
+  /// Shows only the WebDAV form. Cancel closes the panel. Saving calls
+  /// [onWebdavSaved]. Used by [showWebdavConnectionDialog].
+  final bool webdavOnly;
+  final VoidCallback? onWebdavSaved;
 
   @override
   State<RemoteSourcesPanel> createState() => _RemoteSourcesPanelState();
@@ -92,6 +121,7 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
   bool _reauthorizing = false;
   bool _reauthorizingBrowser = false;
   bool _revealPassword = false;
+  bool _directAddWebdav = false;
   String? _reauthorizeId;
 
   @override
@@ -100,47 +130,38 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
     _connections = listConnections();
     final id = widget.reauthorizeConnectionId;
     if (id != null) {
-      _connection = _connections
-          .where((connection) => connection.id == id)
-          .firstOrNull;
+      _connection =
+          _connections.where((connection) => connection.id == id).firstOrNull ??
+          widget.initialConnection;
       _reauthorizing = true;
       _reauthorizeId = id;
       _page = _RemotePage.webdav;
       _focusForm();
+    } else if (widget.webdavOnly) {
+      _page = _RemotePage.webdav;
+      _focusForm();
     } else if (widget.initialConnection case final conn?) {
-      final resolved =
-          _connections
-              .where((connection) => connection.id == conn.id)
-              .firstOrNull ??
-          conn;
-      _connection = resolved;
-      _page = _RemotePage.browser;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _folder(resolved, '/');
-      });
-    } else if (widget.initialProvider case final provider?) {
-      if (provider == ConnectionKindView.dropbox &&
-          !appSettings().dropboxEnabled) {
-        return;
-      }
-      final existing = _connections
-          .where((connection) => connection.kind == provider)
-          .firstOrNull;
-      if (existing != null) {
-        _connection = existing;
-        _page = _RemotePage.browser;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _folder(existing, '/');
-        });
-      } else if (provider == ConnectionKindView.webDav) {
-        _page = _RemotePage.webdav;
-        _focusForm();
-      } else {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _dropbox();
-        });
-      }
+      _startBrowse(
+        _connections
+                .where((connection) => connection.id == conn.id)
+                .firstOrNull ??
+            conn,
+      );
+    } else if (_connections.length == 1 && !widget.pickFolderMode) {
+      _startBrowse(_connections.single);
+    } else if (_connections.isEmpty && !appSettings().dropboxEnabled) {
+      _directAddWebdav = true;
+      _page = _RemotePage.webdav;
+      _focusForm();
     }
+  }
+
+  void _startBrowse(ConnectionSummaryView connection) {
+    _connection = connection;
+    _page = _RemotePage.browser;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _folder(connection, '/');
+    });
   }
 
   void _focusForm() {
@@ -165,6 +186,36 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
       _error = null;
       _page = _RemotePage.connections;
     });
+  }
+
+  /// The browser back button returns to the connection list. An empty list
+  /// has nothing to show, so the panel closes instead.
+  void _browserBack() {
+    if (_connections.isEmpty) {
+      widget.onClose();
+    } else {
+      _back();
+    }
+  }
+
+  void _cancelWebdav() {
+    if (_reauthorizingBrowser) {
+      _backToBrowser();
+    } else if (widget.reauthorizeConnectionId != null ||
+        widget.webdavOnly ||
+        _directAddWebdav) {
+      widget.onClose();
+    } else {
+      _back();
+    }
+  }
+
+  void _finishReauthorize() {
+    if (widget.webdavOnly) {
+      widget.onWebdavSaved?.call();
+    } else {
+      widget.onClose();
+    }
   }
 
   void _backToBrowser() {
@@ -206,6 +257,7 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
           switch (event) {
             case EventView_ConnectionsChanged():
               _connections = listConnections();
+              unawaited(widget.host.notifyChanged());
             case EventView_ConnectionFailed(:final error) ||
                 EventView_RemoteBrowseFailed(:final error):
               _error = error;
@@ -217,7 +269,7 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
                       .where((connection) => connection.id == id)
                       .firstOrNull ??
                   _connection;
-              _page = _RemotePage.browser;
+              if (!widget.webdavOnly) _page = _RemotePage.browser;
             case EventView_DropboxAuthCancelled():
               break;
             default:
@@ -313,6 +365,14 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
       ),
     );
     if (!mounted) return;
+    if (widget.webdavOnly &&
+        !_reauthorizing &&
+        _error == null &&
+        events.any((event) => event is EventView_ConnectionsChanged)) {
+      _clearCredentials();
+      widget.onWebdavSaved?.call();
+      return;
+    }
     if (events.any(
       (event) =>
           event is EventView_ConnectionsChanged ||
@@ -335,7 +395,7 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
             access.target?.connectionId != id) {
           _back();
         } else if (access.target?.unavailableReason == null) {
-          widget.onClose();
+          _finishReauthorize();
         } else {
           setState(
             () => _error = switch (access.target?.unavailableReason) {
@@ -354,6 +414,7 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
         if (added != null) {
           setState(() {
             _connection = added;
+            _directAddWebdav = false;
             _page = _RemotePage.browser;
           });
         }
@@ -519,70 +580,44 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
     }
   }
 
-  Widget _providerCard(
+  Widget _providerRow(
     KUi ui, {
     required Key key,
     required ConnectionKindView kind,
     required String label,
     required VoidCallback onPressed,
-  }) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: ui.colors.container,
-      borderRadius: BorderRadius.circular(KRadius.standardCard),
-      border: Border.all(color: ui.colors.outline, width: KStroke.border),
-    ),
-    child: KListAction(
-      key: key,
-      cornerRadius: KRadius.standardCard,
-      minHeight: ui.metrics.row,
-      label: label,
-      onPressed: () {
-        if (!_busy) onPressed();
-      },
-      child: Padding(
-        padding: const EdgeInsets.all(KSpace.md),
-        child: Row(
-          spacing: KSpace.md,
-          children: [
-            KRemoteMark.provider(kind),
-            Expanded(
-              child: Text(
-                label,
-                style: ui
-                    .style(ui.type.control)
-                    .copyWith(fontWeight: KTypeTokens.medium),
-              ),
+  }) => KListAction(
+    key: key,
+    cornerRadius: KRadius.row,
+    label: label,
+    onPressed: () {
+      if (!_busy) onPressed();
+    },
+    child: Padding(
+      padding: const EdgeInsets.all(KSpace.sm),
+      child: Row(
+        spacing: KSpace.md,
+        children: [
+          KRemoteMark.provider(kind),
+          Expanded(
+            child: Text(
+              label,
+              style: ui
+                  .style(ui.type.control)
+                  .copyWith(fontWeight: KTypeTokens.medium),
             ),
-            GlyphIcon(
-              Glyph.chevronRight,
-              size: KIconSize.sm,
-              color: ui.colors.onSurfaceVariant,
-            ),
-          ],
-        ),
+          ),
+          GlyphIcon(
+            Glyph.chevronRight,
+            size: KIconSize.sm,
+            color: ui.colors.onSurfaceVariant,
+          ),
+        ],
       ),
     ),
   );
 
-  Widget _connectionsBody(
-    KUi ui,
-    bool compact, {
-    required bool dropboxEnabled,
-  }) {
-    final dropboxCard = _providerCard(
-      ui,
-      key: const Key('add-dropbox'),
-      kind: ConnectionKindView.dropbox,
-      label: 'Dropbox',
-      onPressed: _dropbox,
-    );
-    final webdavCard = _providerCard(
-      ui,
-      key: const Key('add-webdav'),
-      kind: ConnectionKindView.webDav,
-      label: 'WebDAV',
-      onPressed: _openAddWebdav,
-    );
+  Widget _connectionsBody(KUi ui, {required bool dropboxEnabled}) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -699,24 +734,35 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
             ],
           )
         else ...[
-          const KRemoteStatus(message: '暂无远端连接', error: false),
-          const SizedBox(height: KSpace.md),
-          if (!dropboxEnabled)
-            webdavCard
-          else if (compact)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: KSpace.sm,
-              children: [dropboxCard, webdavCard],
-            )
-          else
-            Row(
-              spacing: KSpace.sm,
-              children: [
-                Expanded(child: dropboxCard),
-                Expanded(child: webdavCard),
-              ],
+          Padding(
+            padding: const EdgeInsets.only(bottom: KSpace.sm),
+            child: Text(
+              '选择一个远端服务开始连接',
+              style: ui.style(
+                ui.type.caption,
+                color: ui.colors.onSurfaceVariant,
+              ),
             ),
+          ),
+          KRemoteGroup(
+            children: [
+              if (dropboxEnabled)
+                _providerRow(
+                  ui,
+                  key: const Key('add-dropbox'),
+                  kind: ConnectionKindView.dropbox,
+                  label: 'Dropbox',
+                  onPressed: _dropbox,
+                ),
+              _providerRow(
+                ui,
+                key: const Key('add-webdav'),
+                kind: ConnectionKindView.webDav,
+                label: 'WebDAV',
+                onPressed: _openAddWebdav,
+              ),
+            ],
+          ),
         ],
         if (_error != null) ...[
           const SizedBox(height: KSpace.md),
@@ -924,14 +970,17 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
           key: const Key('webdav-cancel'),
           kind: KButtonKind.neutral,
           layout: KButtonLayout.form,
-          onPressed: _busy
-              ? null
-              : _reauthorizingBrowser
-              ? _backToBrowser
-              : widget.reauthorizeConnectionId != null
-              ? widget.onClose
-              : _back,
+          onPressed: _busy ? null : _cancelWebdav,
         ),
+        if (!_reauthorizing && !appSettings().dropboxEnabled) ...[
+          const SizedBox(height: KSpace.md),
+          Text(
+            '如需连接 Dropbox，请先在「设置 → 远端存储」开启。',
+            key: const Key('webdav-dropbox-hint'),
+            textAlign: TextAlign.center,
+            style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
+          ),
+        ],
       ],
     );
   }
@@ -968,7 +1017,7 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
             )
           : null,
       title: switch (_page) {
-        _RemotePage.connections => widget.pickFolderMode ? '选择存储位置' : '远端连接',
+        _RemotePage.connections => widget.pickFolderMode ? '选择存储位置' : '打开远端密码库',
         _RemotePage.webdav => _reauthorizing ? '重新授权' : '添加 WebDAV',
         _RemotePage.browser => _connection?.displayName ?? '选择密码库',
       },
@@ -1001,11 +1050,7 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
                   key: const Key('remote-back'),
                   label: _reauthorizingBrowser ? '返回选择密码库' : '返回远端连接',
                   glyph: Glyph.back,
-                  onPressed: _busy
-                      ? null
-                      : _reauthorizingBrowser
-                      ? _backToBrowser
-                      : _back,
+                  onPressed: _busy ? null : _cancelWebdav,
                 ),
         _RemotePage.browser => Row(
           mainAxisSize: MainAxisSize.min,
@@ -1015,7 +1060,7 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
               key: const Key('remote-back'),
               label: '返回远端连接',
               glyph: Glyph.back,
-              onPressed: _busy ? null : _back,
+              onPressed: _busy ? null : _browserBack,
             ),
             if (_connection != null) KRemoteMark.provider(_connection!.kind),
           ],
@@ -1111,7 +1156,6 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
       child: switch (_page) {
         _RemotePage.connections => _connectionsBody(
           ui,
-          compact,
           dropboxEnabled: dropboxEnabled,
         ),
         _RemotePage.webdav => _form(ui),

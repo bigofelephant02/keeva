@@ -1429,22 +1429,18 @@ body:has(#dashboard-view[data-presentation]:not([hidden])) .review-shell {displa
 }
 /* Remote sources use the same semantic roles, task panel and confirmation tokens.
    Synthetic projections only. No URL requests, credential storage or version comparison. */
-.source-badge {display:inline-flex;align-items:center;gap:var(--k-space-xs);max-width:100%;padding:var(--k-control-chipPadV) var(--k-control-chipPadH);border-radius:var(--k-radius-chip);background:var(--k-neutral-c);color:var(--k-on-neutral-c);font-size:var(--k-type-infoLabel-size);line-height:var(--k-type-infoLabel-height);font-weight:var(--k-type-weight-medium);overflow-wrap:anywhere}
+.source-badge {display:inline-flex;align-items:center;gap:var(--k-space-xs);max-width:100%;color:var(--k-on-surface-variant);font-size:var(--k-type-infoLabel-size);line-height:var(--k-type-infoLabel-height);font-weight:var(--k-type-weight-medium);overflow-wrap:anywhere}
 .source-badge .ico,.source-badge svg {flex:none;width:var(--k-icon-sm);height:var(--k-icon-sm)}
-.source-badge[data-source=WebDav] {background:var(--k-teal-c);color:var(--k-on-teal-c)}
-.source-badge[data-source=Dropbox] {background:var(--k-blue-c);color:var(--k-on-blue-c)}
-.source-badge[data-mode=OfflineCache] {background:var(--k-orange-c);color:var(--k-on-orange-c)}
-#access-source {display:flex;justify-content:center;flex-wrap:wrap;gap:var(--k-space-xs);margin-top:var(--k-space-xs)}
+.source-badge[data-source=WebDav] svg {color:var(--k-teal)}
+.source-badge[data-source=Dropbox] svg {color:var(--k-blue)}
+.remote-panel .remote-list.is-flat > li {grid-template-columns:minmax(0,1fr)}
+#access-view.remote-host {display:block;height:0;min-height:0;margin:0;padding:0;overflow:hidden}
+#access-view.remote-host > main,#access-view.remote-host > .toast {display:none}
+.remote-panel .remote-footnote {color:var(--k-on-surface-variant);font-size:var(--k-type-infoLabel-size);line-height:var(--k-type-infoLabel-height)}
 #access-view .vault-row .identity {justify-items:start;align-items:flex-start;gap:var(--k-space-xs)}
 #access-view .vault-row .identity strong {max-width:100%}
-#access-view .remote-entry {display:flex;justify-content:center;margin-top:var(--k-space-lg)}
-#access-view .remote-entry button {display:inline-flex;align-items:center;gap:var(--k-space-iconLabel);width:auto;min-height:var(--review-hit);padding:var(--k-control-buttonPadV) var(--k-control-buttonPadH);border-radius:var(--k-radius-pill);background:color-mix(in srgb,var(--k-container-high) 70%,transparent);color:var(--k-on-surface-variant);font-size:var(--k-type-infoValue-size);font-weight:var(--k-type-weight-medium)}
-#access-view .remote-entry button:hover:not(:disabled) {background:var(--k-primary-container);color:var(--k-on-primary-container)}
-#access-view .remote-entry button svg:last-child {width:var(--k-icon-sm);height:var(--k-icon-sm);opacity:.72}
 #access-view .local-key-note {margin:var(--k-space-xs) 0 0;color:var(--k-on-surface-variant);font-size:var(--k-type-infoLabel-size);line-height:var(--k-type-infoLabel-height);text-align:start}
 #access-view .recovery-panel.is-remote {--recovery-container:var(--k-orange-c);--recovery-ink:var(--k-on-orange-c);--recovery-accent:var(--k-orange)}
-#history-menu .menu-action[data-action=remote-webdav] svg {color:var(--k-teal)}
-#history-menu .menu-action[data-action=remote-dropbox] svg {color:var(--k-blue)}
 .remote-panel {box-sizing:border-box;width:min(var(--k-layout-dialogMax),calc(100vw - 2 * var(--k-space-lg)));max-width:none;max-height:calc(100dvh - 2 * var(--k-space-lg));padding:0;overflow:hidden;border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-dialog);background:var(--k-surface);color:var(--k-on-surface);box-shadow:var(--k-shadow-dialog) color-mix(in srgb,var(--k-material-shadow) var(--k-opacity-dialogShadow),transparent)}
 .remote-panel[open] {display:flex;flex-direction:column}
 .remote-panel::backdrop {background:var(--k-scrim)}
@@ -1454,9 +1450,6 @@ body:has(#dashboard-view[data-presentation]:not([hidden])) .review-shell {displa
 .remote-panel h2 {margin:0;font-size:var(--k-type-workspaceHeading-size);line-height:var(--k-type-workspaceHeading-height);font-weight:var(--k-type-workspaceHeading-weight);overflow-wrap:anywhere}
 .remote-panel .remote-head-sub {margin:0;color:var(--k-on-surface-variant);font-size:var(--k-type-infoLabel-size);line-height:var(--k-type-infoLabel-height);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .remote-panel .remote-head-actions {display:inline-flex;align-items:center;gap:var(--k-space-xs);flex:none;position:relative}
-.remote-panel .remote-add-trigger {display:inline-flex;align-items:center;gap:var(--k-space-xs);min-height:var(--review-hit);padding:0 var(--k-space-md);border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-pill);background:var(--k-primary-container);color:var(--k-on-primary-container);font-size:var(--k-type-infoValue-size);font-weight:var(--k-type-weight-medium)}
-.remote-panel .remote-add-trigger:hover:enabled {filter:brightness(.97)}
-.remote-panel .remote-add-trigger svg:last-child {width:var(--k-icon-sm);height:var(--k-icon-sm)}
 .remote-panel .remote-body {overflow:auto;overscroll-behavior:contain;min-height:0;padding:var(--k-space-lg);display:grid;gap:var(--k-space-lg)}
 .remote-panel button {display:inline-flex;align-items:center;justify-content:center;gap:var(--k-space-sm);min-height:var(--review-hit);max-width:100%;padding:var(--k-control-buttonPadV) var(--k-control-buttonPadH);border:0;border-radius:var(--k-radius-control);background:var(--k-container-high);color:var(--k-on-surface);font:inherit;cursor:pointer}
 .remote-panel button:hover:enabled {background:var(--k-hover)}
@@ -1469,7 +1462,6 @@ body:has(#dashboard-view[data-presentation]:not([hidden])) .review-shell {displa
 .remote-panel .remote-primary:hover:enabled {filter:brightness(1.04);background:var(--k-primary);color:var(--k-on-primary)}
 .remote-panel .remote-secondary {min-height:var(--k-control-field);border-radius:var(--k-radius-control);background:var(--k-container-high);color:var(--k-on-surface);font-weight:var(--k-type-weight-medium)}
 .remote-panel .remote-tonal {background:var(--k-primary-container);color:var(--k-on-primary-container)}
-.remote-panel .remote-danger {color:var(--k-error);background:transparent}
 .remote-panel .remote-section {display:grid;gap:var(--k-space-sm)}
 .remote-panel .remote-section-title {margin:0;padding-inline:var(--k-space-xs);color:var(--k-on-surface-variant);font-size:var(--k-type-infoLabel-size);line-height:var(--k-type-infoLabel-height);font-weight:var(--k-type-weight-semibold);letter-spacing:.02em}
 .remote-panel .remote-group {border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-standardCard);background:var(--k-container);overflow:visible}
@@ -1478,7 +1470,6 @@ body:has(#dashboard-view[data-presentation]:not([hidden])) .review-shell {displa
 .remote-panel p {margin:0;color:var(--k-on-surface-variant);font-size:var(--k-type-infoValue-size);line-height:var(--k-type-infoValue-height);overflow-wrap:anywhere}
 .remote-panel .remote-list {display:grid;gap:0;margin:0;padding:0;list-style:none}
 .remote-panel .remote-list > li {position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--k-space-xs);padding:var(--k-space-xs)}
-.remote-panel .remote-list > li:has(.remote-more[aria-expanded=true]) {z-index:20}
 .remote-panel .remote-list > li + li::before {content:"";position:absolute;top:0;left:calc(var(--k-space-xs) + var(--k-icon-entrySlot) + var(--k-space-md));right:var(--k-space-md);border-top:var(--k-stroke-border) solid var(--k-outline)}
 .remote-panel .remote-row {justify-content:flex-start;width:100%;min-height:var(--k-control-row);padding:var(--k-space-sm);border-radius:var(--k-radius-row);text-align:start;background:transparent;gap:var(--k-space-md)}
 .remote-panel .remote-row:hover:enabled {background:var(--k-surface)}
@@ -1495,18 +1486,11 @@ body:has(#dashboard-view[data-presentation]:not([hidden])) .review-shell {displa
 .remote-panel .remote-mark[data-kind=Vault] {background:var(--k-blue-c);color:var(--k-on-blue-c)}
 .remote-panel .remote-more {width:var(--review-hit);height:var(--review-hit);padding:0;border-radius:var(--k-radius-pill);background:transparent;color:var(--k-on-surface-variant)}
 .remote-panel .remote-more:hover:enabled,.remote-panel .remote-more[aria-expanded=true] {background:var(--k-surface);color:var(--k-on-surface)}
-.remote-panel .remote-provider-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--k-space-sm)}
-.remote-panel .remote-provider-card {display:flex;align-items:center;gap:var(--k-space-md);width:100%;min-height:var(--k-control-row);padding:var(--k-space-md);border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-standardCard);background:var(--k-container);text-align:start;justify-content:flex-start}
-.remote-panel .remote-provider-card:hover:enabled {background:var(--k-hover);border-color:color-mix(in srgb,var(--k-primary) 35%,var(--k-outline))}
-.remote-panel .remote-provider-card .remote-chevron {width:var(--k-icon-sm);height:var(--k-icon-sm);color:var(--k-on-surface-variant);flex:none}
 .remote-panel .remote-popover {position:absolute;top:calc(100% + var(--k-space-xs));right:0;z-index:12;min-width:228px;max-width:calc(100vw - 2 * var(--k-space-lg));padding:var(--k-space-xs);border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-popover);background:var(--k-surface);box-shadow:var(--k-shadow-liquidMenu) color-mix(in srgb,var(--k-material-shadow) var(--k-opacity-liquidMenuShadowAlpha),transparent);display:grid;gap:2px}
 .remote-panel .remote-popover[hidden] {display:none}
-.remote-panel .remote-popover[data-placement=above] {top:auto;bottom:calc(100% + var(--k-space-xs))}
 .remote-panel #remote-connections-page {min-height:210px;align-content:start}
 .remote-panel .remote-menu-item {justify-content:flex-start;width:100%;min-height:var(--k-control-target);padding:var(--k-space-sm) var(--k-space-md);border-radius:var(--k-radius-row);background:transparent;color:var(--k-on-surface);text-align:start;gap:var(--k-space-sm)}
 .remote-panel .remote-menu-item:hover:enabled {background:var(--k-hover)}
-.remote-panel .remote-menu-item.remote-danger {color:var(--k-error)}
-.remote-panel .remote-menu-item .remote-mark {width:28px;height:28px;border-radius:var(--k-radius-chip)}
 .remote-panel .remote-menu-divider {height:1px;margin:var(--k-space-xs) var(--k-space-sm);background:var(--k-outline)}
 .remote-panel .remote-hero-card {display:flex;align-items:center;gap:var(--k-space-md);padding:var(--k-space-md);border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-standardCard);background:var(--k-container)}
 .remote-panel .remote-hero-copy {min-width:0;display:grid;gap:2px}
@@ -1556,8 +1540,6 @@ body:has(#dashboard-view[data-presentation]:not([hidden])) .review-shell {displa
 #remote-delete h2 {font-size:var(--k-confirm-titleSize);line-height:var(--k-confirm-titleLine);font-weight:var(--k-confirm-titleWeight)}
 #remote-delete .remote-confirm {background:var(--k-error);color:var(--k-on-error)}
 #remote-delete .remote-confirm:hover:enabled {background:var(--k-error);color:var(--k-on-error)}
-#workspace-source {display:flex;flex-wrap:wrap;gap:var(--k-space-xs);margin-top:var(--k-space-xs)}
-#dashboard-view .rail #workspace-source {display:none}
 #offline-banner {display:flex;align-items:flex-start;gap:var(--k-space-sm);margin:0;padding:var(--k-space-sm) var(--k-space-lg);border-bottom:var(--k-stroke-border) solid var(--k-outline);background:var(--k-orange-c);color:var(--k-on-orange-c);font-size:var(--k-type-infoValue-size);line-height:var(--k-type-infoValue-height)}
 #offline-banner svg {flex:none;width:var(--k-icon-md);height:var(--k-icon-md);fill:none;stroke:currentColor;stroke-width:var(--k-icon-stroke)}
 #vault-info-panel .source-badge {font-size:var(--k-type-infoLabel-size)}
@@ -1566,7 +1548,6 @@ body[data-liquid=high]:not([data-contrast=high]) .remote-panel .remote-popover {
 @media(max-width:599px) {
   .remote-panel {position:fixed;inset:auto 0 max(var(--phone-safe-bottom,env(safe-area-inset-bottom,0px)),var(--keyboard-inset,0px));margin:0;width:100%;max-height:calc(90dvh - max(var(--phone-safe-bottom,env(safe-area-inset-bottom,0px)),var(--keyboard-inset,0px)));border-radius:var(--k-radius-sheet) var(--k-radius-sheet) 0 0}
   .remote-panel::before {content:"";display:block;flex:none;width:var(--k-control-sheetHandle);height:var(--k-space-xs);margin:var(--k-space-sm) auto 0;border-radius:var(--k-radius-pill);background:var(--k-outline)}
-  .remote-panel .remote-provider-grid {grid-template-columns:1fr}
   #remote-delete {inset:0;margin:auto;width:min(var(--k-confirm-max),calc(100vw - 2 * var(--k-confirm-edge)));max-height:calc(100dvh - 2 * var(--k-confirm-edge));height:fit-content;border-radius:var(--k-radius-dialog)}
   #remote-delete::before {display:none}
   body[data-liquid=high]:not([data-contrast=high]) .remote-panel:not(#remote-delete) {border-radius:var(--k-radius-liquidSheet) var(--k-radius-liquidSheet) 0 0}
@@ -1574,11 +1555,10 @@ body[data-liquid=high]:not([data-contrast=high]) .remote-panel .remote-popover {
 /* Match the existing 390px phone review fixture, even in a wide review viewport. */
 body[data-device=phone] .remote-panel:not(#remote-delete) {position:fixed;inset:auto 0 max(var(--phone-safe-bottom,env(safe-area-inset-bottom,0px)),var(--keyboard-inset,0px));margin:0 auto;width:min(100%,390px);max-height:calc(90dvh - max(var(--phone-safe-bottom,env(safe-area-inset-bottom,0px)),var(--keyboard-inset,0px)));border-radius:var(--k-radius-sheet) var(--k-radius-sheet) 0 0}
 body[data-device=phone] .remote-panel:not(#remote-delete)::before {content:"";display:block;flex:none;width:var(--k-control-sheetHandle);height:var(--k-space-xs);margin:var(--k-space-sm) auto 0;border-radius:var(--k-radius-pill);background:var(--k-outline)}
-body[data-device=phone] .remote-panel .remote-provider-grid {grid-template-columns:1fr}
 body[data-device=phone][data-liquid=high]:not([data-contrast=high]) .remote-panel:not(#remote-delete) {border-radius:var(--k-radius-liquidSheet) var(--k-radius-liquidSheet) 0 0}
 body[data-device=phone] #remote-delete {width:min(var(--k-layout-authMax),calc(100vw - 2 * var(--k-confirm-edge)))}
 @media(forced-colors:active) {
-  .source-badge,.remote-panel .remote-mark,.remote-panel .remote-group,.remote-panel .remote-provider-card,.remote-panel .remote-popover,.remote-panel .remote-breadcrumbs,.remote-panel .remote-note-bar,#offline-banner,.remote-panel .remote-status {border:var(--k-stroke-border) solid CanvasText;background:Canvas;color:CanvasText}
+  .source-badge,.remote-panel .remote-mark,.remote-panel .remote-group,.remote-panel .remote-popover,.remote-panel .remote-breadcrumbs,.remote-panel .remote-note-bar,#offline-banner,.remote-panel .remote-status {border:var(--k-stroke-border) solid CanvasText;background:Canvas;color:CanvasText}
   .remote-panel button:focus-visible {outline-color:Highlight}
 }
 /* Key picker: offline, opaque state layers derived from each paired container/foreground. */
@@ -2280,6 +2260,23 @@ h1, h2, h3, h4, p { margin: 0; }
 .remote-settings-copy code {font-family:monospace;font-size:13px;color:var(--on-surface-variant);user-select:all;overflow-wrap:anywhere;flex:1;min-width:0}
 .remote-settings-copy button {flex:none;min-width:var(--target);padding:var(--k-space-sm)}
 .remote-settings-hint {margin:0;color:var(--on-surface-variant);font-size:12px;line-height:1.45}
+.remote-conn-rows {display:grid}
+.remote-conn + .remote-conn {border-top:var(--k-stroke-border) solid var(--rule)}
+.remote-conn .row {border-radius:12px}
+.remote-conn .row::before {display:none}
+.remote-conn-mark {display:grid;place-items:center;flex:none;width:var(--k-icon-entrySlot);height:var(--k-icon-entrySlot);border-radius:var(--k-radius-navigationMark);background:var(--k-neutral-c);color:var(--k-on-neutral-c)}
+.remote-conn-mark[data-provider=Dropbox] {background:var(--k-blue-c);color:var(--k-on-blue-c)}
+.remote-conn-mark[data-provider=WebDav] {background:var(--k-teal-c);color:var(--k-on-teal-c)}
+.remote-conn-row .copy {flex:1;min-width:0}
+.remote-conn-more {place-items:center;border-radius:var(--k-radius-pill);color:var(--on-surface-variant)}
+.remote-conn-more:hover,.remote-conn-more[aria-expanded=true] {background:var(--hover);color:var(--on-surface)}
+.remote-conn-menu {display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 10px}
+.remote-conn-item {display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:8px;background:var(--container);font-size:13px;font-weight:600}
+.remote-conn-item:hover {background:var(--hover)}
+.remote-conn-item.is-danger {color:var(--k-error)}
+.remote-conn-item .glyph {width:16px;height:16px}
+.remote-conn-empty .copy small {white-space:normal}
+.remote-conn-actions {margin-top:var(--k-space-sm)}
 .remote-settings-actions {display:flex;flex-wrap:wrap;gap:var(--k-space-related)}
 .remote-settings-primary {min-height:var(--target);padding:var(--k-space-sm) var(--k-space-lg);border:0;border-radius:var(--k-radius-pill);background:var(--primary);color:var(--on-primary);font:inherit;font-weight:var(--k-type-weight-medium)}
 .remote-settings-primary:focus-visible {outline:var(--k-stroke-focus) solid var(--primary);outline-offset:2px}
@@ -3487,7 +3484,7 @@ Package: @iconify-json/hugeicons@1.2.36.
             <div class="vault-info-field"><dt>文件名</dt><dd id="vault-info-file"></dd></div>
             <div class="vault-info-field"><dt>所在目录</dt><dd id="vault-info-directory"></dd></div>
             <div class="vault-info-field version"><dt>格式版本</dt><dd id="vault-info-version"></dd></div>
-            <div class="vault-info-field"><dt>来源</dt><dd id="vault-info-source"></dd></div>
+            <div class="vault-info-field" id="vault-info-source-field" hidden><dt>来源</dt><dd id="vault-info-source"></dd></div>
             <div class="vault-info-field" id="vault-info-mode-field" hidden><dt>打开方式</dt><dd id="vault-info-mode"></dd></div>
           </dl>
         </section>
@@ -3652,9 +3649,11 @@ const vaultInfo = (() => {
     get('directory').textContent = entry.path || '未知';
     get('version').textContent = entry.version ? 'KDBX ' + entry.version : '未知';
     get('version').toggleAttribute('data-unknown', !entry.version);
+    const remote = Boolean(entry.source_kind) && entry.source_kind !== 'Local';
+    get('source-field').hidden = !remote;
     const source = document.createElement('span'); source.className = 'source-badge';
     source.dataset.source = entry.source_kind || 'Local';
-    source.textContent = entry.source_label || '本机'; get('source').replaceChildren(source);
+    source.textContent = remote ? (entry.source_label || entry.source_kind) : ''; get('source').replaceChildren(source);
     const offline = entry.source_mode === 'OfflineCache'; get('mode-field').hidden = !offline;
     get('mode').textContent = offline ? '离线缓存 · 只读' : '';
     panel.showPopover();
@@ -3719,11 +3718,11 @@ const vaultInfo = (() => {
         <option value="busy">解锁 · 处理中</option>
         <option value="long">同名同文件名 · 长路径</option>
         <option value="opened">解锁成功 · 只读</option>
-        <option value="remote-manager">远端 · 连接列表</option>
-        <option value="remote-webdav">远端 · 添加 WebDAV</option>
+        <option value="remote-manager">远端 · 打开远端密码库（多个连接）</option>
+        <option value="remote-webdav">远端 · 无连接（直接添加 WebDAV）</option>
         <option value="remote-webdav-invalid">远端 · WebDAV 地址校验失败</option>
-        <option value="remote-dropbox">远端 · 添加 Dropbox</option>
-        <option value="remote-dropbox-off">远端 · Dropbox 未开启</option>
+        <option value="remote-dropbox">远端 · 无连接（选择远端服务）</option>
+        <option value="remote-dropbox-off">远端 · 单个连接（直接浏览）</option>
         <option value="remote-scan-found">远端 · 根目录有密码库</option>
         <option value="remote-scan-empty">远端 · 根目录为空</option>
         <option value="create-remote">新建 · Dropbox 存储位置</option>
@@ -3772,7 +3771,6 @@ const vaultInfo = (() => {
         <div class="popover" id="history-menu" aria-label="最近打开的密码库" hidden></div>
 
       </div>
-      <div id="access-source" aria-label="密码库来源" hidden></div>
       <section class="recovery-panel" id="recovery-panel" aria-labelledby="heading" hidden>
         <div class="recovery-card">
           <span class="recovery-badge" id="recovery-badge"></span>
@@ -3816,6 +3814,7 @@ const vaultInfo = (() => {
       <div class="welcome-actions" id="welcome" hidden>
         <button class="primary" type="button" data-action="open"><svg class="ico" aria-hidden="true"><use href="#icon-folder"/></svg>打开密码库</button>
         <button class="secondary" type="button" data-action="create"><svg class="ico" aria-hidden="true"><use href="#icon-plus"/></svg>新建密码库</button>
+        <button class="neutral" type="button" id="welcome-remote" data-action="remote-open" aria-haspopup="dialog" aria-controls="remote-manager">打开远端密码库…</button>
       </div>
       <form class="form" id="create-form" hidden novalidate autocomplete="off" data-review-revision="create-controls-r1">
         <div class="create-field"><label for="create-name">库名</label>
@@ -3847,9 +3846,6 @@ const vaultInfo = (() => {
         <button class="primary" type="button" id="enter-workspace">进入工作区</button>
         <button class="neutral" type="button" data-action="lock">锁定密码库</button>
       </div>
-      <div class="remote-entry" id="remote-entry">
-        <button type="button" id="manage-remote" aria-haspopup="dialog" aria-controls="remote-manager"><svg class="ico" aria-hidden="true"><use href="#icon-provider-webdav"/></svg><span>远端连接</span><svg class="ico" aria-hidden="true"><use href="#icon-chevron-right"/></svg></button>
-      </div>
     </div>
     </div>
     <div class="phone-safe-area" aria-hidden="true"><i></i><span class="android-nav-buttons"><svg viewBox="0 0 24 24"><use href="#chrome-android-back"/></svg><svg viewBox="0 0 24 24"><use href="#chrome-android-home"/></svg><svg viewBox="0 0 24 24"><use href="#chrome-android-recents"/></svg></span></div>
@@ -3857,43 +3853,40 @@ const vaultInfo = (() => {
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <!-- Remote task panels share the access page, theme and focus chain. All data is synthetic. -->
-<dialog id="remote-manager" class="remote-panel" aria-labelledby="remote-manager-title" data-remote-revision="remote-source-a-r2">
+<dialog id="remote-manager" class="remote-panel" aria-labelledby="remote-manager-title" data-remote-revision="remote-source-a-r3">
   <header class="remote-panel-head">
-    <button type="button" id="remote-manager-back" class="remote-icon" aria-label="返回连接列表" hidden><svg aria-hidden="true"><use href="#icon-back"/></svg></button>
+    <button type="button" id="remote-manager-back" class="remote-icon" aria-label="返回" hidden><svg aria-hidden="true"><use href="#icon-back"/></svg></button>
     <div class="remote-head-copy">
-      <h2 id="remote-manager-title">远端连接</h2>
+      <h2 id="remote-manager-title">打开远端密码库</h2>
     </div>
     <div class="remote-head-actions">
-      <button type="button" id="remote-add-menu-trigger" class="remote-add-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="remote-add-menu"><svg aria-hidden="true"><use href="#icon-plus"/></svg><span>添加</span><svg aria-hidden="true"><use href="#icon-chevron"/></svg></button>
-      <div class="remote-popover" id="remote-add-menu" role="menu" aria-label="添加远端连接" hidden>
-        <button type="button" class="remote-menu-item" id="remote-menu-dropbox" role="menuitem"><span class="remote-mark" data-provider="Dropbox"><svg aria-hidden="true"><use href="#icon-provider-dropbox"/></svg></span><span>Dropbox</span></button>
-        <button type="button" class="remote-menu-item" id="remote-menu-webdav" role="menuitem"><span class="remote-mark" data-provider="WebDav"><svg aria-hidden="true"><use href="#icon-provider-webdav"/></svg></span><span>WebDAV</span></button>
-      </div>
-      <button type="button" id="remote-manager-close" class="remote-icon" aria-label="关闭远端连接"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
+      <button type="button" id="remote-manager-close" class="remote-icon" aria-label="关闭远端密码库"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
     </div>
   </header>
   <div class="remote-body">
     <div id="remote-connections-page" class="remote-section">
-      <div class="remote-section" id="remote-connected-section">
-        <div class="remote-group">
-          <ul class="remote-list" id="remote-connections" aria-label="远端连接"></ul>
-        </div>
-      </div>
+      <p class="remote-intro" id="remote-providers-intro" hidden>选择一个远端服务开始连接</p>
       <div class="remote-status" id="remote-dropbox-status" role="status" hidden></div>
-      <p class="remote-empty" id="remote-connections-empty" hidden>暂无远端连接</p>
-      <div class="remote-section" id="remote-provider-section">
-        <div class="remote-provider-grid">
-          <button type="button" class="remote-provider-card" id="remote-connect-dropbox">
-            <span class="remote-mark" data-provider="Dropbox"><svg aria-hidden="true"><use href="#icon-provider-dropbox"/></svg></span>
-            <span class="remote-row-copy"><strong>Dropbox</strong></span>
-            <svg class="remote-chevron" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
-          </button>
-          <button type="button" class="remote-provider-card" id="remote-add-webdav">
-            <span class="remote-mark" data-provider="WebDav"><svg aria-hidden="true"><use href="#icon-provider-webdav"/></svg></span>
-            <span class="remote-row-copy"><strong>WebDAV</strong></span>
-            <svg class="remote-chevron" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
-          </button>
-        </div>
+      <div class="remote-group" id="remote-connected-group" hidden>
+        <ul class="remote-list is-flat" id="remote-connections" aria-label="远端连接"></ul>
+      </div>
+      <div class="remote-group" id="remote-provider-group" hidden>
+        <ul class="remote-list is-flat" id="remote-providers" aria-label="远端服务">
+          <li>
+            <button type="button" class="remote-row" id="remote-connect-dropbox">
+              <span class="remote-mark" data-provider="Dropbox"><svg aria-hidden="true"><use href="#icon-provider-dropbox"/></svg></span>
+              <span class="remote-row-copy"><strong>Dropbox</strong></span>
+              <span class="remote-row-end"><svg aria-hidden="true"><use href="#icon-chevron-right"/></svg></span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="remote-row" id="remote-add-webdav">
+              <span class="remote-mark" data-provider="WebDav"><svg aria-hidden="true"><use href="#icon-provider-webdav"/></svg></span>
+              <span class="remote-row-copy"><strong>WebDAV</strong></span>
+              <span class="remote-row-end"><svg aria-hidden="true"><use href="#icon-chevron-right"/></svg></span>
+            </button>
+          </li>
+        </ul>
       </div>
     </div>
     <form class="remote-form" id="remote-webdav-form" novalidate autocomplete="off" hidden>
@@ -3914,12 +3907,13 @@ const vaultInfo = (() => {
         <button class="remote-primary" type="submit" id="remote-webdav-submit" aria-live="polite">连接并浏览</button>
         <button class="remote-secondary" type="button" id="remote-webdav-cancel">取消</button>
       </div>
+      <p class="remote-footnote" id="remote-webdav-footnote" hidden>如需连接 Dropbox，请先在「设置 → 远端存储」开启。</p>
     </form>
   </div>
 </dialog>
 <dialog id="remote-browser" class="remote-panel" aria-labelledby="remote-browser-title" data-remote-revision="remote-source-a-r2">
   <header class="remote-panel-head">
-    <button type="button" id="remote-browser-back" class="remote-icon" aria-label="返回远端连接"><svg aria-hidden="true"><use href="#icon-back"/></svg></button>
+    <button type="button" id="remote-browser-back" class="remote-icon" aria-label="返回" hidden><svg aria-hidden="true"><use href="#icon-back"/></svg></button>
     <span class="remote-mark" id="remote-browser-mark" data-provider="WebDav"><svg aria-hidden="true"><use href="#icon-provider-webdav"/></svg></span>
     <div class="remote-head-copy">
       <h2 id="remote-browser-title">选择密码库</h2>
@@ -3930,7 +3924,6 @@ const vaultInfo = (() => {
       <div class="remote-popover" id="remote-browser-menu" role="menu" aria-label="连接操作" hidden>
         <button type="button" class="remote-menu-item" id="remote-browser-create" role="menuitem"><svg aria-hidden="true"><use href="#icon-plus"/></svg><span>在此新建密码库</span></button>
         <button type="button" class="remote-menu-item" id="remote-browser-reauth" role="menuitem"><svg aria-hidden="true"><use href="#icon-globe"/></svg><span>重新授权</span></button>
-        <button type="button" class="remote-menu-item" id="remote-browser-manage" role="menuitem"><svg aria-hidden="true"><use href="#icon-settings"/></svg><span>管理远端连接</span></button>
       </div>
       <button type="button" id="remote-browser-close" class="remote-icon" aria-label="关闭远端浏览"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
     </div>
@@ -4035,7 +4028,8 @@ function identity(entry,showSource=false) {
   const title = document.createElement('strong');
   title.textContent = entry.name;
   node.append(title);
-  if(showSource)node.append(sourceBadge(entry));
+  const marker = showSource ? sourceBadge(entry) : null;
+  if (marker) node.append(marker);
   return node;
 }
 function removeRecent(id, item) {
@@ -4165,30 +4159,31 @@ function notice(message, tone = 'error') {
   const duration = Number(getComputedStyle(box).getPropertyValue('--k-toast-duration-ms'));
   toastTimer = setTimeout(() => box.hidden = true, duration);
 }
-const sourceNames = {Local:'本机',WebDav:'WebDAV',Dropbox:'Dropbox'};
+const sourceNames = {WebDav:'WebDAV',Dropbox:'Dropbox'};
 function remoteSourceLabel(connection) {
   const base=sourceNames[connection.kind] || connection.kind;
   const name=(connection.display_name || '').trim();
   return !name || name===base?base:base+' · '+name;
 }
-const sourceIcons = {Local:'folder',WebDav:'provider-webdav',Dropbox:'provider-dropbox'};
+const sourceIcons = {WebDav:'provider-webdav',Dropbox:'provider-dropbox'};
 function providerGlyph(kind) {
   return icon(sourceIcons[kind] || 'globe');
 }
+// Only remote vaults carry a source marker. Local vaults show none anywhere.
 function sourceBadge(entry) {
+  const kind = entry.source_kind;
+  if (!kind || kind === 'Local') return null;
   const node = document.createElement('span'); node.className = 'source-badge';
-  node.dataset.source = entry.source_kind || 'Local';
-  node.innerHTML = providerGlyph(node.dataset.source);
-  node.append(document.createTextNode(sourceNames[node.dataset.source]));
+  node.dataset.source = kind;
+  node.innerHTML = providerGlyph(kind);
+  node.append(document.createTextNode(sourceNames[kind] || kind));
   return node;
 }
 function paintSource(container,entry) {
-  container.replaceChildren(); container.hidden = !entry;
-  if (!entry) return; container.append(sourceBadge(entry));
-  if (entry.source_mode === 'OfflineCache') {
-    const mode = document.createElement('span'); mode.className='source-badge';
-    mode.dataset.mode='OfflineCache';mode.textContent='离线缓存 · 只读';container.append(mode);
-  }
+  container.replaceChildren();
+  const badge = sourceBadge(entry);
+  container.hidden = !badge;
+  if (badge) container.append(badge);
 }
 const remoteFixtures = [
   {id:'fixture-webdav',kind:'WebDav',display_name:'工作连接'},
@@ -4202,23 +4197,20 @@ const remoteVaults = [
 // Preview-only projection state. Product consumers never infer credentials, versions or Busy.
 let remoteConnections = remoteFixtures.map(entry=>({...entry}));
 let remoteConnection = null, remoteFolder = '/', remoteFailure = '', remoteManagerTrigger = null;
-let remoteManagerPage = 'list', remoteDeleteTarget = null, remoteDeleteTrigger = null;
-let remoteAuthorization = false, remoteManagerScroll = 0, remoteManagerSelection = null;
+let remoteManagerPage = 'open', remoteDeleteTarget = null, remoteDeleteTrigger = null;
+let remoteAuthorization = false, remoteAuthFrom = null;
 let remoteReauth = null, remoteReauthRevision = 0, remoteReauthPending = null;
-let remoteRowMenuId = null;
 let remoteRootEmpty = false, remoteAuthRevision = 0, remoteAuthPending = null;
+let remoteContext = 'access', remoteBackPage = null, remoteBrowseBack = false, remoteListIntent = false;
+const remoteListeners = new Set();
+const remoteChanged = () => {for (const listener of remoteListeners) listener();};
 const dropboxEnabled = () => window.reviewRemoteConfig.read().dropboxEnabled;
 const remoteVisible = entry => (entry.kind || entry.source_kind) !== 'Dropbox' || dropboxEnabled();
 const visibleConnections = () => remoteConnections.filter(remoteVisible);
 let remoteLocationPick = false, remoteCreateOrigin = false, createLocation = null, createFolder = '/';
 function remoteClosePopovers() {
-  remoteRowMenuId = null;
-  $('remote-add-menu').hidden = true;
-  $('remote-add-menu-trigger').setAttribute('aria-expanded', 'false');
   $('remote-browser-menu').hidden = true;
   $('remote-browser-menu-trigger').setAttribute('aria-expanded', 'false');
-  for (const menu of $('remote-connections').querySelectorAll('.remote-popover')) menu.hidden = true;
-  for (const trigger of $('remote-connections').querySelectorAll('.remote-more')) trigger.setAttribute('aria-expanded', 'false');
 }
 function remoteSetPasswordVisible(visible) {
   const input = $('remote-password'), toggle = $('remote-password-toggle');
@@ -4250,120 +4242,131 @@ function remoteCloseAll() {
 }
 function remoteManagerRender() {
   remoteClosePopovers();
-  const list = $('remote-connections'); list.replaceChildren();
   const connections=visibleConnections();
-  connections.forEach((connection, index) => {
+  if(['open','providers'].includes(remoteManagerPage) && !dropboxEnabled() && (remoteManagerPage==='providers' || !connections.length)) {
+    // Without Dropbox there is one choice. Go straight to the WebDAV form.
+    remoteManagerPage='webdav';remoteBackPage=null;
+  }
+  const page=remoteManagerPage;
+  const reauth=page==='reauth', form=page==='webdav' || reauth, authPage=page==='auth';
+  const providers=!form && !authPage && (page==='providers' || !connections.length);
+  const listing=!form && !authPage && !providers;
+  const list = $('remote-connections'); list.replaceChildren();
+  if(listing) connections.forEach(connection => {
     const item=document.createElement('li');
-    const browse=remoteAction('',()=>remoteBrowseOpen(connection),'remote-row');
+    const browse=remoteAction('',()=>{remoteListIntent=true;remoteBrowseOpen(connection);},'remote-row');
     browse.dataset.connectionId=connection.id;
     const mark=document.createElement('span');mark.className='remote-mark';mark.dataset.provider=connection.kind;mark.innerHTML=providerGlyph(connection.kind);
     const copy=document.createElement('span');copy.className='remote-row-copy';
-    const subtitle = connection.kind === 'Dropbox' ? 'Dropbox' : 'WebDAV';
+    const subtitle = sourceNames[connection.kind] || connection.kind;
     copy.append(remoteCopy(connection.display_name,'strong'));
     if(subtitle!==connection.display_name)copy.append(remoteCopy(subtitle,'small'));
     const end=document.createElement('span');end.className='remote-row-end';end.innerHTML=icon('chevron-right');
     browse.append(mark,copy,end);
-    const actions=document.createElement('div');actions.className='remote-head-actions';
-    const more=remoteAction('','null','remote-more');
-    more.innerHTML=icon('more');
-    more.setAttribute('aria-label','更多操作 · '+connection.display_name);
-    more.setAttribute('aria-haspopup','menu');
-    more.setAttribute('aria-expanded','false');
-    const pop=document.createElement('div');pop.className='remote-popover';pop.setAttribute('role','menu');pop.hidden=true;
-    if (index === connections.length - 1 && connections.length >= 2) pop.dataset.placement = 'above';
-    const popBrowse=remoteAction('','null','remote-menu-item');
-    popBrowse.setAttribute('role','menuitem');popBrowse.innerHTML=icon('folder');popBrowse.append(document.createTextNode('浏览密码库'));
-    popBrowse.onclick=()=>{remoteClosePopovers();remoteBrowseOpen(connection);};
-    const popReauth=remoteAction('','null','remote-menu-item');
-    popReauth.setAttribute('role','menuitem');popReauth.innerHTML=icon('globe');popReauth.append(document.createTextNode('重新授权'));
-    popReauth.onclick=()=>{remoteClosePopovers();remoteReauthorizeOpen(connection,'manager');};
-    const popDivider=document.createElement('div');popDivider.className='remote-menu-divider';
-    const popDelete=remoteAction('','null','remote-menu-item remote-danger');
-    popDelete.setAttribute('role','menuitem');popDelete.innerHTML=icon('trash');popDelete.append(document.createTextNode('删除连接'));
-    popDelete.onclick=()=>{remoteClosePopovers();remoteDeleteOpen(connection,more);};
-    pop.append(popBrowse,popReauth,popDivider,popDelete);
-    more.onclick=event=>{
-      event.stopPropagation();
-      const willOpen = pop.hidden;
-      remoteClosePopovers();
-      pop.hidden = !willOpen;
-      more.setAttribute('aria-expanded', String(willOpen));
-      remoteRowMenuId = willOpen ? connection.id : null;
-      if (willOpen) popBrowse.focus({preventScroll:true});
-    };
-    actions.append(more,pop);
-    item.append(browse,actions);list.append(item);
+    item.append(browse);list.append(item);
   });
-  const hasConnections = connections.length > 0;
-  $('remote-connected-section').hidden = !hasConnections;
-  $('remote-connections-empty').hidden = hasConnections;
-  $('remote-provider-section').hidden = hasConnections;
-  $('remote-connect-dropbox').hidden = !dropboxEnabled();
-  $('remote-menu-dropbox').hidden = !dropboxEnabled();
-  const reauth=remoteManagerPage==='reauth';
-  const form=remoteManagerPage==='webdav' || reauth;
+  $('remote-connected-group').hidden=!listing;
+  $('remote-provider-group').hidden=!providers;
+  $('remote-providers-intro').hidden=!providers;
   $('remote-connections-page').hidden=form;$('remote-webdav-form').hidden=!form;
-  $('remote-manager-back').hidden=!form;
-  const add=$('remote-add-menu-trigger');
-  add.hidden=form;
-  add.innerHTML=icon('plus')+'<span>'+(dropboxEnabled()?'添加连接':'添加 WebDAV')+'</span>'+(dropboxEnabled()?icon('chevron'):'');
-  if(dropboxEnabled()) {add.setAttribute('aria-haspopup','menu');add.setAttribute('aria-controls','remote-add-menu');}
-  else {add.removeAttribute('aria-haspopup');add.removeAttribute('aria-controls');}
+  $('remote-manager-back').hidden=!(form && remoteBackPage);
+  $('remote-manager-back').setAttribute('aria-label','返回');
   $('remote-name-field').hidden=$('remote-url-field').hidden=reauth;
   $('remote-webdav-identity').hidden = !reauth;
   $('remote-webdav-heading').textContent = remoteReauth?.connection.display_name || '';
-  $('remote-manager-title').textContent=reauth?'重新授权':form?'添加 WebDAV':'远端连接';
-  $('remote-webdav-submit').textContent=reauth?'更新授权':'连接并浏览';
-  for(const id of ['remote-add-menu-trigger','remote-menu-dropbox','remote-menu-webdav','remote-connect-dropbox','remote-add-webdav'])$(id).disabled=remoteAuthorization;
+  $('remote-webdav-footnote').hidden = !(page==='webdav' && remoteContext==='access' && !dropboxEnabled());
+  $('remote-manager-title').textContent=reauth || (authPage && remoteReauth)?'重新授权':authPage?'连接 Dropbox':form?'添加 WebDAV':page==='providers' && remoteCreateOrigin?'添加远端连接':'打开远端密码库';
+  $('remote-webdav-submit').textContent=reauth?'更新授权':remoteContext==='settings'?'添加连接':'连接并浏览';
+  for(const id of ['remote-connect-dropbox','remote-add-webdav'])$(id).disabled=remoteAuthorization;
   const status=$('remote-dropbox-status');status.replaceChildren();status.hidden=!remoteAuthorization;
   if(remoteAuthorization) {
     const busy=remoteCopy('正在等待 Dropbox 系统网页授权…');busy.setAttribute('aria-live','polite');
     status.append(busy,remoteAction('取消授权',()=>{
       ++remoteAuthRevision;clearTimeout(remoteAuthPending);
-      remoteAuthorization=false;remoteReauth=null;remoteManagerRender();add.focus({preventScroll:true});
+      remoteAuthorization=false;remoteReauth=null;
+      if(remoteAuthFrom){remoteManagerPage=remoteAuthFrom;remoteManagerRender();$('remote-connect-dropbox').focus({preventScroll:true});}
+      else $('remote-manager').close();
     },'remote-secondary'));
   }
 }
-function remoteManagerOpen(trigger=$('manage-remote'),page='list') {
+function remoteManagerOpen(trigger=$('trigger'),page='open',{context='access',back=null}={}) {
   remoteCreateOrigin=trigger===$('create-location-trigger') || remoteLocationPick;
-  closeMenu();vaultInfo.close();remoteManagerTrigger=trigger;remoteManagerPage=page;
+  closeMenu();vaultInfo.close();remoteManagerTrigger=trigger;remoteManagerPage=page;remoteContext=context;remoteBackPage=back;
   if($('remote-browser').open)$('remote-browser').close();
+  if(context==='settings')remoteHost(true);
   remoteManagerRender();if(!$('remote-manager').open){$('remote-manager').returnValue='';$('remote-manager').showModal();}
-  const selected=[...$('remote-connections').querySelectorAll('[data-connection-id]')].find(node=>node.dataset.connectionId===remoteManagerSelection);
-  $('remote-manager').querySelector('.remote-body').scrollTop=remoteManagerScroll;
-  (page==='reauth'?$('remote-user'):page==='webdav'?$('remote-name'):selected || $('remote-manager-close')).focus({preventScroll:true});
+  const first=$('remote-manager').querySelector('.remote-row:not([hidden])');
+  (remoteManagerPage==='reauth'?$('remote-user'):remoteManagerPage==='webdav'?$('remote-name')
+    :remoteManagerPage==='auth'?$('remote-dropbox-status').querySelector('button') || $('remote-manager-close')
+    :first || $('remote-manager-close')).focus({preventScroll:true});
+}
+// 打开远端密码库…: the entry picks the first useful step from the saved connections.
+function remoteOpenFlow(trigger=$('trigger')) {
+  const connections=visibleConnections();
+  remoteCreateOrigin=false;remoteManagerTrigger=trigger;
+  if(connections.length===1) {closeMenu();remoteContext='access';remoteListIntent=false;remoteBrowseOpen(connections[0]);return;}
+  if(!connections.length && !dropboxEnabled()) {remoteManagerOpen(trigger,'webdav');return;}
+  remoteManagerOpen(trigger,'open');
+}
+// 添加远端连接…: from the storage location menu. Always starts with a new connection.
+function remoteAddFlow(trigger) {
+  if(!dropboxEnabled()) {remoteManagerOpen(trigger,'webdav');return;}
+  remoteManagerOpen(trigger,'providers');
+}
+// Settings → 远端存储 owns the connection list. The dialogs borrow the hidden access view as host.
+function remoteHost(on) {
+  const view=$('access-view');
+  if(on) {
+    if(window.reviewNavigation?.page && window.reviewNavigation.page!=='access') {view.hidden=false;view.classList.add('remote-host');}
+  } else if(view.classList.contains('remote-host')) {view.classList.remove('remote-host');view.hidden=true;}
+}
+function remoteHostRelease() {
+  if(!['remote-manager','remote-browser','remote-delete'].some(id=>$(id).open))remoteHost(false);
+}
+function remoteFocusReturn() {
+  const trigger=remoteManagerTrigger;
+  if(trigger?.isConnected && trigger.getClientRects().length)return trigger;
+  return $('welcome').hidden?$('trigger'):$('welcome-remote');
 }
 function remoteWebDavOpen() {
-  remoteAuthorization=false;remoteReauth=null;remoteManagerPage='webdav';remoteClearDraft();remoteManagerRender();$('remote-name').focus();
+  remoteAuthorization=false;remoteReauth=null;
+  if(['open','providers'].includes(remoteManagerPage))remoteBackPage=remoteManagerPage;
+  remoteManagerPage='webdav';remoteClearDraft();remoteManagerRender();$('remote-name').focus();
 }
 function remoteDropboxConnect(connection=null,hold=false) {
   const config=window.reviewRemoteConfig.read();
   if(!config.dropboxEnabled || !config.dropboxAppKey)return;
   // Synthetic OAuth uses the application App Key. There is no connection form or network exchange.
   const context=remoteReauth,revision=++remoteAuthRevision;
-  clearTimeout(remoteAuthPending);remoteAuthorization=true;remoteManagerPage='list';remoteManagerRender();
+  clearTimeout(remoteAuthPending);
+  if(remoteManagerPage!=='auth')remoteAuthFrom=['open','providers'].includes(remoteManagerPage) && remoteContext==='access'?remoteManagerPage:null;
+  remoteAuthorization=true;remoteManagerPage='auth';remoteManagerRender();
   $('remote-dropbox-status').querySelector('button')?.focus({preventScroll:true});
   if(hold)return;
   remoteAuthPending=setTimeout(()=>{
     if(revision!==remoteAuthRevision || !$('remote-manager').open || !dropboxEnabled())return;
-    const result=connection || {id:'fixture-added-dropbox',kind:'Dropbox',display_name:'Dropbox'};
+    const result=connection || remoteConnections.find(item=>item.kind==='Dropbox') || {id:'fixture-added-dropbox',kind:'Dropbox',display_name:'Dropbox'};
     remoteConnections=[...remoteConnections.filter(item=>item.id!==result.id),result];
     remoteAuthorization=false;remoteReauth=null;
     if(context) {
+      if(context.target==='settings') {$('remote-manager').close('done');remoteChanged();return;}
       $('remote-manager').close('reauthorized');
       if(context.target==='access' && current?.connection_id===result.id) {
         delete current.source_issue;current.source_mode='Online';current.readonly=false;currentUnavailable=false;render();$('password').focus();return;
       }
-      remoteBrowseOpen(result,context.folder_path);return;
+      remoteBrowseOpen(result,context.folder_path,'',false,true);return;
     }
+    if(remoteContext==='settings') {$('remote-manager').close('done');remoteChanged();return;}
     remoteRootOpen(result);
   },700);
 }
-function remoteReauthorizeOpen(connection,target='access') {
+function remoteReauthorizeOpen(connection,target='access',trigger=null) {
   // Same connection identity. Never call add_webdav_connection or begin_dropbox_auth to replace it.
   remoteClearDraft();remoteReauth={connection,target,folder_path:remoteFolder};
-  if(connection.kind==='Dropbox') {remoteManagerOpen($('reauthorize-remote'));remoteDropboxConnect(connection);return;}
-  remoteManagerOpen(target==='access'?$('reauthorize-remote'):$('manage-remote'),'reauth');
+  const from=trigger || (target==='access'?$('reauthorize-remote'):remoteManagerTrigger || $('trigger'));
+  const context=target==='settings'?'settings':'access';
+  if(connection.kind==='Dropbox') {remoteManagerOpen(from,'auth',{context});remoteDropboxConnect(connection);return;}
+  remoteManagerOpen(from,'reauth',{context});
 }
 function remoteReauthorizeCommit() {
   if(!remoteReauth || $('remote-webdav-submit').disabled)return;
@@ -4378,7 +4381,8 @@ function remoteReauthorizeCommit() {
     if(revision!==remoteReauthRevision || remoteReauth!==context || !$('remote-manager').open)return;
     // Separate synthetic Retry outcome. Rust owns this continuation in the product.
     remoteReauth=null;remoteClearDraft();$('remote-manager').close('reauthorized');
-    if(context.target==='browse'){remoteBrowseOpen(context.connection,context.folder_path);return;}
+    if(context.target==='settings'){$('remote-manager').close('done');return;}
+    if(context.target==='browse'){remoteBrowseOpen(context.connection,context.folder_path,'',false,true);return;}
     if(current?.connection_id!==context.connection.id)return;
     delete current.source_issue;current.source_mode='Online';current.readonly=false;currentUnavailable=false;
     render();$('password').focus({preventScroll:true});
@@ -4398,8 +4402,7 @@ function remoteDeleteCommit() {
   remoteConnections=remoteConnections.filter(item=>item.id!==id);
   recent=recent.filter(item=>item.connection_id!==id);
   if(current?.connection_id===id) {clearAccessInputs();current=null;currentUnavailable=false;phase='welcome';}
-  $('remote-delete').close('deleted');remoteManagerRender();render();
-  $('remote-manager-close').focus({preventScroll:true});
+  $('remote-delete').close('deleted');remoteChanged();render();
   notice('已删除本机连接和缓存。','success');
 }
 function remoteRootOpen(connection,empty=false) {
@@ -4440,7 +4443,8 @@ function remoteDirectoryEntries() {
 function remoteBrowseRender() {
   remoteClosePopovers();
   $('remote-browser-title').textContent=remoteConnection.display_name;
-  $('remote-browser-back').setAttribute('aria-label',remoteLocationPick?'返回新建密码库':'返回远端连接');
+  $('remote-browser-back').hidden=!(remoteLocationPick || remoteBrowseBack);
+  $('remote-browser-back').setAttribute('aria-label',remoteLocationPick?'返回新建密码库':'返回连接列表');
   $('remote-browser-mark').dataset.provider=remoteConnection.kind;
   $('remote-browser-mark').innerHTML=providerGlyph(remoteConnection.kind);
   paintSource($('remote-browser-source'),{source_kind:remoteConnection.kind,source_label:remoteSourceLabel(remoteConnection)});
@@ -4494,19 +4498,22 @@ function remoteBrowseRender() {
   const empty=Boolean(entries.length)||Boolean(remoteFailure);
   $('remote-files-empty-box').hidden=empty;$('remote-files-empty').hidden=empty;
 }
-function remoteBrowseOpen(connection,folder='/',failure='',empty=false) {
+function remoteBrowseOpen(connection,folder='/',failure='',empty=false,keepBack=false) {
   if(!remoteVisible(connection))return;
   remoteRootEmpty=empty;remoteLocationPick=remoteCreateOrigin;
+  if(!keepBack)remoteBrowseBack=remoteListIntent;
+  remoteListIntent=false;
   remoteConnection=connection;remoteFolder=folder;remoteFailure=failure;
-  if($('remote-manager').open){remoteManagerScroll=$('remote-manager').querySelector('.remote-body').scrollTop;remoteManagerSelection=connection.id;$('remote-manager').close('browse');}
+  if($('remote-manager').open)$('remote-manager').close('browse');
   remoteBrowseRender();if(!$('remote-browser').open){$('remote-browser').returnValue='';$('remote-browser').showModal();}$('remote-browser-close').focus({preventScroll:true});
 }
 function remoteScenario(scenario) {
   if(!scenario.startsWith('remote-'))return;
-  if(['remote-manager','remote-dropbox-off'].includes(scenario))remoteManagerOpen();
-  if(scenario==='remote-webdav')remoteManagerOpen($('manage-remote'),'webdav');
+  const trigger=$('trigger');
+  // remote-manager: two connections. remote-dropbox-off: one connection. remote-dropbox: none, Dropbox on.
+  // remote-webdav*: none, Dropbox off.
+  if(['remote-manager','remote-dropbox-off','remote-dropbox','remote-webdav','remote-webdav-invalid'].includes(scenario))remoteOpenFlow(trigger);
   if(scenario==='remote-webdav-invalid') {
-    remoteManagerOpen($('manage-remote'),'webdav');
     $('remote-name').value='工作连接';$('remote-url').value='http://dav.example.test/vaults/';
     $('remote-url').setAttribute('aria-invalid','true');$('remote-url-error').textContent='只允许 HTTPS 地址。';
     $('remote-webdav-error').textContent='未保存连接。';$('remote-url').focus();
@@ -4520,23 +4527,20 @@ function remoteScenario(scenario) {
     $('remote-webdav-error').textContent='';
   }
   if(scenario==='remote-reauth-dropbox')remoteReauthorizeOpen(remoteConnections[1]);
-  if(scenario==='remote-dropbox'){remoteManagerOpen();remoteDropboxConnect();}
   if(scenario==='remote-scan-found')remoteRootOpen(remoteConnections[1]);
   if(scenario==='remote-scan-empty')remoteRootOpen(remoteConnections[1],true);
-  if(scenario==='remote-authorizing'){remoteManagerOpen();remoteDropboxConnect(null,true);}
+  if(scenario==='remote-authorizing'){remoteManagerOpen(trigger,'open');remoteDropboxConnect(null,true);}
   if(scenario==='remote-browser')remoteBrowseOpen(remoteConnections[0],'/密码库');
   if(scenario==='remote-browser-empty')remoteBrowseOpen(remoteConnections[0],'/年度归档与跨设备共享资料');
   if(scenario==='remote-browser-auth')remoteBrowseOpen(remoteConnections[1],'/密码库','AuthExpired');
   if(scenario==='remote-browser-network')remoteBrowseOpen(remoteConnections[0],'/密码库','NetworkUnavailable');
-  if(['remote-delete','remote-busy'].includes(scenario)) {
-    remoteManagerOpen();const trigger=$('remote-connections').querySelector('.remote-more');
-    remoteDeleteOpen(remoteConnections[0],trigger,scenario==='remote-busy');
-  }
+  // Delete confirmation is reached from Settings → 远端存储. The preview opens the same dialog directly.
+  if(['remote-delete','remote-busy'].includes(scenario))remoteDeleteOpen(remoteConnections[0],trigger,scenario==='remote-busy');
 }
 window.reviewRemoteConfig.subscribe(()=>{
   if(!dropboxEnabled()) {
     if(remoteConnection?.kind==='Dropbox' && $('remote-browser').open)$('remote-browser').close();
-    if(remoteReauth?.connection.kind==='Dropbox'){remoteReauth=null;remoteManagerPage='list';}
+    if(remoteReauth?.connection.kind==='Dropbox'){remoteReauth=null;remoteManagerPage=remoteContext==='settings'?'webdav':'open';}
     remoteAuthorization=false;++remoteAuthRevision;clearTimeout(remoteAuthPending);
     vaultInfo.close();
   }
@@ -4544,23 +4548,10 @@ window.reviewRemoteConfig.subscribe(()=>{
   if(phase)render();
   if(!$('create-location-menu').hidden) {closeCreateLocationMenu();openCreateLocationMenu();}
 });
-$('manage-remote').onclick=()=>remoteManagerOpen();
-$('remote-add-menu-trigger').onclick=event=>{
-  event.stopPropagation();
-  if(!dropboxEnabled()){remoteWebDavOpen();return;}
-  const menu=$('remote-add-menu');
-  const willOpen=menu.hidden;
-  remoteClosePopovers();
-  menu.hidden=!willOpen;
-  $('remote-add-menu-trigger').setAttribute('aria-expanded',String(willOpen));
-  if(willOpen)$('remote-menu-dropbox').focus({preventScroll:true});
-};
-$('remote-menu-dropbox').onclick=()=>{remoteClosePopovers();remoteDropboxConnect();};
-$('remote-menu-webdav').onclick=()=>{remoteClosePopovers();remoteWebDavOpen();};
 $('remote-add-webdav').onclick=remoteWebDavOpen;
 $('remote-webdav-cancel').onclick=()=>{
-  if(remoteManagerPage==='reauth'){$('remote-manager').close();return;}
-  $('remote-manager-back').click();
+  if(remoteBackPage){$('remote-manager-back').click();return;}
+  $('remote-manager').close();
 };
 $('remote-password-toggle').onclick=()=>remoteSetPasswordVisible($('remote-password').type==='password');
 $('remote-connect-dropbox').onclick=()=>remoteDropboxConnect();
@@ -4577,7 +4568,6 @@ $('remote-browser-menu-trigger').onclick=event=>{
   if(willOpen)$('remote-browser-create').focus({preventScroll:true});
 };
 $('remote-browser-reauth').onclick=()=>{remoteClosePopovers();if(remoteConnection)remoteReauthorizeOpen(remoteConnection,'browse');};
-$('remote-browser-manage').onclick=()=>{remoteClosePopovers();remoteManagerOpen($('manage-remote'));};
 document.addEventListener('click',event=>{
   if(!event.target.closest('.remote-head-actions') && !event.target.closest('.remote-popover'))remoteClosePopovers();
 });
@@ -4585,7 +4575,7 @@ document.addEventListener('keydown',event=>{
   const menu=event.target.closest('.remote-panel .remote-popover');if(!menu || menu.hidden)return;
   if(event.key==='Escape'){
     event.preventDefault();event.stopPropagation();
-    const trigger=menu.id==='remote-add-menu'?$('remote-add-menu-trigger'):menu.id==='remote-browser-menu'?$('remote-browser-menu-trigger'):menu.parentElement.querySelector('.remote-more');
+    const trigger=$('remote-browser-menu-trigger');
     remoteClosePopovers();trigger?.focus({preventScroll:true});return;
   }
   if(event.key==='Tab'){remoteClosePopovers();return;}
@@ -4594,22 +4584,27 @@ document.addEventListener('keydown',event=>{
   const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;
   event.preventDefault();buttons[next]?.focus({preventScroll:true});
 });
-$('remote-manager-back').onclick=()=>{remoteReauth=null;++remoteReauthRevision;clearTimeout(remoteReauthPending);remoteClearDraft();remoteManagerPage='list';remoteManagerRender();$('remote-add-menu-trigger').focus();};
+$('remote-manager-back').onclick=()=>{
+  remoteReauth=null;++remoteReauthRevision;clearTimeout(remoteReauthPending);remoteClearDraft();
+  remoteManagerPage=remoteBackPage || 'open';remoteBackPage=null;remoteManagerRender();
+  ($('remote-manager').querySelector('.remote-row:not([hidden])') || $('remote-manager-close')).focus({preventScroll:true});
+};
 $('remote-manager-close').onclick=()=>$('remote-manager').close();
 $('remote-manager').addEventListener('close',()=>{
   ++remoteAuthRevision;clearTimeout(remoteAuthPending);remoteAuthorization=false;remoteReauth=null;++remoteReauthRevision;clearTimeout(remoteReauthPending);remoteClearDraft();
+  remoteHostRelease();
   if(['browse','reauthorized'].includes($('remote-manager').returnValue))return;
   if(remoteManagerTrigger?.isConnected)remoteManagerTrigger.focus({preventScroll:true});
 });
-$('remote-browser-back').onclick=()=>{if(remoteLocationPick){$('remote-browser').close();return;}remoteManagerOpen();};
+$('remote-browser-back').onclick=()=>{if(remoteLocationPick){$('remote-browser').close();return;}remoteManagerOpen(remoteManagerTrigger || $('trigger'),'open');};
 $('remote-browser-close').onclick=()=>$('remote-browser').close();
 $('remote-browser').addEventListener('close',()=>{
   const picking=remoteLocationPick;remoteLocationPick=false;
-  if(!['chosen','create'].includes($('remote-browser').returnValue))(picking?$('create-location-trigger'):$('manage-remote')).focus({preventScroll:true});
+  if(!['chosen','create'].includes($('remote-browser').returnValue))(picking?$('create-location-trigger'):remoteFocusReturn()).focus({preventScroll:true});
 });
 $('remote-delete-cancel').onclick=()=>$('remote-delete').close();
 $('remote-delete-confirm').onclick=remoteDeleteCommit;
-$('remote-delete').addEventListener('close',()=>{if($('remote-delete').returnValue!=='deleted'&&remoteDeleteTrigger?.isConnected)remoteDeleteTrigger.focus({preventScroll:true});});
+$('remote-delete').addEventListener('close',()=>{remoteHostRelease();if($('remote-delete').returnValue!=='deleted'&&remoteDeleteTrigger?.isConnected)remoteDeleteTrigger.focus({preventScroll:true});});
 $('remote-webdav-form').addEventListener('submit',event=>{
   event.preventDefault();if(remoteManagerPage==='reauth'){remoteReauthorizeCommit();return;}let first=null;
   // Required-input preview only. Product URL checks and credential handling belong to Rust.
@@ -4627,7 +4622,18 @@ $('remote-webdav-form').addEventListener('submit',event=>{
   }
   const connection={id:'fixture-added-webdav',kind:'WebDav',display_name:$('remote-name').value.trim()};
   remoteConnections=[...remoteConnections.filter(item=>item.id!==connection.id),connection];
-  remoteClearDraft();remoteRootOpen(connection);
+  remoteClearDraft();
+  if(remoteContext==='settings'){$('remote-manager').close('done');remoteChanged();return;}
+  remoteRootOpen(connection);
+});
+// Settings → 远端存储 lists and edits the connections. It uses only this projection.
+window.reviewRemoteConnections=Object.freeze({
+  list:()=>visibleConnections().map(({id,kind,display_name})=>({id,kind,display_name})),
+  subscribe:listener=>{remoteListeners.add(listener);return ()=>remoteListeners.delete(listener);},
+  addWebDav:trigger=>{remoteClearDraft();remoteAuthorization=false;remoteReauth=null;remoteManagerOpen(trigger,'webdav',{context:'settings'});},
+  connectDropbox:trigger=>{if(!dropboxEnabled())return;remoteReauth=null;remoteManagerOpen(trigger,'auth',{context:'settings'});remoteDropboxConnect();},
+  reauthorize:(id,trigger)=>{const connection=remoteConnections.find(item=>item.id===id);if(connection)remoteReauthorizeOpen(connection,'settings',trigger);},
+  remove:(id,trigger)=>{const connection=remoteConnections.find(item=>item.id===id);if(connection){remoteHost(true);remoteDeleteOpen(connection,trigger);}},
 });
 $('reauthorize-remote').onclick=()=>{
   const connection=remoteConnections.find(entry=>entry.id===current?.connection_id);
@@ -4681,7 +4687,7 @@ function openCreateLocationMenu() {
   };
   add('本机',null);for(const connection of visibleConnections())add(remoteSourceLabel(connection),connection);
   const divider=document.createElement('div');divider.className='remote-menu-divider';divider.setAttribute('role','separator');
-  const connect=remoteAction('',()=>{closeCreateLocationMenu();remoteManagerOpen($('create-location-trigger'));},'remote-menu-item');connect.innerHTML=icon('plus');connect.append(document.createTextNode('添加远端连接…'));connect.setAttribute('role','menuitem');menu.append(divider,connect);
+  const connect=remoteAction('',()=>{closeCreateLocationMenu();remoteAddFlow($('create-location-trigger'));},'remote-menu-item');connect.innerHTML=icon('plus');connect.append(document.createTextNode('添加远端连接…'));connect.setAttribute('role','menuitem');menu.append(divider,connect);
   menu.hidden=false;$('create-location-trigger').setAttribute('aria-expanded','true');menu.querySelector('[aria-checked=true]')?.focus({preventScroll:true});
 }
 $('create-location-trigger').onclick=openCreateLocationMenu;
@@ -4827,9 +4833,7 @@ function render() {
   $('cancel-candidate').hidden = !candidate;
   $('welcome').hidden = !welcome;
   $('opened').hidden = !unlocked;
-  $('remote-entry').hidden = creating || candidate || unlocked || phase === 'loading';
-  $('manage-remote').disabled = phase === 'busy';
-  paintSource($('access-source'),!creating && !candidate && !welcome && phase !== 'loading' ? current : null);
+  $('welcome-remote').disabled = phase === 'busy';
   const status = phase === 'loading' ? '正在打开上次使用的密码库…' : unlocked && current?.readonly ? '只读' : locked ? lockMessage : '';
   $('selection-status').textContent = status;
   $('selection-status').hidden = !status;
@@ -4900,11 +4904,9 @@ function render() {
   actions.className = 'menu-actions';
   actions.append(
     menuAction('打开本机密码库…','folder','open'),
-    menuAction('从 WebDAV 打开…','provider-webdav','remote-webdav'),
+    menuAction('打开远端密码库…','globe','remote-open'),
     menuAction('新建密码库','plus','create'),
   );
-  if(dropboxEnabled())actions.insertBefore(menuAction('从 Dropbox 添加…','provider-dropbox','remote-dropbox'),actions.lastChild);
-  actions.append(menuAction('管理远端连接…','provider-webdav','remote-manager'));
   menu.append(actions);
 }
 function choose(entry) {
@@ -4935,9 +4937,9 @@ function choose(entry) {
 function reset(scenario) {
   clearCreateDraft();
   remoteCloseAll();
-  if(scenario==='remote-dropbox-off')window.reviewRemoteConfig.set({dropboxEnabled:false,dropboxAppKey:''});
-  if(['remote-dropbox','remote-scan-found','remote-scan-empty','create-remote','remote-authorizing','remote-reauth-dropbox','remote-browser-auth'].includes(scenario))window.reviewRemoteConfig.set({dropboxEnabled:true,dropboxAppKey:'synthetic-review-app-key'});
-  remoteConnections=remoteFixtures.map(entry=>({...entry}));remoteManagerScroll=0;remoteManagerSelection=null;
+  if(['remote-dropbox-off','remote-webdav','remote-webdav-invalid'].includes(scenario))window.reviewRemoteConfig.set({dropboxEnabled:false,dropboxAppKey:''});
+  if(['remote-manager','remote-dropbox','remote-scan-found','remote-scan-empty','create-remote','remote-authorizing','remote-reauth-dropbox','remote-browser-auth'].includes(scenario))window.reviewRemoteConfig.set({dropboxEnabled:true,dropboxAppKey:'synthetic-review-app-key'});
+  remoteConnections=['remote-webdav','remote-webdav-invalid','remote-dropbox'].includes(scenario)?[]:remoteFixtures.map(entry=>({...entry}));
   syncReviewSelect($('scenario'));
   cancelPendingUnlock();
   clearTimeout(toastTimer);
@@ -5150,17 +5152,7 @@ document.addEventListener('click', event => {
   if (action) {
     closeMenu();
     if (['open','reselect'].includes(action.dataset.action)) { pickerTrigger = action; $('picker').returnValue = ''; $('picker').showModal(); }
-    if (action.dataset.action === 'remote') remoteManagerOpen($('manage-remote'));
-    if (action.dataset.action === 'remote-webdav') {
-      const existing = remoteConnections.find(entry => entry.kind === 'WebDav');
-      if (existing) remoteBrowseOpen(existing); else remoteManagerOpen($('trigger'),'webdav');
-    }
-    if (action.dataset.action === 'remote-manager') {remoteManagerOpen($('trigger'));return;}
-    if (action.dataset.action === 'remote-dropbox') {
-      if(!dropboxEnabled())return;
-      const existing = remoteConnections.find(entry => entry.kind === 'Dropbox');
-      if (existing) remoteBrowseOpen(existing); else { remoteManagerOpen($('trigger')); remoteDropboxConnect(); }
-    }
+    if (action.dataset.action === 'remote-open') {remoteOpenFlow(action.closest('#history-menu') ? $('trigger') : action);return;}
     if (action.dataset.action === 'retry') {
       currentUnavailable = false;
       if(current?.source_issue)delete current.source_issue;
@@ -5497,7 +5489,7 @@ reset(scenarioSelect.value);
       <div class="identity">
         <div class="vault" id="vault">
           <img class="vault-mark" src="keeplune-mark.png" alt="">
-          <span class="vault-copy"><span class="vault-name">个人密码库</span><span class="vault-state" id="access-label" hidden>只读</span><span id="workspace-source" aria-label="密码库来源"><span class="source-badge" data-source="Local">本机</span></span></span>
+          <span class="vault-copy"><span class="vault-name">个人密码库</span><span class="vault-state" id="access-label" hidden>只读</span></span>
           <span class="vault-lock" id="vault-lock" data-icon="lock" hidden></span>
         </div>
         <button type="button" id="vault-info-trigger" class="icon-button vault-info-trigger" aria-label="密码库信息" aria-expanded="false" aria-controls="vault-info-panel" title="密码库信息"><svg aria-hidden="true"><use href="#icon-info"/></svg></button>
@@ -8475,9 +8467,6 @@ function enterVault({id,name,readonly,file,path,version,source_kind='Local',sour
   swapVaultModel(id);activeVaultId=id;activeVaultName=vaultNames.get(id)||name;
   activeVaultFile=file||name+'.kdbx';activeVaultPath=path||'文稿 / 合成库';activeVaultVersion=version||'4.1';
   activeVaultSource={source_kind,source_label,source_mode};
-  const source=$('#workspace-source');source.replaceChildren();
-  const badge=document.createElement('span');badge.className='source-badge';badge.dataset.source=source_kind;
-  badge.textContent={Local:'本机',WebDav:'WebDAV',Dropbox:'Dropbox'}[source_kind];source.append(badge);
   $('#offline-banner').hidden=source_mode!=='OfflineCache';
   readonly=Boolean(readonly)||source_mode==='OfflineCache';
   physicallyLocked=false;sourceReadOnly=Boolean(readonly);window.reviewVaultPrefs.activate(id);clearClipboardPreview();
@@ -10319,10 +10308,10 @@ const Panels = (() => {
     }
     root.style.colorScheme=theme;
   }
-  const sharedIcons={signal:'#settings-signal',timer:'#icon-timer',close:'#icon-close',navback:'#icon-back',remote:'#icon-provider-webdav',copy:'#icon-copy',autofill:'#workspace-glyph-key',diagnostics:'#workspace-glyph-terminal'};
+  const sharedIcons={signal:'#settings-signal',timer:'#icon-timer',close:'#icon-close',navback:'#icon-back',remote:'#icon-provider-webdav',webdav:'#icon-provider-webdav',dropbox:'#icon-provider-dropbox',more:'#icon-more',trash:'#icon-trash',globe:'#icon-globe',copy:'#icon-copy',autofill:'#workspace-glyph-key',diagnostics:'#workspace-glyph-terminal'};
   const symbol=(key,pack=state.icons)=>sharedIcons[key] ?? `#settings-${pack}-${key}`;
   const outlineGlyph='fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"';
-  const icon=(key,pack)=>`<svg class="glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" ${key==='timer'||key==='close'||key==='navback'||key==='remote'||key==='copy'?outlineGlyph:''}><use href="${symbol(key,pack)}" width="24" height="24"/></svg>`;
+  const icon=(key,pack)=>`<svg class="glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" ${['timer','close','navback','remote','copy','webdav','dropbox','more','trash','globe'].includes(key)?outlineGlyph:''}><use href="${symbol(key,pack)}" width="24" height="24"/></svg>`;
   const badge=k=>`<span class="mark" data-cat="${k}">${icon(cats[k][1])}</span>`;
   function attr(key,val){return `data-${key}="${val}" data-focus="${key}-${val}"`}
   function button(k,v,label,cls,current=''){return `<button type="button" class="${cls}" ${attr(k,v)} ${current}>${label}</button>`}
@@ -10339,7 +10328,10 @@ const Panels = (() => {
       const keyVal=document.getElementById('vs-current-key')?.value;
       return keyVal && keyVal!=='none'?'主密码 · 密钥文件':'主密码';
     }
-    if (id==='remote') return window.reviewRemoteConfig.read().dropboxEnabled?'Dropbox 已开启':'Dropbox 未开启';
+    if (id==='remote') {
+      const count=window.reviewRemoteConnections?.list().length ?? 0;
+      return `${count?`${count} 个连接`:'无连接'} · ${window.reviewRemoteConfig.read().dropboxEnabled?'Dropbox 已开启':'Dropbox 未开启'}`;
+    }
     if (id==='diagnostics') return diagnostics.enabled?(diagnostics.hasLogs?'已开启 · 有日志':'已开启'):'未开启';
     return '';
   }
@@ -10433,11 +10425,46 @@ const Panels = (() => {
   const escapeRemote=value=>String(value).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
   const dropboxWorkspaceUnlocked=()=>window.reviewWorkspace?.locked===false && window.reviewWorkspace.source_kind==='Dropbox';
   const dropboxDisableNote='请先锁定当前 Dropbox 密码库后再关闭。';
+  let remoteMenuId=null;
+  const remoteProviderName={WebDav:'WebDAV',Dropbox:'Dropbox'};
+  function connectionRow({id,kind,display_name}) {
+    const open=remoteMenuId===id, name=escapeRemote(display_name), provider=remoteProviderName[kind] ?? kind, key=escapeRemote(id);
+    const mark=`<span class="remote-conn-mark" data-provider="${kind}" aria-hidden="true">${icon(kind==='Dropbox'?'dropbox':'webdav')}</span>`;
+    const copy=`<span class="copy"><b>${name}</b>${provider!==display_name?`<small>${provider}</small>`:''}</span>`;
+    const more=`<button type="button" class="time-trigger remote-conn-more" data-remote-conn="menu" data-conn-id="${key}" data-focus="remote-more-${key}" aria-label="更多操作 · ${name}" aria-haspopup="menu" aria-expanded="${open}">${icon('more')}</button>`;
+    const menu=open?`<div class="remote-conn-menu" role="menu" aria-label="连接操作 · ${name}"><button type="button" class="remote-conn-item" role="menuitem" data-remote-conn="reauth" data-conn-id="${key}" data-focus="remote-reauth-${key}">${icon('globe')}<span>重新授权</span></button><button type="button" class="remote-conn-item is-danger" role="menuitem" data-remote-conn="delete" data-conn-id="${key}" data-focus="remote-delete-${key}">${icon('trash')}<span>删除连接</span></button></div>`:'';
+    return `<div class="remote-conn"><div class="row remote-conn-row">${mark}${copy}${more}</div>${menu}</div>`;
+  }
+  function connectionsSection(dropboxEnabled) {
+    const connections=window.reviewRemoteConnections?.list() ?? [];
+    const rows=connections.length?connections.map(connectionRow).join(''):'<div class="row remote-conn-empty"><span class="copy"><small>还没有连接。添加后，可在库选择器中打开远端密码库。</small></span></div>';
+    const actions=`<div class="diagnostics-actions remote-conn-actions"><button type="button" class="time-trigger" data-remote-conn="add-webdav" data-focus="remote-add-webdav"><span class="time-face">添加 WebDAV</span></button>${dropboxEnabled?'<button type="button" class="time-trigger" data-remote-conn="connect-dropbox" data-focus="remote-connect-dropbox"><span class="time-face">连接 Dropbox</span></button>':''}</div>`;
+    return `<h4>已连接</h4><div class="rows remote-conn-rows">${rows}</div>${actions}`;
+  }
+  function closeRemoteMenu() {
+    if(!remoteMenuId)return;
+    remoteMenuId=null;
+    for(const node of shell.querySelectorAll('.remote-conn-menu'))node.remove();
+    for(const node of shell.querySelectorAll('[data-remote-conn="menu"]'))node.setAttribute('aria-expanded','false');
+  }
+  function changeRemoteConnection(el) {
+    const action=el.dataset.remoteConn, id=el.dataset.connId, bridge=window.reviewRemoteConnections;
+    if(!bridge)return;
+    if(action==='menu') {remoteMenuId=remoteMenuId===id?null:id;render({focus:'remote-more-'+id});return;}
+    if(action==='add-webdav') {closeRemoteMenu();bridge.addWebDav(el);return;}
+    if(action==='connect-dropbox') {closeRemoteMenu();bridge.connectDropbox(el);return;}
+    // The menu closes first. The menu button then owns focus return.
+    remoteMenuId=null;render({focus:'remote-more-'+id});
+    const more=shell.querySelector(`[data-focus="remote-more-${id}"]`);
+    if(action==='reauth')bridge.reauthorize(id,more);
+    if(action==='delete')bridge.remove(id,more);
+  }
+  window.reviewRemoteConnections?.subscribe(()=>{remoteMenuId=null;if(!settingsView.hidden)render({focus:'remote-add-webdav'});});
   function remoteDetail() {
     const {dropboxEnabled}=window.reviewRemoteConfig.read();
     const expanded=dropboxEnabled || remoteDraft.editing;
     const cannotDisable=dropboxEnabled && dropboxWorkspaceUnlocked();
-    return `<h4>Dropbox</h4><div class="rows">${switchRow('dropbox-enabled','开启 Dropbox 支持',dropboxEnabled,cannotDisable?dropboxDisableNote:'',cannotDisable)}</div>${expanded?`
+    return `${connectionsSection(dropboxEnabled)}<h4>Dropbox</h4><div class="rows">${switchRow('dropbox-enabled','开启 Dropbox 支持',dropboxEnabled,cannotDisable?dropboxDisableNote:'',cannotDisable)}</div>${expanded?`
       <form class="remote-settings-form" id="settings-remote-form" novalidate autocomplete="off">
         <div class="remote-settings-field"><label for="settings-dropbox-app-key">App Key</label><input id="settings-dropbox-app-key" data-focus="remote-app-key" type="text" value="${escapeRemote(remoteDraft.key)}" required autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid="${Boolean(remoteDraft.error)}" aria-describedby="settings-dropbox-key-error"><p id="settings-dropbox-key-error" class="remote-settings-error" role="alert">${remoteDraft.error}</p></div>
         <div class="remote-settings-field"><span class="remote-settings-label" id="settings-dropbox-callback-label">回调地址</span><div class="remote-settings-copy" aria-labelledby="settings-dropbox-callback-label"><code id="settings-dropbox-callback">keelune://auth/dropbox</code><button type="button" class="time-trigger" data-remote-action="copy" data-focus="remote-copy" aria-label="复制回调地址">${icon('copy')}</button></div><p class="remote-settings-hint">请添加到 Dropbox 应用后台的 Redirect URIs。</p></div>
@@ -10795,6 +10822,7 @@ const Panels = (() => {
   }
   document.addEventListener('click',event=>{
     if (settingsView.hidden) return;
+    if (remoteMenuId && !event.target.closest('.remote-conn')) closeRemoteMenu();
     if (open && !open.menu.contains(event.target) && !open.trigger.contains(event.target)) {
       closeMenu(!event.target.closest('button,select,label,a,input,[tabindex]'));
     }
@@ -10811,6 +10839,7 @@ const Panels = (() => {
       changeAutofill(el.dataset.autofillAction ?? el.dataset.switch);
       return;
     }
+    if(el.dataset.remoteConn) {changeRemoteConnection(el);return;}
     if(el.dataset.switch==='dropbox-enabled' || el.dataset.remoteAction) {
       if(el.dataset.remoteAction==='copy')void copyRemoteCallback(el);
       else changeRemote(el.dataset.remoteAction ?? el.dataset.switch);
@@ -10853,6 +10882,7 @@ const Panels = (() => {
     if (event.key==='Escape') {
       event.preventDefault();
       if (open) closeMenu();
+      else if (remoteMenuId) {const id=remoteMenuId;remoteMenuId=null;render({focus:'remote-more-'+id});}
       else if (state.category==='remote' && remoteDraft.editing)changeRemote('cancel');
       else if (layout==='single' && state.inCategory) showHome();
       else closeSettings();
@@ -10911,7 +10941,7 @@ const Panels = (() => {
       fit({refresh:true,entering:true});
       syncVaultController();
     },
-    leave(){closeMenu(false);parkVaultPanels();},
+    leave(){closeMenu(false);remoteMenuId=null;parkVaultPanels();},
     showCategory,
     syncVaultHeader,
     setDevice(mode){

@@ -111,6 +111,16 @@ Future<void> _enterSyntheticText(
   await tester.pumpAndSettle();
 }
 
+VaultSummary _localVault(String id, String name) => VaultSummary(
+  id: id,
+  sourceKind: VaultSourceKindView.local,
+  displayName: name,
+  fileName: '$name.kdbx',
+  directory: '/synthetic',
+  kdbxMinor: 1,
+  readOnly: false,
+);
+
 Future<void> _unmount(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
   await tester.pumpAndSettle();
@@ -147,7 +157,7 @@ void main() {
             size: size,
             theme: theme,
           );
-          await tapRemote(tester, 'connections');
+          await tapRemote(tester, 'open-remote');
           await _capture(tester, shell.boundary, 'manager-$name');
           await tapRemote(tester, 'remote-add-menu');
           await _capture(tester, shell.boundary, 'manager-add-menu-$name');
@@ -282,6 +292,94 @@ void main() {
     for (final (surface, size) in _surfaces) {
       final theme = _appearance(KColorStyle.ocean, brightness, contrast);
 
+      testWidgets('远端入口：解锁页与选择器 / $surface-ocean-$mode', (tester) async {
+        await tester.runAsync(_loadFonts);
+        final suffix = '$surface-ocean-$mode';
+
+        // Local vault: no source mark, no standalone remote button.
+        api.recent = [
+          _localVault('local-a', '个人密码库'),
+          _localVault('local-b', '工作密码库'),
+        ];
+        final local = await mountRemoteShell(
+          tester,
+          api,
+          size: size,
+          theme: theme,
+        );
+        await _capture(tester, local.boundary, 'unlock-local-$suffix');
+        await _unmount(tester);
+
+        // Chooser menu with mixed local and remote vaults.
+        api.resetRemote();
+        api.recent = [
+          remoteVault(sourceKind: VaultSourceKindView.webDav),
+          _localVault('local-a', '个人密码库'),
+          _localVault('local-b', '工作密码库'),
+        ];
+        final mixed = await mountRemoteShell(
+          tester,
+          api,
+          size: size,
+          theme: theme,
+        );
+        await _capture(tester, mixed.boundary, 'unlock-remote-$suffix');
+        await tapRemote(tester, 'vault-trigger');
+        await _capture(tester, mixed.boundary, 'chooser-mixed-$suffix');
+        await _unmount(tester);
+
+        // Welcome with the quiet remote entry.
+        api.resetRemote();
+        final welcome = await mountRemoteShell(
+          tester,
+          api,
+          size: size,
+          theme: theme,
+        );
+        await _capture(tester, welcome.boundary, 'welcome-$suffix');
+        await _unmount(tester);
+
+        // Dropbox off, no connection: direct WebDAV form with footnote.
+        api.resetRemote();
+        api.dropboxEnabled = false;
+        api.connections = [];
+        final direct = await mountRemoteShell(
+          tester,
+          api,
+          size: size,
+          theme: theme,
+        );
+        await tapRemote(tester, 'open-remote');
+        await _capture(tester, direct.boundary, 'picker-webdav-direct-$suffix');
+        await _unmount(tester);
+
+        // Dropbox on, no connection: clean provider group.
+        api.resetRemote();
+        api.connections = [];
+        final clean = await mountRemoteShell(
+          tester,
+          api,
+          size: size,
+          theme: theme,
+        );
+        await tapRemote(tester, 'open-remote');
+        await _capture(tester, clean.boundary, 'picker-empty-$suffix');
+        await _unmount(tester);
+
+        // One connection: browser opens directly.
+        api.resetRemote();
+        api.connections = [syntheticWebdav];
+        final single = await mountRemoteShell(
+          tester,
+          api,
+          size: size,
+          theme: theme,
+        );
+        await tapRemote(tester, 'open-remote');
+        await _capture(tester, single.boundary, 'picker-browse-direct-$suffix');
+        await _unmount(tester);
+      });
+
       testWidgets('远端设置、空目录新建与存储位置 / $surface-ocean-$mode', (tester) async {
         await tester.runAsync(_loadFonts);
 
@@ -343,7 +441,8 @@ void main() {
           size: size,
           theme: theme,
         );
-        await tapRemote(tester, 'connections');
+        await tapRemote(tester, 'open-remote');
+        await tapRemote(tester, 'remote-back');
         await _capture(
           tester,
           dropboxOff.boundary,
@@ -365,8 +464,7 @@ void main() {
           size: size,
           theme: theme,
         );
-        await tapRemote(tester, 'connections');
-        await tapRemote(tester, 'connection-dropbox-synthetic');
+        await tapRemote(tester, 'open-remote');
         await _capture(
           tester,
           dropboxRoot.boundary,
@@ -389,7 +487,7 @@ void main() {
           size: size,
           theme: theme,
         );
-        await tapRemote(tester, 'connections');
+        await tapRemote(tester, 'open-remote');
         await tapRemote(tester, 'connection-dav-synthetic');
         await _capture(
           tester,

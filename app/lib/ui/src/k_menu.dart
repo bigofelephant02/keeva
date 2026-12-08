@@ -602,6 +602,7 @@ class KSelectionTrigger extends StatelessWidget {
     this.leadingTone,
     this.focusNode,
     this.labelKey,
+    this.trailingBadge,
   });
 
   final String label;
@@ -611,6 +612,9 @@ class KSelectionTrigger extends StatelessWidget {
   final bool open, muted, wrapLabel, fullWidth;
   final IdentityGlyph? leadingGlyph;
   final KStatusTone? leadingTone;
+
+  /// 标签与箭头之间的轻量标记，例如远端来源。
+  final Widget? trailingBadge;
 
   /// 关闭菜单后焦点回到触发器。
   final FocusNode? focusNode;
@@ -730,6 +734,10 @@ class KSelectionTrigger extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (trailingBadge != null) ...[
+                        const SizedBox(width: KSpace.xs),
+                        trailingBadge!,
+                      ],
                       const SizedBox(width: KSpace.sm),
                       RotatedBox(
                         quarterTurns: open ? 2 : 0,

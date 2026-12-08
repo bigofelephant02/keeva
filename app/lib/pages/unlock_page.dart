@@ -32,18 +32,14 @@ class UnlockPage extends StatefulWidget {
     required this.view,
     required this.onIntent,
     required this.onCreate,
-    this.dropboxEnabled = false,
     this.onRemoteSources,
-    this.onRemoteProvider,
     this.onReauthorizeWebdav,
   });
 
   final AccessView view;
   final ValueChanged<AccessIntent> onIntent;
   final VoidCallback onCreate;
-  final bool dropboxEnabled;
   final VoidCallback? onRemoteSources;
-  final ValueChanged<ConnectionKindView>? onRemoteProvider;
   final ValueChanged<String>? onReauthorizeWebdav;
 
   @override
@@ -301,11 +297,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
       ui.metrics.menuRow,
       ui.line(ui.type.control).ceilToDouble(),
     );
-    final hasRemote =
-        widget.onRemoteProvider != null || widget.onRemoteSources != null;
-    final actionsHeight = hasRemote
-        ? 2 * action + (widget.dropboxEnabled ? 2 * action : action)
-        : 2 * action;
+    final actionsHeight = (widget.onRemoteSources != null ? 3 : 2) * action;
     return 2 * KControlShared.menuInset + header + divider + actionsHeight;
   }
 
@@ -326,10 +318,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   List<FocusNode> get _menuOrder => [
     for (final v in _recent) _itemNode('recent-${v.id}'),
     _itemNode('open'),
-    if (widget.onRemoteProvider != null || widget.onRemoteSources != null) ...[
-      _itemNode('menu-remote-webdav'),
-      if (widget.dropboxEnabled) _itemNode('menu-remote-dropbox'),
-    ],
+    if (widget.onRemoteSources != null) _itemNode('menu-open-remote'),
     _itemNode('create-menu'),
   ];
 
@@ -448,15 +437,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
 
   void _startCreate() => widget.onCreate();
 
-  void _openRemoteProvider(ConnectionKindView kind) {
-    final handler = widget.onRemoteProvider;
-    if (handler != null) {
-      handler(kind);
-    } else {
-      widget.onRemoteSources?.call();
-    }
-  }
-
   Widget _access(BuildContext context) {
     final ui = KUi.of(context);
     final current = widget.view.target;
@@ -504,16 +484,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             showMark: _introDone(context),
             compactKeyboard: compact && keyboardOpen && _introDone(context),
           ),
-          if (current != null) ...[
-            const SizedBox(height: KSpace.sm),
-            Align(
-              alignment: Alignment.center,
-              child: KSourceBadge(
-                key: const Key('target-source'),
-                kind: current.sourceKind,
-              ),
-            ),
-          ],
           if (current == null) ...[
             // 有历史时显示库选择器（docs/ui.md「欢迎与解锁」）。
             if (_recent.isNotEmpty) ...[
@@ -540,6 +510,17 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               layout: KButtonLayout.form,
               onPressed: _busy ? null : _startCreate,
             ),
+            if (_recent.isEmpty && widget.onRemoteSources != null) ...[
+              const SizedBox(height: KSpace.md),
+              KButton(
+                '打开远端密码库…',
+                key: const Key('open-remote'),
+                kind: KButtonKind.quiet,
+                glyph: Glyph.providerWebdav,
+                layout: KButtonLayout.form,
+                onPressed: _busy ? null : widget.onRemoteSources,
+              ),
+            ],
           ] else if (current.unavailable) ...[
             const SizedBox(height: KSpace.md),
             _vaultMenu(context, current),
@@ -602,6 +583,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                   color: ui.colors.onSurfaceVariant,
                 ),
               ),
+              const SizedBox(height: KSpace.md),
             ],
             KButton(
               _busy ? '正在解锁…' : '解锁',
@@ -628,20 +610,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                 child: quickButton,
               ),
             ],
-          ],
-          if (widget.onRemoteSources != null) ...[
-            const SizedBox(height: KSpace.lg),
-            Center(
-              child: KButton(
-                '远端连接',
-                key: const Key('connections'),
-                kind: KButtonKind.neutral,
-                glyph: Glyph.providerWebdav,
-                trailingGlyph: Glyph.chevronRight,
-                capsule: true,
-                onPressed: _busy ? null : widget.onRemoteSources,
-              ),
-            ),
           ],
         ],
       ),
@@ -763,6 +731,15 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     return KVaultBadge(fill: fill, ink: ink);
   }
 
+  /// Only remote vaults carry a source mark. Local vaults show none.
+  Widget? _targetBadge(VaultSummary? current) =>
+      current != null && current.sourceKind != VaultSourceKindView.local
+      ? KRemoteInlineMark(
+          key: const Key('target-source'),
+          kind: current.sourceKind,
+        )
+      : null;
+
   Widget _vaultMenu(BuildContext context, VaultSummary? current) {
     final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
     if (compact) {
@@ -780,6 +757,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             ? current!.fileName
             : current?.label ?? '选择密码库',
         wrapLabel: current?.needsFileAccess == true,
+        trailingBadge: _targetBadge(current),
         onPressed: _busy ? null : () => _openVaultSheet(context),
       );
     }
@@ -832,13 +810,9 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               close();
               _open();
             },
-            onOpenWebdav: () {
+            onOpenRemote: () {
               close();
-              _openRemoteProvider(ConnectionKindView.webDav);
-            },
-            onOpenDropbox: () {
-              close();
-              _openRemoteProvider(ConnectionKindView.dropbox);
+              widget.onRemoteSources?.call();
             },
             onCreateVault: () {
               close();
@@ -885,8 +859,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     required VoidCallback closeMenu,
     required ValueChanged<String> onSelectVault,
     required VoidCallback onOpenFile,
-    VoidCallback? onOpenWebdav,
-    VoidCallback? onOpenDropbox,
+    required VoidCallback onOpenRemote,
     required VoidCallback onCreateVault,
     required void Function(BuildContext anchor, VaultSummary v) onInfo,
   }) => Column(
@@ -937,10 +910,11 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
                           )
                         : null,
                     trailingActions: [
-                      KSourceBadge(
-                        key: Key('source-${v.id}'),
-                        kind: v.sourceKind,
-                      ),
+                      if (v.sourceKind != VaultSourceKindView.local)
+                        KRemoteInlineMark(
+                          key: Key('source-${v.id}'),
+                          kind: v.sourceKind,
+                        ),
                       // 产品清单 §2.3：ⓘ 显示文件名、目录和 KDBX 版本。
                       Builder(
                         builder: (anchor) => KIconAction(
@@ -982,24 +956,17 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         label: '打开本机密码库…',
         onPressed: _enabled(AccessIntentKind.openFile) ? onOpenFile : null,
       ),
-      if (widget.onRemoteProvider != null ||
-          widget.onRemoteSources != null) ...[
+      if (widget.onRemoteSources != null)
         KMenuRow(
-          key: const Key('menu-remote-webdav'),
-          focusNode: _itemNode('menu-remote-webdav'),
-          leading: GlyphIcon(Glyph.providerWebdav, color: ui.colors.teal),
-          label: '从 WebDAV 打开…',
-          onPressed: _busy ? null : onOpenWebdav,
-        ),
-        if (widget.dropboxEnabled)
-          KMenuRow(
-            key: const Key('menu-remote-dropbox'),
-            focusNode: _itemNode('menu-remote-dropbox'),
-            leading: GlyphIcon(Glyph.providerDropbox, color: ui.colors.blue),
-            label: '从 Dropbox 打开…',
-            onPressed: _busy ? null : onOpenDropbox,
+          key: const Key('menu-open-remote'),
+          focusNode: _itemNode('menu-open-remote'),
+          leading: GlyphIcon(
+            Glyph.providerWebdav,
+            color: ui.colors.onSurfaceVariant,
           ),
-      ],
+          label: '打开远端密码库…',
+          onPressed: _busy ? null : onOpenRemote,
+        ),
       KMenuRow(
         key: const Key('create-menu'),
         focusNode: _itemNode('create-menu'),
@@ -1047,10 +1014,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               closeMenu: _menu.close,
               onSelectVault: _choose,
               onOpenFile: _open,
-              onOpenWebdav: () =>
-                  _openRemoteProvider(ConnectionKindView.webDav),
-              onOpenDropbox: () =>
-                  _openRemoteProvider(ConnectionKindView.dropbox),
+              onOpenRemote: () => widget.onRemoteSources?.call(),
               onCreateVault: _startCreate,
               onInfo: _toggleInfo,
             ),
@@ -1072,6 +1036,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             ? current!.fileName
             : current?.label ?? '选择密码库',
         wrapLabel: current?.needsFileAccess == true,
+        trailingBadge: _targetBadge(current),
         onPressed: _busy
             ? null
             : () {
