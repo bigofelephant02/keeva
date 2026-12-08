@@ -6,7 +6,7 @@ DART ?= fenv exec dart
 DESKTOP := app
 MACOS_TARGET ?= 15.0
 
-.PHONY: quick check check-rust check-desktop check-tokens check-ui test test-rust test-desktop test-swift build-rust build-macos build-rust-android build-android test-android test-ui shots tokens frb
+.PHONY: quick check check-rust check-desktop check-tokens check-ui test test-rust test-desktop test-swift build-rust build-macos build-rust-android build-android build-android-release test-android test-ui shots tokens frb
 
 # 迭代：与 check 相同，范围很小，全量检查即可。
 quick: check
@@ -102,6 +102,11 @@ build-rust-android:
 build-android: build-rust-android
 	cd $(DESKTOP) && $(FLUTTER) build apk --debug --target-platform android-arm64
 	@python3 -c 'from zipfile import ZipFile; archive = ZipFile("$(DESKTOP)/build/app/outputs/flutter-apk/app-debug.apk"); abis = sorted({name.split("/")[1] for name in archive.namelist() if name.startswith("lib/") and len(name.split("/")) > 2}); print("APK ABIs:", abis); assert abis == ["arm64-v8a"], f"Unexpected APK ABIs: {abis}"'
+
+# 构建正式签名 Release APK（需先通过 tools/android/setup_signing.sh 配置签名）。
+build-android-release: build-rust-android
+	cd $(DESKTOP) && $(FLUTTER) build apk --release --target-platform android-arm64
+	@python3 -c 'from zipfile import ZipFile; archive = ZipFile("$(DESKTOP)/build/app/outputs/flutter-apk/app-release.apk"); abis = sorted({name.split("/")[1] for name in archive.namelist() if name.startswith("lib/") and len(name.split("/")) > 2}); print("Release APK ABIs:", abis); assert abis == ["arm64-v8a"], f"Unexpected APK ABIs: {abis}"'
 
 # 运行 Android Kotlin JVM 合约单测；零用例时失败。
 test-android:

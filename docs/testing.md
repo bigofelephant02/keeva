@@ -98,6 +98,7 @@
 - 构建目录按固定用途复用，不保留每次修复的构建副本；验证结束清理旧隔离工作区的 `build`、`.dart_tool`、`ephemeral` 和废弃二进制。普通迭代保留增量缓存，不全量 `cargo clean`。Cargo、FRB 生成与 Release 构建串行执行，避免争锁。
 - 真实扩展、真机运行、独立 KDBX 客户端互操作、性能与安全审计分别记录，不由构建或单元测试代替。
 - macOS 应用链接 `target/release/libkeelune_facade.a`（见 `app/macos/Runner/Configs/AppInfo.xcconfig`），`fenv exec flutter build macos` 不会重建它。Release profile 关闭 strip（rust-lang/rust#157750）。改了 Rust 后用 `make build-macos`（先重编该库再构建），否则链接的是旧库。
+- Android 正式签名证书和私钥保存在仓库外（见 `.gitignore`）。首次打 Release 包前运行 `tools/android/setup_signing.sh` 生成 `.jks` 签名库并写入本机 `app/android/key.properties`（格式见 `app/android/key.properties.example`），然后运行 `make build-android-release`；未配置签名时 Debug 构建（`make build-android`）与 Kotlin 单测（`make test-android`）仍可运行，Release 构建会明确拒绝回退 debug 签名。
 
 ## 8. 这些检查通过不代表什么
 
