@@ -227,9 +227,21 @@ extension on _WorkspaceState {
                                       label: '清除搜索',
                                       glyph: Glyph.close,
                                       onPressed: () {
-                                        _search.clear();
-                                        _queryChanged('');
-                                        _searchFocus.requestFocus();
+                                        void clear() {
+                                          _search.clear();
+                                          _queryChanged('');
+                                          _searchFocus.requestFocus();
+                                        }
+
+                                        if (_draft == null) {
+                                          clear();
+                                          return;
+                                        }
+                                        unawaited(() async {
+                                          if (await _leaveDraft() && mounted) {
+                                            clear();
+                                          }
+                                        }());
                                       },
                                     ),
                             ),

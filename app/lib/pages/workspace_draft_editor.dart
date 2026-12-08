@@ -52,7 +52,7 @@ class _WorkspaceDraftEditor extends StatefulWidget {
   final List<String> tags;
   final BrowseEntryView? entry;
   final bool compact, single;
-  final ValueChanged<DraftView> onClose;
+  final void Function(DraftView, {bool restoreFocus}) onClose;
   final ValueChanged<FocusNode> onOpenGenerator;
   final Future<void> Function(DraftView) onSave;
   final VoidCallback onReloadLatest;
@@ -413,13 +413,50 @@ class _WorkspaceDraftEditorState extends State<_WorkspaceDraftEditor>
     );
   }
 
-  void _discard() {
+  Future<bool> confirmLeave() async {
+    if (_saving ||
+        _addingAttachment ||
+        _attachmentDecision != null ||
+        _prompt != null) {
+      return false;
+    }
+    if (_customField) _closeCustomField();
+    if (!_draft.dirty && _unaccepted.isEmpty) {
+      return _discard(restoreFocus: false);
+    }
+    final previousFocus = FocusManager.instance.primaryFocus;
+    final confirmed =
+        await Navigator.of(context).push(
+          confirmationRoute<bool>(
+            context,
+            cancelled: false,
+            builder: (close) => KConfirmation(
+              title: '放弃修改？',
+              detail: '未保存的修改将丢失。',
+              cancel: '继续编辑',
+              action: '放弃修改',
+              danger: true,
+              onCancel: () => close(false),
+              onAction: () => close(true),
+            ),
+          ),
+        ) ??
+        false;
+    if (!mounted) return false;
+    if (confirmed) return _discard(restoreFocus: false);
+    if (previousFocus?.context != null) previousFocus!.requestFocus();
+    return false;
+  }
+
+  bool _discard({bool restoreFocus = true}) {
     try {
       workspaceDiscardDraft(session: widget.session, revision: _draft.revision);
-      widget.onClose(_draft);
+      widget.onClose(_draft, restoreFocus: restoreFocus);
+      return true;
     } on DraftIssueView catch (error) {
       if (_prompt != null) _closePrompt();
       setState(() => _issue = _draftIssueText(error.kind));
+      return false;
     }
   }
 

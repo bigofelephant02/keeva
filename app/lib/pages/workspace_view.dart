@@ -56,6 +56,7 @@ class _WorkspaceState extends State<Workspace> {
   bool get _menuModal {
     final editor = _editorKey.currentState;
     return _hasPanel ||
+        _confirmingLeave ||
         _dismissVaultInfo != null ||
         editor?._prompt != null ||
         editor?._customField == true ||
@@ -70,6 +71,7 @@ class _WorkspaceState extends State<Workspace> {
   SaveBlockKindView? _saveBlock;
   LibrarySettingsView? _publishedSettings;
   bool _undoBusy = false;
+  bool _confirmingLeave = false;
   Object _readerRefresh = Object();
   final _editorKey = GlobalKey<_WorkspaceDraftEditorState>();
   final _newEntryFocus = FocusNode();
@@ -85,6 +87,7 @@ class _WorkspaceState extends State<Workspace> {
   @override
   void initState() {
     super.initState();
+    _searchFocus.addListener(_onSearchFocusChanged);
     _initialize();
     _saveBlock = saveBlockKind();
     _webTotpSavedUpdates = widget.host.events.listen(_onHostEvent);
@@ -221,11 +224,42 @@ class _WorkspaceState extends State<Workspace> {
     WidgetsBinding.instance.addPostFrameCallback(reveal);
   }
 
+  Future<bool> _leaveDraft() async {
+    if (_draft == null) return true;
+    if (_confirmingLeave) return false;
+    _confirmingLeave = true;
+    try {
+      final left = await _editorKey.currentState?.confirmLeave() ?? false;
+      return left && mounted && _draft == null;
+    } finally {
+      _confirmingLeave = false;
+    }
+  }
+
+  void _onSearchFocusChanged() {
+    if (!_searchFocus.hasFocus || _draft == null || _confirmingLeave) return;
+    final editor = _editorKey.currentState;
+    final dirty =
+        editor?._draft.dirty == true || editor?._unaccepted.isNotEmpty == true;
+    if (dirty) _searchFocus.unfocus();
+    unawaited(() async {
+      if (await _leaveDraft() && mounted) _searchFocus.requestFocus();
+    }());
+  }
+
   void _navigate(
     BrowseScopeView scope, {
     bool drill = false,
     _ListLocation? restoring,
   }) {
+    if (_draft != null) {
+      unawaited(() async {
+        if (await _leaveDraft() && mounted) {
+          _navigate(scope, drill: drill, restoring: restoring);
+        }
+      }());
+      return;
+    }
     _scaffold.currentState?.closeDrawer();
     _searchFocus.unfocus();
     _debounce?.cancel();
@@ -306,6 +340,13 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   void _select(BrowseEntryView entry) {
+    if (_draft case final draft?) {
+      if (draft.entryId == entry.id) return;
+      unawaited(() async {
+        if (await _leaveDraft() && mounted) _select(entry);
+      }());
+      return;
+    }
     _searchFocus.unfocus();
     if (_listScroll.hasClients) _offset = _listScroll.offset;
     setState(() {
@@ -332,6 +373,12 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   void _openTagSheet() {
+    if (_draft != null) {
+      unawaited(() async {
+        if (await _leaveDraft() && mounted) _openTagSheet();
+      }());
+      return;
+    }
     _scaffold.currentState?.closeDrawer();
     setState(() => _tagSheet = true);
   }
@@ -355,6 +402,12 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   void _openGenerator() {
+    if (_draft != null) {
+      unawaited(() async {
+        if (await _leaveDraft() && mounted) _openGenerator();
+      }());
+      return;
+    }
     _scaffold.currentState?.closeDrawer();
     _searchFocus.unfocus();
     setState(() => _generatorOpen = true);
@@ -392,7 +445,14 @@ class _WorkspaceState extends State<Workspace> {
 
   void _beginDraft({String? entryId}) {
     final start = _start;
-    if (start == null || !_canWrite || _draft != null || _inRecycle) return;
+    if (start == null || !_canWrite || _inRecycle) return;
+    if (_draft case final existing?) {
+      if (existing.entryId == entryId) return;
+      unawaited(() async {
+        if (await _leaveDraft() && mounted) _beginDraft(entryId: entryId);
+      }());
+      return;
+    }
     _debounce?.cancel();
     _searchFocus.unfocus();
     try {
@@ -412,8 +472,9 @@ class _WorkspaceState extends State<Workspace> {
     }
   }
 
-  void _closeDraft(DraftView draft) {
+  void _closeDraft(DraftView draft, {bool restoreFocus = true}) {
     setState(() => _draft = null);
+    if (!restoreFocus) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final origin = draft.entryId == null ? _newEntryFocus : _editEntryFocus;
       if (mounted && origin.context != null) origin.requestFocus();
@@ -421,7 +482,13 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   void _openStructure(_StructureRequest request) {
-    if (!_canWrite || _hasPanel || _draft != null) return;
+    if (!_canWrite || _hasPanel) return;
+    if (_draft != null) {
+      unawaited(() async {
+        if (await _leaveDraft() && mounted) _openStructure(request);
+      }());
+      return;
+    }
     _structureOrigin = FocusManager.instance.primaryFocus;
     _debounce?.cancel();
     _searchFocus.unfocus();
@@ -544,9 +611,10 @@ class _WorkspaceState extends State<Workspace> {
     BigInt reference,
     StructureUndoDirectionView direction,
   ) async {
-    if (!mounted || !_canWrite || _draft != null || _hasPanel || _undoBusy) {
+    if (!mounted || !_canWrite || _hasPanel || _undoBusy) {
       return;
     }
+    if (_draft != null && (!await _leaveDraft() || !mounted)) return;
     _undoBusy = true;
     widget.onEditMenuChanged?.call();
     try {
@@ -654,14 +722,6 @@ class _WorkspaceState extends State<Workspace> {
 
   void _cancelDraft() => unawaited(_editorKey.currentState?.cancel());
 
-  Widget _pauseBrowse(Widget child) => ExcludeFocus(
-    excluding: _draft != null,
-    child: ExcludeSemantics(
-      excluding: _draft != null,
-      child: IgnorePointer(ignoring: _draft != null, child: child),
-    ),
-  );
-
   void _toggleRail(bool rail) => setState(() => _railOverride = !rail);
 
   void _toggleSidebar() {
@@ -679,6 +739,12 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   void _sort(BrowseOrderView order) {
+    if (_draft != null) {
+      unawaited(() async {
+        if (await _leaveDraft() && mounted) _sort(order);
+      }());
+      return;
+    }
     setState(() {
       _descending = _order == order && !_descending;
       _order = order;
@@ -688,7 +754,13 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   void _find() {
-    if (_inRecycle || _hasPanel || _draft != null) return;
+    if (_inRecycle || _hasPanel) return;
+    if (_draft != null) {
+      unawaited(() async {
+        if (await _leaveDraft() && mounted) _find();
+      }());
+      return;
+    }
     _scaffold.currentState?.closeDrawer();
     setState(() => _showDetail = false);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -698,6 +770,7 @@ class _WorkspaceState extends State<Workspace> {
 
   @override
   void dispose() {
+    _searchFocus.removeListener(_onSearchFocusChanged);
     _saveBlockUpdates.cancel();
     _webTotpSavedUpdates.cancel();
     _debounce?.cancel();
@@ -753,7 +826,7 @@ class _WorkspaceState extends State<Workspace> {
       final list = showList
           ? KGlassSurface.workspaceList(
               ui,
-              child: _pauseBrowse(_list(context, compact: compact, rail: rail)),
+              child: _list(context, compact: compact, rail: rail),
             )
           : null;
       return CallbackShortcuts(
@@ -862,12 +935,10 @@ class _WorkspaceState extends State<Workspace> {
                               if (!compact) ...[
                                 SizedBox(
                                   width: rail ? KLayout.rail : KLayout.sidebar,
-                                  child: _pauseBrowse(
-                                    _navigation(
-                                      context,
-                                      rail: rail,
-                                      drawer: false,
-                                    ),
+                                  child: _navigation(
+                                    context,
+                                    rail: rail,
+                                    drawer: false,
                                   ),
                                 ),
                                 paneDivider,
