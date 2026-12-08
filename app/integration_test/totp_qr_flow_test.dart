@@ -178,6 +178,8 @@ void main() {
     await settle(t);
     await t.tap(find.byKey(const Key('open')));
     await settle(t);
+    await t.tap(find.byKey(const Key('open-local-file')));
+    await settle(t);
     await unlock(t);
   }
 

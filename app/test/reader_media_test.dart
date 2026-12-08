@@ -94,13 +94,13 @@ void main() {
       )
       .first;
 
-  void expectCenteredMedia(WidgetTester t) {
+  void expectBottomSheetMedia(WidgetTester t) {
     final bounds = t.getRect(find.byType(KDialogShell));
     final panel = t.getRect(mediaSurface());
-    expect(panel.center.dx, closeTo(bounds.center.dx, 1));
-    expect(panel.center.dy, closeTo(bounds.center.dy, 1));
-    expect(panel.left, greaterThan(bounds.left));
-    expect(panel.right, lessThan(bounds.right));
+    expect(panel.left, closeTo(bounds.left, 1));
+    expect(panel.right, closeTo(bounds.right, 1));
+    expect(panel.width, closeTo(bounds.width, 1));
+    expect(panel.bottom, closeTo(bounds.bottom, 1));
   }
 
   testWidgets('指针输入下缩窄窗口仍可从相同行高打开历史', (t) async {
@@ -356,7 +356,7 @@ void main() {
       greaterThanOrEqualTo(KControlMetrics.touch.target),
     );
     await tapWorkspace(t, 'workspace-history');
-    expectCenteredMedia(t);
+    expectBottomSheetMedia(t);
     expect(workspaceKey('history-version-0'), findsOneWidget);
     expect(workspaceKey('workspace-history-detail'), findsNothing);
     await tapWorkspace(t, 'history-version-1');
@@ -368,7 +368,7 @@ void main() {
     expect(find.text('交接时使用的标题'), findsOneWidget);
     await tapWorkspace(t, 'workspace-media-close');
     await tapWorkspace(t, 'workspace-attachment-preview');
-    expectCenteredMedia(t);
+    expectBottomSheetMedia(t);
   });
 
   testWidgets('只调用支持预览的当前附件，锁定卸载预览', (t) async {

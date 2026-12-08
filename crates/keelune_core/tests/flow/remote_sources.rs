@@ -560,7 +560,7 @@ fn composite_cache_source_fixture(dropbox: bool) -> (Fixture, &'static str) {
     let source = if dropbox {
         let enabled = fixture
             .core
-            .set_dropbox_support(true, Some("synthetic-client-id"))
+            .set_custom_dropbox_app_key(Some("synthetic-client-id"))
             .unwrap();
         fixture.run(enabled);
         VaultSource::Dropbox {
@@ -2601,11 +2601,11 @@ fn webdav_core_contract_restart_reopens_online_through_device_credential_and_get
 
 fn dropbox_fixture() -> Fixture {
     let mut fixture = Fixture::new();
-    fixture.core = Core::new();
+    fixture.core = Core::with_config(fixture.config.clone());
     fixture.run(fixture.core.start(fixture.dir.path().into()));
     let reply = fixture
         .core
-        .set_dropbox_support(true, Some("synthetic-client-id"))
+        .set_custom_dropbox_app_key(Some("synthetic-client-id"))
         .unwrap();
     fixture.run(reply);
     fixture
@@ -2616,7 +2616,7 @@ fn restart_auth_expired_target(
     http: &mut super::support::FakeHttp,
     dropbox: bool,
 ) {
-    fixture.core = Core::new();
+    fixture.core = Core::with_config(fixture.config.clone());
     http.push(Ok(http_response(401, None, b"")));
     if dropbox {
         http.push(Ok(http_response(
@@ -4053,7 +4053,7 @@ fn disabled_dropbox_hides_access_and_connection_records_without_deleting_them() 
     };
     let old_token = *token;
     let callback = dropbox_callback(&url::Url::parse(auth_url).unwrap());
-    let disabled = fixture.core.set_dropbox_support(false, None).unwrap();
+    let disabled = fixture.core.set_custom_dropbox_app_key(None).unwrap();
     fixture.run(disabled);
     assert!(!fixture.core.is_dropbox_enabled());
     assert!(fixture.core.list_connections().is_empty());
@@ -4128,7 +4128,10 @@ fn disabled_dropbox_hides_access_and_connection_records_without_deleting_them() 
         fixture.platform.keychain().contains_key(&account),
         "OFF startup sweep must retain stored Dropbox credentials"
     );
-    let enabled = fixture.core.set_dropbox_support(true, None).unwrap();
+    let enabled = fixture
+        .core
+        .set_custom_dropbox_app_key(Some("synthetic-client-id"))
+        .unwrap();
     fixture.run(enabled);
     assert!(
         fixture
@@ -4149,10 +4152,10 @@ fn disabled_dropbox_hides_access_and_connection_records_without_deleting_them() 
 }
 
 #[test]
-fn unlocked_dropbox_vault_rejects_disabling_without_losing_its_draft() {
+fn unlocked_dropbox_vault_rejects_changing_effective_key_without_losing_its_draft() {
     use keelune_core::{DropboxSupportError, draft, workspace::Scope};
     use keepass::db::fields;
-    let (fixture, _, session, _) = dropbox_unlocked();
+    let (mut fixture, _, session, _) = dropbox_unlocked();
     let entry = super::support::entries(&fixture.core, &session, &Scope::All)
         .unwrap()
         .remove(0);
@@ -4175,17 +4178,211 @@ fn unlocked_dropbox_vault_rejects_disabling_without_losing_its_draft() {
         .unwrap();
     assert!(edited.dirty);
     assert!(fixture.core.has_unlocked_dropbox_vault());
-    assert!(matches!(
-        fixture.core.set_dropbox_support(false, None),
-        Err(DropboxSupportError::ActiveDropboxVault)
-    ));
+    for change in [None, Some("synthetic-different-client-id")] {
+        assert!(matches!(
+            fixture.core.set_custom_dropbox_app_key(change),
+            Err(DropboxSupportError::ActiveDropboxVault)
+        ));
+    }
+    let noop = fixture
+        .core
+        .set_custom_dropbox_app_key(Some("  synthetic-client-id  "))
+        .unwrap();
+    fixture.run(noop);
     assert!(fixture.core.is_dropbox_enabled());
     assert!(fixture.core.has_unlocked_dropbox_vault());
     let retained = fixture.core.resume_draft(&session).unwrap().unwrap();
     assert!(
         retained == edited,
-        "a rejected disable must preserve the same unsaved draft"
+        "a rejected key change or no-op key save must preserve the same unsaved draft"
     );
+}
+
+#[test]
+fn changing_effective_dropbox_app_key_clears_cached_tokens_and_revokes_inflight_auth() {
+    use keelune_platform::{KeychainPolicy, Platform as _};
+
+    fn begin_web_auth(
+        fixture: &Fixture,
+        expected_client_id: &str,
+    ) -> (keelune_platform::Token, url::Url) {
+        let reply = fixture.core.begin_dropbox_auth().unwrap();
+        let [
+            Effect::OpenWebAuth {
+                token, auth_url, ..
+            },
+        ] = reply.effects.as_slice()
+        else {
+            panic!("Dropbox authorization must request OpenWebAuth");
+        };
+        let parsed = url::Url::parse(auth_url).unwrap();
+        assert_eq!(
+            parsed
+                .query_pairs()
+                .find(|(k, _)| k == "client_id")
+                .map(|(_, v)| v.into_owned())
+                .as_deref(),
+            Some(expected_client_id)
+        );
+        (*token, parsed)
+    }
+
+    let mut fixture = Fixture::with_config(keelune_core::CoreConfig {
+        dropbox_client_id: Some("synthetic-builtin-id".into()),
+    });
+    assert!(fixture.core.has_builtin_dropbox_app_key());
+    assert!(fixture.core.is_dropbox_enabled());
+    assert_eq!(
+        fixture.core.active_dropbox_app_key().as_deref(),
+        Some("synthetic-builtin-id")
+    );
+    assert!(fixture.core.custom_dropbox_app_key().is_none());
+
+    let (token, authorization) = begin_web_auth(&fixture, "synthetic-builtin-id");
+    let reply = fixture.core.report(
+        Outcome::WebAuthOpened {
+            token,
+            result: Ok(Zeroizing::new(dropbox_callback(&authorization))),
+        },
+        100,
+    );
+    let mut http = super::support::FakeHttp::default();
+    http.push(Ok(http_response(
+        200,
+        None,
+        br#"{"access_token":"synthetic-builtin-token","refresh_token":"synthetic-refresh-token","expires_in":14400,"token_type":"bearer","account_id":"synthetic-account"}"#,
+    )));
+    http.push(Ok(http_response(
+        200,
+        None,
+        br#"{"account_id":"synthetic-account","name":{"display_name":"Synthetic Dropbox"}}"#,
+    )));
+    http.push(Ok(dropbox_list(serde_json::json!([]), false)));
+    let events = http.drive(&fixture.core, &mut fixture.platform, reply, 100);
+    assert!(events.contains(&Event::ConnectionsChanged));
+    assert!(fixture.core.remote_browse().is_some());
+    let connection = fixture.core.list_connections()[0].id.clone();
+    let account = format!("remote-connection-v1:{connection}");
+
+    // Update Keychain secret behind the cache. No-op key save (effective key unchanged) keeps cache.
+    fixture
+        .platform
+        .keychain_put(
+            &account,
+            br#"{"access_token":"synthetic-keychain-token","refresh_token":"synthetic-refresh-token","expires_at_ms":14500000}"#,
+            KeychainPolicy::WhenUnlockedThisDeviceOnly,
+        )
+        .unwrap();
+    let noop = fixture.core.set_custom_dropbox_app_key(None).unwrap();
+    fixture.run(noop);
+    http.push(Ok(dropbox_list(serde_json::json!([]), false)));
+    let cached_browse = fixture.core.browse_remote_folder(&connection, "").unwrap();
+    http.drive(&fixture.core, &mut fixture.platform, cached_browse, 102);
+    let last_auth = http
+        .requests()
+        .last()
+        .unwrap()
+        .headers
+        .iter()
+        .find(|h| h.name.eq_ignore_ascii_case("authorization"))
+        .unwrap()
+        .value
+        .as_str();
+    assert_eq!(last_auth, "Bearer synthetic-builtin-token");
+
+    // Start an in-flight auth under built-in key, then override with a custom key.
+    let (stale_auth_token, stale_auth_url) = begin_web_auth(&fixture, "synthetic-builtin-id");
+    let stale_callback = dropbox_callback(&stale_auth_url);
+    let switched = fixture
+        .core
+        .set_custom_dropbox_app_key(Some("  synthetic-custom-id  "))
+        .unwrap();
+    fixture.run(switched);
+    assert_eq!(
+        fixture.core.custom_dropbox_app_key().as_deref(),
+        Some("synthetic-custom-id")
+    );
+    assert_eq!(
+        fixture.core.active_dropbox_app_key().as_deref(),
+        Some("synthetic-custom-id")
+    );
+    assert!(
+        fixture.core.remote_browse().is_none(),
+        "changing effective key must clear active browse state"
+    );
+    let late = fixture.core.report(
+        Outcome::WebAuthOpened {
+            token: stale_auth_token,
+            result: Ok(Zeroizing::new(stale_callback)),
+        },
+        103,
+    );
+    assert!(
+        late.effects.is_empty(),
+        "in-flight auth bound to old client_id must be revoked when effective key changes"
+    );
+
+    // Next browse must have evicted the cached built-in token, reload Keychain, and refresh with custom client_id.
+    http.push(Ok(http_response(401, None, b"")));
+    http.push(Ok(http_response(
+        200,
+        None,
+        br#"{"access_token":"synthetic-refreshed-custom-token","expires_in":14400,"token_type":"bearer","account_id":"synthetic-account"}"#,
+    )));
+    http.push(Ok(dropbox_list(serde_json::json!([]), false)));
+    let after_switch = fixture.core.browse_remote_folder(&connection, "").unwrap();
+    http.drive(&fixture.core, &mut fixture.platform, after_switch, 104);
+    let len = http.requests().len();
+    let initial_try_auth = http.requests()[len - 3]
+        .headers
+        .iter()
+        .find(|h| h.name.eq_ignore_ascii_case("authorization"))
+        .unwrap()
+        .value
+        .as_str();
+    assert_eq!(
+        initial_try_auth, "Bearer synthetic-keychain-token",
+        "effective key change must clear state.remote.credentials cache"
+    );
+    let refresh_body = std::str::from_utf8(&http.requests()[len - 2].body).unwrap();
+    assert!(
+        refresh_body.contains("client_id=synthetic-custom-id"),
+        "token refresh must use the new custom client_id"
+    );
+
+    // Clearing custom override falls back to built-in key and clears the custom-refreshed cache entry too.
+    fixture
+        .platform
+        .keychain_put(
+            &account,
+            br#"{"access_token":"synthetic-fallback-keychain-token","refresh_token":"synthetic-refresh-token","expires_at_ms":14500000}"#,
+            KeychainPolicy::WhenUnlockedThisDeviceOnly,
+        )
+        .unwrap();
+    let cleared = fixture
+        .core
+        .set_custom_dropbox_app_key(Some("   "))
+        .unwrap();
+    fixture.run(cleared);
+    assert!(fixture.core.custom_dropbox_app_key().is_none());
+    assert_eq!(
+        fixture.core.active_dropbox_app_key().as_deref(),
+        Some("synthetic-builtin-id")
+    );
+    http.push(Ok(dropbox_list(serde_json::json!([]), false)));
+    let after_clear = fixture.core.browse_remote_folder(&connection, "").unwrap();
+    http.drive(&fixture.core, &mut fixture.platform, after_clear, 105);
+    let fallback_auth = http
+        .requests()
+        .last()
+        .unwrap()
+        .headers
+        .iter()
+        .find(|h| h.name.eq_ignore_ascii_case("authorization"))
+        .unwrap()
+        .value
+        .as_str();
+    assert_eq!(fallback_auth, "Bearer synthetic-fallback-keychain-token");
 }
 
 #[test]
@@ -4213,10 +4410,13 @@ fn disabled_dropbox_revokes_late_local_key_reads_even_after_reenabling() {
             .find(|effect| matches!(effect, Effect::ReadFile { .. }))
             .expect("Dropbox cache composite unlock must read its local key");
         let (outcome, _) = keelune_platform::execute_effect(&mut fixture.platform, effect);
-        let disabled = fixture.core.set_dropbox_support(false, None).unwrap();
+        let disabled = fixture.core.set_custom_dropbox_app_key(None).unwrap();
         fixture.run(disabled);
         if reenable {
-            let enabled = fixture.core.set_dropbox_support(true, None).unwrap();
+            let enabled = fixture
+                .core
+                .set_custom_dropbox_app_key(Some("synthetic-client-id"))
+                .unwrap();
             fixture.run(enabled);
         }
         let late = fixture.core.report(outcome.unwrap(), 30);

@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1143263684;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 889128243;
 
 // Section: executor
 
@@ -1746,6 +1746,36 @@ fn wire__crate__api__vault__set_color_style_impl(
         },
     )
 }
+fn wire__crate__api__vault__set_custom_dropbox_app_key_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "set_custom_dropbox_app_key",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_app_key = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::vault::DropboxSupportErrorView>((move || {
+                let output_ok = crate::api::vault::set_custom_dropbox_app_key(api_app_key)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__diagnostics__set_diagnostic_logging_enabled_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -1773,37 +1803,6 @@ fn wire__crate__api__diagnostics__set_diagnostic_logging_enabled_impl(
                 let output_ok = Ok::<_, ()>(
                     crate::api::diagnostics::set_diagnostic_logging_enabled(api_enabled),
                 )?;
-                std::result::Result::Ok(output_ok)
-            })())
-        },
-    )
-}
-fn wire__crate__api__vault__set_dropbox_support_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "set_dropbox_support",
-            port: None,
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_enabled = <bool>::sse_decode(&mut deserializer);
-            let api_app_key = <Option<String>>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, crate::api::vault::DropboxSupportErrorView>((move || {
-                let output_ok = crate::api::vault::set_dropbox_support(api_enabled, api_app_key)?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -4195,8 +4194,9 @@ impl SseDecode for crate::api::vault::AppSettingsView {
         let mut var_clipboardTimeout =
             <crate::api::vault::ClipboardTimeoutView>::sse_decode(deserializer);
         let mut var_dropboxEnabled = <bool>::sse_decode(deserializer);
-        let mut var_dropboxAppKey = <String>::sse_decode(deserializer);
-        let mut var_canDisableDropbox = <bool>::sse_decode(deserializer);
+        let mut var_hasBuiltinDropboxAppKey = <bool>::sse_decode(deserializer);
+        let mut var_customDropboxAppKey = <String>::sse_decode(deserializer);
+        let mut var_canChangeDropboxAppKey = <bool>::sse_decode(deserializer);
         return crate::api::vault::AppSettingsView {
             color_style: var_colorStyle,
             appearance_mode: var_appearanceMode,
@@ -4206,8 +4206,9 @@ impl SseDecode for crate::api::vault::AppSettingsView {
             lock_on_screen_sleep: var_lockOnScreenSleep,
             clipboard_timeout: var_clipboardTimeout,
             dropbox_enabled: var_dropboxEnabled,
-            dropbox_app_key: var_dropboxAppKey,
-            can_disable_dropbox: var_canDisableDropbox,
+            has_builtin_dropbox_app_key: var_hasBuiltinDropboxAppKey,
+            custom_dropbox_app_key: var_customDropboxAppKey,
+            can_change_dropbox_app_key: var_canChangeDropboxAppKey,
         };
     }
 }
@@ -5089,7 +5090,7 @@ impl SseDecode for crate::api::vault::DropboxSupportErrorView {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <i32>::sse_decode(deserializer);
         return match inner {
-            0 => crate::api::vault::DropboxSupportErrorView::MissingAppKey,
+            0 => crate::api::vault::DropboxSupportErrorView::InvalidAppKey,
             1 => crate::api::vault::DropboxSupportErrorView::ActiveDropboxVault,
             2 => crate::api::vault::DropboxSupportErrorView::Storage,
             _ => unreachable!("Invalid variant for DropboxSupportErrorView: {}", inner),
@@ -8369,12 +8370,12 @@ fn pde_ffi_dispatcher_sync_impl(
         50 => wire__crate__api__vault__set_appearance_mode_impl(ptr, rust_vec_len, data_len),
         51 => wire__crate__api__vault__set_clipboard_timeout_impl(ptr, rust_vec_len, data_len),
         52 => wire__crate__api__vault__set_color_style_impl(ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__diagnostics__set_diagnostic_logging_enabled_impl(
+        53 => wire__crate__api__vault__set_custom_dropbox_app_key_impl(ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__diagnostics__set_diagnostic_logging_enabled_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        54 => wire__crate__api__vault__set_dropbox_support_impl(ptr, rust_vec_len, data_len),
         55 => wire__crate__api__vault__set_icon_pack_impl(ptr, rust_vec_len, data_len),
         56 => wire__crate__api__vault__set_idle_timeout_impl(ptr, rust_vec_len, data_len),
         57 => wire__crate__api__vault__set_lock_on_screen_sleep_impl(ptr, rust_vec_len, data_len),
@@ -8756,8 +8757,11 @@ impl flutter_rust_bridge::IntoDart for crate::api::vault::AppSettingsView {
             self.lock_on_screen_sleep.into_into_dart().into_dart(),
             self.clipboard_timeout.into_into_dart().into_dart(),
             self.dropbox_enabled.into_into_dart().into_dart(),
-            self.dropbox_app_key.into_into_dart().into_dart(),
-            self.can_disable_dropbox.into_into_dart().into_dart(),
+            self.has_builtin_dropbox_app_key
+                .into_into_dart()
+                .into_dart(),
+            self.custom_dropbox_app_key.into_into_dart().into_dart(),
+            self.can_change_dropbox_app_key.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -9929,7 +9933,7 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::access::DropContextView>
 impl flutter_rust_bridge::IntoDart for crate::api::vault::DropboxSupportErrorView {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
-            Self::MissingAppKey => 0.into_dart(),
+            Self::InvalidAppKey => 0.into_dart(),
             Self::ActiveDropboxVault => 1.into_dart(),
             Self::Storage => 2.into_dart(),
             _ => unreachable!(),
@@ -12735,8 +12739,9 @@ impl SseEncode for crate::api::vault::AppSettingsView {
         <bool>::sse_encode(self.lock_on_screen_sleep, serializer);
         <crate::api::vault::ClipboardTimeoutView>::sse_encode(self.clipboard_timeout, serializer);
         <bool>::sse_encode(self.dropbox_enabled, serializer);
-        <String>::sse_encode(self.dropbox_app_key, serializer);
-        <bool>::sse_encode(self.can_disable_dropbox, serializer);
+        <bool>::sse_encode(self.has_builtin_dropbox_app_key, serializer);
+        <String>::sse_encode(self.custom_dropbox_app_key, serializer);
+        <bool>::sse_encode(self.can_change_dropbox_app_key, serializer);
     }
 }
 
@@ -13557,7 +13562,7 @@ impl SseEncode for crate::api::vault::DropboxSupportErrorView {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(
             match self {
-                crate::api::vault::DropboxSupportErrorView::MissingAppKey => 0,
+                crate::api::vault::DropboxSupportErrorView::InvalidAppKey => 0,
                 crate::api::vault::DropboxSupportErrorView::ActiveDropboxVault => 1,
                 crate::api::vault::DropboxSupportErrorView::Storage => 2,
                 _ => {

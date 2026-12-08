@@ -10,8 +10,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keelune/host/effect_host.dart';
-import 'package:keelune/pages/app_settings.dart';
 import 'package:keelune/src/rust/api/access.dart';
 import 'package:keelune/src/rust/api/remote.dart';
 import 'package:keelune/src/rust/api/session.dart';
@@ -19,7 +17,6 @@ import 'package:keelune/src/rust/api/vault.dart';
 import 'package:keelune/src/rust/api/workspace.dart';
 import 'package:keelune/src/rust/frb_generated.dart';
 import 'package:keelune/theme/theme.dart';
-import 'package:keelune/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test/support/remote_fixture.dart';
@@ -158,7 +155,7 @@ void main() {
             size: size,
             theme: theme,
           );
-          await tapRemote(tester, 'open-remote');
+          await tapRemote(tester, 'open');
           await _capture(tester, shell.boundary, 'manager-$name');
           await tapRemote(tester, 'remote-add-menu');
           await _capture(tester, shell.boundary, 'manager-add-menu-$name');
@@ -180,7 +177,10 @@ void main() {
             'synthetic-credential',
           );
           await _capture(tester, shell.boundary, 'webdav-form-$name');
-          await tapRemote(tester, 'webdav-cancel');
+          await tapRemote(
+            tester,
+            surface == 'phone' ? 'remote-back' : 'webdav-cancel',
+          );
           await tapRemote(tester, 'more-${syntheticWebdav.id}');
           await _capture(tester, shell.boundary, 'manager-row-menu-$name');
           await tapRemote(tester, 'browse-${syntheticWebdav.id}');
@@ -340,9 +340,10 @@ void main() {
         await _capture(tester, welcome.boundary, 'welcome-$suffix');
         await _unmount(tester);
 
-        // Dropbox off, no connection: direct WebDAV form.
+        // Dropbox off, no connection: unified picker still shows Dropbox.
         api.resetRemote();
         api.dropboxEnabled = false;
+        api.hasBuiltinDropboxAppKey = false;
         api.connections = [];
         final direct = await mountRemoteShell(
           tester,
@@ -350,7 +351,7 @@ void main() {
           size: size,
           theme: theme,
         );
-        await tapRemote(tester, 'open-remote');
+        await tapRemote(tester, 'open');
         await _capture(tester, direct.boundary, 'picker-webdav-direct-$suffix');
         await _unmount(tester);
 
@@ -363,11 +364,11 @@ void main() {
           size: size,
           theme: theme,
         );
-        await tapRemote(tester, 'open-remote');
+        await tapRemote(tester, 'open');
         await _capture(tester, clean.boundary, 'picker-empty-$suffix');
         await _unmount(tester);
 
-        // One connection: browser opens directly.
+        // One connection: unified picker keeps local file and connection list.
         api.resetRemote();
         api.connections = [syntheticWebdav];
         final single = await mountRemoteShell(
@@ -376,80 +377,25 @@ void main() {
           size: size,
           theme: theme,
         );
-        await tapRemote(tester, 'open-remote');
+        await tapRemote(tester, 'open');
+        await tapRemote(tester, 'connection-dav-synthetic');
         await _capture(tester, single.boundary, 'picker-browse-direct-$suffix');
         await _unmount(tester);
       });
 
-      testWidgets('远端设置、空目录新建与存储位置 / $surface-ocean-$mode', (tester) async {
+      testWidgets('空目录新建与存储位置 / $surface-ocean-$mode', (tester) async {
         await tester.runAsync(_loadFonts);
 
-        Future<GlobalKey> mountSettings() async {
-          tester.view
-            ..devicePixelRatio = 1
-            ..physicalSize = size;
-          addTearDown(tester.view.reset);
-          const platform = RemoteTestPlatform();
-          final host = EffectHost(platform, clock: () => BigInt.from(424242));
-          addTearDown(host.dispose);
-          final boundary = GlobalKey();
-          await tester.pumpWidget(
-            RepaintBoundary(
-              key: boundary,
-              child: MaterialApp(
-                debugShowCheckedModeBanner: false,
-                theme: theme.copyWith(
-                  platform: size.width < KBreakpoint.medium
-                      ? TargetPlatform.iOS
-                      : TargetPlatform.macOS,
-                ),
-                builder: (context, child) => KFocusVisibility(child: child!),
-                home: AppSettingsPage(host: host, platform: platform),
-              ),
-            ),
-          );
-          await tester.pumpAndSettle();
-          await tapRemote(tester, 'settings-category-remote');
-          return boundary;
-        }
-
-        api.dropboxEnabled = false;
-        api.dropboxAppKey = '';
-        final settingsOff = await mountSettings();
-        await _capture(
-          tester,
-          settingsOff,
-          'settings-remote-off-$surface-ocean-$mode',
-        );
-        await _unmount(tester);
-
-        api.resetRemote();
-        api.dropboxEnabled = true;
-        api.dropboxAppKey = 'synthetic-app-key';
-        final settingsOn = await mountSettings();
-        await _capture(
-          tester,
-          settingsOn,
-          'settings-remote-on-$surface-ocean-$mode',
-        );
-        await tapRemote(tester, 'settings-dropbox-edit');
-        await _capture(
-          tester,
-          settingsOn,
-          'settings-remote-edit-$surface-ocean-$mode',
-        );
-        await _unmount(tester);
-
         api.resetRemote();
         api.dropboxEnabled = false;
+        api.hasBuiltinDropboxAppKey = false;
         final dropboxOff = await mountRemoteShell(
           tester,
           api,
           size: size,
           theme: theme,
         );
-        await tapRemote(tester, 'open-remote');
-        await tapRemote(tester, 'remote-back');
+        await tapRemote(tester, 'open');
         await _capture(
           tester,
           dropboxOff.boundary,
@@ -471,7 +417,8 @@ void main() {
           size: size,
           theme: theme,
         );
-        await tapRemote(tester, 'open-remote');
+        await tapRemote(tester, 'open');
+        await tapRemote(tester, 'connection-dropbox-synthetic');
         await _capture(
           tester,
           dropboxRoot.boundary,
@@ -494,7 +441,7 @@ void main() {
           size: size,
           theme: theme,
         );
-        await tapRemote(tester, 'open-remote');
+        await tapRemote(tester, 'open');
         await tapRemote(tester, 'connection-dav-synthetic');
         await _capture(
           tester,
@@ -527,48 +474,7 @@ void main() {
     const size = Size(1280, 800);
     final theme = _appearance(KColorStyle.ocean, Brightness.light, false);
 
-    // 1. Settings -> 连接 Dropbox 等待态
-    api.resetRemote();
-    api.dropboxEnabled = true;
-    api.dropboxAppKey = 'synthetic-app-key';
-    final settingsDropboxPending = Completer<ReplyView>();
-    api.dropboxReply = () => settingsDropboxPending.future;
-    tester.view
-      ..devicePixelRatio = 1
-      ..physicalSize = size;
-    addTearDown(tester.view.reset);
-    const platform = RemoteTestPlatform();
-    final host = EffectHost(platform, clock: () => BigInt.from(424242));
-    addTearDown(host.dispose);
-    final settingsBoundary = GlobalKey();
-    await tester.pumpWidget(
-      RepaintBoundary(
-        key: settingsBoundary,
-        child: MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: theme.copyWith(platform: TargetPlatform.macOS),
-          builder: (context, child) => KFocusVisibility(child: child!),
-          home: AppSettingsPage(host: host, platform: platform),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tapRemote(tester, 'settings-category-remote');
-    await tester.tap(remoteKey('settings-add-dropbox'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await _capture(
-      tester,
-      settingsBoundary,
-      'loading-settings-dropbox-liquid-ocean-light',
-    );
-    settingsDropboxPending.complete(
-      remoteEvents([const EventView.dropboxAuthCancelled()]),
-    );
-    await tester.pumpAndSettle();
-    await _unmount(tester);
-
-    // 2. 打开远端密码库 -> 0 连接点击 Dropbox 等待态
+    // 1. 打开密码库 -> 0 连接点击 Dropbox 等待态
     api.resetRemote();
     api.connections = [];
     final pickerDropboxPending = Completer<ReplyView>();
@@ -579,7 +485,7 @@ void main() {
       size: size,
       theme: theme,
     );
-    await tapRemote(tester, 'open-remote');
+    await tapRemote(tester, 'open');
     await tester.tap(remoteKey('add-dropbox'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -604,7 +510,7 @@ void main() {
       size: size,
       theme: theme,
     );
-    await tapRemote(tester, 'open-remote');
+    await tapRemote(tester, 'open');
     await tapRemote(tester, 'remote-add-menu');
     await tapRemote(tester, 'add-webdav');
     await _enterSyntheticText(tester, 'webdav-name', '合成工作库');
@@ -646,7 +552,7 @@ void main() {
       size: size,
       theme: theme,
     );
-    await tapRemote(tester, 'open-remote');
+    await tapRemote(tester, 'open');
     await tester.tap(remoteKey('connection-dav-synthetic'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));

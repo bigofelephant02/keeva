@@ -80,7 +80,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1143263684;
+  int get rustContentHash => 889128243;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -281,12 +281,9 @@ abstract class RustLibApi extends BaseApi {
 
   bool crateApiVaultSetColorStyle({required ColorStyleView style});
 
-  bool crateApiDiagnosticsSetDiagnosticLoggingEnabled({required bool enabled});
+  ReplyView crateApiVaultSetCustomDropboxAppKey({String? appKey});
 
-  ReplyView crateApiVaultSetDropboxSupport({
-    required bool enabled,
-    String? appKey,
-  });
+  bool crateApiDiagnosticsSetDiagnosticLoggingEnabled({required bool enabled});
 
   bool crateApiVaultSetIconPack({required IconPackView pack});
 
@@ -2094,13 +2091,39 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "set_color_style", argNames: ["style"]);
 
   @override
+  ReplyView crateApiVaultSetCustomDropboxAppKey({String? appKey}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_opt_String(appKey, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 53)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_reply_view,
+          decodeErrorData: sse_decode_dropbox_support_error_view,
+        ),
+        constMeta: kCrateApiVaultSetCustomDropboxAppKeyConstMeta,
+        argValues: [appKey],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiVaultSetCustomDropboxAppKeyConstMeta =>
+      const TaskConstMeta(
+        debugName: "set_custom_dropbox_app_key",
+        argNames: ["appKey"],
+      );
+
+  @override
   bool crateApiDiagnosticsSetDiagnosticLoggingEnabled({required bool enabled}) {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_bool(enabled, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 53)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 54)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -2117,36 +2140,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(
         debugName: "set_diagnostic_logging_enabled",
         argNames: ["enabled"],
-      );
-
-  @override
-  ReplyView crateApiVaultSetDropboxSupport({
-    required bool enabled,
-    String? appKey,
-  }) {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_bool(enabled, serializer);
-          sse_encode_opt_String(appKey, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 54)!;
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_reply_view,
-          decodeErrorData: sse_decode_dropbox_support_error_view,
-        ),
-        constMeta: kCrateApiVaultSetDropboxSupportConstMeta,
-        argValues: [enabled, appKey],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiVaultSetDropboxSupportConstMeta =>
-      const TaskConstMeta(
-        debugName: "set_dropbox_support",
-        argNames: ["enabled", "appKey"],
       );
 
   @override
@@ -4313,8 +4306,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   AppSettingsView dco_decode_app_settings_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 10)
-      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    if (arr.length != 11)
+      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
     return AppSettingsView(
       colorStyle: dco_decode_color_style_view(arr[0]),
       appearanceMode: dco_decode_appearance_mode_view(arr[1]),
@@ -4324,8 +4317,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       lockOnScreenSleep: dco_decode_bool(arr[5]),
       clipboardTimeout: dco_decode_clipboard_timeout_view(arr[6]),
       dropboxEnabled: dco_decode_bool(arr[7]),
-      dropboxAppKey: dco_decode_String(arr[8]),
-      canDisableDropbox: dco_decode_bool(arr[9]),
+      hasBuiltinDropboxAppKey: dco_decode_bool(arr[8]),
+      customDropboxAppKey: dco_decode_String(arr[9]),
+      canChangeDropboxAppKey: dco_decode_bool(arr[10]),
     );
   }
 
@@ -7313,8 +7307,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_lockOnScreenSleep = sse_decode_bool(deserializer);
     var var_clipboardTimeout = sse_decode_clipboard_timeout_view(deserializer);
     var var_dropboxEnabled = sse_decode_bool(deserializer);
-    var var_dropboxAppKey = sse_decode_String(deserializer);
-    var var_canDisableDropbox = sse_decode_bool(deserializer);
+    var var_hasBuiltinDropboxAppKey = sse_decode_bool(deserializer);
+    var var_customDropboxAppKey = sse_decode_String(deserializer);
+    var var_canChangeDropboxAppKey = sse_decode_bool(deserializer);
     return AppSettingsView(
       colorStyle: var_colorStyle,
       appearanceMode: var_appearanceMode,
@@ -7324,8 +7319,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       lockOnScreenSleep: var_lockOnScreenSleep,
       clipboardTimeout: var_clipboardTimeout,
       dropboxEnabled: var_dropboxEnabled,
-      dropboxAppKey: var_dropboxAppKey,
-      canDisableDropbox: var_canDisableDropbox,
+      hasBuiltinDropboxAppKey: var_hasBuiltinDropboxAppKey,
+      customDropboxAppKey: var_customDropboxAppKey,
+      canChangeDropboxAppKey: var_canChangeDropboxAppKey,
     );
   }
 
@@ -11287,8 +11283,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.lockOnScreenSleep, serializer);
     sse_encode_clipboard_timeout_view(self.clipboardTimeout, serializer);
     sse_encode_bool(self.dropboxEnabled, serializer);
-    sse_encode_String(self.dropboxAppKey, serializer);
-    sse_encode_bool(self.canDisableDropbox, serializer);
+    sse_encode_bool(self.hasBuiltinDropboxAppKey, serializer);
+    sse_encode_String(self.customDropboxAppKey, serializer);
+    sse_encode_bool(self.canChangeDropboxAppKey, serializer);
   }
 
   @protected

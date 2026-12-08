@@ -153,60 +153,73 @@ class _ReaderFieldsState extends State<_ReaderFields>
         ),
       );
     }
+    final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
+    final labelText = Text(
+      label,
+      style: ui.style(ui.type.fieldLabel, color: c.onSurfaceVariant),
+    );
+    final valueRow = Row(
+      children: [
+        Expanded(child: valueView),
+        if (f.key == 'URL' && widget.onWebsite != null)
+          KIconAction(
+            style: KIconActionStyle.round,
+            key: const Key('workspace-open-website'),
+            label: '打开网址',
+            glyph: Glyph.openWebsite,
+            preventRepeat: true,
+            onPressed: f.protected && !visible ? null : widget.onWebsite,
+          ),
+        if (f.protected)
+          KIconAction(
+            style: KIconActionStyle.round,
+            key: Key('reveal-${f.key}'),
+            glyph: visible ? Glyph.eyeOff : Glyph.eye,
+            label: '${visible ? '隐藏' : '显示'}$label',
+            onPressed: () => _toggle(f.key),
+          ),
+        _ReaderCopyAction(
+          actionKey: Key('copy-${f.key}'),
+          label: '复制$label',
+          onCopy: () => widget.onCopy(f.key),
+        ),
+      ],
+    );
     return Padding(
       key: Key('field-${f.key}'),
       padding: EdgeInsets.symmetric(vertical: _workspaceFieldRowInset(context)),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _fieldBadge(ui, f.key),
-          const SizedBox(width: KSpace.sm),
-          Expanded(
-            child: Column(
+      child: compact
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: KSpace.xs,
+              children: [
+                Row(
+                  spacing: KSpace.sm,
+                  children: [
+                    _fieldBadge(ui, f.key),
+                    Expanded(child: labelText),
+                  ],
+                ),
+                valueRow,
+              ],
+            )
+          : Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  label,
-                  style: ui.style(
-                    ui.type.fieldLabel,
-                    color: c.onSurfaceVariant,
+                _fieldBadge(ui, f.key),
+                const SizedBox(width: KSpace.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      labelText,
+                      const SizedBox(height: KSpace.xs),
+                      valueRow,
+                    ],
                   ),
-                ),
-                const SizedBox(height: KSpace.xs),
-                Row(
-                  children: [
-                    Expanded(child: valueView),
-                    if (f.key == 'URL' && widget.onWebsite != null)
-                      KIconAction(
-                        style: KIconActionStyle.round,
-                        key: const Key('workspace-open-website'),
-                        label: '打开网址',
-                        glyph: Glyph.openWebsite,
-                        preventRepeat: true,
-                        onPressed: f.protected && !visible
-                            ? null
-                            : widget.onWebsite,
-                      ),
-                    if (f.protected)
-                      KIconAction(
-                        style: KIconActionStyle.round,
-                        key: Key('reveal-${f.key}'),
-                        glyph: visible ? Glyph.eyeOff : Glyph.eye,
-                        label: '${visible ? '隐藏' : '显示'}$label',
-                        onPressed: () => _toggle(f.key),
-                      ),
-                    _ReaderCopyAction(
-                      actionKey: Key('copy-${f.key}'),
-                      label: '复制$label',
-                      onCopy: () => widget.onCopy(f.key),
-                    ),
-                  ],
                 ),
               ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -240,7 +253,7 @@ Widget _workspaceGlassRows(KUi ui, List<Widget> rows) =>
                 Divider(
                   height: KStroke.border,
                   thickness: KStroke.border,
-                  color: ui.liquid ? ui.workspaceRim : ui.colors.outline,
+                  color: ui.colors.outline,
                 ),
               row,
             ],

@@ -107,8 +107,9 @@ class RemoteFixture extends AccessFixture {
     unlockError = OpenErrorView.wrongPassword;
     recovery = [AccessIntentKind.retry];
     dropboxEnabled = true;
-    dropboxAppKey = 'synthetic-app-key';
-    canDisableDropbox = true;
+    hasBuiltinDropboxAppKey = true;
+    customDropboxAppKey = '';
+    canChangeDropboxAppKey = true;
     createDestinations.clear();
     remoteCreateReply = null;
   }

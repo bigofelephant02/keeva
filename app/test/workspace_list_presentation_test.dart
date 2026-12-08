@@ -59,7 +59,7 @@ void main() {
       expect(all.top - navigation.bottom, label == '窄屏' ? 0 : KSpace.lg);
       expect(favorites.top - all.bottom, label == '窄屏' ? 0 : KSpace.xs);
       expect(settings.top - rule.bottom, KSpace.sm);
-      expect(lock.top - settings.bottom, label == '窄屏' ? 0 : KSpace.xs);
+      expect(lock.top - settings.bottom, KSpace.xs);
 
       if (label == '窄屏') {
         for (final key in [
@@ -99,9 +99,16 @@ void main() {
       final heading = t.getRect(workspaceKey('workspace-list-heading'));
       final search = t.getRect(workspaceKey('workspace-search'));
       final row = t.getRect(workspaceKey('entry-synthetic'));
-      expect(heading.height, greaterThanOrEqualTo(metrics.settingsRow));
+      expect(
+        heading.height,
+        closeTo(
+          KUi.of(t.element(workspaceKey('workspace-list-heading')))
+              .actionExtent,
+          0.01,
+        ),
+      );
       expect(search.top - heading.bottom, KSpace.lg);
-      expect(row.top - search.bottom, KSpace.sm);
+      expect(row.top - search.bottom, KSpace.sm + KStroke.border);
       final sort = t.getRect(workspaceKey('workspace-sort'));
       expect(sort.left - search.right, KSpace.sm);
       expect(sort.height, search.height);
@@ -196,7 +203,10 @@ void main() {
     final nextSection = t.getRect(workspaceKey('workspace-section-B'));
     final search = t.getRect(workspaceKey('workspace-search'));
     final firstEntry = t.getRect(workspaceKey('entry-synthetic'));
-    expect(firstSection.top - search.bottom, KSpace.sm + KSpace.md);
+    expect(
+      firstSection.top - search.bottom,
+      KSpace.sm + KStroke.border + KSpace.md,
+    );
     expect(nextSection.top - firstEntry.bottom, KSpace.sm + KSpace.md);
     final count = t.getRect(find.text('2 个条目'));
     expect(count.left, firstSection.left);
@@ -396,7 +406,7 @@ void main() {
     expect(history, findsOneWidget);
   });
 
-  testWidgets('手机标签筛选在安全区居中，选择后保留搜索词', (t) async {
+  testWidgets('手机标签筛选使用底部面板并处于安全区内，选择后保留搜索词', (t) async {
     api.browseReply = null;
     const size = Size(390, 700);
     const padding = FakeViewPadding(top: 44, bottom: 34);
@@ -412,14 +422,26 @@ void main() {
           widget.properties.namesRoute == true &&
           widget.properties.label == '标签',
     );
-    final bounds = t.getRect(panel);
-    expect(bounds.width, lessThanOrEqualTo(KPopover.tagFilterWidth));
-    expect(bounds.center.dx, closeTo(size.width / 2, 1));
+    final shell = find.ancestor(of: panel, matching: find.byType(KDialogShell));
+    final surface = find
+        .descendant(of: shell, matching: find.byType(KGlassSurface))
+        .first;
+    final bounds = t.getRect(surface);
+    expect(bounds.width, closeTo(size.width, 1));
+    expect(bounds.bottom, closeTo(size.height, 1));
     expect(bounds.top, greaterThan(padding.top));
-    expect(bounds.bottom, lessThan(size.height - padding.bottom));
     expect(
-      bounds.center.dy,
-      closeTo((size.height + padding.top - padding.bottom) / 2, 1),
+      find.descendant(of: shell, matching: find.text('标签')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: shell,
+        matching: find.byWidgetPredicate(
+          (w) => w is KIconAction && w.glyph == Glyph.close,
+        ),
+      ),
+      findsOneWidget,
     );
     await tapWorkspace(t, 'workspace-tag-团队');
     expect(api.workspaceQueries.last.query, 'atlas');
@@ -577,5 +599,33 @@ void main() {
       find.byKey(const PageStorageKey('reader-synthetic')),
     );
     expect(listRect.bottom, lessThanOrEqualTo(851 - 24));
+  });
+
+  testWidgets('手机抽屉打开库信息呈现底部面板且系统返回关闭面板', (t) async {
+    const size = Size(390, 844);
+    await mountWorkspace(
+      t,
+      api,
+      size: size,
+      inputPlatform: TargetPlatform.android,
+    );
+    await tapWorkspace(t, 'workspace-drawer');
+    await tapWorkspace(t, 'workspace-library-info');
+    final panel = workspaceKey('vault-info-panel');
+    final shell = find.ancestor(of: panel, matching: find.byType(KDialogShell));
+    final surface = find
+        .descendant(of: shell, matching: find.byType(KGlassSurface))
+        .first;
+    final rect = t.getRect(surface);
+    expect(rect.width, closeTo(size.width, 1));
+    expect(rect.bottom, closeTo(size.height, 1));
+    expect(
+      find.descendant(of: shell, matching: workspaceKey('vault-info-close')),
+      findsOneWidget,
+    );
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(panel, findsNothing);
+    expect(workspaceKey('workspace-library-info'), findsOneWidget);
   });
 }

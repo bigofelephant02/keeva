@@ -1169,10 +1169,7 @@ class _EmptyReader extends StatelessWidget {
               const SizedBox(height: KSpace.md),
               Text(
                 '尚未选择条目',
-                style: ui.style(
-                  KTypeScale.pointer.caption,
-                  color: c.onSurfaceVariant,
-                ),
+                style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
               ),
             ],
           ),
@@ -1201,10 +1198,7 @@ class _WorkspaceMessage extends StatelessWidget {
           const SizedBox(height: KSpace.md),
           Text(
             message,
-            style: ui.style(
-              KTypeScale.pointer.caption,
-              color: ui.colors.onSurfaceVariant,
-            ),
+            style: ui.style(ui.type.caption, color: ui.colors.onSurfaceVariant),
           ),
           if (retry != null) ...[
             const SizedBox(height: KSpace.md),

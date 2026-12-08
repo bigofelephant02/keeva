@@ -158,8 +158,9 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
   SurfaceMaterialView settingsMaterial = SurfaceMaterialView.liquid;
   IconPackView settingsPack = IconPackView.mingcute;
   bool dropboxEnabled = false;
-  String dropboxAppKey = '';
-  bool canDisableDropbox = true;
+  bool hasBuiltinDropboxAppKey = false;
+  String customDropboxAppKey = '';
+  bool canChangeDropboxAppKey = true;
   List<AccessIntentKind> recovery = [AccessIntentKind.retry];
   int _serial = 0;
 
@@ -300,18 +301,20 @@ class AccessFixture with WorkspaceFixtureResponses implements RustLibApi {
     idleTimeout: IdleTimeoutView.fiveMinutes,
     lockOnScreenSleep: true,
     clipboardTimeout: ClipboardTimeoutView.thirtySeconds,
-    dropboxEnabled: dropboxEnabled,
-    dropboxAppKey: dropboxAppKey,
-    canDisableDropbox: canDisableDropbox,
+    dropboxEnabled:
+        dropboxEnabled ||
+        hasBuiltinDropboxAppKey ||
+        customDropboxAppKey.trim().isNotEmpty,
+    hasBuiltinDropboxAppKey: hasBuiltinDropboxAppKey,
+    customDropboxAppKey: customDropboxAppKey,
+    canChangeDropboxAppKey: canChangeDropboxAppKey,
   );
 
   @override
-  ReplyView crateApiVaultSetDropboxSupport({
-    required bool enabled,
-    String? appKey,
-  }) {
-    dropboxEnabled = enabled;
-    if (appKey != null) dropboxAppKey = appKey;
+  ReplyView crateApiVaultSetCustomDropboxAppKey({String? appKey}) {
+    final trimmed = appKey?.trim() ?? '';
+    customDropboxAppKey = trimmed;
+    dropboxEnabled = hasBuiltinDropboxAppKey || customDropboxAppKey.isNotEmpty;
     return changed;
   }
 

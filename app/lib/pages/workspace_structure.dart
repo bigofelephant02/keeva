@@ -74,6 +74,9 @@ class _StructureMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) => KMenuAnchor(
     outerWidth: KPopover.contextWidth,
+    alignEnd: true,
+    adaptiveSheet: true,
+    sheetTitle: '操作',
     menuChildren: items,
     builder: (_, menu) {
       final row = child;

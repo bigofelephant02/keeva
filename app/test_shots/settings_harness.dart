@@ -3,7 +3,8 @@ import 'package:keelune/src/rust/api/remote.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/services.dart' show EventChannel, FontLoader;
+import 'package:flutter/services.dart'
+    show EventChannel, FontLoader, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/main.dart' show KeeluneApp;
@@ -47,6 +48,17 @@ Future<GlobalKey> mountSettingsShot(
   AccessPhase phase = AccessPhase.unlocked,
   bool biometricAvailable = true,
 }) async {
+  const platformChannel = MethodChannel('keelune/platform');
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    platformChannel,
+    (call) async => null,
+  );
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      platformChannel,
+      null,
+    ),
+  );
   api
     ..workspaceWriteRestriction = null
     ..settingsStyle = ColorStyleView.values.byName(style.name)
@@ -132,6 +144,21 @@ Future<void> selectSettingsCategory(
   if (workspaceKey('settings-back').evaluate().isNotEmpty &&
       workspaceKey('settings-category-$category').evaluate().isEmpty) {
     await tapWorkspace(tester, 'settings-back');
+  }
+  if (workspaceKey('settings-category-$category').evaluate().isEmpty) {
+    if (category == 'history') {
+      await tapWorkspace(tester, 'settings-category-general');
+      return;
+    }
+    if (category == 'security' || category == 'clipboard') {
+      await tester.ensureVisible(
+        workspaceKey(
+          category == 'security' ? 'settings-idle' : 'settings-clipboard-time',
+        ),
+      );
+      await tester.pumpAndSettle();
+      return;
+    }
   }
   await tapWorkspace(tester, 'settings-category-$category');
 }

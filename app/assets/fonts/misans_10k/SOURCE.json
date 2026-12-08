@@ -21,12 +21,12 @@
     {
       "file": "MiSans_Medium.ttf",
       "weight": 500,
-      "source": "MiSans/ttf/MiSans-Medium.ttf",
-      "source_weight_class": 380,
-      "source_bytes": 8103840,
-      "source_sha256": "b03e98374e971594b0b7a9706d0704241f76e1b88556cdda79c5039ef8a638d1",
-      "bytes": 2890492,
-      "sha256": "6169841004e3f430cd6b0a7c3de0c04d3ea49b4361f2e9a24dbba33ba58192b6",
+      "source": "MiSans/ttf/MiSans-Demibold.ttf",
+      "source_weight_class": 450,
+      "source_bytes": 8066052,
+      "source_sha256": "209bc982dda59dc05f6dda1c6145b91dea8fd24a28f903fe7f009313b06dc8e3",
+      "bytes": 2878944,
+      "sha256": "7c4d4b60ae389f1d844c752343c55213de37cf991ed1577dcb0f87cc1b160b6d",
       "glyphs": 11519,
       "family": "MiSans 10k",
       "subfamily": "Medium"

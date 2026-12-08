@@ -88,6 +88,7 @@ pub fn synthetic_vault() -> Vec<u8> {
 }
 
 pub struct Fixture {
+    pub config: keelune_core::CoreConfig,
     pub core: Core,
     pub platform: FakePlatform,
     pub dir: TempDir,
@@ -95,8 +96,12 @@ pub struct Fixture {
 
 impl Fixture {
     pub fn new() -> Self {
+        Self::with_config(keelune_core::CoreConfig::default())
+    }
+    pub fn with_config(config: keelune_core::CoreConfig) -> Self {
         let mut fixture = Self {
-            core: Core::new(),
+            core: Core::with_config(config.clone()),
+            config,
             platform: FakePlatform::default(),
             dir: tempfile::tempdir().unwrap(),
         };
@@ -108,7 +113,7 @@ impl Fixture {
         fixture
     }
     pub fn restart(&mut self) {
-        self.core = Core::new();
+        self.core = Core::with_config(self.config.clone());
         self.run(self.core.start(self.dir.path().into()));
     }
     pub fn run(&mut self, reply: Reply) -> (Vec<Event>, Option<u64>) {

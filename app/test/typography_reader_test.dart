@@ -134,7 +134,7 @@ void main() {
     const digits = [FontFeature.tabularFigures()];
     final chosen = ui
         .style(ui.type.rowTitle, color: ui.colors.onPrimaryContainer)
-        .copyWith(fontWeight: FontWeight.w600, fontFeatures: digits);
+        .copyWith(fontWeight: KTypeTokens.medium, fontFeatures: digits);
     final normal = ui.style(ui.type.rowTitle).copyWith(fontFeatures: digits);
     expect(style(firstDate), chosen);
     expect(style(firstCount).color, ui.colors.onPrimaryContainer);
@@ -145,7 +145,7 @@ void main() {
     );
     expect(
       style(_inside('workspace-history-detail', find.text('附件'))),
-      ui.style(ui.type.control).copyWith(fontWeight: FontWeight.w600),
+      ui.style(ui.type.control).copyWith(fontWeight: KTypeTokens.medium),
     );
     await tapWorkspace(t, 'history-version-1');
     expect(style(firstDate), normal);

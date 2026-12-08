@@ -19,6 +19,18 @@ class KStrengthMeter extends StatelessWidget {
     final ui = KUi.of(context);
     final c = ui.colors;
     final level = _labels[score];
+    final activeColor = switch (score) {
+      0 || 1 => c.error,
+      2 => c.orange,
+      3 => c.blue,
+      _ => c.teal,
+    };
+    final levelColor = switch (score) {
+      0 || 1 => c.error,
+      4 => c.teal,
+      _ => c.onSurface,
+    };
+    final trackFill = c.surface.withValues(alpha: KStateOpacity.subtleTop);
     return Semantics(
       container: true,
       liveRegion: true,
@@ -38,7 +50,12 @@ class KStrengthMeter extends StatelessWidget {
                 '密码强度',
                 style: ui.style(ui.type.caption, color: c.onSurfaceVariant),
               ),
-              Text(level, style: ui.style(ui.type.caption)),
+              Text(
+                level,
+                style: ui
+                    .style(ui.type.caption, color: levelColor)
+                    .copyWith(fontWeight: KTypeTokens.medium),
+              ),
             ],
           ),
           SizedBox(
@@ -51,8 +68,14 @@ class KStrengthMeter extends StatelessWidget {
                   Expanded(
                     child: DecoratedBox(
                       decoration: ShapeDecoration(
-                        color: index <= score ? c.primary : c.containerHigh,
+                        color: index <= score ? activeColor : trackFill,
                         shape: RoundedRectangleBorder(
+                          side: index <= score
+                              ? BorderSide.none
+                              : BorderSide(
+                                  color: c.outline,
+                                  width: KStroke.border,
+                                ),
                           borderRadius: BorderRadius.circular(
                             KRadius.strengthBar,
                           ),

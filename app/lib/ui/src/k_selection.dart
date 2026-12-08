@@ -226,8 +226,8 @@ class KSegmentedChoice<T extends Object> extends StatelessWidget {
                 child: Text(
                   option.value,
                   textAlign: TextAlign.center,
-                  style: emphasized
-                      ? style.copyWith(fontWeight: KTypeTokens.semibold)
+                  style: checked
+                      ? style.copyWith(fontWeight: KTypeTokens.medium)
                       : style,
                 ),
               ),

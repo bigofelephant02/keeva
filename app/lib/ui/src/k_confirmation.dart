@@ -218,6 +218,42 @@ class KConfirmation extends StatelessWidget {
                     ),
                   ],
                 )
+              else if (compact && cancelButton != null)
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final slotWidth = (constraints.maxWidth - KSpace.sm) / 2;
+                    final labelBudget = slotWidth - 2 * KSpace.lg;
+                    final labelStyle = ui.style(ui.type.confirmAction);
+                    final textScaler = MediaQuery.textScalerOf(context);
+                    final direction = Directionality.of(context);
+                    bool fits(String text) {
+                      final painter = TextPainter(
+                        text: TextSpan(text: text, style: labelStyle),
+                        textDirection: direction,
+                        textScaler: textScaler,
+                        maxLines: 1,
+                      )..layout(maxWidth: labelBudget);
+                      final ok = !painter.didExceedMaxLines;
+                      painter.dispose();
+                      return ok;
+                    }
+
+                    if (labelBudget > 0 && fits(cancel!) && fits(action)) {
+                      return Row(
+                        spacing: KSpace.sm,
+                        children: [
+                          Expanded(child: cancelButton),
+                          Expanded(child: actionButton),
+                        ],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: KConfirm.stackGap,
+                      children: [actionButton, cancelButton],
+                    );
+                  },
+                )
               else
                 Wrap(
                   alignment: WrapAlignment.end,

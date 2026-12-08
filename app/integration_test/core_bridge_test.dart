@@ -44,6 +44,8 @@ void main() {
 
     await t.tap(find.byKey(const Key('open')));
     await settle(t);
+    await t.tap(find.byKey(const Key('open-local-file')));
+    await settle(t);
     expect(find.byKey(const Key('selected-vault')), findsOneWidget);
 
     await typePassword(t, 'wrong');
@@ -218,6 +220,8 @@ void main() {
     await t.tap(find.byKey(const Key('vault-trigger')));
     await settle(t);
     await t.tap(find.byKey(const Key('open')).last);
+    await settle(t);
+    await t.tap(find.byKey(const Key('open-local-file')));
     await settle(t);
     expect(access.accessView().recent.length, 1);
     await typePassword(t, syntheticPassword);

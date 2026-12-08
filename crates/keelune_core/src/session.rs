@@ -651,6 +651,7 @@ pub struct Core {
     state: Mutex<State>,
     local_data: OnceLock<LocalData>,
     diagnostics: Arc<DiagnosticLogger>,
+    builtin_dropbox_app_key: Option<String>,
 }
 
 impl Default for Core {
@@ -664,11 +665,17 @@ impl Core {
         Self::with_config(CoreConfig::from_env())
     }
 
-    pub fn with_config(_config: CoreConfig) -> Self {
+    pub fn with_config(config: CoreConfig) -> Self {
         let diagnostics = Arc::new(DiagnosticLogger::new());
+        let builtin_dropbox_app_key = config
+            .dropbox_client_id
+            .as_deref()
+            .and_then(crate::remote::sanitize_dropbox_app_key)
+            .map(str::to_owned);
         Self {
             autofill: Mutex::default(),
             state: Mutex::new(State {
+                dropbox_app_key: builtin_dropbox_app_key.clone(),
                 idle_ms: DEFAULT_IDLE_MS,
                 clipboard_ms: DEFAULT_CLIPBOARD_MS,
                 lock_on_system: true,
@@ -677,6 +684,7 @@ impl Core {
             }),
             local_data: OnceLock::new(),
             diagnostics,
+            builtin_dropbox_app_key,
         }
     }
 
@@ -700,7 +708,9 @@ impl Core {
                     s.change_idle_timeout(stored.idle_timeout);
                     s.change_clipboard_timeout(stored.clipboard_timeout);
                     s.lock_on_system = stored.lock_on_screen_sleep;
-                    s.dropbox_app_key = stored.effective_dropbox_app_key().map(str::to_owned);
+                    s.dropbox_app_key = stored
+                        .effective_dropbox_app_key(self.builtin_dropbox_app_key.as_deref())
+                        .map(str::to_owned);
                 });
                 LocalData {
                     directory: app_data_dir,
@@ -1039,9 +1049,17 @@ impl Core {
             .unwrap_or_default()
     }
 
-    /// Return the active application key. Legacy build configuration is never consulted.
+    /// Return the effective Dropbox application key (custom override or built-in default).
     pub fn active_dropbox_app_key(&self) -> Option<String> {
         self.with(|state| state.dropbox_app_key.clone())
+    }
+
+    pub fn has_builtin_dropbox_app_key(&self) -> bool {
+        self.builtin_dropbox_app_key.is_some()
+    }
+
+    pub fn custom_dropbox_app_key(&self) -> Option<String> {
+        self.settings().custom_dropbox_app_key().map(str::to_owned)
     }
 
     pub fn is_dropbox_enabled(&self) -> bool {
@@ -1052,10 +1070,9 @@ impl Core {
         self.with(State::has_unlocked_dropbox_vault)
     }
 
-    /// Persist first, then revoke disabled Dropbox work under the same session guard.
-    pub fn set_dropbox_support(
+    /// Persist custom Dropbox key override first, then revoke in-flight Dropbox work if effective key changed.
+    pub fn set_custom_dropbox_app_key(
         &self,
-        enabled: bool,
         app_key: Option<&str>,
     ) -> Result<Reply, crate::settings::DropboxSupportError> {
         use crate::settings::DropboxSupportError;
@@ -1070,6 +1087,7 @@ impl Core {
             )
             .reason(Some(DiagnosticReason::SettingDropbox)),
         );
+        let builtin = self.builtin_dropbox_app_key.as_deref();
         let result = self
             .stored_settings()
             .ok_or(DropboxSupportError::Storage)
@@ -1077,35 +1095,28 @@ impl Core {
                 settings.update_guarded(
                     || self.state.lock().unwrap_or_else(|error| error.into_inner()),
                     |next, state| {
-                        if !enabled && state.has_unlocked_dropbox_vault() {
+                        if app_key.is_some_and(|raw| {
+                            raw.chars().any(char::is_control) || raw.trim().len() > 256
+                        }) {
+                            return Err(DropboxSupportError::InvalidAppKey);
+                        }
+                        let custom = app_key.map(str::trim).filter(|k| !k.is_empty());
+                        let next_effective = custom.or(builtin);
+                        if next_effective != state.dropbox_app_key.as_deref()
+                            && state.has_unlocked_dropbox_vault()
+                        {
                             return Err(DropboxSupportError::ActiveDropboxVault);
                         }
-                        let provided = app_key.map(str::trim).filter(|key| !key.is_empty());
-                        if app_key.is_some_and(|key| key.chars().any(char::is_control))
-                            || provided.is_some_and(|key| key.len() > 256)
-                        {
-                            return Err(DropboxSupportError::MissingAppKey);
-                        }
-                        if enabled && app_key.is_some() && provided.is_none() {
-                            return Err(DropboxSupportError::MissingAppKey);
-                        }
-                        if let Some(key) = provided {
-                            next.dropbox_app_key = Some(key.to_owned());
-                        }
-                        next.dropbox_enabled = enabled;
-                        if enabled
-                            && next.effective_dropbox_app_key().is_none_or(|key| {
-                                key.len() > 256 || key.chars().any(char::is_control)
-                            })
-                        {
-                            return Err(DropboxSupportError::MissingAppKey);
-                        }
+                        next.dropbox_app_key = custom.map(str::to_owned);
                         Ok(())
                     },
                     |next, state| {
-                        state.dropbox_app_key = next.effective_dropbox_app_key().map(str::to_owned);
+                        let next_effective =
+                            next.effective_dropbox_app_key(builtin).map(str::to_owned);
+                        let effective_changed = next_effective != state.dropbox_app_key;
+                        state.dropbox_app_key = next_effective;
                         let mut reply = Reply::default();
-                        if !enabled {
+                        if effective_changed {
                             let connection_ids: Vec<_> = self
                                 .connections()
                                 .map(ConnectionsStore::list)

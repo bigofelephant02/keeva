@@ -349,4 +349,73 @@ void main() {
     await t.pump();
     expect(Focus.of(t.element(find.byType(GlyphIcon))).hasFocus, isTrue);
   });
+
+  testWidgets('紧凑宽度下 KOptionMenu 自动以底部面板打开且选项文字左对齐', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 700);
+    addTearDown(t.view.resetDevicePixelRatio);
+    addTearDown(t.view.resetPhysicalSize);
+    var picked = 0;
+    await t.pumpWidget(
+      _host(
+        KOptionMenu<int>(
+          value: 1,
+          leadingCheck: true,
+          sheetTitle: '排序方式',
+          options: const {1: '标题', 2: '创建时间', 3: '修改时间'},
+          onChanged: (v) => picked = v,
+          builder: (_, menu, focus) => KButton(
+            '排序',
+            focusNode: focus,
+            onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+          ),
+        ),
+        platform: TargetPlatform.iOS,
+      ),
+    );
+    await t.tap(find.text('排序'));
+    await t.pumpAndSettle();
+    expect(find.byType(KDialogShell), findsOneWidget);
+    final shell = t.getRect(find.byType(KDialogShell));
+    expect(shell.width, 390);
+    final first = t.getRect(find.text('标题'));
+    final second = t.getRect(find.text('创建时间'));
+    expect(first.left, second.left);
+    expect(first.left, lessThan(40));
+    await t.tap(find.text('修改时间'));
+    await t.pumpAndSettle();
+    expect(picked, 3);
+    expect(find.byType(KDialogShell), findsNothing);
+  });
+
+  testWidgets('紧凑宽度下 KMenuAnchor(adaptiveSheet: true) 以底部面板打开并响应选择', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 700);
+    addTearDown(t.view.resetDevicePixelRatio);
+    addTearDown(t.view.resetPhysicalSize);
+    var tapped = false;
+    await t.pumpWidget(
+      _host(
+        KMenuAnchor(
+          adaptiveSheet: true,
+          sheetTitle: '操作',
+          menuChildren: [
+            KMenuRow(label: '移动条目…', onPressed: () => tapped = true),
+          ],
+          builder: (_, menu) => KButton(
+            '更多',
+            onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+          ),
+        ),
+        platform: TargetPlatform.iOS,
+      ),
+    );
+    await t.tap(find.text('更多'));
+    await t.pumpAndSettle();
+    expect(find.byType(KDialogShell), findsOneWidget);
+    await t.tap(find.text('移动条目…'));
+    await t.pumpAndSettle();
+    expect(tapped, isTrue);
+    expect(find.byType(KDialogShell), findsNothing);
+  });
 }

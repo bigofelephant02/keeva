@@ -513,6 +513,10 @@ void main() {
               .first,
         );
         await tapWorkspace(t, key);
+        if (name == 'totp' &&
+            workspaceKey('workspace-totp-manual').evaluate().isNotEmpty) {
+          await tapWorkspace(t, 'workspace-totp-manual');
+        }
         expect(visible, findsOneWidget);
         await capture(t, boundary, 'draft-$name-$surface');
         await t.sendKeyEvent(LogicalKeyboardKey.escape);

@@ -27,12 +27,32 @@ import 'support/workspace_harness.dart';
 class _OrderedFieldsFixture extends WorkspaceDraftFixture {
   bool scrambleFields = false;
   EntryDetailView? savedEntry;
+  GroupNodeView? customRoot;
 
   @override
   void resetDraft() {
     super.resetDraft();
     scrambleFields = false;
     savedEntry = null;
+    customRoot = null;
+  }
+
+  @override
+  WorkspaceStartView crateApiWorkspaceWorkspaceStart({int? navigationDepth}) {
+    final start = super.crateApiWorkspaceWorkspaceStart(
+      navigationDepth: navigationDepth,
+    );
+    final root = customRoot;
+    if (root == null) return start;
+    return WorkspaceStartView(
+      session: start.session,
+      groups: root,
+      tags: start.tags,
+      scope: start.scope,
+      writeRestriction: start.writeRestriction,
+      totalEntries: start.totalEntries,
+      favoriteEntries: start.favoriteEntries,
+    );
   }
 
   @override
@@ -159,9 +179,19 @@ void main() {
         reason: '字段卡与标题徽标的相对间距',
       );
       final nameRow = workspaceKey('draft-field-UserName');
+      final nameLabels = inside(nameRow, find.text('用户名'));
+      expect(nameLabels, findsOneWidget);
+      final nameBadge = find
+          .ancestor(
+            of: inside(nameRow, glyph(IdentityGlyph.identity)),
+            matching: find.byType(Container),
+          )
+          .first;
+      final nameInput = inside(nameRow, find.byType(KInputSurface));
       expect(
-        t.getTopLeft(inside(nameRow, find.text('用户名')).first).dx,
-        closeTo(t.getTopLeft(field('draft-field-UserName')).dx, 1),
+        t.getTopLeft(nameInput).dx,
+        closeTo(t.getTopLeft(nameBadge).dx, 1),
+        reason: '字段输入左缘与阅读轴对齐',
       );
       final editingTitle = field('workspace-draft-title');
       final editingOrigin = t.getTopLeft(editingTitle);
@@ -1120,12 +1150,11 @@ void main() {
     );
     final colors = KUi.of(t.element(protection)).colors;
     expect(t.widget<Text>(protection).style?.color, colors.onSurfaceVariant);
-    final inactiveWeight = t.widget<Text>(protection).style!.fontWeight!.value;
     await tapWorkspace(t, 'draft-protect-新字段名称');
     expect(t.widget<Text>(protection).style?.color, colors.onSurface);
     expect(
-      t.widget<Text>(protection).style!.fontWeight!.value,
-      greaterThan(inactiveWeight),
+      t.widget<Text>(protection).style?.fontWeight,
+      KTypeTokens.protectionLabel.weight,
     );
     expect(api.updates.last.change.field, '新字段名称');
     expect(api.updates.last.change.flag, isTrue);
@@ -1530,5 +1559,61 @@ void main() {
     expect(workspaceKey('workspace-draft-editor'), findsNothing);
     expect(api.discarded, hasLength(1));
     expect(workspaceKey('workspace-edit-entry'), findsOneWidget);
+  });
+
+  testWidgets('根分组空名称时回退显示根目录，不显示空白标签', (t) async {
+    api.customRoot = const GroupNodeView(
+      id: 'root',
+      name: '   ',
+      entryCount: 1,
+      children: [],
+    );
+    api.browseReply = (_) => BrowsePageView(
+      inRecycle: false,
+      groups: const [],
+      entries: const [
+        BrowseEntryView(
+          id: 'synthetic',
+          title: '合成条目',
+          groupId: 'root',
+          groupName: '',
+          favorite: false,
+          recycled: false,
+          safeNote: false,
+          titleSection: 'H',
+        ),
+      ],
+      total: 1,
+      selectedMatches: true,
+      totalEntries: 1,
+      favoriteEntries: 0,
+    );
+    await mountWorkspace(t, api, size: const Size(390, 844));
+    await tapWorkspace(t, 'entry-synthetic');
+    await tapWorkspace(t, 'workspace-edit-entry');
+    expect(
+      inside(workspaceKey('workspace-draft-group'), find.text('根目录')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('窄屏阅读字段分两行左对齐且字段卡包含行间分隔线', (t) async {
+    await mountWorkspace(t, api, size: const Size(390, 844));
+    await tapWorkspace(t, 'entry-synthetic');
+    final card = workspaceKey('workspace-field-card');
+    expect(inside(card, find.byType(Divider)), findsWidgets);
+
+    final row = workspaceKey('field-UserName');
+    final badge = find
+        .ancestor(
+          of: inside(row, glyph(IdentityGlyph.identity)),
+          matching: find.byType(Container),
+        )
+        .first;
+    final label = inside(row, find.text('用户名'));
+    final value = inside(row, find.text('lin@atlas.example'));
+    expect(t.getCenter(label).dy, closeTo(t.getCenter(badge).dy, 1));
+    expect(t.getTopLeft(value).dy, greaterThan(t.getBottomLeft(badge).dy));
+    expect(t.getTopLeft(value).dx, closeTo(t.getTopLeft(badge).dx, 1));
   });
 }

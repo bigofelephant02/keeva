@@ -11,6 +11,7 @@ import '../theme/theme.dart';
 import '../ui/glyphs.dart';
 import '../ui/ui.dart';
 import 'access_feedback.dart';
+import 'remote_settings.dart';
 
 class RemoteFolderPick {
   const RemoteFolderPick({required this.connection, required this.folderPath});
@@ -25,6 +26,7 @@ Future<RemoteFolderPick?> showRemoteSources(
   String? reauthorizeConnectionId,
   bool pickFolderMode = false,
   ConnectionSummaryView? initialConnection,
+  VoidCallback? onPickLocalFile,
 }) async {
   final previousFocus = FocusManager.instance.primaryFocus;
   final picked = await Navigator.of(context).push(
@@ -36,6 +38,7 @@ Future<RemoteFolderPick?> showRemoteSources(
         reauthorizeConnectionId: reauthorizeConnectionId,
         pickFolderMode: pickFolderMode,
         initialConnection: initialConnection,
+        onPickLocalFile: onPickLocalFile,
         onClose: () => close(null),
         onCreateVaultHere: pickFolderMode ? null : (pick) => close(pick),
         onSelectFolder: pickFolderMode ? (pick) => close(pick) : null,
@@ -94,6 +97,7 @@ class RemoteSourcesPanel extends StatefulWidget {
     this.initialConnection,
     this.onCreateVaultHere,
     this.onSelectFolder,
+    this.onPickLocalFile,
     this.webdavOnly = false,
     this.onWebdavSaved,
   });
@@ -104,6 +108,7 @@ class RemoteSourcesPanel extends StatefulWidget {
   final ConnectionSummaryView? initialConnection;
   final ValueChanged<RemoteFolderPick>? onCreateVaultHere;
   final ValueChanged<RemoteFolderPick>? onSelectFolder;
+  final VoidCallback? onPickLocalFile;
 
   /// Shows only the WebDAV form. Cancel closes the panel. Saving calls
   /// [onWebdavSaved]. Used by [showWebdavConnectionDialog].
@@ -133,8 +138,14 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
   bool _reauthorizing = false;
   bool _reauthorizingBrowser = false;
   bool _revealPassword = false;
-  bool _directAddWebdav = false;
   String? _reauthorizeId;
+
+  bool get _unifiedOpenMode =>
+      widget.onPickLocalFile != null &&
+      !widget.pickFolderMode &&
+      widget.reauthorizeConnectionId == null &&
+      widget.initialConnection == null &&
+      !widget.webdavOnly;
 
   @override
   void initState() {
@@ -159,12 +170,10 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
                 .firstOrNull ??
             conn,
       );
-    } else if (_connections.length == 1 && !widget.pickFolderMode) {
+    } else if (!_unifiedOpenMode &&
+        _connections.length == 1 &&
+        !widget.pickFolderMode) {
       _startBrowse(_connections.single);
-    } else if (_connections.isEmpty && !appSettings().dropboxEnabled) {
-      _directAddWebdav = true;
-      _page = _RemotePage.webdav;
-      _focusForm();
     }
   }
 
@@ -203,7 +212,7 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
   /// The browser back button returns to the connection list. An empty list
   /// has nothing to show, so the panel closes instead.
   void _browserBack() {
-    if (_connections.isEmpty) {
+    if (_connections.isEmpty && !_unifiedOpenMode) {
       widget.onClose();
     } else {
       _back();
@@ -213,9 +222,7 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
   void _cancelWebdav() {
     if (_reauthorizingBrowser) {
       _backToBrowser();
-    } else if (widget.reauthorizeConnectionId != null ||
-        widget.webdavOnly ||
-        _directAddWebdav) {
+    } else if (widget.reauthorizeConnectionId != null || widget.webdavOnly) {
       widget.onClose();
     } else {
       _back();
@@ -442,7 +449,6 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
         if (added != null) {
           setState(() {
             _connection = added;
-            _directAddWebdav = false;
             _page = _RemotePage.browser;
           });
         }
@@ -450,7 +456,21 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
     }
   }
 
+  Future<void> _openDropboxAppKeySettings() async {
+    if (_busy) return;
+    await showDropboxAppKeyDialog(context, host: widget.host);
+    if (!mounted) return;
+    setState(() => _connections = listConnections());
+  }
+
   Future<void> _dropbox() async {
+    if (_busy) return;
+    if (!appSettings().dropboxEnabled) {
+      final ready = await showDropboxAppKeyDialog(context, host: widget.host);
+      if (!mounted) return;
+      setState(() => _connections = listConnections());
+      if (!ready || !appSettings().dropboxEnabled) return;
+    }
     final before = _connections.map((connection) => connection.id).toSet();
     final events = await _run(
       _RemoteBusyKind.connectDropbox,
@@ -661,7 +681,7 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
     ),
   );
 
-  Widget _connectionsBody(KUi ui, {required bool dropboxEnabled}) {
+  Widget _connectionsBody(KUi ui) {
     final dropboxBusy =
         _busyKind == _RemoteBusyKind.connectDropbox ||
         _busyKind == _RemoteBusyKind.reauthorizeDropbox;
@@ -669,6 +689,76 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.onPickLocalFile != null) ...[
+          KRemoteGroup(
+            children: [
+              IgnorePointer(
+                ignoring: _busy,
+                child: KListAction(
+                  key: const Key('open-local-file'),
+                  cornerRadius: KRadius.row,
+                  label: '本机文件…',
+                  onPressed: () {
+                    if (_busy) return;
+                    widget.onClose();
+                    widget.onPickLocalFile!();
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.all(KSpace.sm),
+                    child: Row(
+                      spacing: KSpace.md,
+                      children: [
+                        SizedBox.square(
+                          dimension: KIconSize.entrySlot,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: ui.colors.containerHigh,
+                              borderRadius: BorderRadius.circular(
+                                KRadius.navigationMark,
+                              ),
+                            ),
+                            child: Center(
+                              child: IconTheme(
+                                data: IconThemeData(
+                                  size: KIconSize.md,
+                                  color: _busy
+                                      ? ui.disabled
+                                      : ui.colors.onSurfaceVariant,
+                                ),
+                                child: const GlyphIcon(Glyph.folder),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            '本机文件…',
+                            style: ui
+                                .style(
+                                  ui.type.control,
+                                  color: _busy
+                                      ? ui.disabled
+                                      : ui.colors.onSurface,
+                                )
+                                .copyWith(fontWeight: KTypeTokens.medium),
+                          ),
+                        ),
+                        GlyphIcon(
+                          Glyph.chevronRight,
+                          size: KIconSize.sm,
+                          color: _busy
+                              ? ui.disabled
+                              : ui.colors.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: KSpace.md),
+        ],
         if (_connections.isNotEmpty)
           KRemoteGroup(
             children: [
@@ -754,6 +844,8 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
                     else
                       KMenuAnchor(
                         alignEnd: true,
+                        adaptiveSheet: true,
+                        sheetTitle: '更多操作',
                         outerWidth: KPopover.contextWidth,
                         menuChildren: [
                           KMenuRow(
@@ -806,18 +898,16 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
         else ...[
           KRemoteGroup(
             children: [
-              if (dropboxEnabled)
-                _providerRow(
-                  ui,
-                  key: const Key('add-dropbox'),
-                  kind: ConnectionKindView.dropbox,
-                  label: 'Dropbox',
-                  onPressed: _dropbox,
-                  loading: _busyKind == _RemoteBusyKind.connectDropbox,
-                  loadingKey: const Key('add-dropbox-loading'),
-                  enabled:
-                      !_busy || _busyKind == _RemoteBusyKind.connectDropbox,
-                ),
+              _providerRow(
+                ui,
+                key: const Key('add-dropbox'),
+                kind: ConnectionKindView.dropbox,
+                label: 'Dropbox',
+                onPressed: _dropbox,
+                loading: _busyKind == _RemoteBusyKind.connectDropbox,
+                loadingKey: const Key('add-dropbox-loading'),
+                enabled: !_busy || _busyKind == _RemoteBusyKind.connectDropbox,
+              ),
               _providerRow(
                 ui,
                 key: const Key('add-webdav'),
@@ -829,6 +919,18 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
             ],
           ),
         ],
+        const SizedBox(height: KSpace.sm),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: KButton(
+            'Dropbox App Key…',
+            key: const Key('dropbox-app-key-settings'),
+            kind: KButtonKind.quiet,
+            glyph: Glyph.key,
+            layout: KButtonLayout.compact,
+            onPressed: _busy ? null : _openDropboxAppKeySettings,
+          ),
+        ),
         if (dropboxBusy) ...[
           const SizedBox(height: KSpace.md),
           KRemoteStatus(
@@ -910,7 +1012,7 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
     ],
   );
 
-  Widget _form(KUi ui) {
+  Widget _form(KUi ui, {required bool compact}) {
     final access = accessView();
     final target = access.target;
     if (_reauthorizing &&
@@ -918,6 +1020,90 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
         target?.connectionId == _reauthorizeId) {
       return _networkRecovery(access);
     }
+    final fields = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!_reauthorizing) ...[
+          KField(
+            label: '连接名称',
+            fieldKey: const Key('webdav-name'),
+            focusNode: _nameFocus,
+            controller: _name,
+            reserveValidationSpace: false,
+            error: _error == RemoteErrorView.invalidConnection
+                ? '请检查连接名称。'
+                : null,
+            enabled: !_busy,
+            autofocus: true,
+          ),
+          const SizedBox(height: KSpace.fieldGap),
+          KField(
+            label: 'HTTPS 地址',
+            fieldKey: const Key('webdav-url'),
+            controller: _url,
+            reserveValidationSpace: false,
+            enabled: !_busy,
+            error:
+                _error == RemoteErrorView.invalidUrl ||
+                    _error == RemoteErrorView.insecureTransport
+                ? remoteErrorText(_error!)
+                : null,
+          ),
+          const SizedBox(height: KSpace.fieldGap),
+        ],
+        KField(
+          label: '账号',
+          fieldKey: const Key('webdav-username'),
+          focusNode: _usernameFocus,
+          controller: _username,
+          reserveValidationSpace: false,
+          enabled: !_busy,
+          autofocus: _reauthorizing,
+          error: _error == RemoteErrorView.authExpired
+              ? '请检查账号和密码。'
+              : _reauthorizing && _error == RemoteErrorView.invalidConnection
+              ? remoteErrorText(_error!)
+              : null,
+        ),
+        const SizedBox(height: KSpace.fieldGap),
+        KField(
+          label: '密码',
+          fieldKey: const Key('webdav-password'),
+          controller: _password,
+          reserveValidationSpace: false,
+          enabled: !_busy,
+          sensitive: true,
+          obscure: !_revealPassword,
+          trailing: KIconAction(
+            key: const Key('toggle-webdav-password'),
+            glyph: _revealPassword ? Glyph.eyeOff : Glyph.eye,
+            label: _revealPassword ? '隐藏密码' : '显示密码',
+            onPressed: _busy
+                ? null
+                : () => setState(() => _revealPassword = !_revealPassword),
+          ),
+          error: _error == RemoteErrorView.authExpired
+              ? '请检查账号和密码。'
+              : _reauthorizing && _error == RemoteErrorView.invalidConnection
+              ? remoteErrorText(_error!)
+              : null,
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: KSpace.fieldGap),
+          KRemoteStatus(message: remoteErrorText(_error!)),
+        ] else if (_busyKind == _RemoteBusyKind.submitWebdav ||
+            _busyKind == _RemoteBusyKind.reauthorizeWebdav) ...[
+          const SizedBox(height: KSpace.fieldGap),
+          KRemoteStatus(
+            key: const Key('webdav-loading'),
+            message: _reauthorizing ? '正在更新 WebDAV 授权…' : '正在连接 WebDAV…',
+            error: false,
+            loading: true,
+          ),
+        ],
+      ],
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -950,97 +1136,21 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
           ),
           const SizedBox(height: KSpace.md),
         ],
-        Container(
-          padding: const EdgeInsets.all(KSpace.lg),
-          decoration: BoxDecoration(
-            color: ui.colors.container,
-            borderRadius: BorderRadius.circular(KRadius.standardCard),
-            border: Border.all(color: ui.colors.outline, width: KStroke.border),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (!_reauthorizing) ...[
-                KField(
-                  label: '连接名称',
-                  fieldKey: const Key('webdav-name'),
-                  focusNode: _nameFocus,
-                  controller: _name,
-                  error: _error == RemoteErrorView.invalidConnection
-                      ? '请检查连接名称。'
-                      : null,
-                  enabled: !_busy,
-                  autofocus: true,
-                ),
-                const SizedBox(height: KSpace.md),
-                KField(
-                  label: 'HTTPS 地址',
-                  fieldKey: const Key('webdav-url'),
-                  controller: _url,
-                  enabled: !_busy,
-                  error:
-                      _error == RemoteErrorView.invalidUrl ||
-                          _error == RemoteErrorView.insecureTransport
-                      ? remoteErrorText(_error!)
-                      : null,
-                ),
-                const SizedBox(height: KSpace.md),
-              ],
-              KField(
-                label: '账号',
-                fieldKey: const Key('webdav-username'),
-                focusNode: _usernameFocus,
-                controller: _username,
-                enabled: !_busy,
-                autofocus: _reauthorizing,
-                error: _error == RemoteErrorView.authExpired
-                    ? '请检查账号和密码。'
-                    : _reauthorizing &&
-                          _error == RemoteErrorView.invalidConnection
-                    ? remoteErrorText(_error!)
-                    : null,
+        if (compact)
+          fields
+        else
+          Container(
+            padding: const EdgeInsets.all(KSpace.lg),
+            decoration: BoxDecoration(
+              color: ui.colors.container,
+              borderRadius: BorderRadius.circular(KRadius.standardCard),
+              border: Border.all(
+                color: ui.colors.outline,
+                width: KStroke.border,
               ),
-              const SizedBox(height: KSpace.md),
-              KField(
-                label: '密码',
-                fieldKey: const Key('webdav-password'),
-                controller: _password,
-                enabled: !_busy,
-                sensitive: true,
-                obscure: !_revealPassword,
-                trailing: KIconAction(
-                  key: const Key('toggle-webdav-password'),
-                  glyph: _revealPassword ? Glyph.eyeOff : Glyph.eye,
-                  label: _revealPassword ? '隐藏密码' : '显示密码',
-                  onPressed: _busy
-                      ? null
-                      : () =>
-                            setState(() => _revealPassword = !_revealPassword),
-                ),
-                error: _error == RemoteErrorView.authExpired
-                    ? '请检查账号和密码。'
-                    : _reauthorizing &&
-                          _error == RemoteErrorView.invalidConnection
-                    ? remoteErrorText(_error!)
-                    : null,
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: KSpace.md),
-                KRemoteStatus(message: remoteErrorText(_error!)),
-              ] else if (_busyKind == _RemoteBusyKind.submitWebdav ||
-                  _busyKind == _RemoteBusyKind.reauthorizeWebdav) ...[
-                const SizedBox(height: KSpace.md),
-                KRemoteStatus(
-                  key: const Key('webdav-loading'),
-                  message: _reauthorizing ? '正在更新 WebDAV 授权…' : '正在连接 WebDAV…',
-                  error: false,
-                  loading: true,
-                ),
-              ],
-            ],
+            ),
+            child: fields,
           ),
-        ),
         const SizedBox(height: KSpace.lg),
         KButton(
           _reauthorizing
@@ -1054,14 +1164,16 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
           busy: _busy,
           onPressed: _busy ? null : _submitWebdav,
         ),
-        const SizedBox(height: KSpace.md),
-        KButton(
-          '取消',
-          key: const Key('webdav-cancel'),
-          kind: KButtonKind.neutral,
-          layout: KButtonLayout.form,
-          onPressed: _busy ? null : _cancelWebdav,
-        ),
+        if (!compact) ...[
+          const SizedBox(height: KSpace.md),
+          KButton(
+            '取消',
+            key: const Key('webdav-cancel'),
+            kind: KButtonKind.neutral,
+            layout: KButtonLayout.form,
+            onPressed: _busy ? null : _cancelWebdav,
+          ),
+        ],
       ],
     );
   }
@@ -1070,7 +1182,6 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
   Widget build(BuildContext context) {
     final ui = KUi.of(context);
     final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
-    final dropboxEnabled = appSettings().dropboxEnabled;
     final showPickFooter =
         widget.pickFolderMode &&
         _page == _RemotePage.browser &&
@@ -1098,7 +1209,12 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
             )
           : null,
       title: switch (_page) {
-        _RemotePage.connections => widget.pickFolderMode ? '选择存储位置' : '打开远端密码库',
+        _RemotePage.connections =>
+          widget.pickFolderMode
+              ? '选择存储位置'
+              : _unifiedOpenMode
+              ? '打开密码库'
+              : '打开远端密码库',
         _RemotePage.webdav => _reauthorizing ? '重新授权' : '添加 WebDAV',
         _RemotePage.browser => _connection?.displayName ?? '选择密码库',
       },
@@ -1150,18 +1266,10 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
         ),
       },
       trailing: switch (_page) {
-        _RemotePage.connections
-            when _connections.isNotEmpty && !dropboxEnabled =>
-          KButton(
-            '添加 WebDAV',
-            key: const Key('remote-add-webdav'),
-            kind: KButtonKind.tonal,
-            glyph: Glyph.plus,
-            capsule: true,
-            onPressed: _busy ? null : _openAddWebdav,
-          ),
         _RemotePage.connections when _connections.isNotEmpty => KMenuAnchor(
           alignEnd: true,
+          adaptiveSheet: true,
+          sheetTitle: '添加连接',
           outerWidth: KPopover.contextWidth,
           menuChildren: [
             KMenuRow(
@@ -1182,6 +1290,16 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
               label: 'WebDAV',
               onPressed: _busy ? null : _openAddWebdav,
             ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: KSpace.xs),
+              child: Divider(height: KStroke.border),
+            ),
+            KMenuRow(
+              key: const Key('menu-dropbox-app-key'),
+              leading: const GlyphIcon(Glyph.key),
+              label: 'Dropbox App Key…',
+              onPressed: _busy ? null : _openDropboxAppKeySettings,
+            ),
           ],
           builder: (context, controller) => KButton(
             '添加',
@@ -1200,6 +1318,8 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
         ),
         _RemotePage.browser when _connection != null => KMenuAnchor(
           alignEnd: true,
+          adaptiveSheet: true,
+          sheetTitle: '连接操作',
           outerWidth: KPopover.contextWidth,
           menuChildren: [
             if (!widget.pickFolderMode && widget.onCreateVaultHere != null)
@@ -1236,11 +1356,8 @@ class _RemoteSourcesPanelState extends State<RemoteSourcesPanel> {
         _ => null,
       },
       child: switch (_page) {
-        _RemotePage.connections => _connectionsBody(
-          ui,
-          dropboxEnabled: dropboxEnabled,
-        ),
-        _RemotePage.webdav => _form(ui),
+        _RemotePage.connections => _connectionsBody(ui),
+        _RemotePage.webdav => _form(ui, compact: compact),
         _RemotePage.browser =>
           _connection == null
               ? const KRemoteStatus(message: '连接不存在。')

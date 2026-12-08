@@ -11,7 +11,6 @@ import '../host/effect_host.dart';
 import '../platform/platform_channel.dart';
 import '../src/rust/api/access.dart';
 import '../src/rust/api/diagnostics.dart';
-import '../src/rust/api/remote.dart' show listConnections;
 import '../src/rust/api/session.dart';
 import '../src/rust/api/vault.dart';
 import '../src/rust/api/workspace.dart';
@@ -24,7 +23,6 @@ import 'access_feedback.dart';
 import 'autofill_settings.dart';
 import 'diagnostics_settings.dart';
 import 'native_menu.dart';
-import 'remote_settings.dart';
 import 'workspace_library_settings.dart';
 
 class AppSettingsPage extends StatefulWidget {
@@ -49,7 +47,6 @@ enum _Category {
   appearance('外观', IdentityGlyph.palette),
   security('安全', IdentityGlyph.lock),
   clipboard('剪贴板', IdentityGlyph.clipboard),
-  remote('远端存储', null),
   autofill('自动填充', IdentityGlyph.key),
   diagnostics('诊断日志', IdentityGlyph.terminal),
   general('常规', IdentityGlyph.vault, LibrarySettingsSection.general),
@@ -63,7 +60,7 @@ enum _Category {
   final LibrarySettingsSection? section;
 
   (Color, Color) mark(KColors c) => switch (this) {
-    appearance || remote || general => (c.blueC, c.onBlueC),
+    appearance || general => (c.blueC, c.onBlueC),
     autofill || history => (c.orangeC, c.onOrangeC),
     security => (c.tealC, c.onTealC),
     diagnostics => (c.neutralC, c.onNeutralC),
@@ -122,7 +119,6 @@ class AppSettingsPageState extends State<AppSettingsPage> {
     (a) => a.kind == AccessIntentKind.quickUnlock && a.id == _access.target?.id,
   );
   bool _busy = false;
-  int _remoteConnectionCount = 0;
   String? _session;
   LibrarySettingsView? _library;
   SaveBlockKindView? _saveBlock;
@@ -178,7 +174,6 @@ class AppSettingsPageState extends State<AppSettingsPage> {
 
   void _readSettings() {
     _settings = appSettings();
-    _remoteConnectionCount = listConnections().length;
     _access = accessView();
     String? session;
     LibrarySettingsView? library;
@@ -461,8 +456,8 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                               child: Stack(
                                 fit: StackFit.expand,
                                 children: [
-                                  KWindowChrome.titlebarDragBand(context),
                                   _detail(ui, compact, detailOnly),
+                                  KWindowChrome.titlebarDragBand(context),
                                 ],
                               ),
                             ),
@@ -509,10 +504,6 @@ class AppSettingsPageState extends State<AppSettingsPage> {
         return '$name · $hist';
       case _Category.credentials:
         return _access.target?.keyFileName != null ? '主密码 · 密钥文件' : '主密码';
-      case _Category.remote:
-        return _remoteConnectionCount > 0
-            ? '已连接 $_remoteConnectionCount 个'
-            : (_settings.dropboxEnabled ? 'Dropbox 已开启' : '未连接');
       case _Category.diagnostics:
         final status = diagnosticStatus();
         if (!status.enabled) return '未开启';
@@ -550,7 +541,6 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                   ),
                 ),
                 const SizedBox(height: KSpace.lg),
-                _categoryGroup(ui, true, '远端存储', const [_Category.remote]),
                 if (_library case final library?) ...[
                   const SizedBox(height: KSpace.lg),
                   _categoryGroup(
@@ -703,7 +693,11 @@ class AppSettingsPageState extends State<AppSettingsPage> {
       children: [
         Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: pointerSidebar ? KSpace.rowGap : KSpace.sm,
+            horizontal: pointerSidebar
+                ? KSpace.rowGap
+                : compact
+                ? 0
+                : KSpace.sm,
             vertical: pointerSidebar ? KSpace.settingsGroupPadV : 0,
           ),
           child: Semantics(
@@ -716,7 +710,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: style.copyWith(fontWeight: KTypeTokens.semibold),
+                    style: style,
                   ),
                 ),
                 if (readOnly)
@@ -757,11 +751,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
       subtitle: compact ? _categorySummary(category) : null,
       drillIn: compact,
       glyph: category.glyph,
-      actionGlyph: category == _Category.history
-          ? Glyph.timer
-          : category == _Category.remote
-          ? Glyph.providerWebdav
-          : null,
+      actionGlyph: category == _Category.history ? Glyph.timer : null,
       iconFill: fill,
       iconInk: ink,
       selected: !compact && category == _selected,
@@ -773,7 +763,7 @@ class AppSettingsPageState extends State<AppSettingsPage> {
   Widget _detail(KUi ui, bool compact, bool showBack) {
     final chrome = KWindowChrome.directionalPaddingOf(context);
     final inset = compact ? KSpace.compactSettingsInset : KSpace.settingsInset;
-    final routeBack = !compact && Navigator.canPop(context);
+    final routeBack = Navigator.canPop(context);
     final contentPadding = EdgeInsetsDirectional.fromSTEB(
       inset + (compact ? chrome.start : 0),
       KSpace.xs,
@@ -787,123 +777,108 @@ class AppSettingsPageState extends State<AppSettingsPage> {
       alignment: AlignmentDirectional.topStart,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: KLayout.editorMax),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(
-                inset + (compact ? chrome.start : 0),
-                KWindowChrome.topBarSpacing(
-                  context,
-                  fallback: !compact && !ui.touch ? KSpace.rowGap : KSpace.xs,
+        child: KScrollUnderBar(
+          headerPadding: EdgeInsetsDirectional.fromSTEB(
+            inset + (compact ? chrome.start : 0),
+            KWindowChrome.topBarSpacing(
+              context,
+              fallback: !compact && !ui.touch ? KSpace.rowGap : KSpace.xs,
+            ),
+            inset + chrome.end,
+            KSpace.sm,
+          ),
+          header: KPageHeader(
+            compact: compact && showBack,
+            title: detailTitle,
+            titleKey: Key('settings-detail-${_selected.name}'),
+            titleFocusNode: _detailHeading,
+            leading: showBack
+                ? (compact
+                      ? KIconAction(
+                          key: const Key('settings-back'),
+                          label: '返回设置',
+                          glyph: Glyph.back,
+                          style: KIconActionStyle.liquidToolbar,
+                          focusNode: _backFocus,
+                          onPressed: _settingsBusy ? null : _returnToCategories,
+                        )
+                      : KButton(
+                          '返回设置',
+                          key: const Key('settings-back'),
+                          kind: KButtonKind.quiet,
+                          glyph: Glyph.back,
+                          focusNode: _backFocus,
+                          onPressed: _settingsBusy ? null : _returnToCategories,
+                        ))
+                : null,
+            trailing: routeBack
+                ? KIconAction(
+                    key: const Key('settings-return'),
+                    label: '关闭设置',
+                    glyph: Glyph.close,
+                    style: compact
+                        ? KIconActionStyle.liquidToolbar
+                        : KIconActionStyle.standard,
+                    onPressed: _leaveRoute,
+                  )
+                : null,
+          ),
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (_selected.section == null)
+                ListView(
+                  key: PageStorageKey(
+                    'settings-detail-scroll-${_selected.name}',
+                  ),
+                  primary: false,
+                  padding: contentPadding,
+                  children: [
+                    switch (_selected) {
+                      _Category.appearance => _appearance(ui, compact),
+                      _Category.security => _security(ui),
+                      _Category.clipboard => _clipboard(),
+                      _Category.autofill => AutofillSettings(
+                        host: widget.host,
+                        onBusyChanged: _applicationBusyChanged,
+                      ),
+                      _Category.diagnostics => DiagnosticsSettings(
+                        host: widget.host,
+                        onBusyChanged: _applicationBusyChanged,
+                      ),
+                      _ => throw StateError('Expected an application category'),
+                    },
+                  ],
                 ),
-                inset + chrome.end,
-                KSpace.sm,
-              ),
-              child: KPageHeader(
-                compact: compact && showBack,
-                title: detailTitle,
-                titleKey: Key('settings-detail-${_selected.name}'),
-                titleFocusNode: _detailHeading,
-                leading: showBack
-                    ? (compact
-                          ? KIconAction(
-                              key: const Key('settings-back'),
-                              label: '返回设置',
-                              glyph: Glyph.back,
-                              style: KIconActionStyle.liquidToolbar,
-                              focusNode: _backFocus,
-                              onPressed: _settingsBusy
-                                  ? null
-                                  : _returnToCategories,
-                            )
-                          : KButton(
-                              '返回设置',
-                              key: const Key('settings-back'),
-                              kind: KButtonKind.quiet,
-                              glyph: Glyph.back,
-                              focusNode: _backFocus,
-                              onPressed: _settingsBusy
-                                  ? null
-                                  : _returnToCategories,
-                            ))
-                    : null,
-                trailing: routeBack
-                    ? KIconAction(
-                        key: const Key('settings-return'),
-                        label: '关闭设置',
-                        glyph: Glyph.close,
-                        onPressed: _leaveRoute,
-                      )
-                    : null,
-              ),
-            ),
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (_selected.section == null)
-                    ListView(
-                      key: PageStorageKey(
-                        'settings-detail-scroll-${_selected.name}',
-                      ),
-                      primary: false,
-                      padding: contentPadding,
-                      children: [
-                        switch (_selected) {
-                          _Category.appearance => _appearance(ui, compact),
-                          _Category.security => _security(ui),
-                          _Category.clipboard => _clipboard(),
-                          _Category.remote => RemoteSettings(
-                            host: widget.host,
-                            onBusyChanged: _applicationBusyChanged,
-                          ),
-                          _Category.autofill => AutofillSettings(
-                            host: widget.host,
-                            onBusyChanged: _applicationBusyChanged,
-                          ),
-                          _Category.diagnostics => DiagnosticsSettings(
-                            host: widget.host,
-                            onBusyChanged: _applicationBusyChanged,
-                          ),
-                          _ => throw StateError(
-                            'Expected an application category',
-                          ),
-                        },
-                      ],
+              if (_librarySection case final section?)
+                Offstage(
+                  offstage: _selected.section == null,
+                  child: ExcludeFocus(
+                    excluding: _selected.section == null,
+                    child: LibrarySettingsDetail(
+                      compact: compact,
+                      contentPadding: contentPadding,
+                      key: _libraryKey,
+                      session: _session!,
+                      settings: _library!,
+                      section: section,
+                      active:
+                          _selected.section != null && (!compact || showBack),
+                      writable: _writable,
+                      saveBlock: _saveBlock,
+                      host: widget.host,
+                      fileName: _access.target!.fileName,
+                      keyFileName: _access.target!.keyFileName,
+                      onRefresh: _refresh,
+                      onOpenCredentials: () =>
+                          _openCategory(_Category.credentials),
+                      onBusyChanged: (busy) =>
+                          setState(() => _libraryBusy = busy),
                     ),
-                  if (_librarySection case final section?)
-                    Offstage(
-                      offstage: _selected.section == null,
-                      child: ExcludeFocus(
-                        excluding: _selected.section == null,
-                        child: LibrarySettingsDetail(
-                          compact: compact,
-                          contentPadding: contentPadding,
-                          key: _libraryKey,
-                          session: _session!,
-                          settings: _library!,
-                          section: section,
-                          active:
-                              _selected.section != null &&
-                              (!compact || showBack),
-                          writable: _writable,
-                          saveBlock: _saveBlock,
-                          host: widget.host,
-                          fileName: _access.target!.fileName,
-                          keyFileName: _access.target!.keyFileName,
-                          onRefresh: _refresh,
-                          onOpenCredentials: () =>
-                              _openCategory(_Category.credentials),
-                          onBusyChanged: (busy) =>
-                              setState(() => _libraryBusy = busy),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

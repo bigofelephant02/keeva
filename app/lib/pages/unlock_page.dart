@@ -140,6 +140,17 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   );
 
   void _open() => _send(AccessIntentKind.openFile);
+  bool get _canOpen => widget.onRemoteSources != null
+      ? !_busy
+      : _enabled(AccessIntentKind.openFile);
+  void _openSource() {
+    if (widget.onRemoteSources case final openPicker?) {
+      openPicker();
+    } else {
+      _open();
+    }
+  }
+
   void _forget(String id) => _send(AccessIntentKind.forgetRecent, id: id);
   void _unlock() {
     if (_action(AccessIntentKind.unlockWithPassword, _selected)?.enabled !=
@@ -297,7 +308,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
       ui.metrics.menuRow,
       ui.line(ui.type.control).ceilToDouble(),
     );
-    final actionsHeight = (widget.onRemoteSources != null ? 3 : 2) * action;
+    final actionsHeight = 2 * action;
     return 2 * KControlShared.menuInset + header + divider + actionsHeight;
   }
 
@@ -311,14 +322,13 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   String? _infoRef;
   final Map<String, FocusNode> _infoFocus = {};
 
-  /// H5 history-menu：可聚焦项（各库、打开本机、远端来源、新建）的焦点，按显示顺序。
+  /// H5 history-menu：可聚焦项（各库、打开、新建）的焦点，按显示顺序。
   final Map<String, FocusNode> _itemFocus = {};
   FocusNode _itemNode(String key) =>
       _itemFocus.putIfAbsent(key, () => FocusNode(debugLabel: key));
   List<FocusNode> get _menuOrder => [
     for (final v in _recent) _itemNode('recent-${v.id}'),
     _itemNode('open'),
-    if (widget.onRemoteSources != null) _itemNode('menu-open-remote'),
     _itemNode('create-menu'),
   ];
 
@@ -498,7 +508,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               kind: KButtonKind.primary,
               glyph: Glyph.folder,
               layout: KButtonLayout.form,
-              onPressed: _enabled(AccessIntentKind.openFile) ? _open : null,
+              onPressed: _canOpen ? _openSource : null,
             ),
             const SizedBox(height: KSpace.md),
             KButton(
@@ -509,17 +519,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               layout: KButtonLayout.form,
               onPressed: _busy ? null : _startCreate,
             ),
-            if (_recent.isEmpty && widget.onRemoteSources != null) ...[
-              const SizedBox(height: KSpace.md),
-              KButton(
-                '打开远端密码库…',
-                key: const Key('open-remote'),
-                kind: KButtonKind.quiet,
-                glyph: Glyph.providerWebdav,
-                layout: KButtonLayout.form,
-                onPressed: _busy ? null : widget.onRemoteSources,
-              ),
-            ],
           ] else if (current.unavailable) ...[
             const SizedBox(height: KSpace.md),
             _vaultMenu(context, current),
@@ -794,11 +793,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             },
             onOpenFile: () {
               close();
-              _open();
-            },
-            onOpenRemote: () {
-              close();
-              widget.onRemoteSources?.call();
+              _openSource();
             },
             onCreateVault: () {
               close();
@@ -844,7 +839,6 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     required VoidCallback closeMenu,
     required ValueChanged<String> onSelectVault,
     required VoidCallback onOpenFile,
-    required VoidCallback onOpenRemote,
     required VoidCallback onCreateVault,
     required void Function(BuildContext anchor, VaultSummary v) onInfo,
   }) => Column(
@@ -928,20 +922,9 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         key: const Key('open'),
         focusNode: _itemNode('open'),
         leading: const GlyphIcon(Glyph.folder),
-        label: '打开本机密码库…',
-        onPressed: _enabled(AccessIntentKind.openFile) ? onOpenFile : null,
+        label: '打开密码库…',
+        onPressed: _canOpen ? onOpenFile : null,
       ),
-      if (widget.onRemoteSources != null)
-        KMenuRow(
-          key: const Key('menu-open-remote'),
-          focusNode: _itemNode('menu-open-remote'),
-          leading: GlyphIcon(
-            Glyph.providerWebdav,
-            color: ui.colors.onSurfaceVariant,
-          ),
-          label: '打开远端密码库…',
-          onPressed: _busy ? null : onOpenRemote,
-        ),
       KMenuRow(
         key: const Key('create-menu'),
         focusNode: _itemNode('create-menu'),
@@ -987,8 +970,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               useMenuHeadingKey: true,
               closeMenu: _menu.close,
               onSelectVault: _choose,
-              onOpenFile: _open,
-              onOpenRemote: () => widget.onRemoteSources?.call(),
+              onOpenFile: _openSource,
               onCreateVault: _startCreate,
               onInfo: _toggleInfo,
             ),

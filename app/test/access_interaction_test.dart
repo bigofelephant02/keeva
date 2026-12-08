@@ -416,7 +416,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.created, isEmpty);
     expect(tester.getRect(name), fieldBefore);
-    expect(tester.getRect(submit), submitBefore);
+    expect(tester.getRect(submit).top, greaterThan(submitBefore.top));
+    expect(submit.hitTestable(), findsOneWidget);
     final nameError = tester.getRect(find.text('请输入库名。'));
     final locationLabel = tester.getRect(find.text('存储位置'));
     final confirmError = tester.getRect(find.text('两次输入的主密码不同。'));
@@ -425,6 +426,37 @@ void main() {
     expect(
       keyFile.top - confirmError.bottom,
       closeTo(locationLabel.top - nameError.bottom, 1),
+    );
+  });
+
+  testWidgets('新建密码库字段紧凑无多余校验空白并采用统一字段间距', (tester) async {
+    await pump(tester, const []);
+    await tester.tap(find.byKey(const Key('create')));
+    await tester.pumpAndSettle();
+    final nameGroup = tester.getRect(
+      find.ancestor(
+        of: find.byKey(const Key('create-name')),
+        matching: find.byType(KField),
+      ),
+    );
+    final location = tester.getRect(find.byType(KCreateLocationField));
+    final passwordGroup = tester.getRect(
+      find.ancestor(
+        of: find.byKey(const Key('create-password')),
+        matching: find.byType(KField),
+      ),
+    );
+    final confirmGroup = tester.getRect(
+      find.ancestor(
+        of: find.byKey(const Key('create-confirm')),
+        matching: find.byType(KField),
+      ),
+    );
+    expect(location.top - nameGroup.bottom, closeTo(KSpace.fieldGap, 1));
+    expect(passwordGroup.top - location.bottom, closeTo(KSpace.fieldGap, 1));
+    expect(
+      confirmGroup.top - passwordGroup.bottom,
+      closeTo(KSpace.fieldGap, 1),
     );
   });
 

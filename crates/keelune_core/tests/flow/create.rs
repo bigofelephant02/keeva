@@ -498,7 +498,7 @@ fn dropbox_create_fixture() -> (Fixture, support::FakeHttp, String) {
     let mut fixture = Fixture::new();
     let settings = fixture
         .core
-        .set_dropbox_support(true, Some("synthetic-client-id"))
+        .set_custom_dropbox_app_key(Some("synthetic-client-id"))
         .unwrap();
     fixture.run(settings);
     let auth = fixture.core.begin_dropbox_auth().unwrap();
@@ -999,7 +999,7 @@ fn disabling_dropbox_revokes_creation_at_local_key_and_remote_http_stages() {
                 }
             }
         };
-        let disabled = fixture.core.set_dropbox_support(false, None).unwrap();
+        let disabled = fixture.core.set_custom_dropbox_app_key(None).unwrap();
         fixture.run(disabled);
         let events = http.drive(&fixture.core, &mut fixture.platform, pending, 300);
         assert!(
@@ -1035,7 +1035,7 @@ fn claimed_dropbox_refresh_remains_owned_after_disable_and_lock_until_its_late_s
         panic!("refresh must persist before retrying the upload");
     };
     assert!(fixture.core.claim_effect(*token));
-    let disabled = fixture.core.set_dropbox_support(false, None).unwrap();
+    let disabled = fixture.core.set_custom_dropbox_app_key(None).unwrap();
     fixture.run(disabled);
     fixture.run(fixture.core.lock());
     assert!(

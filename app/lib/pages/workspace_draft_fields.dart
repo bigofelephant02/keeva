@@ -57,12 +57,13 @@ class _DraftText extends StatefulWidget {
     this.readOnly = false,
     this.invalid = false,
     this.title = false,
+    this.showHint = false,
     this.trailing,
   });
 
   final Object identity;
   final String accepted, label;
-  final bool sensitive, obscure, grow, readOnly, invalid, title;
+  final bool sensitive, obscure, grow, readOnly, invalid, title, showHint;
   final bool Function(String, BigInt) onInput;
   final void Function(Object, bool) unaccepted;
   final BigInt Function() nextEditGroup;
@@ -181,7 +182,7 @@ class _DraftTextState extends State<_DraftText> {
     grow: widget.grow,
     inlineTextRole: widget.title ? _workspaceTitleRole(KUi.of(context)) : null,
     semanticLabel: widget.label,
-    hint: widget.label,
+    hint: widget.showHint ? widget.label : null,
     error: _rejected || widget.invalid,
     trailing: widget.trailing,
     contextMenuBuilder: _contextMenu,
@@ -221,22 +222,18 @@ class _DraftFieldRow extends StatelessWidget {
     final label = _fieldLabel(name);
     final secret = field.isProtected || name == 'Password';
     final compact = MediaQuery.sizeOf(context).width < KBreakpoint.medium;
-    final badgeSize = compact
-        ? KIconSize.fieldMarkCompact
-        : KIconSize.fieldMark;
-    final inputInset = field.fixedName
-        ? ui.metrics.fieldPadH + KStroke.border
-        : 0.0;
     final fieldName = field.fixedName
         ? Text(
             label,
-            style: ui
-                .style(ui.type.fieldLabel, color: ui.colors.onSurfaceVariant)
-                .copyWith(fontWeight: KTypeTokens.medium),
+            style: ui.style(
+              ui.type.fieldLabel,
+              color: ui.colors.onSurfaceVariant,
+            ),
           )
         : _DraftText(
             identity: (identity, true),
             label: '字段名称',
+            showHint: true,
             accepted: name,
             readOnly: readOnly,
             unaccepted: onLocalInput,
@@ -265,12 +262,10 @@ class _DraftFieldRow extends StatelessWidget {
                 child: compactCustom
                     ? Text(
                         '自定义字段',
-                        style: ui
-                            .style(
-                              ui.type.fieldLabel,
-                              color: ui.colors.onSurfaceVariant,
-                            )
-                            .copyWith(fontWeight: KTypeTokens.medium),
+                        style: ui.style(
+                          ui.type.fieldLabel,
+                          color: ui.colors.onSurfaceVariant,
+                        ),
                       )
                     : fieldName,
               ),
@@ -353,16 +348,7 @@ class _DraftFieldRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: KSpace.xs,
-        children: [
-          header,
-          if (compactCustom) fieldName,
-          Padding(
-            padding: EdgeInsetsDirectional.only(
-              start: compactCustom ? 0 : badgeSize + KSpace.sm - inputInset,
-            ),
-            child: input,
-          ),
-        ],
+        children: [header, if (compactCustom) fieldName, input],
       ),
     );
   }

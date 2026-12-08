@@ -66,7 +66,7 @@ fn kdbx_excessive_aes_bytes() -> Vec<u8> {
         .position(|w| w == marker)
         .expect("AES rounds field")
         + marker.len();
-    bytes[at..at + 8].copy_from_slice(&(25_000_000u64).to_le_bytes());
+    bytes[at..at + 8].copy_from_slice(&(500_000_001u64).to_le_bytes());
     bytes
 }
 

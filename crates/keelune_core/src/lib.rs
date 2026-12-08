@@ -43,8 +43,9 @@ pub use keelune_platform::{
 };
 pub use recent::{MAX_RECENT_VAULTS, UnavailableReason};
 pub use remote::{
-    ConnectionSummary, CoreConfig, RemoteError, RemoteVersion, SourceMode, SourceRead,
-    SourceSelection, VaultSource, VaultSourceKind,
+    BUILTIN_DROPBOX_CLIENT_ID, ConnectionSummary, CoreConfig, RemoteError, RemoteVersion,
+    SourceMode, SourceRead, SourceSelection, VaultSource, VaultSourceKind,
+    sanitize_dropbox_app_key,
 };
 pub use session::access::{
     AccessAction, AccessActionKind, AccessIntent, AccessIssue, AccessIssueKind, AccessPhase,

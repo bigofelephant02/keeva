@@ -55,21 +55,20 @@ extension on _WorkspaceState {
             if (chrome.top > 0)
               SizedBox(height: chrome.top, child: const KWindowDragArea()),
             Expanded(
-              child: Padding(
-                padding: EdgeInsetsDirectional.fromSTEB(
+              child: KScrollUnderBar(
+                headerPadding: EdgeInsetsDirectional.fromSTEB(
                   horizontal + (compact ? chrome.start : 0),
                   KWindowChrome.topBarSpacing(context) - chrome.top,
                   horizontal + (single ? chrome.end : 0),
-                  hasFooter ? KSpace.md + chrome.bottom : 0,
+                  KSpace.sm,
                 ),
-                child: Column(
+                header: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     ConstrainedBox(
                       key: const Key('workspace-list-heading'),
-                      constraints: BoxConstraints(
-                        minHeight: ui.metrics.settingsRow,
-                      ),
+                      constraints: BoxConstraints(minHeight: ui.actionExtent),
                       child: Row(
                         spacing: KSpace.sm,
                         children: [
@@ -253,6 +252,7 @@ extension on _WorkspaceState {
                         KOptionMenu<BrowseOrderView>(
                           alignEnd: true,
                           outerWidth: KPopover.sortWidth,
+                          sheetTitle: '排序方式',
                           value: _order,
                           options: {
                             for (final order in BrowseOrderView.values)
@@ -287,220 +287,235 @@ extension on _WorkspaceState {
                         ),
                       ],
                     ),
-                    const SizedBox(height: KSpace.sm),
-                    Expanded(
-                      child: empty
-                          ? _WorkspaceMessage(
-                              message,
-                              retry: _error != null ? _retry : null,
-                            )
-                          : ListView.separated(
-                              key: PageStorageKey(_scope),
-                              controller: _listScroll,
-                              padding: EdgeInsets.only(
-                                bottom: hasFooter
-                                    ? KSpace.sm
-                                    : (compact && _canWrite && !_inRecycle
-                                              ? KSpace.fabClearance
-                                              : KSpace.sm) +
-                                          chrome.bottom,
-                              ),
-                              keyboardDismissBehavior:
-                                  ScrollViewKeyboardDismissBehavior.onDrag,
-                              itemCount:
-                                  page.groups.length + page.entries.length,
-                              separatorBuilder: (context, index) {
-                                final offset = index - page.groups.length;
-                                final before = offset < 0
-                                    ? null
-                                    : page.entries[offset];
-                                final after = offset + 1 < 0
-                                    ? null
-                                    : page.entries[offset + 1];
-                                if (showSections &&
-                                    after != null &&
-                                    (before == null ||
-                                        _section(before) != _section(after))) {
-                                  return const SizedBox(height: KSpace.sm);
-                                }
-                                final selected = _selected?.id;
-                                if (selected != null &&
-                                    (before?.id == selected ||
-                                        after?.id == selected)) {
-                                  return const SizedBox(height: KStroke.border);
-                                }
-                                return Divider(
-                                  height: KStroke.border,
-                                  thickness: KStroke.border,
-                                  indent:
-                                      KSpace.sm +
-                                      KIconSize.listBadge +
-                                      KSpace.rowGap,
-                                  endIndent: KSpace.sm,
-                                  color: c.outline,
-                                );
-                              },
-                              itemBuilder: (context, index) {
-                                if (index < page.groups.length) {
-                                  final g = page.groups[index];
-                                  final row = _WorkspaceItem(
-                                    key: Key('workspace-child-${g.id}'),
-                                    compactGroup: compact,
-                                    title: g.name,
-                                    leading: _WorkspaceBadge(
-                                      icon: const IdentityGlyphIcon(
-                                        IdentityGlyph.folder,
-                                      ),
-                                      fill: c.tealC,
-                                      ink: c.onTealC,
-                                    ),
-                                    trailing: RotatedBox(
-                                      quarterTurns: 3,
-                                      child: GlyphIcon(
-                                        Glyph.chevron,
-                                        size: KIconSize.sm,
-                                        color: c.onSurfaceVariant,
-                                      ),
-                                    ),
-                                    onTap: () => _navigate(
-                                      BrowseScopeView(
-                                        kind: ScopeKindView.group,
-                                        value: g.id,
-                                      ),
-                                      drill: true,
-                                    ),
+                  ],
+                ),
+                body: Padding(
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    horizontal + (compact ? chrome.start : 0),
+                    0,
+                    horizontal + (single ? chrome.end : 0),
+                    hasFooter ? KSpace.md + chrome.bottom : 0,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: empty
+                            ? _WorkspaceMessage(
+                                message,
+                                retry: _error != null ? _retry : null,
+                              )
+                            : ListView.separated(
+                                key: PageStorageKey(_scope),
+                                controller: _listScroll,
+                                padding: EdgeInsets.only(
+                                  bottom: hasFooter
+                                      ? KSpace.sm
+                                      : (compact && _canWrite && !_inRecycle
+                                                ? KSpace.fabClearance
+                                                : KSpace.sm) +
+                                            chrome.bottom,
+                                ),
+                                keyboardDismissBehavior:
+                                    ScrollViewKeyboardDismissBehavior.onDrag,
+                                itemCount:
+                                    page.groups.length + page.entries.length,
+                                separatorBuilder: (context, index) {
+                                  final offset = index - page.groups.length;
+                                  final before = offset < 0
+                                      ? null
+                                      : page.entries[offset];
+                                  final after = offset + 1 < 0
+                                      ? null
+                                      : page.entries[offset + 1];
+                                  if (showSections &&
+                                      after != null &&
+                                      (before == null ||
+                                          _section(before) !=
+                                              _section(after))) {
+                                    return const SizedBox(height: KSpace.sm);
+                                  }
+                                  final selected = _selected?.id;
+                                  if (selected != null &&
+                                      (before?.id == selected ||
+                                          after?.id == selected)) {
+                                    return const SizedBox(
+                                      height: KStroke.border,
+                                    );
+                                  }
+                                  return Divider(
+                                    height: KStroke.border,
+                                    thickness: KStroke.border,
+                                    indent:
+                                        KSpace.sm +
+                                        KIconSize.listBadge +
+                                        KSpace.rowGap,
+                                    endIndent: KSpace.sm,
+                                    color: c.outline,
                                   );
-                                  return _canWrite && !ui.touch
-                                      ? _GroupStructureMenu(
+                                },
+                                itemBuilder: (context, index) {
+                                  if (index < page.groups.length) {
+                                    final g = page.groups[index];
+                                    final row = _WorkspaceItem(
+                                      key: Key('workspace-child-${g.id}'),
+                                      compactGroup: compact,
+                                      title: g.name,
+                                      leading: _WorkspaceBadge(
+                                        icon: const IdentityGlyphIcon(
+                                          IdentityGlyph.folder,
+                                        ),
+                                        fill: c.tealC,
+                                        ink: c.onTealC,
+                                      ),
+                                      trailing: RotatedBox(
+                                        quarterTurns: 3,
+                                        child: GlyphIcon(
+                                          Glyph.chevron,
+                                          size: KIconSize.sm,
+                                          color: c.onSurfaceVariant,
+                                        ),
+                                      ),
+                                      onTap: () => _navigate(
+                                        BrowseScopeView(
+                                          kind: ScopeKindView.group,
+                                          value: g.id,
+                                        ),
+                                        drill: true,
+                                      ),
+                                    );
+                                    return _canWrite && !ui.touch
+                                        ? _GroupStructureMenu(
+                                            recycleEnabled: _publishedSettings
+                                                ?.recycleEnabled,
+                                            key: ValueKey((
+                                              g.id,
+                                              _scope,
+                                              query,
+                                              _readerRefresh,
+                                            )),
+                                            group: g.id,
+                                            name: g.name,
+                                            recycled: _inRecycle,
+                                            onOpen: _openStructure,
+                                            child: row,
+                                          )
+                                        : row;
+                                  }
+                                  final offset = index - page.groups.length;
+                                  final entry = page.entries[offset];
+                                  final title = entry.title ?? '（无标题）';
+                                  final section = showSections
+                                      ? _section(entry)
+                                      : null;
+                                  final selected = _selected?.id == entry.id;
+                                  final row = _WorkspaceItem(
+                                    key: Key('entry-${entry.id}'),
+                                    title: title,
+                                    subtitle: entry.safeNote
+                                        ? null
+                                        : entry.username,
+                                    group: query.isEmpty || entry.safeNote
+                                        ? null
+                                        : entry.groupName,
+                                    selected: selected,
+                                    leading: _EntryBadge(
+                                      entry: entry,
+                                      visibleTitle: entry.title,
+                                      session: _start!.session,
+                                      compact: compact,
+                                      selected: selected,
+                                    ),
+                                    favorite: entry.favorite,
+                                    onTap: () => _select(entry),
+                                  );
+                                  return Column(
+                                    key: entry.id == _savedEntryId
+                                        ? _savedEntryKey
+                                        : null,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      if (section != null &&
+                                          (offset == 0 ||
+                                              _section(
+                                                    page.entries[offset - 1],
+                                                  ) !=
+                                                  section))
+                                        Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            KSpace.sm,
+                                            KSpace.md,
+                                            0,
+                                            KSpace.xs,
+                                          ),
+                                          child: Text(
+                                            section,
+                                            key: ValueKey(
+                                              'workspace-section-$section',
+                                            ),
+                                            style: ui.style(
+                                              KTypeTokens.workspaceListSection,
+                                              color: c.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ),
+                                      if (_canWrite && !ui.touch)
+                                        _EntryStructureMenu(
                                           recycleEnabled: _publishedSettings
                                               ?.recycleEnabled,
                                           key: ValueKey((
-                                            g.id,
+                                            entry.id,
                                             _scope,
                                             query,
                                             _readerRefresh,
                                           )),
-                                          group: g.id,
-                                          name: g.name,
-                                          recycled: _inRecycle,
+                                          entry: entry,
                                           onOpen: _openStructure,
                                           child: row,
                                         )
-                                      : row;
-                                }
-                                final offset = index - page.groups.length;
-                                final entry = page.entries[offset];
-                                final title = entry.title ?? '（无标题）';
-                                final section = showSections
-                                    ? _section(entry)
-                                    : null;
-                                final selected = _selected?.id == entry.id;
-                                final row = _WorkspaceItem(
-                                  key: Key('entry-${entry.id}'),
-                                  title: title,
-                                  subtitle: entry.safeNote
-                                      ? null
-                                      : entry.username,
-                                  group: query.isEmpty || entry.safeNote
-                                      ? null
-                                      : entry.groupName,
-                                  selected: selected,
-                                  leading: _EntryBadge(
-                                    entry: entry,
-                                    visibleTitle: entry.title,
-                                    session: _start!.session,
-                                    compact: compact,
-                                    selected: selected,
+                                      else
+                                        row,
+                                    ],
+                                  );
+                                },
+                              ),
+                      ),
+                      if (hasFooter) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(top: KSpace.sm),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: KSpace.sm,
                                   ),
-                                  favorite: entry.favorite,
-                                  onTap: () => _select(entry),
-                                );
-                                return Column(
-                                  key: entry.id == _savedEntryId
-                                      ? _savedEntryKey
-                                      : null,
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    if (section != null &&
-                                        (offset == 0 ||
-                                            _section(
-                                                  page.entries[offset - 1],
-                                                ) !=
-                                                section))
-                                      Padding(
-                                        padding: const EdgeInsets.fromLTRB(
-                                          KSpace.sm,
-                                          KSpace.md,
-                                          0,
-                                          KSpace.xs,
+                                  child: Text(
+                                    [
+                                      if (page.groups.isNotEmpty)
+                                        '${page.groups.length} 个分组',
+                                      '${page.total} 个条目',
+                                    ].join(' · '),
+                                    style: ui
+                                        .style(
+                                          ui.type.caption,
+                                          color: c.onSurfaceVariant,
+                                        )
+                                        .copyWith(
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
                                         ),
-                                        child: Text(
-                                          section,
-                                          key: ValueKey(
-                                            'workspace-section-$section',
-                                          ),
-                                          style: ui.style(
-                                            KTypeTokens.workspaceListSection,
-                                            color: c.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ),
-                                    if (_canWrite && !ui.touch)
-                                      _EntryStructureMenu(
-                                        recycleEnabled:
-                                            _publishedSettings?.recycleEnabled,
-                                        key: ValueKey((
-                                          entry.id,
-                                          _scope,
-                                          query,
-                                          _readerRefresh,
-                                        )),
-                                        entry: entry,
-                                        onOpen: _openStructure,
-                                        child: row,
-                                      )
-                                    else
-                                      row,
-                                  ],
-                                );
-                              },
-                            ),
-                    ),
-                    if (hasFooter) ...[
-                      Padding(
-                        padding: const EdgeInsets.only(top: KSpace.sm),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: KSpace.sm,
-                                ),
-                                child: Text(
-                                  [
-                                    if (page.groups.isNotEmpty)
-                                      '${page.groups.length} 个分组',
-                                    '${page.total} 个条目',
-                                  ].join(' · '),
-                                  style: ui
-                                      .style(
-                                        ui.type.caption,
-                                        color: c.onSurfaceVariant,
-                                      )
-                                      .copyWith(
-                                        fontFeatures: const [
-                                          FontFeature.tabularFigures(),
-                                        ],
-                                      ),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
