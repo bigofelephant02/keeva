@@ -1092,3 +1092,98 @@ fn protected_storage_update_failure_preserves_the_unlocked_session_and_durable_p
             .is_empty()
     );
 }
+
+#[test]
+fn local_open_admits_mainstream_client_calibrated_kdf_headers() {
+    use keelune_core::KdfKind;
+
+    const KDBX41_PREFIX: [u8; 12] = [
+        0x03, 0xd9, 0xa2, 0x9a, 0x67, 0xfb, 0x4b, 0xb5, 0x01, 0x00, 0x04, 0x00,
+    ];
+    const AES4: [u8; 16] = [
+        0x7c, 0x02, 0xbb, 0x82, 0x79, 0xa7, 0x4a, 0xc0, 0x92, 0x7d, 0x11, 0x4a, 0x00, 0x64, 0x82,
+        0x38,
+    ];
+    const ARGON2D: [u8; 16] = [
+        0xef, 0x63, 0x6d, 0xdf, 0x8c, 0x29, 0x44, 0x4b, 0x91, 0xf7, 0xa9, 0xa4, 0x03, 0xe3, 0x0a,
+        0x0c,
+    ];
+    const ARGON2ID: [u8; 16] = [
+        0x9e, 0x29, 0x8b, 0x19, 0x56, 0xdb, 0x47, 0x73, 0xb2, 0x3d, 0xfc, 0x3e, 0xc6, 0xf0, 0xa1,
+        0xe6,
+    ];
+    const MIB: u64 = 1024 * 1024;
+
+    fn dict_item(out: &mut Vec<u8>, kind: u8, key: &str, value: &[u8]) {
+        out.push(kind);
+        out.extend_from_slice(&(key.len() as u32).to_le_bytes());
+        out.extend_from_slice(key.as_bytes());
+        out.extend_from_slice(&(value.len() as u32).to_le_bytes());
+        out.extend_from_slice(value);
+    }
+
+    fn header_field(out: &mut Vec<u8>, kind: u8, value: &[u8]) {
+        out.push(kind);
+        out.extend_from_slice(&(value.len() as u32).to_le_bytes());
+        out.extend_from_slice(value);
+    }
+
+    fn synthetic_header_only_vault(
+        uuid: &[u8; 16],
+        memory: u64,
+        iterations: u64,
+        lanes: u32,
+    ) -> Vec<u8> {
+        let mut kdf = vec![0, 1];
+        dict_item(&mut kdf, 0x42, "$UUID", uuid);
+        dict_item(&mut kdf, 0x42, "S", &[0; 32]);
+        if uuid == &AES4 {
+            dict_item(&mut kdf, 0x05, "R", &iterations.to_le_bytes());
+        } else {
+            dict_item(&mut kdf, 0x05, "M", &memory.to_le_bytes());
+            dict_item(&mut kdf, 0x05, "I", &iterations.to_le_bytes());
+            dict_item(&mut kdf, 0x04, "P", &lanes.to_le_bytes());
+            dict_item(&mut kdf, 0x04, "V", &0x13u32.to_le_bytes());
+        }
+        kdf.push(0);
+
+        let mut out = KDBX41_PREFIX.to_vec();
+        header_field(&mut out, 2, &[0; 16]);
+        header_field(&mut out, 3, &[0; 4]);
+        header_field(&mut out, 4, &[0; 32]);
+        header_field(&mut out, 7, &[0; 16]);
+        header_field(&mut out, 11, &kdf);
+        header_field(&mut out, 0, &[13, 10, 13, 10]);
+        out.extend_from_slice(&[0; 64]);
+        out
+    }
+
+    let f = Fixture::new();
+    let c = f.start();
+    for (idx, (uuid, memory, iterations, lanes, expected_kdf)) in [
+        (&ARGON2ID, 64 * MIB, 150, 12, KdfKind::Argon2id),
+        (&ARGON2ID, 16 * MIB, 350, 4, KdfKind::Argon2id),
+        (&ARGON2D, MIB, 2500, 2, KdfKind::Argon2d),
+        (&ARGON2ID, 1024 * MIB, 16, 16, KdfKind::Argon2id),
+        (&AES4, 0, 150_000_000, 0, KdfKind::AesKdf),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let name = format!("calibrated-{idx}.kdbx");
+        fs::write(
+            f.dir.join(&name),
+            synthetic_header_only_vault(uuid, memory, iterations, lanes),
+        )
+        .unwrap();
+        let reply = f.selected(&c, c.submit_access(AccessIntent::OpenFile), &name);
+        f.read(&c, reply, &name, &format!("id-{idx}"));
+        let view = c.access_view();
+        assert_eq!(
+            view.issue, None,
+            "preset {idx} must not fail preflight with ResourceLimit"
+        );
+        assert_eq!(view.phase, AccessPhase::Locked);
+        assert_eq!(view.target.unwrap().kdf, Some(expected_kdf));
+    }
+}

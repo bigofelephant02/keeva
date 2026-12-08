@@ -4,17 +4,18 @@
 use super::{CoreError, KdfKind};
 use std::collections::BTreeMap;
 
-const MAX_HEADER_BYTES: usize = 64 * 1024;
+const MAX_HEADER_BYTES: usize = 256 * 1024;
 const MAX_HEADER_FIELDS: usize = 64;
-const MAX_DICTIONARY_ENTRIES: usize = 64;
-const MAX_KEY_BYTES: usize = 128;
-// KeePassXC's minimum 100 ms calibration exceeds 10M rounds on current Macs.
-// Keep a finite work bound while admitting ordinary independently made vaults.
-const MAX_AES_ROUNDS: u64 = 20_000_000;
-const MAX_ARGON_MEMORY: u64 = 256 * 1024 * 1024;
-const MAX_ARGON_ITERATIONS: u64 = 100;
-const MAX_ARGON_LANES: u32 = 8;
-const MAX_ARGON_WORK: u64 = 8 * 1024 * 1024 * 1024; // memory bytes * iterations
+const MAX_DICTIONARY_ENTRIES: usize = 256;
+const MAX_KEY_BYTES: usize = 256;
+// Hardware-calibrated 1s KDFs on modern desktop and mobile KeePass clients reach
+// hundreds of millions of AES rounds, multi-core Argon2 lanes, thousands of low-memory
+// iterations, or 1 GiB Argon2 memory. Keep finite work bounds within keepass u32 casts.
+const MAX_AES_ROUNDS: u64 = 500_000_000;
+const MAX_ARGON_MEMORY: u64 = 1024 * 1024 * 1024;
+const MAX_ARGON_ITERATIONS: u64 = 10_000;
+const MAX_ARGON_LANES: u32 = 64;
+const MAX_ARGON_WORK: u64 = 32 * 1024 * 1024 * 1024; // memory bytes * iterations
 
 const AES3: &[u8] = &[
     0xc9, 0xd9, 0xf3, 0x9a, 0x62, 0x8a, 0x44, 0x60, 0xbf, 0x74, 0x0d, 0x08, 0xc1, 0x8a, 0x4f, 0xea,
@@ -251,6 +252,45 @@ mod tests {
         assert_eq!(kind(ARGON2ID, MAX_ARGON_MEMORY, 4, 8), KdfKind::Argon2id);
     }
 
+    #[test]
+    fn mainstream_client_calibrated_kdfs_and_public_custom_data_pass_preflight() {
+        const MIB: u64 = 1024 * 1024;
+        for (uuid, memory, iterations, lanes, expected) in [
+            // 1.0s benchmark on modern Mac/PC (KeePassXC / Strongbox).
+            (ARGON2ID, 64 * MIB, 150, 12, KdfKind::Argon2id),
+            // Mobile-tuned memory with 1.0s delay (KeePassDX / Strongbox iOS).
+            (ARGON2ID, 16 * MIB, 350, 4, KdfKind::Argon2id),
+            // Keepass2Android 1 MiB + 1s delay.
+            (ARGON2D, MIB, 2500, 2, KdfKind::Argon2d),
+            // High-security desktop slider preset (1 GiB, 16 iterations, 16 lanes).
+            (ARGON2ID, 1024 * MIB, 16, 16, KdfKind::Argon2id),
+            // 1.0s hardware AES benchmark on modern Mac/PC (KeePass 2 / KeePassXC).
+            (AES3, 0, 150_000_000, 0, KdfKind::AesKdf),
+            (AES4, 0, 150_000_000, 0, KdfKind::AesKdf),
+        ] {
+            assert_eq!(
+                inspect_kind(&header(&kdf(uuid, memory, iterations, lanes))),
+                Ok(expected)
+            );
+        }
+
+        let mut public_custom = vec![0, 1];
+        for n in 0..128 {
+            item(
+                &mut public_custom,
+                0x42,
+                &format!("synthetic-plugin-key-{n:03}-{}", "k".repeat(160)),
+                &[0; 512],
+            );
+        }
+        public_custom.push(0);
+        let mut with_public_custom = header(&kdf(ARGON2ID, 64 * MIB, 150, 12));
+        let mut extra = vec![];
+        field(&mut extra, 12, &public_custom);
+        with_public_custom.splice(12..12, extra);
+        assert_eq!(inspect_kind(&with_public_custom), Ok(KdfKind::Argon2id));
+    }
+
     fn kdf(uuid: &[u8], memory: u64, iterations: u64, lanes: u32) -> Vec<u8> {
         let mut out = vec![0, 1];
         item(&mut out, 0x42, "$UUID", uuid);
@@ -298,13 +338,31 @@ mod tests {
             }
         }
         for uuid in [ARGON2D, ARGON2ID] {
-            assert_eq!(check(&header(&kdf(uuid, MAX_ARGON_MEMORY, 4, 8))), Ok(()));
+            assert_eq!(
+                check(&header(&kdf(
+                    uuid,
+                    MAX_ARGON_MEMORY,
+                    MAX_ARGON_WORK / MAX_ARGON_MEMORY,
+                    MAX_ARGON_LANES,
+                ))),
+                Ok(())
+            );
+            assert_eq!(
+                check(&header(&kdf(uuid, 64 * 1024, MAX_ARGON_ITERATIONS, 1))),
+                Ok(())
+            );
             for (memory, iterations, lanes) in [
                 (MAX_ARGON_MEMORY + 1024, 1, 1),
                 (u64::MAX, 1, 1),
+                (64 * 1024, MAX_ARGON_ITERATIONS + 1, 1),
                 (64 * 1024, u64::MAX, 1),
+                (
+                    u64::from(MAX_ARGON_LANES + 1) * 8 * 1024,
+                    1,
+                    MAX_ARGON_LANES + 1,
+                ),
                 (64 * 1024, 1, u32::MAX),
-                (MAX_ARGON_MEMORY, 33, 1),
+                (MAX_ARGON_MEMORY, (MAX_ARGON_WORK / MAX_ARGON_MEMORY) + 1, 1),
             ] {
                 assert_eq!(
                     check(&header(&kdf(uuid, memory, iterations, lanes))),
