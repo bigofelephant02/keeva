@@ -58,54 +58,100 @@ class VaultInfoPanel extends StatelessWidget {
       KTypeTokens.infoLabel,
       color: colors.onSurfaceVariant,
     );
-    // KButton 已内置此间距。字段正文与 Finder 图标共用阅读轴。
-    final fieldPadding = EdgeInsets.symmetric(
-      horizontal: ui.metrics.buttonPadH,
-      vertical: KSpace.sm,
-    );
+    final valueStyle = ui.style(KTypeTokens.infoValue);
     final divider = Divider(
       height: KStroke.border,
       thickness: KStroke.border,
       color: colors.outline,
     );
 
-    Widget field(String label, String value) => Padding(
-      padding: fieldPadding,
-      child: Column(
+    Widget textRow(String label, String value) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: KSpace.sm),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: KSpace.md,
         children: [
-          Text(label, style: muted),
-          const SizedBox(height: KSpace.xs),
-          Text(value, style: ui.style(KTypeTokens.infoValue)),
+          Padding(
+            padding: const EdgeInsets.only(top: KStroke.border),
+            child: Text(label, style: muted),
+          ),
+          Expanded(
+            child: Text(value, textAlign: TextAlign.end, style: valueStyle),
+          ),
         ],
       ),
     );
 
-    final version = minor == null
-        ? Text(
-            '未知',
-            key: const Key('vault-info-version-unknown'),
-            style: ui.style(
-              KTypeTokens.infoValue,
-              color: colors.onSurfaceVariant,
+    Widget widgetRow(String label, Widget trailing) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: KSpace.sm),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        spacing: KSpace.md,
+        children: [
+          Text(label, style: muted),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: trailing,
             ),
-          )
-        : Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: KControlShared.chipPadH,
-              vertical: KControlShared.chipPadV,
-            ),
-            decoration: BoxDecoration(
-              color: colors.tealC,
-              borderRadius: BorderRadius.circular(KRadius.chip),
-            ),
-            child: Text(
-              'KDBX 4.$minor',
-              style: ui
-                  .style(KTypeTokens.infoValue, color: colors.onTealC)
-                  .copyWith(fontWeight: KTypeTokens.semibold),
-            ),
+          ),
+        ],
+      ),
+    );
+
+    final version = Text(
+      minor == null ? '未知' : 'KDBX 4.$minor',
+      key: minor == null ? const Key('vault-info-version-unknown') : null,
+      textAlign: TextAlign.end,
+      style: minor == null
+          ? ui.style(KTypeTokens.infoValue, color: colors.onSurfaceVariant)
+          : valueStyle,
+    );
+
+    Widget? remoteSourceValue() {
+      switch (vault.sourceKind) {
+        case VaultSourceKindView.local:
+          return null;
+        case VaultSourceKindView.dropbox:
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: KSpace.xs,
+            children: [
+              GlyphIcon(
+                Glyph.providerDropbox,
+                size: KIconSize.sm,
+                color: colors.blue,
+              ),
+              Text('Dropbox', style: valueStyle),
+            ],
           );
+        case VaultSourceKindView.webDav:
+          final label = vault.sourceLabel?.trim();
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: KSpace.xs,
+            children: [
+              GlyphIcon(
+                Glyph.providerWebdav,
+                size: KIconSize.sm,
+                color: colors.teal,
+              ),
+              Flexible(
+                child: Text(
+                  label != null && label.isNotEmpty ? label : 'WebDAV',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: valueStyle,
+                ),
+              ),
+            ],
+          );
+      }
+    }
+
+    final sourceWidget = remoteSourceValue();
+    final showFinder =
+        showReveal && vault.sourceKind == VaultSourceKindView.local;
 
     final content = Material(
       type: MaterialType.transparency,
@@ -153,87 +199,32 @@ class VaultInfoPanel extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: KSpace.md),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: ui.liquid ? ui.liquidSheen : colors.container,
-                  borderRadius: BorderRadius.circular(KRadius.control),
+              divider,
+              const SizedBox(height: KSpace.xs),
+              textRow('文件名', vault.fileName),
+              if (vault.directory.trim().isNotEmpty)
+                textRow('所在目录', vault.directory),
+              if (sourceWidget != null) widgetRow('来源', sourceWidget),
+              if (writeRestriction == WriteRestrictionView.offlineCache)
+                textRow('模式', '离线缓存 · 只读'),
+              widgetRow('格式版本', version),
+              if (showFinder) ...[
+                const SizedBox(height: KSpace.xs),
+                divider,
+                const SizedBox(height: KSpace.sm),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: KButton(
+                    '在 Finder 中显示',
+                    key: const Key('vault-info-reveal'),
+                    kind: KButtonKind.quiet,
+                    glyph: Glyph.folder,
+                    onPressed: vault.unavailableReason == null
+                        ? onReveal
+                        : null,
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    field('文件名', vault.fileName),
-                    if (vault.directory.trim().isNotEmpty) ...[
-                      divider,
-                      field('所在目录', vault.directory),
-                    ],
-                    if (showReveal &&
-                        vault.sourceKind == VaultSourceKindView.local)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: KSpace.sm),
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: KButton(
-                            '在 Finder 中显示',
-                            key: const Key('vault-info-reveal'),
-                            kind: KButtonKind.quiet,
-                            glyph: Glyph.folder,
-                            onPressed: vault.unavailableReason == null
-                                ? onReveal
-                                : null,
-                          ),
-                        ),
-                      ),
-                    if (vault.sourceKind != VaultSourceKindView.local) ...[
-                      divider,
-                      Padding(
-                        padding: fieldPadding,
-                        child: Row(
-                          children: [
-                            Expanded(child: Text('来源', style: muted)),
-                            Flexible(
-                              child: Text(
-                                vault.sourceLabel ??
-                                    sourceKindLabel(vault.sourceKind),
-                                overflow: TextOverflow.ellipsis,
-                                style: ui.style(KTypeTokens.infoValue),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    if (writeRestriction ==
-                        WriteRestrictionView.offlineCache) ...[
-                      divider,
-                      Padding(
-                        padding: fieldPadding,
-                        child: Row(
-                          children: [
-                            Expanded(child: Text('模式', style: muted)),
-                            Flexible(
-                              child: Text(
-                                '离线缓存 · 只读',
-                                overflow: TextOverflow.ellipsis,
-                                style: ui.style(KTypeTokens.infoValue),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    divider,
-                    Padding(
-                      padding: fieldPadding,
-                      child: Row(
-                        children: [
-                          Expanded(child: Text('格式版本', style: muted)),
-                          version,
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              ],
               if (status case final reason?
                   when writeRestriction !=
                       WriteRestrictionView.offlineCache) ...[

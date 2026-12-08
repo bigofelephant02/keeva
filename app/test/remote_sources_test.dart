@@ -1028,9 +1028,23 @@ void main() {
       expect(find.text('Dropbox'), findsNothing);
       await tapRemote(tester, 'workspace-library-info');
       final infoPanel = remoteKey('vault-info-panel');
+      final sourceLabelFinder = find.descendant(
+        of: infoPanel,
+        matching: find.text('来源'),
+      );
+      final dropboxValueFinder = find.descendant(
+        of: infoPanel,
+        matching: find.text('Dropbox'),
+      );
+      final versionValueFinder = find.descendant(
+        of: infoPanel,
+        matching: find.text('KDBX 4.1'),
+      );
+      expect(sourceLabelFinder, findsOneWidget);
+      expect(dropboxValueFinder, findsOneWidget);
       expect(
-        find.descendant(of: infoPanel, matching: find.text('来源')),
-        findsOneWidget,
+        tester.getRect(dropboxValueFinder).right,
+        closeTo(tester.getRect(versionValueFinder).right, 2),
       );
       await tapRemote(tester, 'vault-info-close');
 

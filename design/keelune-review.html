@@ -124,18 +124,16 @@ body[data-device="tablet"] #dashboard-view .workspace { width:min(100%,768px); h
 .vault-info-mark{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:var(--icon-blue-container);color:var(--icon-on-blue-container)}
 .vault-info-panel h2{flex:1;min-width:0;margin:0;font-size:15px;font-weight:600;overflow-wrap:anywhere}
 .vault-info-panel header button{width:30px;height:30px}
-.vault-info-panel dl{margin:12px 0 0;background:var(--canvas,var(--bg));border-radius:10px;font-size:13px}
-.vault-info-field{display:grid;gap:4px;padding:8px 12px}
-.vault-info-field + .vault-info-field{border-top:1px solid var(--line)}
-.vault-info-panel dt{color:var(--muted,var(--secondary));font-size:13px}
-.vault-info-panel dd{margin:0;overflow-wrap:anywhere}
-.vault-info-field.version{grid-template-columns:1fr auto;align-items:center}
-.vault-info-field.version dd{padding:2px 8px;border-radius:6px;background:var(--mint);color:var(--on-mint,var(--mint-ink));font-size:13px;font-weight:600}
+.vault-info-panel dl{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:13px}
+.vault-info-field{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:12px;padding:6px 0}
+.vault-info-panel dt{color:var(--muted,var(--secondary));font-size:12px;white-space:nowrap}
+.vault-info-panel dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.vault-info-field.version dd{font-size:13px;font-weight:400}
 .vault-info-panel:focus{outline:none}
 .vault-info-panel svg {display:block;width:var(--k-icon-md);height:var(--k-icon-md);fill:none;stroke:currentColor;stroke-width:var(--k-icon-stroke);stroke-linecap:round;stroke-linejoin:round}
 .vault-info-close{display:grid;place-items:center;flex:none;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted,var(--secondary));cursor:pointer}
 .vault-info-close:hover{background:var(--canvas,var(--bg))}
-.vault-info-field.version dd[data-unknown]{background:transparent;color:var(--muted,var(--secondary))}
+.vault-info-field.version dd[data-unknown]{color:var(--muted,var(--secondary))}
 @scope (:is(#access-view,.vs-panel,#vs-feedback)) {
 .field{position:relative}
 .field input{width:100%;height:var(--k-control-field);background:var(--k-container);color:var(--k-on-surface);border:var(--k-stroke-border) solid var(--k-outline);border-radius:var(--k-radius-control);padding:0 var(--k-control-fieldPadH)}
