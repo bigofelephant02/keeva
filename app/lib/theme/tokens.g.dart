@@ -1062,7 +1062,7 @@ abstract final class KPopover {
   static const double edgeInset = 12.0;
   static const double anchorGap = 8.0;
   static const double headerIcon = 36.0;
-  static const double menuMax = 407.0;
+  static const double menuMax = 460.0;
   static const double menuMin = 120.0;
   static const double listMin = 48.0;
   static const double tagFilterWidth = 240.0;

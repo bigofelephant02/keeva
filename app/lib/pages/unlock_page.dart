@@ -32,6 +32,7 @@ class UnlockPage extends StatefulWidget {
     required this.onIntent,
     required this.onCreate,
     this.onRemoteSources,
+    this.onRemoteProvider,
     this.onReauthorizeWebdav,
   });
 
@@ -39,6 +40,7 @@ class UnlockPage extends StatefulWidget {
   final ValueChanged<AccessIntent> onIntent;
   final VoidCallback onCreate;
   final VoidCallback? onRemoteSources;
+  final ValueChanged<ConnectionKindView>? onRemoteProvider;
   final ValueChanged<String>? onReauthorizeWebdav;
 
   @override
@@ -278,7 +280,7 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   }
 
   /// 菜单最大高度：打开时按触发按钮下方剩余空间计算（H5 sizeMenu）。
-  // H5 .popover max-height: min(407px, --menu-space)。
+  // H5 .popover max-height: min(460px, --menu-space)。
   double _menuMax = KPopover.menuMax;
 
   final _recentScroll = ScrollController();
@@ -296,7 +298,10 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
       ui.metrics.menuRow,
       ui.line(ui.type.control).ceilToDouble(),
     );
-    return 2 * KControlShared.menuInset + header + divider + 2 * action;
+    final hasRemote =
+        widget.onRemoteProvider != null || widget.onRemoteSources != null;
+    final actionsHeight = hasRemote ? 2 * action + 2 * action : 2 * action;
+    return 2 * KControlShared.menuInset + header + divider + actionsHeight;
   }
 
   /// 最近菜单；同时作为点击区域组 id，让库信息浮层不被当成点外部。
@@ -309,13 +314,17 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   String? _infoRef;
   final Map<String, FocusNode> _infoFocus = {};
 
-  /// H5 history-menu：可聚焦项（各库、打开其他、新建）的焦点，按显示顺序。
+  /// H5 history-menu：可聚焦项（各库、打开本机、远端来源、新建）的焦点，按显示顺序。
   final Map<String, FocusNode> _itemFocus = {};
   FocusNode _itemNode(String key) =>
       _itemFocus.putIfAbsent(key, () => FocusNode(debugLabel: key));
   List<FocusNode> get _menuOrder => [
     for (final v in _recent) _itemNode('recent-${v.id}'),
     _itemNode('open'),
+    if (widget.onRemoteProvider != null || widget.onRemoteSources != null) ...[
+      _itemNode('menu-remote-webdav'),
+      _itemNode('menu-remote-dropbox'),
+    ],
     _itemNode('create-menu'),
   ];
 
@@ -433,6 +442,16 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
   }
 
   void _startCreate() => widget.onCreate();
+
+  void _openRemoteProvider(ConnectionKindView kind) {
+    final handler = widget.onRemoteProvider;
+    if (handler != null) {
+      handler(kind);
+    } else {
+      widget.onRemoteSources?.call();
+    }
+  }
+
   Widget _access(BuildContext context) {
     final ui = KUi.of(context);
     final current = widget.view.target;
@@ -606,14 +625,17 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             ],
           ],
           if (widget.onRemoteSources != null) ...[
-            const SizedBox(height: KSpace.md),
-            KButton(
-              '远端密码库',
-              key: const Key('connections'),
-              kind: KButtonKind.quiet,
-              layout: KButtonLayout.form,
-              glyph: Glyph.globe,
-              onPressed: _busy ? null : widget.onRemoteSources,
+            const SizedBox(height: KSpace.lg),
+            Center(
+              child: KButton(
+                '远端连接',
+                key: const Key('connections'),
+                kind: KButtonKind.neutral,
+                glyph: Glyph.providerWebdav,
+                trailingGlyph: Glyph.chevronRight,
+                capsule: true,
+                onPressed: _busy ? null : widget.onRemoteSources,
+              ),
             ),
           ],
         ],
@@ -770,13 +792,15 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     _passwordFocus.unfocus();
     final ui = KUi.of(context);
     final view = MediaQuery.of(context);
-    final maxSheetList = (view.size.height - view.padding.vertical).clamp(
+    final sheetMax = view.size.height - view.padding.vertical - KSpace.md;
+    final maxSheetList = (sheetMax - _menuChrome(ui) - KSpace.xl).clamp(
       KPopover.listMin,
       KPopover.menuMax,
     );
     await showKBottomSheet<void>(
       context,
       semanticLabel: '最近打开的密码库',
+      maxHeight: sheetMax,
       bodyPadding: const EdgeInsets.fromLTRB(
         KSpace.sheetEdgeInset,
         0,
@@ -802,6 +826,14 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             onOpenFile: () {
               close();
               _open();
+            },
+            onOpenWebdav: () {
+              close();
+              _openRemoteProvider(ConnectionKindView.webDav);
+            },
+            onOpenDropbox: () {
+              close();
+              _openRemoteProvider(ConnectionKindView.dropbox);
             },
             onCreateVault: () {
               close();
@@ -848,6 +880,8 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
     required VoidCallback closeMenu,
     required ValueChanged<String> onSelectVault,
     required VoidCallback onOpenFile,
+    VoidCallback? onOpenWebdav,
+    VoidCallback? onOpenDropbox,
     required VoidCallback onCreateVault,
     required void Function(BuildContext anchor, VaultSummary v) onInfo,
   }) => Column(
@@ -940,9 +974,26 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
         key: const Key('open'),
         focusNode: _itemNode('open'),
         leading: const GlyphIcon(Glyph.folder),
-        label: '打开其他密码库…',
+        label: '打开本机密码库…',
         onPressed: _enabled(AccessIntentKind.openFile) ? onOpenFile : null,
       ),
+      if (widget.onRemoteProvider != null ||
+          widget.onRemoteSources != null) ...[
+        KMenuRow(
+          key: const Key('menu-remote-webdav'),
+          focusNode: _itemNode('menu-remote-webdav'),
+          leading: GlyphIcon(Glyph.providerWebdav, color: ui.colors.teal),
+          label: '从 WebDAV 打开…',
+          onPressed: _busy ? null : onOpenWebdav,
+        ),
+        KMenuRow(
+          key: const Key('menu-remote-dropbox'),
+          focusNode: _itemNode('menu-remote-dropbox'),
+          leading: GlyphIcon(Glyph.providerDropbox, color: ui.colors.blue),
+          label: '从 Dropbox 打开…',
+          onPressed: _busy ? null : onOpenDropbox,
+        ),
+      ],
       KMenuRow(
         key: const Key('create-menu'),
         focusNode: _itemNode('create-menu'),
@@ -990,6 +1041,10 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
               closeMenu: _menu.close,
               onSelectVault: _choose,
               onOpenFile: _open,
+              onOpenWebdav: () =>
+                  _openRemoteProvider(ConnectionKindView.webDav),
+              onOpenDropbox: () =>
+                  _openRemoteProvider(ConnectionKindView.dropbox),
               onCreateVault: _startCreate,
               onInfo: _toggleInfo,
             ),
@@ -1015,17 +1070,14 @@ class _UnlockPageState extends State<UnlockPage> with TickerProviderStateMixin {
             ? null
             : () {
                 if (controller.isOpen) return controller.close();
-                final box = context.findRenderObject()! as RenderBox;
-                final bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
                 // Scaffold and SafeArea consume insets before laying out the form.
                 // The menu is positioned in the full-window overlay.
                 final view = MediaQueryData.fromView(View.of(context));
                 final space =
                     view.size.height -
                     view.viewInsets.bottom -
-                    view.padding.bottom -
-                    bottom -
-                    KSpace.lg;
+                    view.padding.vertical -
+                    2 * KSpace.lg;
                 _passwordFocus.unfocus();
                 setState(
                   () => _menuMax = space.clamp(

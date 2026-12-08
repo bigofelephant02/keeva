@@ -237,7 +237,10 @@ class AppShellState extends State<AppShell> {
 
   bool _remoteTask = false;
 
-  Future<void> _remoteSources([String? reauthorizeConnectionId]) async {
+  Future<void> _remoteSources({
+    String? reauthorizeConnectionId,
+    ConnectionKindView? initialProvider,
+  }) async {
     if (_remoteTask) return;
     setState(() => _remoteTask = true);
     _nativeMenu.currentState?.queueRefresh();
@@ -246,6 +249,7 @@ class AppShellState extends State<AppShell> {
         context,
         host: widget.host,
         reauthorizeConnectionId: reauthorizeConnectionId,
+        initialProvider: initialProvider,
       );
     } finally {
       if (mounted) {
@@ -448,7 +452,9 @@ class AppShellState extends State<AppShell> {
         view: _view,
         onIntent: widget.host.submitAccessIntent,
         onRemoteSources: _remoteSources,
-        onReauthorizeWebdav: _remoteSources,
+        onRemoteProvider: (kind) => _remoteSources(initialProvider: kind),
+        onReauthorizeWebdav: (id) =>
+            _remoteSources(reauthorizeConnectionId: id),
         onCreate: () => setState(() {
           _creating = true;
           _createError = null;
